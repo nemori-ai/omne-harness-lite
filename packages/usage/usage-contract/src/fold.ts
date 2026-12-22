@@ -51,10 +51,11 @@ function parse(fact: UsageFact, retry: boolean): Parsed {
   }
 }
 
-/** The units after the first of their call, by instant and then by unit, are its retries. */
+/** The units after the first of their call, by instant and then by unit, are its retries; a keep-alive is neither. */
 function retriesOf(placed: readonly Readonly<{ fact: UsageFact; at: number }>[]): Set<UsageFact> {
   const first = new Map<string, Readonly<{ fact: UsageFact; at: number }>>()
-  for (const item of placed) {
+  const asked = placed.filter(item => item.fact.keepAlive !== true)
+  for (const item of asked) {
     const call = `${item.fact.subject.kind}:${item.fact.subject.id}`
     const held = first.get(call)
     if (
@@ -65,7 +66,7 @@ function retriesOf(placed: readonly Readonly<{ fact: UsageFact; at: number }>[])
       first.set(call, item)
   }
   const firsts = new Set([...first.values()].map(item => item.fact))
-  return new Set(placed.filter(item => !firsts.has(item.fact)).map(item => item.fact))
+  return new Set(asked.filter(item => !firsts.has(item.fact)).map(item => item.fact))
 }
 
 function add(sum: Sum, amount: Value): void {
@@ -114,11 +115,23 @@ class Cell {
   private readonly kept = { units: 0, read: ZERO, cost: new Map<string, Decimal>() }
 
   add({ fact, retry, tokens, cost }: Parsed): void {
+    this.addSpent(tokens, cost)
+    // A keep-alive is of Model's own doing: it answers no call, and is no part of what the cache gave the callers.
+    if (fact.keepAlive === true) {
+      this.addKept(fact.cache, cost)
+      return
+    }
     if (retry) this.retried += 1
     else this.calls += 1
     if (fact.outcome === 'interrupted') this.interrupted += 1
     if (fact.outcome === 'failed')
       this.failed.set(fact.cause, (this.failed.get(fact.cause) ?? 0) + 1)
+    this.addDurations(fact.durations)
+    this.addRates(tokens, fact.durations.generation)
+    this.addCache(fact.cache)
+  }
+
+  private addSpent(tokens: Parsed['tokens'], cost: Parsed['cost']): void {
     for (const kind of TOKEN_KINDS) {
       const value = tokens[kind]
       if (value !== undefined) add(this.tokens[kind], value)
@@ -126,24 +139,22 @@ class Cell {
     if (cost === 'unknown') this.costUnknown += 1
     else if (cost !== null)
       this.costs.set(cost.unit, plus(this.costs.get(cost.unit) ?? ZERO, cost.value))
-    const { total, toFirstContent, generation } = fact.durations
+  }
+
+  private addKept(cache: UsageFact['cache'], cost: Parsed['cost']): void {
+    this.kept.units += 1
+    if (cache?.kind === 'measured') this.kept.read = plus(this.kept.read, decimalOf(cache.read))
+    if (cost !== 'unknown' && cost !== null)
+      this.kept.cost.set(cost.unit, plus(this.kept.cost.get(cost.unit) ?? ZERO, cost.value))
+  }
+
+  private addDurations({ total, toFirstContent }: UsageFact['durations']): void {
     if (total === null) this.total.unknown += 1
     else {
       this.total.known = plus(this.total.known, { digits: BigInt(total), places: 0 })
       this.wholes.push(total)
     }
     if (toFirstContent !== null) this.firsts.push(toFirstContent)
-    // A keep-alive is of Model's own doing: it is no part of what the cache gave the callers.
-    if (fact.keepAlive === true) {
-      this.kept.units += 1
-      if (fact.cache?.kind === 'measured')
-        this.kept.read = plus(this.kept.read, decimalOf(fact.cache.read))
-      if (cost !== 'unknown' && cost !== null)
-        this.kept.cost.set(cost.unit, plus(this.kept.cost.get(cost.unit) ?? ZERO, cost.value))
-      return
-    }
-    this.addRates(tokens, generation)
-    this.addCache(fact.cache)
   }
 
   private addCache(cache: UsageFact['cache']): void {

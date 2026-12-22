@@ -12,7 +12,8 @@ import {
   usagePresentation,
   usageWidget,
 } from '../src/cordis.tsx'
-import { stubCharts, TENANT } from './fixtures/dom.ts'
+import type { Layouts } from '../src/index.ts'
+import { SINGLE_CARDS, stubCharts, TENANT } from './fixtures/dom.ts'
 import { fakeUsage, KNOWN_OCCUPANCY, type Answer, type Call } from './fixtures/fake-usage.ts'
 import { startShell as startBare, type ReferenceShell } from './fixtures/reference-shell.tsx'
 
@@ -40,12 +41,18 @@ const settle = () =>
     await new Promise(resolve => setTimeout(resolve, 20))
   })
 
-async function mounted() {
+async function mounted(layouts?: Layouts) {
   const { root, shell } = await startShell()
   shell.tenant = TENANT
   const fake = fakeUsage()
   const served = await serveProtocol(root, usageProtocol, fake.client)
-  await root.plugin(createUsageUiModule({ sessionSide, sessionStatus }))
+  await root.plugin(
+    createUsageUiModule({
+      sessionSide,
+      sessionStatus,
+      ...(layouts === undefined ? {} : { layouts }),
+    }),
+  )
   return { root, shell, fake, withdraw: () => served.dispose() }
 }
 
@@ -147,8 +154,8 @@ describe('the usage interface module in its three places (C27)', () => {
     })
   })
 
-  it('draws the summary and the two token cards across the session tab', async () => {
-    const { shell } = await mounted()
+  it('draws the cards the layout names across the session tab', async () => {
+    const { shell } = await mounted(SINGLE_CARDS)
     render(<>{anchored(shell, 'session.side')[0]?.render({ scope: TENANT, subject: SESSION })}</>)
     await settle()
     expect(
@@ -166,11 +173,11 @@ describe('the usage interface module in its three places (C27)', () => {
       document.querySelector(
         '.usage-panel[data-position="session"] .usage-card[data-widget="usage.summary"]',
       )?.textContent,
-    ).toContain('0.0123 USD')
+    ).toContain('0.012 USD')
   })
 
   it('writes the summary in a session’s side as a table of facts, name at the left and value at the right, and keeps the row of figures on the page', async () => {
-    const { shell } = await mounted()
+    const { shell } = await mounted(SINGLE_CARDS)
     render(<>{anchored(shell, 'session.side')[0]?.render({ scope: TENANT, subject: SESSION })}</>)
     await settle()
     const side = document.querySelector('.usage-panel[data-position="session"]')
@@ -184,11 +191,11 @@ describe('the usage interface module in its three places (C27)', () => {
       '首字延迟（中位）',
     ])
     expect([...(facts?.querySelectorAll('dd') ?? [])].map(value => value.textContent)).toEqual([
-      '0.0123 USD1 笔费用不知道',
+      '0.012 USD1 笔费用不知道',
       '3,600',
       '3',
       '25%',
-      '310 毫秒',
+      '0.3 秒',
     ])
     expect(side?.querySelector('.omne-stat')).toBeNull()
     cleanup()
@@ -309,8 +316,8 @@ describe('the usage interface module in its three places (C27)', () => {
     await root.plugin(createUsageUiModule({ sessionSide, sessionStatus }))
     render(<>{shell.items('pages')[0]?.render({ scope: TENANT })}</>)
     await settle()
-    expect(document.querySelector('.usage-card[data-widget="usage.summary"]')?.textContent).toBe(
-      '概览正在读取概览',
+    expect(document.querySelector('.usage-card[data-widget="usage.spent"]')?.textContent).toBe(
+      '用了多少正在读取用了多少',
     )
   })
 

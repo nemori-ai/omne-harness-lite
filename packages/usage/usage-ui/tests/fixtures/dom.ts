@@ -10,6 +10,16 @@ export const TENANT_ID = readTenantText(TENANT)
 
 /** happy-dom lays nothing out and animates nothing; charts need a measured box. */
 export function stubDom(): void {
+  // What is in the document is seen, but for what a tab or a fold hides.
+  Object.assign(globalThis, {
+    IntersectionObserver: class {
+      constructor(readonly told: (entries: readonly { isIntersecting: boolean }[]) => void) {}
+      observe(target: Element) {
+        this.told([{ isIntersecting: target.closest('[hidden]') === null }])
+      }
+      disconnect() {}
+    },
+  })
   Object.assign(Element.prototype, {
     animate: () => ({ cancel: () => undefined, finished: Promise.resolve() }),
   })
@@ -42,4 +52,19 @@ export async function stubCharts(): Promise<void> {
     { timeout: 50_000 },
   )
   cleanup()
+}
+
+const card = (widget: string, width: 1 | 2 | 3) => ({ widget, width, presentation: null })
+
+/** The single charts laid out one by one, as a person who edits the panel may: what is not the module's own layout. */
+export const SINGLE_CARDS = {
+  tenant: [
+    card('usage.summary', 3),
+    card('usage.tokens', 2),
+    card('usage.by-model', 1),
+    card('usage.cache', 1),
+    card('usage.latency', 1),
+    card('usage.tools', 1),
+  ],
+  session: [card('usage.summary', 3), card('usage.tokens', 3), card('usage.by-model', 3)],
 }

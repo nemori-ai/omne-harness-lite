@@ -869,6 +869,9 @@ system
           usage.area  [effective, usage-ui#1]
       usage.widget  [keyed-list, v1.2]
         session
+          usage.room  [effective, usage-ui#1]
+          usage.session-spent  [effective, usage-ui#1]
+          usage.session-signs  [effective, usage-ui#1]
           usage.summary  [effective, usage-ui#1]
           usage.tokens  [effective, usage-ui#1]
           usage.by-model  [effective, usage-ui#1]
@@ -878,6 +881,9 @@ system
         status
           usage.occupancy  [effective, usage-ui#1]
         tenant
+          usage.spent  [effective, usage-ui#1]
+          usage.where  [effective, usage-ui#1]
+          usage.signs  [effective, usage-ui#1]
           usage.summary  [effective, usage-ui#1]
           usage.tokens  [effective, usage-ui#1]
           usage.by-model  [effective, usage-ui#1]

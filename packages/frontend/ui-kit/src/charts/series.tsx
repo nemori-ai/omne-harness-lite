@@ -20,6 +20,7 @@ export type SeriesChartProps = Readonly<{
   rows: readonly ChartRow[]
   format?: ChartFormat
   height?: number
+  mark?: string
   copy?: ChartCopy
 }>
 
@@ -36,19 +37,29 @@ function SeriesChart({
   rows,
   format = formatNumber,
   height = 200,
+  mark,
   copy = CHART_COPY,
 }: SeriesChartProps & { readonly kind: PlotKind }): React.JSX.Element {
   return (
     <ChartFrame
       label={label}
       state={seriesState(series, rows)}
-      table={<SeriesTable series={series} rows={rows} format={format} copy={copy} />}
+      table={<SeriesTable series={series} rows={rows} mark={mark} format={format} copy={copy} />}
       copy={copy}
     >
       <Suspense fallback={<div aria-hidden="true" style={{ height }} />}>
-        <Plot kind={kind} series={series} rows={rows} format={format} height={height} copy={copy} />
+        <Plot
+          name={label}
+          kind={kind}
+          series={series}
+          rows={rows}
+          mark={mark}
+          format={format}
+          height={height}
+          copy={copy}
+        />
       </Suspense>
-      {series.length > 1 && <ChartLegend series={series} />}
+      {(series.length > 1 || mark !== undefined) && <ChartLegend series={series} mark={mark} />}
     </ChartFrame>
   )
 }

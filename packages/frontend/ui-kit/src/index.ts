@@ -196,6 +196,7 @@ export {
 export { useSizeFactor } from './size/use-size-factor.ts'
 export {
   CHART_COPY,
+  ChartSwatch,
   type ChartCopy,
   type ChartFormat,
   type ChartRow,
@@ -209,7 +210,17 @@ export {
   UNKNOWN_TEXT,
 } from './charts/format.ts'
 export { AreaChart, LineChart, StackedBarChart, type SeriesChartProps } from './charts/series.tsx'
-export { ShareBar, ShareRing, Sparkline, StatBlock, type SharePart } from './charts/simple.tsx'
+export {
+  LevelBar,
+  ShareBar,
+  ShareLine,
+  ShareList,
+  ShareRing,
+  Sparkline,
+  SpreadBar,
+  StatBlock,
+  type SharePart,
+} from './charts/simple.tsx'
 export type { LineLink, LineRegion, LineStop } from './linemap/layout.ts'
 export {
   LineMap,
