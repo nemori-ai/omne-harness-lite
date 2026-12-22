@@ -111,7 +111,10 @@ const test = base.extend<{ stack: Stack }, { server: string; live: Stack }>({
 
 // What the server wrote, beside the test's other output: a turn that failed says why only there.
 test.afterEach(({ stack }, testInfo) =>
-  writeFileSync(testInfo.outputPath('server.log'), stack.server.stdout()),
+  writeFileSync(
+    testInfo.outputPath('server.log'),
+    `${stack.server.stdout()}\n${stack.server.stderr()}`,
+  ),
 )
 
 test('通话：按下接通，通话中显示麦克风、时长、静音与挂断，对话里有通话块而没有交接听的那句话；停掉服务端，宽限过后麦克风熄灭并说明断了', async ({
@@ -217,9 +220,14 @@ test('通话：按下接通，通话中显示麦克风、时长、静音与挂�
     await expect(box).toBeFocused()
   }
   const connected = async () => {
+    // The microphone opens at the press; the line connects later, and only a connected call has a stage to go to.
+    const pressedAt = performance.now()
     await call.click()
-    await expect(mic).toBeVisible({ timeout: 60_000 })
-    await expect(focusButton).toBeVisible()
+    await expect(mic).toBeVisible()
+    await expect(focusButton).toBeVisible({ timeout: 60_000 })
+    process.stdout.write(
+      `live-call: connected in ${String(Math.round(performance.now() - pressedAt))} ms\n`,
+    )
   }
   const hungUp = async () => {
     await hangUp.click()
