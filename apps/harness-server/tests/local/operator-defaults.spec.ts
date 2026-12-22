@@ -649,6 +649,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
 
   it('gives the shell the saved allowlist, PATH included, and its own temp directory', () => {
     expect(shellEnv(layer)).toEqual({
+      PAGER: 'cat',
+      GIT_PAGER: 'cat',
+      GIT_EDITOR: 'true',
+      GIT_TERMINAL_PROMPT: '0',
       PATH: '/opt/tools/bin:/usr/bin:/bin',
       HOME: '/u',
       LANG: 'C.UTF-8',
@@ -657,6 +661,9 @@ describe('localOperatorLayer over the bundled distribution', () => {
       TMPDIR: '/h/state/host-files',
     })
     expect(shellEnv(localOperatorLayer(input('win32')))).toEqual({
+      GIT_PAGER: 'cat',
+      GIT_EDITOR: 'true',
+      GIT_TERMINAL_PROMPT: '0',
       PATH: 'C:\\Tools;C:\\Windows',
       SystemRoot: 'C:\\Windows',
       WINDIR: 'C:\\Windows',
@@ -664,6 +671,16 @@ describe('localOperatorLayer over the bundled distribution', () => {
       TEMP: 'C:\\h\\state\\host-files',
       TMP: 'C:\\h\\state\\host-files',
     })
+  })
+
+  it('git waits for nobody in the shell of an agent, and what the settings name wins', () => {
+    const base = input('linux')
+    const saved = { ...base.settings.shellEnvironment, PAGER: 'less -FRX' }
+    const env = shellEnv(
+      localOperatorLayer({ ...base, settings: { ...base.settings, shellEnvironment: saved } }),
+    )
+    expect(env['PAGER']).toBe('less -FRX')
+    expect(env['GIT_PAGER']).toBe('cat')
   })
 
   it('no variable of the host that looks like a secret reaches the shell', () => {
