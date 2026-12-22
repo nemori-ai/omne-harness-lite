@@ -185,7 +185,7 @@ function withAppInbox(layer) {
 // The server writes megabytes of telemetry per scene; the walk keeps the newest part, enough to read a failure.
 const LOG_TAIL = 4_000_000
 // A busy machine starts the server slowly; the walks measure the page, not the start.
-const READY_WITHIN_MS = 60_000
+const READY_WITHIN_MS = 180_000
 
 /** Whether a message is a reminder of the runtime context: it comes in the person's role to some models. */
 export const reminds = message => JSON.stringify(message.content ?? '').includes('Runtime context:')
