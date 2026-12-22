@@ -34,6 +34,7 @@ const context = {
 const at = '2026-11-17T00:00:00.000Z'
 const ID = '7d1c2c0e-3b1f-4a52-9c1b-8f3e2a6d5b40'
 const REMINDER = { kind: 'reminder' }
+const RULE = { kind: 'cron', expression: '0 9 * * *' }
 const view = (control: string) => ({
   scheduleId: ID,
   owner: { kind: 'tenant', tenantId: 't', ownerId: 'a' },
@@ -45,7 +46,7 @@ const view = (control: string) => ({
   },
   createdBy: 'p',
   createdAt: at,
-  definition: { label: control, purpose: REMINDER },
+  definition: { label: control, purpose: REMINDER, recurrence: RULE },
   revision: 2,
   control,
   standing: { kind: 'ready' },
@@ -592,6 +593,7 @@ const archiving = (archiveConfirmation: unknown) => ({
   ...view('active'),
   definition: {
     label: 'daily',
+    recurrence: RULE,
     purpose: {
       kind: 'execution',
       work: {
@@ -1380,9 +1382,10 @@ describe('system features', () => {
         dueAt: instant('2026-11-30T00:04:10.000Z'),
       },
       revision: 2,
+      recurrence: tree(RULE),
       subscription: { ...subscription, parameters: tree({ hour: 8 }) },
       createdAt: instant(at),
-      definition: tree({ label: 'active', purpose: REMINDER }),
+      definition: tree({ label: 'active', purpose: REMINDER, recurrence: RULE }),
     },
   }
   const subscribe = {

@@ -63,6 +63,11 @@ const result = (changes: Partial<QueryResult>): QueryResult => ({
   ...changes,
 })
 const label = (start: unknown) => String(start)
+const SLOW = {
+  total: sum('60000'),
+  toFirstContent: { count: 0, p50: null, p90: null },
+  whole: { count: 1, p50: 60_000, p90: 60_000 },
+}
 
 describe('the data a native widget draws', () => {
   it('writes a sum unknown only when nothing in it is known', () => {
@@ -73,7 +78,13 @@ describe('the data a native widget draws', () => {
 
   it('gives the tokens, the cache and the latency of each bucket, an unknown cell left unknown', () => {
     const two = result({
-      buckets: [bucket('d1', measures()), bucket('d2', measures({ calls: 0 }))],
+      buckets: [
+        bucket('d1', measures(), [
+          { key: ['tool'], measures: measures({ duration: SLOW }) },
+          { key: ['model'], measures: measures() },
+        ]),
+        bucket('d2', measures({ calls: 0 })),
+      ],
     })
     const tokens = tokensByBucket(two, label)
     expect(tokens.series.map(item => item.label)).toEqual([
@@ -98,7 +109,10 @@ describe('the data a native widget draws', () => {
       label: 'd2',
       values: { 'cache-read': 50, 'cache-write': null },
     })
-    expect(latencyByBucket(two, label).rows[0]?.values).toEqual({ first: 300, whole: 900 })
+    expect(latencyByBucket(two, label).rows.map(row => row.values)).toEqual([
+      { first: 300, whole: 900 },
+      { first: null, whole: null },
+    ])
     expect(latencyByBucket(two, label).series).toEqual([
       { key: 'first', label: '首字延迟（中位，毫秒）' },
       { key: 'whole', label: '整次耗时（中位，毫秒）' },
@@ -118,9 +132,10 @@ describe('the data a native widget draws', () => {
   it('splits the input and output tokens by model, an unknown model named so', () => {
     const answer = result({
       groups: [
-        { key: ['m-a'], measures: measures() },
+        { key: ['tool', null], measures: measures() },
+        { key: ['model', 'm-a'], measures: measures() },
         {
-          key: [null],
+          key: ['model', null],
           measures: measures({
             tokens: { ...measures().tokens, input: sum('0', 1), output: sum('0', 1) },
           }),
@@ -133,7 +148,7 @@ describe('the data a native widget draws', () => {
     ])
     const half = measures({ tokens: { ...measures().tokens, input: sum('0', 1) } })
     expect(
-      tokensByModel(result({ groups: [{ key: ['m'], measures: half }] })).parts[0]?.value,
+      tokensByModel(result({ groups: [{ key: ['model', 'm'], measures: half }] })).parts[0]?.value,
     ).toBe(10)
   })
 

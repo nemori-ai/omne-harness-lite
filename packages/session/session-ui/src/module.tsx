@@ -44,6 +44,7 @@ import {
 import { PermissionModeStore } from './model/permission-mode.ts'
 import { SessionNames } from './model/session-names.ts'
 import { SessionPlaces } from './model/session-place.ts'
+import type { SessionsWaiting } from './model/sessions-waiting.ts'
 import { SessionWorkStore } from './model/session-work.ts'
 import { SessionWorkspaces } from './model/session-workspaces.ts'
 import { createSessionPicker, type SessionPicker } from './model/session-picker.ts'
@@ -125,6 +126,7 @@ export type SessionUiOptions = Readonly<{
   pictureIntake?: ServiceKey<PictureIntake>
   sessionLoop?: ServiceKey<SessionLoopSource>
   callFace?: ServiceKey<SessionCallFace>
+  sessionsWaiting?: ServiceKey<SessionsWaiting>
   webPreview?: (props: WebPreviewProps) => ReactNode
 }>
 
@@ -477,6 +479,7 @@ const needsOf = (options: SessionUiOptions) => ({
   pictureIntake: needPoint(options.pictureIntake, { optional: true }),
   loop: needPoint(options.sessionLoop, { optional: true }),
   call: needPoint(options.callFace, { optional: true }),
+  waiting: needPoint(options.sessionsWaiting, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -572,11 +575,11 @@ const apply = (
     pictureIntake,
     loop,
     call,
+    ...listReads
   }: Given[1],
   provide: Given[2],
 ): ReturnType<Apply> => {
-  for (const part of sessionParts) part.declare(shell)
-  for (const point of SESSION_POINTS) point.declare(shell)
+  for (const own of [...sessionParts, ...SESSION_POINTS]) own.declare(shell)
   shell.putItem({ point: 'plugin.guest-forms', key: sessionAgentSide.name }, sessionAgentSideForm)
   const models = new ModelSelectionStore(client)
   const drafts = new ComposerDraftStore()
@@ -584,7 +587,7 @@ const apply = (
   provide(sessionPickerKey, createSessionPicker(client))
   const reads = new BlockReads()
   const places = new WorkspaceSelectionStore(client)
-  const listed = listStores(client, options)
+  const listed = { ...listStores(client, options), ...listReads }
   const taken = [
     attachWhile(modelChoices, source => models.attach(source)),
     attachWhile(workspaceChoices, source => places.attach(source)),

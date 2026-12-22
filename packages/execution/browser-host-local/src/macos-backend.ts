@@ -139,7 +139,7 @@ export class MacosBrowserBackend implements BrowserBackend {
     }
     const proxyError = await this.#applyProxy(started, checked.proxy)
     if (proxyError !== undefined) return { unavailable: proxyError }
-    driver = await HostDriver.connect(started, async work => {
+    driver = new HostDriver(started, async work => {
       const before = await probe.pasteboardCount()
       try {
         return await work()

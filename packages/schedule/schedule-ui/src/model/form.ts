@@ -49,8 +49,8 @@ const pad = (value: string): string => value.padStart(2, '0')
 const DAILY = /^(\d{1,2}) (\d{1,2}) \* \* \*$/u
 const WEEKLY = /^(\d{1,2}) (\d{1,2}) \* \* ([0-7](?:,[0-7])*)$/u
 
-function whenOf(
-  recurrence: Plain,
+export function whenOf(
+  recurrence: Readonly<Record<string, unknown>>,
 ): Pick<Filled, 'when' | 'date' | 'time' | 'weekdays' | 'cron'> | undefined {
   if (recurrence['kind'] === 'once') {
     const at = text(recurrence['localAt'])

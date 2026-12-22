@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { deliveredFiles, previewLink, requestedPreviews } from '../src/model/file-preview.ts'
-import { toPlain } from '../src/model/plain.ts'
+import { entryOf } from '../src/model/content.ts'
 import { messageEntry, toolCallBlock } from './fixtures/frames.ts'
 
 const visible = { toHuman: true, toModel: true }
@@ -22,7 +22,7 @@ const entries = (
   role: 'user' | 'assistant' | 'tool' = 'tool',
 ) => {
   const wire = messageEntry('1', '1', role, blocks)
-  return [{ ...wire, payload: toPlain(wire.payload) }]
+  return [entryOf(wire)]
 }
 
 it('indexes the serialized tool message projection and resolves its immutable delivery anchor', () => {
@@ -43,7 +43,7 @@ it('does not expose hidden, unlabelled visibility or user blocks, and does not g
   const noVisibility = file() as Partial<ReturnType<typeof file>>
   delete noVisibility.visibility
   const wire = messageEntry('1', '1', 'tool', [noVisibility as ReturnType<typeof file>])
-  expect(deliveredFiles([{ ...wire, payload: toPlain(wire.payload) }])).toEqual([])
+  expect(deliveredFiles([entryOf(wire)])).toEqual([])
   expect(previewLink('/etc/private.pdf', [])).toEqual({
     kind: 'missing',
     label: 'private.pdf',
@@ -74,7 +74,7 @@ it('requires a matching tool result and only previews named human-visible new fi
       { ...file(), presentation: 'preview' },
     ]),
   ]
-  const history = wire.map(entry => ({ ...entry, payload: toPlain(entry.payload) }))
+  const history = wire.map(entryOf)
   expect(requestedPreviews(history, '1', '2')).toHaveLength(1)
   expect(requestedPreviews(history, '2', '2')).toEqual([])
   expect(requestedPreviews(history, '0', '1')).toEqual([])
@@ -88,8 +88,6 @@ it('requires a matching tool result and only previews named human-visible new fi
       { kind: 'tool_result', callId: 'call' },
       { ...file(), presentation: 'preview', ...change },
     ])
-    expect(
-      requestedPreviews([history[0]!, { ...changed, payload: toPlain(changed.payload) }], '1', '2'),
-    ).toEqual([])
+    expect(requestedPreviews([history[0]!, entryOf(changed)], '1', '2')).toEqual([])
   }
 })

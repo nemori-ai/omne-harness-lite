@@ -11,6 +11,8 @@ import {
   literal,
 } from './rules.ts'
 
+const instant = { kind: 'instant' } as const
+
 export const readHistory = {
   kind: 'one-of',
   rules: [
@@ -36,6 +38,7 @@ export const historyPage = object({
         kind: { rule: anyText },
         payload: { rule: json },
         withheld: { rule: object({ bytes: { rule: count } }), optional: true, since: 18 },
+        at: { rule: instant, optional: true, since: 21 },
       }),
     },
   },

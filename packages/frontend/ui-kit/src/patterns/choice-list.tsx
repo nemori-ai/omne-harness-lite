@@ -4,6 +4,7 @@ import { DoneIcon } from '../icons/index.ts'
 import { cn } from '../lib/utils.ts'
 import { GlideMenu } from './ai/glide-menu.tsx'
 import { DisclosureContent } from './disclosure.tsx'
+import { KeyCap } from './key-cap.tsx'
 
 interface Choosing {
   readonly value: string | undefined
@@ -94,14 +95,18 @@ export function ChoiceList({
 export function ChoiceRow({
   value,
   label,
+  note,
   description,
+  keys,
   disabled = false,
   children,
   className,
 }: {
   readonly value: string
   readonly label: React.ReactNode
+  readonly note?: string
   readonly description?: React.ReactNode
+  readonly keys?: string
   readonly disabled?: boolean
   readonly children?: React.ReactNode
   readonly className?: string
@@ -122,6 +127,7 @@ export function ChoiceRow({
         aria-labelledby={`${id}-label`}
         {...(said && { 'aria-describedby': `${id}-description` })}
         {...(holds && { 'aria-controls': `${id}-held` })}
+        {...(keys !== undefined && { 'aria-keyshortcuts': keys })}
         data-control="row"
         data-glide-row=""
         data-selected={checked}
@@ -134,7 +140,13 @@ export function ChoiceRow({
         </span>
         <span id={`${id}-label`} className="omne-choice-label">
           {label}
+          {note !== undefined && <span className="omne-choice-note"> {note}</span>}
         </span>
+        {keys !== undefined && (
+          <span aria-hidden="true" className="omne-choice-keys">
+            <KeyCap>{keys}</KeyCap>
+          </span>
+        )}
         {said && (
           <span id={`${id}-description`} className="omne-choice-description">
             {description}

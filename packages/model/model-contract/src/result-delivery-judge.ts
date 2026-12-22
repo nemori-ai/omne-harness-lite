@@ -13,6 +13,7 @@ export type ModelDeliveryRejection =
   | Readonly<{ field: 'key.revision'; reason: 'revision-mismatch' }>
   | Readonly<{ field: 'account.subject'; reason: 'call-mismatch' }>
   | Readonly<{ field: 'accounts'; reason: 'duplicate-dispatch' | 'call-mismatch' }>
+  | Readonly<{ field: 'products'; reason: 'empty' }>
   | Readonly<{ field: 'frames'; reason: 'range-mismatch' }>
 
 const keyText = (key: object) =>
@@ -44,6 +45,10 @@ export function judgeModelDelivery(
       return judgeAccount(delivery, reference.ok.call)
     case 'result':
       return judgeResult(delivery, reference.ok.call)
+    case 'products':
+      return delivery.products.length > 0
+        ? succeed(delivery)
+        : fail({ field: 'products', reason: 'empty' })
     case 'live':
       return judgeLive(delivery)
     default: {

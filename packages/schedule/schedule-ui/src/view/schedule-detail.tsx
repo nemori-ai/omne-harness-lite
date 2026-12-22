@@ -15,6 +15,7 @@ import {
   PlayIcon,
   ReadingDocument,
   ReadingToolbar,
+  Section,
   StatusPill,
   ReadBlock,
   UndoIcon,
@@ -36,6 +37,7 @@ import {
   type ScheduleDetail,
   type Succeeded,
 } from '../model/words.ts'
+import { rhythmOf } from '../model/rhythm.ts'
 import { shown } from './shown.ts'
 import { JobDetailView, type JobDetailProps, type OpenedJob } from './job-detail.tsx'
 import { ScheduleRuns } from './schedule-runs.tsx'
@@ -407,8 +409,8 @@ function Actions({
   )
 }
 
-/** The record: the name as its title, who made it and how long ago, then only the facts that are not the normal ones:
- * the system feature a subscription made it from, its state when it is not in effect and able to run, its next time when it is. */
+/** The record: the name as its title, who made it and how long ago, what it does and when, the system feature a
+ * subscription made it from, its state when it is not in effect and able to run, its next time when it is, its words. */
 function Record({
   detail,
   featureTitle,
@@ -423,6 +425,7 @@ function Record({
   const note = stateNote(detail)
   const next = nextText(detail)
   const feature = detail.subscription?.feature
+  const plan = filledOf(detail.definition)
   return (
     <>
       <h2 className="schedule-record-title" {...scheduleTitle.props}>
@@ -432,6 +435,12 @@ function Record({
         <Author author={detail.author} {...author} /> · <Ago at={encodeInstant(detail.createdAt)} />
       </p>
       <FactList className="schedule-record-facts" aria-label="日程详情">
+        {plan === undefined ? null : (
+          <>
+            <FactRow term="做什么">{plan.work === 'agent' ? '让 agent 干活' : '提醒'}</FactRow>
+            <FactRow term="时间">{timeText(plan)}</FactRow>
+          </>
+        )}
         {feature === undefined ? null : (
           <FactRow term="来自">{featureText(featureTitle?.(feature))}</FactRow>
         )}
@@ -443,9 +452,17 @@ function Record({
         {next === undefined ? null : <FactRow term="下一次">{next}</FactRow>}
         {archive}
       </FactList>
+      {plan === undefined ? null : (
+        <Section id="schedule-words" title={plan.work === 'agent' ? '交给 agent 的话' : '提醒的话'}>
+          <p className="schedule-words">{plan.work === 'agent' ? plan.task : plan.body}</p>
+        </Section>
+      )}
     </>
   )
 }
+
+const timeText = (plan: Filled): string =>
+  plan.when === 'once' ? `${plan.date} ${plan.time}，一次` : (rhythmOf(plan) ?? `cron ${plan.cron}`)
 
 /** A system feature as a person knows it: 系统功能「its title」, or 一项系统功能 while the catalog does not say it. */
 const featureText = (title: string | undefined): string =>

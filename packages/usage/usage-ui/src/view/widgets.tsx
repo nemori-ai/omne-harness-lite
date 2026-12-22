@@ -3,223 +3,80 @@ import {
   CHART_COPY,
   FactList,
   FactRow,
-  formatAmount,
   formatNumber,
   formatPercent,
-  InlineNotice,
-  LoadingState,
-  RetryIcon,
   StatBlock,
   UNKNOWN_TEXT,
-  type NoticeTone,
 } from '@omne-harness/ui-kit'
-import { encodeInstant, type Instant } from '@omne-harness/utc-instant'
 import type { Layouts, Position, Width } from '../model/layout.ts'
-import { windowOf, type RangeWindow } from '../model/range.ts'
+import { windowOf } from '../model/range.ts'
 import {
   cacheByBucket,
   latencyByBucket,
   occupancyReading,
   tokensByBucket,
   tokensByModel,
+  tokensOf,
   toolsByBucket,
-  valueOf,
   type QueryBody,
   type QueryResult,
   type SeriesData,
 } from '../model/shapes.ts'
 import { usageWidget, type WidgetSubject } from '../points.ts'
+import { costNotes, costText, efficiencyText, secondsText, warmthText } from './amounts.ts'
+import { bucketLabel, momentOf, useQuery, Waiting } from './asking.tsx'
 import { Present, usePanel } from './present.tsx'
-import { refused, TENANT_UNREADABLE, useLoaded, type Loaded } from './reads.ts'
-
-const dateOf = (at: unknown): Date => new Date(encodeInstant(at as Instant))
-const dayLabel = new Intl.DateTimeFormat('zh-CN', { month: '2-digit', day: '2-digit' })
-const hourLabel = new Intl.DateTimeFormat('zh-CN', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-})
-const momentLabel = new Intl.DateTimeFormat('zh-CN', {
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-})
-const labelOf = (window: RangeWindow) => (start: unknown) =>
-  (window.bucket === 'hour' ? hourLabel : dayLabel).format(dateOf(start))
-
-function useQuery(subject: WidgetSubject, groupBy: QueryBody['groupBy']) {
-  const { reads, tenant } = usePanel()
-  const window = windowOf(subject.range, new Date())
-  const shape = { session: subject.session, window, groupBy }
-  const loaded = useLoaded(
-    reads,
-    JSON.stringify(['query', tenant, shape]),
-    () => reads.query(tenant, shape),
-    JSON.stringify(['query', tenant, subject.session, groupBy]),
-  )
-  return { loaded, window }
-}
-
-/** The tone of each reason a card could not be read; the ones that may pass by themselves can be tried again. */
-const REFUSED_TONE: Readonly<Partial<Record<string, NoticeTone>>> = {
-  denied: 'neutral',
-  'not-found': 'neutral',
-  unsupported: 'neutral',
-  uncertain: 'neutral',
-  'basis-unavailable': 'caution',
-  unavailable: 'caution',
-  limited: 'caution',
-  invalid: 'danger',
-  [TENANT_UNREADABLE]: 'danger',
-}
-const RETRIED: ReadonlySet<string> = new Set(['basis-unavailable', 'unavailable'])
-
-function Refused({
-  outcome,
-  text,
-}: Readonly<{ outcome: string; text: string }>): React.JSX.Element {
-  const { reads } = usePanel()
-  const tone = REFUSED_TONE[outcome]
-  return (
-    <InlineNotice
-      tone={tone ?? 'danger'}
-      {...(RETRIED.has(outcome)
-        ? { action: { label: '重试', icon: RetryIcon, onClick: () => reads.refresh() } }
-        : {})}
-    >
-      {text}
-    </InlineNotice>
-  )
-}
-
-function Waiting<T>({
-  loaded,
-  label,
-  children,
-}: {
-  readonly loaded: Loaded<T>
-  readonly label: string
-  readonly children: (value: T) => React.ReactNode
-}): React.JSX.Element {
-  if (loaded.kind === 'ready') return <>{children(loaded.value)}</>
-  return (
-    <div className="usage-card-wait" role="group" aria-label={label}>
-      <span className="usage-card-title">{label}</span>
-      {loaded.kind === 'loading' ? (
-        <LoadingState label={`正在读取${label}`} />
-      ) : (
-        <Refused outcome={loaded.outcome} text={loaded.text} />
-      )}
-    </div>
-  )
-}
-
-/** Nothing was spent only where the usage it is reckoned on is known: with the tokens unknown, so is the cost. */
-function added(a: string, b: string): string {
-  const [aw = '0', af = ''] = a.split('.')
-  const [bw = '0', bf = ''] = b.split('.')
-  const places = Math.max(af.length, bf.length)
-  const digits = String(BigInt(aw + af.padEnd(places, '0')) + BigInt(bw + bf.padEnd(places, '0')))
-  if (places === 0) return digits
-  const padded = digits.padStart(places + 1, '0')
-  return `${padded.slice(0, -places)}.${padded.slice(-places)}`
-}
-
-const costOf = (result: QueryResult, reckoned: boolean): string | null => {
-  const sums = result.total.cost.sums
-    .filter(sum => sum.known !== '0' || sum.estimated !== undefined)
-    .map(sum => ({ unit: sum.unit, lexeme: added(sum.known, sum.estimated ?? '0') }))
-  if (sums.length > 0) return sums.map(sum => formatAmount(sum.lexeme, sum.unit)).join(' + ')
-  return reckoned && result.total.cost.unknown === 0 ? formatAmount('0', 'USD') : null
-}
-
-function costNotes(cost: QueryResult['total']['cost']): readonly string[] {
-  const estimated = cost.estimated ?? 0
-  const guessed = cost.sums.flatMap(sum =>
-    sum.estimated === undefined ? [] : [formatAmount(sum.estimated, sum.unit)],
-  )
-  const blind = cost.unknown - estimated
-  return [
-    ...(estimated > 0 ? [`其中估算 ${guessed.join(' + ')}（${estimated} 笔，按公布单价）`] : []),
-    ...(blind > 0 ? [`${blind} 笔费用不知道`] : []),
-  ]
-}
+import { Signs, Spent, Where } from './questions.tsx'
+import { refused, useLoaded } from './reads.ts'
+import { Room, SessionSigns, SessionSpent } from './session-questions.tsx'
 
 type Figure = Readonly<{ label: string; value: string | null; detail?: string }>
-
-const LOST: readonly (readonly [keyof NonNullable<QueryResult['total']['cacheLost']>, string])[] = [
-  ['declared', '有原因的变化'],
-  ['expired', '过期'],
-  ['upstream', '上游'],
-  ['unexplained', '没有原因'],
-]
-
-/** Under the hit rate: the share of what should have been read that was, and what was not, by cause. */
-function efficiencyOf(total: QueryResult['total']): string | null {
-  const efficiency = total.rates.cacheEfficiency
-  if (efficiency?.kind !== 'known') return null
-  const lost = LOST.flatMap(([cause, label]) => {
-    const tokens = Number(total.cacheLost?.[cause] ?? '0')
-    return tokens > 0 ? [`${label} ${formatNumber(tokens, { compact: true })}`] : []
-  })
-  const line = `命中效率 ${formatPercent(Number(efficiency.value))}`
-  return lost.length === 0 ? line : `${line}；没读到：${lost.join('、')}`
-}
 
 const withDetail = (detail: string | null) => (detail === null ? {} : { detail })
 
 function warmthFigures(total: QueryResult['total']): readonly Figure[] {
-  const kept = total.keepAlive
-  if (kept === undefined || kept.units === 0) return []
-  const spent = kept.cost.filter(sum => sum.known !== '0')
-  const read = `读回 ${formatNumber(Number(kept.read), { compact: true })} token`
-  const cost = spent.map(sum => formatAmount(sum.known, sum.unit)).join(' + ')
-  return [
-    {
-      label: '缓存保温',
-      value: formatNumber(kept.units),
-      detail: cost === '' ? read : `${read}，${cost}`,
-    },
-  ]
+  const spent = warmthText(total)
+  return spent === null
+    ? []
+    : [
+        {
+          label: '缓存保温',
+          value: formatNumber(total.keepAlive?.units ?? 0),
+          detail: spent,
+        },
+      ]
 }
 
 function figuresOf(result: QueryResult, session: string | null): readonly Figure[] {
   const model = result.groups.find(cell => cell.key[0] === 'model')?.measures
-  const { tokens, rates, duration, cost } = result.total
-  const total = [tokens.input, tokens.output].map(valueOf)
-  const reckoned = total.some(part => part !== null)
+  const { rates, duration } = result.total
   return [
     {
       label: '费用',
-      value: costOf(result, reckoned),
+      value: costText(result.total),
       ...withDetail(
-        [...(session === null ? [] : ['含它派出的子代理']), ...costNotes(cost)].join('；') || null,
+        [...(session === null ? [] : ['含它派出的子代理']), ...costNotes(result.total)].join(
+          '；',
+        ) || null,
       ),
     },
     {
       label: 'Token（输入与输出）',
-      value: !reckoned
-        ? null
-        : formatNumber(
-            total.reduce<number>((sum, part) => sum + (part ?? 0), 0),
-            { compact: true },
-          ),
+      value:
+        tokensOf(result.total) === null
+          ? null
+          : formatNumber(tokensOf(result.total), { compact: true }),
     },
     { label: '模型请求', value: formatNumber(model?.calls ?? 0) },
     {
       label: '缓存命中率',
       value: rates.cacheHit.kind === 'known' ? formatPercent(Number(rates.cacheHit.value)) : null,
-      ...withDetail(efficiencyOf(result.total)),
+      ...withDetail(efficiencyText(result.total)),
     },
     ...warmthFigures(result.total),
     {
       label: '首字延迟（中位）',
-      value:
-        duration.toFirstContent.p50 === null
-          ? null
-          : `${formatNumber(duration.toFirstContent.p50)} 毫秒`,
+      value: duration.toFirstContent.p50 === null ? null : secondsText(duration.toFirstContent.p50),
     },
   ]
 }
@@ -257,7 +114,7 @@ function Summary({
   readonly subject: WidgetSubject
   readonly draw: (figures: readonly Figure[]) => React.JSX.Element
 }): React.JSX.Element {
-  const { loaded } = useQuery(subject, ['source'])
+  const loaded = useQuery(subject, windowOf(subject.range, new Date()), ['source'])
   return (
     <Waiting loaded={loaded} label="概览">
       {result => draw(figuresOf(result, subject.session))}
@@ -278,7 +135,8 @@ function SeriesCard({
   readonly groupBy: QueryBody['groupBy']
   readonly map: (result: QueryResult, labelOf: (start: unknown) => string) => SeriesData
 }): React.JSX.Element {
-  const { loaded, window } = useQuery(subject, groupBy)
+  const window = windowOf(subject.range, new Date())
+  const loaded = useQuery(subject, window, groupBy)
   return (
     <Waiting loaded={loaded} label={label}>
       {result => (
@@ -286,7 +144,7 @@ function SeriesCard({
           shape="series"
           fallback={fallback}
           label={label}
-          data={map(result, labelOf(window))}
+          data={map(result, bucketLabel(window.bucket))}
         />
       )}
     </Waiting>
@@ -294,7 +152,7 @@ function SeriesCard({
 }
 
 function ByModel({ subject }: { readonly subject: WidgetSubject }): React.JSX.Element {
-  const { loaded } = useQuery(subject, ['model'])
+  const loaded = useQuery(subject, windowOf(subject.range, new Date()), ['source', 'model'])
   return (
     <Waiting loaded={loaded} label="按模型的 token">
       {result => (
@@ -316,10 +174,7 @@ function Occupancy({ subject }: { readonly subject: WidgetSubject }): React.JSX.
   const loaded = useLoaded(reads, JSON.stringify(['occupancy', tenant, session]), () =>
     session === null ? Promise.resolve(refused('not-found')) : reads.occupancy(tenant, session),
   )
-  const reading =
-    loaded.kind === 'ready'
-      ? occupancyReading(loaded.value, at => momentLabel.format(dateOf(at)))
-      : null
+  const reading = loaded.kind === 'ready' ? occupancyReading(loaded.value, momentOf) : null
   return reading === null ? null : (
     <Present shape="reading" fallback="usage.ring" label="上下文" data={reading} />
   )
@@ -365,7 +220,7 @@ const byModel: NativeWidget = {
   draw: subject => <ByModel subject={subject} />,
 }
 const cache = series('usage.cache', '缓存读写', 'usage.line', 1, [], cacheByBucket)
-const latency = series('usage.latency', '延迟', 'usage.line', 1, [], latencyByBucket)
+const latency = series('usage.latency', '延迟', 'usage.line', 1, ['source'], latencyByBucket)
 const tools = series('usage.tools', '工具执行', 'usage.stacked-bar', 1, ['source'], toolsByBucket)
 const occupancy: NativeWidget = {
   id: 'usage.occupancy',
@@ -374,9 +229,36 @@ const occupancy: NativeWidget = {
   draw: subject => <Occupancy subject={subject} />,
 }
 
+const question = (
+  id: string,
+  label: string,
+  Card: (props: { readonly subject: WidgetSubject }) => React.JSX.Element | null,
+): NativeWidget => ({ id, label, width: 3, draw: subject => <Card subject={subject} /> })
+const spent = question('usage.spent', '用了多少', Spent)
+const where = question('usage.where', '钱花在哪', Where)
+const signs = question('usage.signs', '有没有不对劲', Signs)
+const room = question('usage.room', '还能装多少', Room)
+const sessionSpent = question('usage.session-spent', '这个会话用了多少', SessionSpent)
+const sessionSigns = question('usage.session-signs', '快慢与失败', SessionSigns)
+
+/** The cards of a session's side that speak of all of it: with only these laid out there is no period to choose. */
+export const WHOLE_SESSION: ReadonlySet<string> = new Set(
+  [room, sessionSpent, sessionSigns].map(widget => widget.id),
+)
+
 export const NATIVE_WIDGETS: Readonly<Record<Position, readonly NativeWidget[]>> = {
-  tenant: [summary, tokens, byModel, cache, latency, tools],
-  session: [sessionSummary, tokens, byModel, cache, latency, tools],
+  tenant: [spent, where, signs, summary, tokens, byModel, cache, latency, tools],
+  session: [
+    room,
+    sessionSpent,
+    sessionSigns,
+    sessionSummary,
+    tokens,
+    byModel,
+    cache,
+    latency,
+    tools,
+  ],
   status: [occupancy],
 }
 
@@ -387,8 +269,8 @@ const placed = (widget: NativeWidget, width: Width = widget.width) => ({
 })
 
 export const MODULE_LAYOUTS: Layouts = {
-  tenant: [summary, tokens, byModel, cache, latency, tools].map(widget => placed(widget)),
-  session: [summary, tokens, byModel].map(widget => placed(widget, 3)),
+  tenant: [spent, where, signs].map(widget => placed(widget)),
+  session: [room, sessionSpent, sessionSigns].map(widget => placed(widget)),
   status: [placed(occupancy)],
 }
 
