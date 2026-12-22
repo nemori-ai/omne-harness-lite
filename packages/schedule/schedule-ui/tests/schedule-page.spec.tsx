@@ -91,7 +91,7 @@ async function picked(fake: FakeClient<Client>, name = '月报提醒') {
 
 it('L1 each schedule is a row: its name, or who made it while it has none, a word only when it is not in effect and able to run, and its next time only then', async () => {
   await listed([MONTHLY, WEEKLY])
-  expect(row('月报提醒').textContent).toBe('月报提醒2026-11-30 17:00')
+  expect(row('月报提醒').textContent).toMatch(/^月报提醒下一次 (2026 年 )?11 月 30 日 17:00$/u)
   expect(row('你建的日程').textContent).toBe('你建的日程草稿')
   expect(screen.queryByText(/未命名/)).toBeNull()
   expect(row('月报提醒').getAttribute('aria-current')).toBeNull()
@@ -146,9 +146,9 @@ async function noneEnded(fake: FakeClient<Client>, items: unknown[] = []) {
 
 it('L2 no schedule yet: the list says nothing and the reading pane says what will be here', async () => {
   const fake = await listed([])
-  expect(screen.queryByText('还没有日程')).toBeNull()
+  expect(screen.queryByText('定好的日程会列在这里。')).toBeNull()
   await noneEnded(fake)
-  expect(screen.getByText('还没有日程')).toBeTruthy()
+  expect(screen.getByText('定好的日程会列在这里。')).toBeTruthy()
   expect(screen.queryByText('选一个日程看它的安排。')).toBeNull()
   expect(workspace().getAttribute('data-empty')).toBe('true')
   expect(document.querySelector('.list-reading-list')?.textContent).toBe('')
@@ -168,7 +168,7 @@ it('L3 a list that cannot be read says why in a notice and reads again on 重试
     body: { items: [], next: null },
   })
   await noneEnded(fake)
-  expect(screen.getByText('还没有日程')).toBeTruthy()
+  expect(screen.getByText('定好的日程会列在这里。')).toBeTruthy()
 })
 
 it('L2b only ended schedules are left: the reading pane says there is none current and where the ended ones are', async () => {
@@ -180,7 +180,7 @@ it('L2b only ended schedules are left: the reading pane says there is none curre
     outcome: 'succeeded',
     body: { items: [], next: null },
   })
-  expect(screen.getByText('还没有日程')).toBeTruthy()
+  expect(screen.getByText('定好的日程会列在这里。')).toBeTruthy()
   expect(listCalls(fake)).toBe(3)
 })
 
@@ -505,7 +505,7 @@ it('L7c an empty list shown again asks again whether ended ones are left, behind
   act(() => sized.show())
   const { list, ended } = await bothAgain(fake)
   await answer(list, { outcome: 'succeeded', body: { items: [], next: null } })
-  expect(screen.getByText('还没有日程')).toBeTruthy()
+  expect(screen.getByText('定好的日程会列在这里。')).toBeTruthy()
   await answer(ended, {
     outcome: 'succeeded',
     body: { items: [{ ...MONTHLY, control: 'stopped' }], next: null },

@@ -132,6 +132,13 @@ export declare const historyPage: {
                             readonly optional: true;
                             readonly since: 18;
                         };
+                        readonly at: {
+                            readonly rule: {
+                                readonly kind: 'instant';
+                            };
+                            readonly optional: true;
+                            readonly since: 21;
+                        };
                     };
                 };
             };
@@ -768,6 +775,7 @@ export declare const sessionProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly entries: readonly {
+                        readonly at?: import("@omne-harness/utc-instant").Instant;
                         readonly entryId: string;
                         readonly kind: string;
                         readonly payload: import("@omne-harness/json-text").JsonValue;

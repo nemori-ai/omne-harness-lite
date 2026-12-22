@@ -149,6 +149,7 @@ function revealedRows(): () => (readonly [string | null, string])[] {
     }) as DOMRect
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this.matches('.shell-navigation-content')) return box(0, 100)
+    if (this.matches('.shell-navigation-main')) return box(0, 60)
     if (this.matches(".shell-nav-link[aria-current='page']")) return box(500, 40)
     return box(0, 0)
   })
@@ -161,7 +162,13 @@ function revealedRows(): () => (readonly [string | null, string])[] {
     const row = this.querySelector(".shell-nav-link[aria-current='page']")
     seen.push([
       row?.textContent ?? null,
-      this.matches('.shell-navigation-content') && value > 0 ? 'column' : 'other',
+      value <= 0
+        ? 'other'
+        : this.matches('.shell-navigation-main')
+          ? 'pages'
+          : this.matches('.shell-navigation-content')
+            ? 'column'
+            : 'other',
     ])
     was.set?.call(this, value)
   })
@@ -185,6 +192,7 @@ describe('外壳：放不下时滚', () => {
     fireEvent.click(screen.getByRole('link', { name: '用量' }))
     fireEvent.click(home()!)
     expect(seen()).toEqual([
+      ['日程', 'pages'],
       ['日程', 'column'],
       ['用量', 'column'],
     ])
@@ -222,7 +230,10 @@ describe('外壳：放不下时滚', () => {
     fireEvent.click(screen.getByRole('link', { name: '日程' }))
     const before = seen().length
     act(() => watched.get(document.querySelector('.shell-navigation-content')!)?.())
-    expect(seen().slice(before)).toEqual([['日程', 'column']])
+    expect(seen().slice(before)).toEqual([
+      ['日程', 'pages'],
+      ['日程', 'column'],
+    ])
   })
 })
 

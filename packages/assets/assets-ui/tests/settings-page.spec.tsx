@@ -127,7 +127,7 @@ it('枚举的点一档就写：写的是独立归属的这一项，值是挑的�
   const fake = await opened()
   const which = within(row('生效的日历'))
   expect(labels('生效的日历')).toEqual(['cn', 'iso'])
-  expect(which.queryByRole('button', { name: '设置' })).toBeNull()
+  expect(which.queryByRole('button', { name: '保存' })).toBeNull()
   fireEvent.click(which.getByRole('button', { name: 'iso' }))
   const write = await fake.next('set-setting')
   expect(write.body).toEqual({
@@ -167,7 +167,7 @@ it('枚举的选项写声明给的名字与一句说明，值仍是原值；数�
 it('文本的填好再点「设置」：值是填的文本；没填时不能交', async () => {
   const fake = await opened()
   const timezone = within(row('时区'))
-  const set = timezone.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  const set = timezone.getByRole('button', { name: '保存' }) as HTMLButtonElement
   expect(set.disabled).toBe(true)
   fireEvent.change(timezone.getByRole('textbox', { name: '时区：填一个值' }), {
     target: { value: 'Asia/Shanghai' },
@@ -199,7 +199,7 @@ it('布尔的拨一下就写：值是拨到的那一边，没有「设置」', a
   const fake = await opened([flag({ kind: 'unset' })])
   const strict = within(row('严格模式'))
   const toggle = strict.getByRole('switch', { name: '严格模式：开或关' })
-  expect(strict.queryByRole('button', { name: '设置' })).toBeNull()
+  expect(strict.queryByRole('button', { name: '保存' })).toBeNull()
   expect(toggle.getAttribute('aria-checked')).toBe('false')
   fireEvent.click(toggle)
   const write = await fake.next('set-setting')
@@ -335,7 +335,7 @@ it('新种类的控件改了值再点「设置」：写的是它给的值；没�
     [TINT],
   )
   const tint = within(row('主色'))
-  const set = tint.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  const set = tint.getByRole('button', { name: '保存' }) as HTMLButtonElement
   expect(set.disabled).toBe(true)
   expect((tint.getByRole('button', { name: '更多' }) as HTMLButtonElement).disabled).toBe(false)
   fireEvent.click(tint.getByRole('button', { name: '取色' }))
@@ -365,7 +365,7 @@ it('放给布尔的控件拨了就写，旁边没有「设置」；在途时它�
     [flag({ kind: 'unset' })],
   )
   const strict = within(row('严格模式'))
-  expect(strict.queryByRole('button', { name: '设置' })).toBeNull()
+  expect(strict.queryByRole('button', { name: '保存' })).toBeNull()
   fireEvent.click(strict.getByRole('button', { name: '拨' }))
   const write = await fake.next('set-setting')
   expect(write.body).toMatchObject({

@@ -170,19 +170,21 @@ function Home(props: {
   )
 }
 
+const SCROLLERS = ['.shell-navigation-main', '.shell-navigation-content'] as const
+
 function keepInColumnView(row: HTMLElement): () => void {
-  const column = row.closest<HTMLElement>('.shell-navigation-content')
-  if (column === null) return () => undefined
+  const columns = SCROLLERS.flatMap(name => row.closest<HTMLElement>(name) ?? [])
   const reveal = (): void => {
-    const { top, bottom } = row.getBoundingClientRect()
-    const within = column.getBoundingClientRect()
-    if (top < within.top) column.scrollTop -= within.top - top
-    else if (bottom > within.bottom) column.scrollTop += bottom - within.bottom
+    for (const column of columns) {
+      const { top, bottom } = row.getBoundingClientRect()
+      const within = column.getBoundingClientRect()
+      if (top < within.top) column.scrollTop -= within.top - top
+      else if (bottom > within.bottom) column.scrollTop += bottom - within.bottom
+    }
   }
   reveal()
   const resized = new ResizeObserver(reveal)
-  resized.observe(row)
-  resized.observe(column)
+  for (const watched of [row, ...columns]) resized.observe(watched)
   return () => resized.disconnect()
 }
 

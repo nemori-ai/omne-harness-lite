@@ -1,12 +1,12 @@
 import type { PointSink } from '@omne-harness/shell-contract'
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import type { Layouts, Position } from './model/layout.ts'
 import { usagePage } from './parts.ts'
 import { contributePresentations } from './view/presentations.tsx'
-import { Panel, useRefreshEvery, type LayoutStore } from './view/panel.tsx'
+import { Panel, useRefreshEvery, useSeen, type LayoutStore } from './view/panel.tsx'
 import type { UsageReads } from './view/reads.ts'
-import { contributeWidgets, MODULE_LAYOUTS } from './view/widgets.tsx'
+import { contributeWidgets, MODULE_LAYOUTS, WHOLE_SESSION } from './view/widgets.tsx'
 
 export const USAGE_PAGE = 'usage'
 export const USAGE_PAGE_ORDER = 30
@@ -51,17 +51,28 @@ function Live({
   readonly options: UsageUiOptions
   readonly store: LayoutStore
 }): ReactNode {
-  useRefreshEvery(reads, options.refreshMs)
-  return (
+  // The status line draws nothing until it has a figure, so there is nothing of it to see before it has asked.
+  const [element, seen] = useSeen(position !== 'status')
+  const opened = useRef(false)
+  opened.current ||= seen
+  useRefreshEvery(reads, options.refreshMs, seen)
+  const panel = (
     <Panel
       shell={shell}
       reads={reads}
       tenant={tenant}
       position={position}
       session={session}
-      sources={{ module: MODULE_LAYOUTS, assembly: options.layouts, store }}
+      sources={{
+        module: MODULE_LAYOUTS,
+        periodless: WHOLE_SESSION,
+        assembly: options.layouts,
+        store,
+      }}
     />
   )
+  // Nothing is asked before the panel is first seen: a page and a session's side are mounted long before they are opened.
+  return <div ref={element}>{opened.current ? panel : null}</div>
 }
 
 export function contributeUsage(

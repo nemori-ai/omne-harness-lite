@@ -11,6 +11,7 @@ it('Cordis 入口给出界面模块的工厂、选项类型、页面的标识与
     'createHumanInterventionUiModule',
     'humanInterventionParts',
     'releaseDetail',
+    'sessionsWaitingKey',
   ])
   expect(cordis['PAGE_ID']).toBe('decisions')
   expect(cordis['PAGE_ORDER']).toBe(10)
