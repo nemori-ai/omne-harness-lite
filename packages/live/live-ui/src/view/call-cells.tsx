@@ -97,8 +97,9 @@ function useBoardRead(board: SourceBoard | null, phase: string | undefined): voi
   }, [board, moment])
 }
 
+/** A call waits for a round only while it takes nothing the person says: a round under a call that does is the call's own. */
 const busyOf = ({ state }: DeviceView, run: RunControl): boolean =>
-  (state.phase === 'preparing' || (state.phase === 'awaiting' && !state.taken)) && run.running()
+  state.phase !== 'idle' && state.voice === 'closed' && run.running()
 
 const STRETCH = [2.2, 4, 3] as const
 

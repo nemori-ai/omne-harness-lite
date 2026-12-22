@@ -315,6 +315,16 @@ describe('while another round runs', () => {
     ]).toEqual([null, null, 'BUTTON', '请说，正在接通', ['挂断']])
   })
 
+  it('offers no stop to a call the person already speaks into: the round that starts under it is its own', async () => {
+    const at = await mounted()
+    await press(at)
+    at.round.running = true
+    await answer(at, READY)
+    expect([screen.getByTestId('bar').textContent, buttonNames(screen.getByTestId('bar'))]).toEqual(
+      ['请说，正在接通', ['挂断']],
+    )
+  })
+
   it('says nothing of a round when none runs', async () => {
     const at = await mounted()
     await press(at)
