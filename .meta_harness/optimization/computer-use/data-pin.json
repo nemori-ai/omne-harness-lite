@@ -1,0 +1,9 @@
+{
+  "topic": "computer-use",
+  "repo": "nemori-ai/omne-harness-benchmarks",
+  "path": "computer-use",
+  "commit": "bf00e77ca56ab275a7c6619cb595abd14d39a0d1",
+  "version": "v1",
+  "scorer_version": "computer-use-v1",
+  "pinned_at": "2026-12-23"
+}
