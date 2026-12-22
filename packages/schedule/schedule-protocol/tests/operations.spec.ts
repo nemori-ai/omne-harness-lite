@@ -22,7 +22,7 @@ const detail = {
 }
 
 describe('schedule/v3', () => {
-  it('has the read and commit operations of the design, the Job operations and one observation; the notices of a Job come with the second revision, the name of a calendar with the third, how many Jobs a preview may still take with the fourth, the deliveries of a Job with the sixth, the confirmation of an archive with the seventh', () => {
+  it('has the read and commit operations of the design, the Job operations and one observation; the notices of a Job come with the second revision, the name of a calendar with the third, how many Jobs a preview may still take with the fourth, the deliveries of a Job with the sixth, the confirmation of an archive with the seventh, the rule of a schedule with the eighth', () => {
     expect(Object.keys(operations)).toEqual([
       'list-schedules',
       'read-schedule',
@@ -63,7 +63,7 @@ describe('schedule/v3', () => {
       ['change-subscription', 5, 'commit'],
     ])
     expect(Object.keys(scheduleProtocol.observations)).toEqual(['observe-jobs'])
-    expect(revisionOf(scheduleProtocol)).toBe(7)
+    expect(revisionOf(scheduleProtocol)).toBe(8)
   })
 
   it('lists the system features, an empty list too; subscribes with parameters and changes them; a schedule of a subscription says so and when it is really due', () => {

@@ -317,7 +317,9 @@ it('E6b a frame of observe-jobs reads the list again too: a row does not keep a 
     outcome: 'succeeded',
     body: { items: [{ ...MONTHLY, next: due }], next: null },
   })
-  expect(screen.getByRole('button', { name: /^月报提醒/ }).textContent).toContain('11-30 17:00')
+  expect(screen.getByRole('button', { name: /^月报提醒/ }).textContent).toContain(
+    '11 月 30 日 17:00',
+  )
   await act(async () => frames.push?.())
   const again = await fake.next('list-schedules')
   expect(screen.queryByRole('status', { name: '读取中' })).toBeNull()
@@ -327,8 +329,8 @@ it('E6b a frame of observe-jobs reads the list again too: a row does not keep a 
     body: { items: [{ ...MONTHLY, next }], next: null },
   })
   const row = screen.getByRole('button', { name: /^月报提醒/ }).textContent
-  expect(row).toContain('12-31 17:00')
-  expect(row).not.toContain('11-30 17:00')
+  expect(row).toContain('12 月 31 日 17:00')
+  expect(row).not.toContain('11 月 30 日 17:00')
 })
 
 it('E6c a time that has happened is not drawn as planned, whichever of the two reads answers first', async () => {

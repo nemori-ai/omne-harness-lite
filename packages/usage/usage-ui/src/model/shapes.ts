@@ -24,6 +24,13 @@ type Sum = Measures['tokens']['input']
 export const valueOf = (sum: Sum): number | null =>
   sum.known === '0' && sum.unknown > 0 ? null : Number(sum.known)
 
+export const tokensOf = (measures: Measures): number | null => {
+  const parts = [measures.tokens.input, measures.tokens.output].map(valueOf)
+  return parts.every(part => part === null)
+    ? null
+    : parts.reduce<number>((sum, part) => sum + (part ?? 0), 0)
+}
+
 const TOKEN_SERIES: readonly (ChartSeries & { key: keyof Measures['tokens'] })[] = [
   { key: 'input', label: '输入' },
   { key: 'cache-read', label: '缓存读' },
@@ -74,13 +81,17 @@ export function latencyByBucket(
       { key: 'first', label: '首字延迟（中位，毫秒）' },
       { key: 'whole', label: '整次耗时（中位，毫秒）' },
     ],
-    rows: result.buckets.map(bucket => ({
-      label: labelOf(bucket.start),
-      values: {
-        first: bucket.total.duration.toFirstContent.p50,
-        whole: bucket.total.duration.whole.p50,
-      },
-    })),
+    rows: result.buckets.map(bucket => {
+      // A tool's own run is no part of how long the model took to answer.
+      const requests = bucket.groups.find(cell => cell.key[0] === 'model')?.measures.duration
+      return {
+        label: labelOf(bucket.start),
+        values: {
+          first: requests?.toFirstContent.p50 ?? null,
+          whole: requests?.whole.p50 ?? null,
+        },
+      }
+    }),
   }
 }
 
@@ -99,20 +110,15 @@ export function toolsByBucket(
   }
 }
 
-const tokensOf = (measures: Measures): number | null => {
-  const parts = [measures.tokens.input, measures.tokens.output].map(valueOf)
-  return parts.every(part => part === null)
-    ? null
-    : parts.reduce<number>((sum, part) => sum + (part ?? 0), 0)
-}
-
 export function tokensByModel(result: QueryResult): BreakdownData {
   return {
-    parts: result.groups.map(cell => ({
-      key: cell.key[0] ?? '',
-      label: cell.key[0] ?? '没记下型号的请求',
-      value: tokensOf(cell.measures),
-    })),
+    parts: result.groups
+      .filter(cell => cell.key[0] === 'model')
+      .map(cell => ({
+        key: cell.key[1] ?? '',
+        label: cell.key[1] ?? '没记下型号的请求',
+        value: tokensOf(cell.measures),
+      })),
   }
 }
 

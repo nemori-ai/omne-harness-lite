@@ -28,7 +28,6 @@ const REFUSALS: Readonly<Partial<Record<string, string>>> = {
   uncertain: '结果不确定，稍后刷新。',
 }
 
-/** A refusal in words; an outcome outside the protocol is said plainly. */
 export const refusalOf = (outcome: string): string => REFUSALS[outcome] ?? '读取没有成功。'
 
 export const refused = (outcome: string): Loaded<never> => ({
@@ -47,6 +46,8 @@ export type QueryShape = Readonly<{
   session: string | null
   window: RangeWindow
   groupBy: QueryBody['groupBy']
+  /** The stretch is over: what it holds changes no more but for a bill that comes late. */
+  settled?: boolean
 }>
 
 /** One read of the usage protocol per distinct question within one refresh; answers are shared. */
@@ -54,15 +55,32 @@ export type UsageReads = Readonly<{
   query: (tenant: string, shape: QueryShape) => Promise<Loaded<QueryResult>>
   occupancy: (tenant: string, session: string) => Promise<Loaded<Occupancy>>
   refresh: () => void
+  /** The clock asked: what is still running is read again, unless it was within this many milliseconds. */
+  refreshOlderThan: (ms: number) => void
   generation: () => number
   subscribe: (listener: () => void) => () => void
 }>
 
+const ticks = (): number =>
+  /* wall-clock: operation-timing -- how long ago the panel was read; compared only with itself */ performance.now()
+
 export function createUsageReads(client: UsageClient, zone: () => string): UsageReads {
   let generation = 0
-  let cache = new Map<string, Promise<Loaded<unknown>>>()
+  let running = new Map<string, Promise<Loaded<unknown>>>()
+  let settled = new Map<string, Promise<Loaded<unknown>>>()
+  let refreshed = ticks()
   const listeners = new Set<() => void>()
-  const once = <T>(key: string, read: () => Promise<Loaded<T>>): Promise<Loaded<T>> => {
+  const again = (): void => {
+    generation += 1
+    refreshed = ticks()
+    running = new Map()
+    for (const listener of listeners) listener()
+  }
+  const once = <T>(
+    key: string,
+    read: () => Promise<Loaded<T>>,
+    cache: Map<string, Promise<Loaded<unknown>>> = running,
+  ): Promise<Loaded<T>> => {
     const known = cache.get(key) as Promise<Loaded<T>> | undefined
     if (known !== undefined) return known
     const pending = read().catch((): Loaded<T> => refused('unavailable'))
@@ -75,22 +93,26 @@ export function createUsageReads(client: UsageClient, zone: () => string): Usage
       : refused(answer.outcome)
   return {
     query: (tenantText, shape) =>
-      once(JSON.stringify(['query', tenantText, shape]), async () => {
-        const tenant = readTenantText(tenantText)
-        if (tenant === undefined) return refused(TENANT_UNREADABLE)
-        const body: QueryBody = {
-          tenant,
-          scope:
-            shape.session === null
-              ? { kind: 'tenant' }
-              : { kind: 'session', session: shape.session },
-          range: { from: instantOf(shape.window.since), to: instantOf(shape.window.before) },
-          zone: zone(),
-          bucket: shape.window.bucket,
-          groupBy: shape.groupBy,
-        }
-        return answered<QueryResult>(await client['query-usage'](body))
-      }),
+      once(
+        JSON.stringify(['query', tenantText, shape]),
+        async () => {
+          const tenant = readTenantText(tenantText)
+          if (tenant === undefined) return refused(TENANT_UNREADABLE)
+          const body: QueryBody = {
+            tenant,
+            scope:
+              shape.session === null
+                ? { kind: 'tenant' }
+                : { kind: 'session', session: shape.session },
+            range: { from: instantOf(shape.window.since), to: instantOf(shape.window.before) },
+            zone: zone(),
+            bucket: shape.window.bucket,
+            groupBy: shape.groupBy,
+          }
+          return answered<QueryResult>(await client['query-usage'](body))
+        },
+        shape.settled === true ? settled : running,
+      ),
     occupancy: (tenantText, session) =>
       once(JSON.stringify(['occupancy', tenantText, session]), async () => {
         const tenant = readTenantText(tenantText)
@@ -98,9 +120,11 @@ export function createUsageReads(client: UsageClient, zone: () => string): Usage
         return answered<Occupancy>(await client['read-context-occupancy']({ tenant, session }))
       }),
     refresh: () => {
-      generation += 1
-      cache = new Map()
-      for (const listener of listeners) listener()
+      settled = new Map()
+      again()
+    },
+    refreshOlderThan: ms => {
+      if (ticks() - refreshed >= ms) again()
     },
     generation: () => generation,
     subscribe: listener => {

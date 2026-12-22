@@ -48,12 +48,18 @@ export function result(groupBy: readonly string[]): QueryResult {
           { key: ['openai/gpt-5.6-sol'], measures: measures(2) },
           { key: ['anthropic/claude'], measures: measures(1) },
         ]
-      : groupBy[0] === 'source'
+      : groupBy[0] === 'source' && groupBy.length === 2
         ? [
-            { key: ['model'], measures: measures(1) },
-            { key: ['tool'], measures: { ...measures(1), calls: 4 } },
+            { key: ['model', 'openai/gpt-5.6-sol'], measures: measures(2) },
+            { key: ['model', 'anthropic/claude'], measures: measures(1) },
+            { key: ['tool', null], measures: { ...measures(1), calls: 4 } },
           ]
-        : []
+        : groupBy[0] === 'source'
+          ? [
+              { key: ['model'], measures: measures(1) },
+              { key: ['tool'], measures: { ...measures(1), calls: 4 } },
+            ]
+          : []
   return {
     total: measures(3),
     groups,

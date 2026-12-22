@@ -69,7 +69,12 @@ function contribute(
             const target = Object.hasOwn(targets, locator.kind)
               ? targets[locator.kind]?.(locator.ref)
               : undefined
-            return target && (() => shell.navigate(target.page, target.subject))
+            return (
+              target && {
+                name: target.name ?? '到那里去看',
+                go: () => shell.navigate(target.page, target.subject),
+              }
+            )
           }}
           {...(subject !== undefined && { focus: subject })}
         />
@@ -82,8 +87,10 @@ export type NotificationUiOptions = Readonly<{
   sessions?: ServiceKey<NotificationSessionPicker>
   /** Where the titles of a tenant's sessions are read, to name the session an agent posted from. */
   sessionTitles?: ServiceKey<SessionTitles>
-  /** By the kind of a locator: the page, and the subject on it, where a thing still open is dealt with. */
-  targets?: Readonly<Record<string, (ref: string) => Readonly<{ page: string; subject?: string }>>>
+  /** By the kind of a locator: the page, the subject on it, and what going there is called. */
+  targets?: Readonly<
+    Record<string, (ref: string) => Readonly<{ page: string; subject?: string; name?: string }>>
+  >
 }>
 
 /** The notification page with its count, its page is there always, its count only while `notification/v2` is served. */

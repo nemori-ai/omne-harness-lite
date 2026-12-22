@@ -14,6 +14,9 @@
 .usage-panel[data-position='tenant'] {
   gap: var(--omne-space-section);
 }
+.usage-panel-bar[data-foot] {
+  justify-content: flex-end;
+}
 .usage-panel[data-position='status'] {
   display: block;
   /* The composer row sizes it by its content: a size container would count as zero wide and spill over the next control. */
@@ -44,22 +47,15 @@
   align-content: start;
   gap: var(--omne-space-inline);
   min-width: 0;
-  padding: var(--omne-space-block);
-  border: 1px solid var(--omne-line);
-  border-radius: var(--omne-radius-card);
-  background: var(--omne-surface-panel);
 }
-/* In a session's side and its composer row a card is no card: no frame, no paper of its own (usage SPEC). */
-.usage-panel:is([data-position='session'], [data-position='status']) .usage-card {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-/* In the side, one segment after another, a hairline between them. */
-.usage-panel[data-position='session'] .usage-card + .usage-card {
+/* A card is no card: a stretch of the page with a hairline above it, no frame and no paper of its own (usage SPEC). */
+.usage-panel:not([data-position='status']) .usage-card:not(:first-child) {
   padding-top: var(--omne-space-block);
   border-top: 1px solid var(--omne-line-subtle);
+}
+/* What draws nothing takes no line either: there is nothing to part. */
+.usage-panel .usage-card:empty {
+  display: none;
 }
 .usage-card[data-width='1'] {
   grid-column: span 1;
@@ -73,23 +69,6 @@
 .usage-panel[data-position='session'] .usage-card {
   grid-column: 1 / -1;
 }
-/* The grid folds by the panel's own width, so a narrow window and a large type size fold it the same way. */
-@container (max-width: 48rem) {
-  .usage-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .usage-card[data-width='2'] {
-    grid-column: 1 / -1;
-  }
-}
-@container (max-width: 30rem) {
-  .usage-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .usage-card {
-    grid-column: 1 / -1;
-  }
-}
 .usage-drawn {
   display: grid;
   gap: var(--omne-space-inline);
@@ -102,6 +81,109 @@
 }
 .usage-card-title {
   color: var(--omne-ink-primary);
+}
+/* How much was used: what is said on one side, the trend on the other. */
+.usage-spent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
+  gap: var(--omne-space-page);
+  align-items: start;
+}
+.usage-spent-said {
+  display: grid;
+  min-width: 0;
+}
+.usage-term,
+.usage-note {
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  line-height: var(--omne-leading-wrapped);
+}
+.usage-total {
+  font-size: var(--omne-text-display);
+  font-weight: var(--omne-weight-regular);
+  line-height: var(--omne-leading-title);
+  font-variant-numeric: tabular-nums;
+}
+.usage-panel[data-position='session'] .usage-total {
+  font-size: var(--omne-text-title);
+}
+.usage-measures {
+  margin-top: var(--omne-space-inline);
+}
+.usage-measure,
+.usage-pair {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+  font-variant-numeric: tabular-nums;
+}
+.usage-measure > b,
+.usage-pair > b {
+  font-weight: inherit;
+}
+.usage-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--omne-space-inline) var(--omne-space-block);
+  margin-bottom: var(--omne-space-inline);
+}
+.usage-panel h2 {
+  margin: 0;
+  font-size: var(--omne-text-ui);
+  font-weight: var(--omne-weight-strong);
+}
+/* Where the money went: names to the left, figures to the right, the share between them takes what is left. */
+.usage-split :is(th, td) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.usage-split :is(th, td):first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+.usage-split-name {
+  overflow-wrap: anywhere;
+}
+.usage-split:not([data-split='tool']) :is(th, td):nth-child(3) {
+  width: 34%;
+  text-align: start;
+}
+.usage-split [data-unnamed] {
+  color: var(--omne-ink-muted);
+}
+.usage-signs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--omne-space-page);
+  align-items: start;
+}
+.usage-sign,
+.usage-room,
+.usage-session-spent {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+.usage-sign > h2 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+}
+.usage-speed {
+  display: grid;
+  gap: var(--spacing);
+}
+.usage-lines dd {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--omne-space-block);
+  font-variant-numeric: tabular-nums;
+}
+.usage-lines-tokens {
+  color: var(--omne-ink-muted);
 }
 .usage-summary {
   display: flex;
@@ -135,7 +217,15 @@
   gap: var(--omne-space-inline);
   margin: 0;
 }
+.usage-panel .usage-facts {
+  grid-template-columns: max-content minmax(0, 1fr);
+  row-gap: var(--omne-space-inline);
+}
+.usage-facts .fact-list-row > dt {
+  margin-top: 0;
+}
 .usage-facts dd {
+  text-align: end;
   font-variant-numeric: tabular-nums;
 }
 .usage-fact-detail {
@@ -162,5 +252,30 @@
 }
 .usage-ring[data-tone='caution'] {
   color: var(--omne-caution-ink);
+}
+/* The grid folds by the panel's own width, so a narrow window and a large type size fold it the same way. */
+@container (max-width: 48rem) {
+  .usage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .usage-card[data-width='2'] {
+    grid-column: 1 / -1;
+  }
+  .usage-spent,
+  .usage-signs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The name, the share and the cost are what a narrow table keeps; the rest is a tap away in a wide one. */
+  .usage-split:not([data-split='tool']) :is(th, td):nth-child(n + 4) {
+    display: none;
+  }
+}
+@container (max-width: 30rem) {
+  .usage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .usage-card {
+    grid-column: 1 / -1;
+  }
 }
 }

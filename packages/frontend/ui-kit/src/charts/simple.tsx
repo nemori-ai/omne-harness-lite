@@ -183,3 +183,102 @@ export function StatBlock({
     </div>
   )
 }
+
+const placed = (share: number): string => `${Math.min(Math.max(share, 0), 1) * 100}%`
+
+export function LevelBar({
+  label,
+  share,
+  mark,
+}: {
+  readonly label: string
+  readonly share: number
+  readonly mark?: Readonly<{ share: number; label: string }> | undefined
+}): React.JSX.Element {
+  const said = mark === undefined ? '' : `；${mark.label} ${formatPercent(mark.share)}`
+  return (
+    <div className="omne-level" role="img" aria-label={`${label} ${formatPercent(share)}${said}`}>
+      <span className="omne-level-filled" style={{ inlineSize: placed(share) }} />
+      {mark !== undefined && (
+        <span className="omne-level-mark" style={{ insetInlineStart: placed(mark.share) }} />
+      )}
+    </div>
+  )
+}
+
+export function SpreadBar({
+  label,
+  middle,
+  most,
+  top,
+}: {
+  readonly label: string
+  readonly middle: number
+  readonly most: number
+  readonly top: number
+}): React.JSX.Element {
+  const whole = top > 0 ? top : 1
+  return (
+    <div className="omne-spread" role="img" aria-label={label}>
+      <span
+        className="omne-spread-range"
+        style={{
+          insetInlineStart: placed(middle / whole),
+          inlineSize: placed((most - middle) / whole),
+        }}
+      />
+      <span className="omne-spread-middle" style={{ insetInlineStart: placed(middle / whole) }} />
+    </div>
+  )
+}
+
+export function ShareLine({
+  index,
+  share,
+}: {
+  readonly index: number
+  readonly share: number
+}): React.JSX.Element {
+  return (
+    <span className="omne-share-line">
+      <span
+        className={cn('omne-share-line-filled', markClass(index))}
+        style={{ inlineSize: `calc((100% - 4em) * ${String(Math.min(Math.max(share, 0), 1))})` }}
+      />
+      {formatPercent(share)}
+    </span>
+  )
+}
+
+export function ShareList({
+  label,
+  parts,
+  format = formatNumber,
+}: {
+  readonly label: string
+  readonly parts: readonly SharePart[]
+  readonly format?: ChartFormat
+}): React.JSX.Element {
+  const segments = segmentsOf(parts)
+  return (
+    <figure className="omne-chart omne-share-list" aria-label={label}>
+      <figcaption className="omne-chart-label">{label}</figcaption>
+      <div className="omne-share-list-bar" aria-hidden="true">
+        {segments.map(segment => (
+          <span key={segment.key} style={{ flexGrow: segment.value }} />
+        ))}
+      </div>
+      <dl>
+        {segments.map(segment => (
+          <div key={segment.key}>
+            <dt>
+              <span className="omne-chart-swatch" aria-hidden="true" />
+              {segment.label}
+            </dt>
+            <dd>{format(segment.value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </figure>
+  )
+}

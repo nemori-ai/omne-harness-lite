@@ -71,7 +71,7 @@ it('lists the DRBs in use of the tenant with their state words, finds by words, 
 
 it('says there is none when there is none, and why nothing could be read with a retry', async () => {
   const empty = await drawn({ list: () => ({ outcome: 'succeeded', body: { drbs: [] } }) })
-  expect(empty.page.getByText('还没有 DRB')).toBeTruthy()
+  expect(empty.page.getByText('为一件事凑在一起的资源会列在这里。')).toBeTruthy()
   cleanup()
   let answer = 'basis-unavailable'
   const failed = await drawn({

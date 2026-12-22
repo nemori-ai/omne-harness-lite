@@ -10,7 +10,15 @@ import {
   WarningIcon,
   type DotMark,
 } from '@omne-harness/ui-kit'
-import { useId, useLayoutEffect, useRef, useState, type JSX, type RefObject } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type JSX,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react'
 import type { CardsDriver } from '../model/cards-driver.ts'
 import {
   EMPTY_DRAFT,
@@ -143,6 +151,28 @@ function OptionButton({
   )
 }
 
+function answerByNumber(event: KeyboardEvent<HTMLDivElement>): void {
+  const { key, target, currentTarget: paper } = event
+  const modified = event.metaKey || event.ctrlKey || event.altKey || event.shiftKey
+  if (!/^[1-9]$/u.test(key) || modified || event.repeat || event.nativeEvent.isComposing) return
+  if (target instanceof HTMLElement && target.closest('input, textarea, select') !== null) return
+  const row = paper.querySelector<HTMLElement>(
+    `[data-card]:not([inert]) [aria-keyshortcuts="${key}"]:not(:disabled)`,
+  )
+  if (row === null) return
+  event.preventDefault()
+  row.focus()
+  if (row instanceof HTMLButtonElement) row.click()
+}
+
+const lastingLabel = ({ entry, draft }: Verdict): string | undefined => {
+  const { question } = entry.item.card
+  const { choice } = draft
+  return question.kind === 'release' && choice.kind === 'option'
+    ? question.options.find(option => option.lasting && option.id === choice.optionId)?.label
+    : undefined
+}
+
 function Foot({
   sheet,
   armed,
@@ -164,6 +194,9 @@ function Foot({
   const held = verdict !== null && (sheet.running || busy(verdict.entry.submit))
   const choice = verdict?.draft.choice
   const options = verdict !== null && !foldChosen(verdict) ? verdict.options : null
+  const again = sheet.entries.some(entry => entry.submit.kind === 'refused')
+  const word =
+    (verdict === null ? undefined : lastingLabel(verdict)) ?? (again ? '再交一次' : '提交')
   return (
     <div className="hitl-foot" {...humanInterventionPaperFoot.props}>
       {!linked ? null : first !== undefined ? (
@@ -174,6 +207,9 @@ function Foot({
         <Button variant="link" className="hitl-missing" onClick={() => go(firstOpen)}>
           {`另有 ${sheet.open.length} 张放行卡没答，可以先提交已答的`}
         </Button>
+      )}
+      {sheet.running || first === undefined ? null : (
+        <p className="hitl-waits">不处理，它会一直等你。</p>
       )}
       <div className="hitl-actions" {...humanInterventionPaperFootActions.props}>
         {options !== null ? (
@@ -207,7 +243,7 @@ function Foot({
               onClick={submit}
             >
               {sheet.running ? <LoadingIndicator /> : <DoneIcon aria-hidden="true" />}
-              提交
+              {word}
             </Button>
           </>
         )}
@@ -367,7 +403,13 @@ export function CardArea({ driver, state, group }: Props): JSX.Element | null {
           },
         }
   return (
-    <div className="hitl-paper" ref={paper} {...humanInterventionPaper.props}>
+    <div
+      className="hitl-paper"
+      ref={paper}
+      data-waiting={unanswered.size > 0 || undefined}
+      onKeyDown={answerByNumber}
+      {...humanInterventionPaper.props}
+    >
       {shown.length === 1 ? null : <Pager shown={shown} current={current} ids={ids} turn={turn} />}
       <div className="omne-paged">
         {shown.map((card, at) => (

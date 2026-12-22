@@ -1,11 +1,14 @@
-import { Ago, Button, GlideMenu, InlineNotice, RetryIcon } from '@omne-harness/ui-kit'
+import { Ago, Button, GlideMenu, InlineNotice, RetryIcon, WarningIcon } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useEffect, useSyncExternalStore, type JSX } from 'react'
 import type { StandingDriver, StandingEntry } from '../model/standing.ts'
 import { notificationStanding, notificationStandingRow } from '../parts.ts'
+import { SectionTitle } from './section-title.tsx'
 
-/** Where a locator of a standing item leads; undefined when nothing on this client shows that kind. */
-export type Locate = (locator: NonNullable<StandingEntry['locator']>) => (() => void) | undefined
+/** Where a locator leads and what going there is called; undefined when nothing on this client shows that kind. */
+export type Locate = (
+  locator: NonNullable<StandingEntry['locator']>,
+) => Readonly<{ name: string; go: () => void }> | undefined
 
 export type StandingSectionProps = Readonly<{
   driver: StandingDriver
@@ -21,21 +24,21 @@ function Row(
   props: Pick<StandingSectionProps, 'sourceLabel' | 'locate'> & { item: StandingEntry },
 ) {
   const { item } = props
-  const go = item.locator === null ? undefined : props.locate(item.locator)
+  const place = item.locator === null ? undefined : props.locate(item.locator)
   const source = props.sourceLabel(item.source)
   return (
     <li className="notification-row" {...notificationStandingRow.props}>
-      <div className="notification-head" {...(go !== undefined && { 'data-glide-row': '' })}>
+      <div className="notification-head" {...(place !== undefined && { 'data-glide-row': '' })}>
         <span className="notification-mark">
           {item.level === 'strong' ? (
-            <span className="notification-dot" aria-hidden="true" />
+            <WarningIcon className="notification-care" aria-hidden="true" />
           ) : null}
         </span>
         <div className="notification-copy">
-          {go === undefined ? (
+          {place === undefined ? (
             <p className="notification-standing-title">{item.title}</p>
           ) : (
-            <Button variant="ghost" className="notification-title" onClick={go}>
+            <Button variant="ghost" className="notification-title" onClick={place.go}>
               {item.title}
             </Button>
           )}
@@ -44,6 +47,11 @@ function Row(
             <Ago at={encodeInstant(item.since)} />
           </p>
         </div>
+        {place === undefined ? null : (
+          <span className="notification-place" aria-hidden="true">
+            {place.name}
+          </span>
+        )}
       </div>
     </li>
   )
@@ -62,7 +70,7 @@ export function StandingSection(props: StandingSectionProps): JSX.Element | null
         aria-label={TITLE}
         {...notificationStanding.props}
       >
-        <h3 className="notification-section-title">{TITLE}</h3>
+        <SectionTitle title={TITLE} />
         <InlineNotice
           tone="caution"
           role="status"
@@ -80,9 +88,7 @@ export function StandingSection(props: StandingSectionProps): JSX.Element | null
       aria-label={TITLE}
       {...notificationStanding.props}
     >
-      <h3 className="notification-section-title">
-        {TITLE}（{standing.items.length}）
-      </h3>
+      <SectionTitle title={TITLE} count={standing.items.length} />
       <GlideMenu>
         <ul className="notification-list">
           {standing.items.map(item => (

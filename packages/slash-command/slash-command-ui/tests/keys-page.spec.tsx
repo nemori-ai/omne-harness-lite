@@ -119,12 +119,26 @@ describe('the page of commands and keys (C16)', () => {
     expect(screen.queryByText('能用')).toBeNull()
     expect(row('换模型').textContent).toContain('/model')
     expect(within(row('换模型')).queryByRole('button', { name: '改键' })).toBeNull()
-    for (const group of screen.getAllByRole('rowgroup'))
-      expect(
-        within(group)
-          .getAllByRole('columnheader')
-          .map(head => head.textContent || head.getAttribute('aria-label')),
-      ).toEqual(['命令', '做什么', '键', '改键'])
+    expect(row('重试失败的那一轮').cells[2]?.textContent).toContain('未设')
+    const caps = [...row('停止这一轮').querySelectorAll('kbd')].map(cap => cap.textContent)
+    expect(caps).toEqual(['⌘', '.'])
+  })
+
+  it('finds by the slash form or what it does; a group with nothing found goes, and nothing at all is said', () => {
+    page()
+    const field = screen.getByLabelText('按命令或做什么找')
+    const groups = () =>
+      screen.queryAllByRole('rowgroup').map(group => group.getAttribute('aria-label'))
+    fireEvent.change(field, { target: { value: ' /STOP ' } })
+    expect(groups()).toEqual(['控制'])
+    expect(screen.getAllByRole('cell', { name: /停止|重试/u })).toHaveLength(1)
+    fireEvent.change(field, { target: { value: '侧栏' } })
+    expect(groups()).toEqual(['界面动作'])
+    fireEvent.change(field, { target: { value: '没有这样的' } })
+    expect(groups()).toEqual([])
+    expect(screen.getByText('没有找到「没有这样的」。')).toBeTruthy()
+    fireEvent.change(field, { target: { value: '' } })
+    expect(groups()).toEqual(['系统命令', '提示词命令', '控制', '界面动作'])
   })
 
   it('with no session open the two groups of commands stay, each saying why it lists none', () => {

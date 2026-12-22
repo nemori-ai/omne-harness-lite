@@ -1,4 +1,5 @@
 import type { HumanInterventionCardItem } from '@omne-harness/human-intervention-protocol'
+import { labelOf } from './option-label.ts'
 
 type Question = HumanInterventionCardItem['card']['question']
 
@@ -9,6 +10,7 @@ export type Exposed = Readonly<{
   description: string
   role?: 'approve' | 'reject'
   offered: boolean
+  recommended?: boolean
 }>
 
 const MOST_BUTTONS = 3
@@ -26,13 +28,18 @@ export function lengthOf(text: string): number {
 /** The options outside the folds: a release card's one-time ones, every option of any other card. */
 export function exposedOf(question: Question): readonly Exposed[] {
   if (question.kind === 'release') return question.options.filter(option => !option.lasting)
-  return question.options.map(option => ({ ...option, offered: true }))
+  return question.options.map(option => {
+    const { text, recommended } = labelOf(option.label)
+    return { ...option, label: text, recommended, offered: true }
+  })
 }
 
 const short = (option: Exposed): boolean =>
-  lengthOf(option.label) <= LONGEST_LABEL && lengthOf(option.description) <= LONGEST_DESCRIPTION
+  option.recommended !== true &&
+  lengthOf(option.label) <= LONGEST_LABEL &&
+  lengthOf(option.description) <= LONGEST_DESCRIPTION
 
-/** 定夺规则: one section with one to three short options outside its folds answers with them; else rows (null). A form always goes out under 提交. */
+/** 定夺规则: one section with one to three short options outside its folds answers with them; else rows (null), and so with one recommended: the main button is always the last. A form always goes out under 提交. */
 export function verdictOf(items: readonly HumanInterventionCardItem[]): readonly Exposed[] | null {
   const [only, ...others] = items
   if (only === undefined || others.length > 0 || only.card.question.kind === 'form') return null

@@ -2,6 +2,9 @@ import { Context } from '@deepseek-ai/cordis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { AttachedLayout, ScopeSource, ShellLogin } from '@omne-harness/shell-contract'
 import { ShellService } from '@omne-harness/shell-contract/cordis'
+import { serveProtocol } from '@omne-harness/shell-contract/testing'
+import type { ClientOf } from '@omne-harness/sdk/core'
+import { usageProtocol, type UsageProtocol } from '@omne-harness/usage-protocol'
 import {
   createUsageUiModule,
   memoryLayoutStore,
@@ -158,7 +161,7 @@ const client = {
 const root = new Context()
 await root.plugin(DynamisService)
 await root.plugin(DemoShell)
-root.reflect.provide('protocol:usage/v1', client)
+await serveProtocol(root, usageProtocol, client as unknown as ClientOf<UsageProtocol>)
 const store = memoryLayoutStore({
   tenant: [
     { widget: 'usage.summary', width: 3, presentation: null },

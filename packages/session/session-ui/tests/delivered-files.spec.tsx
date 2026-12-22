@@ -9,7 +9,7 @@ import {
   type DeliveredFile,
   type ListedFiles,
 } from '../src/model/file-preview.ts'
-import { toPlain } from '../src/model/plain.ts'
+import { entryOf } from '../src/model/content.ts'
 import { EMPTY_PREVIEWS, openPreview, settlePreview } from '../src/model/preview-tabs.ts'
 import { OpenPreview } from '../src/view/open-preview.tsx'
 import { PreviewBoundary, PreviewContext } from '../src/view/preview.tsx'
@@ -32,10 +32,7 @@ const delivered = (name: string, message: string, digest?: string): DeliveredFil
   source: { message, block: name, content: block(name, digest) },
 })
 /** The page holds only the newest part of the history: `late.md`, not `early.md`. */
-const loaded = [messageEntry('9', '9', 'tool', [block('late.md')])].map(entry => ({
-  ...entry,
-  payload: toPlain(entry.payload),
-}))
+const loaded = [entryOf(messageEntry('9', '9', 'tool', [block('late.md')]))]
 const link = (name: string) => `#omne-file/${encodeURIComponent(`sha256:${name}`)}/${name}`
 
 function Links({ hrefs }: { hrefs: readonly string[] }) {
