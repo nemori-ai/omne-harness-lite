@@ -10,6 +10,7 @@ import {
 import { respond, type HostPhase } from './control.ts'
 import {
   PAGE_CHANNEL,
+  POPUP_CHANNEL,
   SEAL_CHANNEL,
   STORAGE_SEED_CHANNEL,
   STORAGE_SNAPSHOT_CHANNEL,
@@ -112,6 +113,9 @@ app.on('browser-window-created', (_event, window) =>
 app.on('window-all-closed', () => {})
 app.on('before-quit', () => {
   phase = 'exiting'
+})
+ipcMain.on(POPUP_CHANNEL, event => {
+  event.returnValue = tabs.isPopup(event.sender)
 })
 ipcMain.on(SEAL_CHANNEL, event => {
   event.returnValue = tabs.pasteboardSealed(event.sender)

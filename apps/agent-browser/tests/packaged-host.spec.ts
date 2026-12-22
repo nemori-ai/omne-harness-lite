@@ -318,6 +318,16 @@ describe('what a page cannot do from inside the host', () => {
     })
   })
 
+  it('cannot close its own tab: only a popup a shown page opened may close itself', async () => {
+    expect(await evaluate('window.close(), String(window.close)')).not.toContain('native code')
+    await sleep(300)
+    const { targetInfos } = (await host.cdp!.send('Target.getTargets', {})) as {
+      targetInfos: { targetId: string }[]
+    }
+    expect(targetInfos.map(t => t.targetId)).toContain(target)
+    expect(await evaluate('document.title')).toBe('plain')
+  })
+
   it('downloads nothing, and reports what it would have saved', async () => {
     await go('/links')
     await evaluate('document.getElementById("save").click()')

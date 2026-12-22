@@ -1,5 +1,8 @@
 import { readPageEvent, type HostPageEvent } from '@omne-harness/browser-host-local/host-protocol'
 
+/** The channel on which a frame asks whether its window is a popup a shown page opened: the page in it may close it. */
+export const POPUP_CHANNEL = 'omne-popup'
+
 /** The channel on which a tab's own preload reports what it held back. */
 export const PAGE_CHANNEL = 'omne-page'
 

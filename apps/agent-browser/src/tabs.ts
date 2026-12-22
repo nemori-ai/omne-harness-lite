@@ -120,6 +120,7 @@ export class WindowTabs implements HostTabs {
   readonly #proxied = new WeakMap<Session, HostProxy | null>()
   /** The windows the person has now because a command showed them (and their OAuth popups): the only ones that touch no seat. */
   readonly #onCommand = new WeakSet<BrowserWindow>()
+  readonly #popups = new WeakSet<WebContents>()
   /** The front this host gave back that the system has not yet moved away; a show waits for it first. */
   #givingBack: Promise<void> | undefined
   #proxy: HostProxy | null = null
@@ -151,6 +152,10 @@ export class WindowTabs implements HostTabs {
 
   anyShownOnCommand(): boolean {
     return BrowserWindow.getAllWindows().some(window => this.#onCommand.has(window))
+  }
+
+  isPopup(contents: WebContents): boolean {
+    return this.#popups.has(contents)
   }
 
   pasteboardSealed(contents: WebContents): boolean {
@@ -251,6 +256,7 @@ export class WindowTabs implements HostTabs {
 
   #attachPopup(popups: Set<BrowserWindow>, popup: BrowserWindow): void {
     this.#onCommand.add(popup)
+    this.#popups.add(popup.webContents)
     popups.add(popup)
     popup.webContents.setAudioMuted(true)
     popup.once('closed', () => {
