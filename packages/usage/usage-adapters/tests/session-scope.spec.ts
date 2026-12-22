@@ -15,7 +15,11 @@ const tenant = composeTenant(org.value, acc.value)
 const owners = {
   agent: '@omne-harness/agent',
   compaction: '@omne-harness/context-compaction',
-  sessionWork: ['@omne-harness/model-tools', '@omne-harness/goal-decisions'],
+  sessionWork: [
+    '@omne-harness/model-tools',
+    '@omne-harness/goal-decisions',
+    '@omne-harness/browser-decisions',
+  ],
 }
 const SESSION_WORK = owners.sessionWork.map(owner => ({ owner, works: ['s-1'], session: 's-1' }))
 

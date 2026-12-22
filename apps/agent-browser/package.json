@@ -18,6 +18,7 @@
   },
   "devDependencies": {
     "@electron/fuses": "catalog:",
+    "@omne-harness/browser-contract": "workspace:*",
     "@omne-harness/browser-host-local": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",
     "@types/node": "catalog:",

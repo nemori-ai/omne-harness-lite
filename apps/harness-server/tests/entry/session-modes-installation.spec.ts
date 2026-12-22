@@ -91,6 +91,7 @@ it('mounts one real producer per tenant through the production authority and wit
       'goal.examining',
       'session.recent-tool-calls',
       'model.output-token-budget',
+      'execution.browser',
     ])
     const command = {
       ...original,

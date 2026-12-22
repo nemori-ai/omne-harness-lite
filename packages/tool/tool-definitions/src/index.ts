@@ -3,12 +3,6 @@ export { createFilesAuthor, filesToolModule } from './files.ts'
 export { PROGRAM_DATA_MAX_BYTES, type Answer, type ProgramSide } from './program-side.ts'
 export { createScreenAuthor, screenToolModule } from './screen.ts'
 export {
-  attachBrowserReleaseSource,
-  browserToolModule,
-  createBrowserAuthor,
-  type BrowserWhere,
-} from './browser.ts'
-export {
   SHELL_BACKGROUND_AFTER_DEFAULT_MS,
   SHELL_BACKGROUND_AFTER_SETTING,
   SHELL_FOREGROUND_SETTING,
@@ -35,7 +29,6 @@ export { createToolsAuthor, toolsToolModule } from './tools.ts'
 export type {
   CodeAuthorEnvironment,
   FilesAuthorEnvironment,
-  BrowserAuthorEnvironment,
   ScreenAuthorEnvironment,
   ShellAuthorEnvironment,
 } from './environment.ts'
@@ -67,20 +60,6 @@ export {
 } from './web.ts'
 export { attachWebAccess, webAccessOf } from './web-port.ts'
 export { attachReleaseTarget, releaseTargetOf } from './release-target-port.ts'
-export {
-  attachBrowserHandoff,
-  browserHandoffOf,
-  type BrowserHandoffPort,
-  type CardWaits,
-} from './browser-handoff.ts'
-export {
-  attachBrowserKeeping,
-  BROWSER_SHARED_LOGIN,
-  browserKeepingOf,
-  type BrowserKeepingPort,
-  type PersonStanding,
-  type RememberedField,
-} from './browser-keeping.ts'
 export type { FetchedPage, SearchHit, WebAccess, WebFailure } from './web-port.ts'
 export type {
   BoundTodoItems,

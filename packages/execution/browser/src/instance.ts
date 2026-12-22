@@ -17,13 +17,12 @@ import type {
   StepOutcome,
   TabHold,
   TabInfo,
-} from '@omne-harness/execution-environment-contract'
+} from '@omne-harness/browser-contract'
 import type {
   BrowserBackend,
   BrowserPolicy,
   DocumentId,
   DriverAction,
-  DriverOutcome,
   DriverPage,
   NodeId,
   Point,
@@ -34,18 +33,31 @@ import type {
 } from './backend.ts'
 import type { BrowserDecisionOracle } from './decision-oracle.ts'
 import {
+  AGENT_HOLD,
+  givenBackHold,
+  givenHold,
+  hiddenHold,
+  personHiddenHold,
+  shownHold,
+  takenBackHold,
+} from './hold.ts'
+import {
   changesBetween,
   itemOf,
   matchesFor,
   outlineOf,
+  renderStructure,
   sameTree,
   signInFieldsOf,
   signInSubmitOf,
-  structureOf,
+  structureNodesIn,
+  structureNodesOf,
   textChangesBetween,
   type RefFor,
 } from './outline.ts'
+import { idleReclaimable, nextIdleAt, type CapacityTab } from './capacity.ts'
 import { BrowserProcess, quietly } from './process.ts'
+import { cursorIndexOf, originOf, stepOutcomeOf, webAddress } from './outcomes.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
 import {
   sessionIdentity,
@@ -94,6 +106,7 @@ export interface BrowserInstance {
       readonly what: 'text' | 'structure'
       readonly scope: ElementRef | null
       readonly cursor: string | null
+      readonly limit?: number
     },
   ): Promise<InstanceAnswer<ReadPage>>
   act(
@@ -134,6 +147,7 @@ export interface BrowserInstance {
 type Tab = {
   readonly id: BrowserTabId
   hold: TabHold
+  touched: number
   readonly secretly: Set<NodeId>
   /** The origin remembered values were typed into, while every page read since has had a sign-in form. */
   autofilled: string | undefined
@@ -147,6 +161,13 @@ type Tab = {
   chain: Promise<unknown>
 }
 
+const capacityOf = (tab: Tab): CapacityTab => ({
+  id: tab.id,
+  scope: tab.scope,
+  holder: tab.hold.holder,
+  touched: tab.touched,
+  waiting: tab.waiting,
+})
 type Shot = Readonly<{ width: number; height: number }>
 type TabUse = 'changes' | 'reads'
 const CANVAS_SHARE = 0.35
@@ -155,7 +176,7 @@ const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
 const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
   why === undefined ? { kind: 'rejected', reason } : { kind: 'rejected', reason, why }
 const UNKNOWN: InstanceAnswer<never> = { kind: 'unknown' }
-const AGENT: TabHold = { holder: 'agent' }
+const AGENT: TabHold = AGENT_HOLD
 const HELD = rejected('conflict', 'the person has the tab')
 const USED: PageEvent = { kind: 'person-used' }
 const PERSON_PICTURE_SIDE = 1280
@@ -177,43 +198,6 @@ export type SecretResolver = (input: {
 }) => Promise<SecretAnswer>
 const NO_SECRET: SecretAnswer = { kind: 'refused', reason: 'no-secret' }
 
-function originOf(url: string): string | undefined {
-  try {
-    return new URL(url).origin
-  } catch {
-    return undefined
-  }
-}
-const CHARS = /^(0|[1-9]\d{0,9})$/
-
-function webAddress(url: string): boolean {
-  try {
-    const { protocol } = new URL(url)
-    return protocol === 'http:' || protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
-function stepOutcomeOf(outcome: DriverOutcome, ref: RefFor): StepOutcome {
-  switch (outcome.kind) {
-    case 'done':
-    case 'unknown':
-      return { kind: outcome.kind }
-    case 'obscured':
-      return {
-        kind: 'refused',
-        reason: 'obscured',
-        candidates: outcome.by === null ? [] : [itemOf(outcome.by, ref)],
-      }
-    case 'no-option':
-      return { kind: 'refused', reason: 'not-found', candidates: [] }
-    case 'disabled':
-    case 'unsuitable':
-      return { kind: 'refused', reason: outcome.kind, candidates: [] }
-  }
-}
-
 class TabbedInstance implements BrowserInstance {
   private readonly open_ = new Map<BrowserTabId, Tab>()
   private readonly pending = new Map<BrowserTabId, ScopeKey>()
@@ -226,6 +210,9 @@ class TabbedInstance implements BrowserInstance {
   private readonly tenant: TenantIdentity
   private readonly decisions: BrowserDecisionOracle | undefined
   private readonly listeners = new Set<() => void>()
+  private readonly timers: Timers
+  private idleSweep: (() => void) | undefined
+  private idleAt: number | undefined
   private opened = 0
 
   constructor(options: Parameters<typeof createBrowserInstance>[0]) {
@@ -240,6 +227,7 @@ class TabbedInstance implements BrowserInstance {
         return () => clearTimeout(timer)
       },
     }
+    this.timers = timers
     this.tenant = new TenantIdentity(options.tenantIdentity, timers)
     this.process = new BrowserProcess({
       backend: options.backend,
@@ -248,6 +236,7 @@ class TabbedInstance implements BrowserInstance {
       timers,
       quiet: () => this.open_.size === 0 && this.pending.size === 0,
       ended: () => {
+        this.cancelSweep()
         this.open_.clear()
         this.pending.clear()
         this.tenant.ended()
@@ -317,6 +306,8 @@ class TabbedInstance implements BrowserInstance {
       return await turn
     } finally {
       tab.waiting -= 1
+      tab.touched = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
+      this.scheduleSweep()
       this.process.considerIdle()
       if (use === 'changes') this.changed()
     }
@@ -328,20 +319,13 @@ class TabbedInstance implements BrowserInstance {
 
   private watchHidden(tab: Tab): void {
     tab.page.onHidden(() => {
-      if (tab.hold.holder === 'person') tab.hold = { ...tab.hold, window: 'hidden' }
+      tab.hold = personHiddenHold(tab.hold)
       this.changed()
     })
   }
 
   private drain(tab: Tab): readonly PageEvent[] {
     return [...tab.notes.splice(0), ...tab.page.drain()]
-  }
-
-  private async returned(tab: Tab): Promise<void> {
-    if (tab.hold.holder === 'person' && tab.hold.window === 'shown') await tab.page.hide()
-    tab.hold = AGENT
-    tab.notes.push(USED)
-    this.spendShot(tab)
   }
 
   private personTab(id: BrowserTabId): Tab | undefined {
@@ -430,13 +414,14 @@ class TabbedInstance implements BrowserInstance {
   }
 
   private async rerankCandidates(
+    scope: ScopeKey,
     query: string,
     role: string | null,
     candidates: readonly OutlineItem[],
     limit: number,
   ): Promise<readonly string[] | null> {
     if (this.decisions?.rerank === undefined || candidates.length < 2) return null
-    return this.decisions.rerank({ query, role, candidates, limit }).catch(() => null)
+    return this.decisions.rerank({ scope, query, role, candidates, limit }).catch(() => null)
   }
 
   private async targetByName(tab: Tab, role: string, name: string): Promise<NodeId | StepOutcome> {
@@ -446,7 +431,8 @@ class TabbedInstance implements BrowserInstance {
     )
     if (matches.length === 1 && matches[0] !== undefined) return matches[0].node
     const candidates = matches.map(each => itemOf(each, this.refFor(tab)))
-    const ranked = await this.rerankCandidates(`${role} ${name}`, role, candidates.slice(0, 16), 1)
+    const query = `${role} ${name}`
+    const ranked = await this.rerankCandidates(tab.scope, query, role, candidates.slice(0, 16), 1)
     const picked =
       ranked?.[0] === undefined
         ? undefined
@@ -545,6 +531,7 @@ class TabbedInstance implements BrowserInstance {
     if (refused !== undefined) return refused
     if (this.process.current() !== up)
       return rejected('closed', 'the browser process ended while starting')
+    if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant) await this.reclaimIdle()
     if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)
       return rejected('capacity')
     this.opened += 1
@@ -566,6 +553,7 @@ class TabbedInstance implements BrowserInstance {
     const made: Tab = {
       id,
       hold: AGENT,
+      touched: /* wall-clock: operation-timing -- idle time of a tab */ Date.now(),
       secretly: new Set(),
       autofilled: undefined,
       notes: [],
@@ -579,6 +567,7 @@ class TabbedInstance implements BrowserInstance {
     }
     this.watchHidden(made)
     this.open_.set(id, made)
+    this.scheduleSweep()
     return this.onTab(scope, id, 'unknown', 'changes', tab => this.navigate(tab, { url }))
   }
 
@@ -597,6 +586,7 @@ class TabbedInstance implements BrowserInstance {
   }
 
   private async semanticFind(
+    scope: ScopeKey,
     nodes: readonly TreeNode[],
     query: string,
     role: string | null,
@@ -608,7 +598,7 @@ class TabbedInstance implements BrowserInstance {
       lexical.length === 0
         ? outlineOf(nodes, ref, 12_000).items.filter(item => role === null || item.role === role)
         : lexical
-    const rankedRefs = await this.rerankCandidates(query, role, pool.slice(0, 32), 8)
+    const rankedRefs = await this.rerankCandidates(scope, query, role, pool.slice(0, 32), 8)
     if (rankedRefs === null || rankedRefs.length === 0) return null
     const byRef = new Map(pool.map(item => [item.ref, item]))
     const picked = rankedRefs
@@ -626,31 +616,35 @@ class TabbedInstance implements BrowserInstance {
       const nodes = await this.treeOf(each)
       const ref = this.refFor(each)
       const found = matchesFor(nodes, query, role, ref, this.policy.outlineBytes)
-      const reranked = await this.semanticFind(nodes, query, role, ref, found.items)
+      const reranked = await this.semanticFind(scope, nodes, query, role, ref, found.items)
       return done({ tab: each.id, items: reranked ?? found.items, more: found.more })
     })
   }
 
   async read(
     scope: ScopeKey,
-    { tab, what, scope: within, cursor }: Parameters<BrowserInstance['read']>[1],
+    { tab, what, scope: within, cursor, limit }: Parameters<BrowserInstance['read']>[1],
   ) {
-    const start = cursor === null ? 0 : CHARS.test(cursor) ? Number(cursor) : undefined
+    const start = cursor === null ? 0 : cursorIndexOf(cursor)
     if (start === undefined) return rejected('invalidInput')
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1))
+      return rejected('invalidInput')
+    const size = Math.min(limit ?? this.policy.readChars, this.policy.readCharsMax)
     return this.onTab(scope, tab, 'closed', 'reads', async each => {
       const node = within === null ? null : await this.resolve(each, within)
       if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
       await this.refresh(each)
-      const whole =
-        what === 'text'
-          ? await each.page.text(node)
-          : structureOf(await this.treeOf(each), node, this.refFor(each))
-      const end = start + this.policy.readChars
+      const nodes =
+        what === 'text' ? null : structureNodesOf(await this.treeOf(each), node, this.refFor(each))
+      const whole = nodes === null ? await each.page.text(node) : renderStructure(nodes)
+      const end = start + size
+      const content = whole.slice(start, end)
       return done({
         tab: each.id,
         what,
-        content: whole.slice(start, end),
+        content,
         cursor: end < whole.length ? String(end) : null,
+        ...(nodes === null ? {} : { nodes: structureNodesIn(nodes, start, end) }),
       })
     })
   }
@@ -765,12 +759,9 @@ class TabbedInstance implements BrowserInstance {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
     return this.turn(found, 'unknown', 'changes', async each => {
-      const { hold } = each
-      if (hold.holder === 'person' && hold.token !== null) return HELD
-      each.hold =
-        hold.holder === 'agent'
-          ? { holder: 'person', window: 'hidden', why: 'card', token }
-          : { ...hold, token }
+      const given = givenHold(each.hold, token)
+      if (given.kind === 'conflict') return HELD
+      each.hold = given.hold
       return done(await this.brief(each))
     })
   }
@@ -779,10 +770,14 @@ class TabbedInstance implements BrowserInstance {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
     return this.turn(found, 'unknown', 'changes', async each => {
-      if (each.hold.holder === 'person') {
-        if (each.hold.token !== token)
-          return rejected('conflict', 'the tab is held for another hand-off')
-        await this.returned(each)
+      const taken = takenBackHold(each.hold, token)
+      if (taken.kind === 'conflict')
+        return rejected('conflict', 'the tab is held for another hand-off')
+      if (taken.kind === 'moved') {
+        if (taken.hide) await each.page.hide()
+        each.hold = taken.hold
+        each.notes.push(USED)
+        this.spendShot(each)
       }
       return done(await this.brief(each))
     })
@@ -815,13 +810,10 @@ class TabbedInstance implements BrowserInstance {
     if (present !== 'yes') return 'not-present'
     const answer = await this.turn(tab, 'closed', 'changes', async each => {
       const before = each.hold
-      const held: Extract<TabHold, { holder: 'person' }> =
-        before.holder === 'agent'
-          ? { holder: 'person', window: 'hidden', why: 'person', token: null }
-          : before
+      const { held, shown } = shownHold(before)
       each.hold = held
       if (await each.page.show().catch(() => false)) {
-        each.hold = { ...held, window: 'shown' }
+        each.hold = shown
         return done('shown' as const)
       }
       each.hold = before
@@ -834,10 +826,9 @@ class TabbedInstance implements BrowserInstance {
     const tab = this.personTab(id)
     if (tab === undefined) return 'not-found' as const
     const answer = await this.turn(tab, 'closed', 'changes', async each => {
-      if (each.hold.holder === 'person' && each.hold.window === 'shown') {
-        await each.page.hide()
-        each.hold = { ...each.hold, window: 'hidden' }
-      }
+      const hidden = hiddenHold(each.hold)
+      if (hidden.hide) await each.page.hide()
+      each.hold = hidden.hold
       return done('hidden' as const)
     })
     return answer.kind === 'done' ? answer.value : 'not-found'
@@ -851,12 +842,15 @@ class TabbedInstance implements BrowserInstance {
       'closed',
       'changes',
       async (each): Promise<InstanceAnswer<GivenBack>> => {
-        const { hold } = each
-        if (hold.holder === 'person' && hold.token !== null) {
-          if (card === null) return done({ ask: hold.token })
-          if (card.token !== hold.token || card.waits !== 'no') return done('card-waits')
+        const back = givenBackHold(each.hold, card)
+        if (back.kind === 'ask') return done({ ask: back.token })
+        if (back.kind === 'card-waits') return done('card-waits')
+        if (back.hide) await each.page.hide()
+        each.hold = back.hold
+        if (back.used) {
+          each.notes.push(USED)
+          this.spendShot(each)
         }
-        if (hold.holder === 'person') await this.returned(each)
         return done('returned')
       },
     )
@@ -893,7 +887,48 @@ class TabbedInstance implements BrowserInstance {
     this.changed()
     const up = this.process.current()
     if (up !== undefined) await quietly(up.driver.forget(sessionIdentity(scope)))
+    this.scheduleSweep()
     this.process.considerIdle()
+  }
+
+  /** Closes tabs left without any operation longer than tabIdleMs, except those a person holds or one with work waiting. */
+  private async reclaimIdle(): Promise<void> {
+    const now = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
+    const closing: Tab[] = []
+    for (const tab of this.open_.values()) {
+      if (!idleReclaimable(capacityOf(tab), now, this.policy.tabIdleMs)) continue
+      this.open_.delete(tab.id)
+      closing.push(tab)
+    }
+    await Promise.all(closing.map(tab => quietly(tab.page.close())))
+    if (closing.length > 0) {
+      this.changed()
+      this.process.considerIdle()
+    }
+    this.scheduleSweep()
+  }
+
+  private cancelSweep(): void {
+    this.idleSweep?.()
+    this.idleSweep = undefined
+    this.idleAt = undefined
+  }
+
+  private scheduleSweep(): void {
+    const now = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
+    const earliest = nextIdleAt([...this.open_.values()].map(capacityOf), this.policy.tabIdleMs)
+    if (earliest === undefined) {
+      this.cancelSweep()
+      return
+    }
+    if ((this.idleAt ?? Number.POSITIVE_INFINITY) <= earliest) return
+    this.cancelSweep()
+    this.idleAt = earliest
+    this.idleSweep = this.timers.after(Math.max(0, earliest - now), () => {
+      this.idleSweep = undefined
+      this.idleAt = undefined
+      void this.reclaimIdle()
+    })
   }
 
   clearTenantIdentity() {

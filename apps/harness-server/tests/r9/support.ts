@@ -201,6 +201,11 @@ export function modelRowsOperatorConfig(options: {
         evidence: { ...MODEL_TEST_ADOPTION, name: 'model-tools-consumer-evidence' },
         work: { kind: 'exempt' },
       },
+      {
+        consumerOwner: '@omne-harness/browser-decisions',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'browser-decisions-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
     ],
     limits: {
       scanPageCalls: 100,

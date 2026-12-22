@@ -43,6 +43,7 @@ export const PLUGIN_TOOLS_PACKAGE = '@omne-harness/plugin-tools' as const
 export const ASSETS_TOOLS_PACKAGE = '@omne-harness/assets-tools' as const
 export const AGENT_TOOLS_PACKAGE = '@omne-harness/agent-tools' as const
 export const DRB_TOOLS_PACKAGE = '@omne-harness/drb-tools' as const
+export const BROWSER_TOOLS_PACKAGE = '@omne-harness/browser-tools' as const
 export const MODEL_TOOLS_PACKAGE = '@omne-harness/model-tools' as const
 export const USAGE_TOOLS_PACKAGE = '@omne-harness/usage-tools' as const
 /** The packages a release tool may come from; each is checked by the digest of its own artifacts. */
@@ -61,6 +62,7 @@ export const RELEASE_PACKAGES = Object.freeze([
   ASSETS_TOOLS_PACKAGE,
   AGENT_TOOLS_PACKAGE,
   DRB_TOOLS_PACKAGE,
+  BROWSER_TOOLS_PACKAGE,
   MODEL_TOOLS_PACKAGE,
   USAGE_TOOLS_PACKAGE,
 ] as const)
@@ -260,7 +262,7 @@ export const RELEASE_TOOLS = Object.freeze([
   }),
   Object.freeze({
     name: 'Browser',
-    package: TOOL_DEFINITIONS_PACKAGE,
+    package: BROWSER_TOOLS_PACKAGE,
     capabilities: Object.freeze(['browser.use']),
     export: 'browserToolModule',
     construction: Object.freeze([

@@ -1,13 +1,18 @@
-import type { BrowserCookie, SeatTrip } from '@omne-harness/browser'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type {
+  BrowserCookie,
+  BrowserStorage,
+  BrowserStorageOrigin,
+  SeatTrip,
+} from '@omne-harness/browser'
+import type { PageEvent } from '@omne-harness/browser-contract'
 
-export type { BrowserCookie }
+export type { BrowserCookie, BrowserStorage, BrowserStorageOrigin }
 
 /** What the host reports of a page; the instance adds what it knows itself. */
 export type HostPageEvent = Exclude<PageEvent, { readonly kind: 'person-used' }>
 
 /** The messages between a browser backend and the host program it starts; both ends read them through these parsers. */
-export const HOST_PROTOCOL = 2
+export const HOST_PROTOCOL = 3
 
 /** The key of its Info.plist under which a packaged host program declares the protocol it speaks. */
 export const HOST_PROTOCOL_KEY = 'OmneHostProtocol'
@@ -36,6 +41,9 @@ export const HOST_LIMITS = {
   cookies: 3300,
   cookieText: 4096,
   cookieAttribute: 1024,
+  storageOrigins: 64,
+  storageText: 65536,
+  storageKeys: 1024,
   proxyRules: 1024,
   proxyBypass: 2048,
   proxyCredential: 512,
@@ -58,6 +66,12 @@ export type HostCommand =
   | { readonly do: 'show' | 'hide'; readonly target: string }
   | { readonly do: 'export'; readonly identity: string }
   | { readonly do: 'import'; readonly identity: string; readonly cookies: readonly BrowserCookie[] }
+  | { readonly do: 'export-storage'; readonly identity: string }
+  | {
+      readonly do: 'import-storage'
+      readonly identity: string
+      readonly origins: readonly BrowserStorageOrigin[]
+    }
   | { readonly do: 'proxy'; readonly proxy: HostProxy | null }
 
 export type HostRequest = { readonly ask: number; readonly command: HostCommand }
@@ -71,6 +85,8 @@ export type HostReply =
   | { readonly to: 'hide' }
   | { readonly to: 'export'; readonly cookies: readonly BrowserCookie[] }
   | { readonly to: 'import' }
+  | { readonly to: 'export-storage'; readonly origins: readonly BrowserStorageOrigin[] }
+  | { readonly to: 'import-storage' }
   | { readonly to: 'proxy' }
 
 export type HostRefusal = 'not-ready' | 'exiting' | 'failed'
@@ -85,6 +101,7 @@ export type HostEvent =
   | { readonly event: 'page'; readonly target: string; readonly happened: HostPageEvent }
   | { readonly event: 'window'; readonly target: string }
   | { readonly event: 'cookies'; readonly identity: string }
+  | { readonly event: 'storage'; readonly identity: string }
 
 export type HostMessage = HostAnswer | HostEvent
 
@@ -135,6 +152,36 @@ function readCookies(value: unknown): readonly BrowserCookie[] | undefined {
   return cookies.every(cookie => cookie !== undefined) ? cookies : undefined
 }
 
+function readStorageItems(value: unknown): BrowserStorage | undefined {
+  const fields = record(value)
+  if (fields === undefined || Array.isArray(fields)) return undefined
+  const entries = Object.entries(fields)
+  if (entries.length > HOST_LIMITS.storageKeys) return undefined
+  let bytes = 0
+  const items: Record<string, string> = {}
+  for (const [key, kept] of entries) {
+    if (typeof kept !== 'string') return undefined
+    bytes += key.length + kept.length
+    if (bytes > HOST_LIMITS.storageText) return undefined
+    items[key] = kept
+  }
+  return items
+}
+
+function readStorageOrigins(value: unknown): readonly BrowserStorageOrigin[] | undefined {
+  if (!Array.isArray(value) || value.length > HOST_LIMITS.storageOrigins) return undefined
+  const origins: BrowserStorageOrigin[] = []
+  for (const each of value) {
+    const fields = record(each)
+    if (fields === undefined) return undefined
+    const origin = text(fields.origin, HOST_LIMITS.url)
+    const items = readStorageItems(fields.items)
+    if (origin === undefined || items === undefined) return undefined
+    origins.push({ origin, items })
+  }
+  return origins
+}
+
 /** Cuts a text the page supplied to what a message may carry. */
 export const clip = (value: string, limit: number): string => value.slice(0, limit)
 
@@ -148,19 +195,24 @@ type Readers<K extends string, R> = Readonly<Record<K, (fields: Fields) => R | u
 const byKind = <K extends string, R>(readers: Readers<K, R>, kind: unknown, fields: Fields) =>
   typeof kind === 'string' && Object.hasOwn(readers, kind) ? readers[kind as K](fields) : undefined
 
-const nullableText = (value: unknown, limit: number): string | null | undefined =>
-  value === null ? null : text(value, limit)
+const PROXY_CONTROL = /[\r\n\0]/u
+const proxyText = (value: unknown, limit: number): string | null | undefined => {
+  if (value === null) return null
+  const carried = text(value, limit)
+  return carried === undefined || PROXY_CONTROL.test(carried) ? undefined : carried
+}
 
 function readProxy(value: unknown): HostProxy | null | undefined {
   if (value === null) return null
   const fields = record(value)
   if (fields === undefined) return undefined
-  const rules = text(fields.rules, HOST_LIMITS.proxyRules)
-  const bypass = nullableText(fields.bypass, HOST_LIMITS.proxyBypass)
-  const username = nullableText(fields.username, HOST_LIMITS.proxyCredential)
-  const password = nullableText(fields.password, HOST_LIMITS.proxyCredential)
+  const rules = proxyText(fields.rules, HOST_LIMITS.proxyRules)
+  const bypass = proxyText(fields.bypass, HOST_LIMITS.proxyBypass)
+  const username = proxyText(fields.username, HOST_LIMITS.proxyCredential)
+  const password = proxyText(fields.password, HOST_LIMITS.proxyCredential)
   if (
     rules === undefined ||
+    rules === null ||
     rules.trim() === '' ||
     bypass === undefined ||
     username === undefined ||
@@ -185,6 +237,15 @@ const COMMANDS: Readers<HostCommand['do'], HostCommand> = {
       ? undefined
       : { do: 'import', identity, cookies }
   },
+  'export-storage': fields =>
+    having(identityOf(fields), identity => ({ do: 'export-storage', identity })),
+  'import-storage': fields => {
+    const identity = identityOf(fields)
+    const origins = readStorageOrigins(fields.origins)
+    return identity === undefined || origins === undefined
+      ? undefined
+      : { do: 'import-storage', identity, origins }
+  },
   proxy: fields => {
     const proxy = readProxy(fields.proxy)
     return proxy === undefined ? undefined : { do: 'proxy', proxy }
@@ -194,6 +255,10 @@ const COMMANDS: Readers<HostCommand['do'], HostCommand> = {
 function readCommand(value: unknown): HostCommand | undefined {
   const fields = record(value)
   return fields === undefined ? undefined : byKind(COMMANDS, fields.do, fields)
+}
+
+export function readHostAsk(value: unknown): number | undefined {
+  return count(record(value)?.ask)
 }
 
 export function readHostRequest(value: unknown): HostRequest | undefined {
@@ -222,6 +287,11 @@ const REPLIES: Readers<HostReply['to'], HostReply> = {
     return cookies === undefined ? undefined : { to: 'export', cookies }
   },
   import: () => ({ to: 'import' }),
+  'export-storage': fields => {
+    const origins = readStorageOrigins(fields.origins)
+    return origins === undefined ? undefined : { to: 'export-storage', origins }
+  },
+  'import-storage': () => ({ to: 'import-storage' }),
   proxy: () => ({ to: 'proxy' }),
 }
 
@@ -270,6 +340,7 @@ const EVENTS: Readers<HostEvent['event'], HostEvent> = {
   },
   window: fields => having(targetOf(fields), target => ({ event: 'window', target })),
   cookies: fields => having(identityOf(fields), identity => ({ event: 'cookies', identity })),
+  storage: fields => having(identityOf(fields), identity => ({ event: 'storage', identity })),
 }
 
 export function readHostMessage(value: unknown): HostMessage | undefined {

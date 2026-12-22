@@ -58,7 +58,15 @@ describe('standard Chrome identity and person-shown OAuth popup rules', () => {
       shownCtx,
       fakePopup,
     )
-    expect(oauthReply).toMatchObject({ action: 'allow' })
+    expect(oauthReply).toMatchObject({
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        webPreferences: {
+          session: fakePopup.session,
+          sandbox: true,
+        },
+      },
+    })
 
     const unsafeReply = handleWindowOpen(
       {} as never,

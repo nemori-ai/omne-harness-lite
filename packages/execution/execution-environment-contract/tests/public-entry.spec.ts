@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import {
-  browserFacility,
   commandFacility,
   environmentNeedAdoption,
   environmentNeedSchema,
@@ -12,7 +11,6 @@ import {
   filesFacility,
   judgeRequirement,
   matchProviders,
-  PASSWORD_MASK,
   screenFacility,
   terminalFacility,
 } from '@omne-harness/execution-environment-contract'
@@ -70,25 +68,7 @@ it('guards every operation of the three core facilities', () => {
   expect(commandFacility.operations).toEqual(['start'])
   expect([...terminalFacility.operations].sort()).toEqual(['close', 'create', 'execute', 'list'])
   expect([...screenFacility.operations].sort()).toEqual(['capture', 'list'])
-  expect(browserFacility.key).toBe('browser')
-  expect([...browserFacility.operations].sort()).toEqual([
-    'act',
-    'find',
-    'give',
-    'open',
-    'read',
-    'shot',
-    'signInFacts',
-    'tabs',
-    'takeBack',
-  ])
-  for (const descriptor of [
-    filesFacility,
-    commandFacility,
-    terminalFacility,
-    screenFacility,
-    browserFacility,
-  ])
+  for (const descriptor of [filesFacility, commandFacility, terminalFacility, screenFacility])
     expect([...descriptor.guarded].sort()).toEqual([...descriptor.operations].sort())
 })
 
@@ -109,8 +89,4 @@ it('does not import Cordis from any module of the package', async () => {
     const source = await readFile(file, 'utf8')
     expect(source.includes('@deepseek-ai/cordis'), file).toBe(false)
   }
-})
-
-it('masks a password field with the words the Browser tool tells the model about', () => {
-  expect(PASSWORD_MASK).toBe('[password]')
 })

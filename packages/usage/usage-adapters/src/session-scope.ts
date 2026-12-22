@@ -1,5 +1,5 @@
 // A session as consumer scopes: its executions (agent) and compactions (compaction provider), rebuilt
-// from its history, and the calls of the owners whose work is the session itself (Models, goal judging).
+// from its history, and the calls of the owners whose work is the session itself (Models, goal judging, browser reranking).
 import { decodeCompactionTaskId, encodeCompactionTaskRef } from '@omne-harness/agent-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'

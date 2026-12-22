@@ -82,7 +82,12 @@ export function contentBlock(value: unknown): ToolMessageContentBlock {
 export const textBlock = (id: string, text: string) =>
   contentBlock({ kind: 'text', id, visibility: VISIBLE, text })
 
-export type PictureAnswer = Readonly<{ text: string; product?: ToolMediaProduct; video?: string }>
+export type PictureAnswer = Readonly<{
+  text: string
+  product?: ToolMediaProduct
+  video?: string
+  ephemeralGroup?: string
+}>
 
 /** A stored product as the model sees it: a recording as a voice, a file/video/PDF as a named file, anything else as a picture. */
 export function productBlock(id: string, product: ToolMediaProduct, named?: string) {
@@ -100,12 +105,14 @@ export function productBlock(id: string, product: ToolMediaProduct, named?: stri
 
 export function blocksResult(
   content: readonly ToolMessageContentBlock[],
+  ephemeralGroup?: string,
 ): ToolResult<ToolMessageContentBlock> {
   return {
     content: [...content],
     data: { kind: 'none' },
     original: { kind: 'none' },
     attachments: [],
+    ...(ephemeralGroup === undefined ? {} : { ephemeralGroup }),
   }
 }
 
@@ -118,5 +125,5 @@ export function pictureResult(
   const text = textBlock(`${id}.text`, answer.text)
   const { product } = answer
   const image = product === undefined ? [] : [productBlock(id, product, answer.video)]
-  return blocksResult(first === 'text' ? [text, ...image] : [...image, text])
+  return blocksResult(first === 'text' ? [text, ...image] : [...image, text], answer.ephemeralGroup)
 }

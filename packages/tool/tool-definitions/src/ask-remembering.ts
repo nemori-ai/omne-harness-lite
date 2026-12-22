@@ -6,7 +6,7 @@ import type {
 } from '@omne-harness/tool-contract/provider'
 import { rememberedAnswersSchema, type FormState, type Remembered } from './ask-form.ts'
 import { keptLines, toRemember } from './ask-result.ts'
-import { browserKeepingOf } from './browser-keeping.ts'
+import { siteKeepingOf } from './site-keeping.ts'
 import { contextPort } from './context-port.ts'
 import { adoption as vocabulary, tree } from './protocol.ts'
 
@@ -72,7 +72,7 @@ export async function rememberedFor(
   context: ToolSegmentContext,
 ): Promise<Remembered> {
   const plain = await askRememberingOf(context)?.answers()
-  const kept = site === null ? undefined : await browserKeepingOf(context)?.remembered(site)
+  const kept = site === null ? undefined : await siteKeepingOf(context)?.remembered(site)
   return {
     plain: new Map(plain === undefined || plain === 'unavailable' ? [] : Object.entries(plain)),
     secret: new Map(
@@ -102,7 +102,7 @@ export async function keptFor(
   const keptSecret =
     secret.length === 0 ||
     (site !== null &&
-      (await browserKeepingOf(context)?.remember(
+      (await siteKeepingOf(context)?.remember(
         site,
         secret.map(({ name, value }) => ({ name, value: { kind: 'secret', reference: value } })),
       )) === 'remembered')

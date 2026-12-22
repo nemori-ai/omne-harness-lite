@@ -1,13 +1,14 @@
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageEvent } from '@omne-harness/browser-contract'
+import type { ScriptedSecrets } from '@omne-harness/browser-contract/testing'
+import { scriptedScreenPng } from '@omne-harness/execution-environment-contract/testing'
 import {
   BROWSER_TEST_SITE,
-  scriptedScreenPng,
-  type ScriptedSecrets,
   type SiteElement,
   type SitePage,
-} from '@omne-harness/execution-environment-contract/testing'
+} from '@omne-harness/browser-contract/testing'
 import type { SecretResolver } from './instance.ts'
 import type { TenantIdentityKeep } from './tenant-identity.ts'
+import type { BrowserStorage, BrowserStorageOrigin } from './backend.ts'
 import type {
   BrowserBackend,
   BrowserCookie,
@@ -31,12 +32,16 @@ export const NO_TENANT_IDENTITY: TenantIdentityKeep = {
   load: async () => 'unavailable',
   put: async () => Promise.reject(new Error('nothing is kept')),
   remove: async () => Promise.reject(new Error('nothing is kept')),
+  loadStorage: async () => 'unavailable',
+  putStorage: async () => Promise.reject(new Error('nothing is kept')),
+  removeStorage: async () => Promise.reject(new Error('nothing is kept')),
   clear: async () => 'unavailable',
   lost: () => undefined,
 }
 
 export function memoryTenantIdentity() {
   const entries = new Map<string, readonly BrowserCookie[]>()
+  const storage = new Map<string, BrowserStorage>()
   const state = { reachable: true, writesLeft: Infinity, writes: 0, lost: [] as string[] }
   const write = () => {
     if (!state.reachable || state.writesLeft <= 0) throw new Error('the keep cannot be written')
@@ -53,14 +58,24 @@ export function memoryTenantIdentity() {
       write()
       entries.delete(domain)
     },
+    loadStorage: async () => (state.reachable ? new Map(storage) : 'unavailable'),
+    async putStorage(origin, items) {
+      write()
+      storage.set(origin, { ...items })
+    },
+    async removeStorage(origin) {
+      write()
+      storage.delete(origin)
+    },
     async clear() {
       if (!state.reachable) return 'unavailable'
       entries.clear()
+      storage.clear()
       return 'cleared'
     },
     lost: reason => void state.lost.push(reason),
   }
-  return { keep, entries, state }
+  return { keep, entries, storage, state }
 }
 
 export function secretsFrom(table: ScriptedSecrets): SecretResolver {
@@ -98,6 +113,8 @@ export type FakeBrowserBackend = Readonly<{
   setCookies(identity: ScopeKey, cookies: readonly BrowserCookie[]): void
   cookiesOf(identity: ScopeKey): readonly BrowserCookie[]
   failExports(on: boolean): void
+  setStorage(identity: ScopeKey, origins: readonly BrowserStorageOrigin[]): void
+  storageOf(identity: ScopeKey): readonly BrowserStorageOrigin[]
   trip(which: SeatTrip): void
   replace(): void
   /** Every page starts a new document that numbers its nodes as the old one did, as a new renderer process may. */
@@ -460,6 +477,7 @@ class FakeDriver implements BrowserDriver {
   private readonly heard: ((identity: ScopeKey) => void)[] = []
   async forget(identity: ScopeKey) {
     this.cookies.delete(identity)
+    this.storage.delete(identity)
   }
   async export(identity: ScopeKey) {
     if (this.machine.failExports) throw new Error('the export failed')
@@ -470,6 +488,25 @@ class FakeDriver implements BrowserDriver {
   }
   onCookies(listener: (identity: ScopeKey) => void) {
     this.heard.push(listener)
+  }
+  readonly storage = new Map<ScopeKey, readonly BrowserStorageOrigin[]>()
+  private readonly storageHeard: ((identity: ScopeKey) => void)[] = []
+  async exportStorage(identity: ScopeKey) {
+    if (this.machine.failExports) throw new Error('the export failed')
+    return this.storage.get(identity) ?? []
+  }
+  async importStorage(identity: ScopeKey, origins: readonly BrowserStorageOrigin[]) {
+    this.storage.set(
+      identity,
+      origins.map(each => ({ origin: each.origin, items: { ...each.items } })),
+    )
+  }
+  onStorage(listener: (identity: ScopeKey) => void) {
+    this.storageHeard.push(listener)
+  }
+  setStorage(identity: ScopeKey, origins: readonly BrowserStorageOrigin[]) {
+    this.storage.set(identity, origins)
+    for (const listener of this.storageHeard) listener(identity)
   }
   setCookies(identity: ScopeKey, cookies: readonly BrowserCookie[]) {
     this.cookies.set(identity, [...cookies])
@@ -541,6 +578,10 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
       machine.current?.setCookies(identity, cookies)
     },
     cookiesOf: identity => machine.current?.cookies.get(identity) ?? [],
+    setStorage(identity, origins) {
+      machine.current?.setStorage(identity, origins)
+    },
+    storageOf: identity => machine.current?.storage.get(identity) ?? [],
     failExports(on) {
       machine.failExports = on
     },

@@ -136,14 +136,15 @@ function world(limits?: Readonly<Record<string, number>>) {
         facts: { kind: 'image', widthPixels: 0, heightPixels: 0 },
       }),
   }
-  const environment: ScreenAuthorEnvironment = {
-    screen: {
-      list: async () => script.list('fixture'),
-      capture: async request => {
-        asked.push(request)
-        return script.capture('fixture', request.screen, request.region)
-      },
+  const bound = {
+    list: async () => script.list('fixture'),
+    capture: async (request: { screen: string | null; region: null }) => {
+      asked.push(request)
+      return script.capture('fixture', request.screen, request.region)
     },
+  }
+  const environment: ScreenAuthorEnvironment = {
+    device: (() => bound) as unknown as ScreenAuthorEnvironment['device'],
     media: {
       put: async put => {
         puts.push(put)
