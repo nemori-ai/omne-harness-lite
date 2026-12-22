@@ -3,7 +3,11 @@ import { Disclosure } from '../patterns/disclosure.tsx'
 import { UNKNOWN_TEXT } from './format.ts'
 
 export type ChartSeries = Readonly<{ key: string; label: string }>
-export type ChartRow = Readonly<{ label: string; values: Readonly<Record<string, number | null>> }>
+export type ChartRow = Readonly<{
+  label: string
+  values: Readonly<Record<string, number | null>>
+  mark?: number | null
+}>
 export type ChartFormat = (value: number) => string
 export type ChartState = 'empty' | 'unknown' | 'drawn'
 
@@ -40,24 +44,33 @@ export function Unknown({ copy }: { readonly copy: ChartCopy }): React.JSX.Eleme
   return <span aria-label={copy.unknownValue}>{UNKNOWN_TEXT}</span>
 }
 
+export function ChartSwatch({ index }: { readonly index: number }): React.JSX.Element {
+  return <span className={cn('omne-chart-swatch', markClass(index))} aria-hidden="true" />
+}
+
 export function ChartLegend({
   series,
+  mark,
   children,
 }: {
   readonly series: readonly Readonly<{ key: string; label: string; index?: number }>[]
+  readonly mark?: string | undefined
   readonly children?: React.ReactNode
 }): React.JSX.Element {
   return (
     <ul className="omne-chart-legend">
       {series.map((item, at) => (
         <li key={item.key}>
-          <span
-            className={cn('omne-chart-swatch', markClass(item.index ?? at))}
-            aria-hidden="true"
-          />
+          <ChartSwatch index={item.index ?? at} />
           {item.label}
         </li>
       ))}
+      {mark !== undefined && (
+        <li>
+          <span className="omne-chart-swatch omne-chart-mark-swatch" aria-hidden="true" />
+          {mark}
+        </li>
+      )}
       {children}
     </ul>
   )
@@ -102,10 +115,12 @@ export function ChartFrame({
 export function SeriesTable({
   series,
   rows,
+  mark,
   format,
   copy,
 }: {
   readonly series: readonly ChartSeries[]
+  readonly mark?: string | undefined
   readonly rows: readonly ChartRow[]
   readonly format: ChartFormat
   readonly copy: ChartCopy
@@ -120,6 +135,7 @@ export function SeriesTable({
               {item.label}
             </th>
           ))}
+          {mark !== undefined && <th scope="col">{mark}</th>}
         </tr>
       </thead>
       <tbody>
@@ -134,6 +150,9 @@ export function SeriesTable({
                 </td>
               )
             })}
+            {mark !== undefined && (
+              <td>{typeof row.mark === 'number' ? format(row.mark) : <Unknown copy={copy} />}</td>
+            )}
           </tr>
         ))}
       </tbody>
