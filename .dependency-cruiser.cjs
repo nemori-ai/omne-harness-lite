@@ -64,7 +64,8 @@ module.exports = {
       comment:
         'What the computer group may import of this repository: public contracts, and three members still owed (tool-definitions, image, screen). packages/computer/SPEC.md「原则与约束」',
       severity: 'error',
-      from: { path: '^packages/computer/' },
+      // Its cases run on what the server runs on.
+      from: { path: '^packages/computer/', pathNot: '^packages/computer/[^/]+/tests/' },
       to: {
         path: '^(packages|apps|tools)/',
         pathNot:

@@ -44,6 +44,9 @@ describe('what the agent reads', () => {
   it('finds, reads and lets go', async () => {
     const of = world()
     const at = await opened(of)
+    expect((await of.call('find', { ...at, query: 'Porto' })).text).toMatch(
+      /matches=0\n.*only draws.*shot/u,
+    )
     expect((await of.call('find', { ...at, query: 'lisbon' })).text).toContain(
       '- field "City" value="Lisbon" ref=',
     )

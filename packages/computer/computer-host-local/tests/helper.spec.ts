@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Helper, HelperFailed, HelperLost } from '../src/index.ts'
 import { played, type Play } from './support.ts'
@@ -60,6 +61,21 @@ describe('the helper', () => {
       await expect(helper.ask('say', {}, 500)).rejects.toThrow(HelperLost)
       expect(lines.join()).toContain('is gone')
     }
+  })
+
+  it('goes once nobody asks it anything for long, never while somebody waits, and comes back when asked', async () => {
+    const { helper, starts } = world(ask => (ask.do === 'slow' ? 'silent' : echo(ask)), {
+      idleMs: 60,
+    })
+    const slow = helper.ask('slow', {}, 200).catch(() => 'let down')
+    await helper.ask('say', {}, 500)
+    await sleep(120)
+    expect(starts[0]!.destroyed).toBe(false)
+    expect(await slow).toBe('let down')
+    await helper.ask('say', {}, 500)
+    await sleep(150)
+    expect(starts.map(each => each.destroyed)).toEqual([true, true])
+    expect((await helper.ask('say', { word: 'again' }, 500)).answer).toBe('again')
   })
 
   it('leaves no directory behind, whether it came or not', async () => {

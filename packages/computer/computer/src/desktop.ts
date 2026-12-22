@@ -140,11 +140,11 @@ export class Desktop {
   ): Promise<Answer<Found>> {
     const looked = await this.looked(tenant, scope, input, null)
     if ('kind' in looked) return looked
-    const wanted = input.query.trim().toLowerCase()
+    const wanted = plain(input.query)
     const all = looked.items.filter(
       ({ role, name, value }) =>
         (input.role === null || role === input.role) &&
-        `${name}\n${value ?? ''}`.toLowerCase().includes(wanted),
+        plain(`${name}\n${value ?? ''}`).includes(wanted),
     )
     const items = all.slice(0, this.policy.matches)
     const reading = readingOf(looked.seen)
@@ -253,13 +253,11 @@ export class Desktop {
   private async named(app: string) {
     const all = await this.known()
     const exact = all.find(({ run }) => run.app.key === app)
-    const wanted = app.trim().toLowerCase()
-    const same = all.filter(({ run }) => run.app.name.toLowerCase() === wanted)
+    const wanted = plain(app)
+    const same = all.filter(({ run }) => plain(run.app.name) === wanted)
     const known = exact ?? (same.length === 1 ? same[0] : undefined)
     if (known === undefined) {
-      const near = all
-        .map(({ run }) => run.app.name)
-        .filter(name => name.toLowerCase().includes(wanted))
+      const near = all.map(({ run }) => run.app.name).filter(name => plain(name).includes(wanted))
       return same.length > 1
         ? refused({ why: 'many-apps', apps: same.map(identityOf) })
         : refused({ why: 'no-such-app', near: [...new Set(near)].slice(0, 5) })
@@ -470,8 +468,17 @@ function readingOf(seen: Seen): Reading {
   return seen.complete ? 'whole' : 'partial'
 }
 
-const worthTelling = ({ name, value }: Pick<SeenElement, 'name' | 'value'>): boolean =>
-  name !== '' || (value ?? '') !== ''
+const worthTelling = ({ role, name, value }: Omit<SeenElement, 'id'>): boolean =>
+  role !== 'scroll bar' && (name !== '' || (value ?? '') !== '')
+
+/** As a person types it: applications write with spaces and hyphens that do not break, and marks nobody sees. */
+const plain = (text: string): string =>
+  text
+    .normalize('NFKC')
+    .replaceAll(/\p{Cf}/gu, '')
+    .replaceAll(/\p{Pd}/gu, '-')
+    .trim()
+    .toLowerCase()
 
 const wordsOf = ({ name, value }: ElementInfo): string =>
   value === null || value === '' || value === name

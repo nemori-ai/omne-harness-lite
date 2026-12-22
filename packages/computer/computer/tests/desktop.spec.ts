@@ -370,6 +370,35 @@ describe('why nobody can look now', () => {
   })
 })
 
+describe('the words of a window', () => {
+  it('are found as a person types them, whatever signs the application writes them with', async () => {
+    const elements = [
+      seen('a', 'static text', '\u200E7,896'),
+      seen('b', 'static text', 'your Apple\u00A0Account'),
+      seen('c', 'static text', 'Wi\u2011Fi'),
+    ]
+    const app = { ...notes(), windows: [{ id: '7', title: 'Plan', elements }] }
+    const { desktop, open } = world([app])
+    const { window } = valueOf(await open()).window
+    for (const [query, id] of [
+      ['7,896', 'a'],
+      ['apple account', 'b'],
+      ['Wi-Fi', 'c'],
+    ] as const) {
+      const input = { allowed: NOTES, window, query, role: null }
+      const { items } = valueOf(await desktop.find(TENANT, 's', input))
+      expect(items.map(({ ref }) => ref)).toEqual([`${window}:${id}`])
+    }
+  })
+
+  it('are not where its scroll bars stand: a window of those alone has nothing to read', async () => {
+    const elements = [seen('a', 'scroll bar', '', '0.5')]
+    const app = { ...notes(), windows: [{ id: '7', title: 'Plan', elements }] }
+    const { open } = world([app])
+    expect(valueOf(await open())).toMatchObject({ reading: 'none', outline: [] })
+  })
+})
+
 describe('whose desktop it is', () => {
   const askedOf = (...lists: readonly (readonly string[])[]) => {
     let at = 0

@@ -15,12 +15,17 @@ export type Play = (ask: Ask) => Played
 /** Speaks the protocol from inside the test, in place of the native program. */
 export function played(
   play: Play,
-  { token: named, protocol = PROTOCOL }: Readonly<{ token?: string; protocol?: number }> = {},
+  {
+    token: named,
+    protocol = PROTOCOL,
+    ...options
+  }: Readonly<{ token?: string; protocol?: number; idleMs?: number }> = {},
 ) {
   const starts: Socket[] = []
   const lines: string[] = []
   const helper = new Helper({
     readyMs: 300,
+    ...options,
     log: line => void lines.push(line),
     async launch(path, token) {
       const socket = connect(path)

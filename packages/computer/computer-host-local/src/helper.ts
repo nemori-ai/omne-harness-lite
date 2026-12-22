@@ -22,9 +22,13 @@ export const launchBySystem =
     await promisify(execFile)('/usr/bin/open', ['-g', '-n', app, '--args', ...told])
   }
 
+/** While it is there no other server of this login user can use the desktop. */
+const DEFAULT_IDLE_MS = 30 * 60_000
+
 export type HelperOptions = Readonly<{
   launch: HelperLaunch
   readyMs?: number
+  idleMs?: number
   log?: (line: string) => void
 }>
 
@@ -64,6 +68,10 @@ class Line {
     })
   }
 
+  get busy(): boolean {
+    return this.waiting.size > 0
+  }
+
   end(because: string): void {
     this.gone = true
     this.socket.destroy()
@@ -76,14 +84,27 @@ export class Helper {
   private readonly options: HelperOptions
   private line: Line | undefined
   private starting: Promise<Line> | undefined
+  private idle: NodeJS.Timeout | undefined
 
   constructor(options: HelperOptions) {
     this.options = options
   }
 
   async ask(what: string, input: object, waitMs: number): Promise<Heard> {
+    clearTimeout(this.idle)
     const line = this.line?.gone === false ? this.line : await this.started()
-    return line.ask(what, input, waitMs)
+    try {
+      return await line.ask(what, input, waitMs)
+    } finally {
+      this.rest(line)
+    }
+  }
+
+  private rest(line: Line): void {
+    clearTimeout(this.idle)
+    if (line.busy) return
+    const { idleMs = DEFAULT_IDLE_MS } = this.options
+    this.idle = setTimeout(() => line.end('nobody asked it anything for long'), idleMs).unref()
   }
 
   async close(): Promise<void> {

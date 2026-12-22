@@ -17,7 +17,8 @@ const ABSENT: Readonly<Record<Absence, string>> = {
   locked: 'the screen is locked',
   'another-user': 'another login user is using the screen',
   'another-server': 'another server of this login user already uses the desktop',
-  'another-tenant': 'the desktop of this machine belongs to another tenant',
+  'another-tenant':
+    'the desktop of this machine is not given to this tenant; whoever runs this server sets whose it is',
   helper: 'the program that looks at the desktop does not answer',
   unsupported: 'this system is not supported yet',
 }

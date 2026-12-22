@@ -22,11 +22,15 @@ final class DesktopLock {
   }
 }
 
+/// Why nobody can use the desktop, by what the system says of this login session; nil when somebody can.
+func absence(in session: [String: Any]?) -> String? {
+  if session?[kCGSessionOnConsoleKey as String] as? Bool != true { return "another-user" }
+  return session?["CGSSessionScreenIsLocked"] as? Bool == true ? "locked" : nil
+}
+
 func readiness(_ lock: DesktopLock) -> [String: Any] {
-  let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
-  if session[kCGSessionOnConsoleKey as String] as? Bool != true { return ["kind": "away", "because": "another-user"] }
-  if session["CGSSessionScreenIsLocked"] as? Bool == true { return ["kind": "away", "because": "locked"] }
-  if !lock.take() { return ["kind": "away", "because": "another-server"] }
+  let absent = absence(in: CGSessionCopyCurrentDictionary() as? [String: Any])
+  if let because = absent ?? (lock.take() ? nil : "another-server") { return ["kind": "away", "because": because] }
   return ["kind": "ready", "missing": missing()]
 }
 
