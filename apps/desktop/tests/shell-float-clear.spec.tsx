@@ -5,18 +5,19 @@ import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { fakeGate } from './support/fake-modules.tsx'
 import { CHAT, chatPage, setup } from './support/shell-setup.tsx'
 
-const BOXES: Readonly<Record<string, readonly [number, number, number, number]>> = {
+const BOXES: Record<string, readonly [number, number, number, number]> = {
   'shell-float': [0, 0, 1000, 800],
   'shell-float-item': [920, 720, 56, 56],
   covered: [900, 700, 80, 40],
+  later: [900, 600, 80, 40],
 }
 let frames: (() => void)[] = []
-let watched = new Map<Element, () => void>()
+let told = new Map<Element, () => void>()
 let measured = 0
 
 beforeEach(() => {
   frames = []
-  watched = new Map()
+  told = new Map()
   measured = 0
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run))
   vi.stubGlobal('cancelAnimationFrame', () => undefined)
@@ -25,11 +26,12 @@ beforeEach(() => {
     'ResizeObserver',
     class {
       readonly own = new Set<Element>()
-      constructor(readonly told: () => void) {}
+      constructor(readonly hear: (of: readonly { target: Element }[]) => void) {}
       observe(target: Element) {
         this.own.add(target)
-        watched.set(target, this.told)
-        queueMicrotask(() => this.own.has(target) && this.told())
+        const tell = () => this.own.has(target) && this.hear([{ target }])
+        told.set(target, () => void tell())
+        queueMicrotask(tell)
       }
       unobserve(target: Element) {
         this.own.delete(target)
@@ -95,6 +97,21 @@ it('随身入口让开压住的控件，让开之后不再要帧', async () => {
   const item = document.querySelector<HTMLElement>('.shell-float-item')!
   expect(Number.parseFloat(item.style.bottom)).toBeGreaterThan(100)
   expect(await rounds(10)).toBe(0)
+})
+
+it('来了一个控件只量一次；压着的控件自己变了大小才再量', async () => {
+  const { button } = await covered()
+  const later = document.createElement('button')
+  later.className = 'later'
+  await act(async () => void document.querySelector('.app-shell')!.append(later))
+  expect(await rounds(10)).toBe(1)
+  told.get(button)!()
+  expect(await rounds(10)).toBe(0)
+  const was = BOXES['covered']!
+  BOXES['covered'] = [900, 660, 80, 80]
+  told.get(button)!()
+  BOXES['covered'] = was
+  expect(await rounds(10)).toBe(1)
 })
 
 it('页面里只有字在变时不量；多出或少掉控件、露出或收起一块时才量', async () => {

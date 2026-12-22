@@ -33,12 +33,11 @@ const extentOf = (element: Element): Extent => {
   return { width, height }
 }
 
+const sameExtent = (was: Extent | undefined, now: Extent): boolean =>
+  was?.width === now.width && was.height === now.height
+
 const sameRoom = (was: Room | null, now: Room): boolean =>
-  was !== null &&
-  was.window.width === now.window.width &&
-  was.window.height === now.window.height &&
-  was.item.width === now.item.width &&
-  was.item.height === now.item.height
+  sameExtent(was?.window, now.window) && sameExtent(was?.item, now.item)
 
 /** The window and the item as they measure now; told again whenever either changes size. */
 function useRoom(frame: React.RefObject<HTMLDivElement | null>): Room | null {
@@ -103,19 +102,24 @@ function useFixedControls(
       setControls(was => (was.length === 0 ? was : []))
       return undefined
     }
-    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => ask())
-    let watched: ReadonlySet<HTMLElement> = new Set()
-    // Watching a thing tells its size at once: watched afresh each time, they would ask for the next measure forever.
-    const watch = (found: ReadonlySet<HTMLElement>): void => {
-      for (const element of watched) if (!found.has(element)) resized?.unobserve(element)
-      for (const element of found) if (!watched.has(element)) resized?.observe(element)
+    let watched: ReadonlyMap<Element, Extent> = new Map()
+    // Watching a thing tells its size at once: only a size other than the measured one asks for a measure.
+    const resized =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(told => {
+            if (told.some(({ target }) => !sameExtent(watched.get(target), extentOf(target)))) ask()
+          })
+    const watch = (found: ReadonlyMap<Element, Extent>): void => {
+      for (const element of watched.keys()) if (!found.has(element)) resized?.unobserve(element)
+      for (const element of found.keys()) if (!watched.has(element)) resized?.observe(element)
       watched = found
     }
     let asked = 0
     const measure = (): void => {
       asked = 0
       const within = layer.getBoundingClientRect()
-      const found = new Set<HTMLElement>()
+      const found = new Map<Element, Extent>()
       const boxes: Box[] = []
       for (const element of document.querySelectorAll<HTMLElement>(CONTROL)) {
         if (layer.contains(element) || element.closest('[inert]') !== null) continue
@@ -123,7 +127,7 @@ function useFixedControls(
         if (w === 0 || height === 0) continue
         const at = x - within.left
         if (at >= left + width || at + w <= left || scrollsAway(element)) continue
-        found.add(element)
+        found.set(element, { width: w, height })
         boxes.push({ left: at, top: top - within.top, width: w, height })
       }
       watch(found)

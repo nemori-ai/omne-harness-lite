@@ -309,10 +309,7 @@ const SCENES = {
         run(browser, `await goTo('${title}'); await sleep(1800)`),
       )
     out['usage range change'] = await measure(browser, () =>
-      run(
-        browser,
-        `(byText('[role=radio], [role=tab], button', '30 天'))?.click(); await sleep(1800)`,
-      ),
+      run(browser, `await press('button', '30 天'); await sleep(1800)`),
     )
     out['usage at rest'] = await measure(browser, () => pause(3000))
     return out
