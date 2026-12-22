@@ -298,7 +298,7 @@ if (window.opener) {
         'Sign in',
         `<button id="go">Sign in with IdP</button><script>
 window.addEventListener('message', async event => {
-  if (event.origin !== ${JSON.stringify(idpOrigin)} || !event.data || !event.data.code) return
+  if (event.origin !== location.origin || !event.data || !event.data.code) return
   if (event.data.state !== 'sim-state') return
   const answer = await fetch('/api/oauth/token', { method: 'POST', body: JSON.stringify({ code: event.data.code }) })
   if (answer.ok) location.href = '/?just=1'
