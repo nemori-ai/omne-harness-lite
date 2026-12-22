@@ -1,18 +1,22 @@
 ---------------------------- MODULE Goal ----------------------------
 (* One session's goal: the person's or creator's commands, the judge's   *)
 (* observations, the continuation protocol and the run that carries it.  *)
+(* AgentSets says whether the assembly lets the agent of a session set   *)
+(* its goal: where it does, the agent sets a goal while nobody attends   *)
+(* and none is live, and that is all a tool call of the agent changes.   *)
 (* The judge's verdict is taken from the truth at the moment it starts:  *)
 (* this model is about races and replays, not about judging quality.     *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Attended, MaxGen, MaxRev, Budget, Faults,
+CONSTANTS Attended, AgentSets, MaxGen, MaxRev, Budget, Faults,
           Examined, MaxEpoch, MaxExams
 
 VARIABLES state, gen, rev, round, pauseBy, outcome,
           holds, runAlive, runDied,
           obs, lastObs, reserved, accepted, card,
           settles, continues, cause, badPass, wrongAchieve, staleCard,
-          epoch, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker
+          epoch, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker,
+          agentStrayed
 
 (* What an examined criterion adds. epoch counts the writes of the worker;  *)
 (* xtruth is whether that criterion holds now; batch is in the examiner's   *)
@@ -22,7 +26,8 @@ xvars == << epoch, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWo
 vars == << state, gen, rev, round, pauseBy, outcome, holds, runAlive, runDied,
            obs, lastObs, reserved, accepted, card,
            settles, continues, cause, badPass, wrongAchieve, staleCard,
-           epoch, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker >>
+           epoch, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker,
+           agentStrayed >>
 
 None == [k |-> "none"]
 Keys == (1..MaxGen) \X (0..MaxRev) \X (0..(Budget + 1))
@@ -40,6 +45,7 @@ Init ==
   /\ cause = "init" /\ badPass = FALSE /\ wrongAchieve = FALSE /\ staleCard = FALSE
   /\ epoch = 0 /\ xtruth = FALSE /\ batch = None /\ exam = None /\ exams = 0
   /\ sentKeys = {} /\ resent = FALSE /\ wrongExam = FALSE /\ byWorker = FALSE
+  /\ agentStrayed = FALSE
 
 (* ---- writes of the goal store ---- *)
 SetGoal(c) ==
@@ -122,6 +128,13 @@ AgentPause ==   \* only as an injected fault: the agent has no such command
   /\ UNCHANGED << gen, rev, round, outcome, holds, runAlive, runDied, obs, lastObs,
                   reserved, accepted, card, settles, continues, badPass, wrongAchieve, staleCard >>
   /\ UNCHANGED xvars
+
+(* ---- the agent of an unattended session, where the assembly lets it set ---- *)
+AgentSet ==
+  /\ AgentSets /\ ~Attended /\ ~Live
+  /\ SetGoal("agent")
+  /\ UNCHANGED << runAlive, runDied, obs, lastObs, reserved, accepted, card,
+                  continues, badPass, wrongAchieve, staleCard >>
 
 (* ---- the creator of an unattended session ---- *)
 CreatorSet ==
@@ -329,13 +342,28 @@ Finished ==   \* the last goal of this bounded model has ended and no run is ali
   /\ state = "settled" /\ gen = MaxGen /\ ~runAlive
   /\ UNCHANGED vars
 
-Next ==
+Step ==
   \/ Finished
   \/ AgentPropose \/ PersonConfirm \/ PersonEdit \/ PersonPause \/ PersonResume
   \/ PersonCancel \/ PersonSettleByExit \/ AgentPause
-  \/ CreatorSet \/ CreatorCancel \/ Abort
+  \/ AgentSet \/ CreatorSet \/ CreatorCancel \/ Abort
   \/ Wake \/ Work \/ RunDie \/ StartObserve \/ PassIdle \/ ApplyObs \/ Replay \/ Deliver
   \/ ExaminerSubmit \/ WorkerSubmit
+
+(* A step that a tool call of the agent caused and that changed the goal. *)
+ByAgent ==
+  /\ cause' = "agent"
+  /\ \/ state' # state \/ gen' # gen \/ rev' # rev \/ round' # round
+     \/ pauseBy' # pauseBy \/ outcome' # outcome
+
+(* The one such step an assembly may let through: nobody attends, no goal  *)
+(* is live, and a new goal starts. Every other one is recorded, whatever   *)
+(* action took it.                                                         *)
+AgentSetStep ==
+  /\ AgentSets /\ ~Attended /\ ~Live
+  /\ state' = "active" /\ gen' = gen + 1 /\ rev' = 0
+
+Next == Step /\ agentStrayed' = (agentStrayed \/ (ByAgent /\ ~AgentSetStep))
 
 Spec == Init /\ [][Next]_vars
 
@@ -356,7 +384,7 @@ CountedOnce      == \A k \in Keys : continues[k] <= 1 /\ accepted[k] <= 1   \* G
 RoundsBounded    == round <= Budget                                         \* G7
 NoPauseUnattended == ~Attended => state # "paused"                          \* G8
 PausedHasCause   == (state = "paused") <=> (pauseBy # "none")
-NeverByAgent     == cause # "agent"                                         \* G9
+NeverByAgent     == IF AgentSets THEN ~agentStrayed ELSE cause # "agent"    \* G9
 CardIsCurrent    == ~staleCard                                              \* confirmation
 ExamBeforeAchieve == ~wrongExam           \* achieved only on a fresh reading of the examiner
 BatchOnce        == ~resent               \* one batch goes to the examiner once

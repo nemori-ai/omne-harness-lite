@@ -71,7 +71,7 @@ describe('the Goal declaration', () => {
     expect(definition.backgroundAllowed).toBe(false)
   })
 
-  it('offers brief and submit only in a session that examines for a goal, the working commands only in one that does not, and propose only where a person attends as well', () => {
+  it('offers brief and submit only in a session that examines for a goal, the working commands only in one that does not, and propose only where a goal can be set as well', () => {
     const { definition } = author()
     if (definition.kind !== 'commands') throw new Error('commands')
     const conditions = Object.fromEntries(
@@ -80,12 +80,12 @@ describe('the Goal declaration', () => {
     expect(conditions).toEqual({
       help: null,
       show: ['working'],
-      propose: ['person-present', 'working'],
+      propose: ['goal-settable', 'working'],
       track: ['working'],
       brief: ['examining'],
       submit: ['examining'],
     })
-    expect(PROPOSE_CONDITIONS).toEqual(['person-present', 'working'])
+    expect(PROPOSE_CONDITIONS).toEqual(['goal-settable', 'working'])
     expect(EXAMINING_CONDITIONS).toEqual(['examining'])
   })
 

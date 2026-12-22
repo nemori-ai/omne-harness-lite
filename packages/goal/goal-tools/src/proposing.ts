@@ -1,6 +1,7 @@
 import {
   confirmOptionId,
   DROP_OPTION,
+  type GoalRefusal,
   type Proposal,
   type Proposed,
 } from '@omne-harness/goal-contract'
@@ -13,7 +14,7 @@ import {
   type ToolSegmentContext,
 } from '@omne-harness/tool-contract/provider'
 import { z } from 'zod'
-import { goalOf } from './port.ts'
+import { goalOf, type BoundGoal, type Reached } from './port.ts'
 import { tree, type ArgumentsOf } from './protocol.ts'
 import {
   NOW_UNAVAILABLE,
@@ -110,6 +111,33 @@ function kept(checkpoint: Uint8Array): Proposal | undefined {
   }
 }
 
+type Ready = Readonly<{ reached: Reached; bound: BoundGoal }>
+
+const nobodyAttends = (reason: GoalRefusal) =>
+  reason.kind === 'state' && reason.reason === 'nobody-attends'
+
+const SET_ON_ITS_OWN = (revision: number) =>
+  `Nobody attends this session, so no card was put up. The goal stands as revision ${String(revision)} and cannot be revised. Go on with the work in this turn; use show to read it and how far you are.`
+
+/** Nobody is there to confirm: the agent sets the goal itself where it has the standing to; where it has not, the refusal stands. */
+async function setOnItsOwn(ready: Ready, proposal: Proposal, nobody: GoalRefusal) {
+  const { goals, caller, session } = ready.reached
+  const { call } = ready.bound
+  const written = await goals
+    .write(caller, {
+      session,
+      operation: call,
+      proposal,
+      words: null,
+      draftedBy: 'agent',
+      by: call,
+    })
+    .catch(() => ({ kind: 'unknown' }) as const)
+  if (written.kind === 'refused' && written.reason.kind === 'denied') return refused(nobody)
+  const result = answered('propose', written, record => SET_ON_ITS_OWN(record.state.revision))
+  return 'failure' in result ? result : succeed({ kind: 'completed' as const, value: result.ok })
+}
+
 const NOT_SET =
   'The person chose not to. Nothing was set and the goal, if there is one, stands as it was.'
 const wants = (text: string) =>
@@ -134,6 +162,8 @@ export const proposeExecutor: CheckpointedToolExecutor<ArgumentsOf<'propose'>, s
     const asked = await goals
       .propose(caller, { session, proposal })
       .catch(() => ({ kind: 'basis-unavailable' }) as const)
+    if (asked.kind === 'refused' && nobodyAttends(asked.reason))
+      return setOnItsOwn(ready, proposal, asked.reason)
     if (asked.kind === 'refused') return refused(asked.reason)
     if (asked.kind !== 'done') return unavailable('propose', NOW_UNAVAILABLE)
     return succeed({

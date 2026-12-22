@@ -34,7 +34,7 @@ import {
 import type { Asked } from './sessions-port.ts'
 
 export type Entrance =
-  | Readonly<{ via: 'direct'; draftedBy: 'person' | 'creator'; by: string }>
+  | Readonly<{ via: 'direct'; draftedBy: 'person' | 'creator' | 'agent'; by: string }>
   | Readonly<{ via: 'card'; card: AnsweredCard }>
 
 export type Rules = Readonly<{ maxExaminations: number; job: JobAwaited; examining: boolean }>
@@ -177,8 +177,9 @@ function stand(current: GoalRecord | null, input: WriteInput): Stood | Decided {
     return refused({ kind: 'state', reason: 'no-live-goal' })
   if (byCard && digestOf(checked.body) !== entrance.card.digest)
     return refused({ kind: 'card', reason: 'content-differs' })
-  // On a card the agent that proposed is in its run and reads the answer there: nobody is to be woken.
-  return { state: step.next, body: checked.body, wakes: !byCard && step.effects.includes('wake') }
+  // The agent that drafted it, on a card or on its own standing, is in its run and reads the result there: nobody is to be woken.
+  const inItsRun = byCard || entrance.draftedBy === 'agent'
+  return { state: step.next, body: checked.body, wakes: !inItsRun && step.effects.includes('wake') }
 }
 
 export function decideWrite(current: GoalRecord | null, input: WriteInput): Decided {

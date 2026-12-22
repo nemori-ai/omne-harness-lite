@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { GOAL_USAGE } from '@omne-harness/goal-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -87,6 +88,24 @@ describe('the official entrance source of goals', () => {
         { text: `${GOAL_COMMAND_PROMPT}\n\n把首页加载降下来`, origin: { name: 'goal:goal' } },
       ],
     })
+  })
+
+  it('constructed with a prompt of its own, it hands out that prompt under the same name, with the digest of that text', async () => {
+    const own = createGoalCommandSource<string>('Set the goal yourself.')
+    const signal = new AbortController().signal
+    const taken = await own.take(asker, naming('goal'), signal)
+    const released = await source.take(asker, naming('goal'), signal)
+    if (!('ok' in taken) || taken.ok.kind !== 'text') throw new Error('no text')
+    if (!('ok' in released) || released.ok.kind !== 'text') throw new Error('no text')
+    expect(taken.ok.text).toBe('Set the goal yourself.')
+    expect(taken.ok.origin).toEqual({
+      ...released.ok.origin,
+      digest: `sha256:${createHash('sha256').update('Set the goal yourself.').digest('hex')}`,
+    })
+    expect(released.ok.origin.digest).toBe(
+      `sha256:${createHash('sha256').update(GOAL_COMMAND_PROMPT).digest('hex')}`,
+    )
+    expect(await own.list(asker, signal)).toEqual(await source.list(asker, signal))
   })
 
   it('its listing stands by the rules of a source that is official', async () => {
