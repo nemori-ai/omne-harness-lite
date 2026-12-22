@@ -2,19 +2,21 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Readable, Writable } from 'node:stream'
+import type { Duplex } from 'node:stream'
+import { eachMessage } from '@omne-harness/browser-host-local/host-protocol'
 import {
   HOST_DATA_SWITCH,
   readHostMessage,
   type HostCommand,
   type HostEvent,
+  type HostPageEvent,
   type HostRefusal,
   type HostReply,
+  type PageScript,
 } from '@omne-harness/browser-host-local/host-protocol'
-import { PRODUCT_NAME, appDir } from '../../scripts/build.ts'
-import { PipeCdp } from './cdp.ts'
+import { PRODUCT_NAME, appDir, appPath } from '../../scripts/build.ts'
 
-const SOURCES = ['src', 'scripts', 'electron-builder.mjs']
+const SOURCES = ['src', 'native', 'scripts']
 
 function newest(path: string): number {
   const stat = statSync(path)
@@ -22,95 +24,64 @@ function newest(path: string): number {
   return Math.max(stat.mtimeMs, ...readdirSync(path).map(name => newest(join(path, name))))
 }
 
-function packagedApp(): string | undefined {
-  const out = join(appDir, 'out')
-  if (!existsSync(out)) return undefined
-  return readdirSync(out)
-    .filter(name => name.startsWith('mac'))
-    .map(name => join(out, name, `${PRODUCT_NAME}.app`))
-    .find(path => existsSync(path))
-}
-
-/** The packaged host, packed again when its sources or the protocol changed after it was packed. */
+/** The packaged host, made again when its sources or the protocol changed after it was made. */
 export function packagedHost(): { readonly app: string; readonly executable: string } {
-  let app = packagedApp()
-  const asOf =
-    app === undefined ? 0 : statSync(join(app, 'Contents', 'Resources', 'app.asar')).mtimeMs
+  const executable = join(appPath, 'Contents', 'MacOS', PRODUCT_NAME)
+  const asOf = existsSync(executable) ? statSync(executable).mtimeMs : 0
   const protocol = join(appDir, 'node_modules', '@omne-harness', 'browser-host-local', 'dist')
-  if (Math.max(...SOURCES.map(path => newest(join(appDir, path))), newest(protocol)) > asOf) {
+  if (Math.max(...SOURCES.map(path => newest(join(appDir, path))), newest(protocol)) > asOf)
     execFileSync(process.execPath, ['scripts/build.ts'], { cwd: appDir, stdio: 'inherit' })
-    execFileSync('pnpm', ['run', 'package'], { cwd: appDir, stdio: 'inherit' })
-    app = packagedApp()
-  }
-  if (app === undefined) throw new Error('packing the host left no app in out/')
-  return { app, executable: join(app, 'Contents', 'MacOS', PRODUCT_NAME) }
+  if (!existsSync(executable)) throw new Error('making the host left no app in out/')
+  return { app: appPath, executable }
 }
-
-const INHERITED = ['ELECTRON_RUN_AS_NODE', 'ELECTRON_NO_ATTACH_CONSOLE', 'NODE_OPTIONS']
 
 export type LaunchOptions = {
-  readonly pipe?: boolean
   readonly channel?: boolean
   readonly dataDirectory?: boolean
   readonly args?: readonly string[]
-  readonly env?: Readonly<Record<string, string>>
 }
 
 export type Ended = { readonly code: number | null; readonly signal: NodeJS.Signals | null }
 
+type Answer = HostReply | HostRefusal
+
 export class LaunchedHost {
   readonly child: ChildProcess
-  readonly cdp: PipeCdp | undefined
   readonly events: HostEvent[] = []
+  readonly output: string[] = []
   readonly ended: Promise<Ended>
   readonly ready: Promise<void>
-  readonly output: string[] = []
-  readonly #data: string
-  readonly #asked = new Map<number, (answer: HostReply | HostRefusal) => void>()
+  readonly data: string
+  readonly #asked = new Map<number, (answer: Answer) => void>()
   #ask = 1
 
   constructor(executable: string, options: LaunchOptions = {}) {
-    const { pipe = true, channel = true, dataDirectory = true, args = [], env = {} } = options
-    this.#data = realpathSync(mkdtempSync(join(tmpdir(), 'omne-agent-browser-test-')))
-    const inherited = Object.fromEntries(
-      Object.entries(process.env).filter(([name]) => !INHERITED.includes(name)),
-    )
+    const { channel = true, dataDirectory = true, args = [] } = options
+    this.data = realpathSync(mkdtempSync(join(tmpdir(), 'omne-agent-browser-test-')))
     this.child = spawn(
       executable,
-      [
-        ...(pipe ? ['--remote-debugging-pipe'] : []),
-        ...(dataDirectory ? [`--${HOST_DATA_SWITCH}=${this.#data}`] : []),
-        ...args,
-      ],
+      [...(dataDirectory ? [`--${HOST_DATA_SWITCH}=${this.data}`] : []), ...args],
       {
-        stdio: [
-          'ignore',
-          'pipe',
-          'pipe',
-          pipe ? 'pipe' : 'ignore',
-          pipe ? 'pipe' : 'ignore',
-          channel ? 'ipc' : 'ignore',
-        ],
-        env: { ...inherited, ...env },
+        stdio: ['ignore', 'pipe', 'pipe', channel ? 'pipe' : 'ignore'],
+        env: { HOME: this.data, CFFIXED_USER_HOME: this.data, TMPDIR: this.data },
       },
     )
-    this.child.stdout?.on('data', (chunk: Buffer) => this.output.push(chunk.toString()))
-    this.child.stderr?.on('data', (chunk: Buffer) => this.output.push(chunk.toString()))
-    this.cdp = pipe
-      ? new PipeCdp(this.child.stdio[3] as Writable, this.child.stdio[4] as Readable)
-      : undefined
+    for (const stream of [this.child.stdout, this.child.stderr])
+      stream?.on('data', (chunk: Buffer) => this.output.push(chunk.toString()))
     this.ended = new Promise(resolve =>
       this.child.once('exit', (code, signal) => resolve({ code, signal })),
     )
     this.ready = new Promise((resolve, reject) => {
-      this.child.on('message', raw => {
-        const message = readHostMessage(raw)
-        if (message === undefined) return
-        if ('event' in message) {
-          this.events.push(message)
-          if (message.event === 'ready') resolve()
-        } else this.#asked.get(message.ask)?.('reply' in message ? message.reply : message.refused)
-      })
+      if (channel)
+        eachMessage(this.channel, raw => {
+          const message = readHostMessage(raw)
+          if (message === undefined) return
+          if ('event' in message) {
+            this.events.push(message)
+            if (message.event === 'ready') resolve()
+          } else
+            this.#asked.get(message.ask)?.('reply' in message ? message.reply : message.refused)
+        })
       void this.ended.then(ended =>
         reject(new Error(`the host ended before it was ready: ${JSON.stringify(ended)}`)),
       )
@@ -118,12 +89,27 @@ export class LaunchedHost {
     this.ready.catch(() => {})
   }
 
-  ask(command: HostCommand): Promise<HostReply | HostRefusal> {
+  get channel(): Duplex {
+    return this.child.stdio[3] as Duplex
+  }
+
+  /** Sends whatever is given as a command, readable or not. */
+  send(command: unknown): Promise<Answer> {
     const ask = this.#ask++
     return new Promise(resolve => {
       this.#asked.set(ask, resolve)
-      this.child.send({ ask, command })
+      this.channel.write(`${JSON.stringify({ ask, command })}\n`)
     })
+  }
+
+  ask(command: HostCommand): Promise<Answer> {
+    return this.send(command)
+  }
+
+  async open(identity: string): Promise<HostTab> {
+    const opened = await this.ask({ do: 'open', identity })
+    if (typeof opened === 'string' || opened.to !== 'open') throw new Error(JSON.stringify(opened))
+    return new HostTab(this, opened.target)
   }
 
   async stop(): Promise<Ended> {
@@ -133,7 +119,51 @@ export class LaunchedHost {
       await this.ended
       clearTimeout(late)
     }
-    rmSync(this.#data, { recursive: true, force: true })
+    rmSync(this.data, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     return this.ended
+  }
+}
+
+/** One page of a launched host, used as its driver uses it. */
+export class HostTab {
+  readonly host: LaunchedHost
+  readonly target: string
+
+  constructor(host: LaunchedHost, target: string) {
+    this.host = host
+    this.target = target
+  }
+
+  async go(url: string): Promise<void> {
+    const loaded = await this.host.ask({ do: 'load', target: this.target, url })
+    if (typeof loaded === 'string' || loaded.to !== 'load' || loaded.outcome !== 'arrived')
+      throw new Error(`${url}: ${JSON.stringify(loaded)}`)
+  }
+
+  async page<M extends keyof PageScript>(method: M, ...args: Parameters<PageScript[M]>) {
+    const told = await this.host.ask({ do: 'ask', target: this.target, frame: null, method, args })
+    if (typeof told === 'string' || told.to !== 'ask') throw new Error(`${method}: ${String(told)}`)
+    return told.value as Awaited<ReturnType<PageScript[M]>>
+  }
+
+  async title(): Promise<string> {
+    return (await this.page('facts')).title
+  }
+
+  async click(name: string): Promise<void> {
+    const node = (await this.page('tree')).find(
+      each => each.name === name && (each.role === 'button' || each.role === 'link'),
+    )
+    const at = node === undefined ? null : await this.page('probe', node.node)
+    if (at === null) throw new Error(`nothing called ${name} to click`)
+    await this.host.ask({ do: 'input', target: this.target, act: 'click', x: at.x, y: at.y })
+  }
+
+  heard(kind: HostPageEvent['kind']): HostPageEvent[] {
+    return this.host.events.flatMap(each =>
+      each.event === 'page' && each.target === this.target && each.happened.kind === kind
+        ? [each.happened]
+        : [],
+    )
   }
 }
