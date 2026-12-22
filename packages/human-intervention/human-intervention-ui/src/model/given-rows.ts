@@ -21,3 +21,10 @@ export function givenRows(text: string, truncated: boolean): readonly GivenRow[]
   }))
   return rows.length === 0 ? null : rows
 }
+
+/** The parameter the call's preview is the start of, whole: what the call will run, word for word. */
+export function wholeOf(preview: string | null, rows: readonly GivenRow[] | null): GivenRow | null {
+  const start = preview?.replace(/…$/u, '').trim() ?? ''
+  if (start === '') return null
+  return rows?.find(row => row.value.trimStart().startsWith(start)) ?? null
+}

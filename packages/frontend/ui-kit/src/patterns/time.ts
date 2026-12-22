@@ -75,12 +75,28 @@ function systemHourCycle(): 'h12' | 'h23' {
   return cycle === 'h11' || cycle === 'h12' ? 'h12' : 'h23'
 }
 
+export function formatDay(iso: string, nowMs: number): string {
+  const day = new Date(iso)
+  if (Number.isNaN(day.getTime())) return ''
+  const sameYear = day.getFullYear() === new Date(nowMs).getFullYear()
+  return formatOf(LANGUAGE, {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  }).format(day)
+}
+
+export function formatClock(iso: string, hourCycle: 'h12' | 'h23' = systemHourCycle()): string {
+  const instant = Date.parse(iso)
+  return Number.isNaN(instant)
+    ? ''
+    : formatOf(LANGUAGE, { hour: 'numeric', minute: '2-digit', hourCycle }).format(instant)
+}
+
 export function formatInstant(iso: string, hourCycle: 'h12' | 'h23' = systemHourCycle()): string {
   const instant = Date.parse(iso)
   if (Number.isNaN(instant)) return ''
   const date = formatOf(LANGUAGE, { dateStyle: 'full' }).format(instant)
-  const clock = formatOf(LANGUAGE, { hour: 'numeric', minute: '2-digit', hourCycle }).format(
-    instant,
-  )
-  return `${date} ${clock}`
+  return `${date} ${formatClock(iso, hourCycle)}`
 }

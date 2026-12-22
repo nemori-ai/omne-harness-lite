@@ -968,7 +968,9 @@
   .omne-conversation > * + * {
     margin-top: var(--omne-space-block);
   }
-  /* One speaker's blocks sit a block apart; a change of speaker is a section. */
+  /* One speaker's blocks sit a block apart; a change of speaker or of day is a section. */
+  .omne-conversation > .omne-day + *,
+  .omne-conversation > * + .omne-day,
   .omne-conversation > [data-speaker='user'] + [data-speaker='agent'],
   .omne-conversation > [data-speaker='agent'] + [data-speaker='user'] {
     margin-top: var(--omne-space-section);
@@ -1019,7 +1021,9 @@
     width: fit-content;
     max-width: 100%;
     padding: var(--omne-bubble-padding);
+    position: relative;
     border-radius: var(--omne-radius-card);
+    border-end-start-radius: var(--omne-radius-mark);
     background: var(--omne-bubble-assistant);
     font-family: var(--omne-font-reading);
     font-size: var(--omne-text-body);
@@ -1035,9 +1039,40 @@
   }
   .omne-message-body[data-role='user'] {
     margin-left: auto;
+    border-end-start-radius: var(--omne-radius-card);
+    border-end-end-radius: var(--omne-radius-mark);
     background: var(--omne-bubble-user);
     color: var(--omne-bubble-ink);
     white-space: pre-wrap;
+  }
+  /* When it was said and copying a reply stand outside the last bubble, at the foot of it: they take no line and move
+   nothing. */
+  .omne-message-beside {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: calc(100% + var(--omne-space-inline));
+    display: flex;
+    align-items: center;
+    min-height: var(--omne-control-height-compact);
+    gap: var(--spacing);
+    color: var(--omne-ink-muted);
+    font-family: var(--omne-font-ui);
+    font-size: var(--omne-text-caption);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
+  }
+  .omne-message-body[data-role='user'] > .omne-message-beside {
+    inset-inline: auto calc(100% + var(--omne-space-inline));
+  }
+  .omne-message:is(:hover, :focus-within) .omne-message-beside {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .omne-message-beside {
+      opacity: 1;
+    }
   }
   /* Under a message on its way: not known yet is neutral, not sent is in the failure colour. */
   .omne-message-note {

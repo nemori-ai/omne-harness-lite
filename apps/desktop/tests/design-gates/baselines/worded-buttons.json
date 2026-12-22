@@ -55,7 +55,7 @@
     "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | 另有 ${…} 张放行卡没答，可以先提交已答的": {
       "name": 1
     },
-    "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | 提交": {
+    "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | {word}": {
       "commit": 1
     },
     "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | 还差 ${…} 题": {

@@ -340,8 +340,8 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.history',
     file: 'read-history',
-    tables: ['sl_journal', 'sl_entry', 'sl_annotation_idx', 'sl_blob'],
-    migrations: factMigrations,
+    tables: ['sl_journal', 'sl_entry', 'sl_annotation_idx', 'sl_blob', 'sl_commit_time'],
+    migrations: [...factMigrations, sessionListMigrationRef],
   },
   {
     handler: 'session.history-entry',
