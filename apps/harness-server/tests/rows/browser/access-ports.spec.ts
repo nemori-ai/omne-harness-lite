@@ -55,6 +55,7 @@ describe('the ports the browser-access row hands its plugin', () => {
       return {
         ok: {
           contextScopes: [
+            { scope: 'first', ended: 'x' },
             { scope: 'old', ended: 'x' },
             { scope: 'now', ended: null },
           ],
@@ -186,7 +187,6 @@ describe('the ports the browser-access row hands its plugin', () => {
         subscribe: (tenantText: string, notify: () => void) => {
           heard.push(tenantText)
           return () => {
-            changed += 1
             notify()
             closed += 1
           }
@@ -194,7 +194,12 @@ describe('the ports the browser-access row hands its plugin', () => {
       },
     }
     const changes = changesFrom(offer as never)
-    const stop = changes?.subscribe(tenant, listener)
+    const stop = changes?.subscribe(tenant, {
+      changed: () => {
+        changed += 1
+      },
+      closed: () => undefined,
+    })
     expect(typeof stop).toBe('function')
     stop?.()
     expect(heard).toHaveLength(1)

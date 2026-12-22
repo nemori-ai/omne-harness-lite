@@ -1095,6 +1095,16 @@ describe('what the person asks of a held browser', () => {
   })
 })
 
+describe('the kept identity cleared through a running browser', () => {
+  it('asks the browser the holder runs, not the keep alone', async () => {
+    const world = await cluster()
+    await opened(world.facility('worker-1', A, 'scope-1'))
+    const holder = personBrowser(world.at('worker-1').host.seat)
+    expect(await holder.clearIdentity(A)).toEqual({ kind: 'answered', value: 'unavailable' })
+    expect(world.at('worker-1').fake.observe().live).toBe(1)
+  })
+})
+
 describe('the browser decisions of a tenant', () => {
   it('reranks an ambiguous name with the oracle the tenant was offered', async () => {
     const asked: unknown[] = []
