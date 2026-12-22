@@ -151,9 +151,14 @@ export class StorageHostAdapter extends StorageHostService {
       all.map(one => one.writers ?? []),
       ['domain'],
     )
+    const readers = summed(
+      all.map(one => one.readers ?? []),
+      ['domain'],
+    )
     return {
       ...(statements.length === 0 ? {} : { statements }),
       ...(writers.length === 0 ? {} : { writers }),
+      ...(readers.length === 0 ? {} : { readers }),
       reads: summed(
         all.map(one => one.reads),
         ['domain', 'handler'],
