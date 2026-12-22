@@ -167,7 +167,6 @@ export function everyStorage(told: readonly unknown[]): StorageLine {
     if (!answered.ok) return answered
     parts.push(answered.storage)
   }
-  const statements = parts.flatMap(part => part.statements ?? [])
   return {
     kind: 'lab-storage',
     ok: true,
@@ -177,15 +176,27 @@ export function everyStorage(told: readonly unknown[]): StorageLine {
       participants: parts.flatMap(part => part.participants),
       queries: parts.flatMap(part => part.queries),
       syncs: parts.flatMap(part => part.syncs),
-      ...(parts.some(part => part.statements !== undefined) ? { statements } : {}),
-      ...(parts.some(part => part.writers !== undefined)
-        ? { writers: parts.flatMap(part => part.writers ?? []) }
-        : {}),
-      ...(parts.some(part => part.readers !== undefined)
-        ? { readers: parts.flatMap(part => part.readers ?? []) }
-        : {}),
+      ...joined(
+        parts.map(part => part.statements),
+        statements => ({ statements }),
+      ),
+      ...joined(
+        parts.map(part => part.writers),
+        writers => ({ writers }),
+      ),
+      ...joined(
+        parts.map(part => part.readers),
+        readers => ({ readers }),
+      ),
     },
   }
+}
+
+function joined<T, R>(
+  lists: readonly (readonly T[] | undefined)[],
+  named: (rows: T[]) => R,
+): R | object {
+  return lists.some(list => list !== undefined) ? named(lists.flatMap(list => list ?? [])) : {}
 }
 
 export type EntryKindsLine = Readonly<{ kind: 'lab-entry-kinds'; kinds: readonly string[] }>
