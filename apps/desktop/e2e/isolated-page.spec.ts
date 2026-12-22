@@ -5,7 +5,7 @@ import { assetsOf, publish } from './tenant-publish.ts'
 
 const FRAMED_CHIP = fileURLToPath(new URL('./fixtures/tenant-plugins/framed-chip', import.meta.url))
 
-type Heard = Readonly<{ value: unknown; byPerson: boolean }>
+type Heard = Readonly<{ value: unknown; byPerson: boolean }> | Readonly<{ fault: string }>
 
 test('Plugin 拿隔离页画自己的 HTML：没写完就看得见，够不着应用，人点的与自己发的分得开', async ({
   launchApp,
@@ -24,12 +24,16 @@ test('Plugin 拿隔离页画自己的 HTML：没写完就看得见，够不着�
 
   // Playwright counts as a person wherever it evaluates, so nothing here looks inside the frame before the click.
   await expect.poll(async () => (await frame.boundingBox())?.height, { timeout: 30_000 }).toBe(120)
-  expect(await heard()).toEqual([])
+  const broken = { fault: 'Uncaught Error: a broken module' }
+  await expect.poll(heard).toEqual([broken])
 
   await card.getByRole('button', { name: '写完' }).click()
   await expect.poll(heard).toEqual([
+    broken,
     {
       value: {
+        lent: 'ran',
+        ofTheHtml: 'ran',
         page: 'SecurityError',
         cookie: 'SecurityError',
         storage: 'SecurityError',

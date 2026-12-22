@@ -1,8 +1,8 @@
 const HEAD = `<style>button{height:120px;background:var(--omne-accent)}</style>
 <button id="press">点我</button>`
 
-const REST = `<a href="mailto:someone@example.com">写信</a><script>
-const tried = {}
+const REST = `<a href="mailto:someone@example.com">写信</a><script type="module">globalThis.ofTheHtml = 'ran'</script><script>
+const tried = { lent: globalThis.lent, ofTheHtml: globalThis.ofTheHtml }
 const attempt = (name, act) => {
   try {
     const got = act()
@@ -25,6 +25,8 @@ document.addEventListener('DOMContentLoaded', () => {
 document.getElementById('press').addEventListener('click', () => omne.send('pressed'))
 </script>`
 
+const MODULES = ["globalThis.lent = 'ran'", "throw Error('a broken module')"]
+
 export const chip = ({ React, ui }) => {
   const h = React.createElement
   return {
@@ -39,6 +41,7 @@ export const chip = ({ React, ui }) => {
         h(ui.IsolatedPage, {
           html: whole ? HEAD + REST : HEAD,
           whole,
+          modules: MODULES,
           label: '隔离小卡的画',
           onMessage: (value, { byPerson }) => setHeard(kept => [...kept, { value, byPerson }]),
           onFault: text => setHeard(kept => [...kept, { fault: text }]),

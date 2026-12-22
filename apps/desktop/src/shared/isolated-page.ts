@@ -1,9 +1,7 @@
-/** Where the desktop application serves isolated pages; a browser gets them under `*.localhost` instead. */
 export const ISOLATED_SCHEME = 'omne-isolated'
 
 export type IsolatedLook = Readonly<{ css: string; scheme: 'light' | 'dark'; lang: string }>
 
-/** What the application tells an isolated page. */
 export type ToIsolated =
   | (Readonly<{ t: 'look' }> & IsolatedLook)
   | Readonly<{ t: 'module'; code: string }>
@@ -73,10 +71,13 @@ const measure = () => {
   say({ t: 'size', height })
 }
 const sized = new ResizeObserver(measure)
+// The browser says that a script is through only when it came from an address.
 const loaded = script => new Promise(done => {
+  const from = script.src || 'what a module imports'
+  if (!script.src) script.src = URL.createObjectURL(new Blob([script.textContent], { type: 'text/javascript' }))
   script.onload = done
   script.onerror = () => {
-    if (script.src) fault('could not load ' + script.src)
+    fault('could not load ' + from)
     done()
   }
 })
@@ -167,7 +168,7 @@ const OUTER_POLICY = [
 const INNER_POLICY = [
   'sandbox allow-scripts',
   "default-src 'none'",
-  "script-src 'unsafe-inline' 'unsafe-eval' https:",
+  "script-src 'unsafe-inline' 'unsafe-eval' blob: https:",
   "style-src 'unsafe-inline' https:",
   'img-src https: data: blob:',
   'media-src https: data: blob:',
@@ -194,7 +195,6 @@ const refuse = (status: number, body: string): Response =>
     headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' },
   })
 
-/** What the host of an isolated page answers: its two pages, and the typefaces of the application; nothing else. */
 export async function answerIsolated(
   method: string,
   path: string,
