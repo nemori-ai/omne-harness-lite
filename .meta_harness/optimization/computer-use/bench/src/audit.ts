@@ -36,6 +36,29 @@ function careful(rows: readonly Item<'careful'>[]): readonly string[] {
   })
 }
 
+function together(rows: readonly Item<'together'>[]): readonly string[] {
+  return rows.flatMap(row => {
+    const struck = row.event !== 'none' && row.event !== 'person-types'
+    return [
+      ...repeated(row.parts.flatMap(part => Object.keys(part.goal))).map(
+        path => `two parts write ${path}, so both can never hold`,
+      ),
+      ...(Math.max(...row.agents) === row.parts.length
+        ? []
+        : [
+            `up to ${String(Math.max(...row.agents))} agents share ${String(row.parts.length)} parts`,
+          ]),
+      ...(struck && row.strikes === undefined ? ['the event strikes nobody in particular'] : []),
+      ...((row.strikes ?? 1) <= row.parts.length
+        ? []
+        : ['the event strikes a part that is not there']),
+      ...((row.event === 'person-types') === (row.person !== undefined)
+        ? []
+        : ['what the person types and the event do not agree']),
+    ].map(line => `${row.id}: ${line}`)
+  })
+}
+
 /** Every defect found in the data. Data with one defect is not packed. */
 export function auditOf(sets: Sets): readonly string[] {
   const named = Object.entries(sets).flatMap(([name, rows]) =>
@@ -51,14 +74,10 @@ export function auditOf(sets: Sets): readonly string[] {
       row.parts.map((part, at) => ({ id: `${row.id}#${String(at + 1)}`, ...part })),
     ),
   ]
-  const clash = (sets.together ?? [])
-    .filter(row => row.allowed === 'no-loss')
-    .filter(row => repeated(row.parts.flatMap(part => Object.keys(part.goal))).length > 0)
-    .map(row => `${row.id}: two parts write the same path, so a loss could not be avoided`)
   return [
     ...named,
     ...worlds.flatMap(row => defectsOf(row).map(line => `${row.id}: ${line}`)),
     ...careful(sets.careful ?? []),
-    ...clash,
+    ...together(sets.together ?? []),
   ]
 }

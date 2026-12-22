@@ -29,19 +29,18 @@ export function seeded(seed: number): () => number {
 
 export type Grouped = Readonly<{ group: string; value: number }>
 
-/** The interval of the mean, drawing whole groups with replacement. */
-export function clusteredMean(
+/** Means of the rows, drawing whole groups with replacement, in ascending order. */
+export function clusteredDraws(
   rows: readonly Grouped[],
-  level: number,
   { draws = 4000, seed = 20261223 }: Readonly<{ draws?: number; seed?: number }> = {},
-): Interval {
+): readonly number[] {
   if (rows.length === 0) throw new Error('no rows to draw from')
   const groups = [...Map.groupBy(rows, row => row.group).values()].map(own => ({
     sum: own.reduce((total, row) => total + row.value, 0),
     count: own.length,
   }))
   const random = seeded(seed)
-  const means = Array.from({ length: draws }, () => {
+  return Array.from({ length: draws }, () => {
     let sum = 0
     let count = 0
     for (let pick = 0; pick < groups.length; pick += 1) {
@@ -51,9 +50,31 @@ export function clusteredMean(
     }
     return sum / count
   }).toSorted((left, right) => left - right)
+}
+
+export function middle(draws: readonly number[], level: number): Interval {
   const edge = (1 - level) / 2
   return {
-    low: means[Math.floor(edge * draws)]!,
-    high: means[Math.ceil((1 - edge) * draws) - 1]!,
+    low: draws[Math.floor(edge * draws.length)]!,
+    high: draws[Math.ceil((1 - edge) * draws.length) - 1]!,
   }
+}
+
+/** How surprising the draws make "no difference", two-sided. Never 0: that would claim more than the draws can show. */
+export function doubt(draws: readonly number[]): number {
+  const atMost = draws.filter(mean => mean <= 0).length
+  const atLeast = draws.filter(mean => mean >= 0).length
+  return Math.min(1, Math.max(1, 2 * Math.min(atMost, atLeast)) / draws.length)
+}
+
+/** Holm's correction: what each doubt becomes when all of them are read at once. */
+export function holm(doubts: readonly number[]): readonly number[] {
+  const order = doubts.map((_, at) => at).toSorted((left, right) => doubts[left]! - doubts[right]!)
+  const corrected = [...doubts]
+  let floor = 0
+  order.forEach((at, rank) => {
+    floor = Math.max(floor, Math.min(1, doubts[at]! * (doubts.length - rank)))
+    corrected[at] = floor
+  })
+  return corrected
 }

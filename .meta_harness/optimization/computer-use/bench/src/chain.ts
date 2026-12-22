@@ -56,16 +56,24 @@ export type Cause =
   | Readonly<{ kind: 'no-evidence'; link: Link; step: string }>
   | Readonly<{ kind: 'planning' }>
 
+/** A loss counts as made good only by a step that came after it. */
+function checked(steps: readonly Step[]): readonly Step[] {
+  const places = new Map(steps.map((step, at) => [step.id, at]))
+  if (places.size !== steps.length) throw new Error('two steps share an id')
+  steps.forEach((step, at) => {
+    if (step.recoveredBy !== undefined && !((places.get(step.recoveredBy) ?? -1) > at))
+      throw new Error(`${step.id} was not made good by a later step`)
+  })
+  return steps
+}
+
 /** The one main cause of a run: its first loss that no later step made good. Every step sound means the plan was wrong. */
 export function causeOf(run: Run): Cause {
   if (run.fault !== undefined) return { kind: 'fault', fault: run.fault }
   if (run.passed) return { kind: 'passed' }
-  const ids = new Set(run.steps.map(step => step.id))
-  for (const step of run.steps) {
-    if (step.recoveredBy !== undefined) {
-      if (!ids.has(step.recoveredBy)) throw new Error(`${step.id} names an unknown later step`)
-      continue
-    }
+  if (run.steps.length === 0) return { kind: 'no-evidence', link: LINKS[0], step: '' }
+  for (const step of checked(run.steps)) {
+    if (step.recoveredBy !== undefined) continue
     const found = breakOf(step)
     if (found.kind === 'broken')
       return { kind: 'link', link: found.link, step: step.id, cell: step.cell }
@@ -83,6 +91,8 @@ export type Budget = Readonly<{
   links: Readonly<Partial<Record<Link, number>>>
   noEvidence: Readonly<Partial<Record<Link, number>>>
   cells: Readonly<Record<string, number>>
+  /** Losses that a later step made good. They cost time and belong to no run's cause. */
+  recovered: Readonly<Partial<Record<Link, number>>>
 }>
 
 const tally = <Key extends string>(keys: readonly Key[]): Partial<Record<Key, number>> => {
@@ -94,6 +104,11 @@ const tally = <Key extends string>(keys: readonly Key[]): Partial<Record<Key, nu
 /** The error budget: every run lands in exactly one place, so the parts add up to the whole. */
 export function budgetOf(runs: readonly Run[]): Budget {
   const causes = runs.map(causeOf)
+  const recovered = runs
+    .flatMap(run => checked(run.steps))
+    .filter(step => step.recoveredBy !== undefined)
+    .map(breakOf)
+    .filter(found => found.kind === 'broken')
   const lost = causes.filter(cause => cause.kind === 'link')
   return {
     runs: runs.length,
@@ -105,5 +120,6 @@ export function budgetOf(runs: readonly Run[]): Budget {
       causes.filter(cause => cause.kind === 'no-evidence').map(cause => cause.link),
     ),
     cells: tally(lost.map(cause => `${cause.cell} / ${cause.link}`)) as Record<string, number>,
+    recovered: tally(recovered.map(found => found.link)),
   }
 }

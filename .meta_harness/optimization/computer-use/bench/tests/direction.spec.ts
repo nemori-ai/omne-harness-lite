@@ -8,6 +8,7 @@ const rows = (passed: number): Scored[] =>
     family: `f${String(at)}`,
     model: 'a',
     repeat: 1,
+    slices: {},
     score: at < passed ? 1 : 0,
   }))
 
@@ -15,7 +16,7 @@ it('puts the link whose replacement gains most first', () => {
   const ranked = rankReplacements(
     rows(40),
     { observed: rows(45), judged: rows(70), routed: rows(40) },
-    0.03,
+    { epsilon: 0.03, families: 10, models: ['a'] },
   )
   expect(ranked.map(({ link }) => link)).toEqual(['judged', 'observed', 'routed'])
   expect(ranked[0]?.gain).toMatchObject({ quality: 'better', difference: 0.3 })

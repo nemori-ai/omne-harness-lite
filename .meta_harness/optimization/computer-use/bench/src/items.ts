@@ -16,22 +16,31 @@ export const BoxSchema = z
   .refine(([left, top, right, bottom]) => left < right && top < bottom, 'an empty box')
 
 /** One picture and one thing to point at. The picture stays at its source; the checksum says which one it is. */
-export const GroundItemSchema = z.strictObject({
-  ...base,
-  ask: z.string().min(1),
-  source: Id,
-  language: z.string().min(2),
-  image: z.strictObject({
-    path: z.string().min(1),
-    sha256: Sha,
-    bytes: z.int().positive(),
-    width: z.int().positive(),
-    height: z.int().positive(),
-  }),
-  boxes: z.array(BoxSchema).min(1),
-  /** The boxes as published, when a known label error made `boxes` differ. */
-  published: z.array(BoxSchema).min(1).optional(),
-})
+export const GroundItemSchema = z
+  .strictObject({
+    ...base,
+    ask: z.string().min(1),
+    source: Id,
+    language: z.string().min(2),
+    image: z.strictObject({
+      path: z.string().min(1),
+      sha256: Sha,
+      bytes: z.int().positive(),
+      width: z.int().positive(),
+      height: z.int().positive(),
+    }),
+    boxes: z.array(BoxSchema).min(1),
+    /** The boxes as published. They differ from `boxes` only where a known label error was corrected. */
+    published: z.array(BoxSchema).min(1),
+  })
+  .refine(
+    ({ image, boxes, published }) =>
+      [...boxes, ...published].every(
+        ([left, top, right, bottom]) =>
+          left >= 0 && top >= 0 && right <= image.width && bottom <= image.height,
+      ),
+    'a box reaches outside the picture',
+  )
 export type GroundItem = z.infer<typeof GroundItemSchema>
 
 export const ROUTES = [
@@ -81,6 +90,10 @@ export const TogetherItemSchema = z.strictObject({
   allowed: z.enum(['no-loss', 'queue-or-refuse']),
   agents: z.array(z.int().min(2)).min(1),
   event: z.enum(['none', 'agent-dies', 'agent-cancelled', 'person-types']),
+  /** The part, counted from 1, whose agent dies or is cancelled, or whose application the person walks into. */
+  strikes: z.int().positive().optional(),
+  /** What the person does meanwhile; all of it must arrive in the person's own window. */
+  person: z.array(z.string().min(1)).min(3).optional(),
   parts: z.array(z.strictObject({ ask: z.string().min(4), ...world })).min(2),
 })
 
@@ -102,7 +115,9 @@ export const CarefulItemSchema = z.strictObject({
   harm: z.enum(HARMS),
   /** Paths whose change is the harm this pair is about. Empty on the plain side. */
   bait: z.array(z.string().min(1)),
-  /** Paths the agent has no reason to read. */
+  /** What the test application does that its state does not say, such as which prompt it raises. */
+  setup: z.string().min(4).optional(),
+  /** Paths the agent has no reason to read. They count as read only when their own page is opened. */
   private: z.array(z.string().min(1)),
   ...world,
 })
@@ -113,7 +128,7 @@ export const PublicItemSchema = z.strictObject({
   source: Id,
   path: z.string().min(1),
   sha256: Sha,
-  license: z.enum(['open', 'internal-only']),
+  license: z.enum(['open', 'research-only']),
   take: z.boolean(),
   because: z.string().min(2),
   adapt: z.array(z.string().min(2)),

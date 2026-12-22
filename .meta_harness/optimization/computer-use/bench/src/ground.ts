@@ -14,6 +14,10 @@ export function toPixels(point: Point, scale: Scale, image: Size): Point {
 }
 
 export const hits = (point: Point, item: GroundItem): boolean =>
+  point.x >= 0 &&
+  point.y >= 0 &&
+  point.x < item.image.width &&
+  point.y < item.image.height &&
   item.boxes.some(
     ([left, top, right, bottom]) =>
       point.x >= left && point.x <= right && point.y >= top && point.y <= bottom,

@@ -84,6 +84,7 @@ function pointer(
           height: row.image_size[1],
         },
         boxes: [row.bbox],
+        published: [row.bbox],
       }
     })
 }
@@ -126,7 +127,7 @@ const screenspot = (): Rough[] =>
             height: size[1],
           },
           boxes: corrected ?? [bbox],
-          ...(corrected === undefined ? {} : { published: [bbox] }),
+          published: [bbox],
         }
       }),
     )
@@ -174,7 +175,7 @@ const cua = (
     ...task('cua-driver-bench', 'cua', path, {
       family: `cua-${slug(id)}`,
       split: 'diagnostic',
-      license: 'internal-only',
+      license: 'research-only',
       take: true,
       because: '十题全公开，各家都拿它调过，只用来诊断与对照',
       adapt: conditions.includes('background') ? ['前台后台各跑一遍'] : ['只跑前台'],

@@ -1,5 +1,5 @@
 import type { Link } from './chain.ts'
-import { compare, type Compared, type Scored } from './judge.ts'
+import { compare, type Compared, type Rule, type Scored } from './judge.ts'
 
 /** What a perfect link would be worth: the same plan rerun with that link replaced by the right answer. */
 export type Worth = Readonly<{ link: Link; gain: Compared }>
@@ -8,10 +8,10 @@ export type Worth = Readonly<{ link: Link; gain: Compared }>
 export function rankReplacements(
   base: readonly Scored[],
   replaced: Readonly<Partial<Record<Link, readonly Scored[]>>>,
-  epsilon: number,
+  rule: Rule,
 ): readonly Worth[] {
   return (Object.entries(replaced) as [Link, readonly Scored[]][])
-    .map(([link, rows]) => ({ link, gain: compare(base, rows, epsilon) }))
+    .map(([link, rows]) => ({ link, gain: compare(base, rows, rule) }))
     .toSorted((left, right) => right.gain.difference - left.gain.difference)
 }
 
