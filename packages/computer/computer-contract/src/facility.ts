@@ -1,0 +1,65 @@
+import {
+  describeFacility,
+  type FacilityDescriptor,
+  type FacilityRequest,
+  type FacilityResult,
+} from '@omne-harness/execution-environment-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
+import type { AppClass, AppIdentity, AppInfo } from './apps.ts'
+import type { Answer } from './refusal.ts'
+import type { ElementRef, Found, ReadPart, WindowBrief, WindowFrame, WindowRef } from './windows.ts'
+
+type Asked<P, Input = unknown> = FacilityRequest<P> & Readonly<Input>
+type Told<T> = Promise<FacilityResult<Answer<T>>>
+/** What the person allowed this call for. The desktop checks it again against the application itself. */
+export type Allowed = Readonly<{ app: string; class: AppClass; site: string | null }>
+
+/** What can be seen of the applications of this machine. Nothing here sends a key, a click or a move. */
+export interface DesktopFacility<P> {
+  apps(request: Asked<P>): Told<readonly AppInfo[]>
+  open(request: Asked<P, { allowed: Allowed; window: WindowRef | null }>): Told<WindowBrief>
+  find(
+    request: Asked<P, { allowed: Allowed; window: WindowRef; query: string; role: string | null }>,
+  ): Told<Found>
+  read(
+    request: Asked<
+      P,
+      {
+        allowed: Allowed
+        window: WindowRef
+        what: 'text' | 'structure'
+        scope: ElementRef | null
+        cursor: string | null
+      }
+    >,
+  ): Told<ReadPart>
+  shot(
+    request: Asked<
+      P,
+      { allowed: Allowed; window: WindowRef; scope: ElementRef | null; longSide: number }
+    >,
+  ): Told<WindowFrame>
+  done(request: Asked<P, { window: WindowRef | null }>): Told<Readonly<{ released: number }>>
+}
+
+declare module '@omne-harness/execution-environment-contract' {
+  interface EnvironmentFacilities {
+    desktop: DesktopFacility<unknown>
+  }
+}
+
+export const desktopFacility: FacilityDescriptor<'desktop'> = describeFacility('desktop', {
+  apps: 'guarded',
+  open: 'guarded',
+  find: 'guarded',
+  read: 'guarded',
+  shot: 'guarded',
+  done: 'guarded',
+})
+
+/** Tells which application a name means, before anybody is asked to allow it. It starts nothing and waits for no work. */
+export interface AppDirectory {
+  identify(tenant: TenantId, app: string): Promise<Answer<AppIdentity & AppPlace>>
+}
+/** The website in the window that would be used, for an application that opens them; null when it cannot be read. */
+export type AppPlace = Readonly<{ site: string | null; running: boolean }>

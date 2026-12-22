@@ -1775,6 +1775,14 @@
       "source": "packages/canvas/SPEC.md"
     },
     {
+      "id": "packages/computer/computer-contract",
+      "paths": ["packages/computer/computer-contract/src/**"],
+      "layer": "contract",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
+    },
+    {
       "id": "packages/computer/computer-testbed",
       "paths": ["packages/computer/computer-testbed/src/**"],
       "layer": "unknown",
