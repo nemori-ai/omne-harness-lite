@@ -33,7 +33,8 @@ function holding() {
     return gate
   }
   const script: GatewayScript = async request => {
-    const words = /held-\w+/u.exec(request.asked.last?.text ?? '')?.[0]
+    // The question itself, and no other request that quotes it, such as the one for the title of the session.
+    const words = /^held-\w+$/u.exec(request.asked.last?.text ?? '')?.[0]
     if (words === undefined || request.asked.tools.length > 0) return plannedFollowing(request)
     asked.push(request.asked)
     await gateOf(words).promise
