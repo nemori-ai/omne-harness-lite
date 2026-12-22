@@ -177,10 +177,10 @@ describe('the cost lookups of a settled call', () => {
   })
 
   it('asks at once for a dispatch whose end is not known, and past the schedule only once more', async () => {
-    const unknownEnd = stepping(
-      dispatch({ instants: undefined, lookup: { misses: 1, exhausted: false } }),
-      { kind: 'missed' },
-    )
+    const { instants: _instants, ...endless } = dispatch({
+      lookup: { misses: 1, exhausted: false },
+    })
+    const unknownEnd = stepping(endless, { kind: 'missed' })
     expect(await unknownEnd.step()).toBe(0)
     expect(unknownEnd.facts[0]?.fact).toEqual({ kind: 'cost-miss', event: 'miss-2', final: false })
     const past = stepping(dispatch({ lookup: { misses: 5, exhausted: false } }), { kind: 'missed' })

@@ -221,6 +221,7 @@ describe('the readings a provider keeps of its own reads, commits and queries', 
       ...NONE,
       syncs: [{ domain: DOMAIN, synced: 1, failed: 0 }],
       writers: [{ domain: DOMAIN, opened: 1, yielded: 0, idled: 0, marked: 0 }],
+      readers: [],
     })
   })
 

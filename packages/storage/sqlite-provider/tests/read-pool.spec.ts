@@ -286,7 +286,7 @@ describe('registration without a migration (SPEC 登记)', () => {
 })
 
 describe('migration (SPEC 9.5, last item)', () => {
-  it('waits for the read in flight, then closes the old connection before the migration', async () => {
+  it('waits for the read in flight, then closes the old connection before the migration and keeps the Worker', async () => {
     const full = await buildReadMaterials(workspace, {}, { journal: 'ok', declaredVersion: 'v1' })
     const { storage } = await readyProvider(workspace, full, {}, 0)
     const events: string[] = []
@@ -314,8 +314,8 @@ describe('migration (SPEC 9.5, last item)', () => {
     expect((await reading).kind).toBe('read')
     expect((await registering).kind).toBe('registered')
     expect(events).toEqual(['read', 'register'])
-    expect(leases.released).toBeGreaterThan(before)
+    expect(leases.released).toBe(before)
     expect(summary(await storage.read(readRequest('page')))).toBe('read')
-    expect(new Set(readerLeases()).size).toBe(2)
+    expect(new Set(readerLeases()).size).toBe(1)
   })
 })
