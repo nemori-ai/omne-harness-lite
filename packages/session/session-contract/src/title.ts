@@ -12,7 +12,9 @@ export function foldTitle(value: string): string | null {
 /** The default title a text gives: the first characters of its folded form, counted as a person reads them. */
 export function defaultTitle(value: string): string | null {
   const folded = foldTitle(value)
-  return folded === null ? null : Array.from(folded).slice(0, DEFAULT_TITLE_CHARACTERS).join('')
+  return folded === null
+    ? null
+    : Array.from(folded).slice(0, DEFAULT_TITLE_CHARACTERS).join('').trimEnd()
 }
 
 /** Whether a text can stand as a title as it is: folded, not empty, within the limit. */
