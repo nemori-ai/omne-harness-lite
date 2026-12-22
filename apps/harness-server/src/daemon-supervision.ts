@@ -2,11 +2,11 @@ import { rmSync } from 'node:fs'
 import {
   startChild,
   stopChild,
-  withDeadline,
   type Child,
   type ChildEnd,
   type ChildSetting,
 } from './daemon-children.ts'
+import { Liveness } from './daemon-liveness.ts'
 import { STORAGE_RESTART_LIMIT, WORKER_RESTART_LIMIT } from './local/operator-defaults.ts'
 import { rolePaths } from './local/platform-paths.ts'
 import type { S0Record } from './run.ts'
@@ -16,6 +16,32 @@ export const socketOf = (stateRoot: string, name: ChildName): string =>
   name.slot === undefined
     ? rolePaths({ stateRoot, role: 'storage' }).socket
     : rolePaths({ stateRoot, role: 'worker', slot: name.slot - 1 }).socket
+
+const QUIET_TICKS = 10
+
+/** Waits for what a starting child says of itself, and gives it up once it stayed silent for the limit: how long
+ *  its rows may take is the child's own deadline, which it reports before it leaves. */
+function unlessSilent(limitMs: number) {
+  const everyMs = limitMs / QUIET_TICKS
+  const silence = new Liveness({ everyMs, unanswered: QUIET_TICKS }, () =>
+    /* wall-clock: operation-timing -- the ticks that count how long a starting child stayed silent */ performance.now(),
+  )
+  silence.ready(0)
+  return {
+    heard: (): void => silence.answered(0),
+    async until(ready: Promise<boolean>): Promise<boolean> {
+      const given = Promise.withResolvers<boolean>()
+      const ticking = setInterval(() => {
+        if (silence.tick().length > 0) given.resolve(false)
+      }, everyMs)
+      try {
+        return await Promise.race([ready, given.promise])
+      } finally {
+        clearInterval(ticking)
+      }
+    },
+  }
+}
 
 /** The children of one daemon, by name: a child that came back takes the place of the one that fell. */
 export class Children {
@@ -27,7 +53,7 @@ export class Children {
     this.#setting = setting
   }
 
-  /** Starts the child on a socket nobody listens on, and waits until it accepts. One that does not accept by the
+  /** Starts the child on a socket nobody listens on, and waits until it accepts. One that stays silent past the
    *  deadline is stopped, so that it falls where the restart rule sees it rather than staying unrouted. */
   async start(name: ChildName, extraEnv?: NodeJS.ProcessEnv): Promise<Child | undefined> {
     rmSync(socketOf(this.#setting.stateRoot, name), { force: true })
@@ -35,12 +61,19 @@ export class Children {
       extraEnv === undefined
         ? this.#setting.env
         : { ...(this.#setting.env ?? process.env), ...extraEnv }
-    const started = startChild(name, env === undefined ? this.#setting : { ...this.#setting, env })
+    const start = unlessSilent(this.#setting.readinessTimeoutMs)
+    const started = startChild(name, {
+      ...this.#setting,
+      ...(env === undefined ? {} : { env }),
+      onAlive: from => {
+        start.heard()
+        this.#setting.onAlive?.(from)
+      },
+    })
     this.#running.set(labelOf(name), started.child)
     this.#grown.resolve('grew')
     this.#grown = Promise.withResolvers<'grew'>()
-    const ready = await withDeadline(started.ready, this.#setting.readinessTimeoutMs)
-    if (ready === true) return started.child
+    if (await start.until(started.ready)) return started.child
     await stopChild(started.child, this.#setting.shutdownDeadlineMs)
     return undefined
   }

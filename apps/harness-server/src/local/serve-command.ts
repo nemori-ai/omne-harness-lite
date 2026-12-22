@@ -21,6 +21,7 @@ import { runSetup } from './setup.ts'
 import { watchProcessFalls } from '../process-fall.ts'
 import { ownSlots } from '../slot-budget.ts'
 import { slotStandings } from '../slot-standing.ts'
+import { endStartBeat } from '../start-beat.ts'
 import { unitActivity } from '../unit-activity.ts'
 import type { DaemonOptions } from '../daemon.ts'
 import { lineWriter, recordLineWriter, type S0Record } from '../record-writer.ts'
@@ -289,6 +290,7 @@ export async function serveUntilStopped(
   const announce = Object.assign(
     (record: S0Record) => {
       recordWriter(record)
+      if (record.kind === 'startup-result') endStartBeat()
       if (record.kind === 'startup-result' && record['accepting'] === true) {
         outcome({ outcome: 'serving' })
         if (port !== undefined) stderrWriter(`serve: accepting on http://127.0.0.1:${port}`)
