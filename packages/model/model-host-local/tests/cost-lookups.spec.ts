@@ -24,7 +24,9 @@ const op = (() => {
   }
 })()
 
-function dispatch(over: Partial<DispatchRecord> = {}): DispatchRecord {
+type Over = { readonly [K in keyof DispatchRecord]?: DispatchRecord[K] | undefined }
+
+function dispatch(over: Over = {}): DispatchRecord {
   return {
     dispatch: 'mdisp_one',
     send: 'started',

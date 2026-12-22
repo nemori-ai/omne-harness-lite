@@ -284,7 +284,7 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
   it('words the member typed that could not be handed over are not taken for handed: the round ends as one nobody took them in', () => {
     const typed = { id: 'in-2', source: 'session.member', text: 'hello', media: [] }
     const exits = NODES['pass']?.exits as Record<string, { set?: Record<string, string> }>
-    const after = (exit: string, input: object) =>
+    const after = (exit: string, input: Parameters<typeof at>[0]) =>
       evaluateLoopExpression(exits[exit]?.set?.['typed'] ?? 'typed', { ...at(input), typed: false })
     expect(['result', 'failed', 'blocked'].map(exit => after(exit, typed))).toEqual([
       { ok: false },
