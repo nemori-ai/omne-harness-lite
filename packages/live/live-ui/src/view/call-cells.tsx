@@ -97,8 +97,7 @@ function useBoardRead(board: SourceBoard | null, phase: string | undefined): voi
   }, [board, moment])
 }
 
-/** A call waits for a round only while it takes nothing the person says: a round under a call that does is the call's own. */
-const busyOf = ({ state }: DeviceView, run: RunControl): boolean =>
+const queuedOf = ({ state }: DeviceView, run: RunControl): boolean =>
   state.phase !== 'idle' && state.voice === 'closed' && run.running()
 
 const STRETCH = [2.2, 4, 3] as const
@@ -154,7 +153,7 @@ export function callCells(world: CellWorld) {
     }
     if (state.phase !== 'in-call') {
       const heard = state.voice === 'kept'
-      const waiting = busyOf(view, world.run) ? '这一轮结束后接通' : '接通中'
+      const waiting = queuedOf(view, world.run) ? '这一轮结束后接通' : '接通中'
       return (
         <span className="omne-live-status" data-at={at} {...liveCallStatus.props}>
           {heard ? <Line metered={voices.metered} reach={voices.reach} /> : null}
@@ -184,7 +183,7 @@ export function callCells(world: CellWorld) {
     const device = world.device(place)
     const view = useView(device)
     useTick(view !== null && view.state.phase !== 'idle')
-    if (device === undefined || view === null || !busyOf(view, world.run)) return null
+    if (device === undefined || view === null || !queuedOf(view, world.run)) return null
     return (
       <span className="omne-live-waits" data-at={at} {...liveCallBusy.props}>
         <Button variant="outline" size="compact" onClick={() => world.run.stop()}>
@@ -218,7 +217,7 @@ export function callCells(world: CellWorld) {
     const view = useView(device)
     useTick(view !== null && view.state.phase !== 'idle')
     if (device === undefined || view === null || view.state.phase === 'idle') return null
-    if (busyOf(view, world.run)) return null
+    if (queuedOf(view, world.run)) return null
     return (
       <IconButton
         label="挂断"
