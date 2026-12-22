@@ -56,10 +56,12 @@ export const sealed = (answers: DecisionAnswers): ResultPart[] => [
   { kind: 'sealed', block: decisionAnswersBlock(answers), trims: [] },
 ]
 const AWAY = { failure: { kind: 'unavailable', dependency: 'test', diagnostic: 'away' } } as const
-const callOf = (reference: unknown): string => {
+/** A reference finds a call only under the operation that admitted it, as Model's does. */
+const callOf = (reference: unknown, admissions: ReadonlyMap<string, string>): string => {
   const parts = resolveModelInvocationRef(reference, TENANT)
   if ('failure' in parts) throw new Error('the reference names no call of this tenant')
-  return String(parts.ok.call)
+  const call = String(parts.ok.call)
+  return admissions.get(call) === String(parts.ok.admission) ? call : 'no-such-admission'
 }
 
 /** A Model that keeps calls by their id and settles them as a test tells it to; a cancelled call settles at the next look. */
@@ -67,13 +69,22 @@ export function world() {
   const calls = new Map<string, Call>()
   const log: string[] = []
   const operations: string[] = []
+  const closed: unknown[] = []
+  const admissions = new Map<string, string>()
   const prepared: Parameters<ModelDecisionPreparation<unknown>['prepare']>[0][] = []
   const state = {
     time: 0,
     modelAway: false,
     preparationAway: false,
     owned: true,
-    fail: new Set<'prepare' | 'admit' | 'inspect' | 'beginRead'>(),
+    fail: new Set<'prepare' | 'admit' | 'inspect' | 'beginRead' | 'readNext'>(),
+    /** Model takes the admission and then has no record of it. */
+    lose: false,
+    acknowledgedBefore: false,
+    /** The page a read ends at instead of going on; null: every page is read. */
+    endsAt: null as number | null,
+    /** How many looks a cancelled call takes to settle. */
+    cancelLooks: 0,
     next: {
       looks: 0 as number | null,
       termination: { kind: 'completed', reason: 'stop' } as Settlement['termination'],
@@ -95,7 +106,7 @@ export function world() {
       async inspect(input: Asked<'calls', 'inspect'>) {
         log.push('inspect')
         if (state.fail.has('inspect')) return AWAY
-        const call = calls.get(callOf(input.reference))
+        const call = calls.get(callOf(input.reference, admissions))
         if (call === undefined) return { ok: { kind: 'not-accepted' } }
         const settledNow = call.looks === 0
         if (call.looks !== null && call.looks > 0) call.looks -= 1
@@ -105,16 +116,18 @@ export function world() {
       async admit(input: Asked<'calls', 'admit'>) {
         log.push('admit')
         operations.push(String(input.operation))
+        admissions.set(String(input.call), String(input.operation))
         if (state.fail.has('admit')) return { failure: { kind: 'denied', action: 'admit' } }
         const { request, consumer } = input
         const fresh = structuredClone(state.next)
-        calls.set(String(input.call), {
-          request,
-          consumer,
-          acknowledged: [],
-          cancelled: false,
-          ...fresh,
-        })
+        if (!state.lose)
+          calls.set(String(input.call), {
+            request,
+            consumer,
+            acknowledged: [],
+            cancelled: false,
+            ...fresh,
+          })
         return { ok: {} }
       },
       async cancel(input: Asked<'calls', 'cancel'>) {
@@ -123,7 +136,7 @@ export function world() {
         const call = calls.get(String(input.call))
         if (call !== undefined) {
           call.cancelled = true
-          call.looks = 0
+          call.looks = state.cancelLooks
           call.termination = { kind: 'interrupted', reason: 'cancelled' } as never
         }
         return { ok: {} }
@@ -134,17 +147,21 @@ export function world() {
         log.push('beginRead')
         operations.push(String(input.operation))
         if (state.fail.has('beginRead')) return AWAY
-        const call = calls.get(callOf(input.reference))
+        const call = calls.get(callOf(input.reference, admissions))
         if (call === undefined) return AWAY
+        if (state.acknowledgedBefore) return { ok: { kind: 'acknowledged', custody: {} } }
         return { ok: { kind: 'started', read: 'read-1', value: reading(call, 0) } }
       },
       async readNext(input: Asked<'consumption', 'readNext'>) {
         log.push('readNext')
         const call = calls.get(String(input.call))
-        return call === undefined ? AWAY : { ok: reading(call, Number(input.after)) }
+        if (call === undefined || state.fail.has('readNext')) return AWAY
+        if (state.endsAt === Number(input.after)) return { ok: { kind: 'ended', reason: 'closed' } }
+        return { ok: reading(call, Number(input.after)) }
       },
-      async closeRead() {
+      async closeRead(input: Asked<'consumption', 'closeRead'>) {
         log.push('closeRead')
+        closed.push(input)
         return { ok: { kind: 'ended', reason: 'closed' } }
       },
       async acknowledge(input: Asked<'consumption', 'acknowledge'>) {
@@ -185,5 +202,5 @@ export function world() {
     if (call === undefined || more.length > 0) throw new Error(`${String(calls.size)} calls`)
     return call
   }
-  return { decisions, calls, log, operations, prepared, scopes, state, only }
+  return { decisions, calls, log, operations, prepared, closed, scopes, state, only }
 }

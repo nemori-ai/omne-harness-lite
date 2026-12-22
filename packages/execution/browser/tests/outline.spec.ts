@@ -12,6 +12,7 @@ import {
   structureOf,
   type TreeNode,
 } from '@omne-harness/browser'
+import { renderStructureLine, structureNodesIn } from '../src/outline.ts'
 
 const SECRET = 'hunter2-fixture'
 let next = 1
@@ -373,12 +374,14 @@ describe('structure nodes and their text', () => {
           expect(text).toBe(structureOf(tree, scope, ref))
           const lines = nodes.length === 0 ? [] : text.split('\n')
           expect(lines).toHaveLength(nodes.length)
+          const shown = new Set(tree.filter(each => !each.secret).map(each => each.value))
           for (const node of tree)
             if (
               node.secret &&
               node.value !== null &&
               node.value !== '' &&
-              node.value !== PASSWORD_MASK
+              node.value !== PASSWORD_MASK &&
+              !shown.has(node.value)
             )
               expect(text).not.toContain(`value="${node.value}"`)
           nodes.forEach((each, index) => {
@@ -393,9 +396,24 @@ describe('structure nodes and their text', () => {
           distinct.add(JSON.stringify(nodes))
         },
       ),
-      { numRuns: 300 },
+      { numRuns: 300, seed: 0x2222 },
     )
     console.log(`[browser.structure-nodes property] distinct=${distinct.size}`)
     expect(distinct.size).toBeGreaterThanOrEqual(200)
+  })
+
+  it('clips a non-link value to the name length and keeps a link value up to the URL length', () => {
+    const long = 'x'.repeat(100)
+    const tree = [node('textbox', 'Field', { value: long }), node('link', 'Link', { value: long })]
+    const nodes = structureNodesOf(tree, null, ref)
+    expect(nodes[0]?.value).toBe(`${'x'.repeat(79)}…`)
+    expect(nodes[1]?.value).toBe(long)
+  })
+
+  it('gives no node whose line begins exactly at the end of the read', () => {
+    const tree = [node('button', 'One'), node('button', 'Two')]
+    const nodes = structureNodesOf(tree, null, ref)
+    const first = renderStructureLine(nodes[0]!).length
+    expect(structureNodesIn(nodes, 0, first + 1).map(each => each.name)).toEqual(['One'])
   })
 })

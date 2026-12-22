@@ -38,7 +38,6 @@ import {
   givenHold,
   hiddenHold,
   personHiddenHold,
-  releasedHold,
   shownHold,
   takenBackHold,
 } from './hold.ts'
@@ -327,14 +326,6 @@ class TabbedInstance implements BrowserInstance {
 
   private drain(tab: Tab): readonly PageEvent[] {
     return [...tab.notes.splice(0), ...tab.page.drain()]
-  }
-
-  private async returned(tab: Tab): Promise<void> {
-    const released = releasedHold(tab.hold)
-    if (released.hide) await tab.page.hide()
-    tab.hold = released.hold
-    tab.notes.push(USED)
-    this.spendShot(tab)
   }
 
   private personTab(id: BrowserTabId): Tab | undefined {
@@ -901,7 +892,7 @@ class TabbedInstance implements BrowserInstance {
   }
 
   /** Closes tabs left without any operation longer than tabIdleMs, except those a person holds or one with work waiting. */
-  private async reclaimIdle(): Promise<boolean> {
+  private async reclaimIdle(): Promise<void> {
     const now = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
     const closing: Tab[] = []
     for (const tab of this.open_.values()) {
@@ -915,7 +906,6 @@ class TabbedInstance implements BrowserInstance {
       this.process.considerIdle()
     }
     this.scheduleSweep()
-    return closing.length > 0
   }
 
   private cancelSweep(): void {
@@ -931,7 +921,7 @@ class TabbedInstance implements BrowserInstance {
       this.cancelSweep()
       return
     }
-    if (this.idleSweep !== undefined && this.idleAt !== undefined && this.idleAt <= earliest) return
+    if (this.idleAt !== undefined && this.idleAt <= earliest) return
     this.cancelSweep()
     this.idleAt = earliest
     this.idleSweep = this.timers.after(Math.max(0, earliest - now), () => {

@@ -3,7 +3,7 @@ import type {
   AcquisitionSettlement,
   FacilityKey,
 } from '@omne-harness/execution-environment-contract'
-import { settlementOf, type HostDevice } from '../src/device.ts'
+import { screenDevice, settlementOf, type HostDevice } from '../src/device.ts'
 import { createHostFilesDomain } from '../src/host-domain.ts'
 import { createHostFilesProvider } from '../src/host-provider.ts'
 
@@ -50,6 +50,16 @@ describe('releasing what the devices of a scope hold', () => {
     expect(settlementOf(settlements as readonly (AcquisitionSettlement | undefined)[])).toEqual(
       expected,
     )
+  })
+
+  it('hands out the screen facility built over its backend', () => {
+    const device = screenDevice({} as never)
+    const facility = device.facility('tenant' as never, 'scope') as
+      | { list?: unknown; capture?: unknown }
+      | undefined
+    expect(facility).toBeDefined()
+    expect(typeof facility?.list).toBe('function')
+    expect(typeof facility?.capture).toBe('function')
   })
 
   it('has no scope holding release without devices, and asks every device with devices', async () => {

@@ -566,4 +566,108 @@ describe('the messages between a backend and its host program', () => {
     expect(clip('a'.repeat(10), 4)).toBe('aaaa')
     expect(clip('abc', 4)).toBe('abc')
   })
+
+  it('reads storage at exactly its key, byte and origin limits', () => {
+    const itemsAtKeys = Object.fromEntries(
+      Array.from({ length: HOST_LIMITS.storageKeys }, (_, at) => [`k${at}`, '']),
+    )
+    const atKeys = {
+      ask: 1,
+      command: {
+        do: 'import-storage' as const,
+        identity: 'i',
+        origins: [{ origin: 'o', items: itemsAtKeys }],
+      },
+    }
+    expect(readHostRequest(atKeys)).toEqual(atKeys)
+
+    const atBytes = {
+      ask: 1,
+      command: {
+        do: 'import-storage' as const,
+        identity: 'i',
+        origins: [{ origin: 'o', items: { k: 'v'.repeat(HOST_LIMITS.storageText - 1) } }],
+      },
+    }
+    expect(readHostRequest(atBytes)).toEqual(atBytes)
+
+    const atOrigins = {
+      ask: 1,
+      command: {
+        do: 'import-storage' as const,
+        identity: 'i',
+        origins: Array.from({ length: HOST_LIMITS.storageOrigins }, () => ({
+          origin: 'o',
+          items: {},
+        })),
+      },
+    }
+    expect(readHostRequest(atOrigins)).toEqual(atOrigins)
+  })
+
+  it('refuses import-storage past its key limit', () => {
+    const items = Object.fromEntries(
+      Array.from({ length: HOST_LIMITS.storageKeys + 1 }, (_, at) => [`k${at}`, '']),
+    )
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [{ origin: 'o', items }] },
+      }),
+    ).toBeUndefined()
+  })
+
+  it.each([
+    ['items that are text', 'text'],
+    ['items that are null', null],
+  ])('refuses import-storage whose %s', (_name, items) => {
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [{ origin: 'o', items }] },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('refuses import-storage whose origin entry is not a record', () => {
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [null] },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('refuses import-storage whose origin is missing while its items are valid', () => {
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [{ items: {} }] },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('refuses import-storage without an identity while its origins are valid', () => {
+    expect(
+      readHostRequest({ ask: 1, command: { do: 'import-storage', origins: [] } }),
+    ).toBeUndefined()
+  })
+
+  it('reads an export-storage reply with its origins', () => {
+    const sent = {
+      ask: 1,
+      reply: {
+        to: 'export-storage' as const,
+        origins: [{ origin: 'https://a.test', items: { theme: 'dark' } }],
+      },
+    }
+    expect(readHostMessage(wire(sent))).toEqual(sent)
+  })
+
+  it.each([
+    ['no origins', { ask: 1, reply: { to: 'export-storage' } }],
+    ['origins that are not a list', { ask: 1, reply: { to: 'export-storage', origins: 'o' } }],
+  ])('refuses an export-storage reply with %s', (_name, value) => {
+    expect(readHostMessage(value)).toBeUndefined()
+  })
 })

@@ -92,9 +92,7 @@ export function verifyRerankHandoff(given: Handoff): DurableEvidence | null {
   if (given.consumer.owner !== BROWSER_DECISIONS_CONSUMER || given.evidence.kind !== 'processed')
     return null
   const expected = rerankCompletion(given.call, given.result)
-  return completion !== undefined && JSON.stringify(completion) === JSON.stringify(expected)
-    ? completion
-    : null
+  return JSON.stringify(completion) === JSON.stringify(expected) ? expected : null
 }
 
 /** The candidates as the choices of one question, each under an id the page cannot make up, and a choice for none. */
@@ -239,8 +237,9 @@ export function createBrowserDecisions<P>(
     async rerank(input) {
       if (input.candidates.length < 2) return null
       const model = ports.model()
-      const work = model === undefined ? undefined : await ports.workOf(input.scope)
-      if (model === undefined || work === undefined) return null
+      if (model === undefined) return null
+      const work = await ports.workOf(input.scope)
+      if (work === undefined) return null
       const access = { principal: work.principal, tenant: work.tenant }
       const ids = identitiesOf(work)
       const { ask, refById } = rerankAsk(input)

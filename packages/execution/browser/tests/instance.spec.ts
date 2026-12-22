@@ -866,6 +866,23 @@ describe('reading with a limit and as nodes', () => {
     },
   )
 
+  it('reads one character when the limit is one', async () => {
+    const text = pageText(100)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const answer = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+      limit: 1,
+    })
+    expect(answer).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(0, 1), cursor: '1' },
+    })
+  })
+
   it('clips to a policy maximum smaller than the default and larger than the requested limit', async () => {
     const text = pageText(5_000)
     const { instance, open } = longWorld({ readCharsMax: 500 }, { text })

@@ -76,12 +76,11 @@ function tabOf(value: unknown): BrowserBlockTab | undefined {
   }
   return undefined
 }
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value)
 function valueOf(value: unknown): BrowserBlockValue | undefined {
   if (!isRecord(value) || !exact(value, ['tabs', 'used', 'limit'])) return undefined
   const { tabs, used, limit } = value
-  if (!Array.isArray(tabs) || typeof used !== 'number' || !Number.isSafeInteger(used) || used < 0)
-    return undefined
-  if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 1) return undefined
+  if (!Array.isArray(tabs) || !isCount(used) || !isCount(limit) || limit < 1) return undefined
   const read: BrowserBlockTab[] = []
   for (const each of tabs) {
     const tab = tabOf(each)

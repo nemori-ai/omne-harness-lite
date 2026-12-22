@@ -41,7 +41,16 @@ function fakeDriver() {
   let imported: () => Promise<void> = async () => {}
   let storageExported: () => Promise<readonly BrowserStorageOrigin[]> = async () => []
   let storageImported: readonly BrowserStorageOrigin[] = []
-  const calls = { imports: 0, exports: 0, forgets: 0, storageImports: 0, storageExports: 0 }
+  let storageImport: () => Promise<void> = async () => {}
+  const calls = {
+    imports: 0,
+    exports: 0,
+    forgets: 0,
+    storageImports: 0,
+    storageExports: 0,
+    cookieListeners: 0,
+    storageListeners: 0,
+  }
   const driver: BrowserDriver = {
     ended: new Promise(() => {}),
     open: async () => {
@@ -59,6 +68,7 @@ function fakeDriver() {
       return imported()
     },
     onCookies: seen => {
+      calls.cookieListeners += 1
       listener = seen
     },
     exportStorage: async () => {
@@ -68,8 +78,10 @@ function fakeDriver() {
     importStorage: async (_identity, origins) => {
       calls.storageImports += 1
       storageImported = origins
+      await storageImport()
     },
     onStorage: seen => {
+      calls.storageListeners += 1
       storageListener = seen
     },
     stop: async () => {},
@@ -87,6 +99,9 @@ function fakeDriver() {
     },
     setStorageExport: (next: () => Promise<readonly BrowserStorageOrigin[]>) => {
       storageExported = next
+    },
+    setStorageImport: (next: () => Promise<void>) => {
+      storageImport = next
     },
     storageImported: () => storageImported,
   }
@@ -219,5 +234,502 @@ describe('the tenant identity across browser processes', () => {
     ])
     expect(await identity.clear()).toBe('cleared')
     expect(stored.size).toBe(0)
+  })
+})
+
+function kept(overrides: Partial<TenantIdentityKeep> = {}): TenantIdentityKeep {
+  return {
+    load: async () => new Map(),
+    put: async () => {},
+    remove: async () => {},
+    loadStorage: async () => new Map(),
+    putStorage: async () => {},
+    removeStorage: async () => {},
+    clear: async () => 'cleared',
+    lost: () => {},
+    ...overrides,
+  }
+}
+
+function quietTimers() {
+  const items: { ms: number; run: () => void; cancelled: boolean }[] = []
+  const timers: Timers = {
+    after(ms, run) {
+      const item = { ms, run, cancelled: false }
+      items.push(item)
+      return () => {
+        item.cancelled = true
+      }
+    },
+  }
+  return { timers, items }
+}
+
+describe('the tenant identity guards', () => {
+  it('drops the kept cache when the browser driver changes', async () => {
+    let loads = 0
+    const removed: string[] = []
+    const keep = kept({
+      load: async () => {
+        loads += 1
+        return loads === 1
+          ? new Map([['site.test', [cookie('sid', 'site.test')]]])
+          : ('unavailable' as const)
+      },
+      remove: async domain => {
+        removed.push(domain)
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const first = fakeDriver()
+    const second = fakeDriver()
+    expect(await identity.ready(first.driver)).toBe('ready')
+    expect(await identity.ready(second.driver)).toBe('unavailable')
+    second.cookiesChanged(TENANT_IDENTITY)
+    await identity.keep()
+    expect(removed).toEqual([])
+  })
+
+  it('keeps the kept cache when clearing the tenant identity fails', async () => {
+    const puts: string[] = []
+    const keep = kept({
+      load: async () => new Map([['site.test', [cookie('sid', 'site.test')]]]),
+      clear: async () => 'unavailable',
+      put: async domain => {
+        puts.push(domain)
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    expect(await identity.clear()).toBe('unavailable')
+    driver.setExport(async () => [cookie('sid', 'site.test')])
+    driver.cookiesChanged(TENANT_IDENTITY)
+    await identity.keep()
+    expect(puts).toEqual([])
+  })
+
+  it('does not hush a pending quiet timer when the same driver readies again', async () => {
+    const clock = quietTimers()
+    const identity = new TenantIdentity(kept(), clock.timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.cookiesChanged(TENANT_IDENTITY)
+    expect(clock.items).toHaveLength(1)
+    await identity.ready(driver.driver)
+    expect(clock.items[0]?.cancelled).toBe(false)
+  })
+
+  it('hushes a pending quiet timer when another driver readies', async () => {
+    const clock = quietTimers()
+    const identity = new TenantIdentity(kept(), clock.timers)
+    const first = fakeDriver()
+    const second = fakeDriver()
+    expect(await identity.ready(first.driver)).toBe('ready')
+    first.cookiesChanged(TENANT_IDENTITY)
+    expect(clock.items).toHaveLength(1)
+    await identity.ready(second.driver)
+    expect(clock.items[0]?.cancelled).toBe(true)
+  })
+
+  it('watches cookie and storage changes only once for a driver', async () => {
+    const keep = kept({ load: async () => 'unavailable' })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('unavailable')
+    expect(await identity.ready(driver.driver)).toBe('unavailable')
+    expect(driver.calls.cookieListeners).toBe(1)
+    expect(driver.calls.storageListeners).toBe(1)
+  })
+
+  it('ignores cookie and storage changes of another identity', async () => {
+    const identity = new TenantIdentity(kept(), timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.cookiesChanged('session:a')
+    await identity.keep()
+    expect(driver.calls.exports).toBe(0)
+    driver.storageChanged('session:a')
+    await identity.keep()
+    expect(driver.calls.storageExports).toBe(0)
+  })
+
+  it('does not read the keep for a load whose epoch ended before it started', async () => {
+    let loads = 0
+    const keep = kept({
+      load: async () => {
+        loads += 1
+        return new Map()
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    const pending = identity.ready(driver.driver)
+    identity.ended()
+    expect(await pending).toBe('unavailable')
+    expect(loads).toBe(0)
+  })
+
+  it.each([
+    [
+      'cookies',
+      {
+        load: async () => {
+          throw new Error('keep gone')
+        },
+      },
+    ],
+    [
+      'storage',
+      {
+        loadStorage: async () => {
+          throw new Error('keep gone')
+        },
+      },
+    ],
+  ] satisfies readonly (readonly [string, Partial<TenantIdentityKeep>])[])(
+    'answers unavailable when the keep %s cannot be read',
+    async (_name, override) => {
+      const identity = new TenantIdentity(kept(override), timers)
+      const driver = fakeDriver()
+      await expect(identity.ready(driver.driver)).resolves.toBe('unavailable')
+    },
+  )
+
+  it.each([
+    ['cookies', { load: async () => 'unavailable' as const }],
+    ['storage', { loadStorage: async () => 'unavailable' as const }],
+  ] satisfies readonly (readonly [string, Partial<TenantIdentityKeep>])[])(
+    'answers unavailable when the keep %s is unavailable',
+    async (_name, override) => {
+      const identity = new TenantIdentity(kept(override), timers)
+      const driver = fakeDriver()
+      await expect(identity.ready(driver.driver)).resolves.toBe('unavailable')
+    },
+  )
+
+  it('answers unavailable when the browser refuses the kept cookies', async () => {
+    const identity = new TenantIdentity(kept(), timers)
+    const driver = fakeDriver()
+    driver.setImport(async () => {
+      throw new Error('import refused')
+    })
+    await expect(identity.ready(driver.driver)).resolves.toBe('unavailable')
+  })
+
+  it('answers unavailable when the browser refuses the kept storage', async () => {
+    const identity = new TenantIdentity(kept(), timers)
+    const driver = fakeDriver()
+    driver.setStorageImport(async () => {
+      throw new Error('storage refused')
+    })
+    await expect(identity.ready(driver.driver)).resolves.toBe('unavailable')
+  })
+
+  it('hushes a pending quiet timer when keeping starts', async () => {
+    const clock = quietTimers()
+    const identity = new TenantIdentity(kept(), clock.timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.cookiesChanged(TENANT_IDENTITY)
+    expect(clock.items).toHaveLength(1)
+    await identity.keep()
+    expect(clock.items[0]?.cancelled).toBe(true)
+  })
+
+  it('exports nothing and reports nothing lost when keeping has nothing to export', async () => {
+    const lost: string[] = []
+    const keep = kept({
+      lost: reason => {
+        lost.push(reason)
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    await identity.keep()
+    expect(driver.calls.exports).toBe(0)
+    expect(lost).toEqual([])
+  })
+
+  it('stops putting cookies when the epoch changes during a put', async () => {
+    const putDomains: string[] = []
+    let entered: () => void = () => undefined
+    const putEntered = new Promise<void>(resolve => {
+      entered = resolve
+    })
+    let release: () => void = () => undefined
+    const gate = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const keep = kept({
+      put: async domain => {
+        putDomains.push(domain)
+        if (domain === 'a.test') {
+          entered()
+          await gate
+        }
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.setExport(async () => [cookie('one', 'a.test'), cookie('two', 'b.test')])
+    driver.cookiesChanged(TENANT_IDENTITY)
+    const keeping = identity.keep()
+    await putEntered
+    identity.ended()
+    release()
+    await keeping
+    expect(putDomains).toEqual(['a.test'])
+  })
+
+  it('removes every domain whose cookies are gone', async () => {
+    const removed: string[] = []
+    const keep = kept({
+      load: async () =>
+        new Map([
+          ['a.test', [cookie('a', 'a.test')]],
+          ['b.test', [cookie('b', 'b.test')]],
+        ]),
+      remove: async domain => {
+        removed.push(domain)
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.setExport(async () => [])
+    driver.cookiesChanged(TENANT_IDENTITY)
+    await identity.keep()
+    expect(removed).toEqual(['a.test', 'b.test'])
+  })
+
+  it('stops removing domains when the epoch changes during a remove', async () => {
+    const removed: string[] = []
+    let entered: () => void = () => undefined
+    const removeEntered = new Promise<void>(resolve => {
+      entered = resolve
+    })
+    let release: () => void = () => undefined
+    const gate = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const keep = kept({
+      load: async () =>
+        new Map([
+          ['a.test', [cookie('a', 'a.test')]],
+          ['b.test', [cookie('b', 'b.test')]],
+        ]),
+      remove: async domain => {
+        removed.push(domain)
+        if (domain === 'a.test') {
+          entered()
+          await gate
+        }
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.setExport(async () => [])
+    driver.cookiesChanged(TENANT_IDENTITY)
+    const keeping = identity.keep()
+    await removeEntered
+    identity.ended()
+    release()
+    await keeping
+    expect(removed).toEqual(['a.test'])
+  })
+
+  it('stops before putting storage when the epoch changes during its export', async () => {
+    const putOrigins: string[] = []
+    let entered: () => void = () => undefined
+    const exportEntered = new Promise<void>(resolve => {
+      entered = resolve
+    })
+    let release: (value: readonly BrowserStorageOrigin[]) => void = () => undefined
+    const gate = new Promise<readonly BrowserStorageOrigin[]>(resolve => {
+      release = resolve
+    })
+    const keep = kept({
+      putStorage: async origin => {
+        putOrigins.push(origin)
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.setStorageExport(() => {
+      entered()
+      return gate
+    })
+    driver.storageChanged(TENANT_IDENTITY)
+    const keeping = identity.keep()
+    await exportEntered
+    identity.ended()
+    release([{ origin: 'https://b.test', items: { y: '2' } }])
+    await keeping
+    expect(putOrigins).toEqual([])
+  })
+
+  it('stops putting storage when the epoch changes during a put', async () => {
+    const putOrigins: string[] = []
+    let entered: () => void = () => undefined
+    const putEntered = new Promise<void>(resolve => {
+      entered = resolve
+    })
+    let release: () => void = () => undefined
+    const gate = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const keep = kept({
+      putStorage: async origin => {
+        putOrigins.push(origin)
+        if (origin === 'https://b.test') {
+          entered()
+          await gate
+        }
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.setStorageExport(async () => [
+      { origin: 'https://b.test', items: { y: '2' } },
+      { origin: 'https://c.test', items: { z: '3' } },
+    ])
+    driver.storageChanged(TENANT_IDENTITY)
+    const keeping = identity.keep()
+    await putEntered
+    identity.ended()
+    release()
+    await keeping
+    expect(putOrigins).toEqual(['https://b.test'])
+  })
+
+  it('stops removing storage when the epoch changes during a remove', async () => {
+    const removed: string[] = []
+    let entered: () => void = () => undefined
+    const removeEntered = new Promise<void>(resolve => {
+      entered = resolve
+    })
+    let release: () => void = () => undefined
+    const gate = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const keep = kept({
+      loadStorage: async () =>
+        new Map([
+          ['https://a.test', { x: '1' }],
+          ['https://c.test', { z: '3' }],
+        ]),
+      removeStorage: async origin => {
+        removed.push(origin)
+        if (origin === 'https://a.test') {
+          entered()
+          await gate
+        }
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.setStorageExport(async () => [])
+    driver.storageChanged(TENANT_IDENTITY)
+    const keeping = identity.keep()
+    await removeEntered
+    identity.ended()
+    release()
+    await keeping
+    expect(removed).toEqual(['https://a.test'])
+  })
+
+  it('forgets a removed storage origin so the next keep does not remove it again', async () => {
+    const removed: string[] = []
+    const keep = kept({
+      loadStorage: async () => new Map([['https://a.test', { x: '1' }]]),
+      removeStorage: async origin => {
+        removed.push(origin)
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.setStorageExport(async () => [])
+    driver.storageChanged(TENANT_IDENTITY)
+    await identity.keep()
+    expect(removed).toEqual(['https://a.test'])
+    driver.storageChanged(TENANT_IDENTITY)
+    await identity.keep()
+    expect(removed).toHaveLength(1)
+  })
+
+  it('answers unavailable and forgets nothing when clearing the keep fails', async () => {
+    const keep = kept({
+      clear: async () => {
+        throw new Error('cannot clear')
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    await expect(identity.clear()).resolves.toBe('unavailable')
+    expect(driver.calls.forgets).toBe(0)
+  })
+
+  it('clears the keep with no browser running', async () => {
+    const identity = new TenantIdentity(kept(), timers)
+    await expect(identity.clear()).resolves.toBe('cleared')
+  })
+
+  it('forgets the kept cache after a clear so the next keep writes the cookie again', async () => {
+    const puts: string[] = []
+    const keep = kept({
+      load: async () => new Map([['site.test', [cookie('sid', 'site.test')]]]),
+      put: async domain => {
+        puts.push(domain)
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    expect(await identity.clear()).toBe('cleared')
+    driver.setExport(async () => [cookie('sid', 'site.test')])
+    driver.cookiesChanged(TENANT_IDENTITY)
+    await identity.keep()
+    expect(puts).toEqual(['site.test'])
+  })
+
+  it('keeps the kept cache when the clear it began is no longer the current epoch', async () => {
+    const puts: string[] = []
+    let clearCalls = 0
+    let releaseFirst: (value: 'cleared' | 'unavailable') => void = () => undefined
+    const firstClear = new Promise<'cleared' | 'unavailable'>(resolve => {
+      releaseFirst = resolve
+    })
+    const keep = kept({
+      load: async () => new Map([['site.test', [cookie('sid', 'site.test')]]]),
+      put: async domain => {
+        puts.push(domain)
+      },
+      clear: () => {
+        clearCalls += 1
+        return clearCalls === 1 ? firstClear : Promise.resolve('unavailable')
+      },
+    })
+    const identity = new TenantIdentity(keep, timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    const first = identity.clear()
+    const second = identity.clear()
+    await tick()
+    releaseFirst('cleared')
+    expect(await first).toBe('cleared')
+    expect(await second).toBe('unavailable')
+    driver.setExport(async () => [cookie('sid', 'site.test')])
+    driver.cookiesChanged(TENANT_IDENTITY)
+    await identity.keep()
+    expect(puts).toEqual([])
   })
 })

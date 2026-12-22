@@ -36,4 +36,40 @@ describe('ephemeralGroup on tool results', () => {
     const plain = releasedResultValue(base)
     expect(Object.hasOwn(plain, 'ephemeralGroup')).toBe(false)
   })
+
+  it.each(['a', 'a'.repeat(128), '😀'.repeat(128), 'a b', 'a~b', 'a b'])(
+    'checkMessage accepts the boundary group %j',
+    group => {
+      expect(checkMessage({ ...base, ephemeralGroup: group })).toEqual({
+        ok: { ...base, ephemeralGroup: group },
+      })
+    },
+  )
+
+  it.each([
+    '',
+    'a'.repeat(129),
+    '😀'.repeat(129),
+    '\u0000',
+    '\u001f',
+    '\u007f',
+    '\u0085',
+    '\u009f',
+  ])('checkMessage refuses the boundary group %j', group => {
+    expect(checkMessage({ ...base, ephemeralGroup: group })).toEqual({
+      failure: { reason: 'invalid-tools-group' },
+    })
+  })
+
+  it.each([7, null, {}, [], true, ['a']])('checkMessage refuses a non-string group %j', group => {
+    expect(checkMessage({ ...base, ephemeralGroup: group })).toEqual({
+      failure: { reason: 'invalid-tools-group' },
+    })
+  })
+
+  it('checkMessage omits an absent group key', () => {
+    const judged = checkMessage(base)
+    if (!('ok' in judged)) throw new Error('expected ok')
+    expect(Object.hasOwn(judged.ok, 'ephemeralGroup')).toBe(false)
+  })
 })
