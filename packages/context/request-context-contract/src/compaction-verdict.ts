@@ -1,32 +1,40 @@
-/** Why a preparation is to compact before its request is sent. The set is closed. */
-export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change'
+import type { ContinuedEntryFacts } from '@omne-harness/model-contract'
 
-export type PrefixChange = Readonly<{
-  /** Whether the entry that call left is still within its lifetime; null: it cannot be told. */
-  alive: boolean | null
-  sharePercent: number | null
+export type CompactionSource = 'budget' | 'requested' | 'before-rewrite'
+
+/** From where on one tenant has a request compacted before its upstream writes it anew whole. */
+export type RewriteLine = Readonly<{
+  /** How long after the request of the continued call its entry counts as gone, unless it is known to live; 0: disuse alone calls for none. */
+  unusedMinutes: number
+  /** The least share of the window, in percent, the request takes. */
+  sharePercent: number
 }>
 
-/** What is known of the entry the continued call left with its upstream; a member that cannot be told is null. */
-export type ContinuedEntry = Readonly<{
-  alive: boolean | null
-  inputTokens: string | null
-  window: string | null
-}>
-
-const WHOLE = /^[1-9][0-9]*$/u
 export const CHANGES_WHOLE = ['tool-set-changed', 'system-prompt-changed', 'model-changed']
+const MINUTE_MS = 60_000
 
-export function prefixChangeOf(
-  reason: string,
-  entry: ContinuedEntry | undefined,
-): PrefixChange | null {
-  if (!CHANGES_WHOLE.includes(reason)) return null
-  const used = entry?.inputTokens ?? ''
-  const window = entry?.window ?? ''
-  const told = /^[0-9]+$/u.test(used) && WHOLE.test(window)
-  const sharePercent = told ? (Number(used) * 100) / Number(window) : null
-  return { alive: entry?.alive ?? null, sharePercent }
+/** What has the upstream write a request anew whole: its beginning changed, or the entry it would read was left unused this long and is not known to live. */
+export type Rewrite = Readonly<{ kind: 'changed' }> | Readonly<{ kind: 'unused'; quietMs: number }>
+
+export function rewriteOf(
+  prefixBreak: string,
+  entry: ContinuedEntryFacts | undefined,
+): Rewrite | null {
+  if (CHANGES_WHOLE.includes(prefixBreak)) return { kind: 'changed' }
+  if (entry === undefined || entry.alive === true || entry.quietMs === null) return null
+  return entry.quietMs < MINUTE_MS ? null : { kind: 'unused', quietMs: entry.quietMs }
+}
+
+export function dueBeforeRewrite(
+  rewrite: Rewrite,
+  size: Readonly<{ tokens: bigint; window: bigint }>,
+  line: RewriteLine,
+): boolean {
+  if (rewrite.kind === 'unused') {
+    if (line.unusedMinutes === 0) return false
+    if (rewrite.quietMs < line.unusedMinutes * MINUTE_MS) return false
+  }
+  return size.tokens * 100n >= size.window * BigInt(line.sharePercent)
 }
 
 export type CompactionQuestion = Readonly<{
@@ -34,9 +42,7 @@ export type CompactionQuestion = Readonly<{
   entered: boolean
   overBudget: boolean
   requested: boolean
-  prefixChange: PrefixChange | null
-  /** The share before a reload at which to compact first; null: none is configured. */
-  reloadPercent: number | null
+  beforeRewrite: boolean
 }>
 
 export type CompactionVerdict =
@@ -44,17 +50,9 @@ export type CompactionVerdict =
   | Readonly<{ kind: 'cannot-fit' }>
   | Readonly<{ kind: 'none' }>
 
-/** Judges once whether a preparation compacts, and for which source: the first that holds, in a fixed order. */
 export function compactionVerdictOf(question: CompactionQuestion): CompactionVerdict {
   if (question.entered) return question.overBudget ? { kind: 'cannot-fit' } : { kind: 'none' }
   if (question.overBudget) return { kind: 'compact', source: 'budget' }
   if (question.requested) return { kind: 'compact', source: 'requested' }
-  if (dueBeforeChange(question.prefixChange, question.reloadPercent))
-    return { kind: 'compact', source: 'before-prefix-change' }
-  return { kind: 'none' }
-}
-
-function dueBeforeChange(change: PrefixChange | null, line: number | null): boolean {
-  if (change === null || line === null) return false
-  return change.alive === true && change.sharePercent !== null && change.sharePercent >= line
+  return question.beforeRewrite ? { kind: 'compact', source: 'before-rewrite' } : { kind: 'none' }
 }

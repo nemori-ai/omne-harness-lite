@@ -2,6 +2,7 @@ import { expectTypeOf, it } from 'vitest'
 import type {
   ModelPreparationLease,
   ContinuedEntryFacts,
+  RequestBudget,
   ModelPreparationResources,
   ModelProfile,
   ModelRequestRules,
@@ -64,13 +65,12 @@ it('adapters can implement the source, the rules and the resources from the cont
     release: async () => ({}),
   }
   // What is told of the entry a call left: each part may be unknown, none may be left out.
-  const told: ContinuedEntryFacts = { alive: null, inputTokens: '12', window: null }
-  // @ts-expect-error the window is told, or told unknown
-  const partial: ContinuedEntryFacts = { alive: true, inputTokens: '12' }
-  void partial
+  const told: RequestBudget = { ...budget, continued: { alive: null, quietMs: null } }
+  // @ts-expect-error how long it was left is told, or told unknown
+  const partial: ContinuedEntryFacts = { alive: true }
+  void [told, partial]
   const resources: ModelPreparationResources<string> = {
     acquire: async () => ({ ok: lease }),
-    continued: async () => ({ ok: told }),
   }
   void [source, resources]
 })
@@ -124,7 +124,6 @@ it('a lineage is declared once at acquire, both parts optional, and the lease st
   // @ts-expect-error a source is keyed by a message identity, not by a position
   const positional: PreparationLineage = { sources: [{ message: 0, call }] }
   const resources: ModelPreparationResources<string> = {
-    continued: async () => ({ ok: null }),
     acquire: async input => {
       const lineage: PreparationLineage | undefined = input.lineage
       void lineage
