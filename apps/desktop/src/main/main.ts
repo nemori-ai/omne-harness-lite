@@ -31,7 +31,7 @@ import {
   COOKIE_KEY_WRITER_SWITCH,
 } from '../startup-signals.ts'
 import { appMenuTemplate, PAGE_BACK } from './app-menu.ts'
-import { firstRoute, serveAppProtocol } from './app-protocol.ts'
+import { firstRoute, serveAppProtocol, serveIsolatedProtocol } from './app-protocol.ts'
 import { APP_HOST, INTERNAL_ORIGIN } from './app-url.ts'
 import { COOKIE_JAR_ORIGIN, createCookieJar, flushForQuit } from './cookie-jar.ts'
 import {
@@ -248,13 +248,13 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
       watching.observe.route,
       request => widgets?.desk.route(request),
       deviceViewRoute({ open: openLookWindow, deadlineMs: settings.mountMs }),
-      deviceShotRoute(() => {
-        const shown = window
-        return shown === undefined || shown.isDestroyed() ? undefined : captureOf(shown.webContents)
-      }),
+      deviceShotRoute(() =>
+        window?.isDestroyed() === false ? captureOf(window.webContents) : undefined,
+      ),
       deviceScreenRoute(deviceScreenDeps(() => window)),
     ]),
   })
+  serveIsolatedProtocol(appSession, forwarding.fetch)
   void forwarding
     .ready()
     .then(() => updates.offer())

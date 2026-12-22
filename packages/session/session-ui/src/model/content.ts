@@ -50,7 +50,6 @@ export type Content = Readonly<{
   kept: readonly Kept[]
   /** The anchor of the reply this view last let go of: the log holds it, or its run ended. */
   closed: string | null
-  /** By the entry that holds a reply this view saw being written: the anchor it was written under. */
   replies: Readonly<Record<string, string>>
 }>
 
@@ -100,7 +99,6 @@ export function mergeHistory(content: Content, page: readonly WireEntry[]): Cont
   return content.live === null ? merged : withLive(merged, content.live, content.liveStatus)
 }
 
-/** The kept replies the log holds by now leave their row to it. */
 function landed(content: Content): Content {
   const kept: Kept[] = []
   const replies = { ...content.replies }
@@ -116,7 +114,6 @@ function landed(content: Content): Content {
   return kept.length === content.kept.length ? content : { ...content, kept, replies }
 }
 
-/** A whole reply the next one overtook before the log was read as far as it: kept until it is. */
 function overtaken(content: Content, anchor: string): Content {
   const { live } = content
   const whole = live !== null && live.blocks.every(block => block.kind === 'sealed')

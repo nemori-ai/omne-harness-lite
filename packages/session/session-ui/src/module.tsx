@@ -209,7 +209,6 @@ export type PassedOnCall = Readonly<{
   notItsBlock: (block: string | undefined) => boolean
 }>
 
-/** Reads what a call of a tool passes on; its arguments may still be being written. */
 export type PassedOnReader = (name: string, args: unknown) => PassedOnCall | null
 
 const passesNothingOn: PassedOnReader = () => null

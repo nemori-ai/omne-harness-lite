@@ -270,6 +270,7 @@ const REST = [
   'usePaperAt',
   'useSizeFactor',
   'useSettleCue',
+  'watchInkLook',
 ]
 
 it('the root entry exports the controls, patterns, charts, Prose, icons, motion, theme and size controllers', async () => {

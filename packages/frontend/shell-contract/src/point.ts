@@ -158,7 +158,6 @@ export type RenderPoint<S> = RenderPointSink<S> &
   Readonly<{
     keysFrom: string | null
     keys: (server: PublicKeys | undefined) => PointKeys
-    /** What stands on a key now, with what else it carries; none when nothing does. */
     item: (shell: DrawingReader, key: string) => DrawingItem | undefined
     draw: (
       shell: RenderDrawer,

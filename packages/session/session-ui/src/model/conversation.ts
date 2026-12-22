@@ -28,7 +28,6 @@ export type Part =
       result: ToolResultView | null
       ended: boolean
       reference?: string
-      /** The tool a call still being written is for: it has no name to be told by yet. */
       writing?: string
     }>
   | Readonly<{ kind: 'tool-result'; key: string; callId: string; result: ToolResultView }>
@@ -45,7 +44,6 @@ export type Item =
   | Readonly<{
       kind: 'message'
       key: string
-      /** The key of its row, where that is not the entry it stands at. */
       row?: string
       role: 'user' | 'assistant' | 'tool'
       parts: readonly Part[]
@@ -72,7 +70,6 @@ type PartFrom = (block: Block, key: string, kind: string, message: string | null
 /** Where a block that is not words stands: its message, its own id, and the block as read. */
 export type BlockSource = Readonly<{ message: string; block: string; content: Plain }>
 
-/** The row of a reply is one from its first word being written to the log holding it. */
 const replyRow = (anchor: string): string => `reply:${anchor}`
 
 const media: PartFrom = (block, key, kind, message) => {

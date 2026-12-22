@@ -222,7 +222,7 @@ export {
 } from './linemap/line-map.tsx'
 export { type Doing, type FigureMoment } from './ink/body.ts'
 export { InkBubble } from './ink/ink-bubble.tsx'
-export { inkLookChanged } from './ink/ink-canvas.ts'
+export { inkLookChanged, watchInkLook } from './ink/ink-canvas.ts'
 export { InkMotes, type InkMotesDoing } from './ink/motes-ink.tsx'
 export { OutOfTouch } from './ink/out-of-touch.ts'
 export { type BubbleInk } from './ink/note-ink.ts'

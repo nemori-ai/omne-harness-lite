@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { serveAppProtocol, type AppProtocolSession } from '../src/main/app-protocol.ts'
+import {
+  serveAppProtocol,
+  serveIsolatedProtocol,
+  type AppProtocolSession,
+} from '../src/main/app-protocol.ts'
 import { APP_ORIGIN, INTERNAL_ORIGIN } from '../src/main/app-url.ts'
 import { COOKIE_JAR_ORIGIN, createCookieJar } from '../src/main/cookie-jar.ts'
 import type { Logger } from '../src/main/log.ts'
@@ -235,5 +239,22 @@ describe('应用协议：页面放弃请求与失败', () => {
     // A document that failed for another reason keeps its status.
     const broken = serve(() => Promise.reject(new Error('boom')))
     expect((await broken.send(`${APP_ORIGIN}/`, {}, false, 'mainFrame').answer).status).toBe(500)
+  })
+})
+
+describe('隔离页的协议', () => {
+  it('只答它自己的两页与应用的字体；字体向应用要，别的都不要', async () => {
+    const electron = fakeElectron()
+    const asked: string[] = []
+    serveIsolatedProtocol(electron.session, async request => {
+      asked.push(request.url)
+      return new Response('face')
+    })
+    const at = (path: string) => electron.direct(new Request(`omne-isolated://d-1${path}`))
+    expect((await at('/inner')).headers.get('content-security-policy')).toContain('sandbox')
+    expect((await at('/bridge/call')).status).toBe(404)
+    expect(asked).toEqual([])
+    expect(await (await at('/assets/face.woff2')).text()).toBe('face')
+    expect(asked).toEqual([`${INTERNAL_ORIGIN}/assets/face.woff2`])
   })
 })

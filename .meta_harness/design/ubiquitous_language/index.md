@@ -382,6 +382,7 @@
 | [UL-command-entry-source](terms/reach-and-availability.md#ul-command-entry-source--入口来源--command-entry-source) | 入口来源 | Command Entry Source | 向命令登记、按需交出入口项的角色；被点名时连参数收到，答内容、操作请求或参数不对；Skill、资产、各流程各是一个；一个来源一个名字空间 |
 | [UL-device-port](terms/reach-and-availability.md#ul-device-port--设备口--device-port) | 设备口 | Device Port | 桌面应用借给一份 Plugin 的界面代码的一样设备能力，例如连续看一个窗口 |
 | [UL-observation-lend](terms/reach-and-availability.md#ul-observation-lend--观测出借--observation-lend) | 观测出借 | Observation Lend | 让一份 Plugin 的界面连续看一个目标的一份许可；目标只由人指定，外沿一直有标记，人能收回 |
+| [UL-isolated-page](terms/reach-and-availability.md#ul-isolated-page--隔离页--isolated-page) | 隔离页 | Isolated Page | 桌面应用借给一份 Plugin 的界面代码的一个框，画一段不是它自己写的 HTML；边写边画，读不到应用与登录 |
 
 ## [执行与收场](terms/execution-and-outcome.md)
 
