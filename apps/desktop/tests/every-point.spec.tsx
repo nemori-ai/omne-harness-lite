@@ -95,6 +95,7 @@ const CLOSED = {
   'agent.definition-choices': 'grants-itself',
   'agent.session-loop': 'grants-itself',
   'assets.governance': 'grants-itself',
+  'human-intervention.sessions-waiting': 'grants-itself',
   'identity.account-preferences': 'grants-itself',
   'live.call-face': 'grants-itself',
   'media.picture-intake': 'grants-itself',
