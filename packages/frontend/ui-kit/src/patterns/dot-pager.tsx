@@ -31,8 +31,8 @@ export function DotPager({
   readonly dots: readonly PagerDot[]
   readonly current: string
   readonly onCurrentChange: (key: string) => void
-  readonly previousLabel: string
-  readonly nextLabel: string
+  readonly previousLabel?: string
+  readonly nextLabel?: string
   readonly className?: string
 }): React.JSX.Element {
   const at = Math.max(
@@ -85,10 +85,12 @@ export function DotPager({
           </ActionTooltip>
         ))}
       </div>
-      <div className="omne-dot-pager-steps">
-        {step(-1, previousLabel, <DisclosureIcon aria-hidden="true" className="rotate-180" />)}
-        {step(1, nextLabel, <DisclosureIcon aria-hidden="true" />)}
-      </div>
+      {previousLabel === undefined || nextLabel === undefined ? null : (
+        <div className="omne-dot-pager-steps">
+          {step(-1, previousLabel, <DisclosureIcon aria-hidden="true" className="rotate-180" />)}
+          {step(1, nextLabel, <DisclosureIcon aria-hidden="true" />)}
+        </div>
+      )}
     </div>
   )
 }

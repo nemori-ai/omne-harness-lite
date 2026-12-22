@@ -1389,7 +1389,10 @@ const SCENES = [
     title: '冷启动到登录门',
     before: true,
     tiers: true,
-    act: `await wait('the login gate', () => document.querySelector('input[name=loginIdentifier]'))`,
+    act: `
+      await wait('the login gate', () => document.querySelector('input[name=loginIdentifier]'))
+      await wait('the stage beside it', () => document.querySelector('.shell-stage-ink'))
+      await sleep(5500)`,
   },
   {
     id: 'A2-login-failed',

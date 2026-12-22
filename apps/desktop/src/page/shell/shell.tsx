@@ -77,6 +77,7 @@ import {
 import type { SidebarWidth } from './sidebar-motion.ts'
 import type { Face, PageFocus, PageLeft, ShellState } from './state.ts'
 import { deskTold, ToldAtHome, toldPlace, type FigureAt } from './told.tsx'
+import { atGate, GateScene } from './stage/gate-scene.tsx'
 
 export type { SizeSwitch, ThemeSwitch } from './sidebar.tsx'
 export { CONNECTING_TEXT }
@@ -272,6 +273,7 @@ function Outside(props: {
     <main
       id="shell-content"
       className="shell-outside"
+      data-staged={atGate(props.login) || undefined}
       data-keyboard-region="main"
       tabIndex={-1}
       {...shellApp.props}
@@ -745,6 +747,7 @@ export function Shell(props: ShellProps) {
             >
               跳到正文
             </a>
+            <GateScene login={login} />
             {login === 'signed-in' ? (
               <Workspace
                 appName={props.appName}

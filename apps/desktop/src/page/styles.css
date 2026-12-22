@@ -640,6 +640,122 @@ html[data-face='back'] .booting {
   margin-inline: auto;
 }
 
+/* The login gate beside its stage: the stage is fixed behind, the door stands on its own ground and scrolls. The
+   stage leaves the door the same share of the window that the door takes. */
+.shell-outside[data-staged] {
+  z-index: 1;
+  width: max(40%, calc(var(--omne-measure-decision) * 0.75));
+  margin-inline-start: auto;
+  background: var(--omne-surface-field);
+}
+
+.shell-outside[data-staged] .shell-gate {
+  align-items: flex-start;
+  width: min(100%, calc(var(--omne-measure-decision) * 0.6));
+  padding-top: 24dvh;
+}
+
+.shell-stage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) max(40%, calc(var(--omne-measure-decision) * 0.75));
+  color: var(--omne-ink-primary);
+}
+
+.shell-stage[data-phase='leaving'] {
+  z-index: var(--omne-layer-figure);
+  pointer-events: none;
+}
+
+.shell-stage[data-phase='leaving'] > :not(.shell-stage-ink) {
+  visibility: hidden;
+}
+
+.shell-stage-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.shell-stage-room {
+  position: relative;
+  grid-area: 1 / 1;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.shell-stage-room:active {
+  cursor: grabbing;
+}
+
+.shell-stage-words {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--omne-space-inline);
+  max-height: 100%;
+  margin: 0;
+  padding: calc(var(--omne-window-inset) + var(--omne-space-page)) var(--omne-space-page);
+  writing-mode: vertical-rl;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-ui);
+  line-height: var(--omne-leading-wrapped);
+  animation: omne-fade-up var(--omne-motion-enter) var(--omne-motion-ease-enter);
+}
+
+.shell-stage-words > b {
+  color: var(--omne-ink-primary);
+  font-size: var(--omne-text-title);
+  font-weight: normal;
+}
+
+.shell-stage-dots {
+  position: relative;
+  grid-area: 1 / 1;
+  place-self: end center;
+  padding-bottom: var(--omne-space-block);
+}
+
+@media (max-width: 767px) {
+  .shell-outside[data-staged] {
+    width: 100%;
+    min-height: 58dvh;
+    margin-top: 42dvh;
+  }
+
+  .shell-outside[data-staged] .shell-gate {
+    padding-top: 0;
+  }
+
+  .shell-stage {
+    grid-template: 42dvh / minmax(0, 1fr);
+  }
+}
+
+/* A low window gives its height to the form. */
+@media (max-width: 767px) and (max-height: 640px) {
+  .shell-outside[data-staged] {
+    min-height: 76dvh;
+    margin-top: 24dvh;
+  }
+
+  .shell-stage {
+    grid-template: 24dvh / minmax(0, 1fr);
+  }
+
+  .shell-stage-words {
+    display: none;
+  }
+
+  .shell-stage-dots {
+    place-self: end;
+    padding-right: var(--omne-space-block);
+  }
+}
+
 .shell-gate {
   display: flex;
   flex-direction: column;

@@ -9,6 +9,11 @@
   gap: var(--omne-space-block);
 }
 
+.identity-login > .page-header {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 .identity-login > [data-slot='segmented'] {
   align-self: flex-start;
 }
