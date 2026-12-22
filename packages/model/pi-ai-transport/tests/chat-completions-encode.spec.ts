@@ -696,6 +696,7 @@ describe('encode: tool calls and results', () => {
       mediaTypes: ['image/png'],
       maxBytes: 100,
       image: { maxWidth: 2000, maxHeight: 2000 },
+      fewestBytes: true,
     })
     expect(both(reference('audio/mpeg'))).toEqual({
       mediaTypes: ['audio/wav'],

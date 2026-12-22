@@ -70,7 +70,7 @@ export function createReads(
     })
   }
 
-  /** The version of an original that is not within the target: from the cache, or made and kept. */
+  /** The version of an original for a target: from the cache, or made and kept. */
   async function version(row: MediaRow, target: VariantTarget) {
     if (modalityOf(row.mediaType) !== 'image') return tooLarge
     const name = `${row.key}\n${JSON.stringify(target)}`
@@ -84,6 +84,19 @@ export function createReads(
     const made: Opened = { mediaType, bytes, facts: { kind: 'image', widthPixels, heightPixels } }
     cache.put(name, made)
     return succeed(made)
+  }
+
+  /** What a target is given: the original within it, else its version. A target that wants the
+   * fewest bytes is given the version of an original within it too, when that version is smaller. */
+  async function chosen(row: MediaRow, target: VariantTarget | null) {
+    if (target === null) return { original: true as const }
+    if (!within(row, target)) return { made: await version(row, target) }
+    if (target.fewestBytes !== true || modalityOf(row.mediaType) !== 'image')
+      return { original: true as const }
+    const made = await version(row, target)
+    return 'ok' in made && made.ok.bytes.byteLength < row.bytes
+      ? { made }
+      : { original: true as const }
   }
 
   /** A range of the original, handed out only from an object whose whole bytes matched its digest once. */
@@ -110,9 +123,8 @@ export function createReads(
       async open(input) {
         const row = await objects.resolve(tenantText(input.tenant), input.ref)
         if ('failure' in row) return row
-        return input.target === null || within(row.ok, input.target)
-          ? original(row.ok)
-          : version(row.ok, input.target)
+        const given = await chosen(row.ok, input.target)
+        return 'made' in given ? given.made : original(row.ok)
       },
     },
     reads: {
@@ -123,14 +135,15 @@ export function createReads(
         const length = Math.max(0, Math.min(Math.trunc(input.limit), deps.config.partBytes))
         const next = (part: Uint8Array, bytes: number) =>
           part.byteLength > 0 && offset + part.byteLength < bytes ? offset + part.byteLength : null
-        if (input.target === null || within(row.ok, input.target)) {
+        const given = await chosen(row.ok, input.target)
+        if ('original' in given) {
           const part = await range(row.ok, offset, length)
           if ('failure' in part) return part
           const { mediaType, bytes } = row.ok
           const { facts } = objects.committed(row.ok)
           return succeed({ part: part.ok, next: next(part.ok, bytes), mediaType, bytes, facts })
         }
-        const made = await version(row.ok, input.target)
+        const { made } = given
         if ('failure' in made) return made
         const { mediaType, facts } = made.ok
         const bytes = made.ok.bytes.byteLength
