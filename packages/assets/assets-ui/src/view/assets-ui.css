@@ -144,6 +144,12 @@
     list-style: none;
   }
 
+  .assets-list[data-bare] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--spacing) * 88)), 1fr));
+    column-gap: var(--omne-space-block);
+  }
+
   .assets-category-list[hidden] {
     display: none;
   }

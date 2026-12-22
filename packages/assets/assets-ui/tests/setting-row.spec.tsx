@@ -108,7 +108,7 @@ it('R1 the control shows the value in effect, the default says nothing of where 
   ])
   expect(checked('调用权限')).toEqual(['询问'])
   expect(foot('调用权限')).toBe('')
-  expect(within(row('调用权限')).queryByRole('button', { name: '设置' })).toBeNull()
+  expect(within(row('调用权限')).queryByRole('button', { name: '保存' })).toBeNull()
   const details = within(row('节假日日历')).getByRole('button', { name: '详情' })
   expect(details.getAttribute('aria-expanded')).toBe('false')
   fireEvent.click(details)
@@ -236,15 +236,15 @@ it('R6 Escape backs out of the 清除 asked in place, focus goes back to the ⋯
 it('R7 a text written puts the saved mark on the line under 设置, which is quiet again, and the box keeps its place; a write the server finds unchanged is the same mark; no notice box', async () => {
   const fake = await opened([ordinary('timezone', '时区', 'string')])
   const zone = within(row('时区'))
-  const press = () => zone.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  const press = () => zone.getByRole('button', { name: '保存' }) as HTMLButtonElement
   fireEvent.change(zone.getByRole('textbox', { name: '时区：填一个值' }), {
     target: { value: 'Asia/Tokyo' },
   })
-  fireEvent.click(zone.getByRole('button', { name: '设置' }))
+  fireEvent.click(zone.getByRole('button', { name: '保存' }))
   await answer(fake, 'set-setting', { outcome: 'succeeded', body: { revision: '4' } })
   const beside = () => row('时区').querySelector<HTMLElement>('.assets-setting-foot')!
   expect(within(beside()).getByRole('status').textContent).toBe('已保存')
-  const value = zone.getByRole('button', { name: '设置' }).parentElement!
+  const value = zone.getByRole('button', { name: '保存' }).parentElement!
   expect(value.querySelector('[role="status"]')).toBeNull()
   await answer(fake, 'describe-setting', {
     outcome: 'succeeded',
@@ -282,7 +282,7 @@ it('R8 a switch shows the value in effect and writes when flipped, as a plugin�
   const strict = within(row('严格模式'))
   expect(strict.getByRole('switch').getAttribute('aria-checked')).toBe('true')
   expect(row('严格模式').querySelector('.assets-setting-switch')?.textContent).toBe('开')
-  expect(strict.queryByRole('button', { name: '设置' })).toBeNull()
+  expect(strict.queryByRole('button', { name: '保存' })).toBeNull()
   fireEvent.click(strict.getByRole('switch'))
   const write = await fake.next('set-setting')
   expect(write.body).toMatchObject({
@@ -347,7 +347,7 @@ it('R11 a secret: unset here with the deployment one standing in, no word but th
   expect(foot('模型供应商的密钥')).toBe('没填时用部署配的')
   const secret = within(row('模型供应商的密钥'))
   fireEvent.change(secret.getByLabelText(/输入秘密/), { target: { value: 'k-1' } })
-  fireEvent.click(secret.getByRole('button', { name: '设置' }))
+  fireEvent.click(secret.getByRole('button', { name: '保存' }))
   await answer(fake, 'set-setting', { outcome: 'succeeded', body: { revision: '3' } })
   await answer(fake, 'describe-setting', {
     outcome: 'succeeded',
@@ -372,7 +372,7 @@ it('R12 a text row at rest: 设置 is quiet until the field differs from the val
     }),
   ])
   const zone = within(row('时区'))
-  const press = () => zone.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  const press = () => zone.getByRole('button', { name: '保存' }) as HTMLButtonElement
   const field = zone.getByRole('textbox', { name: '时区：填一个值' })
   expect(press().disabled).toBe(true)
   fireEvent.change(field, { target: { value: 'Asia/Tokyo' } })
@@ -401,7 +401,7 @@ it('R-number a number item with no value has an empty number field and 设置, s
   expect(field.inputMode).toBe('decimal')
   const control = row('连接超时').querySelector<HTMLElement>('.assets-setting-control')!
   expect(within(control).queryByText('没有值')).toBeNull()
-  const press = () => timeout.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  const press = () => timeout.getByRole('button', { name: '保存' }) as HTMLButtonElement
   fireEvent.change(field, { target: { value: 'abc' } })
   expect(press().disabled).toBe(true)
   fireEvent.change(field, { target: { value: '30000' } })
@@ -418,10 +418,10 @@ it('R14 while a write is out only 设置 waits: nothing in the row greys out, an
   fireEvent.change(zone.getByRole('textbox', { name: '时区：填一个值' }), {
     target: { value: 'Asia/Tokyo' },
   })
-  fireEvent.click(zone.getByRole('button', { name: '设置' }))
+  fireEvent.click(zone.getByRole('button', { name: '保存' }))
   const sent = await fake.next('set-setting')
   await settle()
-  const press = zone.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  const press = zone.getByRole('button', { name: '保存' }) as HTMLButtonElement
   expect(press.getAttribute('aria-busy')).toBe('true')
   expect(row('时区').querySelectorAll(':disabled')).toHaveLength(0)
   fireEvent.click(press)
@@ -535,10 +535,10 @@ it('edits an ordinary object as JSON, refuses malformed input, and sends the par
   const input = controls.getByRole('textbox', { name: '原生选项：JSON' })
   expect((input as HTMLTextAreaElement).value).toBe('{"type":"auto"}')
   fireEvent.change(input, { target: { value: '{"type":' } })
-  expect(controls.getByRole('button', { name: '设置' }).hasAttribute('disabled')).toBe(true)
+  expect(controls.getByRole('button', { name: '保存' }).hasAttribute('disabled')).toBe(true)
   expect(writes(fake)).toHaveLength(0)
   fireEvent.change(input, { target: { value: '{"type":"neural"}' } })
-  fireEvent.click(controls.getByRole('button', { name: '设置' }))
+  fireEvent.click(controls.getByRole('button', { name: '保存' }))
   const sent = await fake.next('set-setting')
   expect(sent.body).toMatchObject({
     value: {
@@ -553,9 +553,9 @@ it('edits ordinary array settings without changing scalar or secret controls', a
   const controls = within(row('域名'))
   const input = controls.getByRole('textbox', { name: '域名：JSON' })
   fireEvent.change(input, { target: { value: '{}' } })
-  expect(controls.getByRole('button', { name: '设置' }).hasAttribute('disabled')).toBe(true)
+  expect(controls.getByRole('button', { name: '保存' }).hasAttribute('disabled')).toBe(true)
   fireEvent.change(input, { target: { value: '["example.com"]' } })
-  fireEvent.click(controls.getByRole('button', { name: '设置' }))
+  fireEvent.click(controls.getByRole('button', { name: '保存' }))
   expect((await fake.next('set-setting')).body).toMatchObject({
     value: { kind: 'ordinary', value: { kind: 'array', items: [text('example.com')] } },
   })
