@@ -291,6 +291,17 @@ function disableSays(
   }
 }
 
+function applyAsked(
+  view: PluginView,
+  name: string,
+  asking: Asking,
+  allowed: readonly string[],
+): void {
+  if (asking === 'remove') return view.remove(name)
+  view.setEnabled(name, asking === 'enable')
+  if (allowed.length > 0) view.allowGates(name, allowed)
+}
+
 function useAsked(
   told: Told,
   worn: boolean | undefined,
@@ -380,12 +391,8 @@ export function PluginReading({
   const title = row.summary?.title ?? row.name
   const told = toldOf(entry)
   const effect = told.kind === 'told' ? told.effect : undefined
-  const { asking, asked, setAsking, settle, brings, quiet } = useAsked(
-    told,
-    worn,
-    !nothingToSet,
-    gates,
-  )
+  const asks = useAsked(told, worn, !nothingToSet, gates)
+  const { asking, asked, setAsking, settle, brings, quiet } = asks
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled =
     row.enabled &&
@@ -486,13 +493,8 @@ export function PluginReading({
             permissions={settings.filter(setting => setting.view.kind !== 'ordinary')}
             Row={view.Row}
             own={own}
-            asking={gates.length}
-            allowAll={() =>
-              view.allowGates(
-                row.name,
-                gates.map(gate => gate.key),
-              )
-            }
+            asking={gates}
+            allow={keys => view.allowGates(row.name, keys)}
           />
         )}
         {kind === PLUGIN_KIND && <OperatorSection face={operator} name={row.name} />}
@@ -513,12 +515,7 @@ export function PluginReading({
         title={title}
         returnFocus={() => askedFrom.current}
         close={settle}
-        confirm={allowed => {
-          if (asking === 'remove') view.remove(row.name)
-          else view.setEnabled(row.name, asking === 'enable')
-          if (allowed.length > 0) view.allowGates(row.name, allowed)
-          settle()
-        }}
+        confirm={allowed => applyAsked(view, row.name, asking, allowed)}
       />
     </section>
   )
@@ -541,15 +538,15 @@ function SettingsSection({
   Row,
   own,
   asking,
-  allowAll,
+  allow,
 }: Readonly<{
   enabled: boolean
   nothingToSet: boolean
   permissions: PluginEntry['settings']
   Row: PluginView['Row']
   own: ReturnType<typeof useDeclared>
-  asking: number
-  allowAll: () => void
+  asking: PluginEntry['asking']
+  allow: (keys: readonly string[]) => void
 }>): JSX.Element {
   const OwnRow = own.Row
   return (
@@ -561,10 +558,10 @@ function SettingsSection({
         <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
       ) : (
         <>
-          {asking > 1 && (
+          {asking.length > 1 && (
             <p className="plugin-view-hint">
-              有 {asking} 项每次先问你。
-              <Button variant="link" onClick={allowAll}>
+              有 {asking.length} 项每次先问你。
+              <Button variant="link" onClick={() => allow(asking.map(gate => gate.key))}>
                 都改成自动
               </Button>
             </p>
@@ -715,7 +712,10 @@ function AskingPanel({
       tone={asking === 'remove' ? 'danger' : 'default'}
       confirmDisabled={reading}
       returnFocus={returnFocus}
-      onConfirm={() => confirm(unasked ? gates.map(gate => gate.key) : [])}
+      onConfirm={() => {
+        confirm(unasked ? gates.map(gate => gate.key) : [])
+        close()
+      }}
     >
       {gates.length > 0 && <Unasked gates={gates} checked={unasked} change={setUnasked} />}
     </ImpactPanel>

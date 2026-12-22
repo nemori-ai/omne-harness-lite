@@ -21,7 +21,6 @@ import { createTenantChanges, type TenantChanges } from './tenant-changes.ts'
 export type AssetEntry = Readonly<{
   row: AssetRowView
   settings: readonly Row[]
-  /** Its gates that ask before each call and may be set not to. */
   asking: readonly AskingGate[]
   detail: Detail | null
   portrait: Portrait | null
@@ -72,7 +71,6 @@ export type CategoryGovernance = Readonly<
     setEnabled: (name: string, enabled: boolean) => void
     remove: (name: string) => void
     confirmAsset: (name: string) => void
-    /** Sets these gates of the asset not to ask, once each reads as a permission; enabling or disabling it anew drops the rest. */
     allowGates: (name: string, keys: readonly string[]) => void
     createFromData: (name: string, body: JsonValue, options?: Readonly<{ steps?: boolean }>) => void
     /** Sends the files in parts; the bytes received so far come from the server's answers. */
@@ -93,7 +91,6 @@ export type GovernanceDeps = Readonly<{
   client: ClientOf<AssetsProtocol>
   newId?: () => string
   changes?: TenantChanges
-  /** The pauses before a gate the server refused is sent again. */
   gateDelaysMs?: readonly number[]
 }>
 

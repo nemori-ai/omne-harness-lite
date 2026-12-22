@@ -3,7 +3,6 @@ import type { SettingsDriver } from './settings-driver.ts'
 import type { Row } from './settings-machine.ts'
 import { waitsToReadAsPermission } from './setting-display.ts'
 
-/** A gate of an asset that asks the person before each call, by the key of its row. */
 export type AskingGate = Readonly<{ key: string; title: string }>
 
 const ASK = 'ask'
@@ -35,11 +34,9 @@ export const askingGates = (rows: readonly Row[]): readonly AskingGate[] =>
 const busy = (row: Row): boolean =>
   row.read.kind === 'reading' || row.write.kind === 'submitting' || row.write.kind === 'unknown'
 
-/** Where the asset stands: enabled, being changed, or not enabled with nothing under way. */
 export type AssetStanding = 'enabled' | 'changing' | 'off'
 
 type Allowed = {
-  /** The gates still to set, with how often each was sent. */
   readonly left: Map<string, number>
   /** The read whose rows tell of the gates: rows read before an enable tell nothing of them after it. */
   readAfter: number | 'not-asked' | 'as-shown'
@@ -76,7 +73,6 @@ export class GateAllowance {
     this.advance()
   }
 
-  /** What was allowed goes with the enable it was allowed for. */
   drop(asset: string): void {
     this.#allowed.delete(asset)
   }
