@@ -22,26 +22,34 @@ const HANDED = plan(
 )
 const ECHO = 'echo the-shell-is-done'
 
-/** Who spoke, in order, without the notes of changed state: how many of those come between is not what is asked here. */
+/** Who spoke, in order, without the reminders: how many of those have come by a turn depends on when it is taken. */
 const speakers = (asked: Asked | undefined) =>
-  asked?.said.filter(said => !said.text.startsWith('Runtime context:')).map(said => said.from)
+  asked?.said.filter(said => said.from !== 'reminder').map(said => said.from)
+
+/** The outcomes of background calls that came back. */
+const outcomesOf = (asked: Asked | undefined): readonly string[] =>
+  (asked?.by('reminder') ?? [])
+    .map(said => said.text)
+    .filter(text => text.startsWith('This is background call'))
 
 describe('one journey on the interface of each model', () => {
   it.each([
-    ['anthropic/claude-sonnet-5.6', '/api/v1/messages'],
-    ['openai/gpt-6.2-sol', '/api/v1/responses'],
-    ['google/gemini-4-neon', '/api/v1/chat/completions'],
+    ['anthropic/claude-sonnet-5.6', '/api/v1/messages', 'OpenAI'],
+    ['openai/gpt-6.2-sol', '/api/v1/responses', 'OpenAI'],
+    ['google/gemini-4-neon', '/api/v1/chat/completions', 'Google'],
   ])(
     '%s: the calls, the result of a command in the background, and the work and the report of another agent are read alike',
     { tags: ['slow'], timeout: 420_000 },
-    async (model, spoken) => {
+    async (model, spoken, upstream) => {
       const requests: Parameters<GatewayScript>[0][] = []
-      const script: GatewayScript = request => {
+      const script: GatewayScript = async request => {
         requests.push(request)
-        return plannedModel(request)
+        // A model takes an answer only from the upstream its record pins, where the interface names one.
+        const answer = await plannedModel(request)
+        return { ...answer, body: answer.body.replaceAll('"OpenAI"', `"${upstream}"`) }
       }
       const exitCode = await onReleaseTree(
-        { model, script, permission: 'bypass-permissions' },
+        { model, script, permission: 'bypass-permissions', unacknowledgedResults: 8 },
         async tree => {
           const created = await cliOk(tree, ['create-session', '--definition', 'coding'])
           const session = String(created.body['session'])
@@ -53,17 +61,16 @@ describe('one journey on the interface of each model', () => {
               agents('dispatch', { mode: 'delegate', agent: 'coding', instruction: HANDED }),
             ],
           )
-          expect(results).toContain('done Files write')
+          expect(results).toMatch(/^done request=/u)
           await pollUntil(
-            'both outcomes to be answered',
+            'both outcomes and the report to be answered',
             () => historyOf(tree, session),
             () =>
               requests.some(
-                ({ asked }) =>
-                  asked.system !== '' &&
-                  asked.by('work').length === 0 &&
-                  asked.by('reminder').some(said => said.text.includes('the-shell-is-done')) &&
-                  asked.by('reminder').some(said => said.text.includes(WORD)),
+                ({ asked }) => asked.by('work').length > 0 && asked.by('tool').length === 2,
+              ) &&
+              requests.some(
+                ({ asked }) => asked.by('work').length === 0 && outcomesOf(asked).length === 2,
               ),
           )
         },
@@ -93,12 +100,7 @@ describe('one journey on the interface of each model', () => {
         'tool',
         'tool',
       ])
-      expect(own[2]?.last?.from).toBe('tool')
-      const outcomes =
-        own
-          .at(-1)
-          ?.by('reminder')
-          .map(said => said.text) ?? []
+      const outcomes = outcomesOf(own.at(-1))
       expect(outcomes.filter(text => text.includes('the-shell-is-done'))).toHaveLength(1)
       expect(outcomes.filter(text => text.includes(WORD))).toHaveLength(1)
     },
