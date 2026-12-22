@@ -61,7 +61,7 @@ export function createJobCalls(checked: CheckedConfig, isOpen: () => boolean) {
   }
 
   async function follow(
-    request: FixedModelRequest,
+    request: FixedModelRequest | undefined,
     supplier: Supplier,
     job: JobHandle,
     signal: AbortSignal,
@@ -70,7 +70,9 @@ export function createJobCalls(checked: CheckedConfig, isOpen: () => boolean) {
     if ('refused' in taken) return { kind: 'unavailable', diagnostic: taken.refused }
     if ('batch' in taken) {
       const { batch, binding } = taken
-      const reading = readingOf(binding, request, supplier, checked.limits.json, batch.accounting)
+      const { json } = checked.limits
+      const reading =
+        request === undefined ? null : readingOf(binding, request, supplier, json, batch.accounting)
       if (reading === null) return { kind: 'unavailable', diagnostic: 'not-in-request' }
       return followBatch(checked.network, batch, reading, job, signal)
     }
