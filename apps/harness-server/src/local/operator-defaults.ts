@@ -411,15 +411,25 @@ export function shellArguments(platform: NodeJS.Platform, executable: string): r
   return platform === 'win32' ? WINDOWS_POWERSHELL_ARGS : POWERSHELL_ARGS
 }
 
+const NOBODY_AT_GIT = { GIT_PAGER: 'cat', GIT_EDITOR: 'true', GIT_TERMINAL_PROMPT: '0' } as const
+
 export function shellEnvironment(
   platform: NodeJS.Platform,
   saved: Readonly<Record<string, string>>,
   hostFilesDir: string,
 ): Record<string, string> {
   const kept = Object.fromEntries(Object.entries(saved).filter(([name]) => !isSecretName(name)))
-  if (platform !== 'win32') return { PATH: '/usr/bin:/bin', ...kept, TMPDIR: hostFilesDir }
+  if (platform !== 'win32')
+    return {
+      PAGER: 'cat',
+      ...NOBODY_AT_GIT,
+      PATH: '/usr/bin:/bin',
+      ...kept,
+      TMPDIR: hostFilesDir,
+    }
   const systemRoot = kept['SystemRoot'] ?? 'C:\\Windows'
   return {
+    ...NOBODY_AT_GIT,
     SystemRoot: systemRoot,
     WINDIR: systemRoot,
     ...kept,
