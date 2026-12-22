@@ -55,10 +55,12 @@ let certificate: Certificate
 let server: HttpsFixture
 let resources: NetworkInternals
 let answers = new Map<string, Answer>()
+let arrived = (_path: string): void => {}
 
 beforeAll(async () => {
   certificate = createCertificate()
   server = await startHttpsServer(certificate, (res, { method, path }) => {
+    arrived(String(path))
     const found = answers.get(`${String(method)} ${String(path)}`)
     const { status, body } = found ?? { status: 404, body: '{}' }
     res.writeHead(status, { 'content-type': 'application/json' })
@@ -67,6 +69,7 @@ beforeAll(async () => {
   resources = network(server.ca)
 })
 beforeEach(() => {
+  arrived = () => {}
   answers = new Map([
     ['POST /v1/files', ok({ id: 'file-in' })],
     ['POST /v1/batches', ok({ id: 'batch_1', status: 'validating' })],
@@ -109,13 +112,13 @@ const pi = () =>
     limits: { ...LIMITS, json: { ...LIMITS.json, maxBytes: 65_536, maxStringLength: 65_536 } },
   })
 
-async function send(): Promise<readonly SentFact[]> {
+async function send(stop = signal()): Promise<readonly SentFact[]> {
   const { transport } = pi()
   const prepared = await transport.prepare(request, supplier, { unaccepted: [], batch: true })
   if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared.failure))
   const made = await prepared.ok.materialize(signal())
   if (!('ok' in made) || !('start' in made.ok)) throw new Error('not materialized')
-  const facts = await collect(made.ok.start(signal()))
+  const facts = await collect(made.ok.start(stop))
   await prepared.ok.close()
   return facts
 }
@@ -156,6 +159,17 @@ describe('a batch whose provider takes its request as a file', () => {
       completion_window: '24h',
       output_expires_after: { anchor: 'created_at', seconds: 3600 },
     })
+  })
+
+  it('is interrupted, not failed, when it is stopped while its file is put', async () => {
+    const stop = new AbortController()
+    arrived = () => stop.abort()
+    const from = server.requests.length
+    expect((await send(stop.signal)).at(-1)).toMatchObject({
+      kind: 'ended',
+      termination: { kind: 'interrupted' },
+    })
+    expect(asked(from)).toEqual(['POST /v1/files'])
   })
 
   it.each([
@@ -255,6 +269,9 @@ describe('a finished one', () => {
       'DELETE /v1/files/file-in',
       'DELETE /v1/files/file-out',
     ])
+    answers.set(`GET ${BATCH}`, ok({ status: 'failed', ...batch, error_file_id: 'file-err' }))
+    expect(await pi().transport.dropJob?.(supplier, handle(), signal())).toBe('dropped')
+    expect(asked(from).at(-1)).toBe('DELETE /v1/files/file-err')
     answers.set('DELETE /v1/files/file-in', { status: 500, body: '{}' })
     expect(await pi().transport.dropJob?.(supplier, handle(), signal())).toBe('unavailable')
   })
