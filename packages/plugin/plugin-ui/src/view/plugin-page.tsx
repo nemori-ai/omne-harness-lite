@@ -1,6 +1,7 @@
 import {
   BackIcon,
   Button,
+  Checkbox,
   Disclosure,
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +14,7 @@ import {
   IconButton,
   ImpactPanel,
   InlineNotice,
+  Label,
   ListReadingRow,
   LoadingState,
   MoreIcon,
@@ -35,6 +37,7 @@ import {
   type JSX,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import type {
   DeclaredSettings,
@@ -267,6 +270,7 @@ type Asked = Readonly<{
   reading: boolean
   brings: readonly PlacedMember[]
   reaches: readonly string[] | undefined
+  gates: PluginEntry['asking']
   takenBack: readonly TakenBack[] | null
   lead: string | null
   kept: string | undefined
@@ -288,7 +292,23 @@ function disableSays(
   }
 }
 
-function useAsked(told: Told, worn: boolean | undefined, ownsSettings: boolean) {
+function applyAsked(
+  view: PluginView,
+  name: string,
+  asking: Asking,
+  allowed: readonly string[],
+): void {
+  if (asking === 'remove') return view.remove(name)
+  view.setEnabled(name, asking === 'enable')
+  if (allowed.length > 0) view.allowGates(name, allowed)
+}
+
+function useAsked(
+  told: Told,
+  worn: boolean | undefined,
+  ownsSettings: boolean,
+  gates: PluginEntry['asking'],
+) {
   const effect = told.kind === 'told' ? told.effect : undefined
   const reading = told.kind === 'reading'
   const brings = effect?.places.filter(place => place.code === true) ?? []
@@ -304,6 +324,7 @@ function useAsked(told: Told, worn: boolean | undefined, ownsSettings: boolean) 
           reading,
           brings,
           reaches: effect?.reaches,
+          gates: asking === 'enable' ? gates : [],
           takenBack,
           lead: asking === 'disable' ? disable.lead : null,
           kept: asking === 'disable' ? disable.kept : KEPT[asking],
@@ -363,7 +384,7 @@ export function PluginReading({
   operator,
   onBack,
 }: ReadingProps): JSX.Element {
-  const { row, settings, action } = entry
+  const { row, settings, asking: gates, action } = entry
   const own = useDeclared(declared, row.name)
   const nothingToSet = settings.length === 0 && own.keys.length === 0
   const kept = useKept(data, row.name)
@@ -371,7 +392,8 @@ export function PluginReading({
   const title = row.summary?.title ?? row.name
   const told = toldOf(entry)
   const effect = told.kind === 'told' ? told.effect : undefined
-  const { asking, asked, setAsking, settle, brings, quiet } = useAsked(told, worn, !nothingToSet)
+  const asks = useAsked(told, worn, !nothingToSet, gates)
+  const { asking, asked, setAsking, settle, brings, quiet } = asks
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled =
     row.enabled &&
@@ -427,17 +449,14 @@ export function PluginReading({
             else view.setEnabled(row.name, true)
           }}
         />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton ref={more} label="更多" aria-busy={pressed?.request.kind === 'remove'}>
-              <MoreIcon aria-hidden="true" />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setClearing(true)}>删掉它存的东西…</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => ask('remove')}>移除整份…</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <MoreMenu
+          trigger={more}
+          busy={pressed?.request.kind === 'remove'}
+          asking={row.enabled ? gates : []}
+          allow={keys => view.allowGates(row.name, keys)}
+          clear={() => setClearing(true)}
+          remove={() => ask('remove')}
+        />
       </ReadingToolbar>
       <ReadingDocument>
         <h2 ref={heading} className="plugin-view-title" tabIndex={-1} data-initial-focus="">
@@ -472,6 +491,7 @@ export function PluginReading({
             permissions={settings.filter(setting => setting.view.kind !== 'ordinary')}
             Row={view.Row}
             own={own}
+            asking={gates.length}
           />
         )}
         {kind === PLUGIN_KIND && <OperatorSection face={operator} name={row.name} />}
@@ -492,13 +512,44 @@ export function PluginReading({
         title={title}
         returnFocus={() => askedFrom.current}
         close={settle}
-        confirm={() => {
-          if (asking === 'remove') view.remove(row.name)
-          else view.setEnabled(row.name, asking === 'enable')
-          settle()
-        }}
+        confirm={allowed => applyAsked(view, row.name, asking, allowed)}
       />
     </section>
+  )
+}
+
+function MoreMenu({
+  trigger,
+  busy,
+  asking,
+  allow,
+  clear,
+  remove,
+}: Readonly<{
+  trigger: RefObject<HTMLButtonElement | null>
+  busy: boolean
+  asking: PluginEntry['asking']
+  allow: (keys: readonly string[]) => void
+  clear: () => void
+  remove: () => void
+}>): JSX.Element {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton ref={trigger} label="更多" aria-busy={busy}>
+          <MoreIcon aria-hidden="true" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {asking.length > 1 && (
+          <DropdownMenuItem onSelect={() => allow(asking.map(gate => gate.key))}>
+            都改成自动
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={clear}>删掉它存的东西…</DropdownMenuItem>
+        <DropdownMenuItem onSelect={remove}>移除整份…</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -518,12 +569,14 @@ function SettingsSection({
   permissions,
   Row,
   own,
+  asking,
 }: Readonly<{
   enabled: boolean
   nothingToSet: boolean
   permissions: PluginEntry['settings']
   Row: PluginView['Row']
   own: ReturnType<typeof useDeclared>
+  asking: number
 }>): JSX.Element {
   const OwnRow = own.Row
   return (
@@ -534,12 +587,19 @@ function SettingsSection({
       ) : nothingToSet ? (
         <p className="plugin-view-hint">它带来的东西都没有要设的。</p>
       ) : (
-        <ul className="plugin-view-settings">
-          {permissions.map(setting => (
-            <Row key={setting.key} rowKey={setting.key} />
-          ))}
-          {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
-        </ul>
+        <>
+          {asking > 1 && (
+            <p className="plugin-view-hint">
+              有 {asking} 项每次先问你。要一次放行，在「更多」里选「都改成自动」。
+            </p>
+          )}
+          <ul className="plugin-view-settings">
+            {permissions.map(setting => (
+              <Row key={setting.key} rowKey={setting.key} />
+            ))}
+            {OwnRow !== undefined && own.keys.map(key => <OwnRow key={key} rowKey={key} />)}
+          </ul>
+        </>
       )}
     </>
   )
@@ -633,10 +693,14 @@ function AskingPanel({
   title: string
   returnFocus: () => HTMLElement | null
   close: () => void
-  confirm: () => void
+  confirm: (allowed: readonly string[]) => void
 }>): JSX.Element | null {
+  const [unasked, setUnasked] = useState(true)
+  useEffect(() => {
+    if (open) setUnasked(true)
+  }, [open])
   if (asked === null) return null
-  const { kind: asking, reading, brings, reaches, takenBack, lead, kept } = asked
+  const { kind: asking, reading, brings, reaches, gates, takenBack, lead, kept } = asked
   return (
     <ImpactPanel
       open={open}
@@ -675,8 +739,38 @@ function AskingPanel({
       tone={asking === 'remove' ? 'danger' : 'default'}
       confirmDisabled={reading}
       returnFocus={returnFocus}
-      onConfirm={confirm}
-    />
+      onConfirm={() => {
+        confirm(unasked ? gates.map(gate => gate.key) : [])
+        close()
+      }}
+    >
+      {gates.length > 0 && <Unasked gates={gates} checked={unasked} change={setUnasked} />}
+    </ImpactPanel>
+  )
+}
+
+/** The one place a person says yes to every gate at once; left unchecked, each asks before each call. */
+function Unasked({
+  gates,
+  checked,
+  change,
+}: Readonly<{
+  gates: PluginEntry['asking']
+  checked: boolean
+  change: (checked: boolean) => void
+}>): JSX.Element {
+  return (
+    <section className="omne-impact-section">
+      <Label>
+        <Checkbox checked={checked} onCheckedChange={next => change(next === true)} />
+        让它直接用这些，不逐次问我
+      </Label>
+      <ul className="plugin-view-taken-back" aria-label="直接用">
+        {gates.map(gate => (
+          <li key={gate.key}>{gate.title}</li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
