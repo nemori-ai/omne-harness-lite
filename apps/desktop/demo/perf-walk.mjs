@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib'
 import {
   devtools,
   evaluate,
+  reminds,
   screenshot,
   startChrome,
   startStack,
@@ -60,7 +61,9 @@ const piece = (body, content) =>
 const END = `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`
 function answer({ body }) {
   const said = JSON.stringify(
-    (JSON.parse(body).messages ?? []).filter(message => message.role === 'user').at(-1) ?? {},
+    (JSON.parse(body).messages ?? []).findLast(
+      message => message.role === 'user' && !reminds(message),
+    ) ?? {},
   )
   const text = said.includes(STREAM_ASK)
     ? STREAMED.map(content => piece(body, content)).join('')
