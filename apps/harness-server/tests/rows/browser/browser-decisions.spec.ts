@@ -3,7 +3,6 @@ import { accountCodec, organizationCodec, tenant, tenantCodec } from '@omne-harn
 import {
   decisionAnswersBlock,
   type DecisionAnswers,
-  type DecisionsModelRequest,
   type ModelRuntime,
   type ResultPart,
   type Settlement,
