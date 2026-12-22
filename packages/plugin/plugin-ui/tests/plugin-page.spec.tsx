@@ -743,6 +743,7 @@ function pageOver(snapshot: PluginSnapshot, pointAt?: string) {
     setEnabled,
     remove,
     confirmAsset,
+    allowGates: () => undefined,
     close: () => undefined,
     Row: ({ rowKey }) => <p>asset {rowKey}</p>,
   }
