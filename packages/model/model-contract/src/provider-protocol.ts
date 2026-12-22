@@ -447,7 +447,6 @@ export type JobFollow<P> = Pick<
   SendDemand<P>,
   'principal' | 'tenant' | 'call' | 'dispatch' | 'consumer'
 > &
-  /** Here while the call runs: a batch is read by the request it answers, the products of a job without one. */
   Partial<Pick<SendDemand<P>, 'request'>>
 export type SendResult =
   | Readonly<{ kind: 'started'; window: string; facts: AsyncIterable<TransportFact> }>

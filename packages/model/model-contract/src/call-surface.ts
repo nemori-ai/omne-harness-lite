@@ -133,7 +133,6 @@ export type DispatchRecord = Readonly<{
   continued?: ContinuedCall
   cache?: CacheAccount
   keepAlive?: true
-  /** It went through the batch interface: what follows its failure is not a retry. */
   batch?: true
 }>
 export interface ModelCalls<P> {
