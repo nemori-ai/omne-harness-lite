@@ -368,7 +368,9 @@ it('lists every effort there is: those the model does not offer cannot be picked
     key: 'Enter',
   })
   const options = await screen.findAllByRole('option')
-  expect(options.map(option => [option.textContent, option.ariaDisabled === 'true'])).toEqual([
+  expect(
+    options.map(option => [option.textContent, option.getAttribute('aria-disabled') === 'true']),
+  ).toEqual([
     ['供应商默认', false],
     ['low（此型号未提供）', true],
     ['medium（此型号未提供）', true],

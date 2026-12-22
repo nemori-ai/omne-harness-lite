@@ -37,7 +37,7 @@ const refusal = ruleCodec(
 )
 
 export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
-const effort = { kind: 'literal', values: REASONING_EFFORTS, later: { max: 21 } } as const
+const effort = { kind: 'literal', values: REASONING_EFFORTS, later: { max: 22 } } as const
 
 const modelSelection = {
   model: { rule: text },
