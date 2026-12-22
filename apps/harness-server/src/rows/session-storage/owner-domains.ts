@@ -1,6 +1,4 @@
 import {
-  registerKnown,
-  registrationText,
   sessionDomainOf,
   slotDomainOf,
   type CombinationRegistrationV2,
@@ -8,6 +6,7 @@ import {
   type SqlStorage,
   type TenantDomainLookupResult,
 } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import { UNIT_HELD_ELSEWHERE } from '@omne-harness/sqlite-provider'
 import { storageCatalog } from '../storage/catalog.ts'
 import {

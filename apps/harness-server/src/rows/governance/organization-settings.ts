@@ -1,7 +1,8 @@
 import { createStandaloneSettingsOwner } from '@omne-harness/settings-local'
 import { SettingsSourceReferenceSchema } from '@omne-harness/settings-local/preparation'
 import type { SettingDefinitions } from '@omne-harness/settings'
-import { registerKnown, type SqlMaterialCatalog, type SqlStorage } from '@omne-harness/sql-contract'
+import { type SqlMaterialCatalog, type SqlStorage } from '@omne-harness/sql-contract'
+import { registerKnown } from '@omne-harness/sql-contract/register'
 import { organizationSettingsCombination } from './organization-settings-combination.ts'
 
 const domain = { scope: { kind: 'system' as const }, transactionDomain: 'system.settings' }

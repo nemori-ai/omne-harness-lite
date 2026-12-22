@@ -56,7 +56,6 @@
 - `ProtocolVersionV2` · `types.d.ts`
 - `QueryResultV1` · `types.d.ts`
 - `QueryResultV2` · `types.d.ts`
-- `REGISTER_ASKS` · `register-known.d.ts`
 - `ReadHandlerDescriptor` · `types.d.ts`
 - `ReadOptions` · `types.d.ts`
 - `ReadOrdering` · `types.d.ts`
@@ -117,8 +116,6 @@
 - `isOwnerDomain` · `owner-domains.d.ts`
 - `manifestDigest` · `manifest.d.ts`
 - `noticeIsNewer` · `types.d.ts`
-- `registerKnown` · `register-known.d.ts`
-- `registrationText` · `register-known.d.ts`
 - `sessionDomainOf` · `owner-domains.d.ts`
 - `slotDomainOf` · `owner-domains.d.ts`
 - `textChunks` · `text-chunks.d.ts`
@@ -139,6 +136,12 @@
 - `storageSyncKey` · `cordis.d.ts`
 - `tenantDomainLookupKey` · `cordis.d.ts`
 - `tenantDomainsKey` · `cordis.d.ts`
+
+## 入口 `./register` · `register-known.d.ts`
+
+- `REGISTER_ASKS` · `register-known.d.ts`
+- `registerKnown` · `register-known.d.ts`
+- `registrationText` · `register-known.d.ts`
 
 ## 入口 `./testing` · `testing/index.d.ts`
 
@@ -306,7 +309,6 @@ export type * from './types.ts';
 export { noticeIsNewer } from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
-export { REGISTER_ASKS, registerKnown, registrationText } from './register-known.ts';
 export { commitRejectionNature, type RejectionNature } from './rejection.ts';
 export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
 export { commandTextBytes, textChunks } from './text-chunks.ts';

@@ -12,12 +12,8 @@ import type { SessionPermissionLogin } from '../authorization/session-permission
 import type { ActingForTenantPrincipal, StandingDestinationResolver } from '@omne-harness/identity'
 import { access, tenantCodec } from '@omne-harness/legal-identity'
 import { GovernanceScopeSchema } from '@omne-harness/governance-contract'
-import {
-  registerKnown,
-  registrationText,
-  type ReadUnavailableReason,
-  type SqlMaterialCatalog,
-} from '@omne-harness/sql-contract'
+import { type ReadUnavailableReason, type SqlMaterialCatalog } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import type {
   ChangeSignal,
   SettingsBasis,

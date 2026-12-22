@@ -20,7 +20,7 @@ import {
 import { definePlugin, type StandardSchema } from '@omne-harness/kernel-basis/cordis'
 import { openScrypt, SCRYPT_PROFILE } from '@omne-harness/scrypt'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
-import { registerKnown, registrationText } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import {
   constantInvitationTerms,
   constantLoginTerms,

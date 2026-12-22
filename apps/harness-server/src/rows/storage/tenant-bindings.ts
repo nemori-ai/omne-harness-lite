@@ -1,10 +1,9 @@
 import {
-  registerKnown,
-  registrationText,
   type SqlStorage,
   type TenantDomainListing,
   type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import type { TenantDomainRegistration } from '../governance/tenant-domain-registration-service.ts'
 import { tenantDomainOf } from '../schedule/tenant-domain.ts'
 

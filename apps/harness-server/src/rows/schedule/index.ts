@@ -39,13 +39,13 @@ import {
   type ScheduleLocalApplication,
 } from '@omne-harness/schedule-local'
 import {
-  registerKnown,
   combinationManifest,
   manifestDigest,
   type DomainRef,
   type SqlStorage,
   type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
+import { registerKnown } from '@omne-harness/sql-contract/register'
 import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { tenantStandingKey } from '@omne-harness/identity/cordis'
 import type { TenantStandingSource } from '@omne-harness/identity'

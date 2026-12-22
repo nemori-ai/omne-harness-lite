@@ -31,13 +31,8 @@ import {
 import type { TenantStandingSource } from '@omne-harness/identity'
 import { tenantStandingKey } from '@omne-harness/identity/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import {
-  combinationManifest,
-  manifestDigest,
-  registerKnown,
-  registrationText,
-  type SqlStorage,
-} from '@omne-harness/sql-contract'
+import { combinationManifest, manifestDigest, type SqlStorage } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { ownsSystemOf } from '../../unit-gate.ts'
 import { epochMillisOf } from '../../entry/session-clock.ts'

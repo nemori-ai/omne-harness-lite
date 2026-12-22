@@ -52,8 +52,6 @@ import {
   type SessionStorageOptions,
 } from '@omne-harness/session-storage-sql'
 import {
-  registerKnown,
-  registrationText,
   type CombinationRegistrationV2,
   type OwnerDomainAccess,
   type SessionDomainLookup,
@@ -62,6 +60,7 @@ import {
   type TenantDomainLookup,
   type TenantDomains,
 } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import {
   SlotDomainLookupService,
   SessionDomainLookupService,

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  REGISTER_ASKS,
-  registerKnown,
-  registrationText,
-  type CombinationRegistrationV2,
-  type RegisterResultV2,
-} from '../src/index.ts'
+import type { CombinationRegistrationV2, RegisterResultV2 } from '../src/index.ts'
+import { REGISTER_ASKS, registerKnown, registrationText } from '../src/register-known.ts'
 
 const INPUT: CombinationRegistrationV2 = {
   scope: { kind: 'system' },

@@ -1,4 +1,5 @@
-import { registerKnown, registrationText, type SqlStorage } from '@omne-harness/sql-contract'
+import { type SqlStorage } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import { DOMAIN, PARTICIPANT } from './schema.ts'
 import type { WorkspaceBinding } from './store.ts'
 

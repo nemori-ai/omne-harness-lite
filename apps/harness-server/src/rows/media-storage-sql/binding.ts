@@ -1,12 +1,11 @@
 import { mediaIndexParticipant, type TenantBinding } from '@omne-harness/media-storage-sql'
 import {
-  registerKnown,
-  registrationText,
   combinationManifest,
   manifestDigest,
   type SqlStorage,
   type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import type { TenantDomainRegistration } from '../governance/tenant-domain-registration-service.ts'
 import { tenantDomainOf } from '../schedule/tenant-domain.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'

@@ -7,12 +7,11 @@ import {
   type UploadPolicy,
 } from '@omne-harness/assets-local'
 import {
-  registerKnown,
-  registrationText,
   type DomainRef,
   type SqlMaterialCatalog,
   type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import { localDurableFiles } from '@omne-harness/sqlite-provider'
 import { governanceStorageCombinations } from '../governance/storage-combinations.ts'
 
