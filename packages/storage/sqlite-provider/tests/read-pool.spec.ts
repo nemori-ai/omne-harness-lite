@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ReaderClient } from '../src/reader-client.ts'
-import { advance, atLimit, chance, stillPending, until } from './gate.ts'
+import { advance, atLimit, chance, gate, stillPending, until } from './gate.ts'
 import {
   buildReadMaterials,
   closeProviders,
@@ -122,6 +122,40 @@ describe('timeouts (SPEC 9.2 steps 9 and 10)', () => {
     running.gate.open()
     expect(summary(await next)).toBe('read')
     expect(readerLeases()).toHaveLength(1)
+  })
+
+  it('bounds a read through the writer of a unit from its start, and what comes before it by the queue time', async () => {
+    const domain = 'session/tenant-a/one'
+    const { storage } = await readyProvider(
+      workspace,
+      built,
+      {
+        ...one,
+        readObservationMs: 100,
+        readQueueTimeoutMs: 2000,
+        exclusiveOwnerDomains: true,
+        writeSetLingerMs: 60_000,
+      },
+      0,
+      domain,
+    )
+    const load = loadGateOf(workspace, 'slowload')
+    const reading = storage.read(readRequest('slowload', {}, domain))
+    await load.entered()
+    advance(100)
+    await stillPending(reading)
+    load.open()
+    expect(summary(await reading)).toBe('read')
+    const held = gate(workspace.root)
+    const running = storage.read(readRequest('held', { gate: held.path }, domain))
+    await held.entered()
+    const behind = storage.read(readRequest('page', {}, domain))
+    await chance()
+    expect(summary(await atLimit(running, 100))).toBe('unavailable/read_timeout')
+    await stillPending(behind)
+    expect(summary(await atLimit(behind, 1900))).toBe('unavailable/queue_timeout')
+    held.open()
+    expect(summary(await storage.read(readRequest('page', {}, domain)))).toBe('read')
   })
 
   it('does not count the first load of a handler in a reader against readObservationMs', async () => {

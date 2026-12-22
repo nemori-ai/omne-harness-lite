@@ -143,3 +143,4 @@ export type WorkerEnvelope = Readonly<{
 export type WorkerEvent =
   | Readonly<{ event: 'wal'; generation: number; state: WalState }>
   | Readonly<{ event: 'write-set'; generation: number; writeSet: WriteSetNote }>
+  | Readonly<{ event: 'read-began'; generation: number; id: number }>

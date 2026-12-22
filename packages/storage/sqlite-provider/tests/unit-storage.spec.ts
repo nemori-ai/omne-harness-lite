@@ -329,6 +329,23 @@ describe('the storage of a worker that holds units', () => {
     expect(a.local.owned.opens(SHARED)).toBe(0)
   })
 
+  it('keeps a unit it claimed while another domain was let go: it is written and read, also after its writer idled out', async () => {
+    const a = await worker('worker-1')
+    const other = leaseKeyOf(TENANT_A, 'session/tenant-a/other')
+    await a.service.hold(other)
+    const registering = a.storage.registerCombination(
+      registration(built, { transactionDomain: UNIT }),
+    )
+    await a.service.release(other)
+    expect((await registering).kind).toBe('registered')
+    expect(a.service.holding(KEY)).toBe(1)
+    expect((await a.storage.commit(note('first', UNIT))).kind).toBe('committed')
+    await a.local.control.sync()
+    expect(await a.local.owned.rest(UNIT)).toBe(true)
+    expect((await a.storage.read(readRequest('rows', { limit: 5 }, UNIT))).kind).toBe('read')
+    expect((await a.storage.commit(note('second', UNIT))).kind).toBe('committed')
+  })
+
   it('says the service is gone for a unit it holds no longer and cannot ask about', async () => {
     await holding('worker-1')
     const b = await worker('worker-2')

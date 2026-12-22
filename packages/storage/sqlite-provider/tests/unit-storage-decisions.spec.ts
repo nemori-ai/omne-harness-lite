@@ -118,6 +118,92 @@ describe('claiming a unit', () => {
     })
   })
 
+  it('gives back the lease it just took when the domain does not open here, and keeps one it already had', async () => {
+    const refused = { kind: 'refused', diagnostic: 'worker_unavailable' }
+    const taken = world({ opened: refused })
+    await taken.storage.holdDomain(UNIT)
+    expect(taken.calls).toContain(`release:${KEY}`)
+    const kept = world({ holding: 4, opened: refused })
+    await kept.storage.holdDomain(UNIT)
+    expect(kept.calls).not.toContain(`release:${KEY}`)
+  })
+
+  it('answers a read of the unit while it is asked whether it may go, and lets it go on that answer', async () => {
+    const { service, local, calls } = world({ holding: 4, locked: true })
+    const left = { value: false }
+    let idled: (domain: string, scope: DomainRef['scope']) => void = () => undefined
+    const storage = unitStorage({
+      local: {
+        ...local,
+        locked: () => !left.value,
+        idle: listener => void (idled = listener),
+        rest: async () => (left.value = true),
+      },
+      service,
+      peer: () => undefined,
+    })
+    const gone: DomainRef[] = []
+    storage.letGo({
+      may: async domain => {
+        const ask = { domain, requestKey: 'r' } as never
+        const answers = [await storage.read(ask), await storage.read(ask)]
+        return answers.every(answer => (answer as unknown) === 'local.read')
+      },
+      gone: domain => void gone.push(domain),
+    })
+    idled(UNIT.transactionDomain, UNIT.scope)
+    await tick()
+    expect(calls).toEqual(['local.read', 'local.read', `release:${KEY}`])
+    expect(gone).toEqual([UNIT])
+  })
+
+  it('claims nothing for a read that comes while the unit leaves: it waits, then says nobody holds it', async () => {
+    const { now, service, local, calls } = world({ holding: 4, locked: true })
+    let finish!: (rested: boolean) => void
+    let idled: (domain: string, scope: DomainRef['scope']) => void = () => undefined
+    const storage = unitStorage({
+      local: {
+        ...local,
+        idle: listener => void (idled = listener),
+        rest: () => new Promise<boolean>(resolve => (finish = resolve)),
+      },
+      service: {
+        ...service,
+        release: async key => (calls.push(`release:${key}`), (now.holding = undefined), true),
+      } as ServiceStorage,
+      peer: () => undefined,
+    })
+    storage.letGo({ may: async () => true, gone: () => undefined })
+    idled(UNIT.transactionDomain, UNIT.scope)
+    await tick()
+    const read = storage.read({ domain: UNIT, requestKey: 'r' } as never)
+    await tick()
+    expect(calls).toEqual([])
+    now.locked = false
+    finish(true)
+    expect(await read).toMatchObject({ kind: 'unavailable', diagnostic: 'unit_not_held' })
+    expect(calls).toEqual([`release:${KEY}`, 'ownerOf'])
+  })
+
+  it('still holds a unit it meant to let go when the ledger could not take it back', async () => {
+    const { service, local, calls } = world({ holding: 4 })
+    let idled: (domain: string, scope: DomainRef['scope']) => void = () => undefined
+    const storage = unitStorage({
+      local: { ...local, idle: listener => void (idled = listener), rest: async () => true },
+      service: {
+        ...service,
+        release: async key => (calls.push(`release:${key}`), false),
+      } as ServiceStorage,
+      peer: () => undefined,
+    })
+    const gone: DomainRef[] = []
+    storage.letGo({ may: async () => true, gone: domain => void gone.push(domain) })
+    idled(UNIT.transactionDomain, UNIT.scope)
+    await tick()
+    expect(calls).toEqual([`release:${KEY}`, `hold:${KEY}`])
+    expect(gone).toEqual([])
+  })
+
   it('answers at once, asking nobody, only while it has both the lock and the lease', async () => {
     const both = world({ locked: true, holding: 7 })
     expect(await both.storage.holdDomain(UNIT)).toEqual({ kind: 'opened', epoch: 7 })

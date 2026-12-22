@@ -115,7 +115,7 @@ function stood(
   if (positions === undefined)
     return { kind: 'unavailable', diagnostic: 'storage_service_numbers_no_commits' }
   const key = leaseKeyOf(domain.scope, domain.transactionDomain)
-  const answer = leases.stand(key, owner, asking.holder, moving === true)
+  const answer = leases.open(key, owner, asking.holder, moving === true)
   if (answer.kind === 'unavailable') return answer
   const at = {
     epoch: answer.epoch,
@@ -371,12 +371,13 @@ function standingOver(call: Call, holds: Holds, owner: string | undefined): Stan
   return async (domain, moving) => {
     if (owner === undefined)
       return { kind: 'unavailable', diagnostic: 'this connection holds as nobody' }
-    const answer = await unlessGone(
-      call('stand', [domain, owner, moving === true]) as Promise<StandAnswer>,
-      { kind: 'unavailable', diagnostic: 'storage_service_gone' } as const,
+    return holds.learn<StandAnswer>(
+      leaseKeyOf(domain.scope, domain.transactionDomain),
+      unlessGone(
+        call('stand', [domain, owner, moving === true]) as Promise<StandAnswer>,
+        SERVICE_GONE,
+      ),
     )
-    holds.stood(leaseKeyOf(domain.scope, domain.transactionDomain), answer)
-    return answer
   }
 }
 

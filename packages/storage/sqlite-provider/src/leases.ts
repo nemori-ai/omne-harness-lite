@@ -42,19 +42,12 @@ export class Leases {
     this.#kept = new Map(rules.book?.read() ?? [])
   }
 
-  open(domain: string, owner: string, holder: object): OpenAnswer {
-    return this.#claim(domain, owner, holder, false)
-  }
-
-  stand(domain: string, owner: string, holder: object, moving = false): OpenAnswer {
+  /** Asked again by the holder it already is, the answer is the hold it has, at the same epoch. */
+  open(domain: string, owner: string, holder: object, moving = false): OpenAnswer {
     const held = this.#held.get(domain)
-    if (held?.holder === holder) return { kind: 'opened', epoch: held.epoch }
-    return this.#claim(domain, owner, holder, moving)
-  }
-
-  #claim(domain: string, owner: string, holder: object, moving: boolean): OpenAnswer {
+    if (held?.holder === holder && held.owner === owner)
+      return { kind: 'opened', epoch: held.epoch }
     this.#came.add(owner)
-    const held = this.#held.get(domain)
     if (held !== undefined) return { kind: 'held', epoch: held.epoch, owner: held.owner }
     const kept = this.#kept.get(domain)
     const theirs = this.#keptByAnother(domain, kept, owner)

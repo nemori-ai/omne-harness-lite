@@ -105,16 +105,28 @@ describe('the holds of one connection', () => {
     expect(holds.epochOf(KEY)).toBeUndefined()
   })
 
+  it('remembers a claim that was in flight while another domain was let go', async () => {
+    const { ask } = asked([{ kind: 'opened', epoch: 9 }])
+    const holds = new Holds({ owner: 'worker-2', claims: () => true }, ask)
+    const opening = holds.hold(KEY)
+    holds.released('tenant-a/domain-b')
+    await opening
+    expect(holds.epochOf(KEY)).toBe(9)
+  })
+
   it('takes what the ledger just said over what it remembered: held forgets the epoch, opened keeps the new one', async () => {
     const { calls, ask } = asked([{ kind: 'opened', epoch: 4 }])
     const holds = new Holds({ owner: 'worker-2', claims: () => true }, ask)
     const AT = { committed: { generation: 1, seq: 0 }, lastByOthers: 0 }
     await holds.hold(KEY)
-    holds.stood(KEY, { kind: 'held', owner: 'worker-1', ...AT, epoch: 5 })
+    await holds.learn(KEY, Promise.resolve({ kind: 'held', owner: 'worker-1', ...AT, epoch: 5 }))
     expect(holds.epochOf(KEY)).toBeUndefined()
-    holds.stood(KEY, { kind: 'opened', ...AT, epoch: 6 })
+    await holds.learn(KEY, Promise.resolve({ kind: 'opened', ...AT, epoch: 6 }))
     expect(holds.epochOf(KEY)).toBe(6)
-    holds.stood(KEY, { kind: 'unavailable', diagnostic: 'storage_service_gone' })
+    await holds.learn(
+      KEY,
+      Promise.resolve({ kind: 'unavailable', diagnostic: 'storage_service_gone' }),
+    )
     expect(holds.epochOf(KEY)).toBe(6)
     expect(await holds.hold(KEY)).toEqual({ kind: 'opened', epoch: 6 })
     expect(calls).toHaveLength(1)

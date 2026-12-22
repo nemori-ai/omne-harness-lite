@@ -20,36 +20,44 @@ export class Holds {
   readonly #ask: Open
   readonly #epochs = new Map<string, number>()
   readonly #claiming = new Map<string, Promise<HoldAnswer>>()
-  #version = 0
+  /** What the ledger was asked and has not answered: void once the domain was let go, or the connection lost, meanwhile. */
+  readonly #asking = new Set<{ readonly domain: string; void: boolean }>()
 
   constructor(holder: StorageHolder | undefined, ask: Open) {
     this.#holder = holder
     this.#ask = ask
   }
 
-  async open(domain: string, owner: string): Promise<OpenAnswer> {
-    const version = this.#version
-    const answer = await this.#ask(domain, owner)
-    if (answer.kind === 'opened' && this.#version === version)
-      this.#epochs.set(domain, answer.epoch)
-    return answer
+  open(domain: string, owner: string): Promise<OpenAnswer> {
+    return this.learn(domain, this.#ask(domain, owner))
+  }
+
+  /** What the ledger says of the domain replaces what this connection remembered of it. */
+  async learn<A extends OpenAnswer | StandAnswer>(
+    domain: string,
+    answering: Promise<A>,
+  ): Promise<A> {
+    const asking = { domain, void: false }
+    this.#asking.add(asking)
+    try {
+      const answer = await answering
+      if (asking.void || answer.kind === 'unavailable') return answer
+      if (answer.kind === 'opened') this.#epochs.set(domain, answer.epoch)
+      else this.#epochs.delete(domain)
+      return answer
+    } finally {
+      this.#asking.delete(asking)
+    }
   }
 
   released(domain: string): void {
-    this.#version += 1
+    for (const asking of this.#asking) if (asking.domain === domain) asking.void = true
     this.#epochs.delete(domain)
     this.#claiming.delete(domain)
   }
 
-  /** What the ledger just said of the domain replaces what this connection remembered. */
-  stood(domain: string, answer: StandAnswer): void {
-    this.#version += 1
-    if (answer.kind === 'opened') this.#epochs.set(domain, answer.epoch)
-    if (answer.kind === 'held') this.#epochs.delete(domain)
-  }
-
   lost(): void {
-    this.#version += 1
+    for (const asking of this.#asking) asking.void = true
     this.#epochs.clear()
     this.#claiming.clear()
   }
