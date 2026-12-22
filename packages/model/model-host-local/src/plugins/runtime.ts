@@ -162,7 +162,7 @@ export type RuntimeEvent =
   | Readonly<{ kind: 'push-unknown' }>
   | Readonly<{ kind: 'push-failed'; failure: 'rejected' | 'receipt-mismatch'; detail: string }>
   | Readonly<{ kind: 'freeze-failed'; step: string }>
-  | Readonly<{ kind: 'ack-failed'; failure: ModelFailure['kind'] }>
+  | Readonly<{ kind: 'ack-failed'; failure: ModelFailure['kind']; detail: string }>
   | Readonly<{ kind: 'abandon-failed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'cost-lookup-pending'; reason: string }>
   | Readonly<{ kind: 'late-products-pending'; reason: string }>
@@ -922,7 +922,9 @@ export function reportRuntimeEvent(ctx: Context, event: RuntimeEvent): void {
       ctx.logger.warn(`model result push: a delivery could not be frozen (${event.step})`)
       return
     case 'ack-failed':
-      ctx.logger.warn(`model result push: the acknowledgement did not complete (${event.failure})`)
+      ctx.logger.warn(
+        `model result push: the acknowledgement did not complete (${event.failure})${event.detail === '' ? '' : `: ${event.detail}`}`,
+      )
       return
     case 'abandon-failed':
       ctx.logger.warn(`model result push: the abandonment did not complete (${event.failure})`)

@@ -24,15 +24,34 @@ export type OfferReply =
   | Readonly<{ kind: 'refused'; notice: Notice }>
   | Readonly<{ kind: 'unknown' }>
 
+/** Where what the person says goes now: nowhere, kept on this device until the other end is heard, or sent. */
+export type Voice = 'closed' | 'kept' | 'sent'
+
 export type DeviceState =
   | Readonly<{ phase: 'idle' }>
-  | Readonly<{ phase: 'preparing'; request: string }>
-  | Readonly<{ phase: 'awaiting'; request: string; leg: string | null }>
-  | Readonly<{ phase: 'in-call'; request: string; leg: string; answer: string; since: number }>
+  | Readonly<{ phase: 'preparing'; request: string; voice: Exclude<Voice, 'sent'> }>
+  | Readonly<{
+      phase: 'awaiting'
+      request: string
+      leg: string | null
+      taken: boolean
+      voice: Exclude<Voice, 'sent'>
+    }>
+  | Readonly<{
+      phase: 'in-call'
+      request: string
+      leg: string
+      answer: string
+      since: number
+      voice: Exclude<Voice, 'closed'>
+    }>
 
-/** The seven events of the table; `prepared` is the column the table leaves to the device's own work. */
+/** The events of the table; `prepared` is the column the table leaves to the device's own work. */
 export type DeviceEvent =
   | Readonly<{ kind: 'press-call'; request: string }>
+  | Readonly<{ kind: 'mic-open'; busy: boolean }>
+  | Readonly<{ kind: 'taken' }>
+  | Readonly<{ kind: 'media-up' }>
   | Readonly<{ kind: 'offer-reply'; reply: OfferReply }>
   | Readonly<{ kind: 'connected'; answer: string; at: number }>
   | Readonly<{ kind: 'ended'; reason: LegEndBody }>
@@ -48,10 +67,12 @@ export type DeviceEffect =
   | Readonly<{ kind: 'recognize'; request: string }>
   | Readonly<{ kind: 'observe'; leg: string }>
   | Readonly<{ kind: 'apply-answer'; answer: string }>
+  | Readonly<{ kind: 'keep-voice' }>
+  | Readonly<{ kind: 'release-voice' }>
   | Readonly<{ kind: 'close' }>
   | Readonly<{ kind: 'stop-mic' }>
   | Readonly<{ kind: 'leave'; leg: string }>
-  | Readonly<{ kind: 'say'; notice: Notice }>
+  | Readonly<{ kind: 'say'; notice: Notice; unsent: boolean }>
 
 export type DeviceStep =
   | Readonly<{
@@ -71,11 +92,15 @@ const to = (state: DeviceState, effects: readonly DeviceEffect[]): DeviceStep =>
   effects,
 })
 const SHUT: readonly DeviceEffect[] = [{ kind: 'close' }, { kind: 'stop-mic' }]
-const down = (notice: Notice | null, leg: string | null = null): DeviceStep =>
+const KEEP: DeviceEffect = { kind: 'keep-voice' }
+
+type Active = Exclude<DeviceState, { phase: 'idle' }>
+
+const down = (state: Active, notice: Notice | null, leg: string | null = null): DeviceStep =>
   to(IDLE, [
     ...(leg === null ? [] : [{ kind: 'leave', leg } as const]),
     ...SHUT,
-    ...(notice === null ? [] : [{ kind: 'say', notice } as const]),
+    ...(notice === null ? [] : [{ kind: 'say', notice, unsent: state.voice === 'kept' } as const]),
   ])
 
 /** An end that tells the person nothing new: they left, the call ended as it should, or another press took its place. */
@@ -84,17 +109,21 @@ export function quietEnd(reason: LegEndBody): boolean {
   return reason.kind === 'call-closed' && reason.outcome !== 'failed'
 }
 
-const ended = (reason: LegEndBody): DeviceStep =>
-  down(quietEnd(reason) ? null : { kind: 'ended', reason })
+const ended = (state: Active, reason: LegEndBody): DeviceStep =>
+  down(state, quietEnd(reason) ? null : { kind: 'ended', reason })
 
 function idle(state: DeviceState, event: DeviceEvent): DeviceStep {
   switch (event.kind) {
     case 'press-call':
-      return to({ phase: 'preparing', request: event.request }, [{ kind: 'prepare' }])
+      return to({ phase: 'preparing', request: event.request, voice: 'closed' }, [
+        { kind: 'prepare' },
+      ])
     case 'offer-reply':
       return unreachable('no offer was given')
+    case 'media-up':
     case 'media-lost':
       return unreachable('there is no connection')
+    case 'mic-open':
     case 'prepared':
     case 'not-prepared':
       return unreachable('nothing is being prepared')
@@ -108,14 +137,27 @@ function preparing(state: Extract<DeviceState, { phase: 'preparing' }>, event: D
     case 'press-call':
     case 'unreachable':
       return same(state)
+    case 'mic-open':
+      return event.busy || state.voice === 'kept'
+        ? same(state)
+        : to({ ...state, voice: 'kept' }, [KEEP])
     case 'hang-up':
-      return down(null)
+      return down(state, null)
+    case 'media-lost':
+      return down(state, { kind: 'media-lost' })
     case 'prepared':
-      return to({ phase: 'awaiting', request: state.request, leg: null }, [
-        { kind: 'give-offer', request: state.request, offer: event.offer },
-      ])
+      return to(
+        {
+          phase: 'awaiting',
+          request: state.request,
+          leg: null,
+          taken: false,
+          voice: state.voice,
+        },
+        [{ kind: 'give-offer', request: state.request, offer: event.offer }],
+      )
     case 'not-prepared':
-      return down(event.failure)
+      return down(state, event.failure)
     default:
       return unreachable('no offer was given yet')
   }
@@ -128,9 +170,9 @@ function replied(state: Extract<DeviceState, { phase: 'awaiting' }>, reply: Offe
         ? same(state)
         : to({ ...state, leg: reply.leg }, [{ kind: 'observe', leg: reply.leg }])
     case 'ended':
-      return down({ kind: 'ended', reason: reply.reason })
+      return down(state, { kind: 'ended', reason: reply.reason })
     case 'refused':
-      return down(reply.notice)
+      return down(state, reply.notice)
     case 'unknown':
       return to(state, [{ kind: 'recognize', request: state.request }])
   }
@@ -142,6 +184,9 @@ function awaiting(state: Extract<DeviceState, { phase: 'awaiting' }>, event: Dev
       return same(state)
     case 'offer-reply':
       return replied(state, event.reply)
+    case 'taken':
+      if (state.taken) return same(state)
+      return to({ ...state, taken: true, voice: 'kept' }, state.voice === 'kept' ? [] : [KEEP])
     case 'connected':
       if (state.leg === null) return unreachable('a leg is watched only after its number came')
       return to(
@@ -151,17 +196,20 @@ function awaiting(state: Extract<DeviceState, { phase: 'awaiting' }>, event: Dev
           leg: state.leg,
           answer: event.answer,
           since: event.at,
+          voice: 'kept',
         },
-        [{ kind: 'apply-answer', answer: event.answer }],
+        [...(state.voice === 'kept' ? [] : [KEEP]), { kind: 'apply-answer', answer: event.answer }],
       )
+    case 'media-up':
+      return unreachable('the other end is heard only after the answer is applied')
     case 'ended':
-      return ended(event.reason)
+      return ended(state, event.reason)
     case 'unreachable':
-      return down({ kind: 'unreachable' })
+      return down(state, { kind: 'unreachable' })
     case 'media-lost':
-      return down({ kind: 'media-lost' }, state.leg)
+      return down(state, { kind: 'media-lost' }, state.leg)
     case 'hang-up':
-      return down(null, state.leg)
+      return down(state, null, state.leg)
     default:
       return unreachable('the offer was prepared already')
   }
@@ -171,17 +219,22 @@ function inCall(state: Extract<DeviceState, { phase: 'in-call' }>, event: Device
   switch (event.kind) {
     case 'press-call':
     case 'connected':
+    case 'taken':
       return same(state)
+    case 'media-up':
+      return state.voice === 'sent'
+        ? same(state)
+        : to({ ...state, voice: 'sent' }, [{ kind: 'release-voice' }])
     case 'offer-reply':
       return unreachable('the offer was answered already')
     case 'ended':
-      return ended(event.reason)
+      return ended(state, event.reason)
     case 'unreachable':
-      return down({ kind: 'unreachable' })
+      return down(state, { kind: 'unreachable' })
     case 'media-lost':
-      return down({ kind: 'media-lost' }, state.leg)
+      return down(state, { kind: 'media-lost' }, state.leg)
     case 'hang-up':
-      return down(null, state.leg)
+      return down(state, null, state.leg)
     default:
       return unreachable('the offer was prepared already')
   }

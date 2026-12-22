@@ -37,7 +37,7 @@ function connected() {
   const act: Record<Step['kind'], (domain: string) => void | Promise<void>> = {
     hold: domain => void holds.hold(domain),
     stand: domain =>
-      void holds.stand(domain, () => later({ ...leases.stand(domain, 'worker-1', me), ...AT })),
+      void holds.stand(domain, () => later({ ...leases.open(domain, 'worker-1', me), ...AT })),
     release: domain => {
       holds.released(domain)
       leases.close(domain, me)

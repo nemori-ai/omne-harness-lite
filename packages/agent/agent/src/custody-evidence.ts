@@ -74,12 +74,14 @@ function sameRecord(
 
 type Settlements<P> = Pick<ModelReceptionTargets<P>, 'resolve'>
 
-/** A settled receipt is proven by asking again whether the execution has settled, and making the receipt anew. */
-async function settledProof<P>(
+type Located = Exclude<ReturnType<typeof located>, string>
+
+/** The settlement of the execution a delivery is consumed by, asked now. */
+async function settlementOf<P>(
   settlements: Settlements<P> | undefined,
   input: AgentCustodyQuestion<P>,
-  found: Exclude<ReturnType<typeof located<P>>, string>,
-): Promise<Outcome<DurableEvidence, ModelFailure>> {
+  found: Located,
+): Promise<Outcome<DurableEvidence | null, ModelFailure>> {
   if (settlements === undefined) return unavailable('settlement-read-absent')
   let resolved
   try {
@@ -93,11 +95,35 @@ async function settledProof<P>(
     return unavailable(`settlement-read-threw: ${String(error)}`)
   }
   if ('failure' in resolved) return unavailable(`settlement-${resolved.failure.kind}`)
-  if (!('kind' in resolved.ok)) return forged('execution-not-settled')
-  const expected = settledReceipt(input.consumer, found.key, resolved.ok.evidence)
+  return succeed('kind' in resolved.ok ? resolved.ok.evidence : null)
+}
+
+/** A settled receipt is proven by making it anew from the settlement. */
+async function settledProof<P>(
+  settlements: Settlements<P> | undefined,
+  input: AgentCustodyQuestion<P>,
+  found: Located,
+): Promise<Outcome<DurableEvidence, ModelFailure>> {
+  const settlement = await settlementOf(settlements, input, found)
+  if ('failure' in settlement) return settlement
+  if (settlement.ok === null) return forged('execution-not-settled')
+  const expected = settledReceipt(input.consumer, found.key, settlement.ok)
   return canonical(expected) === canonical(found.saved)
     ? succeed(structuredClone(found.saved))
     : forged('settled-receipt-differs')
+}
+
+/** The settlement deleted the record: nothing of the delivery is owed to the execution, so its receipt stands. */
+async function goneProof<P>(
+  settlements: Settlements<P> | undefined,
+  input: AgentCustodyQuestion<P>,
+  found: Located,
+): Promise<Outcome<DurableEvidence, ModelFailure>> {
+  const settlement = await settlementOf(settlements, input, found)
+  if ('failure' in settlement) return settlement
+  return settlement.ok === null
+    ? unavailable('received-record-terminal')
+    : succeed(structuredClone(found.saved))
 }
 
 export function createAgentCustodyEvidence<P>(
@@ -121,7 +147,10 @@ export function createAgentCustodyEvidence<P>(
       } catch (error) {
         return unavailable(`received-record-read-threw: ${String(error)}`)
       }
-      if ('failure' in read) return unavailable(`received-record-${read.failure.kind}`)
+      if ('failure' in read)
+        return read.failure.kind === 'terminal'
+          ? goneProof(settlements, input, found)
+          : unavailable(`received-record-${read.failure.kind}`)
       if (read.ok.kind !== 'committed') return unavailable(`received-record-${read.ok.kind}`)
       return sameRecord(read.ok.value, found.key, input.consumer, found.saved)
         ? succeed(structuredClone(found.saved))

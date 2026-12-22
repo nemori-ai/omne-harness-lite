@@ -32,6 +32,7 @@ import type { TenantStandingSource } from '@omne-harness/identity'
 import { tenantStandingKey } from '@omne-harness/identity/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { combinationManifest, manifestDigest, type SqlStorage } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { ownsSystemOf } from '../../unit-gate.ts'
 import { epochMillisOf } from '../../entry/session-clock.ts'
@@ -95,9 +96,9 @@ async function registered(storage: SqlStorage) {
     manifestDigest: digest,
     participants: CALENDAR_PARTICIPANTS,
   }
-  const result = await storage.registerCombination(combination)
+  const result = await registerKnown(storage, combination)
   if (result.kind !== 'registered')
-    throw new Error(`calendar combination registration ${result.kind}`)
+    throw new Error(`calendar combination registration ${registrationText(result)}`)
   return combination
 }
 

@@ -1,6 +1,6 @@
 import { canonicalText } from '@omne-harness/authorization'
 import type { SessionInquiryView } from '@omne-harness/session-adapters'
-import { sessionInquiryBinding } from '@omne-harness/session-adapters/cordis'
+import { sessionInquiryBinding } from '@omne-harness/session-adapters/modes'
 import type { SessionPermissionCurrent } from '@omne-harness/session-storage-sql/participants'
 
 export const capturedInquirySchema = sessionInquiryBinding.need.shape.nullable()

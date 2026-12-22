@@ -11,9 +11,11 @@ const RESULT = 'mrver_one'
 /** A push record whose result stands as given, and the commands that answer its abandonment. */
 function ending(standing: DeliveryStanding, answer: 'ok' | 'unknown' = 'ok') {
   const abandons: unknown[] = []
+  const refused: { failure: unknown } = { failure: null }
   const reports: RuntimeEvent[] = []
   const marked: unknown[] = []
   const commands = {
+    handoff: () => Promise.resolve({ failure: refused.failure }),
     abandon: (input: unknown) => {
       abandons.push(input)
       return Promise.resolve(
@@ -37,7 +39,7 @@ function ending(standing: DeliveryStanding, answer: 'ok' | 'unknown' = 'ok') {
       return target
     },
   })
-  return { end: () => custody.end(record, ACCESS), abandons, reports, marked, record }
+  return { end: () => custody.end(record, ACCESS), abandons, reports, marked, record, refused }
 }
 
 describe('how the custody of a pushed result ends', () => {
@@ -62,6 +64,32 @@ describe('how the custody of a pushed result ends', () => {
       ])
     },
   )
+
+  it('says what an acknowledgement waits for when it does not complete', async () => {
+    const e = ending({
+      status: 'saved',
+      receipt: { evidence: { owner: 'o', record: 'r', revision: '1', digest: 'd' } },
+    } as unknown as DeliveryStanding)
+    e.refused.failure = {
+      kind: 'unavailable',
+      dependency: 'consumer-evidence',
+      diagnostic: 'consumer-record-not-on-disk',
+    }
+    expect((await e.end()).acknowledgement).toBe('none')
+    e.refused.failure = { kind: 'handoff-invalid', reason: 'result-version' }
+    await e.end()
+    e.refused.failure = { kind: 'denied' }
+    await e.end()
+    expect(e.reports).toEqual([
+      {
+        kind: 'ack-failed',
+        failure: 'unavailable',
+        detail: 'consumer-evidence: consumer-record-not-on-disk',
+      },
+      { kind: 'ack-failed', failure: 'handoff-invalid', detail: 'result-version' },
+      { kind: 'ack-failed', failure: 'denied', detail: '' },
+    ])
+  })
 
   it('does not abandon a result whose outcome is unknown, nor one still waiting', async () => {
     for (const standing of [{ status: 'unknown' }, { status: 'waiting', reason: 'unavailable' }]) {

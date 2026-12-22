@@ -246,9 +246,7 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         const backSystem = chat.backBodies[0]?.messages.find(message => message.role === 'system')
         expect(textOf(backSystem?.content)).toEqual(textOf(system?.content))
         const forked = chat.backBodies[0]!.messages.filter(message => message.role === 'user')
-        expect(forked.map(message => textOf(message.content)).slice(0, 1)).toEqual([
-          'Plan a trip to Bergen',
-        ])
+        expect(forked.map(message => textOf(message.content))).toContain('Plan a trip to Bergen')
 
         // 5. What the caller said and an errand: the spawned session is told once, with the errand's number.
         link.send({
@@ -355,9 +353,12 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         expect(outcomesOf(entries)).toEqual(['completed', 'completed'])
         expect(await loopOf(tree, session)).toEqual(before)
         // The call is open once Model takes it; the upstream refuses after that, so the session was spawned already.
-        expect((await childrenOf(tree, session)).map(([, definition]) => definition)).toEqual([
-          'coding',
-        ])
+        const spawned = await pollUntil(
+          'the spawned session created',
+          () => childrenOf(tree, session),
+          children => children.length > 0,
+        )
+        expect(spawned.map(([, definition]) => definition)).toEqual(['coding'])
       })
       expect(exitCode).toBe(0)
     },

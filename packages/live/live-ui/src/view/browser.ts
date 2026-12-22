@@ -1,5 +1,6 @@
 import type { CallBrowser, DeviceClock, Meter, MicStream, Peer } from '../model/connection.ts'
 import { levelOf } from '../model/level.ts'
+import { browserLine, throughEncoded } from './voice-line.ts'
 
 /** An analyser on one stream; none where the page has no audio context or the stream has no audio. */
 function meterOf(stream: unknown): Meter | null {
@@ -25,11 +26,16 @@ function meterOf(stream: unknown): Meter | null {
   }
 }
 
-/** The browser's own: the microphone as audio only, a real-time connection, and an audio element to hear the other end. */
+/** The browser's own: the microphone as audio only, a connection whose encoded frames pass through this page both ways, and an audio element to hear the other end. */
 export const browserCall: CallBrowser = {
   microphone: () => navigator.mediaDevices.getUserMedia({ audio: true }) as Promise<MicStream>,
-  peer: () => new RTCPeerConnection() as unknown as Peer,
-  hear(event) {
+  peer: () =>
+    new RTCPeerConnection({
+      encodedInsertableStreams: true,
+    } as RTCConfiguration) as unknown as Peer,
+  line: browserLine,
+  hear(event, heard, broke) {
+    throughEncoded(event, heard, broke)
     const audio = new Audio()
     audio.autoplay = true
     const [stream] = event.streams

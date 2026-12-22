@@ -41,6 +41,13 @@ function refusalOf(record: ResultPushRecord): Refusal | null {
   return { result: record.result.delivery.key.result, refusal }
 }
 
+const causeOf = (failure: ModelFailure): string =>
+  failure.kind === 'unavailable'
+    ? `${failure.dependency}: ${failure.diagnostic}`
+    : 'reason' in failure
+      ? String(failure.reason)
+      : ''
+
 export function closureOf(standing: DeliveryStanding): AccountClosure | null {
   if (standing.status === 'saved') return { kind: 'saved', receipt: standing.receipt.evidence }
   const refusal = definiteRefusal(standing)
@@ -66,11 +73,11 @@ export function createCustodyEnd(input: CustodyEndInput) {
       const reply = await commands.handoff(ack)
       if ('ok' in reply) return 'acknowledged'
       if (reply.failure.kind !== 'commit-unknown') {
-        report({ kind: 'ack-failed', failure: reply.failure.kind })
+        report({ kind: 'ack-failed', failure: reply.failure.kind, detail: causeOf(reply.failure) })
         return record.acknowledgement
       }
       if (resends >= input.maxRedeliveries || input.stopping.aborted) {
-        report({ kind: 'ack-failed', failure: 'commit-unknown' })
+        report({ kind: 'ack-failed', failure: 'commit-unknown', detail: '' })
         return 'unknown'
       }
     }

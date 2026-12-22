@@ -1064,6 +1064,12 @@
           "scenario": "—"
         },
         {
+          "name": "mine",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "names",
           "kind": "进程自己的",
           "scope": "进程",

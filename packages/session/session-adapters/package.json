@@ -18,6 +18,11 @@
       "types": "./dist/cordis.d.ts",
       "import": "./dist/cordis.js"
     },
+    "./modes": {
+      "source": "./src/cordis/mode-block.ts",
+      "types": "./dist/cordis/mode-block.d.ts",
+      "import": "./dist/cordis/mode-block.js"
+    },
     "./testing": {
       "source": "./src/testing.ts",
       "types": "./dist/testing.d.ts",

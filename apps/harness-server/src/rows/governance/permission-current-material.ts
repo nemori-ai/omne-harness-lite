@@ -1,5 +1,5 @@
 import { canonicalText } from '@omne-harness/authorization'
-import { canonicalDigest } from '@omne-harness/tool'
+import { canonicalDigest } from '@omne-harness/tool/digest'
 import {
   PermissionEvaluationSchema,
   readPermissionSettingsSource,

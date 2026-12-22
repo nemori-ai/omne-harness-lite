@@ -137,6 +137,12 @@
 - `tenantDomainLookupKey` · `cordis.d.ts`
 - `tenantDomainsKey` · `cordis.d.ts`
 
+## 入口 `./register` · `register-known.d.ts`
+
+- `REGISTER_ASKS` · `register-known.d.ts`
+- `registerKnown` · `register-known.d.ts`
+- `registrationText` · `register-known.d.ts`
+
 ## 入口 `./testing` · `testing/index.d.ts`
 
 - `MemorySqlStorageInput` · `testing/memory.d.ts`
@@ -338,6 +344,15 @@ export interface OwnerDomainAccess {
         slot: string;
     }>): Promise<TenantDomainLookupResult>;
 }
+```
+
+## 声明文件 `register-known.d.ts`
+
+```ts
+import type { CombinationRegistrationV2, RegisterResultV2, SqlStorage } from './types.ts';
+export declare const REGISTER_ASKS = 3;
+export declare function registerKnown(storage: Pick<SqlStorage, 'registerCombination'>, registration: CombinationRegistrationV2, worthAsking?: (diagnostic: string) => boolean): Promise<RegisterResultV2>;
+export declare function registrationText(result: RegisterResultV2): string;
 ```
 
 ## 声明文件 `rejection.d.ts`
