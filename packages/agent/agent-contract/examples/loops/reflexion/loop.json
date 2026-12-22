@@ -20,7 +20,7 @@
     },
     "actor": {
       "kind": "chat",
-      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "model": "\"anthropic/claude-sonnet-5.6\"",
       "system": "\"You are the Actor of a Reflexion agent. Solve the task. If lessons from earlier tries are given, apply every one of them and do not repeat those mistakes. Give only your answer.\"",
       "prompt": "\"Task:\" + \"\\n\" + task + (size(memory) > 0 ? \"\\n\" + \"\\n\" + \"Lessons from earlier tries:\" + \"\\n\" + \"- \" + memory.join(\"\\n\" + \"- \") : \"\")",
       "exits": {
@@ -40,7 +40,7 @@
     },
     "evaluator": {
       "kind": "chat",
-      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "model": "\"anthropic/claude-sonnet-5.6\"",
       "system": "\"You are the Evaluator of a Reflexion agent. Judge strictly whether the attempt fully and correctly solves the task. Set passed true only when it does. Name the concrete defects in critique.\"",
       "prompt": "\"Task:\" + \"\\n\" + task + \"\\n\" + \"\\n\" + \"Attempt:\" + \"\\n\" + attempt",
       "output": {
@@ -90,7 +90,7 @@
     },
     "reflect": {
       "kind": "chat",
-      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "model": "\"anthropic/claude-sonnet-5.6\"",
       "system": "\"You are the Self-reflection step of a Reflexion agent. In two or three sentences say what went wrong in the attempt and what to do differently next time. Write a lesson, not a new answer.\"",
       "prompt": "\"Task:\" + \"\\n\" + task + \"\\n\" + \"\\n\" + \"Attempt:\" + \"\\n\" + attempt + \"\\n\" + \"\\n\" + \"Evaluator critique:\" + \"\\n\" + verdict.critique",
       "exits": {

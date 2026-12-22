@@ -14,6 +14,7 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { lastSpelledAt } from '../../support/tools-flow.ts'
 import { savedClients, sessionRef } from '../../support/protocol-clients.ts'
 import { digestOf, mediaClientOf } from '../media-access/support.ts'
 
@@ -54,7 +55,7 @@ function publishedBlocks(value: unknown): ReferenceContentBlock[] {
 function model(): GatewayScript {
   const tools = toolCallsByRequest(body => {
     const request = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
-    const lastUser = request.messages.findLastIndex(message => message.role === 'user')
+    const lastUser = lastSpelledAt(request.messages, /PUBLISH /u)
     if (request.messages.slice(lastUser + 1).some(message => message.role === 'tool')) return []
     const path = /PUBLISH (report\.(?:md|html)|clip\.mp4)/u.exec(
       stringsOf(request.messages[lastUser]?.content).join(' '),
@@ -78,7 +79,7 @@ function model(): GatewayScript {
       model: string
       messages: { role: string; content: unknown }[]
     }
-    const lastUser = body.messages.findLastIndex(message => message.role === 'user')
+    const lastUser = lastSpelledAt(body.messages, /PUBLISH /u)
     const result = body.messages.slice(lastUser + 1).findLast(message => message.role === 'tool')
     if (result === undefined) return tools(request)
     const text = stringsOf(result.content).join('\n')
@@ -89,7 +90,6 @@ function model(): GatewayScript {
       body: sse([
         {
           model: body.model,
-          provider: 'OpenAI',
           choices: [{ delta: { content: link ?? `Publication failed: ${text}` } }],
         },
         { choices: [{ delta: {}, finish_reason: 'stop' }] },

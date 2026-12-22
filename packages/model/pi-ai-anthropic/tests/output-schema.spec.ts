@@ -2,15 +2,21 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { ANTHROPIC_RECORDS } from '../src/records.ts'
 
-// What each route did with a request that carried an output schema, measured 2026-12-04.
+// What each route did with a request that carried an output schema.
 const MEASURED: Readonly<Record<string, 'supported' | 'unsupported'>> = {
   'anthropic/claude-fable-5.1': 'supported',
   'anthropic/claude-fable-5.2': 'supported',
   'anthropic/claude-haiku-5.5': 'supported',
-  'anthropic/claude-opus-5': 'supported',
   'anthropic/claude-opus-5.5': 'supported',
-  'anthropic/claude-sonnet-5': 'supported',
+  'anthropic/claude-opus-5.6': 'supported',
   'anthropic/claude-sonnet-5.5': 'supported',
+  'anthropic/claude-sonnet-5.6': 'supported',
+}
+/** The day of that measurement: every route on the first, the 5.6 models when they came out. */
+const FIRST_MEASURED = '2026-12-04'
+const MEASURED_LATER: Readonly<Record<string, string>> = {
+  'anthropic/claude-opus-5.6': '2026-12-22',
+  'anthropic/claude-sonnet-5.6': '2026-12-22',
 }
 // A route with no credential at hand that day: it states unsupported and its fact says it was not measured.
 const UNMEASURED: readonly string[] = []
@@ -35,7 +41,7 @@ it('keeps the requests and replies of that measurement for every record it was m
   for (const record of ANTHROPIC_RECORDS)
     if ('provenance' in record)
       expect(record.provenance['output-schema'], record.name).toMatchObject({
-        measuredAt: '2026-12-04',
+        measuredAt: MEASURED_LATER[record.name] ?? FIRST_MEASURED,
         evidence: EVIDENCE,
       })
 })

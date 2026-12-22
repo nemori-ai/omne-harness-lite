@@ -106,15 +106,15 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
         view('model-switches', {
           llm: { 'openai/gpt-6.2-sol': false, 'openai/gpt-6.1-sol': true },
         }),
-        view('model-reasoning-efforts', { 'anthropic/claude-opus-5.5': 'high' }),
-        view('model-switches', { llm: { 'anthropic/claude-opus-5.5': false } }, 'elsewhere'),
+        view('model-reasoning-efforts', { 'anthropic/claude-opus-5.6': 'high' }),
+        view('model-switches', { llm: { 'anthropic/claude-opus-5.6': false } }, 'elsewhere'),
       ]),
     )
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
     expect(answer.ok.enabled.llm.has('openai/gpt-6.2-sol')).toBe(false)
     expect(answer.ok.enabled.llm.has('openai/gpt-6.1-sol')).toBe(true)
-    expect(answer.ok.enabled.llm.has('anthropic/claude-opus-5.5')).toBe(true)
-    expect([...answer.ok.efforts]).toEqual([['anthropic/claude-opus-5.5', 'high']])
+    expect(answer.ok.enabled.llm.has('anthropic/claude-opus-5.6')).toBe(true)
+    expect([...answer.ok.efforts]).toEqual([['anthropic/claude-opus-5.6', 'high']])
   })
 
   it('is unavailable when the settings cannot be read (C6)', async () => {

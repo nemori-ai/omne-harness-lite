@@ -75,7 +75,7 @@ it(
       {
         permission: 'bypass-permissions',
         collaboration: 'co-work',
-        compactionTriggerPercent: '2',
+        compactionTriggerPercent: '3',
         extraHistoryKinds: [
           'message.system_reminder',
           'session.model-projected',
@@ -164,7 +164,6 @@ it(
             'data: ' +
             JSON.stringify({
               model: (JSON.parse(request.body) as { model: string }).model,
-              provider: 'OpenAI',
               choices: [{ delta: { content: 'memo '.repeat(24000) } }],
             }) +
             '\n\n'

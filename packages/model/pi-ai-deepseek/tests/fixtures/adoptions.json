@@ -5,5 +5,6 @@
   {"name":"deepseek/deepseek-v4-pro-0813","revision":"3","digest":"986980a89a961b17b11533e16ad877449b9495b42744babc14fa1f5b1477b74d"},
   {"name":"deepseek/deepseek-v4-flash-0731","revision":"3","digest":"f42c1a26be727e147aac3d71ef40c833383db5bf0f60e2c5ef3ed46514fea2db"},
   {"name":"deepseek/deepseek-v4-pro","revision":"3","digest":"507e37dcc5f82832449b041ca9d1c9f83cbcf255b704c9209d3608acd8d2c83b"},
-  {"name":"deepseek/deepseek-v4-flash","revision":"3","digest":"1559f863e53e532f4c83ef8169ac0635e0390bf789ad610f7fc2ba9d979e731d"}
+  {"name":"deepseek/deepseek-v4-flash","revision":"3","digest":"1559f863e53e532f4c83ef8169ac0635e0390bf789ad610f7fc2ba9d979e731d"},
+  {"name":"deepseek/deepseek-v4.1-flash-1214","revision":"4","digest":"75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"}
 ]

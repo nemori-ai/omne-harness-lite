@@ -21,7 +21,7 @@
     },
     "outline_call": {
       "kind": "chat",
-      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "model": "\"anthropic/claude-sonnet-5.6\"",
       "system": "\"Step 1 of 3. Turn the request into an outline for a short explanatory note: the topic, the audience, and the key points, one sentence each. Give the number of key points the request asks for; when it names none, give 3 to 5.\"",
       "prompt": "\"Request:\" + \"\\n\" + task",
       "output": {
@@ -97,7 +97,7 @@
     },
     "draft_call": {
       "kind": "chat",
-      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "model": "\"anthropic/claude-sonnet-5.6\"",
       "system": "\"Step 2 of 3. Write the draft from the outline: a title and exactly one paragraph for each key point, in the same order.\"",
       "prompt": "\"Request:\" + \"\\n\" + task + \"\\n\" + \"\\n\" + \"Outline:\" + \"\\n\" + json(outline)",
       "output": {
@@ -170,7 +170,7 @@
     },
     "polish_call": {
       "kind": "chat",
-      "model": "\"anthropic/claude-sonnet-5.5\"",
+      "model": "\"anthropic/claude-sonnet-5.6\"",
       "system": "\"Step 3 of 3. Polish the draft into the final note: keep the title, join the paragraphs into one body, fix the wording, add nothing the draft does not say. The body has at most 300 words; give its word count.\"",
       "prompt": "\"Draft:\" + \"\\n\" + json(draft)",
       "output": {
