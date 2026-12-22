@@ -51,9 +51,12 @@ export function encodedBytes(value: unknown): number {
   return Buffer.byteLength(canonical(value), 'utf8')
 }
 
+/** What a batch given up had begun to say is no part of the result: the normal dispatch after it says it all. */
+const saysNothing = (dispatch: DispatchDocument, at: number, all: readonly DispatchDocument[]) =>
+  dispatch.record.batch === true && at < all.length - 1
 export function resultParts(call: CallDocument): readonly ResultPart[] {
-  return call.dispatches.flatMap(dispatch =>
-    dispatch.blocks.flatMap((block): ResultPart[] => {
+  return call.dispatches.flatMap((dispatch, at, all) =>
+    (saysNothing(dispatch, at, all) ? [] : dispatch.blocks).flatMap((block): ResultPart[] => {
       const trims = dispatch.trims.get(block.index) ?? []
       if (block.kind === 'sealed') return [{ kind: 'sealed', block: block.block, trims }]
       return dispatch.hadContent.has(block.index) || trims.length > 0
@@ -270,12 +273,12 @@ export function prepareSupplierFailure(
     return invalid('supplier', 'first-supplier')
   return prior === undefined ? null : batchFailure(prior)
 }
-/** Why the normal dispatch may not follow the batch one yet: it still runs, it ended otherwise, or it gave content. */
+/** Why the normal dispatch may not follow the batch one yet: it still runs, or it ended otherwise. What a failed one gave is left behind with it. */
 function batchFailure(prior: DispatchDocument): ModelFailure | null {
   const { logicalTerminal, record } = prior
   const over =
     logicalTerminal === null ? record.job === undefined : logicalTerminal.kind === 'failed'
-  return over && !hasDispatchContent(prior) ? null : invalid('dispatch', 'batch-not-given-up')
+  return over ? null : invalid('dispatch', 'batch-not-given-up')
 }
 function retrySupplierFailure(
   call: CallDocument,

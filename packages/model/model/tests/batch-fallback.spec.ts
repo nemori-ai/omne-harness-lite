@@ -1,6 +1,6 @@
 import { judgePart } from '@omne-harness/message'
-import type { ModelFault } from '@omne-harness/model-contract'
-import type { JobHandle, TransportFact } from '@omne-harness/model-contract/provider'
+import { decodeDispatchId, type ModelFault } from '@omne-harness/model-contract'
+import type { ExecutionRef, JobHandle, TransportFact } from '@omne-harness/model-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { instance, op, proof, unbox } from './memory-fixture.ts'
 import { invocationReference } from './reference-input.ts'
@@ -94,6 +94,26 @@ function world() {
     followed: () => eventually(() => f.controls.clock.pending() >= 1),
     settled: () => eventually(() => f.results.has(call)),
     records: async () => unbox(await f.provider.runtime.calls.dispatches(admit)),
+    /** The result of the settled call, as its consumer reads it. */
+    async said() {
+      const found = await look()
+      if (found.kind !== 'found' || found.state.phase !== 'settled') throw new Error('not settled')
+      const result = found.state.settlement.version
+      const { commands } = f.dependencies
+      const read = unbox(await commands.acquireRead({ ...admit, operation: op('said'), result }))
+      if (read.kind !== 'started' || read.value.kind !== 'reading') throw new Error('no result')
+      return JSON.stringify(read.value.page.parts)
+    },
+    /** Lets go of the result, then of the material: nothing of the call still waits for an answer. */
+    async released(execution: ExecutionRef) {
+      const { commands } = f.dependencies
+      const found = await look()
+      if (found.kind !== 'found' || found.state.phase !== 'settled') throw new Error('not settled')
+      const basis = { kind: 'refused', refusal: 'denied' } as const
+      const result = found.state.settlement.version
+      unbox(await commands.abandon({ ...admit, operation: op('let-go'), result, basis }))
+      return unbox(await commands.advanceCleanup({ ...execution, operation: op('clean') }))
+    },
     async termination() {
       const found = await look()
       if (found.kind !== 'found' || found.state.phase !== 'settled') throw new Error('not settled')
@@ -116,6 +136,7 @@ describe('a call that goes through the batch interface first', () => {
       expect(await w.termination()).toEqual(COMPLETED)
       expect(w.channel.batches).toEqual([true])
       expect(await w.records()).toMatchObject([{ batch: true, job: JOB, terminal: COMPLETED }])
+      expect(await w.said()).toContain('by batch')
     } finally {
       await w.f.dispose()
     }
@@ -225,6 +246,9 @@ describe('a call that goes through the batch interface first', () => {
       expect(batch?.account).toBeNull()
       expect(normal).toMatchObject({ terminal: COMPLETED })
       expect(w.asked).toEqual([])
+      const { tenant, call } = w.admit
+      const taken = { tenant, call, instance: instance('restart'), generation: '2' }
+      expect(await w.released(taken)).toMatchObject({ cleanup: 'released' })
     } finally {
       lost.close()
       await w.f.dispose()
@@ -296,6 +320,59 @@ describe('a call that goes through the batch interface first', () => {
       }
     },
   )
+
+  it('goes the normal way when the batch breaks off, and gives nothing of what it had begun to say', async () => {
+    const w = world()
+    try {
+      await w.submit()
+      await w.followed()
+      w.channel.push(answer('directly'))
+      const over = failed('upstream-protocol', 'the answer breaks off')
+      const begun = answer('by batch').slice(0, -1)
+      w.f.jobAnswers.push({ kind: 'finished', facts: streamed([...begun, over]) })
+      w.f.controls.clock.advanceTo(at(1))
+      await w.settled()
+      expect(await w.termination()).toEqual(COMPLETED)
+      expect(w.channel.batches).toEqual([true, false])
+      const [batch] = await w.records()
+      const said = await w.said()
+      expect(said).toContain('directly')
+      expect(said).not.toContain('by batch')
+      expect(batch).toMatchObject({ terminal: { fault: { diagnostic: 'the answer breaks off' } } })
+    } finally {
+      await w.f.dispose()
+    }
+  })
+
+  it('may not go the normal way while its batch still runs', async () => {
+    const w = world()
+    try {
+      await w.submit()
+      await w.followed()
+      const { commands } = w.f.dependencies
+      const { state, request } = unbox(await commands.loadRecovery(w.admit))
+      if (request.kind !== 'llm') throw new Error('not a chat')
+      const early = await commands.prepareDispatch({
+        tenant: w.admit.tenant,
+        call: w.admit.call,
+        instance: instance(w.admit.call),
+        generation: '1',
+        expected: state.revision,
+        operation: op('early'),
+        dispatch: unbox(decodeDispatchId('mdisp_early')),
+        supplier: request.suppliers[0],
+        policyDecision: null,
+      })
+      expect(early).toMatchObject({
+        failure: { kind: 'invalid', field: 'dispatch', reason: 'batch-not-given-up' },
+      })
+      w.f.jobAnswers.push({ kind: 'finished', facts: streamed(answer('by batch')) })
+      w.f.controls.clock.advanceTo(at(1))
+      await w.settled()
+    } finally {
+      await w.f.dispose()
+    }
+  })
 
   it('asks the retry policy about the failure of the normal dispatch, not of the batch', async () => {
     const w = world()

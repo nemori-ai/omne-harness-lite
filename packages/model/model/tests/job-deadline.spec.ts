@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { deadlinePassed, jobOverdue, nextLook, upstreamDue } from '../src/job-deadline.ts'
+import {
+  deadlinePassed,
+  followIntervals,
+  jobOverdue,
+  nextLook,
+  upstreamDue,
+} from '../src/job-deadline.ts'
 
 it('passes only after the deadline, and never when a moment cannot be read', () => {
   expect(deadlinePassed('2026-12-03T10:00:00Z', '2026-12-03T11:00:00Z')).toBe(false)
@@ -41,5 +47,13 @@ describe('when a job is looked at next', () => {
     expect(nextLook(now, every, later)).toBe('2026-12-22T10:00:15.000Z')
     const past = { demand: batch, due: '2026-12-22T09:00:00.000Z' }
     expect(nextLook(now, every, past)).toBe('2026-12-22T10:00:15.000Z')
+  })
+})
+
+it('looks at a generation each second and at a batch each quarter of a minute, unless told otherwise', () => {
+  expect(followIntervals({})).toEqual({ jobFollowIntervalMs: 1000, batchFollowIntervalMs: 15_000 })
+  expect(followIntervals({ batchFollowIntervalMs: 1 })).toEqual({
+    jobFollowIntervalMs: 1000,
+    batchFollowIntervalMs: 1,
   })
 })
