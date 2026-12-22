@@ -1,8 +1,4 @@
-import type {
-  AssetsLocal,
-  AssetsReleaseItem,
-  AssetsReleaseItemOutcome,
-} from '@omne-harness/assets-local'
+import type { AssetsLocal, AssetsReleaseItem } from '@omne-harness/assets-local'
 import type { AssetTarget } from '@omne-harness/settings'
 import { TOOL_GOVERNANCE_OWNER } from '../../entry/tool-permission-release.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
@@ -11,7 +7,6 @@ import {
   installReleaseAsset,
   preinstalledTarget,
   releaseAssetItem,
-  releaseAssetOutcome,
   type ReleaseAssetInstallation,
 } from './release-asset-installation.ts'
 import { toolAssetPublication } from './tool-assets.ts'
@@ -25,14 +20,6 @@ export function toolAssetItem(entry: ToolReleaseEntry, tenantRef: string): Asset
     ownerRef: TOOL_GOVERNANCE_OWNER,
     tenantRef,
   })
-}
-
-export function toolAssetOutcome(
-  outcome: AssetsReleaseItemOutcome,
-  entry: ToolReleaseEntry,
-  tenantRef: string,
-): ToolAssetInstallation {
-  return releaseAssetOutcome(outcome, toolAssetTarget(entry, tenantRef))
 }
 
 export async function installToolAsset(

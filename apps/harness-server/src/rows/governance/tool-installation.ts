@@ -22,6 +22,7 @@ import {
 import { canonicalDigest } from '@omne-harness/tool'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { TOOL_GOVERNANCE_OWNER } from '../../entry/tool-permission-release.ts'
+import { recognised } from './release-asset-installation.ts'
 import { toolAssetPublication } from './tool-assets.ts'
 import { toolAssetItem, toolAssetTarget } from './tool-installation-assets.ts'
 import { toolOrganizationSourceItem } from './tool-installation-source.ts'
@@ -54,6 +55,8 @@ type Options = Readonly<{
   adoptCollection?(tools: readonly GovernanceCollectionMember[]): Promise<ToolInstallationResult>
   /** Release assets of other categories installed in the same single Assets batch. */
   extraAssetItems?: readonly AssetsReleaseItem[]
+  /** In the same batch while they install; one that does not is said and left for the next opening. */
+  optionalAssetItems?: readonly AssetsReleaseItem[]
 }>
 export type ToolInstallationResult =
   | Readonly<{ kind: 'installed' }>
@@ -258,11 +261,10 @@ async function installAssetBatch(
   input: Options,
   tenantRef: string,
   items: readonly AssetsReleaseItem[],
-): Promise<ReadonlyMap<string, AssetsReleaseItemOutcome> | Unavailable> {
-  if (items.length === 0) return new Map()
+) {
   const revision = await input.assets.domainRevision()
-  if (revision.kind !== 'domain') return { kind: 'unavailable', phase: 'assets' }
-  const result = await input.assets.installReleaseAssets({
+  if (revision.kind !== 'domain') return revision
+  const command = {
     operationId: canonicalDigest({
       kind: 'installReleaseAssets',
       tenantRef,
@@ -270,7 +272,32 @@ async function installAssetBatch(
       revision: revision.revision,
     }),
     items,
-  })
+  }
+  return recognised(() => input.assets.installReleaseAssets(command))
+}
+
+async function installAssets(
+  input: Options,
+  tenantRef: string,
+  tools: readonly AssetsReleaseItem[],
+): Promise<ReadonlyMap<string, AssetsReleaseItemOutcome> | Unavailable> {
+  const required = [...tools, ...(input.extraAssetItems ?? [])]
+  const optional = input.optionalAssetItems ?? []
+  if (required.length + optional.length === 0) return new Map()
+  let result = await installAssetBatch(input, tenantRef, [...required, ...optional])
+  if (result.kind !== 'committed' && optional.length > 0) {
+    if (required.length > 0) {
+      result = await installAssetBatch(input, tenantRef, required)
+      if (result.kind !== 'committed') return { kind: 'unavailable', phase: 'assets' }
+    }
+    for (const item of optional) {
+      const alone = await installAssetBatch(input, tenantRef, [item])
+      if (alone.kind === 'committed') continue
+      const reason = alone.kind === 'rejected' ? alone.reason : alone.kind
+      input.warn(`the release asset ${item.assetRef} is not installed yet (${reason})`)
+    }
+    if (required.length === 0) return new Map()
+  }
   if (result.kind !== 'committed') return { kind: 'unavailable', phase: 'assets' }
   return new Map(result.items.map(outcome => [outcome.assetRef, outcome]))
 }
@@ -281,7 +308,7 @@ async function provisionSourceBatch(
   items: readonly StandaloneProvisionItem[],
 ): Promise<ReadonlySet<string> | Unavailable> {
   if (items.length === 0) return new Set()
-  const result = await input.organizationTargets.provisionMany({
+  const command = {
     operationId: canonicalDigest({
       kind: 'provisionToolSources',
       tenantRef,
@@ -289,7 +316,8 @@ async function provisionSourceBatch(
       epoch: input.epoch,
     }),
     items,
-  })
+  }
+  const result = await recognised(() => input.organizationTargets.provisionMany(command))
   if (result.kind !== 'committed') return { kind: 'unavailable', phase: 'source' }
   return new Set(
     result.items.filter(item => item.status === 'ready').map(item => JSON.stringify(item.target)),
@@ -318,8 +346,11 @@ export async function installToolGovernance(input: Options): Promise<ToolInstall
     target: toolAssetTarget(entry, tenantRef),
     item: toolAssetItem(entry, tenantRef),
   }))
-  const assetItems = [...toolAssets.map(({ item }) => item), ...(input.extraAssetItems ?? [])]
-  const outcomes = await installAssetBatch(input, tenantRef, assetItems)
+  const outcomes = await installAssets(
+    input,
+    tenantRef,
+    toolAssets.map(({ item }) => item),
+  )
   if (!(outcomes instanceof Map)) return outcomes as Unavailable
   const readySources = await provisionSourceBatch(
     input,

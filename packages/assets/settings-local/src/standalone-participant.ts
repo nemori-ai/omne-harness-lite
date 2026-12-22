@@ -125,7 +125,7 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
     if (!sourceWriteManyIsOpen(port, binding)) return fail('forbidden')
   const outcomes: {
     target: SettingsTarget
-    status: 'ready'
+    status: 'ready' | 'inactive'
     revision: number
     changed: boolean
   }[] = []
@@ -135,7 +135,13 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
     if (!isIndependentTargetInDomain(domain, target)) return fail('forbidden')
     const key = stateKey(domain.scope, target)
     const previous = row(port, key)
-    if (previous?.retired) return fail('forbidden')
+    if (previous?.retired) {
+      const revision = previous.projection.ownerRevision
+      outcomes.push({ target, status: 'inactive', revision, changed: false })
+      continue
+    }
+    if (previous !== null && !equal(previous.projection.sourceLayout, record.sources))
+      return fail('basis_changed')
     if (
       previous !== null &&
       (previous.projection.definition.providerId !== record.definition.providerId ||
@@ -154,7 +160,6 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
     const sameRecord =
       previous !== null &&
       equal(previous.projection.definitionRef, definitionRef) &&
-      equal(previous.projection.sourceLayout, record.sources) &&
       equal(previous.projection.publicationRef, record.publicationRef)
     if (previous !== null && previous.withdrawn !== true && sameRecord) {
       outcomes.push({

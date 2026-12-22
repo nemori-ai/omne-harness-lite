@@ -90,14 +90,20 @@ async function referenceProvisionMany(
   w: World,
   items: readonly StandaloneProvisionItem[],
   prefix: string,
-): Promise<{ revisions: number[] }> {
+): Promise<{ revisions: number[]; statuses: string[] }> {
   const revisions: number[] = []
+  const statuses: string[] = []
   for (const [index, item] of items.entries()) {
     const current = await w.owner.readTarget(item.record.target)
     if (current.kind === 'rejected') throw new Error(JSON.stringify(current))
     let expectedRevision: number | null = null
     if (current.kind === 'found') {
       let revision = current.projection.ownerRevision
+      statuses.push(current.retired ? 'inactive' : 'ready')
+      if (current.retired) {
+        revisions.push(revision)
+        continue
+      }
       if (
         current.withdrawn !== true &&
         JSON.stringify(current.projection.definition) === JSON.stringify(item.record.definition)
@@ -124,7 +130,7 @@ async function referenceProvisionMany(
         }
       }
       expectedRevision = revision
-    }
+    } else statuses.push('ready')
     const result = await w.owner.mutate({
       kind: 'provision',
       operationId: `${prefix}-provision-${String(index)}`,
@@ -134,7 +140,7 @@ async function referenceProvisionMany(
     if (result.kind !== 'committed') throw new Error(JSON.stringify(result))
     revisions.push(result.revision)
   }
-  return { revisions }
+  return { revisions, statuses }
 }
 
 describe('provisionMany', () => {
@@ -178,7 +184,7 @@ describe('provisionMany', () => {
     })
   })
 
-  it('restores a withdrawn target and refuses a retired one atomically', async () => {
+  it('restores a withdrawn target, and leaves a retired one as it is without holding up the rest', async () => {
     const w = await open()
     const first = recordWith(w, 'preferences')
     expect(
@@ -217,15 +223,50 @@ describe('provisionMany', () => {
       }),
     ).toMatchObject({ kind: 'committed', revision: 5 })
     const second = recordWith(w, 'other')
-    const before = snapshot(w)
+    const retired = await w.owner.readTarget(first.target)
+    const changes: SettingsTarget[] = []
+    const stop = w.owner.changes.subscribe(change => void changes.push(change.domain))
     expect(
       await w.owner.provisionMany({
         operationId: 'p3',
-        items: [{ record: second }, { record: first }],
+        items: [{ record: recordWith(w, 'preferences', '3') }, { record: second }],
       }),
-    ).toMatchObject({ kind: 'rejected', reason: 'forbidden' })
+    ).toEqual({
+      kind: 'committed',
+      operationId: 'p3',
+      changed: true,
+      items: [
+        { target: first.target, status: 'inactive', revision: 5 },
+        { target: second.target, status: 'ready', revision: 1 },
+      ],
+    })
+    stop()
+    expect(changes).toEqual([second.target])
+    expect(retired).toMatchObject({ kind: 'found', retired: true })
+    expect(await w.owner.readTarget(first.target)).toEqual(retired)
+    const before = snapshot(w)
+    expect(
+      await w.owner.provisionMany({ operationId: 'p4', items: [{ record: first }] }),
+    ).toMatchObject({ kind: 'committed', changed: false, items: [{ status: 'inactive' }] })
     expect(snapshot(w)).toEqual(before)
-    expect(await w.owner.readTarget(second.target)).toEqual({ kind: 'not_found' })
+  })
+
+  it('does not hand a provisioned target to another source owner, and writes nothing', async () => {
+    const w = await open()
+    const first = recordWith(w, 'preferences')
+    await w.owner.provisionMany({ operationId: 'p1', items: [{ record: first }] })
+    const before = snapshot(w)
+    const taken = {
+      ...first,
+      sources: first.sources.map(source => ({ ...source, ownerRef: 'another-owner' })),
+    }
+    expect(
+      await w.owner.provisionMany({
+        operationId: 'p2',
+        items: [{ record: recordWith(w, 'other') }, { record: taken }],
+      }),
+    ).toEqual({ kind: 'rejected', reason: 'basis_changed' })
+    expect(snapshot(w)).toEqual(before)
   })
 
   it('honors allowUpdate false and rejects a blocked source gate', async () => {
@@ -270,6 +311,7 @@ describe('provisionMany', () => {
     opened.push(right)
     const names = ['preferences', 'other', 'third', 'fourth']
     const seen = new Set<string>()
+    let retiredSeen = 0
     let state = 0x9e3779b9
     const next = (bound: number): number => {
       state = Math.imul(state ^ (state >>> 15), 0x2c1b3c6d)
@@ -285,8 +327,8 @@ describe('provisionMany', () => {
         if (current.kind === 'found' && !current.retired && current.withdrawn !== true) {
           for (const side of [left, right]) {
             const result = await side.owner.mutate({
-              kind: 'withdraw',
-              operationId: `withdraw-${String(seed)}`,
+              kind: seed === 25 ? 'retire' : 'withdraw',
+              operationId: `leave-${String(seed)}`,
               target,
               expectedRevision: current.projection.ownerRevision,
             })
@@ -318,6 +360,8 @@ describe('provisionMany', () => {
       if (batch.kind !== 'committed') throw new Error(JSON.stringify(batch))
       const reference = await referenceProvisionMany(right, items, `ref-${String(seed)}`)
       expect(batch.items.map(item => item.revision)).toEqual(reference.revisions)
+      expect(batch.items.map(item => item.status)).toEqual(reference.statuses)
+      if (reference.statuses.includes('inactive')) retiredSeen += 1
       expect(snapshot(left)).toEqual(snapshot(right))
       for (const name of names) {
         const target = { ...left.target, definitionId: name }
@@ -326,5 +370,6 @@ describe('provisionMany', () => {
     }
     console.log(`provisionMany random differential distinct=${String(seen.size)}`)
     expect(seen.size).toBeGreaterThanOrEqual(32)
+    expect(retiredSeen).toBeGreaterThan(0)
   })
 })

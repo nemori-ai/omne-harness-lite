@@ -329,7 +329,15 @@ function installRelease(port: ParticipantPort, domain: DomainRef, command: Insta
         expectedRevision: holding.revision,
         change: { kind: 'restore' },
       })
-      if ('kind' in restored) return restored
+      if ('kind' in restored) {
+        if (restored.reason !== 'holding_exists') return restored
+        outcomes.push({
+          assetRef: item.assetRef,
+          holdingRef: item.holding.holdingRef,
+          status: 'inactive',
+        })
+        continue
+      }
       changed = changed || restored.changed
       const next = readHolding(port, domain, item.holding.holdingRef)
       if (next === null) return rejected('missing_definition')

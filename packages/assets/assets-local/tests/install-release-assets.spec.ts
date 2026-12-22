@@ -240,6 +240,46 @@ describe('installReleaseAssets', () => {
     })
   })
 
+  it('leaves a withdrawn holding out when the tenant holds its own of that name, and installs the rest', async () => {
+    const { world } = await open()
+    const lookup = { holdingRef: 'holding-asset-a', scopeRef: 'tenant-a' }
+    await world.owner.installReleaseAssets({
+      operationId: 'r1',
+      items: [item('asset-a', 'alpha', '1')],
+    })
+    await world.owner.changeHolding({
+      operationId: 'withdraw',
+      ...lookup,
+      expectedRevision: 1,
+      change: { kind: 'withdraw' },
+    })
+    const own = item('own-a', 'alpha', '1')
+    expect(
+      await world.owner.installReleaseAssets({ operationId: 'own', items: [own] }),
+    ).toMatchObject({ kind: 'committed', items: [{ status: 'ready' }] })
+    const kept = await world.owner.readHolding({
+      holdingRef: 'holding-own-a',
+      scopeRef: 'tenant-a',
+    })
+    expect(
+      await world.owner.installReleaseAssets({
+        operationId: 'r2',
+        items: [item('asset-a', 'alpha', '2'), item('asset-b', 'beta', '1')],
+      }),
+    ).toMatchObject({
+      kind: 'committed',
+      changed: true,
+      items: [
+        { assetRef: 'asset-a', status: 'inactive' },
+        { assetRef: 'asset-b', status: 'ready' },
+      ],
+    })
+    expect(await world.owner.readHolding(lookup)).toMatchObject({ holding: { state: 'withdrawn' } })
+    expect(
+      await world.owner.readHolding({ holdingRef: 'holding-own-a', scopeRef: 'tenant-a' }),
+    ).toEqual(kept)
+  })
+
   it('rolls the whole batch back on a conflict and writes nothing', async () => {
     const { world, log } = await open()
     await world.owner.installReleaseAssets({

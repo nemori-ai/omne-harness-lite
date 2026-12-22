@@ -1082,6 +1082,50 @@ it.each([false, true])(
   },
 )
 
+it('opens a tenant whose organization source of one tool was retired: that tool selects no target, the others stay', async () => {
+  const { w, sources, prepare } = await installedWorld()
+  const original = await prepare().open()
+  if (original.kind !== 'created') throw new Error(JSON.stringify(original))
+  cleanup.push(original.close)
+  const organization = organizationCodec.encode(w.principal.tenant.organization)
+  if (!organization.ok) throw new Error('organization encoding failed')
+  const shell = w.release.manifest.entries.find(entry => entry.asset.name === 'Shell')!
+  const { target } = organizationSettingsSource({
+    organizationId: organization.value,
+    definition: shell.governance.declaration.settings[0]!,
+  })
+  expect(
+    await sources.targets.mutate({
+      kind: 'retire',
+      operationId: 'operator-retire',
+      target,
+      expectedRevision: 1,
+    }),
+  ).toMatchObject({ kind: 'committed' })
+  expect(await original.close()).toEqual({ kind: 'closed' })
+  const remounted = await prepare().open()
+  if (remounted.kind !== 'created') {
+    if ('close' in remounted) cleanup.push(remounted.close)
+    throw new Error(JSON.stringify(remounted))
+  }
+  cleanup.push(remounted.close)
+  const catalog = await remounted.service.readCatalog(access(w.principal, w.principal.tenant), {
+    scope: w.options.scope,
+    mode: 'management',
+    targets: [],
+    cursor: null,
+    limit: 100,
+  })
+  if (catalog.kind !== 'page') throw new Error(JSON.stringify(catalog))
+  expect(catalog.items).toHaveLength(w.release.manifest.entries.length)
+  expect(
+    catalog.items
+      .filter(item => item.selectedTargets.length === 0)
+      .map(item => item.declaration.reference.definitionId),
+  ).toEqual(['tool.Shell'])
+  expect(await sources.targets.readTarget(target)).toMatchObject({ kind: 'found', retired: true })
+})
+
 // The projection read of the catalog answers as scripted; every other read goes to the store.
 async function scriptedCatalogReads() {
   const { w, prepare } = await installedWorld()

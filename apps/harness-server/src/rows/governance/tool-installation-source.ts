@@ -6,6 +6,7 @@ import type {
 import { canonicalDigest } from '@omne-harness/tool'
 import { TOOL_GOVERNANCE_OWNER } from '../../entry/tool-permission-release.ts'
 import { organizationSettingsSource } from './organization-settings.ts'
+import { recognised } from './release-asset-installation.ts'
 
 export type ToolSourceInstallation =
   | Readonly<{ kind: 'ready' | 'inactive'; source: ReturnType<typeof organizationSettingsSource> }>
@@ -69,10 +70,11 @@ export async function installOrganizationSource(
           withdrawn: current.withdrawn === true,
         }
       : { kind: current.kind }
-  const result = await input.owner.provisionMany({
+  const command = {
     operationId: canonicalDigest({ owner: input.ownerRef, item, state }),
     items: [item],
-  })
+  }
+  const result = await recognised(() => input.owner.provisionMany(command))
   if (result.kind !== 'committed') return { kind: 'unavailable' }
   const outcome = result.items[0]
   return outcome === undefined ? { kind: 'unavailable' } : { kind: outcome.status, source }

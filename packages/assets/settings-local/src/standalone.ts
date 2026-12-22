@@ -89,6 +89,21 @@ function provisionManyRequest(
   return { kind: 'command', command: parsed.data }
 }
 
+const provisionedSchema = z.strictObject({
+  kind: z.literal('changed'),
+  items: z
+    .array(StandaloneProvisionOutcomeSchema.extend({ changed: z.boolean() }))
+    .min(1)
+    .max(128),
+})
+function provisionedItems(value: CommitResultV2 | QueryResultV2) {
+  if (value.kind !== 'committed') return undefined
+  const response = provisionedSchema.safeParse(
+    value.responses.find(r => r.participant === STANDALONE_PARTICIPANT)?.reply.response,
+  )
+  return response.success ? response.data.items : undefined
+}
+
 function commitProvisionMany(
   options: OwnerStore,
   identity: (operationId: string) => ReturnType<typeof ownerIdentity>,
@@ -119,9 +134,9 @@ function commitProvisionMany(
     })
     .then(r => {
       const committed = batchResult(r, command.operationId)
-      if (committed.kind === 'committed' && committed.changed)
-        for (const item of committed.items)
-          changes.emit({ domain: item.target, revision: item.revision })
+      if (committed.kind === 'committed')
+        for (const item of provisionedItems(r) ?? [])
+          if (item.changed) changes.emit({ domain: item.target, revision: item.revision })
       return committed
     })
     .catch((): StandaloneProvisionManyResult => ({
@@ -214,28 +229,14 @@ export function createStandaloneSettingsOwner(input: SettingsSqlTerminalOptions)
     if (!equal(value.identity, identity(operationId))) return { kind: 'unknown', operationId }
     if (value.kind === 'identity_conflict')
       return { kind: 'rejected', reason: 'operation_conflict' }
-    if (value.kind === 'committed') {
-      const response = z
-        .strictObject({
-          kind: z.literal('changed'),
-          items: z
-            .array(StandaloneProvisionOutcomeSchema.extend({ changed: z.boolean() }))
-            .min(1)
-            .max(128),
-        })
-        .safeParse(
-          value.responses.find(r => r.participant === STANDALONE_PARTICIPANT)?.reply.response,
-        )
-      if (response.success) {
-        const items = response.data.items.map(({ changed: _changed, ...item }) => item)
-        return {
-          kind: 'committed',
-          operationId,
-          changed: response.data.items.some(item => item.changed),
-          items,
-        }
+    const provisioned = provisionedItems(value)
+    if (provisioned !== undefined)
+      return {
+        kind: 'committed',
+        operationId,
+        changed: provisioned.some(item => item.changed),
+        items: provisioned.map(({ changed: _changed, ...item }) => item),
       }
-    }
     if (value.kind === 'rolled_back') {
       const response = value.responses.at(-1)?.reply
       if (response?.kind === 'conflict') {

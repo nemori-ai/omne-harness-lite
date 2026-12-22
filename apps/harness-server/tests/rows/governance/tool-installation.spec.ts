@@ -227,6 +227,113 @@ it('registers nothing when the asset batch rejects, and adopts nothing', async (
   expect(contributions.adopt).not.toHaveBeenCalled()
 })
 
+it('a tool whose asset or settings source is inactive selects no target, and the others are installed', async () => {
+  const [offAsset, offSource] = entries
+  const contributions = service(async command => registered(command))
+  const given = input(contributions, [], {
+    install: async batch => ({
+      kind: 'committed',
+      operationId: batch.operationId,
+      changed: true,
+      items: batch.items.map(item => ({
+        assetRef: item.assetRef,
+        holdingRef: `holding-${item.assetRef}`,
+        status: item.assetRef === toolAssetItem(offAsset!, TENANT).assetRef ? 'inactive' : 'ready',
+      })),
+    }),
+    provision: async batch => ({
+      kind: 'committed',
+      operationId: batch.operationId,
+      changed: true,
+      items: batch.items.map((item, at) => ({
+        target: item.record.target,
+        status: at === 1 ? 'inactive' : 'ready',
+        revision: 1,
+      })),
+    }),
+  })
+  const adoptCollection = vi.fn(async () => ({ kind: 'installed' as const }))
+  expect(await installToolGovernance({ ...given, adoptCollection })).toEqual({ kind: 'installed' })
+  const [members] = adoptCollection.mock.calls[0] as unknown as [
+    { definition: { definitionId: string }; selectedTargets: unknown[] }[],
+  ]
+  expect(
+    members
+      .filter(member => member.selectedTargets.length === 0)
+      .map(m => m.definition.definitionId),
+  ).toEqual([offAsset, offSource].map(e => e!.governance.declaration.reference.definitionId))
+  expect(members).toHaveLength(entries.length)
+})
+
+it('a provider that cannot be installed is said once, and the other providers and every tool are installed', async () => {
+  const provider = (name: string) => ({ ...toolAssetItem(entries[0]!, TENANT), assetRef: name })
+  const batches: string[][] = []
+  const contributions = service(async command => registered(command))
+  const given = input(contributions, [], {
+    install: async batch => {
+      const refs = batch.items.map(item => item.assetRef)
+      batches.push(refs)
+      if (refs.includes('provider.taken')) return { kind: 'rejected', reason: 'holding_exists' }
+      return {
+        kind: 'committed',
+        operationId: batch.operationId,
+        changed: true,
+        items: refs.map(assetRef => ({ assetRef, holdingRef: assetRef, status: 'ready' })),
+      }
+    },
+  })
+  const optionalAssetItems = [provider('provider.taken'), provider('provider.free')]
+  expect(await installToolGovernance({ ...given, optionalAssetItems })).toEqual({
+    kind: 'installed',
+  })
+  const tools = entries.map(entry => toolAssetItem(entry, TENANT).assetRef)
+  expect(batches).toEqual([
+    [...tools, 'provider.taken', 'provider.free'],
+    tools,
+    ['provider.taken'],
+    ['provider.free'],
+  ])
+  expect(given.warn).toHaveBeenCalledTimes(1)
+  expect(given.warn).toHaveBeenCalledWith(
+    'the release asset provider.taken is not installed yet (holding_exists)',
+  )
+})
+
+it.each(['install', 'provision'] as const)(
+  'a lost reply of the %s batch is recognised by asking the same operation again, once',
+  async step => {
+    const asked: string[] = []
+    const contributions = service(async command => registered(command))
+    const base = input(contributions)
+    const lose = <T extends { operationId: string }>(run: (batch: T) => Promise<unknown>) => {
+      return async (batch: T) => {
+        asked.push(batch.operationId)
+        const result = await run(batch)
+        return asked.length === 1 ? { kind: 'unknown', operationId: batch.operationId } : result
+      }
+    }
+    const given =
+      step === 'install'
+        ? {
+            ...base,
+            assets: {
+              ...base.assets,
+              installReleaseAssets: lose(base.assets.installReleaseAssets),
+            } as unknown as Input['assets'],
+          }
+        : {
+            ...base,
+            organizationTargets: {
+              ...base.organizationTargets,
+              provisionMany: lose(base.organizationTargets.provisionMany),
+            } as unknown as Input['organizationTargets'],
+          }
+    expect(await installToolGovernance(given)).toEqual({ kind: 'installed' })
+    expect(asked).toHaveLength(2)
+    expect(asked[1]).toBe(asked[0])
+  },
+)
+
 it('registers nothing when the settings source batch rejects', async () => {
   const events: string[] = []
   const contributions = service(async command => registered(command))

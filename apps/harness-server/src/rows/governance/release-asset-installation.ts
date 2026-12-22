@@ -59,6 +59,14 @@ export function releaseAssetOutcome(
   return { kind: outcome.status, target }
 }
 
+/** A reply that was lost is recognised by asking the same operation again, once. */
+export async function recognised<T extends Readonly<{ kind: string }>>(
+  ask: () => Promise<T>,
+): Promise<T> {
+  const first = await ask()
+  return first.kind === 'unknown' ? ask() : first
+}
+
 /** The holding a release installs for one of its assets in a tenant. */
 export function preinstalledTarget(category: string, name: string, tenantRef: string): AssetTarget {
   return {
@@ -84,7 +92,7 @@ export async function installReleaseAsset(
     tenantRef: input.tenantRef,
   })
   const revision = await input.owner.domainRevision()
-  const result = await input.owner.installReleaseAssets({
+  const command = {
     operationId: canonicalDigest({
       owner: input.ownerRef,
       tenant: input.tenantRef,
@@ -92,7 +100,8 @@ export async function installReleaseAsset(
       revision: revision.kind === 'domain' ? revision.revision : 0,
     }),
     items: [item],
-  })
+  }
+  const result = await recognised(() => input.owner.installReleaseAssets(command))
   if (result.kind !== 'committed') {
     const holding =
       result.kind === 'rejected' &&
