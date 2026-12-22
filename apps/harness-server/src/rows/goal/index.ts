@@ -42,6 +42,7 @@ import { goalHolder } from './holder.ts'
 import { createGoalCards } from './cards.ts'
 import {
   createGoalAuthority,
+  type AuthorityOptions,
   lateCalls,
   lateClosures,
   lateDecisions,
@@ -63,105 +64,115 @@ export async function goalCombination(): Promise<Combination> {
   return { combinationVersion: `harness-goal/${digest.slice(0, 16)}`, manifestDigest: digest }
 }
 
-export const goalRow = defineRow({
-  row: 'goal',
-  implementation: 'real',
-  swap: 'rerun',
-  manifest: {
-    provides: [goalsKey, goalCheckingKey, goalReconcilingKey],
-    injects: [
-      storageKey,
-      tenantDomainLookupKey,
-      tenantDomainsKey,
-      TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
-    ],
-    sameProviderGroup: null,
-  },
-  lifecycle: { kind: 'body', phase: 'composition' },
-  Config: goalConfig,
-  async body(ctx, raw) {
-    const { policy } = goalConfig.parse(raw)
-    const logger = ctx.logger('goal')
-    const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
-    const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
-    installRowGrant(ctx, GOAL_COMPONENT)
-    const holder = goalHolder(ctx)
-    const changes = createGoalChangePublisher()
-    holder.changes = changes
-    // A goal of a tenant another process wrote: whoever watches one of its sessions here reads again.
-    ctx.inject([localityKey], function goalElsewhere(child) {
-      const locality = child.get(localityKey) as Locality
-      child.effect(() => {
-        const signal = locality.signal('goal.elsewhere')
-        const unsub = signal.subscribe(tenant => changes.changedTenant(tenant))
-        return () => {
-          unsub()
-          signal.withdraw()
-        }
-      }, 'goal.elsewhere')
-    })
-    const settings = () => ctx.get(tenantIndependentSettingsKey)
-    holder.examination = tenant => examinationSettingsFor(settings, tenant)
-    const bindings = createDomainBindings<string>(
-      {
-        storage: ctx.get(storageKey) as SqlStorage,
-        lookup: ctx.get(tenantDomainLookupKey) as TenantDomainLookup,
-        registration: () =>
-          ctx.get(tenantDomainRegistrationKey) as TenantDomainRegistration | undefined,
-        combination: goalCombination,
-        listing: () => directory.enumerate({ principal: scanner }),
-        report: (tenant, reason) =>
-          logger.warn('no goal storage for tenant %s: %s', tenant, reason),
-      },
-      PARTICIPANTS,
-      text => text,
-    )
-    // Settling what the goals of a tenant owe is its tenant-wide work: one process of the deployment does it.
-    let held: HeldJob | undefined
-    ctx.inject([localityKey], child => {
-      const locality = child.get(localityKey) as Locality
-      child.effect(() => {
-        const job = locality.job('goal', tenant => {
-          ctx.get(goalReconcilingKey, false)?.reconcile(tenant)
-        })
-        held = job
-        return () => {
-          job.withdraw()
-          held = undefined
-        }
-      }, 'goal.tenant-job')
-    })
-    const provider = ctx.plugin(createGoalLocalPlugin(), {
-      policy,
-      sql: bindings,
-      ports: {
-        owns: tenant => held?.owns(tenant) ?? Promise.resolve(false),
-        authority: createGoalAuthority({ verifier: () => toolRuntimeHolder(ctx).verifier() }),
-        sessions: lateSessions(holder),
-        cards: createGoalCards(ctx),
-        calls: lateCalls(holder),
-        history: lateHistory(holder),
-        decisions: lateDecisions(holder),
-        judging: releaseJudging(settings),
-        examining: lateExamining(holder),
-        changes,
-        closures: lateClosures(holder),
-      },
-      clock: { now: () => instantTextOf(ctx, 'goal') },
-      timers: runTimeOf(ctx),
-      report: error => logger.warn('goal work failed: %s', String(error)),
-    })
-    await provider.await()
-    // Goals declare the setting; the assembly hands it to the independent settings point.
-    ctx.plugin(independentSettingsPlugin('goal-judge-settings', goalJudgeSettings))
-    return {
-      async stop() {
-        holder.changes = null
-        holder.examination = null
-        changes.close()
-        await provider.dispose()
-        return { kind: 'settled' }
-      },
-    }
-  },
-})
+/** The goal row; `agentSets` is whether the agent of a session may set its own goal, which the release does not let it. */
+export function goalRowWith(options: AuthorityOptions) {
+  return defineRow({
+    row: 'goal',
+    implementation: 'real',
+    swap: 'rerun',
+    manifest: {
+      provides: [goalsKey, goalCheckingKey, goalReconcilingKey],
+      injects: [
+        storageKey,
+        tenantDomainLookupKey,
+        tenantDomainsKey,
+        TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY,
+      ],
+      sameProviderGroup: null,
+    },
+    lifecycle: { kind: 'body', phase: 'composition' },
+    Config: goalConfig,
+    async body(ctx, raw) {
+      const { policy } = goalConfig.parse(raw)
+      const logger = ctx.logger('goal')
+      const directory = ctx.get(tenantDomainsKey) as TenantDomains<unknown>
+      const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
+      installRowGrant(ctx, GOAL_COMPONENT)
+      const holder = goalHolder(ctx)
+      const changes = createGoalChangePublisher()
+      holder.changes = changes
+      holder.agentSets = options.agentSets
+      // A goal of a tenant another process wrote: whoever watches one of its sessions here reads again.
+      ctx.inject([localityKey], function goalElsewhere(child) {
+        const locality = child.get(localityKey) as Locality
+        child.effect(() => {
+          const signal = locality.signal('goal.elsewhere')
+          const unsub = signal.subscribe(tenant => changes.changedTenant(tenant))
+          return () => {
+            unsub()
+            signal.withdraw()
+          }
+        }, 'goal.elsewhere')
+      })
+      const settings = () => ctx.get(tenantIndependentSettingsKey)
+      holder.examination = tenant => examinationSettingsFor(settings, tenant)
+      const bindings = createDomainBindings<string>(
+        {
+          storage: ctx.get(storageKey) as SqlStorage,
+          lookup: ctx.get(tenantDomainLookupKey) as TenantDomainLookup,
+          registration: () =>
+            ctx.get(tenantDomainRegistrationKey) as TenantDomainRegistration | undefined,
+          combination: goalCombination,
+          listing: () => directory.enumerate({ principal: scanner }),
+          report: (tenant, reason) =>
+            logger.warn('no goal storage for tenant %s: %s', tenant, reason),
+        },
+        PARTICIPANTS,
+        text => text,
+      )
+      // Settling what the goals of a tenant owe is its tenant-wide work: one process of the deployment does it.
+      let held: HeldJob | undefined
+      ctx.inject([localityKey], child => {
+        const locality = child.get(localityKey) as Locality
+        child.effect(() => {
+          const job = locality.job('goal', tenant => {
+            ctx.get(goalReconcilingKey, false)?.reconcile(tenant)
+          })
+          held = job
+          return () => {
+            job.withdraw()
+            held = undefined
+          }
+        }, 'goal.tenant-job')
+      })
+      const provider = ctx.plugin(createGoalLocalPlugin(), {
+        policy,
+        sql: bindings,
+        ports: {
+          owns: tenant => held?.owns(tenant) ?? Promise.resolve(false),
+          authority: createGoalAuthority(
+            { verifier: () => toolRuntimeHolder(ctx).verifier() },
+            options,
+          ),
+          sessions: lateSessions(holder),
+          cards: createGoalCards(ctx),
+          calls: lateCalls(holder),
+          history: lateHistory(holder),
+          decisions: lateDecisions(holder),
+          judging: releaseJudging(settings),
+          examining: lateExamining(holder),
+          changes,
+          closures: lateClosures(holder),
+        },
+        clock: { now: () => instantTextOf(ctx, 'goal') },
+        timers: runTimeOf(ctx),
+        report: error => logger.warn('goal work failed: %s', String(error)),
+      })
+      await provider.await()
+      // Goals declare the setting; the assembly hands it to the independent settings point.
+      ctx.plugin(independentSettingsPlugin('goal-judge-settings', goalJudgeSettings))
+      return {
+        async stop() {
+          holder.changes = null
+          holder.examination = null
+          holder.agentSets = false
+          changes.close()
+          await provider.dispose()
+          return { kind: 'settled' }
+        },
+      }
+    },
+  })
+}
+
+export const goalRow = goalRowWith({ agentSets: false })

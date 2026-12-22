@@ -58,7 +58,10 @@ const OF_THE_OWNER = [
   'choose-judge',
 ] as const
 
-function authority(verified: unknown | 'rejected' | 'unavailable' | 'throws' | 'absent') {
+function authority(
+  verified: unknown | 'rejected' | 'unavailable' | 'throws' | 'absent',
+  agentSets = false,
+) {
   const verifier = {
     async verify() {
       if (verified === 'throws') throw new Error('down')
@@ -68,7 +71,10 @@ function authority(verified: unknown | 'rejected' | 'unavailable' | 'throws' | '
         : { kind: 'verified', principal: verified }
     },
   } as unknown as PrincipalVerifier
-  return createGoalAuthority({ verifier: () => (verified === 'absent' ? undefined : verifier) })
+  return createGoalAuthority(
+    { verifier: () => (verified === 'absent' ? undefined : verifier) },
+    { agentSets },
+  )
 }
 const decide = (
   verified: Parameters<typeof authority>[0],
@@ -213,6 +219,58 @@ describe('who may ask what of the goal of a session on the release', () => {
   )
 })
 
+describe('an assembly that lets the agent of a session set its own goal', () => {
+  const schedule = { kind: 'system', component: 'schedule' }
+  // Rows: who asks of session-1. Columns: set, revise, cancel; with the switch off, then on.
+  it.each([
+    [
+      'the agent of the session',
+      work(A),
+      ['denied', 'denied', 'denied'],
+      ['permitted', 'denied', 'denied'],
+    ],
+    [
+      'the agent of another session',
+      work(A, 'session-2'),
+      ['denied', 'denied', 'denied'],
+      ['denied', 'denied', 'denied'],
+    ],
+    [
+      'a person',
+      login(A),
+      ['permitted', 'permitted', 'permitted'],
+      ['permitted', 'permitted', 'permitted'],
+    ],
+    [
+      'the creator',
+      schedule,
+      ['permitted', 'denied', 'permitted'],
+      ['permitted', 'denied', 'permitted'],
+    ],
+  ] as const)('%s', async (_who, verified, off, on) => {
+    const asked = async (agentSets: boolean) =>
+      Promise.all(
+        (['set', 'revise', 'cancel'] as const).map(action =>
+          authority(verified, agentSets).decide(
+            { tenant: textOf(A), subject: verified },
+            'session-1',
+            action,
+          ),
+        ),
+      )
+    expect(await asked(false)).toEqual(off)
+    expect(await asked(true)).toEqual(on)
+  })
+
+  it('gives the check of that work nothing more than to observe', async () => {
+    const check = { tenant: textOf(A), subject: checkSubject(work(A)) }
+    for (const action of ['set', 'observe'] as const)
+      expect(await authority(work(A), true).decide(check, 'session-1', action)).toBe(
+        action === 'observe' ? 'permitted' : 'denied',
+      )
+  })
+})
+
 describe('the ports the contributing rows mount', () => {
   const holder = (): GoalHolder => ({
     sessions: null,
@@ -222,6 +280,7 @@ describe('the ports the contributing rows mount', () => {
     examining: null,
     changes: null,
     examination: null,
+    agentSets: false,
   })
   it('while nothing is mounted a read is unavailable and a reminder stays owed', async () => {
     const empty = holder()

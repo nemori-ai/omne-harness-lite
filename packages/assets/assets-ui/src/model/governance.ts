@@ -2,6 +2,7 @@ import type { AssetRowView, AssetsProtocol, CreationDetail } from '@omne-harness
 import type { JsonValue } from '@omne-harness/json-text'
 import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
+import { askingGates, GateAllowance, type AskingGate, type AssetStanding } from './asking-gates.ts'
 import { AssetsDriver, type LocalFile } from './assets-driver.ts'
 import {
   listShown,
@@ -20,6 +21,7 @@ import { createTenantChanges, type TenantChanges } from './tenant-changes.ts'
 export type AssetEntry = Readonly<{
   row: AssetRowView
   settings: readonly Row[]
+  asking: readonly AskingGate[]
   detail: Detail | null
   portrait: Portrait | null
   action: Action
@@ -69,6 +71,7 @@ export type CategoryGovernance = Readonly<
     setEnabled: (name: string, enabled: boolean) => void
     remove: (name: string) => void
     confirmAsset: (name: string) => void
+    allowGates: (name: string, keys: readonly string[]) => void
     createFromData: (name: string, body: JsonValue, options?: Readonly<{ steps?: boolean }>) => void
     /** Sends the files in parts; the bytes received so far come from the server's answers. */
     createFromDirectory: (name: string, files: readonly LocalFile[]) => void
@@ -88,6 +91,7 @@ export type GovernanceDeps = Readonly<{
   client: ClientOf<AssetsProtocol>
   newId?: () => string
   changes?: TenantChanges
+  gateDelaysMs?: readonly number[]
 }>
 
 const READING: CategorySnapshot = { kind: 'reading' }
@@ -111,11 +115,20 @@ function listedAssets(assets: AssetsState, holdings: readonly Holding[]): Catego
   const entries = listed.items.map(row => ({
     row,
     settings: settingsOf.get(row.name) ?? [],
+    asking: askingGates(settingsOf.get(row.name) ?? []),
     detail: assets.details.get(row.name) ?? null,
     portrait: assets.portraits.get(row.name) ?? null,
     action: assets.actions.get(row.name) ?? NO_ACTION,
   }))
   return { kind: 'read', entries, partial: listed.partial }
+}
+
+function standingOf(assets: AssetsState | undefined, name: string): AssetStanding {
+  const action = assets?.actions.get(name) ?? NO_ACTION
+  if (action.kind === 'submitting' || action.kind === 'unknown') return 'changing'
+  const listed = assets === undefined ? null : listShown(assets.list)
+  if (listed?.items.find(row => row.name === name)?.enabled === true) return 'enabled'
+  return action.kind === 'refused' ? 'off' : 'changing'
 }
 
 function independentOf(state: State, providerId: string): CategorySnapshot {
@@ -196,6 +209,7 @@ export const NO_ASSET_ACTIONS = Object.freeze({
   setEnabled: nothing,
   remove: nothing,
   confirmAsset: nothing,
+  allowGates: nothing,
   createFromData: nothing,
   createFromDirectory: nothing,
   confirmCreate: nothing,
@@ -203,12 +217,15 @@ export const NO_ASSET_ACTIONS = Object.freeze({
   finishCreate: nothing,
 })
 
-function assetActions(driver: AssetsDriver) {
+function assetActions(driver: AssetsDriver, allowance: GateAllowance) {
   return {
+    allowGates: (name: string, keys: readonly string[]) => allowance.allow(name, keys),
     openAsset: (name: string) => driver.dispatch({ kind: 'open', name }),
     closeAsset: (name: string) => driver.dispatch({ kind: 'close', name }),
-    setEnabled: (name: string, enabled: boolean) =>
-      driver.change(name, { kind: enabled ? 'enable' : 'disable' }),
+    setEnabled: (name: string, enabled: boolean) => {
+      allowance.drop(name)
+      driver.change(name, { kind: enabled ? 'enable' : 'disable' })
+    },
     remove: (name: string) => driver.change(name, { kind: 'remove' }),
     confirmAsset: (name: string) => driver.dispatch({ kind: 'confirm', name }),
     createFromData: (name: string, body: JsonValue, options?: Readonly<{ steps?: boolean }>) =>
@@ -268,6 +285,14 @@ export function createGovernance(deps: GovernanceDeps): GovernanceModel {
     const driver = settings.driver
     let seen: [State, AssetsState | undefined] | undefined
     let snapshot = READING
+    const allowance = new GateAllowance(
+      driver,
+      name => standingOf(assets?.driver.getState(), name),
+      deps.gateDelaysMs,
+    )
+    const advancing = [driver, assets?.driver].map(each =>
+      each?.subscribe(() => allowance.advance()),
+    )
     return {
       subscribe(listener) {
         const fromSettings = driver.subscribe(listener)
@@ -289,10 +314,12 @@ export function createGovernance(deps: GovernanceDeps): GovernanceModel {
       read: () => retry(driver, assets?.driver),
       ...rowWrites(driver),
       close() {
+        for (const stop of advancing) stop?.()
+        allowance.dispose()
         if (assets !== undefined) assetsPool.give(assetsKey, assets)
         settingsPool.give(tenantKey, settings)
       },
-      ...(assets === undefined ? NO_ASSET_ACTIONS : assetActions(assets.driver)),
+      ...(assets === undefined ? NO_ASSET_ACTIONS : assetActions(assets.driver, allowance)),
     }
   }
 

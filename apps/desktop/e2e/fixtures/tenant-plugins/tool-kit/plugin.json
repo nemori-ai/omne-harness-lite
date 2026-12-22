@@ -5,7 +5,15 @@
   "server": {
     "members": [
       { "point": "tool.tools", "key": "wordcount", "directory": "tools/wordcount" },
-      { "point": "tool.entry-sources", "key": "kit__", "module": "tools.js", "export": "tools" }
+      { "point": "tool.entry-sources", "key": "kit__", "module": "tools.js", "export": "tools" },
+      {
+        "point": "governance.permission-declarations",
+        "key": "plugin/tool-kit",
+        "data": {
+          "asset": { "category": "plugin", "name": "tool-kit" },
+          "gates": [{ "id": "share", "title": "把字数告诉别人" }]
+        }
+      }
     ]
   }
 }

@@ -48,6 +48,8 @@ export function deliveryIdentity(key: ModelDeliveryKey): string {
       return JSON.stringify([key.kind, reference.ok, key.result])
     case 'account':
       return JSON.stringify([key.kind, reference.ok, key.dispatch, key.revision])
+    case 'products':
+      return JSON.stringify([key.kind, reference.ok, key.dispatch])
     case 'live':
       return JSON.stringify([key.kind, reference.ok, key.from, key.to])
   }

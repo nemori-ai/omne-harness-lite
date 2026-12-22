@@ -45,7 +45,7 @@ export type DirectWrite = Readonly<{
   operation: string
   proposal: Proposal
   words: string | null
-  draftedBy: 'person' | 'creator'
+  draftedBy: 'person' | 'creator' | 'agent'
   by: string
   priorContext?: string | null | undefined
 }>

@@ -7,7 +7,11 @@ export type SessionFacts = Pick<
   SessionInteraction,
   'attendance' | 'humanInteraction' | 'child' | 'deepest'
 > &
-  Readonly<{ examining?: boolean | undefined; goalActive?: boolean | undefined }>
+  Readonly<{
+    examining?: boolean | undefined
+    goalActive?: boolean | undefined
+    agentSetsGoal?: boolean | undefined
+  }>
 
 export type SessionInteractionRead = (
   access: SessionAccess<unknown>,
@@ -28,6 +32,10 @@ const CONDITIONS: Readonly<Record<string, Condition>> = Object.freeze({
   'person-present': {
     holds: facts => facts.attendance === 'attended',
     lacking: () => 'no person attends this session',
+  },
+  'goal-settable': {
+    holds: facts => facts.attendance === 'attended' || facts.agentSetsGoal === true,
+    lacking: () => 'no person attends this session to confirm a goal',
   },
   'person-answers': {
     holds: facts => facts.humanInteraction && facts.goalActive !== true,
