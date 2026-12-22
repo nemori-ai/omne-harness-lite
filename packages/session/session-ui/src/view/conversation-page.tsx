@@ -28,6 +28,7 @@ import {
 import type { SessionBlockSubject } from '../points.ts'
 import { useArchived } from './archived.ts'
 import { OpenPreview } from './open-preview.tsx'
+import { REREAD_EVERY_MS, usePaced } from './paced.ts'
 import {
   PreviewBoundary,
   PreviewContext,
@@ -270,6 +271,7 @@ function Page({
   const outOfTouch = useBackInTouch(driver)
   const point = useReadsPoint(state)
   const history = useOpenHistory(state)
+  const headingRevision = usePaced(state.kind === 'open' ? state.revision : null, REREAD_EVERY_MS)
   if (state.kind === 'none')
     return (
       <div className="omne-session-page" data-empty="" ref={setPage}>
@@ -295,7 +297,7 @@ function Page({
       <div className="omne-session-bar-end" ref={fold.end}>
         {known === null ? null : <OpenPreview />}
         <HeadingFoldContext.Provider value={fold.bar}>
-          <HeadingRevisionContext.Provider value={state.kind === 'open' ? state.revision : null}>
+          <HeadingRevisionContext.Provider value={headingRevision}>
             {open === null ? null : heading(open)}
           </HeadingRevisionContext.Provider>
         </HeadingFoldContext.Provider>

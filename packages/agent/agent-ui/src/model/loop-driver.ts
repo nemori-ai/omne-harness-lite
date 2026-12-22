@@ -40,7 +40,8 @@ export class LoopDriver {
   #watching: AbortController | null = null
   #cancel: (() => void) | null = null
   #attempt = 0
-  #asked = 0
+  #reading = false
+  #changedSince = false
   readonly #deps: LoopDriverDeps
 
   constructor(deps: LoopDriverDeps) {
@@ -71,16 +72,26 @@ export class LoopDriver {
     if (effect === 'reopen') this.#reopenLater()
   }
 
+  /** One read is out at a time; what changed while it was out is read by one more after it. */
   async #read(): Promise<void> {
-    const { client, tenant, session } = this.#deps
-    const asked = ++this.#asked
-    let answer: LoopRead
-    try {
-      answer = await client['read-session-loop']({ tenant, session })
-    } catch {
-      answer = { outcome: 'uncertain' }
+    this.#changedSince = true
+    if (this.#reading) return
+    this.#reading = true
+    while (this.#changedSince && this.#watching !== null) {
+      this.#changedSince = false
+      const answer = await this.#asked()
+      if (this.#watching !== null) this.dispatch({ kind: 'read', answer })
     }
-    if (this.#watching !== null && asked === this.#asked) this.dispatch({ kind: 'read', answer })
+    this.#reading = false
+  }
+
+  async #asked(): Promise<LoopRead> {
+    const { client, tenant, session } = this.#deps
+    try {
+      return await client['read-session-loop']({ tenant, session })
+    } catch {
+      return { outcome: 'uncertain' }
+    }
   }
 
   #open(): void {
