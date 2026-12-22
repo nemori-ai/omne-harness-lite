@@ -3,6 +3,9 @@ import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
   judgeModelDelivery,
+  lateProductsOf,
+  type DispatchRecord,
+  type LateProductsState,
   type ModelDelivery,
   type ModelDeliveryFailure,
   type ModelDeliveryKey,
@@ -81,4 +84,9 @@ it('keeps failures finite and separate from old operation and diagnostic fields'
   // @ts-expect-error finite field/reason pairing
   const mixed: ModelDeliveryRejection = { field: 'tenant', reason: 'version-mismatch' }
   void [failures, legacy, diagnostic, incomplete, fixtureSpelling, owner, mixed]
+})
+
+it('reads where the late products of a dispatch stand from its record alone', () => {
+  expectTypeOf(lateProductsOf).toEqualTypeOf<(record: DispatchRecord) => LateProductsState>()
+  expectTypeOf<LateProductsState>().toEqualTypeOf<'none' | 'following' | 'undelivered' | 'closed'>()
 })
