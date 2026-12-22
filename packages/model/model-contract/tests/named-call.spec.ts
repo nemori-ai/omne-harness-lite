@@ -128,11 +128,16 @@ describe('the request of a chat with a named model', () => {
     const { seen, ports: given } = ports()
     const answer = succeed({ ...resolved, profile: { definition }, ...over })
     const sent = async (chosen?: 'low' | 'max') => {
-      const formed = await formNamedChat({ ...given, ...resolving(answer) }, access, origin, {
-        model: 'm-1',
-        prompt: 'say hi',
-        ...(chosen === undefined ? {} : { reasoningEffort: chosen }),
-      } as never)
+      const formed = await formNamedChat(
+        { ...given, ...resolving(answer) } as never,
+        access,
+        origin,
+        {
+          model: 'm-1',
+          prompt: 'say hi',
+          ...(chosen === undefined ? {} : { reasoningEffort: chosen }),
+        } as never,
+      )
       return 'failure' in formed ? formed : (seen.prepare.at(-1)?.['assembled'] as Input)
     }
     return { seen, sent }

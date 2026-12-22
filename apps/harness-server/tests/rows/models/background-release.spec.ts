@@ -88,7 +88,8 @@ describe('a Models question in the background, on the release tree (C5, C6, C7)'
         expect(seen).toContain(`\n    ${goes('chat', model)}`)
         expect(seen).toContain('No output body')
         expect(seen).toContain('stop requested')
-        expect(await broughtBack(tree, first, 'was interrupted')).toContain('b1')
+        expect(await broughtBack(tree, first, 'was interrupted')).toContain('background call b1')
+        release('held-launch')
         expect(times('held-launch')).toBeLessThanOrEqual(1)
 
         const decided = await sessionOn(tree)

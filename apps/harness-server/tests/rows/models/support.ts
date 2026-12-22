@@ -75,7 +75,7 @@ export async function broughtBack(
     async () =>
       (await historyOf(tree, session))
         .filter(entry => entry.kind === 'message.system_reminder')
-        .flatMap(textsOf)
+        .map(entry => textsOf(entry).join('\n'))
         .filter(text => text.includes(words)),
     texts => texts.length > 0,
   )

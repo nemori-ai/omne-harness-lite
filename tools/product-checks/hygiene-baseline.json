@@ -73,7 +73,7 @@
       "packages/execution/execution-environment/src/registry.ts": 1019,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
-      "packages/model/model/src/commands/commands.ts": 1011,
+      "packages/model/model/src/commands/commands.ts": 1009,
       "packages/session/session-adapters/src/cordis/agent-journal.ts": 1443,
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1142,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
@@ -398,7 +398,7 @@
       },
       "packages/model/model/src/commands/commands.ts": {
         "count": 2,
-        "longest": 406
+        "longest": 404
       },
       "packages/model/model/src/commands/initial.ts": {
         "count": 1,
@@ -410,7 +410,7 @@
       },
       "packages/model/model/src/driver.ts": {
         "count": 1,
-        "longest": 515
+        "longest": 514
       },
       "packages/model/model/src/observation.ts": {
         "count": 1,
