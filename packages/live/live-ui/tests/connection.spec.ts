@@ -2,13 +2,12 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { GRACE, SESSION, fakeCall, flush } from './fixtures/fake-call.ts'
 
+const TAKEN = { kind: 'changed', view: { leg: 'L1', state: 'connected' } } as const
 const READY = (leg: string) => ({ outcome: 'succeeded', body: { leg, state: 'ready' } })
 
 /** Presses call, lets the offer be made and given, and answers it with a ready leg that is then watched. */
 async function awaitingCall(call = fakeCall()) {
   call.device.press()
-  await flush()
-  call.peers[0]!.gathered()
   await flush()
   call.last('offer')!.answer(READY('L1'))
   await flush()
@@ -24,35 +23,44 @@ async function inCall(call = fakeCall()) {
 }
 
 describe('from pressing call to giving the offer', () => {
-  it('gives what was gathered when the candidates are not all in by the bound', async () => {
-    const call = fakeCall()
-    call.device.press()
-    await flush()
-    await call.clock.advance(5_000)
-    expect(call.log.at(-1)).toEqual('call offer')
-  })
-
-  it('asks the microphone, builds the connection with its track, makes the offer, waits for the candidates, then gives it', async () => {
+  it('opens the microphone and makes the offer at once, hears the person as soon as the microphone is there, then gives the offer', async () => {
     const call = fakeCall()
     call.device.press()
     await flush()
     expect(call.log).toEqual([
-      'microphone',
       'peer',
-      'add-track',
+      'line',
       'data-channel oai-events',
       'create-offer',
+      'microphone',
       'set-local',
+      'keep-voice',
+      'call offer',
     ])
-    call.peers[0]!.gathered()
-    await flush()
-    expect(call.log.slice(6)).toEqual(['call offer'])
     expect(call.last('offer')!.body).toMatchObject({
       session: SESSION,
       request: 'press-1',
-      offer: 'v=0 offer with candidates',
+      offer: 'v=0 offer',
     })
-    expect(call.device.read().state).toEqual({ phase: 'awaiting', request: 'press-1', leg: null })
+    expect(call.device.read().state).toEqual({
+      phase: 'awaiting',
+      request: 'press-1',
+      leg: null,
+      taken: false,
+      voice: 'kept',
+    })
+  })
+
+  it('gives no offer and hears nobody while the microphone is not there yet', async () => {
+    const call = fakeCall({ mic: 'held' })
+    call.device.press()
+    await flush()
+    expect(call.log).not.toContain('call offer')
+    expect(call.log).not.toContain('keep-voice')
+    expect(call.device.read().state).toMatchObject({ phase: 'preparing', voice: 'closed' })
+    call.held[0]!.resolve({ getTracks: () => [] })
+    await flush()
+    expect(call.log.slice(-2)).toEqual(['keep-voice', 'call offer'])
   })
 
   it.each([
@@ -65,10 +73,11 @@ describe('from pressing call to giving the offer', () => {
     expect(call.device.read()).toEqual({
       state: { phase: 'idle' },
       notice: { kind },
+      unsent: false,
       muted: false,
-      legTaken: false,
     })
-    expect(call.log).toEqual(['microphone'])
+    expect(call.log).not.toContain('call offer')
+    expect(call.log.slice(-2)).toEqual(['close-line', 'close'])
   })
 
   it('an offer not made in time: back to idle saying so, the track stopped, no offer given', async () => {
@@ -107,8 +116,8 @@ describe('the answer and the end', () => {
     expect(call.device.read()).toEqual({
       state: { phase: 'idle' },
       notice: null,
+      unsent: false,
       muted: false,
-      legTaken: false,
     })
     expect(call.liveTracks()).toEqual([])
     expect(call.log).toContain('close')
@@ -140,6 +149,70 @@ describe('the answer and the end', () => {
   })
 })
 
+describe('what the person says before the line is up', () => {
+  it('goes out once the connection is up, once, and not before', async () => {
+    const call = await inCall()
+    expect(call.log).not.toContain('release-voice')
+    call.peers[0]!.connected()
+    call.peers[0]!.connected()
+    await flush()
+    expect(call.log.filter(each => each === 'release-voice')).toHaveLength(1)
+    expect(call.log.filter(each => each === 'keep-voice')).toHaveLength(1)
+    expect(call.device.read().state).toMatchObject({ voice: 'sent' })
+  })
+
+  it('is not heard while another round runs, and is from the moment this call has its turn', async () => {
+    const call = await awaitingCall(fakeCall({ busy: true, metered: true }))
+    expect(call.log).not.toContain('keep-voice')
+    expect(call.device.levels()).toEqual({ remote: null, local: null })
+    call.watches[0]!.frame(TAKEN)
+    await flush()
+    expect(call.device.read().state).toMatchObject({
+      phase: 'awaiting',
+      taken: true,
+      voice: 'kept',
+    })
+    expect(call.log.slice(-2)).toEqual(['keep-voice', 'meter local'])
+    call.levels.local = 0.4
+    expect(call.device.levels()).toEqual({ remote: null, local: 0.4 })
+  })
+
+  it('is heard from the answer on when the turn was not seen', async () => {
+    const call = await awaitingCall(fakeCall({ busy: true }))
+    call.watches[0]!.frame({ kind: 'answer', answer: 'v=0 answer' })
+    await flush()
+    expect(call.log.slice(-2)).toEqual(['keep-voice', 'set-remote v=0 answer'])
+  })
+
+  it('is told as not sent when the call does not come up, and the person hanging up is told nothing', async () => {
+    const failed = await awaitingCall()
+    failed.watches[0]!.frame({
+      kind: 'changed',
+      view: { leg: 'L1', state: 'ended', reason: { kind: 'expired' } },
+    })
+    await flush()
+    expect(failed.device.read()).toMatchObject({
+      notice: { kind: 'ended', reason: { kind: 'expired' } },
+      unsent: true,
+    })
+    failed.device.press()
+    expect(failed.device.read()).toMatchObject({ notice: null, unsent: false })
+    const left = await awaitingCall()
+    left.device.hangUp()
+    expect(left.device.read()).toMatchObject({ notice: null, unsent: false })
+    expect(left.log).toContain('close-line')
+  })
+
+  it('ends the call as broken when its way out breaks, before the call is up as well', async () => {
+    const call = await awaitingCall()
+    call.breaks[0]!()
+    expect(call.device.read()).toMatchObject({ notice: { kind: 'media-lost' }, unsent: true })
+    expect(call.liveTracks()).toEqual([])
+    call.breaks[0]!()
+    expect(call.log.filter(each => each === 'close')).toHaveLength(1)
+  })
+})
+
 describe('the grace', () => {
   it('a watch that breaks and does not come back: past the grace the device closes, stops the microphone and says the call broke', async () => {
     const call = await inCall()
@@ -152,8 +225,8 @@ describe('the grace', () => {
     expect(call.device.read()).toEqual({
       state: { phase: 'idle' },
       notice: { kind: 'unreachable' },
+      unsent: true,
       muted: false,
-      legTaken: false,
     })
     expect(call.liveTracks()).toEqual([])
     expect(call.log).toContain('close')
@@ -176,8 +249,6 @@ describe('the grace', () => {
     const call = fakeCall()
     call.device.press()
     await flush()
-    call.peers[0]!.gathered()
-    await flush()
     call.last('offer')!.answer({ outcome: 'uncertain' })
     await flush()
     await call.clock.advance(1_000)
@@ -197,14 +268,13 @@ describe('late answers of a press already hung up', () => {
     call.held[0]!.resolve({ getTracks: () => [] })
     await flush()
     expect(call.liveTracks()).toEqual([])
-    expect(call.peers).toEqual([])
+    expect(call.log).not.toContain('keep-voice')
+    expect(call.log).toContain('close')
   })
 
   it('a leg that comes after hanging up is left at once', async () => {
     const call = fakeCall()
     call.device.press()
-    await flush()
-    call.peers[0]!.gathered()
     await flush()
     call.device.hangUp()
     call.last('offer')!.answer(READY('L9'))
@@ -217,19 +287,31 @@ describe('late answers of a press already hung up', () => {
 /** One thing that can happen to a device, from the person, the server, the connection or the clock. */
 type Step =
   | Readonly<{
-      t: 'press' | 'hang-up' | 'gathered' | 'media-fail' | 'answer' | 'drop' | 'refuse-watch'
+      t:
+        | 'press'
+        | 'hang-up'
+        | 'media-up'
+        | 'media-fail'
+        | 'break'
+        | 'taken'
+        | 'answer'
+        | 'drop'
+        | 'refuse-watch'
     }>
   | Readonly<{ t: 'reply'; with: 'ready' | 'ended' | 'conflict' | 'uncertain' | 'denied' }>
   | Readonly<{ t: 'end-leg'; outcome: 'completed' | 'failed' }>
   | Readonly<{ t: 'wait'; ms: number }>
   | Readonly<{ t: 'mic'; to: 'ok' | 'denied' }>
+  | Readonly<{ t: 'busy'; to: boolean }>
 
 const STEPS: fc.Arbitrary<Step> = fc.oneof(
   fc.constantFrom<Step>(
     { t: 'press' },
     { t: 'hang-up' },
-    { t: 'gathered' },
+    { t: 'media-up' },
     { t: 'media-fail' },
+    { t: 'break' },
+    { t: 'taken' },
     { t: 'answer' },
     { t: 'drop' },
     { t: 'refuse-watch' },
@@ -240,6 +322,7 @@ const STEPS: fc.Arbitrary<Step> = fc.oneof(
   fc.constantFrom('completed', 'failed').map(outcome => ({ t: 'end-leg', outcome }) as const),
   fc.integer({ min: 0, max: 15_000 }).map(ms => ({ t: 'wait', ms }) as const),
   fc.constantFrom('ok', 'denied').map(to => ({ t: 'mic', to }) as const),
+  fc.boolean().map(to => ({ t: 'busy', to }) as const),
 )
 
 const ANSWERS = {
@@ -260,8 +343,14 @@ async function play(call: ReturnType<typeof fakeCall>, each: Step): Promise<void
     case 'hang-up':
       call.device.hangUp()
       break
-    case 'gathered':
-      call.peers.at(-1)?.gathered()
+    case 'media-up':
+      call.peers.at(-1)?.connected()
+      break
+    case 'break':
+      call.breaks.at(-1)?.()
+      break
+    case 'taken':
+      watch?.frame(TAKEN)
       break
     case 'media-fail':
       call.peers.at(-1)?.fail()
@@ -289,6 +378,9 @@ async function play(call: ReturnType<typeof fakeCall>, each: Step): Promise<void
       break
     case 'mic':
       call.state.mic = each.to
+      break
+    case 'busy':
+      call.state.busy = each.to
       break
   }
   await flush()

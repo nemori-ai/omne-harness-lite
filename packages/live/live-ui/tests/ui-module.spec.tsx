@@ -82,7 +82,6 @@ async function mounted(
 async function press(at: Awaited<ReturnType<typeof mounted>>) {
   fireEvent.click(screen.getByRole('button', { name: '通话' }))
   await at.settle()
-  at.call.peers.at(-1)?.gathered()
   await at.settle()
 }
 
@@ -106,6 +105,8 @@ async function talking(at: Awaited<ReturnType<typeof mounted>>) {
   await answer(at, READY)
   await act(async () => {
     at.call.watches[0]!.frame({ kind: 'answer', answer: 'v=0 answer' })
+    await flush()
+    at.call.peers.at(-1)!.connected()
     await flush()
   })
 }
@@ -248,7 +249,7 @@ describe('when the session cannot take a call, it says where it is stuck', () =>
     const at = await mounted()
     await press(at)
     await answer(at, reply)
-    expect(screen.getByText(words)).toBeTruthy()
+    expect(screen.getByText(`${words}接通前说的话没有送到。`)).toBeTruthy()
     expect(screen.getByRole('button', { name: '通话' })).toBeTruthy()
     expect(at.call.liveTracks()).toEqual([])
   })
@@ -311,7 +312,7 @@ describe('while another round runs', () => {
       screen.getByRole('button', { name: '挂断' }).tagName,
       screen.getByTestId('bar').textContent,
       buttonNames(screen.getByTestId('bar')),
-    ]).toEqual([null, null, 'BUTTON', '接通中', ['挂断']])
+    ]).toEqual([null, null, 'BUTTON', '请说，正在接通', ['挂断']])
   })
 
   it('says nothing of a round when none runs', async () => {
@@ -319,6 +320,20 @@ describe('while another round runs', () => {
     await press(at)
     await answer(at, READY)
     expect(screen.queryByText('这一轮结束后接通')).toBeNull()
+  })
+
+  it('shows the microphone open and that the person can speak before the call is up, and neither while it waits its turn', async () => {
+    const at = await mounted()
+    await press(at)
+    expect(screen.getByTestId('bar').textContent).toContain('请说，正在接通')
+    expect(screen.getAllByRole('img', { name: '麦克风开着' }).length).toBeGreaterThan(0)
+    cleanup()
+    const waits = await mounted()
+    waits.round.running = true
+    await press(waits)
+    await answer(waits, READY)
+    expect(screen.queryByText('请说，正在接通')).toBeNull()
+    expect(screen.queryByRole('img', { name: '麦克风开着' })).toBeNull()
   })
 })
 

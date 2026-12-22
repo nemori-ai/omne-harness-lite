@@ -5,7 +5,11 @@
   "kind": "skin",
   "client": {
     "members": [
-      { "point": "shell.part-style", "key": "desk-extras.panel", "data": { "base": { "color": "rgb(185, 28, 28)" } } }
+      {
+        "point": "shell.part-style",
+        "key": "desk-extras.panel",
+        "data": { "base": { "color": "rgb(185, 28, 28)" } }
+      }
     ]
   }
 }
