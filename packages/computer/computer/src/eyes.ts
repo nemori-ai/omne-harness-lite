@@ -51,9 +51,11 @@ export type Readiness =
   | Readonly<{ kind: 'ready'; missing: readonly Permission[] }>
   | Readonly<{ kind: 'away'; because: Absence }>
 
-/** The one program that touches the system. Every question may be asked again: none but `start` leaves anything behind. */
+/** The one program that touches the system. Every question may be asked again: none but `start` and `guide` does anything. */
 export interface DesktopEyes {
   readiness(): Promise<Readiness>
+  /** Shows what the system asks before it gives these, waits a while for the person, and says what is still missing. */
+  guide(permissions: readonly Permission[]): Promise<readonly Permission[]>
   apps(): Promise<readonly AppRun[]>
   windows(run: string): Promise<readonly SeenWindow[] | 'gone' | 'withheld'>
   /** The website in front in it, and nothing else of the window; null when it cannot be told. */

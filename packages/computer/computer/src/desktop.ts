@@ -189,6 +189,14 @@ export class Desktop {
     return this.frame(place.held, under, Math.min(input.longSide, this.policy.frameLongSide))
   }
 
+  async guide(
+    tenant: string,
+    permissions: readonly Permission[],
+  ): Promise<Answer<Readonly<{ missing: readonly Permission[] }>>> {
+    const away = await this.away(tenant, [])
+    return away ?? given({ missing: await this.eyes.guide(permissions) })
+  }
+
   /** Lets go of one window, or of all this scope has. The windows themselves stay as they are. */
   done(
     tenant: string,
@@ -203,7 +211,7 @@ export class Desktop {
   }
 
   release(scope: string): void {
-    for (const ref of [...(this.scopes.get(scope)?.keys() ?? [])]) this.drop(scope, ref)
+    for (const ref of this.scopes.get(scope)?.keys() ?? []) this.drop(scope, ref)
   }
 
   private drop(scope: string, ref: WindowRef): void {

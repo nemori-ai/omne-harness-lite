@@ -22,6 +22,7 @@ export type ScriptedDesktop = {
   apps: ScriptedApp[]
   personRests: boolean
   comesForward: boolean
+  personGives: boolean
   readonly asked: string[]
 }
 
@@ -57,6 +58,7 @@ export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
     apps,
     personRests: true,
     comesForward: false,
+    personGives: true,
     asked: [],
   }
 }
@@ -79,6 +81,12 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
   const note = (what: string) => void desktop.asked.push(what)
   return {
     readiness: async () => desktop.readiness,
+    async guide(permissions) {
+      note(`guide ${permissions.join(' ')}`)
+      if (desktop.personGives && desktop.readiness.kind === 'ready')
+        desktop.readiness = { kind: 'ready', missing: [] }
+      return desktop.readiness.kind === 'ready' ? desktop.readiness.missing : permissions
+    },
     async apps() {
       return desktop.apps.map(({ facts, run }) => ({ app: facts, run }))
     },

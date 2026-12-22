@@ -6,7 +6,7 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { AppClass, AppIdentity, AppInfo } from './apps.ts'
-import type { Answer } from './refusal.ts'
+import type { Answer, Permission } from './refusal.ts'
 import type { ElementRef, Found, ReadPart, WindowBrief, WindowFrame, WindowRef } from './windows.ts'
 
 type Asked<P, Input = unknown> = FacilityRequest<P> & Readonly<Input>
@@ -39,6 +39,10 @@ export interface DesktopFacility<P> {
       { allowed: Allowed; window: WindowRef; scope: ElementRef | null; longSide: number }
     >,
   ): Told<WindowFrame>
+  /** Brings up what the system asks before it gives a permission. Only a person's own click leads here. */
+  guide(
+    request: Asked<P, { permissions: readonly Permission[] }>,
+  ): Told<Readonly<{ missing: readonly Permission[] }>>
   done(request: Asked<P, { window: WindowRef | null }>): Told<Readonly<{ released: number }>>
 }
 
@@ -54,6 +58,7 @@ export const desktopFacility: FacilityDescriptor<'desktop'> = describeFacility('
   find: 'guarded',
   read: 'guarded',
   shot: 'guarded',
+  guide: 'guarded',
   done: 'guarded',
 })
 
