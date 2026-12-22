@@ -4,7 +4,7 @@ import type { RouteAccounting } from '../config.ts'
 import type {
   Adoption,
   LlmModelRequest,
-  ReasoningEffortMapping,
+  ReasoningEffort,
   Supplier,
   MediaReaderBinding,
 } from '@omne-harness/model-contract'
@@ -28,7 +28,7 @@ import type {
 } from './vocabulary.ts'
 
 export type ChatCompletionsBindingInput = Readonly<{
-  bindingEfforts?: ReasoningEffortMapping | undefined
+  bindingEfforts?: readonly ReasoningEffort[] | undefined
   record: ChatCompletionsRecord
   supplier: Supplier
   hooks: VendorHooks

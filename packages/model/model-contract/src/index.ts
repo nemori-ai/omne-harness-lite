@@ -167,7 +167,6 @@ export type {
   ProfileIdentity,
   ProfileReplay,
   ProfileResolution,
-  ReasoningEffortMapping,
   ProfileScope,
   ProfileSupplier,
   ReplayDeclaration,
@@ -188,6 +187,7 @@ export {
   chatNeedOf,
   isProfileOf,
   meetsNeed,
+  reasoningEffortOf,
   supportedReasoningEfforts,
 } from './profile.ts'
 export {

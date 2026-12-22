@@ -390,15 +390,16 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 | --- | --- | --- | --- |
 | `help` | 用法 | 无 | 前台 |
 | `providers` | 这个租户接了哪些模型供应商：凭据的状态，每种模型类型开了几个型号 | `models.read` | 前台 |
-| `search` | 按需求（模型类型、输入输出模态）列候选：名字、类型、收发的模态、可不可选与原因、凭据的状态 | `models.read` | 前台 |
-| `inspect` | 一个型号的选型事实：类型、收发的模态、上限、参数（生成类是参数的声明）、用量的单位，以及调用之前不知道价钱 | `models.read` | 前台 |
+| `search` | 按需求（模型类型、输入输出模态）列候选：名字、类型、收发的模态、可不可选与原因、凭据的状态；对话型号另带有哪几档推理强度与缺省档 | `models.read` | 前台 |
+| `inspect` | 一个型号的选型事实：`search` 给的那些，加上限、参数（生成类是参数的声明）、用量的单位，以及调用之前不知道价钱 | `models.read` | 前台 |
 | `generate` | 发起一次生成调用 | `models.call` | 发起即后台 |
-| `chat` | 发起一次不带工具的 `llm` 调用，可带内容引用作输入 | `models.call` | 前台，许可后台 |
+| `chat` | 发起一次不带工具的 `llm` 调用，可带内容引用作输入，可指定推理强度 | `models.call` | 前台，许可后台 |
 | `decide` | 发起一次 `decisions` 调用 | `models.call` | 前台，许可后台 |
 
 - 关口 `models.read` 缺省自动，`models.call` 缺省询问：调用要花钱。除 `help` 外都可以被程序调用。
 - 查询的四条读 `ModelProfiles` 的列出与解析，与 `list-models` 同一份；答复只带凭据的状态，不带秘密。`live` 的型号列出，注明不经它发起。
 - 「点名型号的调用」是 Model 的一层，在 `model-contract` 里只有一处实现，不依赖 Tool。它做两件事：从型号名与调用方给的参数形成一次固定请求（按名字解析档案，判模型类型与可不可选，组装，调对应的准备入口；每种请求只要它那一个准备入口）。四种模型类型都在这里成形：`live` 调用带交代、可选的历史（每条是开发者、用户或助手的一段话，开发者的话存成系统提醒）与音色，型号开不了 live 调用时答 `cannot-talk`；读一次这样的调用怎样收场（失败、被停、完成与是否撞上限）与给了什么（回复的文字、决策的答案、生成的产出）。它不受理也不等待：调用身份、消费者与等法归各调用方。形不成请求时它答类别、封闭的代号与一句话；`Models` 的三条调用命令是它的一个消费者，只在这句话后面接上自己的下一步提示。聊天可以带一份输出 Schema（普通 JSON 数据）：这一层把它读成请求的 `output-schema` 参数，子集之外的不形成请求并写明哪里不合；`outputValueOf` 把回复照这份 Schema 读成值，或答哪里不合。`Models` 的 `chat` 收同一个参数、得到同一份请求，它的结果仍是回复的文字，不再照 Schema 核一遍。
+- `chat` 的推理强度由发起方选：给了哪档就发哪档；型号没有这一档时不形成请求（代号 `no-such-effort`），答复列出它有的几档，不替发起方换一档。没给时用租户给这个型号定的缺省档，再没有就用供应商自己的默认。这条次序在「点名型号的调用」里判，会话的主循环用的是同一个函数。`search` 与 `inspect` 的 `reasoningEfforts` 是空清单时，这个型号不收推理强度。
 - `chat` 与 `decide` 许可后台，所以要带意图。五个入口都通：agent 带 `run_in_background` 发起、前台等满时长、人点转后台、来了新消息、经 `BkgToolCalls` 查看与停止；规则与别的工具同一套，见 [Tool](../tool/SPEC.md#前后台计时与控制)。工具声明一项设置 `backgroundAfterMs`，即前台最多等多久，缺省 60 秒，租户可以改；它只管工具调用占着前台多久，与 Model 的任何期限无关。
 - 工具另声明两项设置：`batchFirst`（优先用批量接口，缺省关）与 `batchWaitMs`（批量最多等多久，缺省 10 分钟，可设 1 分钟到 24 小时）。它们只管 `chat`；与前台最多等多久互不读对方。
 - `chat` 与 `decide` 走哪条路，在受理之前判一次，判断只在 `model-tools` 的 `settleCourse`：`decide`，或没打开批量，走正常请求；打开了而这个型号的档案没写有批量版（`batch`），或这次带了媒体，也走正常请求；其余先走批量。型号此刻读不出，按正常请求走，不对它下断言。结论用在两处：写成一句说明放进调用标签，转了后台时 agent 读得到；先走批量的，把等多久写进请求的 `course`，执行者照它给固定请求加 `batchFirst`。程序里发起的调用照同一个判断，只是没有回执可写。
@@ -435,9 +436,9 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 - 家族记录是纯数据，采用摘要覆盖整条记录。行为或数据变化时新增修订并冻结旧记录，不原地修改。家族表按采用的全部四项精确查找，不按名字前缀匹配，不取最新修订，不把供应商转给别的家族。型号记录可以写明系统提醒在线上以用户角色发出并带固定标签包裹，用来与真人发言区分；计量与编码读同一份投影。
 - 取得一个精确绑定时一次核齐全部采用与资源；任一不匹配整体失败并释放已取得项，不用同名最新件补齐。
 - 本项目的引擎与记录不关闭推理：推理强度 `none` 映射为不支持。
-- 档案的 `reasoningEfforts` 是从用户档位 `low / medium / high / xhigh` 到适配器实际采用值的可选映射，参与档案内容指纹。缺少某项表示该档不能选。统一选择在请求参数中带 `scale: unified`。未标注的原有参数继续按引擎的原生档位解释。发请求前，准备器核对带标记的选择与档案、实际绑定的型号映射，将用户选择记在 `origin.requested`，将换算结果记在 `applied`。编码器使用固定的 `applied`。旧记录里的 `max` 仍有原义。
+- 档案的 `reasoningEfforts` 是这个型号可选的推理强度，取自契约里唯一的一份清单 `low / medium / high / xhigh / max`，参与档案内容指纹；清单里没有的那一档不能选。选哪一档就发出同名的值，没有映射表，所以写不出选甲发乙。统一选择在请求参数中带 `scale: unified`；未标注的参数按引擎的原生档位解释。发请求前，准备器核对带标记的选择在档案与实际绑定的型号清单里，将用户选择记在 `origin.requested`，将发出的值记在 `applied`，编码器使用固定的 `applied`。清单由各家族的 `src/profiles.ts` 给出，不写进型号记录：记录的每个字节都进采用指纹，而档位有没有不改变编解码。
 - 型号记录里的每条适配事实来自经这条记录的供应商发出的真实请求：记录写明哪一天测的、证据在哪。文档只提示该测什么，不单独支撑一条事实。专用接口报告上游丢弃了带回的推理状态时，引擎把它写成一条不含载荷的诊断，并把那些推理状态并进不认的集合。
-- 每一家的每一档型号至多支持最新的两代，带 `-pro` 的算自己的一档。同一档进来新的一代，最旧那一代的记录连同它自己的证据一起撤下。撤一条记录只删它的记录、它自己的证据与发行应用里点名它的集合；验证共用机制的用例绑测试自己的记录，不拿产品记录当样板。每个家族成员与 `model-host-local` 的 `tests/product-names.spec.ts` 守着这一条：它用 `pi-ai-transport/testing` 的 `productNameUses` 扫用例里产品记录的名字、下标与解构，名字只许出现在这条记录自己的证据里。`pi-ai-openai` 与 `pi-ai-anthropic` 的 `./testing` 导出用给定的发布者、记录表与推理强度映射定义家族的函数，供别的成员的用例绑测试记录；产品只用自己的记录表。
+- 每一家的每一档型号至多支持最新的两代，带 `-pro` 的算自己的一档。同一档进来新的一代，最旧那一代的记录连同它自己的证据一起撤下。撤一条记录只删它的记录、它自己的证据与发行应用里点名它的集合；验证共用机制的用例绑测试自己的记录，不拿产品记录当样板。每个家族成员与 `model-host-local` 的 `tests/product-names.spec.ts` 守着这一条：它用 `pi-ai-transport/testing` 的 `productNameUses` 扫用例里产品记录的名字、下标与解构，名字只许出现在这条记录自己的证据里。`pi-ai-openai` 与 `pi-ai-anthropic` 的 `./testing` 导出用给定的发布者、记录表与推理强度清单定义家族的函数，供别的成员的用例绑测试记录；产品只用自己的记录表。
 - 档案的缓存方式、引擎的缓存标记与每次发出的缓存分账，规则在[缓存](docs/specs/cache.md)。
 - 流停顿上界是两次收到响应字节的最长间隔，可选。到期在响应头之前以上游不可用失败，之后以流失联失败；到期不撤回已发出的请求。 它不用于 live 调用：live 的连接睡着时长时间没有字节是正常的，它有自己的期限。
 - 解码一次聊天流的回复时，本地缓冲的总字节不超过这次请求的[回复缓冲预算](../../.meta_harness/design/ubiquitous_language/terms/execution-and-outcome.md#ul-reply-buffer-budget--回复缓冲预算--reply-buffer-budget)：输出 token 预算乘每个 token 的字节上界。推理文字、工具调用的参数、推理续接状态、JSON 字符串与单个流帧都受这一个数约束。它是整次回复合起来的总数，不是每个缓冲各一份。单个流帧的字节上限是回复缓冲预算加一帧的开销，帧里一个 JSON 字符串的长度上限与它相同：一段增量比整个预算还长时，解码留下装得下的开头，不拒收这一帧。超过上限的帧不读，丢弃它，回复以截断收场，流照常读完、记下用量；流还没报出由谁应答之前，或回复已经收尾之后，来的超限帧是协议错误。回复缓冲预算每次请求从输出 token 预算算出，三种聊天流接口用同一个算法；装配不给它，也不给这几项单独的上限。每个 token 的字节上界是传输一侧的常数，它的值与实测依据归源码。JSON 的结构预算（深度、项数、成员数、数字长度）仍由装配给出。超出回复缓冲预算的回复以截断收场，见[首内容、接收窗口与流](#首内容接收窗口与流)。
@@ -448,28 +449,25 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 
 #### 发行型号的可选推理档位
 
-下表各列是界面档位，单元格是实际发出的值。空格标为「禁用」。Chat Completions 与 Responses 写入 `reasoning.effort`，Messages 写入 `output_config.effort`。选择依据是型号说明和固定上游的协议事实。网关接受某个值只证明这份请求送达，不能据此测得上游内部思考量。
+下表写每个型号可选哪几档，发出的值与档位同名。Chat Completions 与 Responses 写入 `reasoning.effort`，Messages 写入 `output_config.effort`。依据是网关按型号公布的档位清单，快照在 `model-host-local` 的 `tests/fixtures/listed-efforts.json`，官方目录的用例逐个型号对照它。网关对不支持的值也答 200，所以一次请求被接受不能当依据。网关没有列的型号，档位取自家族的固定上游实测，在那条用例里单列。
 
-| 发行路由 | low | medium | high | xhigh | 依据 |
+| 发行路由 | low | medium | high | xhigh | max |
 | --- | --- | --- | --- | --- | --- |
-| OpenAI 的 Responses 路由，GPT-5.6 Terra、Luna；GPT-6 Sol、Luna；GPT-6.1 Sol、Terra；GPT-6.2 Astra、Sol；GPT-6.3 Astra（OpenRouter 与直连） | low | medium | high | xhigh | [型号与原生档位](https://developers.openai.com/api/docs/models)、家族记录的 Responses 参数探针 |
-| 早期 OpenAI Chat 路由，GPT-5.6 Sol 及其 Pro、5.6 Terra Pro、5.6 Luna Pro、6 Astra Pro、6 Sol Pro、6 Luna Pro | low | medium | high | 禁用 | 沿用这些网关记录已有的三档，缺少该 Chat 路由独立的 xhigh 探针 |
-| Claude Fable 5.1、5.2，Opus 5.5、5.6，Sonnet 5.5、5.6，Haiku 5.5 | low | medium | high | xhigh | [Messages 的分型号档位](https://platform.claude.com/docs/en/build-with-claude/effort)、家族记录的 Messages 参数探针 |
-| Kimi K3、K3.1 Pro | low | medium | high | xhigh | 家族记录的固定上游参数探针（`effort-low` 至 `effort-xhigh`）与思考长度阶梯实测 |
-| DeepSeek V4 Pro、V4 Flash | 禁用 | high | max | 禁用 | [初版 V4 的两个开启思考模式](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro#instruct-model) |
-| DeepSeek V4 Pro 0813、V4 Flash 0731、V4 Flash Vision Exp、V4.1 Flash 及 1017、1214 | low | high | max | 禁用 | [0813 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813#chat-template)、[0731 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731#chat-template)、[Vision 编码](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Vision-Exp/blob/main/encoding/encoding_dsv4.py)、[V4.1 的字符串到数值映射](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/encoding/README.md) |
-| GLM 5.2 | 禁用 | 禁用 | high | xhigh | [OpenRouter 将 xhigh 对应到原生最高档](https://openrouter.ai/z-ai/glm-5.2) |
-| GLM 5.3、5.3 Prime、5.3 Flash、5.3 FlashX | low | high | max | 禁用 | [5.3 的三档](https://openrouter.ai/z-ai/glm-5.3)、[Prime](https://openrouter.ai/z-ai/glm-5.3-prime)、[Flash 家族](https://huggingface.co/zai-org/GLM-5.3-Flash) |
-| Qwen3.8 Omni Flash | low | medium | 禁用 | xhigh | [Alibaba 对此型号列出的三档](https://www.alibabacloud.com/blog/603580) |
-| MiniMax M4 | low | medium | high | xhigh | [MiniMax 列出的五档](https://platform.minimax.io/docs/api-reference/text-openai-api)，不带时取 max |
-| MiMo V2.6 Flash、Pro、Pro UltraSpeed、Flash-MOPD | low | medium | high | xhigh | 固定上游实测四档各答 200，不带时模型自行推理 |
-| Gemini Helium | low | medium | high | xhigh | [Vertex 列出的 Gemini 思考档位](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：MINIMAL 到 XHIGH，缺省 HIGH；固定上游的思考长度阶梯实测（每档 4 次，中位数从 low 到 xhigh 单调上升） |
-| Gemini 4 Neon、Hydrogen | low | medium | high | xhigh | [Vertex 列出的 Gemini 4 思考档位](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：LOW 到 XHIGH，缺省 HIGH |
-| Gemini 4 Argon、Carbon | low | medium | high | 禁用 | [同一页](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/thinking)：LOW 到 HIGH，缺省 MEDIUM |
-| Grok 4.6、4.7 | low | medium | high | xhigh | [xAI 列出的四档](https://docs.grok.com/developers/model-capabilities/text/reasoning.md)，缺省 high，xhigh 自 4.6 起 |
-| Kimi K2.7 Code、DeepSeek V3.2 与 V3.2 Exp、GLM 5.1 与 5.3 FlashX Legal | 禁用 | 禁用 | 禁用 | 禁用 | 现有探针没有给出实际档位，保留型号默认行为 |
+| OpenAI 全部对话型号（OpenRouter 与直连，含带 `-pro` 的） | 可选 | 可选 | 可选 | 可选 | 可选 |
+| Claude 全部型号 | 可选 | 可选 | 可选 | 可选 | 可选 |
+| MiniMax M4 | 可选 | 可选 | 可选 | 可选 | 可选 |
+| Gemini Helium，Gemini 4 Neon、Hydrogen | 可选 | 可选 | 可选 | 可选 | 禁用 |
+| Gemini 4 Argon、Carbon | 可选 | 可选 | 可选 | 禁用 | 禁用 |
+| Grok 4.6、4.7 | 可选 | 可选 | 可选 | 可选 | 禁用 |
+| Kimi K3、K3.1 Pro | 可选 | 禁用 | 可选 | 禁用 | 可选 |
+| DeepSeek V4 Pro 0813、V4 Flash 0731、V4 Flash Vision Exp、V4.1 Flash 及 1017、1214 | 可选 | 禁用 | 可选 | 禁用 | 可选 |
+| GLM 5.3、5.3 Prime、5.3 Flash、5.3 FlashX、5.3 FlashX Legal | 可选 | 禁用 | 可选 | 禁用 | 可选 |
+| DeepSeek V4 Pro、V4 Flash；GLM 5.2 | 禁用 | 禁用 | 可选 | 可选 | 禁用 |
+| MiMo V2.6 Flash、Pro、Pro UltraSpeed、Flash-MOPD（网关没有列） | 可选 | 可选 | 可选 | 可选 | 禁用 |
+| Qwen3.8 Omni Flash（网关没有列） | 可选 | 可选 | 禁用 | 可选 | 禁用 |
+| Kimi K2.7 Code（网关没有列） | 禁用 | 禁用 | 禁用 | 禁用 | 禁用 |
 
-Kimi、DeepSeek、GLM、MiniMax、Xiaomi、Gemini、Grok 的固定上游请求回执按型号和档位归档在各家族的 `tests/fixtures/observations/`。推理档能力随家族维护；新增档位时须同时给出路由依据和该档的编码、拒绝用例。
+Kimi、DeepSeek、GLM、MiniMax、Xiaomi、Gemini、Grok 的固定上游请求回执按型号和档位归档在各家族的 `tests/fixtures/observations/`。推理档能力随家族维护；公布的清单变了，先更新快照，再改家族的清单。
 
 ### 对客户端开放
 
@@ -480,8 +478,8 @@ Kimi、DeepSeek、GLM、MiniMax、Xiaomi、Gemini、Grok 的固定上游请求�
   - 能选而缺凭据的一项带「还没填密钥，选了也调不了」。这是已知事实的注意，琥珀。能选而凭据可用或未知的一项没有说明。
   - 列不出时只交一句原因：「没有权限看模型的列表」「模型的列表暂时读不到」「认不出现在登录的是谁」「没有发出去」，别的拒绝写「模型的列表暂时读不到」，答复的原始种类不给人看。这一句不带它属于哪一种失败，所以给人看时用中性。
 - 模型供应商在资产页上是通用的一类：类别 `model-provider`，名字「模型供应商」，说明「一个模型服务的接入方式与它要的凭据。」。本组不带自己的页面，它的窗格、详情与设置行都照资产的[通用的窗格与设置行](../assets/SPEC.md#资产页与设置页的样子)画。这一类声明了不经通用入口新建，所以窗格上没有「新建」；正文没有交简介，所以一行的标题就是供应商的名字，没有说明那一行。一份供应商的详情里，它要的每一项凭据是一行秘密的设置：名称与用途取正文里那一项凭据的声明；控件那里是这一层的状态词（未配置、可用、已吊销、读不出），这一层没填而部署配的那一把能用时不写状态词，说明字写「没填时用部署配的」；值从不回显，口令框提交即清空，回执是状态词变了；清除时确认里写那一项凭据声明的清除后果。
-- 模型供应商的正文另带目录，并声明两项普通设置：模型启用与缺省推理强度，缺省为空。模型启用先按模型类型、再按型号成映射；缺省推理强度按型号成映射，只对 `llm` 的型号有意义。设置定义的版本由声明的内容推出，所以目录增减型号时租户已有的值照旧有效。映射里不在目录中的型号、四档之外的值不生效。官方供应商随部署装进每个租户（见资产的[租户层的管理](../assets/SPEC.md#租户层的管理)），这两项才有租户层可写。
-- 装配交给 `model-ui` 资产页的点 `assets.holding` 与资产治理口时，它在模型供应商这一类每一份资产的页上另放一块「模型」（标识 `model-provider-models`），认领这两项设置，通用的设置段只剩凭据。按模型类型分组，几组在同一张表里、列对齐，一行一个目录项：名字、收发的模态，带启用开关；`generation` 一组的行写产出的模态（图、视频、音频）；`llm` 的行另带输入窗口（按万计的读法）与缺省推理强度的选择，支持哪几档只在下拉的选项里；开关下不写值来自哪一层；存下的推理强度这个型号已不支持时，写明按供应商默认。改一行写整份映射，带这一项的修订；修订对不上时重读，说「刚有别处改过，已刷新」，不自动重写。一行发起的写没有成立或结果不明时，那句话写在这一行下面，带上型号与没做成的事（如「gpt-live-1.1 没有启用：连不上服务，没有发出去。」），不写在整块上面。正文或设置读不出时，这一块写一句读不出，不画表。
+- 模型供应商的正文另带目录，并声明两项普通设置：模型启用与缺省推理强度，缺省为空。模型启用先按模型类型、再按型号成映射；缺省推理强度按型号成映射，只对 `llm` 的型号有意义。设置定义的版本由声明的内容推出，所以目录增减型号时租户已有的值照旧有效。映射里不在目录中的型号、五档之外的值不生效。官方供应商随部署装进每个租户（见资产的[租户层的管理](../assets/SPEC.md#租户层的管理)），这两项才有租户层可写。
+- 装配交给 `model-ui` 资产页的点 `assets.holding` 与资产治理口时，它在模型供应商这一类每一份资产的页上另放一块「模型」（标识 `model-provider-models`），认领这两项设置，通用的设置段只剩凭据。按模型类型分组，几组在同一张表里、列对齐，一行一个目录项：名字、收发的模态，带启用开关；`generation` 一组的行写产出的模态（图、视频、音频）；`llm` 的行另带输入窗口（按万计的读法）与缺省推理强度的选择，下拉列出全部五档，这个型号没有的置灰并写「（此型号未提供）」；开关下不写值来自哪一层；存下的推理强度这个型号已不支持时，写明按供应商默认。改一行写整份映射，带这一项的修订；修订对不上时重读，说「刚有别处改过，已刷新」，不自动重写。一行发起的写没有成立或结果不明时，那句话写在这一行下面，带上型号与没做成的事（如「gpt-live-1.1 没有启用：连不上服务，没有发出去。」），不写在整块上面。正文或设置读不出时，这一块写一句读不出，不画表。
 - 这一类的定义放在点 `model.providers` 上，规矩由 `model-cordis-contract` 的 `modelProvidersPoint` 给出：键是供应商的名字，发行自带的那一份是整个部署这一层的一项。路由与凭据在装配时照发行自带的定义建，不读这个点；租户持有的供应商定义不会被用上。
 - 这一面只读。选中哪一个模型是会话的当前值，归 Session 的选模型操作；档案的维护与凭据的配置不经这个协议。
 

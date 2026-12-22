@@ -9,12 +9,12 @@ it('the root entry exports the family factory, the profiles and the records', ()
   ])
 })
 
-it('offers the four user levels on every MiMo route as the native levels of the same name', () => {
+it('offers low to xhigh on every MiMo route', () => {
   const profiles = root.officialXiaomiProfiles({
     retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: 'f'.repeat(64) },
     compactionTriggerPercent: '80',
   })
-  const four = { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' }
+  const four = ['low', 'medium', 'high', 'xhigh']
   expect(Object.fromEntries(profiles.map(p => [p.suppliers[0].model, p.reasoningEfforts]))).toEqual(
     {
       'xiaomi/mimo-v2.6-flash': four,

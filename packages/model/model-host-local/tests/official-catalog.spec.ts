@@ -25,6 +25,7 @@ import {
 } from '@omne-harness/pi-ai-openai'
 import { QWEN_RECORDS } from '@omne-harness/pi-ai-qwen'
 import { XAI_RECORDS } from '@omne-harness/pi-ai-xai'
+import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { officialCatalog } from '../src/official-catalog.ts'
 import { officialProfiles } from '../src/official-profiles.ts'
@@ -60,8 +61,6 @@ const RECORDS: readonly Readonly<{ status: string; route: { provider: string; mo
     ...OPENAI_IMAGES_RECORDS,
   ]
 
-const UNIFIED_EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const
-
 /** What the catalog says of one profile: its name, what it takes and gives, and the facts of its kind. */
 function entryOf(definition: ModelProfileDefinition, enabled: boolean): CatalogModel {
   const { model } = definition.suppliers[0]
@@ -78,9 +77,7 @@ function entryOf(definition: ModelProfileDefinition, enabled: boolean): CatalogM
         ...common,
         kind: 'llm',
         window: definition.context.window.provided,
-        efforts: UNIFIED_EFFORTS.filter(
-          level => definition.reasoningEfforts?.[level] !== undefined,
-        ),
+        efforts: definition.reasoningEfforts ?? [],
       }
     case 'decisions':
       return {
@@ -131,6 +128,35 @@ it('takes the modalities, the window and the reasoning efforts from the profile'
     expect(entry.input).toContain('text')
     if (entry.kind === 'llm') expect(entry.window).toMatch(/^[1-9][0-9]*$/u)
   }
+})
+
+/** Models whose supplier lists no efforts: what requests found, or none. */
+const UNLISTED: Readonly<Record<string, readonly string[]>> = {
+  'moonshotai/kimi-k2.7-code': [],
+  'qwen/qwen3.8-omni-flash': ['low', 'medium', 'xhigh'],
+  'xiaomi/mimo-v2.6-flash': ['low', 'medium', 'high', 'xhigh'],
+  'xiaomi/mimo-v2.6-flash-mopd': ['low', 'medium', 'high', 'xhigh'],
+  'xiaomi/mimo-v2.6-pro': ['low', 'medium', 'high', 'xhigh'],
+  'xiaomi/mimo-v2.6-pro-ultraspeed': ['low', 'medium', 'high', 'xhigh'],
+}
+
+it('offers of every model exactly the efforts its supplier lists', () => {
+  const listed = JSON.parse(
+    readFileSync(new URL('./fixtures/listed-efforts.json', import.meta.url), 'utf8'),
+  ) as { models: Readonly<Record<string, readonly string[] | null>> }
+  const offered = officialCatalog(openrouter, () => false).flatMap(entry =>
+    entry.kind === 'llm' ? [[entry.model, entry.efforts] as const] : [],
+  )
+  expect(Object.fromEntries(offered)).toEqual(
+    Object.fromEntries(
+      Object.entries(listed.models).map(([model, efforts]) => [model, efforts ?? UNLISTED[model]]),
+    ),
+  )
+  const direct = officialCatalog(provider('openai'), () => false).filter(
+    entry => entry.kind === 'llm',
+  )
+  expect(direct.length).toBeGreaterThan(0)
+  for (const entry of direct) expect(entry.efforts).toEqual(listed.models[`openai/${entry.model}`])
 })
 
 it('marks enabled exactly the models the release enables', () => {

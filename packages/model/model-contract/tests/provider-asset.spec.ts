@@ -619,7 +619,7 @@ describe('the provider model catalog (C1, C2)', () => {
   it.each([
     ['a body without a catalog', { models: undefined }],
     ['two entries for one model', { models: [MODEL, MODEL] }],
-    ['an effort outside the four', { models: [{ ...MODEL, efforts: ['max'] }] }],
+    ['an effort outside the five', { models: [{ ...MODEL, efforts: ['ultra'] }] }],
     ['efforts out of their order', { models: [{ ...MODEL, efforts: ['high', 'low'] }] }],
     ['an effort twice', { models: [{ ...MODEL, efforts: ['low', 'low'] }] }],
     ['a window that is not a positive integer', { models: [{ ...MODEL, window: '0' }] }],
@@ -698,7 +698,7 @@ describe('the provider model catalog (C1, C2)', () => {
     expect(otherKey?.version).not.toBe(one?.version)
   })
 
-  it('a switch takes a boolean per model of each kind and an effort one of the four, nothing else', async () => {
+  it('a switch takes a boolean per model of each kind and an effort one of the five, nothing else', async () => {
     const projection = await projectAssetSettings(
       (() => {
         const point = createCategoryPoint()
@@ -737,7 +737,7 @@ describe('the provider model catalog (C1, C2)', () => {
     })
     expect(efforts?.valueSchema).toEqual({
       type: 'object',
-      additionalProperties: { enum: ['low', 'medium', 'high', 'xhigh'] },
+      additionalProperties: { enum: ['low', 'medium', 'high', 'xhigh', 'max'] },
     })
   })
 })
@@ -845,7 +845,7 @@ describe('the preferences of a tenant over the catalog (C4, C5, C7)', () => {
     const preferences = preferencesOf(
       catalog(),
       { llm: { 'm/elsewhere': true, 'm/off': 'yes' }, image: { 'm/off': true } },
-      { 'm/elsewhere': 'low', 'm/on': 'max' },
+      { 'm/elsewhere': 'low', 'm/on': 'ultra' },
     )
     expect(on(preferences)).toEqual({ llm: ['m/on'], decisions: [], live: [], generation: [] })
     expect(preferences.efforts.size).toBe(0)

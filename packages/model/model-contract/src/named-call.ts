@@ -15,6 +15,8 @@ import type { ModelGenerationPreparation } from './generation-preparation.ts'
 import type { ModelLivePreparation } from './live-preparation.ts'
 import {
   chatNeedOf,
+  reasoningEffortOf,
+  supportedReasoningEfforts,
   type ModelProfile,
   type ModelProfiles,
   type ModelRequestPreparation,
@@ -28,6 +30,7 @@ import type {
   LiveModelRequest,
   LlmModelRequest,
   Parameter,
+  ReasoningEffort,
 } from './root.ts'
 
 // A named call: a chat, a decision, a generation or a live call asked of a model by its name, with what the caller gave and
@@ -61,6 +64,7 @@ export type NamedCallRefusal = Readonly<{
     | 'invalid-content'
     | 'invalid-system'
     | 'invalid-output'
+    | 'no-such-effort'
     | 'not-a-decision'
     | 'cannot-generate'
     | 'cannot-talk'
@@ -74,6 +78,7 @@ export type NamedChat = Readonly<{
   system?: string | undefined
   media?: readonly ContentReference[] | undefined
   maxOutputTokens?: number | undefined
+  reasoningEffort?: ReasoningEffort | undefined
   output?: unknown
 }>
 export type NamedDecision = Readonly<{ model: string; ask: unknown }>
@@ -136,33 +141,55 @@ function chatMessage(id: string, { prompt, media = [] }: NamedChat) {
 const chats = (profile: ModelProfile): profile is ModelProfile<'llm'> =>
   profile.definition.kind === 'llm'
 
+type Chatting = Readonly<{
+  profile: ModelProfile<'llm'>
+  /** The default reasoning effort the tenant set for the model. */
+  preferred: ReasoningEffort | undefined
+}>
+
 async function chatProfile<P>(
   profiles: ModelProfiles<P>,
   access: Access<P>,
   model: string,
   source: DurableEvidence,
-): Promise<Outcome<ModelProfile<'llm'>, NamedCallRefusal>> {
+): Promise<Outcome<Chatting, NamedCallRefusal>> {
   const required = chatNeedOf({ modalities: ['text'], source })
   const resolved = await profiles.resolve({ ...access, route: model, required })
   if ('failure' in resolved)
     return refuse('unavailable', 'unreadable', `the model ${model} cannot be read now.`)
   if (resolved.ok.kind !== 'resolved' || !chats(resolved.ok.profile))
     return refuse('refused', 'no-such-model', `no chat model is named ${model}.`)
-  if (resolved.ok.selectable) return succeed(resolved.ok.profile)
+  if (resolved.ok.selectable)
+    return succeed({
+      profile: resolved.ok.profile,
+      preferred: resolved.ok.defaultReasoningEffort,
+    })
   const why = resolved.ok.reasons.join(', ')
   return refuse('refused', 'not-selectable', `${model} cannot be used now: ${why}.`)
 }
 
-function chatParameters(chat: NamedChat): Outcome<readonly Parameter[], string> {
-  const limit: Parameter[] =
-    chat.maxOutputTokens === undefined
-      ? []
-      : [{ kind: 'max-output-tokens', value: String(chat.maxOutputTokens) }]
-  if (chat.output === undefined) return succeed(limit)
+function chatParameters(
+  chat: NamedChat,
+  { profile, preferred }: Chatting,
+): Outcome<readonly Parameter[], NamedCallRefusal> {
+  const has = supportedReasoningEfforts(profile.definition)
+  const chosen = chat.reasoningEffort
+  if (chosen !== undefined && !has.includes(chosen))
+    return refuse(
+      'refused',
+      'no-such-effort',
+      has.length === 0
+        ? `${chat.model} takes no reasoning effort: leave it out.`
+        : `${chat.model} takes the reasoning efforts ${has.join(', ')}, not ${chosen}.`,
+    )
+  const effort = reasoningEffortOf(chosen, preferred)
+  const parameters: Parameter[] = effort === undefined ? [] : [effort]
+  if (chat.maxOutputTokens !== undefined)
+    parameters.push({ kind: 'max-output-tokens', value: String(chat.maxOutputTokens) })
+  if (chat.output === undefined) return succeed(parameters)
   const schema = readOutputSchema(chat.output)
-  return 'failure' in schema
-    ? schema
-    : succeed([...limit, { kind: 'output-schema', value: schema.ok }])
+  if ('failure' in schema) return refuse('refused', 'invalid-output', `${schema.failure}.`)
+  return succeed([...parameters, { kind: 'output-schema', value: schema.ok }])
 }
 
 export async function formNamedChat<P>(
@@ -179,7 +206,7 @@ export async function formNamedChat<P>(
   const source = origin.evidence
   const resolved = await chatProfile(profiles, access, model, source)
   if ('failure' in resolved) return resolved
-  const profile = resolved.ok
+  const { profile } = resolved.ok
   const message = chatMessage(origin.message, chat)
   if (message === undefined)
     return refuse('refused', 'invalid-content', 'the prompt or a named medium is not valid.')
@@ -190,8 +217,8 @@ export async function formNamedChat<P>(
       return refuse('refused', 'invalid-system', 'the system text is not valid.')
     system.push(said)
   }
-  const parameters = chatParameters(chat)
-  if ('failure' in parameters) return refuse('refused', 'invalid-output', `${parameters.failure}.`)
+  const parameters = chatParameters(chat, resolved.ok)
+  if ('failure' in parameters) return parameters
   const prepared = await requests.prepare({
     ...access,
     profile,

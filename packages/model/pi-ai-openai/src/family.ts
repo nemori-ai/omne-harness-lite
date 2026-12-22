@@ -3,7 +3,7 @@ import { bindChatCompletions } from '@omne-harness/pi-ai-transport/chat-completi
 import {
   byteLimitOf,
   defineGatewayFamily,
-  type EffortMappingOf,
+  type EffortsOf,
   type GatewayFamilyConfig,
   requestLimitsOf,
 } from '@omne-harness/pi-ai-transport/family-kit'
@@ -11,7 +11,7 @@ import { bindResponses } from '@omne-harness/pi-ai-transport/responses'
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createOpenAiMeter } from './meter.ts'
 import { OPENAI_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import type { OpenAiRecord } from './record.ts'
 import { OPENAI_RECORDS } from './records.ts'
 import { hooksOf } from './rules.ts'
@@ -39,7 +39,7 @@ export function defineOpenAiFamily(
   owner: string,
   records: readonly OpenAiRecord[],
   config: OpenAiFamilyConfig,
-  efforts: EffortMappingOf<OpenAiRecord>,
+  efforts: EffortsOf<OpenAiRecord>,
 ): PiFamily<PiChatBinding> {
   return defineGatewayFamily({
     owner,
@@ -68,5 +68,5 @@ export function defineOpenAiFamily(
 }
 
 export function createOpenAiFamily(config: OpenAiFamilyConfig): PiFamily<PiChatBinding> {
-  return defineOpenAiFamily(OPENAI_OWNER, OPENAI_RECORDS, config, effortMapping)
+  return defineOpenAiFamily(OPENAI_OWNER, OPENAI_RECORDS, config, effortsOf)
 }

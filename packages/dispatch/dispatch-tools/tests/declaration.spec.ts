@@ -257,7 +257,7 @@ describe('the Agents declaration', () => {
     expect(decode('dispatch', spawn, 'do it')).toEqual({
       ok: { command: 'dispatch', params: spawn },
     })
-    expect(decode('dispatch', { ...asked, effort: 'max' }, 'do it')).toMatchObject({
+    expect(decode('dispatch', { ...asked, effort: 'ultra' }, 'do it')).toMatchObject({
       failure: { kind: 'invalid' },
     })
     for (const mode of ['delegate', 'handoff'])

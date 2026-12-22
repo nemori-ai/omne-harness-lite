@@ -95,7 +95,8 @@ const llmDefinition = z
     limits: z.array(tokenLimit.extend({ metric })),
     parameters,
     reasoningEfforts: z
-      .partialRecord(z.enum(REASONING_EFFORTS), z.enum([...REASONING_EFFORTS, 'max']))
+      .array(z.enum(REASONING_EFFORTS))
+      .refine(efforts => new Set(efforts).size === efforts.length)
       .optional(),
     batch: z.literal(true).optional(),
     representation: adopted,

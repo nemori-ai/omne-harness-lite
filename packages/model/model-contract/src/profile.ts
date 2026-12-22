@@ -68,13 +68,19 @@ export type ReplayDeclaration = Readonly<{
   foreignThinking: ForeignThinking
 }>
 export type ProfileSupplier = Omit<Supplier, 'credential'> & Readonly<{ replay?: ProfileReplay }>
-export type ReasoningEffortMapping = Readonly<
-  Partial<Record<ReasoningEffort, ReasoningEffort | 'max'>>
->
 export function supportedReasoningEfforts(
   definition: Pick<LlmProfile, 'reasoningEfforts'>,
 ): readonly ReasoningEffort[] {
-  return REASONING_EFFORTS.filter(level => definition.reasoningEfforts?.[level] !== undefined)
+  return REASONING_EFFORTS.filter(level => definition.reasoningEfforts?.includes(level) === true)
+}
+/** The effort a request goes out with: the one chosen, else the default the tenant set for the model; undefined: the provider's own. */
+export function reasoningEffortOf(
+  chosen: ReasoningEffort | undefined,
+  preferred: ReasoningEffort | undefined,
+): Parameter | undefined {
+  if (chosen !== undefined) return { kind: 'reasoning-effort', value: chosen, scale: 'unified' }
+  if (preferred === undefined) return undefined
+  return { kind: 'reasoning-effort', value: preferred, scale: 'unified', basis: 'preference' }
 }
 export type ProfileCommon = Readonly<{
   suppliers: readonly [ProfileSupplier, ...ProfileSupplier[]]
@@ -89,7 +95,7 @@ export type LlmProfile = Readonly<{
   context: ContextLimits
   limits: readonly ModelLimit[]
   parameters: readonly Parameter[]
-  reasoningEfforts?: ReasoningEffortMapping
+  reasoningEfforts?: readonly ReasoningEffort[]
   /** The provider answers this model through its batch interface too, and cheaper: real batches showed it. */
   batch?: true
   representation: Adoption

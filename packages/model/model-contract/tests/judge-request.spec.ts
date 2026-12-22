@@ -220,8 +220,8 @@ describe('parameter values and request-local identities', () => {
     },
   )
 
-  it('retains the scale of a unified choice and refuses native-only values on that scale', () => {
-    for (const value of ['low', 'medium', 'high', 'xhigh']) {
+  it('retains the scale of a unified choice and refuses none on that scale', () => {
+    for (const value of ['low', 'medium', 'high', 'xhigh', 'max']) {
       const input = {
         ...request,
         parameters: [{ kind: 'reasoning-effort', scale: 'unified', value }],
@@ -229,7 +229,7 @@ describe('parameter values and request-local identities', () => {
       expect(judgeModelRequest('llm', input)).toEqual({ ok: input })
     }
     for (const parameter of [
-      { kind: 'reasoning-effort', scale: 'unified', value: 'max' },
+      { kind: 'reasoning-effort', scale: 'unified', value: 'none' },
       { kind: 'reasoning-effort', scale: 'other', value: 'high' },
     ])
       expect(judgeModelRequest('llm', { ...request, parameters: [parameter] })).toHaveProperty(
@@ -261,11 +261,11 @@ describe('parameter values and request-local identities', () => {
     ).toEqual({ failure: { field: '/parameters/0/basis', reason: 'value' } })
   })
 
-  it('refuses a native-only value on the unified scale, and the two effort keys on any other parameter', () => {
+  it('refuses none on the unified scale, and the two effort keys on any other parameter', () => {
     expect(
       judgeModelRequest('llm', {
         ...request,
-        parameters: [{ kind: 'reasoning-effort', scale: 'unified', value: 'max' }],
+        parameters: [{ kind: 'reasoning-effort', scale: 'unified', value: 'none' }],
       }),
     ).toEqual({ failure: { field: '/parameters/0/value', reason: 'value' } })
     expect(

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { REASONING_EFFORTS } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
@@ -138,6 +139,12 @@ const shapes = {
     system: text.optional(),
     media: z.array(reference).min(1).max(8).optional(),
     maxOutputTokens: z.int().min(1).max(1_000_000).optional(),
+    reasoningEffort: z
+      .enum(REASONING_EFFORTS)
+      .optional()
+      .describe(
+        'How hard the model thinks before it answers: one of the reasoningEfforts search and inspect give for it. Left out, its defaultReasoningEffort is used, or what the provider does by itself.',
+      ),
     output: z
       .record(z.string(), z.unknown())
       .optional()
@@ -159,7 +166,7 @@ export const modelsSummaries: Readonly<Record<ModelsCommandName, string>> = {
   providers:
     'The model providers of this tenant: whether each key works, and the models on, by kind.',
   search:
-    'The models of a kind you can use now, what each takes and gives, and why one cannot be used.',
+    'The models of a kind you can use now, what each takes and gives, the reasoning efforts it has, and why one cannot be used.',
   inspect:
     'The facts of one model: what it takes and gives, its limits and parameters, its usage unit.',
   generate:

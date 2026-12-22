@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { succeed } from '@omne-harness/operation-result'
-import { formNamedChat, readOutputSchema } from '@omne-harness/model-contract'
+import { formNamedChat, readOutputSchema, REASONING_EFFORTS } from '@omne-harness/model-contract'
 import { requestOf } from '../src/forming.ts'
-import type { ModelsCallSource } from '../src/index.ts'
+import { modelsParameterCodec, type ModelsCallSource } from '../src/index.ts'
 import { TENANT } from './world.ts'
 
 const OWNER = '@omne-harness/model-tools'
@@ -120,6 +120,16 @@ describe('the request of a chat or a decide', () => {
         params: { ...params, output: { type: 'string' } },
       }),
     ).toEqual(refusal({ kind: 'unsupported', reason: 'the output schema is not of type object.' }))
+  })
+
+  it('takes a reasoning effort of the five for a chat, and nothing else for one', () => {
+    const parse = (reasoningEffort: string) => {
+      const text = JSON.stringify({ ...chat.params, reasoningEffort })
+      return modelsParameterCodec('chat').parse({ original: text, effective: text, complete: true })
+    }
+    for (const effort of REASONING_EFFORTS)
+      expect(parse(effort)).toMatchObject({ ok: { params: { reasoningEffort: effort } } })
+    expect(parse('ultra')).toHaveProperty('failure')
   })
 
   it('answers unavailable and says to try again later when Model cannot be reached now', async () => {

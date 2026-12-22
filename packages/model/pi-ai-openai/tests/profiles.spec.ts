@@ -82,12 +82,7 @@ describe('officialOpenAiProfiles', () => {
             : []),
         ],
         parameters: [],
-        reasoningEfforts: {
-          low: 'low',
-          medium: 'medium',
-          high: 'high',
-          ...('engine' in record && record.engine === 'responses' ? { xhigh: 'xhigh' } : {}),
-        },
+        reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
         ...(OPENAI_BATCHES.has(record.name) ? { batch: true } : {}),
         representation: componentAdoption(OPENAI_OWNER, record, 'representation'),
         meter: componentAdoption(OPENAI_OWNER, record, 'meter'),

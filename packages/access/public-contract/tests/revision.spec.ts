@@ -294,3 +294,64 @@ describe('revisionOf', () => {
     ).toThrow(TypeError)
   })
 })
+
+const checkRuleOf = ruleCodec as unknown as (rule: unknown) => unknown
+
+describe('a value that came later', () => {
+  const depth = { kind: 'literal', values: ['low', 'high', 'max'], later: { max: 3 } } as const
+  const rule = {
+    kind: 'object',
+    fields: {
+      chosen: { rule: depth, optional: true },
+      offered: { rule: { kind: 'array', item: depth } },
+    },
+  } as const satisfies Rule
+  const codec = ruleCodec(rule)
+  const all = { chosen: 'max', offered: ['low', 'max'] } as const
+  const items = (...values: string[]): JsonValue => ({ kind: 'array', items: values.map(text) })
+
+  it('is left out where it stands when the peer does not know it yet', () => {
+    expect(codec.write(all, limits, 2)).toEqual({
+      ok: true,
+      value: object(['offered', items('low')]),
+    })
+    expect(codec.write(all, limits, 3)).toEqual({
+      ok: true,
+      value: object(['chosen', text('max')], ['offered', items('low', 'max')]),
+    })
+  })
+
+  it('is refused by a reader of an earlier revision', () => {
+    const sent = object(['chosen', text('max')], ['offered', items()])
+    expect(codec.read(sent, limits, 2).ok).toBe(false)
+    expect(codec.read(sent, limits)).toEqual({ ok: true, value: { chosen: 'max', offered: [] } })
+  })
+
+  it('counts for the revision of the protocol', () => {
+    const protocol = defineProtocol({
+      name: 'depths',
+      major: 1,
+      operations: {
+        set: {
+          identity: 'login',
+          effect: 'commit',
+          limit: 'small',
+          body: codec,
+          outcomes: { succeeded: ruleCodec({ kind: 'object', fields: {} }) },
+        },
+      },
+      observations: {},
+    })
+    expect(revisionOf(protocol)).toBe(3)
+  })
+
+  it.each([
+    ['a required field', { kind: 'object', fields: { chosen: { rule: depth } } }],
+    ['a list that holds at least one item', { kind: 'array', item: depth, nonempty: true }],
+    ['a choice of a one-of', { kind: 'one-of', rules: [depth, { kind: 'null' }] }],
+    ['a value the rule does not have', { kind: 'array', item: { ...depth, later: { ultra: 4 } } }],
+    ['no revision', { kind: 'array', item: { ...depth, later: { max: 0 } } }],
+  ] as const)('is refused by the rule itself: %s', (_case, wrong) => {
+    expect(() => checkRuleOf(wrong)).toThrow(/later value/u)
+  })
+})

@@ -147,8 +147,11 @@ export function createCostLookups(input: CostLookupsInput) {
       if (ms !== null) wait = wait === null ? ms : Math.min(wait, ms)
     }
     for (const record of records.ok) {
-      if (stopping.aborted) return 0
       const pending = costLookupOf(record) === 'pending' ? record.request : undefined
+      if (stopping.aborted) {
+        if (pending === undefined) continue
+        return 0
+      }
       const left =
         pending === undefined
           ? null

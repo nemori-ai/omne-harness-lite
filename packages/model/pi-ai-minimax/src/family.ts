@@ -10,7 +10,7 @@ import {
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createMiniMaxMeter } from './meter.ts'
 import { MINIMAX_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import { MINIMAX_RECORDS } from './records.ts'
 
 export type MiniMaxFamilyConfig = GatewayFamilyConfig &
@@ -28,7 +28,7 @@ export function createMiniMaxFamily(config: MiniMaxFamilyConfig): PiFamily<PiCha
         throw new RangeError(`record ${record.name} has no image-bytes limit`)
       return bindChatCompletions({
         record,
-        bindingEfforts: effortMapping(),
+        bindingEfforts: effortsOf(),
         supplier,
         hooks: chatTextHooks(MINIMAX_OWNER, record),
         meter: createMiniMaxMeter(record, tokenizer, config.margin),

@@ -12,7 +12,7 @@ import { toolLedger, type ReleaseTree } from '../../support/release-tree.ts'
 export const models = (
   command: string,
   params: Record<string, unknown> = {},
-  intent?: string,
+  intent = command === 'chat' || command === 'decide' ? 'ask another model' : undefined,
 ): PlannedCall => ({
   tool: 'Models',
   arguments: { command, params, ...(intent === undefined ? {} : { intent }) },
@@ -26,12 +26,14 @@ export function answersOf(said: string, command: string): Record<string, unknown
   )
 }
 
+export function listed(said: string): readonly Record<string, unknown>[] {
+  const [found] = answersOf(said, 'search')
+  return (found?.['models'] ?? []) as Record<string, unknown>[]
+}
+
 /** The first model of a kind that can be used now, as Models search lists it. */
 export function usable(said: string): string {
-  const [listed] = answersOf(said, 'search')
-  const line = ((listed?.['models'] ?? []) as Record<string, unknown>[]).find(
-    item => item['usable'],
-  )
+  const line = listed(said).find(item => item['usable'])
   if (line === undefined) throw new Error(`no usable model in ${said}`)
   return String(line['model'])
 }
