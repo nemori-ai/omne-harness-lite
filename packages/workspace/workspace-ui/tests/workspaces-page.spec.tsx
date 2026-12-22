@@ -99,7 +99,7 @@ describe('the workspaces page', () => {
     expect(REGISTER_HINT).toContain(
       '它不拦原本就能做的文件读写；命令在这个目录之外读写，也不归它管',
     )
-    expect(screen.getByText('还没有工作区')).toBeTruthy()
+    expect(screen.getByText('登记过的目录会列在这里。')).toBeTruthy()
     const button = screen.getByRole('button', { name: '登记' }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
     type('要登记的目录', '   ')

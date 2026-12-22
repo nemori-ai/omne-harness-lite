@@ -191,7 +191,7 @@ function Workspaces({ client, tenant, newId, onChange }: Props): JSX.Element {
       detail={detail}
       {...workspacePage.props}
       actions={
-        <Button onClick={() => open({ kind: 'register' })}>
+        <Button disabled={registering} onClick={() => open({ kind: 'register' })}>
           <AddIcon aria-hidden="true" />
           登记目录
         </Button>
@@ -268,7 +268,8 @@ function WorkspaceRows({
   if (list.kind === 'unread') return <LoadingState label="正在读取工作区" />
   if (list.kind === 'unreadable')
     return <InlineNotice tone="neutral">列不出：{list.reason}</InlineNotice>
-  if (list.value.length === 0) return <EmptyState icon={FolderIcon} title="还没有工作区" />
+  if (list.value.length === 0)
+    return <EmptyState icon={FolderIcon} title="登记过的目录会列在这里。" />
   return (
     <>
       {list.value.map(row => (

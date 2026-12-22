@@ -5,6 +5,7 @@ import { TranscriptRow } from '../src/view/transcript-arrivals.tsx'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { userMessageId } from '@omne-harness/session-protocol'
 import { judgeMessage } from '@omne-harness/message'
+import { parseInstant } from '@omne-harness/utc-instant'
 import {
   assistantEntry,
   deliveredEntry,
@@ -52,6 +53,73 @@ async function opened(
 
 const transcript = () => document.querySelector<HTMLElement>('.omne-conversation')!
 const composer = () => screen.getByRole('textbox', { name: '输入消息' })
+
+it('跨天有一行日期；停在消息上看得到几点说的，日志没记时刻的不写', async () => {
+  const instant = (text: string) => {
+    const parsed = parseInstant(text)
+    if (!parsed.ok) throw new Error(text)
+    return parsed.value
+  }
+  const old = new Date(2020, 0, 5, 9, 7).toISOString()
+  const later = new Date(2020, 0, 6, 21, 30).toISOString()
+  const fake = createFakeClient()
+  await opened(
+    fake,
+    [
+      { ...userEntry('1', '1', '第一句', 'msg_a'), at: instant(old) },
+      { ...assistantEntry('2', '2', '第一个回答'), at: instant(old) },
+      { ...userEntry('3', '3', '第二句', 'msg_b'), at: instant(later) },
+      assistantEntry('4', '4', '没记时刻'),
+    ],
+    '4',
+  )
+  const days = [...transcript().querySelectorAll('.omne-marker > time')]
+  expect(days.map(day => [day.textContent, day.getAttribute('datetime')])).toEqual([
+    ['2020年1月5日星期日', old],
+    ['2020年1月6日星期一', later],
+  ])
+  const clocks = [...transcript().querySelectorAll('article')].map(
+    article => article.querySelector('.omne-message-beside time')?.getAttribute('datetime') ?? null,
+  )
+  expect(clocks).toEqual([old, old, later, null])
+})
+
+it('停在一条回复上能复制它的整条原文；人的话与正在写的回复没有', async () => {
+  const written: string[] = []
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    clipboard: { writeText: async (text: string) => void written.push(text) },
+  })
+  const fake = createFakeClient()
+  await opened(
+    fake,
+    [
+      userEntry('1', '1', '第一句', 'msg_a'),
+      assistantEntry('2', '2', '**粗**的回答'),
+      assistantEntry('3', '3', '接着说'),
+    ],
+    '3',
+  )
+  act(() => {
+    fake.observations[0]!.push(stateFrame('run_1', '4'))
+    fake.observations[0]!.push({
+      kind: 'snapshot',
+      projection: 'model-output-v1',
+      value: snapshotTree('1', '1', [['0', '还在写']]),
+    })
+  })
+  await settle()
+  expect(transcript().textContent).toContain('还在写')
+  const copies = within(transcript()).getAllByRole('button', { name: '复制这条回复' })
+  expect(copies.map(copy => copy.closest('.omne-message-body')?.textContent)).toEqual([
+    '粗的回答',
+    '接着说',
+  ])
+  fireEvent.click(copies[0]!)
+  await settle()
+  expect(written).toEqual(['**粗**的回答'])
+  vi.unstubAllGlobals()
+})
 
 it('气泡：说话人的名字不画，只给读屏；行标出是谁的话，换人时间距按段', async () => {
   const fake = createFakeClient()

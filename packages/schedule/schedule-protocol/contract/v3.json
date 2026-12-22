@@ -6,11 +6,12 @@
     "4": "sha256:6c16f6e0154ac5b36a1a1711076ef6f4d81cb2b4cfeb13feeb7f70a6b5b07bf4",
     "5": "sha256:c43fd600cc447159faca22ac6a94fb1ac97a2c381f1db9f94581c4998cd42dfd",
     "6": "sha256:2bf9862527fd6e9838c1526c09ca3de8050894d46ba0da6da66cf154c13fc058",
-    "7": "sha256:3f0fcc79a78f3fa7fbeb95f32d518a51c2458f5c8e4eb34a0e61f75b3622b084"
+    "7": "sha256:3f0fcc79a78f3fa7fbeb95f32d518a51c2458f5c8e4eb34a0e61f75b3622b084",
+    "8": "sha256:233cad3ce93b7e6251cabe623e1fd5069615b2055f629a47ce8ad753fa993fe5"
   },
   "major": 3,
   "name": "schedule",
-  "revision": 7,
+  "revision": 8,
   "rules": {
     "observations": {
       "observe-jobs": {
@@ -921,6 +922,13 @@
                   "kind": "array"
                 }
               },
+              "recurrence": {
+                "optional": true,
+                "rule": {
+                  "kind": "json"
+                },
+                "since": 8
+              },
               "revision": {
                 "rule": {
                   "kind": "count"
@@ -1279,6 +1287,13 @@
                   },
                   "kind": "array"
                 }
+              },
+              "recurrence": {
+                "optional": true,
+                "rule": {
+                  "kind": "json"
+                },
+                "since": 8
               },
               "revision": {
                 "rule": {
@@ -1640,6 +1655,13 @@
                   },
                   "kind": "array"
                 }
+              },
+              "recurrence": {
+                "optional": true,
+                "rule": {
+                  "kind": "json"
+                },
+                "since": 8
               },
               "revision": {
                 "rule": {
@@ -2506,6 +2528,13 @@
                           ]
                         }
                       },
+                      "recurrence": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "json"
+                        },
+                        "since": 8
+                      },
                       "revision": {
                         "rule": {
                           "kind": "count"
@@ -2967,6 +2996,13 @@
                   },
                   "kind": "array"
                 }
+              },
+              "recurrence": {
+                "optional": true,
+                "rule": {
+                  "kind": "json"
+                },
+                "since": 8
               },
               "revision": {
                 "rule": {
@@ -4066,6 +4102,13 @@
                   "kind": "array"
                 }
               },
+              "recurrence": {
+                "optional": true,
+                "rule": {
+                  "kind": "json"
+                },
+                "since": 8
+              },
               "revision": {
                 "rule": {
                   "kind": "count"
@@ -4399,6 +4442,13 @@
                   },
                   "kind": "array"
                 }
+              },
+              "recurrence": {
+                "optional": true,
+                "rule": {
+                  "kind": "json"
+                },
+                "since": 8
               },
               "revision": {
                 "rule": {
@@ -4816,6 +4866,13 @@
                   },
                   "kind": "array"
                 }
+              },
+              "recurrence": {
+                "optional": true,
+                "rule": {
+                  "kind": "json"
+                },
+                "since": 8
               },
               "revision": {
                 "rule": {
@@ -6504,6 +6561,13 @@
                   "kind": "array"
                 }
               },
+              "recurrence": {
+                "optional": true,
+                "rule": {
+                  "kind": "json"
+                },
+                "since": 8
+              },
               "revision": {
                 "rule": {
                   "kind": "count"
@@ -8017,6 +8081,13 @@
                   },
                   "kind": "array"
                 }
+              },
+              "recurrence": {
+                "optional": true,
+                "rule": {
+                  "kind": "json"
+                },
+                "since": 8
               },
               "revision": {
                 "rule": {

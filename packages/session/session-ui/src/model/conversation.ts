@@ -50,6 +50,7 @@ export type Item =
       live: boolean
       message?: string
       at?: string
+      time?: string
     }>
   | Readonly<{ kind: 'note'; key: string; label: string; parts: readonly Part[] }>
   | Readonly<{
@@ -606,6 +607,9 @@ function keptItem(walk: Walk, kept: Kept): Extract<Item, { kind: 'message' }> {
 
 const ended = (part: Part): Part => (part.kind === 'tool-call' ? { ...part, ended: true } : part)
 
+const timed = (item: Item, { at }: HistoryEntry): Item =>
+  item.kind === 'message' && at !== undefined ? { ...item, time: at } : item
+
 function walked(
   entries: readonly HistoryEntry[],
   kept: readonly Kept[] = [],
@@ -624,7 +628,7 @@ function walked(
       }
     }
     const item = (ENTRY_ITEM.get(entry.kind) ?? unknownItem)(walk, entry)
-    if (item !== null) items.push(item)
+    if (item !== null) items.push(timed(item, entry))
   }
   items.push(...left.map(each => keptItem(walk, each)))
   return { walk, items: [...joinCalls(items)] }

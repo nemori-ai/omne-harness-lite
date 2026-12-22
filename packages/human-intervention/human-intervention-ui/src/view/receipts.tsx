@@ -1,5 +1,6 @@
 import { ReceiptPill } from '@omne-harness/ui-kit'
 import { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react'
+import { answerOf } from '../model/answered.ts'
 import { EMPTY_DRAFT, type Recorded, type State } from '../model/cards-machine.ts'
 
 const LINGER = ['--omne-motion-enter', '--omne-motion-state'] as const
@@ -56,17 +57,6 @@ export function useReceipts(state: State): readonly Recorded[] {
   return shown
 }
 
-function answerOf({ item, draft }: Recorded): Readonly<{ text: string; declined: boolean }> {
-  const choice = draft.choice
-  if (choice.kind === 'decline') return { text: '不回答这一题', declined: true }
-  if (choice.kind === 'form') return { text: '填了这张表', declined: false }
-  if (choice.kind !== 'option') return { text: draft.text.trim(), declined: false }
-  const question = item.card.question
-  const option = question.options.find(each => each.id === choice.optionId)
-  const role = option !== undefined && 'role' in option ? option.role : undefined
-  return { text: option?.label ?? choice.optionId, declined: role === 'reject' }
-}
-
 /** Where a group's paper stood: one line per recorded section, its question and what was answered. */
 export function ReceiptLines({
   receipts,
@@ -78,8 +68,8 @@ export function ReceiptLines({
         return (
           <li key={receipt.key} className="hitl-receipt">
             <span className="hitl-receipt-title">{receipt.item.card.question.title}</span>
-            <ReceiptPill tone={answer.declined ? 'declined' : 'accepted'}>
-              {answer.text}
+            <ReceiptPill tone={answer?.declined === true ? 'declined' : 'accepted'}>
+              {answer?.text}
             </ReceiptPill>
           </li>
         )

@@ -84,6 +84,7 @@ export { type DotMark, DotPager, type PagerDot } from './patterns/dot-pager.tsx'
 export { EmptyState } from './patterns/empty-state.tsx'
 export { FactList, FactRow } from './patterns/fact-list.tsx'
 export { ActionTooltip, AppTooltipProvider, IconButton } from './patterns/icon-button.tsx'
+export { KeyCap } from './patterns/key-cap.tsx'
 export {
   InlineNotice,
   type InlineNoticeProps,
@@ -120,6 +121,8 @@ export { SettingRow } from './patterns/setting-row.tsx'
 export { SlideStrip } from './patterns/slide-strip.tsx'
 export {
   AGE_TICK_MS,
+  formatClock,
+  formatDay,
   formatInstant,
   formatRelative,
   RELATIVE_WORDS,
@@ -196,6 +199,7 @@ export {
 export { useSizeFactor } from './size/use-size-factor.ts'
 export {
   CHART_COPY,
+  ChartSwatch,
   type ChartCopy,
   type ChartFormat,
   type ChartRow,
@@ -209,7 +213,17 @@ export {
   UNKNOWN_TEXT,
 } from './charts/format.ts'
 export { AreaChart, LineChart, StackedBarChart, type SeriesChartProps } from './charts/series.tsx'
-export { ShareBar, ShareRing, Sparkline, StatBlock, type SharePart } from './charts/simple.tsx'
+export {
+  LevelBar,
+  ShareBar,
+  ShareLine,
+  ShareList,
+  ShareRing,
+  Sparkline,
+  SpreadBar,
+  StatBlock,
+  type SharePart,
+} from './charts/simple.tsx'
 export type { LineLink, LineRegion, LineStop } from './linemap/layout.ts'
 export {
   LineMap,

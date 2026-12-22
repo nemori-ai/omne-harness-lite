@@ -55,6 +55,118 @@
   border-radius: var(--omne-radius-mark);
   background: currentColor;
 }
+.omne-chart-mark-swatch,
+.omne-chart-marks {
+  color: var(--omne-ink-muted);
+}
+.omne-chart-mark-swatch {
+  height: calc(var(--spacing) * 0.5);
+  vertical-align: middle;
+}
+.omne-chart-plot .recharts-bar-rectangle path {
+  stroke: var(--omne-surface-page);
+}
+.omne-share-line {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+}
+.omne-share-line-filled {
+  flex: none;
+  display: block;
+  height: calc(var(--spacing) * 1.5);
+  border-radius: var(--omne-radius-mark);
+  background: currentColor;
+}
+.omne-share-list-bar {
+  display: flex;
+  gap: 1px;
+  height: calc(var(--spacing) * 2);
+}
+.omne-share-list-bar > span {
+  flex-basis: 0;
+  border-radius: var(--omne-radius-mark);
+  background: var(--omne-ink-primary);
+}
+.omne-share-list dl {
+  margin: 0;
+  font-size: var(--omne-text-caption);
+  line-height: var(--omne-leading-wrapped);
+}
+.omne-share-list dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--omne-space-inline);
+}
+.omne-share-list dt {
+  color: var(--omne-ink-muted);
+}
+.omne-share-list dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.omne-share-list dt > .omne-chart-swatch {
+  background: var(--omne-ink-primary);
+}
+.omne-share-list-bar > :nth-child(2),
+.omne-share-list dl > :nth-child(2) .omne-chart-swatch {
+  opacity: 0.66;
+}
+.omne-share-list-bar > :nth-child(3),
+.omne-share-list dl > :nth-child(3) .omne-chart-swatch {
+  opacity: 0.42;
+}
+.omne-share-list-bar > :nth-child(n + 4),
+.omne-share-list dl > :nth-child(n + 4) .omne-chart-swatch {
+  opacity: 0.18;
+}
+.omne-level,
+.omne-spread {
+  position: relative;
+  height: calc(var(--spacing) * 2.5);
+  margin-block: var(--spacing);
+}
+.omne-level {
+  border-radius: var(--omne-radius-pill);
+  background: var(--omne-selected);
+}
+.omne-level-filled {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: var(--omne-ink-muted);
+}
+.omne-level-mark {
+  position: absolute;
+  inset-block: calc(var(--spacing) * -1);
+  width: calc(var(--spacing) * 0.5);
+  background: var(--omne-ink-primary);
+}
+.omne-spread::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  border-top: 1px solid var(--omne-line);
+}
+.omne-spread-range,
+.omne-spread-middle {
+  position: absolute;
+  top: 50%;
+  height: calc(var(--spacing) * 1.25);
+  border-radius: var(--omne-radius-pill);
+  transform: translateY(-50%);
+}
+.omne-spread-range {
+  background: var(--omne-selected);
+}
+.omne-spread-middle {
+  width: calc(var(--spacing) * 2.25);
+  height: calc(var(--spacing) * 2.25);
+  background: var(--omne-ink-primary);
+  transform: translate(-50%, -50%);
+}
 .omne-chart-table table {
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;

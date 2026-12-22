@@ -36,6 +36,8 @@ system
           drb-ui#1  [effective]
         human-intervention.release-detail
           human-intervention-ui#1  [effective]
+        human-intervention.sessions-waiting
+          human-intervention-ui#1  [effective]
         identity.account-preferences
           identity-ui#1  [effective]
         live.call-face
@@ -235,6 +237,8 @@ system
           browser-ui#1  [effective]
         schedule.activation@1
           schedule-ui#1  [effective]
+      human-intervention.sessions-waiting  [one, closed: grants-itself]
+        human-intervention-ui#1  [effective]
     identity
       identity.account-preferences  [one, closed: grants-itself]
         identity-ui#1  [effective]
@@ -871,6 +875,9 @@ system
           usage.area  [effective, usage-ui#1]
       usage.widget  [keyed-list, v1.2]
         session
+          usage.room  [effective, usage-ui#1]
+          usage.session-spent  [effective, usage-ui#1]
+          usage.session-signs  [effective, usage-ui#1]
           usage.summary  [effective, usage-ui#1]
           usage.tokens  [effective, usage-ui#1]
           usage.by-model  [effective, usage-ui#1]
@@ -880,6 +887,9 @@ system
         status
           usage.occupancy  [effective, usage-ui#1]
         tenant
+          usage.spent  [effective, usage-ui#1]
+          usage.where  [effective, usage-ui#1]
+          usage.signs  [effective, usage-ui#1]
           usage.summary  [effective, usage-ui#1]
           usage.tokens  [effective, usage-ui#1]
           usage.by-model  [effective, usage-ui#1]

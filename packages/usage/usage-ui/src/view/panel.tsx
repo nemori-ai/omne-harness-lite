@@ -54,6 +54,7 @@ export type { LayoutStore }
 
 export type PanelSources = Readonly<{
   module: Layouts
+  periodless: ReadonlySet<string>
   assembly?: Layouts | undefined
   store: LayoutStore
 }>
@@ -325,6 +326,8 @@ export function Panel({
   const [shapes, setShapes] = useState<Readonly<Record<string, Shape>>>({})
   const layout = layoutOf(position, { module: sources.module, assembly: sources.assembly, user })
   const keys = keysOf(layout)
+  const ranged = layout.some(item => !sources.periodless.has(item.widget))
+  const foot = position === 'session' && !ranged
   const subject: WidgetSubject = useMemo(() => ({ session, range }), [session, range])
   const panel = useMemo(() => ({ shell, reads, tenant }), [shell, reads, tenant])
   const save: Edit = next => {
@@ -348,8 +351,15 @@ export function Panel({
   )
   const bar =
     position === 'status' ? null : (
-      <div className="usage-panel-bar" {...usagePanelBar.props}>
-        <Segmented label="时间段" value={range} onValueChange={setRange} options={RANGE_OPTIONS} />
+      <div className="usage-panel-bar" data-foot={foot || undefined} {...usagePanelBar.props}>
+        {ranged ? (
+          <Segmented
+            label="时间段"
+            value={range}
+            onValueChange={setRange}
+            options={RANGE_OPTIONS}
+          />
+        ) : null}
         <PanelMenu
           editing={editing}
           onEdit={() => setEditing(on => !on)}
@@ -399,21 +409,46 @@ export function Panel({
         </PageColumn>
       ) : (
         <section className="usage-panel" {...own}>
-          {bar}
+          {foot ? null : bar}
           {cards}
+          {foot ? bar : null}
         </section>
       )}
     </PanelContext.Provider>
   )
 }
 
-/** Reads again at the interval the assembly gives, while the page is visible. */
-export function useRefreshEvery(reads: UsageReads, every: number | undefined): void {
+/** Several panels share one set of reads: the first whose turn comes reads for them all, while it is seen. */
+export function useRefreshEvery(
+  reads: UsageReads,
+  every: number | undefined,
+  shown: boolean,
+): void {
   useEffect(() => {
-    if (every === undefined) return undefined
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') reads.refresh()
-    }, every)
+    if (every === undefined || !shown) return undefined
+    const again = (): void => {
+      if (document.visibilityState === 'visible') reads.refreshOlderThan(every * 0.9)
+    }
+    again()
+    const timer = setInterval(again, every)
     return () => clearInterval(timer)
-  }, [reads, every])
+  }, [reads, every, shown])
+}
+
+export function useSeen(
+  asked: boolean,
+): readonly [React.RefObject<HTMLDivElement | null>, boolean] {
+  const element = useRef<HTMLDivElement>(null)
+  const [seen, setSeen] = useState(!asked)
+  useEffect(() => {
+    const target = element.current
+    if (target === null || !asked) return undefined
+    const observer = new IntersectionObserver(entries => {
+      const last = entries.at(-1)
+      if (last !== undefined) setSeen(last.isIntersecting)
+    })
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [asked])
+  return [element, seen]
 }

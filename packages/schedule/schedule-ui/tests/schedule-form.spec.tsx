@@ -484,7 +484,7 @@ it('R1 a resume the dispatcher has not yet given its next time: an observation t
     body: { ...resumed, next: CARD.next },
   })
   expect(document.querySelector('[aria-label="日程详情"]')?.textContent).toBe(
-    '下一次2026-12-02 09:00',
+    '做什么提醒时间每天 09:00下一次2026-12-02 09:00',
   )
   expect(screen.queryByText('没有下一次')).toBeNull()
 })

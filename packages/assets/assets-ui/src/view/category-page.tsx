@@ -255,6 +255,7 @@ function AssetList({
         <GlideMenu>
           <ul
             className="assets-list"
+            data-bare={assets.entries.every(entry => isBare(entry)) || undefined}
             aria-label={`${shown.extras.label(shown.category)}的资产`}
             {...assetsList.props}
           >
@@ -272,6 +273,9 @@ function AssetList({
     </>
   )
 }
+
+const isBare = ({ row }: AssetEntry): boolean =>
+  row.from === undefined && (row.summary?.description ?? '') === ''
 
 /** One row: the title and its line, the facts worth seeing before going in; the whole row goes in. */
 function AssetItem({

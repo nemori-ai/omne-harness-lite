@@ -9,7 +9,7 @@ import {
   type CallWaits,
   type SendAnswer,
 } from '../src/index.ts'
-import { contentOf } from '../src/outcome.ts'
+import { contentOf, failureText } from '../src/outcome.ts'
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { SESSION, TOOL_CALL, VERSION, delivery, ids, value, wait } from './deliveries.ts'
 import { TENANT } from './world.ts'
@@ -116,6 +116,48 @@ describe('the receiver of the results of Models calls', () => {
     expect(await world(ended, { refused: 'no-such-session' }).push()).toEqual(unavailable)
     expect(await world(ended, null).push()).toEqual(unavailable)
     expect(await world({ kind: 'unavailable' }).push()).toEqual(unavailable)
+  })
+
+  it('sends what a job gave after its deadline into the session, once, and wakes it, whatever the call waited for', async () => {
+    const block = {
+      kind: 'file',
+      id: 'clip-0',
+      visibility: { toHuman: true, toModel: true },
+      ref: { storage: 's', key: 'k', mediaType: 'video/mp4', bytes: '9', digest: 'sha256:1' },
+      transcript: null,
+      facts: {},
+    } as never
+    const late = {
+      kind: 'products',
+      key: { kind: 'products', reference: ids.reference, dispatch: 'mdisp_one' as never },
+      consumer: ids.consumer,
+      products: [block],
+    } as const
+    const w = world('throws')
+    const answer = await w.push(late)
+    expect(answer).toMatchObject({
+      ok: { key: late.key, evidence: { owner: '@omne-harness/model-tools' } },
+    })
+    expect(await w.push(late)).toEqual(answer)
+    expect(new Set(w.sent.map(item => item.request)).size).toBe(1)
+    expect(w.sent[0]).toMatchObject({ session: SESSION, wake: true })
+    expect(w.sent[0]?.text).toContain('had failed at its deadline, but the upstream finished it')
+    expect(w.sent[0]?.text).toContain('video/mp4')
+    expect(w.shown[0]).toMatchObject([{ visibility: { toHuman: true, toModel: false } }])
+    expect(await world('throws', 'unknown').push(late)).toEqual({
+      failure: { kind: 'outcome-unknown' },
+    })
+    expect(await world('throws', { refused: 'archived' }).push(late)).toEqual({
+      failure: { kind: 'denied' },
+    })
+  })
+
+  it('tells at the deadline that the upstream may still finish, and says it of no other failure', () => {
+    const fault = { cause: 'upstream-unavailable', diagnostic: 'job-deadline' }
+    expect(failureText(fault)).toContain('comes into this session by itself')
+    expect(failureText({ ...fault, diagnostic: 'status-500' })).toBe(
+      'upstream-unavailable: status-500.',
+    )
   })
 
   it('refuses a reference that names no Model call and a live delivery', async () => {

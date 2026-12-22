@@ -152,7 +152,10 @@ function Body({
                 role="region"
                 aria-label={groupTitle(group, named)}
               >
-                <h3 className="hitl-group-title">{groupTitle(group, named)}</h3>
+                <h3 className="hitl-group-title">
+                  {group === '' ? null : <span className="hitl-group-from">来自会话 </span>}
+                  {groupTitle(group, named)}
+                </h3>
                 {left.length > 0 ? (
                   <ReceiptLines receipts={left} />
                 ) : (
@@ -163,7 +166,11 @@ function Body({
           })}
         </div>
       ) : read.kind === 'read' ? (
-        <EmptyState icon={AwaitingIcon} title="待答的问题会在这里等你。" />
+        <EmptyState
+          icon={AwaitingIcon}
+          title="待答的问题会在这里等你。"
+          hint="到了，导航里会写一个数，不用守着这一页。"
+        />
       ) : read.kind === 'failed' ? null : (
         <LoadingState label="正在读取……" />
       )}
