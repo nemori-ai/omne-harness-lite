@@ -57,7 +57,7 @@ const STREAMED = Array.from(
 )
 
 const piece = (body, content) =>
-  `data: ${JSON.stringify({ model: JSON.parse(body).model ?? 'm', provider: 'OpenAI', choices: [{ delta: { content } }] })}\n\n`
+  `data: ${JSON.stringify({ model: JSON.parse(body).model ?? 'm', choices: [{ delta: { content } }] })}\n\n`
 const END = `data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`
 function answer({ body }) {
   const said = JSON.stringify(
