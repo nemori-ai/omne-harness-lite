@@ -12,6 +12,7 @@ import {
   type ReleaseTree,
   type ReleaseTreeOptions,
 } from '../../support/release-tree.ts'
+import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 
 type Offered = Awaited<ReturnType<NonNullable<ReleaseTreeOptions['hostScreen']>['screen']>>
@@ -39,7 +40,6 @@ const FRAMES: Readonly<Record<string, Uint8Array>> = {
   left: noisePng(64, 48),
   right: noisePng(48, 40),
 }
-const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
 
 /** A machine with two screens that never reads a real one; `permission` is what its system answers. */
 function twoScreens(permission: 'satisfied' | 'unsatisfied' = 'satisfied'): Backend {
@@ -141,7 +141,7 @@ const bypass = { permission: 'bypass-permissions' }
 
 describe('Screen on the release tree, over a machine with two screens (C20)', () => {
   it(
-    'lists the screens, and a frame of the primary screen or of the named one reaches the model as its own bytes',
+    'lists the screens, and a frame of the primary screen or of the named one reaches the model at its pixels in no more bytes',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const { received, script } = calling()
@@ -173,9 +173,9 @@ describe('Screen on the release tree, over a machine with two screens (C20)', ()
             body: { state: 'held', facts: { kind: 'image', widthPixels: 64, heightPixels: 48 } },
           },
         )
-        const sent = base64Of(FRAMES['left']!)
-        const after = received.slice(before)
-        expect(after.map(request => request.rawBody.includes(sent))).toEqual([false, true])
+        const after = received.slice(before).map(request => sentPictures(request.rawBody))
+        expect(after.map(pictures => pictures.length)).toEqual([0, 1])
+        await expectSameSize(after[1]![0]!, FRAMES['left']!, [64, 48])
         const named = await called(tree, session, 'Screen capture right', 3)
         expect(named.results.at(-1)).toContain('screen="right" name="External"')
         expect(picturesOf(named.entries)).toHaveLength(2)

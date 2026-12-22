@@ -1,7 +1,6 @@
 // @module-tag slow
 import { rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { createImageCodec } from '@omne-harness/media-image'
 import { describe, expect, it } from 'vitest'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import { mediaModelSourceRow } from '../../../src/rows/media-model-source/index.ts'
@@ -17,6 +16,7 @@ import {
   sse,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { filesUnder, storedTexts } from '../../support/stored-texts.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 import { picture, send, uploaded, words, type Reference } from '../media-intake/support.ts'
@@ -24,18 +24,6 @@ import { picture, send, uploaded, words, type Reference } from '../media-intake/
 const PICTURE = noisePng(64, 48)
 const IMAGE_BYTES_LIMIT = 4_194_304
 const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
-const probing = createImageCodec({
-  maxWidth: 64,
-  maxHeight: 64,
-  maxDecodedBytes: 64 * 64 * 4,
-  concurrency: 1,
-})
-/** The pictures a request body carries inline, as data addresses or as Messages sources. */
-function inlinePictures(body: string): string[] {
-  const addressed = body.matchAll(/data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)/gu)
-  const sourced = body.matchAll(/"data":"([A-Za-z0-9+/=]+)","media_type":"image\/[a-z]+"/gu)
-  return [...addressed, ...sourced].map(([, data]) => data ?? '')
-}
 
 type Received = Parameters<GatewayScript>[0] & Readonly<{ spoken: string }>
 /** The upstream a route prefix is served by, as the gateway reports it. */
@@ -111,21 +99,16 @@ describe('a picture an input refers to, when its request is sent (C15)', () => {
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'source-upload-1', PICTURE)
         const { entries } = await pictured(tree, ref)
-        const carrying = received.filter(request => inlinePictures(request.rawBody).length > 0)
+        const carrying = received.filter(request => sentPictures(request.rawBody).length > 0)
         expect(carrying).toHaveLength(1)
-        const pictures = inlinePictures(carrying[0]!.rawBody)
-        expect(pictures).toHaveLength(1)
-        const sent = pictures[0]!
-        const bytes = new Uint8Array(Buffer.from(sent, 'base64'))
-        expect(bytes.byteLength).toBeLessThanOrEqual(PICTURE.byteLength)
-        expect(await probing.probe(bytes)).toMatchObject({
-          ok: { widthPixels: 64, heightPixels: 48 },
-        })
+        const [sent, ...others] = sentPictures(carrying[0]!.rawBody)
+        expect(others).toEqual([])
+        await expectSameSize(sent!, PICTURE, [64, 48])
         expect(carrying[0]?.spoken.endsWith(spoken)).toBe(true)
         expect(JSON.parse(carrying[0]!.rawBody)).toMatchObject({ model })
         expect(terminalOf(entries)).toMatchObject({ terminal: { outcome: 'completed' } })
         const raw = Buffer.from(PICTURE.subarray(64, 128)).toString('latin1')
-        const inside = [sent.slice(40, 120), base64Of(PICTURE).slice(40, 120)]
+        const inside = [sent!, PICTURE].map(bytes => base64Of(bytes).slice(40, 120))
         const texts = storedTexts(tree.storageRoot)
         expect(texts.some(text => text.includes(ref.key))).toBe(true)
         const held = (text: string) =>

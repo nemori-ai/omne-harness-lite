@@ -1,5 +1,4 @@
 // @module-tag slow
-import { createImageCodec } from '@omne-harness/media-image'
 import { describe, expect, it } from 'vitest'
 import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
@@ -15,6 +14,7 @@ import {
   sse,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 import { picture, send, treeOf, uploaded, words, type Reference } from '../media-intake/support.ts'
 import { selectModel, withRouteReadingWordsOnly } from '../session-access/words-only-route.ts'
@@ -26,12 +26,6 @@ const EXTRACTED = 'The extracted report says the passphrase is BLUE GIRAFFE 4172
 const PDF = new TextEncoder().encode('%PDF-1.4\nfixture body\n')
 const SHOWN = { toHuman: true, toModel: true }
 const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
-const probing = createImageCodec({
-  maxWidth: 64,
-  maxHeight: 64,
-  maxDecodedBytes: 64 * 64 * 4,
-  concurrency: 1,
-})
 
 function wav(): Uint8Array {
   const samples = 8000
@@ -178,13 +172,9 @@ describe('which representation the model read, as the diagnostics say and as the
           picture('blk_small', await upload('reads-small', small, 'image/png')),
           'small',
         )
-        const inline = [...fewest.matchAll(/data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)/gu)]
-        expect(inline).toHaveLength(1)
-        const sent = new Uint8Array(Buffer.from(inline[0]?.[1] ?? '', 'base64'))
-        expect(sent.byteLength).toBeLessThan(small.byteLength)
-        expect(await probing.probe(sent)).toMatchObject({
-          ok: { widthPixels: 64, heightPixels: 48 },
-        })
+        const [sent, ...others] = sentPictures(fewest)
+        expect(others).toEqual([])
+        await expectSameSize(sent!, small, [64, 48])
         expect(await readsOf(tree, first)).toContainEqual(
           expect.objectContaining({ block: 'blk_small', read: 'fitted' }),
         )

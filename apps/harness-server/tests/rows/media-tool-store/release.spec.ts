@@ -18,6 +18,7 @@ import {
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { storedTexts } from '../../support/stored-texts.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 import { WITH_PROFILES_THAT_TAKE_WORDS_ONLY } from '../session-access/words-only-route.ts'
@@ -51,20 +52,6 @@ function calling() {
     return pick(request)
   }
   return { received, script }
-}
-
-const probing = createImageCodec({
-  maxWidth: 64,
-  maxHeight: 64,
-  maxDecodedBytes: 64 * 64 * 4,
-  concurrency: 1,
-})
-
-/** The pictures a request body carries inline, as their bytes. */
-function inlinePictures(body: string): Uint8Array[] {
-  return [...body.matchAll(/data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)/gu)].map(
-    ([, data]) => new Uint8Array(Buffer.from(data ?? '', 'base64')),
-  )
 }
 
 /** The same picture in another format: what the image codec of media makes of the PNG. */
@@ -190,17 +177,10 @@ describe('Files open on the release tree (C19)', () => {
           ).toMatchObject({
             body: { state: 'held', facts: { kind: 'image', widthPixels: 64, heightPixels: 48 } },
           })
-          // A conversation sends its pictures again with every request: in the fewest bytes, at the
-          // same pixels.
-          const sent = base64Of(bytes)
-          const after = received.slice(before).map(request => inlinePictures(request.rawBody))
+          const after = received.slice(before).map(request => sentPictures(request.rawBody))
           expect(after.map(pictures => pictures.length)).toEqual([0, 1])
-          const [picture] = after[1] ?? []
-          expect(picture!.byteLength).toBeLessThanOrEqual(bytes.byteLength)
-          expect(await probing.probe(picture!)).toMatchObject({
-            ok: { widthPixels: 64, heightPixels: 48 },
-          })
-          expect(JSON.stringify(entries)).not.toContain(sent.slice(40, 120))
+          await expectSameSize(after[1]![0]!, bytes, [64, 48])
+          expect(JSON.stringify(entries)).not.toContain(base64Of(bytes).slice(40, 120))
         }
         const inside = base64Of(PNG).slice(40, 120)
         const raw = Buffer.from(PNG.subarray(64, 128)).toString('latin1')
@@ -262,7 +242,7 @@ describe('when the picture cannot be taken, open is unavailable in its place and
         expect(picturesOf(opened.entries)).toEqual([])
         const read = await called(tree, session, 'read note.txt', 2)
         expect(read.results.at(-1)).toContain('a note in words')
-        expect(received.filter(request => request.rawBody.includes(base64Of(PNG)))).toEqual([])
+        expect(received.flatMap(request => sentPictures(request.rawBody))).toEqual([])
       })
       expect(exitCode).toBe(0)
     },
@@ -285,7 +265,7 @@ describe('when the picture cannot be taken, open is unavailable in its place and
         ])
         const read = await called(tree, session, 'read note.txt', 2)
         expect(read.results.at(-1)).toContain('a note in words')
-        expect(received.filter(request => request.rawBody.includes(base64Of(PNG)))).toEqual([])
+        expect(received.flatMap(request => sentPictures(request.rawBody))).toEqual([])
       })
       expect(exitCode).toBe(0)
     },
