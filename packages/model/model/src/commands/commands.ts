@@ -67,6 +67,7 @@ import {
   costMiss,
   closeForSettlement,
   takeOver,
+  loseBatch,
   mergeReceiveWindow,
   reduceFacts,
   type ModelCommandCore,
@@ -578,6 +579,7 @@ export function dispatchCommands<P>(
           dispatch: input.dispatch,
           supplier: input.supplier,
           policyDecision: input.policyDecision,
+          ...(input.batch === undefined ? {} : { batch: input.batch }),
         },
         call => {
           const failure = dispatchable(call, input.keepAlive)
@@ -590,6 +592,7 @@ export function dispatchCommands<P>(
           if (call.request === null) return invalid('supplier', 'outside-request')
           const supplier = prepareSupplierFailure(call, call.request, input)
           if (supplier) return supplier
+          loseBatch(call)
           beginDispatch(call, input, readInstant(core.options.clock), input.keepAlive)
           return null
         },

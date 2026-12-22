@@ -83,6 +83,17 @@ export type ProviderUploads = Readonly<{
   lifetime: Readonly<{ header: string; field: string }>
 }>
 
+/** Where the provider takes a chat request in a batch: the path that names each interface, and whether a batch can be stopped. */
+export type ProviderBatches = Readonly<{
+  url: string
+  paths: readonly Readonly<{ protocol: string; path: string }>[]
+  cancels: boolean
+  /** Where the request is put as a file first, by a provider that takes a batch so. */
+  files?: string
+  /** What a batch costs of the listed price, for a provider that reports no cost. */
+  priceRatio?: string
+}>
+
 export type ModelProviderBody = Readonly<{
   name: ProviderName
   endpoints: readonly ModelProviderEndpoint[]
@@ -92,6 +103,7 @@ export type ModelProviderBody = Readonly<{
   auth?: ProviderAuth
   productHosts?: readonly string[]
   uploads?: ProviderUploads
+  batches?: ProviderBatches
 }>
 
 /** What a tenant chose over a catalog: the models of each kind that are on, and the default effort of some chat models. */
@@ -119,6 +131,7 @@ export type ModelProviderBodyRejection =
   | 'invalid-auth'
   | 'invalid-product-hosts'
   | 'invalid-uploads'
+  | 'invalid-batches'
 
 const CREDENTIAL_ITEM = /^[a-zA-Z][a-zA-Z0-9]{0,63}$/u
 const HEADER_NAME = /^[a-z][a-z0-9-]{0,63}$/u
@@ -127,9 +140,9 @@ const CREDENTIALS_GROUP = 'credentials'
 const SETTINGS_PROVIDER_ID = MODEL_PROVIDER_CATEGORY
 
 const schemaRead = readBodyText(
-  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"endpoints":[{"protocol":"string","url":"string","endMarker":"string","requestEncoding":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"},"prices":{"url":"string","query":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
+  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"batches":{"url":"string","paths":[{"protocol":"string","path":"string"}],"cancels":"boolean","files":"string","priceRatio":"string"},"endpoints":[{"protocol":"string","url":"string","endMarker":"string","requestEncoding":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"},"prices":{"url":"string","query":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
   {
-    maxBytes: 2000,
+    maxBytes: 2200,
     maxDepth: 8,
     maxItems: 64,
     maxMembers: 16,
@@ -165,6 +178,8 @@ export function parseModelProviderBody(
   if (productHosts === 'invalid') return fail('invalid-product-hosts')
   const uploads = uploadsOf(field(body, 'uploads'))
   if (uploads === 'invalid') return fail('invalid-uploads')
+  const batches = batchesOf(field(body, 'batches'))
+  if (batches === 'invalid') return fail('invalid-batches')
   return succeed({
     name,
     endpoints,
@@ -174,6 +189,7 @@ export function parseModelProviderBody(
     ...(auth === undefined ? {} : { auth }),
     ...(productHosts === undefined ? {} : { productHosts }),
     ...(uploads === undefined ? {} : { uploads }),
+    ...(batches === undefined ? {} : { batches }),
   })
 }
 
@@ -285,6 +301,47 @@ function uploadsOf(value: JsonValue | undefined): ProviderUploads | undefined | 
   )
     return 'invalid'
   return { url: address.href, hosts, lifetime: { header, field: name } }
+}
+
+const PRICE_RATIO = /^(?:0(?:\.[0-9]+)?|1)$/u
+
+function batchesOf(value: JsonValue | undefined): ProviderBatches | undefined | 'invalid' {
+  if (value === undefined) return undefined
+  if (!isObject(value)) return 'invalid'
+  const url = stringField(value, 'url')
+  const cancels = field(value, 'cancels')
+  const listed = readSnapshot(field(value, 'paths'))
+  const files = optionalText(value, 'files')
+  const priceRatio = optionalText(value, 'priceRatio')
+  if (url === undefined || !isBatchUrl(url) || files === null || priceRatio === null)
+    return 'invalid'
+  if (files !== undefined && (!isBatchUrl(files) || new URL(files).host !== new URL(url).host))
+    return 'invalid'
+  if (priceRatio !== undefined && !PRICE_RATIO.test(priceRatio)) return 'invalid'
+  if (cancels?.kind !== 'boolean' || listed?.kind !== 'array' || listed.items.length === 0)
+    return 'invalid'
+  const paths: { protocol: string; path: string }[] = []
+  for (const entry of listed.items) {
+    const protocol = isObject(entry) ? stringField(entry, 'protocol') : undefined
+    const path = isObject(entry) ? stringField(entry, 'path') : undefined
+    if (protocol === undefined || path === undefined || !path.startsWith('/')) return 'invalid'
+    if (paths.some(each => each.protocol === protocol)) return 'invalid'
+    paths.push({ protocol, path })
+  }
+  return {
+    url,
+    paths,
+    cancels: cancels.value,
+    ...(files === undefined ? {} : { files }),
+    ...(priceRatio === undefined ? {} : { priceRatio }),
+  }
+}
+
+const isBatchUrl = (url: string): boolean => isEndpointUrl(url) && /^https:.*[^/]$/u.test(url)
+
+/** A text that may be left out; null when it is there and no text. */
+function optionalText(body: JsonValue, key: string): string | undefined | null {
+  return field(body, key) === undefined ? undefined : (stringField(body, key) ?? null)
 }
 
 function accountingOf(value: JsonValue | undefined): ModelProviderBody['accounting'] | undefined {

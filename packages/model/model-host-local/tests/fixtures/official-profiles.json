@@ -179,6 +179,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.3-astra#representation",
@@ -541,6 +542,7 @@
       "medium": "medium",
       "high": "high"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-astra-pro#representation",
@@ -704,6 +706,7 @@
       "medium": "medium",
       "high": "high"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-sol-pro#representation",
@@ -868,6 +871,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-luna#representation",
@@ -1031,6 +1035,7 @@
       "medium": "medium",
       "high": "high"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-luna-pro#representation",
@@ -1195,6 +1200,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-sol#representation",
@@ -1359,6 +1365,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-terra#representation",
@@ -1522,6 +1529,7 @@
       "medium": "medium",
       "high": "high"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-sol-pro#representation",
@@ -1686,6 +1694,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-terra#representation",
@@ -1849,6 +1858,7 @@
       "medium": "medium",
       "high": "high"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-terra-pro#representation",
@@ -2033,6 +2043,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna#representation",
@@ -2196,6 +2207,7 @@
       "medium": "medium",
       "high": "high"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna-pro#representation",
@@ -2360,6 +2372,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-astra#representation",
@@ -2524,6 +2537,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-sol#representation",
@@ -2845,6 +2859,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-fable-5.2#representation",
@@ -3002,6 +3017,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-fable-5.1#representation",
@@ -3336,6 +3352,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-opus-5.5#representation",
@@ -3670,6 +3687,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-sonnet-5.5#representation",
@@ -3847,6 +3865,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-haiku-5.5#representation",
@@ -7104,6 +7123,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-hydrogen#representation",
@@ -7270,6 +7290,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-neon#representation",
@@ -7436,6 +7457,7 @@
       "high": "high",
       "xhigh": "xhigh"
     },
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-helium#representation",

@@ -1,0 +1,25 @@
+// How a followed job ends when its upstream gives no result of its own.
+import type { TransportFact } from '@omne-harness/model-contract/provider'
+
+type Ending = Extract<TransportFact, { kind: 'ended' }>['termination']
+
+const failed = (cause: 'upstream-unavailable' | 'output-unavailable', diagnostic: string): Ending =>
+  Object.freeze({
+    kind: 'failed',
+    fault: Object.freeze({ cause, diagnostic, upstreamStatus: null }),
+  })
+const CANCELLED_UPSTREAM = failed('output-unavailable', 'job-cancelled-upstream')
+
+export async function* pastDeadline(): AsyncGenerator<TransportFact, void, undefined> {
+  yield { kind: 'ended', termination: failed('upstream-unavailable', 'job-deadline') }
+}
+
+/** A job no one here asked to stop was cancelled by its upstream: to the call it failed, it was not interrupted. */
+export async function* unasked(
+  facts: AsyncIterable<TransportFact>,
+): AsyncGenerator<TransportFact, void, undefined> {
+  for await (const fact of facts)
+    yield fact.kind === 'ended' && fact.termination.kind === 'interrupted'
+      ? { kind: 'ended', termination: CANCELLED_UPSTREAM }
+      : fact
+}

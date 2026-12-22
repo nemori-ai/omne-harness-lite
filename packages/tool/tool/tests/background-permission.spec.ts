@@ -125,7 +125,7 @@ describe('admission asks the same question of a launch in the background', () =>
     if (admitted.kind !== 'accepted') throw new Error(JSON.stringify(admitted))
     expect(judged(admitted.state)).toMatchObject({
       relation: 'background',
-      foreground: { kind: 'background', source: { kind: 'launched' } },
+      foreground: { kind: 'background', source: { kind: 'launched', by: 'request' } },
     })
   })
 
@@ -139,7 +139,7 @@ describe('admission asks the same question of a launch in the background', () =>
     if (admitted.kind !== 'accepted') throw new Error(JSON.stringify(admitted))
     expect(judged(admitted.state)).toMatchObject({
       relation: 'background',
-      foreground: { kind: 'background', source: { kind: 'launched' } },
+      foreground: { kind: 'background', source: { kind: 'launched', by: 'command' } },
     })
   })
 

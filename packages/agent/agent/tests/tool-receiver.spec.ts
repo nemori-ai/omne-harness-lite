@@ -540,7 +540,7 @@ it('checks the consuming tenant separately from decoding and rejects unknown sch
   const material = toolDeliveryMaterial(access, s.delivery)
   if (material.kind !== 'facts') throw new Error('facts required')
   expect(
-    decodeAgentToolDeliveryMaterial({ ...material, schema: { ...material.schema, revision: '2' } }),
+    decodeAgentToolDeliveryMaterial({ ...material, schema: { ...material.schema, revision: '3' } }),
   ).toBeNull()
 })
 
@@ -551,12 +551,13 @@ it('keeps the label of a placeholder as given, and refuses a label that is not o
     key: { kind: 'placeholder', producer: 'tool', reference: s.delivery.key.reference },
     consumer: s.delivery.consumer,
     delivery: ok(decodeToolDeliveryId('d0')),
-    source: { kind: 'launched' },
+    source: { kind: 'launched', by: 'request' },
     label: {
       intent: 'wait for the build',
       tool: 'Shell',
       command: 'execute',
       preview: 'pnpm build',
+      note: 'It goes as a normal request.',
     },
     evidence: evidence('tool-placeholder'),
   }

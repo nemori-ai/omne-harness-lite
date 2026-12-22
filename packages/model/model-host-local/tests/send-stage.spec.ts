@@ -592,7 +592,7 @@ describe('the plugin and its dependencies', () => {
     expect(ctx.modelSendBoundary).toBeInstanceOf(ModelSendBoundaryService)
     expect(
       Object.keys(ctx.modelSendBoundary).filter(key => key !== 'ctx' && key !== 'name'),
-    ).toEqual(['send', 'lookupCost', 'follow', 'cancelJob', 'letGo'])
+    ).toEqual(['send', 'lookupCost', 'follow', 'cancelJob', 'dropJob', 'letGo'])
     expect(watch.events).toEqual(['network', 'resources'])
 
     await fiber.dispose()
@@ -618,10 +618,11 @@ describe('the plugin and its dependencies', () => {
     }
     const follow = vi.fn(async () => answer)
     const cancelJob = vi.fn(async () => 'requested' as const)
+    const dropJob = vi.fn(async () => 'dropped' as const)
     const Stage = sendStagePluginOver({
       options: optionsOf(scene),
       assemble: () => ({
-        send: { send: vi.fn(), follow, cancelJob },
+        send: { send: vi.fn(), follow, cancelJob, dropJob },
         preparation: { acquire: vi.fn(), continued: vi.fn() },
         materialization: { prove: vi.fn() },
         receive: { prove: vi.fn() },
@@ -652,12 +653,15 @@ describe('the plugin and its dependencies', () => {
     }
     const followPort = boundary.follow
     const stopPort = boundary.cancelJob
-    if (followPort === undefined || stopPort === undefined)
+    const dropPort = boundary.dropJob
+    if (followPort === undefined || stopPort === undefined || dropPort === undefined)
       throw new Error('the served boundary has no job ports')
     expect(await followPort(asked, signal)).toBe(answer)
     expect(follow).toHaveBeenCalledWith(asked, signal)
     expect(await stopPort(asked, signal)).toBe('requested')
     expect(cancelJob).toHaveBeenCalledWith(asked, signal)
+    expect(await dropPort(asked, signal)).toBe('dropped')
+    expect(dropJob).toHaveBeenCalledWith(asked, signal)
   })
 
   it('waits for the credential service, and is unloaded with it', async () => {

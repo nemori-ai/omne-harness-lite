@@ -277,19 +277,21 @@ function upstreamPorts<P>(
   transportFor: (secrets: Secrets) => PiTransport,
   closed: () => boolean,
   products: CurrentProductStore<P> | undefined,
-): Pick<SendResources<P>, 'lookupCost' | 'follow' | 'cancelJob'> {
+): Pick<SendResources<P>, 'lookupCost' | 'follow' | 'cancelJob' | 'dropJob'> {
   const refused = { kind: 'unavailable' as const, diagnostic: 'send-resources-closed' }
   return {
-    async lookupCost({ supplier, request, secrets }, signal) {
+    async lookupCost({ supplier, request, job, secrets }, signal) {
       if (closed()) return refused
-      return viaTransport(transportFor(secrets), pi => pi.lookupCost(supplier, request, signal))
+      return viaTransport(transportFor(secrets), pi =>
+        pi.lookupCost(supplier, { request, job }, signal),
+      )
     },
     async follow({ supplier, job, secrets, demand }, signal) {
       if (closed()) return refused
       const answer = await viaTransport(transportFor(secrets), async ({ transport }) =>
         transport.follow === undefined
           ? { kind: 'unavailable' as const, diagnostic: 'job-follow-unsupported' }
-          : transport.follow(supplier, job, signal),
+          : transport.follow(demand.request, supplier, job, signal),
       )
       if (answer.kind !== 'finished') return answer
       return {
@@ -303,6 +305,14 @@ function upstreamPorts<P>(
         transport.cancelJob === undefined
           ? ('unsupported' as const)
           : transport.cancelJob(supplier, job, signal),
+      )
+    },
+    async dropJob({ supplier, job, secrets }, signal) {
+      if (closed()) return 'unavailable' as const
+      return viaTransport(transportFor(secrets), async ({ transport }) =>
+        transport.dropJob === undefined
+          ? ('unsupported' as const)
+          : transport.dropJob(supplier, job, signal),
       )
     },
   }

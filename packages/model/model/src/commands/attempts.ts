@@ -48,7 +48,16 @@ export function unacceptedOf(
         : []
   return [...new Set(inherited)]
 }
-type Plan = Readonly<{ dispatch: DispatchId; supplier: Supplier; operation: ModelOperationId }>
+type Plan = Readonly<{
+  dispatch: DispatchId
+  supplier: Supplier
+  operation: ModelOperationId
+  batch?: true
+}>
+
+/** Whether a dispatch takes one of the places the retry policy counts. */
+export const countsAsTry = (record: Readonly<{ replayResend?: true; batch?: true }>): boolean =>
+  record.replayResend !== true && record.batch !== true
 
 /** The next dispatch of the call starts: its record, a cleared retry record, the running state. A keep-alive leaves the call as it stands. */
 export function beginDispatch(
@@ -74,6 +83,7 @@ export function beginDispatch(
       ...(unaccepted.length === 0 ? {} : { unaccepted }),
       ...(replayResend ? { replayResend: true as const } : {}),
       ...(keepAlive === undefined ? {} : { keepAlive }),
+      ...(input.batch === undefined ? {} : { batch: input.batch }),
       instants: { ...NO_INSTANTS, prepared },
       connectRetries: [],
     },

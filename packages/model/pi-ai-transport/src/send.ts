@@ -96,6 +96,8 @@ export type PiRequestSend = Readonly<{
   /** How this send's answer is framed when it is not as its interface frames it. */
   framing?: 'whole'
   uploads?: PiUploads
+  /** The body is a file put with the provider first; what is submitted names it. */
+  filed?: Readonly<{ files: URL; endpoint: string }>
   release(): Promise<void>
 }>
 /** A live session to open: the message said once its socket is open, or the session a direct one is made with. */

@@ -1,0 +1,118 @@
+{
+ "id": "batch-1797937255-EfiX6ySLBz81tT8ohXqh",
+ "object": "batch",
+ "endpoint": "/v1/responses",
+ "model": "openai/gpt-6.2-sol-20261117",
+ "completion_window": "24h",
+ "status": "completed",
+ "created_at": 1797937255,
+ "finalized_at": 1797937288,
+ "provider": "OpenAI",
+ "expires_at": 1798023655,
+ "request_counts": {
+  "total": 1,
+  "completed": 1,
+  "failed": 0
+ },
+ "usage": {
+  "prompt_tokens": 47,
+  "completion_tokens": 12,
+  "total_tokens": 59,
+  "cost": 0.000107,
+  "is_byok": false
+ },
+ "error": null,
+ "results": [
+  {
+   "id": "batch_req_6b2a586e86848190860628ee959a28ef",
+   "custom_id": "one",
+   "response": {
+    "status_code": 200,
+    "request_id": "9446ed95-b6a0-4ff3-be8c-eff280bf2df6",
+    "body": {
+     "id": "resp_batch-1797937255-EfiX6ySLBz81tT8ohXqh:one",
+     "object": "response",
+     "created_at": 1797937259,
+     "model": "openai/gpt-6.2-sol",
+     "status": "completed",
+     "completed_at": 1797937259,
+     "output": [
+      {
+       "id": "msg_tmp_ziglmy8tljl",
+       "role": "assistant",
+       "type": "message",
+       "status": "completed",
+       "content": [
+        {
+         "type": "output_text",
+         "text": "{\"capital\":\"Paris\"}",
+         "annotations": [],
+         "logprobs": []
+        }
+       ],
+       "phase": "final_answer"
+      }
+     ],
+     "prompt_cache_key": null,
+     "prompt_cache_options": null,
+     "safety_identifier": null,
+     "error": null,
+     "incomplete_details": null,
+     "usage": {
+      "input_tokens": 47,
+      "input_tokens_details": {
+       "cached_tokens": 0
+      },
+      "output_tokens": 12,
+      "output_tokens_details": {
+       "reasoning_tokens": 0
+      },
+      "total_tokens": 59
+     },
+     "max_tool_calls": null,
+     "top_logprobs": 0,
+     "max_output_tokens": 2000,
+     "temperature": 1,
+     "top_p": 1,
+     "presence_penalty": 0,
+     "frequency_penalty": 0,
+     "instructions": null,
+     "metadata": {},
+     "tools": [],
+     "tool_choice": "auto",
+     "parallel_tool_calls": true,
+     "background": false,
+     "previous_response_id": null,
+     "reasoning": null,
+     "service_tier": "default",
+     "store": false,
+     "truncation": "disabled",
+     "text": {
+      "format": {
+       "type": "json_schema",
+       "name": "a",
+       "strict": true,
+       "schema": {
+        "type": "object",
+        "properties": {
+         "capital": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "capital"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "access_programs": {
+      "cyber": "standard"
+     },
+     "input_transformations": []
+    }
+   },
+   "error": null
+  }
+ ]
+}

@@ -405,6 +405,50 @@ describe('the upload store of a provider body', () => {
   })
 })
 
+describe('the batches of a provider body', () => {
+  const BATCHES = {
+    url: 'https://openrouter.ai/api/v1/batches',
+    paths: [
+      { protocol: 'messages', path: '/v1/messages' },
+      { protocol: 'responses', path: '/v1/responses' },
+    ],
+    cancels: true,
+  }
+
+  it('reads where a batch is submitted, the path that names each interface, and whether one can be stopped', () => {
+    expect(readModelProviderBody(body(plainBody({ batches: BATCHES })))?.batches).toEqual(BATCHES)
+    expect(readModelProviderBody(body(plainBody()))).not.toHaveProperty('batches')
+    const filed = { ...BATCHES, files: 'https://openrouter.ai/api/v1/files', priceRatio: '0.5' }
+    expect(readModelProviderBody(body(plainBody({ batches: filed })))?.batches).toEqual(filed)
+  })
+
+  it('refuses an address batches cannot be found under, and paths that do not name one interface each', () => {
+    const [first] = BATCHES.paths
+    for (const batches of [
+      BATCHES.url,
+      { ...BATCHES, url: 'http://openrouter.ai/api/v1/batches' },
+      { ...BATCHES, url: 'wss://openrouter.ai/api/v1/batches' },
+      { ...BATCHES, url: 'https://openrouter.ai/api/v1/batches/' },
+      { ...BATCHES, url: 'https://user@openrouter.ai/api/v1/batches' },
+      { ...BATCHES, paths: [] },
+      { ...BATCHES, paths: [first, first] },
+      { ...BATCHES, paths: [{ protocol: 'messages', path: 'v1/messages' }] },
+      { ...BATCHES, paths: [{ protocol: 'messages' }] },
+      { ...BATCHES, paths: [{ path: '/v1/messages' }] },
+      { url: BATCHES.url, paths: BATCHES.paths },
+      { ...BATCHES, cancels: 'yes' },
+      { ...BATCHES, files: 'https://elsewhere.example/v1/files' },
+      { ...BATCHES, files: 'http://openrouter.ai/api/v1/files' },
+      { ...BATCHES, files: 7 },
+      { ...BATCHES, priceRatio: '1.5' },
+      { ...BATCHES, priceRatio: 0.5 },
+    ])
+      expect(parseModelProviderBody(body(plainBody({ batches })))).toEqual({
+        failure: 'invalid-batches',
+      })
+  })
+})
+
 describe('decodeProviderName', () => {
   it('mints a name in the provider alphabet and refuses any other text', () => {
     expect(decodeProviderName('openrouter')).toEqual({ ok: 'openrouter' })

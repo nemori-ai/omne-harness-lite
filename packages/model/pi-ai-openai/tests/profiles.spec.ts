@@ -7,6 +7,7 @@ import {
   type OpenAiRecord,
 } from '@omne-harness/pi-ai-openai'
 import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
+import { OPENAI_BATCHES } from '../src/batches.ts'
 import {
   assembledOf,
   bindingOf,
@@ -87,6 +88,7 @@ describe('officialOpenAiProfiles', () => {
           high: 'high',
           ...('engine' in record && record.engine === 'responses' ? { xhigh: 'xhigh' } : {}),
         },
+        ...(OPENAI_BATCHES.has(record.name) ? { batch: true } : {}),
         representation: componentAdoption(OPENAI_OWNER, record, 'representation'),
         meter: componentAdoption(OPENAI_OWNER, record, 'meter'),
         retryPolicy: RETRY,

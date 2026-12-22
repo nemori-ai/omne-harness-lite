@@ -34,6 +34,7 @@ export function bindReleaseModels(
       tenant: parent.tenant,
       call: parent.call,
       byProgram: parent.request.invocation.kind === 'programmatic',
+      course: parent.request.course,
       profiles: () => ctx.get(modelProfilesKey, false),
       requirement: { modalities: ['text'], source: LISTING_REQUIREMENT_SOURCE },
       runtime: () => ctx.get(modelRuntimeKey, false),

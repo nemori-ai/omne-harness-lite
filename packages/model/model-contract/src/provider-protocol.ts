@@ -240,20 +240,30 @@ export type TransportDispatch = Readonly<{
   continued?: ContinuedPrefix
   device?: LiveDevice
   keepAlive?: true
+  batch?: true
 }>
 export type JobAnswer<F = TransportFact> =
   | Readonly<{ kind: 'running' }>
   | Readonly<{ kind: 'finished'; facts: AsyncIterable<F> }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 export type JobCancelAnswer = 'requested' | 'unsupported' | 'unavailable'
+export type JobDropAnswer = 'dropped' | 'unsupported' | 'unavailable'
 export interface ModelTransport {
   prepare(
     request: FixedModelRequest,
     supplier: Supplier,
     dispatch: TransportDispatch,
   ): Promise<Outcome<PreparedTransport, TransportFailure>>
-  follow?(supplier: Supplier, job: JobHandle, signal: AbortSignal): Promise<JobAnswer<SentFact>>
+  /** One look at a job; the request is the one it was submitted for, by which its answer is read. */
+  follow?(
+    request: FixedModelRequest,
+    supplier: Supplier,
+    job: JobHandle,
+    signal: AbortSignal,
+  ): Promise<JobAnswer<SentFact>>
   cancelJob?(supplier: Supplier, job: JobHandle, signal: AbortSignal): Promise<JobCancelAnswer>
+  /** Nothing will be asked of a finished job again: the upstream need not keep it. */
+  dropJob?(supplier: Supplier, job: JobHandle, signal: AbortSignal): Promise<JobDropAnswer>
 }
 export type ExecutionRef = Readonly<{
   tenant: TenantId
@@ -276,6 +286,7 @@ export type DispatchPlan = Readonly<{
   supplier: Supplier
   policyDecision: DurableEvidence | null
   keepAlive?: true
+  batch?: true
 }>
 export type RetryDecision =
   | Readonly<{ kind: 'stop'; fault: ModelFault }>
@@ -430,6 +441,7 @@ export type SendDemand<P> = CallAccess<P> &
     consumer: ConsumerRef
     initiator: ActorRef
     keepAlive?: true
+    batch?: true
   }>
 export type SendResult =
   | Readonly<{ kind: 'started'; window: string; facts: AsyncIterable<TransportFact> }>
@@ -447,6 +459,10 @@ export interface ModelSendBoundary<P> {
     input: CallAccess<P> & Readonly<{ dispatch: DispatchId }>,
     signal: AbortSignal,
   ): Promise<JobCancelAnswer>
+  dropJob?(
+    input: CallAccess<P> & Readonly<{ dispatch: DispatchId }>,
+    signal: AbortSignal,
+  ): Promise<JobDropAnswer>
   /** Model sends this dispatch no more: what the boundary still holds for it, sent with this same demand, is let go. */
   letGo?(input: SendDemand<P>): Promise<void>
 }

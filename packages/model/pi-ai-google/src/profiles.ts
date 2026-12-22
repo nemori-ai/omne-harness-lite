@@ -3,6 +3,7 @@ import {
   officialProfilesOf,
   type OfficialProfilesInput,
 } from '@omne-harness/pi-ai-transport/family-kit'
+import { GOOGLE_BATCHES } from './batches.ts'
 import { GOOGLE_OWNER } from './owner.ts'
 import type { GoogleRecord } from './record.ts'
 import { GOOGLE_RECORDS } from './records.ts'
@@ -28,5 +29,5 @@ export function effortMapping(record: GoogleRecord): ReasoningEffortMapping {
 export function officialGoogleProfiles(
   input: OfficialProfilesInput,
 ): readonly ModelProfileDefinition<'llm'>[] {
-  return officialProfilesOf(GOOGLE_OWNER, GOOGLE_RECORDS, input, effortMapping)
+  return officialProfilesOf(GOOGLE_OWNER, GOOGLE_RECORDS, input, effortMapping, GOOGLE_BATCHES)
 }

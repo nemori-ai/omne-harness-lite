@@ -34,6 +34,8 @@ export type ModelConfiguration = Readonly<{
   observerCheckIntervalMs: number
   /** How long a submitted job is left alone before the next look at it; absent: one second. */
   jobFollowIntervalMs?: number
+  /** The same for a batch, which takes minutes; absent: fifteen seconds. */
+  batchFollowIntervalMs?: number
   /** How a chain is kept warm; absent: this assembly keeps none. */
   keepAlive?: KeepAlivePolicy
   readIdleMs: number
@@ -187,7 +189,11 @@ export function createModelRuntime<P>(
     commands,
     instances,
     dependencies.clock,
-    { ...configuration, jobFollowIntervalMs: configuration.jobFollowIntervalMs ?? 1000 },
+    {
+      ...configuration,
+      jobFollowIntervalMs: configuration.jobFollowIntervalMs ?? 1000,
+      batchFollowIntervalMs: configuration.batchFollowIntervalMs ?? 15_000,
+    },
     interruption.send,
     dependencies.retry,
     live,

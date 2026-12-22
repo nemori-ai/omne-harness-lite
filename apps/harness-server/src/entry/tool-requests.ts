@@ -57,8 +57,9 @@ import { verifySessionWork } from '../rows/tool-runtime/session-work.ts'
 import { publishedViewPortsOf, readHeldNeed } from '../rows/session-ad03/published-view.ts'
 import { judgeCallConditions, type SessionInteractionRead } from './meta-capabilities.ts'
 import { sessionInteractionOf } from './session-interaction.ts'
-import { toolOperatorSettingsKey } from '../rows/tool-host/operator-settings.ts'
-import { toolLimitsOf } from './tool-limits.ts'
+import { modelsCoursesOf, type CallCourses } from '../rows/model-tools/course.ts'
+import { toolSettingReadsOf } from '../rows/tool-host/setting-reads.ts'
+import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import { releaseOf, type ToolRelease } from './tool-release.ts'
 
 export type ReleaseToolRequests = NonNullable<AgentHostLocalPluginInput['toolRequests']>
@@ -67,23 +68,24 @@ type PrepareInput = Parameters<ReleaseToolRequests['prepare']>[0]
 
 export const TOOL_REQUESTS_OWNER = 'agentToolRequests'
 
-export type ToolRequestPorts = Readonly<{
-  verifier(): PrincipalVerifier | undefined
-  catalog(): ToolCatalog<unknown> | undefined
-  readWork(
-    access: SessionAccess<unknown>,
-  ): Promise<Outcome<WorkSnapshot, SessionFailure>> | undefined
-  scopeBinding(): ScopeBindingSource | undefined
-  release(): ToolRelease
-  /** The operator's values for the settings a release tool declares; undefined when absent. */
-  operatorSettings(tool: string): Readonly<Record<string, unknown>> | undefined
-  interaction: SessionInteractionRead
-  workingDirectory(
-    access: SessionAccess<unknown>,
-  ): Promise<Outcome<WorkingDirectory | null, string>>
-  held?(access: Access<unknown>, name: string): Promise<CurrentHeldTool>
-  sourced?(): SourcedEntries
-}>
+export type ToolRequestPorts = ToolSettingReads &
+  Readonly<{
+    verifier(): PrincipalVerifier | undefined
+    catalog(): ToolCatalog<unknown> | undefined
+    readWork(
+      access: SessionAccess<unknown>,
+    ): Promise<Outcome<WorkSnapshot, SessionFailure>> | undefined
+    scopeBinding(): ScopeBindingSource | undefined
+    release(): ToolRelease
+    /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
+    courseOf?: CallCourses
+    interaction: SessionInteractionRead
+    workingDirectory(
+      access: SessionAccess<unknown>,
+    ): Promise<Outcome<WorkingDirectory | null, string>>
+    held?(access: Access<unknown>, name: string): Promise<CurrentHeldTool>
+    sourced?(): SourcedEntries
+  }>
 
 const unavailable = (diagnostic: string) =>
   fail<Failure>({ kind: 'unavailable', owner: TOOL_REQUESTS_OWNER, diagnostic })
@@ -528,16 +530,23 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
       return fail({ kind: 'invalid', field: 'original.arguments', reason: 'not-json' })
     }
     const args = { original, effective: input.effectiveArguments, complete: true } as const
-    const limits = toolLimitsOf({ availability, command, arguments: args }, () =>
-      ports.operatorSettings(availability.definition.name),
-    )
-    if ('failure' in limits) return unavailable(limits.failure)
+    const access = { principal: input.principal, tenant: input.tenant }
+    const settled = await toolLimitsOf({ availability, command, arguments: args }, access, ports)
+    if ('failure' in settled) return unavailable(settled.failure)
+    const { limits, settings } = settled.ok
+    const { definition } = availability
+    const { effectiveArguments } = input
+    const course =
+      entry === undefined
+        ? undefined
+        : await ports.courseOf?.({ definition, effectiveArguments, settings }, access)
     const request: ToolInvokeRequest = {
       ...(input.releaseTarget === undefined ? {} : { releaseTarget: input.releaseTarget }),
       availability: toolAvailabilityReference(availability),
       command,
       arguments: args,
-      label,
+      label: course === undefined ? label : { ...label, note: course.note },
+      ...(course?.course === undefined ? {} : { course: course.course }),
       settings: entry?.settings ?? HELD_TOOL_SETTINGS,
       context: RELEASE_REQUEST_CONTEXT,
       workspace: null,
@@ -548,7 +557,7 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
       consumer: input.consumer,
       batchDecision: null,
       mode: input.mode ?? modeOf(availability.definition, input.effectiveArguments),
-      limits: { concurrency: null, scopeBudget: null, ...limits.ok },
+      limits: { concurrency: null, scopeBudget: null, ...limits },
     }
     return succeed(request)
   }
@@ -568,7 +577,8 @@ export function releaseToolRequestsOf(ctx: Context): ReleaseToolRequests {
     readWork: sessionWorkReaderOf(ctx),
     scopeBinding: () => ctx.get(executionScopeBindingKey),
     release: () => releaseOf(ctx),
-    operatorSettings: tool => ctx.get(toolOperatorSettingsKey)?.read(tool),
+    ...toolSettingReadsOf(ctx),
+    courseOf: modelsCoursesOf(ctx),
     interaction: sessionInteractionOf(ctx),
     workingDirectory: async access => {
       const ports = publishedViewPortsOf(ctx)

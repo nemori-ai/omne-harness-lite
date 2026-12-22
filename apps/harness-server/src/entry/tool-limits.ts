@@ -3,33 +3,56 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { evaluateSettings } from '@omne-harness/settings'
 import { backgroundAllowed } from '@omne-harness/tool'
 import type { FixedToolRequest, ToolInvokeRequest } from '@omne-harness/tool-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
 import { officialHolding, toolAsset } from '../assets/official-holdings.ts'
 
 /** Settings items that, when a tool declares them, give the time limits of its calls. */
 export const FOREGROUND_ITEM = 'foregroundMs'
 export const BACKGROUND_AFTER_ITEM = 'backgroundAfterMs'
-const OPERATOR_SOURCE = 'operator'
+const LIMIT_ITEMS: readonly string[] = [FOREGROUND_ITEM, BACKGROUND_AFTER_ITEM]
+
+type Values = Readonly<Record<string, unknown>>
+type Access = Readonly<{ principal: unknown; tenant: TenantId }>
+/** The values given to the settings a release tool declares, weakest first. */
+export type ToolSettingReads = Readonly<{
+  /** The operator's values; undefined when absent. */
+  operatorSettings(tool: string): Values | undefined
+  /** What holds in the tenant over the operator's; empty when the tenant and its organization set none. */
+  tenantSettings(access: Access, tool: string): Promise<Outcome<Values, string>>
+}>
 
 type Limits = Pick<ToolInvokeRequest['limits'], 'foregroundMs' | 'backgroundAfterMs'>
-const NONE: Limits = { foregroundMs: null, backgroundAfterMs: null }
-
-function milliseconds(
-  entries: Extract<ReturnType<typeof evaluateSettings>, { kind: 'complete' }>['entries'],
-  item: string,
-): number | null {
-  const value = entries.find(entry => entry.itemId === item)?.value
-  return value?.kind === 'value' && typeof value.value === 'number' ? value.value : null
+/** The time limits of one call, with every setting they were read among: both hold as of the same read. */
+export type SettledCall = Readonly<{ limits: Limits; settings: ReadonlyMap<string, unknown> }>
+const NONE: SettledCall = {
+  limits: { foregroundMs: null, backgroundAfterMs: null },
+  settings: new Map(),
 }
+
+function milliseconds(settings: SettledCall['settings'], item: string): number | null {
+  const value = settings.get(item)
+  return typeof value === 'number' ? value : null
+}
+
+const sourceOf = (id: string, given: Values) => ({
+  id,
+  values: Object.entries(given).map(([itemId, value]) => ({
+    itemId,
+    value: { kind: 'value' as const, value: value as JsonValue },
+    locked: false,
+  })),
+})
 
 // The limits of one call, read before admission: the threshold only for a call that may go to
 // the background, the foreground limit for any. Unreadable settings admit nothing.
-export function toolLimitsOf(
+export async function toolLimitsOf(
   request: Pick<FixedToolRequest, 'availability' | 'command' | 'arguments'>,
-  operator: () => Readonly<Record<string, unknown>> | undefined,
-): Outcome<Limits, string> {
+  access: Access,
+  reads: ToolSettingReads,
+): Promise<Outcome<SettledCall, string>> {
   const { definition } = request.availability
   if (definition.declarations.settings === null) return succeed(NONE)
-  const given = operator()
+  const given = reads.operatorSettings(definition.name)
   if (given === undefined) return fail('the operator settings of the release tools are absent')
   let held: ReturnType<typeof officialHolding>
   try {
@@ -39,21 +62,27 @@ export function toolLimitsOf(
   }
   if (held.kind !== 'declared')
     return fail(`the settings ${definition.name} declares are ${held.kind}`)
-  const values = Object.entries(given).map(([itemId, value]) => ({
-    itemId,
-    value: { kind: 'value' as const, value: value as JsonValue },
-    locked: false,
-  }))
+  const limited = held.definition.items.some(item => LIMIT_ITEMS.includes(item.id))
+  const own = limited ? await reads.tenantSettings(access, definition.name) : succeed({})
+  if ('failure' in own) return own
   const evaluated = evaluateSettings({
     definition: held.definition,
-    sources: [{ id: OPERATOR_SOURCE, values }],
+    sources: [sourceOf('operator', given), sourceOf('tenant', own.ok)],
   })
   if (evaluated.kind !== 'complete')
     return fail(`the settings of ${definition.name} answered ${evaluated.kind}`)
+  const settings = new Map(
+    evaluated.entries.flatMap(({ itemId, value }) =>
+      value.kind === 'value' ? [[itemId, value.value] as const] : [],
+    ),
+  )
   return succeed({
-    foregroundMs: milliseconds(evaluated.entries, FOREGROUND_ITEM),
-    backgroundAfterMs: backgroundAllowed(request)
-      ? milliseconds(evaluated.entries, BACKGROUND_AFTER_ITEM)
-      : null,
+    settings,
+    limits: {
+      foregroundMs: milliseconds(settings, FOREGROUND_ITEM),
+      backgroundAfterMs: backgroundAllowed(request)
+        ? milliseconds(settings, BACKGROUND_AFTER_ITEM)
+        : null,
+    },
   })
 }

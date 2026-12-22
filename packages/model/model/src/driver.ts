@@ -25,7 +25,9 @@ import {
 import { createObservation } from './observation.ts'
 import { executionFailure, verdictOf } from './commands/execution-write.ts'
 import { createReceiver, newOperation, type TerminalCompetition } from './receive.ts'
-import { jobOverdue } from './job-deadline.ts'
+import { pastDeadline, unasked } from './job-endings.ts'
+import { jobOverdue, nextLook, type FollowIntervals } from './job-deadline.ts'
+import { createBatchFallback } from './batch-fallback.ts'
 import { createRetryStage } from './retry-stage.ts'
 import { refreshing, type Refreshes } from './driver-refresh.ts'
 import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
@@ -103,18 +105,6 @@ type Activity<P> = {
   spent: Receiver<P>[]
 }
 
-type Ending = Extract<TransportFact, { kind: 'ended' }>['termination']
-const JOB_DEADLINE: Ending = Object.freeze({
-  kind: 'failed',
-  fault: Object.freeze({
-    cause: 'upstream-unavailable',
-    upstreamStatus: null,
-    diagnostic: 'job-deadline',
-  }),
-})
-async function* endedAt(termination: Ending): AsyncGenerator<TransportFact, void, undefined> {
-  yield { kind: 'ended', termination }
-}
 function lostSend<P>(active: Activity<P>, demand: SendDemand<P>, termination: Termination | null) {
   if (termination === null) return null
   const live: LiveFinish | undefined =
@@ -188,6 +178,9 @@ function beginActivity<P>(
         dispatch: generated(decodeDispatchId(`mdisp_${randomUUID()}`)),
         supplier: structuredClone(recovery.request.suppliers[0]),
         policyDecision: null,
+        ...(recovery.request.kind === 'llm' && recovery.request.batchFirst !== undefined
+          ? { batch: true as const }
+          : {}),
       },
     }
 }
@@ -210,6 +203,8 @@ function finishing<P>(
   }
   return live === undefined ? stage : { ...stage, live }
 }
+const batchOf = (from: Readonly<{ batch?: true }>) =>
+  from.batch === true ? { batch: true as const } : {}
 const batching = (c: { outputBatchBytes: number; outputBatchDelayMs: number }) => ({
   batchBytes: c.outputBatchBytes,
   batchDelayMs: c.outputBatchDelayMs,
@@ -309,6 +304,7 @@ async function resumedStage<P>(
           supplier: latest.supplier,
           consumer: recovery.state.consumer,
           initiator: recovery.initiator,
+          ...batchOf(latest),
         },
       },
     }
@@ -341,6 +337,7 @@ async function resumedStage<P>(
         supplier: latest.supplier,
         consumer: recovery.state.consumer,
         initiator: recovery.initiator,
+        ...batchOf(latest),
       },
     },
   }
@@ -487,9 +484,8 @@ export function createModelDriver<P>(
     observerCheckIntervalMs: number
     outputBatchBytes: number
     outputBatchDelayMs: number
-    jobFollowIntervalMs: number
     keepAlive?: KeepAlivePolicy
-  },
+  } & FollowIntervals,
   send: ModelSendBoundary<P>,
   retry: ModelRetryPolicy<P>,
   live: DriverLive<P>,
@@ -499,6 +495,7 @@ export function createModelDriver<P>(
   const open = new Set<string>()
   const refreshes: Refreshes = new Map()
   const retryStep = createRetryStage({ commands, retry, clock, instances })
+  const normalDispatch = createBatchFallback(commands)
   const warm = { policy: configuration.keepAlive ?? null, ...batching(configuration) }
   const warmthStep = createWarmth({ commands, send, clock, instances, ...warm })
   const admitted = onKeyOf(key => open.add(key))
@@ -657,6 +654,7 @@ export function createModelDriver<P>(
         supplier: entry.input.supplier,
         consumer: recovery.state.consumer,
         initiator: recovery.initiator,
+        ...batchOf(entry.input),
       },
     }
     refreshProjection(input)
@@ -748,16 +746,17 @@ export function createModelDriver<P>(
       return { failure: { kind: 'invalid', field: 'follow', reason: 'not-provided' } }
     // Past the deadline the upstream is still asked once: products it finished are taken, not thrown away.
     const answer = await follow(entry.demand, signal)
-    if (answer.kind === 'finished') return receiveJobEnd(active, entry, input, answer.facts)
+    if (answer.kind === 'finished') {
+      const stopping = current.ok.state.control.kind !== 'none'
+      return receiveJobEnd(active, entry, input, stopping ? answer.facts : unasked(answer.facts))
+    }
     if (!overdue) {
-      entry.nextAt = new Date(
-        Date.parse(clock.now()) + configuration.jobFollowIntervalMs,
-      ).toISOString()
+      entry.nextAt = nextLook(clock.now(), configuration, entry)
       return { ok: undefined }
     }
     const stopped = await askStop(entry, current.ok.state, input, signal, true)
     if ('failure' in stopped) return stopped
-    return receiveJobEnd(active, entry, input, endedAt(JOB_DEADLINE))
+    return receiveJobEnd(active, entry, input, pastDeadline())
   }
   async function receiveJobEnd(
     active: Activity<P>,
@@ -808,7 +807,7 @@ export function createModelDriver<P>(
         demand: entry.demand,
         execution: entry.execution,
         job,
-        nextAt: new Date(Date.parse(clock.now()) + configuration.jobFollowIntervalMs).toISOString(),
+        nextAt: nextLook(clock.now(), configuration, entry),
       }
       return { ok: true }
     }
@@ -867,6 +866,12 @@ export function createModelDriver<P>(
     execution: ExecutionRef,
     competition: TerminalCompetition,
   ): Reply<boolean> {
+    if (entry.termination !== null && entry.driveFailure === null) {
+      const { termination } = entry
+      const normal = await normalDispatch({ claim: input, execution, termination })
+      if ('failure' in normal) return normal
+      if (normal.ok !== null) return redispatch(active, entry, input, normal.ok)
+    }
     if (!entry.resolved && entry.termination !== null) {
       const next = await retryStep({ claim: input, execution, termination: entry.termination })
       if ('failure' in next) return next

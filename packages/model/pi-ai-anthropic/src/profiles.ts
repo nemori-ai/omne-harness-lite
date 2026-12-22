@@ -3,6 +3,7 @@ import {
   officialProfilesOf,
   type OfficialProfilesInput,
 } from '@omne-harness/pi-ai-transport/family-kit'
+import { ANTHROPIC_BATCHES } from './batches.ts'
 import { ANTHROPIC_OWNER } from './owner.ts'
 import type { AnthropicRecord } from './record.ts'
 import { ANTHROPIC_RECORDS } from './records.ts'
@@ -25,5 +26,11 @@ export function effortMapping(record: AnthropicRecord): ReasoningEffortMapping {
 export function officialAnthropicProfiles(
   input: OfficialProfilesInput,
 ): readonly ModelProfileDefinition<'llm'>[] {
-  return officialProfilesOf(ANTHROPIC_OWNER, ANTHROPIC_RECORDS, input, effortMapping)
+  return officialProfilesOf(
+    ANTHROPIC_OWNER,
+    ANTHROPIC_RECORDS,
+    input,
+    effortMapping,
+    ANTHROPIC_BATCHES,
+  )
 }

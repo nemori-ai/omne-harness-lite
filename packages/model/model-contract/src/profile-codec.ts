@@ -97,14 +97,16 @@ const llmDefinition = z
     reasoningEfforts: z
       .partialRecord(z.enum(REASONING_EFFORTS), z.enum([...REASONING_EFFORTS, 'max']))
       .optional(),
+    batch: z.literal(true).optional(),
     representation: adopted,
     meter: adopted,
     retryPolicy: adopted,
   })
-  .transform(({ fileTypes, reasoningEfforts, ...value }) => ({
+  .transform(({ fileTypes, reasoningEfforts, batch, ...value }) => ({
     ...(reasoningEfforts === undefined ? {} : { reasoningEfforts }),
     ...value,
     ...(fileTypes === undefined ? {} : { fileTypes }),
+    ...(batch === undefined ? {} : { batch }),
   }))
 const decisionsDefinition = z.strictObject({
   kind: z.literal('decisions'),

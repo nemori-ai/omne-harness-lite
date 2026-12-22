@@ -23,7 +23,8 @@ import { startExchange, type ExchangeRefusal, type HttpExchange } from './http.t
 import { endedBeforeSend, factsOfSend, noFacts } from './fact-stream.ts'
 import { retryBeforeRequestSent } from './retry.ts'
 import { bodyDigest, serializeBody } from './payload.ts'
-import type { PiRequestSend, PiUploads } from './send.ts'
+import { putBatchFile } from './batch/files.ts'
+import type { PiRequestSend } from './send.ts'
 import { uploadAll } from './upload.ts'
 import type { CarriedState, PiMaterializedMedia } from './family.ts'
 import type { FitPlace } from './media.ts'
@@ -168,7 +169,7 @@ export async function materialize(
           }),
       ...(wire === undefined ? {} : { wire }),
     })
-    const uploading = send.uploads !== undefined && send.uploads.media.length > 0
+    const uploading = putsFirst(send)
     const materialized = createMaterialized({
       ...input,
       reservation,
@@ -187,6 +188,7 @@ export async function materialize(
 }
 
 const gzipped = promisify(gzip)
+const PUT_TIMEOUT_MS = 30_000
 
 async function transmittedOf(
   route: Pick<CheckedRoute, 'requestEncoding'>,
@@ -457,14 +459,31 @@ function exchangeOf(
   return { exchange, facts }
 }
 
+/** Whether something is put with the provider before the request goes out. */
+const putsFirst = ({ uploads, filed }: PiRequestSend): boolean =>
+  filed !== undefined || (uploads !== undefined && uploads.media.length > 0)
+
+/** The body to submit once what goes first is put: the addresses of the media in place, or the file of a batch named. */
 function uploadedBody(
   input: MaterializeInput & Readonly<{ media: readonly PiMaterializedMedia[] }>,
   held: Held,
   header: string | null,
-  uploads: PiUploads,
   signal: AbortSignal,
 ): Promise<Outcome<Uint8Array, SendEnd>> {
   const { config, route } = input
+  const { filed, uploads } = input.send
+  if (filed !== undefined)
+    return putBatchFile(
+      config.network,
+      {
+        ...filed,
+        header,
+        line: held.body,
+        timeoutMs: config.limits.connectTimeoutMs ?? PUT_TIMEOUT_MS,
+      },
+      signal,
+    )
+  if (uploads === undefined) throw new Error('a send that puts nothing first is sent as it is')
   if (route.uploads === undefined)
     throw new Error('a send that uploads has a route without a store')
   return uploadAll(
@@ -529,12 +548,11 @@ function createMaterialized(
   function uploadThenSend(
     held: Held,
     header: string | null,
-    uploads: PiUploads,
     signal: AbortSignal,
   ): AsyncIterable<SentFact> {
     const stop = new AbortController()
     const both = AbortSignal.any([signal, stop.signal])
-    const body = uploadedBody(input, held, header, uploads, both).then(async got =>
+    const body = uploadedBody(input, held, header, both).then(async got =>
       'ok' in got
         ? { ok: { body: got.ok, transmitted: await transmittedOf(input.route, got.ok) } }
         : got,
@@ -585,9 +603,7 @@ function createMaterialized(
         return refusedBeforeSend(current, { kind: 'stopped' })
       const authorized = headerOf(input)
       if (!('ok' in authorized)) return refusedBeforeSend(current, authorized.failure)
-      const uploads = input.send.uploads
-      if (uploads !== undefined && uploads.media.length > 0)
-        return uploadThenSend(current, authorized.ok, uploads, signal)
+      if (putsFirst(input.send)) return uploadThenSend(current, authorized.ok, signal)
       if (current.transmitted === null)
         throw new Error('a send without uploads holds the bytes it transmits')
       try {

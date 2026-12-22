@@ -68,7 +68,7 @@ function settledInBackground(): ToolState {
     foreground: {
       kind: 'background',
       call,
-      source: { kind: 'launched' },
+      source: { kind: 'launched', by: 'request' },
       delivery: placeholder,
     },
     effect: { kind: 'occurred', evidence: evidence('effect') },
@@ -111,7 +111,7 @@ describe('state judgment', () => {
       foreground: {
         kind: 'background',
         call,
-        source: { kind: 'launched' },
+        source: { kind: 'launched', by: 'request' },
         delivery: placeholder,
       },
     }
@@ -141,7 +141,7 @@ describe('state judgment', () => {
       foreground: {
         kind: 'background',
         call: other,
-        source: { kind: 'launched' },
+        source: { kind: 'launched', by: 'request' },
         delivery: placeholder,
       },
     }
@@ -198,7 +198,7 @@ describe('state judgment', () => {
       foreground: {
         kind: 'background',
         call,
-        source: { kind: 'launched' },
+        source: { kind: 'launched', by: 'request' },
         delivery: placeholder,
       },
       effect: { kind: 'not-started' },
@@ -239,9 +239,9 @@ describe('state judgment', () => {
       { kind: 'stop' },
       { kind: 'withdraw', reach: 'all' },
       { kind: 'withdraw', reach: 'foreground-and-unadmitted' },
-      { kind: 'background', otherwise: 'reject' },
-      { kind: 'background', otherwise: 'withdraw' },
-      { kind: 'background', otherwise: 'stop' },
+      { kind: 'background', otherwise: 'reject', by: 'person' },
+      { kind: 'background', otherwise: 'withdraw', by: 'new-input' },
+      { kind: 'background', otherwise: 'stop', by: 'limit' },
     ])
       expect(judgeToolState(withControl(intent))).toEqual({ ok: withControl(intent) })
     expect(rejection(withControl({ kind: 'withdraw' }))).toEqual({
@@ -257,7 +257,9 @@ describe('state judgment', () => {
       reason: 'unknown-field',
     })
     expect(
-      rejection(withControl({ kind: 'background', otherwise: 'reject', reason: 'user' })),
+      rejection(
+        withControl({ kind: 'background', otherwise: 'reject', by: 'person', reason: 'user' }),
+      ),
     ).toEqual({
       field: 'controls[0].intent.reason',
       reason: 'unknown-field',
@@ -321,14 +323,24 @@ describe('state judgment', () => {
       foreground: { kind: 'background', call, source, delivery: placeholder },
     })
     for (const source of [
-      { kind: 'launched' },
-      { kind: 'control', operation },
-      { kind: 'threshold' },
-      { kind: 'foreground-limit' },
+      { kind: 'launched', by: 'request' },
+      { kind: 'launched', by: 'command' },
+      { kind: 'control', operation, by: 'person' },
+      { kind: 'control', operation, by: 'new-input' },
+      { kind: 'threshold', afterMs: 60_000 },
+      { kind: 'foreground-limit', afterMs: 0 },
     ])
       expect(judgeToolState(placed(source))).toEqual({ ok: placed(source) })
     expect(rejection(placed({ kind: 'user' }))).toEqual({
       field: 'foreground.source.kind',
+      reason: 'value',
+    })
+    expect(rejection(placed({ kind: 'threshold', afterMs: -1 }))).toEqual({
+      field: 'foreground.source.afterMs',
+      reason: 'range',
+    })
+    expect(rejection(placed({ kind: 'control', operation, by: 'limit' }))).toEqual({
+      field: 'foreground.source.by',
       reason: 'value',
     })
     expect(rejection(placed({ kind: 'control' }))).toEqual({

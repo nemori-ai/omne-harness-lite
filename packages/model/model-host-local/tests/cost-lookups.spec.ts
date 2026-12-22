@@ -50,11 +50,17 @@ function stepping(
   record: DispatchRecord,
   answer: CostLookupAnswer,
   refuse = false,
-  given: Readonly<{ records?: 'unavailable'; lookup?: 'absent'; now?: string }> = {},
+  given: Readonly<{
+    records?: 'unavailable'
+    lookup?: 'absent'
+    now?: string
+    drop?: 'dropped' | 'unavailable'
+  }> = {},
 ) {
   const facts: Parameters<ModelCommands<unknown>['recordLateFact']>[0][] = []
   const asked: unknown[] = []
   const reports: RuntimeEvent[] = []
+  const drops: unknown[] = []
   const lookups = createCostLookups({
     commands: {
       dispatches: input => {
@@ -73,6 +79,10 @@ function stepping(
             asked.push(input)
             return Promise.resolve(answer)
           },
+    drop: input => {
+      drops.push(input)
+      return Promise.resolve(given.drop ?? 'dropped')
+    },
     limits: { costLookupAfterMs: SCHEDULE },
     clock: { now: () => given.now ?? ENDED },
     report: event => reports.push(event),
@@ -88,7 +98,7 @@ function stepping(
   }
   const step = (stopping = new AbortController().signal) =>
     lookups.step(CALL, ACCESS, recordLateFact, stopping)
-  return { step, facts, asked, reports }
+  return { step, facts, asked, reports, drops }
 }
 
 const FOUND: CostLookupAnswer = {
@@ -96,6 +106,51 @@ const FOUND: CostLookupAnswer = {
   cost: [{ state: 'known', lexeme: '0.0000916', unit: 'openrouter-credit', source: 'billable' }],
   place: 'openrouter/OpenAI',
 }
+
+describe('a batch dispatch of a settled call, kept by its upstream', () => {
+  const job = { id: 'batch-1', poll: 'https://gateway/batch-1', result: null, cancel: null }
+  const batch = { batch: true, job } as const
+  const known = {
+    account: { receipt: 'primary', cost: FOUND.kind === 'found' ? FOUND.cost : [] },
+  } as unknown as Partial<DispatchRecord>
+  const OWED = { ...ACCESS, call: CALL, dispatch: 'mdisp_one' }
+
+  it('is dropped once its cost is known, found or given up, and not while a question is left', async () => {
+    const taken = stepping(dispatch({ ...batch, ...known }), FOUND)
+    expect(await taken.step()).toBeNull()
+    expect([taken.drops, taken.facts]).toEqual([[OWED], []])
+    const found = stepping(dispatch(batch), FOUND)
+    expect(await found.step()).toBeNull()
+    expect(found.drops).toEqual([OWED])
+    const last = dispatch({ ...batch, lookup: { misses: 2, exhausted: false } })
+    const given = stepping(last, { kind: 'missed' }, false, { now: after(600_000) })
+    expect(await given.step()).toBeNull()
+    expect(given.drops).toEqual([OWED])
+    const waiting = stepping(dispatch(batch), { kind: 'missed' })
+    expect(await waiting.step()).toBe(60_000)
+    const refused = stepping(dispatch(batch), FOUND, true)
+    expect(await refused.step()).toBe(0)
+    expect([waiting.drops, refused.drops]).toEqual([[], []])
+  })
+
+  it('is asked nothing when it runs, never became a job, or was no batch', async () => {
+    for (const over of [
+      { ...batch, ...known, terminal: null },
+      { batch: true, ...known },
+      { job, ...known },
+    ] as readonly Partial<DispatchRecord>[]) {
+      const s = stepping(dispatch(over), FOUND)
+      expect(await s.step()).toBeNull()
+      expect(s.drops).toEqual([])
+    }
+  })
+
+  it('that its upstream keeps all the same is told, and owes nothing', async () => {
+    const s = stepping(dispatch({ ...batch, ...known }), FOUND, false, { drop: 'unavailable' })
+    expect(await s.step()).toBeNull()
+    expect(s.reports).toEqual([{ kind: 'job-kept', reason: 'unavailable' }])
+  })
+})
 
 describe('the cost lookups of a settled call', () => {
   it('records a found cost as the next revision of the account, from the request id, and owes nothing more', async () => {
@@ -176,7 +231,7 @@ describe('the cost lookups of a settled call', () => {
 
   it('asks at once for a dispatch whose end is not known, and past the schedule only once more', async () => {
     const unknownEnd = stepping(
-      dispatch({ instants: undefined, lookup: { misses: 1, exhausted: false } }),
+      dispatch({ instants: undefined as never, lookup: { misses: 1, exhausted: false } }),
       { kind: 'missed' },
     )
     expect(await unknownEnd.step()).toBe(0)

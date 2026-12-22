@@ -115,6 +115,8 @@ export type LlmRequest = Readonly<{
   representation: Adoption
   parameterAdoptions: readonly ParameterAdoption[]
   chain?: RequestChain
+  /** The first dispatch goes through the batch interface; with no result in this span, the next goes the normal way. */
+  batchFirst?: Readonly<{ waitMs: string }>
 }>
 export type DecisionsRequest = Readonly<{ kind: 'decisions'; ask: DecisionAsk }>
 /** A live session: what it is told first, the conversation it continues, its voice, and how its media go. */

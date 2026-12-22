@@ -22,15 +22,18 @@ import {
   type ForwardRequestPorts,
 } from './tool-forward-requests.ts'
 import type { SourcedEntries } from './tool-entry-sources.ts'
-import { toolLimitsOf } from './tool-limits.ts'
+import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
+import type { CallCourses } from '../rows/model-tools/course.ts'
 
 export type ProgramRequestPorts = ForwardRequestPorts &
+  ToolSettingReads &
   Readonly<{
     searchTarget?: (
       tenant: Parent['tenant'],
       requested: WebSearchInput,
     ) => Promise<string | undefined>
-    operatorSettings(tool: string): Readonly<Record<string, unknown>> | undefined
+    /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
+    courseOf?: CallCourses
   }>
 
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
@@ -56,10 +59,16 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
     const { settings, availability, effective } = resolved.ok
     const args = { original: effective, effective, complete: true } as const
     const { command } = intent
-    const limits = toolLimitsOf({ availability, command, arguments: args }, () =>
-      ports.operatorSettings(availability.definition.name),
-    )
-    if ('failure' in limits) return unavailable(limits.failure)
+    const settled = await toolLimitsOf({ availability, command, arguments: args }, parent, ports)
+    if ('failure' in settled) return unavailable(settled.failure)
+    const asked = {
+      definition: availability.definition,
+      effectiveArguments: effective,
+      settings: settled.ok.settings,
+    }
+    const { principal, tenant } = parent
+    const own = availability.layer.kind !== 'tenant'
+    const course = own ? (await ports.courseOf?.(asked, { principal, tenant }))?.course : undefined
     const said =
       availability.definition.kind === 'commands' && needsIntent(availability.definition, command)
     const label = callLabel(availability.definition, {
@@ -74,6 +83,7 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
       requested === null ? undefined : await ports.searchTarget?.(parent.tenant, requested)
     return succeed({
       ...(releaseTarget === undefined ? {} : { releaseTarget }),
+      ...(course === undefined ? {} : { course }),
       ...(directory === undefined ? {} : { directory }),
       availability: toolAvailabilityReference(availability),
       command,
@@ -86,7 +96,12 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
       resources,
       scope,
       requesterScope,
-      limits: { concurrency: null, scopeBudget: null, ...limits.ok, backgroundAfterMs: null },
+      limits: {
+        concurrency: null,
+        scopeBudget: null,
+        ...settled.ok.limits,
+        backgroundAfterMs: null,
+      },
       mode: 'foreground',
       consumer,
     })

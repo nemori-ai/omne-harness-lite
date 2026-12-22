@@ -19,6 +19,8 @@ export type ModelsCallSource = Readonly<{
   /** The reference of this call as Tool names it. */
   call: string
   byProgram: boolean
+  /** The course the request source settled for this call; undefined for a normal request. */
+  course: string | undefined
   profiles(): ModelProfiles<unknown> | undefined
   /** The requirement a model list is judged by: the same one the model list of a person uses. */
   requirement: ModalityRequirement

@@ -91,11 +91,12 @@ export function createWorld() {
       return { ok: found ?? { kind: 'absent', reason: 'unknown-name' } } as never
     },
   }
-  const source = (byProgram = false): ModelsCallSource => ({
+  const source = (byProgram = false, course?: string): ModelsCallSource => ({
     principal: { fixture: 'principal' },
     tenant: TENANT,
     call: 'tcall_fixture',
     byProgram,
+    course,
     profiles: () => (state.present ? profiles : undefined),
     requirement: REQUIRED,
     runtime: () => undefined,

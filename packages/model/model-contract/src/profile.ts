@@ -90,6 +90,8 @@ export type LlmProfile = Readonly<{
   limits: readonly ModelLimit[]
   parameters: readonly Parameter[]
   reasoningEfforts?: ReasoningEffortMapping
+  /** The provider answers this model through its batch interface too, and cheaper: real batches showed it. */
+  batch?: true
   representation: Adoption
   meter: Adoption
 }>

@@ -37,6 +37,22 @@ const chat = { command: 'chat', params: { model: 'm-1', prompt: 'say hi' } } as 
 const refusal = (failure: object) => ({ failure: { failure } })
 
 describe('the request of a chat or a decide', () => {
+  it('goes through the batch interface first when the call was settled so, a chat only', async () => {
+    const course = '{"batchWaitMs":300000}'
+    const batched = { kind: 'llm', batchFirst: { waitMs: '300000' } }
+    expect(await requestOf(sourceOf({ course }), chat)).toEqual({ ok: batched })
+    const ask = { state: 's', questions: { holds: { type: 'noul' } } } as const
+    const decide = { command: 'decide', params: { model: 'm-1', ask } } as const
+    const decisions = { definition: { kind: 'decisions' } }
+    const resolve = async () =>
+      succeed({ kind: 'resolved', profile: decisions, selectable: true, reasons: [] })
+    const asked = await requestOf(
+      sourceOf({ course, profiles: () => ({ resolve }) as never }),
+      decide,
+    )
+    expect(asked).toEqual({ ok: { kind: 'decisions' } })
+  })
+
   it('is formed for this tool call: the evidence and the id of the message come from the call, the source is the one of Models', async () => {
     const seen: Seen = { resolve: [], prepare: [] }
     expect(await requestOf(sourceOf({}, seen), chat)).toEqual({ ok: { kind: 'llm' } })

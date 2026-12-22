@@ -27,6 +27,32 @@ function storedDue(request: object): string | undefined {
   return typeof deadline === 'string' ? deadline : undefined
 }
 
+/** How long the upstream may take over a job: what the profile gives a generation, what the caller gives a batch. */
+function spanOf(demand: Readonly<{ batch?: true }>, request: FixedRequestHead): string | null {
+  if (request.kind === 'generation') return request.deadlineMs
+  return request.kind === 'llm' && demand.batch === true
+    ? (request.batchFirst?.waitMs ?? null)
+    : null
+}
+
+export type FollowIntervals = Readonly<{
+  jobFollowIntervalMs: number
+  batchFollowIntervalMs: number
+}>
+
+/** When a job is looked at next: after the interval of its kind, and no later than just past its deadline. */
+export function nextLook(
+  now: string,
+  intervals: FollowIntervals,
+  entry: Readonly<{ demand: Readonly<{ batch?: true }>; due?: string }>,
+): string {
+  const { jobFollowIntervalMs, batchFollowIntervalMs } = intervals
+  const at = Date.parse(now)
+  const next = at + (entry.demand.batch === true ? batchFollowIntervalMs : jobFollowIntervalMs)
+  const past = Date.parse(entry.due ?? '') + 1
+  return new Date(past > at ? Math.min(next, past) : next).toISOString()
+}
+
 /** Whether a followed job is past its deadline, counted from when its request left. What cannot be read decides nothing. */
 export async function jobOverdue<P>(
   deps: Readonly<{
@@ -36,14 +62,15 @@ export async function jobOverdue<P>(
   entry: { readonly demand: SendDemand<P>; due?: string },
   request: FixedRequestHead,
 ): Promise<boolean> {
-  if (request.kind !== 'generation') return false
+  const span = spanOf(entry.demand, request)
+  if (span === null) return false
   const stored = entry.due === undefined ? storedDue(request) : undefined
   if (stored !== undefined) entry.due = stored
   if (entry.due === undefined) {
     const records = await deps.commands.dispatches(entry.demand)
     if ('failure' in records) return false
     const sent = records.ok.find(item => item.dispatch === entry.demand.dispatch)?.instants?.sent
-    const due = upstreamDue(request.deadlineMs, sent ?? null, deps.clock.now())
+    const due = upstreamDue(span, sent ?? null, deps.clock.now())
     if (due === null) return false
     entry.due = due
   }

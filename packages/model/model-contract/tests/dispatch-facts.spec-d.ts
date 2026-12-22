@@ -27,6 +27,7 @@ it('a dispatch fact names the call, the consumer and the adoptions, and carries 
     | 'costLookup'
     | 'effort'
     | 'keepAlive'
+    | 'batch'
   >()
   expectTypeOf<ModelDispatchFact['effort']>().toEqualTypeOf<DispatchEffort | undefined>()
   expectTypeOf<ModelDispatchFact['costLookup']>().toEqualTypeOf<CostLookupState>()

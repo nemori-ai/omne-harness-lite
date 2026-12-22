@@ -17,7 +17,7 @@ export const modelsAdoption = describedAdoption({
   changes:
     'One declaration with the command named in the call; the tenant and the session come from the call.',
 })
-const vocabulary = describedAdoption({
+export const modelsVocabulary = describedAdoption({
   owner: OWNER,
   name: 'json-schema',
   revision: '2020-12',
@@ -107,6 +107,11 @@ const ask = z.strictObject({
   questions: z.record(z.string().min(1), question).describe('Each question by a name you choose.'),
 })
 
+const inBackground = z
+  .boolean()
+  .optional()
+  .describe('true starts the call in the background and returns a placeholder at once.')
+
 const shapes = {
   help: z.strictObject({ name: z.enum(modelsCommandNames).optional() }),
   providers: z.strictObject({}),
@@ -139,8 +144,9 @@ const shapes = {
       .describe(
         'A JSON Schema the reply is held to by the provider. Every object lists all its properties in required and sets additionalProperties to false.',
       ),
+    run_in_background: inBackground,
   }),
-  decide: z.strictObject({ model, ask }),
+  decide: z.strictObject({ model, ask, run_in_background: inBackground }),
 } as const satisfies Record<ModelsCommandName, z.ZodType>
 
 export type ModelsArguments = {
@@ -170,7 +176,7 @@ const sendable = (ctx: { jsonSchema: { readOnly?: boolean } }) => {
 export function modelsContract(name: ModelsCommandName): ParameterContract {
   const document = z.toJSONSchema(shapes[name], { override: sendable })
   const { $schema: _dialect, ...schema } = document as Record<string, unknown>
-  return { schema: tree(schema), vocabulary, descriptions: [] }
+  return { schema: tree(schema), vocabulary: modelsVocabulary, descriptions: [] }
 }
 
 const strictJson = createDefaultParameterCodec(limits)

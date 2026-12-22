@@ -153,6 +153,7 @@ export function checkpointBinding(
             requestMaxBytes: contract.request.maxBytes,
             responseMaxBytes: contract.response.maxBytes,
             expiry: 'forbidden',
+            ...(contract.background === undefined ? {} : { background: contract.background }),
             source: evidence(`schemas/${start.operation}`, 'test-host'),
           },
         },
