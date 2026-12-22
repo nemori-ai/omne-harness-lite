@@ -28,6 +28,7 @@ if [ $# -gt 0 ]; then names=("$@"); else
          bad-accept-without-reservation \
          bad-reservation-never-released bad-keep-body bad-accounts-before-saved \
          bad-live-waiting-not-due bad-live-reservation-never-released \
+         bad-live-ended-read-forgotten bad-live-ended-read-kept \
          send send-wide send-retry-new-op-window \
          bad-send-rejection-unavailable bad-send-release-overrides bad-send-read-failure-drops \
          bad-send-retry-new-op bad-send-re-resolve known-send-unavailable-waits)
