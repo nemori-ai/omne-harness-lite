@@ -44,7 +44,7 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
       .click()
     const card = page.getByRole('region', { name: 'wordcount' })
     await expect(card).toContainText('来自 插件「tool-kit」', { timeout: 30_000 })
-    await expect(card).toContainText('启用、禁用、移除与设置都在那一份里')
+    await expect(card).toContainText('一起启用、禁用与移除，它的设置也在那一份里')
     await expect(card.getByRole('switch')).toHaveCount(0)
     await card.getByRole('button', { name: '去 插件「tool-kit」' }).click()
     await expect(view.getByRole('heading', { name: '它带来了什么' })).toBeVisible({
