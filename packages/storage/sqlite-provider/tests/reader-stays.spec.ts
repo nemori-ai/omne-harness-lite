@@ -160,6 +160,40 @@ describe('a read Worker stays across a migration of its domain', () => {
     expect(summary(await made.storage.read(readRequest('page')))).toBe('read')
   })
 
+  it('lets the migration go on when the Worker it waits for dies in its read', async () => {
+    const made = await provider({ maxReadWorkersPerDomain: 1 })
+    const crashing = made.storage.read(readRequest('crash'))
+    await chance()
+    const registering = register(made, DOMAIN, 1)
+    expect(summary(await crashing)).toBe('unavailable/worker_exited')
+    expect((await registering).kind).toBe('registered')
+    expect(summary(await made.storage.read(readRequest('page')))).toBe('read')
+  })
+
+  it('lets the provider close while a migration waits for a read in flight', async () => {
+    const made = await provider({ maxReadWorkersPerDomain: 1 })
+    const running = await heldRead(made.storage, workspace)
+    const registering = register(made, DOMAIN, 1)
+    await chance()
+    const closing = made.control.close({ initiator: 'disposal' })
+    running.gate.open()
+    await running.result
+    await registering
+    expect((await closing).kind).toBe('closed')
+  })
+
+  it('counts the read Workers of each domain apart, in the order of the domain names', async () => {
+    const made = await provider({ maxReadWorkersPerDomain: 1 }, 'domain-b')
+    expect((await register(made, 'domain-a', 0)).kind).toBe('registered')
+    for (const domain of ['domain-b', 'domain-a'])
+      expect(summary(await made.storage.read(readRequest('page', {}, domain)))).toBe('read')
+    expect((await register(made, 'domain-b', 1)).kind).toBe('registered')
+    expect(made.control.readings().readers).toEqual([
+      { domain: 'domain-a', opened: 1, stayed: 0 },
+      { domain: 'domain-b', opened: 1, stayed: 1 },
+    ])
+  })
+
   it('starts a new Worker after the one that stayed dies on its next read', async () => {
     const made = await provider({ maxReadWorkersPerDomain: 1 })
     expect(summary(await made.storage.read(readRequest('page')))).toBe('read')

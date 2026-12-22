@@ -515,7 +515,6 @@ export class ReaderPool {
 
   private exited(d: DomainReaders, reader: PoolReader): void {
     this.stopIdle(reader)
-    this.freed(reader)
     const at = d.readers.indexOf(reader)
     if (at >= 0) d.readers.splice(at, 1)
     this.readerCount -= 1
