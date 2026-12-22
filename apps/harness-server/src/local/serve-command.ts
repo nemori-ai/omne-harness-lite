@@ -325,7 +325,7 @@ export async function serveUntilStopped(
     outcome(
       result.exitCode === 0
         ? { outcome: 'stopped', exitCode: 0 }
-        : { outcome: 'failed', exitCode: result.exitCode },
+        : { outcome: result.exitCode === 2 ? 'refused' : 'failed', exitCode: result.exitCode },
     )
     return result.exitCode
   } catch (error) {
