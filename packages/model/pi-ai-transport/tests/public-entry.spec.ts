@@ -42,6 +42,7 @@ it('the subpath entry testing exports the fixture check, the reasoning round tri
   expect(Object.keys(testing).toSorted()).toEqual([
     'FIXTURE_FILES',
     'GATEWAY_END_MARKER',
+    'GENERATION_PROMPTS',
     'OPENROUTER_ACCOUNTING',
     'TEST_DECODER_LIMITS',
     'TEST_EXECUTOR_LIMITS',
@@ -52,6 +53,7 @@ it('the subpath entry testing exports the fixture check, the reasoning round tri
     'dropResidueMember',
     'fingerprintConfig',
     'fixtureDirectory',
+    'generationEncodeProblems',
     'jsonTree',
     'productNameUses',
     'reasoningRoundTrip',
