@@ -83,14 +83,11 @@ export type ProviderUploads = Readonly<{
   lifetime: Readonly<{ header: string; field: string }>
 }>
 
-/** Where the provider takes a chat request in a batch: the path that names each interface, and whether a batch can be stopped. */
 export type ProviderBatches = Readonly<{
   url: string
   paths: readonly Readonly<{ protocol: string; path: string }>[]
   cancels: boolean
-  /** Where the request is put as a file first, by a provider that takes a batch so. */
   files?: string
-  /** What a batch costs of the listed price, for a provider that reports no cost. */
   priceRatio?: string
 }>
 
@@ -339,7 +336,6 @@ function batchesOf(value: JsonValue | undefined): ProviderBatches | undefined | 
 
 const isBatchUrl = (url: string): boolean => isEndpointUrl(url) && /^https:.*[^/]$/u.test(url)
 
-/** A text that may be left out; null when it is there and no text. */
 function optionalText(body: JsonValue, key: string): string | undefined | null {
   return field(body, key) === undefined ? undefined : (stringField(body, key) ?? null)
 }

@@ -205,7 +205,6 @@ export type ToolCallFields = Readonly<{
   scope: ResourceScope
   consumer: ConsumerRef
   releaseTarget?: string
-  /** What the request source settled of the way this call goes, for the tool's own executor: Tool keeps it and reads nothing of it. */
   course?: string
   batchDecision: DurableEvidence | null
   mode: 'foreground' | 'background'

@@ -38,7 +38,6 @@ const OPENROUTER_BODY = {
     costUnit: 'openrouter-credit',
     generation: { requestHeader: 'x-generation-id', path: '/api/v1/generation' },
   },
-  // Asking a batch to stop answers 403 until the organization of the key has cancellation turned on: it is still asked.
   batches: {
     url: 'https://openrouter.ai/api/v1/batches',
     paths: [
@@ -69,7 +68,6 @@ const OPENAI_BODY = {
     { protocol: 'live-sessions-direct', url: 'https://api.openai.com/v1/live/sessions' },
   ],
   accounting: { place: 'openai', costUnit: 'usd' },
-  // A batch costs half the listed price (the provider's batch guide, read 2026-12-22); its result states no cost.
   batches: {
     url: 'https://api.openai.com/v1/batches',
     files: 'https://api.openai.com/v1/files',

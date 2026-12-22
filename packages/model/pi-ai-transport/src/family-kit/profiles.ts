@@ -89,10 +89,8 @@ function profileOf<R extends GatewayRecord>(
   }
 }
 
-/**
- * The official profile of every current record: frozen records keep serving old adoptions only. `batches` names the
- * records whose pinned upstream answers batches; it is no part of a record, whose bytes every kept reply cites.
- */
+// The official profile of every current record: frozen ones keep serving old adoptions only. Whether a model answers
+// batches is no part of its record, whose bytes every kept reply cites.
 export function officialProfilesOf<R extends GatewayRecord>(
   owner: string,
   records: readonly R[],

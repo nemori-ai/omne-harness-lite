@@ -44,7 +44,6 @@ export type BackgroundCallState = Readonly<{
   phase: 'queued' | 'running' | 'settled'
   stop: 'pending' | 'accepted' | 'stopped' | null
   lastLine: string | null
-  /** What its tool says of the way the call goes. */
   note?: string
 }>
 

@@ -1,6 +1,4 @@
-import { randomUUID } from 'node:crypto'
 import {
-  decodeDispatchId,
   type ModelFault,
   type Reply,
   type RetryPosition,
@@ -17,7 +15,8 @@ import type {
 } from '@omne-harness/model-contract/provider'
 import { afterDispatch, type AfterDispatch } from './after-dispatch.ts'
 import { verdictOf } from './commands/execution-write.ts'
-import { newOperation } from './receive.ts'
+import { normalDispatch } from './batch-fallback.ts'
+import { newDispatch, newOperation } from './receive.ts'
 
 type Prepare<P> = Parameters<ModelCommands<P>['prepareDispatch']>[0]
 export type RetryStep<P> =
@@ -53,12 +52,6 @@ const PENDING = {
     diagnostic: 'retry-decision-pending',
   },
 } as const
-
-function newDispatch() {
-  const made = decodeDispatchId(`mdisp_${randomUUID()}`)
-  if ('ok' in made) return made.ok
-  throw new Error('invalid generated Model dispatch')
-}
 
 async function takePosition<P>(
   deps: Deps<P>,
@@ -178,6 +171,9 @@ export function createRetryStage<P>(deps: Deps<P>) {
     }
   }
   return async function retryStep(input: RetryStageInput<P>): Reply<RetryStep<P>> {
+    const normal = await normalDispatch(deps.commands, input)
+    if ('failure' in normal) return normal
+    if (normal.ok !== null) return { ok: { kind: 'again', prepare: normal.ok } }
     for (;;) {
       const recovery = await deps.commands.loadRecovery(input.claim)
       if ('failure' in recovery) return recovery

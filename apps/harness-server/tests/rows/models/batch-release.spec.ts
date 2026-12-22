@@ -15,15 +15,17 @@ const BATCHED = 'anthropic/claude-haiku-5.5'
 const NOT_BATCHED = 'anthropic/claude-sonnet-5.6'
 const MINUTE = 60_000
 
-const NOTE =
-  "Models chat asks anthropic/claude-haiku-5.5 through the provider's batch interface first, as the tenant set for Models: it costs less and often takes several minutes. If the batch fails or gives nothing within 1 minute, the same question goes out by itself as a normal request."
-const MOVED = `This call moved to the background: it had waited 1 second in the foreground, the limit set for Models. It is the same call, still running; nothing was sent again, and this message is not its result.
-${NOTE}
+const noteFor = (wait: string) =>
+  `Models chat asks anthropic/claude-haiku-5.5 through the provider's batch interface first, as the tenant set for Models: it costs less and often takes several minutes. If the batch fails or gives nothing within ${wait}, the same question goes out by itself as a normal request.`
+const movedFor = (
+  wait: string,
+) => `This call moved to the background: it had waited 1 second in the foreground, the limit set for Models. It is the same call, still running; nothing was sent again, and this message is not its result.
+${noteFor(wait)}
 Its outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again.`
 const BY_BATCH =
-  /^It went through the batch interface and took \d+ s; cost: 0\.0006 openrouter-credit\.$/u
+  /^It went through the batch interface and took [\d a-z]+; cost: 0\.0006 openrouter-credit\.$/u
 const AFTER_BATCH =
-  /^The batch interface gave no answer: nothing came in the time the tenant allows\. It may still be charged; what it costs is not known yet\. The question then went as a normal request and took \d+ s; cost: .+\.$/u
+  /^The batch interface gave no answer: nothing came in the time the tenant allows\. It may still be charged; what it costs is not known yet\. The question then went as a normal request and took [\d a-z]+; cost: .+\.$/u
 
 /** A request without what names its session, its messages and its moment. */
 const nameless = (body: string): string =>
@@ -39,7 +41,9 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
       const chats: GatewayScript = request => {
         plain.push(`${request.method} ${request.path}`)
         const probe = /probe-\w+/u.exec(request.asked.transcript)?.[0]
-        if (probe !== undefined) sent.push([probe, nameless(request.rawBody.replaceAll(probe, ''))])
+        const { path, asked } = request
+        if (probe !== undefined)
+          sent.push([probe, nameless(JSON.stringify([path, asked]).replaceAll(probe, ''))])
         return plannedFollowing(request)
       }
       const batches = batching(chats, {
@@ -68,7 +72,11 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
         const on = await probed('probe-on')
         expect(on.length).toBeGreaterThan(1)
         expect(on).toEqual(off)
-        await setItem(tree, tenant, 'Models', 'batchWaitMs', MINUTE)
+        const waits = async (batch: number, front: number) => {
+          await setItem(tree, tenant, 'Models', 'batchWaitMs', batch)
+          await setItem(tree, tenant, 'Models', 'backgroundAfterMs', front)
+        }
+        await waits(10 * MINUTE, 10 * MINUTE)
 
         // Neither clock passes: the answer of the batch is the result of the call.
         const first = await sessionOn(tree)
@@ -98,11 +106,11 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
           ),
         })
         const [direct] = answersOf(await ask(first, [chat('a prime', NOT_BATCHED)]), 'chat')
-        expect(direct?.['went']).toMatch(/^It went as a normal request and took \d+ s; cost: /u)
+        expect(direct?.['went']).toMatch(/^It went as a normal request and took [\d a-z]+; cost: /u)
         expect(batches.submissions('a prime')).toEqual([])
 
         // Only the clock of the batch passes: the call still holds the turn, and its normal request answers it.
-        await setItem(tree, tenant, 'Models', 'backgroundAfterMs', 10 * MINUTE)
+        await waits(MINUTE, 10 * MINUTE)
         const second = await sessionOn(tree)
         const waited = ask(second, [chat('batch-late: name one prime')])
         await pollUntil(
@@ -112,10 +120,10 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
         )
 
         // The clock of the turn passes: the call moves, and nothing of its question is sent again.
-        await setItem(tree, tenant, 'Models', 'backgroundAfterMs', 1000)
+        await waits(10 * MINUTE, 1000)
         const third = await sessionOn(tree)
         const moved = await ask(third, [chat('batch-moved: name one prime')])
-        expect(moved).toContain(MOVED)
+        expect(moved).toContain(movedFor('10 minutes'))
         expect(batches.submissions('batch-moved')).toHaveLength(1)
         batches.finish('batch-moved', 'eleven')
         expect(answersOf(await broughtBack(tree, third, 'done Models chat'), 'chat')).toEqual([
@@ -123,8 +131,11 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
         ])
 
         // Both pass: the call is in the background when its batch is given up.
+        await waits(MINUTE, 1000)
         const fourth = await sessionOn(tree)
-        expect(await ask(fourth, [chat('batch-both: name one prime')])).toContain(MOVED)
+        expect(await ask(fourth, [chat('batch-both: name one prime')])).toContain(
+          movedFor('1 minute'),
+        )
         expect(answersOf(await broughtBack(tree, fourth, 'done Models chat'), 'chat')).toEqual([
           { model: BATCHED, reply: 'done', went: expect.stringMatching(AFTER_BATCH) },
         ])

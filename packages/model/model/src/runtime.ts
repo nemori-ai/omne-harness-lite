@@ -3,6 +3,7 @@ import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { referenceFailure } from './reference.ts'
 import { contactOf, type ModelLiveness } from './contact.ts'
 import { createModelDriver } from './driver.ts'
+import { followIntervals } from './job-deadline.ts'
 import { createSendInterruption } from './send/interruption.ts'
 import { liveStarter, validLive, type LiveHosting } from './live/hosting.ts'
 import { LiveBodies, createLiveCalls } from './live/registry.ts'
@@ -34,7 +35,6 @@ export type ModelConfiguration = Readonly<{
   observerCheckIntervalMs: number
   /** How long a submitted job is left alone before the next look at it; absent: one second. */
   jobFollowIntervalMs?: number
-  /** The same for a batch, which takes minutes; absent: fifteen seconds. */
   batchFollowIntervalMs?: number
   /** How a chain is kept warm; absent: this assembly keeps none. */
   keepAlive?: KeepAlivePolicy
@@ -189,11 +189,7 @@ export function createModelRuntime<P>(
     commands,
     instances,
     dependencies.clock,
-    {
-      ...configuration,
-      jobFollowIntervalMs: configuration.jobFollowIntervalMs ?? 1000,
-      batchFollowIntervalMs: configuration.batchFollowIntervalMs ?? 15_000,
-    },
+    { ...configuration, ...followIntervals(configuration) },
     interruption.send,
     dependencies.retry,
     live,

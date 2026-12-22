@@ -73,7 +73,6 @@ export function supportedReasoningEfforts(
 ): readonly ReasoningEffort[] {
   return REASONING_EFFORTS.filter(level => definition.reasoningEfforts?.includes(level) === true)
 }
-/** The effort a request goes out with: the one chosen, else the default the tenant set for the model; undefined: the provider's own. */
 export function reasoningEffortOf(
   chosen: ReasoningEffort | undefined,
   preferred: ReasoningEffort | undefined,
@@ -96,7 +95,6 @@ export type LlmProfile = Readonly<{
   limits: readonly ModelLimit[]
   parameters: readonly Parameter[]
   reasoningEfforts?: readonly ReasoningEffort[]
-  /** The provider answers this model through its batch interface too, and cheaper: real batches showed it. */
   batch?: true
   representation: Adoption
   meter: Adoption

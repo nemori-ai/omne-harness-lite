@@ -76,14 +76,11 @@ export type PiRouteUploads = Readonly<{
   hosts: readonly string[]
   lifetime: Readonly<{ header: string; field: string }>
 }>
-/** Where a provider takes a chat request in a batch: the path that names each interface, and whether a batch can be stopped. */
 export type PiRouteBatches = Readonly<{
   url: string
   paths: Readonly<Partial<Record<EngineEndpoint, string>>>
   cancels: boolean
-  /** Where the request is put as a file first, by a provider that takes a batch so; absent, the submission carries it. */
   files?: string
-  /** What a batch costs of the listed price, for a provider that reports no cost. */
   priceRatio?: string
 }>
 export type PiRoute = Readonly<{

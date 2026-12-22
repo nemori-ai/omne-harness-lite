@@ -1,6 +1,5 @@
-// One cost question per due dispatch of a settled call per wake: a found cost becomes the next late
-// revision of its account; a miss is counted, and the miss at the last entry of the schedule gives up. A batch no
-// question is left about is then dropped at its upstream: its reply is held here, and its cost is known or given up.
+// One cost question per due dispatch of a settled call per wake: a found cost is the next late revision of its account, a
+// miss is counted up to the end of the schedule. A batch no question is left about is then dropped at its upstream.
 import { createHash } from 'node:crypto'
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
@@ -118,7 +117,6 @@ export function createCostLookups(input: CostLookupsInput) {
     if (fact.kind !== 'cost-miss' || fact.final) return null
     return untilDue(record, (record.lookup?.misses ?? 0) + 1, schedule, now())
   }
-  /** Nothing hangs on the answer: a batch the upstream still keeps only outlives its use, and that is told. */
   async function drop(
     record: DispatchRecord,
     call: ModelCallId,

@@ -57,6 +57,8 @@ describe('a Models question in the background, on the release tree (C5, C6, C7)'
         script: answeringDecisions(script, () => ({ criterion: 'holds' })),
         permission: 'bypass-permissions',
         extraHistoryKinds: ['message.system_reminder'],
+        // A call in the background keeps its place while the next ones of the run go on.
+        unacknowledgedResults: 8,
       }
       const exitCode = await onReleaseTree(options, async tree => {
         const tenant = tenantOf(savedTenant(tree.home))
@@ -86,7 +88,7 @@ describe('a Models question in the background, on the release tree (C5, C6, C7)'
         expect(seen).toContain(`\n    ${goes('chat', model)}`)
         expect(seen).toContain('No output body')
         expect(seen).toContain('stop requested')
-        expect(await broughtBack(tree, first, 'was stopped before it finished')).toContain(model)
+        expect(await broughtBack(tree, first, 'was interrupted')).toContain('b1')
         expect(times('held-launch')).toBeLessThanOrEqual(1)
 
         const decided = await sessionOn(tree)

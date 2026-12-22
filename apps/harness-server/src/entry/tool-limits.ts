@@ -15,7 +15,6 @@ type Values = Readonly<Record<string, unknown>>
 type Access = Readonly<{ principal: unknown; tenant: TenantId }>
 /** The values given to the settings a release tool declares, weakest first. */
 export type ToolSettingReads = Readonly<{
-  /** The operator's values; undefined when absent. */
   operatorSettings(tool: string): Values | undefined
   /** What holds in the tenant over the operator's; empty when the tenant and its organization set none. */
   tenantSettings(access: Access, tool: string): Promise<Outcome<Values, string>>

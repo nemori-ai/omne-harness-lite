@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import {
-  decodeDispatchId,
   decodeOutputCursor,
   type DispatchRecord,
   type ModelFailure,
@@ -24,10 +23,9 @@ import {
 } from '@omne-harness/model-contract/provider'
 import { createObservation } from './observation.ts'
 import { executionFailure, verdictOf } from './commands/execution-write.ts'
-import { createReceiver, newOperation, type TerminalCompetition } from './receive.ts'
-import { pastDeadline, unasked } from './job-endings.ts'
+import { createReceiver, newDispatch, newOperation, type TerminalCompetition } from './receive.ts'
+import { endOf, pastDeadline } from './job-endings.ts'
 import { jobOverdue, nextLook, type FollowIntervals } from './job-deadline.ts'
-import { createBatchFallback } from './batch-fallback.ts'
 import { createRetryStage } from './retry-stage.ts'
 import { refreshing, type Refreshes } from './driver-refresh.ts'
 import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
@@ -109,7 +107,8 @@ function lostSend<P>(active: Activity<P>, demand: SendDemand<P>, termination: Te
   if (termination === null) return null
   const live: LiveFinish | undefined =
     demand.request.kind === 'live' ? { events: 'unknown', runner: null } : undefined
-  const more = live ? { resolved: true, live } : { resolved: true }
+  const resolved = demand.batch !== true
+  const more = live ? { resolved, live } : { resolved }
   active.stage = finishing(demand.execution, termination, null, more)
   return { ok: undefined }
 }
@@ -175,7 +174,7 @@ function beginActivity<P>(
         ...execution,
         expected: recovery.state.revision,
         operation: newOperation(),
-        dispatch: generated(decodeDispatchId(`mdisp_${randomUUID()}`)),
+        dispatch: newDispatch(),
         supplier: structuredClone(recovery.request.suppliers[0]),
         policyDecision: null,
         ...(recovery.request.kind === 'llm' && recovery.request.batchFirst !== undefined
@@ -312,7 +311,7 @@ async function resumedStage<P>(
   if (ending !== null || latest.materialization !== null) {
     const live: LiveFinish | undefined =
       recovery.request.kind === 'live' ? { events: 'unknown', runner: null } : undefined
-    const resolved = ending === null
+    const resolved = ending === null && latest.batch !== true
     return {
       ok: finishing(
         execution,
@@ -495,7 +494,6 @@ export function createModelDriver<P>(
   const open = new Set<string>()
   const refreshes: Refreshes = new Map()
   const retryStep = createRetryStage({ commands, retry, clock, instances })
-  const normalDispatch = createBatchFallback(commands)
   const warm = { policy: configuration.keepAlive ?? null, ...batching(configuration) }
   const warmthStep = createWarmth({ commands, send, clock, instances, ...warm })
   const admitted = onKeyOf(key => open.add(key))
@@ -746,10 +744,8 @@ export function createModelDriver<P>(
       return { failure: { kind: 'invalid', field: 'follow', reason: 'not-provided' } }
     // Past the deadline the upstream is still asked once: products it finished are taken, not thrown away.
     const answer = await follow(entry.demand, signal)
-    if (answer.kind === 'finished') {
-      const stopping = current.ok.state.control.kind !== 'none'
-      return receiveJobEnd(active, entry, input, stopping ? answer.facts : unasked(answer.facts))
-    }
+    if (answer.kind === 'finished')
+      return receiveJobEnd(active, entry, input, endOf(answer.facts, current.ok.state.control))
     if (!overdue) {
       entry.nextAt = nextLook(clock.now(), configuration, entry)
       return { ok: undefined }
@@ -858,7 +854,7 @@ export function createModelDriver<P>(
     refreshProjection(input)
     return { ok: true }
   }
-  // True: the retry policy decided another dispatch, and its prepare stage is set.
+  // True: another dispatch follows, a retry or the normal one after a batch, and its prepare stage is set.
   async function conclude(
     active: Activity<P>,
     entry: Finishing<P>,
@@ -866,12 +862,6 @@ export function createModelDriver<P>(
     execution: ExecutionRef,
     competition: TerminalCompetition,
   ): Reply<boolean> {
-    if (entry.termination !== null && entry.driveFailure === null) {
-      const { termination } = entry
-      const normal = await normalDispatch({ claim: input, execution, termination })
-      if ('failure' in normal) return normal
-      if (normal.ok !== null) return redispatch(active, entry, input, normal.ok)
-    }
     if (!entry.resolved && entry.termination !== null) {
       const next = await retryStep({ claim: input, execution, termination: entry.termination })
       if ('failure' in next) return next

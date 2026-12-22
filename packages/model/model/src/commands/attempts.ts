@@ -1,11 +1,12 @@
-import type {
-  DispatchId,
-  DispatchProgress,
-  DurableEvidence,
-  ModelOperationId,
-  RetryDecision,
-  RetryPosition,
-  Supplier,
+import {
+  decodeDispatchId,
+  type DispatchId,
+  type DispatchProgress,
+  type DurableEvidence,
+  type ModelOperationId,
+  type RetryDecision,
+  type RetryPosition,
+  type Supplier,
 } from '@omne-harness/model-contract'
 import { messagesWitness, type FixedRequestHead } from '@omne-harness/model-contract/provider'
 import type { MessageId } from '@omne-harness/message'
@@ -48,7 +49,11 @@ export function unacceptedOf(
         : []
   return [...new Set(inherited)]
 }
-type Plan = Readonly<{
+export const freshDispatch = (call: CallDocument, dispatch: DispatchId): boolean =>
+  'ok' in decodeDispatchId(dispatch) &&
+  !call.dispatches.some(({ record }) => record.dispatch === dispatch)
+
+export type DispatchPlan = Readonly<{
   dispatch: DispatchId
   supplier: Supplier
   operation: ModelOperationId
@@ -62,7 +67,7 @@ export const countsAsTry = (record: Readonly<{ replayResend?: true; batch?: true
 /** The next dispatch of the call starts: its record, a cleared retry record, the running state. A keep-alive leaves the call as it stands. */
 export function beginDispatch(
   call: CallDocument,
-  input: Plan,
+  input: DispatchPlan,
   prepared: string | null,
   keepAlive?: true,
 ): void {

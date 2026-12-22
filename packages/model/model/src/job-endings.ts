@@ -14,8 +14,11 @@ export async function* pastDeadline(): AsyncGenerator<TransportFact, void, undef
   yield { kind: 'ended', termination: failed('upstream-unavailable', 'job-deadline') }
 }
 
-/** A job no one here asked to stop was cancelled by its upstream: to the call it failed, it was not interrupted. */
-export async function* unasked(
+/** The end of a job as its upstream tells it; cancelled there while no one here asked to stop it, it failed. */
+export const endOf = (facts: AsyncIterable<TransportFact>, control: Readonly<{ kind: string }>) =>
+  control.kind === 'none' ? unasked(facts) : facts
+
+async function* unasked(
   facts: AsyncIterable<TransportFact>,
 ): AsyncGenerator<TransportFact, void, undefined> {
   for await (const fact of facts)

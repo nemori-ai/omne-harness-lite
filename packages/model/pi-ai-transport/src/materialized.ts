@@ -459,11 +459,9 @@ function exchangeOf(
   return { exchange, facts }
 }
 
-/** Whether something is put with the provider before the request goes out. */
 const putsFirst = ({ uploads, filed }: PiRequestSend): boolean =>
   filed !== undefined || (uploads !== undefined && uploads.media.length > 0)
 
-/** The body to submit once what goes first is put: the addresses of the media in place, or the file of a batch named. */
 function uploadedBody(
   input: MaterializeInput & Readonly<{ media: readonly PiMaterializedMedia[] }>,
   held: Held,

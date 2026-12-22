@@ -143,7 +143,6 @@ const chats = (profile: ModelProfile): profile is ModelProfile<'llm'> =>
 
 type Chatting = Readonly<{
   profile: ModelProfile<'llm'>
-  /** The default reasoning effort the tenant set for the model. */
   preferred: ReasoningEffort | undefined
 }>
 

@@ -9,7 +9,6 @@ import type { PiResponseDecoder } from '../family.ts'
 import type { PiRequestSend } from '../send.ts'
 import { membersOf, textOf } from './reply.ts'
 
-/** The one request of a batch is found again in its results by this name. */
 export const ONLY_REQUEST = 'one'
 
 /** What an interface's batches refuse of a request its stream takes: measured on real batches (packages/model/docs/specs/batch-first-call.md). */
@@ -30,7 +29,6 @@ function without(value: JsonValue | undefined, name: string): JsonValue | undefi
   return { ...value, entries: value.entries.filter(entry => entry.key !== name) }
 }
 
-/** The request as a batch takes it: the body its engine writes, without what a batch refuses. */
 function requestOf(body: JsonValue, endpoint: EngineEndpoint): JsonValue {
   const { stream: _stream, provider: _provider, ...kept } = membersOf(body)
   const taken = Object.fromEntries(
@@ -55,7 +53,6 @@ function submissionOf(body: JsonValue, endpoint: EngineEndpoint, path: string, m
   }
 }
 
-/** The one line of a file of requests. */
 const lineOf = (body: JsonValue, endpoint: EngineEndpoint, path: string): JsonValue =>
   object({
     custom_id: text(ONLY_REQUEST),
@@ -68,7 +65,6 @@ const protocol = (diagnostic: string): { failure: ModelFault } => ({
   failure: { cause: 'upstream-protocol', diagnostic, upstreamStatus: null },
 })
 
-/** Reads the answer to a submission: the batch the provider stored, followed and stopped under its own address. */
 function submissionDecoder(batches: CheckedBatches): PiResponseDecoder {
   let submitted = false
   return {

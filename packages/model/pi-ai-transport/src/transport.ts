@@ -2,15 +2,9 @@ import type { FixedModelRequest, Supplier, TransportFailure } from '@omne-harnes
 import type {
   MaterializedLiveTransport,
   MaterializeFailure,
-  CostLookupAnswer,
   ModelTransport,
   PreparedTransport,
   TransportDispatch,
-  JobAnswer,
-  JobCancelAnswer,
-  JobDropAnswer,
-  JobHandle,
-  SentFact,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
@@ -23,24 +17,13 @@ import {
 } from './config.ts'
 import { isLiveSend, NOT_IN_REQUEST, sendOf, supplierIndex, type PiSend } from './send.ts'
 import { materializeLive } from './live/materialize.ts'
-import { lookupGenerationCost } from './cost-lookup.ts'
-import { cancelJob as cancelQueuedJob, followJob } from './job-follow.ts'
 import { batchOf } from './batch/submit.ts'
-import { cancelBatch, costOfBatch, dropBatch, followBatch, readingOf } from './batch/follow.ts'
-import { jobRouteOf, type JobRouteOutcome } from './job-route.ts'
+import { createJobCalls, type JobCalls } from './job-calls.ts'
 import { materialize, type MaterializedHandle } from './materialized.ts'
-
-/** An earlier request by the upstream's identity of it, with the job it became, when it became one. */
-export type EarlierRequest = Readonly<{ request: string; job: JobHandle | null }>
 
 export type PiTransport = Readonly<{
   transport: ModelTransport
-  /** Asks the route what one earlier request cost; only a route whose accounting states it can answer. */
-  lookupCost(
-    supplier: Supplier,
-    asked: EarlierRequest,
-    signal: AbortSignal,
-  ): Promise<CostLookupAnswer>
+  lookupCost: JobCalls['lookupCost']
   close(): Promise<void>
 }>
 
@@ -131,88 +114,9 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
     if (failed !== undefined) throw failed.reason
   }
 
-  function generationOf(supplier: Supplier) {
-    const provider = checked.routes.get(supplier.provider)
-    if (provider?.accounting.generation === undefined) return undefined
-    const [endpoint] = provider.endpoints.values()
-    if (endpoint === undefined) return undefined
-    return { provider, url: new URL(provider.accounting.generation.path, endpoint.url.origin) }
-  }
-
-  async function lookupCost(
-    supplier: Supplier,
-    { request, job }: EarlierRequest,
-    signal: AbortSignal,
-  ): Promise<CostLookupAnswer> {
-    const taken = job === null ? null : await askedAt(supplier, signal)
-    if (job !== null && taken !== null && 'batch' in taken)
-      return costOfBatch(checked.network, taken.batch, job, checked.limits.json, signal)
-    const asked = generationOf(supplier)
-    if (asked === undefined) return { kind: 'unsupported' }
-    const { provider, url } = asked
-    const secret =
-      provider.auth === null ? undefined : checked.credential.read()?.get(provider.auth.item)
-    if (phase.kind !== 'open' || secret === undefined)
-      return { kind: 'unavailable', diagnostic: 'credential-missing' }
-    const input = {
-      url,
-      request,
-      secret,
-      place: provider.accounting.place,
-      costUnit: provider.accounting.costUnit,
-      timeoutMs: checked.limits.connectTimeoutMs ?? 30_000,
-      maxBodyBytes: checked.limits.maxErrorBodyBytes,
-    }
-    return lookupGenerationCost(checked.network, input, signal)
-  }
-
-  function askedAt(supplier: Supplier, signal: AbortSignal): Promise<JobRouteOutcome> {
-    return phase.kind === 'open'
-      ? jobRouteOf(checked, supplier, signal)
-      : Promise.resolve({ refused: 'transport-closed' })
-  }
-
-  async function follow(
-    request: FixedModelRequest,
-    supplier: Supplier,
-    job: JobHandle,
-    signal: AbortSignal,
-  ): Promise<JobAnswer<SentFact>> {
-    const taken = await askedAt(supplier, signal)
-    if ('refused' in taken) return { kind: 'unavailable', diagnostic: taken.refused }
-    if ('batch' in taken) {
-      const { batch, binding } = taken
-      const reading = readingOf(binding, request, supplier, checked.limits.json, batch.accounting)
-      if (reading === null) return { kind: 'unavailable', diagnostic: 'not-in-request' }
-      return followBatch(checked.network, batch, reading, job, signal)
-    }
-    return followJob(checked.network, taken.route, job, signal)
-  }
-
-  async function cancelJob(
-    supplier: Supplier,
-    job: JobHandle,
-    signal: AbortSignal,
-  ): Promise<JobCancelAnswer> {
-    const taken = await askedAt(supplier, signal)
-    if ('refused' in taken) return 'unavailable'
-    return 'batch' in taken
-      ? cancelBatch(checked.network, taken.batch, job, signal)
-      : cancelQueuedJob(checked.network, taken.route, job, signal)
-  }
-
-  async function dropJob(
-    supplier: Supplier,
-    job: JobHandle,
-    signal: AbortSignal,
-  ): Promise<JobDropAnswer> {
-    const taken = await askedAt(supplier, signal)
-    if ('refused' in taken) return 'unavailable'
-    return 'batch' in taken ? dropBatch(checked.network, taken.batch, job, signal) : 'unsupported'
-  }
-
+  const { lookupCost, ...jobs } = createJobCalls(checked, () => phase.kind === 'open')
   return {
-    transport: { prepare, follow, cancelJob, dropJob },
+    transport: { prepare, ...jobs },
     lookupCost,
     close() {
       if (phase.kind === 'open') phase = { kind: 'closing', done: drain() }
@@ -221,7 +125,6 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
   }
 }
 
-/** The route a send takes: the address of its interface, or, sent in a batch, that of the provider's batches. */
 function routeOfSend(
   provider: CheckedProviderRoute,
   send: PiSend,

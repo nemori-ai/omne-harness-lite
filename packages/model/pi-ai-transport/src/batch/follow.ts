@@ -36,12 +36,9 @@ import { eventsOf, itemsOf, membersOf, textOf } from './reply.ts'
 import { ONLY_REQUEST } from './submit.ts'
 
 export type BatchRoute = Readonly<{
-  /** The host the batch was submitted at; an address elsewhere is not asked. */
   submission: URL
   authorization: string
-  /** Where the files of its batches are; null when a batch answers with its results. */
   files: URL | null
-  /** What a batch costs of the listed price; null where the batch reports its cost. */
   priceRatio: string | null
   timeoutMs: number
   accounting: RouteAccounting
@@ -53,7 +50,6 @@ export type BatchReading = Readonly<{
   createDecoder(): PiResponseDecoder<SentFact>
 }>
 
-/** How the reply to one request is read: as the interface of its binding writes it, within what the request allows. */
 export function readingOf(
   binding: PiChatBinding,
   request: FixedModelRequest,
@@ -78,7 +74,6 @@ type Looked =
   | Readonly<{ batch: Members; words: string | null }>
   | Readonly<{ answer: JobAnswer<SentFact>; status: number | null }>
 
-/** What a batch without its results takes as JSON. */
 const BATCH_ONLY: JsonLimits = {
   maxBytes: 65_536,
   maxDepth: 16,
@@ -161,7 +156,6 @@ async function resultIn(
   return resultOf(lines)
 }
 
-/** An estimate at the listed price, brought down to what a batch costs of it. */
 function atBatchPrice(fact: SentFact, ratio: string | null): SentFact {
   if (fact.kind !== 'account' || ratio === null) return fact
   const cost = fact.value.cost.map(item =>
@@ -170,7 +164,6 @@ function atBatchPrice(fact: SentFact, ratio: string | null): SentFact {
   return { ...fact, value: { ...fact.value, cost } }
 }
 
-/** The facts of one whole reply; a reply its decoder refuses keeps what it gave before, and ends as that failure. */
 function factsOf(reading: BatchReading, reply: JsonValue, cost: JsonValue | undefined) {
   const decoder = reading.createDecoder()
   const facts: SentFact[] = []
@@ -219,7 +212,6 @@ function answerOf(
     : endedAt(statusFault(status, diagnostic))
 }
 
-/** One look at a batch: still going, or its one reply, or why there is none. */
 export async function followBatch(
   resources: ExchangeResources,
   route: BatchRoute,
@@ -246,7 +238,6 @@ export async function followBatch(
   return failedJob('output-unavailable', withWords(`batch-${state}`, words), null)
 }
 
-/** What a batch given up cost in the end; one still going, or that states no cost, is missed this time. */
 export async function costOfBatch(
   resources: ExchangeResources,
   route: BatchRoute,
@@ -315,7 +306,6 @@ export async function cancelBatch(
   return taken(await told(resources, route, 'POST', url, signal)) ? 'requested' : 'unavailable'
 }
 
-/** Asks the provider to keep the batch no longer; one it no longer has is gone as well. */
 export async function dropBatch(
   resources: ExchangeResources,
   route: BatchRoute,

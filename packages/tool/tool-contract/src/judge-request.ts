@@ -1,5 +1,5 @@
 import { decodeScopeRef, type ScopeRef } from '@omne-harness/runtime-context-contract'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import type { Outcome } from '@omne-harness/operation-result'
 import type {
   FixedToolRequest,
   ResourceScope,

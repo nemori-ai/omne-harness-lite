@@ -42,6 +42,7 @@ import {
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
 import type { CredentialSelection } from '../send.ts'
+import { beginDispatch } from './attempts.ts'
 import { arrivalsFit, keepInstant } from './instants.ts'
 import {
   executionFailed,
@@ -450,7 +451,13 @@ export function loseKeepAlive(
     if (state === 'open') mergeReceiveWindow(call, dispatch, window, false)
 }
 /** A batch dispatch nobody can say reached the upstream ends lost as the normal one is prepared; it showed no content. */
-export function loseBatch(call: CallDocument): void {
+type Following =
+  Parameters<typeof beginDispatch> extends [CallDocument, ...infer Rest] ? Rest : never
+export function nextDispatch(call: CallDocument, ...given: Following): void {
+  loseBatch(call)
+  beginDispatch(call, ...given)
+}
+function loseBatch(call: CallDocument): void {
   const batch = call.dispatches.at(-1)
   if (batch?.record.batch !== true || batch.logicalTerminal !== null) return
   batch.logicalTerminal = structuredClone(RUNTIME_LOST)

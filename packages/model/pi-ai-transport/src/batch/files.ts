@@ -16,7 +16,6 @@ const RESULT_KEPT_SECONDS = 3_600
 
 export type BatchFileAsk = Readonly<{
   files: URL
-  /** The path that names the interface of the request. */
   endpoint: string
   header: string | null
   line: Uint8Array
@@ -96,7 +95,6 @@ function idIn(text: string): string | null {
   }
 }
 
-/** The files a batch names: its request, its result and its errors. */
 export function filesOf(batch: Readonly<Record<string, JsonValue | undefined>>): readonly string[] {
   return ['input_file_id', 'output_file_id', 'error_file_id'].flatMap(
     name => textOf(batch[name]) ?? [],

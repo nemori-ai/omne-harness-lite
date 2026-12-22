@@ -39,6 +39,10 @@ export type FollowIntervals = Readonly<{
   jobFollowIntervalMs: number
   batchFollowIntervalMs: number
 }>
+export const followIntervals = (given: Partial<FollowIntervals>): FollowIntervals => ({
+  jobFollowIntervalMs: given.jobFollowIntervalMs ?? 1000,
+  batchFollowIntervalMs: given.batchFollowIntervalMs ?? 15_000,
+})
 
 /** When a job is looked at next: after the interval of its kind, and no later than just past its deadline. */
 export function nextLook(

@@ -87,7 +87,6 @@ export interface SendResources<P> {
     input: Readonly<{ supplier: Supplier; job: JobHandle; secrets: ReadonlyMap<string, string> }>,
     signal: AbortSignal,
   ): Promise<JobCancelAnswer>
-  /** Tells a supplier it need not keep one of its finished jobs. */
   dropJob?(
     input: Readonly<{ supplier: Supplier; job: JobHandle; secrets: ReadonlyMap<string, string> }>,
     signal: AbortSignal,

@@ -254,7 +254,6 @@ export interface ModelTransport {
     supplier: Supplier,
     dispatch: TransportDispatch,
   ): Promise<Outcome<PreparedTransport, TransportFailure>>
-  /** One look at a job; the request is the one it was submitted for, by which its answer is read. */
   follow?(
     request: FixedModelRequest,
     supplier: Supplier,
@@ -262,7 +261,6 @@ export interface ModelTransport {
     signal: AbortSignal,
   ): Promise<JobAnswer<SentFact>>
   cancelJob?(supplier: Supplier, job: JobHandle, signal: AbortSignal): Promise<JobCancelAnswer>
-  /** Nothing will be asked of a finished job again: the upstream need not keep it. */
   dropJob?(supplier: Supplier, job: JobHandle, signal: AbortSignal): Promise<JobDropAnswer>
 }
 export type ExecutionRef = Readonly<{
