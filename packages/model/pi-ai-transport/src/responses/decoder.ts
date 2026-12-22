@@ -21,6 +21,7 @@ import type { RouteAccounting } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
 import type { PiProtocolFrame, PiResponseDecoder } from '../family.ts'
 import { plainDecimal } from '../chat-completions/decimal.ts'
+import { tokenEstimate } from '../token-price.ts'
 import {
   argumentLimits,
   BUFFER_TRUNCATION,
@@ -575,11 +576,12 @@ function end(input: ResponsesDecoderInput, phase: Phase): StepResult {
     case 'draining':
       return end(input, { kind: 'finished', termination: BUFFER_TRUNCATION, usage: UNREPORTED })
     case 'finished': {
-      const uncached = uncachedInput(phase.usage)
+      const usage = writtenOf(input.record, phase.usage)
+      const uncached = uncachedInput(usage)
       return {
         phase: ENDED,
         facts: [
-          accountFact(input, phase, uncached === 'negative' ? null : uncached),
+          accountFact(input, { ...phase, usage }, uncached === 'negative' ? null : uncached),
           ...(uncached === 'negative'
             ? [diagnosticFact({ kind: 'usage-inconsistent', field: 'input' })]
             : []),
@@ -600,6 +602,13 @@ function counted(name: string, lexeme: string | null): CallAccountReport['usage'
   return lexeme === null
     ? { name, state: 'unknown', unit: 'token' }
     : { name, state: 'known', lexeme, unit: 'token' }
+}
+
+function writtenOf(record: ResponsesRecord, usage: Finished['usage']): Finished['usage'] {
+  const omitted = record.usage?.cacheWrite === 'omitted-at-zero'
+  return omitted && usage.input !== null && usage.cacheWrite === null
+    ? { ...usage, cacheWrite: '0' }
+    : usage
 }
 
 function uncachedInput({ input, cacheRead, cacheWrite }: Finished['usage']): string | null {
@@ -623,7 +632,14 @@ function accountFact(
       counted('cache-write', usage.cacheWrite),
       counted('reasoning', usage.reasoning),
     ],
-    cost: costOf(usage, input.accounting),
+    cost:
+      usage.cost === null
+        ? (tokenEstimate(
+            input.record.price,
+            { ...usage, input: uncached },
+            input.accounting.costUnit,
+          ) ?? unreportedCost(input.accounting))
+        : costOf(usage, input.accounting),
     trimmed: { state: 'unknown', unit: 'token' },
     place:
       input.record.serving === null

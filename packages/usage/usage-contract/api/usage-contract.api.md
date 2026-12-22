@@ -224,6 +224,10 @@ export type UsageFact = Readonly<{
     cause: string | null;
     usage: readonly UsageItem[];
     cost: UsageCost | null;
+    estimate?: Readonly<{
+        lexeme: string;
+        unit: string;
+    }>;
     durations: Readonly<{
         toResponse: number | null;
         toFirstContent: number | null;
@@ -238,6 +242,7 @@ export type UsageFact = Readonly<{
     accounted: boolean;
     cache?: UsageCache;
     keepAlive?: true;
+    session?: string;
 }>;
 export declare const CACHE_LOSS_KINDS: readonly [
     'declared',
@@ -256,6 +261,7 @@ export type UsageCache = Readonly<{
 export type UsageConsumer = Readonly<{
     owner: string;
     works: readonly string[];
+    session?: string;
 }>;
 export type UsageScope = Readonly<{
     kind: 'tenant';
@@ -278,7 +284,8 @@ export declare const USAGE_DIMENSIONS: readonly [
     'model',
     'provider',
     'purpose',
-    'tool'
+    'tool',
+    'session'
 ];
 export type UsageDimension = (typeof USAGE_DIMENSIONS)[number];
 export type UsageQuery = Readonly<{
@@ -329,8 +336,10 @@ export type UsageMeasures = Readonly<{
         sums: readonly Readonly<{
             unit: string;
             known: string;
+            estimated?: string;
         }>[];
         unknown: number;
+        estimated?: number;
     }>;
     duration: Readonly<{
         total: UsageSum;

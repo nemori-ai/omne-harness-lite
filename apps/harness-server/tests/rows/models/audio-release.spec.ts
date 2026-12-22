@@ -228,8 +228,8 @@ describe('audio generations on the release tree (C2, C3, C5)', () => {
               { name: 'input', state: 'unknown', unit: 'token' },
               { name: 'output', state: 'unknown', unit: 'token' },
             ]),
-            // The answer reports no cost: it is left for the lookup the route states, not unknown, not zero.
-            cost: [],
+            // The answer reports no cost: unknown until the lookup the route states finds it, never zero.
+            cost: [{ source: 'billable', state: 'unknown', unit: 'openrouter-credit' }],
           })
           // The gateway hands a script the path alone: that the lookup came is what it can tell.
           const asked = await pollUntil(

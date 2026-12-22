@@ -108,6 +108,50 @@ describe('the server is too busy to take the request in (429 with the limit it h
     })
   })
 
+  it('asks the server nothing for the pause it named, doubled for each refusal in a row, and again at once after an answer', async () => {
+    const replies: Reply[] = [
+      {
+        status: 429,
+        headers: { 'x-omne-limit': 'in-flight-requests', 'retry-after': '2' },
+        body: '',
+      },
+      {
+        status: 429,
+        headers: { 'x-omne-limit': 'in-flight-requests', 'retry-after': '2' },
+        body: '',
+      },
+      json(200, '{"outcome":"succeeded","body":{}}'),
+      json(200, '{"outcome":"succeeded","body":{}}'),
+    ]
+    let asked = 0
+    const server = await startLoopback(() => replies[asked++] ?? json(500, '{}'))
+    servers.push(server)
+    let clock = 1_000_000
+    const transport = createHttpProtocolTransport({ origin: server.origin, now: () => clock })
+    const ask = () =>
+      transport.call({ protocol: NOTES, operation: 'ping', messageId: 'm-1', body: OPEN })
+    expect(await ask()).toEqual({ kind: 'not-sent' })
+    clock += 1999
+    expect(await ask()).toEqual({ kind: 'not-sent' })
+    expect(asked).toBe(1)
+    clock += 1
+    expect(await ask()).toEqual({ kind: 'not-sent' })
+    expect(asked).toBe(2)
+    clock += 3999
+    expect(await ask()).toEqual({ kind: 'not-sent' })
+    expect(asked).toBe(2)
+    // Another transport to the same server keeps the same pause.
+    const other = createHttpProtocolTransport({ origin: server.origin, now: () => clock })
+    expect(
+      await other.call({ protocol: NOTES, operation: 'ping', messageId: 'm-2', body: OPEN }),
+    ).toEqual({ kind: 'not-sent' })
+    expect(asked).toBe(2)
+    clock += 1
+    expect(await ask()).toMatchObject({ kind: 'answered', outcome: 'succeeded' })
+    expect(await ask()).toMatchObject({ kind: 'answered', outcome: 'succeeded' })
+    expect(asked).toBe(4)
+  })
+
   it('a 429 that does not name the limit is not that answer: it may come from elsewhere, so it stays uncertain', async () => {
     const bare: Reply = { status: 429, body: '' }
     expect(await callOf(bare)).toEqual({ kind: 'uncertain' })

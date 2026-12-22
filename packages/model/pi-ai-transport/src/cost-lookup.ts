@@ -7,11 +7,9 @@ import { plainDecimal } from './chat-completions/decimal.ts'
 import type { RouteAccounting } from './config.ts'
 import type { ExchangeResources } from './http.ts'
 
-/** The cost of a reply that reported none: left for the lookup its accounting states, otherwise unknown, never zero. */
+/** The cost of a reply that reported none: unknown until a lookup finds it, never zero and never left out. */
 export function unreportedCost(accounting: RouteAccounting): CallAccountReport['cost'] {
-  return accounting.generation === undefined
-    ? [{ state: 'unknown', unit: accounting.costUnit, source: 'billable' }]
-    : []
+  return [{ state: 'unknown', unit: accounting.costUnit, source: 'billable' }]
 }
 
 export type CostLookupInput = Readonly<{

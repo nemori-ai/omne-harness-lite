@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 import {
   admitRevision,
   canonicalAccount,
+  estimatedAmount,
   judgeCallAccount,
   payableAmount,
   sourceSubtotal,
@@ -106,6 +107,35 @@ it('uses billable when no ledger is known and refuses mixed units', () => {
   ])
   expect(payableAmount(value)).toEqual({ ok: { state: 'known', lexeme: '1.50', unit: 'USD' } })
   expect(sourceSubtotal(value, 'observation')).toEqual({ rejected: 'unit' })
+})
+
+it('estimates what is payable from the provisional amounts, ledger before billable, apart from the payable', () => {
+  const billable = account([
+    { state: 'unknown', unit: 'usd', source: 'billable' },
+    { state: 'provisional', lexeme: '0.25', unit: 'usd', source: 'billable' },
+    { state: 'provisional', lexeme: '0.5', unit: 'usd', source: 'billable' },
+    { state: 'provisional', lexeme: '7', unit: 'usd', source: 'observation' },
+  ])
+  expect(payableAmount(billable)).toEqual({ ok: { state: 'unknown' } })
+  expect(estimatedAmount(billable)).toEqual({ ok: { state: 'known', lexeme: '0.75', unit: 'usd' } })
+  const ledger = account([
+    { state: 'provisional', lexeme: '0.25', unit: 'usd', source: 'billable' },
+    { state: 'provisional', lexeme: '0.3', unit: 'usd', source: 'ledger' },
+  ])
+  expect(estimatedAmount(ledger)).toEqual({ ok: { state: 'known', lexeme: '0.3', unit: 'usd' } })
+  expect(estimatedAmount(account([{ state: 'unknown', unit: 'usd', source: 'billable' }]))).toEqual(
+    {
+      ok: { state: 'unknown' },
+    },
+  )
+  expect(
+    estimatedAmount(
+      account([
+        { state: 'provisional', lexeme: '1', unit: 'usd', source: 'billable' },
+        { state: 'provisional', lexeme: '1', unit: 'eur', source: 'billable' },
+      ]),
+    ),
+  ).toEqual({ rejected: 'unit' })
 })
 
 it('keeps the original lexeme text through a JSON round trip', () => {

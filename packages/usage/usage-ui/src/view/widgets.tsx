@@ -117,10 +117,34 @@ function Waiting<T>({
 }
 
 /** Nothing was spent only where the usage it is reckoned on is known: with the tokens unknown, so is the cost. */
+function added(a: string, b: string): string {
+  const [aw = '0', af = ''] = a.split('.')
+  const [bw = '0', bf = ''] = b.split('.')
+  const places = Math.max(af.length, bf.length)
+  const digits = String(BigInt(aw + af.padEnd(places, '0')) + BigInt(bw + bf.padEnd(places, '0')))
+  if (places === 0) return digits
+  const padded = digits.padStart(places + 1, '0')
+  return `${padded.slice(0, -places)}.${padded.slice(-places)}`
+}
+
 const costOf = (result: QueryResult, reckoned: boolean): string | null => {
-  const sums = result.total.cost.sums.filter(sum => sum.known !== '0')
-  if (sums.length > 0) return sums.map(sum => formatAmount(sum.known, sum.unit)).join(' + ')
+  const sums = result.total.cost.sums
+    .filter(sum => sum.known !== '0' || sum.estimated !== undefined)
+    .map(sum => ({ unit: sum.unit, lexeme: added(sum.known, sum.estimated ?? '0') }))
+  if (sums.length > 0) return sums.map(sum => formatAmount(sum.lexeme, sum.unit)).join(' + ')
   return reckoned && result.total.cost.unknown === 0 ? formatAmount('0', 'USD') : null
+}
+
+function costNotes(cost: QueryResult['total']['cost']): readonly string[] {
+  const estimated = cost.estimated ?? 0
+  const guessed = cost.sums.flatMap(sum =>
+    sum.estimated === undefined ? [] : [formatAmount(sum.estimated, sum.unit)],
+  )
+  const blind = cost.unknown - estimated
+  return [
+    ...(estimated > 0 ? [`其中估算 ${guessed.join(' + ')}（${estimated} 笔，按公布单价）`] : []),
+    ...(blind > 0 ? [`${blind} 笔费用不知道`] : []),
+  ]
 }
 
 type Figure = Readonly<{ label: string; value: string | null; detail?: string }>
@@ -161,7 +185,7 @@ function warmthFigures(total: QueryResult['total']): readonly Figure[] {
   ]
 }
 
-function figuresOf(result: QueryResult): readonly Figure[] {
+function figuresOf(result: QueryResult, session: string | null): readonly Figure[] {
   const model = result.groups.find(cell => cell.key[0] === 'model')?.measures
   const { tokens, rates, duration, cost } = result.total
   const total = [tokens.input, tokens.output].map(valueOf)
@@ -170,7 +194,9 @@ function figuresOf(result: QueryResult): readonly Figure[] {
     {
       label: '费用',
       value: costOf(result, reckoned),
-      ...(cost.unknown > 0 ? { detail: `${cost.unknown} 笔费用不知道` } : {}),
+      ...withDetail(
+        [...(session === null ? [] : ['含它派出的子代理']), ...costNotes(cost)].join('；') || null,
+      ),
     },
     {
       label: 'Token（输入与输出）',
@@ -234,7 +260,7 @@ function Summary({
   const { loaded } = useQuery(subject, ['source'])
   return (
     <Waiting loaded={loaded} label="概览">
-      {result => draw(figuresOf(result))}
+      {result => draw(figuresOf(result, subject.session))}
     </Waiting>
   )
 }
