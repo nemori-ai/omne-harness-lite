@@ -62,6 +62,13 @@ describe('releasing what the devices of a scope hold', () => {
     expect(typeof facility?.capture).toBe('function')
   })
 
+  it('answers its prerequisites with what the screen backend says of its permission', async () => {
+    const permission = { kind: 'missing', reason: 'screen recording is not allowed' }
+    const device = screenDevice({ permission: async () => permission } as never)
+    expect(await device.prerequisites()).toEqual(permission)
+    expect(await device.release('tenant' as never, 'scope')).toBeUndefined()
+  })
+
   it('has no scope holding release without devices, and asks every device with devices', async () => {
     const without = createHostFilesProvider({ domain: createHostFilesDomain() })
     expect(without.releaseScopeHoldings).toBeUndefined()
