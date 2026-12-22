@@ -1,15 +1,10 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { Context } from '@deepseek-ai/cordis'
-import { formatInstant } from '@omne-harness/ui-kit'
+import { formatInstant, type StateLabel } from '@omne-harness/ui-kit'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
-import {
-  conversationsOf,
-  sectionsOf,
-  type ListedSession,
-  type SessionList,
-} from '../src/model/session-list.ts'
+import { conversationsOf, type ListedSession, type SessionList } from '../src/model/session-list.ts'
 import { BACK_SETTLE_MS } from '../src/model/session-driver.ts'
 import { SessionListView } from '../src/view/session-list-panel.tsx'
 import { createFakeClient } from './fixtures/fake-client.ts'
@@ -99,7 +94,7 @@ describe('会话列表的顶上一行', () => {
 })
 
 describe('会话列表的行', () => {
-  it('一行只有标题：什么时候活动过由上面的段名说，精确的时刻在这一行的提示里，不写创建时间', async () => {
+  it('一行是标题与离现在多久，精确的时刻在这一行的提示里，不写创建时间', async () => {
     const fake = createFakeClient()
     await mountModule(fake.client, TENANT)
     const at = minutesAgo(3)
@@ -115,10 +110,43 @@ describe('会话列表的行', () => {
     await settle()
     const row = screen.getByRole('button', { name: /周末安排/u })
     expect(row.querySelector('.omne-session-item-title')?.textContent).toBe('周末安排')
-    expect(row.textContent).toBe('周末安排')
+    expect(row.querySelector('.omne-session-item-age')?.textContent).toBe('3 分钟前')
+    expect(row.textContent).toBe('周末安排3 分钟前')
     expect(row.querySelector('time')).toBeNull()
     expect(row.getAttribute('title')).toBe(formatInstant(encodeInstant(at)))
-    expect(list().querySelector('.omne-sessions-when')?.textContent).toMatch(/^(今天|昨天)$/u)
+  })
+
+  it('别的模块说哪一段在等人时行尾写它给的词，换了词跟着换，撤走就没有', async () => {
+    const fake = createFakeClient()
+    const { root } = await mountModule(fake.client, TENANT)
+    ;(await fake.next('list-sessions')).answer(
+      listPage([listed('ses_a', '甲'), listed('ses_b', '乙')]),
+    )
+    await settle()
+    const tail = () =>
+      screen.getByRole('button', { name: /^甲/u }).querySelector('[data-state-word]')?.textContent
+    expect(tail()).toBeUndefined()
+    let states: ReadonlyMap<string, StateLabel> = new Map([['ses_a', 'reply']])
+    const listeners = new Set<() => void>()
+    const source = {
+      subscribe: (_tenant: string, listener: () => void) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      states: () => states,
+    }
+    const withdraw = providerOf(root, TAKEN.sessionsWaiting).attach(source)
+    await settle()
+    expect(tail()).toBe('待回复')
+    act(() => {
+      states = new Map([['ses_a', 'approval']])
+      for (const listener of listeners) listener()
+    })
+    expect(tail()).toBe('待确认')
+    withdraw()
+    await settle()
+    expect(tail()).toBeUndefined()
+    expect(listeners.size).toBe(0)
   })
 
   it('每行是滑动高亮的行，当前会话是选中的底', async () => {
@@ -466,25 +494,6 @@ describe('the rows of the session list', () => {
     const { relation: _r, parent: _p, origin: _o, attendance: _a, ...old } = A
     expect(letters(conversationsOf([old as ListedSession, A1]))).toEqual(['a'])
   })
-
-  it('stand under when each was last active, by the days of this device, in the order given', () => {
-    const rows = [
-      item('a', { lastActivityAt: at(0, 11) }),
-      item('b', { lastActivityAt: at(0, 0) }),
-      item('c', { lastActivityAt: at(1, 23) }),
-      item('d', { lastActivityAt: at(2) }),
-      item('e', { lastActivityAt: at(6, 0) }),
-      item('f', { lastActivityAt: at(7, 23) }),
-      item('g'),
-    ]
-    expect(sectionsOf(rows, NOON).map(section => [section.label, letters(section.rows)])).toEqual([
-      ['今天', ['a', 'b']],
-      ['昨天', ['c']],
-      ['过去 7 天', ['d', 'e']],
-      ['更早', ['f', 'g']],
-    ])
-    expect(sectionsOf([], NOON)).toEqual([])
-  })
 })
 
 describe('the session list as a person sees it', () => {
@@ -495,34 +504,35 @@ describe('the session list as a person sees it', () => {
   })
   const view = (
     list: SessionList,
-    over: { current?: string | null; usual?: string | null; onOpen?: (s: string) => void } = {},
+    over: {
+      current?: string | null
+      usual?: string | null
+      waiting?: ReadonlyMap<string, StateLabel>
+      onOpen?: (s: string) => void
+    } = {},
   ) => (
     <SessionListView
       list={list}
       current={over.current ?? null}
       usual={over.usual ?? null}
+      {...(over.waiting === undefined ? {} : { waiting: over.waiting })}
       onOpen={over.onOpen ?? vi.fn()}
       driver={{ loadList: vi.fn(), loadMoreSessions: vi.fn() } as never}
     />
   )
   const nav = () => screen.getByRole('navigation', { name: '会话列表' })
   const rows = () => [...nav().querySelectorAll<HTMLElement>('.omne-session-item')]
-  const drawn = () =>
-    [...nav().querySelectorAll('li')].map(row =>
-      row.classList.contains('omne-sessions-when')
-        ? `# ${row.textContent ?? ''}`
-        : (row.textContent ?? ''),
-    )
+  const drawn = () => [...nav().querySelectorAll('li')].map(row => row.textContent ?? '')
 
   it('is one list: no tabs by relation, no child, nothing set in and no word of relation', () => {
     render(view(listOf(ALL)))
     expect(screen.queryByRole('radiogroup')).toBeNull()
-    expect(drawn()).toEqual(['# 更早', '会话 b', '会话 a', '会话 e'])
+    expect(drawn()).toEqual(['会话 b', '会话 a', '会话 e'])
     expect(nav().textContent).not.toMatch(/子会话|交接而来|主会话/u)
     expect(nav().querySelector('[data-level]')).toBeNull()
   })
 
-  it('names when the rows under it were last active, and a row keeps the exact time in its hint', () => {
+  it('says under the title how long ago it was last active, and keeps the exact time in its hint', () => {
     vi.useFakeTimers({ now: NOON, toFake: ['Date'] })
     onTestFinished(() => {
       vi.useRealTimers()
@@ -538,18 +548,20 @@ describe('the session list as a person sees it', () => {
         ]),
       ),
     )
-    expect(drawn()).toEqual([
-      '# 今天',
-      '会话 a',
-      '# 昨天',
-      '会话 b',
-      '# 过去 7 天',
-      '会话 c',
-      '# 更早',
-      '会话 d',
-    ])
+    expect(drawn()).toEqual(['会话 a3 小时前', '会话 b1 天前', '会话 c3 天前', '会话 d'])
     expect(rows()[0]?.getAttribute('title')).toBe(formatInstant(encodeInstant(today)))
     expect(rows()[3]?.hasAttribute('title')).toBe(false)
+  })
+
+  it('says in amber what a session waits for the person to do; a state that is not normal comes first', () => {
+    const waiting = new Map<string, StateLabel>([
+      [id('a'), 'reply'],
+      [id('b'), 'approval'],
+    ])
+    render(view(listOf([item('a'), item('b', { lifecycle: 'frozen' }), item('c')]), { waiting }))
+    const tails = rows().map(row => row.querySelector('.omne-session-item-tail'))
+    expect(tails.map(tail => tail?.textContent)).toEqual(['待回复', '已冻结', ''])
+    expect(tails[0]?.querySelector('[data-state-word="reply"]')).not.toBeNull()
   })
 
   it('says at the end of a row only what is not usual: a state, that nobody attends it, or the Agent it is with', () => {
