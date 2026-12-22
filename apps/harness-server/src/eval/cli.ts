@@ -18,14 +18,17 @@ const USAGE =
 /** The rows that take the place of the release's in this process; the storage process assembles none of them. */
 async function pluginsOf(role: ServeRole | undefined): Promise<Record<string, unknown>> {
   if (role === 'storage') return {}
-  const [{ evalSessionAccessRow }, { evalGoalRow, evalGoalCommandRow }] = await Promise.all([
-    import('./session-access.ts'),
-    import('./goal.ts'),
-  ])
+  const [{ evalSessionAccessRow }, { evalGoalRow, evalGoalCommandRow }, { evalModelToolsRow }] =
+    await Promise.all([
+      import('./session-access.ts'),
+      import('./goal.ts'),
+      import('./model-tools.ts'),
+    ])
   return {
     sessionAccessRow: evalSessionAccessRow,
     goalRow: evalGoalRow,
     goalCommandRow: evalGoalCommandRow,
+    modelToolsRow: evalModelToolsRow,
   }
 }
 
