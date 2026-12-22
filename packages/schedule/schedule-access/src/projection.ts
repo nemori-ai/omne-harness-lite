@@ -125,6 +125,7 @@ export function cardOf(view: ScheduleView) {
     author: authorOf(view),
     next: view.nextOccurrence === null ? null : upcomingOf(view.nextOccurrence),
     revision: view.revision,
+    recurrence: treeOf(view.definition.recurrence),
     ...(view.subscription === null ? {} : { subscription: subscriptionOf(view.subscription) }),
   }
 }
