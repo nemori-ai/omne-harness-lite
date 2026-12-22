@@ -20,7 +20,8 @@ export const agentModelDeliverySchema: Adoption = Object.freeze({
   digest: 'agent:received-model-delivery/1',
 })
 /** The deliveries of Model that the Agent receives: a result and a late account. The events of a live call it refuses. */
-export type ReceivedModelDelivery = ModelDelivery
+/** Agent makes no generation, the only call whose products come after it. */
+export type ReceivedModelDelivery = Exclude<ModelDelivery, { kind: 'products' }>
 type Account = Extract<ModelDelivery, { kind: 'account' }>['account']
 type Amount = Account['trimmed']
 const decimal = (value: unknown) =>

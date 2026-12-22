@@ -411,7 +411,6 @@ export function shellArguments(platform: NodeJS.Platform, executable: string): r
   return platform === 'win32' ? WINDOWS_POWERSHELL_ARGS : POWERSHELL_ARGS
 }
 
-/** Nobody sits at a terminal of an agent: what would stop there for a key, an editor or a password goes on instead. */
 const NOBODY_AT_GIT = { GIT_PAGER: 'cat', GIT_EDITOR: 'true', GIT_TERMINAL_PROMPT: '0' } as const
 
 export function shellEnvironment(

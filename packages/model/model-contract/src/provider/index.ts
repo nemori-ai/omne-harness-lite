@@ -6,6 +6,7 @@ export type {
   DispatchPlan,
   ExecutionRef,
   IndependentModelFact,
+  JobFollow,
   LateDispatchFact,
   LiveDevice,
   LiveFact,

@@ -9,12 +9,14 @@ import type { Outcome } from '@omne-harness/operation-result'
 import {
   accountUndelivered,
   costLookupOf,
+  lateProductsOf,
   decodeRevision,
   faultProblem,
   growingContentOf,
 } from '@omne-harness/model-contract'
 import type {
   ControlState,
+  DispatchRecord,
   MaterializationReceipt,
   ModelBlock,
   ModelCallId,
@@ -94,6 +96,10 @@ export function unresolved(state: TenantDocuments, call: ModelCallId): ModelOper
     op.call === call && op.status === 'unknown' ? [id] : [],
   )
 }
+const owesProducts = (record: DispatchRecord): boolean => {
+  const state = lateProductsOf(record)
+  return state === 'following' || state === 'undelivered'
+}
 type RecoveryTask = 'execute' | 'control' | 'handoff' | 'cleanup' | 'account'
 function producerTasks(call: CallDocument): RecoveryTask[] {
   const result: RecoveryTask[] = []
@@ -113,7 +119,7 @@ export function tasks(call: CallDocument, pending: readonly ModelOperationId[]):
       d => d.record.send === 'unknown' || costLookupOf(d.record) === 'pending',
     ) ||
     (call.state.custody.kind !== 'abandoned' &&
-      call.dispatches.some(d => accountUndelivered(d.record)))
+      call.dispatches.some(d => accountUndelivered(d.record) || owesProducts(d.record)))
   )
     result.push('account')
   return result
