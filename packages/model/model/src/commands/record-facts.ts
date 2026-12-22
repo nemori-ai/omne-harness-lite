@@ -47,9 +47,8 @@ export function responseFact(
   return null
 }
 
-/** A job handle is written once, with the save that received it; a later submission is not this dispatch's.
- * Its id is the upstream's identity of the request it took: kept as the request when none was named,
- * so the cost of a job settled before it finished is still looked up after the fact. */
+/** A job handle is written once, with the save that received it. Its id names the request when none was,
+ * so the cost of a job settled before it finished is still looked up. */
 export function submittedFact(
   dispatch: DispatchDocument,
   job: Extract<TransportFact, { kind: 'submitted' }>['job'],

@@ -20,12 +20,10 @@ export type GenerationRecord = PiModelRecordHead &
   GenerationRecordData &
   Readonly<{ profile: Readonly<{ evidence: string }> }>
 
-/** A family of generation records on one interface. A record is data: binding one holds no resource. */
-/** How long a video upstream may take once the request left: twice the longest measured locally
- * (Seedance 2.5, 27 minutes on 2026-12-21), rounded up to an hour. Too short throws away a product
- * the upstream finishes and bills; too long only answers a hung upstream later. */
+/** Twice the longest video measured locally (Seedance 2.5, 27 minutes), rounded up to an hour. */
 export const VIDEO_DEADLINE_MS = '3600000'
 
+/** A family of generation records on one interface. A record is data: binding one holds no resource. */
 export function defineGenerationFamily(
   spec: Readonly<{
     owner: string
