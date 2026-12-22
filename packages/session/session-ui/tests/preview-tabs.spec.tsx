@@ -13,6 +13,7 @@ import type { PreviewTarget } from '../src/model/file-preview.ts'
 import { OpenPreview } from '../src/view/open-preview.tsx'
 import { fileNote } from '../src/model/file-preview.ts'
 import { PreviewBoundary, PreviewContext } from '../src/view/preview.tsx'
+import { entryOf } from '../src/model/content.ts'
 import { toPlain } from '../src/model/plain.ts'
 import { messageEntry } from './fixtures/frames.ts'
 import { userMessage } from '@omne-harness/session-protocol'
@@ -62,7 +63,7 @@ const entries = ['A', 'B'].map((name, index) => {
       },
     },
   ])
-  return { ...entry, payload: toPlain(entry.payload) }
+  return entryOf(entry)
 })
 it('deduplicates a delivered version across receipts while separating source and revised content', () => {
   const file = (message: string, storage: string, digest: string): PreviewTarget => ({
