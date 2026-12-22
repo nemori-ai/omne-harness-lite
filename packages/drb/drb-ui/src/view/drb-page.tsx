@@ -172,7 +172,7 @@ function Drbs({
                 title={
                   empty
                     ? state === 'open'
-                      ? '还没有 DRB'
+                      ? '为一件事凑在一起的资源会列在这里。'
                       : '没有释放了的 DRB'
                     : '选一份 DRB 看它的成员与谁在用。'
                 }
