@@ -56,6 +56,7 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
     root: new Context(),
     holder: undefined as unknown as DesktopHolder,
     handlers: new Map<string, (asking: unknown) => Promise<unknown>>(),
+    lose: () => {},
   }))
   for (const [at, worker] of all.entries()) {
     const peers: BodyPeers = {
@@ -84,6 +85,10 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
       peers: () => peers,
       after: () => () => undefined,
     })
+    worker.lose = () => {
+      system = undefined
+      runtime.dropUnit({ kind: 'system' })
+    }
     roots.push(worker.root)
     worker.root.provide(tenantDomainsKey, {
       enumerate: async ({ principal }: { principal: unknown }) => ({
@@ -176,6 +181,15 @@ describe('the desktop of a machine', () => {
     expect(valueOf(await facility(other).open({ ...input, window: null }))).toMatchObject({
       app: 'Notes',
     })
+  })
+
+  it('lets go of the one desktop as soon as another worker may have it, asked or not', async () => {
+    const { all, facility } = await workers(1, { tenant: textOf(MINE) })
+    await facility(0).apps(request)
+    expect(all[0]!.eyes).toBe(1)
+    all[0]!.lose()
+    expect(all[0]!.eyes).toBe(0)
+    expect(valueOf(await facility(0).apps(request))).toHaveLength(1)
   })
 
   it('does not say an application was not started when the holder never answered', async () => {

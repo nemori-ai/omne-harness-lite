@@ -88,13 +88,16 @@ describe('what is answered before anybody is asked', () => {
     expect(await before(of, 'open', { app: 'Notes', kind: 'sensitive' })).toBeNull()
   })
 
-  it('says of a listed application what the list says, word for word', async () => {
-    const of = world()
-    of.listed.push({ what: { app: 'key.notes' }, by: 'assembly', words: 'Use the other door.' })
-    expect(await before(of, 'read', { app: 'Notes' })).toBe(
-      'rejected reason=off-limits limited-by="this installation" can-change=yes Computer read app="Notes": Use the other door.',
-    )
-  })
+  it.each(['open', 'find', 'read', 'shot'])(
+    'says to %s of a listed application what the list says, word for word',
+    async command => {
+      const of = world()
+      of.listed.push({ what: { app: 'key.notes' }, by: 'assembly', words: 'Use the other door.' })
+      expect(await before(of, command, { app: 'Notes' })).toBe(
+        `rejected reason=off-limits limited-by="this installation" can-change=yes Computer ${command} app="Notes": Use the other door.`,
+      )
+    },
+  )
 
   it('answers for an application it does not know and while the desktop is away, starting nothing', async () => {
     const of = world()

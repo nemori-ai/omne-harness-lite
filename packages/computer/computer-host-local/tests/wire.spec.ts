@@ -43,8 +43,21 @@ describe('what the helper sends', () => {
     )
   })
 
-  it.each(['[', 'null\n', '{"answer":1}\n', 'plain\n'])('is refused when it is %j', text => {
+  it.each([
+    ['[', 'not JSON'],
+    ['plain', 'not JSON'],
+    ['null', 'not an object'],
+    ['5', 'not an object'],
+    ['{"answer":1}', 'no question it answers'],
+    ['{"ask":"1","failed":"x"}', 'no question it answers'],
+  ])('is refused when it is %s, and only says why', (text, why) => {
     const push = () => read([Buffer.from(text), Buffer.from('\n')])
-    expect(push).toThrow()
+    expect(push).toThrow(new Error(why))
+  })
+
+  it('may be that it could not do what it was asked', () => {
+    expect(read([Buffer.from('{"ask":3,"failed":"busy","answer":1}\n')])).toEqual([
+      { ask: 3, failed: 'busy' },
+    ])
   })
 })

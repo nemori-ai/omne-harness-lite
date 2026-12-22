@@ -18,6 +18,7 @@ describe('a machine without eyes for its system', () => {
 
   it('lacks what it needs too when its helper is not where the settings say', async () => {
     expect(await desktopPrerequisites('/', MAC)).toBe('satisfied')
+    expect(await desktopPrerequisites('/', { ...MAC, release: '23.0.0' })).toBe('satisfied')
     expect(await desktopPrerequisites('/no/such.app', MAC)).toBe('unsatisfied')
     const { eyes, close } = openDesktopEyes({ app: '/no/such.app' }, MAC)
     expect(await eyes.readiness()).toEqual({ kind: 'away', because: 'helper' })
