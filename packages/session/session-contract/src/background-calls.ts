@@ -44,6 +44,8 @@ export type BackgroundCallState = Readonly<{
   phase: 'queued' | 'running' | 'settled'
   stop: 'pending' | 'accepted' | 'stopped' | null
   lastLine: string | null
+  /** What its tool says of the way the call goes. */
+  note?: string
 }>
 
 export type BackgroundCallStatus = 'queued' | 'running' | 'ended-pending' | 'stopping' | 'unknown'
@@ -63,6 +65,7 @@ export type BackgroundCallView = Readonly<{
   status: BackgroundCallStatus
   stop: StopView | null
   lastLine: string | null
+  note?: string
 }>
 
 export function shortCallId(ordinal: number): string {
@@ -97,5 +100,6 @@ export function backgroundCallView(
     status: statusOf(state),
     stop: stopOf(record, state),
     lastLine: state?.lastLine ?? null,
+    ...(state?.note === undefined ? {} : { note: state.note }),
   }
 }

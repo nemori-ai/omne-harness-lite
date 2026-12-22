@@ -6,7 +6,13 @@ import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
 import { identitiesOf, type CallPurpose } from '@omne-harness/model-tools'
 import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
 import type { PlannedCall } from '../../support/planned-model.ts'
-import { toolLedger, type ReleaseTree } from '../../support/release-tree.ts'
+import {
+  historyOf,
+  pollUntil,
+  textsOf,
+  toolLedger,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
 
 // Models is resident in the coding definition: the agent calls it directly, never through Tools.
 export const models = (
@@ -17,6 +23,59 @@ export const models = (
   tool: 'Models',
   arguments: { command, params, ...(intent === undefined ? {} : { intent }) },
 })
+
+/** Sets one item of the settings of a tool for the tenant, as the settings page does. */
+export async function setItem(
+  tree: ReleaseTree,
+  tenant: TenantId,
+  tool: string,
+  item: string,
+  value: boolean | number,
+) {
+  const { assets } = tree.clients
+  const owner = { kind: 'asset', category: 'tool', name: tool } as const
+  const described = await assets['describe-setting']({ tenant, owner, item })
+  if (described.outcome !== 'succeeded') throw new Error(`describe ${item}: ${described.outcome}`)
+  const written = await assets['set-setting']({
+    tenant,
+    owner,
+    item,
+    operation: `set-${tool}-${item}-${String(value)}`,
+    expectedRevision: described.body.item.revision,
+    value: {
+      kind: 'ordinary',
+      value:
+        typeof value === 'boolean'
+          ? { kind: 'boolean', value }
+          : { kind: 'number', lexeme: String(value) },
+    },
+  })
+  expect(written).toMatchObject({ outcome: 'succeeded' })
+}
+
+export async function sessionOn(tree: ReleaseTree): Promise<string> {
+  const created = await tree.cli(['create-session', '--definition', 'coding'])
+  expect(created.status, created.stderr).toBe(0)
+  return String((JSON.parse(created.stdout) as { body: { session: string } }).body.session)
+}
+
+/** The outcome of a call that went to the background, as the reminder that brings it says it. */
+export async function broughtBack(
+  tree: ReleaseTree,
+  session: string,
+  words: string,
+): Promise<string> {
+  const found = await pollUntil(
+    `"${words}" to come back to the session`,
+    async () =>
+      (await historyOf(tree, session))
+        .filter(entry => entry.kind === 'message.system_reminder')
+        .flatMap(textsOf)
+        .filter(text => text.includes(words)),
+    texts => texts.length > 0,
+  )
+  return found.join('\n')
+}
 
 /** The JSON of each answer of one Models command in what the agent was given. */
 export function answersOf(said: string, command: string): Record<string, unknown>[] {

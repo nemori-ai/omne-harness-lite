@@ -2,69 +2,18 @@
 // Starts the release tree: a tenant turns the batch interface on for Models. Two clocks run on a chat, how long it holds
 // the turn and how long its batch is given; each of the four orders they can pass in is one session here, and what the
 // agent reads of each says why the call moved, which way its question goes and which way it really went.
-import type { TenantId } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { batching } from '../../support/batches-script.ts'
 import { command, planner, plannedFollowing } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
-import {
-  historyOf,
-  onReleaseTree,
-  pollUntil,
-  textsOf,
-  toolLedger,
-  type ReleaseTree,
-} from '../../support/release-tree.ts'
-import { answersOf, modelCallOf } from './support.ts'
+import { onReleaseTree, pollUntil, toolLedger } from '../../support/release-tree.ts'
+import { answersOf, broughtBack, modelCallOf, sessionOn, setItem } from './support.ts'
 
 const BATCHED = 'anthropic/claude-haiku-5.5'
 const NOT_BATCHED = 'anthropic/claude-sonnet-5.6'
 const MINUTE = 60_000
-
-/** Sets one item of the Models settings for the tenant, as the settings page does. */
-async function set(tree: ReleaseTree, tenant: TenantId, item: string, value: boolean | number) {
-  const { assets } = tree.clients
-  const owner = { kind: 'asset', category: 'tool', name: 'Models' } as const
-  const described = await assets['describe-setting']({ tenant, owner, item })
-  if (described.outcome !== 'succeeded') throw new Error(`describe ${item}: ${described.outcome}`)
-  const written = await assets['set-setting']({
-    tenant,
-    owner,
-    item,
-    operation: `set-${item}-${String(value)}`,
-    expectedRevision: described.body.item.revision,
-    value: {
-      kind: 'ordinary',
-      value:
-        typeof value === 'boolean'
-          ? { kind: 'boolean', value }
-          : { kind: 'number', lexeme: String(value) },
-    },
-  })
-  expect(written).toMatchObject({ outcome: 'succeeded' })
-}
-
-async function sessionOn(tree: ReleaseTree): Promise<string> {
-  const created = await tree.cli(['create-session', '--definition', 'coding'])
-  expect(created.status, created.stderr).toBe(0)
-  return String((JSON.parse(created.stdout) as { body: { session: string } }).body.session)
-}
-
-/** The outcome of a call that went to the background, as the reminder that brings it says it. */
-async function broughtBack(tree: ReleaseTree, session: string): Promise<string> {
-  const found = await pollUntil(
-    'the outcome of the chat to come back to the session',
-    async () =>
-      (await historyOf(tree, session))
-        .filter(entry => entry.kind === 'message.system_reminder')
-        .flatMap(textsOf)
-        .filter(text => text.includes('done Models chat')),
-    texts => texts.length > 0,
-  )
-  return found.join('\n')
-}
 
 const NOTE =
   "Models chat asks anthropic/claude-haiku-5.5 through the provider's batch interface first, as the tenant set for Models: it costs less and often takes several minutes. If the batch fails or gives nothing within 1 minute, the same question goes out by itself as a normal request."
@@ -76,14 +25,21 @@ const BY_BATCH =
 const AFTER_BATCH =
   /^The batch interface gave no answer: nothing came in the time the tenant allows\. It may still be charged; what it costs is not known yet\. The question then went as a normal request and took \d+ s; cost: .+\.$/u
 
+/** A request without what names its session, its messages and its moment. */
+const nameless = (body: string): string =>
+  body.replace(/[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d{4}-\d\d-\d\d[T ][\d:.]+Z?|\d{5,}/gu, '#')
+
 describe('a Models chat with the batch interface on, on the release tree (C6, C8, C10)', () => {
   it(
     'goes to the background and to a normal request by two clocks that do not touch each other, and says what happened',
     { tags: ['slow'], timeout: 600_000 },
     async () => {
       const plain: string[] = []
+      const sent: [probe: string, body: string][] = []
       const chats: GatewayScript = request => {
         plain.push(`${request.method} ${request.path}`)
+        const probe = /probe-\w+/u.exec(request.asked.transcript)?.[0]
+        if (probe !== undefined) sent.push([probe, nameless(request.rawBody.replaceAll(probe, ''))])
         return plannedFollowing(request)
       }
       const batches = batching(chats, {
@@ -99,8 +55,20 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
         const ask = planner(tree)
         const chat = (prompt: string, model = BATCHED) =>
           command('Models', 'chat', { model, prompt }, 'ask another model')
-        await set(tree, tenant, 'batchFirst', true)
-        await set(tree, tenant, 'batchWaitMs', MINUTE)
+        const probed = async (words: string) => {
+          const said = await ask(await sessionOn(tree), [
+            command('Models', 'inspect', { model: words }),
+            command('Models', 'decide', { model: words, ask: {} }, 'ask another model'),
+          ])
+          expect(said).toContain(words)
+          return sent.flatMap(([probe, body]) => (probe === words ? [body] : []))
+        }
+        const off = await probed('probe-off')
+        await setItem(tree, tenant, 'Models', 'batchFirst', true)
+        const on = await probed('probe-on')
+        expect(on.length).toBeGreaterThan(1)
+        expect(on).toEqual(off)
+        await setItem(tree, tenant, 'Models', 'batchWaitMs', MINUTE)
 
         // Neither clock passes: the answer of the batch is the result of the call.
         const first = await sessionOn(tree)
@@ -134,7 +102,7 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
         expect(batches.submissions('a prime')).toEqual([])
 
         // Only the clock of the batch passes: the call still holds the turn, and its normal request answers it.
-        await set(tree, tenant, 'backgroundAfterMs', 10 * MINUTE)
+        await setItem(tree, tenant, 'Models', 'backgroundAfterMs', 10 * MINUTE)
         const second = await sessionOn(tree)
         const waited = ask(second, [chat('batch-late: name one prime')])
         await pollUntil(
@@ -144,20 +112,20 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
         )
 
         // The clock of the turn passes: the call moves, and nothing of its question is sent again.
-        await set(tree, tenant, 'backgroundAfterMs', 1000)
+        await setItem(tree, tenant, 'Models', 'backgroundAfterMs', 1000)
         const third = await sessionOn(tree)
         const moved = await ask(third, [chat('batch-moved: name one prime')])
         expect(moved).toContain(MOVED)
         expect(batches.submissions('batch-moved')).toHaveLength(1)
         batches.finish('batch-moved', 'eleven')
-        expect(answersOf(await broughtBack(tree, third), 'chat')).toEqual([
+        expect(answersOf(await broughtBack(tree, third, 'done Models chat'), 'chat')).toEqual([
           { model: BATCHED, reply: 'eleven', went: expect.stringMatching(BY_BATCH) },
         ])
 
         // Both pass: the call is in the background when its batch is given up.
         const fourth = await sessionOn(tree)
         expect(await ask(fourth, [chat('batch-both: name one prime')])).toContain(MOVED)
-        expect(answersOf(await broughtBack(tree, fourth), 'chat')).toEqual([
+        expect(answersOf(await broughtBack(tree, fourth, 'done Models chat'), 'chat')).toEqual([
           { model: BATCHED, reply: 'done', went: expect.stringMatching(AFTER_BATCH) },
         ])
         expect(answersOf(await waited, 'chat')).toEqual([

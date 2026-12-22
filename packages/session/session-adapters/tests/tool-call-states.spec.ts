@@ -13,6 +13,8 @@ const producer: { kind: 'tool'; call: string } = {
   call: entry.delivery.key.reference,
 }
 
+const LABEL = { intent: null, tool: 'Shell', command: 'execute', preview: '' }
+
 const control = (kind: string) => ({
   intent: { kind: 'stop' },
   progress: kind === 'pending' ? { kind, diagnostic: 'sent' } : { kind, evidence: {} },
@@ -24,7 +26,7 @@ function states(state: Partial<ToolState> | 'away' | 'refused', output: CallOutp
       lookup: vi.fn(async () =>
         state === 'refused'
           ? fail({ kind: 'denied', action: 'lookup' })
-          : succeed({ kind: 'found' as const, state: state as ToolState }),
+          : succeed({ kind: 'found' as const, state: { label: LABEL, ...state } as ToolState }),
       ),
       readOutput: vi.fn(async () =>
         output === 'fails'
@@ -55,6 +57,10 @@ describe('Session reads the state of a background call from Tool, and keeps none
     expect(await states({ phase: 'running', controls: [] }, part('a\nb\n'))).toEqual(
       succeed({ phase: 'running', stop: null, lastLine: 'b' }),
     )
+    const note = 'It goes the cheap way.'
+    expect(
+      await states({ phase: 'running', controls: [], label: { ...LABEL, note } }, { kind: 'none' }),
+    ).toEqual(succeed({ phase: 'running', stop: null, lastLine: null, note }))
     for (const [progress, stop] of [
       ['pending', 'pending'],
       ['accepted', 'accepted'],
