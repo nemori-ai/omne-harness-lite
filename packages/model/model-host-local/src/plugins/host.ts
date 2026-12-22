@@ -76,7 +76,7 @@ type LocalDriverHost = ModelDriverHost<unknown> &
   Readonly<{
     retireRoute(target: Wake): void
     idle(signal: AbortSignal): Promise<number>
-    drives(target: Wake): boolean
+    holds(target: Wake): 'drive' | 'timed' | null
   }>
 
 type Turn = 'again' | 'ended'
@@ -146,13 +146,17 @@ function createLaterWakes(
     ended(key: string): void {
       runs.delete(key)
     },
-    owes: (key: string): boolean => owed.has(key),
+    holds(key: string | undefined): 'drive' | 'timed' | null {
+      if (key === undefined || !owed.has(key)) return null
+      return asked.has(key) ? 'timed' : 'drive'
+    },
     ask(key: string, target: Wake, at: string): void {
       const previous = asked.get(key)
       if (previous !== undefined) {
         previous.abort()
         owed.delete(key)
       }
+      if (owed.has(key)) return
       const taken = new AbortController()
       asked.set(key, taken)
       void wake(key, target, at, taken.signal).finally(() => {
@@ -228,9 +232,9 @@ function createLocalDriverHost(input: HostInput): LocalDriverHost {
 
   return {
     idle: signal => whenEmpty(running, signal),
-    drives(target) {
+    holds(target) {
       const key = keyOf(target.tenant, target.call)
-      return key !== undefined && (running.has(key) || wakes.has(key) || later.owes(key))
+      return key !== undefined && (running.has(key) || wakes.has(key)) ? 'drive' : later.holds(key)
     },
     retireRoute(target) {
       const key = keyOf(target.tenant, target.call)
@@ -536,8 +540,13 @@ export function createModelRuntimeLocalPlugin(
         commands: stage.commands,
         clock: ctx.modelClock,
         liveness: {
-          holds: target =>
-            host.drives(target) ? 'drive' : stage.delivering(target) ? 'push' : null,
+          holds(target) {
+            const held = host.holds(target)
+            return [
+              ...(held === null ? [] : [held]),
+              ...(stage.delivering(target) ? (['push'] as const) : []),
+            ]
+          },
           lostContact: call => (stage.scanned(call) ? (options.lostContact?.(call) ?? null) : null),
         },
         liveEvents: stage.liveEvents,

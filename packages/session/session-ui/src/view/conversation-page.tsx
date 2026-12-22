@@ -701,10 +701,11 @@ const saysSomething = (item: Item): boolean =>
 function drawnItems(
   entries: Open['content']['entries'],
   kept: Open['content']['kept'],
+  replies: Open['content']['replies'],
   runActive: boolean,
   weights: ReadonlyMap<string, MarkerWeight>,
 ): readonly Item[] {
-  const items = conversationItems({ ...EMPTY_CONTENT, entries, kept }, runActive)
+  const items = conversationItems({ ...EMPTY_CONTENT, entries, kept, replies }, runActive)
   return joinCalls(joinFailures(items.filter(item => weights.get(item.key) !== 'unspoken')))
 }
 
@@ -776,8 +777,8 @@ function Conversation({
   const weights = useMemo(() => markerWeights(content.entries), [content.entries])
   const [folds] = useState(() => new CallFolds())
   const committed = useMemo(
-    () => drawnItems(content.entries, content.kept, runActive, weights),
-    [content.entries, content.kept, runActive, weights],
+    () => drawnItems(content.entries, content.kept, content.replies, runActive, weights),
+    [content.entries, content.kept, content.replies, runActive, weights],
   )
   const days = useDayStarts(committed, content.entries)
   const live = useMemo(
@@ -811,10 +812,10 @@ function Conversation({
   const keys = [
     ...committed.map(rowKey),
     ...shownInputs.map(input => sentKey(input.messageId)),
-    ...live.map(item => item.key),
+    ...live.map(rowKey),
   ]
   const publication = usePublication(epoch, keys, loaded)
-  const arriving = (key: string) => publication.arrivals.has(key) && !key.startsWith('kept:')
+  const arriving = (key: string) => publication.arrivals.has(key)
   const anchor = waitingAnchor(committed, waiting)
   const anchored = committed.find(item => item.key === anchor)
   const retried = anchored?.kind === 'marker' && (anchored.failures ?? 1) > 1
@@ -869,7 +870,7 @@ function Conversation({
   }
   for (const item of live)
     rows.push(
-      <TranscriptRow key={item.key} arriving={arriving(item.key)} speaker={speakerOf(item)}>
+      <TranscriptRow key={rowKey(item)} arriving={arriving(rowKey(item))} speaker={speakerOf(item)}>
         <ItemView item={item} />
       </TranscriptRow>,
     )
@@ -910,10 +911,11 @@ const waitsInLine = (input: PendingInput): boolean => SENT_NOT_TAKEN.has(input.s
 
 const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-1)?.acceptId ?? null
 
-const rowKey = (item: Item): string =>
-  item.kind === 'message' && item.role === 'user' && item.message !== undefined
-    ? sentKey(item.message)
-    : item.key
+function rowKey(item: Item): string {
+  if (item.kind !== 'message') return item.key
+  const sent = item.role === 'user' ? item.message : undefined
+  return sent === undefined ? (item.row ?? item.key) : sentKey(sent)
+}
 
 const useDayStarts = (items: readonly Item[], entries: Open['content']['entries']) =>
   useMemo(() => dayStarts(items, entries, new Date()), [items, entries])

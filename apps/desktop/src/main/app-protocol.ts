@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { PortClosedError, type PortFetch } from '@electron-webhost/port-fetch'
-import { APP_ORIGIN, APP_SCHEME, toInternalUrl } from './app-url.ts'
+import { answerIsolated, ISOLATED_SCHEME } from '../shared/isolated-page.ts'
+import { APP_ORIGIN, APP_SCHEME, INTERNAL_ORIGIN, toInternalUrl } from './app-url.ts'
 import type { CookieJar } from './cookie-jar.ts'
 import type { Logger } from './log.ts'
 import {
@@ -118,6 +119,17 @@ async function answer(
     statusText: response.statusText,
     headers: shapeResponseHeaders(response.headers),
   })
+}
+
+export function serveIsolatedProtocol(
+  session: Pick<AppProtocolSession, 'protocol'>,
+  upstream: AppProtocolOptions['upstream'],
+): void {
+  session.protocol.handle(ISOLATED_SCHEME, request =>
+    answerIsolated(request.method, new URL(request.url).pathname, path =>
+      upstream(new Request(INTERNAL_ORIGIN + path)),
+    ),
+  )
 }
 
 // Electron's `request.signal` does not fire here. Before the headers a page's cancellation shows

@@ -14,7 +14,7 @@ export type { ModelConfiguration, ModelDependencies, ModelRuntimeProvider } from
 export type { LiveHosting } from './live/hosting.ts'
 export type { LiveDeadlines, LiveEventPort } from './live/runner.ts'
 export type { LiveDeliveryAnswer } from './live/body.ts'
-export type { ModelLiveness } from './contact.ts'
+export type { ModelHold, ModelLiveness } from './contact.ts'
 export { createModelSendBoundary, createWarmFirstGate } from './send.ts'
 export { dueOf, judgeKeepAlive, kept } from './cache/keep-alive.ts'
 export type { KeepAlivePolicy, KeepAliveVerdict, KeptEntry } from './cache/keep-alive.ts'

@@ -33,7 +33,7 @@ beforeAll(async () => {
         'x-echo': String(req.headers['x-api-key'] ?? ''),
         'set-cookie': 'a=b',
       })
-      res.end(`got ${body}`)
+      res.end(req.url?.startsWith('/map') === true ? `no ${req.url}` : `got ${body}`)
     })
   })
   server.on('connection', () => (connections += 1))
@@ -97,6 +97,18 @@ describe('the outbound port against a service on this machine', () => {
     expect(seen.map(each => [each.method, each.url, each.headers['x-api-key'], each.body])).toEqual(
       [['POST', '/items?x=1', `Key ${SECRET}`, 'one']],
     )
+    expect(JSON.stringify(answer)).not.toContain(SECRET)
+  })
+
+  it('puts a credential in the parameter it names, and tells it back to nobody', async () => {
+    const outbound = {
+      hosts: [host],
+      credentials: [{ name: 'map', title: 'Map', query: 'key', format: '{}' }],
+    }
+    const request = portOf(undefined, outbound)
+    const answer = await request({ method: 'GET', host, path: '/map?q=1', credential: 'map' })
+    expect(seen.map(each => each.url)).toEqual([`/map?q=1&key=${SECRET}`])
+    expect(answer).toMatchObject({ outcome: 'done', value: { body: 'no /map?q=1&key=***' } })
     expect(JSON.stringify(answer)).not.toContain(SECRET)
   })
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { judgePart } from '@omne-harness/message'
-import type { ModelLiveness } from '@omne-harness/model'
+import type { ModelHold, ModelLiveness } from '@omne-harness/model'
 import {
   decodeDispatchId,
   type CallContact,
@@ -23,7 +23,7 @@ const LOCK: DurableEvidence = {
 
 function world(options: { liveness?: boolean } = {}) {
   const live = {
-    held: null as ReturnType<ModelLiveness['holds']>,
+    held: [] as readonly ModelHold[],
     evidence: null as DurableEvidence | null,
     asked: [] as string[],
     judged: [] as string[],
@@ -75,16 +75,19 @@ describe('the contact answer of the runtime, by the record and the live body', (
     await f.dispose()
   })
 
-  it('answers holding for a call the live body drives', async () => {
-    const { f, live, ask } = world()
-    unbox(await f.provider.runtime.calls.admit(f.admit))
-    live.held = 'drive'
-    live.evidence = LOCK
-    expect(unbox(await ask())).toEqual({ kind: 'holding' })
-    expect(live.asked).toEqual([f.admit.call])
-    expect(live.judged).toEqual([])
-    await f.dispose()
-  })
+  it.each([[['drive']], [['timed']], [['timed', 'push']]] as const)(
+    'answers holding for an open call the live body advances by %j',
+    async held => {
+      const { f, live, ask } = world()
+      unbox(await f.provider.runtime.calls.admit(f.admit))
+      live.held = held
+      live.evidence = LOCK
+      expect(unbox(await ask())).toEqual({ kind: 'holding' })
+      expect(live.asked).toEqual([f.admit.call])
+      expect(live.judged).toEqual([])
+      await f.dispose()
+    },
+  )
 
   it('answers lost with the evidence for an open call the live body does not hold', async () => {
     const { f, live, ask } = world()
@@ -109,42 +112,49 @@ describe('the contact answer of the runtime, by the record and the live body', (
     await f.dispose()
   })
 
-  it('answers settled for a settled call whose result push is queued', async () => {
-    const { f, live, ask } = world()
-    await settleRuntime(f)
-    live.held = 'push'
-    live.evidence = LOCK
-    expect(unbox(await ask())).toEqual({ kind: 'settled' })
-    await f.dispose()
-  })
+  it.each([[['drive']], [['push']], [['timed', 'push']]] as const)(
+    'answers settled for a settled call the live body advances by %j',
+    async held => {
+      const { f, live, ask } = world()
+      await settleRuntime(f)
+      live.held = held
+      live.evidence = LOCK
+      expect(unbox(await ask())).toEqual({ kind: 'settled' })
+      await f.dispose()
+    },
+  )
 
   it('does not count a push of the late accounts of an open call as holding it', async () => {
     const { f, live, ask } = world()
     unbox(await f.provider.runtime.calls.admit(f.admit))
-    live.held = 'push'
+    live.held = ['push']
     live.evidence = LOCK
     expect(unbox(await ask())).toEqual({ kind: 'lost', evidence: LOCK })
     await f.dispose()
   })
 
-  it('answers lost for a settled call whose result is not confirmed and that the live body does not hold', async () => {
-    const { f, live, ask } = world()
-    await settleRuntime(f)
-    live.evidence = LOCK
-    expect(unbox(await ask())).toEqual({ kind: 'lost', evidence: LOCK })
-    live.evidence = null
-    expect(unbox(await ask())).toEqual({ kind: 'unknown' })
-    await f.dispose()
-  })
+  it.each([[[]], [['timed']]] as const)(
+    'answers by the evidence for a settled call whose result is not confirmed and that the live body only holds by %j',
+    async held => {
+      const { f, live, ask } = world()
+      await settleRuntime(f)
+      live.held = held
+      live.evidence = LOCK
+      expect(unbox(await ask())).toEqual({ kind: 'lost', evidence: LOCK })
+      live.evidence = null
+      expect(unbox(await ask())).toEqual({ kind: 'unknown' })
+      await f.dispose()
+    },
+  )
 
   it('answers settled for a call whose result is confirmed, held or not', async () => {
     const { f, live, ask } = world()
     await acknowledged(f)
     live.evidence = LOCK
     expect(unbox(await ask())).toEqual({ kind: 'settled' })
-    live.held = 'push'
+    live.held = ['push']
     expect(unbox(await ask())).toEqual({ kind: 'settled' })
-    live.held = 'drive'
+    live.held = ['drive']
     expect(unbox(await ask())).toEqual({ kind: 'settled' })
     await f.dispose()
   })
@@ -155,7 +165,7 @@ describe('the contact answer of the runtime, by the record and the live body', (
     live.evidence = LOCK
     f.denied.add('inspect')
     expect(await ask()).toEqual({ failure: { kind: 'denied', action: 'inspect' } })
-    live.held = 'drive'
+    live.held = ['drive']
     expect(await ask()).toEqual({ failure: { kind: 'denied', action: 'inspect' } })
     await f.dispose()
   })

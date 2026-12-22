@@ -45,7 +45,8 @@ async function credentialOf(
   if (secret.kind === 'missing') return refused(`credential-missing: ${name}`)
   if (secret.kind === 'unavailable') return unavailable(secret.reason)
   const value = credentialValue(declared.format, secret.value)
-  return { kind: 'injected', injected: { header: declared.header, value }, secret: secret.value }
+  const place = 'query' in declared ? { query: declared.query } : { header: declared.header }
+  return { kind: 'injected', injected: { ...place, value }, secret: secret.value }
 }
 
 /** `request`: one HTTP request to a host this plugin declared, with a credential of its own put in by the host; the code never reads the secret. */
@@ -88,7 +89,7 @@ export function outboundPort(deps: OutboundPortDeps): PortFactory<PortCaller> {
 }
 
 const ANSWERS =
-  'done with { status, headers, body } and encoding: base64 when the body is not UTF-8 (redirects are answered as they are, not followed; set-cookie and any header that carries the secret are left out); refused with host-not-declared, credential-not-declared, credential-missing, not-held, invalid-request, body-too-large or network, each with what it is about; unavailable; unknown when the time ran out, and it is not sent again'
+  'done with { status, headers, body } and encoding: base64 when the body is not UTF-8 (redirects are answered as they are, not followed; set-cookie and any header that carries the secret are left out, and the text of the body has *** where the secret was); refused with host-not-declared, credential-not-declared, credential-missing, not-held, invalid-request, body-too-large or network, each with what it is about; unavailable; unknown when the time ran out, and it is not sent again'
 
 export const outboundPortEntry = (deps: OutboundPortDeps) => ({
   point: PORTS_POINT,
@@ -127,7 +128,7 @@ export const outboundPortEntry = (deps: OutboundPortDeps) => ({
             credential: {
               shape: { kind: 'text' },
               optional: true,
-              says: 'one of server.outbound.credentials; the host puts its secret in the header',
+              says: 'one of server.outbound.credentials; the host puts its secret in the header or the parameter that one names',
             },
           },
         },

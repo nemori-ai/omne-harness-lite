@@ -1,7 +1,9 @@
 ------------------------------ MODULE ResultPush ------------------------------
 (***************************************************************************)
-(* The result push of one settled Model call, from its frozen delivery to   *)
-(* the release of its share: the producer pushes to the receiver the       *)
+(* The result push of one settled Model call, from the read that freezes    *)
+(* its delivery to the release of its share: a read of the result can fail  *)
+(* for now, or end before its last page, and a wakeup that froze nothing    *)
+(* owes another one; the producer pushes to the receiver the               *)
 (* consumer owner registered; `saved` is the receiver's custody fact;      *)
 (* the producer's own ACK goes through the retained handoff, which the     *)
 (* owner's evidence adapter must confirm; cleanup and the share release    *)
@@ -36,7 +38,7 @@ BugNames == {"ack-without-saved", "ack-without-adapter", "release-before-ack",
              "retry-on-unavailable", "accept-without-reservation",
              "reservation-never-released", "keep-body", "accounts-before-saved",
              "waiting-not-due", "unknown-abandons", "scan-forgets", "release-before-abandon",
-             "refused-account-forgotten"}
+             "refused-account-forgotten", "ended-read-forgotten", "ended-read-kept"}
 ASSUME Bugs \subseteq BugNames
 ASSUME MaxRedeliveries \in 0..2 /\ MaxAccounts \in 0..3 /\ MaxPending \in 1..3
 ASSUME RefusalsInPlay \in BOOLEAN /\ MaxCrashes \in 0..2
@@ -49,6 +51,9 @@ Closed == {"saved", "refused"} \* the delivery ended for good: saved, or refused
 
 VARIABLES
   phase,         \* "idle" | "working": one wakeup of the call at a time
+  frozen,        \* the ledger holds the frozen delivery of the result
+  freezeTried,   \* the result was read in this wakeup
+  read,          \* "open" | "ended": what the store answers for the read operation of the ledger
   registered,    \* the consumer owner has a receiver registered
   result,        \* [standing, attempts (in this wakeup), receipt]
   receiverSaved, \* the receiver holds the result (its own fact, maybe unanswered)
@@ -67,9 +72,11 @@ VARIABLES
   wakeable,      \* wakeups of this call come: the settle, then the scan of each start
   crashes
 
-vars == <<phase, registered, result, receiverSaved, ack, ackTried, adapterOk, confirmed,
-          cleanup, cleanTried, share, body, acct, reservations, abandon, alive, wakeable, crashes>>
+vars == <<phase, frozen, freezeTried, read, registered, result, receiverSaved, ack, ackTried,
+          adapterOk, confirmed, cleanup, cleanTried, share, body, acct, reservations, abandon,
+          alive, wakeable, crashes>>
 Process == <<abandon, alive, wakeable, crashes>>
+Reading == <<frozen, freezeTried, read>>
 
 Bug(b) == b \in Bugs
 Limit == 1 + MaxRedeliveries
@@ -77,6 +84,7 @@ OpenAccounts == {i \in Accounts : acct[i].standing \in Open}
 
 Init ==
   /\ phase = "idle"
+  /\ frozen = FALSE /\ freezeTried = FALSE /\ read = "open"
   /\ registered \in BOOLEAN
   /\ result = [standing |-> "pending", attempts |-> 0, receipt |-> "none"]
   /\ receiverSaved = FALSE
@@ -104,9 +112,30 @@ Wake ==
   /\ phase' = "working"
   /\ result' = [result EXCEPT !.attempts = 0]
   /\ acct' = [i \in Accounts |-> [acct[i] EXCEPT !.attempts = 0]]
-  /\ ackTried' = FALSE /\ cleanTried' = FALSE
-  /\ UNCHANGED <<registered, receiverSaved, ack, adapterOk, confirmed, cleanup, share, body,
-                 reservations>>
+  /\ ackTried' = FALSE /\ cleanTried' = FALSE /\ freezeTried' = FALSE
+  /\ UNCHANGED <<frozen, read, registered, receiverSaved, ack, adapterOk, confirmed, cleanup, share,
+                 body, reservations>>
+  /\ UNCHANGED Process
+
+(* --- the read that freezes the delivery ------------------------------------ *)
+
+FreezePossible == phase = "working" /\ ~frozen /\ ~freezeTried /\ abandon = "none"
+
+FreezeAs(done, nextRead, comesAgain) ==
+  /\ FreezePossible
+  /\ frozen' = done /\ freezeTried' = TRUE /\ read' = nextRead
+  /\ wakeable' = (wakeable /\ comesAgain)
+  /\ UNCHANGED <<phase, registered, result, receiverSaved, ack, ackTried, adapterOk, confirmed,
+                 cleanup, cleanTried, share, body, acct, reservations, abandon, alive, crashes>>
+
+\* Every page was read in time.
+FreezeOk == read = "open" /\ FreezeAs(TRUE, "open", TRUE)
+\* The recovery, the dispatches or a page cannot be read now: the same operation is used again.
+FreezeUnavailable == read = "open" /\ FreezeAs(FALSE, "open", TRUE)
+\* The read ended before its last page. The store answers its operation ended for good, so the
+\* next wakeup reads under another one.
+FreezeReadEnded ==
+  FreezeAs(FALSE, IF Bug("ended-read-kept") THEN "ended" ELSE "open", ~Bug("ended-read-forgotten"))
 
 \* A delivery is pushed in this wakeup once, and again after an unknown outcome up to the bound.
 Pushable(held) ==
@@ -119,9 +148,11 @@ Pushable(held) ==
 
 (* --- the result push and the receiver's answers --------------------------- *)
 
+ResultPushable == frozen /\ Pushable(result)
+
 PushResultAs(next, receipt, savedNow) ==
   /\ phase = "working"
-  /\ Pushable(result)
+  /\ ResultPushable
   /\ result' = [standing |-> Conclude(result, next),
                 attempts |-> result.attempts + 1,
                 receipt |-> IF Replaces(result.standing, next) THEN receipt ELSE result.receipt]
@@ -198,6 +229,7 @@ Abandon ==
   /\ abandon' = IF result.standing = "refused" THEN "refusal" ELSE "unknown"
   /\ UNCHANGED <<phase, registered, result, receiverSaved, ack, ackTried, adapterOk, confirmed,
                  cleanup, cleanTried, share, body, acct, reservations, alive, wakeable, crashes>>
+  /\ UNCHANGED Reading
 
 CleanOk ==
   /\ CleanPossible
@@ -250,7 +282,8 @@ PushAccountRefused(i) == RefusalsInPlay /\ ~acct[i].saved /\ PushAccountAs(i, "r
 (* --- the wakeup ends when its work is done ------------------------------- *)
 
 WorkLeft ==
-  \/ Pushable(result)
+  \/ FreezePossible
+  \/ ResultPushable
   \/ AckPossible
   \/ AbandonPossible
   \/ CleanPossible
@@ -291,6 +324,7 @@ Crash ==
                   THEN [acct[i] EXCEPT !.standing = "pending", !.attempts = 0]
                   ELSE [acct[i] EXCEPT !.attempts = 0]]
   /\ ackTried' = FALSE /\ cleanTried' = FALSE
+  /\ frozen' = FALSE /\ freezeTried' = FALSE /\ read' = "open"
   /\ UNCHANGED <<registered, receiverSaved, ack, adapterOk, confirmed, cleanup, share, body,
                  reservations, abandon>>
 
@@ -298,12 +332,13 @@ Restart ==
   /\ ~alive /\ alive' = TRUE /\ wakeable' = ~Bug("scan-forgets")
   /\ UNCHANGED <<phase, registered, result, receiverSaved, ack, ackTried, adapterOk, confirmed,
                  cleanup, cleanTried, share, body, acct, reservations, abandon, crashes>>
+  /\ UNCHANGED Reading
 
-\* The steps of one process leave the abandonment and the process bookkeeping as they are.
-InProcess(A) == A /\ UNCHANGED Process
+\* The steps after the read leave the read, the abandonment and the process bookkeeping as they are.
+InProcess(A) == A /\ UNCHANGED Process /\ UNCHANGED Reading
 
 Steps ==
-  \/ Wake \/ EndWake
+  \/ EndWake
   \/ PushResultSaved \/ PushResultUnknown \/ PushResultWaiting \/ PushResultRefused
   \/ PushResultForeign
   \/ AckConfirm \/ AckUnavailable \/ AckUnknown
@@ -313,15 +348,19 @@ Steps ==
                           \/ PushAccountRefused(i)
   \/ Register \/ Unregister \/ AdapterComesBack \/ AdapterGoesAway
 
-Next == InProcess(Steps) \/ Abandon \/ Crash \/ Restart
+Next ==
+  \/ Wake \/ FreezeOk \/ FreezeUnavailable \/ FreezeReadEnded
+  \/ InProcess(Steps) \/ Abandon \/ Crash \/ Restart
 
 Spec == Init /\ [][Next]_vars
 
 \* The premises of the progress claim: wakeups keep coming (the recovery scan or the
-\* successor), the receiver and the adapter come back and eventually answer well, the cleanup
-\* eventually succeeds, and the push finishes the work of each wakeup.
+\* successor), a read of the result eventually reaches its last page unless its operation has ended,
+\* the receiver and the adapter come back and eventually answer well, the cleanup eventually
+\* succeeds, and the push finishes the work of each wakeup.
 Fairness ==
-  /\ WF_vars(InProcess(Wake)) /\ WF_vars(InProcess(EndWake)) /\ WF_vars(Abandon) /\ WF_vars(Restart)
+  /\ WF_vars(Wake) /\ SF_vars(FreezeOk) /\ WF_vars(FreezeReadEnded)
+  /\ WF_vars(InProcess(EndWake)) /\ WF_vars(Abandon) /\ WF_vars(Restart)
   /\ WF_vars(InProcess(Register)) /\ WF_vars(InProcess(AdapterComesBack))
   /\ SF_vars(InProcess(PushResultSaved)) /\ SF_vars(InProcess(AckConfirm))
   /\ SF_vars(InProcess(CleanOk))
@@ -337,6 +376,7 @@ LiveSpec == Init /\ [][LiveNext]_vars /\ Fairness
 
 TypeOK ==
   /\ phase \in {"idle", "working"}
+  /\ frozen \in BOOLEAN /\ freezeTried \in BOOLEAN /\ read \in {"open", "ended"}
   /\ result.standing \in Standings /\ result.attempts \in Nat
   /\ result.receipt \in {"none", "own", "foreign"}
   /\ ack \in {"none", "unknown", "acknowledged"}

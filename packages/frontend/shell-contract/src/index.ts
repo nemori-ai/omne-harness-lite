@@ -104,6 +104,8 @@ export {
 export { serviceKey, type ServiceKey } from './service-key.ts'
 export type {
   Declared,
+  DrawingItem,
+  DrawingReader,
   DrawingSource,
   KeyDrawing,
   KeyRender,
