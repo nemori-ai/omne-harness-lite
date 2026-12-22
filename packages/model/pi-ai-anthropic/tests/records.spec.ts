@@ -13,12 +13,19 @@ const RECORDS: readonly AnthropicRecord[] = ANTHROPIC_RECORDS
 const REVISIONS = {
   'anthropic/claude-fable-5.2': '4',
   'anthropic/claude-fable-5.1': '6',
+  'anthropic/claude-opus-5.6': '1',
   'anthropic/claude-opus-5.5': '6',
-  'anthropic/claude-opus-5': '6',
+  'anthropic/claude-sonnet-5.6': '1',
   'anthropic/claude-sonnet-5.5': '5',
-  'anthropic/claude-sonnet-5': '6',
   'anthropic/claude-haiku-5.5': '6',
 } as const
+
+/** The models a PDF was sent to as a file, which answered from it. */
+const READS_PDF: ReadonlySet<string> = new Set([
+  'anthropic/claude-opus-5.6',
+  'anthropic/claude-sonnet-5.6',
+  'anthropic/claude-haiku-5.5',
+])
 
 describe('the migrated models', () => {
   it('has one current record per model, at its revision, and nothing else', () => {
@@ -103,7 +110,7 @@ describe('the wire data', () => {
       expect(record.serving).toEqual({ order: ['anthropic'], reports: ['Anthropic', 'anthropic'] })
       const { file, ...wire } = record.wire
       expect(file).toEqual(
-        record.name === 'anthropic/claude-haiku-5.5'
+        READS_PDF.has(record.name)
           ? { mediaTypes: ['application/pdf'], maxBytes: 33554432 }
           : undefined,
       )
@@ -139,10 +146,10 @@ describe('the wire data', () => {
     expect(measured).toEqual({
       'anthropic/claude-fable-5.2': { forcedToolChoice: false, binding: 'prefix' },
       'anthropic/claude-fable-5.1': { forcedToolChoice: false, binding: 'prefix' },
+      'anthropic/claude-opus-5.6': { forcedToolChoice: false, binding: 'prefix' },
       'anthropic/claude-opus-5.5': { forcedToolChoice: false, binding: 'prefix' },
-      'anthropic/claude-opus-5': { forcedToolChoice: true, binding: 'none' },
+      'anthropic/claude-sonnet-5.6': { forcedToolChoice: false, binding: 'prefix' },
       'anthropic/claude-sonnet-5.5': { forcedToolChoice: false, binding: 'prefix' },
-      'anthropic/claude-sonnet-5': { forcedToolChoice: true, binding: 'none' },
       'anthropic/claude-haiku-5.5': { forcedToolChoice: true, binding: 'prefix' },
     })
     for (const record of RECORDS) {

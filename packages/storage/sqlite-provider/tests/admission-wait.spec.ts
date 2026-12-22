@@ -159,7 +159,9 @@ describe('query and registration: their queues are full', () => {
     })
     const holder = await holding(provider.storage)
     const first = provider.storage.registerCombination(registration(built))
-    const second = provider.storage.registerCombination(registration(built))
+    const second = provider.storage.registerCombination(
+      registration(built, { transactionDomain: 'domain-b' }),
+    )
     const closed = provider.control.close({ initiator: 'disposal' })
     expect(kindOf(await second)).toBe('rejected_before_accept/closing')
     holder.gate.open()

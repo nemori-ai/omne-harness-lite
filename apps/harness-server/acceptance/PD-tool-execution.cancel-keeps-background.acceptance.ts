@@ -19,7 +19,7 @@ import {
 } from './fixtures/release.ts'
 
 const OPENING = 'start: S13 a background command, then a long reply'
-const serving = { model: 'm', provider: 'OpenAI' }
+const serving = { model: 'm' }
 const text = (words: string) => ({ ...serving, choices: [{ delta: { content: words } }] })
 const stop = { choices: [{ delta: {}, finish_reason: 'stop' }] }
 

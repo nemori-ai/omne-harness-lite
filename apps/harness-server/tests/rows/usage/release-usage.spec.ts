@@ -86,7 +86,7 @@ describe('usage over the release tree', () => {
           unacknowledgedResults: 8,
           script: ({ body }) => {
             const request = JSON.parse(body) as { model: string }
-            const serving = { model: request.model, provider: 'OpenAI' }
+            const serving = { model: request.model }
             if (body.includes('Summarize the conversation so far for a later request')) {
               summaries.push(body)
               return {

@@ -17,7 +17,7 @@ const openAiKey = process.env.GPT_LIVE_API_KEY ?? ''
 delete process.env.OPENROUTER_API_KEY
 delete process.env.GPT_LIVE_API_KEY
 
-const CLAUDE = 'claude-opus-5.5'
+const CLAUDE = 'claude-opus-5.6'
 const DIRECT = 'gpt-6.3-astra'
 const HEAR =
   '这段视频里解说说了什么？请把声音那一段听一下，逐句告诉我，再说说你读了哪几秒、怎么读的。'

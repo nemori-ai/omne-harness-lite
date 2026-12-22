@@ -539,8 +539,6 @@ const CANVAS_POLICY = {
   admitTimeoutMs: 5_000,
 }
 
-export const LOCAL_GOVERNANCE_OPENING = { installationConcurrency: 8 } as const
-
 /** A person gets every notification on the application's own surfaces, an entrusted agent as an input of its session. */
 const NOTIFICATION_POLICY = {
   bodyLength: 16_384,
@@ -743,7 +741,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
         tenantBudget: rows.has('session-intake-budget'),
       },
     ],
-    ['governance', LOCAL_GOVERNANCE_OPENING],
+    ['governance', {}],
     ['session-provider', { policy: SESSION_POLICY }],
     ...(rows.has('session-history-index')
       ? ([['session-history-index', historyIndexOf(locations.historyIndexRoot)]] as const)

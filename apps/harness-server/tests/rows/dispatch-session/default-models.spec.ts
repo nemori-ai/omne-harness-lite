@@ -37,7 +37,7 @@ describe('the default model of a definition, as the row that knows Session reads
       () => reading,
       async () => null,
     )
-    expect(await defaults(TENANT, 'coding', 'session-1')).toEqual('openai/gpt-6.2-sol')
+    expect(await defaults(TENANT, 'coding', 'session-1')).toEqual('anthropic/claude-sonnet-5.6')
   })
 
   it('is none for a definition the mapping starts on no model', async () => {

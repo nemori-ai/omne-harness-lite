@@ -37,7 +37,6 @@ const calling = (model: string, id: string, name: string, args: unknown) =>
   streamed([
     {
       model,
-      provider: 'OpenAI',
       choices: [
         {
           delta: {
@@ -69,7 +68,7 @@ function scripted(body: string) {
     held += 1
     return {
       ...streamed([]),
-      body: `data: ${JSON.stringify({ model, provider: 'OpenAI', choices: [{ delta: { content: '' } }] })}\n\n`,
+      body: `data: ${JSON.stringify({ model, choices: [{ delta: { content: '' } }] })}\n\n`,
       rest: { after: new Promise<void>(() => undefined), body: '' },
     }
   }
@@ -90,7 +89,7 @@ function scripted(body: string) {
       },
     })
   return streamed([
-    { model, provider: 'OpenAI', choices: [{ delta: { content: REPLY } }] },
+    { model, choices: [{ delta: { content: REPLY } }] },
     { choices: [{ delta: {}, finish_reason: 'stop' }] },
   ])
 }

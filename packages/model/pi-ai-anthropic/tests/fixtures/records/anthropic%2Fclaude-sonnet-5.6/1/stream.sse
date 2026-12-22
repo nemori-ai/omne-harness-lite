@@ -1,0 +1,72 @@
+event: message_start
+data: {"type":"message_start","message":{"id":"msg_011CiG3txQ147998wZwzg3ne","type":"message","role":"assistant","container":null,"content":[],"model":"anthropic/claude-sonnet-5.6","stop_reason":null,"stop_details":null,"stop_sequence":null,"usage":{"input_tokens":444,"output_tokens":3,"output_tokens_details":null,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"inference_geo":"global","server_tool_use":null,"service_tier":"standard","speed":"standard"},"provider":"Anthropic"}}
+
+event: content_block_start
+data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"I'm counting the numbers from 1 to 99, then working out how many are divisible by 3, by 7, and by 21. Using inclusion-exclusion, the count of numbers divisible by exactly one of 3 or 7 comes to 39, and since that's odd, the answer is Lima.\n\n"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"CAQSrwYKEAgkGAI4AUIIdGhpbmtpbmcSDFnyoZawIF6r0xEh0hoMTInWgAZziLz2q9NDIjAH+63sCHFMK2xNo15SOgrBQxswsVs3J4jtZCsiPsUc/dq/l2U9fqrJPumKDzgp+8oqzAWi9X6W9D+QdNcwODk19Mj7ZQG4cGrj4Qf6h/KJ/AQbsACfJTTkltzKFSXA8j0tCNvgpWP0CFWBSHqnmSb6AFR0nVbpVeBruR3ZRYATCTbWdOb9pVpOX+F5DVlan0C4TXx9rjzLaqpv5bN32N6+MScXjB85iL5Y0fauRxEM9iVIL44tvwZdSNfn5YeLficdDduwA9o9HbS8OMBsfktVBN7U5SbmowduoP0xR9YIPeJyoo7J4OhgprPtKYPnr8blhXEebfAXHyFFFxzL6ZhLIc4LhbkgTuNfqtyfvgL9P+qhN7XiRjPfgfRxsKF/wUEgYx31OREKb+oJUZrbYK0FSxP8VD6nSJLZs+1hD9F7Tjd+t1Jjg5u+RO7fSFsmCFcuT0ojGCK1Rmxp6soY8atAFcmuf7/zSdfe9qJgBloUUvNgS1BqvVu2Y/P2vGqmAs2YJ75ed26KwxJmXav2WcLU+Y4fdcE6r9u7JUFzMId+PphnlQHFnAP3vQIPSuvpJexYJ5vrYNcOVYi5bmaCNr2+MWYU5YmmKjFS/SaAsiOTuuOEtzAscv9IYEXU4fMso00unMxMl6l3xmBRnNGDDssxjBIC545DI/02196FWDjhE5zYOMTRXPV4P1MKfen4cbDgFQgk1v65dtI+Irl8oO6lhHksYiqXd6K/eQxtoQg6vjDodeNUDRcPLUkTazIrTYZ/avJ6QiBx2WGJG4+xo7kSCADFUw7vc7l4olVjWvpi0tY8yHv+YjMuMnxkKGm44BSwGQCO9FIbWSdtw7sPNfR568upf7e/WsKvi0LwLUAneYpmZEZ0zBwV3flHX/wZ9L7LuWDQIP//7spEkmMzfu+WxOZOV5D1Mw5Mc/3Taud5yXQOeF1ZrV/VYB+OeQS6CO4mU4QURA/DI3p3BJ82LeGFJplzviMhHqiByQ+NwGOKBkwy0m6gpTTp2UgIpbH4rRgB.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1zb25uZXQtNS42LTIwMjYxMjIxfGFudGhyb3BpYyJ9"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":0}
+
+event: content_block_start
+data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":"","citations":[]}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"The"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" count is 39:"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" there are 33 multiples"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" of 3, 14 mult"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"iples of 7 and "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"4 multiples of "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"21, so 33 + "}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"14 − 2×"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"4 = 39. That is"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" odd, so I'll check"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":" Lima."}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":1}
+
+event: content_block_start
+data: {"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_013jeJSSmrisFBVBveUV4qGH","caller":{"type":"direct"},"name":"get_weather","input":{}}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"city\": \"Lima"}}
+
+event: content_block_delta
+data: {"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"\"}"}}
+
+event: content_block_stop
+data: {"type":"content_block_stop","index":2}
+
+event: message_delta
+data: {"type":"message_delta","delta":{"container":null,"stop_details":null,"stop_reason":"tool_use","stop_sequence":null},"usage":{"input_tokens":444,"output_tokens":182,"output_tokens_details":{"thinking_tokens":60},"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0},"server_tool_use":null,"service_tier":"standard","speed":"standard","cost":0.002708,"is_byok":false,"cost_details":{"upstream_inference_cost":0.002708,"upstream_inference_prompt_cost":0.000888,"upstream_inference_completions_cost":0.00182}},"context_management":null}
+
+event: message_stop
+data: {"type":"message_stop"}
+

@@ -1,7 +1,14 @@
 import { standingPrincipalRef, type ActingForTenantPrincipal } from '@omne-harness/identity'
 import { access, organizationCodec } from '@omne-harness/legal-identity'
-import type { AssetsLocal } from '@omne-harness/assets-local'
-import type { createStandaloneSettingsOwner } from '@omne-harness/settings-local'
+import type {
+  AssetsLocal,
+  AssetsReleaseItem,
+  AssetsReleaseItemOutcome,
+} from '@omne-harness/assets-local'
+import type {
+  createStandaloneSettingsOwner,
+  StandaloneProvisionItem,
+} from '@omne-harness/settings-local'
 import type {
   GovernanceCatalogPage,
   GovernanceContributions,
@@ -15,9 +22,10 @@ import {
 import { canonicalDigest } from '@omne-harness/tool'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { TOOL_GOVERNANCE_OWNER } from '../../entry/tool-permission-release.ts'
+import { recognised } from './release-asset-installation.ts'
 import { toolAssetPublication } from './tool-assets.ts'
-import { installToolAsset } from './tool-installation-assets.ts'
-import { installToolOrganizationSource } from './tool-installation-source.ts'
+import { toolAssetItem, toolAssetTarget } from './tool-installation-assets.ts'
+import { toolOrganizationSourceItem } from './tool-installation-source.ts'
 import { withdrawDroppedTools } from './tool-withdrawal.ts'
 import {
   reconcileToolSettings,
@@ -36,16 +44,19 @@ type Options = Readonly<{
   scope: GovernanceScope
   epoch: string
   release: TrustedRelease
-  concurrency: number
   service: GovernanceService
   assets: AssetsLocal
   organizationTargets: ReturnType<typeof createStandaloneSettingsOwner>
   releaseSettings: ReleaseSettingsMaintenance
   warn(message: string): void
-  /** True once the installation is to stop: the tools in hand finish, no other is taken up. */
+  /** True once the installation is to stop: no step after the current one is taken up. */
   halted?: (() => boolean) | undefined
   /** Adopts the whole collection of the scope; absent, the release tools are the whole collection. */
   adoptCollection?(tools: readonly GovernanceCollectionMember[]): Promise<ToolInstallationResult>
+  /** Release assets of other categories installed in the same single Assets batch. */
+  extraAssetItems?: readonly AssetsReleaseItem[]
+  /** In the same batch while they install; one that does not is said and left for the next opening. */
+  optionalAssetItems?: readonly AssetsReleaseItem[]
 }>
 export type ToolInstallationResult =
   | Readonly<{ kind: 'installed' }>
@@ -184,48 +195,31 @@ type Prepared = Readonly<{
   settings: GovernedToolSettings | undefined
 }>
 
+type SourcePlan =
+  | Readonly<{
+      kind: 'ready'
+      items: readonly Readonly<{ entry: Entry; item: StandaloneProvisionItem }>[]
+    }>
+  | Readonly<{ kind: 'invalid' }>
+
 /** The asset and the settings source of one tool, ready for its declaration to be registered. */
-async function prepareEntry(
-  input: Options,
-  entry: Entry,
-  organizationId: string,
-): Promise<Prepared | Unavailable> {
-  const asset = await installToolAsset({
-    owner: input.assets,
-    tenantRef: input.scope.tenantRef,
-    entry,
-  })
-  if (asset.kind === 'unavailable') return { kind: 'unavailable', phase: 'assets' }
-  const declaration = entry.governance.declaration
-  const configurable = declaration.permissions.some(permission => permission.settings !== null)
-  const definition = declaration.settings[0]
-  let sourceReady = false
-  if (definition === undefined) {
-    if (configurable || declaration.settings.length !== 0)
-      return { kind: 'unavailable', phase: 'source' }
-  } else {
-    if (declaration.settings.length !== 1) return { kind: 'unavailable', phase: 'source' }
-    const source = await installToolOrganizationSource({
-      owner: input.organizationTargets,
-      organizationId,
-      definition,
+function planSources(entries: readonly Entry[], organizationId: string): SourcePlan {
+  const items: { entry: Entry; item: StandaloneProvisionItem }[] = []
+  for (const entry of entries) {
+    const declaration = entry.governance.declaration
+    const configurable = declaration.permissions.some(permission => permission.settings !== null)
+    const definition = declaration.settings[0]
+    if (definition === undefined) {
+      if (configurable || declaration.settings.length !== 0) return { kind: 'invalid' }
+      continue
+    }
+    if (declaration.settings.length !== 1) return { kind: 'invalid' }
+    items.push({
+      entry,
+      item: toolOrganizationSourceItem({ organizationId, definition }),
     })
-    if (source.kind === 'unavailable') return { kind: 'unavailable', phase: 'source' }
-    sourceReady = source.kind === 'ready'
   }
-  return {
-    kind: 'prepared',
-    entry,
-    selectedTargets: asset.kind === 'ready' && sourceReady ? [asset.target] : [],
-    settings:
-      definition === undefined || asset.kind === 'inactive'
-        ? undefined
-        : {
-            name: entry.asset.name,
-            assetRef: toolAssetPublication(entry).assetRef,
-            target: asset.target,
-          },
-  }
+  return { kind: 'ready', items }
 }
 
 /** Every declaration of the release in one contribution: each gets its lease, or none does. */
@@ -263,51 +257,143 @@ async function registerPrepared(
 
 const STOPPED = { kind: 'unavailable', phase: 'stopped' } as const
 
-async function settleAll<T, R>(
-  items: readonly T[],
-  limit: number,
-  run: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const settled: PromiseSettledResult<R>[] = []
-  const pending = items.entries()
-  async function worker() {
-    for (const [index, item] of pending) {
-      const [result] = await Promise.allSettled([run(item)])
-      settled[index] = result
-    }
+async function installAssetBatch(
+  input: Options,
+  tenantRef: string,
+  items: readonly AssetsReleaseItem[],
+) {
+  const revision = await input.assets.domainRevision()
+  if (revision.kind !== 'domain') return revision
+  const command = {
+    operationId: canonicalDigest({
+      kind: 'installReleaseAssets',
+      tenantRef,
+      items,
+      revision: revision.revision,
+    }),
+    items,
   }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  const rejected = settled.find(result => result.status === 'rejected')
-  if (rejected !== undefined) throw rejected.reason
-  return settled.flatMap(result => (result.status === 'fulfilled' ? [result.value] : []))
+  return recognised(() => input.assets.installReleaseAssets(command))
+}
+
+async function installAssets(
+  input: Options,
+  tenantRef: string,
+  tools: readonly AssetsReleaseItem[],
+): Promise<ReadonlyMap<string, AssetsReleaseItemOutcome> | Unavailable> {
+  const required = [...tools, ...(input.extraAssetItems ?? [])]
+  const optional = input.optionalAssetItems ?? []
+  if (required.length + optional.length === 0) return new Map()
+  let result = await installAssetBatch(input, tenantRef, [...required, ...optional])
+  if (result.kind !== 'committed' && optional.length > 0) {
+    if (required.length > 0) {
+      result = await installAssetBatch(input, tenantRef, required)
+      if (result.kind !== 'committed') return { kind: 'unavailable', phase: 'assets' }
+    }
+    for (const item of optional) {
+      const alone = await installAssetBatch(input, tenantRef, [item])
+      if (alone.kind === 'committed') continue
+      const reason = alone.kind === 'rejected' ? alone.reason : alone.kind
+      input.warn(`the release asset ${item.assetRef} is not installed yet (${reason})`)
+    }
+    if (required.length === 0) return new Map()
+  }
+  if (result.kind !== 'committed') return { kind: 'unavailable', phase: 'assets' }
+  return new Map(result.items.map(outcome => [outcome.assetRef, outcome]))
+}
+
+async function provisionSourceBatch(
+  input: Options,
+  tenantRef: string,
+  items: readonly StandaloneProvisionItem[],
+): Promise<ReadonlySet<string> | Unavailable> {
+  if (items.length === 0) return new Set()
+  const command = {
+    operationId: canonicalDigest({
+      kind: 'provisionToolSources',
+      tenantRef,
+      items,
+      epoch: input.epoch,
+    }),
+    items,
+  }
+  const result = await recognised(() => input.organizationTargets.provisionMany(command))
+  if (result.kind !== 'committed') return { kind: 'unavailable', phase: 'source' }
+  return new Set(
+    result.items.filter(item => item.status === 'ready').map(item => JSON.stringify(item.target)),
+  )
 }
 
 export async function installToolGovernance(input: Options): Promise<ToolInstallationResult> {
   const organization = organizationCodec.encode(input.principal.tenant.organization)
   if (!organization.ok) return { kind: 'unavailable', phase: 'identity' }
+  const tenantRef = input.scope.tenantRef
+  const entries = input.release.manifest.entries
   const withdrawn = await withdrawDroppedTools({
     assets: input.assets,
     organizationTargets: input.organizationTargets,
-    tenantRef: input.scope.tenantRef,
+    tenantRef,
     organizationId: organization.value,
-    current: new Set(input.release.manifest.entries.map(entry => entry.asset.name)),
+    current: new Set(entries.map(entry => entry.asset.name)),
   })
   if (!withdrawn) return { kind: 'unavailable', phase: 'withdraw' }
   const halted = () => input.halted?.() === true
-  const settled = await settleAll(input.release.manifest.entries, input.concurrency, async entry =>
-    halted() ? STOPPED : prepareEntry(input, entry, organization.value),
+  if (halted()) return STOPPED
+  const sources = planSources(entries, organization.value)
+  if (sources.kind === 'invalid') return { kind: 'unavailable', phase: 'source' }
+  const toolAssets = entries.map(entry => ({
+    entry,
+    target: toolAssetTarget(entry, tenantRef),
+    item: toolAssetItem(entry, tenantRef),
+  }))
+  const outcomes = await installAssets(
+    input,
+    tenantRef,
+    toolAssets.map(({ item }) => item),
   )
+  if (!(outcomes instanceof Map)) return outcomes as Unavailable
+  const readySources = await provisionSourceBatch(
+    input,
+    tenantRef,
+    sources.items.map(({ item }) => item),
+  )
+  if (!(readySources instanceof Set)) return readySources as Unavailable
   if (halted()) return STOPPED
   const prepared: Prepared[] = []
-  for (const result of settled) {
-    if (result.kind !== 'prepared') return result
-    prepared.push(result)
+  for (const { entry, target, item } of toolAssets) {
+    const asset = outcomes.get(item.assetRef)
+    if (asset === undefined) return { kind: 'unavailable', phase: 'assets' }
+    const declaration = entry.governance.declaration
+    const definition = declaration.settings[0]
+    const sourceReady =
+      definition !== undefined &&
+      readySources.has(
+        JSON.stringify(
+          toolOrganizationSourceItem({
+            organizationId: organization.value,
+            definition,
+          }).record.target,
+        ),
+      )
+    prepared.push({
+      kind: 'prepared',
+      entry,
+      selectedTargets: asset.status === 'ready' && sourceReady ? [target] : [],
+      settings:
+        definition === undefined || asset.status === 'inactive'
+          ? undefined
+          : {
+              name: entry.asset.name,
+              assetRef: toolAssetPublication(entry).assetRef,
+              target,
+            },
+    })
   }
   const members = await registerPrepared(input, prepared)
   if (halted()) return STOPPED
   if (members === undefined) return { kind: 'unavailable', phase: 'contribute' }
   const governed = prepared.flatMap(({ settings }) => (settings === undefined ? [] : [settings]))
-  const reconciliation = { ...input, tenantRef: input.scope.tenantRef }
-  await settleAll(governed, input.concurrency, tool => reconcileToolSettings(reconciliation, tool))
+  const reconciliation = { ...input, tenantRef }
+  await Promise.all(governed.map(tool => reconcileToolSettings(reconciliation, tool)))
   return (input.adoptCollection ?? (tools => adoptMembers(input, tools)))(members)
 }

@@ -31,7 +31,7 @@ const WRITER_URL = new URL(`./worker/writer.${WRITER_EXTENSION}`, import.meta.ur
 
 type Waiter = Readonly<{ resolve(reply: unknown): void; reject(error: Error): void }>
 
-const MAY_WRITE: ReadonlySet<WorkerRequest['kind']> = new Set(['open', 'register', 'commit'])
+const MAY_WRITE: ReadonlySet<WorkerRequest['kind']> = new Set(['open', 'register_batch', 'commit'])
 
 export class WriterClient {
   readonly exited: Promise<void>

@@ -45,7 +45,6 @@ const answerText = (body: string): GatewayReply => ({
   body: sse([
     {
       model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-      provider: 'OpenAI',
       choices: [{ delta: { content: 'done' } }],
     },
     { choices: [{ delta: {}, finish_reason: 'stop' }] },
@@ -60,7 +59,6 @@ const stallAfterFirstPart = (body: string): ScenarioAnswer => ({
   body: frames([
     {
       model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-      provider: 'OpenAI',
       choices: [{ delta: { content: 'a first part' } }],
     },
   ]),

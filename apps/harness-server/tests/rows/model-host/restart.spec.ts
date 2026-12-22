@@ -36,7 +36,7 @@ const modelOf = (body: string): string =>
 
 /** The first frames of an answer: some content, no finish. */
 const half = (body: string, text: string): string =>
-  sse([{ model: modelOf(body), provider: 'OpenAI', choices: [{ delta: { content: text } }] }])
+  sse([{ model: modelOf(body), choices: [{ delta: { content: text } }] }])
 
 /** A whole streamed answer: the text, then the finish. */
 const whole = (body: string, text: string) =>
@@ -45,7 +45,7 @@ const whole = (body: string, text: string) =>
     status: 200,
     contentType: 'text/event-stream',
     body: `${sse([
-      { model: modelOf(body), provider: 'OpenAI', choices: [{ delta: { content: text } }] },
+      { model: modelOf(body), choices: [{ delta: { content: text } }] },
       { choices: [{ delta: {}, finish_reason: 'stop' }] },
     ])}data: [DONE]\n\n`,
   }) as const

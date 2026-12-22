@@ -26,7 +26,6 @@ function answered(body: string): GatewayAnswer {
     body: sse([
       {
         model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-        provider: 'OpenAI',
         choices: [{ delta: { content: 'answered on the second dispatch' } }],
       },
       { choices: [{ delta: {}, finish_reason: 'stop' }] },

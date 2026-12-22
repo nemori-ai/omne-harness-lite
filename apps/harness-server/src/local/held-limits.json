@@ -442,25 +442,6 @@
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
-      "field": "LOCAL_GOVERNANCE_OPENING.installationConcurrency",
-      "holds": "一次租户安装里同时在装的工具",
-      "taken": "起这么多个装的协程（`apps/harness-server/src/rows/governance/tool-installation.ts#await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))`）",
-      "returned": "每一项成功或失败都结清（`apps/harness-server/src/rows/governance/tool-installation.ts#const [result] = await Promise.allSettled([run(item)])`）之后，协程取下一项；安装结束时都还",
-      "whenFull": "其余的项等一个协程空出，不失败",
-      "guard": "`apps/harness-server/tests/rows/governance/tool-installation.spec.ts#prepares the tools of a release side by side, at most %i at a time, and registers all their declarations in one contribution once every one is ready`"
-    },
-    {
-      "file": "apps/harness-server/src/rows/governance/index.ts",
-      "field": "configSchema.installationConcurrency",
-      "holds": "同 LOCAL_GOVERNANCE_OPENING.installationConcurrency：治理行配置没给时取它",
-      "taken": "同上 `apps/harness-server/src/rows/governance/tool-installation.ts#await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))`",
-      "returned": "同上 `apps/harness-server/src/rows/governance/tool-installation.ts#const [result] = await Promise.allSettled([run(item)])`",
-      "whenFull": "其余的项等一个协程空出，不失败",
-      "guard": "`apps/harness-server/tests/rows/governance/tool-installation.spec.ts#prepares the tools of a release side by side, at most %i at a time, and registers all their declarations in one contribution once every one is ready`",
-      "derivedFrom": "缺省取 LOCAL_GOVERNANCE_OPENING.installationConcurrency，与运维层给的是同一个数"
-    },
-    {
-      "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "TELEMETRY_BUDGETS.maxQueueItems",
       "holds": "遥测导出队列里等着的记录",
       "taken": "收下时 `packages/telemetry/telemetry-node/src/pipeline.ts#queue.push({ record, bytes })`",

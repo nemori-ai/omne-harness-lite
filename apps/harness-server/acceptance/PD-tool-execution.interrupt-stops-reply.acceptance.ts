@@ -8,7 +8,7 @@ import { LIMIT_MS, count, history, interrupt, record, textOf, until } from './fi
 const OPENING = 'start: S11 a reply that stops half way'
 const URGENT = 'S11 urgent: change of plan'
 const PARTIAL = 'S11 partial words'
-const serving = { model: 'm', provider: 'OpenAI' }
+const serving = { model: 'm' }
 const text = (words: string) => ({ ...serving, choices: [{ delta: { content: words } }] })
 
 // Not verified in this run: the part of an interrupted reply that arrived is not kept (plan, out-of-run finding 3); the other checks pass without that one.

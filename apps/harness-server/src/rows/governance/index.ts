@@ -49,7 +49,6 @@ import { epochMillisOf } from '../../entry/session-clock.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import { categoryGateTemplatesSchema } from '../../entry/category-gates.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
-import { LOCAL_GOVERNANCE_OPENING } from '../../local/operator-defaults.ts'
 import {
   SessionPermissionBackendService,
   sessionPermissionBackendKey,
@@ -96,11 +95,6 @@ const configSchema = z.strictObject({
   logicalServiceId: GovernanceIdSchema,
   recoveryPagesPerPass: z.number().int().min(1),
   closeTimeoutMs: z.number().int().min(0).max(60_000),
-  installationConcurrency: z
-    .number()
-    .int()
-    .min(1)
-    .default(LOCAL_GOVERNANCE_OPENING.installationConcurrency),
   categoryGates: categoryGateTemplatesSchema.default([]),
 })
 
@@ -348,7 +342,6 @@ export const governanceRow = defineRow({
           unit: tenantUnitOf(ctx.storage),
           login: () => ctx.identityGovernance,
           release,
-          installationConcurrency: config.installationConcurrency,
           halted: () => host.halted,
           categories,
           tenantAssets: () => ctx.tenantAssets.open(tenantRef),

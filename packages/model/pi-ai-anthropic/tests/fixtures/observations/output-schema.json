@@ -292,66 +292,6 @@
         }
       ]
     },
-    "anthropic/claude-opus-5": {
-      "recordRevisionProbed": "3",
-      "interface": "messages",
-      "attempts": [
-        {
-          "run": "first",
-          "status": 200,
-          "verdict": "fits",
-          "request": {
-            "model": "anthropic/claude-opus-5",
-            "output_config": {
-              "effort": "high",
-              "format": {
-                "type": "json_schema",
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "city": {
-                      "type": "string"
-                    },
-                    "country": {
-                      "type": "string"
-                    },
-                    "population_millions": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "city",
-                    "country",
-                    "population_millions"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "provider": {
-              "allow_fallbacks": false,
-              "order": [
-                "anthropic"
-              ]
-            },
-            "stream": true,
-            "thinking": {
-              "display": "summarized",
-              "type": "adaptive"
-            },
-            "max_tokens": 4096,
-            "messages": [
-              {
-                "role": "user",
-                "content": "What is the capital of France, and roughly how many people live in the city proper?"
-              }
-            ]
-          },
-          "stop": "end_turn",
-          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
-        }
-      ]
-    },
     "anthropic/claude-opus-5.5": {
       "recordRevisionProbed": "3",
       "interface": "messages",
@@ -415,8 +355,9 @@
         }
       ]
     },
-    "anthropic/claude-sonnet-5": {
-      "recordRevisionProbed": "3",
+    "anthropic/claude-opus-5.6": {
+      "observedOn": "2026-12-22",
+      "recordRevisionProbed": "1",
       "interface": "messages",
       "attempts": [
         {
@@ -424,7 +365,7 @@
           "status": 200,
           "verdict": "fits",
           "request": {
-            "model": "anthropic/claude-sonnet-5",
+            "model": "anthropic/claude-opus-5.6",
             "output_config": {
               "effort": "high",
               "format": {
@@ -459,6 +400,9 @@
             },
             "stream": true,
             "thinking": {
+              "block_binding": {
+                "prefix_mismatch_behavior": "drop_block"
+              },
               "display": "summarized",
               "type": "adaptive"
             },
@@ -472,6 +416,101 @@
           },
           "stop": "end_turn",
           "reply": "{\"city\": \"Paris\", \"country\": \"France\", \"population_millions\": 2.1}"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "anthropic/claude-opus-5.6",
+            "output_config": {
+              "effort": "high",
+              "format": {
+                "type": "json_schema",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "anthropic"
+              ]
+            },
+            "stream": true,
+            "thinking": {
+              "block_binding": {
+                "prefix_mismatch_behavior": "drop_block"
+              },
+              "display": "summarized",
+              "type": "adaptive"
+            },
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ]
+          },
+          "stop": "end_turn",
+          "reply": "{\"verdict\":\"pass\",\"checks\":[{\"name\":\"Confirm the pressure condition: at standard sea-level pressure (1 atm, 101.325 kPa), pure water boils at about 100 °C (99.97 °C on the modern ITS-90 scale)\",\"ok\":true,\"weight\":6},{\"name\":\"Confirm the water is pure and measure it with a calibrated thermometer at a rolling boil, since dissolved salts raise the boiling point slightly and weather-related pressure changes shift it a little\",\"ok\":true,\"weight\":4}],\"source\":{\"title\":\"General knowledge: standard thermodynamic properties of water (no specific document consulted)\",\"missing\":null}}"
         }
       ]
     },
@@ -535,6 +574,165 @@
           },
           "stop": "end_turn",
           "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        }
+      ]
+    },
+    "anthropic/claude-sonnet-5.6": {
+      "observedOn": "2026-12-22",
+      "recordRevisionProbed": "1",
+      "interface": "messages",
+      "attempts": [
+        {
+          "run": "first",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "anthropic/claude-sonnet-5.6",
+            "output_config": {
+              "effort": "high",
+              "format": {
+                "type": "json_schema",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "country": {
+                      "type": "string"
+                    },
+                    "population_millions": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "city",
+                    "country",
+                    "population_millions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "anthropic"
+              ]
+            },
+            "stream": true,
+            "thinking": {
+              "block_binding": {
+                "prefix_mismatch_behavior": "drop_block"
+              },
+              "display": "summarized",
+              "type": "adaptive"
+            },
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the capital of France, and roughly how many people live in the city proper?"
+              }
+            ]
+          },
+          "stop": "end_turn",
+          "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}"
+        },
+        {
+          "run": "nested",
+          "status": 200,
+          "verdict": "fits",
+          "request": {
+            "model": "anthropic/claude-sonnet-5.6",
+            "output_config": {
+              "effort": "high",
+              "format": {
+                "type": "json_schema",
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail"
+                      ],
+                      "description": "whether the claim holds"
+                    },
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "weight": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "ok",
+                          "weight"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "missing": {
+                          "type": "null"
+                        }
+                      },
+                      "required": [
+                        "title",
+                        "missing"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "verdict",
+                    "checks",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "provider": {
+              "allow_fallbacks": false,
+              "order": [
+                "anthropic"
+              ]
+            },
+            "stream": true,
+            "thinking": {
+              "block_binding": {
+                "prefix_mismatch_behavior": "drop_block"
+              },
+              "display": "summarized",
+              "type": "adaptive"
+            },
+            "max_tokens": 4096,
+            "messages": [
+              {
+                "role": "user",
+                "content": "Is it true that water boils at 100 degrees Celsius at sea level? Give two checks you would make."
+              }
+            ]
+          },
+          "stop": "end_turn",
+          "reply": "{\"verdict\":\"pass\",\"checks\":[{\"name\":\"Reference data: pure water at standard atmospheric pressure (101.325 kPa) boils at about 99.97 °C, which rounds to 100 °C\",\"ok\":true,\"weight\":2},{\"name\":\"Conditions: the figure assumes pure water and standard sea-level pressure, since weather-related pressure changes or dissolved substances shift the boiling point\",\"ok\":true,\"weight\":1}],\"source\":{\"title\":\"NIST Chemistry WebBook: thermophysical properties of water\",\"missing\":null}}"
         }
       ]
     }

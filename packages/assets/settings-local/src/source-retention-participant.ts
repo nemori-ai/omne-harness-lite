@@ -11,7 +11,11 @@ import {
   beginSourceUpdate,
 } from './source-retention-records.ts'
 import { sourceSnapshotFactSchema } from './source-snapshot.ts'
-import { sourceWriteObservationSchema, SOURCE_WRITE_FACT } from './source-write.ts'
+import {
+  sourceWriteManyObservationSchema,
+  sourceWriteObservationSchema,
+  SOURCE_WRITE_FACT,
+} from './source-write.ts'
 import {
   SOURCE_RETENTION_OWNER,
   SOURCE_RETENTION_PROTOCOL,
@@ -34,6 +38,25 @@ function write(raw: unknown, port: ParticipantPort) {
     }
   }
   port.provideFact(SOURCE_WRITE_FACT, json({ kind: 'open', binding }))
+  return { kind: 'participated' as const, response: null }
+}
+function writeMany(raw: unknown, port: ParticipantPort) {
+  const input = sourceWriteManyObservationSchema.parse(raw)
+  const observed = sourceWriteManyObservationSchema.parse(port.requireFact(SOURCE_SNAPSHOT_FACT))
+  if (!equal(input, observed))
+    return { kind: 'failed' as const, diagnostic: 'settings_source_write_binding' }
+  for (const binding of input.bindings) {
+    const { domain, subject: target } = binding.operation
+    const gate = readSourceGate(port, { domain, target })
+    if (gate.pending !== null || gate.held !== 0) {
+      const failure = { kind: 'rejected', reason: 'basis_changed' }
+      return {
+        kind: 'conflict' as const,
+        basis: json(binding.kind === 'target' ? failure : { binding: binding.operation, failure }),
+      }
+    }
+  }
+  port.provideFact(SOURCE_WRITE_FACT, json({ kind: 'openMany', bindings: input.bindings }))
   return { kind: 'participated' as const, response: null }
 }
 function reserve(raw: unknown, port: ParticipantPort) {
@@ -88,6 +111,7 @@ export default {
       if (facts['kind'] === 'settlement') return settle(facts, port)
       if (facts['kind'] === 'finalize') return finalize(facts['request'], port)
       if (facts['kind'] === 'write') return write(facts, port)
+      if (facts['kind'] === 'writeMany') return writeMany(facts, port)
       if (facts['kind'] === 'reserve') return reserve(facts['request'], port)
       return { kind: 'failed', diagnostic: 'settings_source_operation' }
     } catch {

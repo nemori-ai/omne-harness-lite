@@ -66,7 +66,6 @@ function failingUntilOpened(): { script: GatewayScript; open(): void } {
             body: sse([
               {
                 model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-                provider: 'OpenAI',
                 choices: [{ delta: { content: 'answered after the retry' } }],
               },
               { choices: [{ delta: {}, finish_reason: 'stop' }] },

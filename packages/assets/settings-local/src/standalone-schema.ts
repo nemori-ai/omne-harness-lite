@@ -52,6 +52,30 @@ export const StandaloneRecordSchema = z.strictObject({
   /** Withdrawn by its owner: out like a retired one, and the owner can restore it. */
   withdrawn: z.literal(true).optional(),
 })
+export const StandaloneProvisionItemSchema = z.strictObject({
+  record: StandaloneTargetSchema,
+  allowUpdate: z.boolean().optional(),
+})
+export const StandaloneProvisionManySchema = z
+  .strictObject({
+    kind: z.literal('provisionMany'),
+    operationId: SettingsIdSchema,
+    items: z.array(StandaloneProvisionItemSchema).min(1).max(128),
+  })
+  .refine(
+    command =>
+      new Set(command.items.map(item => JSON.stringify(item.record.target))).size ===
+      command.items.length,
+  )
+export const StandaloneProvisionOutcomeSchema = z.strictObject({
+  target: SettingsTargetSchema,
+  status: z.enum(['ready', 'inactive']),
+  revision: z.number().int().nonnegative(),
+})
 export type StandaloneMutation = z.infer<typeof StandaloneMutationSchema>
+export type StandaloneTargetRecord = z.infer<typeof StandaloneTargetSchema>
+export type StandaloneProvisionItem = z.infer<typeof StandaloneProvisionItemSchema>
+export type StandaloneProvisionManyCommand = z.infer<typeof StandaloneProvisionManySchema>
+export type StandaloneProvisionItemOutcome = z.infer<typeof StandaloneProvisionOutcomeSchema>
 
 export const STANDALONE_PROJECTION = 'settings.target-projection'

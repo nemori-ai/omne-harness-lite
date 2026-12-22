@@ -11,6 +11,7 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import {
+  foundIn,
   lastMessageOf,
   lastResult,
   prefixOf,
@@ -139,7 +140,7 @@ it(
     const exit = await onReleaseTree(options(script), async tree => {
       const w = world(tree)
       const session = await tree.startSession('start: search')
-      const before = JSON.parse(await lastResult(tree, session, 1)) as { tools: { name: string }[] }
+      const before = foundIn(await lastResult(tree, session, 1))
       expect(
         before.tools.map(entry => entry.name).filter(name => name.startsWith('probe__')),
       ).toEqual([])
@@ -151,10 +152,7 @@ it(
       await fiber.await()
 
       await sendInput(tree, session, 'start: search')
-      const found = JSON.parse(await lastResult(tree, session, 2)) as {
-        tools: { name: string; resident: boolean; commands: { name: string }[] }[]
-        withheld?: unknown
-      }
+      const found = foundIn(await lastResult(tree, session, 2))
       const alpha = found.tools.find(entry => entry.name === 'probe__alpha')
       expect(alpha).toMatchObject({ resident: false, availability: 'available' })
       expect(alpha?.commands.map(command => command.name)).toEqual(['run', 'stop'])
