@@ -10,6 +10,7 @@
 - `Outcome` · `index.d.ts`
 - `ack` · `index.d.ts`
 - `fail` · `index.d.ts`
+- `failureWords` · `index.d.ts`
 - `isSuccess` · `index.d.ts`
 - `succeed` · `index.d.ts`
 
@@ -34,4 +35,7 @@ export declare function isSuccess<T, F>(result: Outcome<T, F> | Ack<F>): result 
 } | {
     ok: true;
 };
+export declare function failureWords<F extends Readonly<{
+    kind: string;
+}>>(failure: F): string;
 ```

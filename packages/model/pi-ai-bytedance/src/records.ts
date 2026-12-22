@@ -1,4 +1,4 @@
-import type { GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
+import { VIDEO_DEADLINE_MS, type GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
 
 export const BYTEDANCE_IMAGES_OWNER = '@omne-harness/pi-ai-bytedance/images'
 export const BYTEDANCE_VIDEOS_OWNER = '@omne-harness/pi-ai-bytedance/videos'
@@ -49,12 +49,13 @@ export const BYTEDANCE_IMAGES_RECORDS: readonly GenerationRecord[] = [
 export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
   {
     name: 'bytedance/seedance-2.5',
-    revision: '2',
+    revision: '3',
     route: { provider: 'openrouter', model: 'bytedance/seedance-2.5' },
     status: 'current',
     generation: {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
         {
@@ -107,12 +108,13 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
   },
   {
     name: 'bytedance/seedance-2.5-flash',
-    revision: '1',
+    revision: '2',
     route: { provider: 'openrouter', model: 'bytedance/seedance-2.5-flash' },
     status: 'current',
     generation: {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
         {

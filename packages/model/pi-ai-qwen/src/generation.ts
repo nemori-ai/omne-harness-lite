@@ -1,6 +1,7 @@
 import type { Adoption, ModelProfileDefinition } from '@omne-harness/model-contract'
 import type { PiFamily, PiGenerationBinding } from '@omne-harness/pi-ai-transport'
 import {
+  VIDEO_DEADLINE_MS,
   defineGenerationFamily,
   officialGenerationProfilesOf,
   type GenerationRecord,
@@ -12,12 +13,13 @@ export const QWEN_SPEECH_OWNER = '@omne-harness/pi-ai-qwen/speech'
 const frame = { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' } as const
 const happyWan = (model: string, evidence: string): GenerationRecord => ({
   name: model,
-  revision: '1',
+  revision: '2',
   route: { provider: 'openrouter', model },
   status: 'current',
   generation: {
     output: 'video',
     maxProducts: '1',
+    deadlineMs: VIDEO_DEADLINE_MS,
     parameters: [
       { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
       { name: 'durationSeconds', required: true, value: { kind: 'integer', min: '2', max: '45' } },

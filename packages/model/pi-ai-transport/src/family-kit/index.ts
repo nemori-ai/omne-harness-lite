@@ -21,6 +21,7 @@ export {
 export {
   defineGenerationFamily,
   officialGenerationProfilesOf,
+  VIDEO_DEADLINE_MS,
   type GenerationRecord,
 } from './generation.ts'
 export {

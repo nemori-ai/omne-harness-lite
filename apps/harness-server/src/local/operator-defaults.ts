@@ -19,6 +19,24 @@ export const DEFAULT_DRAIN_DEADLINE_MS = 120_000
 export const DEFAULT_ROOT_DISPOSAL_DEADLINE_MS = 10_000
 export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 
+export const MODEL_TRANSPORT_LIMITS = {
+  connectTimeoutMs: 10_000,
+  connectRetry: { backoffMs: [500, 1000] },
+  maxDecisionBytes: 524_288,
+  maxProductBytes: 20_971_520,
+  maxDownloadBytes: 268_435_456,
+  maxRequestBytes: 33_554_432,
+  maxErrorBodyBytes: 4096,
+  json: {
+    maxBytes: 1_048_576,
+    maxDepth: 64,
+    maxItems: 4096,
+    maxMembers: 1024,
+    maxStringLength: 1_048_576,
+    maxNumberLength: 64,
+  },
+}
+
 export const WORKER_RESTART_LIMIT = { max: 5, stableMs: 10_000 } as const
 
 export const WORKER_HEARTBEAT = { everyMs: 1_000, unanswered: 30 } as const
@@ -299,23 +317,7 @@ function modelRecords(combinationVersion: string) {
       preparation: PREPARATION,
       network: { maxConnections: LOCAL_CONCURRENT_MODEL_CALLS, idleConnectionTimeoutMs: 60_000 },
       endpoints: {},
-      transportLimits: {
-        connectTimeoutMs: 10_000,
-        connectRetry: { backoffMs: [500, 1000] },
-        maxDecisionBytes: 524_288,
-        maxProductBytes: 20_971_520,
-        maxDownloadBytes: 268_435_456,
-        maxRequestBytes: 33_554_432,
-        maxErrorBodyBytes: 4096,
-        json: {
-          maxBytes: 1_048_576,
-          maxDepth: 64,
-          maxItems: 4096,
-          maxMembers: 1024,
-          maxStringLength: 1_048_576,
-          maxNumberLength: 64,
-        },
-      },
+      transportLimits: MODEL_TRANSPORT_LIMITS,
     },
   }
 }
