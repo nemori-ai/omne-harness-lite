@@ -12,7 +12,7 @@ import {
   pasteboardIsPlainText,
   setPasteboardText,
 } from './support/seat.ts'
-import { serveSite } from './support/site.ts'
+import { serveIdp, serveSite } from './support/site.ts'
 
 const flash = process.platform === 'darwin' && process.env['OMNE_BROWSER_FLASH'] === '1'
 beforeEach(({ skip }) =>
@@ -24,8 +24,15 @@ afterEach(async () => {
   await Promise.all(started.splice(0).map(host => host.stop()))
 })
 
-async function until(done: () => boolean, what: string): Promise<void> {
-  for (const end = Date.now() + 5_000; Date.now() < end; await sleep(20)) if (done()) return
+async function until(
+  done: () => boolean,
+  what: string,
+  read: () => Promise<void> = async () => {},
+): Promise<void> {
+  for (const end = Date.now() + 5_000; Date.now() < end; await sleep(20)) {
+    await read()
+    if (done()) return
+  }
   throw new Error(`${what} did not happen within five seconds`)
 }
 
@@ -106,6 +113,92 @@ describe('a window shown on command', () => {
       expect(host.child.exitCode).toBe(null)
     } finally {
       await site.close()
+    }
+  })
+
+  it('lets an OAuth popup sign the person in: the popup opens on the provider, its callback reaches the opener and closes it', async () => {
+    const site = await serveSite()
+    const idp = await serveIdp()
+    const host = new LaunchedHost(packagedHost().executable)
+    started.push(host)
+    try {
+      await host.ready
+      const cdp = host.cdp!
+      const opened = await host.ask({ do: 'open', identity: 'person' })
+      if (typeof opened === 'string' || opened.to !== 'open')
+        throw new Error(JSON.stringify(opened))
+      const attach = async (targetId: string) =>
+        String((await cdp.send('Target.attachToTarget', { targetId, flatten: true })).sessionId)
+      const evaluate = async (session: string, expression: string): Promise<unknown> =>
+        (
+          (
+            await cdp.send(
+              'Runtime.evaluate',
+              { expression, returnByValue: true, userGesture: true },
+              session,
+            )
+          ).result as { value?: unknown }
+        ).value
+      const pages = async () =>
+        (
+          (await cdp.send('Target.getTargets', {})) as {
+            targetInfos: { type: string; targetId: string; url: string }[]
+          }
+        ).targetInfos.filter(t => t.type === 'page' && t.targetId !== opened.target)
+      const tab = await attach(opened.target)
+      await cdp.send('Page.enable', {}, tab)
+      const loaded = cdp.waitFor(
+        e => e.method === 'Page.loadEventFired' && e.sessionId === tab,
+        10_000,
+      )
+      await cdp.send(
+        'Page.navigate',
+        { url: `${site.origin}/oauth?idp=${encodeURIComponent(idp.origin)}` },
+        tab,
+      )
+      await loaded
+      expect(await host.ask({ do: 'show', target: opened.target })).toEqual({
+        to: 'show',
+        shown: true,
+      })
+      await evaluate(tab, 'document.getElementById("go").click()')
+      let popup: { targetId: string } | undefined
+      await until(
+        () => popup !== undefined,
+        'the popup on the provider',
+        async () => {
+          popup = (await pages()).find(t => t.url.startsWith(`${idp.origin}/authorize`))
+        },
+      )
+      const inPopup = await attach(popup!.targetId)
+      let form = false
+      await until(
+        () => form,
+        'the provider form in the popup',
+        async () => {
+          form = (await evaluate(inPopup, 'document.getElementById("f") !== null')) === true
+        },
+      )
+      await evaluate(inPopup, 'document.getElementById("f").submit()')
+      let title: unknown
+      await until(
+        () => title === 'signed in',
+        'the opener signed in',
+        async () => {
+          title = await evaluate(tab, 'document.title')
+        },
+      )
+      let left = 1
+      await until(
+        () => left === 0,
+        'the popup closed by its callback',
+        async () => {
+          left = (await pages()).length
+        },
+      )
+      expect(host.child.exitCode).toBe(null)
+    } finally {
+      await Promise.all([site.close(), idp.close()])
     }
   })
 })

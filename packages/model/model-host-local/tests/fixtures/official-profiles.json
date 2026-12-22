@@ -6,8 +6,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.3-astra",
-          "revision": "1",
-          "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+          "revision": "2",
+          "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6.3-astra",
@@ -31,8 +31,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.3-astra",
-              "revision": "1",
-              "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+              "revision": "2",
+              "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
             },
             "limit": {
               "kind": "finite",
@@ -40,8 +40,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.3-astra#evidence",
-                "revision": "1",
-                "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+                "revision": "2",
+                "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
               }
             }
           }
@@ -54,8 +54,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.3-astra",
-              "revision": "1",
-              "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+              "revision": "2",
+              "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
             },
             "limit": {
               "kind": "finite",
@@ -63,8 +63,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.3-astra#evidence",
-                "revision": "1",
-                "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+                "revision": "2",
+                "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
               }
             }
           }
@@ -77,8 +77,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.3-astra",
-              "revision": "1",
-              "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+              "revision": "2",
+              "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
             },
             "limit": {
               "kind": "finite",
@@ -86,8 +86,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.3-astra#evidence",
-                "revision": "1",
-                "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+                "revision": "2",
+                "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
               }
             }
           }
@@ -104,8 +104,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.3-astra",
-              "revision": "1",
-              "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+              "revision": "2",
+              "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
             },
             "limit": {
               "kind": "unknown"
@@ -121,8 +121,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.3-astra",
-              "revision": "1",
-              "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+              "revision": "2",
+              "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
             },
             "limit": {
               "kind": "finite",
@@ -130,8 +130,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.3-astra#evidence",
-                "revision": "1",
-                "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+                "revision": "2",
+                "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
               }
             }
           }
@@ -145,8 +145,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.3-astra",
-              "revision": "1",
-              "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+              "revision": "2",
+              "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
             },
             "limit": {
               "kind": "unknown"
@@ -162,8 +162,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.3-astra",
-              "revision": "1",
-              "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+              "revision": "2",
+              "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
             },
             "limit": {
               "kind": "unknown"
@@ -182,14 +182,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.3-astra#representation",
-      "revision": "1",
-      "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+      "revision": "2",
+      "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.3-astra#meter",
-      "revision": "1",
-      "digest": "aaa0671b1ba1fe9f2bbf102f6fb852bd9c16fc4858c0d2863caed4141f0c026e"
+      "revision": "2",
+      "digest": "6c7e5a52a85f8a41c182c0cd9bdcc4e30d4097b0e58c6d21ed6b3a1d7332c14b"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -205,8 +205,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "gpt-6.3-astra",
-          "revision": "1",
-          "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+          "revision": "2",
+          "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
         },
         "provider": "openai",
         "model": "gpt-6.3-astra",
@@ -230,8 +230,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6.3-astra",
-              "revision": "1",
-              "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+              "revision": "2",
+              "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
             },
             "limit": {
               "kind": "finite",
@@ -239,8 +239,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "gpt-6.3-astra#evidence",
-                "revision": "1",
-                "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+                "revision": "2",
+                "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
               }
             }
           }
@@ -253,8 +253,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6.3-astra",
-              "revision": "1",
-              "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+              "revision": "2",
+              "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
             },
             "limit": {
               "kind": "finite",
@@ -262,8 +262,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "gpt-6.3-astra#evidence",
-                "revision": "1",
-                "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+                "revision": "2",
+                "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
               }
             }
           }
@@ -276,8 +276,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6.3-astra",
-              "revision": "1",
-              "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+              "revision": "2",
+              "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
             },
             "limit": {
               "kind": "finite",
@@ -285,8 +285,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "gpt-6.3-astra#evidence",
-                "revision": "1",
-                "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+                "revision": "2",
+                "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
               }
             }
           }
@@ -303,8 +303,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6.3-astra",
-              "revision": "1",
-              "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+              "revision": "2",
+              "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
             },
             "limit": {
               "kind": "unknown"
@@ -320,8 +320,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6.3-astra",
-              "revision": "1",
-              "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+              "revision": "2",
+              "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
             },
             "limit": {
               "kind": "finite",
@@ -329,8 +329,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "gpt-6.3-astra#evidence",
-                "revision": "1",
-                "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+                "revision": "2",
+                "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
               }
             }
           }
@@ -344,8 +344,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6.3-astra",
-              "revision": "1",
-              "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+              "revision": "2",
+              "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
             },
             "limit": {
               "kind": "unknown"
@@ -361,8 +361,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6.3-astra",
-              "revision": "1",
-              "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+              "revision": "2",
+              "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
             },
             "limit": {
               "kind": "unknown"
@@ -381,14 +381,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "gpt-6.3-astra#representation",
-      "revision": "1",
-      "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+      "revision": "2",
+      "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "gpt-6.3-astra#meter",
-      "revision": "1",
-      "digest": "b2db4dceddd34fbb806edb0e0940f2d081c2eac438fa3e9461462474a1ffea11"
+      "revision": "2",
+      "digest": "a8bc44ec85716036c016ed857d01fc58bb34397332948283323f5f41e0c780c0"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -730,8 +730,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6-luna",
-          "revision": "5",
-          "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+          "revision": "6",
+          "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6-luna",
@@ -754,8 +754,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6-luna",
-              "revision": "5",
-              "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+              "revision": "6",
+              "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
             },
             "limit": {
               "kind": "finite",
@@ -763,8 +763,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6-luna#evidence",
-                "revision": "5",
-                "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+                "revision": "6",
+                "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
               }
             }
           }
@@ -777,8 +777,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6-luna",
-              "revision": "5",
-              "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+              "revision": "6",
+              "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
             },
             "limit": {
               "kind": "finite",
@@ -786,8 +786,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6-luna#evidence",
-                "revision": "5",
-                "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+                "revision": "6",
+                "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
               }
             }
           }
@@ -800,8 +800,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6-luna",
-              "revision": "5",
-              "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+              "revision": "6",
+              "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
             },
             "limit": {
               "kind": "finite",
@@ -809,8 +809,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6-luna#evidence",
-                "revision": "5",
-                "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+                "revision": "6",
+                "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
               }
             }
           }
@@ -827,8 +827,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6-luna",
-              "revision": "5",
-              "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+              "revision": "6",
+              "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
             },
             "limit": {
               "kind": "unknown"
@@ -844,8 +844,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6-luna",
-              "revision": "5",
-              "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+              "revision": "6",
+              "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
             },
             "limit": {
               "kind": "finite",
@@ -853,8 +853,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6-luna#evidence",
-                "revision": "5",
-                "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+                "revision": "6",
+                "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
               }
             }
           }
@@ -871,14 +871,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-luna#representation",
-      "revision": "5",
-      "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+      "revision": "6",
+      "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-luna#meter",
-      "revision": "5",
-      "digest": "afb77bce86b9acc944cfa496e6e7567cd0740741a5fd00088759b7d00c855d11"
+      "revision": "6",
+      "digest": "dd1d29309358fd510072de09b30926a5d3ef785d3b1fc9f7115b986c8f01193e"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -1057,8 +1057,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.1-sol",
-          "revision": "5",
-          "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+          "revision": "6",
+          "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6.1-sol",
@@ -1081,8 +1081,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-sol",
-              "revision": "5",
-              "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+              "revision": "6",
+              "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
             },
             "limit": {
               "kind": "finite",
@@ -1090,8 +1090,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.1-sol#evidence",
-                "revision": "5",
-                "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+                "revision": "6",
+                "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
               }
             }
           }
@@ -1104,8 +1104,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-sol",
-              "revision": "5",
-              "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+              "revision": "6",
+              "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
             },
             "limit": {
               "kind": "finite",
@@ -1113,8 +1113,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.1-sol#evidence",
-                "revision": "5",
-                "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+                "revision": "6",
+                "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
               }
             }
           }
@@ -1127,8 +1127,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-sol",
-              "revision": "5",
-              "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+              "revision": "6",
+              "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
             },
             "limit": {
               "kind": "finite",
@@ -1136,8 +1136,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.1-sol#evidence",
-                "revision": "5",
-                "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+                "revision": "6",
+                "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
               }
             }
           }
@@ -1154,8 +1154,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-sol",
-              "revision": "5",
-              "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+              "revision": "6",
+              "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
             },
             "limit": {
               "kind": "unknown"
@@ -1171,8 +1171,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-sol",
-              "revision": "5",
-              "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+              "revision": "6",
+              "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
             },
             "limit": {
               "kind": "finite",
@@ -1180,8 +1180,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.1-sol#evidence",
-                "revision": "5",
-                "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+                "revision": "6",
+                "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
               }
             }
           }
@@ -1198,14 +1198,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-sol#representation",
-      "revision": "5",
-      "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+      "revision": "6",
+      "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-sol#meter",
-      "revision": "5",
-      "digest": "5bbc2072170917f44c860a1d622ef64b6b7330f9d03ba072df713140f7f1ca8b"
+      "revision": "6",
+      "digest": "a4b6d71baa37f17239f8f624aace63ecab78c3edbb164ce03bd9db484ecf6736"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -1221,8 +1221,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.1-terra",
-          "revision": "5",
-          "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+          "revision": "6",
+          "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6.1-terra",
@@ -1245,8 +1245,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-terra",
-              "revision": "5",
-              "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+              "revision": "6",
+              "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
             },
             "limit": {
               "kind": "finite",
@@ -1254,8 +1254,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.1-terra#evidence",
-                "revision": "5",
-                "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+                "revision": "6",
+                "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
               }
             }
           }
@@ -1268,8 +1268,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-terra",
-              "revision": "5",
-              "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+              "revision": "6",
+              "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
             },
             "limit": {
               "kind": "finite",
@@ -1277,8 +1277,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.1-terra#evidence",
-                "revision": "5",
-                "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+                "revision": "6",
+                "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
               }
             }
           }
@@ -1291,8 +1291,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-terra",
-              "revision": "5",
-              "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+              "revision": "6",
+              "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
             },
             "limit": {
               "kind": "finite",
@@ -1300,8 +1300,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.1-terra#evidence",
-                "revision": "5",
-                "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+                "revision": "6",
+                "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
               }
             }
           }
@@ -1318,8 +1318,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-terra",
-              "revision": "5",
-              "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+              "revision": "6",
+              "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
             },
             "limit": {
               "kind": "unknown"
@@ -1335,8 +1335,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.1-terra",
-              "revision": "5",
-              "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+              "revision": "6",
+              "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
             },
             "limit": {
               "kind": "finite",
@@ -1344,8 +1344,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.1-terra#evidence",
-                "revision": "5",
-                "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+                "revision": "6",
+                "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
               }
             }
           }
@@ -1362,14 +1362,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-terra#representation",
-      "revision": "5",
-      "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+      "revision": "6",
+      "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-terra#meter",
-      "revision": "5",
-      "digest": "807654f295fc208aad2e242f341b45ae801836fc1a612089f88ae8f7abcf5fa7"
+      "revision": "6",
+      "digest": "a0dc18a4ca2f003ab5e43d397f8c1c6aefbb90651ea00855ec36d4543a9be096"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -1548,8 +1548,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-5.6-terra",
-          "revision": "5",
-          "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+          "revision": "6",
+          "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
         },
         "provider": "openrouter",
         "model": "openai/gpt-5.6-terra",
@@ -1572,8 +1572,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-terra",
-              "revision": "5",
-              "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+              "revision": "6",
+              "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
             },
             "limit": {
               "kind": "finite",
@@ -1581,8 +1581,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-5.6-terra#evidence",
-                "revision": "5",
-                "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+                "revision": "6",
+                "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
               }
             }
           }
@@ -1595,8 +1595,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-terra",
-              "revision": "5",
-              "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+              "revision": "6",
+              "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
             },
             "limit": {
               "kind": "finite",
@@ -1604,8 +1604,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-5.6-terra#evidence",
-                "revision": "5",
-                "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+                "revision": "6",
+                "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
               }
             }
           }
@@ -1618,8 +1618,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-terra",
-              "revision": "5",
-              "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+              "revision": "6",
+              "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
             },
             "limit": {
               "kind": "finite",
@@ -1627,8 +1627,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-5.6-terra#evidence",
-                "revision": "5",
-                "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+                "revision": "6",
+                "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
               }
             }
           }
@@ -1645,8 +1645,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-terra",
-              "revision": "5",
-              "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+              "revision": "6",
+              "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
             },
             "limit": {
               "kind": "unknown"
@@ -1662,8 +1662,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-terra",
-              "revision": "5",
-              "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+              "revision": "6",
+              "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
             },
             "limit": {
               "kind": "finite",
@@ -1671,8 +1671,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-5.6-terra#evidence",
-                "revision": "5",
-                "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+                "revision": "6",
+                "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
               }
             }
           }
@@ -1689,14 +1689,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-terra#representation",
-      "revision": "5",
-      "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+      "revision": "6",
+      "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-terra#meter",
-      "revision": "5",
-      "digest": "71797ba929b5ac2d22e9efeee29544f8c1169a251e61d44a2623a6083bcc09f7"
+      "revision": "6",
+      "digest": "3c0fa1fab6bf66d2e49eb2305de2e901b8ca7c05be5b731e09df5785ec90ba0a"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -1875,8 +1875,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-5.6-luna",
-          "revision": "6",
-          "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+          "revision": "7",
+          "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
         },
         "provider": "openrouter",
         "model": "openai/gpt-5.6-luna",
@@ -1902,8 +1902,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-luna",
-              "revision": "6",
-              "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+              "revision": "7",
+              "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
             },
             "limit": {
               "kind": "finite",
@@ -1911,8 +1911,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-5.6-luna#evidence",
-                "revision": "6",
-                "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+                "revision": "7",
+                "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
               }
             }
           }
@@ -1925,8 +1925,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-luna",
-              "revision": "6",
-              "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+              "revision": "7",
+              "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
             },
             "limit": {
               "kind": "finite",
@@ -1934,8 +1934,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-5.6-luna#evidence",
-                "revision": "6",
-                "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+                "revision": "7",
+                "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
               }
             }
           }
@@ -1948,8 +1948,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-luna",
-              "revision": "6",
-              "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+              "revision": "7",
+              "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
             },
             "limit": {
               "kind": "finite",
@@ -1957,8 +1957,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-5.6-luna#evidence",
-                "revision": "6",
-                "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+                "revision": "7",
+                "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
               }
             }
           }
@@ -1975,8 +1975,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-luna",
-              "revision": "6",
-              "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+              "revision": "7",
+              "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
             },
             "limit": {
               "kind": "unknown"
@@ -1992,8 +1992,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-luna",
-              "revision": "6",
-              "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+              "revision": "7",
+              "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
             },
             "limit": {
               "kind": "finite",
@@ -2001,8 +2001,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-5.6-luna#evidence",
-                "revision": "6",
-                "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+                "revision": "7",
+                "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
               }
             }
           }
@@ -2016,8 +2016,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-5.6-luna",
-              "revision": "6",
-              "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+              "revision": "7",
+              "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
             },
             "limit": {
               "kind": "unknown"
@@ -2036,14 +2036,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna#representation",
-      "revision": "6",
-      "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+      "revision": "7",
+      "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna#meter",
-      "revision": "6",
-      "digest": "2c6d44b056d073ddf7b53ca217ca999a9022ef0fb803b246dfd2029e624518d9"
+      "revision": "7",
+      "digest": "c4c22dc8e8515c7316e12fdd0cca5b75d413accf3e68082bfbb13972050546c8"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -2222,8 +2222,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.2-astra",
-          "revision": "4",
-          "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+          "revision": "5",
+          "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6.2-astra",
@@ -2246,8 +2246,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-astra",
-              "revision": "4",
-              "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+              "revision": "5",
+              "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
             },
             "limit": {
               "kind": "finite",
@@ -2255,8 +2255,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.2-astra#evidence",
-                "revision": "4",
-                "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+                "revision": "5",
+                "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
               }
             }
           }
@@ -2269,8 +2269,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-astra",
-              "revision": "4",
-              "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+              "revision": "5",
+              "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
             },
             "limit": {
               "kind": "finite",
@@ -2278,8 +2278,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.2-astra#evidence",
-                "revision": "4",
-                "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+                "revision": "5",
+                "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
               }
             }
           }
@@ -2292,8 +2292,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-astra",
-              "revision": "4",
-              "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+              "revision": "5",
+              "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
             },
             "limit": {
               "kind": "finite",
@@ -2301,8 +2301,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.2-astra#evidence",
-                "revision": "4",
-                "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+                "revision": "5",
+                "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
               }
             }
           }
@@ -2319,8 +2319,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-astra",
-              "revision": "4",
-              "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+              "revision": "5",
+              "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
             },
             "limit": {
               "kind": "unknown"
@@ -2336,8 +2336,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-astra",
-              "revision": "4",
-              "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+              "revision": "5",
+              "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
             },
             "limit": {
               "kind": "finite",
@@ -2345,8 +2345,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.2-astra#evidence",
-                "revision": "4",
-                "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+                "revision": "5",
+                "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
               }
             }
           }
@@ -2363,14 +2363,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-astra#representation",
-      "revision": "4",
-      "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+      "revision": "5",
+      "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-astra#meter",
-      "revision": "4",
-      "digest": "f96079e4f565e17065ca3077e896e654d35746ea433eae557eba0c2fbe7e7c5e"
+      "revision": "5",
+      "digest": "904b2b888f518de9ad3bc6902e44881e3707a1d752cbac2d4b446d2ff44b2a2f"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -2386,8 +2386,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "openai/gpt-6.2-sol",
-          "revision": "4",
-          "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+          "revision": "5",
+          "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
         },
         "provider": "openrouter",
         "model": "openai/gpt-6.2-sol",
@@ -2410,8 +2410,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-sol",
-              "revision": "4",
-              "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+              "revision": "5",
+              "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
             },
             "limit": {
               "kind": "finite",
@@ -2419,8 +2419,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.2-sol#evidence",
-                "revision": "4",
-                "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+                "revision": "5",
+                "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
               }
             }
           }
@@ -2433,8 +2433,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-sol",
-              "revision": "4",
-              "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+              "revision": "5",
+              "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
             },
             "limit": {
               "kind": "finite",
@@ -2442,8 +2442,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.2-sol#evidence",
-                "revision": "4",
-                "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+                "revision": "5",
+                "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
               }
             }
           }
@@ -2456,8 +2456,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-sol",
-              "revision": "4",
-              "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+              "revision": "5",
+              "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
             },
             "limit": {
               "kind": "finite",
@@ -2465,8 +2465,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.2-sol#evidence",
-                "revision": "4",
-                "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+                "revision": "5",
+                "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
               }
             }
           }
@@ -2483,8 +2483,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-sol",
-              "revision": "4",
-              "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+              "revision": "5",
+              "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
             },
             "limit": {
               "kind": "unknown"
@@ -2500,8 +2500,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "openai/gpt-6.2-sol",
-              "revision": "4",
-              "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+              "revision": "5",
+              "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
             },
             "limit": {
               "kind": "finite",
@@ -2509,8 +2509,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "openai/gpt-6.2-sol#evidence",
-                "revision": "4",
-                "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+                "revision": "5",
+                "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
               }
             }
           }
@@ -2527,14 +2527,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-sol#representation",
-      "revision": "4",
-      "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+      "revision": "5",
+      "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-sol#meter",
-      "revision": "4",
-      "digest": "b54e01996ea3c9a1ad2c160e78f797c713463dbaf736cdfc306f63d3b62fb355"
+      "revision": "5",
+      "digest": "2b13e03df5e944e95d213d56dc876edae5bdba891eb5ec09fe836f833c7d3670"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -2550,8 +2550,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai",
           "name": "gpt-6-luna",
-          "revision": "3",
-          "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+          "revision": "4",
+          "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
         },
         "provider": "openai",
         "model": "gpt-6-luna",
@@ -2574,8 +2574,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6-luna",
-              "revision": "3",
-              "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+              "revision": "4",
+              "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
             },
             "limit": {
               "kind": "finite",
@@ -2583,8 +2583,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "gpt-6-luna#evidence",
-                "revision": "3",
-                "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+                "revision": "4",
+                "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
               }
             }
           }
@@ -2597,8 +2597,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6-luna",
-              "revision": "3",
-              "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+              "revision": "4",
+              "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
             },
             "limit": {
               "kind": "finite",
@@ -2606,8 +2606,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "gpt-6-luna#evidence",
-                "revision": "3",
-                "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+                "revision": "4",
+                "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
               }
             }
           }
@@ -2620,8 +2620,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6-luna",
-              "revision": "3",
-              "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+              "revision": "4",
+              "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
             },
             "limit": {
               "kind": "finite",
@@ -2629,8 +2629,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "gpt-6-luna#evidence",
-                "revision": "3",
-                "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+                "revision": "4",
+                "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
               }
             }
           }
@@ -2647,8 +2647,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6-luna",
-              "revision": "3",
-              "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+              "revision": "4",
+              "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
             },
             "limit": {
               "kind": "unknown"
@@ -2664,8 +2664,8 @@
             "supplier": {
               "owner": "@omne-harness/pi-ai-openai",
               "name": "gpt-6-luna",
-              "revision": "3",
-              "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+              "revision": "4",
+              "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
             },
             "limit": {
               "kind": "finite",
@@ -2673,8 +2673,8 @@
               "source": {
                 "owner": "@omne-harness/pi-ai-openai",
                 "name": "gpt-6-luna#evidence",
-                "revision": "3",
-                "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+                "revision": "4",
+                "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
               }
             }
           }
@@ -2691,14 +2691,14 @@
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "gpt-6-luna#representation",
-      "revision": "3",
-      "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+      "revision": "4",
+      "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "gpt-6-luna#meter",
-      "revision": "3",
-      "digest": "f005132200f8376b705c483893eac04b13d5e9434322994c7127cf69eb366cac"
+      "revision": "4",
+      "digest": "9d1edd58a22d7c28b0fafdd9d3f2e8911b9333aaba7a73b4453063a6e7c65857"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -3027,6 +3027,183 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-anthropic",
+          "name": "anthropic/claude-opus-5.6",
+          "revision": "1",
+          "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+        },
+        "provider": "openrouter",
+        "model": "anthropic/claude-opus-5.6",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "fileTypes": [
+      "application/pdf"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1000000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-anthropic",
+              "name": "anthropic/claude-opus-5.6",
+              "revision": "1",
+              "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1000000",
+              "source": {
+                "owner": "@omne-harness/pi-ai-anthropic",
+                "name": "anthropic/claude-opus-5.6#evidence",
+                "revision": "1",
+                "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+              }
+            }
+          }
+        ]
+      },
+      "input": {
+        "provided": "872000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-anthropic",
+              "name": "anthropic/claude-opus-5.6",
+              "revision": "1",
+              "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      },
+      "output": {
+        "provided": "128000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-anthropic",
+              "name": "anthropic/claude-opus-5.6",
+              "revision": "1",
+              "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "128000",
+              "source": {
+                "owner": "@omne-harness/pi-ai-anthropic",
+                "name": "anthropic/claude-opus-5.6#evidence",
+                "revision": "1",
+                "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-anthropic",
+              "name": "anthropic/claude-opus-5.6",
+              "revision": "1",
+              "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      },
+      {
+        "metric": "image-count",
+        "provided": "600",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-anthropic",
+              "name": "anthropic/claude-opus-5.6",
+              "revision": "1",
+              "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "600",
+              "source": {
+                "owner": "@omne-harness/pi-ai-anthropic",
+                "name": "anthropic/claude-opus-5.6#evidence",
+                "revision": "1",
+                "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "metric": "file-bytes",
+        "provided": "33554432",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-anthropic",
+              "name": "anthropic/claude-opus-5.6",
+              "revision": "1",
+              "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high",
+      "xhigh": "xhigh"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-anthropic",
+      "name": "anthropic/claude-opus-5.6#representation",
+      "revision": "1",
+      "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-anthropic",
+      "name": "anthropic/claude-opus-5.6#meter",
+      "revision": "1",
+      "digest": "6a56c3f35f083b2c91b68462a002962d09fd958880d30b9bea3ebb015d77c039"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-anthropic",
           "name": "anthropic/claude-opus-5.5",
           "revision": "6",
           "digest": "9a683c336bb89ebf2230d753b041269710365a1f9d94ce3674e46596b534e988"
@@ -3184,12 +3361,12 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-opus-5",
-          "revision": "6",
-          "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+          "name": "anthropic/claude-sonnet-5.6",
+          "revision": "1",
+          "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
         },
         "provider": "openrouter",
-        "model": "anthropic/claude-opus-5",
+        "model": "anthropic/claude-sonnet-5.6",
         "replay": {}
       }
     ],
@@ -3197,6 +3374,9 @@
     "input": [
       "text",
       "image"
+    ],
+    "fileTypes": [
+      "application/pdf"
     ],
     "output": [
       "text"
@@ -3208,18 +3388,18 @@
           {
             "supplier": {
               "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-opus-5",
-              "revision": "6",
-              "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+              "name": "anthropic/claude-sonnet-5.6",
+              "revision": "1",
+              "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
             },
             "limit": {
               "kind": "finite",
               "amount": "1000000",
               "source": {
                 "owner": "@omne-harness/pi-ai-anthropic",
-                "name": "anthropic/claude-opus-5#evidence",
-                "revision": "6",
-                "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+                "name": "anthropic/claude-sonnet-5.6#evidence",
+                "revision": "1",
+                "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
               }
             }
           }
@@ -3231,9 +3411,9 @@
           {
             "supplier": {
               "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-opus-5",
-              "revision": "6",
-              "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+              "name": "anthropic/claude-sonnet-5.6",
+              "revision": "1",
+              "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
             },
             "limit": {
               "kind": "unknown"
@@ -3247,18 +3427,18 @@
           {
             "supplier": {
               "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-opus-5",
-              "revision": "6",
-              "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+              "name": "anthropic/claude-sonnet-5.6",
+              "revision": "1",
+              "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
             },
             "limit": {
               "kind": "finite",
               "amount": "128000",
               "source": {
                 "owner": "@omne-harness/pi-ai-anthropic",
-                "name": "anthropic/claude-opus-5#evidence",
-                "revision": "6",
-                "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+                "name": "anthropic/claude-sonnet-5.6#evidence",
+                "revision": "1",
+                "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
               }
             }
           }
@@ -3274,9 +3454,9 @@
           {
             "supplier": {
               "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-opus-5",
-              "revision": "6",
-              "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+              "name": "anthropic/claude-sonnet-5.6",
+              "revision": "1",
+              "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
             },
             "limit": {
               "kind": "unknown"
@@ -3291,19 +3471,36 @@
           {
             "supplier": {
               "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-opus-5",
-              "revision": "6",
-              "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+              "name": "anthropic/claude-sonnet-5.6",
+              "revision": "1",
+              "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
             },
             "limit": {
               "kind": "finite",
               "amount": "600",
               "source": {
                 "owner": "@omne-harness/pi-ai-anthropic",
-                "name": "anthropic/claude-opus-5#evidence",
-                "revision": "6",
-                "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+                "name": "anthropic/claude-sonnet-5.6#evidence",
+                "revision": "1",
+                "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
               }
+            }
+          }
+        ]
+      },
+      {
+        "metric": "file-bytes",
+        "provided": "33554432",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-anthropic",
+              "name": "anthropic/claude-sonnet-5.6",
+              "revision": "1",
+              "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
+            },
+            "limit": {
+              "kind": "unknown"
             }
           }
         ]
@@ -3318,15 +3515,15 @@
     },
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
-      "name": "anthropic/claude-opus-5#representation",
-      "revision": "6",
-      "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+      "name": "anthropic/claude-sonnet-5.6#representation",
+      "revision": "1",
+      "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
     },
     "meter": {
       "owner": "@omne-harness/pi-ai-anthropic",
-      "name": "anthropic/claude-opus-5#meter",
-      "revision": "6",
-      "digest": "67d53f21936240b4d42805e160e50b545ba1499127e138ba1837d0226197f63d"
+      "name": "anthropic/claude-sonnet-5.6#meter",
+      "revision": "1",
+      "digest": "1015c810fb356564d22eea27c585b04ffcfddfca85a8e66f7527ab84bf9849f7"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -3484,163 +3681,6 @@
       "name": "anthropic/claude-sonnet-5.5#meter",
       "revision": "5",
       "digest": "306a28af5b36c1c777c882723db797de333727c142c1b07f6483c8333d95087c"
-    },
-    "retryPolicy": {
-      "owner": "@omne-harness/model-host-local-tests",
-      "name": "retry-policy",
-      "revision": "1",
-      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
-    }
-  },
-  {
-    "kind": "llm",
-    "suppliers": [
-      {
-        "adoption": {
-          "owner": "@omne-harness/pi-ai-anthropic",
-          "name": "anthropic/claude-sonnet-5",
-          "revision": "6",
-          "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-        },
-        "provider": "openrouter",
-        "model": "anthropic/claude-sonnet-5",
-        "replay": {}
-      }
-    ],
-    "fallback": false,
-    "input": [
-      "text",
-      "image"
-    ],
-    "output": [
-      "text"
-    ],
-    "context": {
-      "window": {
-        "provided": "1000000",
-        "upstream": [
-          {
-            "supplier": {
-              "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-sonnet-5",
-              "revision": "6",
-              "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-            },
-            "limit": {
-              "kind": "finite",
-              "amount": "1000000",
-              "source": {
-                "owner": "@omne-harness/pi-ai-anthropic",
-                "name": "anthropic/claude-sonnet-5#evidence",
-                "revision": "6",
-                "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-              }
-            }
-          }
-        ]
-      },
-      "input": {
-        "provided": "872000",
-        "upstream": [
-          {
-            "supplier": {
-              "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-sonnet-5",
-              "revision": "6",
-              "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-            },
-            "limit": {
-              "kind": "unknown"
-            }
-          }
-        ]
-      },
-      "output": {
-        "provided": "128000",
-        "upstream": [
-          {
-            "supplier": {
-              "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-sonnet-5",
-              "revision": "6",
-              "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-            },
-            "limit": {
-              "kind": "finite",
-              "amount": "128000",
-              "source": {
-                "owner": "@omne-harness/pi-ai-anthropic",
-                "name": "anthropic/claude-sonnet-5#evidence",
-                "revision": "6",
-                "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-              }
-            }
-          }
-        ]
-      },
-      "compactionTriggerPercent": "80"
-    },
-    "limits": [
-      {
-        "metric": "image-bytes",
-        "provided": "4194304",
-        "upstream": [
-          {
-            "supplier": {
-              "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-sonnet-5",
-              "revision": "6",
-              "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-            },
-            "limit": {
-              "kind": "unknown"
-            }
-          }
-        ]
-      },
-      {
-        "metric": "image-count",
-        "provided": "600",
-        "upstream": [
-          {
-            "supplier": {
-              "owner": "@omne-harness/pi-ai-anthropic",
-              "name": "anthropic/claude-sonnet-5",
-              "revision": "6",
-              "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-            },
-            "limit": {
-              "kind": "finite",
-              "amount": "600",
-              "source": {
-                "owner": "@omne-harness/pi-ai-anthropic",
-                "name": "anthropic/claude-sonnet-5#evidence",
-                "revision": "6",
-                "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-              }
-            }
-          }
-        ]
-      }
-    ],
-    "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
-    "representation": {
-      "owner": "@omne-harness/pi-ai-anthropic",
-      "name": "anthropic/claude-sonnet-5#representation",
-      "revision": "6",
-      "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
-    },
-    "meter": {
-      "owner": "@omne-harness/pi-ai-anthropic",
-      "name": "anthropic/claude-sonnet-5#meter",
-      "revision": "6",
-      "digest": "b152c9823ce1e6fd4b6bd3b4798eccfa83d235b067c9d926eabf48eb713fcafd"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -4395,6 +4435,147 @@
       "name": "moonshotai/kimi-k2.7-code#meter",
       "revision": "4",
       "digest": "16b6e98205edc0537a9eb269af456b2dd6adbdc8401611eb43e2cefd41cf0ca9"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-deepseek",
+          "name": "deepseek/deepseek-v4.1-flash-1214",
+          "revision": "4",
+          "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+        },
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1048576",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-deepseek",
+              "name": "deepseek/deepseek-v4.1-flash-1214",
+              "revision": "4",
+              "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1048576",
+              "source": {
+                "owner": "@omne-harness/pi-ai-deepseek",
+                "name": "deepseek/deepseek-v4.1-flash-1214#evidence",
+                "revision": "4",
+                "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "393216",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-deepseek",
+              "name": "deepseek/deepseek-v4.1-flash-1214",
+              "revision": "4",
+              "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "393216",
+              "source": {
+                "owner": "@omne-harness/pi-ai-deepseek",
+                "name": "deepseek/deepseek-v4.1-flash-1214#evidence",
+                "revision": "4",
+                "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-deepseek",
+              "name": "deepseek/deepseek-v4.1-flash-1214",
+              "revision": "4",
+              "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      },
+      {
+        "metric": "image-count",
+        "provided": "30",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-deepseek",
+              "name": "deepseek/deepseek-v4.1-flash-1214",
+              "revision": "4",
+              "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "30",
+              "source": {
+                "owner": "@omne-harness/pi-ai-deepseek",
+                "name": "deepseek/deepseek-v4.1-flash-1214#evidence",
+                "revision": "4",
+                "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "high",
+      "high": "max"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-deepseek",
+      "name": "deepseek/deepseek-v4.1-flash-1214#representation",
+      "revision": "4",
+      "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-deepseek",
+      "name": "deepseek/deepseek-v4.1-flash-1214#meter",
+      "revision": "4",
+      "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
     },
     "retryPolicy": {
       "owner": "@omne-harness/model-host-local-tests",
@@ -7809,8 +7990,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "fal-ai/ltx-video",
-          "revision": "1",
-          "digest": "53246ccd7b75646416429d10437e4b6bc9041446b8658e372f1bad3f9c4eebe9"
+          "revision": "2",
+          "digest": "f80a1fb4d4112160482ecd60a5ba28591f1f6b9151b4d0d509aea6527f301315"
         },
         "provider": "fal",
         "model": "fal-ai/ltx-video"
@@ -7839,7 +8020,8 @@
           "maxLength": "2000"
         }
       }
-    ]
+    ],
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -7928,8 +8110,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "kling/v4.5-preview/text-to-video",
-          "revision": "1",
-          "digest": "49b267972b583830d0983cf4e8e765b1e92c00b4f570997a4b068926480e4c65"
+          "revision": "2",
+          "digest": "499fb3c27f5595eb9cb4f05d41e5027b131051139d41da5308c3a1b43ffb0e4a"
         },
         "provider": "fal",
         "model": "kling/v4.5-preview/text-to-video"
@@ -7994,7 +8176,8 @@
         }
       }
     ],
-    "usageUnit": "seconds"
+    "usageUnit": "seconds",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8003,8 +8186,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "kling/v4.5-preview/image-to-video",
-          "revision": "1",
-          "digest": "a411b81bdb8dc142af4f05c65f9dd0ca3034a3e8734bd2d303764b65ca243549"
+          "revision": "2",
+          "digest": "a200b89ce28ebb846ec7263b5587e5b962c87f07553c080ecfcab3948947f2fb"
         },
         "provider": "fal",
         "model": "kling/v4.5-preview/image-to-video"
@@ -8075,7 +8258,8 @@
         }
       }
     ],
-    "usageUnit": "seconds"
+    "usageUnit": "seconds",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8084,8 +8268,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "pixverse/v7/text-to-video",
-          "revision": "1",
-          "digest": "e63651231b115f4f8585713b460c98d05710fe311c1b683d52ad63209011f51f"
+          "revision": "2",
+          "digest": "862dab91d731702bde5125b72ee88ec0d63f0b2805bcc1ddebbfa55993ed7c61"
         },
         "provider": "fal",
         "model": "pixverse/v7/text-to-video"
@@ -8161,7 +8345,8 @@
         }
       }
     ],
-    "usageUnit": "units"
+    "usageUnit": "units",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8170,8 +8355,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "pixverse/v7/image-to-video",
-          "revision": "1",
-          "digest": "2d293a41d7c286c7ecb41de4d1d2a24ac7ab4d1856d52e55c6c89e84864f5a70"
+          "revision": "2",
+          "digest": "3eb057f7d3b025bb64015bf815bb0c4e617b5721911ae326a934eec7e9c93b3f"
         },
         "provider": "fal",
         "model": "pixverse/v7/image-to-video"
@@ -8241,7 +8426,8 @@
         }
       }
     ],
-    "usageUnit": "units"
+    "usageUnit": "units",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8250,8 +8436,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "sand-ai/magi-2/text-to-video",
-          "revision": "1",
-          "digest": "8228576908ffa80a1aefbce6c46ffd2fa2b9bcaa3638da8bb4d85a893ea018c5"
+          "revision": "2",
+          "digest": "d350385e876e59bca8fc50b26476fd2031c32467543d6145ba5e56161e09de59"
         },
         "provider": "fal",
         "model": "sand-ai/magi-2/text-to-video"
@@ -8312,7 +8498,8 @@
         }
       }
     ],
-    "usageUnit": "seconds"
+    "usageUnit": "seconds",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8321,8 +8508,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "sand-ai/magi-2/image-to-video",
-          "revision": "1",
-          "digest": "0ab84c997ad11720259a2112446079f3c25fbd305ff5c3050e5c3346e44e16e1"
+          "revision": "2",
+          "digest": "6d868ce45ba02a5992e10d06959600701eee185b76db11ec38406190986cdcd2"
         },
         "provider": "fal",
         "model": "sand-ai/magi-2/image-to-video"
@@ -8404,7 +8591,8 @@
         }
       }
     ],
-    "usageUnit": "seconds"
+    "usageUnit": "seconds",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8413,8 +8601,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "sand-ai/magi-2/reference-to-video",
-          "revision": "1",
-          "digest": "a055eb053ba67f3d8ef9f15801e323e126908ab21abad5f76178e2c0f81cc6fb"
+          "revision": "2",
+          "digest": "786c4e6e344d364f92a815b37d725e88a5e0e2b9459805baa28a137a5138acda"
         },
         "provider": "fal",
         "model": "sand-ai/magi-2/reference-to-video"
@@ -8508,7 +8696,8 @@
         }
       }
     ],
-    "usageUnit": "seconds"
+    "usageUnit": "seconds",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8517,8 +8706,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "alibaba/happy-wan/edit-video",
-          "revision": "1",
-          "digest": "87db134b297cba2a6be55c12a10fa41739da173e3a58cc9af05c1f473fd27ddc"
+          "revision": "2",
+          "digest": "6fcffca27cc0169820310cfe717a41c2c93bec4323b2166b55aaa57d06167bb6"
         },
         "provider": "fal",
         "model": "alibaba/happy-wan/edit-video"
@@ -8578,7 +8767,8 @@
         }
       }
     ],
-    "usageUnit": "seconds"
+    "usageUnit": "seconds",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8587,8 +8777,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "alibaba/happy-wan/extend-video",
-          "revision": "1",
-          "digest": "6be35cc3da82e88f9916c49ef7f0b6e8a0e6d14c141d2fba2e1817e550e22709"
+          "revision": "2",
+          "digest": "b3e3e04f36eb622e906c5d4e9cbf604e574ce3f2723ac62abc46c0beb91ee15e"
         },
         "provider": "fal",
         "model": "alibaba/happy-wan/extend-video"
@@ -8657,7 +8847,8 @@
         }
       }
     ],
-    "usageUnit": "seconds"
+    "usageUnit": "seconds",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8666,8 +8857,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "descript/lipsync/v2.5",
-          "revision": "1",
-          "digest": "5bad9e53db6fb95e436f6d3a9fdf344db557c0b036ef03067e5e1bc53c97e239"
+          "revision": "2",
+          "digest": "e01e05feef898552d345064ff618b463295cd68fde117f4e11a18951224ad686"
         },
         "provider": "fal",
         "model": "descript/lipsync/v2.5"
@@ -8711,7 +8902,8 @@
         }
       }
     ],
-    "usageUnit": "seconds"
+    "usageUnit": "seconds",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8720,8 +8912,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-fal",
           "name": "bytedance/seed-audio-1.5/video-translation",
-          "revision": "1",
-          "digest": "a7143e26c46122915bb91627defca61db110dc8b2298c9a62dc7fb264e5ae53a"
+          "revision": "2",
+          "digest": "90881165f63fe0a3e732a7391ec33761dc5194e9ab0649f260cb40e4c3d6d127"
         },
         "provider": "fal",
         "model": "bytedance/seed-audio-1.5/video-translation"
@@ -8793,7 +8985,8 @@
         }
       }
     ],
-    "usageUnit": "minutes"
+    "usageUnit": "minutes",
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -8907,8 +9100,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-google-video",
           "name": "google/veo-3.1-lite",
-          "revision": "1",
-          "digest": "07f68ec7e6a32f4d363cccae2d4dedb8eccffdf5e49eb2771b5d712165e3882e"
+          "revision": "2",
+          "digest": "451f3c6ab0f580720946f4efdb23a73bf8ad44af4921f8ca60f4195ba61798ba"
         },
         "provider": "openrouter",
         "model": "google/veo-3.1-lite"
@@ -8966,7 +9159,8 @@
           "kind": "switch"
         }
       }
-    ]
+    ],
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -9148,8 +9342,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-bytedance/videos",
           "name": "bytedance/seedance-2.5",
-          "revision": "2",
-          "digest": "2407be11f830c43850046d0bed4cce7de215c868eedcaf88a06da49f704dcbd2"
+          "revision": "3",
+          "digest": "c424fae2777d1fade13c2a714c137f07361332f70b190c6a245d72eb5d68873d"
         },
         "provider": "openrouter",
         "model": "bytedance/seedance-2.5"
@@ -9247,7 +9441,8 @@
           "maxBytes": "10485760"
         }
       }
-    ]
+    ],
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -9256,8 +9451,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-bytedance/videos",
           "name": "bytedance/seedance-2.5-flash",
-          "revision": "1",
-          "digest": "73fa5b8817cd68798b61b8d1ed2abcd46f81a8539824672c4f90a16dcf2c55cd"
+          "revision": "2",
+          "digest": "290761553a503239f0cac717bc56e99e34f5f908fcaf07eae2b30c5b8572431c"
         },
         "provider": "openrouter",
         "model": "bytedance/seedance-2.5-flash"
@@ -9349,7 +9544,8 @@
           "maxBytes": "10485760"
         }
       }
-    ]
+    ],
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -9469,8 +9665,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-qwen/videos",
           "name": "alibaba/happywan",
-          "revision": "1",
-          "digest": "3fdab35fecfd5a0f3c10236afafe405657b1e7c602b4d195cc5beb92b9ca5c6a"
+          "revision": "2",
+          "digest": "3312b686990d368f776472ba0c8d54d9659cdb60674af8b781f86208dea1d8a5"
         },
         "provider": "openrouter",
         "model": "alibaba/happywan"
@@ -9563,7 +9759,8 @@
           "maxBytes": "10485760"
         }
       }
-    ]
+    ],
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -9572,8 +9769,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-qwen/videos",
           "name": "alibaba/happywan-prime",
-          "revision": "1",
-          "digest": "8ba3f2086bdc0b2df1daf784fac9d88b2528c4a3615d5c474a706de462c76b9f"
+          "revision": "2",
+          "digest": "dfc38c09cd00339c498bbc59e0d82385517478e45d36f9f97eb9e590023c7736"
         },
         "provider": "openrouter",
         "model": "alibaba/happywan-prime"
@@ -9666,7 +9863,8 @@
           "maxBytes": "10485760"
         }
       }
-    ]
+    ],
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -9869,8 +10067,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-studios/videos",
           "name": "black-forest-labs/flux-3-1-video",
-          "revision": "1",
-          "digest": "43cbe294b2c442b59450eb23646b22bc65586fcfc28a35999a98500b3836d203"
+          "revision": "2",
+          "digest": "00dae2513f0991d6c3189484a55ce30579c281e717f6307e2f22baf91032ed83"
         },
         "provider": "openrouter",
         "model": "black-forest-labs/flux-3-1-video"
@@ -9960,7 +10158,8 @@
           "maxBytes": "10485760"
         }
       }
-    ]
+    ],
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -9969,8 +10168,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-studios/videos",
           "name": "heygen/heygen-avatar-6",
-          "revision": "1",
-          "digest": "1b9be842e75e74fba9951b67cf7eb2421296e65bcfc91f26372bda25875bdc4a"
+          "revision": "2",
+          "digest": "4aa360c45678878c3ceb2f8841d53aa3e338af204c3eea23b271e7c086f4090a"
         },
         "provider": "openrouter",
         "model": "heygen/heygen-avatar-6"
@@ -10024,7 +10223,8 @@
           ]
         }
       }
-    ]
+    ],
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",
@@ -10033,8 +10233,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-studios/videos",
           "name": "heygen/heygen-avatar-6-turbo",
-          "revision": "1",
-          "digest": "0008fb40a9440b3712ab439528da5c8ca1d8ddd67f5a6e1ff1ddf0f488299bc5"
+          "revision": "2",
+          "digest": "9e14d8923c2b5d408ecfce77434904b8a59fd1632fa621183fe76dd6889c5618"
         },
         "provider": "openrouter",
         "model": "heygen/heygen-avatar-6-turbo"
@@ -10088,7 +10288,8 @@
           ]
         }
       }
-    ]
+    ],
+    "deadlineMs": "3600000"
   },
   {
     "kind": "generation",

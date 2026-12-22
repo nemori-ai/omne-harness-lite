@@ -166,7 +166,6 @@ export function likeARealModel(script: GatewayScript, asked: { ownReply: number 
       body: sse([
         {
           model: body.model ?? 'm',
-          provider: 'OpenAI',
           choices: [{ delta: {}, finish_reason: 'stop' }],
         },
       ]),

@@ -13,7 +13,6 @@ import {
   filesFacility,
   programFacility,
   screenFacility,
-  browserFacility,
   terminalFacility,
   type EnvironmentAuthority,
   type EnvironmentProvider,
@@ -24,7 +23,7 @@ import {
   type RecoveryAuthority,
 } from '@omne-harness/execution-environment-contract'
 import type { ScopeBindingSource } from '@omne-harness/runtime-context-contract'
-import { screenBackendFor, type ScreenBackend } from '@omne-harness/screen'
+import { screenBackendFor } from '@omne-harness/screen'
 import {
   EXECUTION_FACILITIES_POINT,
   EXECUTION_PROVIDERS_POINT,
@@ -40,7 +39,7 @@ import { commandOptionsIssue, type HostCommandOptions } from './host-command.ts'
 import { terminalSettings, type HostTerminalOptions } from './host-terminal.ts'
 import type { HostFilesDomain } from './host-domain.ts'
 import { createHostFilesProvider, type HostFilesProviderOptions } from './host-provider.ts'
-import type { HostBrowser } from './host-browser.ts'
+import type { HostDevice } from './device.ts'
 import { offeredScreen } from './host-screen.ts'
 
 type EmptyConfig = {
@@ -382,15 +381,6 @@ export const screenFacilityPlugin = {
   },
 }
 
-export const browserFacilityPlugin = {
-  name: 'browserFacility',
-  Config: emptyConfig,
-  inject: { [executionEnvironmentKey]: { caller: 'provider' } },
-  apply(ctx: Context) {
-    ctx.executionEnvironment.registerFacility(browserFacility)
-  },
-}
-
 export const programFacilityPlugin = {
   name: 'programFacility',
   Config: emptyConfig,
@@ -400,7 +390,7 @@ export const programFacilityPlugin = {
   },
 }
 
-export type HostFilesExtras = Readonly<{ screen?: ScreenBackend; browser?: HostBrowser }>
+export type HostFilesExtras = Readonly<{ devices?: readonly HostDevice[] }>
 
 /** The screen backend of the system this process runs on, if the host is to offer `screen`. */
 export const hostScreen = (platform: NodeJS.Platform = process.platform) =>
@@ -420,8 +410,7 @@ export function createHostFilesPlugin(domain: HostFilesDomain) {
         ...(config.terminal === undefined ? {} : { terminal: config.terminal }),
         ...(config.drainBoundMs === undefined ? {} : { drainBoundMs: config.drainBoundMs }),
         ...(config.stateDirectory === undefined ? {} : { stateDirectory: config.stateDirectory }),
-        ...(extras.screen === undefined ? {} : { screen: extras.screen }),
-        ...(extras.browser === undefined ? {} : { browser: extras.browser }),
+        ...(extras.devices === undefined ? {} : { devices: extras.devices }),
       }
       return ctx.executionEnvironment.registerProvider(createHostFilesProvider(options))
     },

@@ -96,9 +96,8 @@ function runModel(modelPath) {
   const statesMatch = output.match(/(\d+)\s+distinct states found/)
   const states = statesMatch ? statesMatch[1] : '?'
   const violated =
-    output.includes('Invariant ') && output.includes('is violated')
-      ? true
-      : output.includes('Error: ')
+    /Invariant .* is violated/u.test(output) ||
+    /The first argument of Assert evaluated to FALSE/u.test(output)
   const passed = expectFail ? result.status !== 0 && violated : result.status === 0 && !violated
   return { rel, expectFail, passed, status: result.status, states, elapsedMs, output }
 }

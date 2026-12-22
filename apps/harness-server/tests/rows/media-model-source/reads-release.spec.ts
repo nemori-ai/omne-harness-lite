@@ -14,6 +14,7 @@ import {
   sse,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 import { picture, send, treeOf, uploaded, words, type Reference } from '../media-intake/support.ts'
 import { selectModel, withRouteReadingWordsOnly } from '../session-access/words-only-route.ts'
@@ -138,7 +139,7 @@ async function readsOf(tree: ReleaseTree, session: string) {
 
 describe('which representation the model read, as the diagnostics say and as the gateway got it (C36)', () => {
   it(
-    'the original, a smaller version, a transcript and extracted words: each read agrees with the request sent',
+    'the fewest bytes, a smaller version, a transcript and extracted words: each read agrees with the request sent',
     { tags: ['slow'], timeout: 600_000 },
     async () => {
       const { received, script } = recording()
@@ -164,16 +165,18 @@ describe('which representation the model read, as the diagnostics say and as the
           return ref
         }
 
-        const original = await asked(
+        const fewest = await asked(
           tree,
           received,
           first,
           picture('blk_small', await upload('reads-small', small, 'image/png')),
           'small',
         )
-        expect(original).toContain(base64(small))
+        const [sent, ...others] = sentPictures(fewest)
+        expect(others).toEqual([])
+        await expectSameSize(sent!, small, [64, 48])
         expect(await readsOf(tree, first)).toContainEqual(
-          expect.objectContaining({ block: 'blk_small', read: 'original' }),
+          expect.objectContaining({ block: 'blk_small', read: 'fitted' }),
         )
 
         const second = await created(tree)

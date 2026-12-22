@@ -18,7 +18,7 @@ const call = (id: string, name: string, args: string): Delta => ({
  */
 function agentScript(main: string[], summaries: string[], compacted: () => boolean) {
   return ({ body }: { body: string }) => {
-    const serving = { model: (JSON.parse(body) as { model: string }).model, provider: 'OpenAI' }
+    const serving = { model: (JSON.parse(body) as { model: string }).model }
     const reply = (deltas: readonly Delta[], finish: string) => ({
       status: 200,
       contentType: 'text/event-stream',

@@ -274,7 +274,7 @@ describe('the events of a generation', () => {
           { name: 'input', state: 'unknown', unit: 'token' },
           { name: 'output', state: 'unknown', unit: 'token' },
         ],
-        cost: [],
+        cost: [{ state: 'unknown', unit: 'openrouter-credit', source: 'billable' }],
       },
     })
     const zero = send().createDecoder(ACCOUNTING)

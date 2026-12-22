@@ -25,6 +25,7 @@ import {
   record,
   reject,
   slot,
+  text,
   variant,
   type Check,
 } from './shape.ts'
@@ -164,6 +165,19 @@ const bodyRetention = refine(
       ? undefined
       : { field: at, reason: 'positive-retention' },
 )
+const hasControl = (value: string): boolean => {
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true
+  }
+  return false
+}
+const ephemeralGroup = refine(text, (value, at) => {
+  const length = Array.from(value).length
+  if (length < 1 || length > 128) return { field: at, reason: 'length' }
+  if (hasControl(value)) return { field: at, reason: 'control' }
+  return undefined
+})
 const visitFields = {
   directoryVisit: record({
     workspace: filled,
@@ -171,6 +185,7 @@ const visitFields = {
     generation: decimal,
     directories: list(filled),
   }),
+  ephemeralGroup,
 }
 
 function committedResultShape<B extends ContentBlock>(

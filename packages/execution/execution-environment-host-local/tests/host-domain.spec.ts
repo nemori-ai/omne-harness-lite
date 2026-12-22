@@ -212,10 +212,15 @@ it('keeps a settlement pending while the files part drains, and then answers wha
   const provider = createHostFilesProvider({
     domain: createHostFilesDomain(),
     drainBoundMs: 20,
-    browser: {
-      seat: { ask: async () => ({ kind: 'unknown' }) },
-      prerequisites: async () => 'satisfied',
-    },
+    devices: [
+      {
+        key: 'screen',
+        descriptor: { key: 'screen', operations: [], guarded: [] },
+        facility: () => ({}) as never,
+        release: async () => ({ kind: 'unknown' }),
+        prerequisites: async () => 'satisfied',
+      },
+    ],
   })
   const held = await notes('held-by-test-settle.txt')
   holdNextOpen()

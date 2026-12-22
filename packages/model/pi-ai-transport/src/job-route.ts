@@ -1,11 +1,11 @@
 // What a followed job needs: where its queue is, how to speak to it, what its result is taken for, and how it is accounted.
 import type { Supplier } from '@omne-harness/model-contract'
 import type { CallAccountReport, SentFact } from '@omne-harness/model-contract/provider'
-import { plainDecimal } from './chat-completions/decimal.ts'
+import { decimalProduct, plainDecimal } from './chat-completions/decimal.ts'
 import type { CheckedConfig, RouteAccounting } from './config.ts'
 import { unreportedCost } from './cost-lookup.ts'
 import { isBindingOf, type GenerationUsage } from './family.ts'
-import type { JobRoute } from './job-follow.ts'
+import type { JobRoute, ListedPrice } from './job-follow.ts'
 
 const ACCOUNT_EVENT = 'usage'
 const BILLED = 'billable'
@@ -14,12 +14,27 @@ const DEFAULT_TIMEOUT_MS = 30_000
 
 export type JobRouteOutcome = Readonly<{ route: JobRoute }> | Readonly<{ refused: string }>
 
-/** The account of a followed job: the units its result billed, in the unit its record names, and the cost it reported or nothing. */
-function accountOf(
+/** Units times a listed price of the same unit and currency: an estimate, never what was billed. */
+function estimateOf(
+  accounting: RouteAccounting,
+  usage: GenerationUsage | undefined,
+  units: string | null,
+  price: ListedPrice | null,
+): CallAccountReport['cost'] | null {
+  if (usage === undefined || units === null || price === null) return null
+  if (price.unit !== usage.unit) return null
+  if (price.currency.toLowerCase() !== accounting.costUnit.toLowerCase()) return null
+  const lexeme = decimalProduct(units, price.lexeme)
+  return [{ state: 'provisional', lexeme, unit: accounting.costUnit, source: 'billable' }]
+}
+
+/** The account of a followed job: the units its result billed, in the unit its record names, and the cost it reported, estimated or nothing. */
+export function accountOf(
   accounting: RouteAccounting,
   usage: GenerationUsage | undefined,
   units: string | null,
   reported: number | null,
+  price: ListedPrice | null,
 ): readonly SentFact[] {
   const lexeme = units === null ? null : plainDecimal(units)
   const items: CallAccountReport['usage'] =
@@ -35,7 +50,7 @@ function accountOf(
     usage: items,
     cost:
       reported === null
-        ? unreportedCost(accounting)
+        ? (estimateOf(accounting, usage, lexeme, price) ?? unreportedCost(accounting))
         : spent === null
           ? [{ state: 'unknown', unit: accounting.costUnit, source: 'billable' }]
           : [{ state: 'known', lexeme: spent, unit: accounting.costUnit, source: 'billable' }],
@@ -45,6 +60,13 @@ function accountOf(
     revision: '1',
   }
   return [{ kind: 'account', event: ACCOUNT_EVENT, value: report }]
+}
+
+function pricesOf(accounting: RouteAccounting, model: string): URL | null {
+  if (accounting.prices === undefined) return null
+  const url = new URL(accounting.prices.url)
+  url.searchParams.set(accounting.prices.query, model)
+  return url
 }
 
 /** The route a job is followed on: the queue its supplier is served at, with the credential at hand. */
@@ -78,7 +100,8 @@ export async function jobRouteOf(
       timeoutMs: connectTimeoutMs ?? DEFAULT_TIMEOUT_MS,
       maxBodyBytes: BODY_BYTES,
       maxProductBytes: maxDownloadBytes ?? maxProductBytes,
-      account: (units, cost) => accountOf(provider.accounting, usage, units, cost),
+      prices: pricesOf(provider.accounting, supplier.model),
+      account: (units, cost, price) => accountOf(provider.accounting, usage, units, cost, price),
     },
   }
 }

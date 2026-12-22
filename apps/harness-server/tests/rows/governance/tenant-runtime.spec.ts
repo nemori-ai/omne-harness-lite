@@ -131,7 +131,6 @@ import {
   compositeManifestDigest,
 } from '../../../src/rows/session-storage/composite.ts'
 import { COMBINATION_VERSION } from '../../../src/rows/agent-journal/config.ts'
-import { LOCAL_GOVERNANCE_OPENING } from '../../../src/local/operator-defaults.ts'
 
 /** The in-memory point shows every tenant the same; the text names no one. */
 const TENANT_TEXT = 'tenant'
@@ -668,13 +667,16 @@ it('retries a refused registration with the same durable combination identities'
     reason: 'threw',
   })
   await rejected.open()
-  expect(registration).toHaveBeenCalledTimes(1)
+  const attempted = registration.mock.calls.length
+  expect(attempted).toBeGreaterThan(1)
   const retry = prepareTenantGovernance(options)
   w.setDestination(retry.destination)
   const runtime = await retry.open()
   if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
   cleanup.push(runtime.close)
-  expect(registration.mock.calls[1]).toEqual(registration.mock.calls[0])
+  expect(registration.mock.calls.slice(attempted)).toEqual(
+    registration.mock.calls.slice(0, attempted),
+  )
 })
 
 it('does not grant catalog access that the installation did not supply', async () => {
@@ -785,7 +787,6 @@ async function installedWorld(extraParticipants: SqlMaterialCatalog['participant
       storage,
       installationPrincipal: w.installationPrincipal,
       release: w.release,
-      installationConcurrency: LOCAL_GOVERNANCE_OPENING.installationConcurrency,
       permissionDeclarations: () => w.release.manifest.entries.map(releasedDeclaration),
       organizationTargets,
       categories,
@@ -1081,6 +1082,50 @@ it.each([false, true])(
   },
 )
 
+it('opens a tenant whose organization source of one tool was retired: that tool selects no target, the others stay', async () => {
+  const { w, sources, prepare } = await installedWorld()
+  const original = await prepare().open()
+  if (original.kind !== 'created') throw new Error(JSON.stringify(original))
+  cleanup.push(original.close)
+  const organization = organizationCodec.encode(w.principal.tenant.organization)
+  if (!organization.ok) throw new Error('organization encoding failed')
+  const shell = w.release.manifest.entries.find(entry => entry.asset.name === 'Shell')!
+  const { target } = organizationSettingsSource({
+    organizationId: organization.value,
+    definition: shell.governance.declaration.settings[0]!,
+  })
+  expect(
+    await sources.targets.mutate({
+      kind: 'retire',
+      operationId: 'operator-retire',
+      target,
+      expectedRevision: 1,
+    }),
+  ).toMatchObject({ kind: 'committed' })
+  expect(await original.close()).toEqual({ kind: 'closed' })
+  const remounted = await prepare().open()
+  if (remounted.kind !== 'created') {
+    if ('close' in remounted) cleanup.push(remounted.close)
+    throw new Error(JSON.stringify(remounted))
+  }
+  cleanup.push(remounted.close)
+  const catalog = await remounted.service.readCatalog(access(w.principal, w.principal.tenant), {
+    scope: w.options.scope,
+    mode: 'management',
+    targets: [],
+    cursor: null,
+    limit: 100,
+  })
+  if (catalog.kind !== 'page') throw new Error(JSON.stringify(catalog))
+  expect(catalog.items).toHaveLength(w.release.manifest.entries.length)
+  expect(
+    catalog.items
+      .filter(item => item.selectedTargets.length === 0)
+      .map(item => item.declaration.reference.definitionId),
+  ).toEqual(['tool.Shell'])
+  expect(await sources.targets.readTarget(target)).toMatchObject({ kind: 'found', retired: true })
+})
+
 // The projection read of the catalog answers as scripted; every other read goes to the store.
 async function scriptedCatalogReads() {
   const { w, prepare } = await installedWorld()
@@ -1180,8 +1225,8 @@ it('closes an interrupted installation and resumes from original partial holding
   const { w, sources, prepare } = await installedWorld()
   const interrupted = await prepare({
     ...sources.targets,
-    async readTarget() {
-      throw new Error('organization read transport failure')
+    async provisionMany() {
+      throw new Error('organization write transport failure')
     },
   }).open()
   expect(interrupted).toMatchObject({

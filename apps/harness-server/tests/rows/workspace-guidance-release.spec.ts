@@ -410,7 +410,6 @@ it.each(['root', 'all', 'none', 'unreadable'] as const)(
             'data: ' +
             JSON.stringify({
               model: (JSON.parse(input.body) as { model: string }).model,
-              provider: 'OpenAI',
               choices: [{ delta: { content: 'memo '.repeat(1_000) } }],
             }) +
             '\n\n'

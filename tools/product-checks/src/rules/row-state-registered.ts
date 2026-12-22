@@ -159,7 +159,10 @@ export function checkRowStateRegistered(
   const pkgMap = buildWorkspacePackageMap(byPath)
 
   const rowIdToDir = new Map<string, string>([['tool-runtime', 'tool-hitl']])
-  const dirToRowIds = new Map<string, Set<string>>([['tool-hitl', new Set(['tool-runtime'])]])
+  const dirToRowIds = new Map<string, Set<string>>([
+    ['tool-hitl', new Set(['tool-runtime'])],
+    ['browser', new Set(['execution-host'])],
+  ])
   for (const file of files) {
     const m = ROW_SOURCE.exec(file.path)
     if (m === null) continue

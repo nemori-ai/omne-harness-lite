@@ -38,6 +38,11 @@ import {
   outputTokenBudgetDescriptor,
 } from '@omne-harness/model-contract'
 import { MODEL_OUTPUT_TOKEN_BUDGET_BLOCK } from '../rows/model-profiles/output-token-budget-block.ts'
+import {
+  EXECUTION_BROWSER_BLOCK,
+  executionBrowserBindings,
+  executionBrowserBlock,
+} from '../rows/browser/live-block.ts'
 
 export type DeclaredContextBlocks = Readonly<{
   definition: Adoption
@@ -133,6 +138,11 @@ const ADOPTED: readonly DeclaredContextBlocks[] = [
     bindings: outputTokenBudgetBindings,
     declarations: [],
   },
+  {
+    definition: EXECUTION_BROWSER_BLOCK,
+    bindings: executionBrowserBindings,
+    declarations: [],
+  },
 ]
 
 export const adoptedContextDefinitions: SessionContextDefinitions =
@@ -146,6 +156,7 @@ const SESSION_BLOCKS = new Map<string, ReturnType<DescriptorCatalog['get']>>([
   [goalExaminingDescriptor.key, goalExaminingDescriptor],
   [recentToolCallsDescriptor.key, recentToolCallsDescriptor],
   [outputTokenBudgetDescriptor.key, outputTokenBudgetDescriptor],
+  [executionBrowserBlock.key, executionBrowserBlock],
 ])
 export const sessionContextBlocks: DescriptorCatalog = Object.freeze({
   get: (key: ContextBlockKey) => SESSION_BLOCKS.get(key),

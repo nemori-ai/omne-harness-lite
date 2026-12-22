@@ -25,7 +25,12 @@ import { createQwenFamily, createQwenGenerationFamilies } from '@omne-harness/pi
 import { createStudiosFamilies } from '@omne-harness/pi-ai-studios'
 import { createXaiFamily } from '@omne-harness/pi-ai-xai'
 import type { MediaReaderBinding } from '@omne-harness/model-contract'
-import { composeFamilies, type PiFamilyBinding } from '@omne-harness/pi-ai-transport'
+import {
+  composeFamilies,
+  type PiFamily,
+  type PiFamilyBinding,
+  type PiGenerationBinding,
+} from '@omne-harness/pi-ai-transport'
 import type { TiktokenExecutor } from '@omne-harness/tokenizer-tiktoken'
 import type { ModelRequestPreparationConfig } from '../rows/model-request-preparation/config.ts'
 
@@ -106,6 +111,13 @@ export function releaseFamilies(
     createOpenAiDirectDecisionsFamily(),
     createJevFamily(),
     createOpenAiLiveFamily(),
+    ...releaseGenerationFamilies(),
+  ])
+}
+
+/** The generation families of the release: images, video, voice and song. */
+export function releaseGenerationFamilies(): readonly PiFamily<PiGenerationBinding>[] {
+  return [
     createOpenAiImagesFamily(),
     createFalFamily(),
     createGoogleVideoFamily(),
@@ -114,5 +126,5 @@ export function releaseFamilies(
     ...createBytedanceFamilies(),
     ...createQwenGenerationFamilies(),
     ...createStudiosFamilies(),
-  ])
+  ]
 }

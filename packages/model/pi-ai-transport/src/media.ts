@@ -42,6 +42,7 @@ export type AcceptedMedia = Readonly<{
   mediaTypes: readonly string[]
   maxBytes: number | undefined
   edge?: number
+  fewestBytes?: true
 }>
 export type FileWire = Readonly<{ mediaTypes: readonly string[]; maxBytes: number }>
 type VoiceWire =
@@ -68,7 +69,12 @@ export function acceptedLimits(accepted: readonly AcceptedMedia[]): PiChatBindin
     if (kind === undefined) return null
     const maxBytes = kind.maxBytes ?? Number.MAX_SAFE_INTEGER
     const image = kind.edge === undefined ? null : { maxWidth: kind.edge, maxHeight: kind.edge }
-    return { mediaTypes: kind.mediaTypes, maxBytes, image }
+    return {
+      mediaTypes: kind.mediaTypes,
+      maxBytes,
+      image,
+      ...(kind.fewestBytes === true ? { fewestBytes: true as const } : {}),
+    }
   }
 }
 
@@ -81,7 +87,15 @@ export function wireLimits(
   return acceptedLimits([
     ...(image === null
       ? []
-      : [{ prefix: 'image/', ...image, maxBytes: bytes.image, edge: IMAGE_EDGE }]),
+      : [
+          {
+            prefix: 'image/',
+            ...image,
+            maxBytes: bytes.image,
+            edge: IMAGE_EDGE,
+            fewestBytes: true as const,
+          },
+        ]),
     ...(voice === undefined
       ? []
       : [{ prefix: 'audio/', mediaTypes: voiceTypes(voice), maxBytes: bytes.voice }]),

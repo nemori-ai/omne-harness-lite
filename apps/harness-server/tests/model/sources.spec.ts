@@ -106,6 +106,7 @@ describe('the official send sources', () => {
       'deepseek/deepseek-v4-pro-0813',
       'deepseek/deepseek-v4.1-flash',
       'deepseek/deepseek-v4.1-flash-1017',
+      'deepseek/deepseek-v4.1-flash-1214',
       'google/gemini-3.8-flash-tts',
       'google/gemini-4-argon',
       'google/gemini-4-carbon',

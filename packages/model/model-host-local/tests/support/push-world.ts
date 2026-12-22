@@ -73,7 +73,7 @@ export const LIMITS: ResultPushLimits = {
   maxRedeliveries: 2,
   maxCleanupSteps: 8,
   maxPendingAccountsPerTenant: 4,
-  maxCostMisses: 3,
+  costLookupAfterMs: [0, 0, 0],
   delaysMs: [1000, 5000, 30000],
 }
 const CONFIGURATION: ModelConfiguration = {

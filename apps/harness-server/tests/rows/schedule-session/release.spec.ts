@@ -374,7 +374,6 @@ function saying(text: string): GatewayScript {
     body: sse([
       {
         model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-        provider: 'OpenAI',
         choices: [{ delta: { content: text } }],
       },
       { choices: [{ delta: {}, finish_reason: 'stop' }] },

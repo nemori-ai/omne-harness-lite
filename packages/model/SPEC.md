@@ -167,8 +167,8 @@ Model 声明、由别人实现的端口：
 - 一次控制只作用于目标调用，不按原工作扇出，不取消工具或其他调用。控制生效后不再为该调用追加真实发出。控制在重试位置或再发的决定保存之后到达时，调用以失败的那次发出的实际终止收场，不写成被中断。
 - 消费者工作守卫对某一调用一旦答不合格就恒答不合格。发送点或策略点首次读到不合格时，Model 在同一提交里为该调用记录一次控制，其 operation 由调用身份按固定规则派生。守卫或证据适配器不可用时不当作不合格，也不记录控制。
 - 迟到的账目与真实终结事实只经补录入口进入，核验可信来源后补到原发出上。补录不改变逻辑结局、结果版本、确认或清理。
-- 一次发出已发出、已有终止、没有已知的费用、有上游的请求标识，而且这家供应商的账目方式声明了可以补查时，宿主按配置的间隔向传输补查这次请求的费用。补查只读，不产生新的生成；凭据照发送时选定的那一层重新读，只进认证头。
-- 补查查到的费用经补录入口记成账目的后一修订，标明迟到，并交付给原消费者；可信来源的核验是补录带来的标识等于这次发出保存的请求标识。上游答查不到到了配置的上限，这次发出记成「查不到」并停止补查，费用保持未知；暂时失败不计入上限。没有请求标识的发出不补查。补查的进度随发出保存，重启后接着查。
+- 一次发出已发出、已有终止、没有已知的费用、有上游的请求标识，而且这家供应商的账目方式声明了可以补查时，宿主按配置的补查时刻表向传输补查这次请求的费用：第 k 次补查在这次发出结束之后、时刻表第 k 项的时刻到期，没到期的不问；结束时刻不知道的随叫醒就问。供应商常要几分钟到几小时才出账，时刻表要覆盖这段时间。补查只读，不产生新的生成；凭据照发送时选定的那一层重新读，只进认证头。
+- 补查查到的费用经补录入口记成账目的后一修订，标明迟到，并交付给原消费者；可信来源的核验是补录带来的标识等于这次发出保存的请求标识。时刻表最后一项到期的那次补查仍答查不到，这次发出才记成「查不到」并停止补查，费用保持未知；暂时失败不算一次查不到。没有请求标识的发出不补查。补查的进度随发出保存，重启后接着查。
 
 ### 执行写入的答复
 
@@ -283,7 +283,8 @@ Model 声明、由别人实现的端口：
 - 转换件不归 Model：转换件的定义、引擎与转换归 [Media](../media/SPEC.md)。Model 的发送阶段不做转换，只发送请求里已经选定的那一份。
 - 消息里的模型可见引用只在真实发送的物化阶段才读取字节。Model 声明一个读媒体的端口：按引用、访问身份与这个型号的限额，取回字节与媒体事实；原件超过限额时向端口要一份合规的版本。端口不在，答依据不可用；字节取不到或与摘要对不上，答材料不可用；做不出合规的版本，答超限，不报成模态不支持。固定请求与发出记录里留的是引用，不是字节；调用内重试与重启后再发都重新读取。附件地址文本不进入媒体读取。读取前核固定请求确实含该来源与引用，以及当前读取与外传资格。
 - 一次发出的请求体不得超过有效请求上限：型号档案声明了整请求字节上限时用它，没有时用模型宿主的部署缺省。缺省是本地值，不是上游事实；未知的上游限制保持未知。
-- 图片按请求版本发出：长边不超过 2000 像素，字节不超过档案的单图字节上限。原件在这两个限度之内时发原件。字节读取之前的计量按发出时的宽高估图片。
+- 供应商正文的端点可以声明它收 gzip 压缩的请求体（`requestEncoding: gzip`），声明要有实测为据。发往这样的端点时请求体压缩后发出，带 `content-encoding: gzip`；没声明的端点原样发出。压缩只按这一次发出所用的那个端点判：同一次调用里换到别的供应商、会话中途换型号或换供应商，各按各的端点。有效请求上限、略去与回执都按未压缩的请求体算，压缩不改变放得下与否，也不改变上游解压后读到的内容，所以前缀缓存不受影响。运维者给供应商换了地址时，那个地址收不收压缩不知道，原样发出。压缩在线程池里做，不占事件循环；有上传的发出在上传落定之后压缩。
+- 图片按请求版本发出：长边不超过 2000 像素，字节不超过档案的单图字节上限。对话请求的图片随每次请求再发一次，向 Media 要「字节最少」的版本：原件在这两个限度之内时，同宽同高的有损版本比它小就发版本，否则发原件；生成调用的输入图只发一次，原件在限度之内时发原件。发哪一份只由原件与这次发出的档案决定，不由此前发过什么决定，所以会话中途换型号、换供应商不需要迁移，换回来发出的字节与先前相同。字节读取之前的计量按发出时的宽高估图片，略去按引用上的原件字节估，不读版本的字节。
 - 型号档案可以声明一次请求最多带几张图片。一次发出的图片张数不得超过它。档案没有声明时不限张数。
 - 可略去的媒体是全部图片，加上工具交回的语音与文件；人发来的语音与文件不略去。放不下全部可略去的媒体时，略去最旧的若干份，每份换成一行写明它是图、声音还是文件的占位文字；块后面那行内容引用照留，模型按引用可以再读，长的分段读。放不下有两种：请求体超过有效请求上限，图片张数超过档案声明的张数上限。其余内容原样发出。媒体只有发出与略去两种状态，没有中间的尺寸档。没有整请求字节上限时只按张数略去，只略图片。
 - 略去到哪一份只由请求的内容与这两项上限决定，Model 不为它存状态。算法分四步：
@@ -328,13 +329,13 @@ Model 声明、由别人实现的端口：
 
 ### 费用与账目
 
-- 每次真实发出的用量、费用或未知值关联原调用、实际凭据绑定与原 consumer。未知费用保持未知，不写零，不用估算替代。上游用量自相矛盾时相应项记为未知并交出诊断。
+- 每次真实发出的用量、费用或未知值关联原调用、实际凭据绑定与原 consumer。未知费用保持未知，不写零，不用估算替代：暂估另记一笔，不当作已知。上游用量自相矛盾时相应项记为未知并交出诊断。
 - 同一账目事件经流内与补录两条路径到达只登记一次；合法重试可能产生多笔真实费用，不能按「一调用一费」去掉。账目修订使用新修订号与原事件关系。
 - 传输交出的账目报告不含调用身份与迟到标记，由保存方补上。
 - 账目可见不授予正文、附件、凭据或秘密的访问。组织范围的账目读取先取身份领域的裁定再按组织过滤；裁定拒绝或不可用时不先过滤。
 
-- 用量按模型类型计：`llm` 与 `decisions` 按 token，`live` 按秒，`generation` 按上游的计费单位原样记，用量项的名字与单位由型号记录给出。单位不同的用量是不同的用量项，不相加、不换算。
-- 供应商的应答不带费用时，费用是未知，用量照记。供应商的账目方式写明它的费用能不能事后补查；不能补查的不补查。
+- 用量按模型类型计：`llm` 与 `decisions` 按 token，`live` 按秒，`generation` 按上游的计费单位原样记，用量项的名字与单位由型号记录给出。单位不同的用量是不同的用量项，不相加、不换算。上游在某项为零时不写这一项，而型号记录写明了这一点并带实测依据，这一项缺席读作零；记录没写明的缺席仍是未知。
+- 供应商的应答不带费用时，费用是未知，用量照记。供应商的账目方式写明它的费用能不能事后补查；不能补查的不补查。账目方式或型号记录给了公布价目时，另记一笔按公布单价算的暂估，标明是暂估；它不进应付金额，查到的费用来了照常取代。
 
 ### 诊断与数据保护
 
@@ -444,10 +445,10 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 | --- | --- | --- | --- | --- | --- |
 | OpenAI 的 Responses 路由，GPT-5.6 Terra、Luna；GPT-6 Sol、Luna；GPT-6.1 Sol、Terra；GPT-6.2 Astra、Sol；GPT-6.3 Astra（OpenRouter 与直连） | low | medium | high | xhigh | [型号与原生档位](https://developers.openai.com/api/docs/models)、家族记录的 Responses 参数探针 |
 | 早期 OpenAI Chat 路由，GPT-5.6 Sol 及其 Pro、5.6 Terra Pro、5.6 Luna Pro、6 Astra Pro、6 Sol Pro、6 Luna Pro | low | medium | high | 禁用 | 沿用这些网关记录已有的三档，缺少该 Chat 路由独立的 xhigh 探针 |
-| Claude Fable 5.1、5.2，Opus 5、5.5，Sonnet 5、5.5，Haiku 5.5 | low | medium | high | xhigh | [Messages 的分型号档位](https://platform.claude.com/docs/en/build-with-claude/effort)、家族记录的 Messages 参数探针 |
+| Claude Fable 5.1、5.2，Opus 5.5、5.6，Sonnet 5.5、5.6，Haiku 5.5 | low | medium | high | xhigh | [Messages 的分型号档位](https://platform.claude.com/docs/en/build-with-claude/effort)、家族记录的 Messages 参数探针 |
 | Kimi K3、K3.1 Pro | low | medium | high | xhigh | 家族记录的固定上游参数探针（`effort-low` 至 `effort-xhigh`）与思考长度阶梯实测 |
 | DeepSeek V4 Pro、V4 Flash | 禁用 | high | max | 禁用 | [初版 V4 的两个开启思考模式](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro#instruct-model) |
-| DeepSeek V4 Pro 0813、V4 Flash 0731、V4 Flash Vision Exp、V4.1 Flash 及 1017 | low | high | max | 禁用 | [0813 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813#chat-template)、[0731 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731#chat-template)、[Vision 编码](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Vision-Exp/blob/main/encoding/encoding_dsv4.py)、[V4.1 的字符串到数值映射](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/encoding/README.md) |
+| DeepSeek V4 Pro 0813、V4 Flash 0731、V4 Flash Vision Exp、V4.1 Flash 及 1017、1214 | low | high | max | 禁用 | [0813 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813#chat-template)、[0731 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731#chat-template)、[Vision 编码](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Vision-Exp/blob/main/encoding/encoding_dsv4.py)、[V4.1 的字符串到数值映射](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/encoding/README.md) |
 | GLM 5.2 | 禁用 | 禁用 | high | xhigh | [OpenRouter 将 xhigh 对应到原生最高档](https://openrouter.ai/z-ai/glm-5.2) |
 | GLM 5.3、5.3 Prime、5.3 Flash、5.3 FlashX | low | high | max | 禁用 | [5.3 的三档](https://openrouter.ai/z-ai/glm-5.3)、[Prime](https://openrouter.ai/z-ai/glm-5.3-prime)、[Flash 家族](https://huggingface.co/zai-org/GLM-5.3-Flash) |
 | Qwen3.8 Omni Flash | low | medium | 禁用 | xhigh | [Alibaba 对此型号列出的三档](https://www.alibabacloud.com/blog/603580) |

@@ -248,13 +248,26 @@ function world(
           ? { kind: 'not_found' }
           : { kind: 'found', retired: false, projection: record }
       },
-      async mutate(command: { record: { target: unknown } }) {
-        sources.set(canonicalDigest(command.record.target), {
-          ...command.record,
-          enabled: true,
-          ownerRevision: 1,
-        })
-        return { kind: 'committed', revision: 1 }
+      async provisionMany(input: {
+        operationId: string
+        items: readonly { record: { target: unknown } }[]
+      }) {
+        return {
+          kind: 'committed',
+          operationId: input.operationId,
+          changed: true,
+          items: input.items.map(item => {
+            const key = canonicalDigest(item.record.target)
+            const existing = sources.get(key) as { ownerRevision?: number } | undefined
+            const revision = existing?.ownerRevision ?? 1
+            sources.set(key, {
+              ...item.record,
+              enabled: true,
+              ownerRevision: revision,
+            })
+            return { target: item.record.target, status: 'ready', revision }
+          }),
+        }
       },
     } as never,
     declare(declaration) {

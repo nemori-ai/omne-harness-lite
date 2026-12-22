@@ -1,6 +1,11 @@
 // The two usage sources: a model dispatch or a tool call as one usage fact, read through the
 // producer's own range read, which qualifies the reader itself.
-import { payableAmount, type CallAccount, type UsageItem } from '@omne-harness/call-account'
+import {
+  estimatedAmount,
+  payableAmount,
+  type CallAccount,
+  type UsageItem,
+} from '@omne-harness/call-account'
 import type { ModelDispatchFact, ModelDispatchFacts } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolAccounts, ToolUsageFact } from '@omne-harness/tool-contract/provider'
@@ -47,6 +52,15 @@ function costOf(account: CallAccount): UsageCost | null {
   return 'ok' in payable && payable.ok.state === 'known' ? payable.ok : { state: 'unknown' }
 }
 
+/** The producer's estimate of a cost it does not know, as a fact carries it. */
+function estimateOf(account: CallAccount | null): Pick<UsageFact, 'estimate'> {
+  if (account === null || costOf(account)?.state !== 'unknown') return {}
+  const estimate = estimatedAmount(account)
+  return 'ok' in estimate && estimate.ok.state === 'known'
+    ? { estimate: { lexeme: estimate.ok.lexeme, unit: estimate.ok.unit } }
+    : {}
+}
+
 export function modelUsageFact(fact: ModelDispatchFact): UsageFact {
   const sent = fact.send !== 'not-sent'
   const { prepared, sent: sentAt, responseStarted, firstContent, ended } = fact.instants
@@ -66,6 +80,7 @@ export function modelUsageFact(fact: ModelDispatchFact): UsageFact {
     cause: fact.outcome.kind === 'failed' ? fact.outcome.cause : null,
     usage: fact.account?.usage ?? (sent ? UNKNOWN_USAGE : UNSENT_USAGE),
     cost: fact.account === null ? (sent ? { state: 'unknown' } : null) : costOf(fact.account),
+    ...estimateOf(fact.account),
     durations: {
       toResponse: msBetween(sentAt, responseStarted),
       toFirstContent: msBetween(sentAt, firstContent),
@@ -110,6 +125,7 @@ export function toolUsageFact(fact: ToolUsageFact): UsageFact {
     ...endingOf(fact.outcome),
     usage: fact.account.usage,
     cost: costOf(fact.account),
+    ...estimateOf(fact.account),
     durations: {
       toResponse: null,
       toFirstContent: null,

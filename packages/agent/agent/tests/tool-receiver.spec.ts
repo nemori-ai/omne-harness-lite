@@ -898,3 +898,50 @@ it.each(['retry', 'recover'] as const)(
     })
   },
 )
+
+describe('received tool result ephemeralGroup boundary', () => {
+  const materialWithGroup = (base: ToolDelivery<ContentBlock>, group: unknown) => {
+    if (base.kind !== 'result') throw new Error('result delivery required')
+    return toolDeliveryMaterial(access, {
+      ...base,
+      value: { ...base.value, ephemeralGroup: group } as Extract<
+        ToolDelivery<ContentBlock>,
+        { kind: 'result' }
+      >['value'],
+    })
+  }
+
+  it('accepts the boundary table and refuses the rest', async () => {
+    const s = await setup()
+    const accepted = ['a', 'a'.repeat(128), '😀'.repeat(128), 'a b', 'a~b', 'a b']
+    for (const group of accepted) {
+      const decoded = decodeAgentToolDeliveryMaterial(materialWithGroup(s.delivery, group))
+      expect(decoded?.delivery).toMatchObject({ value: { ephemeralGroup: group } })
+    }
+    const rejected = [
+      '',
+      'a'.repeat(129),
+      '😀'.repeat(129),
+      '\u0000',
+      '\u001f',
+      '\u007f',
+      '\u0085',
+      '\u009f',
+      7,
+      null,
+      ['a'],
+      {},
+      true,
+    ]
+    for (const group of rejected) {
+      expect(decodeAgentToolDeliveryMaterial(materialWithGroup(s.delivery, group))).toBeNull()
+    }
+  })
+
+  it('accepts a result without an ephemeralGroup key', async () => {
+    const s = await setup()
+    expect(
+      decodeAgentToolDeliveryMaterial(toolDeliveryMaterial(access, s.delivery))?.delivery,
+    ).toEqual(s.delivery)
+  })
+})

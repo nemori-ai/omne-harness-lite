@@ -10,9 +10,13 @@ import {
   type Session,
   type WebContents,
 } from 'electron'
-import type { BrowserCookie, HostProxy } from '@omne-harness/browser-host-local/host-protocol'
+import type {
+  BrowserCookie,
+  BrowserStorageOrigin,
+  HostProxy,
+} from '@omne-harness/browser-host-local/host-protocol'
 import type { HostTabs, SeatReading } from './control.ts'
-import { SEAL_CHANNEL } from './page-report.ts'
+import { SEAL_CHANNEL, STORAGE_SEED_CHANNEL, readStorageSnapshot } from './page-report.ts'
 import { SESSION_SEAL, TAB_SEAL, tabWindow, type Report, type SessionSealContext } from './seal.ts'
 
 export const partitionOf = (identity: string): string => `omne:${identity}`
@@ -42,6 +46,7 @@ export type HostNotices = {
   readonly report: Report
   readonly hidden: (target: string) => void
   readonly cookies: (identity: string) => void
+  readonly storage: (identity: string) => void
 }
 
 /** The host's own debugger session on a tab intercepts file choosers while hidden, and releases interception when the person has the window. */
@@ -115,9 +120,11 @@ export class WindowTabs implements HostTabs {
   readonly #proxied = new WeakMap<Session, HostProxy | null>()
   /** The windows the person has now because a command showed them (and their OAuth popups): the only ones that touch no seat. */
   readonly #onCommand = new WeakSet<BrowserWindow>()
+  readonly #popups = new WeakSet<WebContents>()
   /** The front this host gave back that the system has not yet moved away; a show waits for it first. */
   #givingBack: Promise<void> | undefined
   #proxy: HostProxy | null = null
+  readonly #storage = new Map<string, Map<string, Record<string, string>>>()
   readonly #sealContext: SessionSealContext
 
   constructor(preload: string, notices: HostNotices) {
@@ -147,8 +154,91 @@ export class WindowTabs implements HostTabs {
     return BrowserWindow.getAllWindows().some(window => this.#onCommand.has(window))
   }
 
+  isPopup(contents: WebContents): boolean {
+    return this.#popups.has(contents)
+  }
+
   pasteboardSealed(contents: WebContents): boolean {
     return !this.#isContentsShown(contents)
+  }
+
+  identityOf(contents: WebContents): string | undefined {
+    return this.#targets.get(contents) === undefined
+      ? undefined
+      : this.#byTarget.get(this.#targets.get(contents) as string)?.identity
+  }
+
+  storageSeed(contents: WebContents, origin: unknown): Record<string, string> {
+    const identity = this.identityOf(contents)
+    if (identity === undefined || typeof origin !== 'string') return {}
+    return { ...this.#storage.get(identity)?.get(origin) }
+  }
+
+  #recordStorage(identity: string, origin: string, items: Record<string, string>): void {
+    const kept = this.#storage.get(identity) ?? new Map<string, Record<string, string>>()
+    const before = JSON.stringify(kept.get(origin) ?? {})
+    const merged = { ...kept.get(origin), ...items }
+    if (JSON.stringify(merged) === before) return
+    kept.set(origin, merged)
+    this.#storage.set(identity, kept)
+    this.#notices.storage(identity)
+  }
+
+  heardStorage(contents: WebContents, raw: unknown): void {
+    const identity = this.identityOf(contents)
+    const seen = readStorageSnapshot(raw)
+    if (identity === undefined || seen === undefined) return
+    this.#recordStorage(identity, seen.origin, { ...seen.items })
+  }
+
+  async #captureFrame(identity: string, frame: WebContents['mainFrame']): Promise<void> {
+    if (!/^https?:\/\//u.test(frame.url)) return
+    try {
+      const text = (await frame.executeJavaScript(
+        'JSON.stringify(Object.fromEntries(Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter(k => k !== null).map(k => [k, localStorage.getItem(k)])))',
+      )) as unknown
+      if (typeof text !== 'string') return
+      const parsed: unknown = JSON.parse(text)
+      if (typeof parsed !== 'object' || parsed === null) return
+      const items: Record<string, string> = {}
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>))
+        if (typeof value === 'string') items[key] = value
+      this.#recordStorage(identity, new URL(frame.url).origin, items)
+    } catch {}
+  }
+
+  async #captureContents(identity: string, contents: WebContents): Promise<void> {
+    if (contents.isDestroyed()) return
+    for (const frame of contents.mainFrame.framesInSubtree)
+      await this.#captureFrame(identity, frame)
+  }
+
+  async #captureIdentity(identity: string): Promise<void> {
+    for (const tab of this.#byTarget.values()) {
+      if (tab.identity !== identity) continue
+      await this.#captureContents(identity, tab.window.webContents)
+    }
+  }
+
+  async exportStorage(identity: string): Promise<readonly BrowserStorageOrigin[]> {
+    await this.#captureIdentity(identity)
+    return [
+      ...(this.#storage.get(identity) ?? new Map<string, Record<string, string>>()).entries(),
+    ].map(([origin, items]) => ({ origin, items: { ...items } }))
+  }
+
+  async importStorage(identity: string, origins: readonly BrowserStorageOrigin[]): Promise<void> {
+    const kept = this.#storage.get(identity) ?? new Map<string, Record<string, string>>()
+    for (const { origin, items } of origins) kept.set(origin, { ...items })
+    this.#storage.set(identity, kept)
+    for (const tab of this.#byTarget.values()) {
+      if (tab.identity !== identity || tab.window.isDestroyed()) continue
+      for (const frame of tab.window.webContents.mainFrame.framesInSubtree) {
+        if (!/^https?:\/\//u.test(frame.url)) continue
+        const seed = kept.get(new URL(frame.url).origin)
+        if (seed !== undefined) frame.send(STORAGE_SEED_CHANNEL, seed)
+      }
+    }
   }
 
   #session(identity: string): Session {
@@ -166,6 +256,7 @@ export class WindowTabs implements HostTabs {
 
   #attachPopup(popups: Set<BrowserWindow>, popup: BrowserWindow): void {
     this.#onCommand.add(popup)
+    this.#popups.add(popup.webContents)
     popups.add(popup)
     popup.webContents.setAudioMuted(true)
     popup.once('closed', () => {
@@ -233,13 +324,18 @@ export class WindowTabs implements HostTabs {
     const tab = this.#byTarget.get(target)
     this.#byTarget.delete(target)
     if (tab !== undefined) {
+      if (!tab.window.isDestroyed()) {
+        void this.#captureContents(tab.identity, tab.window.webContents).finally(() => {
+          if (!tab.window.isDestroyed()) tab.window.destroy()
+        })
+      }
       this.#closePopups(tab.popups)
-      if (!tab.window.isDestroyed()) tab.window.destroy()
     }
   }
 
   async forget(identity: string): Promise<void> {
     for (const [target, tab] of this.#byTarget) if (tab.identity === identity) this.close(target)
+    this.#storage.delete(identity)
     this.#sessions.delete(identity)
     const session = sessions.fromPartition(partitionOf(identity))
     await session.clearStorageData()
@@ -270,7 +366,10 @@ export class WindowTabs implements HostTabs {
 
   hide(target: string): void {
     const tab = this.#byTarget.get(target)
-    if (tab !== undefined && !tab.window.isDestroyed()) this.#putAway(tab.window, tab.popups)
+    if (tab !== undefined && !tab.window.isDestroyed()) {
+      void this.#captureContents(tab.identity, tab.window.webContents)
+      this.#putAway(tab.window, tab.popups)
+    }
   }
 
   #putAway(window: BrowserWindow, popups: Set<BrowserWindow>): void {

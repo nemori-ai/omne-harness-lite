@@ -263,7 +263,6 @@ const releaseHeld = () => {
 const sse = events => events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
 const piece = (body, content) => ({
   model: JSON.parse(body).model ?? 'm',
-  provider: 'OpenAI',
   choices: [{ delta: { content } }],
 })
 const STOP = { choices: [{ delta: {}, finish_reason: 'stop' }] }
@@ -1389,7 +1388,10 @@ const SCENES = [
     title: '冷启动到登录门',
     before: true,
     tiers: true,
-    act: `await wait('the login gate', () => document.querySelector('input[name=loginIdentifier]'))`,
+    act: `
+      await wait('the login gate', () => document.querySelector('input[name=loginIdentifier]'))
+      await wait('the stage beside it', () => document.querySelector('.shell-stage-ink'))
+      await sleep(5500)`,
   },
   {
     id: 'A2-login-failed',

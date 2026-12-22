@@ -5,12 +5,10 @@ import { expect, it } from 'vitest'
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url))
 
-it('exports the host files facility, its object token reader, the root position judgment, the domain, the host provider, the browser over its seat for the facility and for the person, and the process tree from the root', async () => {
+it('exports the host files facility, its object token reader, the root position judgment, the domain, the host provider, the device port and the process tree from the root', async () => {
   const root: Record<string, unknown> =
     await import('@omne-harness/execution-environment-host-local')
   expect(Object.keys(root).sort()).toEqual([
-    'browserTabWhere',
-    'createBrowserFacility',
     'createHostFileLookup',
     'createHostFiles',
     'createHostFilesDomain',
@@ -18,8 +16,8 @@ it('exports the host files facility, its object token reader, the root position 
     'hostObjectToken',
     'hostSegmentsBelowRoot',
     'killTree',
-    'personBrowser',
-    'releaseBrowserScope',
+    'screenDevice',
+    'settlementOf',
     'spawnTree',
     'watchLifeline',
   ])
@@ -34,7 +32,7 @@ const reachable = [
   'host-file-batch',
   'host-domain',
   'host-provider',
-  'host-browser',
+  'device',
   'host-command',
   'retained-tail',
   'host-retained-processes',

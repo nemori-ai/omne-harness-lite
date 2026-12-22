@@ -1,0 +1,91 @@
+{
+  "measuredAt": "2026-12-21",
+  "route": "openai/* through OpenRouter, Responses interface",
+  "finding": "Of the 2452 replies with a usage block that the release service kept up to 2026-12-21, 2392 named cache_write_tokens, every one above 0, and 60 left it out; none named 0. For four of the 60, OpenRouter generation lookups priced at the public rates with no cache write give the total cost to the last digit; a write priced at input_cache_write would not.",
+  "samples": [
+    {
+      "model": "openai/gpt-6.3-astra",
+      "generation": "gen-1797878470-4awhr6UpxfTvLkru9ia9",
+      "reply": {
+        "cache_write_tokens": "absent",
+        "cached_tokens": 0
+      },
+      "generation_lookup": {
+        "native_tokens_prompt": 639,
+        "native_tokens_cached": 0,
+        "native_tokens_completion": 1147,
+        "total_cost": "0.050992"
+      },
+      "prices_per_token": {
+        "prompt": "0.000008",
+        "input_cache_read": "0.0000004",
+        "input_cache_write": "0.00001",
+        "completion": "0.00004"
+      },
+      "cost_with_no_write": "0.050992"
+    },
+    {
+      "model": "openai/gpt-6.3-astra",
+      "generation": "gen-1797878940-xWZYc61KOsTllhsLxawS",
+      "reply": {
+        "cache_write_tokens": "absent",
+        "cached_tokens": 0
+      },
+      "generation_lookup": {
+        "native_tokens_prompt": 800,
+        "native_tokens_cached": 0,
+        "native_tokens_completion": 1634,
+        "total_cost": "0.07176"
+      },
+      "prices_per_token": {
+        "prompt": "0.000008",
+        "input_cache_read": "0.0000004",
+        "input_cache_write": "0.00001",
+        "completion": "0.00004"
+      },
+      "cost_with_no_write": "0.07176"
+    },
+    {
+      "model": "openai/gpt-6.2-sol",
+      "generation": "gen-1796693765-VzBdV4ePstADwPhTi0Tq",
+      "reply": {
+        "cache_write_tokens": "absent",
+        "cached_tokens": 463836
+      },
+      "generation_lookup": {
+        "native_tokens_prompt": 464264,
+        "native_tokens_cached": 463836,
+        "native_tokens_completion": 363,
+        "total_cost": "0.0999242"
+      },
+      "prices_per_token": {
+        "prompt": "0.000004",
+        "input_cache_read": "0.0000002",
+        "input_cache_write": "0.000005",
+        "completion": "0.000015"
+      },
+      "cost_with_no_write": "0.0999242"
+    },
+    {
+      "model": "openai/gpt-6.2-sol",
+      "generation": "gen-1796694286-uVwJrmOs8VodhWnvJE1H",
+      "reply": {
+        "cache_write_tokens": "absent",
+        "cached_tokens": 476141
+      },
+      "generation_lookup": {
+        "native_tokens_prompt": 476853,
+        "native_tokens_cached": 476141,
+        "native_tokens_completion": 57,
+        "total_cost": "0.0989312"
+      },
+      "prices_per_token": {
+        "prompt": "0.000004",
+        "input_cache_read": "0.0000002",
+        "input_cache_write": "0.000005",
+        "completion": "0.000015"
+      },
+      "cost_with_no_write": "0.0989312"
+    }
+  ]
+}

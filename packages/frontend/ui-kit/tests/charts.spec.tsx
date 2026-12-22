@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   AreaChart,
@@ -18,7 +18,7 @@ import {
 } from '../src/index.ts'
 
 // happy-dom lays nothing out; the responsive container needs a measured box to draw.
-beforeAll(() => {
+beforeAll(async () => {
   const box = { width: 480, height: 200, top: 0, left: 0, right: 480, bottom: 200, x: 0, y: 0 }
   HTMLElement.prototype.getBoundingClientRect = () => ({ ...box, toJSON: () => box }) as DOMRect
   for (const [name, value] of [
@@ -28,7 +28,12 @@ beforeAll(() => {
     ['offsetHeight', 200],
   ] as const)
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value })
-})
+  render(<LineChart label="先取来画图的那一份" series={series} rows={rows} />)
+  await waitFor(() => expect(document.querySelector('.recharts-surface')).not.toBeNull(), {
+    timeout: 50_000,
+  })
+  cleanup()
+}, 60_000)
 afterEach(cleanup)
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 30))
@@ -411,6 +416,7 @@ describe('the chart words', () => {
     empty: 'No data',
     unknown: 'Nothing usable',
     unknownValue: 'Unknown',
+    unread: 'No plot',
     table: 'Table',
     unknownCount: (count: number) => `${count} unknown`,
   }

@@ -1,0 +1,243 @@
+[
+  {
+    "kind": "block-open",
+    "index": "0",
+    "mode": "append",
+    "content": "thinking"
+  },
+  {
+    "kind": "block-delta",
+    "index": "0",
+    "delta": "I'm counting multiples below 100: 33 divisible by 3, 14 by 7, and 4 by 21. Subtracting the overlaps, 33 + 14 − 8 gives 39 numbers divisible by exactly one of them, which is odd, so I land on Lima.\n\n"
+  },
+  {
+    "kind": "block-open",
+    "index": "1",
+    "mode": "append",
+    "content": "text"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "The count is "
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "33 + 14 − "
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "2·4 = 39,"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": " which is odd, so I'"
+  },
+  {
+    "kind": "block-delta",
+    "index": "1",
+    "delta": "ll check Lima."
+  },
+  {
+    "kind": "block-open",
+    "index": "2",
+    "mode": "append",
+    "content": "tool-arguments",
+    "tool": "get_weather"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "{\"city\": \"Lima"
+  },
+  {
+    "kind": "block-delta",
+    "index": "2",
+    "delta": "\"}"
+  },
+  {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "thinking",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "I'm counting multiples below 100: 33 divisible by 3, 14 by 7, and 4 by 21. Subtracting the overlaps, 33 + 14 − 8 gives 39 numbers divisible by exactly one of them, which is odd, so I land on Lima.\n\n"
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "1",
+    "block": {
+      "kind": "text",
+      "id": "b1",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "The count is 33 + 14 − 2·4 = 39, which is odd, so I'll check Lima."
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "2",
+    "block": {
+      "kind": "tool_call",
+      "id": "b2",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "callId": "toolu_01AGPhtQFfm9JPRw5p7iUyNX",
+      "name": "get_weather",
+      "arguments": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "city",
+            "value": {
+              "kind": "string",
+              "value": "Lima"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "kind": "block-seal",
+    "index": "3",
+    "block": {
+      "kind": "reasoning_state",
+      "id": "b3",
+      "visibility": {
+        "toHuman": false,
+        "toModel": true
+      },
+      "payload": {
+        "kind": "array",
+        "items": [
+          {
+            "kind": "object",
+            "entries": [
+              {
+                "key": "signature",
+                "value": {
+                  "kind": "string",
+                  "value": "CAQSrAYKEAgkGAI4AUIIdGhpbmtpbmcSDBWu8vPwJAE3VbvOVRoM8MoXNohB/QJE6X9IIjDs59CTGO5UglCGsd6cdpS0uFHM5WcjZRckIjEFZnGw9dA9sn6GscrAL+OQLahtsJoqyQWVSqWTlrs2NfKn8NuOV35OD8xoazblnbNS9/m1cwI9spLfiCcJjJ4mSsOzInCWj7mPUgG16DexdYkQOOISYcADXSL/dcA3Oifhe1VCJOkT1lR8R9AJHUCHeJHni+D4LcY9tJte7mkE1YhPPDjskR6AsiO26e2m+4JirTMoG0mnuWJn2CJeohcIQq3PrLEZbBzoODZJ61t0OwFBUzpLDJUmyodLQeZVRUTz7PhE6pFXmDh7zubDm8jeBl8EiOtzdxNfz1nPhem86CaZHNLFg0GR9V7UUVoJ9iNrecDj6jIB9xnt5SLxqvH7fpL52TbIZIQA8M/Rya5b0pYXtIdylbkki+fTKvUbYxAKomj44+SaVDXwskYXNLM/6ZZMa0vxEwcfyUDTQ9z70maW/NyWGqTpiW0DxltY9T5w5RWV78RO85h+LY+MXCVxRHR//I0wJIum0iNixBOGMqWevoUuNSsconK4FaP3iT0ekzcE//QGbAe2vQpuJbHaNpZS4I9X3GzLSpj0n+UFtHBLgQb1Hl+MLHYL1CRPcdHhL3jnbwccS4xJySRR4XWuVWQMXaq92gkxxxLSkB4HOfBs7+M/V9Dxf88LwUbGM8/5J3kQMvfVry/tYfPXLDw0IngC5s0xeHUFmCCC4nGfYiwXWmQSglpbjzlnJJlP8F9ymTto02QifqJdPJE+6aOtZywlRY55CK37M5dFXuqv2YB3vIDZYpQPidbxBM4gyASdX0vOJcHRcHEVgt8iZAwra8kXoBp2aLNKPbbwhbCHFR3UeRwZfLUlPrJ4VAaHsK2hHfYRQqhE6QKuxdjO1VgP4DXerPPqVjfHZCJSpQqOswr2dIR029zsfcs1+6MENt45GifI86ieti0DVdyYvjxN44QlWm3PC4x3MKrs4izAb81eextcmZzWyWnIKiCBmLrc1pyksY4TLgFlJiU045+3vBgB.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1vcHVzLTUuNi0yMDI2MTIyMXxhbnRocm9waWMifQ"
+                }
+              },
+              {
+                "key": "thinking",
+                "value": {
+                  "kind": "object",
+                  "entries": [
+                    {
+                      "key": "block",
+                      "value": {
+                        "kind": "string",
+                        "value": "b0"
+                      }
+                    },
+                    {
+                      "key": "start",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "0"
+                      }
+                    },
+                    {
+                      "key": "end",
+                      "value": {
+                        "kind": "number",
+                        "lexeme": "198"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "key": "type",
+                "value": {
+                  "kind": "string",
+                  "value": "thinking"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "pairs": [
+        "b0"
+      ]
+    }
+  },
+  {
+    "kind": "account",
+    "event": "usage",
+    "value": {
+      "usage": [
+        {
+          "name": "input",
+          "state": "known",
+          "lexeme": "444",
+          "unit": "token"
+        },
+        {
+          "name": "output",
+          "state": "known",
+          "lexeme": "139",
+          "unit": "token"
+        },
+        {
+          "name": "cache-read",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "cache-write",
+          "state": "known",
+          "lexeme": "0",
+          "unit": "token"
+        },
+        {
+          "name": "reasoning",
+          "state": "known",
+          "lexeme": "54",
+          "unit": "token"
+        }
+      ],
+      "cost": [
+        {
+          "state": "known",
+          "lexeme": "0.004556",
+          "unit": "openrouter-credit",
+          "source": "billable"
+        }
+      ],
+      "trimmed": {
+        "state": "unknown",
+        "unit": "token"
+      },
+      "place": "openrouter/Anthropic",
+      "duration": {
+        "state": "unknown"
+      },
+      "revision": "1"
+    }
+  },
+  {
+    "kind": "ended",
+    "termination": {
+      "kind": "completed",
+      "reason": "tool-suggestions"
+    }
+  }
+]

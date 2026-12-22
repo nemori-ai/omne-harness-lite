@@ -28,9 +28,22 @@ export function createUsagePlugin(input: Readonly<{ limits: UsageLimits }>): Usa
         sessionScope: () => ctx.get(usageSessionScopeKey) as UsageSessionScope<unknown> | undefined,
         limits,
       })
-      this.query = request => usage.query(request)
-      this.records = request => usage.records(request)
-      this.occupancy = request => usage.occupancy(request)
+      const logger = ctx.logger('usage')
+      // An answer of unavailable reaches its caller without its cause; the log keeps it.
+      const noted =
+        (what: string) =>
+        <R>(reply: R): R => {
+          const failure = (reply as { failure?: { kind: string; diagnostic?: string } }).failure
+          if (failure?.kind === 'unavailable') {
+            const { dependency } = failure as { dependency?: unknown }
+            const from = dependency === undefined ? '' : ` from ${JSON.stringify(dependency)}`
+            logger.warn(`usage ${what} unavailable${from}: ${failure.diagnostic ?? ''}`)
+          }
+          return reply
+        }
+      this.query = request => usage.query(request).then(noted('query'))
+      this.records = request => usage.records(request).then(noted('records'))
+      this.occupancy = request => usage.occupancy(request).then(noted('occupancy'))
     }
   }
 }

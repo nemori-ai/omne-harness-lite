@@ -382,7 +382,7 @@ describe('decode: events written for the case', () => {
     })
   })
 
-  it('counts cache writes apart from the input and names an unknown cost as no cost', () => {
+  it('counts cache writes apart from the input and names an unknown cost as unknown', () => {
     const { facts } = run([
       stream.created,
       ...messageItem(0, 'm1', 'ok'),
@@ -402,7 +402,7 @@ describe('decode: events written for the case', () => {
           { name: 'cache-write', lexeme: '1042' },
           { name: 'reasoning', state: 'unknown' },
         ],
-        cost: [],
+        cost: [{ state: 'unknown', unit: 'gateway-credit', source: 'billable' }],
       },
     })
   })
@@ -419,6 +419,47 @@ describe('decode: events written for the case', () => {
     expect(facts.find(fact => fact.kind === 'account')).toMatchObject({
       value: { cost: [{ state: 'unknown', unit: 'usd', source: 'billable' }], place: 'provider' },
     })
+  })
+
+  it('estimates a cost the upstream does not report from the prices of the record, and keeps a reported one', () => {
+    const price = {
+      unit: 'usd',
+      tiers: [
+        {
+          fromPrompt: '0',
+          input: '0.000008',
+          cacheRead: '0.0000004',
+          cacheWrite: '0.00001',
+          output: '0.00004',
+        },
+      ],
+      evidence: 'test',
+    }
+    const priced = () =>
+      decoderOf(responsesRecord({ serving: null, price }), { place: 'provider', costUnit: 'usd' })
+    const reply = (usage: object) =>
+      run([stream.created, ...messageItem(0, 'm1', 'ok'), stream.completed(usage)], priced()).facts
+    const details = { cached_tokens: 0, cache_write_tokens: 0 }
+    expect(
+      reply({ input_tokens: 639, input_tokens_details: details, output_tokens: 1147 }).find(
+        fact => fact.kind === 'account',
+      ),
+    ).toMatchObject({
+      value: {
+        cost: [{ state: 'provisional', lexeme: '0.050992', unit: 'usd', source: 'billable' }],
+      },
+    })
+    expect(
+      reply({
+        input_tokens: 639,
+        input_tokens_details: details,
+        output_tokens: 1147,
+        cost: 0.05,
+      }).find(fact => fact.kind === 'account'),
+    ).toMatchObject({ value: { cost: [{ state: 'known', lexeme: '0.05' }] } })
+    expect(
+      reply({ input_tokens: 639, output_tokens: 1147 }).find(fact => fact.kind === 'account'),
+    ).toMatchObject({ value: { cost: [{ state: 'unknown', unit: 'usd' }] } })
   })
 
   // input_tokens holds the cached and the written input too (measured on OpenRouter, 2026-11-18).
@@ -452,6 +493,56 @@ describe('decode: events written for the case', () => {
       ...diagnostics,
       expect.objectContaining({ kind: 'ended' }),
     ])
+  })
+
+  // On OpenRouter the field is left out when nothing was written (four replies, 2026-12-21).
+  it.each([
+    ['nothing written, nothing read', { cached_tokens: 0 }, 639, '639', '0'],
+    ['nothing written, a cache hit', { cached_tokens: 463836 }, 464264, '428', '0'],
+    ['a write it names', { cached_tokens: 0, cache_write_tokens: 1042 }, 1052, '10', '1042'],
+    ['no read count', {}, 72, null, '0'],
+  ] as const)(
+    'reads an absent write as none on a record that says so: %s',
+    (_, details, total, uncached, written) => {
+      const { facts } = run(
+        [
+          stream.created,
+          ...messageItem(0, 'm1', 'ok'),
+          stream.completed({
+            input_tokens: total,
+            input_tokens_details: details,
+            output_tokens: 5,
+          }),
+        ],
+        decoderOf(responsesRecord({ usage: { cacheWrite: 'omitted-at-zero' } })),
+      )
+      const account = facts.find(fact => fact.kind === 'account')
+      const usage = account?.kind === 'account' ? account.value.usage : []
+      expect(usage.find(item => item.name === 'input')).toEqual(
+        uncached === null
+          ? { name: 'input', state: 'unknown', unit: 'token' }
+          : { name: 'input', state: 'known', lexeme: uncached, unit: 'token' },
+      )
+      expect(usage.find(item => item.name === 'cache-write')).toEqual({
+        name: 'cache-write',
+        state: 'known',
+        lexeme: written,
+        unit: 'token',
+      })
+    },
+  )
+
+  it('leaves the write unknown when the reply reports no usage, even on a record that says so', () => {
+    const { facts } = run(
+      [stream.created, ...messageItem(0, 'm1', 'ok'), stream.completed({ output_tokens: 5 })],
+      decoderOf(responsesRecord({ usage: { cacheWrite: 'omitted-at-zero' } })),
+    )
+    const account = facts.find(fact => fact.kind === 'account')
+    expect(account?.kind === 'account' && account.value.usage[3]).toEqual({
+      name: 'cache-write',
+      state: 'unknown',
+      unit: 'token',
+    })
   })
 
   it('takes the end marker after the finish and refuses it before', () => {

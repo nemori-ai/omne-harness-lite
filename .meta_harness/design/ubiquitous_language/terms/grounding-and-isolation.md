@@ -200,7 +200,7 @@
 > environment**, so when it goes, **all of them go with it**.
 
 - **形态**：对象
-- **出处**：[元能力：`Shell()`](../../product/meta-capabilities/design.md#meta-shell)（rev 31） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
+- **出处**：[元能力：`Shell()`](../../product/meta-capabilities/design.md#meta-shell)（rev 32） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
 - **⚠️ 别混**：**不是[会话](agent-runtime-loop.md#ul-session--会话--session)。**
   两者**毫无关系**——一个是协作的归属边界，一个是执行环境里的一条命令行。
   **`Shell()` 的命令名 `create_session` / `close_session` 不改**（那是接口），
@@ -225,7 +225,7 @@
 > coordinates.
 
 - **形态**：对象
-- **出处**：[元能力：Computer() 图形界面操作](../../product/meta-capabilities/design.md#meta-computer)（rev 31）
+- **出处**：[元能力：Computer() 图形界面操作](../../product/meta-capabilities/design.md#meta-computer)（rev 32）
 - **别混**：**不是交付面上的一个页面**——屏幕在执行环境里，是 agent 观察与操作的对象，不是人看会话的那一面
 - **注意**：列出屏幕与截屏也以一个只读的截屏工具提供，与 Computer 用同一个图形界面设施、同样的规则；那是一个工具，不另立词条
 
@@ -683,15 +683,15 @@
 
 ### UL-browser-identity · 浏览器身份 · Browser Identity
 
-> **中**：浏览器设施里的一组登录状态与站点存储。范围是一个会话或一个租户。会话的那一份只在内存里，那个会话的[作用域](scope-and-resolution.md#ul-scope-ref--作用域引用--scope-reference)被释放时销毁；租户的那一份由这个租户的各个会话共用，其中的 cookie 落盘，站点存储不落盘。一个标签在哪一份里，在它打开时定下。两份身份互相读不到对方的登录状态。它的身份是范围加范围里的那个会话或租户。
+> **中**：浏览器设施里的一组登录状态与站点存储。范围是一个会话或一个租户。会话的那一份只在内存里，那个会话的[作用域](scope-and-resolution.md#ul-scope-ref--作用域引用--scope-reference)被释放时销毁；租户的那一份由这个租户的各个会话共用，其中的 cookie 与有界的每源本地存储快照落盘，会话存储与 IndexedDB 不落盘。一个标签在哪一份里，在它打开时定下。两份身份互相读不到对方的登录状态。它的身份是范围加范围里的那个会话或租户。
 >
-> **EN**: One set of sign-in state and site storage in the browser facility. Its scope is one session or one tenant. The session one lives in memory only and is destroyed when that session's scope is released. The tenant one is shared by the sessions of that tenant; its cookies are kept on disk and its site storage is not. A tab is in one of them from the moment it opens. Two browser identities cannot read each other's sign-in state. It is identified by its scope and the session or tenant inside that scope.
+> **EN**: One set of sign-in state and site storage in the browser facility. Its scope is one session or one tenant. The session one lives in memory only and is destroyed when that session's scope is released. The tenant one is shared by the sessions of that tenant; its cookies and a bounded per-origin local-storage snapshot are kept on disk, while session storage and IndexedDB are not. A tab is in one of them from the moment it opens. Two browser identities cannot read each other's sign-in state. It is identified by its scope and the session or tenant inside that scope.
 
 - **形态**：对象
 - **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 7）
 - **别混**：不是[当前租户身份](subjects-and-ownership.md#ul-current-tenant-identity--当前租户身份--current-tenant-identity)，也不是账号。它不代表谁，只是浏览器里的一份状态
 - **注意 ①**：用哪一种范围是 Browser 工具的一项设置，缺省是会话（[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 30））
-- **注意 ②**：落盘的 cookie 只交秘密保管存；浏览器实例自己不往盘上留登录状态
+- **注意 ②**：落盘的 cookie 与本地存储快照只交秘密保管存；浏览器实例自己不往盘上留登录状态
 
 ### UL-browser-tab · 浏览器标签 · Browser Tab
 

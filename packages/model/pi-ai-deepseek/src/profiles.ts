@@ -11,6 +11,7 @@ export function effortMapping(record: DeepSeekRecord): ReasoningEffortMapping {
   switch (record.name) {
     case 'deepseek/deepseek-v4.1-flash':
     case 'deepseek/deepseek-v4.1-flash-1017':
+    case 'deepseek/deepseek-v4.1-flash-1214':
     case 'deepseek/deepseek-v4-pro-0813':
     case 'deepseek/deepseek-v4-flash-0731':
     case 'deepseek/deepseek-v4-flash-vision-exp':

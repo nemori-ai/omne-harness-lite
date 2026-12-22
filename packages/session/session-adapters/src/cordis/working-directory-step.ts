@@ -5,6 +5,7 @@ import {
   selectedResource,
   workspaceGeneration,
   type SessionId,
+  type SessionRevision,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { DrbRoot, FilesReach, WorkingDirectory } from '../working-directory-schema.ts'
@@ -48,7 +49,7 @@ export type StepDirectoryInput<P> = Readonly<{
     WorkSnapshot,
     'creation' | 'changes' | 'contextRecords' | 'workspaceVisit' | 'workspaceBackgroundVisits'
   > &
-    Partial<Pick<WorkSnapshot, 'residents' | 'contextScopes'>>
+    Partial<Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'revision'>>
 }>
 
 /** Refreshed: the block already holds the value, or the scope holds no such block. */
@@ -86,7 +87,12 @@ export type StepDirectoryPorts<P> = Readonly<{
   targets(): WorkingDirectoryTargets<P> | undefined
   drbTargets?(): DrbDirectoryTargets<P> | undefined
   recover(
-    input: Readonly<{ tenant: TenantId; session: SessionId; scope: ScopeRef }>,
+    input: Readonly<{
+      tenant: TenantId
+      session: SessionId
+      scope: ScopeRef
+      at?: SessionRevision
+    }>,
   ): Promise<Readonly<{ kind: 'ready' | 'absent' | 'unavailable' }>>
 }>
 
@@ -230,7 +236,13 @@ export function createStepDirectory<P>(
     },
     async refresh(input) {
       try {
-        const recovered = await ports.recover(input)
+        const { revision } = input.snapshot
+        const recovered = await ports.recover({
+          tenant: input.tenant,
+          session: input.session,
+          scope: input.scope,
+          ...(revision === undefined ? {} : { at: revision }),
+        })
         if (recovered.kind !== 'ready')
           return down(`the context scope of the session is ${recovered.kind}`)
         const held = heldBlock(

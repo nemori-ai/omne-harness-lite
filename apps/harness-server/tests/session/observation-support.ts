@@ -26,7 +26,6 @@ export function heldToolTurn(): Readonly<{
   const script: GatewayScript = ({ body }) => {
     const serving = {
       model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-      provider: 'OpenAI',
     }
     const afterTool = body.includes('"role":"tool"')
     const head = sse([
@@ -77,7 +76,6 @@ export function timedReply(milliseconds: number, head: string, rest: string): Ga
   return ({ body }) => {
     const serving = {
       model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-      provider: 'OpenAI',
     }
     return {
       status: 200,

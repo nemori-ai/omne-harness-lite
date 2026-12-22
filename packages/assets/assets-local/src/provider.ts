@@ -31,6 +31,7 @@ import {
   listResultSchema,
   holdingLookupSchema,
   holdingResultSchema,
+  installReleaseSchema,
   mutationSchema,
   PARTICIPANT,
   PROTOCOL,
@@ -47,6 +48,7 @@ import {
 import { createPublishedPackages, type PackageRecords } from './packages.ts'
 import {
   freshDomainRevision,
+  installReceiptResult,
   publicationRecall,
   receiptResult,
   type SameOperation,
@@ -59,6 +61,8 @@ import type {
   AssetsMutationResult,
   AssetsPublish,
   AssetsPublishAndHold,
+  AssetsReleaseInstallResult,
+  AssetsReleaseItem,
 } from './types.ts'
 const fail = (reason: Failure['reason']): Failure => ({ kind: 'rejected', reason })
 
@@ -154,6 +158,57 @@ function samePublication(command: Mutation): SameOperation {
     'expectedRevision' in mutation ? { ...mutation, expectedRevision: 0 } : mutation
   return recorded => equal(input(recorded), input(command))
 }
+async function releaseCommand(
+  options: AssetsLocalOptions,
+  operationId: string,
+  rawItems: readonly unknown[],
+): Promise<ReturnType<typeof installReleaseSchema.parse> | Failure> {
+  const built: unknown[] = []
+  for (const rawItem of rawItems) {
+    const item = rawItem as AssetsReleaseItem
+    const command = await publishCommand(
+      options,
+      { ...item, operationId, expectedRevision: 0 },
+      item.holding,
+    )
+    if (command.kind === 'rejected') return command
+    if (command.kind !== 'publishAndHold') return fail('invalid_input')
+    const { kind: _kind, operationId: _operation, expectedRevision: _revision, ...fields } = command
+    built.push(fields)
+  }
+  const parsed = installReleaseSchema.safeParse({
+    kind: 'installRelease',
+    operationId,
+    items: built,
+  })
+  return parsed.success ? parsed.data : fail('invalid_input')
+}
+
+function releaseShape(
+  input: unknown,
+): Readonly<{ operationId: string; items: readonly unknown[] }> | Failure {
+  if (!withinBudget(input)) return fail('limit_exceeded')
+  const raw = input as { operationId?: unknown; items?: unknown } | null
+  if (raw === null || typeof raw !== 'object' || !Array.isArray(raw.items))
+    return fail('invalid_input')
+  if (raw.items.length === 0) return fail('invalid_input')
+  if (raw.items.length > 128) return fail('limit_exceeded')
+  const operationId = SettingsIdSchema.safeParse(raw.operationId)
+  if (!operationId.success) return fail('invalid_input')
+  const assets = new Set<string>()
+  const holdings = new Set<string>()
+  for (const rawItem of raw.items) {
+    const item = rawItem as { assetRef?: unknown; holding?: { holdingRef?: unknown } } | null
+    const assetRef = item?.assetRef
+    const holdingRef = item?.holding?.holdingRef
+    if (typeof assetRef !== 'string' || typeof holdingRef !== 'string') return fail('invalid_input')
+    if (assets.has(assetRef) || holdings.has(holdingRef)) return fail('invalid_input')
+    assets.add(assetRef)
+    holdings.add(holdingRef)
+  }
+  return { operationId: operationId.data, items: raw.items }
+}
+
 type ReadKind =
   | 'asset'
   | 'holding'
@@ -315,6 +370,50 @@ async function checkedPublication(
   }
 }
 
+async function installRelease(
+  options: AssetsLocalOptions,
+  syncHeld: HeldSync,
+  input: unknown,
+): Promise<AssetsReleaseInstallResult> {
+  const shape = releaseShape(input)
+  if ('kind' in shape && shape.kind === 'rejected') return shape
+  const command = await releaseCommand(
+    options,
+    (shape as { operationId: string }).operationId,
+    (shape as { items: readonly unknown[] }).items,
+  )
+  if (command.kind === 'rejected') return command
+  try {
+    const result = await options.storage.commit({
+      identity: identity(options.domain, command.operationId),
+      combinationVersion: options.combinationVersion,
+      manifestDigest: options.manifestDigest,
+      commands: [
+        {
+          participant: PARTICIPANT,
+          facts: {
+            kind: 'mutate',
+            binding: json({ domain: options.domain, command }),
+          },
+        },
+      ],
+    })
+    const mapped = installReceiptResult(
+      result,
+      options.domain,
+      command.operationId,
+      sameCommand(command),
+    )
+    if (mapped.kind === 'committed' && mapped.changed) {
+      await syncHeld()
+      signal(options, freshDomainRevision(result, options.domain, command.operationId))
+    }
+    return mapped
+  } catch {
+    return { kind: 'unknown', operationId: command.operationId }
+  }
+}
+
 export function createAssetsLocal(input: AssetsLocalOptions): AssetsLocal {
   const options = { ...input, domain: domainSchema.parse(input.domain) }
   if (options.domain.scope.kind !== 'tenant')
@@ -375,6 +474,7 @@ export function createAssetsLocal(input: AssetsLocalOptions): AssetsLocal {
         const command = await publishCommand(options, published, holding)
         return command.kind === 'rejected' ? command : commit(command, samePublication(command))
       }),
+    installReleaseAssets: input => run(() => installRelease(options, syncHeld, input)),
     checkPublication: input => run(() => checkedPublication(options, input)),
     hold: input =>
       run(async () => {

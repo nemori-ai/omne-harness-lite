@@ -1,16 +1,11 @@
 import { capabilityId, pinBody } from '@omne-harness/assets'
-import type { AssetsLocal } from '@omne-harness/assets-local'
+import type { AssetsReleaseItem } from '@omne-harness/assets-local'
 import { canonicalDigest } from '@omne-harness/tool'
-import {
-  installReleaseAsset,
-  preinstalledTarget,
-} from '../governance/release-asset-installation.ts'
+import { preinstalledTarget, releaseAssetItem } from '../governance/release-asset-installation.ts'
 import { releaseSearchConfigurations, WEB_SEARCH_CATEGORY } from './category.ts'
-export async function installSearchConfigurations(
-  owner: AssetsLocal,
-  tenantRef: string,
-): Promise<void> {
-  for (const item of releaseSearchConfigurations()) {
+
+export function searchConfigurationItems(tenantRef: string): AssetsReleaseItem[] {
+  return releaseSearchConfigurations().map(item => {
     const identity = capabilityId(WEB_SEARCH_CATEGORY, item.name)
     if (!identity.ok) throw new Error('invalid search asset identity')
     const source = 'harness-server.web-search-release'
@@ -21,8 +16,7 @@ export async function installSearchConfigurations(
       body: item.body,
     })
     const assetRef = `harness.${WEB_SEARCH_CATEGORY}.${item.name}`
-    const result = await installReleaseAsset({
-      owner,
+    return releaseAssetItem({
       tenantRef,
       ownerRef: source,
       target: preinstalledTarget(WEB_SEARCH_CATEGORY, item.name, tenantRef),
@@ -39,7 +33,5 @@ export async function installSearchConfigurations(
         },
       },
     })
-    if (result.kind === 'unavailable')
-      throw new Error(`search configuration installation unavailable: ${result.phase}`)
-  }
+  })
 }

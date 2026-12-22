@@ -81,7 +81,10 @@ it('imports the chart library only in the charts block', () => {
       specifier => specifier === 'recharts' || specifier.startsWith('recharts/'),
     ),
   ).map(file => file.name)
-  expect(importers).toEqual(['src/charts/series.tsx'])
+  expect(importers).toEqual(['src/charts/plot.tsx'])
+  const readers = FILES.filter(file => /from '[^']*\/plot\.tsx'/.test(file.text))
+  expect(readers.map(file => file.name)).toEqual(['src/charts/series.tsx'])
+  expect(readers[0]!.text).toContain("import type { PlotKind, PlotProps } from './plot.tsx'")
 })
 
 it('lays a line map out from the stops and lines alone: the layout imports nothing', () => {

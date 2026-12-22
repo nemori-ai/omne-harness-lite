@@ -174,7 +174,9 @@ describe('a decision dispatch through the transport', () => {
     )
     const account = facts.find(fact => fact.kind === 'account')
     if (account?.kind !== 'account') throw new Error('no account')
-    expect(account.value.cost).toEqual([])
+    expect(account.value.cost).toEqual([
+      { state: 'unknown', unit: 'openrouter-credit', source: 'billable' },
+    ])
     expect(account.value.place).toBe('openrouter/unknown')
   })
 

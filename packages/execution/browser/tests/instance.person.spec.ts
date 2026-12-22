@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BrowserStep } from '@omne-harness/execution-environment-contract'
+import type { BrowserStep } from '@omne-harness/browser-contract'
 import { createBrowserInstance, DEFAULT_BROWSER_POLICY } from '@omne-harness/browser'
 import {
   createFakeBrowserBackend,

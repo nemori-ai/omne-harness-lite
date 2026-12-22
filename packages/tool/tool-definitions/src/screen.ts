@@ -1,7 +1,8 @@
-import type {
-  FacilityResult,
-  ScreenFrame,
-  ScreenInfo,
+import {
+  screenFacility,
+  type FacilityResult,
+  type ScreenFrame,
+  type ScreenInfo,
 } from '@omne-harness/execution-environment-contract'
 import { open, type ImageBudget } from '@omne-harness/image'
 import type { JsonValue } from '@omne-harness/json-text'
@@ -67,7 +68,7 @@ const lineOf = ({ id, name, primary, pixels, scale, origin }: ScreenInfo) =>
   `screen=${JSON.stringify(id)} name=${JSON.stringify(name)} primary=${String(primary)} pixels=${pixels.width}x${pixels.height} scale=${scale} origin=${origin.x},${origin.y}`
 
 async function listScreens(environment: ScreenAuthorEnvironment): Promise<string> {
-  const answer = await environment.screen.list({})
+  const answer = await environment.device(screenFacility).list({})
   return answer.kind === 'done'
     ? ['done Screen screens', ...answer.value.map(lineOf)].join('\n')
     : refused(answer, null)
@@ -106,7 +107,7 @@ async function captureScreen(
 ): Promise<PictureAnswer> {
   const named = args.optionalText('screen') ?? null
   const asked = args.region()
-  const answer = await environment.screen.capture({ screen: named, region: asked })
+  const answer = await environment.device(screenFacility).capture({ screen: named, region: asked })
   if (answer.kind !== 'done') return { text: refused(answer, named, asked) }
   const { screen, region, takenAt } = answer.value
   const subject = `screen=${JSON.stringify(screen.id)}`

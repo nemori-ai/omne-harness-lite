@@ -33,3 +33,8 @@ export {
   type RecordRoundTrip,
 } from './reasoning-round-trip.ts'
 export { productNameUses, type ProductNameScan, type ProductNameUse } from './samples.ts'
+export {
+  generationEncodeProblems,
+  GENERATION_PROMPTS,
+  type GenerationEncodeCase,
+} from './generation-encode.ts'

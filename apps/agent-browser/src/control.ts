@@ -1,9 +1,13 @@
-import type {
-  BrowserCookie,
-  HostCommand,
-  HostProxy,
-  HostRefusal,
-  HostReply,
+import {
+  readHostAsk,
+  readHostRequest,
+  type BrowserCookie,
+  type BrowserStorageOrigin,
+  type HostAnswer,
+  type HostCommand,
+  type HostProxy,
+  type HostRefusal,
+  type HostReply,
 } from '@omne-harness/browser-host-local/host-protocol'
 
 export type HostPhase = 'starting' | 'ready' | 'exiting'
@@ -21,6 +25,8 @@ export interface HostTabs {
   hide(target: string): void
   export(identity: string): Promise<readonly BrowserCookie[]>
   import(identity: string, cookies: readonly BrowserCookie[]): Promise<void>
+  exportStorage(identity: string): Promise<readonly BrowserStorageOrigin[]>
+  importStorage(identity: string, origins: readonly BrowserStorageOrigin[]): Promise<void>
   proxy(proxy: HostProxy | null): Promise<void>
 }
 
@@ -46,6 +52,11 @@ async function perform(command: HostCommand, tabs: HostTabs): Promise<HostReply>
     case 'import':
       await tabs.import(command.identity, command.cookies)
       return { to: 'import' }
+    case 'export-storage':
+      return { to: 'export-storage', origins: await tabs.exportStorage(command.identity) }
+    case 'import-storage':
+      await tabs.importStorage(command.identity, command.origins)
+      return { to: 'import-storage' }
     case 'proxy':
       await tabs.proxy(command.proxy)
       return { to: 'proxy' }
@@ -64,4 +75,24 @@ export async function answer(
   } catch {
     return 'failed'
   }
+}
+
+/** What the host sends back for one message from its parent: a request it cannot read but whose ask it can is
+ * refused at once, so its caller does not wait out its time; one without an ask gets nothing. */
+export async function respond(
+  phase: HostPhase,
+  raw: unknown,
+  tabs: HostTabs,
+  heard: (command: HostCommand) => void = () => {},
+): Promise<HostAnswer | undefined> {
+  const request = readHostRequest(raw)
+  if (request === undefined) {
+    const ask = readHostAsk(raw)
+    return ask === undefined ? undefined : { ask, refused: 'failed' }
+  }
+  heard(request.command)
+  const result = await answer(phase, request.command, tabs)
+  return typeof result === 'string'
+    ? { ask: request.ask, refused: result }
+    : { ask: request.ask, reply: result }
 }

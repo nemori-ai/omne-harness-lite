@@ -53,7 +53,11 @@ export type RegistrationSpec = Readonly<{
 
 export type WorkerRequest =
   | Readonly<{ kind: 'open'; create: RegistrationSpec | null }>
-  | Readonly<{ kind: 'register'; registration: RegistrationSpec; readersPaused: boolean }>
+  | Readonly<{
+      kind: 'register_batch'
+      registrations: readonly RegistrationSpec[]
+      readersPaused: boolean
+    }>
   | Readonly<{ kind: 'commit'; request: CommitRequestV2; inputDigest: string }>
   | Readonly<{ kind: 'query'; identity: SqlIdentity }>
   | Readonly<{ kind: 'settle' }>
@@ -81,6 +85,8 @@ export type RegisterReply =
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>
   | WithdrawnReply
+
+export type RegisterBatchReply = Readonly<{ kind: 'batch'; replies: readonly RegisterReply[] }>
 
 export type CommitWorkerRejection =
   | 'combination_unregistered'

@@ -25,7 +25,7 @@ it('a later request of a tool loop starts with the whole earlier request', async
       script: ({ body }) => {
         const request = JSON.parse(body) as Body & { model: string }
         bodies.push(request)
-        const serving = { model: request.model, provider: 'OpenAI' }
+        const serving = { model: request.model }
         const step = bodies.length
         const events: unknown[] =
           step <= STEPS

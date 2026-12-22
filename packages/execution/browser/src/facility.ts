@@ -1,4 +1,5 @@
-import type { BrowserFacility, FacilityResult } from '@omne-harness/execution-environment-contract'
+import type { FacilityResult } from '@omne-harness/execution-environment-contract'
+import type { BrowserFacility } from '@omne-harness/browser-contract'
 import type { BrowserInstance, InstanceAnswer } from './instance.ts'
 
 export const facilityResultOf = <T>(
@@ -21,8 +22,17 @@ export function instanceFacility(
       facilityResultOf(requestId, await instance.open(scope, { tab, destination })),
     find: async ({ requestId, tab, query, role }) =>
       facilityResultOf(requestId, await instance.find(scope, { tab, query, role })),
-    read: async ({ requestId, tab, what, scope: within, cursor }) =>
-      facilityResultOf(requestId, await instance.read(scope, { tab, what, scope: within, cursor })),
+    read: async ({ requestId, tab, what, scope: within, cursor, limit }) =>
+      facilityResultOf(
+        requestId,
+        await instance.read(scope, {
+          tab,
+          what,
+          scope: within,
+          cursor,
+          ...(limit === undefined ? {} : { limit }),
+        }),
+      ),
     act: async ({ requestId, tab, steps, expect }) =>
       facilityResultOf(
         requestId,

@@ -442,25 +442,6 @@
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
-      "field": "LOCAL_GOVERNANCE_OPENING.installationConcurrency",
-      "holds": "一次租户安装里同时在装的工具",
-      "taken": "起这么多个装的协程（`apps/harness-server/src/rows/governance/tool-installation.ts#await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))`）",
-      "returned": "每一项成功或失败都结清（`apps/harness-server/src/rows/governance/tool-installation.ts#const [result] = await Promise.allSettled([run(item)])`）之后，协程取下一项；安装结束时都还",
-      "whenFull": "其余的项等一个协程空出，不失败",
-      "guard": "`apps/harness-server/tests/rows/governance/tool-installation.spec.ts#prepares the tools of a release side by side, at most %i at a time, and registers all their declarations in one contribution once every one is ready`"
-    },
-    {
-      "file": "apps/harness-server/src/rows/governance/index.ts",
-      "field": "configSchema.installationConcurrency",
-      "holds": "同 LOCAL_GOVERNANCE_OPENING.installationConcurrency：治理行配置没给时取它",
-      "taken": "同上 `apps/harness-server/src/rows/governance/tool-installation.ts#await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))`",
-      "returned": "同上 `apps/harness-server/src/rows/governance/tool-installation.ts#const [result] = await Promise.allSettled([run(item)])`",
-      "whenFull": "其余的项等一个协程空出，不失败",
-      "guard": "`apps/harness-server/tests/rows/governance/tool-installation.spec.ts#prepares the tools of a release side by side, at most %i at a time, and registers all their declarations in one contribution once every one is ready`",
-      "derivedFrom": "缺省取 LOCAL_GOVERNANCE_OPENING.installationConcurrency，与运维层给的是同一个数"
-    },
-    {
-      "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "TELEMETRY_BUDGETS.maxQueueItems",
       "holds": "遥测导出队列里等着的记录",
       "taken": "收下时 `packages/telemetry/telemetry-node/src/pipeline.ts#queue.push({ record, bytes })`",
@@ -499,8 +480,8 @@
       "file": "apps/harness-server/src/rows/execution-host/config.ts",
       "field": "executionHostRowConfig.browser.processes",
       "holds": "整台机器上同时跑的浏览器进程席位，记在系统单元的持有者那里",
-      "taken": "起浏览器前 `apps/harness-server/src/rows/execution-host/browser-processes.ts#occupied.set(seat, tenant)`",
-      "returned": "浏览器停时让座 `apps/harness-server/src/rows/execution-host/browser-processes.ts#occupied.delete(seating.seat)`；让座丢了或工作进程死了，下一次满时核对还在不在跑，不在的收回",
+      "taken": "起浏览器前 `apps/harness-server/src/rows/browser/browser-processes.ts#occupied.set(seat, tenant)`",
+      "returned": "浏览器停时让座 `apps/harness-server/src/rows/browser/browser-processes.ts#occupied.delete(seating.seat)`；让座丢了或工作进程死了，下一次满时核对还在不在跑，不在的收回",
       "whenFull": "先收回已死的席位，仍满答 capacity，浏览器不起",
       "guard": "`apps/harness-server/tests/rows/execution-host/browser-seat.spec.ts#a second tenant gets capacity while the first one’s browser runs, and starts once it stopped`"
     },
@@ -600,6 +581,15 @@
       "returned": "结清或到期时 `packages/interface/interface-access/src/ledger.ts#pending: without(ledger.pending, request)`；客户端失联时一并结清",
       "whenFull": "答 unavailable（`packages/interface/interface-access/src/ledger.ts#{ kind: 'unavailable', why: 'too-many' }`）",
       "guard": "`packages/interface/interface-access/tests/ledger.spec.ts#a tenant has at most so many requests on their way; the next is answered unavailable`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/execution-host/config.ts",
+      "field": "executionHostRowConfig.browser.tabsPerTenant",
+      "holds": "一个租户浏览器同时开着的标签：从新标签被受理到标签关闭或浏览器进程结束占一个",
+      "taken": "开新标签前 `packages/execution/browser/src/instance.ts#if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)`",
+      "returned": "关闭标签 `packages/execution/browser/src/instance.ts#this.open_.delete(tab.id)`；闲置超过 `tabIdleMs` 的 agent 标签由 `reclaimIdle` 关闭并归还；作用域释放时 `release` 关闭本作用域的标签；浏览器进程结束或实例停止时 `packages/execution/browser/src/instance.ts#this.open_.clear()`；进程退出时随进程清空",
+      "whenFull": "答 capacity（`packages/execution/browser/src/instance.ts#return rejected('capacity')`），工具回执提示先关一个标签",
+      "guard": "`apps/harness-server/tests/rows/execution-host/browser-seat.spec.ts#applies the configured tab limit and read maximum to every tenant browser`"
     }
   ]
 }

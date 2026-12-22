@@ -1,0 +1,5023 @@
+{
+  "measuredAt": "2026-12-22",
+  "request": "POST https://openrouter.ai/api/v1/messages, provider.order anthropic with allow_fallbacks false; every body and reply as sent and received, except that a signature and the PDF bytes are replaced by their length, and a long repeated system prompt by its first 80 characters and its length",
+  "models": {
+    "anthropic/claude-opus-5.6": {
+      "default": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000152,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000152,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "effort-none": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "none"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "Invalid Anthropic Messages API request",
+          "error_type": "invalid_request"
+        }
+      },
+      "effort-minimal": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "minimal"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "Invalid Anthropic Messages API request",
+          "error_type": "invalid_request"
+        }
+      },
+      "effort-low": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "low"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000152,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000152,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "effort-medium": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "medium"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000152,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000152,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "effort-high": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "high"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000152,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000152,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "effort-xhigh": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "xhigh"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000152,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000152,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "effort-max": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "max"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I need to reply with just \"ok,\" so that's all I'll send.\n\n",
+              "signature": "<1127 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 25,
+            "output_tokens_details": {
+              "thinking_tokens": 21
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000572,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000572,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 0.0005
+            }
+          }
+        }
+      },
+      "reasoning-off": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "thinking": {
+            "type": "disabled"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "Reasoning is mandatory for this endpoint and cannot be disabled.",
+          "error_type": "invalid_request"
+        }
+      },
+      "sampling-temperature": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "temperature": 0.5
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000152,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000152,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "sampling-top_p": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "top_p": 0.9
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000152,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000152,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "sampling-top_k": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "top_k": 40
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000152,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000152,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "sampling-seed": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "seed": 7
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000152,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000152,
+              "upstream_inference_prompt_cost": 7.2e-05,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "tool-auto": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "auto"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_01KLFv3W6wZAyZmnK2nw3482",
+              "caller": {
+                "type": "direct"
+              },
+              "name": "get_weather",
+              "input": {
+                "city": "Oslo"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 392,
+            "output_tokens": 51,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.002588,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.002588,
+              "upstream_inference_prompt_cost": 0.001568,
+              "upstream_inference_completions_cost": 0.00102
+            }
+          }
+        }
+      },
+      "tool-none": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "none"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 392,
+            "output_tokens": 1,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001588,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001588,
+              "upstream_inference_prompt_cost": 0.001568,
+              "upstream_inference_completions_cost": 2e-05
+            }
+          }
+        }
+      },
+      "tool-forced": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "any"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "This model does not support forced tool use. Use automatic tool choice.",
+          "error_type": "invalid_request"
+        }
+      },
+      "tool-named": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "tool",
+            "name": "get_weather"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "This model does not support forced tool use. Use automatic tool choice.",
+          "error_type": "invalid_request"
+        }
+      },
+      "ends-with-assistant": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            },
+            {
+              "role": "assistant",
+              "content": "o"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "This model does not support assistant message prefill. The conversation must end with a user message.",
+          "error_type": "invalid_request"
+        }
+      },
+      "cache-1": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909700086-0.03898621355099885. The quick brown fox jumps over the la<6363 characters>",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 16,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 2421,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 2421,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.012249,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.012249,
+              "upstream_inference_prompt_cost": 0.012169,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "cache-2": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "ok",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok (1)"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909700086-0.03898621355099885. The quick brown fox jumps over the la<6363 characters>",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 37,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 2421,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.0007122,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.0007122,
+              "upstream_inference_prompt_cost": 0.0006322,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "cache-3": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "ok",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok (1)"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "ok",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok (2)"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909700086-0.03898621355099885. The quick brown fox jumps over the la<6363 characters>",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 58,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 2421,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.0007962,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.0007962,
+              "upstream_inference_prompt_cost": 0.0007162,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "reason-1": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 8000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+              "signature": "<1523 characters>"
+            },
+            {
+              "type": "text",
+              "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 69,
+            "output_tokens": 675,
+            "output_tokens_details": {
+              "thinking_tokens": 183
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.013776,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.013776,
+              "upstream_inference_prompt_cost": 0.000276,
+              "upstream_inference_completions_cost": 0.0135
+            }
+          }
+        }
+      },
+      "replay-altered": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "messages.1.content.0: Invalid `signature` in `thinking` block",
+          "error_type": "invalid_request"
+        }
+      },
+      "replay-kept": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 758,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.003112,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.003112,
+              "upstream_inference_prompt_cost": 0.003032,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "replay-edited-drop": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. "
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 758,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.003112,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.003112,
+              "upstream_inference_prompt_cost": 0.003032,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "replay-other-model": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I'm going to reply with just \"ok,\" as the user asked.\n\n",
+              "signature": "<1137 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 575,
+            "output_tokens": 21,
+            "output_tokens_details": {
+              "thinking_tokens": 17
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.00136,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.00136,
+              "upstream_inference_prompt_cost": 0.00115,
+              "upstream_inference_completions_cost": 0.00021
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "model_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "replay-edited-default": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. "
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 758,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.003112,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.003112,
+              "upstream_inference_prompt_cost": 0.003032,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "replay-no-thinking": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 575,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.00238,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.00238,
+              "upstream_inference_prompt_cost": 0.0023,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "pdf": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "plugins": [
+            {
+              "id": "file-parser",
+              "pdf": {
+                "engine": "native"
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "document",
+                  "source": {
+                    "type": "base64",
+                    "media_type": "application/pdf",
+                    "data": "<960 characters>"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "Quote the passphrase written in this document, exactly."
+                }
+              ]
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "The passphrase is: **BLUE GIRAFFE 4172**",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 1651,
+            "output_tokens": 25,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.007104,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.007104,
+              "upstream_inference_prompt_cost": 0.006604,
+              "upstream_inference_completions_cost": 0.0005
+            }
+          }
+        }
+      },
+      "cap-reached": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 200,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "max"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "signature": "<1527 characters>"
+            }
+          ],
+          "stop_reason": "max_tokens",
+          "usage": {
+            "input_tokens": 69,
+            "output_tokens": 200,
+            "output_tokens_details": {
+              "thinking_tokens": 200
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.004276,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.004276,
+              "upstream_inference_prompt_cost": 0.000276,
+              "upstream_inference_completions_cost": 0.004
+            }
+          }
+        }
+      },
+      "keep-write": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 64,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909791040. The quick brown fox jumps over the lazy dog near the quie<6343 characters>",
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "1h"
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 16,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 2412,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 2412
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.01944,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.01944,
+              "upstream_inference_prompt_cost": 0.01936,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "keep-1": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 1,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909791040. The quick brown fox jumps over the lazy dog near the quie<6343 characters>",
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "1h"
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [],
+          "stop_reason": "max_tokens",
+          "usage": {
+            "input_tokens": 16,
+            "output_tokens": 1,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 2412,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.0005664,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.0005664,
+              "upstream_inference_prompt_cost": 0.0005464,
+              "upstream_inference_completions_cost": 2e-05
+            }
+          }
+        }
+      },
+      "edit-system-drop": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": "Answer briefly."
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 583,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.002412,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.002412,
+              "upstream_inference_prompt_cost": 0.002332,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-system-default": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": "Answer briefly."
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 583,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.002412,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.002412,
+              "upstream_inference_prompt_cost": 0.002332,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-tools-default": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the weather.",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 909,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.003716,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.003716,
+              "upstream_inference_prompt_cost": 0.003636,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-tools-drop": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the weather.",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 909,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.003716,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.003716,
+              "upstream_inference_prompt_cost": 0.003636,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-word-drop": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 3000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I'm checking whether my earlier answer was wrong: it used 2000 where it should have been 3000. Working it through, the count for 3000 comes out to 109, so I'm deciding whether to keep the user's single-word \"ok\" or add a short correction.\n\n",
+              "signature": "<1603 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok\n\nI have to add a correction: my previous answer was wrong because I counted up to 2000 instead of 3000. The range 2000-2999 adds the cases where the last three digits sum to 19, which is C(10, 2) = 45, and 3000 itself doesn't qualify. The correct total is 28 + 36 + 45 = **109**.",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 575,
+            "output_tokens": 267,
+            "output_tokens_details": {
+              "thinking_tokens": 153
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.00764,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.00764,
+              "upstream_inference_prompt_cost": 0.0023,
+              "upstream_inference_completions_cost": 0.00534
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-word-default": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 3000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm narrowing the target to digit sums divisible by 21 but not 9, since the largest possible digit sum up to 2000 is 28, which leaves 21 as the only option. Then I'm counting numbers up to 2000 with digit sum 21, splitting it into 0–999 (28 ways using complements) and 1000–1999 (36 ways, with the remaining digits summing to 20).\n\nI'm checking that the 1000–1999 range has no digits over 9 and that 2000 is excluded since its digit sum is only 2, which leaves a total of 64.\n\n",
+                  "signature": "<1523 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "The answer is **64**.\n\n**Reducing the condition to the digit sum**\n\nLet s be the digit sum of n.\n\n- n is divisible by 3 but not by 9 exactly when s is divisible by 3 but not by 9.\n- s must also be divisible by 7, so s must be a multiple of 21 that is not a multiple of 9.\n\nFor 1 ≤ n ≤ 2000, the largest possible digit sum is 1 + 9 + 9 + 9 = 28 (at n = 1999). The only positive multiple of 21 in this range is s = 21, and 21 is not divisible by 9, so it qualifies.\n\nSo we count the n ≤ 2000 with digit sum exactly 21.\n\n**Case 1: n from 1 to 999**\n\nWrite n as three digits a, b, c (leading zeros allowed) with a + b + c = 21. Substitute a' = 9 − a, and similarly for b and c. Then a' + b' + c' = 27 − 21 = 6, with each value between 0 and 9. The upper bound is never exceeded, so the count is C(8, 2) = 28.\n\n**Case 2: n from 1000 to 1999**\n\nThe last three digits must sum to 20. The complements then sum to 27 − 20 = 7, and again the upper bound of 9 is never exceeded, so the count is C(9, 2) = 36.\n\n**Case 3: n = 2000**\n\nThe digit sum is 2, so it does not qualify.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I'm realizing my last answer gave 2000 where the count should be 3000. Working it through, the 2000–2999 range comes to 109 in total, and I also see that s=42 is outside the possible maximum of 29. The user only asked for a single word, but this error matters enough that I'm weighing a short correction alongside the \"ok\" they requested.\n\nI'm weighing whether a brief correction is worth adding alongside the \"ok,\" since the format instruction is explicit but the earlier answer was wrong. I'm leaning toward keeping \"ok\" and adding a short note.\n\n",
+              "signature": "<1739 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok\n\nI need to break the one-word format to correct my last answer: I used 2000 as the limit instead of 3000. Numbers from 2000 to 2999 need their last three digits to sum to 19, which adds C(10, 2) = 45, and 3000 itself doesn't qualify. The correct total is 28 + 36 + 45 = **109**, not 64.",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 575,
+            "output_tokens": 301,
+            "output_tokens_details": {
+              "thinking_tokens": 181
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.00832,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.00832,
+              "upstream_inference_prompt_cost": 0.0023,
+              "upstream_inference_completions_cost": 0.00602
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      }
+    },
+    "anthropic/claude-sonnet-5.6": {
+      "default": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 7.6e-05,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 7.6e-05,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "effort-none": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "none"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "Invalid Anthropic Messages API request",
+          "error_type": "invalid_request"
+        }
+      },
+      "effort-minimal": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "minimal"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "Invalid Anthropic Messages API request",
+          "error_type": "invalid_request"
+        }
+      },
+      "effort-low": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "low"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 7.6e-05,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 7.6e-05,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "effort-medium": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "medium"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 7.6e-05,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 7.6e-05,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "effort-high": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "high"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 7.6e-05,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 7.6e-05,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "effort-xhigh": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "xhigh"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "The user just typed \"ok,\" so I'm taking that as a simple acknowledgment and figuring out what to say back.\n\n",
+              "signature": "<1085 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 14,
+            "output_tokens_details": {
+              "thinking_tokens": 10
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000176,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000176,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 0.00014
+            }
+          }
+        }
+      },
+      "effort-max": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "output_config": {
+            "effort": "max"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "The user wants just \"ok\" back, so I'll keep it simple and reply with that word alone. The system prompt on time estimates doesn't apply here.\n\n",
+              "signature": "<1265 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 59,
+            "output_tokens_details": {
+              "thinking_tokens": 55
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000626,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000626,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 0.00059
+            }
+          }
+        }
+      },
+      "reasoning-off": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "thinking": {
+            "type": "disabled"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "Reasoning is mandatory for this endpoint and cannot be disabled.",
+          "error_type": "invalid_request"
+        }
+      },
+      "sampling-temperature": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "temperature": 0.5
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 7.6e-05,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 7.6e-05,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "sampling-top_p": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "top_p": 0.9
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "Keeping it simple.\n\n",
+              "signature": "<1065 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 10,
+            "output_tokens_details": {
+              "thinking_tokens": 6
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000136,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000136,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 0.0001
+            }
+          }
+        }
+      },
+      "sampling-top_k": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "top_k": 40
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 7.6e-05,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 7.6e-05,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "sampling-seed": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "seed": 7
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 18,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 7.6e-05,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 7.6e-05,
+              "upstream_inference_prompt_cost": 3.6e-05,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "tool-auto": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "auto"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_011ajuYFaJRDoyhfdhc5XSHd",
+              "caller": {
+                "type": "direct"
+              },
+              "name": "get_weather",
+              "input": {
+                "city": "Oslo"
+              }
+            }
+          ],
+          "stop_reason": "tool_use",
+          "usage": {
+            "input_tokens": 392,
+            "output_tokens": 51,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001294,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001294,
+              "upstream_inference_prompt_cost": 0.000784,
+              "upstream_inference_completions_cost": 0.00051
+            }
+          }
+        }
+      },
+      "tool-none": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "none"
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 392,
+            "output_tokens": 1,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.000794,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.000794,
+              "upstream_inference_prompt_cost": 0.000784,
+              "upstream_inference_completions_cost": 1e-05
+            }
+          }
+        }
+      },
+      "tool-forced": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "any"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "This model does not support forced tool use. Use automatic tool choice.",
+          "error_type": "invalid_request"
+        }
+      },
+      "tool-named": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "input_schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ],
+          "tool_choice": {
+            "type": "tool",
+            "name": "get_weather"
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "This model does not support forced tool use. Use automatic tool choice.",
+          "error_type": "invalid_request"
+        }
+      },
+      "ends-with-assistant": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            },
+            {
+              "role": "assistant",
+              "content": "o"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "This model does not support assistant message prefill. The conversation must end with a user message.",
+          "error_type": "invalid_request"
+        }
+      },
+      "cache-1": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909696688-0.22223565723610794. The quick brown fox jumps over the la<6363 characters>",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 16,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 2421,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 2421,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.0061245,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.0061245,
+              "upstream_inference_prompt_cost": 0.0060845,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "cache-2": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "ok",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok (1)"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909696688-0.22223565723610794. The quick brown fox jumps over the la<6363 characters>",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 37,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 2421,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.0003561,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.0003561,
+              "upstream_inference_prompt_cost": 0.0003161,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "cache-3": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1500,
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "ok",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok (1)"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "ok",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok (2)"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909696688-0.22223565723610794. The quick brown fox jumps over the la<6363 characters>",
+              "cache_control": {
+                "type": "ephemeral"
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "Just a quick acknowledgment to start.\n\n",
+              "signature": "<1097 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 58,
+            "output_tokens": 8,
+            "output_tokens_details": {
+              "thinking_tokens": 4
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 2421,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.0004381,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.0004381,
+              "upstream_inference_prompt_cost": 0.0003581,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "reason-1": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 8000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+              "signature": "<1793 characters>"
+            },
+            {
+              "type": "text",
+              "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 69,
+            "output_tokens": 826,
+            "output_tokens_details": {
+              "thinking_tokens": 320
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.008398,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.008398,
+              "upstream_inference_prompt_cost": 0.000138,
+              "upstream_inference_completions_cost": 0.00826
+            }
+          }
+        }
+      },
+      "replay-altered": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "error": {
+          "type": "invalid_request_error",
+          "message": "messages.1.content.0: Invalid `signature` in `thinking` block",
+          "error_type": "invalid_request"
+        }
+      },
+      "pdf": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "plugins": [
+            {
+              "id": "file-parser",
+              "pdf": {
+                "engine": "native"
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "document",
+                  "source": {
+                    "type": "base64",
+                    "media_type": "application/pdf",
+                    "data": "<960 characters>"
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": "Quote the passphrase written in this document, exactly."
+                }
+              ]
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "The passphrase written in the document is: **BLUE GIRAFFE 4172**",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 1651,
+            "output_tokens": 29,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.003592,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.003592,
+              "upstream_inference_prompt_cost": 0.003302,
+              "upstream_inference_completions_cost": 0.00029
+            }
+          }
+        }
+      },
+      "replay-kept": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 909,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001858,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001858,
+              "upstream_inference_prompt_cost": 0.001818,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "replay-edited-default": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. "
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 909,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001858,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001858,
+              "upstream_inference_prompt_cost": 0.001818,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "replay-other-model": {
+        "request": {
+          "model": "anthropic/claude-opus-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 909,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.003716,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.003716,
+              "upstream_inference_prompt_cost": 0.003636,
+              "upstream_inference_completions_cost": 8e-05
+            }
+          }
+        }
+      },
+      "replay-no-thinking": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "The user just wants a simple \"ok\" back, so I'll confirm that.\n\n",
+              "signature": "<1093 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 589,
+            "output_tokens": 14,
+            "output_tokens_details": {
+              "thinking_tokens": 10
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001318,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001318,
+              "upstream_inference_prompt_cost": 0.001178,
+              "upstream_inference_completions_cost": 0.00014
+            }
+          }
+        }
+      },
+      "replay-edited-drop": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. "
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I'm replying with just \"ok\" as the answer.\n\n",
+              "signature": "<1173 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 909,
+            "output_tokens": 13,
+            "output_tokens_details": {
+              "thinking_tokens": 9
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001948,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001948,
+              "upstream_inference_prompt_cost": 0.001818,
+              "upstream_inference_completions_cost": 0.00013
+            }
+          }
+        }
+      },
+      "cap-reached": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 200,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "max"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "signature": "<1589 characters>"
+            }
+          ],
+          "stop_reason": "max_tokens",
+          "usage": {
+            "input_tokens": 69,
+            "output_tokens": 200,
+            "output_tokens_details": {
+              "thinking_tokens": 200
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.002138,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.002138,
+              "upstream_inference_prompt_cost": 0.000138,
+              "upstream_inference_completions_cost": 0.002
+            }
+          }
+        }
+      },
+      "keep-write": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 64,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909789499. The quick brown fox jumps over the lazy dog near the quie<6343 characters>",
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "1h"
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 16,
+            "output_tokens": 4,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 2412,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 2412
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.00972,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.00972,
+              "upstream_inference_prompt_cost": 0.00968,
+              "upstream_inference_completions_cost": 4e-05
+            }
+          }
+        }
+      },
+      "keep-1": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 1,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "system": [
+            {
+              "type": "text",
+              "text": "Session 1797909789499. The quick brown fox jumps over the lazy dog near the quie<6343 characters>",
+              "cache_control": {
+                "type": "ephemeral",
+                "ttl": "1h"
+              }
+            }
+          ],
+          "messages": [
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [],
+          "stop_reason": "max_tokens",
+          "usage": {
+            "input_tokens": 16,
+            "output_tokens": 1,
+            "output_tokens_details": {
+              "thinking_tokens": 0
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 2412,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.0002832,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.0002832,
+              "upstream_inference_prompt_cost": 0.0002732,
+              "upstream_inference_completions_cost": 1e-05
+            }
+          }
+        }
+      },
+      "edit-system-drop": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": "Answer briefly."
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "Just a short acknowledgment, \"ok\", nothing else to work through here.\n\n",
+              "signature": "<1089 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 597,
+            "output_tokens": 12,
+            "output_tokens_details": {
+              "thinking_tokens": 8
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001314,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001314,
+              "upstream_inference_prompt_cost": 0.001194,
+              "upstream_inference_completions_cost": 0.00012
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-system-default": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "system": "Answer briefly."
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "Just a short acknowledgment here, so I'm keeping it simple and confirming the message is \"ok.\"\n\n",
+              "signature": "<1089 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 597,
+            "output_tokens": 12,
+            "output_tokens_details": {
+              "thinking_tokens": 8
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001314,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001314,
+              "upstream_inference_prompt_cost": 0.001194,
+              "upstream_inference_completions_cost": 0.00012
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-tools-drop": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the weather.",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "Keeping it simple.\n\n",
+              "signature": "<1081 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 923,
+            "output_tokens": 10,
+            "output_tokens_details": {
+              "thinking_tokens": 6
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001946,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001946,
+              "upstream_inference_prompt_cost": 0.001846,
+              "upstream_inference_completions_cost": 0.0001
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-tools-default": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          },
+          "tools": [
+            {
+              "name": "get_weather",
+              "description": "Read the weather.",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "The user just sent \"ok,\" so I'm taking that as an acknowledgment and checking whether they need anything more from me.\n\n",
+              "signature": "<1093 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 923,
+            "output_tokens": 13,
+            "output_tokens_details": {
+              "thinking_tokens": 9
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.001976,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.001976,
+              "upstream_inference_prompt_cost": 0.001846,
+              "upstream_inference_completions_cost": 0.00013
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-word-drop": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized",
+            "block_binding": {
+              "prefix_mismatch_behavior": "drop_block"
+            }
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 3000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "The user wants a plain \"ok,\" but I just realized my earlier answer used the wrong range: it should run to 3000, not 2000. I'll reply \"ok\" and add a brief correction about that.\n\nI'm counting the digit sums that make 7-multiples, and 21 is the only one that fits in this range. Three digits summing to 19 come to 45 cases, so the total is 109.\n\n",
+              "signature": "<1957 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok, but my previous answer was wrong: I stopped at 2000 instead of 3000. The range 2000–2999 adds 45 numbers (digit sum 21), and 3000 doesn't qualify, so the correct total is **109**, not 64.",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 589,
+            "output_tokens": 366,
+            "output_tokens_details": {
+              "thinking_tokens": 282
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.004838,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.004838,
+              "upstream_inference_prompt_cost": 0.001178,
+              "upstream_inference_completions_cost": 0.00366
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      },
+      "edit-word-default": {
+        "request": {
+          "model": "anthropic/claude-sonnet-5.6",
+          "max_tokens": 2000,
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          },
+          "output_config": {
+            "effort": "high"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": "How many integers n with 1 <= n <= 3000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "thinking",
+                  "thinking": "I'm checking which digit sums fit: they have to be divisible by 7 and match n's residue mod 9 (3 or 6), and among the possible sums up to 28 only 21 works. Now I'm starting to count the n in 1 to 2000 whose digits add up to 21.\n\nCounting the digit sum 21 in 0 to 999 gives C(8,2) = 28 by symmetry, since 27 − 21 = 6. For 1000 to 1999 the remaining three digits must sum to 20, which by the same symmetry gives C(9,2) = 36. Adding those, the total is 64.\n\n",
+                  "signature": "<1793 characters>"
+                },
+                {
+                  "type": "text",
+                  "text": "**There are 64 such integers.**\n\n**1. Translate the divisibility condition.**\nLet s(n) be the digit sum of n. Then n ≡ s(n) (mod 9). So \"divisible by 3 but not by 9\" means n ≡ 3 or 6 (mod 9), which is the same as s(n) ≡ 3 or 6 (mod 9).\n\n**2. Find the possible digit sums.**\nFor 1 ≤ n ≤ 2000, the largest digit sum is 28 (from 1999). The multiples of 7 up to 28 are:\n\n| s | s mod 9 | Allowed? |\n|---|---|---|\n| 7 | 7 | no |\n| 14 | 5 | no |\n| 21 | 3 | **yes** |\n| 28 | 1 | no |\n\nSo we need to count the n with digit sum exactly 21.\n\n**3. Count n from 1 to 999.**\nWrite n as three digits a, b, c (allowing leading zeros) with a + b + c = 21. Substituting each digit x with 9 − x turns this into a sum of 6. Since 6 < 10, no digit limit interferes, so the count is C(8,2) = **28**.\n\n**4. Count n from 1000 to 1999.**\nThe leading digit is 1, so the other three digits must sum to 20. The same substitution turns this into a sum of 7, giving C(9,2) = **36**.\n\n**5. Check n = 2000.**\nIts digit sum is 2, so it does not count.\n\n**Total:** 28 + 36 = **64**",
+                  "citations": []
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": "Reply with the single word: ok"
+            }
+          ],
+          "provider": {
+            "order": [
+              "anthropic"
+            ],
+            "allow_fallbacks": false
+          }
+        },
+        "reply": {
+          "provider": "Anthropic",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "I'm weighing whether to just reply \"ok\" as asked or also flag that my earlier answer only covered 1 to 2000 when the question was for 3000. I lean toward a brief correction after the \"ok\". Now I'm starting on the missing range, 2001 to 3000.\n\nI'm counting digit sums for the 2000s: each sum is 2 plus three digits, and only multiples of 7 matter, which gives 21 as the one that works. That needs three digits summing to 19, and there are 45 ways. Adding 3000's case and the earlier counts gives a total of 109.\n\n",
+              "signature": "<2133 characters>"
+            },
+            {
+              "type": "text",
+              "text": "ok\n\nCorrection: my previous answer of 64 was wrong because I only counted up to 2000 instead of 3000. The range 2001–3000 adds 45 numbers (the last three digits sum to 19, and 3000 doesn't qualify), so **the correct total is 109**.",
+              "citations": []
+            }
+          ],
+          "stop_reason": "end_turn",
+          "usage": {
+            "input_tokens": 589,
+            "output_tokens": 409,
+            "output_tokens_details": {
+              "thinking_tokens": 316
+            },
+            "cache_creation_input_tokens": 0,
+            "cache_read_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "inference_geo": "global",
+            "server_tool_use": null,
+            "service_tier": "standard",
+            "speed": "standard",
+            "cost": 0.005268,
+            "is_byok": false,
+            "cost_details": {
+              "upstream_inference_cost": 0.005268,
+              "upstream_inference_prompt_cost": 0.001178,
+              "upstream_inference_completions_cost": 0.00409
+            }
+          },
+          "input_transformations": [
+            {
+              "type": "thinking_dropped",
+              "path": "messages.1.content.0",
+              "reason": "prefix_binding_mismatch"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

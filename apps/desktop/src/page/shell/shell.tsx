@@ -77,6 +77,7 @@ import {
 import type { SidebarWidth } from './sidebar-motion.ts'
 import type { Face, PageFocus, PageLeft, ShellState } from './state.ts'
 import { deskTold, ToldAtHome, toldPlace, type FigureAt } from './told.tsx'
+import { atGate, GateScene, type Layout } from './stage/gate-scene.tsx'
 
 export type { SizeSwitch, ThemeSwitch } from './sidebar.tsx'
 export { CONNECTING_TEXT }
@@ -264,6 +265,7 @@ function Gate(props: { state: ShellState; connectivity: Connectivity }) {
 
 function Outside(props: {
   state: ShellState
+  layout: Layout
   login: ShellLoginState
   connectivity: Connectivity
   missing: readonly string[]
@@ -272,6 +274,8 @@ function Outside(props: {
     <main
       id="shell-content"
       className="shell-outside"
+      data-staged={atGate(props.login) || undefined}
+      data-layout={props.layout}
       data-keyboard-region="main"
       tabIndex={-1}
       {...shellApp.props}
@@ -547,6 +551,7 @@ function Workspace(
     note: ShellNote | null
     settings: () => void
     figure: FigureAt
+    layout: Layout
   },
 ) {
   const { state, pages, shown } = props
@@ -567,7 +572,7 @@ function Workspace(
     face,
     useMemo(() => ({ front, back: backFace }), []),
   )
-  const wide = useWide()
+  const wide = props.layout === 'wide'
   const [width, setWidth] = useState<SidebarWidth>('expanded')
   const [covered, setCovered] = useState(false)
   const sidebar = useRef<HTMLElement>(null)
@@ -601,7 +606,7 @@ function Workspace(
             ref={front}
             className="shell-face shell-front"
             data-face="front"
-            data-layout={wide ? 'wide' : 'narrow'}
+            data-layout={props.layout}
             data-side={side}
             data-flip-leaving={leaving === 'front' ? '' : undefined}
             inert={onBack}
@@ -689,6 +694,7 @@ export function Shell(props: ShellProps) {
   useEffect(() => state.size.bind(props.size), [state, props.size])
   useEffect(() => bindShellKeys(window, keys), [keys])
   const homePage = homeOf(merged, pages)
+  const layout: Layout = useWide() ? 'wide' : 'narrow'
   const outOfTouch =
     login === 'signed-in' && (connectivity === 'disconnected' || connectivity === 'given-up')
   const doing = merged.doing === 'idle' || outOfTouch ? undefined : merged.doing
@@ -745,6 +751,7 @@ export function Shell(props: ShellProps) {
             >
               跳到正文
             </a>
+            <GateScene login={login} layout={layout} />
             {login === 'signed-in' ? (
               <Workspace
                 appName={props.appName}
@@ -761,9 +768,16 @@ export function Shell(props: ShellProps) {
                 note={note}
                 settings={device.settings}
                 figure={figureAt}
+                layout={layout}
               />
             ) : (
-              <Outside state={state} login={login} connectivity={connectivity} missing={missing} />
+              <Outside
+                state={state}
+                layout={layout}
+                login={login}
+                connectivity={connectivity}
+                missing={missing}
+              />
             )}
           </FigureStage>
           <ShellPalette
