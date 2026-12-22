@@ -1,13 +1,14 @@
 import type {
-  BrowserFacility,
   CommandFacility,
   CommandRetention,
   Containment,
+  EnvironmentFacilities,
+  FacilityDescriptor,
+  FacilityKey,
   FacilityRequest,
   FilesScope,
   FileSystemFacility,
   ProgramFacility,
-  ScreenFacility,
   TerminalFacility,
   TerminalRetention,
 } from '@omne-harness/execution-environment-contract'
@@ -17,7 +18,7 @@ type BoundRequest<T> = Omit<T, keyof FacilityRequest<unknown> | 'named'>
 type BoundMethod<T> = T extends (request: infer R) => infer Answer
   ? (request: BoundRequest<R>) => Answer
   : never
-type BoundFacility<T> = { readonly [K in keyof T]: BoundMethod<T[K]> }
+export type BoundFacility<T> = { readonly [K in keyof T]: BoundMethod<T[K]> }
 
 type BoundTerminal = Omit<BoundFacility<TerminalFacility<unknown>>, 'retention'> & {
   readonly retention?: BoundFacility<TerminalRetention<unknown>>
@@ -74,12 +75,11 @@ export type CodeAuthorEnvironment = Readonly<{
   program: BoundFacility<ProgramFacility<unknown>>
 }>
 
-export type ScreenAuthorEnvironment = Readonly<{
-  screen: BoundFacility<ScreenFacility<unknown>>
+export type DeviceAuthorEnvironment = Readonly<{
+  device<K extends FacilityKey>(
+    descriptor: FacilityDescriptor<K>,
+  ): BoundFacility<EnvironmentFacilities[K]>
   media: ToolMediaSink
 }>
 
-export type BrowserAuthorEnvironment = Readonly<{
-  browser: BoundFacility<BrowserFacility<unknown>>
-  media: ToolMediaSink
-}>
+export type ScreenAuthorEnvironment = DeviceAuthorEnvironment

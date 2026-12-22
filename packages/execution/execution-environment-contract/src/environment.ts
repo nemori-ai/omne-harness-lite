@@ -131,7 +131,7 @@ export interface EnvironmentProvider {
   listRecoveryResources?(scope: ScopeRef): Promise<RecoveryListing>
   /** Stops a legitimate resource. It never re-grants old permits or reruns the original effect. */
   recover?(resource: ManagedResource): Promise<ResourceRecovery>
-  /** Lets go of what the provider keeps for a released scope outside any acquisition, such as the tabs of a browser. */
+  /** Lets go of what the provider keeps for a released scope outside any acquisition, such as a device the provider keeps per scope. */
   releaseScopeHoldings?(scope: ScopeRef, tenant: TenantId): Promise<'released' | 'unavailable'>
   retainedProcesses?(
     scope: ScopeRef,

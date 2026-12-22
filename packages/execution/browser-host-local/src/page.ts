@@ -8,7 +8,7 @@ import type {
   Point,
   TreeNode,
 } from '@omne-harness/browser'
-import type { PageChallenge, PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageChallenge, PageEvent } from '@omne-harness/browser-contract'
 import type { CDPSession, KeyInput, Page } from 'puppeteer-core'
 
 export const NAVIGATION_MS = 30_000

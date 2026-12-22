@@ -15,21 +15,37 @@ describe('the provider bodies of the release', () => {
           protocol: 'chat-completions',
           url: 'https://openrouter.ai/api/v1/chat/completions',
           endMarker: '[DONE]',
+          requestEncoding: 'gzip',
         },
-        { protocol: 'messages', url: 'https://openrouter.ai/api/v1/messages' },
+        {
+          protocol: 'messages',
+          url: 'https://openrouter.ai/api/v1/messages',
+          requestEncoding: 'gzip',
+        },
         {
           protocol: 'responses',
           url: 'https://openrouter.ai/api/v1/responses',
           endMarker: '[DONE]',
+          requestEncoding: 'gzip',
         },
         { protocol: 'decisions', url: 'https://openrouter.ai/api/alpha/decisions' },
-        { protocol: 'images', url: 'https://openrouter.ai/api/v1/images', endMarker: '[DONE]' },
-        { protocol: 'videos', url: 'https://openrouter.ai/api/v1/videos' },
+        {
+          protocol: 'images',
+          url: 'https://openrouter.ai/api/v1/images',
+          endMarker: '[DONE]',
+          requestEncoding: 'gzip',
+        },
+        {
+          protocol: 'videos',
+          url: 'https://openrouter.ai/api/v1/videos',
+          requestEncoding: 'gzip',
+        },
         { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
         {
           protocol: 'completions-media',
           url: 'https://openrouter.ai/api/v1/chat/completions',
           endMarker: '[DONE]',
+          requestEncoding: 'gzip',
         },
       ],
       accounting: {
@@ -75,7 +91,11 @@ describe('the provider bodies of the release', () => {
     expect(bodyOf('fal')).toEqual({
       name: 'fal',
       endpoints: [{ protocol: 'queue', url: 'https://queue.fal.run' }],
-      accounting: { place: 'fal', costUnit: 'usd' },
+      accounting: {
+        place: 'fal',
+        costUnit: 'usd',
+        prices: { url: 'https://api.fal.ai/v1/models/pricing', query: 'endpoint_id' },
+      },
       auth: 'key',
       productHosts: ['fal.media'],
       uploads: {
@@ -98,5 +118,19 @@ describe('the provider bodies of the release', () => {
       'https://127.0.0.1:8443/storage/upload/initiate?storage_type=fal-cdn-v3',
     )
     expect(providerRoutes({})['openrouter']).not.toHaveProperty('uploads')
+  })
+
+  // What an endpoint takes is known of the address it was measured at; an operator address is
+  // another server, so its requests go uncompressed.
+  it('routes gzip to the declared address only, and not to an operator address in its place', () => {
+    const chat = (routes: ReturnType<typeof providerRoutes>) =>
+      routes['openrouter']?.endpoints['chat-completions']
+    expect(chat(providerRoutes({}))?.requestEncoding).toBe('gzip')
+    expect(providerRoutes({})['openrouter']?.endpoints.decisions).not.toHaveProperty(
+      'requestEncoding',
+    )
+    expect(
+      chat(providerRoutes({ openrouter: 'https://127.0.0.1:8443/v1/chat' })),
+    ).not.toHaveProperty('requestEncoding')
   })
 })

@@ -12,11 +12,11 @@ import {
   usagePresentation,
   usageWidget,
 } from '../src/cordis.tsx'
-import { stubDom, TENANT } from './fixtures/dom.ts'
+import { stubCharts, TENANT } from './fixtures/dom.ts'
 import { fakeUsage, KNOWN_OCCUPANCY, type Answer, type Call } from './fixtures/fake-usage.ts'
 import { startShell as startBare, type ReferenceShell } from './fixtures/reference-shell.tsx'
 
-beforeAll(stubDom)
+beforeAll(stubCharts, 60_000)
 afterEach(cleanup)
 
 const session = {
@@ -183,8 +183,9 @@ describe('the usage interface module in its three places (C27)', () => {
       '缓存命中率',
       '首字延迟（中位）',
     ])
+    // A session's usage covers the sessions it dispatched; its side says so beside the cost.
     expect([...(facts?.querySelectorAll('dd') ?? [])].map(value => value.textContent)).toEqual([
-      '0.0123 USD1 笔费用不知道',
+      '0.0123 USD含它派出的子代理；1 笔费用不知道',
       '3,600',
       '3',
       '25%',

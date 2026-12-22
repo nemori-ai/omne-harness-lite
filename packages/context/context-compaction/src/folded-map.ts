@@ -1,6 +1,6 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
-import type { FoldEntry, FoldRole } from './folded-entries.ts'
+import { supersededOf, type FoldEntry, type FoldRole } from './folded-entries.ts'
 import {
   CJK_SEG_RE,
   UNICODE_SCRIPT_RE,
@@ -105,9 +105,11 @@ function episodeTerms(chunk: EpisodeChunk): EpisodeTerms {
 function freshMapEntries(
   summarized: readonly FoldEntry[],
   ordinals: ReadonlyMap<RecordEntryRef, number>,
+  superseded: ReadonlyMap<RecordEntryRef, number>,
 ): { entry: FoldEntry; ordinal: number }[] {
   return summarized
     .filter(entry => !isPriorFoldEntry(entry))
+    .filter(entry => !superseded.has(entry.ref))
     .filter(entry => entry.text.trim().length > 0 || entry.calls.length > 0)
     .map(entry => ({ entry, ordinal: ordinals.get(entry.ref) ?? entry.index }))
 }
@@ -320,7 +322,7 @@ export function buildMap(
   ordinals: Map<RecordEntryRef, number>,
   budgetTokens: number,
 ): string {
-  const fresh = freshMapEntries(summarized, ordinals)
+  const fresh = freshMapEntries(summarized, ordinals, supersededOf(summarized, ordinals))
   const map = new Map<number, MapItem>(priorMap)
   addMapEpisodes(map, fresh, input, archive)
   if (map.size === 0) return ''

@@ -1,3 +1,4 @@
+import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
 import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
@@ -236,7 +237,7 @@ const MODEL_HOST = {
     maxRedeliveries: 2,
     maxCleanupSteps: 8,
     maxPendingAccountsPerTenant: LOCAL_CONCURRENT_MODEL_CALLS,
-    maxCostMisses: 5,
+    costLookupAfterMs: [0, 30_000, 120_000, 600_000, 3_600_000, 21_600_000, 86_400_000],
     delaysMs: [1000, 5000, 30_000],
   },
   live: {
@@ -268,6 +269,11 @@ function modelRecords(combinationVersion: string) {
       {
         consumerOwner: MODELS_CONSUMER,
         evidence: { ...ADOPTION, name: 'local-single-user/model-tools-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
+        consumerOwner: BROWSER_DECISIONS_CONSUMER,
+        evidence: { ...ADOPTION, name: 'local-single-user/browser-decisions-consumer-evidence' },
         work: { kind: 'exempt' },
       },
     ],

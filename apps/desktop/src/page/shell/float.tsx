@@ -33,14 +33,12 @@ const extentOf = (element: Element): Extent => {
   return { width, height }
 }
 
-const sameRoom = (was: Room | null, now: Room): boolean =>
-  was !== null &&
-  was.window.width === now.window.width &&
-  was.window.height === now.window.height &&
-  was.item.width === now.item.width &&
-  was.item.height === now.item.height
+const sameExtent = (was: Extent | undefined, now: Extent): boolean =>
+  was?.width === now.width && was.height === now.height
 
-/** The window and the item as they measure now; told again whenever either changes size. */
+const sameRoom = (was: Room | null, now: Room): boolean =>
+  sameExtent(was?.window, now.window) && sameExtent(was?.item, now.item)
+
 function useRoom(frame: React.RefObject<HTMLDivElement | null>): Room | null {
   const [room, setRoom] = useState<Room | null>(null)
   useLayoutEffect(() => {
@@ -73,6 +71,13 @@ function scrollsAway(element: Element): boolean {
   return false
 }
 
+const holdsControl = (node: Node): boolean =>
+  node instanceof Element && (node.matches(CONTROL) || node.querySelector(CONTROL) !== null)
+
+/** A control came or went, or a part of the page was shown or put away; words written into it are neither. */
+const touchesControls = ({ type, addedNodes, removedNodes }: MutationRecord): boolean =>
+  type === 'attributes' || [...addedNodes, ...removedNodes].some(holdsControl)
+
 const sameBoxes = (was: readonly Box[], now: readonly Box[]): boolean =>
   was.length === now.length &&
   was.every(
@@ -82,6 +87,20 @@ const sameBoxes = (was: readonly Box[], now: readonly Box[]): boolean =>
       box.width === now[at]?.width &&
       box.height === now[at]?.height,
   )
+
+function fixedControls(layer: Element, left: number, width: number): Map<Element, Box> {
+  const within = layer.getBoundingClientRect()
+  const found = new Map<Element, Box>()
+  for (const element of document.querySelectorAll<HTMLElement>(CONTROL)) {
+    if (layer.contains(element) || element.closest('[inert]') !== null) continue
+    const { left: x, top, width: w, height } = element.getBoundingClientRect()
+    if (w === 0 || height === 0) continue
+    const at = x - within.left
+    if (at >= left + width || at + w <= left || scrollsAway(element)) continue
+    found.set(element, { left: at, top: top - within.top, width: w, height })
+  }
+  return found
+}
 
 function useFixedControls(
   frame: React.RefObject<HTMLDivElement | null>,
@@ -96,32 +115,39 @@ function useFixedControls(
       setControls(was => (was.length === 0 ? was : []))
       return undefined
     }
-    const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => ask())
+    let watched: ReadonlyMap<Element, Extent> = new Map()
+    // Watching a thing tells its size at once: only a size other than the measured one asks for a measure.
+    const resized =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(told => {
+            if (told.some(({ target }) => !sameExtent(watched.get(target), extentOf(target)))) ask()
+          })
+    const watch = (found: ReadonlyMap<Element, Extent>): void => {
+      for (const element of watched.keys()) if (!found.has(element)) resized?.unobserve(element)
+      for (const element of found.keys()) if (!watched.has(element)) resized?.observe(element)
+      watched = found
+    }
     let asked = 0
     const measure = (): void => {
       asked = 0
-      const within = layer.getBoundingClientRect()
-      const found: HTMLElement[] = []
-      const boxes: Box[] = []
-      for (const element of document.querySelectorAll<HTMLElement>(CONTROL)) {
-        if (layer.contains(element) || element.closest('[inert]') !== null) continue
-        const { left: x, top, width: w, height } = element.getBoundingClientRect()
-        if (w === 0 || height === 0) continue
-        const at = x - within.left
-        if (at >= left + width || at + w <= left || scrollsAway(element)) continue
-        found.push(element)
-        boxes.push({ left: at, top: top - within.top, width: w, height })
-      }
-      resized?.disconnect()
-      for (const element of found) resized?.observe(element)
+      const found = fixedControls(layer, left, width)
+      const boxes = [...found.values()]
+      watch(found)
       setControls(was => (sameBoxes(was, boxes) ? was : boxes))
     }
     const ask = (): void => {
       if (asked === 0) asked = requestAnimationFrame(measure)
     }
     measure()
-    const changed = new MutationObserver(ask)
-    changed.observe(document.body, { childList: true, subtree: true })
+    const changed = new MutationObserver(records => {
+      if (records.some(touchesControls)) ask()
+    })
+    changed.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['hidden', 'inert'],
+    })
     return () => {
       cancelAnimationFrame(asked)
       changed.disconnect()
@@ -228,7 +254,6 @@ type FrameProps = Readonly<{
   note: FloatNote
 }>
 
-/** One floating item where a person left it: dragged by its grip, kept whole inside the window. */
 function Frame({ item, scope, places, note }: FrameProps) {
   const frame = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<FloatPlace | undefined>(() => places.read(item.id))

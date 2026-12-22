@@ -18,6 +18,7 @@ import {
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { storedTexts } from '../../support/stored-texts.ts'
 import { lastSpelledAt } from '../../support/tools-flow.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
@@ -143,7 +144,7 @@ describe('the row media-tool-store', () => {
 
 describe('Files open on the release tree (C19)', () => {
   it(
-    'a static PNG, JPEG and WebP each reach the model as their own bytes in its next request; the result holds a reference, the storage no bytes',
+    'a static PNG, JPEG and WebP each reach the model in its next request, at their pixels and in no more bytes; the result holds a reference, the storage no bytes',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const { received, script } = calling()
@@ -177,10 +178,10 @@ describe('Files open on the release tree (C19)', () => {
           ).toMatchObject({
             body: { state: 'held', facts: { kind: 'image', widthPixels: 64, heightPixels: 48 } },
           })
-          const sent = base64Of(bytes)
-          const after = received.slice(before)
-          expect(after.map(request => request.rawBody.includes(sent))).toEqual([false, true])
-          expect(JSON.stringify(entries)).not.toContain(sent.slice(40, 120))
+          const after = received.slice(before).map(request => sentPictures(request.rawBody))
+          expect(after.map(pictures => pictures.length)).toEqual([0, 1])
+          await expectSameSize(after[1]![0]!, bytes, [64, 48])
+          expect(JSON.stringify(entries)).not.toContain(base64Of(bytes).slice(40, 120))
         }
         const inside = base64Of(PNG).slice(40, 120)
         const raw = Buffer.from(PNG.subarray(64, 128)).toString('latin1')
@@ -242,7 +243,7 @@ describe('when the picture cannot be taken, open is unavailable in its place and
         expect(picturesOf(opened.entries)).toEqual([])
         const read = await called(tree, session, 'read note.txt', 2)
         expect(read.results.at(-1)).toContain('a note in words')
-        expect(received.filter(request => request.rawBody.includes(base64Of(PNG)))).toEqual([])
+        expect(received.flatMap(request => sentPictures(request.rawBody))).toEqual([])
       })
       expect(exitCode).toBe(0)
     },
@@ -265,7 +266,7 @@ describe('when the picture cannot be taken, open is unavailable in its place and
         ])
         const read = await called(tree, session, 'read note.txt', 2)
         expect(read.results.at(-1)).toContain('a note in words')
-        expect(received.filter(request => request.rawBody.includes(base64Of(PNG)))).toEqual([])
+        expect(received.flatMap(request => sentPictures(request.rawBody))).toEqual([])
       })
       expect(exitCode).toBe(0)
     },

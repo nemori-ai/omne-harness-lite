@@ -102,6 +102,7 @@ describe('the media source of Model over media', () => {
     const source = sourceOver(variants)
     expect(await open(source, reference)).toEqual({ failure: { kind: 'material-unavailable' } })
     await open(source, reference, limitsOf({ maxBytes: 5, image: { maxWidth: 3, maxHeight: 2 } }))
+    await open(source, reference, limitsOf({ fewestBytes: true }))
     const unbounded = Number.MAX_SAFE_INTEGER
     expect(asked).toEqual([
       {
@@ -113,6 +114,17 @@ describe('the media source of Model over media', () => {
         tenant: T1,
         ref: reference,
         target: { mediaTypes: PNG_ONLY, maxBytes: 5, maxWidth: 3, maxHeight: 2 },
+      },
+      {
+        tenant: T1,
+        ref: reference,
+        target: {
+          mediaTypes: PNG_ONLY,
+          maxBytes: 64,
+          maxWidth: unbounded,
+          maxHeight: unbounded,
+          fewestBytes: true,
+        },
       },
     ])
   })

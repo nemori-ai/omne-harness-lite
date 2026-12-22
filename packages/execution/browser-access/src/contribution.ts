@@ -6,7 +6,7 @@ import {
   type Principal,
 } from '@omne-harness/access-cordis-contract'
 import type { BrowserProtocol, BrowserTabView } from '@omne-harness/browser-protocol'
-import type { TabInfo } from '@omne-harness/execution-environment-contract'
+import type { TabInfo } from '@omne-harness/browser-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { parseInstant } from '@omne-harness/utc-instant'
 import type {

@@ -72,6 +72,16 @@ describe('modelProviderBodyContract: judge', () => {
     expect(judge(plainBody(), 'test-gateway')).toEqual({ ok: true })
   })
 
+  it('reads a published price list in the accounting, its address as given', () => {
+    const accounting = {
+      place: 'p',
+      costUnit: 'usd',
+      prices: { url: 'https://prices.test/v1/models/pricing', query: 'endpoint_id' },
+    }
+    expect(judge(plainBody({ accounting }))).toEqual({ ok: true })
+    expect(readModelProviderBody(body(plainBody({ accounting })))?.accounting).toEqual(accounting)
+  })
+
   it('accepts a provider that declares no credential item', () => {
     expect(judge(plainBody({ credentials: [] }))).toEqual({ ok: true })
   })
@@ -84,6 +94,20 @@ describe('modelProviderBodyContract: judge', () => {
     expect(readModelProviderBody(body(plain))?.endpoints).toEqual([
       { protocol: 'messages', url: 'https://gateway.test/v1' },
     ])
+  })
+
+  it('accepts an endpoint that takes gzip request bodies and reads it with that', () => {
+    const endpoints = [
+      {
+        protocol: 'chat-completions',
+        url: 'https://gateway.test/v1/chat',
+        endMarker: '[DONE]',
+        requestEncoding: 'gzip',
+      },
+      { protocol: 'messages', url: 'https://gateway.test/v1/messages', requestEncoding: 'gzip' },
+    ]
+    expect(judge(plainBody({ endpoints }))).toEqual({ ok: true })
+    expect(readModelProviderBody(body(plainBody({ endpoints })))?.endpoints).toEqual(endpoints)
   })
 
   it('reads several endpoints, one per protocol, in their order', () => {
@@ -146,6 +170,16 @@ describe('modelProviderBodyContract: judge', () => {
       one({ url: 'https://gateway.test/v1', endMarker: 7 }),
       'invalid-endpoint',
     ],
+    [
+      'a request encoding other than gzip',
+      one({ url: 'https://gateway.test/v1', requestEncoding: 'br' }),
+      'invalid-endpoint',
+    ],
+    [
+      'a request encoding that is not a string',
+      one({ url: 'https://gateway.test/v1', requestEncoding: true }),
+      'invalid-endpoint',
+    ],
     ['accounting without a cost unit', { accounting: { place: 'x' } }, 'invalid-accounting'],
     [
       'accounting with an empty cost unit',
@@ -159,6 +193,27 @@ describe('modelProviderBodyContract: judge', () => {
       'invalid-accounting',
     ],
     ['accounting that is not an object', { accounting: 'x' }, 'invalid-accounting'],
+    [
+      'a price list not on https',
+      { accounting: { place: 'x', costUnit: 'y', prices: { url: 'http://p.test/', query: 'id' } } },
+      'invalid-accounting',
+    ],
+    [
+      'a price list with a query in its address',
+      {
+        accounting: {
+          place: 'x',
+          costUnit: 'y',
+          prices: { url: 'https://p.test/?id=1', query: 'id' },
+        },
+      },
+      'invalid-accounting',
+    ],
+    [
+      'a price list without a query name',
+      { accounting: { place: 'x', costUnit: 'y', prices: { url: 'https://p.test/', query: '' } } },
+      'invalid-accounting',
+    ],
     [
       'accounting whose generation is not an object',
       { accounting: { place: 'x', costUnit: 'y', generation: 'x-id' } },

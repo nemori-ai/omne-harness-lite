@@ -155,9 +155,9 @@ async function forkLeavesOneCopy(
   }
   const [ofChild, ofParent, ofTenant] = [await usage(child), await usage(parent), await usage(null)]
   expect(ofChild.model).toBe(seen.childRequests)
-  expect(ofParent.model).toBe(seen.parentRequests)
+  expect(ofParent.model).toBe(seen.childRequests + seen.parentRequests)
   expect(ofTenant.model).toBe(seen.childRequests + seen.parentRequests)
-  expect(ofTenant.all).toBe(ofChild.all + ofParent.all)
+  expect(ofTenant.all).toBe(ofParent.all)
 
   const diagnostics = await tree.cli([
     'read-session-diagnostics',

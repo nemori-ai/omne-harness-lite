@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { Button, Field, InlineNotice, Input, PageHeader, Segmented } from '@omne-harness/ui-kit'
 import { identityLogin, identityLoginForm, identityLoginSubmit } from '../parts.ts'
 import type { LoginMode, LoginModel } from '../model/login.ts'
@@ -23,6 +23,13 @@ export function LoginCard(props: { model: LoginModel }) {
   const form = useSyncExternalStore(model.subscribe, model.current)
   const [loginIdentifier, setLoginIdentifier] = useState('')
   const [credential, setCredential] = useState('')
+  const identifier = useRef<HTMLInputElement>(null)
+  const { error } = form
+  // The gate opens ready to type in, and so it is again when a login did not go through.
+  useEffect(() => identifier.current?.focus(), [])
+  useEffect(() => {
+    if (error !== undefined) identifier.current?.focus()
+  }, [error])
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault()
@@ -55,6 +62,7 @@ export function LoginCard(props: { model: LoginModel }) {
       >
         <Field id="identity-login-identifier" label="登录名">
           <Input
+            ref={identifier}
             id="identity-login-identifier"
             name="loginIdentifier"
             value={loginIdentifier}

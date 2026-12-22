@@ -1,6 +1,6 @@
 # 执行环境产品设计
 
-状态：产品设计草案，revision 6。尚无整体接受证据。设计落位不授予实现支持或技术采用。技术承接从[领域入口](../../../../docs/domains/execution-environments/README.md)与能力组入口（`packages/execution/SPEC.md`）展开。
+状态：产品设计草案，revision 7。尚无整体接受证据。设计落位不授予实现支持或技术采用。技术承接从[领域入口](../../../../docs/domains/execution-environments/README.md)与能力组入口（`packages/execution/SPEC.md`）展开。
 
 ## 产品需求描述
 
@@ -96,7 +96,7 @@
 
 提供者确认不了其中任何一条时，这个落点不提供浏览器设施，获取按不支持拒绝。运行当中发现其中一条被碰了，提供者停掉这个实例，这个落点不再提供浏览器设施，直到提供者重新逐项确认。系统不改用会占座位的方式，也不换到另一个落点。这是[与人共用一台机器](../../../../docs/requirements.md#与人共用一台机器sys-coexist)在浏览器上的落实。
 
-一份[浏览器身份](../../ubiquitous_language/terms/grounding-and-isolation.md#ul-browser-identity--浏览器身份--browser-identity)是一组登录状态与站点存储，范围是一个会话或一个租户，它由范围和范围里的那个会话或租户确定。会话的身份只在内存里，这个会话的作用域被释放时销毁。租户的身份由这个租户的各个会话共用，其中的 cookie 落盘，保留到租户清除它或租户不再存在为止。cookie 等同于凭据，只交[秘密保管](../assets-and-rules/design.md#变更后能够辨认生效范围和真实结果)存，受操作系统的凭据保管保护；浏览器实例自己不往盘上留任何登录状态。网站存在浏览器里的其他数据不落盘，随浏览器实例结束而消失。一个标签在哪一份身份里，在它打开时定下。两份身份互相读不到对方的登录状态。用哪一种范围是 Browser 工具的设置，见 [Browser()](../meta-capabilities/design.md#meta-browser)。
+一份[浏览器身份](../../ubiquitous_language/terms/grounding-and-isolation.md#ul-browser-identity--浏览器身份--browser-identity)是一组登录状态与站点存储，范围是一个会话或一个租户，它由范围和范围里的那个会话或租户确定。会话的身份只在内存里，这个会话的作用域被释放时销毁。租户的身份由这个租户的各个会话共用，其中的 cookie 与网站存在浏览器本地存储里的数据一起落盘，保留到租户清除它或租户不再存在为止。本地存储只留有界的每源键值快照，超过上限的源不保存；会话存储与 IndexedDB 不保存。cookie 与本地存储快照等同于凭据，只交[秘密保管](../assets-and-rules/design.md#变更后能够辨认生效范围和真实结果)存，受操作系统的凭据保管保护；浏览器实例自己不往盘上留任何登录状态。一个标签在哪一份身份里，在它打开时定下。两份身份互相读不到对方的登录状态。用哪一种范围是 Browser 工具的设置，见 [Browser()](../meta-capabilities/design.md#meta-browser)。
 
 一个[浏览器标签](../../ubiquitous_language/terms/grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)归打开它的那次调用所在的作用域。同一个作用域里之后的调用可以接着用它，别的作用域不能引用它。它在一份浏览器身份下打开，到它被关闭、所属的作用域被释放或持有浏览器的进程结束时不再存在。[标签归属](../../ubiquitous_language/terms/grounding-and-isolation.md#ul-tab-holder--标签归属--tab-holder)说它此刻归 agent 还是归人，任一时刻只归一方。归人期间，agent 对这个标签的每个操作都被拒绝，原因写明标签在人手里。
 

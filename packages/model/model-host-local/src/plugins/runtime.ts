@@ -36,6 +36,7 @@ import {
 } from '@omne-harness/model-cordis-contract/cordis'
 import { wakingCommands } from './delegated-commands.ts'
 import { createPushAgain } from './push-again.ts'
+import { checkedLimits, type ResultPushLimits } from './push-limits.ts'
 import { closureOf, createCustodyEnd, savedResultOf } from './push-custody.ts'
 import { createCostLookups } from './cost-lookups.ts'
 import { createLateAccounts, pendingOf } from './late-accounts.ts'
@@ -47,7 +48,6 @@ import {
   definite,
   due,
   frozen,
-  isDelayTable,
   laterRevision,
   refusalOf,
   unfinished,
@@ -130,16 +130,6 @@ export function createMemoryResultPushLedger(): ResultPushLedger {
   }
 }
 
-export type ResultPushLimits = Readonly<{
-  maxConcurrentCalls: number
-  maxRedeliveries: number
-  maxCleanupSteps: number
-  maxPendingAccountsPerTenant: number
-  maxCostMisses: number
-  /** The pauses before a call that still owes work is woken again; the last one repeats. */
-  delaysMs: readonly number[]
-}>
-
 export type ResultPushRecovery = Readonly<{
   scopes(): Reply<readonly Access<unknown>[]>
 }>
@@ -189,26 +179,6 @@ export type RuntimeEvent =
 
 const mismatched = (detail: string) =>
   ({ kind: 'push-failed', failure: 'receipt-mismatch', detail }) as const
-
-const LIMIT_NAMES = [
-  'maxConcurrentCalls',
-  'maxRedeliveries',
-  'maxCleanupSteps',
-  'maxPendingAccountsPerTenant',
-  'maxCostMisses',
-] as const
-
-function checkedLimits(limits: ResultPushLimits): ResultPushLimits {
-  for (const name of LIMIT_NAMES) {
-    const value: unknown = limits?.[name]
-    const lower = name === 'maxRedeliveries' ? 0 : 1
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < lower)
-      throw new RangeError(`model result push: ${name} must be an integer of at least ${lower}`)
-  }
-  if (!isDelayTable(limits?.delaysMs))
-    throw new RangeError('model result push: delaysMs must list integers of at least 1')
-  return { ...limits, delaysMs: [...limits.delaysMs] }
-}
 
 async function originOf(
   stage: Pick<StageInput, 'commands' | 'report'>,
@@ -452,7 +422,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
   let phase: 'ready' | 'started' | 'stopped' = 'ready'
   let release: (() => void) | undefined
   let scanning: Promise<void> = Promise.resolve()
-  const owing = createPushAgain<Target>({ keyOf, paused, wake, delaysMs: limits.delaysMs })
+  const owing = createPushAgain<Target>({ keyOf, paused, wake, clock, delaysMs: limits.delaysMs })
   const custody = createCustodyEnd({
     ...input,
     ...limits,
@@ -513,7 +483,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       record = await pushResult(record, access)
       record = await clean(save(await custody.end(record, access)), resolved.ok)
       await pushAccounts(record, access)
-      if (await costs.step(target.call, access, recordLateFact, stopping.signal)) owing.mark(target)
+      owing.owe(target, await costs.step(target.call, access, recordLateFact, stopping.signal))
     } catch {
       report({ kind: 'work-threw' })
       owing.mark(target)

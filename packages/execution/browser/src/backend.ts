@@ -3,7 +3,7 @@ import type {
   PageEvent,
   PageViewport,
   ScrollDirection,
-} from '@omne-harness/execution-environment-contract'
+} from '@omne-harness/browser-contract'
 
 export type ScopeKey = string
 export type DocumentId = string
@@ -55,6 +55,10 @@ export type BrowserCookie = {
   readonly expires: EpochSeconds | null
 }
 
+export type BrowserStorage = Readonly<Record<string, string>>
+
+export type BrowserStorageOrigin = Readonly<{ origin: string; items: BrowserStorage }>
+
 export type Picture = {
   readonly width: number
   readonly height: number
@@ -95,6 +99,9 @@ export interface BrowserDriver {
   export(identity: ScopeKey): Promise<readonly BrowserCookie[]>
   import(identity: ScopeKey, cookies: readonly BrowserCookie[]): Promise<void>
   onCookies(listener: (identity: ScopeKey) => void): void
+  exportStorage(identity: ScopeKey): Promise<readonly BrowserStorageOrigin[]>
+  importStorage(identity: ScopeKey, origins: readonly BrowserStorageOrigin[]): Promise<void>
+  onStorage(listener: (identity: ScopeKey) => void): void
   stop(): Promise<void>
 }
 
@@ -117,20 +124,24 @@ export type BrowserPolicy = {
   readonly tabsPerTenant: number
   readonly queuePerTab: number
   readonly idleStopMs: number
+  readonly tabIdleMs: number
   readonly waitMs: number
   readonly outlineBytes: number
   readonly changeBytes: number
   readonly readChars: number
+  readonly readCharsMax: number
 }
 
 export const DEFAULT_BROWSER_POLICY: BrowserPolicy = {
-  tabsPerTenant: 8,
+  tabsPerTenant: 20,
   queuePerTab: 4,
   idleStopMs: 300_000,
+  tabIdleMs: 1_800_000,
   waitMs: 5_000,
   outlineBytes: 3_200,
   changeBytes: 1_200,
   readChars: 12_000,
+  readCharsMax: 64_000,
 }
 
 export type Timers = { after(ms: number, run: () => void): () => void }

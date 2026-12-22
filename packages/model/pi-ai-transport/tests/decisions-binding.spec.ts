@@ -246,7 +246,10 @@ describe('the one body a decision answers with', () => {
     const body = { model: MODEL, answers, usage: { input_tokens: 5, output_tokens: 1 } }
     const facts = factsOf(decoder().accept(frameOf(body)))
     expect(facts.find(fact => fact.kind === 'account')).toMatchObject({
-      value: { cost: [], place: 'openrouter/unknown' },
+      value: {
+        cost: [{ state: 'unknown', unit: 'openrouter-credit', source: 'billable' }],
+        place: 'openrouter/unknown',
+      },
     })
   })
 

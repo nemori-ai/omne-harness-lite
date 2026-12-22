@@ -1,5 +1,8 @@
+import { cleanup, render, waitFor } from '@testing-library/react'
+import { LineChart } from '@omne-harness/ui-kit'
 import { readTenantText } from '@omne-harness/public-contract'
 import { parseInstant } from '@omne-harness/utc-instant'
+import { createElement } from 'react'
 
 export const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -25,4 +28,18 @@ export const instant = (text: string) => {
   const parsed = parseInstant(text)
   if (!parsed.ok) throw new Error(`not an instant: ${text}`)
   return parsed.value
+}
+
+/** The kit fetches what plots when a chart first shows; a case that looks at a plot has it fetched before. */
+export async function stubCharts(): Promise<void> {
+  stubDom()
+  const rows = [{ label: '1', values: { a: 1 } }]
+  render(createElement(LineChart, { label: '1', series: [{ key: 'a', label: 'a' }], rows }))
+  await waitFor(
+    () => {
+      if (document.querySelector('.recharts-surface') === null) throw new Error('no plot yet')
+    },
+    { timeout: 50_000 },
+  )
+  cleanup()
 }

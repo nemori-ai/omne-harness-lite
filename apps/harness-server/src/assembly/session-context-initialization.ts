@@ -43,6 +43,12 @@ import {
 } from '@omne-harness/model-contract'
 import { MODEL_OUTPUT_TOKEN_BUDGET_BLOCK } from '../rows/model-profiles/output-token-budget-block.ts'
 import { outputTokenBudgetProducer } from '../rows/model-profiles/output-token-budget-producer.ts'
+import {
+  EXECUTION_BROWSER_BLOCK,
+  browserBlockProducer,
+  executionBrowserBindings,
+  executionBrowserBlock,
+} from '../rows/browser/live-block.ts'
 
 export type ContextCreation = Parameters<SessionManagement<unknown>['create']>[0]
 const OWNER = '@omne-harness/harness-server'
@@ -82,6 +88,12 @@ const DECLARED = [
     bindings: outputTokenBudgetBindings,
     descriptor: outputTokenBudgetDescriptor,
     producer: outputTokenBudgetProducer,
+  },
+  {
+    definition: EXECUTION_BROWSER_BLOCK,
+    bindings: executionBrowserBindings,
+    descriptor: executionBrowserBlock,
+    producer: browserBlockProducer,
   },
 ] as const
 

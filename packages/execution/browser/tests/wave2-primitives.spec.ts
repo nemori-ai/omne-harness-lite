@@ -50,6 +50,7 @@ describe('wave 2 browser primitives and decision oracle port', () => {
   })
 
   it('invokes optional instance-injected BrowserDecisionOracle rerank fallback when lexical find returns 0 matches', async () => {
+    const scopes: string[] = []
     const fake = createFakeBrowserBackend()
     const instance = createBrowserInstance({
       tenantIdentity: NO_TENANT_IDENTITY,
@@ -60,7 +61,8 @@ describe('wave 2 browser primitives and decision oracle port', () => {
       incarnation: 'w2oracle',
       secrets: NO_SECRETS,
       decisions: {
-        async rerank({ candidates }) {
+        async rerank({ scope, candidates }) {
+          scopes.push(scope)
           const hit = candidates.find(c => c.name === 'Save')
           return hit === undefined ? null : [hit.ref]
         },
@@ -83,6 +85,7 @@ describe('wave 2 browser primitives and decision oracle port', () => {
       kind: 'done',
       value: { items: [{ ref: saveItem!.ref, name: 'Save' }] },
     })
+    expect(scopes).toEqual(['s1'])
     await instance.stop()
   })
 
