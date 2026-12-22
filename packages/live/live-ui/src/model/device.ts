@@ -96,7 +96,6 @@ const KEEP: DeviceEffect = { kind: 'keep-voice' }
 
 type Active = Exclude<DeviceState, { phase: 'idle' }>
 
-/** Back to idle; what was kept and never sent is gone, and a notice says that too. */
 const down = (state: Active, notice: Notice | null, leg: string | null = null): DeviceStep =>
   to(IDLE, [
     ...(leg === null ? [] : [{ kind: 'leave', leg } as const]),

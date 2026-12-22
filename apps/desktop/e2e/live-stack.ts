@@ -150,29 +150,29 @@ export async function turnOnLive(
       },
     ],
   } as const
-  const deadline = performance.now() + 60_000
-  for (;;) {
+  const written = async () => {
     const described = await clients.assets['describe-setting']({
       tenant,
       owner,
       item: 'model-switches',
     })
-    if (described.outcome === 'succeeded') {
-      const written = await clients.assets['set-setting']({
-        tenant,
-        owner,
-        item: 'model-switches',
-        operation: 'turn-on-live',
-        expectedRevision: described.body.item.revision,
-        value: { kind: 'ordinary', value: switches },
-      })
-      if (written.outcome !== 'basis-unavailable') {
-        expect(written).toMatchObject({ outcome: 'succeeded' })
-        break
-      }
-    } else if (described.outcome !== 'basis-unavailable')
-      throw new Error(`describe: ${described.outcome}`)
-    if (performance.now() > deadline) throw new Error('the setting never settled')
-    await new Promise(done => setTimeout(done, 500))
+    if (described.outcome !== 'succeeded') return described.outcome
+    const answered = await clients.assets['set-setting']({
+      tenant,
+      owner,
+      item: 'model-switches',
+      operation: 'turn-on-live',
+      expectedRevision: described.body.item.revision,
+      value: { kind: 'ordinary', value: switches },
+    })
+    return answered.outcome
   }
+  let last = await written()
+  await expect
+    .poll(async () => (last === 'basis-unavailable' ? (last = await written()) : last), {
+      timeout: 60_000,
+      intervals: [500],
+    })
+    .not.toBe('basis-unavailable')
+  expect(last).toBe('succeeded')
 }

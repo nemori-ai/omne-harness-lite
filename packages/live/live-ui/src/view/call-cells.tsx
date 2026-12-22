@@ -97,7 +97,6 @@ function useBoardRead(board: SourceBoard | null, phase: string | undefined): voi
   }, [board, moment])
 }
 
-/** Pressed while another round runs, and not this call's turn yet. */
 const busyOf = ({ state }: DeviceView, run: RunControl): boolean =>
   (state.phase === 'preparing' || (state.phase === 'awaiting' && !state.taken)) && run.running()
 

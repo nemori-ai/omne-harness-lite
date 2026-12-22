@@ -962,6 +962,12 @@
           "scenario": "—"
         },
         {
+          "name": "asking",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "before",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1010,13 +1016,13 @@
           "scenario": "—"
         },
         {
-          "name": "held",
+          "name": "heldAt",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
         },
         {
-          "name": "heldAt",
+          "name": "held",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -1053,6 +1059,12 @@
         },
         {
           "name": "links",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "mine",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

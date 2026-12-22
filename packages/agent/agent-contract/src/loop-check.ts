@@ -457,7 +457,6 @@ function lawful(site: Site, region: LoopRegion, around: readonly string[]): void
 
 type Checked = Outcome<LoopGraph, readonly LoopGraphProblem[]>
 
-/** How many checked graphs are kept per catalog: a process runs a handful of loops and reads each again and again. */
 export const CHECKED_GRAPHS = 32
 const keptOf = new WeakMap<LoopNodeCatalog, Map<string, Checked>>()
 

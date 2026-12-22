@@ -14,7 +14,6 @@ import {
 } from './device.ts'
 import type { Levels } from './level.ts'
 
-/** Grace without the server before hanging up alone; making an offer; asking again. */
 export const CALL_GRACE_MS = 10_000
 export const OFFER_TIMEOUT_MS = 10_000
 export const RETRY_MS = 1_000
@@ -62,14 +61,12 @@ export type CallDeviceOptions = Readonly<{
   session: string
   graceMs: number
   request(): string
-  /** Another round runs in the session now: a call waits its turn behind it. */
   busy(): boolean
 }>
 
 export type DeviceView = Readonly<{
   state: DeviceState
   notice: Notice | null
-  /** What the person said before the end the notice tells was never sent. */
   unsent: boolean
   muted: boolean
 }>
@@ -413,7 +410,6 @@ export class CallDevice {
   }
 }
 
-/** Where the voice goes in this state; idle has none. */
 export const voiceOf = (state: DeviceState): Voice =>
   state.phase === 'idle' ? 'closed' : state.voice
 
@@ -440,14 +436,13 @@ type WatchStep = Awaited<ReturnType<ReturnType<LiveClient['observe']['leg']>['ne
 const offerWithin = (peer: Peer, clock: DeviceClock) =>
   new Promise<string | null>(resolve => {
     const cancel = clock.after(OFFER_TIMEOUT_MS, () => resolve(null))
-    void madeOffer(peer).then(
+    void offerBeforeCandidates(peer).then(
       made => (cancel(), resolve(made)),
       () => (cancel(), resolve(null)),
     )
   })
 
-/** The offer goes without waiting for candidates: the other end has a public address and learns ours from the first check. */
-async function madeOffer(peer: Peer): Promise<string | null> {
+async function offerBeforeCandidates(peer: Peer): Promise<string | null> {
   await peer.setLocalDescription(await peer.createOffer())
   return peer.localDescription?.sdp ?? null
 }

@@ -42,7 +42,6 @@ export class Leases {
     this.#kept = new Map(rules.book?.read() ?? [])
   }
 
-  /** Asked again by the holder it already is, the answer is the hold it has, at the same epoch. */
   open(domain: string, owner: string, holder: object, moving = false): OpenAnswer {
     const held = this.#held.get(domain)
     if (held?.holder === holder && held.owner === owner)

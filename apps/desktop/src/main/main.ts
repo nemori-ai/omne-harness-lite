@@ -69,11 +69,9 @@ import { createVisualMirror } from './visual-mirror.ts'
 import { APP_PARTITION, openAppWindow, registerAppScheme, type UtilityWatch } from './window.ts'
 import { windowStateFile } from './window-state.ts'
 
-// A call's connection comes up two round trips sooner: DTLS 1.3, carried in the ICE checks. Read before the first page.
-app.commandLine.appendSwitch(
-  'force-fieldtrials',
-  'WebRTC-ForceDtls13/Enabled/WebRTC-Sctp-Snap/Enabled/WebRTC-IceHandshakeDtls/Enabled/',
-)
+const DTLS_13_INSIDE_ICE_CHECKS =
+  'WebRTC-ForceDtls13/Enabled/WebRTC-Sctp-Snap/Enabled/WebRTC-IceHandshakeDtls/Enabled/'
+app.commandLine.appendSwitch('force-fieldtrials', DTLS_13_INSIDE_ICE_CHECKS)
 
 if (OMNE_BUILD_PROFILE === 'release') refuseRemoteDebugging()
 

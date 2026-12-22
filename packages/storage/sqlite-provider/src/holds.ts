@@ -20,7 +20,6 @@ export class Holds {
   readonly #ask: Open
   readonly #epochs = new Map<string, number>()
   readonly #claiming = new Map<string, Promise<HoldAnswer>>()
-  /** What the ledger was asked and has not answered: void once the domain was let go, or the connection lost, meanwhile. */
   readonly #asking = new Set<{ readonly domain: string; void: boolean }>()
 
   constructor(holder: StorageHolder | undefined, ask: Open) {
