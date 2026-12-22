@@ -1,6 +1,7 @@
 // @module-tag slow
 import { rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { createImageCodec } from '@omne-harness/media-image'
 import { describe, expect, it } from 'vitest'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import { mediaModelSourceRow } from '../../../src/rows/media-model-source/index.ts'
@@ -23,6 +24,18 @@ import { picture, send, uploaded, words, type Reference } from '../media-intake/
 const PICTURE = noisePng(64, 48)
 const IMAGE_BYTES_LIMIT = 4_194_304
 const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
+const probing = createImageCodec({
+  maxWidth: 64,
+  maxHeight: 64,
+  maxDecodedBytes: 64 * 64 * 4,
+  concurrency: 1,
+})
+/** The pictures a request body carries inline, as data addresses or as Messages sources. */
+function inlinePictures(body: string): string[] {
+  const addressed = body.matchAll(/data:image\/[a-z]+;base64,([A-Za-z0-9+/=]+)/gu)
+  const sourced = body.matchAll(/"data":"([A-Za-z0-9+/=]+)","media_type":"image\/[a-z]+"/gu)
+  return [...addressed, ...sourced].map(([, data]) => data ?? '')
+}
 
 type Received = Parameters<GatewayScript>[0] & Readonly<{ spoken: string }>
 /** The upstream a route prefix is served by, as the gateway reports it. */
@@ -90,7 +103,7 @@ describe('a picture an input refers to, when its request is sent (C15)', () => {
     ['Responses', 'openai/gpt-6.2-sol', '/responses'],
     ['Messages', 'anthropic/claude-sonnet-5.5', '/messages'],
   ] as const)(
-    'on %s the gateway receives the bytes of the original, and the storage holds none of them',
+    'on %s the gateway receives the picture at its pixels in no more bytes, and the storage holds none of them',
     { tags: ['slow'], timeout: 360_000 },
     async (_engine, model, spoken) => {
       const { received, script } = recording()
@@ -98,17 +111,26 @@ describe('a picture an input refers to, when its request is sent (C15)', () => {
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'source-upload-1', PICTURE)
         const { entries } = await pictured(tree, ref)
-        const sent = base64Of(PICTURE)
-        const carrying = received.filter(request => request.rawBody.includes(sent))
+        const carrying = received.filter(request => inlinePictures(request.rawBody).length > 0)
         expect(carrying).toHaveLength(1)
+        const pictures = inlinePictures(carrying[0]!.rawBody)
+        expect(pictures).toHaveLength(1)
+        const sent = pictures[0]!
+        const bytes = new Uint8Array(Buffer.from(sent, 'base64'))
+        expect(bytes.byteLength).toBeLessThanOrEqual(PICTURE.byteLength)
+        expect(await probing.probe(bytes)).toMatchObject({
+          ok: { widthPixels: 64, heightPixels: 48 },
+        })
         expect(carrying[0]?.spoken.endsWith(spoken)).toBe(true)
         expect(JSON.parse(carrying[0]!.rawBody)).toMatchObject({ model })
         expect(terminalOf(entries)).toMatchObject({ terminal: { outcome: 'completed' } })
         const raw = Buffer.from(PICTURE.subarray(64, 128)).toString('latin1')
-        const inside = sent.slice(40, 120)
+        const inside = [sent.slice(40, 120), base64Of(PICTURE).slice(40, 120)]
         const texts = storedTexts(tree.storageRoot)
         expect(texts.some(text => text.includes(ref.key))).toBe(true)
-        expect(texts.filter(text => text.includes(inside) || text.includes(raw))).toEqual([])
+        const held = (text: string) =>
+          inside.some(part => text.includes(part)) || text.includes(raw)
+        expect(texts.filter(held)).toEqual([])
         expect(executionFailures(tree.storageRoot)).toEqual([])
       })
       expect(exitCode).toBe(0)
