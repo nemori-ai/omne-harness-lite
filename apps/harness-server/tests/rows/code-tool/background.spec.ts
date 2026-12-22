@@ -466,3 +466,123 @@ it(
     expect(exit).toBe(0)
   },
 )
+
+it(
+  'CODE-A14 a program in the background still makes its next call after the session ran another Run in between',
+  { timeout: 300_000 },
+  async () => {
+    const OPENING = 'start: a background program across another Run'
+    const exit = await onReleaseTree(
+      {
+        script: launched(OPENING, AFTER_THE_RUN),
+        permission: 'bypass-permissions',
+        extraHistoryKinds: [REMINDER],
+      },
+      async tree => {
+        const directory = workspace(tree)
+        writeFileSync(join(directory, 'a.txt'), 'hello world')
+        const session = await tree.startSession(OPENING)
+        await pollUntil(
+          'the Run that launched the program to end',
+          () => historyOf(tree, session),
+          entries => runsEnded(entries) === 1,
+        )
+        const sent = await tree.cli([
+          'send-input',
+          '--session',
+          session,
+          '--text',
+          'and meanwhile?',
+        ])
+        expect(sent.status, sent.stderr).toBe(0)
+        await pollUntil(
+          'the Run in between to end',
+          () => historyOf(tree, session),
+          entries => runsEnded(entries) === 2,
+        )
+        writeFileSync(join(directory, 'go'), '')
+        const outcomeOf = (entries: Awaited<ReturnType<typeof historyOf>>) =>
+          entries
+            .filter(entry => entry.kind === REMINDER)
+            .map(entry => JSON.stringify(entry.payload))
+            .find(text => text.includes('background call'))
+        const told = await soon(
+          tree,
+          'the outcome of the program to reach the session log',
+          () => historyOf(tree, session),
+          entries => outcomeOf(entries) !== undefined,
+        )
+        expect(outcomeOf(told)).toContain('hello world')
+        expect(callsOf(tree, 'Files')).toHaveLength(1)
+        await pollUntil(
+          'every execution to settle',
+          async () => unsettledExecutions(tree.storageRoot, session),
+          count => count === 0,
+        )
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)
+
+it(
+  'CODE-A14 a second program in the background of the same Run still makes its calls after the first one ended and its outcome was told',
+  { timeout: 300_000 },
+  async () => {
+    const OPENING = 'start: two background programs in one Run'
+    let asked = 0
+    const script = likeARealModel(
+      toolCallsByRequest(body => {
+        if (!body.includes(OPENING)) return []
+        asked += 1
+        if (asked === 1) return [{ ...inBackground('return "first-done"'), id: 'call_first' }]
+        return asked === 2 ? [{ ...inBackground(AFTER_THE_RUN), id: 'call_second' }] : []
+      }),
+      { ownReply: 0 },
+    )
+    const exit = await onReleaseTree(
+      { script, permission: 'bypass-permissions', extraHistoryKinds: [REMINDER] },
+      async tree => {
+        const directory = workspace(tree)
+        writeFileSync(join(directory, 'a.txt'), 'hello world')
+        const session = await tree.startSession(OPENING)
+        const outcomes = (entries: Awaited<ReturnType<typeof historyOf>>) =>
+          entries
+            .filter(entry => entry.kind === REMINDER)
+            .map(entry => JSON.stringify(entry.payload))
+            .filter(text => text.includes('background call'))
+        await soon(
+          tree,
+          'the outcome of the first program to be told and both to have been launched',
+          () => historyOf(tree, session),
+          entries =>
+            outcomes(entries).some(text => text.includes('first-done')) &&
+            callsOf(tree, 'Code').length === 2,
+        )
+        await soon(
+          tree,
+          'the command of the second program to run',
+          async () => callsOf(tree, 'Shell'),
+          rows => rows.length === 1,
+        )
+        await new Promise(resolve => setTimeout(resolve, 5_000))
+        expect(unsettledExecutions(tree.storageRoot, session)).toBeGreaterThan(0)
+        writeFileSync(join(directory, 'go'), '')
+        const told = await soon(
+          tree,
+          'the outcome of the second program to reach the session log',
+          () => historyOf(tree, session),
+          entries => outcomes(entries).length === 2,
+        )
+        expect(outcomes(told).join('\n')).toContain('hello world')
+        expect(callsOf(tree, 'Files')).toHaveLength(1)
+        await pollUntil(
+          'every execution to settle',
+          async () => unsettledExecutions(tree.storageRoot, session),
+          count => count === 0,
+        )
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)
