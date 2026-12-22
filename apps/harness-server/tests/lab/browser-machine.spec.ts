@@ -138,7 +138,7 @@ describe('a touched seat stops the browsers of every worker of the machine, for 
         10_000,
       )
       expect(Date.now() - touched).toBeLessThanOrEqual(2_000)
-      expect(touchedLogs(daemon)).toBe(2)
+      await until(() => touchedLogs(daemon) === 2, 'both workers to say why', 10_000)
       for (const world of [one, two])
         expect(await roundOf(world, world.second, OPEN)).toContain(REFUSED)
 

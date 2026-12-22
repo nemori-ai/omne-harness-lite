@@ -2,6 +2,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
+// The sites speak plain http on this machine, where an engine keeps no cookie marked Secure: none is sent here.
 export type SimKind = 's1' | 's2' | 's3' | 's4' | 's5' | 's6' | 's7' | 's8'
 
 export type SimSite = Readonly<{ kind: SimKind | 'idp'; origin: string; home: string }>
@@ -131,7 +132,7 @@ function s1(): Route {
         status: 303,
         headers: {
           location: '/?just=1',
-          'set-cookie': `sid1=${sid}; HttpOnly; Secure; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
+          'set-cookie': `sid1=${sid}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${String(COOKIE_MAX_AGE)}`,
         },
         body: '',
       }
@@ -407,7 +408,7 @@ function idpRoute(shared: Shared): Route {
       const sid = token()
       sessions.add(sid)
       return json({ ok: true }, 200, {
-        'set-cookie': `idp_sid=${sid}; HttpOnly; Path=/; SameSite=None; Secure; Max-Age=${String(COOKIE_MAX_AGE)}`,
+        'set-cookie': `idp_sid=${sid}; HttpOnly; Path=/; SameSite=None; Max-Age=${String(COOKIE_MAX_AGE)}`,
       })
     }
     if (url.pathname === '/embed') {
@@ -555,7 +556,7 @@ function s8(): Route {
         status: 303,
         headers: {
           location: '/?just=1',
-          'set-cookie': `long=${sid}; HttpOnly; Path=/; SameSite=None; Secure; Max-Age=2592000`,
+          'set-cookie': `long=${sid}; HttpOnly; Path=/; SameSite=None; Max-Age=2592000`,
         },
         body: '',
       }

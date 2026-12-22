@@ -1,13 +1,13 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Readable, Writable } from 'node:stream'
+import type { Duplex } from 'node:stream'
 import type { PageEvent } from '@omne-harness/browser-contract'
-import type { ConnectionTransport } from 'puppeteer-core'
 import {
   HOST_DATA_SWITCH,
   HOST_EXIT,
   HOST_PROTOCOL,
+  eachMessage,
   readHostMessage,
   type HostCommand,
   type HostRefusal,
@@ -18,7 +18,6 @@ import {
 export const HOST_READY_MS = 30_000
 export const HOST_STOP_MS = 2_000
 
-/** What the starter of a host hears from it besides answers. */
 export type HostListener = {
   readonly trip: (which: HostTrip) => void
   readonly page: (target: string, happened: PageEvent) => void
@@ -30,26 +29,33 @@ export type HostListener = {
 
 export type HostEnded = { readonly code: number | null; readonly signal: NodeJS.Signals | null }
 
-const INHERITED = ['ELECTRON_RUN_AS_NODE', 'ELECTRON_NO_ATTACH_CONSOLE', 'NODE_OPTIONS']
+/** What the host inherits: nothing of this server's settings or keys. */
+const INHERITED = ['PATH', 'USER', 'LOGNAME', 'LANG', '__CF_USER_TEXT_ENCODING']
 
 const exitReason = (ended: HostEnded): string => {
   const named = Object.entries(HOST_EXIT).find(([, code]) => code === ended.code)?.[0]
   return named === undefined ? `exit ${JSON.stringify(ended)}` : `exit ${named}`
 }
 
-/** A started host program: its process, its channel and its pipe. Only its starter commands it. */
+/** A started host program: its process and the one channel to it. Only its starter commands it. */
 export class HostProcess {
   readonly child: ChildProcess
   readonly ended: Promise<HostEnded>
+  readonly #channel: Duplex
   readonly #asked = new Map<number, (answer: HostReply | HostRefusal | undefined) => void>()
   #ask = 1
 
-  private constructor(child: ChildProcess, data: string, listener: HostListener) {
+  private constructor(
+    child: ChildProcess,
+    data: string,
+    listener: HostListener,
+    ready: (protocol: number) => void,
+  ) {
     this.child = child
+    this.#channel = child.stdio[3] as Duplex
+    this.#channel.on('error', () => {})
     this.ended = new Promise(resolve =>
       child.once('exit', (code, signal) => {
-        for (const settle of this.#asked.values()) settle(undefined)
-        this.#asked.clear()
         void rm(data, { recursive: true, force: true })
           .catch((failure: unknown) =>
             listener.log(`the data directory ${data} was not removed: ${String(failure)}`),
@@ -57,20 +63,26 @@ export class HostProcess {
           .then(() => resolve({ code, signal }))
       }),
     )
+    // Whoever still waits hears it once the end of the process is known, never as a page that merely failed.
+    void this.ended.then(() => {
+      for (const settle of this.#asked.values()) settle(undefined)
+      this.#asked.clear()
+    })
     child.stderr?.setEncoding('utf8')
     child.stderr?.on('data', (chunk: string) => {
       for (const line of chunk.split('\n')) if (line.trim() !== '') listener.log(line)
     })
-    child.on('message', raw => this.#heard(raw, listener))
+    eachMessage(this.#channel, raw => this.#heard(raw, listener, ready))
   }
 
-  #heard(raw: unknown, listener: HostListener): void {
+  #heard(raw: unknown, listener: HostListener, ready: (protocol: number) => void): void {
     const message = readHostMessage(raw)
     if (message === undefined) return
     if (!('event' in message)) {
       this.#asked.get(message.ask)?.('reply' in message ? message.reply : message.refused)
       this.#asked.delete(message.ask)
-    } else if (message.event === 'trip') listener.trip(message.which)
+    } else if (message.event === 'ready') ready(message.protocol)
+    else if (message.event === 'trip') listener.trip(message.which)
     else if (message.event === 'page') listener.page(message.target, message.happened)
     else if (message.event === 'window') listener.window(message.target)
     else if (message.event === 'cookies') listener.cookies(message.identity)
@@ -85,36 +97,37 @@ export class HostProcess {
     signal: AbortSignal,
   ): Promise<HostProcess | { readonly unavailable: string }> {
     const data = await mkdtemp(join(dataRoot, 'host-'))
-    const env = Object.fromEntries(
-      Object.entries(process.env).filter(([name]) => !INHERITED.includes(name)),
-    )
-    const child = spawn(executable, ['--remote-debugging-pipe', `--${HOST_DATA_SWITCH}=${data}`], {
-      stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe', 'ipc'],
+    const env = {
+      ...Object.fromEntries(INHERITED.map(name => [name, process.env[name]])),
+      HOME: data,
+      CFFIXED_USER_HOME: data,
+      TMPDIR: data,
+    }
+    const child = spawn(executable, [`--${HOST_DATA_SWITCH}=${data}`], {
+      stdio: ['ignore', 'ignore', 'pipe', 'pipe'],
       env,
     })
-    const host = new HostProcess(child, data, listener)
-    const ready = await new Promise<string | undefined>(resolve => {
+    let ready: (protocol: number) => void = () => {}
+    const host = new HostProcess(child, data, listener, protocol => ready(protocol))
+    const failed = await new Promise<string | undefined>(resolve => {
       const timer = setTimeout(() => resolve('the host was not ready in time'), HOST_READY_MS)
       const settle = (why: string | undefined) => {
         clearTimeout(timer)
         resolve(why)
       }
-      child.on('message', raw => {
-        const message = readHostMessage(raw)
-        if (message === undefined || !('event' in message) || message.event !== 'ready') return
+      ready = protocol =>
         settle(
-          message.protocol === HOST_PROTOCOL
+          protocol === HOST_PROTOCOL
             ? undefined
-            : `the host speaks protocol ${String(message.protocol)}, not ${String(HOST_PROTOCOL)}`,
+            : `the host speaks protocol ${String(protocol)}, not ${String(HOST_PROTOCOL)}`,
         )
-      })
       child.once('error', failure => settle(`the host did not start: ${failure.message}`))
       void host.ended.then(ended => settle(`the host ended while starting: ${exitReason(ended)}`))
       signal.addEventListener('abort', () => settle('starting was given up'), { once: true })
     })
-    if (ready === undefined) return host
+    if (failed === undefined) return host
     await host.stop()
-    return { unavailable: ready }
+    return { unavailable: failed }
   }
 
   get running(): boolean {
@@ -123,45 +136,18 @@ export class HostProcess {
 
   /** One command; undefined when the host is gone before it answers. */
   ask(command: HostCommand): Promise<HostReply | HostRefusal | undefined> {
-    if (!this.running || !this.child.connected) return Promise.resolve(undefined)
+    if (!this.running) return this.ended.then(() => undefined)
     const ask = this.#ask++
     return new Promise(resolve => {
       this.#asked.set(ask, resolve)
-      this.child.send({ ask, command }, failure => {
-        if (failure === null) return
-        this.#asked.delete(ask)
-        resolve(undefined)
-      })
+      this.#channel.write(`${JSON.stringify({ ask, command })}\n`)
     })
-  }
-
-  transport(): ConnectionTransport {
-    const write = this.child.stdio[3] as Writable
-    const read = this.child.stdio[4] as Readable
-    const transport: ConnectionTransport = {
-      send: message => write.write(`${message}\0`),
-      close: () => {},
-    }
-    let pending = ''
-    read.setEncoding('utf8')
-    read.on('data', (chunk: string) => {
-      pending += chunk
-      for (let end = pending.indexOf('\0'); end >= 0; end = pending.indexOf('\0')) {
-        const message = pending.slice(0, end)
-        pending = pending.slice(end + 1)
-        transport.onmessage?.(message)
-      }
-    })
-    void this.ended.then(() => {
-      transport.onclose?.()
-    })
-    return transport
   }
 
   /** Closing the channel ends the host; one that does not end in time is killed by its process id. */
   async stop(): Promise<HostEnded> {
     if (this.running) {
-      if (this.child.connected) this.child.disconnect()
+      this.#channel.destroy()
       const late = setTimeout(() => this.child.kill('SIGKILL'), HOST_STOP_MS)
       await this.ended
       clearTimeout(late)

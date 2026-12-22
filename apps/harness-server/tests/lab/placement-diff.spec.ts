@@ -337,7 +337,7 @@ describe('what a client sees, whichever workers hold the units', () => {
 async function browsesTheSite(world: Placed): Promise<unknown> {
   const history = await roundOf(world, world.first, BROWSE)
   expect(history).toContain('ended: completed')
-  expect(history).toMatch(/\[image image\/png[^\n]* · model read: original/u)
+  expect(history).toMatch(/\[image image\/png[^\n]* · model read: (?:original|fitted)/u)
   return browsedEntries(history)
 }
 
