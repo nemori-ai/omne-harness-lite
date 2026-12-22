@@ -78,8 +78,8 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
   })
 
   await test.step('the one yes set each gate not to ask, and the server holds it for the tenant', async () => {
-    await expect(view.getByRole('radio', { name: '自动', checked: true })).toHaveCount(2, {
-      timeout: 60_000,
+    await expect(view.getByRole('button', { name: '自动', pressed: true })).toHaveCount(2, {
+      timeout: 90_000,
     })
     const listed = await assets['list-settings']({
       tenant,

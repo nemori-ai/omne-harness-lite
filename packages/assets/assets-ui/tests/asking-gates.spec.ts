@@ -44,6 +44,7 @@ function served(options: { enabled: boolean; gates?: Readonly<Record<string, Ove
   let revision = 1
   let adopted = options.enabled
   let refusesEnable = false
+  let settling = 0
   const picks = new Map(GATES.map(item => [item, 'ask']))
   const writes: string[] = []
   const interfere: (() => void)[] = []
@@ -89,6 +90,7 @@ function served(options: { enabled: boolean; gates?: Readonly<Record<string, Ove
     'set-asset-enabled': ({ enabled: on }: { enabled: boolean }) => {
       if (refusesEnable) return { outcome: 'denied' }
       enabled = on
+      if (!on) adopted = false
       return { outcome: 'succeeded', body: { revision: '1' } }
     },
     'set-setting': ({
@@ -97,6 +99,15 @@ function served(options: { enabled: boolean; gates?: Readonly<Record<string, Ove
       value,
     }: Readonly<{ item: string; expectedRevision: string; value: { pick: string } }>) => {
       interfere.shift()?.()
+      if (!adopted) {
+        writes.push(`${item} invalid`)
+        return { outcome: 'invalid', body: {} }
+      }
+      if (settling > 0) {
+        settling -= 1
+        writes.push(`${item} unsettled`)
+        return { outcome: 'basis-unavailable', body: {} }
+      }
       if (expectedRevision !== String(revision)) {
         writes.push(`${item} conflict`)
         return { outcome: 'conflict', body: {} }
@@ -119,6 +130,7 @@ function served(options: { enabled: boolean; gates?: Readonly<Record<string, Ove
   const listeners = new Set<() => void>()
   const governance = createGovernance({
     client,
+    gateDelaysMs: [1, 1, 1],
     changes: {
       subscribe: (_tenant, listener) => {
         listeners.add(listener)
@@ -147,6 +159,8 @@ function served(options: { enabled: boolean; gates?: Readonly<Record<string, Ove
     interfere: (act: () => void) => interfere.push(act),
     bump: () => void (revision += 1),
     refuseEnable: () => void (refusesEnable = true),
+    unsettledFor: (times: number) => void (settling = times),
+    changed,
     adopt: async () => {
       adopted = true
       await changed()
@@ -194,7 +208,37 @@ describe('the gates of one asset allowed together', () => {
     expect(av.writes).toEqual(['invoke auto', 'read auto', 'rights auto'])
   })
 
-  it('sends a gate again when its asset changed meanwhile, and gives it up after three tries', async () => {
+  it('disabled and enabled at once, it never writes to the rows read before: they are read again once it is enabled', async () => {
+    const av = served({ enabled: true })
+    await av.settled()
+    const keys = av.keys()
+    av.view.setEnabled('av', false)
+    await av.settled()
+    av.view.setEnabled('av', true)
+    av.view.allowGates('av', keys)
+    await av.settled()
+    expect(av.writes).toEqual([])
+    await av.adopt()
+    expect(av.writes).toEqual(['invoke auto', 'read auto', 'rights auto'])
+  })
+
+  it('tries again later while the server still settles the gates it just took', async () => {
+    const av = served({ enabled: true })
+    await av.settled()
+    av.unsettledFor(2)
+    av.view.allowGates('av', av.keys())
+    await av.settled()
+    await av.settled()
+    expect(av.writes).toEqual([
+      'invoke unsettled',
+      'invoke unsettled',
+      'invoke auto',
+      'read auto',
+      'rights auto',
+    ])
+  })
+
+  it('sends a gate again when its asset changed meanwhile, and gives it up after its tries', async () => {
     const av = served({ enabled: true })
     await av.settled()
     av.interfere(av.bump)
@@ -204,10 +248,10 @@ describe('the gates of one asset allowed together', () => {
 
     const busy = served({ enabled: true })
     await busy.settled()
-    for (let time = 0; time < 9; time += 1) busy.interfere(busy.bump)
+    for (let time = 0; time < 20; time += 1) busy.interfere(busy.bump)
     busy.view.allowGates('av', busy.keys())
-    await busy.settled()
-    expect(busy.writes).toHaveLength(9)
+    for (let time = 0; time < 4; time += 1) await busy.settled()
+    expect(busy.writes).toHaveLength(12)
   })
 
   it('an enable that was refused takes what was allowed with it: enabled later, it asks', async () => {
