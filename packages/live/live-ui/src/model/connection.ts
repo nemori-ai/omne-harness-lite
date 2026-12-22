@@ -44,7 +44,7 @@ export type CallBrowser = Readonly<{
   microphone(): Promise<MicStream>
   peer(): Peer
   line(peer: Peer, broke: () => void): VoiceLine
-  hear(event: PeerTrackEvent): () => void
+  hear(event: PeerTrackEvent, broke: () => void): () => void
   meter?(stream: unknown): Meter | null
 }>
 
@@ -301,7 +301,7 @@ export class CallDevice {
     attempt.line = browser.line(peer, lost)
     peer.addEventListener('track', (event: PeerTrackEvent) => {
       if (!this.#current(attempt)) return
-      attempt.hearing = browser.hear(event)
+      attempt.hearing = browser.hear(event, lost)
       attempt.remote?.close()
       attempt.remote = browser.meter?.(event.streams[0] ?? event.track) ?? null
     })

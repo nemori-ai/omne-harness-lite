@@ -87,8 +87,8 @@ export function browserLine(peer: Peer, broke: () => void): VoiceLine {
 }
 
 /** On a connection that hands its encoded frames to the page, a track nobody passes on is silent. */
-export function throughEncoded(event: PeerTrackEvent): void {
+export function throughEncoded(event: PeerTrackEvent, broke: () => void): void {
   const { receiver } = event as unknown as RTCTrackEvent
   const { readable, writable } = (receiver as unknown as Encoded).createEncodedStreams()
-  void readable.pipeTo(writable).catch(() => undefined)
+  readable.pipeTo(writable).catch(broke)
 }

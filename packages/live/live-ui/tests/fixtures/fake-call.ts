@@ -192,7 +192,8 @@ export function fakeCall(
         close: () => void log.push('close-line'),
       }
     },
-    hear(_event: PeerTrackEvent) {
+    hear(_event: PeerTrackEvent, broke) {
+      breaks.push(broke)
       log.push('hear')
       return () => log.push('unhear')
     },

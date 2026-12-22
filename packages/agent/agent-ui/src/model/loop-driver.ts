@@ -77,12 +77,15 @@ export class LoopDriver {
     this.#changedSince = true
     if (this.#reading) return
     this.#reading = true
-    while (this.#changedSince && this.#watching !== null) {
-      this.#changedSince = false
-      const answer = await this.#asked()
-      if (this.#watching !== null) this.dispatch({ kind: 'read', answer })
+    try {
+      while (this.#changedSince && this.#watching !== null) {
+        this.#changedSince = false
+        const answer = await this.#asked()
+        if (this.#watching !== null) this.dispatch({ kind: 'read', answer })
+      }
+    } finally {
+      this.#reading = false
     }
-    this.#reading = false
   }
 
   async #asked(): Promise<LoopRead> {

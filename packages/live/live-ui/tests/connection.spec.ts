@@ -203,6 +203,16 @@ describe('what the person says before the line is up', () => {
     expect(left.log).toContain('close-line')
   })
 
+  it('ends the call as broken when the sound of the other end breaks', async () => {
+    const call = await inCall()
+    call.peers[0]!.connected()
+    call.peers[0]!.fire('track', { track: {}, streams: [] })
+    expect(call.log).toContain('hear')
+    call.breaks.at(-1)!()
+    expect(call.device.read()).toMatchObject({ notice: { kind: 'media-lost' }, unsent: false })
+    expect(call.liveTracks()).toEqual([])
+  })
+
   it('ends the call as broken when its way out breaks, before the call is up as well', async () => {
     const call = await awaitingCall()
     call.breaks[0]!()
