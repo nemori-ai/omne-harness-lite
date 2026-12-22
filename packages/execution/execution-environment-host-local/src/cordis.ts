@@ -1,3 +1,4 @@
+import type { HostDevice } from '@omne-harness/execution-environment-contract'
 import { isAbsolute } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { declare, deployment, list } from '@omne-harness/dynamis'
@@ -39,7 +40,6 @@ import { commandOptionsIssue, type HostCommandOptions } from './host-command.ts'
 import { terminalSettings, type HostTerminalOptions } from './host-terminal.ts'
 import type { HostFilesDomain } from './host-domain.ts'
 import { createHostFilesProvider, type HostFilesProviderOptions } from './host-provider.ts'
-import type { HostDevice } from './device.ts'
 import { offeredScreen } from './host-screen.ts'
 
 type EmptyConfig = {

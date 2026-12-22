@@ -10,6 +10,7 @@ import type {
   EnvironmentProvider,
   FacilityKey,
   FilesScope,
+  HostDevice,
   LeaseInvalidation,
   ManagedResource,
   OriginalAcquisition,
@@ -43,7 +44,7 @@ import {
 } from './host-domain.ts'
 import type { HostFileDiagnostic, HostFilesLimits } from './host-files.ts'
 import { probeHostFilesPrerequisite } from './host-paths.ts'
-import { settlementOf, type HostDevice } from './device.ts'
+import { settlementOf } from './device.ts'
 import { probeWindowsFilesPrerequisite } from './windows-files/facility.ts'
 import { probeMacosFilesPrerequisite } from './macos-files/prerequisite.ts'
 import { type HostTerminalPrerequisite } from './host-probe.ts'

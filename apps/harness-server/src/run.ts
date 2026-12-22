@@ -3,7 +3,6 @@ import { ConfigError } from './config-schema.ts'
 import { flushCompileCache } from './compile-cache.ts'
 import type { HostFilesRuntime } from './host-files.ts'
 import { loadReleaseEntryObjects, loadStorageEntryObjects } from './entry/lazy.ts'
-import type { BrowserSource } from './rows/browser/browser.ts'
 import type { ScreenChoice } from './rows/execution-host/index.ts'
 import { createTelemetryBinding } from './rows/telemetry/index.ts'
 import { installToolResultDisclosure } from './model/tool-result-disclosure.ts'
@@ -334,7 +333,6 @@ export type RunServeOptions = Readonly<{
   manifests?: ReadonlyMap<RowId, RowManifest>
   visibility?: Visibility
   hostScreen?: ScreenChoice
-  hostBrowser?: BrowserSource
   /** The one time of this run; absent: the system time. The release entry gives none. */
   time?: EntryTime
   instance?: Instance
