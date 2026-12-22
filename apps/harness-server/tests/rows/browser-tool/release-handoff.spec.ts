@@ -89,7 +89,7 @@ describe('Browser handoff on the release tree', () => {
           )
           expect(handed).toContain(`url=${site.origin}/check title="Check"`)
           expect(handed).toContain('- a person had this page; read it again before acting on it')
-          expect(read).toContain('Check\nContinue')
+          expect(read).toMatch(/Check\s+Continue/u)
           expect(await browserApi(tree, 'list-tabs', { session })).toMatchObject({
             body: { tabs: [{ tab, holder: 'agent' }] },
           })

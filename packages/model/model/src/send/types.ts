@@ -23,6 +23,7 @@ import type {
   ModelCommands,
   ModelTransport,
   SendDemand,
+  JobFollow,
   TransportFact,
 } from '@omne-harness/model-contract/provider'
 
@@ -78,7 +79,7 @@ export interface SendResources<P> {
       supplier: Supplier
       job: JobHandle
       secrets: ReadonlyMap<string, string>
-      demand: SendDemand<P>
+      demand: JobFollow<P>
     }>,
     signal: AbortSignal,
   ): Promise<JobAnswer>

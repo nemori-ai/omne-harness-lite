@@ -128,6 +128,8 @@ export type DispatchRecord = Readonly<{
   connectRetries?: readonly ConnectRetryReason[]
   lookup?: Readonly<{ misses: number; exhausted: boolean }>
   lateDelivered?: string
+  /** What the upstream finished after the deadline had ended the call; empty when it never did. */
+  late?: Readonly<{ products: readonly ModelBlock[]; delivered: boolean }>
   continued?: ContinuedCall
   cache?: CacheAccount
   keepAlive?: true

@@ -84,6 +84,7 @@ type SessionSuccessBodies = {
       readonly kind: string
       readonly payload: JsonValue
       readonly withheld?: { readonly bytes: number }
+      readonly at?: Instant
     }[]
     readonly next: string | null
     readonly exhausted: boolean

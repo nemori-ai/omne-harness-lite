@@ -6,7 +6,7 @@ import {
   type JobAnswer,
   type JobCancelAnswer,
   type JobDropAnswer,
-  type SendDemand,
+  type JobFollow,
 } from '@omne-harness/model-contract/provider'
 import type { ModelSendBoundaryOptions, SendResources } from './types.ts'
 
@@ -50,7 +50,7 @@ export function createJobPorts<P>(options: ModelSendBoundaryOptions<P>) {
     }
   }
   return {
-    async follow(input: SendDemand<P>, signal: AbortSignal): Promise<JobAnswer> {
+    async follow(input: JobFollow<P>, signal: AbortSignal): Promise<JobAnswer> {
       const port = resources.follow?.bind(resources)
       if (port === undefined) return unavailable('job-port-absent')
       const addressed = await addressedOf(input)

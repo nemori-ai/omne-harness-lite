@@ -3,12 +3,12 @@
 @source '.';
 
 @layer omne-builtin {
-body {
-  margin: 0;
-  background: var(--omne-surface-page);
-  color: var(--omne-ink-primary);
-}
-.probe {
-  color: var(--omne-chart-1);
-}
+  body {
+    margin: 0;
+    background: var(--omne-surface-page);
+    color: var(--omne-ink-primary);
+  }
+  .probe {
+    color: var(--omne-chart-1);
+  }
 }

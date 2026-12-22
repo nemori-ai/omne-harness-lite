@@ -11,6 +11,7 @@ import { callWait, callWaitRequest } from './contract.ts'
 import { requestOf } from './forming.ts'
 import { generated, type Generated } from './generating.ts'
 import { identitiesOf, modelCallOf } from './identities.ts'
+import { failureText } from './outcome.ts'
 import { modelsOf, type ModelsCallSource } from './port.ts'
 import { said, type Said } from './program.ts'
 import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
@@ -68,12 +69,10 @@ export function unfinished(
   went: string | null = null,
 ): Refusal | null {
   const way = went === null ? '' : ` ${went}`
-  if (answer.outcome === 'failed') {
-    const { cause, diagnostic } = answer.fault ?? { cause: 'unknown', diagnostic: '' }
+  if (answer.outcome === 'failed')
     return refused(
-      `${`the call to ${model} failed: ${cause}: ${diagnostic}`.trim()}${went === null ? '' : `.${way}`}`,
+      `the call to ${model} failed: ${failureText(answer.fault ?? { cause: 'unknown', diagnostic: '' })}${way}`,
     )
-  }
   if (answer.outcome === 'interrupted')
     return refused(`the call to ${model} was stopped before it finished.${way}`)
   return null

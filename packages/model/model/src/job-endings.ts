@@ -1,4 +1,5 @@
 // How a followed job ends when its upstream gives no result of its own.
+import { JOB_DEADLINE_DIAGNOSTIC } from '@omne-harness/model-contract'
 import type { TransportFact } from '@omne-harness/model-contract/provider'
 
 type Ending = Extract<TransportFact, { kind: 'ended' }>['termination']
@@ -11,7 +12,7 @@ const failed = (cause: 'upstream-unavailable' | 'output-unavailable', diagnostic
 const CANCELLED_UPSTREAM = failed('output-unavailable', 'job-cancelled-upstream')
 
 export async function* pastDeadline(): AsyncGenerator<TransportFact, void, undefined> {
-  yield { kind: 'ended', termination: failed('upstream-unavailable', 'job-deadline') }
+  yield { kind: 'ended', termination: failed('upstream-unavailable', JOB_DEADLINE_DIAGNOSTIC) }
 }
 
 /** The end of a job as its upstream tells it; cancelled there while no one here asked to stop it, it failed. */

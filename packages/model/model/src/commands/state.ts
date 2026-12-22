@@ -11,7 +11,6 @@ import {
   submittedFact,
 } from './record-facts.ts'
 import {
-  costLookupOf,
   decodeModelCallId,
   decodeModelInstanceId,
   decodeModelOperationId,
@@ -36,7 +35,6 @@ import {
   type CallAccountReport,
   type CallOrigin,
   type ExecutionRef,
-  type LateDispatchFact,
   type ModelConsumerOwnerDeclaration,
   type SendDemand,
   type TransportFact,
@@ -374,33 +372,6 @@ export function completesNotSentWindow(
       ),
     )
   )
-}
-/** One more lookup of the cost that missed; the last one ends the lookup with the cost unknown. */
-export function costMiss(
-  dispatch: DispatchDocument,
-  fact: Extract<LateDispatchFact, { kind: 'cost-miss' }>,
-): ModelFailure | null {
-  if (costLookupOf(dispatch.record) !== 'pending')
-    return invalid('dispatch', 'no-pending-cost-lookup')
-  const misses = (dispatch.record.lookup?.misses ?? 0) + 1
-  dispatch.record = { ...dispatch.record, lookup: { misses, exhausted: fact.final } }
-  return null
-}
-export function lateTerminal(
-  call: CallDocument,
-  dispatch: DispatchDocument,
-  actual: Termination,
-): ModelFailure | null {
-  if (malformedFault(actual)) return invalid('termination', 'fault-shape')
-  dispatch.record = withCache(call.request, {
-    ...dispatch.record,
-    terminal: structuredClone(actual),
-  })
-  if (dispatch.logicalTerminal !== null) return null
-  const completion = completionOf(call, dispatch, actual)
-  if (completion.kind === 'replay-unknown') return completion.failure
-  if (completion.kind === 'formed') dispatch.logicalTerminal = structuredClone(actual)
-  return null
 }
 export function mergeReceiveWindow(
   call: CallDocument,

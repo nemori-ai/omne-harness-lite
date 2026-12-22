@@ -10,21 +10,12 @@ export const frontPid = (): string | undefined =>
 export const appType = (pid: number): string | undefined =>
   new RegExp(`pid = ${pid} [^\\n]*type="(\\w+)"`).exec(run('lsappinfo', ['list']))?.[1]
 
-export function descendants(pid: number): number[] {
-  const rows = run('ps', ['-A', '-o', 'pid=,ppid='])
+/** Every helper of the system's web engine; the system starts them, so those of a host are the ones new since it. */
+export const engineHelpers = (): number[] =>
+  run('ps', ['-A', '-o', 'pid=,comm='])
     .split('\n')
-    .map(line => line.trim().split(/\s+/).map(Number) as [number, number])
-  const found = new Set([pid])
-  for (let grew = true; grew;) {
-    grew = false
-    for (const [child, parent] of rows)
-      if (found.has(parent) && !found.has(child)) {
-        found.add(child)
-        grew = true
-      }
-  }
-  return [...found]
-}
+    .filter(line => line.includes('com.apple.WebKit.'))
+    .map(line => Number(line.trim().split(/\s+/u)[0]))
 
 export function alive(pid: number): boolean {
   try {
@@ -50,10 +41,6 @@ export const setPasteboardText = (text: string): void => {
   )
 }
 
-/**
- * Runs `work` and puts the person's pasteboard back if it changed. Plain text is kept in this process
- * alone and handed back over standard input, never on a command line or in a log.
- */
 /** Whether the pasteboard holds nothing but plain text, the only kind a case may touch and put back. */
 export function pasteboardIsPlainText(): boolean {
   const types = JSON.parse(
@@ -62,6 +49,10 @@ export function pasteboardIsPlainText(): boolean {
   return types.every(type => type === 'public.utf8-plain-text' || type === 'NSStringPboardType')
 }
 
+/**
+ * Runs `work` and puts the person's pasteboard back if it changed. Plain text is kept in this process
+ * alone and handed back over standard input, never on a command line or in a log.
+ */
 export async function keepingPasteboard<T>(work: () => Promise<T>): Promise<T> {
   const plain = pasteboardIsPlainText()
   const before = pasteboardCount()
@@ -76,3 +67,11 @@ export async function keepingPasteboard<T>(work: () => Promise<T>): Promise<T> {
     if (text !== undefined && pasteboardCount() !== before) setPasteboardText(text)
   }
 }
+
+/** How many windows of a process are on the screen now, menus and panels included. */
+export const windowsOf = (pid: number): number =>
+  Number(
+    jxa(
+      `ObjC.import("CoreGraphics"); ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0))).filter(w => w.kCGWindowOwnerPID === ${String(pid)}).length`,
+    ),
+  )

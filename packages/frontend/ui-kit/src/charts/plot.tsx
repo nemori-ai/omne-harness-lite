@@ -4,6 +4,7 @@ import {
   Bar,
   BarChart as BarFrame,
   CartesianGrid,
+  ComposedChart,
   Line,
   LineChart as LineFrame,
   ReferenceLine,
@@ -12,6 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { useWritten } from './written.ts'
 import {
   markClass,
   Unknown,
@@ -23,9 +25,11 @@ import {
 
 export type PlotKind = 'bar' | 'line' | 'area'
 export type PlotProps = Readonly<{
+  name: string
   kind: PlotKind
   series: readonly ChartSeries[]
   rows: readonly ChartRow[]
+  mark: string | undefined
   format: ChartFormat
   height: number
   copy: ChartCopy
@@ -36,11 +40,12 @@ const INK = 'currentColor'
 const CURSOR = { fill: INK, stroke: INK, className: 'omne-chart-cursor' }
 const ACTIVE_DOT = { stroke: 'none' }
 const MARGIN = { top: 8, right: 16, bottom: 0, left: 0 }
+const WIDEST = 32
 const keyOf = (index: number): string => `s${index}`
 
 function dataOf(series: readonly ChartSeries[], rows: readonly ChartRow[]): Datum[] {
   return rows.map(row => {
-    const datum: Datum = { x: row.label }
+    const datum: Datum = { x: row.label, mark: row.mark ?? null }
     series.forEach((item, index) => {
       datum[keyOf(index)] = row.values[item.key] ?? null
     })
@@ -55,6 +60,7 @@ function TooltipBody({
   label,
   payload,
   series,
+  mark,
   format,
   copy,
 }: {
@@ -62,6 +68,7 @@ function TooltipBody({
   readonly label: unknown
   readonly payload: readonly TooltipItem[] | undefined
   readonly series: readonly ChartSeries[]
+  readonly mark: string | undefined
   readonly format: ChartFormat
   readonly copy: ChartCopy
 }): React.JSX.Element | null {
@@ -80,6 +87,12 @@ function TooltipBody({
             </li>
           )
         })}
+        {mark !== undefined && typeof datum['mark'] === 'number' && (
+          <li>
+            <span className="omne-chart-swatch omne-chart-mark-swatch" aria-hidden="true" />
+            {mark}：{format(datum['mark'])}
+          </li>
+        )}
       </ul>
     </div>
   )
@@ -110,6 +123,17 @@ const pointOf = (data: readonly Datum[], series: number) =>
     )
   }
 
+const markOf = (rows: number) => {
+  const half = Math.min(WIDEST / 2 + 3, 260 / Math.max(rows, 1))
+  return function Mark({ cx, cy, index }: PointProps): React.JSX.Element {
+    return cx === undefined || cy === undefined || cy === null ? (
+      <g key={index} />
+    ) : (
+      <path key={index} d={`M${cx - half} ${cy}h${half * 2}`} stroke={INK} strokeWidth={2} />
+    )
+  }
+}
+
 function marks(
   kind: PlotKind,
   series: readonly ChartSeries[],
@@ -123,13 +147,14 @@ function marks(
       className: markClass(index),
       isAnimationActive: false,
     }
-    if (kind === 'bar') return <Bar {...shared} key={item.key} stackId="stack" fill={INK} />
+    if (kind === 'bar')
+      return <Bar {...shared} key={item.key} stackId="stack" fill={INK} maxBarSize={WIDEST} />
     if (kind === 'line')
       return (
         <Line
           {...shared}
           key={item.key}
-          type="monotone"
+          type="linear"
           dot={pointOf(data, index)}
           activeDot={ACTIVE_DOT}
           stroke={INK}
@@ -139,7 +164,7 @@ function marks(
       <Area
         {...shared}
         key={item.key}
-        type="monotone"
+        type="linear"
         stackId="stack"
         dot={pointOf(data, index)}
         activeDot={ACTIVE_DOT}
@@ -180,44 +205,68 @@ function unknownMarks(
 }
 
 export default function Plot({
+  name,
   kind,
   series,
   rows,
+  mark,
   format,
   height,
   copy,
 }: PlotProps): React.JSX.Element {
-  const Frame = kind === 'bar' ? BarFrame : kind === 'line' ? LineFrame : AreaFrame
+  const Frame =
+    mark !== undefined
+      ? ComposedChart
+      : kind === 'bar'
+        ? BarFrame
+        : kind === 'line'
+          ? LineFrame
+          : AreaFrame
+  const plot = useWritten(name, kind === 'line')
   const data = dataOf(series, rows)
   return (
-    <ResponsiveContainer width="100%" height={height} initialDimension={{ width: 480, height }}>
-      <Frame data={data} accessibilityLayer className="omne-chart-plot" margin={MARGIN}>
-        <CartesianGrid className="omne-chart-grid" vertical={false} stroke={INK} />
-        <XAxis dataKey="x" className="omne-chart-axis" stroke={INK} tickLine={false} />
-        <YAxis
-          className="omne-chart-axis"
-          stroke={INK}
-          tickFormatter={format}
-          tickLine={false}
-          width={56}
-        />
-        <Tooltip
-          isAnimationActive={false}
-          cursor={CURSOR}
-          content={props => (
-            <TooltipBody
-              active={props.active}
-              label={props.label}
-              payload={props.payload as readonly TooltipItem[] | undefined}
-              series={series}
-              format={format}
-              copy={copy}
+    <div ref={plot}>
+      <ResponsiveContainer width="100%" height={height} initialDimension={{ width: 480, height }}>
+        <Frame data={data} accessibilityLayer className="omne-chart-plot" margin={MARGIN}>
+          <CartesianGrid className="omne-chart-grid" vertical={false} stroke={INK} />
+          <XAxis dataKey="x" className="omne-chart-axis" stroke={INK} tickLine={false} />
+          <YAxis
+            className="omne-chart-axis"
+            stroke={INK}
+            tickFormatter={format}
+            tickLine={false}
+            width={56}
+          />
+          <Tooltip
+            isAnimationActive={false}
+            cursor={CURSOR}
+            content={props => (
+              <TooltipBody
+                active={props.active}
+                label={props.label}
+                payload={props.payload as readonly TooltipItem[] | undefined}
+                series={series}
+                mark={mark}
+                format={format}
+                copy={copy}
+              />
+            )}
+          />
+          {marks(kind, series, data)}
+          {mark !== undefined && (
+            <Line
+              dataKey="mark"
+              name={mark}
+              className="omne-chart-marks"
+              stroke="none"
+              dot={markOf(rows.length)}
+              activeDot={false}
+              isAnimationActive={false}
             />
           )}
-        />
-        {marks(kind, series, data)}
-        {unknownMarks(series, rows, copy)}
-      </Frame>
-    </ResponsiveContainer>
+          {unknownMarks(series, rows, copy)}
+        </Frame>
+      </ResponsiveContainer>
+    </div>
   )
 }

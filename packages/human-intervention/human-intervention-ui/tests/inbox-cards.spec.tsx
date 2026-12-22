@@ -79,7 +79,7 @@ async function submitIn(scope: ReturnType<typeof within>, fake: FakeClient) {
 }
 
 describe('通知页里的「等你决定」', () => {
-  it('I1 两个会话各一张卡：这一栏列出两张，每张在它会话的名字下面', async () => {
+  it('I1 两个会话各一张卡：摊开第一段，另一段收成一行写它问什么，按「去回答」换它摊开', async () => {
     const { fake, hub } = setup()
     render(<InboxCards hub={hub} tenant={TENANT} titles={TITLES} />)
     await answer(fake, 'list-cards', page([MINE, OTHERS]))
@@ -88,18 +88,22 @@ describe('通知页里的「等你决定」', () => {
     expect(shown.getAttribute('data-omne-part')).toBe('human-intervention.inbox')
     expect([shown.firstElementChild?.tagName, shown.firstElementChild?.textContent]).toEqual([
       'H3',
-      '等你决定',
+      '等你决定 2',
     ])
-    const groups = within(shown)
-      .getAllByRole('region')
-      .map(group => [
-        group.getAttribute('aria-label'),
-        within(group).getAllByRole('article').length,
-      ])
-    expect(groups).toEqual([
-      ['发布计划', 1],
-      ['整理周报', 1],
-    ])
+    const groups = () =>
+      within(shown)
+        .getAllByRole('region')
+        .map(group => [
+          group.getAttribute('aria-label'),
+          within(group).getAllByRole('article').length,
+        ])
+    const folded = () =>
+      [...shown.querySelectorAll('.hitl-folded > p')].map(line => line.textContent)
+    expect(groups()).toEqual([['发布计划', 1]])
+    expect(folded()).toEqual(['用哪个分支发布？整理周报'])
+    fireEvent.click(within(shown).getByRole('button', { name: '去回答' }))
+    expect(groups()).toEqual([['整理周报', 1]])
+    expect(folded()).toEqual(['用哪个分支发布？发布计划'])
   })
 
   it('I2 没有卡：整栏什么都不画，没有标题', async () => {

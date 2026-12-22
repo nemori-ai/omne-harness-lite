@@ -358,7 +358,7 @@ it('S2 能改时给口令框与「设置」；空的时候「设置」不可点�
   await listed([editableSecret()])
   expect(secretInput().type).toBe('password')
   expect(secretInput().autocomplete).toBe('off')
-  const set = screen.getByRole('button', { name: '设置' }) as HTMLButtonElement
+  const set = screen.getByRole('button', { name: '保存' }) as HTMLButtonElement
   expect(set.disabled).toBe(true)
   fireEvent.change(secretInput(), { target: { value: SENTINEL } })
   expect(set.disabled).toBe(false)
@@ -367,7 +367,7 @@ it('S2 能改时给口令框与「设置」；空的时候「设置」不可点�
 it('S3 不能改时没有口令框也没有「设置」，写明原因', async () => {
   await listed([secretView()])
   expect(screen.queryByLabelText(/输入秘密/)).toBeNull()
-  expect(screen.queryByRole('button', { name: '设置' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '保存' })).toBeNull()
   expect(screen.getByText('能不能改').nextElementSibling?.textContent).toBe(
     '不能改：这一层不能配这一项',
   )
@@ -376,7 +376,7 @@ it('S3 不能改时没有口令框也没有「设置」，写明原因', async (
 it('S4 设置：带修订号送出原文；提交时口令框立刻清空，页面任何地方都没有原文；成功后重读', async () => {
   const fake = await listed([editableSecret()])
   fireEvent.change(secretInput(), { target: { value: SENTINEL } })
-  fireEvent.click(screen.getByRole('button', { name: '设置' }))
+  fireEvent.click(screen.getByRole('button', { name: '保存' }))
   expect(secretInput().value).toBe('')
   const set = await fake.next('set-setting')
   expect(set.body).toMatchObject({
@@ -402,7 +402,7 @@ it('S4 设置：带修订号送出原文；提交时口令框立刻清空，页�
 it('S5 结果未知：原文不留，不重发；点「再确认一次」只重读这一项', async () => {
   const fake = await listed([editableSecret()])
   fireEvent.change(secretInput(), { target: { value: SENTINEL } })
-  fireEvent.click(screen.getByRole('button', { name: '设置' }))
+  fireEvent.click(screen.getByRole('button', { name: '保存' }))
   await answer(fake, 'set-setting', { outcome: 'unknown' })
   expect(screen.getByRole('status').textContent).toContain('不知道存上没有')
   expect(pageText()).not.toContain(SENTINEL)

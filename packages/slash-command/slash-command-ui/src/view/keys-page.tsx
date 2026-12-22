@@ -7,17 +7,18 @@ import {
   type KeymapRow,
 } from '@omne-harness/shell-contract'
 import {
+  CommandsIcon,
+  DirectorySearch,
   EditIcon,
   IconButton,
   InlineConfirm,
   InlineNotice,
+  KeyCap,
   PageColumn,
   PageHeader,
-  SearchIcon,
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableRow,
   UndoIcon,
   ValuePill,
@@ -88,10 +89,20 @@ const spokenChord = (chord: string, mac: boolean): string =>
     .map(part => (mac ? (SPOKEN[part] ?? part) : part === 'Mod' ? 'Ctrl' : part))
     .join(' ')
 
+/** One cap for each key held, then the key pressed. */
+const capsOf = (chord: string, mac: boolean): readonly string[] =>
+  mac
+    ? (chordLabel(chord, mac).match(/[⌘⌃⌥⇧]|[^⌘⌃⌥⇧]+/gu) ?? [])
+    : chordLabel(chord, mac).split('+')
+
 function SpokenChord({ chord, mac }: { readonly chord: string; readonly mac: boolean }) {
   return (
     <>
-      <span aria-hidden="true">{chordLabel(chord, mac)}</span>
+      <span aria-hidden="true" className="inline-flex gap-1">
+        {capsOf(chord, mac).map(cap => (
+          <KeyCap key={cap}>{cap}</KeyCap>
+        ))}
+      </span>
       <span className="sr-only">{spokenChord(chord, mac)}</span>
     </>
   )
@@ -115,7 +126,11 @@ function KeyOfRow({ keyed, waiting, mac }: Pick<Row, 'keyed' | 'waiting' | 'mac'
   return (
     <span style={{ display: 'inline-grid' }}>
       <span style={shownIf(!waiting)}>
-        {keyed === undefined ? '—' : <SpokenChord chord={keyed.chord} mac={mac} />}
+        {keyed === undefined ? (
+          <span className="text-ink-muted">未设</span>
+        ) : (
+          <SpokenChord chord={keyed.chord} mac={mac} />
+        )}
       </span>
       <span className="text-ink-muted" style={shownIf(waiting)} data-waiting={waiting}>
         按新键…（Esc 放弃）
@@ -271,6 +286,11 @@ export function KeysPage({
     backTo,
   )
   const dismiss = (): void => setTold({ kind: 'none' })
+  const [sought, setSought] = useState('')
+  const wanted = sought.trim().toLowerCase()
+  const found = all.filter(action =>
+    `${slashOf(action)} ${action.title}`.toLowerCase().includes(wanted),
+  )
   return (
     <PageColumn ref={root}>
       <PageHeader
@@ -278,8 +298,14 @@ export function KeysPage({
         {...(state.kind === 'unsaved' && { description: state.why })}
         actions={
           <>
+            <DirectorySearch
+              value={sought}
+              onChange={setSought}
+              label="按命令或做什么找"
+              clearLabel="清空"
+            />
             <IconButton label="按一个键查它绑在哪" onClick={() => setAsking({ kind: 'which' })}>
-              <SearchIcon aria-hidden="true" />
+              <CommandsIcon aria-hidden="true" />
             </IconButton>
             <InlineConfirm
               tone="default"
@@ -296,8 +322,8 @@ export function KeysPage({
       <Notices asking={asking} told={told} dismiss={dismiss} />
       <Table>
         {GROUPS.map(([group, belongs, unlisted], at) => {
-          const members = all.filter(belongs)
-          if (members.length === 0 && unlisted === undefined) return null
+          const members = found.filter(belongs)
+          if (members.length === 0 && (unlisted === undefined || wanted !== '')) return null
           return (
             <TableBody key={group} aria-label={group}>
               <tr>
@@ -305,12 +331,6 @@ export function KeysPage({
                   <h2 className="omne-section-title">{group}</h2>
                 </td>
               </tr>
-              <TableRow>
-                <TableHead>命令</TableHead>
-                <TableHead>做什么</TableHead>
-                <TableHead>键</TableHead>
-                <TableHead aria-label="改键" />
-              </TableRow>
               {members.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={4} className="text-ink-muted">
@@ -341,6 +361,11 @@ export function KeysPage({
           )
         })}
       </Table>
+      {found.length === 0 && wanted !== '' ? (
+        <p className="text-ink-muted" role="status">
+          没有找到「{sought.trim()}」。
+        </p>
+      ) : null}
     </PageColumn>
   )
 }

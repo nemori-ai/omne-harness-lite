@@ -14,7 +14,7 @@ import {
 } from '../src/cordis.tsx'
 import type { Layouts } from '../src/index.ts'
 import { Present, storedLayouts, USAGE_LAYOUTS_KEY } from '../src/index.ts'
-import { stubCharts, TENANT } from './fixtures/dom.ts'
+import { SINGLE_CARDS, stubCharts, TENANT } from './fixtures/dom.ts'
 import { fakeUsage, type Answer, type Call } from './fixtures/fake-usage.ts'
 import { startShell } from './fixtures/reference-shell.tsx'
 
@@ -37,7 +37,7 @@ async function page(
   const fake = fakeUsage(answer)
   await serveProtocol(root, usageProtocol, fake.client)
   const store = options.store ?? memoryLayoutStore()
-  await root.plugin(createUsageUiModule({ ...options, store }))
+  await root.plugin(createUsageUiModule({ layouts: SINGLE_CARDS, ...options, store }))
   if (extra !== undefined) await root.plugin({ name: 'extra', inject: ['shell'], apply: extra })
   render(<>{shell.items('pages')[0]?.render({ scope: TENANT })}</>)
   await settle()
@@ -134,10 +134,10 @@ const DEFAULT = [
 ]
 
 describe('the panel is the charts-first set of widgets in the order of its layout (C28)', () => {
-  it('shows the module default, the summary first and charts after it', async () => {
+  it('shows the cards in the order of the layout, each with its own default drawing', async () => {
     await page()
     expect(widgets()).toEqual(DEFAULT)
-    expect(card('usage.summary')?.textContent).toContain('0.0123 USD')
+    expect(card('usage.summary')?.textContent).toContain('0.012 USD')
     expect(card('usage.tokens')?.querySelector('.recharts-bar')).not.toBeNull()
     expect(card('usage.by-model')?.querySelector('.omne-share-bar')).not.toBeNull()
     expect(card('usage.cache')?.querySelector('.recharts-line')).not.toBeNull()
@@ -288,7 +288,7 @@ describe('each item of a layout by the rows of T8 (C28)', () => {
     expect(
       card('test.broken')?.querySelector('[data-inline-notice]')?.getAttribute('data-tone'),
     ).toBe('danger')
-    expect(card('usage.summary')?.textContent).toContain('0.0123 USD')
+    expect(card('usage.summary')?.textContent).toContain('0.012 USD')
   })
 
   it('a widget another module puts under an id the panel holds is a conflict: neither is drawn, the others stay', async () => {
@@ -307,7 +307,7 @@ describe('each item of a layout by the rows of T8 (C28)', () => {
         by: ['extra', 'usage-ui'],
       },
     ])
-    expect(card('usage.summary')?.textContent ?? '').not.toContain('0.0123 USD')
+    expect(card('usage.summary')?.textContent ?? '').not.toContain('0.012 USD')
     expect(card('usage.tokens')?.querySelector('svg')).not.toBeNull()
   })
 
@@ -499,6 +499,9 @@ describe('the details of editing (C28)', () => {
     if (trigger === null) throw new Error('no 加一张')
     fireEvent.keyDown(trigger, { key: 'Enter' })
     expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
+      '用了多少',
+      '钱花在哪',
+      '有没有不对劲',
       '按时间的 token',
       '按模型的 token',
       '缓存读写',
@@ -577,7 +580,7 @@ describe('the labels of the buckets', () => {
 describe('what each native widget asks and how it draws by default', () => {
   it.each([
     ['usage.summary', ['source'], null],
-    ['usage.latency', [], '.recharts-line'],
+    ['usage.latency', ['source'], '.recharts-line'],
     ['usage.tools', ['source'], '.recharts-bar'],
   ])('%s asks for %j and draws %s', async (widget, groupBy, mark) => {
     const store = memoryLayoutStore({ tenant: [{ widget, width: 1, presentation: null }] })
@@ -601,7 +604,7 @@ describe('a host whose zone is a fixed offset', () => {
         .filter(call => call.operation === 'query-usage')
         .map(call => call.body['zone'])
       expect(new Set(zones)).toEqual(new Set(['Etc/GMT-8']))
-      expect(card('usage.summary')?.textContent).toContain('0.0123 USD')
+      expect(card('usage.summary')?.textContent).toContain('0.012 USD')
     } finally {
       resolved.mockRestore()
     }

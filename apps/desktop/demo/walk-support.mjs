@@ -168,8 +168,11 @@ export async function record(browser, folder, act, { lasting, clip, pixels } = {
  * for that many, while the test layer's policy allows fewer and would refuse every read.
  */
 const APP_NOTIFICATION_PAGE_LIMIT = 100
+// The release's own (operator-defaults.ts): the test layer checks a waiting call with no pause at all, which keeps the
+// server busy for as long as a card waits for its answer.
+const APP_CHECK_DELAYS_MS = [1000, 1000, 1000, 2000, 2000, 5000, 5000, 10_000, 30_000]
 
-function withAppInbox(layer) {
+function asTheAppRuns(layer) {
   const visit = node => {
     if (Array.isArray(node)) return node.map(visit)
     if (node === null || typeof node !== 'object') return node
@@ -177,7 +180,12 @@ function withAppInbox(layer) {
       const policy = { ...node.config.policy, pageLimit: APP_NOTIFICATION_PAGE_LIMIT }
       return { ...node, config: { ...node.config, policy } }
     }
-    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, visit(value)]))
+    return Object.fromEntries(
+      Object.entries(node).map(([key, value]) => [
+        key,
+        key === 'reconciliationDelaysMs' ? APP_CHECK_DELAYS_MS : visit(value),
+      ]),
+    )
   }
   return visit(layer)
 }
@@ -185,7 +193,7 @@ function withAppInbox(layer) {
 // The server writes megabytes of telemetry per scene; the walk keeps the newest part, enough to read a failure.
 const LOG_TAIL = 4_000_000
 // A busy machine starts the server slowly; the walks measure the page, not the start.
-const READY_WITHIN_MS = 60_000
+const READY_WITHIN_MS = 180_000
 
 export async function startStack({ answer, pageRoot, specimenRoot }) {
   const scratch = newScratch('visual-walk-')
@@ -196,7 +204,7 @@ export async function startStack({ answer, pageRoot, specimenRoot }) {
   const operatorPath = join(scratch.base, 'operator.json')
   writeOperator(
     operatorPath,
-    withAppInbox(
+    asTheAppRuns(
       operatorLayer({ storageRoot: scratch.storageRoot, port, modelRoute: gateway.url }),
     ),
   )
@@ -207,6 +215,8 @@ export async function startStack({ answer, pageRoot, specimenRoot }) {
     extraCaPath: gateway.certPath,
     logTail: LOG_TAIL,
     readinessTimeoutMs: READY_WITHIN_MS,
+    // One person's walk: a third session would otherwise wait for a second worker to start.
+    workers: 1,
   })
   let lastLogin
   const inner = createForwardingRules({

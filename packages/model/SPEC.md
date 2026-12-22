@@ -233,6 +233,7 @@ Model 声明、由别人实现的端口：
 - Model 在 saved 之后以自己的确认 operation 与回执证据完成交接。生产者直到确认成立都保留原键与完整冻结载荷。
 - 一次唤醒对一个交付至多推送 `1 + maxRedeliveries` 次；`unavailable`、`backpressured`、`cancelled-before-accept` 与没有接收方都只等下一次唤醒。结果未知到了这一轮的上限，等间隔之后的下一次唤醒，仍用原键与原载荷重投，不放手。接收方确定拒绝时，Model 记下放弃。接收方交回的回执对不上原交付的键或拥有者时，按结果未知处理：这份回执证明不了结果被保存，也证明不了被拒绝。接纳晚到账目之前先占它所属租户的一个名额，这个租户的名额满时拒绝新报告，提交者继续保管来源；名额按进程各数一份、进程内只按租户计，一个租户占满不挡别的租户。重启后重新交付没交付的晚账时同样按租户占，满了就留给这次调用的下一次唤醒。
 
+- 生成作业在期限收场之后做完的产出是第四种交付，键是调用引用加发出，只在结果交出之后推送，规则见[生成调用](docs/specs/generation-call.md)。只有发起生成的消费者收它，别的接收方拒绝。
 - live 调用进行中的事件是第三种交付，规则见 [live 调用](#live-调用)。它的键是调用引用加事件的序号段。live 调用的结果不含事件，带收场时事件编到了第几号。
 
 ### 公共观察与当前目标
@@ -588,6 +589,7 @@ Kimi、DeepSeek、GLM、MiniMax、Xiaomi、Gemini、Grok 的固定上游请求�
 | MD-86 | 推理续接状态不因大小被静默丢弃：放不进回复缓冲预算时以 `buffer-budget` 截断收场，回复不带回放范围 | 回放状态悄悄没了，下一次请求才失败 | `pi-ai-transport` 的 `chat-completions-decode.spec.ts`「truncates the reply when its reasoning state does not fit in the buffer budget, and seals no state」；`messages-events.spec.ts`「leaves the thinking it cut growing and seals no reasoning state when the budget runs out inside a thinking block」；`responses-events.spec.ts`「leaves the summary it cut growing and seals no reasoning state when the budget runs out inside a summary」 |
 | MD-87 | 回放时由推理续接状态的残余与配对思考块的文字组装出的原生推理项，与收到的逐字节相同 | 上游验签失败，推理接不上，前缀缓存断开 | 每个有录制流的家族的 `reasoning-round-trip.spec.ts`：解码录制的流、写进下一次请求，请求带回的每个原生项与流里收到的逐字节相同，残余不含配对思考块里的文字；负对照为思考文字改一个空格、残余少一个成员；`pi-ai-transport` 的 `reasoning-residue.spec.ts`：任意文字拆开再组装不变的性质测试 |
 | MD-88 | 一次请求上游执行的输出上限、推出回复缓冲预算的输出 token 预算与发布给别的领域的那个数，是同一个数 | 告诉 agent 的上限与实际执行的对不上 | 静态检查 `output-limit-owner`；`model-host-local` 的 `tests/plugins-preparation.spec.ts`「a request that carries no output limit」（档案的、按回复容量带上的、显式给的三种来源各一条）；`model-contract` 的 `tests/output-token-budget.spec.ts`（发布给别的领域的数与请求带上的同一个算法） |
-| MD-89 | 一次调用至多向上游提交一份批量；可能已发出而没有句柄的不重交 | 同一个问题付两次批量的钱 | 模型 `model/verification/models/batch-fallback/BatchFallback.tla` 的 `OneBatch`；`model` 的 `batch-fallback.spec.ts` 在每个提交点丢掉进程 |
-| MD-90 | 放弃批量之后才走正常请求；有人叫停之后不再发出；到期时已经完成的批量取回来用 | 两条路同时在跑；叫停之后又花钱；等到了却扔掉 | 同一模型的 `DirectOnlyAfterGiveUp`、`NoSendAfterStop`、`TookFinished`；`model` 的 `batch-fallback.spec.ts` |
-| MD-91 | 整份应答与流式应答读出同样的事实；放弃的批量可能计费的，费用不写成没有 | 走批量的回复少一段；少报一笔花费 | `pi-ai-transport` 的 `batch-reply.spec.ts`：录制的流与任意生成的回复各拆一遍对比；同一模型的 `CostHonest` |
+| MD-89 | 以期限收场而有作业句柄的生成调用，上游在宿主停止跟进之前做完的产出终究存进媒体、写在这次发出上并交给原消费者一次；这次调用的结局不变 | 上游做完、已计费的成片被丢掉，人只看到失败，再做一次又付一次 | 模型 `GenerationCall.tla` 的 `LateKept`，负对照 `late-drops-handle` 与 `gives-up-unasked`；`model-host-local` 的 `late-products` 用例与 `runtime-push` 的重启用例；`model` 的迟到事实用例；`model-tools` 接收方的用例 |
+| MD-90 | 一次调用至多向上游提交一份批量；可能已发出而没有句柄的不重交 | 同一个问题付两次批量的钱 | 模型 `model/verification/models/batch-fallback/BatchFallback.tla` 的 `OneBatch`；`model` 的 `batch-fallback.spec.ts` 在每个提交点丢掉进程 |
+| MD-91 | 放弃批量之后才走正常请求；有人叫停之后不再发出；到期时已经完成的批量取回来用 | 两条路同时在跑；叫停之后又花钱；等到了却扔掉 | 同一模型的 `DirectOnlyAfterGiveUp`、`NoSendAfterStop`、`TookFinished`；`model` 的 `batch-fallback.spec.ts` |
+| MD-92 | 整份应答与流式应答读出同样的事实；放弃的批量可能计费的，费用不写成没有 | 走批量的回复少一段；少报一笔花费 | `pi-ai-transport` 的 `batch-reply.spec.ts`：录制的流与任意生成的回复各拆一遍对比；同一模型的 `CostHonest` |
