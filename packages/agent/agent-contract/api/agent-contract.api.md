@@ -4661,6 +4661,8 @@ export type NestedActionVerdict = Readonly<{
     diagnostic: string;
 }> | Readonly<{
     kind: 'moved';
+}> | Readonly<{
+    kind: 'asks';
 }>;
 export interface NestedActionAdmission<P> {
     admit(input: Access<P> & Readonly<{
@@ -4669,6 +4671,7 @@ export interface NestedActionAdmission<P> {
         ordinal: number;
         target: NestedActionTarget;
         relation: 'foreground' | 'background';
+        asking: boolean;
         signal: AbortSignal;
     }>): Promise<NestedActionVerdict>;
 }

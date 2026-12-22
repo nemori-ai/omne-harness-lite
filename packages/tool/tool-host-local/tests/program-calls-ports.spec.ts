@@ -64,6 +64,8 @@ type Over = Partial<{
   admit: () => Promise<NestedAdmission>
   /** The parent call was accepted in the background. */
   background: boolean
+  /** What the table answers a mark with, in order; the last again once they run out. */
+  marks: readonly Awaited<ReturnType<ToolChildren<unknown>['asking']>>[]
   handOff: ToolFailure
   exclude: ToolFailure
   close: ToolFailure
@@ -89,6 +91,7 @@ function world(over: Over = {}) {
     requestDigest: 'sha256:request',
     target: base.target,
   }
+  let marksAsked = 0
   const children: ToolChildren<unknown> = {
     register: async () => {
       log.push('register')
@@ -102,7 +105,11 @@ function world(over: Over = {}) {
       log.push('handOff')
       return over.handOff === undefined ? succeed(at('handed')) : fail(over.handOff)
     },
-    asking: async () => succeed(at('handed')),
+    asking: async () => {
+      log.push('asking')
+      const given = over.marks ?? [succeed({ ...at('registered'), asking: true as const })]
+      return given[Math.min(marksAsked++, given.length - 1)] as (typeof given)[number]
+    },
     answered: async () => succeed(at('handed')),
     background: async () => succeed(at('handed')),
     retain: async () => succeed(at('handed')),
@@ -616,5 +623,45 @@ describe('TL-88 who the host asks follows the relation of the parent call', () =
     })
     expect(failureOf(await w.call())).toEqual(['denied', 'none'])
     expect(w.asked.map(one => one.relation)).toEqual(['background', 'background', 'background'])
+  })
+
+  it('TL-87 marks the position before a person is asked, and asks again with the mark', async () => {
+    const w = world({ admit: answers({ kind: 'asks' }, { kind: 'denied', reason: 'no' }) })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => [one.relation, one.asking])).toEqual([
+      ['foreground', false],
+      ['foreground', true],
+    ])
+    expect(w.log.slice(0, 4)).toEqual(['register', 'admit', 'asking', 'admit'])
+  })
+
+  it('TL-87 asks the background instead when the mark finds the parent call there: no person is asked', async () => {
+    const w = world({
+      admit: answers({ kind: 'asks' }, { kind: 'denied', reason: 'nobody' }),
+      marks: [succeed({ kind: 'in-background' })],
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => [one.relation, one.asking])).toEqual([
+      ['foreground', false],
+      ['background', false],
+    ])
+  })
+
+  it('TL-87 asks no person while the mark could not be taken: it asks again unmarked until the table takes it', async () => {
+    const w = world({
+      admit: answers(
+        { kind: 'asks' },
+        { kind: 'asks' },
+        { kind: 'asks' },
+        { kind: 'denied', reason: 'no' },
+      ),
+      marks: [
+        fail(unavailable),
+        succeed(at('registered')),
+        succeed({ ...at('registered'), asking: true }),
+      ],
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.asking)).toEqual([false, false, false, true])
   })
 })

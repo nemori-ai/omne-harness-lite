@@ -1,36 +1,35 @@
 // @module-tag slow
 // Starts the release tree with a Model script that launches Code in the background, and reads what
 // the program did after the Run that launched it ended.
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import type { LoopExtensionDeclaration } from '@omne-harness/agent-contract'
 import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
 import { setShell } from '../authorization/release-flow-support.ts'
 import { tenantOf as extensionTenantOf } from '../loop-extension/support.ts'
-import { savedLoginProof, savedTenant } from '../../r9/support.ts'
+import { savedTenant } from '../../r9/support.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
   likeARealModel,
   onReleaseTree,
   pollUntil,
-  toolCallReferences,
-  toolCalls,
   toolCallsByRequest,
   toolResults,
   unsettledExecutions,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-
-const REMINDER = 'message.system_reminder'
-
-// The program waits for a file the test writes after the Run ended, then calls one more tool.
-const AFTER_THE_RUN = [
-  'await Shell.execute({ script: "while [ ! -f go ]; do sleep 0.1; done; echo waited" })',
-  'const a = await Files.read({ path: "a.txt" })',
-  'return { read: a.text }',
-].join('\n')
+import {
+  AFTER_THE_RUN,
+  REMINDER,
+  callsOf,
+  childrenOf,
+  codeReference,
+  runsEnded,
+  soon,
+  workspace,
+} from './background-support.ts'
 
 // The program is refused one call and goes on to the next: what it was told is what it returns.
 const ONE_REFUSED = [
@@ -49,12 +48,6 @@ const GUARD: LoopExtensionDeclaration = {
 }
 const GUARDED = 'the guard does not let a program run Shell'
 const NOBODY = 'nobody can approve this call'
-
-function workspace(tree: ReleaseTree): string {
-  const directory = join(dirname(tree.storageRoot), 'workspace')
-  mkdirSync(directory, { recursive: true })
-  return directory
-}
 
 const inBackground = (code: string) => ({
   id: 'call_background_code',
@@ -109,65 +102,6 @@ const SLOW = [
   'const late = await Files.read({ path: "a.txt" })',
   'return { quick: quick.stdout, rest: rest.map(one => one.stdout), late: late.text }',
 ].join('\n')
-
-type Child = Readonly<{ ordinal: number; tool: string; state: string }>
-
-/** What `tool/v1` answers for the positions under one call. */
-async function childrenOf(tree: ReleaseTree, reference: string): Promise<readonly Child[]> {
-  const response = await fetch(
-    `http://127.0.0.1:${String(tree.port)}/api/tool/v1/list-call-children`,
-    {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${savedLoginProof(tree.home)}`,
-        'omne-message-id': `m-${Math.random().toString(36).slice(2)}`,
-        'omne-contract-revision': '2',
-      },
-      body: JSON.stringify({ tenant: savedTenant(tree.home), reference, cursor: null }),
-    },
-  )
-  return ((await response.json()) as { body?: { items?: Child[] } }).body?.items ?? []
-}
-
-async function codeReference(tree: ReleaseTree): Promise<string> {
-  const found = await pollUntil(
-    'the call of Code',
-    async () => toolCallReferences(tree.storageRoot, 'Code')[0],
-    reference => reference !== undefined,
-  )
-  if (found === undefined) throw new Error('no call of Code in the ledger')
-  return found
-}
-
-const callsOf = (tree: ReleaseTree, tool: string) =>
-  toolCalls(tree.storageRoot).filter(row => row.tool === tool)
-
-const runsEnded = (entries: Awaited<ReturnType<typeof historyOf>>) =>
-  entries.filter(entry => entry.kind === 'run.terminal').length
-
-/** Polls like pollUntil, and says what the program's calls and the server looked like when it gave up. */
-async function soon<T>(
-  tree: ReleaseTree,
-  what: string,
-  read: () => T | Promise<T>,
-  done: (value: T) => boolean,
-  withinMs = 60_000,
-): Promise<T> {
-  const until = Date.now() + withinMs
-  for (;;) {
-    const value = await read()
-    if (done(value)) return value
-    if (Date.now() > until) {
-      const calls = toolCalls(tree.storageRoot).map(row => [row.tool, row.phase, row.delivery])
-      const server = tree.serverOutput().slice(-25).join('\n')
-      throw new Error(
-        `${what} did not happen.\ncalls: ${JSON.stringify(calls)}\nserver:\n${server}`,
-      )
-    }
-    await new Promise(resolve => setTimeout(resolve, 200))
-  }
-}
 
 it(
   'CODE-A14 a program launched in the background calls an allowed tool after its Run ended, and its outcome comes back as a reminder',

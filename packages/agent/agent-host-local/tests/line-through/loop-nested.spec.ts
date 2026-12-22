@@ -96,7 +96,7 @@ async function codeWorld(members?: Members) {
 function asker(w: W2World, execution: AgentExecutionId, parent: ActionId) {
   const port = w.ctx.get(agentNestedActionsKey)
   if (port === undefined) throw new Error('no nested action admission is assembled')
-  return (ordinal: number, signal = new AbortController().signal) =>
+  return (ordinal: number, signal = new AbortController().signal, asking = true) =>
     port.admit({
       ...w.agentAccess,
       execution,
@@ -109,6 +109,7 @@ function asker(w: W2World, execution: AgentExecutionId, parent: ActionId) {
         arguments: JSON.stringify({ path: 'README.md' }),
       },
       relation: 'foreground',
+      asking,
       signal,
     })
 }
@@ -202,6 +203,34 @@ describe('a program that asks for an action under a waiting call of the batch', 
     w.cards.changes.emit()
     expect(await verdict).toEqual({ kind: 'allowed' })
     expect(w.cards.present.calls).toHaveLength(1)
+    release()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+  })
+
+  it('TL-87 puts no card out for a position its caller has not marked: it hears that the position asks, and the card goes out when it asks again marked', async () => {
+    const { w, landed, execution, parent, release } = await codeWorld()
+    const person: Person = { presented: new Map(), reply: PENDING }
+    seatPerson(w, person)
+    askingAdmission(w, ADMIT)
+    const ask = asker(w, execution, parent)
+    expect(await ask(1, undefined, false)).toEqual({ kind: 'asks' })
+    expect(await ask(1, undefined, false)).toEqual({ kind: 'asks' })
+    expect(landed.filter(entry => entry.kind === 'card-opened')).toEqual([])
+    expect(w.cards.present.calls).toHaveLength(0)
+    expect(await waitingOn(w)).toHaveLength(0)
+    const verdict = ask(1)
+    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    person.reply = answered('allow-once')
+    w.cards.changes.emit()
+    expect(await verdict).toEqual({ kind: 'allowed' })
+    expect(landed.filter(entry => entry.kind === 'card-opened')).toHaveLength(1)
+    release()
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+  })
+
+  it('TL-87 answers an unmarked position that needs no person as it answers any other', async () => {
+    const { w, execution, parent, release } = await codeWorld()
+    expect(await asker(w, execution, parent)(1, undefined, false)).toEqual({ kind: 'allowed' })
     release()
     await w.until(() => w.endedRuns().length === 1, 30_000)
   })

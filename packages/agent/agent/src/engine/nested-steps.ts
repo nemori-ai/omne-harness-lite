@@ -32,6 +32,7 @@ const CLOSED: Readonly<Record<Exclude<Closing, null>, NestedActionVerdict>> = {
   fault: { kind: 'denied', reason: 'the execution is ending after a fault' },
 }
 const MOVED: NestedActionVerdict = { kind: 'moved' }
+const ASKS: NestedActionVerdict = { kind: 'asks' }
 const WITHDRAWN: NestedActionVerdict = {
   kind: 'unanswerable',
   diagnostic: 'the position was withdrawn',
@@ -46,10 +47,21 @@ const denial = (by: string, reason: string): LoopVerdict => deniedBy(by, reason,
 export class NestedSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   private readonly pending: () => readonly NestedRequest[]
+  private readonly unmarked = new Set<LoopNested['action']>()
 
   constructor(host: LoopDrive<P, B>, pending: () => readonly NestedRequest[]) {
     this.host = host
     this.pending = pending
+  }
+
+  mayAsk(action: LoopNested['action'] | null): boolean {
+    const asked = this.pending().find(request => {
+      const id = nestedActionOf(request.parent, request.ordinal)
+      return 'ok' in id && id.ok === action
+    })
+    if (action === null || asked === undefined || asked.asking) return true
+    this.unmarked.add(action)
+    return false
   }
 
   async next(read: LoopRecordRead, view: LoopRecordView, closing: Closing): Promise<Step | null> {
@@ -100,7 +112,8 @@ export class NestedSteps<P, B extends ContentBlock> {
         continue
       }
       const judged = await this.judge(read, view, position, request)
-      if (judged === 'unanswerable') request.answer(UNANSWERABLE)
+      if (this.unmarked.delete(position.action)) request.answer(ASKS)
+      else if (judged === 'unanswerable') request.answer(UNANSWERABLE)
       else if (judged !== 'idle') return judged
     }
     return null

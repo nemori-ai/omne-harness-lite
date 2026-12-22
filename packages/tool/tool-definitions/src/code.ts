@@ -26,6 +26,7 @@ import { callsSummary, type AnsweredFailure } from './code-summary.ts'
 import { givenProgram, loadProgram, pickedSource } from './code-source.ts'
 import { codeCommands } from './commands.ts'
 import type { CodeAuthorEnvironment } from './environment.ts'
+import { foregroundSettings } from './foreground-settings.ts'
 import { limitField } from './pictures.ts'
 import { parseConstruction, type Arguments } from './protocol.ts'
 import { confirmation, EXTERNAL_DATA } from './text.ts'
@@ -68,6 +69,16 @@ const FINDING = `Finding functions
 const GUIDE = `${RULES}
 
 help gives the limits here. Tools tells which tools a program can call and their functions: search with programmable set to true, or inspect one tool.`
+
+const codeSettings = foregroundSettings({
+  after:
+    'Milliseconds a program waits in the foreground before it moves to the background. A program whose position waits on a person does not move, and that time does not count.',
+  limit: 'Milliseconds the foreground waits for a program at most. Absent means no limit.',
+  afterItem:
+    'How long a program waits in the foreground before it moves to the background by itself.',
+  limitItem:
+    'How long the foreground waits for a program at most. When it passes, the program moves to the background.',
+})
 
 const limitsLine = (limits: Limits) =>
   `Limits: ${limits.computeMs / 1000} s of computing (waiting for a call does not count), ${Math.floor(limits.memoryBytes / 1048576)} MiB of memory, ${limits.calls} tool calls with at most ${limits.inFlight} at once, ${limits.outputBytes} bytes of result, ${limits.sourceBytes} bytes of program.`
@@ -345,6 +356,7 @@ export function createCodeAuthor(
         encoding: 'flat',
         isolation: ['restricted-js'],
         layers: ['stateless_sandbox'],
+        settings: codeSettings,
         gates: CODE_GATES,
         help: (_args, _environment, execution) => helpText(execution, limits),
       },

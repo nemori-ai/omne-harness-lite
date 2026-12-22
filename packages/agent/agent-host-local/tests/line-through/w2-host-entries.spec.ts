@@ -143,6 +143,7 @@ describe('AG-32 the nested action entry on an execution that a runtime of this h
         arguments: '{}',
       },
       relation: 'foreground' as const,
+      asking: true,
       signal: new AbortController().signal,
     })
     expect(await nested.admit(ask(stranger))).toMatchObject({ kind: 'denied' })

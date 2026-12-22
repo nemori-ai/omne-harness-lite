@@ -87,6 +87,16 @@ export async function personWaitOf<P>(
   return 'kind' in marked.ok ? NOBODY_ANSWERS : null
 }
 
+export async function personWaitEnded<P>(
+  children: Pick<ToolChildren<P>, 'answered'> | undefined,
+  input: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
+): Promise<void> {
+  const place = programPositionOf(input.request.consumer)
+  if (place === null || children === undefined) return
+  const { principal, tenant } = input
+  await children.answered({ principal, tenant, call: place.parent, ordinal: place.ordinal })
+}
+
 type Placed<P> = ProgramParent<P> & Readonly<{ ordinal: number; target: ToolInvokeRequest }>
 
 export type PreparedPosition =

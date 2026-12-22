@@ -3,6 +3,7 @@ import type { ToolResultVersion } from '@omne-harness/tool-contract'
 import { isProgramSettled, type PositionTarget } from '@omne-harness/tool-contract/provider'
 import { nextRevision } from '../src/evidence.ts'
 import { createToolPositions, programUnsettled } from '../src/ledger-positions.ts'
+import { positionsClock } from './positions-clock.ts'
 import {
   admission,
   callId,
@@ -46,6 +47,7 @@ async function world() {
     store: assembly.store,
     access: guards().access,
     commitAttempts: 8,
+    clock: positionsClock(),
     lookup: assembly.ledger.reads.lookup,
   })
   return { ...assembly, children }
@@ -350,6 +352,7 @@ describe('the position table, cell by cell', () => {
         },
       },
       commitAttempts: 8,
+      clock: positionsClock(),
       lookup: assembly.ledger.reads.lookup,
     })
     ok(await children.register(at(1)))
@@ -390,6 +393,7 @@ describe('the position table, cell by cell', () => {
       store: assembly.store,
       access: guards().access,
       commitAttempts: 8,
+      clock: positionsClock(),
       lookup: async input => {
         looked.push([input.call, input.admission])
         return answer === 'down'
@@ -442,6 +446,7 @@ describe('the position table, cell by cell', () => {
       },
       access: guards().access,
       commitAttempts: 8,
+      clock: positionsClock(),
       lookup: assembly.ledger.reads.lookup,
     })
     lose = true
@@ -537,6 +542,90 @@ describe('TL-87 a position that waits on a person', () => {
     ).not.toHaveProperty('asking')
     const table = ok(await children.table(parent))
     expect(table.positions.some(position => 'asking' in position)).toBe(false)
+  })
+
+  it('stops the foreground time of a running call through the clock, and starts it again on a segment the clock began', async () => {
+    const assembly = harness()
+    ok(await assembly.ledger.admissions.admit(admission('call-1', 'op-1')))
+    const begun: string[] = []
+    const children = createToolPositions({
+      store: assembly.store,
+      access: guards().access,
+      commitAttempts: 8,
+      clock: positionsClock(begun),
+      lookup: assembly.ledger.reads.lookup,
+    })
+    const callOf = async () => {
+      const read = await assembly.store.read(domain)
+      if (read.kind !== 'complete') throw new Error('unreadable fixture')
+      const record = read.records.find(one => one.kind === 'call')
+      if (record?.kind !== 'call' || record.call === null) throw new Error('no call')
+      return { read, call: record.call }
+    }
+    const { read, call } = await callOf()
+    const running = {
+      ...call,
+      execution: { tenant: tenantA, call: call.call, instance: 'i1', generation: '1' },
+      state: {
+        ...call.state,
+        phase: 'running',
+        relation: 'foreground',
+        wait: { kind: 'none' },
+        timing: { kind: 'running', accumulatedMs: '0', segment: { marker: 'm1' } },
+      },
+    }
+    const forged = await assembly.store.commit({
+      domain,
+      expected: read.revision,
+      revision: nextRevision(read.revision),
+      writes: [{ kind: 'put', record: { kind: 'call', call: running } }] as never,
+    })
+    expect(forged.kind).toBe('committed')
+    ok(await children.register(at(1)))
+    ok(await children.asking({ ...parent, ordinal: 1 }))
+    expect((await callOf()).call.state.timing).toEqual({ kind: 'paused', accumulatedMs: '1500' })
+    expect(begun).toEqual([])
+    ok(await children.answered({ ...parent, ordinal: 1 }))
+    expect((await callOf()).call.state.timing).toMatchObject({
+      kind: 'running',
+      accumulatedMs: '1500',
+      segment: { source: 'test-clock' },
+    })
+    expect(begun).toHaveLength(1)
+    expect(begun[0]).toMatch(/\/asked-/u)
+    // A position that is released, gets its result or is excluded takes its mark with it, and the time starts again.
+    const kindOf = async () => (await callOf()).call.state.timing.kind
+    ok(await children.asking({ ...parent, ordinal: 1 }))
+    expect(await kindOf()).toBe('paused')
+    ok(await children.handOff({ ...parent, ordinal: 1 }))
+    expect([await kindOf(), begun.length]).toEqual(['running', 2])
+    ok(await children.asking({ ...parent, ordinal: 1 }))
+    expect(await kindOf()).toBe('paused')
+    ok(await children.retain(retained(1)))
+    expect([await kindOf(), begun.length]).toEqual(['running', 3])
+    ok(await children.register(at(2)))
+    ok(await children.register(at(3)))
+    ok(await children.asking({ ...parent, ordinal: 2 }))
+    ok(await children.asking({ ...parent, ordinal: 3 }))
+    ok(await children.exclude({ ...parent, ordinal: 2, exclusion: denied }))
+    expect([await kindOf(), begun.length]).toEqual(['paused', 3])
+    ok(await children.exclude({ ...parent, ordinal: 3, exclusion: denied }))
+    expect([await kindOf(), begun.length]).toEqual(['running', 4])
+    expect(new Set(begun).size).toBe(4)
+  })
+
+  it('is cleared when the table closes, and a closing table takes no new mark', async () => {
+    const { children } = await world()
+    ok(await children.register(at(1)))
+    ok(await children.handOff({ ...parent, ordinal: 1 }))
+    ok(await children.asking({ ...parent, ordinal: 1 }))
+    const closed = ok(await children.close({ ...parent, reach: 'all', cause: 'failed' }))
+    expect(closed.positions[0]).not.toHaveProperty('asking')
+    expect(ok(await children.table(parent)).positions[0]).not.toHaveProperty('asking')
+    expect(failure(await children.asking({ ...parent, ordinal: 1 }))).toMatchObject({
+      kind: 'invalid',
+      reason: 'table-closed',
+    })
   })
 
   it('is not marked under a parent call in the background: the asker hears so and nothing is written', async () => {

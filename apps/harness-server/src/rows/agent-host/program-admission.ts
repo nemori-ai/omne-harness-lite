@@ -30,7 +30,7 @@ export type NestedOp = 'admit' | 'withdraw'
 /** One nested action as the Agent judges it, without the wait that only the judging process can hold. */
 type Asked = Omit<Parameters<NestedActionAdmission<unknown>['admit']>[0], 'signal'>
 
-const VERDICTS = new Set(['allowed', 'denied', 'unanswerable', 'moved'])
+const VERDICTS = new Set(['allowed', 'denied', 'unanswerable', 'moved', 'asks'])
 const away = (diagnostic: string): NestedActionVerdict => ({ kind: 'unanswerable', diagnostic })
 
 const verdictOf = (value: unknown): NestedActionVerdict | undefined =>
@@ -104,7 +104,7 @@ export class ReleaseProgramAdmission extends ToolProgramAdmissionService<unknown
       const parent = decodeActionId(position)
       if (owner !== AGENT_CONSUMER_OWNER || 'failure' in execution || 'failure' in parent)
         return { kind: 'denied', reason: NOT_AN_ACTION }
-      const { principal, tenant, ordinal, target, relation } = input
+      const { principal, tenant, ordinal, target, relation, asking } = input
       const asked = {
         principal,
         tenant,
@@ -113,6 +113,7 @@ export class ReleaseProgramAdmission extends ToolProgramAdmissionService<unknown
         ordinal,
         target,
         relation,
+        asking,
       }
       const session = sessionWorkOf(principal, tenant)?.session
       const through = calls

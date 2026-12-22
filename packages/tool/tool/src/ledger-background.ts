@@ -11,6 +11,7 @@ import {
   type WaitIntent,
 } from '@omne-harness/tool-contract'
 import { programCallRefusal, type ToolTask } from '@omne-harness/tool-contract/provider'
+import { backgroundVerdict, type BackgroundRefusal } from './background-verdict.ts'
 import { deliveryId, sameFactValue } from './evidence.ts'
 import type { CallRecord } from './ledger-store.ts'
 import { type StateBody } from './ledger-state.ts'
@@ -44,7 +45,7 @@ export function backgroundPlaceholder(
   }
 }
 
-export type BackgroundRefusal = 'background-not-allowed' | 'ask-wait' | 'waiting'
+export type { BackgroundRefusal }
 
 export type BackgroundCell =
   | Readonly<{ kind: 'ended' }>
@@ -106,14 +107,23 @@ export function mayWaitInBackground(wait: Pick<WaitIntent, 'kind' | 'schemas'>):
   return wait.kind === 'ask' && wait.schemas.background === 'waits'
 }
 
-export function backgroundCell(call: CallRecord): BackgroundCell {
+const WAITS = { none: 'none', ask: 'ask' } as const
+
+/** TL-87: `askingBelow` says a position of the call waits on a person. */
+export function backgroundCell(call: CallRecord, askingBelow: boolean): BackgroundCell {
   const { source: _source, ...body } = call.state
   if (body.phase === 'settled') return { kind: 'ended' }
-  if (body.relation === 'background') return { kind: 'background' }
-  if (!backgroundAllowed(call.request)) return refused('background-not-allowed')
-  if (body.wait.kind === 'ask') return refused('ask-wait')
-  if (body.wait.kind !== 'none') return refused('waiting')
-  return { kind: 'movable', body: { ...body, relation: 'background', wait: { kind: 'none' } } }
+  const verdict = backgroundVerdict({
+    settled: false,
+    relation: body.relation,
+    allowed: backgroundAllowed(call.request),
+    wait: WAITS[body.wait.kind as keyof typeof WAITS] ?? 'other',
+    askingBelow,
+  })
+  if (verdict === 'ended' || verdict === 'background') return { kind: verdict }
+  return verdict === 'movable'
+    ? { kind: 'movable', body: { ...body, relation: 'background', wait: { kind: 'none' } } }
+    : refused(verdict)
 }
 
 export type TimingClose = Readonly<{ from: ToolTiming; closed: ToolTiming }>

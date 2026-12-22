@@ -959,10 +959,18 @@ describe('the local binding of a checkpointed author: the scope of a segment and
 
 describe('TL-87 the wait on a person of a call a program made', () => {
   const position = { parent: 'parent-1', ordinal: 3 }
+  const DECLINED = { kind: 'declined' } as const
   type Asked = Parameters<NonNullable<ReturnType<NonNullable<Input['children']>>>['asking']>[0]
   function table(answer: 'marked' | 'in-background' | 'unreadable') {
     const asked: Asked[] = []
+    const ended: Asked[] = []
     const children: Input['children'] = () => ({
+      async answered(input) {
+        ended.push(input)
+        if (answer === 'unreadable')
+          return fail({ kind: 'unavailable', dependency: 'ledger-store', diagnostic: 'away' })
+        return succeed({ asking: false } as never)
+      },
       async asking(input) {
         asked.push(input)
         if (answer === 'unreadable')
@@ -972,7 +980,7 @@ describe('TL-87 the wait on a person of a call a program made', () => {
         )
       },
     })
-    return { asked, children }
+    return { asked, ended, children }
   }
   const waited = (batches: readonly FactBatch[]) =>
     batches.flatMap(batch => batch.events).some(event => event.fact.kind === 'wait')
@@ -989,6 +997,44 @@ describe('TL-87 the wait on a person of a call a program made', () => {
       { tenant: authorAccess.tenant, call: callId('parent-1'), ordinal: 3 },
     ])
     expect(settlements).toEqual([])
+  })
+
+  it('takes the mark off when the wait ended, before the segment goes on; a table that cannot be reached does not hold the segment', async () => {
+    for (const answer of ['marked', 'unreadable'] as const) {
+      const { ended, children } = table(answer)
+      const order: string[] = []
+      const { resume, settlements } = await harness(() => Promise.resolve(suspended()), {
+        children: () => {
+          const port = children?.()
+          return port === undefined
+            ? undefined
+            : {
+                ...port,
+                answered: async input => {
+                  order.push('mark off')
+                  return port.answered(input)
+                },
+              }
+        },
+        position,
+        resume: async () => {
+          order.push('segment')
+          return succeed({ kind: 'completed', value: { resumed: true } })
+        },
+      })
+      const given = { state: new Uint8Array([1]), response: responseOf('start-c1', DECLINED) }
+      await drain(unbox((await resume('start-c1/wait/resume', 'state/start-c1', given)).answer))
+      expect(order).toEqual(['mark off', 'segment'])
+      expect(ended).toMatchObject([
+        { tenant: authorAccess.tenant, call: callId('parent-1'), ordinal: 3 },
+      ])
+      expect(settlements).toMatchObject([{ outcome: { kind: 'returned' } }])
+    }
+    const { ended } = table('marked')
+    const { resume } = await harness(() => Promise.resolve(suspended()))
+    const given = { state: new Uint8Array([1]), response: responseOf('start-c1', DECLINED) }
+    await drain(unbox((await resume('start-c1/wait/resume', 'state/start-c1', given)).answer))
+    expect(ended).toEqual([])
   })
 
   it('does not wait under a parent in the background, nor when its position cannot be marked: the author fails with the reason', async () => {

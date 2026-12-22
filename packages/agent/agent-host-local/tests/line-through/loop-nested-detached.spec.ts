@@ -60,7 +60,7 @@ type Scene = Readonly<{
   /** The Code call starts in the background, or stays out in the foreground. */
   call: 'background' | 'foreground' | 'answered'
   /** The parent batch is judged with a member that vetoes the calls of a program, or asks a person about them. */
-  guarded?: boolean | 'asks'
+  guarded?: boolean | 'asks' | 'rewrites'
   /** The model does not answer after the call, so the run stays active. */
   running?: boolean
 }>
@@ -102,19 +102,24 @@ async function programWorld(scene: Scene) {
     enabledExtensions,
   })
   const invoked: string[] = []
-  const forNested =
+  const forNested = (subject: unknown) =>
     scene.guarded === 'asks'
       ? { kind: 'ask', card: GO_ON }
-      : { kind: 'veto', reason: 'no calls of its own' }
+      : scene.guarded === 'rewrites'
+        ? {
+            kind: 'rewrite',
+            subject: { ...(subject as object), effectiveArguments: '{"path":"LICENSE"}' },
+          }
+        : { kind: 'veto', reason: 'no calls of its own' }
   w.extensions.always(async () =>
     succeed({
       implementation: VERSION,
-      invoke: async (input: unknown) => {
+      invoke: async (input: Readonly<{ subject?: unknown }>) => {
         const nested = JSON.stringify(input).includes('/nested/')
         invoked.push(nested ? 'nested' : 'batch')
         return {
           kind: 'output' as const,
-          value: nested ? forNested : { kind: 'observed' },
+          value: nested ? forNested(input.subject) : { kind: 'observed' },
         }
       },
     }),
@@ -139,6 +144,7 @@ async function programWorld(scene: Scene) {
       ordinal,
       target,
       relation,
+      asking: false,
       signal: new AbortController().signal,
     })
   return {
@@ -182,6 +188,17 @@ describe('AG-71 the detached judge of a program whose call is in the background,
     expect(await world.ask('background')).toEqual({ kind: 'denied', reason: 'nobody-to-ask' })
     expect(world.invoked).toEqual(['batch', 'nested'])
     expect(world.w.cards.present.calls.length).toBe(0)
+    expect(world.w.admission.calls.length).toBe(before)
+  })
+
+  it('refuses what a member of the chain rewrites: a call the program fixed is not changed behind its back', async () => {
+    const world = await programWorld({ call: 'background', guarded: 'rewrites' })
+    const before = world.w.admission.calls.length
+    expect(await world.ask('background')).toEqual({
+      kind: 'denied',
+      reason: 'an extension rewrote an action the program fixed',
+    })
+    expect(world.invoked).toEqual(['batch', 'nested'])
     expect(world.w.admission.calls.length).toBe(before)
   })
 
@@ -306,9 +323,9 @@ describe('AG-72 the qualification of an action of a program whose call is in the
       inputs.push(input)
       return succeed({ kind: 'allow', evidence: testEvidence('admission/allow') })
     })
-    await world.ask('background')
+    await world.ask(scene.call === 'foreground' ? 'foreground' : 'background')
     const [input] = inputs
-    if (input === undefined) throw new Error('the detached judge asked no admission')
+    if (input === undefined) throw new Error('the judge asked no admission')
     const looked: Parameters<NestedPositions<unknown>['awaits']>[0][] = []
     const positions = (answer: boolean): NestedPositions<unknown> => ({
       async awaits(at) {
@@ -351,6 +368,14 @@ describe('AG-72 the qualification of an action of a program whose call is in the
     if ('failure' in other) throw new Error('the action cannot be named')
     expect(await qualify({ ...input, action: other.ok })).toEqual(DENIED)
     expect(looked).toEqual([])
+  })
+
+  it('does not qualify without a drive an action whose parent the step still waits on', async () => {
+    const { input, qualify, looked, release } = await asked({ call: 'foreground' })
+    expect(input.advance).not.toBeNull()
+    expect(await qualify({ ...input, advance: null })).toEqual(DENIED)
+    expect(looked).toEqual([])
+    release()
   })
 
   it('does not qualify another tool, other arguments, another passage, or a drive that claims the action', async () => {

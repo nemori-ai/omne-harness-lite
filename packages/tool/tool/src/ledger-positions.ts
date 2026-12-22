@@ -10,11 +10,13 @@ import {
   type ProgramPosition,
   type ProgramTable,
   type ToolChildren,
+  type ToolClock,
 } from '@omne-harness/tool-contract/provider'
 import { invalid, type CallInput } from './boundary.ts'
 import { createLedgerAccess } from './ledger-access.ts'
 import type { ToolAccessGuard } from './ledger-guards.ts'
 import { put, type Decision, type Snapshot } from './ledger-decider.ts'
+import { createMarkTimes, isOpen, positionAt, unmark, unmarkAll } from './ledger-marks.ts'
 import type { LedgerDomain, LedgerWrite, ToolLedgerStore } from './ledger-store.ts'
 import { createLedgerTransactions, type Decide } from './ledger-transactions.ts'
 
@@ -55,12 +57,6 @@ export function programUnsettled(snapshot: Snapshot): boolean {
   return !isProgramSettled(tableOf(snapshot))
 }
 
-function at(snapshot: Snapshot, ordinal: number): Outcome<ProgramPosition, ToolFailure> {
-  if (snapshot.call === null) return invalid('call', 'unknown-call')
-  const position = snapshot.positions.get(ordinal)
-  return position === undefined ? refused('unknown-position') : succeed(position)
-}
-
 /** TL-66: a position is registered only while the table is open. The same position gives the same record. */
 export function decideRegister(snapshot: Snapshot, given: Registration): Answer<ProgramPosition> {
   if (snapshot.call === null) return reply(invalid('call', 'unknown-call'))
@@ -87,7 +83,7 @@ export function decideExclude(
   exclusion: PositionExclusion,
   unaccepted: boolean,
 ): Answer<ProgramPosition> {
-  const found = at(snapshot, ordinal)
+  const found = positionAt(snapshot, ordinal)
   if ('failure' in found) return reply(found)
   const position = found.ok
   const { ordinal: place, child, admission, target } = position
@@ -112,7 +108,7 @@ export function decideExclude(
 }
 
 export function decideHandOff(snapshot: Snapshot, ordinal: number): Answer<ProgramPosition> {
-  const found = at(snapshot, ordinal)
+  const found = positionAt(snapshot, ordinal)
   if ('failure' in found) return reply(found)
   const position = found.ok
   switch (position.state) {
@@ -130,32 +126,8 @@ export function decideHandOff(snapshot: Snapshot, ordinal: number): Answer<Progr
   }
 }
 
-const IN_BACKGROUND = { kind: 'in-background' } as const
-
-export function decideAsking(
-  snapshot: Snapshot,
-  ordinal: number,
-): Answer<ProgramPosition | typeof IN_BACKGROUND> {
-  const found = at(snapshot, ordinal)
-  if ('failure' in found) return reply(found)
-  const position = found.ok
-  if (position.state !== 'registered' && position.state !== 'handed') return kept(position)
-  if (snapshot.call?.state.relation !== 'foreground') return reply(succeed(IN_BACKGROUND))
-  return position.asking === true ? kept(position) : stored({ ...position, asking: true })
-}
-
-export function decideAnswered(snapshot: Snapshot, ordinal: number): Answer<ProgramPosition> {
-  const found = at(snapshot, ordinal)
-  if ('failure' in found) return reply(found)
-  const position = found.ok
-  if ((position.state !== 'registered' && position.state !== 'handed') || position.asking !== true)
-    return kept(position)
-  const { asking: _, ...answered } = position
-  return stored(answered)
-}
-
 export function decideBackground(snapshot: Snapshot, ordinal: number): Answer<ProgramPosition> {
-  const found = at(snapshot, ordinal)
+  const found = positionAt(snapshot, ordinal)
   if ('failure' in found) return reply(found)
   const position = found.ok
   return position.state === 'handed' && !position.background
@@ -168,7 +140,7 @@ export function decideRetain(
   ordinal: number,
   given: Retention,
 ): Answer<ProgramPosition> {
-  const found = at(snapshot, ordinal)
+  const found = positionAt(snapshot, ordinal)
   if ('failure' in found) return reply(found)
   const position = found.ok
   switch (position.state) {
@@ -215,7 +187,8 @@ export function closingWrites(
 ): readonly LedgerWrite[] {
   if (snapshot.program === null && snapshot.positions.size === 0) return []
   const fence = fenceOver(snapshot, reach, cause)
-  return fence === null ? [] : [put({ kind: 'program', program: { phase: 'closing', fence } })]
+  if (fence === null) return []
+  return [put({ kind: 'program', program: { phase: 'closing', fence } }), ...unmarkAll(snapshot)]
 }
 
 /** TL-66, TL-69: one commit closes registration and sets the reach, the cause and the cut. */
@@ -228,7 +201,11 @@ export function decideClose(
   const fence = fenceOver(snapshot, reach, cause)
   if (fence === null) return reply(succeed(tableOf(snapshot)))
   const closed = put({ kind: 'program', program: { phase: 'closing', fence } })
-  return commit([closed], { ...tableOf(snapshot), phase: 'closing', fence })
+  const cleared = unmarkAll(snapshot)
+  const positions = tableOf(snapshot).positions.map(position =>
+    isOpen(position) ? unmark(position) : position,
+  )
+  return commit([closed, ...cleared], { phase: 'closing', fence, positions })
 }
 
 export function decideStopping(
@@ -236,7 +213,7 @@ export function decideStopping(
   ordinal: number,
   progress: PositionStop,
 ): Answer<ProgramPosition> {
-  const found = at(snapshot, ordinal)
+  const found = positionAt(snapshot, ordinal)
   if ('failure' in found) return reply(found)
   const position = found.ok
   return position.state === 'handed' && position.stop !== progress
@@ -258,6 +235,7 @@ export type ToolPositionsInput<P> = Readonly<{
   store: Pick<ToolLedgerStore, 'read' | 'commit'>
   access: ToolAccessGuard<P>
   commitAttempts: number
+  clock: Pick<ToolClock, 'now' | 'begin' | 'elapsed'>
   lookup(
     input: CallInput<P> & Readonly<{ admission: ProgramPosition['admission'] }>,
   ): Reply<Readonly<{ kind: string }>>
@@ -288,6 +266,17 @@ export function createToolPositions<P>(input: ToolPositionsInput<P>): ToolChildr
       const looked = await input.lookup({ ...context, call, admission, permanent: true } as never)
       return 'failure' in looked ? looked : succeed(looked.ok.kind === 'not-accepted')
     },
+  }
+  const marks = createMarkTimes(input.clock, ports.transact)
+  const leaving = async <T>(
+    given: Readonly<{ ordinal: number }>,
+    decide: (snapshot: Snapshot, ordinal: number) => Answer<T>,
+  ): Reply<T> => {
+    const context = await ports.entry(given, 'write')
+    if ('failure' in context) return context
+    const ordinal = ordinalOf(given.ordinal)
+    if ('failure' in ordinal) return ordinal
+    return marks.left(domainOf(context.ok), ordinal.ok, snapshot => decide(snapshot, ordinal.ok))
   }
   const domainOf = (context: CallInput<P>): LedgerDomain => ({
     kind: 'call',
@@ -321,7 +310,7 @@ export function createToolPositions<P>(input: ToolPositionsInput<P>): ToolChildr
       const ordinal = ordinalOf(input.ordinal)
       if ('failure' in ordinal) return ordinal
       const current = await ports.transact(domainOf(context.ok), snapshot =>
-        reply(at(snapshot, ordinal.ok)),
+        reply(positionAt(snapshot, ordinal.ok)),
       )
       if ('failure' in current) return current
       const unaccepted =
@@ -329,16 +318,27 @@ export function createToolPositions<P>(input: ToolPositionsInput<P>): ToolChildr
           ? await ports.unaccepted(context.ok, current.ok)
           : succeed(false)
       if ('failure' in unaccepted) return unaccepted
-      return ports.transact(domainOf(context.ok), snapshot =>
+      return marks.left(domainOf(context.ok), ordinal.ok, snapshot =>
         decideExclude(snapshot, ordinal.ok, input.exclusion, unaccepted.ok),
       )
     },
-    handOff: input => placed(input, decideHandOff),
-    asking: input => placed(input, decideAsking),
-    answered: input => placed(input, decideAnswered),
+    handOff: input => leaving(input, decideHandOff),
+    async asking(given) {
+      const context = await ports.entry(given, 'write')
+      if ('failure' in context) return context
+      const ordinal = ordinalOf(given.ordinal)
+      if ('failure' in ordinal) return ordinal
+      return marks.asking(domainOf(context.ok), ordinal.ok)
+    },
+    async answered(given) {
+      const context = await ports.entry(given, 'write')
+      if ('failure' in context) return context
+      const ordinal = ordinalOf(given.ordinal)
+      return 'failure' in ordinal ? ordinal : marks.answered(domainOf(context.ok), ordinal.ok)
+    },
     background: input => placed(input, decideBackground),
     retain: input =>
-      placed(input, (snapshot, ordinal) =>
+      leaving(input, (snapshot, ordinal) =>
         decideRetain(snapshot, ordinal, {
           result: input.result,
           terminal: input.terminal,

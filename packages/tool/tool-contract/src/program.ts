@@ -129,12 +129,14 @@ export type NestedAdmissionInput<P> = ProgramParent<P> &
       arguments: string
     }>
     relation: 'foreground' | 'background'
+    asking: boolean
   }>
 export type NestedAdmission =
   | Readonly<{ kind: 'allowed'; releaseTarget?: string }>
   | Readonly<{ kind: 'denied'; reason: string }>
   | Readonly<{ kind: 'unanswerable'; diagnostic: string }>
   | Readonly<{ kind: 'moved' }>
+  | Readonly<{ kind: 'asks' }>
 
 /** Asks whoever drives the parent call whether the action at one position may run. Tool does not judge it. */
 export interface ProgramActionAdmission<P> {

@@ -74,6 +74,7 @@ export class CardSteps<P, B extends ContentBlock> {
     card: DecisionCardDraft,
     ask: LoopData,
   ): Promise<Step> {
+    if (!this.host.nested.mayAsk(place.action)) return 'idle'
     const { entry, round } = this.opening(view, place, passage, card, ask)
     const step = await this.host.commit(read, place.call, `card-${round}`, { append: [entry] })
     if (step === 'progress') this.opened(round)

@@ -3625,6 +3625,7 @@ export type NestedAdmissionInput<P> = ProgramParent<P> & At & Readonly<{
         arguments: string;
     }>;
     relation: 'foreground' | 'background';
+    asking: boolean;
 }>;
 export type NestedAdmission = Readonly<{
     kind: 'allowed';
@@ -3637,6 +3638,8 @@ export type NestedAdmission = Readonly<{
     diagnostic: string;
 }> | Readonly<{
     kind: 'moved';
+}> | Readonly<{
+    kind: 'asks';
 }>;
 export interface ProgramActionAdmission<P> {
     admit(input: NestedAdmissionInput<P>, signal: AbortSignal): Promise<NestedAdmission>;

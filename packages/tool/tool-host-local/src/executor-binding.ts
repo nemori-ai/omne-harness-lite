@@ -49,7 +49,7 @@ type StartInput<P, E> = Omit<Parameters<ToolExecutorBinding<P, E>['start']>[0], 
   Readonly<{ start: Start }>
 type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, ToolPrimitiveFailure>
 import { directoryVisitOf } from './directory-visits.ts'
-import { personWaitOf } from './program-source.ts'
+import { personWaitEnded, personWaitOf } from './program-source.ts'
 import type { ToolDirectoryVisit } from '@omne-harness/tool-contract'
 
 type Final = Extract<ToolExecutionFact, { kind: 'final' }>
@@ -79,7 +79,7 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
     input: CallAccess<P> &
       Readonly<{ start: Start; request: FixedToolRequest; execution: LocalAuthorExecution }>,
   ): ToolExecutionScope
-  children?(): Pick<ToolChildren<P>, 'asking'> | undefined
+  children?(): Pick<ToolChildren<P>, 'asking' | 'answered'> | undefined
   /** The call's capabilities: the first segment and every resumed segment of the call get the same. */
   capability?(
     input: CallAccess<P> & Readonly<{ start: Start; request: FixedToolRequest }>,
@@ -187,6 +187,17 @@ function noted<P>(
 }
 
 type Suspended = Extract<AuthorSegment<Uint8Array, unknown>, { kind: 'suspended' }>
+
+const continued = <W>(
+  key: string,
+  start: Start,
+  response: Readonly<{ wait: W; operation: ToolOperationId }>,
+) => ({
+  kind: 'continued' as const,
+  wait: response.wait,
+  response: response.operation,
+  timing: localAuthorEvidence(`segment-continued/${key}`, [start, response.operation]),
+})
 
 // A segment suspends only after its scope confirmed that nothing of it still runs.
 async function suspendOnce<P, E, B extends ContentBlock>(
@@ -627,17 +638,9 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
         return begin(
           input,
           environment,
-          (segments, _parsed, context) => {
-            const execution = attempts.get(key)?.execution
-            execution?.publish({
-              kind: 'continued',
-              wait: response.wait,
-              response: response.operation,
-              timing: localAuthorEvidence(`segment-continued/${key}`, [
-                input.start,
-                response.operation,
-              ]),
-            })
+          async (segments, _parsed, context) => {
+            await personWaitEnded(dependencies.children?.(), input)
+            attempts.get(key)?.execution.publish(continued(key, input.start, response))
             return segments.resume({ checkpoint, response: decision }, environment, context)
           },
           [response.operation],

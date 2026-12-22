@@ -991,6 +991,15 @@ describe('the definition of Code', () => {
       ['help', { gate: 'run' }, undefined],
     ])
     expect(definition.gates).toEqual([{ id: 'run', title: '运行程序', default: 'auto' }])
+    // The same two settings as any tool whose calls may go to the background, with the same default.
+    const settings = author.facts.declarations.settings
+    expect(settings?.items.map(item => item.path)).toEqual([
+      ['backgroundAfterMs'],
+      ['foregroundMs'],
+    ])
+    expect(settings === null || settings === undefined ? null : plain(settings.defaults)).toEqual({
+      backgroundAfterMs: 60_000,
+    })
     const need = definition.declarations.environment?.value
     expect(need === undefined ? null : plain(need)).toEqual({
       facilities: ['program'],
