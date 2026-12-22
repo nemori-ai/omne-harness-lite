@@ -5,22 +5,9 @@
   "client": {
     "members": [
       { "point": "desk.widget", "key": "desk-clock.face", "module": "clock.js", "export": "face" },
-      {
-        "point": "desk.widget",
-        "key": "desk-clock.broken",
-        "module": "clock.js",
-        "export": "broken"
-      },
+      { "point": "desk.widget", "key": "desk-clock.broken", "module": "clock.js", "export": "broken" },
       { "point": "desk.tray-title", "key": "", "module": "clock.js", "export": "tray" },
-      {
-        "point": "shell.float",
-        "key": "",
-        "id": "desk-clock",
-        "rank": 60,
-        "title": "时钟",
-        "module": "clock.js",
-        "export": "chip"
-      }
+      { "point": "shell.float", "key": "", "id": "desk-clock", "rank": 60, "title": "时钟", "module": "clock.js", "export": "chip" }
     ]
   }
 }
