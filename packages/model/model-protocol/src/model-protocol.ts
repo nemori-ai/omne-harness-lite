@@ -12,7 +12,6 @@ const literal = <const V extends readonly string[]>(...values: V) =>
   ({ kind: 'literal', values }) as const
 const array = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as const
 
-/** The efforts Model names, in its order. A later one is added with the revision it came at. */
 export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 const effort = { kind: 'literal', values: REASONING_EFFORTS, later: { max: 7 } } as const
 

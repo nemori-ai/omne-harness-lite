@@ -14,11 +14,9 @@ export const isRevision = (value: unknown): value is number =>
 type Field = Extract<Rule, { kind: 'object' }>['fields'][string]
 type Literal = Extract<Rule, { kind: 'literal' }>
 
-/** Whether a peer at that revision knows the value of a rule: only a literal has values that came later. */
 export const knownAt = (rule: Rule, value: unknown, revision: number | undefined): boolean =>
   rule.kind !== 'literal' || livesAt(rule.later?.[String(value)], revision)
 
-/** Every literal of a rule that has later values, and whether a writer can leave such a value out where it stands. */
 function laterLiterals(rule: Rule, omittable = false): (readonly [Literal, boolean])[] {
   switch (rule.kind) {
     case 'literal':
