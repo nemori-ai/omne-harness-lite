@@ -4,11 +4,11 @@ import { afterEach, beforeAll, expect, it } from 'vitest'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { usageProtocol } from '@omne-harness/usage-protocol'
 import { createUsageUiModule, memoryLayoutStore, usageExampleModule } from '../src/cordis.tsx'
-import { stubDom, TENANT } from './fixtures/dom.ts'
+import { stubCharts, TENANT } from './fixtures/dom.ts'
 import { fakeUsage } from './fixtures/fake-usage.ts'
 import { startShell } from './fixtures/reference-shell.tsx'
 
-beforeAll(stubDom)
+beforeAll(stubCharts, 60_000)
 afterEach(cleanup)
 
 const settle = () =>

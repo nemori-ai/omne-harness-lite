@@ -68,6 +68,15 @@ describe('登录门', () => {
     expect(alert()).toBeNull()
   })
 
+  it('门一出现光标就在登录名里；没有登录成功时回到登录名', async () => {
+    setup({ login: 'auth-failed' })
+    expect(document.activeElement).toBe(input('loginIdentifier'))
+    input('credential').focus()
+    await fillAndSubmit('alice', 'pw')
+    expect(alert()).toBe(LOGIN_TEXT['auth-failed'])
+    expect(document.activeElement).toBe(input('loginIdentifier'))
+  })
+
   it.each(['auth-failed', 'unknown', 'unavailable'] as const)(
     '登录的结果 %s 如实显示',
     async result => {
