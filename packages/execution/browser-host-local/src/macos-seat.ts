@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import { HOST_PROTOCOL_KEY } from './host-protocol.ts'
 
 const READ_MS = 5_000
@@ -19,13 +20,20 @@ export interface SeatProbe {
   pasteboardCount(): Promise<number | undefined>
   /** Whether the bundle is marked to stay out of the Dock from its first moment. */
   outOfDock(bundle: string): Promise<boolean | undefined>
-  /** The host protocol the bundle declares; undefined when it declares none. */
   hostProtocol(bundle: string): Promise<number | undefined>
 }
 
 const number = (text: string | undefined): number | undefined => {
   const value = text === undefined ? Number.NaN : Number(text)
   return Number.isSafeInteger(value) ? value : undefined
+}
+
+/** What the property list of a bundle says under a key; read as the file it is, so a busy machine never leaves it unread. */
+async function declared(bundle: string, key: string, value: RegExp): Promise<string | undefined> {
+  const list = await readFile(`${bundle}/Contents/Info.plist`, 'utf8').catch(() => '')
+  const after = list.split(`<key>${key}</key>`)[1]?.trimStart()
+  const found = after === undefined ? null : value.exec(after)
+  return found?.index === 0 ? found[1] : undefined
 }
 
 export const macosSeatProbe: SeatProbe = {
@@ -50,23 +58,11 @@ export const macosSeatProbe: SeatProbe = {
     )
   },
   async outOfDock(bundle) {
-    const value = await run('/usr/bin/plutil', [
-      '-extract',
-      'LSUIElement',
-      'raw',
-      `${bundle}/Contents/Info.plist`,
-    ])
-    return value === undefined ? undefined : value === 'true' || value === '1'
+    const said = await declared(bundle, 'LSUIElement', /<(true|false)\/>/u)
+    return said === undefined ? undefined : said === 'true'
   },
   async hostProtocol(bundle) {
-    return number(
-      await run('/usr/bin/plutil', [
-        '-extract',
-        HOST_PROTOCOL_KEY,
-        'raw',
-        `${bundle}/Contents/Info.plist`,
-      ]),
-    )
+    return number(await declared(bundle, HOST_PROTOCOL_KEY, /<integer>(\d+)<\/integer>/u))
   },
 }
 

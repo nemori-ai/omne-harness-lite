@@ -1,8 +1,10 @@
+import { judgeContentBlock } from '@omne-harness/content-block'
 import { describe, expect, it } from 'vitest'
 import {
   accountUndelivered,
   costLookupOf,
   decodeDispatchId,
+  lateProductsOf,
   type DispatchRecord,
   type Termination,
 } from '@omne-harness/model-contract'
@@ -440,5 +442,69 @@ describe('the late account of an ended call: who may confirm it, and what work i
     expect(
       await s.late('malformed', { kind: 'terminal', event: 'malformed', actual: malformed }),
     ).toMatchObject({ failure: { kind: 'invalid', field: 'termination', reason: 'fault-shape' } })
+  })
+})
+
+describe('what a job gives after its deadline ended the call (#2513)', () => {
+  const DEADLINE: Termination = {
+    kind: 'failed',
+    fault: { cause: 'upstream-unavailable', diagnostic: 'job-deadline', upstreamStatus: null },
+  }
+  const job = { id: 'job-1', poll: 'https://up.invalid/1', result: null, cancel: null }
+  const OUTLIVED: TransportFact[] = [
+    { kind: 'submitted', job },
+    { kind: 'ended', termination: DEADLINE },
+  ]
+  const products = [
+    (() => {
+      const judged = judgeContentBlock({
+        kind: 'image',
+        id: 'clip-0',
+        visibility: { toHuman: true, toModel: true },
+        mediaType: 'image/png',
+        inline: 'aGk=',
+      })
+      if ('rejected' in judged) throw new Error('fixture block')
+      return judged.ok
+    })(),
+  ]
+
+  it('is owed from the deadline until it was delivered, and changes neither how the dispatch ended nor its blocks', async () => {
+    const s = await ended(OUTLIVED)
+    const before = await s.record()
+    expect(lateProductsOf(before)).toBe('following')
+    expect(await s.pending()).toContain(s.f.admit.call)
+    unbox(await s.late('job', { kind: 'products', event: 'job', products }))
+    expect(lateProductsOf(await s.record())).toBe('undelivered')
+    unbox(await s.late('given', { kind: 'products-delivered', event: 'consumer' }))
+    const after = await s.record()
+    expect(lateProductsOf(after)).toBe('closed')
+    const { late, ...rest } = after
+    expect(rest).toEqual(before)
+    expect(late).toEqual({ products, delivered: true })
+  })
+
+  it('takes them once: a second set, or a delivery of nothing, is refused; the same write again is recognised', async () => {
+    const s = await ended(OUTLIVED)
+    const refused = { failure: { kind: 'invalid', field: 'dispatch' } }
+    expect(await s.late('early', { kind: 'products-delivered', event: 'consumer' })).toMatchObject(
+      refused,
+    )
+    unbox(await s.late('job', { kind: 'products', event: 'job', products: [] }))
+    expect(lateProductsOf(await s.record())).toBe('closed')
+    expect(await s.late('again', { kind: 'products', event: 'job', products: [] })).toMatchObject({
+      ok: { recovered: true },
+    })
+    expect(await s.late('other', { kind: 'products', event: 'other', products })).toMatchObject(
+      refused,
+    )
+  })
+
+  it('is never owed by a dispatch that ended another way', async () => {
+    const s = await ended(withRequest)
+    expect(lateProductsOf(await s.record())).toBe('none')
+    expect(await s.late('job', { kind: 'products', event: 'job', products })).toMatchObject({
+      failure: { kind: 'invalid', field: 'dispatch' },
+    })
   })
 })
