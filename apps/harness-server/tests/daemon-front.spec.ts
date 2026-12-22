@@ -306,6 +306,14 @@ describe('a unit a worker saw pending work of and does not hold', () => {
     expect(adopted).toHaveLength(2)
   })
 
+  it('is not handed again to the worker that has it, when that worker names itself', () => {
+    const { front, written, adopted } = frontOf()
+    front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['t/ses_o'] })
+    for (let said = 0; said < 5; said += 1) front.heldBy('t/ses_o', 'worker-1')
+    expect(written).toEqual([{ kind: 'route', unit: 't/ses_o', slot: 1, epoch: 1 }])
+    expect(adopted).toEqual([[1, 't/ses_o']])
+  })
+
   it('is not counted on a fall of the worker told to claim it before that worker said it is at work on it', () => {
     const written: unknown[] = []
     const front = new Front({

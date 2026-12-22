@@ -30,6 +30,7 @@ process.on('SIGTERM', () => {
   process.exit(0)
 })
 setTimeout(() => say({ kind: 'startup-result', accepting: act !== 'refuses' }), act.startsWith('late') ? 3000 : 0)
+if (act === 'late-heard') setInterval(() => process.send({ control: 'starting' }), 100)
 setInterval(() => undefined, 1000)
 `
 const script = join(dir, 'stand-in.mjs')
@@ -278,6 +279,13 @@ describe('a child started again that does not say it accepts in time (C22 of #23
     const children = new Children(late('late-stays'))
     expect(await children.start(worker)).toBeUndefined()
     expect(children.of(worker)?.process.signalCode).toBe('SIGKILL')
+  })
+
+  it('keeps one that takes longer than the deadline while it goes on saying it is starting', async () => {
+    const children = new Children(late('late-heard'))
+    const started = await children.start(worker)
+    expect(started?.process.exitCode).toBeNull()
+    if (started !== undefined) await stopChild(started, 2000)
   })
 
   it('keeps one that accepts in time', async () => {

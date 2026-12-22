@@ -11,6 +11,7 @@ import { callWait, callWaitRequest } from './contract.ts'
 import { requestOf } from './forming.ts'
 import { generated, type Generated } from './generating.ts'
 import { identitiesOf } from './identities.ts'
+import { failureText } from './outcome.ts'
 import { modelsOf } from './port.ts'
 import { said, type Said } from './program.ts'
 import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
@@ -64,7 +65,7 @@ export type WaitAnswer = z.output<typeof answerSchema>
 export function unfinished(model: string, answer: WaitAnswer): Refusal | null {
   if (answer.outcome === 'failed')
     return refused(
-      `the call to ${model} failed: ${answer.fault?.cause ?? 'unknown'}: ${answer.fault?.diagnostic ?? ''}`.trim(),
+      `the call to ${model} failed: ${failureText(answer.fault ?? { cause: 'unknown', diagnostic: '' })}`,
     )
   if (answer.outcome === 'interrupted')
     return refused(`the call to ${model} was stopped before it finished.`)

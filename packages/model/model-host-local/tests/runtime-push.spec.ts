@@ -22,8 +22,10 @@ import {
   decodeModelInstanceId,
   decodeModelOperationId,
   decodeResultVersion,
+  lateProductsOf,
   type DurableEvidence,
   type LlmModelRequest,
+  type ModelBlock,
   type ModelCallId,
   type ModelDelivery,
   type ModelDeliveryFailure,
@@ -87,6 +89,7 @@ const CONFIGURATION: ModelConfiguration = {
   observerCheckIntervalMs: 25,
   resultPageTargetBytes: 4096,
   readIdleMs: 1000,
+  jobFollowIntervalMs: 1,
 }
 
 const request: LlmModelRequest = {
@@ -244,6 +247,9 @@ function world(
     lostContact?: boolean
     answer?: readonly Exclude<TransportFact, { kind: 'ended' }>[]
     lookup?: ResultPushOptions['lookup']
+    follow?: ResultPushOptions['follow']
+    /** How the job the answer submitted ends for the driver of the call. */
+    jobEnding?: Extract<TransportFact, { kind: 'ended' }>['termination']
     /** Whether this process still holds the live body of a call. */
     holdsLiveBody?: (call: ModelCallId) => boolean
     /** The host's pauses before driving a call again. */
@@ -390,7 +396,14 @@ function world(
         ? { failure: { kind: 'unavailable', dependency: 'storage', diagnostic: 'queue_timeout' } }
         : raw.loadOrigin(input),
   }
+  const { jobEnding } = input
   const resources: SendResources<unknown> = {
+    ...(jobEnding !== undefined && {
+      follow: async () => ({
+        kind: 'finished' as const,
+        facts: facts({ kind: 'ended', termination: jobEnding }),
+      }),
+    }),
     async acquire(demand) {
       const script = createScriptedTransport({
         receipt: {
@@ -520,6 +533,7 @@ function world(
         limits: input.limits ?? LIMITS,
         ...(input.recovery !== undefined && { recovery: input.recovery }),
         ...(input.lookup !== undefined && { lookup: input.lookup }),
+        ...(input.follow !== undefined && { follow: input.follow }),
       },
     })
   let Plugin = pluginClass()
@@ -1585,6 +1599,86 @@ it('delivers after a restart a late account the last process accepted and did no
   const again = scripted.pushes.slice(before)
   expect(again.some(push => push.kind === 'account' && push.key.revision === '2')).toBe(true)
   await until(() => w.record('one')?.cleanup === 'released', 'the cleanup once delivered')
+})
+
+const CLIP = {
+  kind: 'image',
+  id: 'clip-0',
+  visibility: { toHuman: true, toModel: true },
+  mediaType: 'image/png',
+  inline: 'aGk=',
+} as unknown as ModelBlock
+/** A call its deadline ended while the job went on upstream. */
+const OUTLIVED = {
+  answer: [
+    {
+      kind: 'submitted',
+      job: { id: 'job-1', poll: 'https://up.invalid/1', result: null, cancel: null },
+    },
+  ],
+  jobEnding: {
+    kind: 'failed',
+    fault: { cause: 'upstream-unavailable', upstreamStatus: null, diagnostic: 'job-deadline' },
+  },
+} as const satisfies Parameters<typeof world>[0]
+
+async function* facts(...given: readonly TransportFact[]): AsyncGenerator<TransportFact, void> {
+  yield* given
+}
+const FINISHED = () =>
+  ({
+    kind: 'finished',
+    facts: facts(
+      { kind: 'block-seal', index: '0', block: CLIP },
+      { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
+    ),
+  }) as const
+
+it('follows a job its deadline outlived, across a restart, and delivers what it gives once; the settlement stands (#2513)', async () => {
+  const asked: unknown[] = []
+  let finished = false
+  const w = world({
+    ...OUTLIVED,
+    recovery: SCAN_TENANT,
+    limits: { ...LIMITS, costLookupAfterMs: [0, 60_000], delaysMs: [5, 5, 5] },
+    follow: async input => {
+      asked.push(input)
+      return finished ? FINISHED() : { kind: 'running' }
+    },
+  })
+  await w.services()
+  const first = w.load()
+  await first
+  const scripted = scriptedReceiver()
+  await w.register(scripted.receiver)
+  await w.admit('one')
+  await until(() => w.record('one')?.cleanup === 'released', 'the cleanup while the job runs')
+  await until(() => asked.length >= 1, 'the first question after the deadline')
+  expect(lateProductsOf((await w.dispatches('one'))[0]!)).toBe('following')
+  await first.dispose()
+
+  w.restart()
+  finished = true
+  await w.load()
+  await until(
+    async () => lateProductsOf((await w.dispatches('one'))[0]!) === 'closed',
+    'the products delivered after the restart',
+  )
+  const [record] = await w.dispatches('one')
+  expect(record).toMatchObject({
+    terminal: { kind: 'failed', fault: { diagnostic: 'job-deadline' } },
+    late: { products: [CLIP], delivered: true },
+  })
+  const given = scripted.pushes.filter(push => push.kind === 'products')
+  expect(given).toHaveLength(1)
+  expect(given[0]).toMatchObject({
+    key: { kind: 'products', dispatch: record?.dispatch },
+    consumer: { owner: CONSUMER, position: 'answer' },
+    products: [CLIP],
+  })
+  const before = asked.length
+  await new Promise(resolve => setTimeout(resolve, 50))
+  expect(asked).toHaveLength(before)
 })
 
 it('looks a cost up again after a restart for a call already cleaned up while the lookup was pending (T1)', async () => {

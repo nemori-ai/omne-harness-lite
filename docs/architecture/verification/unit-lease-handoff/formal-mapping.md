@@ -41,7 +41,7 @@
 
 | 模型动作 | 实现位置 | 用例 |
 | --- | --- | --- |
-| `StartOpen`、`StartRelease`、`ClientReceiveOpen` | `holds.ts` 的 `learn`、`released`、`lost`；`leases.ts` 的 `open` 认回同一持有者 | `tests/holds.spec.ts`、`tests/holds-ledger.property.spec.ts` |
-| `OtherDomainMoves` | `holds.ts` 在途的问按域作废 | `tests/holds-ledger.property.spec.ts` |
+| `StartOpen`、`StartRelease`、`ClientReceiveOpen` | `holds.ts` 的 `open`、`stand`、`released`、`lost`；`leases.ts` 的 `open` 认回同一持有者 | `tests/holds.spec.ts`、`tests/holds-agree.spec.ts` |
+| `OtherDomainMoves` | `holds.ts` 在途的问按域作废 | `tests/holds-agree.spec.ts` |
 | `AskReads`、`AskDone` | `unit-storage.ts` 的 `lettingGo` 与 `read` | `tests/unit-storage-decisions.spec.ts` |
 | `StartLetGo`、`CommitHoldDomain`、`ReadDuringLetGo` | `unit-storage.ts` 的 `lettingGo`、`holdDomain`、`read` | `tests/unit-holder.spec.ts` |

@@ -28,10 +28,7 @@ const BROWSER_HOST: readonly Alongside[] =
   process.platform === 'darwin'
     ? [
         {
-          build: [
-            ['--filter', HOST, 'run', 'build'],
-            ['--filter', HOST, 'run', 'package'],
-          ],
+          build: [['--filter', HOST, 'run', 'build']],
           from: `apps/agent-browser/out/${process.arch === 'arm64' ? 'mac-arm64' : 'mac'}/Omne Agent Browser.app`,
           to: SHIPPED_BROWSER_APP,
         },

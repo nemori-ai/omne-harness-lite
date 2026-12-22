@@ -20,7 +20,7 @@ export class Holds {
   readonly #ask: Open
   readonly #epochs = new Map<string, number>()
   readonly #claiming = new Map<string, Promise<HoldAnswer>>()
-  readonly #asking = new Set<{ readonly domain: string; void: boolean }>()
+  readonly #asking = new Set<{ readonly domain: string; outdated: boolean }>()
 
   constructor(holder: StorageHolder | undefined, ask: Open) {
     this.#holder = holder
@@ -28,35 +28,44 @@ export class Holds {
   }
 
   open(domain: string, owner: string): Promise<OpenAnswer> {
-    return this.learn(domain, this.#ask(domain, owner))
+    return this.#following(domain, () => this.#ask(domain, owner))
   }
 
-  /** What the ledger says of the domain replaces what this connection remembered of it. */
-  async learn<A extends OpenAnswer | StandAnswer>(
+  stand(domain: string, ask: () => Promise<StandAnswer>): Promise<StandAnswer> {
+    return this.#following(domain, ask)
+  }
+
+  /** Remembers what the ledger answers, unless the domain was let go meanwhile or a later epoch is known. */
+  async #following<A extends OpenAnswer | StandAnswer>(
     domain: string,
-    answering: Promise<A>,
+    ask: () => Promise<A>,
   ): Promise<A> {
-    const asking = { domain, void: false }
+    const asking = { domain, outdated: false }
     this.#asking.add(asking)
     try {
-      const answer = await answering
-      if (asking.void || answer.kind === 'unavailable') return answer
-      if (answer.kind === 'opened') this.#epochs.set(domain, answer.epoch)
-      else this.#epochs.delete(domain)
+      const answer = await ask()
+      if (!asking.outdated) this.#remember(domain, answer)
       return answer
     } finally {
       this.#asking.delete(asking)
     }
   }
 
+  #remember(domain: string, answer: OpenAnswer | StandAnswer): void {
+    if (answer.kind === 'unavailable') return
+    const known = this.#epochs.get(domain) ?? 0
+    if (answer.kind === 'opened' && answer.epoch >= known) this.#epochs.set(domain, answer.epoch)
+    if (answer.kind === 'held' && answer.epoch > known) this.#epochs.delete(domain)
+  }
+
   released(domain: string): void {
-    for (const asking of this.#asking) if (asking.domain === domain) asking.void = true
+    for (const asking of this.#asking) if (asking.domain === domain) asking.outdated = true
     this.#epochs.delete(domain)
     this.#claiming.delete(domain)
   }
 
   lost(): void {
-    for (const asking of this.#asking) asking.void = true
+    for (const asking of this.#asking) asking.outdated = true
     this.#epochs.clear()
     this.#claiming.clear()
   }

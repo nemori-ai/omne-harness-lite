@@ -371,8 +371,7 @@ function standingOver(call: Call, holds: Holds, owner: string | undefined): Stan
   return async (domain, moving) => {
     if (owner === undefined)
       return { kind: 'unavailable', diagnostic: 'this connection holds as nobody' }
-    return holds.learn<StandAnswer>(
-      leaseKeyOf(domain.scope, domain.transactionDomain),
+    return holds.stand(leaseKeyOf(domain.scope, domain.transactionDomain), () =>
       unlessGone(
         call('stand', [domain, owner, moving === true]) as Promise<StandAnswer>,
         SERVICE_GONE,

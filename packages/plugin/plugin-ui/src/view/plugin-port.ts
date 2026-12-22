@@ -69,6 +69,7 @@ export type PluginEntry = Readonly<{
     summary: Readonly<{ title: string; description: string }> | null
   }>
   settings: readonly Readonly<{ key: string; view: Readonly<{ kind: string }> }>[]
+  asking: readonly Readonly<{ key: string; title: string }>[]
   detail: PluginDetail | null
   action:
     | Readonly<{ kind: 'none' }>
@@ -98,6 +99,7 @@ export type PluginView = Readonly<{
   setEnabled: (name: string, enabled: boolean) => void
   remove: (name: string) => void
   confirmAsset: (name: string) => void
+  allowGates: (name: string, keys: readonly string[]) => void
   close: () => void
   Row: ComponentType<{ rowKey: string }>
 }>

@@ -79,12 +79,66 @@ describe('the commands of the released Ask', () => {
 
 describe('the facts a session publishes, under the names a command may declare', () => {
   it.each([
-    [ATTENDED, ['person-present', 'person-answers', 'room-below']],
-    [QUIET, ['person-present', 'room-below']],
+    [ATTENDED, ['person-present', 'goal-settable', 'person-answers', 'room-below']],
+    [QUIET, ['person-present', 'goal-settable', 'room-below']],
     [CHILD, ['dispatched', 'room-below']],
     [DEEPEST, ['dispatched']],
   ])('holds for %o exactly %j', (facts, names) => {
     expect([...heldConditions(facts)].sort()).toEqual([...names].sort())
+  })
+})
+
+describe('whether a goal can be set in a session', () => {
+  // Rows: who attends. Columns: the assembly does not say, does not let the agent set its goal, lets it.
+  it.each([
+    ['attended', [true, true, true]],
+    ['unattended', [false, false, true]],
+  ] as const)('where it is %s: %j', (attendance, expected) => {
+    const held = [undefined, false, true].map(agentSetsGoal =>
+      heldConditions({ ...CHILD, attendance, agentSetsGoal }).has('goal-settable'),
+    )
+    expect(held).toEqual(expected)
+  })
+
+  it('is, where the assembly does not let the agent set its goal, the same as whether a person is present, on every fact a session publishes', () => {
+    const flags = [true, false] as const
+    for (const attendance of ['attended', 'unattended'] as const)
+      for (const humanInteraction of flags)
+        for (const child of flags)
+          for (const deepest of flags)
+            for (const examining of [true, false, undefined])
+              for (const goalActive of [true, false, undefined])
+                for (const agentSetsGoal of [false, undefined]) {
+                  const facts = {
+                    attendance,
+                    humanInteraction,
+                    child,
+                    deepest,
+                    examining,
+                    goalActive,
+                    agentSetsGoal,
+                  }
+                  const held = heldConditions(facts)
+                  expect(held.has('goal-settable')).toBe(held.has('person-present'))
+                }
+  })
+
+  it('closes the command with the reason that nobody is there to confirm a goal', async () => {
+    const goal = {
+      kind: 'commands',
+      name: 'Goal',
+      commands: [{ name: 'propose', conditions: ['goal-settable'] }],
+    } as unknown as ToolDefinition
+    expect(await judgeCallConditions(reads(CHILD).read, access, goal, 'propose')).toEqual({
+      kind: 'closed',
+      answer:
+        'Goal: the command "propose" is not available here: no person attends this session to confirm a goal. Continue without it, or stop and report what you need.',
+    })
+    const lets = { ...CHILD, agentSetsGoal: true }
+    expect(await judgeCallConditions(reads(lets).read, access, goal, 'propose')).toEqual({
+      kind: 'open',
+    })
+    expect(closedCommands([goal], lets, 'session')).toEqual([])
   })
 })
 
@@ -169,7 +223,7 @@ describe('the commands a session cannot use now, as it is told them', () => {
     name: 'Goal',
     commands: [
       { name: 'show', conditions: ['working'] },
-      { name: 'propose', conditions: ['person-present', 'working'] },
+      { name: 'propose', conditions: ['goal-settable', 'working'] },
       { name: 'submit', conditions: ['examining'] },
     ],
   } as unknown as ToolDefinition
@@ -200,7 +254,11 @@ describe('the commands a session cannot use now, as it is told them', () => {
   it('leave what the goal domain answers to the goal: a command both close is listed by each with its own reason', async () => {
     const quiet = { ...CHILD, examining: false }
     expect(closedCommands([goal], quiet, 'session')).toEqual([
-      { tool: 'Goal', command: 'propose', reason: 'no person attends this session' },
+      {
+        tool: 'Goal',
+        command: 'propose',
+        reason: 'no person attends this session to confirm a goal',
+      },
     ])
     expect(closedCommands([goal], quiet, 'goal')).toEqual([
       { tool: 'Goal', command: 'submit', reason: 'this session does not examine for a goal' },
@@ -220,7 +278,7 @@ describe('the commands a session cannot use now, as it is told them', () => {
     expect(closedCommands([tool], quiet, 'goal')).toEqual([])
     const activeAttended: SessionFacts = { ...ATTENDED, examining: false, goalActive: true }
     expect([...heldConditions(activeAttended)].sort()).toEqual(
-      ['person-present', 'room-below', 'working'].sort(),
+      ['person-present', 'goal-settable', 'room-below', 'working'].sort(),
     )
     expect(await judgeCallConditions(reads(activeAttended).read, access, tool, 'ask')).toEqual({
       kind: 'closed',
