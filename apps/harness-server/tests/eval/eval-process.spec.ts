@@ -3,20 +3,34 @@
 import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { userTextMessage } from '@omne-harness/session-protocol'
+import { EVAL_GOAL_PROMPT } from '../../src/eval/goal.ts'
 import { EVAL_DROPPED_ROWS } from '../../src/eval/rows.ts'
-import { startModelGateway, type ModelGateway } from '../fixtures/model-gateway.ts'
+import {
+  startModelGateway,
+  type GatewayScript,
+  type ModelGateway,
+} from '../fixtures/model-gateway.ts'
 import {
   bodyOf,
   freePort,
   newScratch,
   operatorLayer,
   runOmne,
+  savedTenant,
   serverBin,
   testDistribution,
   writeOperator,
   type Rec,
   type Scratch,
 } from '../r9/support.ts'
+import {
+  savedClients,
+  sessionRef,
+  tenantOf,
+  type ProtocolClients,
+} from '../support/protocol-clients.ts'
+import { PROPOSE, stringsIn } from './goal-calls.ts'
 import { toolCallsThenText, toolUsage } from '../support/release-tree.ts'
 import { registerAndLogin, until, untilRunEnded } from '../rows/session-diagnostics/support.ts'
 
@@ -28,9 +42,11 @@ const SHUTDOWN_MS = 30_000
 
 type World = Readonly<{
   scratch: Scratch
+  home: string
   gateway: ModelGateway
   records(): Rec[]
   omne(args: readonly string[], credential?: string): ReturnType<typeof runOmne>
+  clients(): ProtocolClients
   stop(): Promise<number | null>
   kill(): void
 }>
@@ -45,11 +61,13 @@ afterEach(async () => {
   }
 })
 
-async function open(bin: string): Promise<World> {
+const LIST_THEN_TEXT = toolCallsThenText(() => [
+  { id: 'call_eval_list', tool: 'Files', arguments: LIST },
+])
+
+async function open(bin: string, script: GatewayScript = LIST_THEN_TEXT): Promise<World> {
   const scratch = newScratch('eval-process-')
-  const gateway = await startModelGateway(
-    toolCallsThenText(() => [{ id: 'call_eval_list', tool: 'Files', arguments: LIST }]),
-  )
+  const gateway = await startModelGateway(script)
   const port = await freePort()
   const operatorPath = join(scratch.base, 'operator.json')
   writeOperator(
@@ -93,6 +111,7 @@ async function open(bin: string): Promise<World> {
   const home = join(scratch.base, 'omne-home')
   const world: World = {
     scratch,
+    home,
     gateway,
     records,
     omne: (args, credential) =>
@@ -103,6 +122,7 @@ async function open(bin: string): Promise<World> {
         cwd: scratch.base,
         ...(credential === undefined ? {} : { credential }),
       }),
+    clients: () => savedClients(port, home),
     stop: () => {
       child.stdin.end()
       return closed
@@ -175,6 +195,52 @@ describe('the eval entry beside the release entry', () => {
       expect(toolUsage(world.scratch.storageRoot)).toMatchObject([
         { tool: 'Files', outcome: 'completed' },
       ])
+    },
+  )
+
+  it(
+    'an agent there sets its goal by proposing one: /goal hands it the prompt of the assembly, no card is put up, the goal stands for nobody, and the check before the end judges it',
+    { timeout: 600_000 },
+    async () => {
+      const bodies: string[] = []
+      let release = (): void => {}
+      const held = new Promise<void>(resolve => (release = resolve))
+      const answer = toolCallsThenText(() => [PROPOSE])
+      const world = await open(evalBin, async request => {
+        bodies.push(request.body)
+        if (bodies.length === 2) await held
+        return answer(request)
+      })
+      const { session } = await createdSession(world)
+      const clients = world.clients()
+      const where = { tenant: tenantOf(savedTenant(world.home)), session: sessionRef(session) }
+
+      // As the client of the eval sends it: the words alone, without what the sender saw them name.
+      const message = await userTextMessage('/goal 写一份改动说明', 'in-eval-goal')
+      const ids = { acceptId: 'accept-eval-goal', inputId: 'in-eval-goal' }
+      const sent = await clients.session['send-input']({ ...where, ...ids, message })
+      expect(sent).toMatchObject({ outcome: 'succeeded' })
+      await until(() => bodies.length >= 2, 'the request after the call of propose', 240_000)
+      const asked = stringsIn(bodies[0] ?? '{}')
+      expect(asked.some(text => text.includes(EVAL_GOAL_PROMPT))).toBe(true)
+      expect(asked.some(text => text.includes('confirm it on a card'))).toBe(false)
+      expect(bodies[1]).toContain('The goal stands as revision 1 and cannot be revised')
+
+      const read = await clients.goal['read-goal'](where)
+      expect(read).toMatchObject({ outcome: 'succeeded' })
+      const goal = (read as { body?: { goal?: { history: { operation: string }[] } } }).body?.goal
+      expect(goal).toMatchObject({
+        state: { status: 'active', attendance: 'unattended', revision: 1 },
+        history: [{ revision: 1, via: 'direct', words: null, draftedBy: 'agent' }],
+      })
+      expect(goal?.history[0]).toMatchObject({ confirmedBy: goal?.history[0]?.operation })
+      release()
+      await untilRunEnded(world.omne, session, 240_000)
+      const checked = bodies.slice(2).flatMap(stringsIn)
+      expect(checked.some(text => text.includes('the goal of this session is not met yet'))).toBe(
+        true,
+      )
+      expect(await world.stop()).toBe(0)
     },
   )
 
