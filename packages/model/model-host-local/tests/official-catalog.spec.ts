@@ -130,26 +130,23 @@ it('takes the modalities, the window and the reasoning efforts from the profile'
   }
 })
 
-/** Models whose supplier lists no efforts: what requests found, or none. */
-const UNLISTED: Readonly<Record<string, readonly string[]>> = {
-  'moonshotai/kimi-k2.7-code': [],
-  'qwen/qwen3.8-omni-flash': ['low', 'medium', 'xhigh'],
-  'xiaomi/mimo-v2.6-flash': ['low', 'medium', 'high', 'xhigh'],
-  'xiaomi/mimo-v2.6-flash-mopd': ['low', 'medium', 'high', 'xhigh'],
-  'xiaomi/mimo-v2.6-pro': ['low', 'medium', 'high', 'xhigh'],
-  'xiaomi/mimo-v2.6-pro-ultraspeed': ['low', 'medium', 'high', 'xhigh'],
-}
-
 it('offers of every model exactly the efforts its supplier lists', () => {
   const listed = JSON.parse(
     readFileSync(new URL('./fixtures/listed-efforts.json', import.meta.url), 'utf8'),
-  ) as { models: Readonly<Record<string, readonly string[] | null>> }
+  ) as {
+    models: Readonly<Record<string, readonly string[] | null>>
+    /** What requests found of the models whose supplier lists none. */
+    unlisted: Readonly<Record<string, readonly string[]>>
+  }
   const offered = officialCatalog(openrouter, () => false).flatMap(entry =>
     entry.kind === 'llm' ? [[entry.model, entry.efforts] as const] : [],
   )
   expect(Object.fromEntries(offered)).toEqual(
     Object.fromEntries(
-      Object.entries(listed.models).map(([model, efforts]) => [model, efforts ?? UNLISTED[model]]),
+      Object.entries(listed.models).map(([model, efforts]) => [
+        model,
+        efforts ?? listed.unlisted[model],
+      ]),
     ),
   )
   const direct = officialCatalog(provider('openai'), () => false).filter(
