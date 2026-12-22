@@ -73,6 +73,13 @@ function scrollsAway(element: Element): boolean {
   return false
 }
 
+const holdsControl = (node: Node): boolean =>
+  node instanceof Element && (node.matches(CONTROL) || node.querySelector(CONTROL) !== null)
+
+/** A control came or went, or a part of the page was shown or put away; words written into it are neither. */
+const touchesControls = ({ type, addedNodes, removedNodes }: MutationRecord): boolean =>
+  type === 'attributes' || [...addedNodes, ...removedNodes].some(holdsControl)
+
 const sameBoxes = (was: readonly Box[], now: readonly Box[]): boolean =>
   was.length === now.length &&
   was.every(
@@ -97,11 +104,18 @@ function useFixedControls(
       return undefined
     }
     const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => ask())
+    let watched: ReadonlySet<HTMLElement> = new Set()
+    // Watching a thing tells its size at once: watched afresh each time, they would ask for the next measure forever.
+    const watch = (found: ReadonlySet<HTMLElement>): void => {
+      for (const element of watched) if (!found.has(element)) resized?.unobserve(element)
+      for (const element of found) if (!watched.has(element)) resized?.observe(element)
+      watched = found
+    }
     let asked = 0
     const measure = (): void => {
       asked = 0
       const within = layer.getBoundingClientRect()
-      const found: HTMLElement[] = []
+      const found = new Set<HTMLElement>()
       const boxes: Box[] = []
       for (const element of document.querySelectorAll<HTMLElement>(CONTROL)) {
         if (layer.contains(element) || element.closest('[inert]') !== null) continue
@@ -109,19 +123,24 @@ function useFixedControls(
         if (w === 0 || height === 0) continue
         const at = x - within.left
         if (at >= left + width || at + w <= left || scrollsAway(element)) continue
-        found.push(element)
+        found.add(element)
         boxes.push({ left: at, top: top - within.top, width: w, height })
       }
-      resized?.disconnect()
-      for (const element of found) resized?.observe(element)
+      watch(found)
       setControls(was => (sameBoxes(was, boxes) ? was : boxes))
     }
     const ask = (): void => {
       if (asked === 0) asked = requestAnimationFrame(measure)
     }
     measure()
-    const changed = new MutationObserver(ask)
-    changed.observe(document.body, { childList: true, subtree: true })
+    const changed = new MutationObserver(records => {
+      if (records.some(touchesControls)) ask()
+    })
+    changed.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ['hidden', 'inert'],
+    })
     return () => {
       cancelAnimationFrame(asked)
       changed.disconnect()
