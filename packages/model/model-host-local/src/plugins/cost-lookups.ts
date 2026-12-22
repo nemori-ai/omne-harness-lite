@@ -1,5 +1,5 @@
-// One cost question per pending dispatch of a settled call per wake: a found cost becomes the next
-// late revision of its account; a miss is counted and the last one gives up.
+// One cost question per due dispatch of a settled call per wake: a found cost becomes the next late
+// revision of its account; a miss is counted, and the miss at the last entry of the schedule gives up.
 import { createHash } from 'node:crypto'
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
@@ -25,7 +25,8 @@ export const COST_LOOKUP_OWNER = 'model-cost-lookup'
 export type CostLookupsInput = Readonly<{
   commands: Pick<ModelCommands<unknown>, 'dispatches'>
   lookup?: Lookup | undefined
-  limits: Readonly<{ maxCostMisses: number }>
+  limits: Readonly<{ costLookupAfterMs: readonly number[] }>
+  clock: Readonly<{ now(): string }>
   report(event: RuntimeEvent): void
   operation(): ModelOperationId
 }>
@@ -36,10 +37,22 @@ export function lookupSource(request: string): DurableEvidence {
   return { owner: COST_LOOKUP_OWNER, record: request, revision: '1', digest }
 }
 
+/** The k-th lookup is due at the end of the dispatch plus the k-th time of the schedule. */
+function untilDue(
+  record: DispatchRecord,
+  misses: number,
+  schedule: readonly number[],
+  now: number,
+) {
+  const ended = Date.parse(record.instants?.ended ?? '')
+  const offset = schedule[misses]
+  return offset !== undefined && Number.isFinite(ended) ? Math.max(0, ended + offset - now) : 0
+}
+
 function factOf(
   record: DispatchRecord,
   answer: Exclude<CostLookupAnswer, { kind: 'unavailable' }>,
-  maxMisses: number,
+  schedule: readonly number[],
 ): LateDispatchFact {
   if (answer.kind === 'found') {
     const revision = record.account === null ? '1' : String(BigInt(record.account.revision) + 1n)
@@ -57,11 +70,10 @@ function factOf(
     }
   }
   const misses = (record.lookup?.misses ?? 0) + 1
-  const final = answer.kind === 'unsupported' || misses >= maxMisses
+  const final = answer.kind === 'unsupported' || misses >= schedule.length
   return { kind: 'cost-miss', event: `miss-${misses}`, final }
 }
 
-/** One wake over the dispatches of one call. */
 type Round = Readonly<{
   call: ModelCallId
   access: Access
@@ -71,8 +83,13 @@ type Round = Readonly<{
 }>
 
 export function createCostLookups(input: CostLookupsInput) {
-  /** One question for one pending dispatch; true while its cost is still owed. */
-  async function ask(round: Round, record: DispatchRecord, request: string): Promise<boolean> {
+  const schedule = input.limits.costLookupAfterMs
+  const now = () => Date.parse(input.clock.now())
+  async function ask(
+    round: Round,
+    record: DispatchRecord,
+    request: string,
+  ): Promise<number | null> {
     const { call, access } = round
     const answer = await round.lookup(
       { ...access, call, dispatch: record.dispatch },
@@ -80,9 +97,9 @@ export function createCostLookups(input: CostLookupsInput) {
     )
     if (answer.kind === 'unavailable') {
       input.report({ kind: 'cost-lookup-pending', reason: `unavailable ${answer.diagnostic}` })
-      return true
+      return 0
     }
-    const fact = factOf(record, answer, input.limits.maxCostMisses)
+    const fact = factOf(record, answer, schedule)
     const recorded = await round.recordLateFact({
       ...access,
       call,
@@ -93,29 +110,34 @@ export function createCostLookups(input: CostLookupsInput) {
     })
     if ('failure' in recorded) {
       input.report({ kind: 'cost-lookup-pending', reason: `unrecorded ${recorded.failure.kind}` })
-      return true
+      return 0
     }
-    return fact.kind === 'cost-miss' && !fact.final
+    if (fact.kind !== 'cost-miss' || fact.final) return null
+    return untilDue(record, (record.lookup?.misses ?? 0) + 1, schedule, now())
   }
-  /** Asks once for each dispatch of the call whose cost is still looked up; true while any is. */
+  /** Asks for each due dispatch; the soonest wait until the next lookup, or null when none is owed. */
   async function step(
     call: ModelCallId,
     access: Access,
     recordLateFact: ModelCommands<unknown>['recordLateFact'],
     stopping: AbortSignal,
-  ): Promise<boolean> {
+  ): Promise<number | null> {
     const lookup = input.lookup
-    if (lookup === undefined) return false
+    if (lookup === undefined) return null
     const records = await input.commands.dispatches({ ...access, call })
-    if ('failure' in records) return true
+    if ('failure' in records) return 0
     const round: Round = { call, access, lookup, recordLateFact, stopping }
-    let owed = false
+    let wait: number | null = null
+    const owe = (ms: number | null) => {
+      if (ms !== null) wait = wait === null ? ms : Math.min(wait, ms)
+    }
     for (const record of records.ok) {
       if (costLookupOf(record) !== 'pending' || record.request === undefined) continue
-      if (stopping.aborted) return true
-      owed = (await ask(round, record, record.request)) || owed
+      if (stopping.aborted) return 0
+      const left = untilDue(record, record.lookup?.misses ?? 0, schedule, now())
+      owe(left > 0 ? left : await ask(round, record, record.request))
     }
-    return owed
+    return wait
   }
   return { step }
 }

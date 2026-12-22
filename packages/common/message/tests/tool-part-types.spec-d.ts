@@ -53,7 +53,13 @@ it('the two variants carry text, not a value tree', () => {
 
 it('ToolResultPart is a marker without content or status', () => {
   expectTypeOf<ToolResultPart>().toEqualTypeOf<
-    Readonly<{ kind: 'tool_result'; id: BlockId; visibility: Visibility; callId: string }>
+    Readonly<{
+      kind: 'tool_result'
+      id: BlockId
+      visibility: Visibility
+      callId: string
+      group?: string
+    }>
   >()
 })
 

@@ -172,7 +172,7 @@ export function modelRowsOperatorConfig(options: {
       maxCleanupSteps: 8,
       delaysMs: [1000, 5000, 30000],
       maxPendingAccountsPerTenant: 4,
-      maxCostMisses: 5,
+      costLookupAfterMs: [0, 0, 0, 0, 0],
     },
     live: {
       capacity: 64,
@@ -199,6 +199,11 @@ export function modelRowsOperatorConfig(options: {
       {
         consumerOwner: '@omne-harness/model-tools',
         evidence: { ...MODEL_TEST_ADOPTION, name: 'model-tools-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
+        consumerOwner: '@omne-harness/browser-decisions',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'browser-decisions-consumer-evidence' },
         work: { kind: 'exempt' },
       },
     ],

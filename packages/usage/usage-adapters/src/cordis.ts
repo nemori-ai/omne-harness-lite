@@ -23,6 +23,8 @@ export type UsageAdaptersInput = Readonly<{
   owners: ScopeOwners
   limits: Readonly<{ model: SourceLimits; tool: SourceLimits }>
   pageBytes: number
+  /** Input limit: the most sessions one session scope reads, the session and those it dispatched. */
+  maxSessions: number
 }>
 
 /** The Model and Tool sources registered while this plugin lives, and the session scope it provides. */

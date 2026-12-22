@@ -19,8 +19,9 @@ import {
   createExecutionHostBinding,
   systemSources,
 } from '../../../src/rows/execution-host/index.ts'
-import type { BrowserSource } from '../../../src/rows/execution-host/browser.ts'
+import type { BrowserSource } from '../../../src/rows/browser/browser.ts'
 import { hostOffers } from '../../../src/rows/execution-host/offers.ts'
+import { hostBrowserOffer } from '../../../src/rows/browser/browser.ts'
 import { localityKey } from '../../../src/locality/index.ts'
 import { rowDeclarationOf } from '../../../src/row.ts'
 
@@ -91,13 +92,23 @@ it('keeps the maintenance field outside member config and requires native absolu
     })
     const executable = `${root}/Host.app/Contents/MacOS/Host`
     expect(binding.parseConfig({ ...config, browser: { executable } })).toMatchObject({
-      browser: { executable, processes: 2 },
+      browser: { executable, processes: 2, tabsPerTenant: 20, readCharsMax: 64_000 },
       member: config,
     })
+    expect(
+      binding.parseConfig({
+        ...config,
+        browser: { executable, tabsPerTenant: 3, readCharsMax: 20_000 },
+      }),
+    ).toMatchObject({ browser: { tabsPerTenant: 3, readCharsMax: 20_000 } })
     for (const browser of [
       { executable: 'relative/Host' },
       { executable, processes: 0 },
       { executable, processes: 1.5 },
+      { executable, tabsPerTenant: 0 },
+      { executable, tabsPerTenant: 1.5 },
+      { executable, readCharsMax: 0 },
+      { executable, readCharsMax: -1 },
       { executable, profile: 'shared' },
     ])
       expect(() => binding.parseConfig({ ...config, browser })).toThrow(
@@ -375,6 +386,18 @@ describe('whether the host row offers the browser facility', () => {
     try {
       expect(source).not.toHaveBeenCalled()
       expect(world.facilities).toEqual(['files', 'command', 'terminal'])
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('hands the configured tab limit and read maximum to the browser it offers', async () => {
+    const world = await loaded(fake(), {
+      browser: { executable, tabsPerTenant: 3, readCharsMax: 20_000 },
+    })
+    try {
+      const offer = hostBrowserOffer(world.root)
+      expect(offer === undefined || offer === 'none' ? undefined : offer.limit).toBe(3)
     } finally {
       await world.close()
     }

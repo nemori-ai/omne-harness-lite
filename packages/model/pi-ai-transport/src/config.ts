@@ -13,6 +13,7 @@ export type RouteAccounting = Readonly<{
   place: string
   costUnit: string
   generation?: Readonly<{ requestHeader: string; path: string }>
+  prices?: Readonly<{ url: string; query: string }>
 }>
 
 export type PiRouteAuth = Readonly<{ kind: 'bearer' | 'key'; item: string }> | null
@@ -59,7 +60,16 @@ export function isProviderEndpoint(name: string): name is ProviderEndpoint {
   return Object.hasOwn(PROTOCOLS, name)
 }
 
-export type PiRouteEndpoint = Readonly<{ url: string; endMarker: string | null }>
+export type PiRouteEndpoint = Readonly<{
+  url: string
+  endMarker: string | null
+  requestEncoding?: 'gzip'
+}>
+export type CheckedEndpoint = Readonly<{
+  url: URL
+  endMarker: string | null
+  requestEncoding: 'gzip' | null
+}>
 
 export type PiRouteUploads = Readonly<{
   url: string
@@ -117,17 +127,16 @@ export type PiTransportConfig = Readonly<{
 }>
 
 /** The route of one dispatch: the endpoint its engine speaks, with the accounting and auth. */
-export type CheckedRoute = Readonly<{
-  url: URL
-  endMarker: string | null
-  framing: Framing
-  accounting: RouteAccounting
-  auth: PiRouteAuth
-  uploads?: CheckedUploads
-}>
+export type CheckedRoute = CheckedEndpoint &
+  Readonly<{
+    framing: Framing
+    accounting: RouteAccounting
+    auth: PiRouteAuth
+    uploads?: CheckedUploads
+  }>
 
 export type CheckedProviderRoute = Readonly<{
-  endpoints: ReadonlyMap<ProviderEndpoint, Readonly<{ url: URL; endMarker: string | null }>>
+  endpoints: ReadonlyMap<ProviderEndpoint, CheckedEndpoint>
   accounting: RouteAccounting
   auth: PiRouteAuth
   productHosts: readonly string[]
@@ -148,12 +157,10 @@ export function routeFor(
 ): CheckedRoute | undefined {
   const found = route.endpoints.get(endpoint)
   if (found === undefined) return undefined
-  const { url, endMarker } = found
   const { framing } = PROTOCOLS[endpoint]
   const { accounting, auth, uploads } = route
   return {
-    url,
-    endMarker,
+    ...found,
     framing,
     accounting,
     auth,
@@ -216,10 +223,7 @@ export function checkConfig(config: PiTransportConfig): CheckedConfig {
   }
 }
 
-function checkEndpoint(
-  endpoint: PiRouteEndpoint,
-  socket: boolean,
-): Readonly<{ url: URL; endMarker: string | null }> {
+function checkEndpoint(endpoint: PiRouteEndpoint, socket: boolean): CheckedEndpoint {
   if (!isObject(endpoint)) throw new RangeError('each route endpoint must be an object')
   const url =
     typeof endpoint.url === 'string' && URL.canParse(endpoint.url) ? new URL(endpoint.url) : null
@@ -232,7 +236,10 @@ function checkEndpoint(
     )
   if (endpoint.endMarker !== null && typeof endpoint.endMarker !== 'string')
     throw new RangeError('each route endMarker must be a string or null')
-  return { url, endMarker: endpoint.endMarker }
+  const { requestEncoding } = endpoint
+  if (requestEncoding !== undefined && requestEncoding !== 'gzip')
+    throw new RangeError('each route requestEncoding must be gzip or absent')
+  return { url, endMarker: endpoint.endMarker, requestEncoding: requestEncoding ?? null }
 }
 
 function checkRoutes(
@@ -243,7 +250,7 @@ function checkRoutes(
   for (const [provider, route] of Object.entries(routes)) {
     if (!isObject(route) || !isObject(route.endpoints) || Array.isArray(route.endpoints))
       throw new RangeError('each route must be an object with endpoints')
-    const endpoints = new Map<ProviderEndpoint, Readonly<{ url: URL; endMarker: string | null }>>()
+    const endpoints = new Map<ProviderEndpoint, CheckedEndpoint>()
     for (const [name, endpoint] of Object.entries(route.endpoints)) {
       if (!isProviderEndpoint(name))
         throw new RangeError(`a route names an unknown endpoint: ${name}`)
@@ -326,20 +333,33 @@ function checkAccounting(accounting: RouteAccounting): RouteAccounting {
     accounting.costUnit === ''
   )
     throw new RangeError('each route accounting must have a non-empty place and costUnit')
-  const { place, costUnit, generation } = accounting
-  if (generation === undefined) return { place, costUnit }
+  const { place, costUnit, generation, prices } = accounting
   if (
-    !isObject(generation) ||
-    typeof generation.requestHeader !== 'string' ||
-    generation.requestHeader === '' ||
-    typeof generation.path !== 'string' ||
-    !generation.path.startsWith('/')
+    generation !== undefined &&
+    (!isObject(generation) ||
+      typeof generation.requestHeader !== 'string' ||
+      generation.requestHeader === '' ||
+      typeof generation.path !== 'string' ||
+      !generation.path.startsWith('/'))
   )
     throw new RangeError('a route accounting that states generation must name its header and path')
+  if (
+    prices !== undefined &&
+    (!isObject(prices) ||
+      typeof prices.url !== 'string' ||
+      !URL.canParse(prices.url) ||
+      new URL(prices.url).protocol !== 'https:' ||
+      typeof prices.query !== 'string' ||
+      prices.query === '')
+  )
+    throw new RangeError('a route accounting that states prices must name an https list and query')
   return {
     place,
     costUnit,
-    generation: { requestHeader: generation.requestHeader, path: generation.path },
+    ...(generation === undefined
+      ? {}
+      : { generation: { requestHeader: generation.requestHeader, path: generation.path } }),
+    ...(prices === undefined ? {} : { prices: { url: prices.url, query: prices.query } }),
   }
 }
 

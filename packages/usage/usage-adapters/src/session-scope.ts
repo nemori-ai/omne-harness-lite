@@ -1,15 +1,19 @@
 // A session as consumer scopes: its executions (agent) and compactions (compaction provider), rebuilt
-// from its history, and the calls of the Models tool, whose work is the session itself.
+// from its history, and the calls of the owners whose work is the session itself (Models, goal judging, browser reranking).
 import { decodeCompactionTaskId, encodeCompactionTaskRef } from '@omne-harness/agent-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { fail, succeed } from '@omne-harness/operation-result'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { HistoryEntry, SessionHistory, SessionId } from '@omne-harness/session-contract'
 import type { UsageConsumer, UsageSessionScope } from '@omne-harness/usage-contract'
 
-export type ScopeOwners = Readonly<{ agent: string; compaction: string; models: string }>
+export type ScopeOwners = Readonly<{
+  agent: string
+  compaction: string
+  sessionWork: readonly string[]
+}>
 
-const KINDS = ['run.started', 'message.compaction'] as const
+const KINDS = ['run.started', 'message.compaction', 'session.child-recorded'] as const
 
 /** A text at a path of keys in the typed JSON tree of a history payload; null when it is not there. */
 function textAt(value: JsonValue, ...path: readonly string[]): string | null {
@@ -31,68 +35,101 @@ function compactionWork(entry: HistoryEntry, tenant: TenantId): string | null {
   return 'ok' in work ? work.ok : null
 }
 
-function consumersOf(
+function readOf(
   entries: readonly HistoryEntry[],
   tenant: TenantId,
   session: string,
   owners: ScopeOwners,
-): readonly UsageConsumer[] {
+): Readonly<{ consumers: readonly UsageConsumer[]; children: readonly string[] }> {
   const executions = new Set<string>()
   const compactions = new Set<string>()
+  const children = new Set<string>()
   for (const entry of entries) {
     const execution = entry.kind === 'run.started' ? textAt(entry.payload, 'execution') : null
     if (execution !== null) executions.add(execution)
     const work = entry.kind === 'message.compaction' ? compactionWork(entry, tenant) : null
     if (work !== null) compactions.add(work)
+    const child = entry.kind === 'session.child-recorded' ? textAt(entry.payload, 'child') : null
+    if (child !== null) children.add(child)
   }
-  const scopes: UsageConsumer[] = []
-  if (executions.size > 0) scopes.push({ owner: owners.agent, works: [...executions] })
-  if (compactions.size > 0) scopes.push({ owner: owners.compaction, works: [...compactions] })
-  scopes.push({ owner: owners.models, works: [session] })
-  return scopes
+  const consumers: UsageConsumer[] = []
+  if (executions.size > 0) consumers.push({ owner: owners.agent, works: [...executions], session })
+  if (compactions.size > 0)
+    consumers.push({ owner: owners.compaction, works: [...compactions], session })
+  for (const owner of owners.sessionWork) consumers.push({ owner, works: [session], session })
+  return { consumers, children: [...children] }
 }
 
-/** The session scope over the reader's history face, taken at each call. */
+type Read = Outcome<HistoryEntry[] | null, Readonly<{ kind: 'unavailable'; diagnostic: string }>>
+
+async function entriesOf<P>(
+  history: SessionHistory<P>,
+  access: Readonly<{ principal: P; tenant: TenantId; session: SessionId }>,
+  pageBytes: number,
+): Promise<Read> {
+  const entries: HistoryEntry[] = []
+  try {
+    let page = await history.begin({
+      ...access,
+      kinds: KINDS,
+      from: null,
+      direction: 'forward',
+      pageBytes,
+    })
+    while (true) {
+      if ('failure' in page) {
+        const { failure } = page
+        if (failure.kind === 'denied' || failure.kind === 'invalid') return succeed(null)
+        return fail({
+          kind: 'unavailable',
+          diagnostic: `the session history answered ${failure.kind}`,
+        })
+      }
+      for (const entry of page.ok.entries) entries.push(entry)
+      if (page.ok.exhausted || page.ok.next === null) return succeed(entries)
+      page = await history.next({ ...access, cursor: page.ok.next })
+    }
+  } catch {
+    return fail({ kind: 'unavailable', diagnostic: 'the session history threw' })
+  }
+}
+
+/** The session and every session it dispatched, breadth first, each read once; a gone one passed over. */
 export function sessionUsageScope<P>(
   read: () => SessionHistory<P> | undefined,
-  input: Readonly<{ owners: ScopeOwners; pageBytes: number }>,
+  input: Readonly<{ owners: ScopeOwners; pageBytes: number; maxSessions: number }>,
 ): UsageSessionScope<P> {
   return {
     async resolve({ principal, tenant, session }) {
       const history = read()
       if (history === undefined)
         return fail({ kind: 'unavailable', diagnostic: 'the session history is not here' })
-      const access = { principal, tenant, session: session as SessionId }
-      const entries: HistoryEntry[] = []
-      try {
-        let page = await history.begin({
-          ...access,
-          kinds: KINDS,
-          from: null,
-          direction: 'forward',
-          pageBytes: input.pageBytes,
-        })
-        while (true) {
-          if ('failure' in page) {
-            const { failure } = page
-            if (failure.kind === 'denied' || failure.kind === 'invalid')
-              return succeed({ kind: 'absent' })
+      const consumers: UsageConsumer[] = []
+      const seen = new Set([session])
+      const queue = [session]
+      for (let at = 0; at < queue.length; at += 1) {
+        const current = queue[at] as string
+        const access = { principal, tenant, session: current as SessionId }
+        const entries = await entriesOf(history, access, input.pageBytes)
+        if ('failure' in entries) return entries
+        if (entries.ok === null) {
+          if (current === session) return succeed({ kind: 'absent' })
+          continue
+        }
+        const found = readOf(entries.ok, tenant, current, input.owners)
+        consumers.push(...found.consumers)
+        for (const child of found.children) {
+          if (seen.has(child)) continue
+          if (seen.size >= input.maxSessions)
             return fail({
               kind: 'unavailable',
-              diagnostic: `the session history answered ${failure.kind}`,
+              diagnostic: `the session dispatched more than ${String(input.maxSessions)} sessions`,
             })
-          }
-          for (const entry of page.ok.entries) entries.push(entry)
-          if (page.ok.exhausted || page.ok.next === null) break
-          page = await history.next({ ...access, cursor: page.ok.next })
+          seen.add(child)
+          queue.push(child)
         }
-      } catch {
-        return fail({ kind: 'unavailable', diagnostic: 'the session history threw' })
       }
-      return succeed({
-        kind: 'found',
-        consumers: consumersOf(entries, tenant, session, input.owners),
-      })
+      return succeed({ kind: 'found', consumers })
     },
   }
 }

@@ -6,38 +6,41 @@ import type {
   SeatTrip,
   Timers,
 } from './backend.ts'
+import {
+  PROCESS_START,
+  stepPhase,
+  type ProcessEffect,
+  type ProcessEvent,
+  type ProcessState,
+} from './process-phase.ts'
 
 export type Up = {
   readonly kind: 'up'
   readonly driver: BrowserDriver
   readonly generation: number
 }
-type Phase =
-  | { readonly kind: 'none' }
-  | {
-      readonly kind: 'starting'
-      readonly ready: Promise<Up | Refused>
-      readonly abort: AbortController
-    }
-  | Up
-  | { readonly kind: 'ending'; readonly done: Promise<void> }
 export type Refused = 'capacity' | 'unavailable'
 
-const NONE: Phase = { kind: 'none' }
 export const quietly = (work: Promise<unknown>) =>
   work.then(
     () => undefined,
     () => undefined,
   )
 
-/** The one browser process of a tenant: the seat is taken before it starts and given back after it ended;
- * one start serves everyone who asks while it runs; the tripwire stops it in any phase and for good. */
+type Launch = {
+  readonly ready: Promise<Up | Refused>
+  readonly settle: (answer: Up | Refused) => void
+  readonly abort: AbortController
+}
+
+/** The one browser process of a tenant: one start serves all who ask; the tripwire stops it for good. */
 export class BrowserProcess {
-  private phase: Phase = NONE
-  private generations = 0
+  private state: ProcessState = PROCESS_START
+  private up: Up | undefined
+  private launching: Launch | undefined
+  private ending: Promise<void> | undefined
   private idle: (() => void) | undefined
   tripped: SeatTrip | undefined
-  stopped = false
 
   private readonly backend: BrowserBackend
   private readonly lease: ProcessLease
@@ -68,55 +71,76 @@ export class BrowserProcess {
   }
 
   get issued(): number {
-    return this.generations
+    return this.state.issued
+  }
+
+  get stopped(): boolean {
+    return this.state.stopped
   }
 
   current(): Up | undefined {
-    return this.phase.kind === 'up' ? this.phase : undefined
+    return this.state.phase === 'up' ? this.up : undefined
+  }
+
+  private apply(event: ProcessEvent): ProcessEffect {
+    const { state, effect } = stepPhase(this.state, event)
+    this.state = state
+    return effect
   }
 
   ensureUp(): Promise<Up | Refused> {
-    if (this.stopped || this.tripped !== undefined) return Promise.resolve('unavailable')
-    const phase = this.phase
-    switch (phase.kind) {
-      case 'up':
-        return Promise.resolve(phase)
-      case 'starting':
-        return phase.ready
-      case 'ending':
-        return phase.done.then(() => this.ensureUp())
-      case 'none': {
-        const abort = new AbortController()
-        const ready = this.launch(abort)
-        this.phase = { kind: 'starting', ready, abort }
+    const effect = this.apply({ kind: 'ensure' })
+    switch (effect.do) {
+      case 'current':
+        return Promise.resolve(this.up as Up)
+      case 'join':
+        return (this.launching as Launch).ready
+      case 'after-ending':
+        return (this.ending as Promise<void>).then(() => this.ensureUp())
+      case 'lease': {
+        let settle: (answer: Up | Refused) => void = () => {}
+        const ready = new Promise<Up | Refused>(resolve => (settle = resolve))
+        const launch = { ready, settle, abort: new AbortController() }
+        this.launching = launch
+        void this.launch(launch)
         return ready
       }
+      default:
+        return Promise.resolve('unavailable')
     }
   }
 
-  private async launch(abort: AbortController): Promise<Up | Refused> {
+  private async launch(launch: Launch): Promise<void> {
     const leased = await this.lease.acquire().catch(() => 'unreachable' as const)
-    if (leased !== 'held') {
-      this.phase = NONE
-      return leased === 'full' ? 'capacity' : 'unavailable'
-    }
-    let driver = abort.signal.aborted ? undefined : await this.start(abort)
-    if (driver !== undefined && abort.signal.aborted) {
+    const next = this.apply({ kind: 'leased', answer: leased })
+    if (next.do === 'answer')
+      return this.answer(launch, next.answer === 'up' ? 'unavailable' : next.answer)
+    if (next.do === 'release') return this.giveBack(launch)
+    const driver = await this.start(launch.abort)
+    const after = this.apply({ kind: 'started', ok: driver !== undefined })
+    if (driver === undefined || after.do === 'release') return this.giveBack(launch)
+    if (after.do === 'stop-started') {
       await quietly(driver.stop())
       await driver.ended
-      driver = undefined
+      this.apply({ kind: 'start-stopped' })
+      return this.giveBack(launch)
     }
-    if (driver === undefined) {
-      await quietly(this.lease.release())
-      this.phase = NONE
-      return 'unavailable'
-    }
-    this.generations += 1
-    const up: Up = { kind: 'up', driver, generation: this.generations }
-    this.phase = up
+    const up: Up = { kind: 'up', driver, generation: this.state.generation }
+    this.up = up
     void driver.ended.then(() => this.gone())
+    this.answer(launch, up)
     this.considerIdle()
-    return up
+  }
+
+  private answer(launch: Launch, answer: Up | Refused): void {
+    if (this.launching === launch) this.launching = undefined
+    launch.settle(answer)
+  }
+
+  private async giveBack(launch: Launch): Promise<void> {
+    await quietly(this.lease.release())
+    this.apply({ kind: 'released' })
+    this.answer(launch, 'unavailable')
   }
 
   private async start(abort: AbortController): Promise<BrowserDriver | undefined> {
@@ -125,33 +149,37 @@ export class BrowserProcess {
       .catch(() => undefined)
     if (started === undefined) return undefined
     if (!('unavailable' in started)) return started
-    this.tripped ??= started.tripped
+    if (started.tripped !== undefined) this.trip(started.tripped)
     return undefined
   }
 
   private gone(): void {
+    if (this.apply({ kind: 'gone' }).do !== 'end') return
+    this.up = undefined
+    const ending = quietly(this.lease.release()).then(() => {
+      this.apply({ kind: 'released' })
+      if (this.ending === ending) this.ending = undefined
+    })
+    this.ending = ending
     this.ended()
-    this.phase = {
-      kind: 'ending',
-      done: quietly(this.lease.release()).then(() => {
-        this.phase = NONE
-      }),
-    }
     this.considerIdle()
   }
 
   trip(which: SeatTrip): void {
-    if (this.tripped !== undefined) return
-    this.tripped = which
-    if (this.phase.kind === 'up') void quietly(this.phase.driver.stop())
-    else if (this.phase.kind === 'starting') this.phase.abort.abort()
+    this.tripped ??= which
+    this.halt(this.apply({ kind: 'trip' }))
+  }
+
+  private halt(effect: ProcessEffect): void {
+    if (effect.do === 'abort') this.launching?.abort.abort()
+    else if (effect.do === 'stop-up' && this.up !== undefined) void quietly(this.up.driver.stop())
   }
 
   /** Stops the process after it stayed quiet for the idle time. Whatever ends the quiet or the process
    * comes back here first, so a timer that fires finds both as they were when it was set. */
   considerIdle(): void {
-    const up = this.phase
-    if (up.kind !== 'up' || !this.quiet()) {
+    const up = this.current()
+    if (up === undefined || !this.quiet()) {
       this.idle?.()
       this.idle = undefined
       return
@@ -160,25 +188,30 @@ export class BrowserProcess {
       this.idle = undefined
       void quietly(
         this.settle(up.driver).then(() => {
-          if (this.phase === up && this.quiet()) return up.driver.stop()
-          return undefined
+          const effect = this.apply({
+            kind: 'idle',
+            generation: up.generation,
+            quiet: this.quiet(),
+          })
+          return effect.do === 'stop-up' ? up.driver.stop() : undefined
         }),
       )
     })
   }
 
   async stop(): Promise<void> {
-    this.stopped = true
-    if (this.phase.kind === 'starting') {
-      this.phase.abort.abort()
-      await this.phase.ready
+    const effect = this.apply({ kind: 'stop' })
+    const launch = this.launching
+    if (effect.do === 'abort' && launch !== undefined) {
+      launch.abort.abort()
+      await launch.ready
     }
-    if (this.phase.kind === 'up') {
-      const { driver } = this.phase
-      await quietly(this.settle(driver))
-      await quietly(driver.stop())
-      await driver.ended
+    const up = this.current()
+    if (effect.do === 'settle-stop' && up !== undefined) {
+      await quietly(this.settle(up.driver))
+      await quietly(up.driver.stop())
+      await up.driver.ended
     }
-    if (this.phase.kind === 'ending') await this.phase.done
+    if (this.ending !== undefined) await this.ending
   }
 }

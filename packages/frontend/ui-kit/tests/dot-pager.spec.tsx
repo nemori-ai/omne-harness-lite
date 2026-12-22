@@ -129,3 +129,13 @@ it('steps with the two arrow buttons; at an end its button says it cannot go and
   expect(previous.getAttribute('aria-disabled')).toBe('true')
   expect(next.getAttribute('aria-disabled')).toBe(null)
 })
+
+it('不给「上一」「下一」的名字时只有圆点，键盘照旧能翻', () => {
+  const seen: string[] = []
+  render(
+    <DotPager label="换一样" dots={DOTS} current="b" onCurrentChange={key => seen.push(key)} />,
+  )
+  expect(screen.queryAllByRole('button')).toEqual([])
+  fireEvent.keyDown(screen.getByRole('tablist'), { key: 'ArrowRight' })
+  expect(seen).toEqual(['c'])
+})

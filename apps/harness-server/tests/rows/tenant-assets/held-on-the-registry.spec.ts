@@ -115,6 +115,7 @@ describe('what the release brings is on the points of the categories', () => {
         )
         expect(official('skill').sort()).toEqual(
           named('skill', [
+            'browser-use',
             'connect-service',
             'connect-source',
             'drb',
@@ -126,7 +127,7 @@ describe('what the release brings is on the points of the categories', () => {
           ]),
         )
         const tools = official('tool')
-        expect(tools).toHaveLength(26)
+        expect(tools).toHaveLength(28)
         expect(tools.map(([name]) => name)).toEqual(
           expect.arrayContaining(['Skills', 'DRB', 'Models']),
         )

@@ -10,7 +10,7 @@ import {
   HOST_PROTOCOL_KEY,
   type HostEvent,
 } from '@omne-harness/browser-host-local/host-protocol'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageEvent } from '@omne-harness/browser-contract'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { fuseMismatches } from '../scripts/fuses.ts'
 import { LaunchedHost, packagedHost } from './support/host.ts'
@@ -130,6 +130,25 @@ describe('the packaged host as released', () => {
       expect(frontPid()).toBe(front)
       await host.stop()
     }
+  })
+
+  it('refuses at once a command it cannot read when its ask can be read, and keeps running', async () => {
+    const host = launch(executable)
+    await host.ready
+    const answer = new Promise<unknown>(resolve => {
+      host.child.on('message', raw => {
+        if (typeof raw === 'object' && raw !== null && (raw as { ask?: unknown }).ask === 4242)
+          resolve(raw)
+      })
+    })
+    const at = Date.now()
+    host.child.send({ ask: 4242, command: { do: 'open', identity: 'x'.repeat(4096) } })
+    expect(await Promise.race([answer, sleep(2_000).then(() => 'no answer')])).toEqual({
+      ask: 4242,
+      refused: 'failed',
+    })
+    expect(Date.now() - at).toBeLessThan(1_000)
+    expect(await host.ask({ do: 'seat' })).toEqual({ to: 'seat', visible: 0, unmuted: 0 })
   })
 
   it('is gone with all its helpers within two seconds of its channel closing', async () => {
@@ -297,6 +316,16 @@ describe('what a page cannot do from inside the host', () => {
       kind: 'window-refused',
       url: `${site.origin}/plain?popup`,
     })
+  })
+
+  it('cannot close its own tab: only a popup a shown page opened may close itself', async () => {
+    expect(await evaluate('window.close(), String(window.close)')).not.toContain('native code')
+    await sleep(300)
+    const { targetInfos } = (await host.cdp!.send('Target.getTargets', {})) as {
+      targetInfos: { targetId: string }[]
+    }
+    expect(targetInfos.map(t => t.targetId)).toContain(target)
+    expect(await evaluate('document.title')).toBe('plain')
   })
 
   it('downloads nothing, and reports what it would have saved', async () => {

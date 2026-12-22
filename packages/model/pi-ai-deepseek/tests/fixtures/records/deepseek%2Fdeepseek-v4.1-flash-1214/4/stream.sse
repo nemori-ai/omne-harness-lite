@@ -1,0 +1,14 @@
+data: {"id":"gen-1797929468-IGYaadYp9PMBknwd5uXK","object":"chat.completion.chunk","created":1797929468,"model":"deepseek/deepseek-v4.1-flash-1214","provider":"DeepInfra","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"We","reasoning_details":[{"type":"reasoning.text","text":"We","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797929468-IGYaadYp9PMBknwd5uXK","object":"chat.completion.chunk","created":1797929468,"model":"deepseek/deepseek-v4.1-flash-1214","provider":"DeepInfra","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" need need call tool.","reasoning_details":[{"type":"reasoning.text","text":" need need call tool.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797929468-IGYaadYp9PMBknwd5uXK","object":"chat.completion.chunk","created":1797929468,"model":"deepseek/deepseek-v4.1-flash-1214","provider":"DeepInfra","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"call-d61f8307-23c8-4979-af64-1bae462e17c6","type":"function","function":{"name":"read_ticket","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797929468-IGYaadYp9PMBknwd5uXK","object":"chat.completion.chunk","created":1797929468,"model":"deepseek/deepseek-v4.1-flash-1214","provider":"DeepInfra","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1797929468-IGYaadYp9PMBknwd5uXK","object":"chat.completion.chunk","created":1797929468,"model":"deepseek/deepseek-v4.1-flash-1214","provider":"DeepInfra","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}]}
+
+data: {"id":"gen-1797929468-IGYaadYp9PMBknwd5uXK","object":"chat.completion.chunk","created":1797929468,"model":"deepseek/deepseek-v4.1-flash-1214","provider":"DeepInfra","service_tier":"default","choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}],"usage":{"prompt_tokens":293,"completion_tokens":30,"total_tokens":323,"cost":0.000037534,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.000037534,"upstream_inference_prompt_cost":0.000028714,"upstream_inference_completions_cost":0.00000882},"completion_tokens_details":{"reasoning_tokens":6,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+

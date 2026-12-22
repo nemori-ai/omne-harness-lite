@@ -25,6 +25,7 @@ type Parsed = Readonly<{
   retry: boolean
   tokens: Readonly<Partial<Record<TokenKind, Value>>>
   cost: Readonly<{ unit: string; value: Decimal }> | 'unknown' | null
+  estimate: Readonly<{ unit: string; value: Decimal }> | null
 }>
 
 const zero = (): Sum => ({ known: ZERO, unknown: 0, provisional: 0 })
@@ -48,6 +49,10 @@ function parse(fact: UsageFact, retry: boolean): Parsed {
       cost === null || cost.state === 'unknown'
         ? (cost?.state ?? null)
         : { unit: cost.unit, value: decimalOf(cost.lexeme) },
+    estimate:
+      cost?.state === 'unknown' && fact.estimate !== undefined
+        ? { unit: fact.estimate.unit, value: decimalOf(fact.estimate.lexeme) }
+        : null,
   }
 }
 
@@ -96,6 +101,8 @@ class Cell {
   private retried = 0
   private interrupted = 0
   costUnknown = 0
+  private costEstimated = 0
+  private readonly estimates = new Map<string, Decimal>()
   private readonly failed = new Map<string | null, number>()
   private readonly tokens = Object.fromEntries(TOKEN_KINDS.map(kind => [kind, zero()])) as Record<
     TokenKind,
@@ -113,7 +120,7 @@ class Cell {
   private readonly lost = new Map<CacheLossKind, Decimal>()
   private readonly kept = { units: 0, read: ZERO, cost: new Map<string, Decimal>() }
 
-  add({ fact, retry, tokens, cost }: Parsed): void {
+  add({ fact, retry, tokens, cost, estimate }: Parsed): void {
     if (retry) this.retried += 1
     else this.calls += 1
     if (fact.outcome === 'interrupted') this.interrupted += 1
@@ -124,7 +131,14 @@ class Cell {
       if (value !== undefined) add(this.tokens[kind], value)
     }
     if (cost === 'unknown') this.costUnknown += 1
-    else if (cost !== null)
+    if (estimate !== null) {
+      this.costEstimated += 1
+      this.estimates.set(
+        estimate.unit,
+        plus(this.estimates.get(estimate.unit) ?? ZERO, estimate.value),
+      )
+    }
+    if (cost !== 'unknown' && cost !== null)
       this.costs.set(cost.unit, plus(this.costs.get(cost.unit) ?? ZERO, cost.value))
     const { total, toFirstContent, generation } = fact.durations
     if (total === null) this.total.unknown += 1
@@ -182,6 +196,19 @@ class Cell {
     else this.speed = { output: plus(this.speed.output, produced), ms: this.speed.ms + generation }
   }
 
+  private cost(): UsageMeasures['cost'] {
+    const units = [...new Set([...this.costs.keys(), ...this.estimates.keys()])].sort()
+    const sums = units.map(unit => {
+      const estimated = this.estimates.get(unit)
+      const known = lexemeOf(this.costs.get(unit) ?? ZERO)
+      return estimated === undefined
+        ? { unit, known }
+        : { unit, known, estimated: lexemeOf(estimated) }
+    })
+    const counted = { sums, unknown: this.costUnknown }
+    return this.costEstimated === 0 ? counted : { ...counted, estimated: this.costEstimated }
+  }
+
   measures(): UsageMeasures {
     const units = this.calls + this.retried
     const failures = [...this.failed.values()].reduce((sum, count) => sum + count, 0)
@@ -196,12 +223,7 @@ class Cell {
       tokens: Object.fromEntries(
         TOKEN_KINDS.map(kind => [kind, sumText(this.tokens[kind])]),
       ) as UsageMeasures['tokens'],
-      cost: {
-        sums: [...this.costs]
-          .map(([unit, sum]) => ({ unit, known: lexemeOf(sum) }))
-          .sort((a, b) => (a.unit < b.unit ? -1 : 1)),
-        unknown: this.costUnknown,
-      },
+      cost: this.cost(),
       duration: {
         total: sumText(this.total),
         toFirstContent: distribution(this.firsts),
@@ -240,6 +262,7 @@ class Cell {
 function dimensionOf(fact: UsageFact, dimension: UsageDimension): string | null {
   if (dimension === 'source') return fact.source
   if (dimension === 'purpose') return fact.consumer.purpose
+  if (dimension === 'session') return fact.session ?? null
   return fact.labels[dimension]
 }
 

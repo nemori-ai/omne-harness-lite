@@ -40,12 +40,14 @@ function toolMessage(
   action: Action,
   body: readonly MessageBlock[],
   ending: readonly MessageBlock[] = [],
+  group?: string,
 ): Message {
   const marker = {
     kind: 'tool_result' as const,
     id: `${action.id}/result` as BlockId,
     visibility: VISIBLE,
     callId: action.original.callId,
+    ...(group === undefined ? {} : { group }),
   }
   return {
     id: toolMessageId(execution, action),
@@ -79,10 +81,14 @@ function endingOf(action: Action, terminal: ToolTerminal): readonly MessageBlock
 export function toolResultCandidate(
   execution: AgentExecutionId,
   action: Action,
-  delivery: Readonly<{ content: readonly ContentBlock[]; terminal: ToolTerminal }>,
+  delivery: Readonly<{
+    content: readonly ContentBlock[]
+    terminal: ToolTerminal
+    group?: string
+  }>,
 ): Message {
   const body = delivery.content.filter((block): block is MessageBlock => block.kind !== 'thinking')
-  return toolMessage(execution, action, body, endingOf(action, delivery.terminal))
+  return toolMessage(execution, action, body, endingOf(action, delivery.terminal), delivery.group)
 }
 
 export function placeholderCandidate(

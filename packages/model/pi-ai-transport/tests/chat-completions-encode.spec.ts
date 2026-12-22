@@ -459,6 +459,35 @@ describe('encode: tool calls and results', () => {
     ])
   })
 
+  it('projects a tool_result group the same as one without it, byte for byte', () => {
+    const withGroup = {
+      ...(resultBlock('r1', 'call_ok') as Record<string, unknown>),
+      group: 'browser:read:1.1:text:page',
+    }
+    const plain = encode(
+      testRecord(),
+      {
+        messages: [
+          message('a1', 'assistant', [callBlock('c1', 'call_ok')]),
+          message('t1', 'tool', [resultBlock('r1', 'call_ok'), textBlock('b2', 'one')]),
+        ],
+      },
+      engineProbe(),
+    )
+    const grouped = encode(
+      testRecord(),
+      {
+        messages: [
+          message('a1', 'assistant', [callBlock('c1', 'call_ok')]),
+          message('t1', 'tool', [withGroup, textBlock('b2', 'one')]),
+        ],
+      },
+      engineProbe(),
+    )
+    expect(JSON.stringify(messagesOf(grouped))).toBe(JSON.stringify(messagesOf(plain)))
+    expect(JSON.stringify(messagesOf(grouped))).not.toContain('browser:read')
+  })
+
   it('moves the images of a run of tool results into one user message after the run', () => {
     const messages = messagesOf(
       encode(testRecord(), {
@@ -696,6 +725,7 @@ describe('encode: tool calls and results', () => {
       mediaTypes: ['image/png'],
       maxBytes: 100,
       image: { maxWidth: 2000, maxHeight: 2000 },
+      fewestBytes: true,
     })
     expect(both(reference('audio/mpeg'))).toEqual({
       mediaTypes: ['audio/wav'],

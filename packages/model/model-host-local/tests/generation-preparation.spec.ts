@@ -106,6 +106,26 @@ describe('the fixed request of a generation call', () => {
     expect(judgeFixedModelRequest(request)).toEqual({ ok: request })
   })
 
+  it('takes the upstream span its profile names over the deployment one', async () => {
+    const own: ModelProfile<'generation'> = {
+      ...PROFILE,
+      definition: { ...PROFILE.definition, deadlineMs: '3600000' },
+    }
+    const prepared = await scene({
+      resolution: {
+        kind: 'resolved',
+        profile: own,
+        source: adoption('profiles', '6') as never,
+        selectable: true,
+        reasons: [],
+        credential: 'available',
+        shadowed: [],
+      },
+    })({ prompt: 'a long shot' })
+    if (!('ok' in prepared)) throw new Error(JSON.stringify(prepared))
+    expect(prepared.ok.deadlineMs).toBe('3600000')
+  })
+
   const invalid = (field: string, reason: string) => ({ kind: 'invalid', field, reason })
   it.each([
     [

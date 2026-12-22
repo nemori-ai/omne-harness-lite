@@ -30,6 +30,7 @@ function priorText(text: string): FoldEntry {
     text,
     calls: [],
     resultCallId: null,
+    group: null,
     tokens: 10,
   }
 }
@@ -50,6 +51,7 @@ function plain(
     text,
     calls: [],
     resultCallId: null,
+    group: null,
     tokens,
   }
 }

@@ -123,8 +123,8 @@ export function credentialProviders(): ReadonlyMap<ProviderName, CredentialProvi
   )
 }
 
-// An operator address replaces the address of every endpoint of the provider; an interface over a
-// socket takes the same address as wss, and the upload store keeps its path on the operator's origin.
+// An operator address replaces every endpoint's address (wss for a socket, the store on its origin)
+// and drops the compression measured at the declared address.
 function routeOf(provider: ReleaseProvider, url: string | undefined): PiRoute {
   const { body } = provider
   const endpoints: Partial<Record<ProviderEndpoint, PiRouteEndpoint>> = {}
@@ -137,6 +137,9 @@ function routeOf(provider: ReleaseProvider, url: string | undefined): PiRoute {
     endpoints[endpoint.protocol] = {
       url: url === undefined ? endpoint.url : socket ? url.replace(/^https:/u, 'wss:') : url,
       endMarker: endpoint.endMarker ?? null,
+      ...(url === undefined && endpoint.requestEncoding !== undefined
+        ? { requestEncoding: endpoint.requestEncoding }
+        : {}),
     }
   }
   if (body.credentials.length > 1)

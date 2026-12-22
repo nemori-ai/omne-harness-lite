@@ -106,6 +106,7 @@ describe('acquire', () => {
         mediaTypes: record.wire.image?.mediaTypes,
         maxBytes: 4_194_304,
         image: { maxWidth: 2000, maxHeight: 2000 },
+        fewestBytes: true,
       })
       const file = 'file' in record.wire ? record.wire.file : undefined
       expect(binding.mediaLimits({ ...picture, mediaType: 'application/pdf' })).toEqual(

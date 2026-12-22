@@ -67,7 +67,6 @@ const provider = (compactions: CompactionRequest[]) => ({
 
 const servingOf = (body: string) => ({
   model: (JSON.parse(body) as { model: string }).model,
-  provider: 'OpenAI',
 })
 const said = (body: string, text: string) => ({
   status: 200,

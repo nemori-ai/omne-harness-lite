@@ -139,13 +139,13 @@ export type {
   ModelRuntimeLocalPluginInstance,
 } from './plugins/host.ts'
 export { createMemoryResultPushLedger } from './plugins/runtime.ts'
+export type { ResultPushLimits } from './plugins/push-limits.ts'
 export type {
   DeliveryFailure,
   DeliveryStanding,
   HeldAccount,
   HeldDelivery,
   ResultPushLedger,
-  ResultPushLimits,
   ModelCrossingBetween,
   ModelCrossingLocal,
   ResultPushOptions,

@@ -142,6 +142,17 @@ function resultOriginal(original: Record<string, unknown>): boolean {
   )
 }
 
+function validGroup(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const points = Array.from(value)
+  if (points.length < 1 || points.length > 128) return false
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return false
+  }
+  return true
+}
+
 function result(value: unknown): value is ToolResult<ContentBlock> {
   if (
     !object(value) ||
@@ -164,6 +175,8 @@ function result(value: unknown): value is ToolResult<ContentBlock> {
     )
   )
     return false
+  const group = value.ephemeralGroup
+  if (group !== undefined && !validGroup(group)) return false
   const data = value.data,
     original = value.original
   if (!object(data) || !object(original)) return false

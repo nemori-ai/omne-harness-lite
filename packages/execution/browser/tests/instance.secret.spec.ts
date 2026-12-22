@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { PASSWORD_MASK, type FillValue } from '@omne-harness/execution-environment-contract'
+import { PASSWORD_MASK, type FillValue } from '@omne-harness/browser-contract'
 import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,

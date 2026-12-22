@@ -10,6 +10,8 @@ export type GenerationRecordData = Readonly<{
   generation: Readonly<{
     output: GenerationOutput
     maxProducts: string
+    /** How long the upstream may take once the request left, in milliseconds; absent, the deployment says. */
+    deadlineMs?: string
     parameters: readonly GenerationParameterDeclaration[]
     wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
     /** Fields the interface requires of every request, written as they are. */

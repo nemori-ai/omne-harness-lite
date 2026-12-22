@@ -72,13 +72,12 @@ export function bodyReadingModel(shellScript: string, final: string) {
     const events =
       call === undefined
         ? [
-            { model, provider: 'OpenAI', choices: [{ delta: { content: final } }] },
+            { model, choices: [{ delta: { content: final } }] },
             { choices: [{ delta: {}, finish_reason: 'stop' }] },
           ]
         : [
             {
               model,
-              provider: 'OpenAI',
               choices: [
                 {
                   delta: {

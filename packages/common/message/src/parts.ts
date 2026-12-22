@@ -48,6 +48,7 @@ export type ToolResultPart = Readonly<{
   id: BlockId
   visibility: Visibility
   callId: string
+  group?: string
 }>
 
 export type MessageContentBlock = Exclude<ContentBlock, ThinkingContentBlock>
@@ -60,7 +61,7 @@ export type MessagePart = ContentBlock | ToolPart | ReasoningStatePart
 
 type ToolKind = ToolPart['kind']
 const REASONING_STATE_KIND = 'reasoning_state'
-type ToolField = 'id' | 'visibility' | 'callId' | 'name' | 'arguments' | 'partial' | 'raw'
+type ToolField = 'id' | 'visibility' | 'callId' | 'name' | 'arguments' | 'partial' | 'raw' | 'group'
 
 export type PartRejection =
   | 'extra'
@@ -96,14 +97,35 @@ function reject(rejected: PartRejection): PartJudgment {
   return { rejected }
 }
 
+const TOOL_OPTIONAL_FIELDS: Readonly<Partial<Record<ToolKind, readonly ToolField[]>>> = {
+  tool_result: ['group'],
+}
+const GROUP_CHARS = 128
+function hasControl(value: string): boolean {
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true
+  }
+  return false
+}
+
 function keyRejection(
   fields: readonly PartRejection[],
+  optional: readonly ToolField[],
   value: Record<string, unknown>,
 ): PartRejection | undefined {
-  if (Object.keys(value).some(key => key !== 'kind' && !fields.some(field => field === key))) {
-    return 'extra'
-  }
+  const allowed = (key: string): boolean =>
+    key === 'kind' || fields.some(field => field === key) || optional.some(field => field === key)
+  if (Object.keys(value).some(key => !allowed(key))) return 'extra'
   return fields.find(field => !Object.hasOwn(value, field))
+}
+
+function judgeGroup(value: unknown): string | undefined | 'group' {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string') return 'group'
+  const points = Array.from(value)
+  if (points.length < 1 || points.length > GROUP_CHARS || hasControl(value)) return 'group'
+  return value
 }
 
 function judgeCall(value: Record<string, unknown>, base: Base): PartJudgment {
@@ -131,7 +153,7 @@ function judgeUnparsed(value: Record<string, unknown>, base: Base): PartJudgment
 type Base = Readonly<{ id: BlockId; visibility: Visibility; callId: string }>
 
 function judgeToolPart(kind: ToolKind, value: Record<string, unknown>): PartJudgment {
-  const closed = keyRejection(TOOL_FIELDS[kind], value)
+  const closed = keyRejection(TOOL_FIELDS[kind], TOOL_OPTIONAL_FIELDS[kind] ?? [], value)
   if (closed !== undefined) return reject(closed)
   const identity = judgeBlockIdentity(value)
   if ('rejected' in identity) return reject(identity.rejected)
@@ -144,13 +166,16 @@ function judgeToolPart(kind: ToolKind, value: Record<string, unknown>): PartJudg
       return judgeIncomplete(value, base)
     case 'tool_call_unparsed':
       return judgeUnparsed(value, base)
-    case 'tool_result':
-      return { ok: { kind, ...base } }
+    case 'tool_result': {
+      const group = judgeGroup(value.group)
+      if (group === 'group') return reject('group')
+      return { ok: { kind, ...base, ...(group === undefined ? {} : { group }) } }
+    }
   }
 }
 
 function judgeReasoningPart(value: Record<string, unknown>): PartJudgment {
-  const closed = keyRejection(REASONING_STATE_FIELDS, value)
+  const closed = keyRejection(REASONING_STATE_FIELDS, [], value)
   if (closed !== undefined) return reject(closed)
   const judged = judgeReasoningState(value)
   return 'rejected' in judged ? reject(judged.rejected) : { ok: judged.ok }

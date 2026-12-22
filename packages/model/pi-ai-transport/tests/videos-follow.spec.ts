@@ -86,6 +86,7 @@ const route = (over: Partial<JobRoute> = {}): JobRoute => ({
   timeoutMs: 5000,
   maxBodyBytes: 65_536,
   maxProductBytes: 1_048_576,
+  prices: null,
   account: (_units, cost) => accountOf(cost),
   ...over,
 })
