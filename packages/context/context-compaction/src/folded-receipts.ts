@@ -156,14 +156,34 @@ function collectErrors(toolText: string): string[] {
   return errs
 }
 
-export function extractToolOutcomeMicro(toolText: string): string {
+const URL_ANCHOR_RE = /https?:\/\/[^\s"'<>`)\]}]+/gu
+const URL_ANCHOR_CHARS = 120
+
+function collectUrls(toolText: string): string[] {
+  const urls: string[] = []
+  const span = `${toolText.slice(0, 800)} ${toolText.slice(-800)}`
+  for (const found of matches(URL_ANCHOR_RE, span)) {
+    const points = Array.from(found)
+    const url =
+      points.length <= URL_ANCHOR_CHARS ? found : points.slice(0, URL_ANCHOR_CHARS).join('')
+    if (!urls.includes(url)) urls.push(url)
+    if (urls.length >= 2) return urls
+  }
+  return urls
+}
+
+export function extractToolOutcomeMicro(
+  toolText: string,
+  options: Readonly<{ urlAnchors?: boolean }> = {},
+): string {
   if (toolText.length === 0) return 'empty'
   const lines = nonEmptyLines(toolText)
   if (lines.length === 0) return 'empty'
   const status = outcomeStatus(toolText)
   const quants = collectQuants(lines)
   const errs = collectErrors(toolText)
-  const extras = [...errs, ...quants].slice(0, 3)
+  const urls = options.urlAnchors === true ? collectUrls(toolText) : []
+  const extras = [...urls, ...errs, ...quants].slice(0, 3)
   if (extras.length > 0) return `${status} [${extras.join(', ')}]`
   return `${status} (${(lines.at(-1) ?? '').slice(0, 54)})`
 }

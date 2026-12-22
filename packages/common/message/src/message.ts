@@ -122,6 +122,7 @@ export type MessageRejection =
   | 'prefix'
   | 'body'
   | 'callId'
+  | 'group'
   | 'name'
   | 'arguments'
   | 'partial'

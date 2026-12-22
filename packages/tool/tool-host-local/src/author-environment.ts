@@ -2,12 +2,13 @@ import { requestOf } from './author-requests.ts'
 import { boundFiles } from './author-files.ts'
 import { directoryObserver, rememberDirectoryObserver } from './directory-visits.ts'
 import type {
-  BrowserFacility,
   CommandFacility,
   CommandRetention,
   Containment,
   EnvironmentBinding,
+  EnvironmentFacilities,
   EnvironmentLease,
+  FacilityDescriptor,
   FacilityKey,
   FacilityRequest,
   FacilityResult,
@@ -17,7 +18,6 @@ import type {
   OriginRef,
   ProgramFacility,
   ProgramRunRequest,
-  ScreenFacility,
   TerminalFacility,
   TerminalRetention,
 } from '@omne-harness/execution-environment-contract'
@@ -63,8 +63,10 @@ export type ToolEnvironmentValue = Readonly<{
   facts: EnvironmentFacts & Readonly<{ os: string }>
   media: ToolMediaSink
   reader?: ToolMediaReader
-  screen: AuthorFacility<ScreenFacility<unknown>>
-  browser: AuthorFacility<BrowserFacility<unknown>>
+  /** A facility of the placement bound by its descriptor; an operation of one the placement lacks answers `unavailable`. */
+  device<K extends FacilityKey>(
+    descriptor: FacilityDescriptor<K>,
+  ): AuthorFacility<EnvironmentFacilities[K]>
   program: Readonly<{
     run(
       request: Omit<ProgramRunRequest<unknown>, keyof FacilityRequest<unknown>>,
@@ -113,8 +115,8 @@ export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): To
     ...boundFacilities(input, observer),
     media,
     ...(input.reader === undefined ? {} : { reader: input.reader(media) }),
-    screen: boundScreen(input),
-    browser: boundBrowser(input),
+    device: <K extends FacilityKey>(descriptor: FacilityDescriptor<K>) =>
+      boundDevice(input, descriptor),
     program: boundProgram(input),
   }
   const pinned = input.directory
@@ -194,46 +196,24 @@ function productSink<P>(input: AuthorEnvironmentInput<P>): ToolMediaSink {
   } satisfies ToolMediaSink)
 }
 
-/** The screen of the placement of this call; a placement without one answers unavailable. */
-function boundScreen<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue['screen'] {
-  const over = async <T>(
-    perform: (facility: ScreenFacility<unknown>, common: FacilityRequest<P>) => Promise<T>,
-  ) => {
-    const common = requestOf(input)
-    const facility = input.lease.facility('screen')
-    return facility
-      ? perform(facility, common)
-      : ({ kind: 'rejected', requestId: common.requestId, reason: 'unavailable' } as const)
+function boundDevice<P, K extends FacilityKey>(
+  input: AuthorEnvironmentInput<P>,
+  descriptor: FacilityDescriptor<K>,
+): AuthorFacility<EnvironmentFacilities[K]> {
+  const bound: Record<string, unknown> = {}
+  for (const op of descriptor.operations) {
+    bound[op] = async (request: unknown) => {
+      const common = requestOf(input)
+      const facility = input.lease.facility(descriptor.key) as
+        | Record<string, (asked: unknown) => Promise<unknown>>
+        | undefined
+      const perform = facility?.[op]
+      return perform === undefined
+        ? { kind: 'rejected', requestId: common.requestId, reason: 'unavailable' }
+        : perform({ ...common, ...(request as object) })
+    }
   }
-  return Object.freeze({
-    list: () => over((facility, common) => facility.list(common)),
-    capture: ({ screen, region }) =>
-      over((facility, common) => facility.capture({ ...common, screen, region })),
-  } satisfies ToolEnvironmentValue['screen'])
-}
-
-function boundBrowser<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue['browser'] {
-  const over = async <T>(
-    perform: (facility: BrowserFacility<unknown>, common: FacilityRequest<P>) => Promise<T>,
-  ) => {
-    const common = requestOf(input)
-    const facility = input.lease.facility('browser')
-    return facility
-      ? perform(facility, common)
-      : ({ kind: 'rejected', requestId: common.requestId, reason: 'unavailable' } as const)
-  }
-  return Object.freeze({
-    open: request => over((facility, common) => facility.open({ ...common, ...request })),
-    find: request => over((facility, common) => facility.find({ ...common, ...request })),
-    read: request => over((facility, common) => facility.read({ ...common, ...request })),
-    act: request => over((facility, common) => facility.act({ ...common, ...request })),
-    shot: request => over((facility, common) => facility.shot({ ...common, ...request })),
-    tabs: request => over((facility, common) => facility.tabs({ ...common, ...request })),
-    give: request => over((facility, common) => facility.give({ ...common, ...request })),
-    takeBack: request => over((facility, common) => facility.takeBack({ ...common, ...request })),
-    signInFacts: request =>
-      over((facility, common) => facility.signInFacts({ ...common, ...request })),
-  } satisfies ToolEnvironmentValue['browser'])
+  return Object.freeze(bound) as AuthorFacility<EnvironmentFacilities[K]>
 }
 
 function boundProgram<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue['program'] {
@@ -251,7 +231,7 @@ function boundProgram<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue
 function boundFacilities<P>(
   input: AuthorEnvironmentInput<P>,
   observer: ReturnType<typeof directoryObserver>,
-): Omit<ToolEnvironmentValue, 'media' | 'screen' | 'browser' | 'program'> {
+): Omit<ToolEnvironmentValue, 'media' | 'device' | 'program'> {
   const base = () => requestOf(input)
   const absent = (requestId: string): FacilityResult<never> => ({
     kind: 'rejected',

@@ -5,6 +5,7 @@ import {
   HOST_DATA_SWITCH,
   HOST_LIMITS,
   clip,
+  readHostAsk,
   readHostMessage,
   readHostRequest,
   readPageEvent,
@@ -14,7 +15,7 @@ import {
   type HostProxy,
   type HostRequest,
 } from '../src/host-protocol.ts'
-import { normalizeBrowserProxy } from '../src/macos-backend.ts'
+import { normalizeBrowserProxy } from '../src/proxy.ts'
 
 const within = (limit: number) => fc.string({ maxLength: limit })
 const ask = fc.nat()
@@ -41,6 +42,12 @@ const hostProxy: fc.Arbitrary<HostProxy> = fc.record({
   password: fc.option(within(HOST_LIMITS.proxyCredential), { nil: null }),
 })
 
+const storageOrigin = fc.record({
+  origin: within(HOST_LIMITS.url),
+  items: fc.dictionary(within(16), within(32), { maxKeys: 4 }),
+})
+const storageOrigins = fc.array(storageOrigin, { maxLength: 3 })
+
 const command: fc.Arbitrary<HostCommand> = fc.oneof(
   within(HOST_LIMITS.identity).map(identity => ({ do: 'open' as const, identity })),
   within(HOST_LIMITS.target).map(target => ({ do: 'close' as const, target })),
@@ -53,6 +60,12 @@ const command: fc.Arbitrary<HostCommand> = fc.oneof(
     do: fc.constant('import' as const),
     identity: within(HOST_LIMITS.identity),
     cookies,
+  }),
+  within(HOST_LIMITS.identity).map(identity => ({ do: 'export-storage' as const, identity })),
+  fc.record({
+    do: fc.constant('import-storage' as const),
+    identity: within(HOST_LIMITS.identity),
+    origins: storageOrigins,
   }),
   fc.option(hostProxy, { nil: null }).map(proxy => ({ do: 'proxy' as const, proxy })),
 )
@@ -90,6 +103,8 @@ const message: fc.Arbitrary<HostMessage> = fc.oneof(
       fc.constant({ to: 'hide' as const }),
       cookies.map(cookies => ({ to: 'export' as const, cookies })),
       fc.constant({ to: 'import' as const }),
+      storageOrigins.map(origins => ({ to: 'export-storage' as const, origins })),
+      fc.constant({ to: 'import-storage' as const }),
       fc.constant({ to: 'proxy' as const }),
     ),
   }),
@@ -105,6 +120,7 @@ const message: fc.Arbitrary<HostMessage> = fc.oneof(
   }),
   within(HOST_LIMITS.target).map(target => ({ event: 'window' as const, target })),
   within(HOST_LIMITS.identity).map(identity => ({ event: 'cookies' as const, identity })),
+  within(HOST_LIMITS.identity).map(identity => ({ event: 'storage' as const, identity })),
 )
 
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
@@ -138,6 +154,12 @@ describe('the messages between a backend and its host program', () => {
     )
   })
 
+  it('reads back each answer that carries nothing but its kind', () => {
+    const kinds = ['close', 'forget', 'hide', 'import', 'import-storage', 'proxy'] as const
+    for (const to of kinds)
+      expect(readHostMessage({ ask: 7, reply: { to } })).toEqual({ ask: 7, reply: { to } })
+  })
+
   it('normalizes proxy URLs by separating embedded credentials from proxy rules', () => {
     expect(
       normalizeBrowserProxy({
@@ -164,12 +186,150 @@ describe('the messages between a backend and its host program', () => {
     ).toBeUndefined()
   })
 
+  it('keeps normalized proxy fields within limits and free of control characters', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ maxLength: 80 }),
+        fc.option(fc.string({ maxLength: 80 }), { nil: null }),
+        fc.option(fc.string({ maxLength: 80 }), { nil: null }),
+        fc.option(fc.string({ maxLength: 80 }), { nil: null }),
+        (server, bypass, username, password) => {
+          const normalized = normalizeBrowserProxy({
+            server,
+            ...(bypass === null ? {} : { bypass }),
+            ...(username === null ? {} : { username }),
+            ...(password === null ? {} : { password }),
+          })
+          if (normalized === undefined) return
+          expect(normalized.rules).not.toMatch(/[\r\n\0]/u)
+          expect(normalized.rules.length).toBeLessThanOrEqual(HOST_LIMITS.proxyRules)
+          expect(normalized.rules).not.toContain('@')
+          if (normalized.bypass !== null) {
+            expect(normalized.bypass).not.toMatch(/[\r\n\0]/u)
+            expect(normalized.bypass.length).toBeLessThanOrEqual(HOST_LIMITS.proxyBypass)
+          }
+          if (normalized.username !== null) {
+            expect(normalized.username).not.toMatch(/[\r\n\0]/u)
+            expect(normalized.username.length).toBeLessThanOrEqual(HOST_LIMITS.proxyCredential)
+          }
+          if (normalized.password !== null) {
+            expect(normalized.password).not.toMatch(/[\r\n\0]/u)
+            expect(normalized.password.length).toBeLessThanOrEqual(HOST_LIMITS.proxyCredential)
+          }
+        },
+      ),
+    )
+  })
+
+  it('reads the ask of a request even when its command cannot be read, and nothing else', () => {
+    expect(readHostAsk({ ask: 5, command: { do: 'fly' } })).toBe(5)
+    expect(readHostAsk({ ask: 5 })).toBe(5)
+    expect(readHostAsk({ ask: -1, command: { do: 'seat' } })).toBeUndefined()
+    expect(readHostAsk({ command: { do: 'seat' } })).toBeUndefined()
+    expect(readHostAsk('seat')).toBeUndefined()
+  })
+
+  it('refuses a proxy whose rules are null or not text, and keeps one without bypass', () => {
+    for (const rules of [null, 7])
+      expect(
+        readHostRequest({
+          ask: 1,
+          command: { do: 'proxy', proxy: { rules, bypass: null, username: null, password: null } },
+        }),
+      ).toBeUndefined()
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777',
+            bypass: null,
+            username: null,
+            password: null,
+          },
+        },
+      }),
+    ).toEqual({
+      ask: 1,
+      command: {
+        do: 'proxy',
+        proxy: {
+          rules: 'http://gate.proxy.example:7777',
+          bypass: null,
+          username: null,
+          password: null,
+        },
+      },
+    })
+  })
+
   it.each([
     ['no command', { ask: 1 }],
     ['a negative ask', { ask: -1, command: { do: 'seat' } }],
     ['a fractional ask', { ask: 1.5, command: { do: 'seat' } }],
     ['an unknown command', { ask: 1, command: { do: 'navigate', url: 'http://a.test' } }],
     ['an unknown command with a target', { ask: 1, command: { do: 'navigate', target: 't' } }],
+    [
+      'a proxy whose rules carry a control character',
+      {
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777\nX-Inject: 1',
+            bypass: null,
+            username: null,
+            password: null,
+          },
+        },
+      },
+    ],
+    [
+      'a proxy whose bypass carries a control character',
+      {
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777',
+            bypass: 'localhost\r\nX-Inject: 1',
+            username: null,
+            password: null,
+          },
+        },
+      },
+    ],
+    [
+      'a proxy whose username carries a control character',
+      {
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777',
+            bypass: null,
+            username: 'user\nX-Inject: 1',
+            password: null,
+          },
+        },
+      },
+    ],
+    [
+      'a proxy whose password carries a control character',
+      {
+        ask: 1,
+        command: {
+          do: 'proxy',
+          proxy: {
+            rules: 'http://gate.proxy.example:7777',
+            bypass: null,
+            username: null,
+            password: 'pass\0word',
+          },
+        },
+      },
+    ],
     ['an open without an identity', { ask: 1, command: { do: 'open' } }],
     ['a close without a target', { ask: 1, command: { do: 'close' } }],
     [
@@ -183,6 +343,51 @@ describe('the messages between a backend and its host program', () => {
     ['a show without a target', { ask: 1, command: { do: 'show' } }],
     ['an export without an identity', { ask: 1, command: { do: 'export' } }],
     ['an import without cookies', { ask: 1, command: { do: 'import', identity: 'i' } }],
+    ['an export-storage without an identity', { ask: 1, command: { do: 'export-storage' } }],
+    [
+      'an import-storage without origins',
+      { ask: 1, command: { do: 'import-storage', identity: 'i' } },
+    ],
+    [
+      'an import-storage with items that are not a record',
+      {
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [{ origin: 'o', items: [] }] },
+      },
+    ],
+    [
+      'an import-storage with a value that is not text',
+      {
+        ask: 1,
+        command: {
+          do: 'import-storage',
+          identity: 'i',
+          origins: [{ origin: 'o', items: { k: 1 } }],
+        },
+      },
+    ],
+    [
+      'an import-storage with more origins than kept',
+      {
+        ask: 1,
+        command: {
+          do: 'import-storage',
+          identity: 'i',
+          origins: Array(HOST_LIMITS.storageOrigins + 1).fill({ origin: 'o', items: {} }),
+        },
+      },
+    ],
+    [
+      'an import-storage with storage past its byte limit',
+      {
+        ask: 1,
+        command: {
+          do: 'import-storage',
+          identity: 'i',
+          origins: [{ origin: 'o', items: { k: 'v'.repeat(HOST_LIMITS.storageText + 1) } }],
+        },
+      },
+    ],
     [
       'an import with a cookie missing a field',
       { ask: 1, command: { do: 'import', identity: 'i', cookies: [{ ...SID, path: undefined }] } },
@@ -366,5 +571,109 @@ describe('the messages between a backend and its host program', () => {
   it('cuts a page text to what a message may carry and leaves a short one whole', () => {
     expect(clip('a'.repeat(10), 4)).toBe('aaaa')
     expect(clip('abc', 4)).toBe('abc')
+  })
+
+  it('reads storage at exactly its key, byte and origin limits', () => {
+    const itemsAtKeys = Object.fromEntries(
+      Array.from({ length: HOST_LIMITS.storageKeys }, (_, at) => [`k${at}`, '']),
+    )
+    const atKeys = {
+      ask: 1,
+      command: {
+        do: 'import-storage' as const,
+        identity: 'i',
+        origins: [{ origin: 'o', items: itemsAtKeys }],
+      },
+    }
+    expect(readHostRequest(atKeys)).toEqual(atKeys)
+
+    const atBytes = {
+      ask: 1,
+      command: {
+        do: 'import-storage' as const,
+        identity: 'i',
+        origins: [{ origin: 'o', items: { k: 'v'.repeat(HOST_LIMITS.storageText - 1) } }],
+      },
+    }
+    expect(readHostRequest(atBytes)).toEqual(atBytes)
+
+    const atOrigins = {
+      ask: 1,
+      command: {
+        do: 'import-storage' as const,
+        identity: 'i',
+        origins: Array.from({ length: HOST_LIMITS.storageOrigins }, () => ({
+          origin: 'o',
+          items: {},
+        })),
+      },
+    }
+    expect(readHostRequest(atOrigins)).toEqual(atOrigins)
+  })
+
+  it('refuses import-storage past its key limit', () => {
+    const items = Object.fromEntries(
+      Array.from({ length: HOST_LIMITS.storageKeys + 1 }, (_, at) => [`k${at}`, '']),
+    )
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [{ origin: 'o', items }] },
+      }),
+    ).toBeUndefined()
+  })
+
+  it.each([
+    ['items that are text', 'text'],
+    ['items that are null', null],
+  ])('refuses import-storage whose %s', (_name, items) => {
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [{ origin: 'o', items }] },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('refuses import-storage whose origin entry is not a record', () => {
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [null] },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('refuses import-storage whose origin is missing while its items are valid', () => {
+    expect(
+      readHostRequest({
+        ask: 1,
+        command: { do: 'import-storage', identity: 'i', origins: [{ items: {} }] },
+      }),
+    ).toBeUndefined()
+  })
+
+  it('refuses import-storage without an identity while its origins are valid', () => {
+    expect(
+      readHostRequest({ ask: 1, command: { do: 'import-storage', origins: [] } }),
+    ).toBeUndefined()
+  })
+
+  it('reads an export-storage reply with its origins', () => {
+    const sent = {
+      ask: 1,
+      reply: {
+        to: 'export-storage' as const,
+        origins: [{ origin: 'https://a.test', items: { theme: 'dark' } }],
+      },
+    }
+    expect(readHostMessage(wire(sent))).toEqual(sent)
+  })
+
+  it.each([
+    ['no origins', { ask: 1, reply: { to: 'export-storage' } }],
+    ['origins that are not a list', { ask: 1, reply: { to: 'export-storage', origins: 'o' } }],
+  ])('refuses an export-storage reply with %s', (_name, value) => {
+    expect(readHostMessage(value)).toBeUndefined()
   })
 })

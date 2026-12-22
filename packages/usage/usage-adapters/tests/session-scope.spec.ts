@@ -15,9 +15,9 @@ const tenant = composeTenant(org.value, acc.value)
 const owners = {
   agent: '@omne-harness/agent',
   compaction: '@omne-harness/context-compaction',
-  models: '@omne-harness/model-tools',
+  sessionWork: ['@omne-harness/model-tools', '@omne-harness/browser-decisions'],
 }
-const MODELS = { owner: owners.models, works: ['s-1'] }
+const SESSION_WORK = owners.sessionWork.map(owner => ({ owner, works: ['s-1'] }))
 
 /** A payload as the session history hands it out: the typed JSON tree, not plain JSON. */
 const tree = (value: unknown): unknown => {
@@ -86,7 +86,7 @@ describe('a session as usage consumer scopes (C20)', () => {
         consumers: [
           { owner: owners.agent, works: ['exec-1', 'exec-2'] },
           { owner: owners.compaction, works: [taskWork('compaction/k1')] },
-          MODELS,
+          ...SESSION_WORK,
         ],
       },
     })
@@ -130,22 +130,25 @@ describe('a session as usage consumer scopes (C20)', () => {
       ),
     ])
     expect(await resolve(h.face)).toEqual({
-      ok: { kind: 'found', consumers: [{ owner: owners.agent, works: ['exec-1'] }, MODELS] },
+      ok: {
+        kind: 'found',
+        consumers: [{ owner: owners.agent, works: ['exec-1'] }, ...SESSION_WORK],
+      },
     })
     expect(await resolve(history([page([], null)]).face)).toEqual({
-      ok: { kind: 'found', consumers: [MODELS] },
+      ok: { kind: 'found', consumers: [...SESSION_WORK] },
     })
   })
 
   it('stops reading when the history says it is exhausted, or gives no next page', async () => {
     const done = history([{ ok: { entries: [started('exec-1')], next: 'more', exhausted: true } }])
     expect(await resolve(done.face)).toMatchObject({
-      ok: { consumers: [{ works: ['exec-1'] }, MODELS] },
+      ok: { consumers: [{ works: ['exec-1'] }, ...SESSION_WORK] },
     })
     expect(done.asked).toHaveLength(1)
     const ended = history([{ ok: { entries: [started('exec-2')], next: null, exhausted: false } }])
     expect(await resolve(ended.face)).toMatchObject({
-      ok: { consumers: [{ works: ['exec-2'] }, MODELS] },
+      ok: { consumers: [{ works: ['exec-2'] }, ...SESSION_WORK] },
     })
     expect(ended.asked).toHaveLength(1)
   })

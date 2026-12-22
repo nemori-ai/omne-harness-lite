@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { PASSWORD_MASK } from '@omne-harness/browser-contract'
+import { describe, expect, it, vi } from 'vitest'
 import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
   type BrowserPolicy,
+  type DriverPage,
   type ProcessLease,
+  type ScopeKey,
+  type TreeNode,
   type Timers,
 } from '@omne-harness/browser'
 import {
@@ -716,5 +720,532 @@ describe('a page that could not be kept once it opened', () => {
     opens.resume()
     expect(await pending).toMatchObject({ kind: 'rejected', reason: 'closed' })
     expect(fake.observe().openPages).toEqual([])
+  })
+})
+
+describe('reading with a limit and as nodes', () => {
+  const pageText = (length: number) =>
+    Array.from({ length: length }, (_, i) => String.fromCharCode(97 + (i % 26))).join('')
+
+  function wrapped(
+    backend: BrowserBackend,
+    overrides: { text?: string; tree?: readonly TreeNode[] },
+  ) {
+    const wrapPage = (page: DriverPage): DriverPage =>
+      new Proxy(page, {
+        get(target, prop) {
+          if (prop === 'text' && overrides.text !== undefined) return async () => overrides.text
+          if (prop === 'tree' && overrides.tree !== undefined) return async () => overrides.tree
+          const value = Reflect.get(target, prop, target)
+          return typeof value === 'function'
+            ? (value as (...args: unknown[]) => unknown).bind(target)
+            : value
+        },
+      })
+    return new Proxy(backend, {
+      get(target, prop) {
+        if (prop === 'start') {
+          return async (input: Parameters<BrowserBackend['start']>[0]) => {
+            const driver = await target.start(input)
+            if (!('open' in driver)) return driver
+            return new Proxy(driver, {
+              get(driverTarget, driverProp) {
+                if (driverProp === 'open')
+                  return async (identity: ScopeKey) => wrapPage(await driverTarget.open(identity))
+                const value = Reflect.get(driverTarget, driverProp, driverTarget)
+                return typeof value === 'function'
+                  ? (value as (...args: unknown[]) => unknown).bind(driverTarget)
+                  : value
+              },
+            })
+          }
+        }
+        const value = Reflect.get(target, prop, target)
+        return typeof value === 'function'
+          ? (value as (...args: unknown[]) => unknown).bind(target)
+          : value
+      },
+    })
+  }
+
+  function longWorld(
+    policy: Partial<BrowserPolicy>,
+    overrides: { text?: string; tree?: readonly TreeNode[] },
+  ) {
+    const fake = createFakeBrowserBackend()
+    return world(policy, 'first', {
+      backend: wrapped(fake.backend, overrides),
+      lease: fake.lease,
+    })
+  }
+
+  it('keeps the default read at readChars, byte for byte, and gives no nodes for text', async () => {
+    const text = pageText(30_000)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const answer = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+    })
+    expect(answer).toMatchObject({
+      kind: 'done',
+      value: { tab: page.tab, what: 'text', content: text.slice(0, 12_000), cursor: '12000' },
+    })
+    expect(answer.kind === 'done' && 'nodes' in answer.value).toBe(false)
+    expect(DEFAULT_BROWSER_POLICY.readChars).toBe(12_000)
+    expect(DEFAULT_BROWSER_POLICY.readCharsMax).toBe(64_000)
+  })
+
+  it.each([
+    ['the default', undefined, 12_000, '12000'],
+    ['below the default', 100, 100, '100'],
+    ['between the default and the maximum', 20_000, 20_000, '20000'],
+    ['above the maximum', 100_000, 64_000, '64000'],
+  ])('reads %s: limit %s gives %i characters', async (_name, limit, size, cursor) => {
+    const text = pageText(100_000)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const answer = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+      ...(limit === undefined ? {} : { limit }),
+    })
+    expect(answer).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(0, size), cursor },
+    })
+    expect(answer.kind === 'done' && answer.value.content.length).toBe(size)
+  })
+
+  it('starts a limited read at its cursor and continues from where the limit ended', async () => {
+    const text = pageText(1_000)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const second = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: '100',
+      limit: 150,
+    })
+    expect(second).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(100, 250), cursor: '250' },
+    })
+    const last = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: '900',
+      limit: 150,
+    })
+    expect(last).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(900), cursor: null },
+    })
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1])(
+    'refuses a limit that is not a positive safe integer: %s',
+    async limit => {
+      const { instance, open } = longWorld({}, { text: pageText(100) })
+      const page = await open('a')
+      expect(
+        await instance.read('a', {
+          tab: page.tab,
+          what: 'text',
+          scope: null,
+          cursor: null,
+          limit,
+        }),
+      ).toMatchObject({ kind: 'rejected', reason: 'invalidInput' })
+    },
+  )
+
+  it('reads one character when the limit is one', async () => {
+    const text = pageText(100)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const answer = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+      limit: 1,
+    })
+    expect(answer).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(0, 1), cursor: '1' },
+    })
+  })
+
+  it('clips to a policy maximum smaller than the default and larger than the requested limit', async () => {
+    const text = pageText(5_000)
+    const { instance, open } = longWorld({ readCharsMax: 500 }, { text })
+    const page = await open('a')
+    const capped = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+      limit: 2_000,
+    })
+    expect(capped).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(0, 500), cursor: '500' },
+    })
+    const small = await instance.read('a', {
+      tab: page.tab,
+      what: 'text',
+      scope: null,
+      cursor: null,
+      limit: 100,
+    })
+    expect(small).toMatchObject({
+      kind: 'done',
+      value: { content: text.slice(0, 100), cursor: '100' },
+    })
+  })
+
+  it('reads a long page in fewer calls when the limit is larger', async () => {
+    const text = pageText(30_000)
+    const { instance, open } = longWorld({}, { text })
+    const page = await open('a')
+    const count = async (limit: number | undefined) => {
+      let cursor: string | null = null
+      let calls = 0
+      for (;;) {
+        const answer = await instance.read('a', {
+          tab: page.tab,
+          what: 'text',
+          scope: null,
+          cursor,
+          ...(limit === undefined ? {} : { limit }),
+        })
+        if (answer.kind !== 'done') throw new Error('read failed')
+        calls += 1
+        cursor = answer.value.cursor
+        if (cursor === null) return calls
+      }
+    }
+    expect(await count(undefined)).toBe(3)
+    expect(await count(20_000)).toBe(2)
+  })
+
+  it('gives nodes for a structure read that match its text lines and mask passwords', async () => {
+    const { instance, open } = world()
+    const page = await open('a')
+    const secretRef = page.outline.find(item => item.name === 'Secret')?.ref ?? ''
+    await instance.act('a', {
+      tab: page.tab,
+      steps: [
+        {
+          do: 'fill',
+          on: { by: 'ref', ref: secretRef },
+          value: { kind: 'text', text: 'hunter2-node' },
+        },
+      ],
+    })
+    const answer = await instance.read('a', {
+      tab: page.tab,
+      what: 'structure',
+      scope: null,
+      cursor: null,
+    })
+    if (answer.kind !== 'done') throw new Error('read failed')
+    const lines = answer.value.content.split('\n')
+    const nodes = answer.value.nodes ?? []
+    expect(nodes).toHaveLength(lines.length)
+    expect(answer.value.content).not.toContain('hunter2-node')
+    const secret = nodes.find(each => each.name === 'Secret')
+    expect(secret).toMatchObject({ role: 'textbox', value: PASSWORD_MASK })
+    expect(secret?.ref).not.toBeNull()
+    nodes.forEach((each, index) => {
+      const line = lines[index] ?? ''
+      expect(line.startsWith(`${'  '.repeat(each.depth)}${each.role} `)).toBe(true)
+      expect(line.includes(' ref=')).toBe(each.ref !== null)
+      expect(line.includes(' value="')).toBe(each.value !== null)
+    })
+  })
+
+  it('gives the nodes of the lines each structure page returns, losing none and repeating only a line cut across pages', async () => {
+    const tree: TreeNode[] = Array.from({ length: 400 }, (_, i) => ({
+      node: i + 1,
+      role: 'textbox',
+      name: `Field ${String(i)} with a long enough label to pass the limit`,
+      states: [],
+      value: `value-${String(i)}`,
+      secret: false,
+      parent: null,
+    }))
+    const { instance, open } = longWorld({}, { tree })
+    const page = await open('a')
+    const seen: string[] = []
+    const refs: string[] = []
+    const ordered: string[] = []
+    let cursor: string | null = null
+    let calls = 0
+    let whole = ''
+    for (;;) {
+      const answer = await instance.read('a', {
+        tab: page.tab,
+        what: 'structure',
+        scope: null,
+        cursor,
+        limit: 500,
+      })
+      if (answer.kind !== 'done') throw new Error('read failed')
+      calls += 1
+      const { content, nodes = [] } = answer.value
+      const lines = content.split('\n').filter(line => line !== '')
+      whole += content
+      expect(lines).toHaveLength(nodes.length)
+      lines.forEach((line, index) => {
+        const node = nodes[index]
+        expect(node).toBeDefined()
+        if (node === undefined) return
+        const full = `${'  '.repeat(node.depth)}${node.role} "${node.name}" value="${node.value}" ref=${node.ref}`
+        expect(full.includes(line)).toBe(true)
+      })
+      seen.push(...nodes.map(each => `${each.role}:${each.name}`))
+      refs.push(...nodes.flatMap(each => (each.ref === null ? [] : [each.ref])))
+      for (const each of nodes) if (ordered.at(-1) !== each.name) ordered.push(each.name)
+      cursor = answer.value.cursor
+      if (cursor === null) break
+    }
+    expect(calls).toBeGreaterThan(1)
+    expect(ordered).toHaveLength(400)
+    expect(new Set(seen).size).toBe(400)
+    expect(new Set(refs).size).toBe(400)
+    expect(ordered[0]).toBe('Field 0 with a long enough label to pass the limit')
+    expect(ordered[399]).toBe('Field 399 with a long enough label to pass the limit')
+    expect(whole).toContain('Field 0 with a long enough label')
+    expect(whole).toContain('Field 399 with a long enough label')
+  })
+
+  it('gives no node for an empty structure page, and the next line when a cursor starts right after a newline', async () => {
+    const tree: TreeNode[] = Array.from({ length: 3 }, (_, i) => ({
+      node: i + 1,
+      role: 'button',
+      name: `Button ${String(i)}`,
+      states: [],
+      value: null,
+      secret: false,
+      parent: null,
+    }))
+    const { instance, open } = longWorld({}, { tree })
+    const page = await open('a')
+    const full = await instance.read('a', {
+      tab: page.tab,
+      what: 'structure',
+      scope: null,
+      cursor: null,
+    })
+    if (full.kind !== 'done') throw new Error('read failed')
+    const firstLine = 'button "Button 0" ref=' + (full.value.nodes?.[0]?.ref ?? '')
+    const afterNewline = String(firstLine.length + 1)
+    const rest = await instance.read('a', {
+      tab: page.tab,
+      what: 'structure',
+      scope: null,
+      cursor: afterNewline,
+    })
+    if (rest.kind !== 'done') throw new Error('read failed')
+    expect(rest.value.nodes?.map(node => node.name)).toEqual(['Button 1', 'Button 2'])
+    expect(rest.value.content.startsWith('button "Button 1"')).toBe(true)
+    const end = String(full.value.content.length)
+    const empty = await instance.read('a', {
+      tab: page.tab,
+      what: 'structure',
+      scope: null,
+      cursor: end,
+    })
+    expect(empty).toMatchObject({ kind: 'done', value: { content: '', cursor: null } })
+    expect(empty.kind === 'done' && empty.value.nodes).toEqual([])
+  })
+})
+
+describe('capacity across sessions', () => {
+  it('frees a released session’s tabs for another session and refuses a foreign close', async () => {
+    const { instance, open } = world({ tabsPerTenant: 1 })
+    const first = await open('a')
+    expect(await instance.tabs('b', { close: first.tab })).toMatchObject({
+      kind: 'rejected',
+      reason: 'notFound',
+    })
+    expect(
+      await instance.open('b', { tab: null, destination: { url: `${FAKE_SITE_ORIGIN}/help` } }),
+    ).toMatchObject({ kind: 'rejected', reason: 'capacity' })
+    await instance.release('a')
+    expect(
+      await instance.open('b', { tab: null, destination: { url: `${FAKE_SITE_ORIGIN}/help` } }),
+    ).toMatchObject({ kind: 'done' })
+  })
+})
+
+describe('reclaiming idle tabs', () => {
+  it('closes the least recently used idle tab before answering capacity, and keeps fresh and person-held tabs', async () => {
+    let now = 1_000_000
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    try {
+      const { instance, open } = world({ tabsPerTenant: 2, tabIdleMs: 1_000 })
+      const first = await open('a')
+      now += 400
+      const second = await open('b')
+      now += 700
+      const third = await open('c')
+      expect(third.tab).not.toBe(first.tab)
+      expect(third.tab).not.toBe(second.tab)
+      const a = await instance.tabs('a', { close: null })
+      const b = await instance.tabs('b', { close: null })
+      expect(a).toMatchObject({ kind: 'done', value: [] })
+      expect(b).toMatchObject({ kind: 'done', value: [{ tab: second.tab }] })
+
+      await instance.give('b', { tab: second.tab, token: 'person-token' })
+      now += 1_500
+      await instance.read('c', { tab: third.tab, what: 'text', scope: null, cursor: null })
+      expect(
+        await instance.open('d', {
+          tab: null,
+          destination: { url: `${FAKE_SITE_ORIGIN}/help` },
+        }),
+      ).toMatchObject({ kind: 'rejected', reason: 'capacity' })
+      expect(await instance.tabs('b', { close: null })).toMatchObject({
+        kind: 'done',
+        value: [{ tab: second.tab, hold: { holder: 'person' } }],
+      })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('sweeps again for the next tab due after closing the first, at its own deadline', async () => {
+    let now = 3_000_000
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const scheduled: { ms: number; run: () => void; cancelled: boolean }[] = []
+    const timers: Timers = {
+      after(ms, run) {
+        const item = { ms, run, cancelled: false }
+        scheduled.push(item)
+        return () => {
+          item.cancelled = true
+        }
+      },
+    }
+    try {
+      const { instance, open } = world({ tabIdleMs: 1_000 }, 'first', { timers })
+      const first = await open('a')
+      now += 400
+      const second = await open('b')
+      now += 600
+      for (const item of scheduled.filter(each => !each.cancelled)) {
+        item.cancelled = true
+        item.run()
+      }
+      await settle()
+      expect(
+        await instance.read('a', { tab: first.tab, what: 'text', scope: null, cursor: null }),
+      ).toMatchObject({ kind: 'rejected', reason: 'notFound' })
+      const next = scheduled.filter(item => !item.cancelled)
+      expect(next).toHaveLength(1)
+      expect(next[0]?.ms).toBe(400)
+      now += 400
+      if (next[0] !== undefined) {
+        next[0].cancelled = true
+        next[0].run()
+      }
+      await settle()
+      expect(
+        await instance.read('b', { tab: second.tab, what: 'text', scope: null, cursor: null }),
+      ).toMatchObject({ kind: 'rejected', reason: 'notFound' })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('keeps a tab that still has an operation waiting when the sweep fires', async () => {
+    let now = 4_000_000
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const timers = fakeTimers()
+    let release: () => void = () => undefined
+    const gate = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const inner = createFakeBrowserBackend()
+    const wrappedPage = (page: DriverPage): DriverPage =>
+      new Proxy(page, {
+        get(target, prop) {
+          if (prop === 'text')
+            return async (scope: Parameters<DriverPage['text']>[0]) => {
+              await gate
+              return target.text(scope)
+            }
+          const value = Reflect.get(target, prop, target)
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      })
+    const backend: BrowserBackend = {
+      start: async input => {
+        const driver = await inner.backend.start(input)
+        if ('unavailable' in driver) return driver
+        return new Proxy(driver, {
+          get(target, prop) {
+            if (prop === 'open')
+              return async (identity: Parameters<typeof driver.open>[0]) =>
+                wrappedPage(await target.open(identity))
+            const value = Reflect.get(target, prop, target)
+            return typeof value === 'function' ? value.bind(target) : value
+          },
+        })
+      },
+    }
+    try {
+      const { instance, open } = world({ tabIdleMs: 1_000 }, 'first', { timers, backend })
+      const page = await open('a')
+      const reading = instance.read('a', {
+        tab: page.tab,
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+      await settle()
+      now += 2_000
+      timers.fire()
+      await settle()
+      release()
+      expect(await reading).toMatchObject({ kind: 'done' })
+      expect(await instance.tabs('a', { close: null })).toMatchObject({
+        kind: 'done',
+        value: [{ tab: page.tab }],
+      })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('closes an idle tab when its idle time passes, and leaves a fresh one open', async () => {
+    let now = 2_000_000
+    const spy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const timers = fakeTimers()
+    try {
+      const { instance, open } = world({ tabIdleMs: 1_000 }, 'first', { timers })
+      const page = await open('a')
+      now += 1_500
+      timers.fire()
+      expect(
+        await instance.read('a', { tab: page.tab, what: 'text', scope: null, cursor: null }),
+      ).toMatchObject({ kind: 'rejected', reason: 'notFound' })
+      const fresh = await open('a')
+      timers.fire()
+      expect(
+        await instance.read('a', { tab: fresh.tab, what: 'text', scope: null, cursor: null }),
+      ).toMatchObject({ kind: 'done' })
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

@@ -1,5 +1,5 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
-import type { PageFrame, TabInfo } from '@omne-harness/execution-environment-contract'
+import type { PageFrame, TabInfo } from '@omne-harness/browser-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Instant } from '@omne-harness/utc-instant'
 

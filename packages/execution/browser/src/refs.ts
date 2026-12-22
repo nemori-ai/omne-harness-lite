@@ -1,4 +1,4 @@
-import type { BrowserTabId, ElementRef } from '@omne-harness/execution-environment-contract'
+import type { BrowserTabId, ElementRef } from '@omne-harness/browser-contract'
 import type { NodeId } from './backend.ts'
 
 export type TabName = Readonly<{ incarnation: string; generation: number; serial: number }>

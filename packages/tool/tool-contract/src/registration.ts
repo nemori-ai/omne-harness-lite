@@ -134,18 +134,21 @@ const authorCommon = {
 }
 
 const author: Check<unknown> = variant('kind', {
-  ordinary: record({
-    ...authorCommon,
-    kind: literal('ordinary'),
-    renderer: capability('render'),
-    program: variant('kind', {
-      none: record({ kind: literal('none') }),
-      json: record(
-        { kind: literal('json'), adoption, schema: valueSchema, encode: fn },
-        { failure: fn },
-      ),
-    }),
-  }),
+  ordinary: record(
+    {
+      ...authorCommon,
+      kind: literal('ordinary'),
+      renderer: capability('render'),
+      program: variant('kind', {
+        none: record({ kind: literal('none') }),
+        json: record(
+          { kind: literal('json'), adoption, schema: valueSchema, encode: fn },
+          { failure: fn },
+        ),
+      }),
+    },
+    { ephemeralGroup: fn },
+  ),
   structured: record({
     ...authorCommon,
     kind: literal('structured'),

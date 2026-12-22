@@ -1,16 +1,20 @@
-import type { SecretAnswer } from '@omne-harness/browser'
 import { decodeFormSecretRef } from '@omne-harness/human-intervention'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import type { ToolHitlHolder } from './holder.ts'
 
-const NO_SECRET: SecretAnswer = { kind: 'refused', reason: 'no-secret' }
+/** What a decided form answers about one of its secret fields: the text, or why there is none. */
+export type FormSecretAnswer =
+  | { readonly kind: 'secret'; readonly text: string }
+  | { readonly kind: 'refused'; readonly reason: 'wrong-destination' | 'no-secret' }
+
+const NO_SECRET: FormSecretAnswer = { kind: 'refused', reason: 'no-secret' }
 
 /** The value of one secret field of a decided form, for the session that holds the scope, typed only into the origin the card named. */
 export function formSecretOf(
   hitl: ToolHitlHolder,
   tenant: TenantId,
-): (input: { scope: string; body: string; destination: string }) => Promise<SecretAnswer> {
+): (input: { scope: string; body: string; destination: string }) => Promise<FormSecretAnswer> {
   return async ({ scope, body, destination }) => {
     const ref = decodeFormSecretRef(body)
     const scoped = decodeScopeRef({ ref: scope })
@@ -27,7 +31,7 @@ export function formSecretOf(
       sessionRef: owner.session,
       destination: { kind: 'browser-origin', origin: destination },
     })
-    if (taken.kind === 'secret') return { kind: 'secret', text: taken.text, remembered: false }
+    if (taken.kind === 'secret') return { kind: 'secret', text: taken.text }
     return taken.kind === 'refused' && taken.reason === 'other-destination'
       ? { kind: 'refused', reason: 'wrong-destination' }
       : NO_SECRET

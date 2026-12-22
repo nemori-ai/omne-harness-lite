@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
-import type { PageEvent } from '@omne-harness/execution-environment-contract'
+import type { PageEvent } from '@omne-harness/browser-contract'
 import type { ConnectionTransport } from 'puppeteer-core'
 import {
   HOST_DATA_SWITCH,
@@ -24,6 +24,7 @@ export type HostListener = {
   readonly page: (target: string, happened: PageEvent) => void
   readonly window: (target: string) => void
   readonly cookies: (identity: string) => void
+  readonly storage: (identity: string) => void
   readonly log: (line: string) => void
 }
 
@@ -73,6 +74,7 @@ export class HostProcess {
     else if (message.event === 'page') listener.page(message.target, message.happened)
     else if (message.event === 'window') listener.window(message.target)
     else if (message.event === 'cookies') listener.cookies(message.identity)
+    else if (message.event === 'storage') listener.storage(message.identity)
   }
 
   /** Starts the host and waits for it to be ready; anything else is a reason it is not available. */

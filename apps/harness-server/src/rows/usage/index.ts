@@ -2,6 +2,7 @@
 // model and tool sources and give a session's consumer scopes. Taking both away leaves the core as it was.
 import type { Context } from '@deepseek-ai/cordis'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
+import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { createUsageAdaptersPlugin } from '@omne-harness/usage-adapters/cordis'
@@ -55,7 +56,7 @@ export const usageAdaptersRow = defineRow({
     owners: {
       agent: USAGE_AGENT_OWNER,
       compaction: DEFAULT_COMPACTION_CONSUMER,
-      models: MODELS_CONSUMER,
+      sessionWork: [MODELS_CONSUMER, BROWSER_DECISIONS_CONSUMER],
     },
     limits: { model: { page: 200, works: 100 }, tool: { page: 500, works: 64 } },
     pageBytes: 1 << 20,

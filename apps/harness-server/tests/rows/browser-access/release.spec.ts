@@ -8,6 +8,7 @@ import {
   inOneRound,
   serveTestSite,
 } from '../../support/lab-browser.ts'
+import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsThenText, toolResults } from '../../support/release-tree.ts'
 
 /** What observe-browser answers with when it is opened: an event stream once admitted; the stream is closed at once. */
@@ -85,6 +86,20 @@ describe('browser/v1 on the release tree', () => {
           outcome: 'not-found',
         })
         expect(await ask('clear-identity', {})).toMatchObject({ outcome: 'succeeded' })
+        const catalog = await tree.clients.slashCommand['read-catalog']({
+          tenant: tenantOf(savedTenant(tree.home)),
+          session: sessionRef(session),
+        })
+        if (catalog.outcome !== 'succeeded') throw new Error(JSON.stringify(catalog))
+        expect(catalog.body.entries).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              full: 'skill:browser-use',
+              kind: 'reference',
+              name: 'browser-use',
+            }),
+          ]),
+        )
       })
       expect(exitCode).toBe(0)
     },

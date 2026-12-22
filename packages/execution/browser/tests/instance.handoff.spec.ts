@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import type { TabHold } from '@omne-harness/execution-environment-contract'
+import type { TabHold } from '@omne-harness/browser-contract'
 import { createBrowserInstance, DEFAULT_BROWSER_POLICY } from '@omne-harness/browser'
 import {
   createFakeBrowserBackend,

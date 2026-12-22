@@ -17,6 +17,11 @@
       "source": "./src/host-protocol.ts",
       "types": "./dist/host-protocol.d.ts",
       "import": "./dist/host-protocol.js"
+    },
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
     }
   },
   "files": [
@@ -30,11 +35,18 @@
     "test:slow": "vitest run --mode slow --typecheck.enabled=false"
   },
   "dependencies": {
+    "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/browser": "workspace:*",
+    "@omne-harness/browser-contract": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",
+    "@omne-harness/execution-environment-cordis-contract": "workspace:*",
+    "@omne-harness/execution-environment-host-local": "workspace:*",
+    "@omne-harness/legal-identity": "workspace:*",
     "puppeteer-core": "catalog:"
   },
   "devDependencies": {
+    "@omne-harness/dynamis-cordis": "workspace:*",
+    "@omne-harness/runtime-context-contract": "workspace:*",
     "@types/node": "catalog:",
     "fast-check": "catalog:",
     "typescript": "catalog:",
