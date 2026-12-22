@@ -1,5 +1,5 @@
 // A session as consumer scopes: its executions (agent) and compactions (compaction provider), rebuilt
-// from its history, and the calls of the Models tool, whose work is the session itself.
+// from its history, and the calls of the owners whose work is the session itself.
 import { decodeCompactionTaskId, encodeCompactionTaskRef } from '@omne-harness/agent-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -7,7 +7,11 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { HistoryEntry, SessionHistory, SessionId } from '@omne-harness/session-contract'
 import type { UsageConsumer, UsageSessionScope } from '@omne-harness/usage-contract'
 
-export type ScopeOwners = Readonly<{ agent: string; compaction: string; models: string }>
+export type ScopeOwners = Readonly<{
+  agent: string
+  compaction: string
+  sessionWork: readonly string[]
+}>
 
 const KINDS = ['run.started', 'message.compaction'] as const
 
@@ -48,7 +52,7 @@ function consumersOf(
   const scopes: UsageConsumer[] = []
   if (executions.size > 0) scopes.push({ owner: owners.agent, works: [...executions] })
   if (compactions.size > 0) scopes.push({ owner: owners.compaction, works: [...compactions] })
-  scopes.push({ owner: owners.models, works: [session] })
+  for (const owner of owners.sessionWork) scopes.push({ owner, works: [session] })
   return scopes
 }
 

@@ -423,13 +423,14 @@ class TabbedInstance implements BrowserInstance {
   }
 
   private async rerankCandidates(
+    scope: ScopeKey,
     query: string,
     role: string | null,
     candidates: readonly OutlineItem[],
     limit: number,
   ): Promise<readonly string[] | null> {
     if (this.decisions?.rerank === undefined || candidates.length < 2) return null
-    return this.decisions.rerank({ query, role, candidates, limit }).catch(() => null)
+    return this.decisions.rerank({ scope, query, role, candidates, limit }).catch(() => null)
   }
 
   private async targetByName(tab: Tab, role: string, name: string): Promise<NodeId | StepOutcome> {
@@ -439,7 +440,8 @@ class TabbedInstance implements BrowserInstance {
     )
     if (matches.length === 1 && matches[0] !== undefined) return matches[0].node
     const candidates = matches.map(each => itemOf(each, this.refFor(tab)))
-    const ranked = await this.rerankCandidates(`${role} ${name}`, role, candidates.slice(0, 16), 1)
+    const query = `${role} ${name}`
+    const ranked = await this.rerankCandidates(tab.scope, query, role, candidates.slice(0, 16), 1)
     const picked =
       ranked?.[0] === undefined
         ? undefined
@@ -593,6 +595,7 @@ class TabbedInstance implements BrowserInstance {
   }
 
   private async semanticFind(
+    scope: ScopeKey,
     nodes: readonly TreeNode[],
     query: string,
     role: string | null,
@@ -604,7 +607,7 @@ class TabbedInstance implements BrowserInstance {
       lexical.length === 0
         ? outlineOf(nodes, ref, 12_000).items.filter(item => role === null || item.role === role)
         : lexical
-    const rankedRefs = await this.rerankCandidates(query, role, pool.slice(0, 32), 8)
+    const rankedRefs = await this.rerankCandidates(scope, query, role, pool.slice(0, 32), 8)
     if (rankedRefs === null || rankedRefs.length === 0) return null
     const byRef = new Map(pool.map(item => [item.ref, item]))
     const picked = rankedRefs
@@ -622,7 +625,7 @@ class TabbedInstance implements BrowserInstance {
       const nodes = await this.treeOf(each)
       const ref = this.refFor(each)
       const found = matchesFor(nodes, query, role, ref, this.policy.outlineBytes)
-      const reranked = await this.semanticFind(nodes, query, role, ref, found.items)
+      const reranked = await this.semanticFind(scope, nodes, query, role, ref, found.items)
       return done({ tab: each.id, items: reranked ?? found.items, more: found.more })
     })
   }

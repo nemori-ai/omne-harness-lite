@@ -66,6 +66,7 @@
     "@omne-harness/browser": "workspace:*",
     "@omne-harness/browser-access": "workspace:*",
     "@omne-harness/browser-contract": "workspace:*",
+    "@omne-harness/browser-decisions": "workspace:*",
     "@omne-harness/browser-host-local": "workspace:*",
     "@omne-harness/browser-protocol": "workspace:*",
     "@omne-harness/browser-tools": "workspace:*",

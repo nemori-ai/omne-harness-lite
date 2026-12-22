@@ -18,6 +18,7 @@
 | `browser`                               | 一个租户的浏览器实例：浏览器进程怎样起停、占不占得到整机的名额，标签归哪个作用域，元素引用怎样判过期，提纲与变化怎样整形，座位被碰过之后怎样停。不认识操作系统，后端是端口。只依赖契约成员 |
 | `browser-host-local`                    | 浏览器的后端：各操作系统怎样起宿主程序并驱动它的页面，座位怎样自检、运行中怎样盯，碰到了怎样记成整机的标记；浏览器设施作为设备实现 `HostDevice` 端口，`./cordis` 提供浏览器设施声明插件。平台表只有 macOS 一行。依赖 `browser`、`browser-contract` 与执行环境宿主成员 |
 | `browser-tools`                         | Browser 工具的作者（open、find、read、act、shot、tabs、give、takeBack、signin）、登录、交接与站点记忆的执行器，以及官方 `browser-use` 技能。依赖 `browser-contract`、`tool-contract` 与 `tool-definitions/authoring`；宿主环境经 `device(descriptor)` 取浏览器设施 |
+| `browser-decisions`                     | 认识 Model 的适配成员：一步的候选太多或对不上时，以标签所属会话的工作发一次决策调用重排候选，经 Model 的公开入口准备、受理、读结果、确认，用量记在这个会话下。依赖 `browser`、`browser-contract` 与 `model-contract` |
 | `browser-protocol`                      | 协议 `browser/v1`：人对自己租户的浏览器能做的九个操作与一条观察：五个管标签，四个管记住的账号与共用的登录状态。纯数据 |
 | `browser-access`                        | `browser/v1` 的接入插件：处理函数怎样核登录、取会话的作用域、问持有者，把答复映成协议的结果；要的东西都是端口 |
 | `browser-ui`                            | `browser/v1` 的界面模块：卡片上交给人的那一页，会话侧边这个会话的标签，「浏览器」一页 |

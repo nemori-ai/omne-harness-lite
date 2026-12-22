@@ -1,3 +1,4 @@
+import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
 import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
@@ -250,6 +251,11 @@ function modelRecords(combinationVersion: string) {
       {
         consumerOwner: MODELS_CONSUMER,
         evidence: { ...ADOPTION, name: 'local-single-user/model-tools-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
+        consumerOwner: BROWSER_DECISIONS_CONSUMER,
+        evidence: { ...ADOPTION, name: 'local-single-user/browser-decisions-consumer-evidence' },
         work: { kind: 'exempt' },
       },
     ],

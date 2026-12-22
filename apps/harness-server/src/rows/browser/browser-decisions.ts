@@ -1,154 +1,72 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BrowserDecisionOracle } from '@omne-harness/browser'
-import type { OutlineItem } from '@omne-harness/browser-contract'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { DecisionAnswer } from '@omne-harness/model-contract'
-import { createNetworkResources, type NetworkResources } from '@omne-harness/pi-ai-transport'
-import { createDecisions, type Decisions } from '@omne-harness/pi-ai-transport/decisions'
-import { providerRoutes } from '../../assets/model-providers.ts'
-import { providerKeyOf, type ProviderKey } from '../../assets/provider-keys.ts'
-import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
+import {
+  createBrowserDecisions,
+  type BrowserDecisionPolicy,
+  type BrowserDecisionWork,
+} from '@omne-harness/browser-decisions'
+import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
+import type { ModelRuntime } from '@omne-harness/model-contract'
+import type { ModelDecisionPreparation } from '@omne-harness/model-contract/provider'
+import {
+  modelDecisionPreparationKey,
+  modelRuntimeKey,
+} from '@omne-harness/model-cordis-contract/cordis'
+import type { ScopeRef } from '@omne-harness/runtime-context-contract'
+import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
+import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
+import { modelSessionWorkOf } from '../../model/ports.ts'
+import { monotonicClock } from '../../shutdown.ts'
+import { toolHitlHolder } from '../tool-hitl/holder.ts'
 
-export const DEFAULT_BROWSER_DECISIONS_MODEL = 'typesafe/jev-1.14'
-const DEFAULT_TIMEOUT_MS = 8_000
-const MAX_CANDIDATES = 32
-const MAX_REQUEST_BYTES = 32_768
-const RESPONSE_LIMITS = Object.freeze({
-  maxBytes: 65_536,
-  maxDepth: 8,
-  maxItems: 256,
-  maxMembers: 64,
-  maxStringLength: 8_192,
-  maxNumberLength: 32,
+export const BROWSER_DECISIONS_POLICY: BrowserDecisionPolicy = Object.freeze({
+  model: 'typesafe/jev-1.14',
+  pollMs: 50,
+  deadlineMs: 8_000,
 })
 
-export type BrowserDecisionsConfig = Readonly<{
-  model?: string
-  timeoutMs?: number
-  decisions?: Decisions
+export type BrowserDecisionSources = Readonly<{
+  owners(): SessionScopeOwnershipSource | undefined
+  sessionWork(): SessionWorkPrincipals<unknown> | undefined
 }>
 
-const OPENROUTER_ROUTE = providerRoutes({})['openrouter']
-
-function usableKey(key: ProviderKey): string | undefined {
-  return key.kind === 'key' && key.value.trim() !== '' ? key.value : undefined
-}
-
-function clientOf(
-  readKey: () => ProviderKey,
-  network: NetworkResources,
-  timeoutMs: number,
-): Decisions | null {
-  if (OPENROUTER_ROUTE === undefined) return null
-  return createDecisions({
-    network,
-    route: OPENROUTER_ROUTE,
-    credential: {
-      read() {
-        const value = usableKey(readKey())
-        return value === undefined ? undefined : new Map([['apiKey', value]])
-      },
-    },
-    timeoutMs,
-    maxRequestBytes: MAX_REQUEST_BYTES,
-    maxQuestions: 4,
-    responseLimits: RESPONSE_LIMITS,
-  })
-}
-
-function buildCriteria(candidates: readonly OutlineItem[]) {
-  const criteria: Record<string, string> = {}
-  const refById: Record<string, string> = {}
-  const items = candidates.map((candidate, index) => {
-    const id = `e${String(index + 1)}`
-    refById[id] = candidate.ref
-    criteria[id] = `${candidate.role}: ${candidate.name}`
-    return { id, role: candidate.role, name: candidate.name }
-  })
-  criteria['none'] = 'None matches the query'
-  return { criteria, refById, items }
-}
-
-function rankedRefsOf(
-  answer: DecisionAnswer | undefined,
-  refById: Readonly<Record<string, string>>,
-  limit: number,
-): readonly string[] | null {
-  if (answer === undefined || answer.type !== 'choice') return null
-  const ids =
-    answer.probabilities !== undefined
-      ? Object.entries(answer.probabilities)
-          .filter(([key]) => key !== 'none')
-          .toSorted((a, b) => b[1] - a[1])
-          .slice(0, Math.max(1, limit))
-          .map(([key]) => key)
-      : answer.choice !== 'none'
-        ? [answer.choice]
-        : []
-  return ids.map(id => refById[id]).filter((ref): ref is string => ref !== undefined)
-}
-
-/** Semantic candidate reranking over pi-ai-transport Decisions using the tenant's OpenRouter key. */
-export function createBrowserDecisionsOracle(
-  readKey: () => ProviderKey,
-  network: NetworkResources,
-  config: BrowserDecisionsConfig = {},
-): BrowserDecisionOracle {
-  const model = config.model ?? DEFAULT_BROWSER_DECISIONS_MODEL
-  const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS
-  const client = config.decisions ?? clientOf(readKey, network, timeoutMs)
-
-  return {
-    async rerank({ query, role, candidates, limit }) {
-      if (client === null || candidates.length < 2) return null
-      if (config.decisions === undefined && usableKey(readKey()) === undefined) return null
-      const { criteria, refById, items } = buildCriteria(candidates.slice(0, MAX_CANDIDATES))
-      const result = await client.decide(
-        {
-          model,
-          state: {
-            task: 'Select the best matching web UI element for the user query.',
-            query,
-            preferred_role: role ?? 'any',
-            candidates: items,
-          },
-          questions: {
-            best: {
-              type: 'choice',
-              instructions: `Select the candidate element id that best matches query "${query}".`,
-              criteria,
-            },
-          },
-        },
-        AbortSignal.timeout(timeoutMs),
-      )
-      return 'ok' in result ? rankedRefsOf(result.ok.answers['best'], refById, limit) : null
-    },
+/** The work a scope of this tenant's browser belongs to: the session that owns it now, acted for as that session's work. */
+export function browserDecisionWork(
+  tenant: TenantId,
+  sources: BrowserDecisionSources,
+): (scope: string) => Promise<BrowserDecisionWork<unknown> | undefined> {
+  return async scope => {
+    const owner = await sources.owners()?.lookup({ ref: scope } as ScopeRef)
+    if (owner?.kind !== 'bound' || !tenantEquals(owner.tenant, tenant)) return undefined
+    const work = { actor: 'coordinator', tenant, session: owner.session } as const
+    const issued = await sources.sessionWork()?.forSession(work)
+    if (issued === undefined || 'failure' in issued) return undefined
+    return { tenant, session: owner.session, principal: issued.ok }
   }
 }
 
-const MISSING_KEY: ProviderKey = Object.freeze({ kind: 'missing' })
-
+/** The semantic rerank of a tenant's browser: a decision call through Model, as the work of the session whose tab it is. */
 export function browserDecisionsFor(
   ctx: Context,
-  config: BrowserDecisionsConfig = {},
+  policy: BrowserDecisionPolicy = BROWSER_DECISIONS_POLICY,
 ): (tenant: string) => BrowserDecisionOracle | undefined {
-  const network = createNetworkResources({
-    maxConnections: 8,
-    idleConnectionTimeoutMs: 30_000,
-  })
-  ctx.effect(() => () => void network.close(), 'execution-host.browser-decisions-network')
-  return (tenantText: string) => {
+  const sources: BrowserDecisionSources = {
+    owners: () => toolHitlHolder(ctx).scopeOwners(),
+    sessionWork: () => modelSessionWorkOf(ctx),
+  }
+  return tenantText => {
     const decoded = tenantCodec.parse(tenantText)
     if (!decoded.ok) return undefined
-    const tenant: TenantId = decoded.value
-    return createBrowserDecisionsOracle(
-      () => {
-        const custody = ctx.get(settingsSecretCustodyKey, false)
-        return custody === undefined ? MISSING_KEY : providerKeyOf('openrouter', custody)(tenant)
-      },
-      network,
-      config,
-    )
+    return createBrowserDecisions<unknown>({
+      model: () => ctx.get(modelRuntimeKey, false) as ModelRuntime<unknown> | undefined,
+      preparation: () =>
+        ctx.get(modelDecisionPreparationKey, false) as
+          | ModelDecisionPreparation<unknown>
+          | undefined,
+      workOf: browserDecisionWork(decoded.value, sources),
+      policy,
+      now: () => monotonicClock.now(),
+      wait: ms => monotonicClock.after(ms).promise,
+    })
   }
 }
