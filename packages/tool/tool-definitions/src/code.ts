@@ -29,6 +29,13 @@ import type { CodeAuthorEnvironment } from './environment.ts'
 import { foregroundSettings } from './foreground-settings.ts'
 import { limitField } from './pictures.ts'
 import { parseConstruction, type Arguments } from './protocol.ts'
+import { textBody } from './returns.ts'
+import {
+  OutputStage,
+  STAGING_BATCH_MS,
+  STAGING_MAX_BYTES,
+  STAGING_START_AFTER_MS,
+} from './shell-staging.ts'
 import { confirmation, EXTERNAL_DATA } from './text.ts'
 
 type Limits = ProgramLimits & Readonly<{ inFlight: number; sourceBytes: number }>
@@ -282,6 +289,13 @@ async function execute(
   const { source, from } = ready
   const handle = Promise.withResolvers<ProgramRun>()
   const input = args.fields.get('input')
+  const stage = new OutputStage({
+    writer: execution.body,
+    representation: textBody,
+    startAfterMs: STAGING_START_AFTER_MS,
+    batchMs: STAGING_BATCH_MS,
+    maxBytes: STAGING_MAX_BYTES,
+  })
   const started = await environment.program.run({
     source,
     input: input ?? { kind: 'null' },
@@ -290,10 +304,15 @@ async function execute(
     limits,
     onCall: caller(tools, inFlight, handle.promise, seen),
     onIdle: () => {},
+    onLine: line => stage.observe(`${line}\n`),
   })
-  if (started.kind !== 'done') return `Code execute: ${confirmation(started, () => '')}`
+  if (started.kind !== 'done') {
+    await stage.finish()
+    return `Code execute: ${confirmation(started, () => '')}`
+  }
   handle.resolve(started.value)
   const outcome = await outcomeOf(started.value, execution.signal)
+  await stage.finish()
   if (outcome.kind === 'syntax') throw new Error(`${failed(outcome, source)}${fileOf(from)}`)
   const ending = outcome.kind === 'aborted' ? 'stopped' : 'failed'
   const calls = await closed(tools, seen, outcome.kind === 'returned' ? 'returned' : ending)

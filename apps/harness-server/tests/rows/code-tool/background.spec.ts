@@ -31,6 +31,14 @@ import {
   workspace,
 } from './background-support.ts'
 
+// The program logs a line, waits for a file the test writes, and logs another.
+const LOGS_AS_IT_GOES = [
+  'console.log("phase one of two")',
+  'await Shell.execute({ script: "while [ ! -f go ]; do sleep 0.1; done; echo waited" })',
+  'console.log("phase two of two")',
+  'return { done: true }',
+].join('\n')
+
 // The program is refused one call and goes on to the next: what it was told is what it returns.
 const ONE_REFUSED = [
   'let shell',
@@ -510,6 +518,64 @@ it(
         )
         expect(outcomes(told).join('\n')).toContain('hello world')
         expect(callsOf(tree, 'Files')).toHaveLength(1)
+        await pollUntil(
+          'every execution to settle',
+          async () => unsettledExecutions(tree.storageRoot, session),
+          count => count === 0,
+        )
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)
+
+it(
+  'CODE-A22 the lines a program in the background logs are read from its output while it still runs, and the outcome keeps the whole console',
+  { timeout: 300_000 },
+  async () => {
+    const OPENING = 'start: a background program that logs as it goes'
+    const exit = await onReleaseTree(
+      {
+        script: launched(OPENING, LOGS_AS_IT_GOES),
+        permission: 'bypass-permissions',
+        extraHistoryKinds: [REMINDER],
+      },
+      async tree => {
+        const directory = workspace(tree)
+        const session = await tree.startSession(OPENING)
+        const reference = await codeReference(tree)
+        await pollUntil(
+          'the Run that launched the program to end',
+          () => historyOf(tree, session),
+          entries => runsEnded(entries) === 1,
+        )
+        const output = () =>
+          tree.cli(['calls', 'output', '--session', session, '--call', reference])
+        const running = await soon(
+          tree,
+          'the first line of the program to be readable from its output',
+          output,
+          read => read.stdout.includes('phase one of two'),
+        )
+        expect(running.status, running.stderr).toBe(0)
+        expect(running.stdout).not.toContain('phase two of two')
+        expect(running.stderr).toContain('read on with --after')
+        expect(callsOf(tree, 'Shell')).toHaveLength(1)
+
+        writeFileSync(join(directory, 'go'), '')
+        const outcomes = (entries: Awaited<ReturnType<typeof historyOf>>) =>
+          entries
+            .filter(entry => entry.kind === REMINDER)
+            .map(entry => JSON.stringify(entry.payload))
+            .filter(text => text.includes('phase two of two'))
+        const told = await soon(
+          tree,
+          'the outcome of the program to reach the session log',
+          () => historyOf(tree, session),
+          entries => outcomes(entries).length > 0,
+        )
+        expect(outcomes(told)).toHaveLength(1)
+        expect(outcomes(told)[0]).toContain('phase one of two')
         await pollUntil(
           'every execution to settle',
           async () => unsettledExecutions(tree.storageRoot, session),

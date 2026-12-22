@@ -19,6 +19,7 @@ import type {
   ProgramCallFailureKind,
   ProgramFunction,
   ProgramTools,
+  ToolBodyWriter,
 } from '@omne-harness/tool-contract'
 import {
   attachProgramTools,
@@ -275,7 +276,11 @@ async function run(
   command: 'execute' | 'help',
   args: Record<string, unknown>,
   tools: ProgramTools | null,
-  options: Readonly<{ limits?: Partial<typeof LIMITS>; signal?: AbortSignal }> = {},
+  options: Readonly<{
+    limits?: Partial<typeof LIMITS>
+    signal?: AbortSignal
+    body?: ToolBodyWriter
+  }> = {},
 ): Promise<string | Answered> {
   const registration = readToolRegistration(authorOf(options.limits))
   if (registration?.kind !== 'commands') throw new Error('commands')
@@ -300,8 +305,23 @@ async function run(
     waits: null,
   })
   if ('failure' in base) throw new Error(JSON.stringify(base.failure))
+  const { context: inner } = base.ok
+  const scope: typeof base.ok =
+    options.body === undefined
+      ? base.ok
+      : {
+          limits: base.ok.limits,
+          finish: exit => base.ok.finish(exit),
+          context: {
+            mode: inner.mode,
+            signal: inner.signal,
+            body: options.body,
+            emit: update => inner.emit(update),
+            wait: ((request: never) => inner.wait(request)) as typeof inner.wait,
+          },
+        }
   const attached =
-    tools === null ? base.ok : attachProgramTools(base.ok, { value: tools, close: async () => {} })
+    tools === null ? scope : attachProgramTools(scope, { value: tools, close: async () => {} })
   const answer = await executeTool(
     parsed.ok,
     operation.author.executor,
@@ -566,6 +586,29 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
     release.resolve()
     expect(await answer).toContain('"early"')
   })
+
+  it('CODE-A22 writes the lines the program logs into the output body while it still runs; the result keeps the whole console', async () => {
+    const release = Promise.withResolvers<void>()
+    const world = scripted(files(release.promise))
+    const written: string[] = []
+    const custody = { owner: 'test', record: 'r', revision: '1', digest: 'd' }
+    const body: ToolBodyWriter = {
+      begin: async key => succeed({ key, nextSequence: '1', custody }),
+      append: async (_key, sequence, frame) => {
+        if (frame.kind === 'text') written.push(frame.text)
+        return succeed({ nextSequence: String(Number(sequence) + 1), custody })
+      },
+      seal: async () => fail({ kind: 'unsupported', reason: 'not kept by this test' }),
+      inspect: async () => fail({ kind: 'unsupported', reason: 'not kept by this test' }),
+    }
+    const program =
+      'console.log("step one")\nawait Files.read({ path: "a" })\nconsole.log("step two")\nreturn "ok"'
+    const answer = execute(program, world.tools, { body })
+    await expect.poll(() => written.join(''), { timeout: 15_000 }).toBe('step one\n')
+    release.resolve()
+    expect(await answer).toContain('console:\nstep one\nstep two')
+    expect(written.join('')).toBe('step one\nstep two\n')
+  }, 30_000)
 
   it('stops the program when the call is stopped', async () => {
     const controller = new AbortController()
