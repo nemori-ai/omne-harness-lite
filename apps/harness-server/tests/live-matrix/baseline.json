@@ -171,14 +171,14 @@
       "costUsd": 0.061551
     },
     "alternate:openai/gpt-6-luna~anthropic/claude-haiku-5.5": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2026-12-22",
       "revisions": {
-        "openai/gpt-6-luna": "5",
+        "openai/gpt-6-luna": "6",
         "anthropic/claude-haiku-5.5": "6"
       },
       "hitRate": 0.996,
       "dropped": 0,
-      "costUsd": 0.002852
+      "costUsd": 0.009704
     },
     "alternate:qwen/qwen3.8-omni-flash~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-12",
@@ -561,13 +561,13 @@
       "costUsd": 0.045986
     },
     "single:openai/gpt-5.6-luna": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2026-12-22",
       "revisions": {
-        "openai/gpt-5.6-luna": "6"
+        "openai/gpt-5.6-luna": "7"
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.005048
+      "costUsd": 0.005458
     },
     "single:openai/gpt-5.6-luna-pro": {
       "measuredOn": "2026-12-12",
@@ -588,13 +588,13 @@
       "costUsd": 0.230998
     },
     "single:openai/gpt-5.6-terra": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2026-12-22",
       "revisions": {
-        "openai/gpt-5.6-terra": "5"
+        "openai/gpt-5.6-terra": "6"
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.050462
+      "costUsd": 0.054566
     },
     "single:openai/gpt-5.6-terra-pro": {
       "measuredOn": "2026-12-12",
@@ -615,13 +615,13 @@
       "costUsd": 0.362109
     },
     "single:openai/gpt-6-luna": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2026-12-22",
       "revisions": {
-        "openai/gpt-6-luna": "5"
+        "openai/gpt-6-luna": "6"
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.002528
+      "costUsd": 0.002725
     },
     "single:openai/gpt-6-luna-pro": {
       "measuredOn": "2026-12-12",
@@ -642,49 +642,49 @@
       "costUsd": 0.072078
     },
     "single:openai/gpt-6.1-sol": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2026-12-22",
       "revisions": {
-        "openai/gpt-6.1-sol": "5"
+        "openai/gpt-6.1-sol": "6"
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.04694
+      "costUsd": 0.05079
     },
     "single:openai/gpt-6.1-terra": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2026-12-22",
       "revisions": {
-        "openai/gpt-6.1-terra": "5"
+        "openai/gpt-6.1-terra": "6"
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.023485
+      "costUsd": 0.025391
     },
     "single:openai/gpt-6.2-astra": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2026-12-22",
       "revisions": {
-        "openai/gpt-6.2-astra": "4"
+        "openai/gpt-6.2-astra": "5"
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.187866
+      "costUsd": 0.203191
     },
     "single:openai/gpt-6.2-sol": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2026-12-22",
       "revisions": {
-        "openai/gpt-6.2-sol": "4"
+        "openai/gpt-6.2-sol": "5"
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.046983
+      "costUsd": 0.050773
     },
     "single:openai/gpt-6.3-astra": {
-      "measuredOn": "2026-12-12",
+      "measuredOn": "2026-12-22",
       "revisions": {
-        "openai/gpt-6.3-astra": "1"
+        "openai/gpt-6.3-astra": "2"
       },
       "hitRate": 0.998,
       "dropped": 0,
-      "costUsd": 0.187564
+      "costUsd": 0.203072
     },
     "single:qwen/qwen3.8-omni-flash": {
       "measuredOn": "2026-12-12",
