@@ -3,7 +3,7 @@
 本页是[发行应用规格](../../SPEC.md#评测装配)的一节，规格超过行数上限后按范畴拆出。不变式仍在规格的不变式表里（HS-81 到 HS-84）。
 
 - 评测装配是另一个启动入口，不在发行的装配里。发行的入口不导入它，它也不导入实验装配。它用真实时间，调与发行相同的启动函数；它的状态目录与发行的一样，不带标记。
-- 入口是制品里的 `dist/eval/bin.js`，不登记成包的命令。两个子命令：`setup` 与发行的相同；`serve` 收发行 `serve` 的全部选项，不另加选项。
+- 入口是制品里的 `dist/eval/bin.js`，不登记成包的命令。两个子命令：`setup` 与发行的相同；`serve` 收发行 `serve` 除 `--install-root` 以外的选项，不另加选项。它没有版本目录与指针，所以不收 `--install-root`，也不写起动结局。
 - 它与发行只有五处不同：行表更短，建的会话无人值守，会话里的 agent 能设自己的目标，压缩的触发比例是 80%，`Models chat` 用高档位。别的都与发行相同。
 - 行表。发行配置里 id 在下面这张清单里的行，它不装：`calendar`、`schedule`、`notification`、`calendar-notification`、`schedule-notification`、`goal-notification`、`dispatch-notification`、`canvas-notification`、`mcp-notification`、`mcp-storage-sql`、`mcp`、`schedule-session`、`notification-session`、`canvas`、`session-canvas`、`media-canvas`、`drb`、`drb-session`、`drb-resources`、`drb-notification`、`live`、`mcp-access`、`calendar-access`、`schedule-access`、`notification-access`、`drb-access`、`live-access`、`canvas-access`、`browser-access`、`plugin-access`、`plugin-host`、`plugin-notification`、`plugin-outbound`、`plugin-server`、`plugin-storage`、`page-bundle-access`。清单只点发行有的行。
 - 运维者层里点到清单里的行的条目一并去掉：换配置与停用这一行的条目，插在这一行之后的条目，以及插入的行 id 在清单里的条目。去掉一条插入，插在它那一行之后的条目也去掉。除压缩的触发比例外，别的行与条目原样，次序不变。

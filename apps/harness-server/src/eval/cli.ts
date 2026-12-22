@@ -32,11 +32,13 @@ async function pluginsOf(role: ServeRole | undefined): Promise<Record<string, un
   }
 }
 
+const { 'install-root': _installRoot, ...EVAL_SERVE_OPTIONS } = SERVE_OPTIONS
+
 async function serve(argv: readonly string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: SERVE_OPTIONS,
+    options: EVAL_SERVE_OPTIONS,
   })
   if (positionals.length > 0) throw new UsageError(`unexpected ${positionals.join(' ')}`)
   const inputs = evalServeInputs(await serveInputs(values))

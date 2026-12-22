@@ -1,6 +1,6 @@
 // @module-tag slow
 // Each case starts the server with its daemon, a storage process and two workers, and drives it through the command line client.
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { userTextMessage } from '@omne-harness/session-protocol'
@@ -257,4 +257,12 @@ describe('the eval entry beside the release entry', () => {
       expect(await world.stop()).toBe(0)
     },
   )
+})
+
+it('takes no --install-root: the eval assembly has no version pointer to check', () => {
+  const refused = spawnSync(process.execPath, [evalBin, 'serve', '--install-root', '/versions'], {
+    encoding: 'utf8',
+  })
+  expect(refused.status).toBe(2)
+  expect(refused.stderr).toContain("'--install-root'")
 })
