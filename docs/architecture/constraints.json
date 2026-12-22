@@ -110,6 +110,11 @@
       "id": "canvas",
       "label": "画布",
       "source": "packages/canvas/SPEC.md"
+    },
+    {
+      "id": "computer",
+      "label": "桌面操作",
+      "source": "packages/computer/SPEC.md"
     }
   ],
   "roles": [
@@ -1768,6 +1773,14 @@
       ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
+    },
+    {
+      "id": "packages/computer/computer-testbed",
+      "paths": ["packages/computer/computer-testbed/src/**"],
+      "layer": "unknown",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
     }
   ],
   "rules": [

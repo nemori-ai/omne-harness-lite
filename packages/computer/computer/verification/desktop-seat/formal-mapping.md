@@ -6,7 +6,7 @@
 
 ## 这个结构是什么
 
-一台机器上有几个 agent 和一个人。每个应用只有一份键盘焦点，整台机器只有一份座位。发事件的是一个原生助手，记账的是一个持有者，两者都可能倒下。产品规则写在[图形界面设施](../../../../.meta_harness/design/product/execution-environments/design.md#图形界面设施)与[人的座位与借用](../../../../.meta_harness/design/product/execution-environments/design.md#人的座位与借用)。
+一台机器上有几个 agent 和一个人。每个应用只有一份键盘焦点，整台机器只有一份座位。发事件的是一个原生助手，记账的是一个持有者，两者都可能倒下。产品规则写在[图形界面设施](../../../../../.meta_harness/design/product/execution-environments/design.md#图形界面设施)与[人的座位与借用](../../../../../.meta_harness/design/product/execution-environments/design.md#人的座位与借用)。
 
 | 模型 | 问什么 |
 | --- | --- |

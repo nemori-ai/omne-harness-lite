@@ -4,7 +4,7 @@
 # One named bad-* must end in a violation (TLC exit 12 for safety, 13 for liveness); the others must end clean.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
-out="${1:-$here/../../../../tmp/formal-desktop-seat}"
+out="${1:-$here/../../../../../tmp/formal-desktop-seat}"
 export jar="${TLA2TOOLS_JAR:-/opt/tlaplus/tla2tools.jar}"
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
