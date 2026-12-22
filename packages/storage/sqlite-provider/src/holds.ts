@@ -31,7 +31,6 @@ export class Holds {
     return this.#following(domain, () => this.#ask(domain, owner))
   }
 
-  /** Asks the ledger where it stands with the domain; its answer replaces what this connection remembered. */
   stand(domain: string, ask: () => Promise<StandAnswer>): Promise<StandAnswer> {
     return this.#following(domain, ask)
   }
