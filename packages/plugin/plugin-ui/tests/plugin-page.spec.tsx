@@ -47,6 +47,7 @@ const entryWith = (
   enabled: boolean,
   settings: readonly string[] = [],
   ordinary: ReadonlySet<string> = new Set(),
+  asking: readonly string[] = [],
 ): PluginEntry => ({
   row: { name: 'tool-kit', enabled, summary: null },
   settings: settings.map(key => ({
@@ -55,6 +56,7 @@ const entryWith = (
       kind: ordinary.has(key) ? 'ordinary' : key.startsWith('secret:') ? 'secret' : 'permission',
     },
   })),
+  asking: asking.map(key => ({ key, title: `关口 ${key}` })),
   detail,
   action: { kind: 'none' },
 })
@@ -83,6 +85,7 @@ function viewOf(
   settings: readonly string[] = [],
   declared = declaredOf({}),
   ordinary: readonly string[] = [],
+  asking: readonly string[] = [],
 ) {
   const listeners = new Set<() => void>()
   let snapshot: PluginSnapshot
@@ -94,13 +97,14 @@ function viewOf(
       kind: 'read',
       assets: {
         kind: 'read',
-        entries: [entryWith(next, enabled, settings, unadopted)],
+        entries: [entryWith(next, enabled, settings, unadopted, asking)],
         partial: false,
       },
     }
   }
   hold(detail)
   const setEnabled = vi.fn()
+  const allowGates = vi.fn()
   const view: PluginView = {
     subscribe: listener => {
       listeners.add(listener)
@@ -113,6 +117,7 @@ function viewOf(
     setEnabled,
     remove: () => undefined,
     confirmAsset: () => undefined,
+    allowGates,
     close: () => undefined,
     Row: ({ rowKey }) => <p>asset {rowKey}</p>,
   }
@@ -130,7 +135,7 @@ function viewOf(
     })
   }
   const governance = { open: () => view, openIndependent: declared.openIndependent }
-  return { governance, setEnabled, move, adopt }
+  return { governance, setEnabled, allowGates, move, adopt }
 }
 
 const shown = (detail: PluginDetail | null, enabled = true) => {
@@ -296,6 +301,80 @@ describe('the page of one plugin', () => {
     const trouble = document.querySelector('.plugin-view-member-trouble')
     expect(trouble?.textContent?.trim()).toBe('还不知道')
     expect(trouble?.getAttribute('title')).toBe('odd · something new')
+  })
+})
+
+describe('the gates of one plugin allowed together', () => {
+  const CODE: PluginEffect = {
+    ...EFFECT,
+    places: EFFECT.places.map(place => ({ ...place, code: true })),
+  }
+  const GATES = ['invoke', 'read', 'rights']
+  const opened = (enabled: boolean, asking: readonly string[]) => {
+    const read = { kind: 'read', asset: { effect: CODE } } as const
+    const fake = viewOf(read, enabled, asking, declaredOf({}), [], asking)
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+      />,
+    )
+    return fake
+  }
+  const asked = () => {
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    return screen.getByRole('dialog')
+  }
+
+  it('enabling lists the gates that would ask, checked: one yes enables it and sets them all not to ask', () => {
+    const { setEnabled, allowGates } = opened(false, GATES)
+    const panel = asked()
+    const box = within(panel).getByRole('checkbox', { name: '让它直接用这些，不逐次问我' })
+    expect(box.getAttribute('aria-checked')).toBe('true')
+    const listed = within(panel).getByRole('list', { name: '直接用' }).querySelectorAll('li')
+    expect([...listed].map(item => item.textContent)).toEqual(GATES.map(gate => `关口 ${gate}`))
+    fireEvent.click(screen.getByRole('button', { name: '启用整份' }))
+    expect(setEnabled.mock.calls).toEqual([['tool-kit', true]])
+    expect(allowGates.mock.calls).toEqual([['tool-kit', GATES]])
+    expect(setEnabled.mock.invocationCallOrder[0]).toBeLessThan(
+      allowGates.mock.invocationCallOrder[0]!,
+    )
+  })
+
+  it('unchecked, it is enabled and every gate goes on asking; asked again, the box is checked again', () => {
+    const { setEnabled, allowGates } = opened(false, GATES)
+    fireEvent.click(within(asked()).getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: '不启用' }))
+    expect(within(asked()).getByRole('checkbox').getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: '启用整份' }))
+    expect(setEnabled.mock.calls).toEqual([['tool-kit', true]])
+    expect(allowGates).not.toHaveBeenCalled()
+  })
+
+  it('with no gate that would ask, the panel has no box; disabling never has one', () => {
+    opened(false, [])
+    expect(within(asked()).queryByRole('checkbox')).toBeNull()
+    cleanup()
+    const { allowGates } = opened(true, GATES)
+    expect(within(asked()).queryByRole('checkbox')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '禁用整份' }))
+    expect(allowGates).not.toHaveBeenCalled()
+  })
+
+  it('enabled with more than one gate that asks, one item of the menu sets them all; one gate is set in its own row', () => {
+    const { allowGates } = opened(true, GATES)
+    expect(screen.getByText(/有 3 项每次先问你。/u)).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('button', { name: '更多' }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitem', { name: '都改成自动' }))
+    expect(allowGates.mock.calls).toEqual([['tool-kit', GATES]])
+    cleanup()
+    opened(true, ['invoke'])
+    expect(screen.queryByText(/每次先问你/u)).toBeNull()
+    fireEvent.keyDown(screen.getByRole('button', { name: '更多' }), { key: 'Enter' })
+    expect(screen.queryByRole('menuitem', { name: '都改成自动' })).toBeNull()
   })
 })
 
@@ -667,6 +746,7 @@ function pageOver(snapshot: PluginSnapshot, pointAt?: string) {
     setEnabled,
     remove,
     confirmAsset,
+    allowGates: () => undefined,
     close: () => undefined,
     Row: ({ rowKey }) => <p>asset {rowKey}</p>,
   }
@@ -935,6 +1015,7 @@ describe('two plugins on one key, and one that did not load (UR-0607, UR-0608, U
       setEnabled: () => undefined,
       remove: () => undefined,
       confirmAsset: () => undefined,
+      allowGates: () => undefined,
       close: () => undefined,
       Row: () => null,
     }
