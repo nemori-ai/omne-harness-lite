@@ -99,6 +99,8 @@ function world(over: Over = {}) {
       log.push('handOff')
       return over.handOff === undefined ? succeed(at('handed')) : fail(over.handOff)
     },
+    asking: async () => succeed(at('handed')),
+    answered: async () => succeed(at('handed')),
     background: async () => succeed(at('handed')),
     retain: async () => succeed(at('handed')),
     stopping: async () => succeed(at('handed')),

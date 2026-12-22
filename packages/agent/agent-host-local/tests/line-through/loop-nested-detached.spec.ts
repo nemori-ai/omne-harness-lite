@@ -45,14 +45,22 @@ const TARGET: NestedActionTarget = {
   arguments: JSON.stringify({ path: 'README.md' }),
 }
 const DENIED = { failure: { kind: 'denied', action: 'qualify-action' } }
+const GO_ON = {
+  explanation: 'let the program call it?',
+  options: [
+    { id: 'go', label: 'Go on' },
+    { id: 'block', label: 'Stop it' },
+  ],
+  about: { position: 'before_action' },
+}
 
 type Enabled = NonNullable<W2Options['enabledExtensions']>
 type Admit = Parameters<ActionAdmission<unknown>['admit']>[0]
 type Scene = Readonly<{
   /** The Code call starts in the background, or stays out in the foreground. */
   call: 'background' | 'foreground' | 'answered'
-  /** The parent batch is judged with a member that vetoes the calls of a program. */
-  guarded?: boolean
+  /** The parent batch is judged with a member that vetoes the calls of a program, or asks a person about them. */
+  guarded?: boolean | 'asks'
   /** The model does not answer after the call, so the run stays active. */
   running?: boolean
 }>
@@ -68,7 +76,11 @@ async function programWorld(scene: Scene) {
   // Enabled for the pass of the batch only: what a later read gives is not what the parent batch fixed.
   const enabledExtensions: Enabled = {
     async read(input) {
-      const given = scene.guarded === true && input.position === 'before_action' && reads++ === 0
+      const given =
+        scene.guarded !== undefined &&
+        scene.guarded !== false &&
+        input.position === 'before_action' &&
+        reads++ === 0
       const members = given ? [{ declaration: GUARD, implementation: VERSION }] : []
       return succeed({ members, basis: BASIS })
     },
@@ -90,6 +102,10 @@ async function programWorld(scene: Scene) {
     enabledExtensions,
   })
   const invoked: string[] = []
+  const forNested =
+    scene.guarded === 'asks'
+      ? { kind: 'ask', card: GO_ON }
+      : { kind: 'veto', reason: 'no calls of its own' }
   w.extensions.always(async () =>
     succeed({
       implementation: VERSION,
@@ -98,7 +114,7 @@ async function programWorld(scene: Scene) {
         invoked.push(nested ? 'nested' : 'batch')
         return {
           kind: 'output' as const,
-          value: nested ? { kind: 'veto', reason: 'no calls of its own' } : { kind: 'observed' },
+          value: nested ? forNested : { kind: 'observed' },
         }
       },
     }),
@@ -157,6 +173,15 @@ describe('AG-71 the detached judge of a program whose call is in the background,
     const before = world.w.admission.calls.length
     expect(await world.ask('background')).toEqual({ kind: 'denied', reason: 'no calls of its own' })
     expect(world.invoked).toEqual(['batch', 'nested'])
+    expect(world.w.admission.calls.length).toBe(before)
+  })
+
+  it('refuses with no card what a member of the chain would ask a person: the member hears that nobody is there', async () => {
+    const world = await programWorld({ call: 'background', guarded: 'asks' })
+    const before = world.w.admission.calls.length
+    expect(await world.ask('background')).toEqual({ kind: 'denied', reason: 'nobody-to-ask' })
+    expect(world.invoked).toEqual(['batch', 'nested'])
+    expect(world.w.cards.present.calls.length).toBe(0)
     expect(world.w.admission.calls.length).toBe(before)
   })
 

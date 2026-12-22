@@ -764,6 +764,8 @@ export abstract class ToolChildrenService<P> extends Service implements ToolChil
   abstract readonly register: ToolChildren<P>['register']
   abstract readonly exclude: ToolChildren<P>['exclude']
   abstract readonly handOff: ToolChildren<P>['handOff']
+  abstract readonly asking: ToolChildren<P>['asking']
+  abstract readonly answered: ToolChildren<P>['answered']
   abstract readonly background: ToolChildren<P>['background']
   abstract readonly retain: ToolChildren<P>['retain']
   abstract readonly seal: ToolChildren<P>['seal']

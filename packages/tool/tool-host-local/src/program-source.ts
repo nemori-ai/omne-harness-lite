@@ -22,12 +22,14 @@ import {
   fixedRequestReference,
   judgeFixedToolRequest,
   judgeToolInvokeRequest,
+  type CallAccess,
   type PositionTarget,
   type ProgramParent,
   type ProgramPosition,
   type ToolForwardBinding,
   type ToolForwardSourceOutcome,
   type ToolProgramSource,
+  type ToolChildren,
 } from '@omne-harness/tool-contract/provider'
 import type { ResolveDefinition } from './definition-resolution.ts'
 import {
@@ -61,6 +63,28 @@ export function programPositionOf(
   return canonicalDigest(consumer) === canonicalDigest(programConsumer(parent.ok, ordinal))
     ? { parent: parent.ok, ordinal }
     : null
+}
+
+export const NOBODY_ANSWERS =
+  'background-cannot-wait: the program that made this call runs in the background, and nobody can answer for it'
+
+export async function personWaitOf<P>(
+  children: Pick<ToolChildren<P>, 'asking'> | undefined,
+  input: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
+): Promise<string | null> {
+  const place = programPositionOf(input.request.consumer)
+  if (place === null) return null
+  if (children === undefined) return 'the position table of the program is absent'
+  const { principal, tenant } = input
+  const marked = await children.asking({
+    principal,
+    tenant,
+    call: place.parent,
+    ordinal: place.ordinal,
+  })
+  if ('failure' in marked)
+    return `the wait of the position could not be recorded: ${marked.failure.kind}`
+  return 'kind' in marked.ok ? NOBODY_ANSWERS : null
 }
 
 type Placed<P> = ProgramParent<P> & Readonly<{ ordinal: number; target: ToolInvokeRequest }>

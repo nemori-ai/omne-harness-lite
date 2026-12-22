@@ -26,6 +26,7 @@ import {
   type SuspensionProgress,
   type SuspensionRecord,
   type ToolBindings,
+  type ToolChildren,
   type ToolExecutionFact,
   type ToolExecutionContext,
   type ToolExecutionScope,
@@ -48,6 +49,7 @@ type StartInput<P, E> = Omit<Parameters<ToolExecutorBinding<P, E>['start']>[0], 
   Readonly<{ start: Start }>
 type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, ToolPrimitiveFailure>
 import { directoryVisitOf } from './directory-visits.ts'
+import { personWaitOf } from './program-source.ts'
 import type { ToolDirectoryVisit } from '@omne-harness/tool-contract'
 
 type Final = Extract<ToolExecutionFact, { kind: 'final' }>
@@ -77,6 +79,7 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
     input: CallAccess<P> &
       Readonly<{ start: Start; request: FixedToolRequest; execution: LocalAuthorExecution }>,
   ): ToolExecutionScope
+  children?(): Pick<ToolChildren<P>, 'asking'> | undefined
   /** The call's capabilities: the first segment and every resumed segment of the call get the same. */
   capability?(
     input: CallAccess<P> & Readonly<{ start: Start; request: FixedToolRequest }>,
@@ -181,6 +184,28 @@ function noted<P>(
 ): ToolExecutionScope {
   noteCallFacts(scope.context, facts)
   return facts.request.invocation.kind === 'programmatic' ? markProgramCall(scope) : scope
+}
+
+type Suspended = Extract<AuthorSegment<Uint8Array, unknown>, { kind: 'suspended' }>
+
+// A segment suspends only after its scope confirmed that nothing of it still runs.
+async function suspendOnce<P, E, B extends ContentBlock>(
+  children: LocalToolBindingsInput<P, E, B>['children'],
+  closing: ReturnType<ToolExecutionScope['finish']>,
+  at: Readonly<{
+    input: CallAccess<P> & Readonly<{ start: Start; request: FixedToolRequest }>
+    operation: ToolOperationSlot
+    execution: LocalAuthorExecution
+    attempt: Parameters<typeof suspendSegment>[3]
+  }>,
+  suspended: Suspended,
+): Promise<string | null> {
+  const closed = await closing
+  if ('failure' in closed) return closed.failure.reason
+  const { input, operation, execution, attempt } = at
+  const held = suspended.wait.contract.background === 'waits'
+  const barred = held ? null : await personWaitOf(children?.(), input)
+  return barred ?? suspendSegment(input, operation, execution, attempt, suspended)
 }
 
 function suspendSegment<P>(
@@ -386,10 +411,8 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       closing = closeScope(scope, 'failure' in segment ? 'failed' : 'returned')
       if ('failure' in segment) throw new Error(segment.failure.reason)
       if (segment.ok.kind === 'suspended') {
-        // A segment suspends only after its scope confirmed that nothing of it still runs.
-        const closed = await closing
-        if ('failure' in closed) throw new Error(closed.failure.reason)
-        const refused = suspendSegment(input, operation, execution, attempt, segment.ok)
+        const at = { input, operation, execution, attempt }
+        const refused = await suspendOnce(dependencies.children, closing, at, segment.ok)
         if (refused === null) return
         throw new Error(refused)
       }

@@ -116,16 +116,42 @@ export function decideHandOff(snapshot: Snapshot, ordinal: number): Answer<Progr
   if ('failure' in found) return reply(found)
   const position = found.ok
   switch (position.state) {
-    case 'registered':
+    case 'registered': {
+      const { asking: _, ...released } = position
       return snapshot.program?.phase === 'closing'
         ? reply(refused('table-closed'))
-        : stored({ ...position, state: 'handed', background: false })
+        : stored({ ...released, state: 'handed', background: false })
+    }
     case 'handed':
     case 'retained':
       return kept(position)
     case 'excluded':
       return reply(refused('excluded'))
   }
+}
+
+const IN_BACKGROUND = { kind: 'in-background' } as const
+
+export function decideAsking(
+  snapshot: Snapshot,
+  ordinal: number,
+): Answer<ProgramPosition | typeof IN_BACKGROUND> {
+  const found = at(snapshot, ordinal)
+  if ('failure' in found) return reply(found)
+  const position = found.ok
+  if (position.state !== 'registered' && position.state !== 'handed') return kept(position)
+  if (snapshot.call?.state.relation !== 'foreground') return reply(succeed(IN_BACKGROUND))
+  return position.asking === true ? kept(position) : stored({ ...position, asking: true })
+}
+
+export function decideAnswered(snapshot: Snapshot, ordinal: number): Answer<ProgramPosition> {
+  const found = at(snapshot, ordinal)
+  if ('failure' in found) return reply(found)
+  const position = found.ok
+  if ((position.state !== 'registered' && position.state !== 'handed') || position.asking !== true)
+    return kept(position)
+  const { asking: _, ...answered } = position
+  return stored(answered)
 }
 
 export function decideBackground(snapshot: Snapshot, ordinal: number): Answer<ProgramPosition> {
@@ -147,7 +173,7 @@ export function decideRetain(
   const position = found.ok
   switch (position.state) {
     case 'handed': {
-      const { background: _, stop: _stop, ...base } = position
+      const { background: _, stop: _stop, asking: _asking, ...base } = position
       return stored({ ...base, state: 'retained', ...given, late: false })
     }
     case 'retained': {
@@ -308,6 +334,8 @@ export function createToolPositions<P>(input: ToolPositionsInput<P>): ToolChildr
       )
     },
     handOff: input => placed(input, decideHandOff),
+    asking: input => placed(input, decideAsking),
+    answered: input => placed(input, decideAnswered),
     background: input => placed(input, decideBackground),
     retain: input =>
       placed(input, (snapshot, ordinal) =>

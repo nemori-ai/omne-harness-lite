@@ -4,6 +4,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
+import type { LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
+import { setShell } from '../authorization/release-flow-support.ts'
+import { tenantOf as extensionTenantOf } from '../loop-extension/support.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
@@ -26,6 +30,24 @@ const AFTER_THE_RUN = [
   'const a = await Files.read({ path: "a.txt" })',
   'return { read: a.text }',
 ].join('\n')
+
+// The program is refused one call and goes on to the next: what it was told is what it returns.
+const ONE_REFUSED = [
+  'let shell',
+  'try { shell = (await Shell.execute({ script: "echo never-done" })).stdout }',
+  'catch (error) { shell = { kind: error.kind, effect: error.effect, message: String(error.message) } }',
+  'const a = await Files.read({ path: "a.txt" })',
+  'return { shell, read: a.text }',
+].join('\n')
+
+const GUARD: LoopExtensionDeclaration = {
+  name: 'guard',
+  position: 'before_action',
+  power: 'veto',
+  implementation: { kind: 'builtin', builtinName: 'guard' },
+}
+const GUARDED = 'the guard does not let a program run Shell'
+const NOBODY = 'nobody can approve this call'
 
 function workspace(tree: ReleaseTree): string {
   const directory = join(dirname(tree.storageRoot), 'workspace')
@@ -154,6 +176,100 @@ it(
           async () => unsettledExecutions(tree.storageRoot, session),
           count => count === 0,
         )
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)
+
+/** Launches ONE_REFUSED in the background and gives the reminder its outcome came back as. */
+async function refusedOne(tree: ReleaseTree, opening: string) {
+  writeFileSync(join(workspace(tree), 'a.txt'), 'hello world')
+  const session = await tree.startSession(opening)
+  const outcomeIn = (entries: Awaited<ReturnType<typeof historyOf>>) =>
+    entries
+      .filter(entry => entry.kind === REMINDER)
+      .map(entry => JSON.stringify(entry.payload).replaceAll('\\', ''))
+      .find(text => text.includes('hello world'))
+  const told = await soon(
+    tree,
+    'the outcome of the program to reach the session log',
+    () => historyOf(tree, session),
+    entries => outcomeIn(entries) !== undefined,
+  )
+  const outcome = outcomeIn(told) ?? ''
+  expect(callsOf(tree, 'Shell')).toHaveLength(0)
+  expect(callsOf(tree, 'Files')).toHaveLength(1)
+  expect(await tree.cards({ sessionRef: session })).toHaveLength(0)
+  await pollUntil(
+    'every execution to settle',
+    async () => unsettledExecutions(tree.storageRoot, session),
+    count => count === 0,
+  )
+  return outcome
+}
+
+it.each(['deny', 'ask'] as const)(
+  'CODE-A17 CODE-A18 in a program in the background, a tool set to %s is refused with no card, and the next call goes on',
+  { timeout: 240_000 },
+  async pick => {
+    const OPENING = `start: a background program with Shell on ${pick}`
+    const exit = await onReleaseTree(
+      {
+        script: launched(OPENING, ONE_REFUSED),
+        permission: 'auto_permission',
+        extraHistoryKinds: [REMINDER],
+      },
+      async tree => {
+        await pollUntil(
+          'the gate of Shell to be written',
+          () =>
+            setShell(tree, pick, `shell-${pick}`).then(
+              () => true,
+              () => false,
+            ),
+          written => written,
+        )
+        const outcome = await refusedOne(tree, OPENING)
+        expect(outcome).toContain('"kind":"denied"')
+        expect(outcome).toContain('"effect":"none"')
+        if (pick === 'ask') expect(outcome).toContain(NOBODY)
+        else expect(outcome).not.toContain(NOBODY)
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)
+
+it(
+  'CODE-A17 in a program in the background, a call an extension vetoes is refused with its reason, and the next call goes on',
+  { timeout: 240_000 },
+  async () => {
+    const OPENING = 'start: a background program under a guard'
+    const exit = await onReleaseTree(
+      {
+        script: launched(OPENING, ONE_REFUSED),
+        permission: 'bypass-permissions',
+        extraHistoryKinds: [REMINDER],
+      },
+      async tree => {
+        const builtins = tree.scope.get('loopExtensionBuiltins') as BuiltinExtensions
+        builtins.register('guard', async input => {
+          const asked = JSON.stringify(input)
+          return {
+            kind: 'output',
+            value:
+              asked.includes('/nested/') && asked.includes('"Shell"')
+                ? { kind: 'veto', reason: GUARDED }
+                : { kind: 'observed' },
+          }
+        })
+        const tenant = await extensionTenantOf(tree)
+        await tenant.publish(GUARD)
+        await tenant.run('guard', true)
+        const outcome = await refusedOne(tree, OPENING)
+        expect(outcome).toContain('"kind":"denied"')
+        expect(outcome).toContain(GUARDED)
       },
     )
     expect(exit).toBe(0)

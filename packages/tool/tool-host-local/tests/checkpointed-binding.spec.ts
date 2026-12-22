@@ -23,6 +23,7 @@ import {
 } from '@omne-harness/tool-contract/testing'
 import { createLocalToolBindings, type LocalToolBindingsInput } from '@omne-harness/tool-host-local'
 import { localAuthorEvidence } from '../src/live-author-execution.ts'
+import { NOBODY_ANSWERS, programConsumer } from '../src/program-source.ts'
 import { authorAccess, authorAuthority, loadAuthor, settings, unbox } from './author-values.ts'
 import { accessOf, fiberedRegistry, scriptedVerifier, tenantB } from './binding-values.ts'
 import {
@@ -155,6 +156,9 @@ async function harness(
     settle?: Input['settle']
     capability?: Input['capability']
     consume?: (base: ToolStartAuthority<string>['consume']) => ToolStartAuthority<string>['consume']
+    children?: Input['children']
+    /** The call is one a program made at this position. */
+    position?: Readonly<{ parent: string; ordinal: number }>
   }> = {},
 ) {
   const resumed: Resumed[] = []
@@ -180,7 +184,7 @@ async function harness(
       registry.register({ ...authorAccess, authority: authorAuthority, loaded }),
     ),
   )
-  const fixed = request({
+  const made = request({
     availability: {
       kind: 'available',
       definition: loaded.definition,
@@ -189,6 +193,11 @@ async function harness(
     },
     settings,
   })
+  const { position } = options
+  const fixed =
+    position === undefined
+      ? made
+      : { ...made, consumer: programConsumer(callId(position.parent), position.ordinal) }
   const authority = createMemoryToolStartAuthority<string>()
   const settlements: Parameters<Input['settle']>[0][] = []
   const bindings = createLocalToolBindings({
@@ -200,6 +209,7 @@ async function harness(
         options.consume?.(authority.consume.bind(authority)) ?? authority.consume.bind(authority),
     },
     ...(options.capability === undefined ? {} : { capability: options.capability }),
+    ...(options.children === undefined ? {} : { children: options.children }),
     scope: input => {
       if (options.scopeFails) throw new Error('no scope')
       const real = unbox(
@@ -944,5 +954,86 @@ describe('the local binding of a checkpointed author: the scope of a segment and
       kind: 'not-suspended',
       evidence: localAuthorEvidence(`segment-completed/${key}`, live.start),
     })
+  })
+})
+
+describe('TL-87 the wait on a person of a call a program made', () => {
+  const position = { parent: 'parent-1', ordinal: 3 }
+  type Asked = Parameters<NonNullable<ReturnType<NonNullable<Input['children']>>>['asking']>[0]
+  function table(answer: 'marked' | 'in-background' | 'unreadable') {
+    const asked: Asked[] = []
+    const children: Input['children'] = () => ({
+      async asking(input) {
+        asked.push(input)
+        if (answer === 'unreadable')
+          return fail({ kind: 'unavailable', dependency: 'ledger-store', diagnostic: 'away' })
+        return succeed(
+          answer === 'in-background' ? { kind: 'in-background' } : ({ asking: true } as never),
+        )
+      },
+    })
+    return { asked, children }
+  }
+  const waited = (batches: readonly FactBatch[]) =>
+    batches.flatMap(batch => batch.events).some(event => event.fact.kind === 'wait')
+
+  it('marks its position in the table of its parent before the wait goes out', async () => {
+    const { asked, children } = table('marked')
+    const { start, settlements } = await harness(() => Promise.resolve(suspended()), {
+      children,
+      position,
+    })
+    const { live } = await start()
+    expect(waited(await drain(live))).toBe(true)
+    expect(asked).toMatchObject([
+      { tenant: authorAccess.tenant, call: callId('parent-1'), ordinal: 3 },
+    ])
+    expect(settlements).toEqual([])
+  })
+
+  it('does not wait under a parent in the background, nor when its position cannot be marked: the author fails with the reason', async () => {
+    for (const [answer, reason] of [
+      ['in-background', NOBODY_ANSWERS],
+      ['unreadable', 'the wait of the position could not be recorded: unavailable'],
+    ] as const) {
+      const { children } = table(answer)
+      const { start, settlements } = await harness(() => Promise.resolve(suspended()), {
+        children,
+        position,
+      })
+      const { live } = await start()
+      expect(waited(await drain(live))).toBe(false)
+      expect(settlements).toMatchObject([{ outcome: { kind: 'failed', reason } }])
+    }
+    const { start, settlements } = await harness(() => Promise.resolve(suspended()), { position })
+    expect(waited(await drain((await start()).live))).toBe(false)
+    expect(settlements).toMatchObject([
+      { outcome: { kind: 'failed', reason: 'the position table of the program is absent' } },
+    ])
+  })
+
+  it('asks nothing for a call no program made, nor for a wait that may be held in the background', async () => {
+    const direct = table('in-background')
+    const first = await harness(() => Promise.resolve(suspended()), { children: direct.children })
+    expect(waited(await drain((await first.start()).live))).toBe(true)
+    expect(direct.asked).toEqual([])
+    const held = table('in-background')
+    const background = unbox(
+      defineToolWaitContract({
+        kind: 'ask',
+        adoption: adoption('held-ask-protocol'),
+        request: schema('held-request'),
+        response: schema('held-response'),
+        expiry: 'forbidden',
+        background: 'waits',
+      }),
+    )
+    const second = await harness(() => Promise.resolve(suspended(undefined, background)), {
+      children: held.children,
+      position,
+      waits: [background],
+    })
+    expect(waited(await drain((await second.start()).live))).toBe(true)
+    expect(held.asked).toEqual([])
   })
 })

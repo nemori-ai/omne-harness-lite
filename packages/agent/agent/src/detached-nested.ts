@@ -17,6 +17,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import type { AgentDependencies } from './construction.ts'
 import { canonical } from './canonical.ts'
 import { sourceHalt } from './engine/admission-steps.ts'
+import { NOBODY_VETO } from './engine/card-steps.ts'
 import { GONE, REWRITTEN, originalOf, parentBatchOf } from './engine/nested-steps.ts'
 import {
   chainOf,
@@ -38,10 +39,6 @@ export type DetachedNestedSources<P> = PassPorts<P> &
     loops: Pick<AgentLoopJournal<P>, 'loadLoop'>
   }>
 
-const NOBODY: ExtensionInvocationResult = {
-  kind: 'output',
-  value: { kind: 'veto', reason: 'nobody-to-ask' },
-}
 const NOBODY_APPROVES = 'the program runs in the background: nobody can approve this call'
 const denied = (reason: string): NestedActionVerdict => ({ kind: 'denied', reason })
 const later = (diagnostic: string): NestedActionVerdict => ({ kind: 'unanswerable', diagnostic })
@@ -61,10 +58,7 @@ function pinnedOf(view: LoopRecordView, parent: ActionId): Pinned | NestedAction
   return pass === undefined ? denied('the batch of this call fixed no chain') : { pass, batch }
 }
 
-/**
- * AG-71: judges a nested action of a program whose call is in the background. One evaluation: it waits for no person,
- * opens no card and writes nothing to the record of the execution.
- */
+/** AG-71: one evaluation for a call in the background: it waits for no person, opens no card and writes no record. */
 export function createDetachedNestedAdmission<P>(
   sources: DetachedNestedSources<P>,
 ): NestedActionAdmission<P> {
@@ -142,7 +136,8 @@ export function createDetachedNestedAdmission<P>(
             given,
           })
         let concluded = await conclude(null)
-        if ('ok' in concluded && concluded.ok.kind === 'ask') concluded = await conclude(NOBODY)
+        if ('ok' in concluded && concluded.ok.kind === 'ask')
+          concluded = await conclude(NOBODY_VETO)
         if ('failure' in concluded || concluded.ok.kind !== 'final')
           return later('a member of the chain could not conclude now')
         conclusions.push(concluded.ok.conclusion)

@@ -317,7 +317,7 @@ const CLOSED_VETO: ExtensionInvocationResult = {
   kind: 'output',
   value: { kind: 'veto', reason: 'card-closed' },
 }
-const NOBODY_VETO: ExtensionInvocationResult = {
+export const NOBODY_VETO: ExtensionInvocationResult = {
   kind: 'output',
   value: { kind: 'veto', reason: 'nobody-to-ask' },
 }

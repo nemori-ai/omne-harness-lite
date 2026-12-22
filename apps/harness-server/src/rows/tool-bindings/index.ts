@@ -262,6 +262,7 @@ const bindingsPlugin: Plugin.Object = {
       authority: startAuthorityProxy(ctx, outboundGateOf(ctx)),
       scope: bundleScope(ctx),
       settle: bundleSettle(ctx),
+      children: () => holder.bundle?.value.children(),
       capability: releaseCapability(ctx, {
         tools,
         web: config.web ?? null,
