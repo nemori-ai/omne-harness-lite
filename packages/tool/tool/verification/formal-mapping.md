@@ -165,3 +165,30 @@
 | `ProgramChildren-exclude-without-fence.cfg` | 负控 | 违反 `NoOrphanChild`（记排除而不排除受理操作） |
 | `ProgramChildren-redeliver.cfg` | 负控 | 违反 `StartAtMostOnce`（重送建出新的执行） |
 | `ProgramChildren-no-close-exclude.cfg` | 负控 | 违反 `ClosedSettles`（关闭之后不处置已登记的位置） |
+
+## ProgramBackground
+
+模型 [ProgramBackground.tla](models/program-background/ProgramBackground.tla)。它在 `ProgramChildren` 上加了父调用自己的前后台关系，是 2 个位置的有界实例；`ProgramChildren` 是父调用一直在前台的 3 个位置的实例，原样保留。初态里父调用在前台与在后台都取，所以发起即后台与执行中转后台是同一个变量的两个初值。它另建模位置在等人：准入在等人答复，或子调用暂停在等人的等待上。它假设子调用最终收场，后台的回答者的依赖最终可用；人可能永远不答，所以前台不承诺每个位置都有结论。不建模名额、结果的内容与回答者之间的消息丢失。「问」与「在位置表提交结论」在模型里是一步。
+
+| 性质 | 守的规则 |
+| --- | --- |
+| `BackgroundAsksNoOne` | 父调用在后台时，名下没有任何位置在等人 |
+| `HostFollowsRelation` | 结论由父调用当时的等待者给出：前台是还在等它的那一方，后台是不依附那一方的回答者 |
+| `OneConclusion` | 回答者换手不给同一个位置两个结论 |
+| `WithdrawOnlyForeground` | 撤回前台与未受理只关得掉当时还在前台的父调用 |
+| `BackgroundJudges` | 父调用在后台时，每个已登记的位置一定有结论或被排除（`FairSpec`） |
+| `BackgroundEnds` | 正文返回了的后台父调用一定收场（`FairSpec`） |
+| `ProgramChildren` 的九条 | 加了关系之后原样成立 |
+
+| 配置 | 种类 | 预期 |
+| --- | --- | --- |
+| `ProgramBackground-positive.cfg` | 正控 | 全部不变式成立 |
+| `ProgramBackground-progress.cfg` | 正控 | `ClosedSettles`、`BackgroundJudges`、`BackgroundEnds` 成立（`FairSpec`） |
+| `ProgramBackground-foreground-waits.cfg` | 负控 | 违反 `ForegroundJudges`：前台有一张没人答的卡时位置没有结论，所以进展只对后台承诺 |
+| `ProgramBackground-transfer-while-asking.cfg` | 负控 | 违反 `BackgroundAsksNoOne`（有位置在等人时也转后台） |
+| `ProgramBackground-ask-in-background.cfg` | 负控 | 违反 `BackgroundAsksNoOne`（后台的准入也等人） |
+| `ProgramBackground-child-asks-in-background.cfg` | 负控 | 违反 `BackgroundAsksNoOne`（后台的父调用名下子调用还能开等人的等待） |
+| `ProgramBackground-step-judges-background.cfg` | 负控 | 违反 `HostFollowsRelation`（父调用在后台了仍由前台的那一方判） |
+| `ProgramBackground-rejudge.cfg` | 负控 | 违反 `OneConclusion`（对已有结论的位置再判一次） |
+| `ProgramBackground-withdraw-reaches-background.cfg` | 负控 | 违反 `WithdrawOnlyForeground`（撤回前台够得着后台的父调用） |
+| `ProgramBackground-register-after-close.cfg`、`-start-after-close.cfg`、`-finish-early.cfg`、`-withdraw-stops-background.cfg`、`-redeliver.cfg` | 负控 | 各违反 `ProgramChildren` 里同名配置违反的那一条 |
