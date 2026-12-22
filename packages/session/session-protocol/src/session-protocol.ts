@@ -36,7 +36,6 @@ const refusal = ruleCodec(
   }),
 )
 
-/** The efforts Model names, in its order. A later one is added with the revision it came at. */
 export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 const effort = { kind: 'literal', values: REASONING_EFFORTS, later: { max: 21 } } as const
 
