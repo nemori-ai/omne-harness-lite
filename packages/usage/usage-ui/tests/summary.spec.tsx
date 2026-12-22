@@ -70,11 +70,11 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
 
   it('reads the known figures', async () => {
     expect(await summaryOf(measures(1))).toEqual([
-      '费用0.0123 USD1 笔费用不知道',
+      '费用0.012 USD1 笔费用不知道',
       'Token（输入与输出）1,200',
       '模型请求0',
       '缓存命中率25%',
-      '首字延迟（中位）310 毫秒',
+      '首字延迟（中位）0.3 秒',
     ])
   })
 
@@ -94,7 +94,7 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
     const partly = { ...base.rates, cacheEfficiency: { kind: 'known' as const, value: '0.8' } }
     expect(
       (await summaryOf({ ...base, rates: partly, cacheLost: lost('12000', '0', '300', '0') }))[3],
-    ).toBe('缓存命中率25%命中效率 80%；没读到：有原因的变化 1.2万、上游 300')
+    ).toBe('缓存命中率25%命中效率 80%；没读到：内容换过 1.2万、供应商没认 300')
     cleanup()
     const unknown = { ...base.rates, cacheEfficiency: { kind: 'unknown' as const } }
     expect((await summaryOf({ ...base, rates: unknown }))[3]).toBe('缓存命中率25%')
@@ -130,7 +130,7 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
       },
     })
     expect(figures[0]).toBe(
-      '费用0.0869 USD + 0.5 usd其中估算 0.0746 USD + 0.5 usd（2 笔，按公布单价）；1 笔费用不知道',
+      '费用0.087 USD + 0.50 usd其中估算 0.075 USD + 0.50 usd（2 笔，按公布单价）；1 笔费用不知道',
     )
     cleanup()
     const all = await summaryOf({
@@ -180,7 +180,7 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
       ],
       unknown: 0,
     }
-    expect((await summaryOf({ ...base, cost: two }))[0]).toBe('费用1.5 USD + 2 CNY')
+    expect((await summaryOf({ ...base, cost: two }))[0]).toBe('费用1.50 USD + 2.00 CNY')
   })
 })
 

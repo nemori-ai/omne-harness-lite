@@ -58,9 +58,47 @@
 
 .hitl-inbox-title {
   margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
+  color: var(--omne-ink-primary);
+  font-size: var(--omne-text-ui);
   font-weight: var(--omne-weight-strong);
+}
+
+.hitl-inbox-count {
+  margin-inline-start: var(--omne-space-inline);
+  color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+  font-weight: normal;
+}
+
+.hitl-folded {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+
+.hitl-folded > svg {
+  flex: none;
+  width: var(--omne-icon-label);
+  height: var(--omne-icon-label);
+  color: var(--omne-caution-ink);
+}
+
+.hitl-folded > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hitl-folded > p > span {
+  display: block;
+  color: var(--omne-ink-faint);
+  font-size: var(--omne-text-caption);
+}
+
+.hitl-group-from {
+  font-weight: var(--omne-weight-regular);
 }
 
 .hitl-session-cards {
@@ -82,6 +120,11 @@
   color: var(--omne-ink-primary);
   font-size: var(--omne-text-ui);
   line-height: var(--omne-leading-reading);
+}
+
+/* While it waits on the person its edge is amber; answered or closed, the edge goes back to the hairline. */
+.hitl-paper[data-waiting] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--omne-caution-ink) 55%, transparent);
 }
 
 .hitl-section {
@@ -200,6 +243,16 @@
   }
 }
 
+/* What the call will run, word for word, before the facts about it. */
+.hitl-whole {
+  margin: calc(var(--spacing) * 3) calc(var(--spacing) * 5) 0;
+}
+
+.hitl-whole + .fact-list.hitl-facts {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .hitl-call {
   font-family: var(--omne-font-mono);
   overflow-wrap: anywhere;
@@ -299,6 +352,7 @@
 }
 
 .hitl-field {
+  position: relative;
   flex: 1 1 calc(var(--spacing) * 60);
   min-width: 0;
 }
@@ -308,6 +362,15 @@
   max-height: calc(var(--spacing) * 60);
   font-size: var(--omne-text-ui);
   line-height: var(--omne-leading-reading);
+}
+
+.hitl-field-keys {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: calc(var(--spacing) * 2);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
 }
 
 .hitl-field[data-chosen='false'] > textarea {
@@ -450,6 +513,14 @@
   align-items: flex-start;
   gap: var(--omne-space-inline);
   padding: calc(var(--spacing) * 3) calc(var(--spacing) * 5) calc(var(--spacing) * 4);
+}
+
+.hitl-waits {
+  align-self: center;
+  margin: 0;
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  line-height: var(--omne-leading-wrapped);
 }
 
 .hitl-missing {

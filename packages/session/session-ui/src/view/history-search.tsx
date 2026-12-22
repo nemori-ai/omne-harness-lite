@@ -53,8 +53,8 @@ type Props = Readonly<{
 }>
 
 const KIND: Readonly<Record<SearchHit['kind'], string>> = {
-  'message.user': '你',
-  'message.assistant': AGENT_NAME,
+  'message.user': '你说的',
+  'message.assistant': `${AGENT_NAME} 说的`,
   'message.tool': '工具结果',
   'message.system_reminder': '系统提醒',
   'message.tool_internal': '内部工具消息',
@@ -84,17 +84,18 @@ function HitRow({
       <ListReadingRow
         {...sessionSearchHit.props}
         mark={<ConversationIcon aria-hidden="true" />}
-        title={name?.name ?? hit.session.slice(0, 8)}
-        facts={
+        title={
           <span className="omne-search-snippet">
             {before}
             <mark>{match}</mark>
             {after}
           </span>
         }
-        time={
+        facts={
           <>
             {KIND[hit.kind]}
+            {' · '}
+            {name?.name ?? hit.session.slice(0, 8)}
             {hit.at === null ? null : (
               <>
                 {' · '}

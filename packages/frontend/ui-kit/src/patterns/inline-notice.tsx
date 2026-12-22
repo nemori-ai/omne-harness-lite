@@ -6,6 +6,7 @@ import {
   DoneIcon,
   FailedIcon,
   type Icon,
+  QuestionIcon,
   WarningIcon,
 } from '../icons/index.ts'
 import { cn } from '../lib/utils.ts'
@@ -68,7 +69,7 @@ export function InlineNotice({
   const tone = named === 'unknown' ? FACT_TONE.unknown : named
   const root = useRef<HTMLDivElement>(null)
   useArrival(root, { still })
-  const ToneIcon = TONE_ICON[tone]
+  const ToneIcon = named === 'unknown' ? QuestionIcon : TONE_ICON[tone]
   const subject = { tone, title, body: children, detail, action }
   return useRedrawn('piece', 'inline-notice', subject, () => (
     <div
@@ -78,13 +79,13 @@ export function InlineNotice({
       {...(testId !== undefined && { 'data-testid': testId })}
       role={role ?? defaultRole(tone)}
       className={cn(
-        'flex items-start gap-2 rounded-control px-2.5 py-2 text-sm leading-(--omne-leading-wrapped)',
+        'flex flex-wrap items-start gap-x-2 gap-y-1.5 rounded-control px-2.5 py-2 text-sm leading-(--omne-leading-wrapped)',
         TONE_SURFACE[tone],
         className,
       )}
     >
       <ToneIcon aria-hidden="true" className="mt-px size-4 shrink-0" />
-      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+      <div className="min-w-0 basis-40 grow [overflow-wrap:anywhere]">
         {title !== undefined && <p>{title}</p>}
         {children}
         {detail !== undefined && detail !== '' && (
@@ -92,18 +93,18 @@ export function InlineNotice({
             <code className="font-mono text-xs">{detail}</code>
           </Disclosure>
         )}
-        {action !== undefined && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="-ml-2 mt-1 [&_svg]:text-ink-muted hover:[&_svg]:text-ink-primary focus-visible:[&_svg]:text-ink-primary"
-            onClick={action.onClick}
-          >
-            {action.icon !== undefined && <action.icon aria-hidden="true" />}
-            {action.label}
-          </Button>
-        )}
       </div>
+      {action !== undefined && (
+        <Button
+          type="button"
+          variant="ghost"
+          className="-my-1 ml-auto shrink-0 [&_svg]:text-ink-muted hover:[&_svg]:text-ink-primary focus-visible:[&_svg]:text-ink-primary"
+          onClick={action.onClick}
+        >
+          {action.icon !== undefined && <action.icon aria-hidden="true" />}
+          {action.label}
+        </Button>
+      )}
       {onDismiss !== undefined && (
         <IconButton
           label={dismissLabel}

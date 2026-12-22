@@ -613,6 +613,18 @@
   text-align: left;
   cursor: pointer;
 }
+.omne-choice-row:has(> .omne-choice-keys) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.omne-choice-keys {
+  grid-area: 1 / 3;
+}
+.omne-choice-note {
+  margin-inline-start: var(--spacing);
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  font-weight: var(--omne-weight-regular);
+}
 .omne-choice-row:disabled {
   cursor: not-allowed;
   opacity: 0.55;

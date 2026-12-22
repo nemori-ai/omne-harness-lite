@@ -49,6 +49,7 @@ import {
   effectiveText,
   enumLabelOf,
   heldSent,
+  leadOf,
   LOCK_REASON,
   shownPick,
   shownValue,
@@ -127,6 +128,7 @@ export function RowView({ row, driver }: Props): JSX.Element | null {
 function ShownRow({ row, driver }: Props): JSX.Element {
   const view = row.view
   const { title, purpose } = view.declaration
+  const told = leadOf(purpose)
   const failed = row.read.kind === 'failed'
   const control = useRef<HTMLDivElement>(null)
   const cleared = useRef(false)
@@ -151,7 +153,8 @@ function ShownRow({ row, driver }: Props): JSX.Element {
           <div className="assets-setting-head">
             <h4 className="assets-setting-title">{title}</h4>
           </div>
-          <p className="assets-setting-purpose">{purpose}</p>
+          <p className="assets-setting-purpose">{told.lead}</p>
+          {failed ? null : <PickedText row={row} />}
         </div>
         {failed ? null : (
           <div
@@ -179,6 +182,7 @@ function ShownRow({ row, driver }: Props): JSX.Element {
         )}
         {failed ? null : (
           <Disclosure label="详情" className="assets-setting-detail">
+            {told.rest === '' ? null : <p className="assets-setting-purpose">{told.rest}</p>}
             <FactList>
               <Facts view={view} />
             </FactList>
@@ -195,6 +199,15 @@ function ShownRow({ row, driver }: Props): JSX.Element {
         </div>
       </div>
     </li>
+  )
+}
+
+function PickedText({ row }: { readonly row: Row }): JSX.Element | null {
+  if (row.view.editable.kind !== 'yes') return null
+  const shown = shownPick(row)
+  const picked = choicesOf(row.view, controlFor(row.view))?.find(choice => choice.value === shown)
+  return picked?.description === undefined ? null : (
+    <p className="assets-setting-choice-text">{picked.description}</p>
   )
 }
 
@@ -365,9 +378,6 @@ function Choices({
           </SelectContent>
         </Select>
       )}
-      {current?.description === undefined ? null : (
-        <p className="assets-setting-choice-text">{current.description}</p>
-      )}
     </div>
   )
 }
@@ -399,7 +409,7 @@ function SetButton({
       }}
     >
       {pending ? <LoadingIndicator size="sm" /> : null}
-      设置
+      保存
     </Button>
   )
 }

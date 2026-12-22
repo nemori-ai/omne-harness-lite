@@ -464,6 +464,7 @@ export type HistoryEntry = Readonly<{
   schema: Adoption
   payload: JsonValue
   origin: Readonly<{ owner: string; via: string | null; source: DurableEvidence }>
+  at?: string
 }>
 export type HistoryPage = Readonly<{
   source: string

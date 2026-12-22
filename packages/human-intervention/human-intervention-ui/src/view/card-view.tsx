@@ -11,6 +11,7 @@ import {
   FactList,
   FactRow,
   IconButton,
+  KeyCap,
   LoadingState,
   PermissionIcon,
   Prose,
@@ -24,7 +25,8 @@ import { useId, useState, type JSX, type ReactNode } from 'react'
 import type { CardsDriver } from '../model/cards-driver.ts'
 import type { Choice, Closed, Draft, Entry, Recorded } from '../model/cards-machine.ts'
 import { EMPTY_FORM } from '../model/form-draft.ts'
-import { givenRows } from '../model/given-rows.ts'
+import { answerOf } from '../model/answered.ts'
+import { givenRows, wholeOf } from '../model/given-rows.ts'
 import { exposedOf, type Exposed } from '../model/verdict.ts'
 import { FormFields } from './form-fields.tsx'
 import { CardDetailView } from './release-detail.tsx'
@@ -141,23 +143,27 @@ export function CardView({
       >
         {question.title}
       </h3>
-      {release || question.description === '' ? null : (
-        <div className="hitl-text">
-          <Prose text={question.description} unlinked />
-        </div>
+      {card.kind === 'closed' ? null : (
+        <>
+          {release || question.description === '' ? null : (
+            <div className="hitl-text">
+              <Prose text={question.description} unlinked />
+            </div>
+          )}
+          {question.kind === 'question' && question.detail !== undefined ? (
+            <CardDetailView detail={question.detail} />
+          ) : null}
+          {release ? <ReleaseCall question={question} /> : null}
+          <Answer
+            key={cancels}
+            item={item}
+            draft={draftOfShown(card)}
+            buttons={optionsAsButtons}
+            disabled={disabled}
+            onDraft={onDraft}
+          />
+        </>
       )}
-      {question.kind === 'question' && question.detail !== undefined ? (
-        <CardDetailView detail={question.detail} />
-      ) : null}
-      {release ? <ReleaseCall question={question} /> : null}
-      <Answer
-        key={cancels}
-        item={item}
-        draft={draftOfShown(card)}
-        buttons={optionsAsButtons}
-        disabled={disabled}
-        onDraft={onDraft}
-      />
       <Outcome card={card} driver={driver} />
     </article>
   )
@@ -182,11 +188,13 @@ function restOf(draft: Draft): Choice {
 function OwnWords({
   question,
   draft,
+  keys,
   disabled,
   onDraft,
 }: Readonly<{
   question: Question
   draft: Draft
+  keys: string | undefined
   disabled: boolean
   onDraft: (draft: Draft) => void
 }>): JSX.Element {
@@ -201,6 +209,7 @@ function OwnWords({
             aria-label="用自己的话回答"
             placeholder="用自己的话回答……"
             rows={1}
+            {...(keys !== undefined && { 'aria-keyshortcuts': keys })}
             value={draft.text}
             disabled={disabled}
             onPointerDown={() => {
@@ -210,6 +219,11 @@ function OwnWords({
               onDraft({ ...draft, choice: { kind: 'words' }, text: event.target.value })
             }
           />
+          {keys === undefined || draft.text !== '' ? null : (
+            <span aria-hidden="true" className="hitl-field-keys">
+              <KeyCap>{keys}</KeyCap>
+            </span>
+          )}
         </div>
         <Button
           variant="link"
@@ -247,7 +261,17 @@ function Answer({
   onDraft: (draft: Draft) => void
 }>): JSX.Element {
   const question = item.card.question
-  const own = <OwnWords question={question} draft={draft} disabled={disabled} onDraft={onDraft} />
+  const rows = buttons ? [] : exposedOf(question)
+  const numbered = rows.length > 0 && question.kind !== 'release' && question.kind !== 'form'
+  const own = (
+    <OwnWords
+      question={question}
+      draft={draft}
+      keys={numbered ? String(rows.length + 1) : undefined}
+      disabled={disabled}
+      onDraft={onDraft}
+    />
+  )
   const kind = draft.choice.kind
   const form =
     question.kind === 'form' ? (
@@ -273,7 +297,6 @@ function Answer({
   const chosen = valueOf(draft.choice)
   const lasting =
     question.kind === 'release' ? question.options.filter(option => option.lasting) : []
-  const rows = buttons ? [] : exposedOf(question)
   return (
     <div
       className="hitl-answer"
@@ -289,8 +312,8 @@ function Answer({
           disabled={disabled}
           className="hitl-options"
         >
-          {rows.map(option => (
-            <Row key={option.id} option={option} />
+          {rows.map((option, at) => (
+            <Row key={option.id} option={option} keys={numbered ? String(at + 1) : undefined} />
           ))}
           {lasting.length === 0 ? null : (
             <Fold
@@ -309,12 +332,14 @@ function Answer({
   )
 }
 
-function Row({ option }: Readonly<{ option: Exposed }>) {
+function Row({ option, keys }: Readonly<{ option: Exposed; keys?: string | undefined }>) {
   return (
     <ChoiceRow
       value={optionValue(option.id)}
       label={option.label}
       {...(option.description === '' ? {} : { description: option.description })}
+      {...(keys === undefined ? {} : { keys })}
+      {...(option.recommended === true ? { note: '推荐' } : {})}
       disabled={!option.offered}
     />
   )
@@ -347,15 +372,24 @@ function Fold({
   )
 }
 
+const COPY = { label: '复制原文', copiedLabel: '已复制', failedLabel: '没有复制成' }
+
 // The call as a fact table, then what the tool said it would do, or what it was given as rows with the text behind 详情.
 function ReleaseCall({ question }: Readonly<{ question: ReleaseQuestion }>): JSX.Element {
   const { target, arguments: given, detail } = question
-  const call = [target.tool, target.command, target.preview]
+  const rows = detail?.state === 'given' ? null : givenRows(given.text, given.truncated)
+  const whole = wholeOf(target.preview, rows)
+  const others = rows?.filter(row => row !== whole) ?? []
+  const call = [target.tool, target.command, whole === null ? target.preview : null]
     .filter(part => part !== null && part !== '')
     .join(' ')
-  const rows = detail?.state === 'given' ? null : givenRows(given.text, given.truncated)
   return (
     <>
+      {whole === null ? null : (
+        <div className="hitl-whole">
+          <CodeSurface name="原文" text={whole.value} copy={COPY} />
+        </div>
+      )}
       <FactList className="hitl-facts">
         <FactRow term="工具">
           <code className="hitl-call">{call}</code>
@@ -364,9 +398,9 @@ function ReleaseCall({ question }: Readonly<{ question: ReleaseQuestion }>): JSX
         {question.origin.program === true ? <FactRow term="来源">由程序发起</FactRow> : null}
       </FactList>
       {detail?.state === 'given' ? <CardDetailView detail={detail} /> : null}
-      {rows === null ? null : (
+      {others.length === 0 ? null : (
         <FactList className="hitl-detail-rows hitl-given-rows" aria-label="这次调用给的参数">
-          {rows.map(row => (
+          {others.map(row => (
             <FactRow key={row.name} term={<code className="hitl-call">{row.name}</code>}>
               {row.value}
             </FactRow>
@@ -388,15 +422,20 @@ function ReleaseCall({ question }: Readonly<{ question: ReleaseQuestion }>): JSX
 
 function Outcome({ card, driver }: Readonly<{ card: Shown; driver: CardsDriver }>) {
   if (card.kind === 'recorded') return null
-  if (card.kind === 'closed')
+  if (card.kind === 'closed') {
+    const answer = answerOf(card.closed)
     return (
       <div className="hitl-outcome hitl-closed">
-        <p className="hitl-closed-line">{card.closed.notice.text}</p>
+        <p className="hitl-closed-line">
+          <span>{card.closed.notice.text}</span>
+          {answer === null ? null : <span>{`你填的是「${answer.text}」。`}</span>}
+        </p>
         <IconButton label="知道了" size="icon-compact" onClick={() => driver.dismiss(card.key)}>
           <CloseIcon aria-hidden="true" />
         </IconButton>
       </div>
     )
+  }
   const submit = card.entry.submit
   if (submit.kind === 'refused')
     return (

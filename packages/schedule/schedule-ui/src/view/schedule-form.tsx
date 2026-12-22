@@ -17,7 +17,7 @@ import {
   Segmented,
   Textarea,
 } from '@omne-harness/ui-kit'
-import { useEffect, useId, useState, type JSX } from 'react'
+import { useEffect, useId, useState, type JSX, type ReactNode } from 'react'
 import {
   beginOf,
   definitionOf,
@@ -244,6 +244,16 @@ function Upcoming({ preview }: Readonly<{ preview: Preview }>): JSX.Element {
 
 type FieldsProps = Readonly<{ filled: Filled; put: (change: Partial<Filled>) => void }>
 
+/** A question answered by picking, with its label in sight as a field has it. */
+function Asked(props: Readonly<{ label: string; children: ReactNode }>): JSX.Element {
+  return (
+    <div className="schedule-asked">
+      <span aria-hidden="true">{props.label}</span>
+      {props.children}
+    </div>
+  )
+}
+
 function Fields({ filled, put }: FieldsProps): JSX.Element {
   const id = useId()
   return (
@@ -255,20 +265,23 @@ function Fields({ filled, put }: FieldsProps): JSX.Element {
           onChange={event => put({ name: event.target.value })}
         />
       </Field>
-      <Segmented
-        label="做什么"
-        value={filled.work}
-        onValueChange={work => put({ work })}
-        options={[
-          { value: 'reminder', label: '提醒' },
-          { value: 'agent', label: '让 agent 干活' },
-        ]}
-      />
+      <Asked label="到点做什么">
+        <Segmented
+          label="到点做什么"
+          value={filled.work}
+          onValueChange={work => put({ work })}
+          options={[
+            { value: 'reminder', label: '提醒' },
+            { value: 'agent', label: '让 agent 干活' },
+          ]}
+        />
+      </Asked>
       {filled.work === 'reminder' ? (
         <>
-          <Field id={`${id}-title`} label="标题" hint="可以不写">
+          <Field id={`${id}-title`} label="标题">
             <Input
               id={`${id}-title`}
+              placeholder="可以不写"
               value={filled.title}
               onChange={event => put({ title: event.target.value })}
             />
@@ -290,22 +303,25 @@ function Fields({ filled, put }: FieldsProps): JSX.Element {
           />
         </Field>
       )}
-      <Segmented
-        label="什么时候"
-        value={filled.when}
-        onValueChange={when => put({ when })}
-        options={[
-          { value: 'once', label: '一次' },
-          { value: 'daily', label: '每天' },
-          { value: 'weekly', label: '每周' },
-          { value: 'cron', label: '自己写 cron' },
-        ]}
-      />
+      <Asked label="多久一次">
+        <Segmented
+          label="多久一次"
+          value={filled.when}
+          onValueChange={when => put({ when })}
+          options={[
+            { value: 'once', label: '一次' },
+            { value: 'daily', label: '每天' },
+            { value: 'weekly', label: '每周' },
+            { value: 'cron', label: '自己写 cron' },
+          ]}
+        />
+      </Asked>
       <When id={id} filled={filled} put={put} />
       {filled.when !== 'once' && (
-        <Field id={`${id}-limit`} label="最多几次" hint="不填就不限">
+        <Field id={`${id}-limit`} label="最多几次">
           <Input
             id={`${id}-limit`}
+            placeholder="不限"
             type="number"
             min={1}
             step={1}

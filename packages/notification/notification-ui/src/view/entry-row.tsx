@@ -9,7 +9,6 @@ import {
   InlineNotice,
   LoadingIndicator,
   LoadingState,
-  OpenIcon,
   Prose,
   RetryIcon,
   StateWord,
@@ -123,7 +122,7 @@ function Detail({
       </InlineNotice>
     )
   const typeLabel = typeLabelOf(state, view.source, view.type)
-  const go = view.locator === null ? undefined : locate(view.locator)
+  const place = view.locator === null ? undefined : locate(view.locator)
   return (
     <div className="notification-detail" {...notificationRowDetail.props}>
       {view.body === '' ? null : (
@@ -135,14 +134,12 @@ function Detail({
         {typeLabel === undefined ? null : <FactRow term="类型">{typeLabel}</FactRow>}
         <FactRow term="为什么收到">{causeText(view.cause)}</FactRow>
         {isExternal(view) ? <FactRow term="来源">{EXTERNAL}</FactRow> : null}
-        {go === undefined ? null : (
-          <FactRow term="去处">
-            <IconButton label="到那里去看" size="icon-compact" onClick={go}>
-              <OpenIcon aria-hidden="true" />
-            </IconButton>
-          </FactRow>
-        )}
       </FactList>
+      {place === undefined ? null : (
+        <Button variant="link" size="compact" className="notification-go" onClick={place.go}>
+          {place.name}
+        </Button>
+      )}
     </div>
   )
 }
@@ -178,7 +175,7 @@ export function EntryRow(props: EntryRowProps): JSX.Element {
       ref={row}
       className="notification-row"
       {...notificationRow.props}
-      {...(open && { 'data-glide-row': '', 'data-selected': 'true' })}
+      data-open={open || undefined}
     >
       {props.drawn(entry, () => (
         <RowBody {...props} />
@@ -189,32 +186,30 @@ export function EntryRow(props: EntryRowProps): JSX.Element {
 
 type Until = ReturnType<typeof snoozedUntil>
 
-function RowMeta(props: Pick<EntryRowProps, 'entry' | 'source'> & { until: Until }) {
-  const { entry, source, until } = props
-  const label = stateOf(entry)
+function RowMeta({ entry, source }: Pick<EntryRowProps, 'entry' | 'source'>) {
   return (
     <p className="notification-meta">
       {source === undefined ? null : `${source} · `}
       <Ago at={encodeInstant(entry.acceptedAt)} />
-      {label === null ? null : (
-        <>
-          {' · '}
-          <StateWord state={label} />
-        </>
-      )}
       {isExternal(entry) ? (
         <>
           {' · '}
           <span>{EXTERNAL}</span>
         </>
       ) : null}
-      {until === null ? null : (
-        <>
-          {' · 稍后再提醒 · '}
-          <time dateTime={encodeInstant(until)}>{formatInstant(encodeInstant(until))}</time>
-        </>
-      )}
     </p>
+  )
+}
+
+function RowState({ entry, until }: Pick<EntryRowProps, 'entry'> & { until: Until }) {
+  const label = stateOf(entry)
+  if (label !== null) return <StateWord state={label} />
+  if (until === null) return null
+  const at = encodeInstant(until)
+  return (
+    <span>
+      <time dateTime={at}>{formatInstant(at)}</time> 再提醒
+    </span>
   )
 }
 
@@ -265,9 +260,14 @@ function RowBody({ entry, source, state, driver, locate }: EntryRowProps): JSX.E
           >
             {entry.title}
           </Button>
-          <RowMeta entry={entry} source={source} until={until} />
+          <RowMeta entry={entry} source={source} />
         </div>
-        <RowActions entry={entry} driver={driver} marking={marking} snoozed={until !== null} />
+        <div className="notification-tail">
+          <span className="notification-state">
+            <RowState entry={entry} until={until} />
+          </span>
+          <RowActions entry={entry} driver={driver} marking={marking} snoozed={until !== null} />
+        </div>
       </div>
       {notice === undefined && opened === null ? null : (
         <div className="notification-more">

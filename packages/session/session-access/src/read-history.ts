@@ -2,6 +2,7 @@ import type { LoginIdentity } from '@omne-harness/access-cordis-contract'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { HistoryEntry, HistoryPage } from '@omne-harness/session-contract'
+import { parseInstant } from '@omne-harness/utc-instant'
 import {
   readCall,
   refused,
@@ -30,7 +31,13 @@ const WITHHELD = Object.freeze({ kind: 'null' as const })
 
 /** An entry whose payload is over the page bound goes by its size; `read-history-entry` gives the payload in parts. */
 function entryOf(entry: HistoryEntry, bound: number) {
-  const shown = { entryId: entry.id, revision: entry.revision, kind: entry.kind }
+  const at = entry.at === undefined ? null : parseInstant(entry.at)
+  const shown = {
+    entryId: entry.id,
+    revision: entry.revision,
+    kind: entry.kind,
+    ...(at?.ok === true ? { at: at.value } : {}),
+  }
   const bytes = Buffer.byteLength(writeJsonText(entry.payload))
   return bytes > bound
     ? { ...shown, payload: WITHHELD, withheld: { bytes } }
