@@ -8,13 +8,14 @@ import type { LoopExtensionDeclaration } from '@omne-harness/agent-contract'
 import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
 import { setShell } from '../authorization/release-flow-support.ts'
 import { tenantOf as extensionTenantOf } from '../loop-extension/support.ts'
-import { savedTenant } from '../../r9/support.ts'
+import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
   likeARealModel,
   onReleaseTree,
   pollUntil,
+  toolCallReferences,
   toolCalls,
   toolCallsByRequest,
   toolResults,
@@ -55,26 +56,89 @@ function workspace(tree: ReleaseTree): string {
   return directory
 }
 
+const inBackground = (code: string) => ({
+  id: 'call_background_code',
+  tool: 'Code',
+  arguments: JSON.stringify({
+    command: 'execute',
+    intent: 'run it in the background',
+    code,
+    run_in_background: true,
+  }),
+})
+
 const launched = (opening: string, code: string) =>
   likeARealModel(
     toolCallsByRequest(body =>
-      body.includes(opening) && !body.includes('"role":"tool"')
-        ? [
-            {
-              id: 'call_background_code',
-              tool: 'Code',
-              arguments: JSON.stringify({
-                command: 'execute',
-                intent: 'run it in the background',
-                code,
-                run_in_background: true,
-              }),
-            },
-          ]
-        : [],
+      body.includes(opening) && !body.includes('"role":"tool"') ? [inBackground(code)] : [],
     ),
     { ownReply: 0 },
   )
+
+// After the placeholder the model makes one more call in the foreground, so the Run that launched the program stays active.
+const launchedThenHeld = (opening: string, code: string) => {
+  let held = false
+  return likeARealModel(
+    toolCallsByRequest(body => {
+      if (body.includes(opening) && !body.includes('"role":"tool"')) return [inBackground(code)]
+      if (held) return []
+      held = true
+      return [
+        {
+          id: 'call_hold',
+          tool: 'Shell',
+          arguments: JSON.stringify({
+            command: 'execute',
+            intent: 'hold the run',
+            params: { script: 'sleep 120; echo held-done' },
+          }),
+        },
+      ]
+    }),
+    { ownReply: 0 },
+  )
+}
+
+// One call ends, two run on, and one more would follow them.
+const SLOW = [
+  'const quick = await Shell.execute({ script: "echo quick-done" })',
+  'const rest = await Promise.all([',
+  '  Shell.execute({ script: "sleep 90; echo a-done" }),',
+  '  Shell.execute({ script: "sleep 90; echo b-done" }),',
+  '])',
+  'const late = await Files.read({ path: "a.txt" })',
+  'return { quick: quick.stdout, rest: rest.map(one => one.stdout), late: late.text }',
+].join('\n')
+
+type Child = Readonly<{ ordinal: number; tool: string; state: string }>
+
+/** What `tool/v1` answers for the positions under one call. */
+async function childrenOf(tree: ReleaseTree, reference: string): Promise<readonly Child[]> {
+  const response = await fetch(
+    `http://127.0.0.1:${String(tree.port)}/api/tool/v1/list-call-children`,
+    {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${savedLoginProof(tree.home)}`,
+        'omne-message-id': `m-${Math.random().toString(36).slice(2)}`,
+        'omne-contract-revision': '2',
+      },
+      body: JSON.stringify({ tenant: savedTenant(tree.home), reference, cursor: null }),
+    },
+  )
+  return ((await response.json()) as { body?: { items?: Child[] } }).body?.items ?? []
+}
+
+async function codeReference(tree: ReleaseTree): Promise<string> {
+  const found = await pollUntil(
+    'the call of Code',
+    async () => toolCallReferences(tree.storageRoot, 'Code')[0],
+    reference => reference !== undefined,
+  )
+  if (found === undefined) throw new Error('no call of Code in the ledger')
+  return found
+}
 
 const callsOf = (tree: ReleaseTree, tool: string) =>
   toolCalls(tree.storageRoot).filter(row => row.tool === tool)
@@ -270,6 +334,133 @@ it(
         const outcome = await refusedOne(tree, OPENING)
         expect(outcome).toContain('"kind":"denied"')
         expect(outcome).toContain(GUARDED)
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)
+
+it(
+  'CODE-A20 cancelling the Run that launched it leaves a program in the background running: its call goes on and its outcome still comes back',
+  { timeout: 300_000 },
+  async () => {
+    const OPENING = 'start: a background program under a Run that is cancelled'
+    const exit = await onReleaseTree(
+      {
+        script: launchedThenHeld(OPENING, AFTER_THE_RUN),
+        permission: 'bypass-permissions',
+        extraHistoryKinds: [REMINDER],
+      },
+      async tree => {
+        const directory = workspace(tree)
+        writeFileSync(join(directory, 'a.txt'), 'hello world')
+        const session = await tree.startSession(OPENING)
+        const reference = await codeReference(tree)
+        await soon(
+          tree,
+          'the command of the program and the command that holds the Run to run',
+          async () => callsOf(tree, 'Shell'),
+          rows => rows.length === 2,
+        )
+        const started = (await historyOf(tree, session)).find(entry => entry.kind === 'run.started')
+        const run = (started?.payload as { run?: string } | undefined)?.run
+        if (run === undefined) throw new Error('no Run started')
+        const cancelled = await tree.cli(['cancel-run', '--session', session, '--run', run])
+        expect(cancelled.status, cancelled.stderr).toBe(0)
+        await pollUntil(
+          'the cancelled Run to end',
+          () => historyOf(tree, session),
+          entries => runsEnded(entries) === 1,
+        )
+        expect(await childrenOf(tree, reference)).toMatchObject([
+          { ordinal: 1, tool: 'Shell', state: 'running' },
+        ])
+        expect(callsOf(tree, 'Files')).toHaveLength(0)
+
+        writeFileSync(join(directory, 'go'), '')
+        await soon(
+          tree,
+          'the outcome of the program to reach the session log',
+          () => historyOf(tree, session),
+          entries =>
+            entries.some(
+              entry =>
+                entry.kind === REMINDER && JSON.stringify(entry.payload).includes('hello world'),
+            ),
+        )
+        expect(callsOf(tree, 'Files')).toHaveLength(1)
+        expect(toolResults(await historyOf(tree, session)).join('\n')).not.toContain('held-done')
+        await pollUntil(
+          'every execution to settle',
+          async () => unsettledExecutions(tree.storageRoot, session),
+          count => count === 0,
+        )
+      },
+    )
+    expect(exit).toBe(0)
+  },
+)
+
+it(
+  'CODE-A21 stopping a program in the background ends it: the calls it still has say stopped one by one, the one that completed stays, and no new call is made',
+  { timeout: 300_000 },
+  async () => {
+    const OPENING = 'start: a background program that is stopped'
+    const exit = await onReleaseTree(
+      {
+        script: launched(OPENING, SLOW),
+        permission: 'bypass-permissions',
+        extraHistoryKinds: [REMINDER],
+      },
+      async tree => {
+        writeFileSync(join(workspace(tree), 'a.txt'), 'hello world')
+        const session = await tree.startSession(OPENING)
+        const reference = await codeReference(tree)
+        await pollUntil(
+          'the Run that launched the program to end',
+          () => historyOf(tree, session),
+          entries => runsEnded(entries) === 1,
+        )
+        await soon(
+          tree,
+          'the two slow commands to run',
+          () => childrenOf(tree, reference),
+          items => items.filter(item => item.state === 'running').length === 2,
+        )
+        const stopped = await tree.cli([
+          'calls',
+          'stop',
+          '--session',
+          session,
+          '--call',
+          reference,
+          '--reason',
+          'stop the program in the background',
+        ])
+        expect(stopped.status, stopped.stderr).toBe(0)
+        const asked = Date.now()
+        const after = await soon(
+          tree,
+          'every position to have an end',
+          () => childrenOf(tree, reference),
+          items =>
+            items.length === 3 &&
+            items.every(item => !['running', 'queued', 'waiting'].includes(item.state)),
+        )
+        expect(after.map(item => item.state)).toEqual(['completed', 'stopped', 'stopped'])
+        expect(Date.now() - asked).toBeLessThan(45_000)
+        expect(callsOf(tree, 'Files')).toHaveLength(0)
+        await pollUntil(
+          'every execution to settle',
+          async () => unsettledExecutions(tree.storageRoot, session),
+          count => count === 0,
+        )
+        const told = (await historyOf(tree, session))
+          .filter(entry => entry.kind === REMINDER)
+          .map(entry => JSON.stringify(entry.payload))
+          .join('\n')
+        expect(told).not.toContain('a-done')
+        expect(told).not.toContain('hello world')
       },
     )
     expect(exit).toBe(0)

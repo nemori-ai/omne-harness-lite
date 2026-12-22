@@ -774,3 +774,51 @@ describe('the foreground timers (threshold and foreground limit)', () => {
     expect(withdrawn.writes).toEqual(expect.arrayContaining(timers))
   })
 })
+
+describe('TL-89 a program whose call is in the background', () => {
+  /** A call in the background with a table: one position waits in front of its program, one went to the background. */
+  async function program(): Promise<CallSnapshot> {
+    const snapshot = permitted(await runningCallSnapshot())
+    const moved = after(snapshot, committed(decide(snapshot)))
+    const handed = (ordinal: number, background: boolean) =>
+      [ordinal, { ordinal, state: 'handed', background }] as const
+    return {
+      ...moved,
+      program: { phase: 'open' },
+      positions: new Map([handed(1, false), handed(2, true)]),
+    } as never
+  }
+  const tableOf = (decision: ReturnType<typeof committed>) =>
+    putsOf(decision.writes as never, 'program').map(put => put.program as Record_)
+  const cut = [
+    { ordinal: 1, relation: 'foreground' },
+    { ordinal: 2, relation: 'background' },
+  ]
+
+  it('is out of reach of a withdrawal of the foreground: no stop is sent and its table gets no barrier', async () => {
+    const decision = committed(
+      decide(
+        await program(),
+        { kind: 'withdraw', reach: 'foreground-and-unadmitted' },
+        { operation: operationId('withdraw-c1') },
+      ),
+    )
+    expect(decision.value.progress).toMatchObject({ kind: 'rejected', reason: 'out-of-reach' })
+    expect(tasksOf(decision)).toEqual([])
+    expect(tableOf(decision)).toEqual([])
+  })
+
+  it.each([
+    [{ kind: 'stop' }, 'stopped'],
+    [{ kind: 'withdraw', reach: 'all' }, 'withdrawn'],
+  ] as const)(
+    '%j reaches it: the stop is sent and its table closes for every position',
+    async (intent, cause) => {
+      const decision = committed(
+        decide(await program(), intent, { operation: operationId('end-c1') }),
+      )
+      expect(tasksOf(decision).map(task => task.kind)).toEqual(['stop'])
+      expect(tableOf(decision)).toEqual([{ phase: 'closing', fence: { reach: 'all', cause, cut } }])
+    },
+  )
+})
