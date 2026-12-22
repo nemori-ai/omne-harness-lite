@@ -158,11 +158,12 @@ async function signIn(world: RealWorld, scope: string, kind: SimKind, identity: 
     return
   }
   if (kind === 's5') {
+    await world.instance.shot(scope, { tab, scope: null, longSide: 1280 })
     const access = await world.instance.act(scope, {
       tab,
       steps: [{ do: 'click', on: { by: 'point', x: 20, y: 20 } }],
     })
-    if (access.kind !== 'done') throw new Error(JSON.stringify(access))
+    expect(access).toMatchObject({ value: { outcomes: [{ kind: 'done' }] } })
     await world.instance.act(scope, {
       tab,
       steps: [{ do: 'wait', text: 'ACCESS:granted' }],
