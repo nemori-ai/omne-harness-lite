@@ -26,7 +26,10 @@ function states(state: Partial<ToolState> | 'away' | 'refused', output: CallOutp
       lookup: vi.fn(async () =>
         state === 'refused'
           ? fail({ kind: 'denied', action: 'lookup' })
-          : succeed({ kind: 'found' as const, state: { label: LABEL, ...state } as ToolState }),
+          : succeed({
+              kind: 'found' as const,
+              state: Object.assign({ label: LABEL }, state) as unknown as ToolState,
+            }),
       ),
       readOutput: vi.fn(async () =>
         output === 'fails'

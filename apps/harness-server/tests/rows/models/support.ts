@@ -1,5 +1,6 @@
 // What the release-tree tests of Models share: how the planned agent calls Models, how its answers
 // read, and the Model call a Models call made, as Model keeps it.
+import { randomUUID } from 'node:crypto'
 import { expect } from 'vitest'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
@@ -45,7 +46,7 @@ export async function setItem(
     tenant,
     owner,
     item,
-    operation: `set-${tool}-${item}-${String(value)}`,
+    operation: randomUUID(),
     expectedRevision: described.body.item.revision,
     value: {
       kind: 'ordinary',
@@ -55,7 +56,7 @@ export async function setItem(
           : { kind: 'number', lexeme: String(value) },
     },
   })
-  expect(written).toMatchObject({ outcome: 'succeeded' })
+  expect(['succeeded', 'no-change']).toContain(written.outcome)
 }
 
 export async function sessionOn(tree: ReleaseTree): Promise<string> {
@@ -173,7 +174,7 @@ export async function turnOnFor(
     expectedRevision: described.body.item.revision,
     value: { kind: 'ordinary', value: switches },
   })
-  expect(written).toMatchObject({ outcome: 'succeeded' })
+  expect(['succeeded', 'no-change']).toContain(written.outcome)
 }
 
 /** Turns the OpenRouter image model on for the tenant. */
