@@ -41,10 +41,9 @@ describe('the receiving entries', () => {
     expectTypeOf<AgentJournalEntry['kind']>().toEqualTypeOf<'start-fence' | 'received'>()
   })
 
-  it('reuse the delivery keys of Model and Tool, one branch per kind of key; the events of a live call are received too', () => {
+  it('reuse the delivery keys of Model and Tool, one branch per kind of key; the events of a live call are received too, the late products of a job are not', () => {
     type Model = Extract<ReceivedDelivery, { producer: 'model' }>
     type Tool = Extract<ReceivedDelivery, { producer: 'tool' }>
-    // An Agent call makes no generation, so what a job gives after its call never comes here.
     expectTypeOf<Model['key']>().toEqualTypeOf<Exclude<M.ModelDeliveryKey, { kind: 'products' }>>()
     expectTypeOf<Tool['key']>().toEqualTypeOf<T.ToolDeliveryKey>()
     expectTypeOf<Extract<Model, { key: { kind: 'result' } }>['accounts']>().toEqualTypeOf<
