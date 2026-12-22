@@ -35,6 +35,11 @@ function wordOf(item: Health): StateLabel | undefined {
   return undefined
 }
 
+const dayText = (day: string): string => {
+  const [year, month, date] = day.split('-').map(Number)
+  return `${String(year)} 年 ${String(month)} 月 ${String(date)} 日`
+}
+
 function hintOf(calendar: Calendar, item: Health | undefined): string {
   const late =
     item !== undefined &&
@@ -47,7 +52,7 @@ function hintOf(calendar: Calendar, item: Health | undefined): string {
       ? '没有可用的版本'
       : calendar.coverageEnd === null
         ? '还没有数据'
-        : `覆盖到 ${calendar.coverageEnd}${late}`
+        : `覆盖到 ${dayText(calendar.coverageEnd)}${late}`
   return `${calendar.timezone} · ${coverage}`
 }
 
@@ -147,6 +152,10 @@ export function ShippedCalendars({
   )
   return (
     <div className="calendar-shipped">
+      {calendars.length > 1 &&
+      calendars.every(calendar => standing.get(calendar.calendar)?.supply === 'failed') ? (
+        <p className="calendar-supply">都没取到官方的新安排，已有的日期照常能算。</p>
+      ) : null}
       <div>
         {calendars.map(calendar => (
           <CalendarRow

@@ -1,5 +1,6 @@
 import type { ComposerAssistant } from '../../src/model/composer-assistant.ts'
 import type { SessionCallFace } from '../../src/model/call-face.ts'
+import type { SessionsWaiting } from '../../src/model/sessions-waiting.ts'
 import './dom.ts'
 import { act, render } from '@testing-library/react'
 import type { ClientOf } from '@omne-harness/sdk/core'
@@ -45,6 +46,7 @@ export const TAKEN = {
   pictureIntake: serviceKey<PictureIntake>('test.picture-intake'),
   sessionLoop: serviceKey<SessionLoopSource>('test.session-loop'),
   callFace: serviceKey<SessionCallFace>('test.call-face'),
+  sessionsWaiting: serviceKey<SessionsWaiting>('test.sessions-waiting'),
 }
 
 /** Provides under a key as another module does; what `attach` returns takes it back. */

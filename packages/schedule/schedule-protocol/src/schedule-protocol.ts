@@ -65,6 +65,7 @@ const card = object({
   next: { rule: nullable(upcoming) },
   revision: { rule: count },
   subscription: { rule: subscription, optional: true, since: 5 },
+  recurrence: { rule: json, optional: true, since: 8 },
 })
 
 const archive = oneOf(

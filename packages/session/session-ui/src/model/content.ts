@@ -1,3 +1,4 @@
+import { encodeInstant, type Instant } from '@omne-harness/utc-instant'
 import {
   compareDecimal,
   isRecord,
@@ -13,6 +14,7 @@ export type HistoryEntry = Readonly<{
   revision: string
   kind: string
   payload: Plain
+  at?: string
 }>
 
 export type LiveBlock =
@@ -65,6 +67,7 @@ export type WireEntry = Readonly<{
   revision: string
   kind: string
   payload: JsonTree
+  at?: Instant
 }>
 
 function byLogOrder(left: HistoryEntry, right: HistoryEntry): number {
@@ -83,15 +86,17 @@ export function reachesKnown(content: Content, page: readonly WireEntry[]): bool
   return page.some(entry => known.has(entry.entryId))
 }
 
+export const entryOf = (entry: WireEntry): HistoryEntry => ({
+  entryId: entry.entryId,
+  revision: entry.revision,
+  kind: entry.kind,
+  payload: toPlain(entry.payload),
+  ...(entry.at === undefined ? {} : { at: encodeInstant(entry.at) }),
+})
+
 export function mergeHistory(content: Content, page: readonly WireEntry[]): Content {
   const byId = new Map(content.entries.map(entry => [entry.entryId, entry]))
-  for (const entry of page)
-    byId.set(entry.entryId, {
-      entryId: entry.entryId,
-      revision: entry.revision,
-      kind: entry.kind,
-      payload: toPlain(entry.payload),
-    })
+  for (const entry of page) byId.set(entry.entryId, entryOf(entry))
   const merged = { ...content, entries: [...byId.values()].sort(byLogOrder) }
   return content.live === null ? merged : withLive(merged, content.live, content.liveStatus)
 }
@@ -268,6 +273,6 @@ export function failedTerminalArrived(content: Content, page: readonly WireEntry
   const known = new Set(content.entries.map(entry => entry.entryId))
   return page.some(entry => {
     if (entry.kind !== 'run.terminal' || known.has(entry.entryId)) return false
-    return terminalOf({ ...entry, payload: toPlain(entry.payload) })?.outcome === 'failed'
+    return terminalOf(entryOf(entry))?.outcome === 'failed'
   })
 }

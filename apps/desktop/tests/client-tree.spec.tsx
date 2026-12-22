@@ -83,6 +83,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'drb.choices',
     'dynamis.points',
     'human-intervention.release-detail',
+    'human-intervention.sessions-waiting',
     'identity.account-preferences',
     'live.call-face',
     'media.picture-intake',

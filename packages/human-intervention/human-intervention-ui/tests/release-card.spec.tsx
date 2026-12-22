@@ -131,7 +131,7 @@ describe('the release card body', () => {
       ['subject', '日期改了'],
       ['text', '张三，你好！\n活动改到 5 月 12 日。'],
     ])
-    expect(await rows('{"cmd":"ls -la"}')).toEqual([['cmd', 'ls -la']])
+    expect(await rows('{"cmd":"pwd"}')).toEqual([['cmd', 'pwd']])
     expect(await rows(JSON.stringify(wrapped), true)).toBeNull()
     expect(await rows('{"command":"help","params":{}}')).toBeNull()
     expect(await rows('["a"]')).toBeNull()
@@ -142,6 +142,33 @@ describe('the release card body', () => {
       ['intent', '报平安'],
       ['to', 'a@b.c'],
     ])
+  })
+
+  it('what the call will run stands first, whole, with a way to copy it; the facts and the rows do not say it again', async () => {
+    const script = 'ls -la\nrm -rf build'
+    const item = releaseItem()
+    const { question } = item.card
+    if (question.kind !== 'release') throw new Error('release fixture')
+    const given = (text: string, truncated: boolean) => ({
+      ...item,
+      card: {
+        ...item.card,
+        question: { ...question, arguments: { text, truncated, digest: 'd' } },
+      },
+    })
+    const text = JSON.stringify({ command: 'run', params: { script, cwd: '/work' } })
+    const card = await shown(given(text, false))
+    const whole = document.querySelector<HTMLElement>('.hitl-whole')!
+    expect(whole.querySelector('pre')?.textContent).toBe(script)
+    expect(within(whole).getByRole('button', { name: '复制原文' })).toBeTruthy()
+    expect(whole.nextElementSibling?.classList.contains('hitl-facts')).toBe(true)
+    expect(facts(card)[0]).toEqual(['工具', 'Shell run'])
+    const rows = card.getByLabelText('这次调用给的参数')
+    expect([...rows.querySelectorAll('dt')].map(term => term.textContent)).toEqual(['cwd'])
+    cleanup()
+    const cut = await shown(given(text, true))
+    expect(document.querySelector('.hitl-whole')).toBeNull()
+    expect(facts(cut)[0]).toEqual(['工具', 'Shell run ls -la'])
   })
 
   it('keeps the arguments behind a quiet 详情, and says when they are cut short', async () => {
