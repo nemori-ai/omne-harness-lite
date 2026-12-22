@@ -142,6 +142,24 @@ const sendable = (turns: readonly Turn[]): boolean =>
   turns.every((turn, at) => turn.from !== 'assistant' || turns[at + 1]?.from !== 'assistant')
 
 describe('the conversation of a model request', () => {
+  it('tells the effort asked for, which call a result answers, and the reasoning state brought back', () => {
+    const only = askedIn(CHAT, JSON.stringify(chatWith('developer')(TURNS.slice(-1)))).asked
+    expect(only.effort).toBe('high')
+    expect(only.by('tool').map(each => each.answers)).toEqual(['call_1'])
+    expect([only.answerTo('call_1'), only.answerTo('call_2')]).toEqual([
+      'a.md "quoted"\nb.md',
+      undefined,
+    ])
+    expect(only.mentions('call_1')).toBe(true)
+    const sealed = {
+      role: 'assistant',
+      content: 'I looked.',
+      reasoning_details: [{ type: 'reasoning.encrypted', data: 'SEALED' }, { text: 'shown' }],
+    }
+    const { asked } = askedIn(CHAT, JSON.stringify({ model: 'm', messages: [sealed] }))
+    expect([asked.effort, asked.said[0]?.carried]).toEqual([null, ['SEALED']])
+  })
+
   it('reads the same whatever interface it was sent on, and tells who spoke', () => {
     for (const turns of conversations.filter(sendable)) {
       const read = (path: string, body: object) => askedIn(path, JSON.stringify(body)).asked
