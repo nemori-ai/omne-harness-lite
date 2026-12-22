@@ -169,6 +169,30 @@ it.each(['page', 'side'] as const)('%s 挂上了却没人看见时一次都不�
   expect(t.fake.calls).toEqual([])
 })
 
+it('上一段没有记录：照直说，不画参照的横线；不到一百毫秒不说成零秒', async () => {
+  const quick = { count: 3, p50: 12, p90: 40 }
+  const t = await mounted(call => {
+    const body = result(call.body['groupBy'] as string[])
+    const alone = call.body['groupBy'] as string[]
+    const until = encodeInstant((call.body['range'] as { to: Instant }).to)
+    const past = alone.length === 1 && Date.parse(until) < Date.now() - 6 * 86_400_000
+    const total = past ? { ...body.total, units: 0, calls: 0 } : body.total
+    const groups = body.groups.map(group => ({
+      ...group,
+      measures: {
+        ...group.measures,
+        duration: { ...group.measures.duration, toFirstContent: quick },
+      },
+    }))
+    return { outcome: 'succeeded', body: { ...body, total, groups } }
+  })
+  await t.draw('page')
+  expect(card('usage.spent').textContent).toContain('再往前 7 天没有记录。')
+  expect(card('usage.spent').textContent).not.toContain('横线')
+  expect(card('usage.spent').querySelector('.omne-chart-marks')).toBeNull()
+  expect(card('usage.signs').textContent).toContain('首字不到 0.1 秒・不到 0.1 秒')
+})
+
 it('估出来的钱算进费用，占比与走势也算上，写明其中多少是估的；完全不知道的另说', async () => {
   const cost = { sums: [{ unit: 'USD', known: '1', estimated: '0.5' }], unknown: 3, estimated: 2 }
   const t = await mounted(call => {

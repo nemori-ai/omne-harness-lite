@@ -98,6 +98,7 @@ export function Spent({ subject }: { readonly subject: WidgetSubject }): React.J
   const window = windowOf(range, now)
   const own = useQuery(subject, window, SPLIT_BY.model)
   const before = useQuery(subject, beforeOf(range, now), ['source'], { settled: true })
+  const beside = before.kind === 'ready' && before.value.total.units > 0 ? before.value : undefined
   return (
     <Waiting loaded={own} label="用了多少">
       {result =>
@@ -150,9 +151,9 @@ export function Spent({ subject }: { readonly subject: WidgetSubject }): React.J
                   name: name => splitName('model', name),
                   split: 'model',
                 },
-                before.kind === 'ready' ? before.value : undefined,
+                beside,
               )}
-              {...(before.kind === 'ready'
+              {...(beside !== undefined
                 ? {
                     mark:
                       range === 'today'

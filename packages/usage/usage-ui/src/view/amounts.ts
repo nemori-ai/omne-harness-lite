@@ -60,5 +60,7 @@ export function warmthText(measures: Measures): string | null {
 }
 
 /** A wait as a person says it: tenths of a second, a dash where it is not known. */
-export const secondsText = (ms: number | null): string =>
-  ms === null ? UNKNOWN_TEXT : `${formatNumber(Math.round(ms / 100) / 10)} 秒`
+export function secondsText(ms: number | null): string {
+  if (ms === null) return UNKNOWN_TEXT
+  return ms > 0 && ms < 50 ? '不到 0.1 秒' : `${formatNumber(Math.round(ms / 100) / 10)} 秒`
+}
