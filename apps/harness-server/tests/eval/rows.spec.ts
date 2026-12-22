@@ -1,7 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { EVAL_DROPPED_ROWS, evalServeInputs } from '../../src/eval/rows.ts'
+import {
+  EVAL_COMPACTION_TRIGGER_PERCENT,
+  EVAL_DROPPED_ROWS,
+  evalServeInputs,
+} from '../../src/eval/rows.ts'
 import type { ServeInputs } from '../../src/local/serve-command.ts'
 import { loadTree } from '../../src/plugin-tree.ts'
 import { RELEASE_ALLOWLIST } from '../../src/release-plugins.ts'
@@ -34,6 +38,41 @@ const idsOf = (distribution: unknown): string[] =>
   (distribution as Distribution).rows.map(row => row.id)
 
 describe('the rows of the eval assembly', () => {
+  it('compacts at its own share of the window: both rows that carry the share get it, nothing else changes', () => {
+    const profiles = { retryPolicy: { name: 'r' }, compactionTriggerPercent: '95' }
+    const sending = {
+      kind: 'replace',
+      id: 'model-records',
+      config: { records: [], sendStage: { warmFirst: { waitMs: 5000 }, profiles } },
+    }
+    const other = { kind: 'replace', id: 'model-host', config: { compactionTriggerPercent: '95' } }
+    const operator = {
+      ops: [{ kind: 'replace', id: 'model-profiles', config: profiles }, other, sending],
+    }
+    const share = EVAL_COMPACTION_TRIGGER_PERCENT
+    expect(share).toBe('80')
+    expect(evalServeInputs(inputsOf(release, operator)).operator).toEqual({
+      ops: [
+        {
+          kind: 'replace',
+          id: 'model-profiles',
+          config: { ...profiles, compactionTriggerPercent: share },
+        },
+        other,
+        {
+          ...sending,
+          config: {
+            records: [],
+            sendStage: {
+              warmFirst: { waitMs: 5000 },
+              profiles: { ...profiles, compactionTriggerPercent: share },
+            },
+          },
+        },
+      ],
+    })
+  })
+
   it('names only rows the release has', () => {
     const shipped = new Set(idsOf(release))
     expect(EVAL_DROPPED_ROWS.filter(id => !shipped.has(id))).toEqual([])
