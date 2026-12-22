@@ -159,9 +159,12 @@ async function programWorld(scene: Scene) {
 }
 
 describe('AG-71 the detached judge of a program whose call is in the background, after its run ended', () => {
-  it('is not answered by the run: the engine of an ended run does not let the action out', async () => {
+  it('AG-32 a caller that still says foreground after the run ended hears moved, with no conclusion: no step is left to tell it', async () => {
     const world = await programWorld({ call: 'background' })
-    expect((await world.ask('foreground')).kind).toBe('unanswerable')
+    const before = world.w.admission.calls.length
+    expect(await world.ask('foreground')).toEqual({ kind: 'moved' })
+    expect(world.w.admission.calls.length).toBe(before)
+    expect(await world.ask('background')).toEqual({ kind: 'allowed' })
   })
 
   it('allows what the official admission allows, asked for the nested position with no drive', async () => {

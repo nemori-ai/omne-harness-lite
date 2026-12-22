@@ -96,6 +96,12 @@ async function goesOnInBackground(
     entries => toolResults(entries).join('\n').includes('background'),
   )
   expect(toolResults(placed).join('\n')).not.toContain('hello world')
+  // The program makes its next call only after the Run that started it ended: no step is left to tell its host that the call moved.
+  await pollUntil(
+    'the Run that started the program to end',
+    () => historyOf(tree, session),
+    entries => runsEnded(entries) >= 1,
+  )
   expect(callsOf(tree, 'Files')).toHaveLength(0)
 
   writeFileSync(join(directory, 'go'), '')

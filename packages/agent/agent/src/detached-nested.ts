@@ -58,10 +58,18 @@ function pinnedOf(view: LoopRecordView, parent: ActionId): Pinned | NestedAction
   return pass === undefined ? denied('the batch of this call fixed no chain') : { pass, batch }
 }
 
+export type DetachedNestedAdmission<P> = NestedActionAdmission<P> &
+  Readonly<{
+    /** Whether the parent is out with the placeholder of a call in the background, so that this judge answers for it. */
+    holds(
+      at: Access<P> & Readonly<{ execution: AgentExecutionId; parent: ActionId }>,
+    ): Promise<boolean>
+  }>
+
 /** AG-71: one evaluation for a call in the background: it waits for no person, opens no card and writes no record. */
 export function createDetachedNestedAdmission<P>(
   sources: DetachedNestedSources<P>,
-): NestedActionAdmission<P> {
+): DetachedNestedAdmission<P> {
   const kept = new Map<string, Pinned>()
   async function pinned(
     at: Access<P> & Readonly<{ execution: AgentExecutionId }>,
@@ -81,6 +89,8 @@ export function createDetachedNestedAdmission<P>(
     return found
   }
   return {
+    holds: async ({ principal, tenant, execution, parent }) =>
+      !('kind' in (await pinned({ principal, tenant, execution }, parent))),
     async admit({ principal, tenant, execution, parent, ordinal, target, signal }) {
       const at = { principal, tenant, execution }
       const id = nestedActionOf(parent, ordinal)

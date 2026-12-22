@@ -52,7 +52,7 @@ await journey('code-transfer', 'Code 在前台跑着时插话：程序转后台�
   d.step(
     `插话之后：等到 ${JSON.stringify(answered)}；程序的调用有后台占位 ${String(placed)}；这时已有结局提醒 ${String(early)} 条`,
   )
-  const told = await d.wait('fg', 3, 8)
+  const told = await d.wait('fg', 2, 8)
   const history = d.history('fg')
   const reminders = outcomeReminders(history)
   const withNote = reminders.filter(entry => entry.includes(NOTE)).length
@@ -69,7 +69,7 @@ await journey('code-transfer', 'Code 在前台跑着时插话：程序转后台�
     [placed, '程序的调用没有得到后台占位'],
     [said.some(text => /2|二/u.test(text)), 'agent 没有回答插进来的问题'],
     [withNote === 1, '带文件内容的结局提醒应当恰好一条'],
-    [called(history, 'Code') === 1, '程序被重新发起了'],
+    [called(history, 'Code') === called(before, 'Code'), '插话之后程序被重新发起了'],
     [(said.at(-1) ?? '').includes('heron'), 'agent 最后没有把文件内容告诉人'],
   ]
     .filter(([ok]) => !ok)
