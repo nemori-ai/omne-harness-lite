@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Helper, HelperFailed, HelperLost } from '../src/index.ts'
+import { Helper, HelperFailed, HelperLost, launchBySystem } from '../src/index.ts'
 import { played, type Play } from './support.ts'
 
 const open: Helper[] = []
@@ -76,6 +76,21 @@ describe('the helper', () => {
     await sleep(150)
     expect(starts.map(each => each.destroyed)).toEqual([true, true])
     expect((await helper.ask('say', { word: 'again' }, 500)).answer).toBe('again')
+  })
+
+  it('puts neither its secret word nor what it sent into the log', async () => {
+    const { helper, lines } = world(() => 'nonsense')
+    await expect(helper.ask('x', {}, 500)).rejects.toThrow(HelperLost)
+    let word = ''
+    const nowhere = launchBySystem('/nowhere/none.app')
+    const unstarted = new Helper({
+      launch: (socket, token) => ((word = token), nowhere(socket, token)),
+      log: line => void lines.push(line),
+    })
+    await expect(unstarted.ask('x', {}, 500)).rejects.toThrow(HelperLost)
+    expect(lines).toHaveLength(2)
+    expect(lines.join()).toMatch(/cannot be read.*did not start/su)
+    expect(lines.join()).not.toMatch(new RegExp(`Rosebud|${word}`, 'u'))
   })
 
   it('leaves no directory behind, whether it came or not', async () => {

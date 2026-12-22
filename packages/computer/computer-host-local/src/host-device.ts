@@ -60,26 +60,26 @@ async function perform(
   tenant: string,
   call: DesktopCall,
 ): Promise<Answer<unknown>> {
+  if (call.op === 'identify') return desktop.identify(tenant, call.app, call.window)
+  const scope = JSON.stringify([tenant, call.scope])
   switch (call.op) {
     case 'release':
-      desktop.release(call.scope)
+      desktop.release(scope)
       return { kind: 'given', value: null }
-    case 'identify':
-      return desktop.identify(tenant, call.app, call.window)
     case 'apps':
       return desktop.apps(tenant)
     case 'open':
-      return desktop.open(tenant, call.scope, call.input)
+      return desktop.open(tenant, scope, call.input)
     case 'find':
-      return desktop.find(tenant, call.scope, call.input)
+      return desktop.find(tenant, scope, call.input)
     case 'read':
-      return desktop.read(tenant, call.scope, call.input)
+      return desktop.read(tenant, scope, call.input)
     case 'shot':
-      return desktop.shot(tenant, call.scope, call.input)
+      return desktop.shot(tenant, scope, call.input)
     case 'guide':
       return desktop.guide(tenant, call.input.permissions)
     case 'done':
-      return desktop.done(tenant, call.scope, call.input.window)
+      return desktop.done(tenant, scope, call.input.window)
   }
 }
 

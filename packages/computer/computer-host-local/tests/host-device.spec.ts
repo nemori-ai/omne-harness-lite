@@ -62,6 +62,14 @@ function over(holder: DesktopHolder) {
   return { device, facility, request, directory: appDirectoryAt(holder) }
 }
 
+it('keeps what a scope holds with the tenant it holds it for', async () => {
+  const released: string[] = []
+  const desktop = { release: (scope: string) => void released.push(scope) } as unknown as Desktop
+  for (const tenant of ['mine', 'theirs'])
+    await answerDesktop(desktop, tenant, { op: 'release', scope: 's' })
+  expect(new Set(released).size).toBe(2)
+})
+
 describe('when the helper goes while it is asked', () => {
   it('says that it does not answer, for what only looks', async () => {
     for (const play of ['apps', 'readiness']) {

@@ -42,7 +42,7 @@ export function played(
           const what = play(ask)
           if (what === 'silent') continue
           if (what === 'gone') return void socket.destroy()
-          if (what === 'nonsense') return void socket.write('{"ask":\n')
+          if (what === 'nonsense') return void socket.write('{"ask": Rosebud\n')
           if ('failed' in what) say({ ask: ask.ask, ...what })
           else {
             const { answer, bytes } = what

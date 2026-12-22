@@ -8,8 +8,17 @@ export type HelperMessage =
 
 type Line = Readonly<Record<string, unknown>>
 
+/** Says nothing of the text itself: it may be what is on the screen, and the error goes to a log. */
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error('not JSON')
+  }
+}
+
 function lineOf(text: string): Line {
-  const line: unknown = JSON.parse(text)
+  const line = parsed(text)
   if (typeof line !== 'object' || line === null) throw new Error('not an object')
   return line as Line
 }

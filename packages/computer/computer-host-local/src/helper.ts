@@ -19,7 +19,11 @@ export const launchBySystem =
   (app: string): HelperLaunch =>
   async (socket, token) => {
     const told = ['--socket', socket, '--token', token]
-    await promisify(execFile)('/usr/bin/open', ['-g', '-n', app, '--args', ...told])
+    const opening = promisify(execFile)('/usr/bin/open', ['-g', '-n', app, '--args', ...told])
+    // The error of a command holds the whole command, and so the token.
+    await opening.catch(({ stderr, code }: Readonly<{ stderr?: string; code?: unknown }>) => {
+      throw new Error(stderr || `open: ${String(code)}`)
+    })
   }
 
 /** While it is there no other server of this login user can use the desktop. */
