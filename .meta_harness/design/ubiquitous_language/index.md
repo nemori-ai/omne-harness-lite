@@ -345,7 +345,13 @@
 | [UL-subprocess-environment-allowlist](terms/grounding-and-isolation.md#ul-subprocess-environment-allowlist--子进程环境变量名单--subprocess-environment-allowlist) | 子进程环境变量名单 | Subprocess Environment Allowlist | 只从父进程复制名单内且存在的变量，不自动继承其余变量 |
 | [UL-credential-custodian](terms/grounding-and-isolation.md#ul-credential-custodian--凭据保管方--credential-custodian) | 凭据保管方 | Credential Custodian | 拿着凭据本体的那一方，**只按条件交出、不拿别的顶上**，落地只以密文；**只保管，不决定配哪一把**；本版只在据点 |
 | [UL-package-source](terms/grounding-and-isolation.md#ul-package-source--skill-包来源--skill-package-source) | Skill 包来源 | Skill Package Source | 按内容摘要交出 Skill 包字节的那一方；**不是资产来源，也不是来源层**，不判定用哪一份、谁能读；已发布版本由包的读口经适配担任 |
-| [UL-human-seat](terms/grounding-and-isolation.md#ul-human-seat--人的座位--human-seat) | 人的座位 | Human Seat | 一台机器上只有一份、归坐在它前面的人用的东西的**总称**：指针、焦点、剪贴板、前台与窗口、人自己的应用实例；agent 的动作不改变它们 |
+| [UL-human-seat](terms/grounding-and-isolation.md#ul-human-seat--人的座位--human-seat) | 人的座位 | Human Seat | 一台机器上只有一份、归坐在它前面的人用的东西的**总称**：指针、焦点、剪贴板、前台与看得见的窗口、人正在用的窗口；动了任何一样就叫占座，**立刻复原也算** |
+| [UL-seat-loan](terms/grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan) | 座位借用 | Seat Loan | 人把座位借给一轮运行的一次许可：哪一轮、哪个应用、到几时；一台机器至多一份；**放回核对过才算归还** |
+| [UL-window-holder](terms/grounding-and-isolation.md#ul-window-holder--窗口归属--window-holder) | 窗口归属 | Window Holder | 一个应用窗口此刻归哪个会话还是归人，**至多归一方**；归人只指接手或交接，那时 agent 不能看也不能动 |
+| [UL-graphical-interface-facility](terms/grounding-and-isolation.md#ul-graphical-interface-facility--图形界面设施--graphical-interface-facility) | 图形界面设施 | Graphical-Interface Facility | 读取和操作这台机器上真实应用的窗口的那种环境设施，键是 `desktop`；**不是工具 `Computer`，也不是桌面客户端** |
+| [UL-guarded-first-use](terms/grounding-and-isolation.md#ul-guarded-first-use--首试--guarded-first-use) | 首试 | Guarded First Use | 还不知道会不会占座的做法，等人停手、一次一步、盯着座位地用；**碰到一次就停用** |
+| [UL-application-exclusion-list](terms/grounding-and-isolation.md#ul-application-exclusion-list--应用禁用名单--application-exclusion-list) | 应用禁用名单 | Application Exclusion List | 图形界面设施不看也不动的应用；每项带是谁给的与一句「改用什么」；**放行越不过它**，租户能放开装配给的项 |
+| [UL-agent-display](terms/grounding-and-isolation.md#ul-agent-display--agent-屏--agent-display) | agent 屏 | Agent Display | 在人的登录会话里为 agent 多接的一块虚拟显示器，人点头才有；**指针、焦点与剪贴板仍和人共用** |
 | [UL-browser-identity](terms/grounding-and-isolation.md#ul-browser-identity--浏览器身份--browser-identity) | 浏览器身份 | Browser Identity | 浏览器设施里的一组登录状态与站点存储；范围是会话（只在内存）或租户（落盘共用）；**不代表谁** |
 | [UL-browser-tab](terms/grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab) | 浏览器标签 | Browser Tab | 浏览器设施里的一个页面，归打开它的调用所在的作用域；不落盘；**不是人自己浏览器里的标签页** |
 | [UL-tab-holder](terms/grounding-and-isolation.md#ul-tab-holder--标签归属--tab-holder) | 标签归属 | Tab Holder | 一个浏览器标签此刻归 agent 还是人，**只归其一**；归人时 agent 的操作被拒，窗口只在归人时显示 |
@@ -479,6 +485,7 @@
 | [UL-approval-request](terms/interaction-and-dispatch.md#ul-approval-request--请示--approval-request) | 请示 | Approval Request | **已弃用**：agent 不向人要授权；许不许由放行判断对真正的动作决定，需要人点头时系统出放行卡片 |
 | [UL-session-authorization-context](terms/interaction-and-dispatch.md#ul-session-authorization-context--会话授权上下文--session-authorization-context) | 会话授权上下文 | Session Authorization Context | 会话承载的一次或本会话授权表达，**按序保存**；**是数据不是结论**，归档不丢 |
 | [UL-authorization-expression](terms/interaction-and-dispatch.md#ul-authorization-expression--授权表达--authorization-expression) | 授权表达 | Authorization Expression | 可指认的授权表达：来源 × 方向 × 作用域；一次/本会话追加流水，全局按资格写设置；「决策记录」是弃用说法 |
+| [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时点名带给子会话的一条引用：哪个会话、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
 | [UL-grant-reference](terms/interaction-and-dispatch.md#ul-grant-reference--授权引用--grant-reference) | 授权引用 | Grant Reference | 一次放行点名它凭的那一份授权：哪一层、归谁、哪一笔或哪一次裁定；**只记在放行判断的记录里**，寿命跟着那一层 |
 | [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一个会话、**被受理之后**的那条事实；**不是消息**，**裸写「到达」不作数** |
 | [UL-background-result-eligibility](terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility) | 后台结果投递资格 | Background Result Eligibility | 转了后台的执行，真实结局还能不能作为入站到达进入原会话；只有归档撤销，单独停止与取消 Run 都不撤销 |
@@ -559,6 +566,7 @@
 | [UL-live-intake-source](terms/interaction-and-dispatch.md#ul-live-intake-source--通话输入来源--live-intake-source) | 通话输入来源 | Live Intake Source | 往一通开着的通话里添内容的一项登记，每条有给前台的文字与零到几份给后台的原件，原件跟着人的下一次交出走；例：共享屏幕 |
 | [UL-speech-span](terms/interaction-and-dispatch.md#ul-speech-span--说话段--speech-span) | 说话段 | Speech Span | 一通通话里设备听到一方在说的一段，起止取设备自己的钟；没有字 |
 | [UL-page-handoff](terms/interaction-and-dispatch.md#ul-page-handoff--页面交接--page-handoff) | 页面交接 | Page Handoff | 把一个浏览器标签交给人操作再收回，是标签归属的两次翻转；**裸写「交接」不指它** |
+| [UL-window-handoff](terms/interaction-and-dispatch.md#ul-window-handoff--窗口交接--window-handoff) | 窗口交接 | Window Handoff | 把一个窗口、一个应用的全部窗口，或系统弹的框交给人操作再收回，是窗口归属的两次翻转；收回后先前看到的全部作废；**裸写「交接」不指它** |
 | [UL-form-card](terms/interaction-and-dispatch.md#ul-form-card--表单卡--form-card) | 表单卡 | Form Card | 决策卡片的一种：工具一次列出几个字段让人填，字段可以加密；答复逐字段是值、秘密引用或没填 |
 | [UL-secret-field](terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field) | 加密字段 | Secret Field | 表单卡字段上的标记：值进秘密保管，答复里只留引用；**人只能加，不能去掉出卡方标的** |
 | [UL-secret-reference](terms/interaction-and-dispatch.md#ul-secret-reference--秘密引用--secret-reference) | 秘密引用 | Secret Reference | 代替秘密值出现在答复与工具参数里的不透明记号；持有者读不出值 |
