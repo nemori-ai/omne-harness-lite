@@ -34,7 +34,12 @@ export async function setItem(
 ) {
   const { assets } = tree.clients
   const owner = { kind: 'asset', category: 'tool', name: tool } as const
-  const described = await assets['describe-setting']({ tenant, owner, item })
+  // The settings of the tools of a new tenant are there once its governance is.
+  const described = await pollUntil(
+    `the setting ${tool}.${item}`,
+    () => assets['describe-setting']({ tenant, owner, item }),
+    answer => answer.outcome === 'succeeded',
+  )
   if (described.outcome !== 'succeeded') throw new Error(`describe ${item}: ${described.outcome}`)
   const written = await assets['set-setting']({
     tenant,

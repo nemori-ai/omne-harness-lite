@@ -879,7 +879,6 @@
       "xhigh",
       "max"
     ],
-    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-luna#representation",
@@ -1045,7 +1044,6 @@
       "xhigh",
       "max"
     ],
-    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-luna-pro#representation",
