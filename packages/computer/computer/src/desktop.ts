@@ -1,0 +1,450 @@
+import {
+  type Allowed,
+  type Answer,
+  type AppIdentity,
+  type AppInfo,
+  type AppPlace,
+  type ElementInfo,
+  type ElementRef,
+  type Found,
+  type Launch,
+  type Permission,
+  type ReadPart,
+  type Reading,
+  type Refusal,
+  type WindowBrief,
+  type WindowFrame,
+  type WindowInfo,
+  type WindowRef,
+} from '@omne-harness/computer-contract'
+import type { AppRun, DesktopEyes, Look, SeenElement, SeenWindow } from './eyes.ts'
+import { judgeApp, type Exclusion, type Judged } from './rules.ts'
+
+export type DesktopPolicy = Readonly<{
+  /** How long a start waits for the person's hands to rest. */
+  startWaitMs: number
+  outline: number
+  matches: number
+  readChars: number
+  frameLongSide: number
+  /** Windows one scope may have at once. */
+  windows: number
+}>
+
+export const DEFAULT_DESKTOP_POLICY: DesktopPolicy = {
+  startWaitMs: 20_000,
+  outline: 60,
+  matches: 30,
+  readChars: 12_000,
+  frameLongSide: 1568,
+  windows: 16,
+}
+
+export type DesktopOptions = Readonly<{
+  eyes: DesktopEyes
+  /** The one tenant this desktop belongs to. */
+  tenant: string
+  listed: () => readonly Exclusion[]
+  now: () => string
+  policy?: Partial<DesktopPolicy>
+}>
+
+type Held = {
+  readonly ref: WindowRef
+  readonly run: string
+  readonly id: string
+  look: number
+}
+type Seen = Extract<Look, { kind: 'seen' }>
+type Known = Readonly<{ run: AppRun; judged: Judged }>
+type Place = Readonly<{ known: Known; held: Held }>
+
+const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
+const refused = (refusal: Refusal): Extract<Answer<never>, { kind: 'refused' }> => ({
+  kind: 'refused',
+  refusal,
+})
+
+/** The desktop of this machine: who may look at what, which window a reference means, and what the last look found. */
+export class Desktop {
+  private readonly eyes: DesktopEyes
+  private readonly options: DesktopOptions
+  private readonly policy: DesktopPolicy
+  private readonly scopes = new Map<string, Map<WindowRef, Held>>()
+  private readonly looks = new Map<
+    WindowRef,
+    Readonly<{ text: string; what: string; look: number }>
+  >()
+  private minted = 0
+
+  constructor(options: DesktopOptions) {
+    this.options = options
+    this.eyes = options.eyes
+    this.policy = { ...DEFAULT_DESKTOP_POLICY, ...options.policy }
+  }
+
+  async identify(tenant: string, app: string): Promise<Answer<AppIdentity & AppPlace>> {
+    const away = await this.away(tenant, [])
+    if (away !== undefined) return away
+    const known = await this.named(app)
+    if ('kind' in known) return known
+    const { run, judged } = known
+    const site = judged.class === 'web' && run.run !== null ? await this.eyes.site(run.run) : null
+    return given({ ...identityOf(known), site, running: run.run !== null })
+  }
+
+  async apps(tenant: string): Promise<Answer<readonly AppInfo[]>> {
+    const away = await this.away(tenant, [])
+    if (away !== undefined) return away
+    const all = await this.known()
+    return given(
+      all
+        .filter(({ run }) => !run.app.ours && run.app.part !== 'authorization')
+        .map(known => ({
+          ...identityOf(known),
+          running: known.run.run !== null,
+          standing: known.judged.standing,
+        })),
+    )
+  }
+
+  async open(
+    tenant: string,
+    scope: string,
+    input: Readonly<{ allowed: Allowed; window: WindowRef | null }>,
+  ): Promise<Answer<WindowBrief>> {
+    const away = await this.away(tenant, ['accessibility'])
+    if (away !== undefined) return away
+    const allowed = await this.allowed(input.allowed)
+    if ('kind' in allowed) return allowed
+    const started = await this.running(allowed)
+    if ('kind' in started) return started
+    const window = await this.chosen(scope, started.run, input.window)
+    if ('kind' in window) return window
+    const seen = await this.eyes.look(window.id, null)
+    const lost = lookLost(seen)
+    if (lost !== undefined) return lost
+    if (allowed.judged.class === 'web' && (seen as Seen).site !== input.allowed.site)
+      return refused({ why: 'other-site', site: (seen as Seen).site })
+    const held = this.hold(scope, started.run, window.id)
+    return this.brief(allowed, held, window, seen as Seen, started.launch)
+  }
+
+  async find(
+    tenant: string,
+    scope: string,
+    input: Readonly<{ allowed: Allowed; window: WindowRef; query: string; role: string | null }>,
+  ): Promise<Answer<Found>> {
+    const looked = await this.looked(tenant, scope, input, null)
+    if ('kind' in looked) return looked
+    const wanted = input.query.trim().toLowerCase()
+    const all = looked.items.filter(
+      ({ role, name, value }) =>
+        (input.role === null || role === input.role) &&
+        `${name}\n${value ?? ''}`.toLowerCase().includes(wanted),
+    )
+    const items = all.slice(0, this.policy.matches)
+    const reading = readingOf(looked.seen)
+    return given({ window: input.window, items, more: all.length - items.length, reading })
+  }
+
+  async read(
+    tenant: string,
+    scope: string,
+    input: Readonly<{
+      allowed: Allowed
+      window: WindowRef
+      what: 'text' | 'structure'
+      scope: ElementRef | null
+      cursor: string | null
+    }>,
+  ): Promise<Answer<ReadPart>> {
+    if (input.cursor !== null) return this.readOn(tenant, scope, input, input.cursor)
+    const looked = await this.looked(tenant, scope, input, input.scope)
+    if ('kind' in looked) return looked
+    const text = looked.items
+      .map(input.what === 'text' ? wordsOf : structureLine)
+      .filter(line => line !== '')
+    const whole = text.join('\n')
+    this.looks.set(input.window, { text: whole, what: input.what, look: looked.held.look })
+    return given(
+      this.part(input.window, input.what, whole, 0, looked.held.look, readingOf(looked.seen)),
+    )
+  }
+
+  async shot(
+    tenant: string,
+    scope: string,
+    input: Readonly<{
+      allowed: Allowed
+      window: WindowRef
+      scope: ElementRef | null
+      longSide: number
+    }>,
+  ): Promise<Answer<WindowFrame>> {
+    const place = await this.place(tenant, scope, input, ['screen-recording'])
+    if ('kind' in place) return place
+    const under = this.elementOf(place.held, input.scope)
+    if (under === undefined) return refused({ why: 'stale' })
+    return this.frame(place.held, under, Math.min(input.longSide, this.policy.frameLongSide))
+  }
+
+  /** Lets go of one window, or of all this scope has. The windows themselves stay as they are. */
+  done(
+    tenant: string,
+    scope: string,
+    window: WindowRef | null,
+  ): Answer<Readonly<{ released: number }>> {
+    if (tenant !== this.options.tenant) return refused({ why: 'away', because: 'another-tenant' })
+    const mine = this.scopes.get(scope)
+    const going = [...(mine?.keys() ?? [])].filter(ref => window === null || ref === window)
+    for (const ref of going) this.drop(scope, ref)
+    return given({ released: going.length })
+  }
+
+  release(scope: string): void {
+    for (const ref of [...(this.scopes.get(scope)?.keys() ?? [])]) this.drop(scope, ref)
+  }
+
+  private drop(scope: string, ref: WindowRef): void {
+    const mine = this.scopes.get(scope)
+    mine?.delete(ref)
+    this.looks.delete(ref)
+    if (mine?.size === 0) this.scopes.delete(scope)
+  }
+
+  private async away(tenant: string, needs: readonly Permission[]) {
+    if (tenant !== this.options.tenant) return refused({ why: 'away', because: 'another-tenant' })
+    const ready = await this.eyes.readiness()
+    if (ready.kind === 'away') return refused({ why: 'away', because: ready.because })
+    const [first, ...rest] = ready.missing.filter(permission => needs.includes(permission))
+    return first === undefined
+      ? undefined
+      : refused({ why: 'needs-permission', missing: [first, ...rest] })
+  }
+
+  private async known(): Promise<readonly Known[]> {
+    const listed = this.options.listed()
+    return (await this.eyes.apps()).map(run => ({ run, judged: judgeApp(run.app, listed) }))
+  }
+
+  /** By its key, else by its name; a name two applications have is nobody's. */
+  private async named(app: string) {
+    const all = await this.known()
+    const exact = all.find(({ run }) => run.app.key === app)
+    const wanted = app.trim().toLowerCase()
+    const same = all.filter(({ run }) => run.app.name.toLowerCase() === wanted)
+    const known = exact ?? (same.length === 1 ? same[0] : undefined)
+    if (known === undefined) {
+      const near = all
+        .map(({ run }) => run.app.name)
+        .filter(name => name.toLowerCase().includes(wanted))
+      return same.length > 1
+        ? refused({ why: 'many-apps', apps: same.map(identityOf) })
+        : refused({ why: 'no-such-app', near: [...new Set(near)].slice(0, 5) })
+    }
+    const { standing, by, words } = known.judged
+    return standing === 'off-limits' ? refused({ why: 'off-limits', by, words }) : known
+  }
+
+  private async allowed({ app, class: asked }: Allowed) {
+    const known = await this.named(app)
+    if ('kind' in known) return known
+    return known.judged.class === asked
+      ? known
+      : refused({ why: 'other-class', app: identityOf(known) })
+  }
+
+  private async running({ run, judged }: Known) {
+    if (run.run !== null) return { run: run.run, launch: null }
+    if (judged.standing === 'look-only')
+      return refused({ why: 'not-running-and-not-started', by: 'product' })
+    const started = await this.eyes.start(run.app.key, this.policy.startWaitMs)
+    if (started === 'person-here') return refused({ why: 'person-here' })
+    if (started === 'failed') return refused({ why: 'no-window' })
+    return { run: started.run, launch: { cameForward: started.cameForward } satisfies Launch }
+  }
+
+  private async chosen(scope: string, run: string, wanted: WindowRef | null) {
+    const windows = await this.eyes.windows(run)
+    if (windows === 'withheld') return refused({ why: 'app-withheld' })
+    if (windows === 'gone' || windows.length === 0) return refused({ why: 'no-window' })
+    if (wanted !== null) {
+      const held = this.scopes.get(scope)?.get(wanted)
+      return windows.find(({ id }) => id === held?.id) ?? refused({ why: 'closed' })
+    }
+    const [only, ...others] = windows
+    if (others.length === 0) return only!
+    const infos = windows.map(window => infoOf(this.hold(scope, run, window.id).ref, window))
+    return refused({ why: 'many-windows', windows: infos })
+  }
+
+  private hold(scope: string, run: string, id: string): Held {
+    const mine = this.scopes.get(scope) ?? new Map<WindowRef, Held>()
+    this.scopes.set(scope, mine)
+    const known = [...mine.values()].find(held => held.run === run && held.id === id)
+    if (known !== undefined) return known
+    const oldest = mine.keys().next()
+    if (mine.size >= this.policy.windows && oldest.done === false) this.drop(scope, oldest.value)
+    this.scopes.set(scope, mine)
+    const held: Held = { ref: `w${(this.minted += 1)}`, run, id, look: 0 }
+    mine.set(held.ref, held)
+    return held
+  }
+
+  /** The window a reference means, if it is still that window of that run, of an application this call was allowed. */
+  private async place(
+    tenant: string,
+    scope: string,
+    input: Readonly<{ allowed: Allowed; window: WindowRef }>,
+    needs: readonly Permission[],
+  ): Promise<Place | ReturnType<typeof refused>> {
+    const away = await this.away(tenant, needs)
+    if (away !== undefined) return away
+    const held = this.scopes.get(scope)?.get(input.window)
+    const known = await this.allowed(input.allowed)
+    if ('kind' in known) return known
+    if (held === undefined || held.run !== known.run.run) return refused({ why: 'closed' })
+    return { known, held }
+  }
+
+  private async looked(
+    tenant: string,
+    scope: string,
+    input: Readonly<{ allowed: Allowed; window: WindowRef }>,
+    at: ElementRef | null,
+  ) {
+    const place = await this.place(tenant, scope, input, ['accessibility'])
+    if ('kind' in place) return place
+    const under = this.elementOf(place.held, at)
+    if (under === undefined) return refused({ why: 'stale' })
+    const seen = await this.eyes.look(place.held.id, under)
+    const lost = lookLost(seen, under === null ? 'closed' : 'stale')
+    if (lost !== undefined) return lost
+    if (
+      place.known.judged.class === 'web' &&
+      under === null &&
+      (seen as Seen).site !== input.allowed.site
+    )
+      return refused({ why: 'other-site', site: (seen as Seen).site })
+    return { held: place.held, seen: seen as Seen, items: this.items(place.held, seen as Seen) }
+  }
+
+  private items(held: Held, seen: Seen): readonly ElementInfo[] {
+    held.look += 1
+    return seen.elements.map(({ id, ...rest }) => ({ ref: `${held.ref}:${id}`, ...rest }))
+  }
+
+  private elementOf(held: Held, ref: ElementRef | null): string | null | undefined {
+    if (ref === null) return null
+    const prefix = `${held.ref}:`
+    return ref.startsWith(prefix) ? ref.slice(prefix.length) : undefined
+  }
+
+  private async brief(
+    known: Known,
+    held: Held,
+    window: SeenWindow,
+    seen: Seen,
+    launch: Launch | null,
+  ): Promise<Answer<WindowBrief>> {
+    const items = this.items(held, seen)
+    const outline = items.filter(worthTelling).slice(0, this.policy.outline)
+    const reading = readingOf(seen)
+    const frame =
+      reading === 'none' &&
+      (await this.away(this.options.tenant, ['screen-recording'])) === undefined
+        ? await this.frame(held, null, this.policy.frameLongSide)
+        : null
+    return given({
+      app: known.run.app.name,
+      window: infoOf(held.ref, window),
+      reading,
+      outline,
+      more: items.length - outline.length,
+      frame: frame?.kind === 'given' ? frame.value : null,
+      launch,
+    })
+  }
+
+  private async frame(
+    held: Held,
+    under: string | null,
+    longSide: number,
+  ): Promise<Answer<WindowFrame>> {
+    const image = await this.eyes.picture(held.id, under, longSide)
+    if (image === 'gone') return refused({ why: under === null ? 'closed' : 'stale' })
+    if (image === 'withheld') return refused({ why: 'app-withheld' })
+    if (image === 'not-on-screen') return refused({ why: 'not-on-screen' })
+    return given({ window: held.ref, image, takenAt: this.options.now() })
+  }
+
+  private async readOn(
+    tenant: string,
+    scope: string,
+    input: Readonly<{ allowed: Allowed; window: WindowRef; what: 'text' | 'structure' }>,
+    cursor: string,
+  ): Promise<Answer<ReadPart>> {
+    const place = await this.place(tenant, scope, input, ['accessibility'])
+    if ('kind' in place) return place
+    const [look, from] = cursor.split('.').map(Number)
+    const kept = this.looks.get(input.window)
+    if (
+      kept === undefined ||
+      kept.look !== look ||
+      kept.what !== input.what ||
+      !Number.isSafeInteger(from)
+    )
+      return refused({ why: 'stale' })
+    return given(this.part(input.window, input.what, kept.text, from!, look, 'whole'))
+  }
+
+  private part(
+    window: WindowRef,
+    what: 'text' | 'structure',
+    text: string,
+    from: number,
+    look: number,
+    reading: Reading,
+  ): ReadPart {
+    const to = from + this.policy.readChars
+    const cursor = to < text.length ? `${look}.${to}` : null
+    return { window, what, content: text.slice(from, to), cursor, reading }
+  }
+}
+
+const identityOf = ({ run, judged }: Known): AppIdentity => ({
+  key: run.app.key,
+  name: run.app.name,
+  class: judged.class,
+})
+const infoOf = (ref: WindowRef, { title, width, height }: SeenWindow): WindowInfo => ({
+  window: ref,
+  title,
+  width,
+  height,
+})
+
+function lookLost(seen: Look, gone: 'closed' | 'stale' = 'closed') {
+  if (seen.kind === 'gone') return refused({ why: gone })
+  return seen.kind === 'withheld' ? refused({ why: 'app-withheld' }) : undefined
+}
+
+function readingOf(seen: Seen): Reading {
+  if (seen.building) return 'building'
+  if (!seen.elements.some(worthTelling)) return 'none'
+  return seen.complete ? 'whole' : 'partial'
+}
+
+const worthTelling = ({ name, value }: Pick<SeenElement, 'name' | 'value'>): boolean =>
+  name !== '' || (value ?? '') !== ''
+
+const wordsOf = ({ name, value }: ElementInfo): string =>
+  value === null || value === '' || value === name
+    ? name
+    : name === ''
+      ? value
+      : `${name}: ${value}`
+
+const structureLine = (item: ElementInfo): string =>
+  `${'  '.repeat(item.depth)}${item.role} ${JSON.stringify(item.name)} ref=${item.ref}${item.value === null ? '' : ` value=${JSON.stringify(item.value)}`}${item.states.length === 0 ? '' : ` ${item.states.join(' ')}`}`
