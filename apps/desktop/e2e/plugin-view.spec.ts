@@ -81,19 +81,21 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
     await expect(view.getByRole('button', { name: '自动', pressed: true })).toHaveCount(2, {
       timeout: 90_000,
     })
-    const listed = await assets['list-settings']({
-      tenant,
-      scope: { kind: 'asset' },
-      after: null,
-      limit: 100,
-    })
-    if (listed.outcome !== 'succeeded') throw new Error(`list-settings: ${listed.outcome}`)
-    const gates = listed.body.items.flatMap(view =>
-      view.kind === 'permission' && view.owner.kind === 'asset' && view.owner.name === 'tool-kit'
-        ? [[view.declaration.title, view.own]]
-        : [],
-    )
-    expect(gates).toEqual([
+    const held = async () => {
+      const listed = await assets['list-settings']({
+        tenant,
+        scope: { kind: 'asset' },
+        after: null,
+        limit: 100,
+      })
+      if (listed.outcome !== 'succeeded') return listed.outcome
+      return listed.body.items.flatMap(view =>
+        view.kind === 'permission' && view.owner.kind === 'asset' && view.owner.name === 'tool-kit'
+          ? [[view.declaration.title, view.own]]
+          : [],
+      )
+    }
+    await expect.poll(held, { timeout: 60_000 }).toEqual([
       [expect.stringContaining('调用这份插件的工具'), 'auto'],
       ['把字数告诉别人', 'auto'],
     ])
