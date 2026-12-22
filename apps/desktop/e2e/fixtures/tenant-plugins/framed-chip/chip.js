@@ -1,7 +1,7 @@
 const HEAD = `<style>button{height:120px;background:var(--omne-accent)}</style>
 <button id="press">点我</button>`
 
-const REST = `<a href="mailto:someone@example.com">写信</a><script type="module">globalThis.ofTheHtml = 'ran'</script><script>
+const REST = `<lent-link></lent-link><a href="mailto:someone@example.com">写信</a><script type="module">globalThis.ofTheHtml = 'ran'</script><script>
 const tried = { lent: globalThis.lent, ofTheHtml: globalThis.ofTheHtml }
 const attempt = (name, act) => {
   try {
@@ -25,7 +25,15 @@ document.addEventListener('DOMContentLoaded', () => {
 document.getElementById('press').addEventListener('click', () => omne.send('pressed'))
 </script>`
 
-const MODULES = ["globalThis.lent = 'ran'", "throw Error('a broken module')"]
+const LINK = `globalThis.lent = 'ran'
+customElements.define('lent-link', class extends HTMLElement {
+  connectedCallback() {
+    this.attachShadow({ mode: 'open' }).innerHTML =
+      '<a href="https://shadow.example/" style="display:block;height:40px">去看</a>'
+  }
+})`
+
+const MODULES = [LINK, "throw Error('a broken module')"]
 
 export const chip = ({ React, ui }) => {
   const h = React.createElement

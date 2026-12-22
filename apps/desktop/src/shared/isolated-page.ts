@@ -139,8 +139,8 @@ addEventListener('message', ({ source, data }) => {
 addEventListener('error', event => fault(event.message))
 addEventListener('unhandledrejection', event => fault(event.reason))
 addEventListener('click', event => {
-  const link = event.target instanceof Element ? event.target.closest('a[href]') : null
-  if (link === null || event.defaultPrevented) return
+  const link = event.composedPath().find(at => at instanceof Element && at.matches('a[href]'))
+  if (link === undefined || event.defaultPrevented) return
   if (link.getAttribute('href').startsWith('#')) return
   event.preventDefault()
   say({ t: 'open', url: String(link.href) })

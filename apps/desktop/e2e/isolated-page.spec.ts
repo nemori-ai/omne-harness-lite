@@ -7,7 +7,7 @@ const FRAMED_CHIP = fileURLToPath(new URL('./fixtures/tenant-plugins/framed-chip
 
 type Heard = Readonly<{ value: unknown; byPerson: boolean }> | Readonly<{ fault: string }>
 
-test('Plugin 拿隔离页画自己的 HTML：没写完就看得见，够不着应用，人点的与自己发的分得开', async ({
+test('Plugin 拿隔离页画自己的 HTML：没写完就看得见，够不着应用，人点的与自己发的分得开，画件里的链接点得开', async ({
   launchApp,
   server,
 }) => {
@@ -49,6 +49,10 @@ test('Plugin 拿隔离页画自己的 HTML：没写完就看得见，够不着�
   const { x, y } = (await frame.boundingBox())!
   await page.mouse.click(x + 20, y + 60)
   await expect.poll(heard).toContainEqual({ value: 'pressed', byPerson: true })
+
+  await page.evaluate('globalThis.opened = []; window.open = url => (opened.push(url), null)')
+  await page.mouse.click(x + 20, y + 140)
+  await expect.poll(() => page.evaluate('globalThis.opened')).toEqual(['https://shadow.example/'])
 
   const accentOf =
     "getComputedStyle(document.documentElement).getPropertyValue('--omne-accent').trim()"
