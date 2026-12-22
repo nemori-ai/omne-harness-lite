@@ -90,6 +90,7 @@
 - `StorageParticipantCount` · `types.d.ts`
 - `StorageQueryCount` · `types.d.ts`
 - `StorageReadCount` · `types.d.ts`
+- `StorageReaderCount` · `types.d.ts`
 - `StorageReadings` · `types.d.ts`
 - `StorageResidual` · `types.d.ts`
 - `StorageScope` · `types.d.ts`
@@ -952,6 +953,11 @@ export type StorageWriterCount = Readonly<{
     idled: number;
     marked: number;
 }>;
+export type StorageReaderCount = Readonly<{
+    domain: string;
+    opened: number;
+    stayed: number;
+}>;
 export type StorageReadings = Readonly<{
     reads: readonly StorageReadCount[];
     commits: readonly StorageCommitCount[];
@@ -960,6 +966,7 @@ export type StorageReadings = Readonly<{
     syncs: readonly StorageSyncCount[];
     statements?: readonly StorageStatementCount[];
     writers?: readonly StorageWriterCount[];
+    readers?: readonly StorageReaderCount[];
 }>;
 export type StorageSyncResult = Readonly<{
     kind: 'synced';

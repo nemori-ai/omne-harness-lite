@@ -17,6 +17,7 @@ const input = {
   },
   limits: { model: { page: 200, works: 100 }, tool: { page: 500, works: 64 } },
   pageBytes: 65536,
+  maxSessions: 64,
 }
 
 describe('the usage adapters for Cordis', () => {
