@@ -26,6 +26,8 @@ import {
   type ModelCallId,
   type ModelDelivery,
   type ModelDeliveryFailure,
+  type ModelFailure,
+  type ModelOperationId,
   type ModelResultReceiver,
   type ModelSavedReceipt,
 } from '@omne-harness/model-contract'
@@ -215,11 +217,15 @@ export function scriptedReceiver() {
 type Hooks = {
   handoff?(): 'lost' | 'pass'
   advanceCleanup?(): 'fail' | 'pass'
-  dispatches?(): Promise<void> | void
   resolve?(): Promise<'pass' | 'refuse'> | 'pass' | 'refuse'
   loadRecovery?(settled: boolean): 'fail' | 'deny' | 'pass'
   /** Asked once the store took a read: 'stall' lets the store take 1.5 s before its first page is given. */
   acquireRead?(): 'stall' | 'pass'
+  /** Asked once the store served a settled call: a failure is given in place of the reply. */
+  reply?(
+    command: 'dispatches' | 'acquireRead' | 'nextRead',
+    operation?: ModelOperationId,
+  ): ModelFailure | null
   /** Runs before the transport of a send is taken: a send waits here as long as it returns a pending promise. */
   acquire?(call: ModelCallId): Promise<void> | void
 }
@@ -378,11 +384,19 @@ export function world(
         storeMs += 1500
         memory.controls.clock.advanceTo(new Date(storeMs).toISOString())
       }
-      return started
+      const failure = hooks.reply?.('acquireRead', input.operation) ?? null
+      return failure === null ? started : { failure }
+    },
+    nextRead: async input => {
+      const next = await raw.nextRead(input)
+      const failure = hooks.reply?.('nextRead') ?? null
+      return failure === null ? next : { failure }
     },
     dispatches: async input => {
-      await hooks.dispatches?.()
-      return raw.dispatches(input)
+      const loaded = await raw.loadRecovery(input)
+      const settled = 'ok' in loaded && loaded.ok.state.phase === 'settled'
+      const failure = (settled ? hooks.reply?.('dispatches') : null) ?? null
+      return failure === null ? raw.dispatches(input) : { failure }
     },
   }
   const resources: SendResources<unknown> = {

@@ -1,9 +1,11 @@
+import type { ModelFailure, ModelOperationId } from '@omne-harness/model-contract'
 import { afterEach, expect, it, vi } from 'vitest'
 import { LIMITS, quiet, scriptedReceiver, TWO_PAGES, until, world } from './support/push-world.ts'
 
 const DRIFT_MS = 200
 const UNREADABLE = 'could not be frozen (recovery)'
 const STALLED = 'could not be frozen (read-stalled)'
+const UNREAD = 'could not be frozen (read)'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -142,6 +144,65 @@ it('reads a result whose every read stalls again after 1 s, 5 s and 30 s, until 
   await until(() => w.record('one')?.cleanup === 'released', 'the push, ACK and cleanup')
   expect(scripted.pushes).toHaveLength(1)
 })
+
+it.each([
+  ['acquireRead', 'unavailable'],
+  ['acquireRead', 'commit-unknown'],
+  ['nextRead', 'unavailable'],
+] as const)(
+  'takes up the same read again after %s answered %s twice, and pushes once',
+  async (failing, kind) => {
+    const { w, scripted } = await started({ answer: TWO_PAGES })
+    const reads: ModelOperationId[] = []
+    w.hooks.reply = (command, operation): ModelFailure | null => {
+      if (operation !== undefined) reads.push(operation)
+      if (command !== failing || seen(w, UNREAD) === 2) return null
+      return kind === 'commit-unknown' && operation !== undefined
+        ? { kind, operation }
+        : { kind: 'unavailable', dependency: 'records', diagnostic: 'synthetic' }
+    }
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await w.admit('one')
+    await until(() => seen(w, UNREAD) === 1, 'the failed read')
+    await vi.advanceTimersByTimeAsync(120000)
+    await until(() => w.record('one')?.cleanup === 'released', 'the push, ACK and cleanup')
+    expect(reads).toHaveLength(3)
+    expect(new Set(reads).size).toBe(1)
+    expect(scripted.pushes).toHaveLength(1)
+    expect(scripted.pushes[0]).toMatchObject({
+      parts: [{ value: 'x'.repeat(5000) }, { value: 'tail' }],
+    })
+  },
+)
+
+it.each([
+  ['dispatches', 'could not be frozen (dispatches)'],
+  ['acquireRead', UNREAD],
+  ['nextRead', UNREAD],
+] as const)(
+  'does not wake again a settled call whose %s is refused, and answers lost',
+  async (refused, warning) => {
+    const evidence = { owner: 'lock', record: 'state-lock', revision: '1', digest: 'one' }
+    const { w, scripted } = await started({ answer: TWO_PAGES, lostContact: () => evidence })
+    let asked = 0
+    w.hooks.reply = command => {
+      if (command !== refused) return null
+      asked += 1
+      return { kind: 'denied', action: 'content' }
+    }
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await w.admit('one')
+    await until(() => seen(w, warning) === 1, 'the refusal')
+    await quiet()
+    const before = asked
+    await vi.advanceTimersByTimeAsync(120000)
+    await quiet()
+    expect(asked).toBe(before)
+    expect(seen(w, warning)).toBe(1)
+    expect(scripted.pushes).toHaveLength(0)
+    expect(unbox(await w.contact('one'))).toEqual({ kind: 'lost', evidence })
+  },
+)
 
 it('answers settled, not lost, for a call that waits for its next wakeup', async () => {
   const { w } = await started({ lostContact: () => null })
