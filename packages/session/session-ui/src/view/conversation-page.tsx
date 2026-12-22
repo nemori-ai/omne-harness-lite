@@ -697,10 +697,11 @@ const saysSomething = (item: Item): boolean =>
 function drawnItems(
   entries: Open['content']['entries'],
   kept: Open['content']['kept'],
+  replies: Open['content']['replies'],
   runActive: boolean,
   weights: ReadonlyMap<string, MarkerWeight>,
 ): readonly Item[] {
-  const items = conversationItems({ ...EMPTY_CONTENT, entries, kept }, runActive)
+  const items = conversationItems({ ...EMPTY_CONTENT, entries, kept, replies }, runActive)
   return joinCalls(joinFailures(items.filter(item => weights.get(item.key) !== 'unspoken')))
 }
 
@@ -772,8 +773,8 @@ function Conversation({
   const weights = useMemo(() => markerWeights(content.entries), [content.entries])
   const [folds] = useState(() => new CallFolds())
   const committed = useMemo(
-    () => drawnItems(content.entries, content.kept, runActive, weights),
-    [content.entries, content.kept, runActive, weights],
+    () => drawnItems(content.entries, content.kept, content.replies, runActive, weights),
+    [content.entries, content.kept, content.replies, runActive, weights],
   )
   const live = useMemo(
     () =>
@@ -806,10 +807,10 @@ function Conversation({
   const keys = [
     ...committed.map(rowKey),
     ...shownInputs.map(input => sentKey(input.messageId)),
-    ...live.map(item => item.key),
+    ...live.map(rowKey),
   ]
   const publication = usePublication(epoch, keys, loaded)
-  const arriving = (key: string) => publication.arrivals.has(key) && !key.startsWith('kept:')
+  const arriving = (key: string) => publication.arrivals.has(key)
   const anchor = waitingAnchor(committed, waiting)
   const anchored = committed.find(item => item.key === anchor)
   const retried = anchored?.kind === 'marker' && (anchored.failures ?? 1) > 1
@@ -860,12 +861,14 @@ function Conversation({
       </TranscriptRow>,
     )
   }
-  for (const item of live)
+  for (const item of live) {
+    const key = rowKey(item)
     rows.push(
-      <TranscriptRow key={item.key} arriving={arriving(item.key)} speaker={speakerOf(item)}>
+      <TranscriptRow key={key} arriving={arriving(key)} speaker={speakerOf(item)}>
         <ItemView item={item} />
       </TranscriptRow>,
     )
+  }
   const transcript = (
     <div
       className="omne-conversation"
@@ -906,7 +909,9 @@ const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-
 const rowKey = (item: Item): string =>
   item.kind === 'message' && item.role === 'user' && item.message !== undefined
     ? sentKey(item.message)
-    : item.key
+    : item.kind === 'message'
+      ? (item.row ?? item.key)
+      : item.key
 
 /** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
 /** Where the history of a session handed off to starts: it says so, and opens the session it came from. */

@@ -34,6 +34,7 @@ import {
   type ModelChoiceAsk,
 } from './model/model-choice-ask.ts'
 import { ModelSelectionStore, type ModelChoiceSource } from './model/model-selection.ts'
+import { partialJson } from './model/partial-json.ts'
 import type { PictureIntake } from './model/pictures.ts'
 import {
   ArchivedDirectory,
@@ -71,6 +72,7 @@ import {
   sessionToolCall,
   type SessionRunFailureSubject,
   type SessionBlockSubject,
+  type SessionToolCallSubject,
 } from './points.ts'
 import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
 import { ChildSessionsStore } from './model/child-sessions.ts'
@@ -126,6 +128,7 @@ export type SessionUiOptions = Readonly<{
   sessionLoop?: ServiceKey<SessionLoopSource>
   callFace?: ServiceKey<SessionCallFace>
   webPreview?: (props: WebPreviewProps) => ReactNode
+  passedOnCall?: PassedOnReader
 }>
 
 /** Where a jump to a session goes: the shell's navigate takes these two, and the conversation page opens it. */
@@ -199,56 +202,43 @@ function replyDrawer(reads: BlockReads, scope: string | undefined) {
   )
 }
 
-const isPlainMap = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+/** The call another one passes on: the tool it is for, what it hands that tool, and the blocks of the result that tool did not write. */
+export type PassedOnCall = Readonly<{
+  name: string
+  arguments: unknown
+  notItsBlock: (block: string | undefined) => boolean
+}>
 
-function forwardedArguments(command: unknown, forwarded: unknown): unknown {
-  return typeof command === 'string' && command !== ''
-    ? { command, params: forwarded ?? {} }
-    : (forwarded ?? null)
-}
+/** Reads what a call of a tool passes on; its arguments may still be being written. */
+export type PassedOnReader = (name: string, args: unknown) => PassedOnCall | null
 
-const FORWARDER = 'Tools'
-const forwardersOwnBlock = (block: string | undefined): boolean =>
-  block?.startsWith(`${FORWARDER}.`) === true
+const passesNothingOn: PassedOnReader = () => null
 
-function forwardedToolCall(args: unknown): Readonly<{ name: string; arguments: unknown }> | null {
-  if (!isPlainMap(args) || args['command'] !== 'execute' || !isPlainMap(args['params'])) return null
-  const inner = args['params']
-  const target = inner['name']
-  return typeof target === 'string' && target !== ''
-    ? { name: target, arguments: forwardedArguments(inner['command'], inner['arguments']) }
-    : null
-}
-
-// A call whose name has not come yet has no key to draw by: the transcript's own line, which draws nothing yet.
-function toolCallDrawer(shell: ShellService) {
+/** A call still being written is drawn only by a drawing that says it draws that too. */
+function toolCallDrawer(shell: ShellService, passedOn: PassedOnReader = passesNothingOn) {
   return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode => {
-    if (part.name === null) return generic()
+    const name = part.name ?? part.writing
+    if (name === undefined) return generic()
+    const generating = part.state === 'generating'
+    const args = generating ? partialJson(part.raw ?? '') : part.arguments
     const base = {
       session,
       call: part.reference ?? null,
-      state: toolCallState(part),
-      result: toolResultText(part),
+      state: generating && !part.ended ? ('writing' as const) : toolCallState(part),
     }
-    const own = () =>
-      sessionToolCall.draw(
-        shell,
-        part.name!,
-        { ...base, name: part.name!, arguments: part.arguments },
-        generic,
-      )
-    const target = part.name === FORWARDER ? forwardedToolCall(part.arguments) : null
+    const drawn = (call: Omit<SessionToolCallSubject, keyof typeof base>, or: () => ReactNode) =>
+      generating && sessionToolCall.item(shell, call.name)?.['writing'] !== true
+        ? or()
+        : sessionToolCall.draw(shell, call.name, { ...base, ...call }, or)
+    const own = () => drawn({ name, arguments: args, result: toolResultText(part) }, generic)
+    const target = passedOn(name, args)
     return target === null
       ? own()
-      : sessionToolCall.draw(
-          shell,
-          target.name,
+      : drawn(
           {
-            ...base,
             name: target.name,
             arguments: target.arguments,
-            result: toolResultText(part, forwardersOwnBlock),
+            result: toolResultText(part, target.notItsBlock),
           },
           own,
         )
@@ -693,7 +683,7 @@ const apply = (
                 fileName={fileNameDrawer(shell)}
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
-                toolCall={toolCallDrawer(shell)}
+                toolCall={toolCallDrawer(shell, options.passedOnCall)}
                 side={sideDrawer(shell, background, loopTab, scope)}
                 main={mainDrawer(loopTab, scope)}
               />

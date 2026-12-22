@@ -9,6 +9,8 @@ export {
   sessionPickerKey,
   sessionRunsEndedKey,
   sessionUiModule,
+  type PassedOnCall,
+  type PassedOnReader,
   type SessionUiOptions,
 } from './module.tsx'
 export type {

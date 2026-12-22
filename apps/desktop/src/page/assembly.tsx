@@ -113,7 +113,7 @@ import {
   createSlashCommandUiModule,
   slashCommandComposerKey,
 } from '@omne-harness/slash-command-ui/cordis'
-import { createToolUiModule, toolCallMedia } from '@omne-harness/tool-ui/cordis'
+import { createToolUiModule, passedOnCall, toolCallMedia } from '@omne-harness/tool-ui/cordis'
 import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
@@ -292,6 +292,7 @@ function pageModules(
       pictureIntake: mediaPictureIntakeKey,
       sessionLoop: sessionLoopViewKey,
       callFace: liveCallFaceKey,
+      passedOnCall,
     }),
     createAgentUiModule(),
     createSlashCommandUiModule({

@@ -236,6 +236,7 @@ export async function mountModule(
     readonly sidebarDrawn?: boolean
     readonly drbPlace?: SessionUiOptions['drbPlace']
     readonly definitionPicks?: SessionUiOptions['definitionPicks']
+    readonly passedOnCall?: SessionUiOptions['passedOnCall']
   } = {},
 ) {
   const { root, shell } = await startShell()
@@ -248,6 +249,7 @@ export async function mountModule(
       ...(options.definitionPicks === undefined
         ? {}
         : { definitionPicks: options.definitionPicks }),
+      ...(options.passedOnCall === undefined ? {} : { passedOnCall: options.passedOnCall }),
     }),
   )
   shell.tenant = scope
