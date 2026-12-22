@@ -4449,6 +4449,147 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-deepseek",
+          "name": "deepseek/deepseek-v4.1-flash-1214",
+          "revision": "4",
+          "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+        },
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1048576",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-deepseek",
+              "name": "deepseek/deepseek-v4.1-flash-1214",
+              "revision": "4",
+              "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1048576",
+              "source": {
+                "owner": "@omne-harness/pi-ai-deepseek",
+                "name": "deepseek/deepseek-v4.1-flash-1214#evidence",
+                "revision": "4",
+                "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "393216",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-deepseek",
+              "name": "deepseek/deepseek-v4.1-flash-1214",
+              "revision": "4",
+              "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "393216",
+              "source": {
+                "owner": "@omne-harness/pi-ai-deepseek",
+                "name": "deepseek/deepseek-v4.1-flash-1214#evidence",
+                "revision": "4",
+                "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-deepseek",
+              "name": "deepseek/deepseek-v4.1-flash-1214",
+              "revision": "4",
+              "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      },
+      {
+        "metric": "image-count",
+        "provided": "30",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-deepseek",
+              "name": "deepseek/deepseek-v4.1-flash-1214",
+              "revision": "4",
+              "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "30",
+              "source": {
+                "owner": "@omne-harness/pi-ai-deepseek",
+                "name": "deepseek/deepseek-v4.1-flash-1214#evidence",
+                "revision": "4",
+                "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": {
+      "low": "low",
+      "medium": "high",
+      "high": "max"
+    },
+    "representation": {
+      "owner": "@omne-harness/pi-ai-deepseek",
+      "name": "deepseek/deepseek-v4.1-flash-1214#representation",
+      "revision": "4",
+      "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-deepseek",
+      "name": "deepseek/deepseek-v4.1-flash-1214#meter",
+      "revision": "4",
+      "digest": "75440e37034dd5c53bd134ac8b316441fb8dff21ca1bbec47f69e313a131a6db"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-deepseek",
           "name": "deepseek/deepseek-v4.1-flash-1017",
           "revision": "4",
           "digest": "83d4b8ff037af4a49a8d9321cae7e8e7a08adfc02a61e1ae7e1857a6553301af"

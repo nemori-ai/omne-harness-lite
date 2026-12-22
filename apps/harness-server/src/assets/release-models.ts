@@ -14,6 +14,7 @@ export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'moonshotai/kimi-k2.7-code',
   'deepseek/deepseek-v4.1-flash',
   'deepseek/deepseek-v4.1-flash-1017',
+  'deepseek/deepseek-v4.1-flash-1214',
   'z-ai/glm-5.3',
   'z-ai/glm-5.3-flash',
   'z-ai/glm-5.3-flashx',
