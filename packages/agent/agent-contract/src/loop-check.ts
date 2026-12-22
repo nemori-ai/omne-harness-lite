@@ -457,7 +457,7 @@ function lawful(site: Site, region: LoopRegion, around: readonly string[]): void
 
 type Checked = Outcome<LoopGraph, readonly LoopGraphProblem[]>
 
-export const CHECKED_GRAPHS = 32
+const CHECKED_GRAPHS = 32
 const keptOf = new WeakMap<LoopNodeCatalog, Map<string, Checked>>()
 
 function frozen<T>(value: T): T {
@@ -467,7 +467,10 @@ function frozen<T>(value: T): T {
 }
 
 /** The graph the data writes, checked against the catalog; or everything wrong with it, each with its place. The same data is checked once: its answer is frozen and given again. */
-export function parseLoopGraph(raw: unknown, catalog: LoopNodeCatalog): Checked {
+export function parseLoopGraph(
+  raw: unknown,
+  catalog: LoopNodeCatalog,
+): Outcome<LoopGraph, readonly LoopGraphProblem[]> {
   const plain = copyPlain(raw, LOOP_GRAPH_LIMITS)
   if (!plain.ok) return checkedGraph(plain, catalog)
   const kept = keptOf.get(catalog) ?? new Map<string, Checked>()

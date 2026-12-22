@@ -28,13 +28,12 @@ export class PacketQueue {
     return this.#phase === 'through'
   }
 
-  /** What goes out when the connection makes one frame; the stamps never go back. */
+  /** What goes out for one frame: its sound is among the kept packets, and the stamps never go back. */
   next(frame: Timed): readonly Timed[] {
     if (this.#phase === 'held') return []
     if (this.#phase === 'through') return [{ ...frame, at: stamp(frame.at + this.#shift) }]
     const from = this.#next ?? frame.at
     const packets = this.#packets.splice(0, PACKETS_AT_ONCE)
-    // The sound of this frame is among the kept packets, now or later: they go in its place.
     const out = (packets.length === 0 ? [frame.data] : packets).map((data, index) => ({
       data,
       at: stamp(from + index * PACKET_SAMPLES),

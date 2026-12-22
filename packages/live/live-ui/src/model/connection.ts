@@ -44,7 +44,6 @@ export type CallBrowser = Readonly<{
   microphone(): Promise<MicStream>
   peer(): Peer
   line(peer: Peer, broke: () => void): VoiceLine
-  /** Plays the other end; `heard` is told once, at the first sound that came from it. */
   hear(event: PeerTrackEvent, heard: () => void, broke: () => void): () => void
   meter?(stream: unknown): Meter | null
 }>
