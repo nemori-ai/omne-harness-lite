@@ -2,8 +2,8 @@
 // tier, every decision model and one generation model of each kind; every other model starts off.
 export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'anthropic/claude-fable-5.2',
-  'anthropic/claude-opus-5.5',
-  'anthropic/claude-sonnet-5.5',
+  'anthropic/claude-opus-5.6',
+  'anthropic/claude-sonnet-5.6',
   'anthropic/claude-haiku-5.5',
   'openai/gpt-6.3-astra',
   'openai/gpt-6.2-sol',

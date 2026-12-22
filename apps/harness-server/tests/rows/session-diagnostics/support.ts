@@ -6,7 +6,12 @@ import type { AddressInfo, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect } from 'vitest'
-import { interfacePath, renderReply, streamTranslator } from '../../fixtures/gateway-wire.ts'
+import {
+  interfacePath,
+  pinnedUpstream,
+  renderReply,
+  streamTranslator,
+} from '../../fixtures/gateway-wire.ts'
 import { bodyOf, type CliRun } from '../../r9/support.ts'
 
 export const GATEWAY_PATH = '/api/v1/chat/completions'
@@ -95,11 +100,16 @@ export async function startScenarioGateway(script: ScenarioScript): Promise<Scen
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'harness-diagnostics-gateway-')))
   const { keyPath, certPath } = certificate(directory)
   let count = 0
-  const held = new Map<ServerResponse, string>()
+  const held = new Map<ServerResponse, (reply: GatewayReply) => void>()
   const stalled = new Map<ServerResponse, string>()
   // A streamed success is written in the interface the request speaks; anything else goes out as is.
-  const write = (response: ServerResponse, reply: GatewayReply, spoken: string): void => {
-    const { body } = renderReply(spoken, reply)
+  const write = (
+    response: ServerResponse,
+    reply: GatewayReply,
+    spoken: string,
+    upstream: string | undefined,
+  ): void => {
+    const { body } = renderReply(spoken, reply, upstream)
     response.writeHead(reply.status, { 'content-type': reply.contentType, ...reply.headers })
     response.end(body)
   }
@@ -116,10 +126,11 @@ export async function startScenarioGateway(script: ScenarioScript): Promise<Scen
           new URL(request.url ?? '/', 'https://127.0.0.1').pathname,
           body,
         )
+        const upstream = pinnedUpstream(body)
         const path = request.url ?? '/'
         const reply = script({ index, body, method: request.method ?? 'GET', path })
         if (reply.kind === 'partial') {
-          const translate = streamTranslator(spoken) ?? ((part: string) => part)
+          const translate = streamTranslator(spoken, upstream) ?? ((part: string) => part)
           response.writeHead(200, { 'content-type': 'text/event-stream' })
           response.write(translate(reply.body))
           const timer = setInterval(() => response.write(translate(reply.more)), reply.everyMs)
@@ -127,14 +138,14 @@ export async function startScenarioGateway(script: ScenarioScript): Promise<Scen
           return
         }
         if (reply.kind === 'break') {
-          const translate = streamTranslator(spoken) ?? ((part: string) => part)
+          const translate = streamTranslator(spoken, upstream) ?? ((part: string) => part)
           response.writeHead(200, { 'content-type': 'text/event-stream', ...reply.headers })
           response.write(translate(reply.body))
           setTimeout(() => response.destroy(), 50)
           return
         }
         if (reply.kind === 'stall') {
-          const translate = streamTranslator(spoken) ?? ((part: string) => part)
+          const translate = streamTranslator(spoken, upstream) ?? ((part: string) => part)
           response.writeHead(200, { 'content-type': 'text/event-stream' })
           response.write(translate(reply.body))
           stalled.set(response, translate(reply.rest))
@@ -142,11 +153,11 @@ export async function startScenarioGateway(script: ScenarioScript): Promise<Scen
           return
         }
         if (reply.kind === 'hold') {
-          held.set(response, spoken)
+          held.set(response, later => write(response, later, spoken, upstream))
           response.on('close', () => held.delete(response))
           return
         }
-        write(response, reply, spoken)
+        write(response, reply, spoken, upstream)
       })
     },
   )
@@ -166,7 +177,7 @@ export async function startScenarioGateway(script: ScenarioScript): Promise<Scen
   const release: ScenarioGateway['release'] = reply => {
     const pending = Array.from(held)
     held.clear()
-    for (const [response, spoken] of pending) write(response, reply, spoken)
+    for (const [, answer] of pending) answer(reply)
   }
   return {
     url: `https://127.0.0.1:${String(port)}${GATEWAY_PATH}`,

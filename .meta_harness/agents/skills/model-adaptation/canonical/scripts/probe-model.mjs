@@ -46,7 +46,9 @@ const TOOL_PARAMETERS = {
 const TOOL_DESCRIPTION = 'Read the current weather of one city.'
 const ASK = 'Reply with the single word: ok'
 const WEATHER = 'What is the weather in Oslo? Use the tool.'
-const THINK = 'Which of Oslo and Lima is further north? Answer in one sentence.'
+// Hard enough that a model that decides by itself whether to reason does so.
+const THINK =
+  'How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number.'
 const REASONING = new Set(['thinking', 'redacted_thinking', 'reasoning', 'reasoning_details'])
 const LONG =
   'The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. '.repeat(80)
@@ -273,6 +275,7 @@ async function main() {
   // Carrying reasoning back: the second request appends the first reply as the interface returned it.
   const thinking = {
     ...shape.base(options.model, THINK),
+    ...(options.iface === 'responses' ? { max_output_tokens: 8000 } : { max_tokens: 8000 }),
     ...pinned,
     ...shape.effort('high'),
   }

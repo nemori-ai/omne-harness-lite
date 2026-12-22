@@ -17,7 +17,6 @@ function longTurn(): Readonly<{ script: GatewayScript; requests(): number }> {
     requests += 1
     const serving = {
       model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-      provider: 'OpenAI',
     }
     if (requests > STEPS)
       return {

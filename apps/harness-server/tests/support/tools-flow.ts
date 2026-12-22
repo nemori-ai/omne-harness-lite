@@ -14,6 +14,9 @@ type Message = Readonly<{ role: string; content: unknown }>
 const textOf = (content: unknown): string =>
   typeof content === 'string' ? content : JSON.stringify(content)
 
+/** A reminder is a developer message, or a user message on the Messages interface. */
+const REMINDER_ROLES = ['developer', 'user']
+
 /**
  * The last message of a model request that a model answers: a tool result or a person's words. The
  * reminders of changed runtime context the session puts after it are passed over.
@@ -22,9 +25,18 @@ export function lastMessageOf(body: string): Message | undefined {
   const messages = (JSON.parse(body) as { messages?: Message[] }).messages ?? []
   return messages.findLast(
     message =>
-      !(message.role === 'developer' && textOf(message.content).startsWith('Runtime context:')),
+      !(
+        REMINDER_ROLES.includes(message.role) &&
+        textOf(message.content).startsWith('Runtime context:')
+      ),
   )
 }
+
+/** Where the person last spelled a command: on the Messages interface a reminder after it is a user message too. */
+export const lastSpelledAt = (messages: readonly Message[], command: RegExp): number =>
+  messages.findLastIndex(
+    message => message.role === 'user' && command.test(textOf(message.content)),
+  )
 
 export type NextCall = Readonly<{ command: string; params: Record<string, unknown> }>
 

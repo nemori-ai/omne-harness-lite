@@ -444,7 +444,7 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 | --- | --- | --- | --- | --- | --- |
 | OpenAI 的 Responses 路由，GPT-5.6 Terra、Luna；GPT-6 Sol、Luna；GPT-6.1 Sol、Terra；GPT-6.2 Astra、Sol；GPT-6.3 Astra（OpenRouter 与直连） | low | medium | high | xhigh | [型号与原生档位](https://developers.openai.com/api/docs/models)、家族记录的 Responses 参数探针 |
 | 早期 OpenAI Chat 路由，GPT-5.6 Sol 及其 Pro、5.6 Terra Pro、5.6 Luna Pro、6 Astra Pro、6 Sol Pro、6 Luna Pro | low | medium | high | 禁用 | 沿用这些网关记录已有的三档，缺少该 Chat 路由独立的 xhigh 探针 |
-| Claude Fable 5.1、5.2，Opus 5、5.5，Sonnet 5、5.5，Haiku 5.5 | low | medium | high | xhigh | [Messages 的分型号档位](https://platform.claude.com/docs/en/build-with-claude/effort)、家族记录的 Messages 参数探针 |
+| Claude Fable 5.1、5.2，Opus 5.5、5.6，Sonnet 5.5、5.6，Haiku 5.5 | low | medium | high | xhigh | [Messages 的分型号档位](https://platform.claude.com/docs/en/build-with-claude/effort)、家族记录的 Messages 参数探针 |
 | Kimi K3、K3.1 Pro | low | medium | high | xhigh | 家族记录的固定上游参数探针（`effort-low` 至 `effort-xhigh`）与思考长度阶梯实测 |
 | DeepSeek V4 Pro、V4 Flash | 禁用 | high | max | 禁用 | [初版 V4 的两个开启思考模式](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro#instruct-model) |
 | DeepSeek V4 Pro 0813、V4 Flash 0731、V4 Flash Vision Exp、V4.1 Flash 及 1017 | low | high | max | 禁用 | [0813 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813#chat-template)、[0731 的新三档](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731#chat-template)、[Vision 编码](https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Vision-Exp/blob/main/encoding/encoding_dsv4.py)、[V4.1 的字符串到数值映射](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/encoding/README.md) |

@@ -10,7 +10,6 @@ function answering(): Readonly<{ script: GatewayScript; bodies: string[] }> {
     bodies.push(body)
     const serving = {
       model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-      provider: 'OpenAI',
     }
     return {
       status: 200,

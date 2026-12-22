@@ -136,16 +136,47 @@ const MATRIX: Readonly<Partial<Record<RecordFact, string>>> = {
     'a reasoning block carried after an earlier message was edited, one request: kept means no binding, dropped and reported means bound to the prefix. On 2026-12-14 through OpenRouter (tests/fixtures/observations/replay-refusal.json): a changed first message got the block dropped and reported at the top of the answer as thinking_dropped at messages.1.content.0, and an altered signature got 400 with the first sentence alone, "messages.1.content.0: Invalid `signature` in `thinking` block", naming the block it refused',
 }
 
-// Every fact cites the real stream of this record on the Messages interface; the facts that
-// stream cannot show also name the measurement that showed them.
-function provenanceOf(model: string, revision: string): RecordProvenance {
-  const record = encodeURIComponent(`anthropic/${model}`)
-  const evidence = `packages/model/pi-ai-anthropic/tests/fixtures/records/${record}/${revision}/stream.sse`
+const CLAUDE_5_6_OBSERVATIONS =
+  'packages/model/pi-ai-anthropic/tests/fixtures/observations/claude-5.6.json'
+
+/** What the requests of 2026-12-22 showed of both 5.6 models; the names in brackets are cases of the observations file. */
+const CLAUDE_5_6: Measurement = {
+  measuredAt: '2026-12-22',
+  observations: CLAUDE_5_6_OBSERVATIONS,
+  notes: {
+    efforts: 'one request per effort: low to max accepted; minimal and none refused with 400',
+    'reasoning-off':
+      'thinking disabled, one request: 400 "Reasoning is mandatory for this endpoint and cannot be disabled."',
+    'forced-tool-choice':
+      'tool_choice any and tool, one request each: 400 "This model does not support forced tool use."',
+    'ends-with-assistant':
+      'a request ending with an assistant message, one request: 400 "This model does not support assistant message prefill."',
+    'replay-binding':
+      'a reasoning block carried back was read (replay-kept against replay-no-thinking); a changed word of the first message, a system prompt added or a tool added each got it dropped and reported as thinking_dropped, prefix_binding_mismatch, with block_binding drop_block and without block_binding alike, never a 400; a space added at the end of the message did not; an altered signature got 400 "messages.1.content.0: Invalid `signature` in `thinking` block"',
+    cache:
+      'three requests that only append read the entry the first wrote (cache-1 to cache-3); the request sent again with an output cap of 1 read the whole entry and wrote nothing (keep-write, keep-1)',
+  },
+  outputSchema: {
+    ...OUTPUT_SCHEMA_FACT,
+    measuredAt: '2026-12-22',
+    note: 'two requests, a three-property schema and a nested one with every keyword of the accepted subset: each reply was a JSON object that fits its schema',
+  },
+}
+
+// A fact the stream of the record cannot show also names the requests that showed it.
+function provenanceOf(item: Measured): RecordProvenance {
+  const { measuredAt, observations, notes } = item.measurement ?? {
+    measuredAt: MEASURED,
+    observations: undefined,
+    notes: MATRIX,
+  }
+  const record = encodeURIComponent(`anthropic/${item.model}`)
+  const stream = `packages/model/pi-ai-anthropic/tests/fixtures/records/${record}/${item.revision}/stream.sse`
   const fact = (name: RecordFact) => {
-    const note = MATRIX[name]
+    const note = notes[name]
     return note === undefined
-      ? { measuredAt: MEASURED, evidence }
-      : { measuredAt: MEASURED, evidence, note }
+      ? { measuredAt, evidence: stream }
+      : { measuredAt, evidence: observations ?? stream, note }
   }
   return {
     engine: fact('engine'),
@@ -158,26 +189,31 @@ function provenanceOf(model: string, revision: string): RecordProvenance {
     cache: fact('cache'),
     'system-placement': fact('system-placement'),
     'usage-fields': fact('usage-fields'),
-    'output-schema': OUTPUT_SCHEMA_FACT,
+    'output-schema': item.measurement?.outputSchema ?? OUTPUT_SCHEMA_FACT,
   }
 }
 
-function replayOf(binding: 'prefix' | 'none') {
-  return {
-    declaration: {},
-    formats: { produces: ANTHROPIC_REASONING_FORMAT, accepts: [ANTHROPIC_REASONING_FORMAT] },
-    binding,
-  } as const
-}
+const REPLAY = {
+  declaration: {},
+  formats: { produces: ANTHROPIC_REASONING_FORMAT, accepts: [ANTHROPIC_REASONING_FORMAT] },
+  binding: 'prefix',
+} as const
 
 /** A PDF the model reads natively; one file up to 32 MiB is the offering of this project, no upstream limit is established. */
 const PDF = { mediaTypes: ['application/pdf'], maxBytes: 33554432 } as const
+
+type Measurement = Readonly<{
+  measuredAt: string
+  observations: string
+  notes: Readonly<Partial<Record<RecordFact, string>>>
+  outputSchema: RecordProvenance['output-schema']
+}>
 
 type Measured = Readonly<{
   model: string
   revision: string
   forcedToolChoice: boolean
-  binding: 'prefix' | 'none'
+  measurement?: Measurement
   /** Files read natively, and the request that showed it. */
   files?: Readonly<{ evidence: string }>
 }>
@@ -199,38 +235,50 @@ function recordOf(item: Measured) {
           },
         }),
     accepts: { forcedToolChoice: item.forcedToolChoice, endsWithAssistant: false },
-    replay: replayOf(item.binding),
-    provenance: provenanceOf(item.model, item.revision),
+    replay: REPLAY,
+    provenance: provenanceOf(item),
   } as const satisfies AnthropicRecord
 }
+
+const CLAUDE_5_6_FILES = {
+  evidence: `For the 5.6 models, observed 2026-12-22: the models overview and the OpenRouter endpoint metadata of the Anthropic endpoint give the same window and max output, and the vision guide the same 600 images. PDF in: a document part with plugins file-parser engine native, one request per model, answered its passphrase (${CLAUDE_5_6_OBSERVATIONS}, pdf).`,
+} as const
 
 export const ANTHROPIC_RECORDS = [
   recordOf({
     model: 'claude-fable-5.2',
     revision: '4',
     forcedToolChoice: false,
-    binding: 'prefix',
   }),
   recordOf({
     model: 'claude-fable-5.1',
     revision: '6',
     forcedToolChoice: false,
-    binding: 'prefix',
   }),
-  recordOf({ model: 'claude-opus-5.5', revision: '6', forcedToolChoice: false, binding: 'prefix' }),
-  recordOf({ model: 'claude-opus-5', revision: '6', forcedToolChoice: true, binding: 'none' }),
+  recordOf({
+    model: 'claude-opus-5.6',
+    revision: '1',
+    forcedToolChoice: false,
+    measurement: CLAUDE_5_6,
+    files: CLAUDE_5_6_FILES,
+  }),
+  recordOf({ model: 'claude-opus-5.5', revision: '6', forcedToolChoice: false }),
+  recordOf({
+    model: 'claude-sonnet-5.6',
+    revision: '1',
+    forcedToolChoice: false,
+    measurement: CLAUDE_5_6,
+    files: CLAUDE_5_6_FILES,
+  }),
   recordOf({
     model: 'claude-sonnet-5.5',
     revision: '5',
     forcedToolChoice: false,
-    binding: 'prefix',
   }),
-  recordOf({ model: 'claude-sonnet-5', revision: '6', forcedToolChoice: true, binding: 'none' }),
   recordOf({
     model: 'claude-haiku-5.5',
     revision: '6',
     forcedToolChoice: true,
-    binding: 'prefix',
     files: {
       evidence:
         'PDF in: probes/sample.pdf sent as a document part with plugins file-parser engine native, one request on 2026-11-21, answered its passphrase (probe p8 messages-haiku; as a chat file part, p8 chat-haiku).',

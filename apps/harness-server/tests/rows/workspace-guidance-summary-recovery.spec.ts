@@ -164,7 +164,6 @@ it(
             'data: ' +
             JSON.stringify({
               model: (JSON.parse(request.body) as { model: string }).model,
-              provider: 'OpenAI',
               choices: [{ delta: { content: 'memo '.repeat(24000) } }],
             }) +
             '\n\n'

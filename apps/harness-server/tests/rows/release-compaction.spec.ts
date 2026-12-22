@@ -99,7 +99,7 @@ function rulesExecutor(compactions: CompactionRequest[], delivered: unknown[]) {
 function modelScript(requests: string[], cycles: number, oldToolCalls: number, tool: string) {
   return async ({ body }: { body: string }) => {
     requests.push(body)
-    const serving = { model: (JSON.parse(body) as { model: string }).model, provider: 'OpenAI' }
+    const serving = { model: (JSON.parse(body) as { model: string }).model }
     const events =
       requests.length <= cycles
         ? [

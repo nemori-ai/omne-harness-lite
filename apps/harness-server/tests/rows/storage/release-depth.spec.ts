@@ -120,7 +120,6 @@ const sse = (events: readonly unknown[]): string =>
 
 const serving = (body: string) => ({
   model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-  provider: 'OpenAI',
 })
 
 const TOOL = 'Shell'
