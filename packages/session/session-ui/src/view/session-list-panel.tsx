@@ -3,6 +3,7 @@ import {
   AddIcon,
   Button,
   formatInstant,
+  formatRelative,
   GlideMenu,
   InlineNotice,
   LoadingState,
@@ -13,9 +14,10 @@ import {
   useMotionCue,
   useReducedMotion,
 } from '@omne-harness/ui-kit'
+import { attachWhile, type Reader } from '@omne-harness/shell-contract'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import {
-  Fragment,
+  memo,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -26,7 +28,6 @@ import {
 import type { SessionDriver } from '../model/session-driver.ts'
 import {
   conversationsOf,
-  sectionsOf,
   sessionName,
   shownBy,
   type ListedSession,
@@ -35,6 +36,7 @@ import {
 } from '../model/session-list.ts'
 import type { SessionPlaces } from '../model/session-place.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
+import type { SessionsWaiting } from '../model/sessions-waiting.ts'
 import type { DefinitionChoiceStore } from '../model/definition-choice.ts'
 import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
@@ -55,11 +57,37 @@ export type SessionListPanelProps = Readonly<{
   onShow: () => void
   /** Whether the conversation page is on show; without it, it always is. */
   conversationShown?: Readonly<{ get(): boolean; subscribe(listener: () => void): () => void }>
+  waiting?: Reader<SessionsWaiting>
 }>
 
 type ConversationShown = NonNullable<SessionListPanelProps['conversationShown']>
 
 const ALWAYS_SHOWN: ConversationShown = { get: () => true, subscribe: () => () => undefined }
+
+const NOBODY: Reader<SessionsWaiting> = { get: () => undefined, subscribe: () => () => undefined }
+
+const NOT_WAITING: ReadonlyMap<string, StateLabel> = new Map()
+
+function useWaitingStates(
+  waiting: Reader<SessionsWaiting>,
+  tenant: string,
+): ReadonlyMap<string, StateLabel> {
+  return useSyncExternalStore(
+    useCallback(
+      (listener: () => void) =>
+        attachWhile(waiting, source => {
+          const stop = source.subscribe(tenant, listener)
+          listener()
+          return () => {
+            stop()
+            listener()
+          }
+        }),
+      [waiting, tenant],
+    ),
+    () => waiting.get()?.states(tenant) ?? NOT_WAITING,
+  )
+}
 
 export function SessionListPanel({
   workspaces,
@@ -69,6 +97,7 @@ export function SessionListPanel({
   scope,
   onShow,
   conversationShown = ALWAYS_SHOWN,
+  waiting = NOBODY,
 }: SessionListPanelProps) {
   const handle = useSession(workspaces, scope)
   if (handle.kind !== 'ready' || scope === undefined)
@@ -82,6 +111,7 @@ export function SessionListPanel({
       tenant={scope}
       onShow={onShow}
       shown={conversationShown}
+      waiting={waiting}
     />
   )
 }
@@ -122,6 +152,7 @@ function Panel({
   tenant,
   onShow,
   shown,
+  waiting,
 }: {
   readonly driver: SessionDriver
   readonly places: WorkspaceSelectionStore
@@ -130,6 +161,7 @@ function Panel({
   readonly tenant: string
   readonly onShow: () => void
   readonly shown: ConversationShown
+  readonly waiting: Reader<SessionsWaiting>
 }) {
   const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
   // The current session is the sidebar's one selection only while its page is on show (DT-42).
@@ -143,6 +175,14 @@ function Panel({
   const place = useNewSessionWorkspace(places, tenant)
   const agent = useNewSessionDefinition(definitions, tenant)
   const usual = useUsualDefinition(definitions, tenant)
+  const states = useWaitingStates(waiting, tenant)
+  const openRow = useCallback(
+    (session: string) => {
+      driver.openSession(session)
+      onShow()
+    },
+    [driver, onShow],
+  )
   return (
     <div className="omne-session-sidebar" {...sessionList.props}>
       <div className="omne-sessions-new-row">
@@ -179,15 +219,16 @@ function Panel({
         list={list}
         current={current}
         usual={usual}
-        onOpen={session => {
-          driver.openSession(session)
-          onShow()
-        }}
+        waiting={states}
+        onOpen={openRow}
         driver={driver}
       />
     </div>
   )
 }
+
+const ageOf = (item: ListedSession, now: number): string | null =>
+  item.lastActivityAt === null ? null : formatRelative(encodeInstant(item.lastActivityAt), now)
 
 // A normal session says nothing: only these two ask for a word, and replying is the figure's to show.
 export const LIFECYCLE: Readonly<Partial<Record<ListedSession['lifecycle'], StateLabel>>> = {
@@ -195,36 +236,42 @@ export const LIFECYCLE: Readonly<Partial<Record<ListedSession['lifecycle'], Stat
   frozen: 'frozen',
 }
 
-/** The end of a row says only what is not usual: a state, that nobody attends it, or another Agent than the deployment's. */
-function RowTail({ item, usual }: { readonly item: ListedSession; readonly usual: string | null }) {
-  const lifecycle = LIFECYCLE[item.lifecycle]
-  if (lifecycle !== undefined) return <StateWord state={lifecycle} />
+/** The end of a row says only what is not usual, the most pressing one thing. */
+function RowTail({
+  item,
+  usual,
+  waiting,
+}: {
+  readonly item: ListedSession
+  readonly usual: string | null
+  readonly waiting: StateLabel | undefined
+}) {
+  const state = LIFECYCLE[item.lifecycle] ?? waiting
+  if (state !== undefined) return <StateWord state={state} />
   if (item.attendance === 'unattended') return <span>无人值守</span>
   const with_ = item.definition
   return usual === null || with_ === undefined || with_ === usual ? null : <span>{with_}</span>
 }
 
-function SessionRow({
+type RowFaceProps = Readonly<{
+  item: ListedSession
+  usual: string | null
+  waiting: StateLabel | undefined
+  age: string | null
+  current: boolean
+  onOpen: (session: string) => void
+}>
+
+const RowFace = memo(function RowFace({
   item,
   usual,
+  waiting,
+  age,
   current,
-  arriving,
-  onNode,
   onOpen,
-}: {
-  readonly item: ListedSession
-  readonly usual: string | null
-  readonly current: boolean
-  readonly arriving: boolean
-  readonly onNode: (node: HTMLLIElement | null) => void
-  readonly onOpen: () => void
-}) {
-  const node = useRef<HTMLLIElement | null>(null)
-  const reduced = useReducedMotion()
-  useMotionCue(node, item.session, { kind: 'content', initial: arriving, disabled: !reduced })
+}: RowFaceProps) {
   const at = item.lastActivityAt === null ? null : encodeInstant(item.lastActivityAt)
-  const drawer = useContext(PartDrawContext)
-  const row = () => (
+  return (
     <button
       type="button"
       className="omne-session-item"
@@ -234,19 +281,36 @@ function SessionRow({
       data-selected={current}
       aria-current={current ? 'true' : undefined}
       {...(at === null ? {} : { title: formatInstant(at) || at })}
-      onClick={onOpen}
+      onClick={() => onOpen(item.session)}
     >
-      <span className="omne-session-item-title">{sessionName(item)}</span>
+      <span className="omne-session-item-words">
+        <span className="omne-session-item-title">{sessionName(item)}</span>
+        {age === null ? null : <span className="omne-session-item-age">{age}</span>}
+      </span>
       <span className="omne-session-item-tail">
-        <RowTail item={item} usual={usual} />
+        <RowTail item={item} usual={usual} waiting={waiting} />
       </span>
     </button>
   )
+})
+
+function SessionRow({
+  arriving,
+  nodes,
+  ...face
+}: RowFaceProps & Readonly<{ arriving: boolean; nodes: Map<string, HTMLElement> }>) {
+  const { item, current } = face
+  const node = useRef<HTMLLIElement | null>(null)
+  const reduced = useReducedMotion()
+  useMotionCue(node, item.session, { kind: 'content', initial: arriving, disabled: !reduced })
+  const drawer = useContext(PartDrawContext)
+  const row = () => <RowFace {...face} />
   return (
     <li
       ref={element => {
         node.current = element
-        onNode(element)
+        if (element === null) nodes.delete(item.session)
+        else nodes.set(item.session, element)
       }}
       data-arriving={arriving || undefined}
     >
@@ -384,12 +448,14 @@ export function SessionListView({
   list,
   current,
   usual = null,
+  waiting = NOT_WAITING,
   onOpen,
   driver,
 }: {
   readonly list: SessionList
   readonly current: string | null
   readonly usual?: string | null
+  readonly waiting?: ReadonlyMap<string, StateLabel>
   readonly onOpen: (session: string) => void
   readonly driver: SessionDriver
 }) {
@@ -405,24 +471,18 @@ export function SessionListView({
       {sessions.length === 0 ? null : (
         <GlideMenu>
           <ul className="omne-session-items">
-            {sectionsOf(sessions, now).map(section => (
-              <Fragment key={section.label}>
-                <li className="omne-sessions-when">{section.label}</li>
-                {section.rows.map(item => (
-                  <SessionRow
-                    key={item.session}
-                    item={item}
-                    usual={usual}
-                    current={item.session === current}
-                    arriving={arriving.has(item.session)}
-                    onNode={element => {
-                      if (element === null) nodes.delete(item.session)
-                      else nodes.set(item.session, element)
-                    }}
-                    onOpen={() => onOpen(item.session)}
-                  />
-                ))}
-              </Fragment>
+            {sessions.map(item => (
+              <SessionRow
+                key={item.session}
+                item={item}
+                usual={usual}
+                waiting={waiting.get(item.session)}
+                age={ageOf(item, now)}
+                current={item.session === current}
+                arriving={arriving.has(item.session)}
+                nodes={nodes}
+                onOpen={onOpen}
+              />
             ))}
           </ul>
         </GlideMenu>

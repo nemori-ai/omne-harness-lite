@@ -57,7 +57,8 @@ const SEAT = 'canvas'
 const pileNamed = (pile: CanvasPileBody, items: readonly CanvasItemBody[]): string =>
   pileTitle(pile.name, items.filter(item => item.state === 'on' && item.pile === pile.id).length)
 
-export const BARE_TEXT = '这张纸上摆你和 Agent 一起看的东西：按 @ 查找摆上来，或把文件拖进来。'
+export const BARE_TEXT = '这张纸上摆你和 Agent 一起看的东西。'
+export const BARE_HINT = '按 @ 查找摆上来，或把文件拖进来。'
 
 export type SheetViewProps = Readonly<{
   host: CanvasHost
@@ -217,7 +218,12 @@ function Seat(
       >
         <FigureSeat name={SEAT} priority={1} className="canvas-seat" />
       </IconButton>
-      {props.bare ? <p className="canvas-bare">{BARE_TEXT}</p> : null}
+      {props.bare ? (
+        <p className="canvas-bare">
+          {BARE_TEXT}
+          <span>{BARE_HINT}</span>
+        </p>
+      ) : null}
     </PaperSpot>
   )
 }
