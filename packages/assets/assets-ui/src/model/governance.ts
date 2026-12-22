@@ -2,6 +2,7 @@ import type { AssetRowView, AssetsProtocol, CreationDetail } from '@omne-harness
 import type { JsonValue } from '@omne-harness/json-text'
 import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
+import { askingGates, GateAllowance, type AskingGate } from './asking-gates.ts'
 import { AssetsDriver, type LocalFile } from './assets-driver.ts'
 import {
   listShown,
@@ -20,6 +21,8 @@ import { createTenantChanges, type TenantChanges } from './tenant-changes.ts'
 export type AssetEntry = Readonly<{
   row: AssetRowView
   settings: readonly Row[]
+  /** Its gates that ask before each call and may be set not to. */
+  asking: readonly AskingGate[]
   detail: Detail | null
   portrait: Portrait | null
   action: Action
@@ -69,6 +72,8 @@ export type CategoryGovernance = Readonly<
     setEnabled: (name: string, enabled: boolean) => void
     remove: (name: string) => void
     confirmAsset: (name: string) => void
+    /** Sets these gates of the asset not to ask, once each reads as a permission; enabling or disabling it anew drops the rest. */
+    allowGates: (name: string, keys: readonly string[]) => void
     createFromData: (name: string, body: JsonValue, options?: Readonly<{ steps?: boolean }>) => void
     /** Sends the files in parts; the bytes received so far come from the server's answers. */
     createFromDirectory: (name: string, files: readonly LocalFile[]) => void
@@ -111,6 +116,7 @@ function listedAssets(assets: AssetsState, holdings: readonly Holding[]): Catego
   const entries = listed.items.map(row => ({
     row,
     settings: settingsOf.get(row.name) ?? [],
+    asking: askingGates(settingsOf.get(row.name) ?? []),
     detail: assets.details.get(row.name) ?? null,
     portrait: assets.portraits.get(row.name) ?? null,
     action: assets.actions.get(row.name) ?? NO_ACTION,
@@ -196,6 +202,7 @@ export const NO_ASSET_ACTIONS = Object.freeze({
   setEnabled: nothing,
   remove: nothing,
   confirmAsset: nothing,
+  allowGates: nothing,
   createFromData: nothing,
   createFromDirectory: nothing,
   confirmCreate: nothing,
@@ -203,12 +210,15 @@ export const NO_ASSET_ACTIONS = Object.freeze({
   finishCreate: nothing,
 })
 
-function assetActions(driver: AssetsDriver) {
+function assetActions(driver: AssetsDriver, allowance: GateAllowance) {
   return {
+    allowGates: (name: string, keys: readonly string[]) => allowance.allow(name, keys),
     openAsset: (name: string) => driver.dispatch({ kind: 'open', name }),
     closeAsset: (name: string) => driver.dispatch({ kind: 'close', name }),
-    setEnabled: (name: string, enabled: boolean) =>
-      driver.change(name, { kind: enabled ? 'enable' : 'disable' }),
+    setEnabled: (name: string, enabled: boolean) => {
+      allowance.drop(name)
+      driver.change(name, { kind: enabled ? 'enable' : 'disable' })
+    },
     remove: (name: string) => driver.change(name, { kind: 'remove' }),
     confirmAsset: (name: string) => driver.dispatch({ kind: 'confirm', name }),
     createFromData: (name: string, body: JsonValue, options?: Readonly<{ steps?: boolean }>) =>
@@ -268,6 +278,13 @@ export function createGovernance(deps: GovernanceDeps): GovernanceModel {
     const driver = settings.driver
     let seen: [State, AssetsState | undefined] | undefined
     let snapshot = READING
+    const allowance = new GateAllowance(driver)
+    const advancing = driver.subscribe(() => allowance.advance())
+    const dropping = assets?.driver.subscribe(() => {
+      const { list, actions } = assets.driver.getState()
+      for (const { name, enabled } of listShown(list)?.items ?? [])
+        if (!enabled && actions.get(name)?.kind === 'refused') allowance.drop(name)
+    })
     return {
       subscribe(listener) {
         const fromSettings = driver.subscribe(listener)
@@ -289,10 +306,12 @@ export function createGovernance(deps: GovernanceDeps): GovernanceModel {
       read: () => retry(driver, assets?.driver),
       ...rowWrites(driver),
       close() {
+        advancing()
+        dropping?.()
         if (assets !== undefined) assetsPool.give(assetsKey, assets)
         settingsPool.give(tenantKey, settings)
       },
-      ...(assets === undefined ? NO_ASSET_ACTIONS : assetActions(assets.driver)),
+      ...(assets === undefined ? NO_ASSET_ACTIONS : assetActions(assets.driver, allowance)),
     }
   }
 

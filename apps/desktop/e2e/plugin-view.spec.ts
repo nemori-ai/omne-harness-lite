@@ -34,6 +34,7 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
   await test.step('its permission is set here', async () => {
     await expect(view.getByRole('heading', { name: '设置与权限' })).toBeVisible()
     await expect(view.getByText('调用这份插件的工具').first()).toBeVisible({ timeout: 30_000 })
+    await expect(view.getByText('有 2 项每次先问你。')).toBeVisible({ timeout: 30_000 })
   })
 
   await test.step('the tool it brought is in the tools only to see, and the way back opens this page', async () => {
@@ -69,7 +70,32 @@ test('a plugin has its own page in the assets: what it brought, its permission, 
     const panel = page.getByRole('dialog')
     await expect(panel).toContainText('启用「tool-kit」会装上会运行的代码')
     await expect(panel).toContainText('「kit__」：在服务端跑')
+    await expect(panel.getByRole('checkbox', { name: '让它直接用这些，不逐次问我' })).toBeChecked()
+    await expect(panel.getByRole('list', { name: '直接用' })).toContainText('调用这份插件的工具')
+    await expect(panel.getByRole('list', { name: '直接用' })).toContainText('把字数告诉别人')
     await panel.getByRole('button', { name: '启用整份' }).click()
     await expect(view.getByRole('switch')).toBeChecked({ timeout: 30_000 })
+  })
+
+  await test.step('the one yes set each gate not to ask, and the server holds it for the tenant', async () => {
+    await expect(view.getByRole('radio', { name: '自动', checked: true })).toHaveCount(2, {
+      timeout: 60_000,
+    })
+    const listed = await assets['list-settings']({
+      tenant,
+      scope: { kind: 'asset' },
+      after: null,
+      limit: 100,
+    })
+    if (listed.outcome !== 'succeeded') throw new Error(`list-settings: ${listed.outcome}`)
+    const gates = listed.body.items.flatMap(view =>
+      view.kind === 'permission' && view.owner.kind === 'asset' && view.owner.name === 'tool-kit'
+        ? [[view.declaration.title, view.own]]
+        : [],
+    )
+    expect(gates).toEqual([
+      [expect.stringContaining('调用这份插件的工具'), 'auto'],
+      ['把字数告诉别人', 'auto'],
+    ])
   })
 })
