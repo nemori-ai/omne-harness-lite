@@ -109,6 +109,7 @@ describe('the line a model request leaves in the lab', () => {
       syncs: [{ domain: 'session/t/s', synced: 2, failed: 0 }],
       statements: [],
       writers: [{ domain: 'session/t/s', opened: 2, yielded: 1, idled: 0, marked: 0 }],
+      readers: [{ domain: 'tenant/t', opened: 3, stayed: 2 }],
     }
     expect(
       everyStorage([storageLine(up), { kind: 'lab-storage', ok: true, storage: worker }]),
@@ -123,6 +124,7 @@ describe('the line a model request leaves in the lab', () => {
         syncs: worker.syncs,
         statements: [],
         writers: worker.writers,
+        readers: worker.readers,
       },
     })
     expect(everyStorage([storageLine(up), undefined])).toEqual({

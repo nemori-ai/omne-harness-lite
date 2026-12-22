@@ -23,6 +23,7 @@ export type ReaderRequest =
   | Readonly<{ kind: 'open' }>
   | Readonly<{ kind: 'load'; handler: Pick<HandlerSpec, 'moduleUrl' | 'codeDigest'> }>
   | Readonly<{ kind: 'read'; handler: HandlerSpec; input: JsonValue }>
+  | Readonly<{ kind: 'disconnect' }>
   | Readonly<{ kind: 'close' }>
 
 export type ReaderMessage = Readonly<{
