@@ -448,6 +448,7 @@ agent 可以替人换皮肤：它发布并启用一套新的，再禁用原来�
   - 人随时能让其中一份先别看，或不看了，不经过 plugin。人按了先别看的，只有人能让它接着看。
   - 窗口关了、系统不许读屏幕了、这份 plugin 的界面没了，这一份就结束，标记消失；plugin 要再看，重新请求，人重新选。
   - 系统不许读屏幕时，应用说明原因和去哪里打开，以及打开之后要重启应用。
+- 一份 plugin 可以在自己的那一块里画一段别人写的界面，例如 agent 当场写的。画它的地方是应用借的[隔离页](../../ubiquitous_language/terms/reach-and-availability.md#ul-isolated-page--隔离页--isolated-page)：样子和应用一致，能交互，边写边出来；它读不到应用、登录与别的画，也够不着这台电脑上的服务。
 - 一份 plugin 可以带 WebAssembly 模块，把计算重的活放在里面。模块能做的不多于这份 plugin 自己的界面代码。
 
 agent 做这件事时要知道界面长什么样。它可以做一次[界面检视](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-interface-inspection--界面检视--interface-inspection)：点名哪一页，亮还是暗，哪一档字号，哪一套皮肤，多宽多高，拿回一张图。这张图另外画：人正在看的页面、正在输入的字、窗口的前后都不动，人记着的皮肤与位置也不变。没有应用连着时，agent 得到的回答是应用不在，不是一张旧图。

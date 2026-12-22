@@ -25,6 +25,7 @@ export type LiveBlock =
       mode: 'append' | 'replace'
       content: string
       value: string
+      tool?: string
     }>
 
 export type Live = Readonly<{
@@ -51,6 +52,7 @@ export type Content = Readonly<{
   kept: readonly Kept[]
   /** The anchor of the reply this view last let go of: the log holds it, or its run ended. */
   closed: string | null
+  replies: Readonly<Record<string, string>>
 }>
 
 export const EMPTY_CONTENT: Content = {
@@ -60,6 +62,7 @@ export const EMPTY_CONTENT: Content = {
   readThrough: null,
   kept: [],
   closed: null,
+  replies: {},
 }
 
 export type WireEntry = Readonly<{
@@ -97,18 +100,44 @@ export const entryOf = (entry: WireEntry): HistoryEntry => ({
 export function mergeHistory(content: Content, page: readonly WireEntry[]): Content {
   const byId = new Map(content.entries.map(entry => [entry.entryId, entry]))
   for (const entry of page) byId.set(entry.entryId, entryOf(entry))
-  const merged = { ...content, entries: [...byId.values()].sort(byLogOrder) }
+  const merged = landed({ ...content, entries: [...byId.values()].sort(byLogOrder) })
   return content.live === null ? merged : withLive(merged, content.live, content.liveStatus)
+}
+
+function landed(content: Content): Content {
+  const kept: Kept[] = []
+  const replies = { ...content.replies }
+  for (const each of content.kept) {
+    const after = content.entries.find(
+      entry =>
+        (entry.kind === 'message.assistant' || entry.kind === 'run.terminal') &&
+        compareDecimal(entry.revision, each.anchor) > 0,
+    )
+    if (after?.kind === 'message.assistant') replies[after.entryId] = each.anchor
+    else kept.push(each)
+  }
+  return kept.length === content.kept.length ? content : { ...content, kept, replies }
+}
+
+function overtaken(content: Content, anchor: string): Content {
+  const { live } = content
+  const whole = live !== null && live.blocks.every(block => block.kind === 'sealed')
+  return whole && live.anchor !== anchor && live.blocks.length > 0
+    ? landed({ ...content, kept: [...content.kept, { anchor: live.anchor, blocks: live.blocks }] })
+    : content
 }
 
 /** A live reply is drawn until the log holds the reply after its anchor, and never again once the view let it go. */
 function withLive(content: Content, live: Live, liveStatus: LiveStatus): Content {
-  const replied = content.entries.some(
+  const reply = content.entries.find(
     entry => entry.kind === 'message.assistant' && compareDecimal(entry.revision, live.anchor) > 0,
   )
-  return replied || live.anchor === content.closed
-    ? { ...content, live: null, liveStatus: null, closed: live.anchor }
-    : { ...content, live, liveStatus }
+  if (reply === undefined && live.anchor !== content.closed) return { ...content, live, liveStatus }
+  const replies =
+    reply === undefined || content.live === null
+      ? content.replies
+      : { ...content.replies, [reply.entryId]: live.anchor }
+  return { ...content, live: null, liveStatus: null, closed: live.anchor, replies }
 }
 
 export function readThroughTo(content: Content, upper: string): Content {
@@ -129,7 +158,8 @@ function stoppedAfter(entries: readonly HistoryEntry[], anchor: string): boolean
 }
 
 const writes = (block: LiveBlock): boolean =>
-  block.kind === 'sealed' || (block.content === 'text' && block.value.trim() !== '')
+  block.kind === 'sealed' ||
+  ((block.content === 'text' || block.content === 'tool-arguments') && block.value.trim() !== '')
 
 export function settleLive(content: Content, revision: string): Content {
   const live = content.live
@@ -153,7 +183,15 @@ function blockOf(value: Plain): LiveBlock | null {
   const text = textOf(value['value'])
   if (value['kind'] !== 'growing' || (mode !== 'append' && mode !== 'replace')) return null
   if (content === undefined || text === undefined) return null
-  return { kind: 'growing', index, mode, content, value: text }
+  const tool = textOf(value['tool'])
+  return {
+    kind: 'growing',
+    index,
+    mode,
+    content,
+    value: text,
+    ...(tool === undefined ? {} : { tool }),
+  }
 }
 
 type Projection = Readonly<{
@@ -197,7 +235,11 @@ export function applySnapshot(content: Content, tree: JsonTree, anchor: string):
   const { cursor, revision, phase, blocks } = projection
   return {
     kind: 'applied',
-    content: withLive(content, { cursor, revision, phase, blocks, anchor }, null),
+    content: withLive(
+      overtaken(content, anchor),
+      { cursor, revision, phase, blocks, anchor },
+      null,
+    ),
   }
 }
 

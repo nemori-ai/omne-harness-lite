@@ -1,4 +1,5 @@
 import type {
+  CredentialPlace,
   Outbound,
   OutboundCredential,
   PortAnswer,
@@ -35,7 +36,7 @@ export type Read =
   | Readonly<{ kind: 'read'; request: OutboundRequest }>
   | Readonly<{ kind: 'refused'; answer: PortAnswer }>
 
-export type Injected = Readonly<{ header: string; value: string }>
+export type Injected = CredentialPlace & Readonly<{ value: string }>
 
 const FORBIDDEN = new Set([
   'host',
@@ -119,15 +120,42 @@ export const credentialDeclared = (
   outbound: Outbound | undefined,
 ): OutboundCredential | undefined => outbound?.credentials?.find(each => each.name === name)
 
-/** The value of the credential header as the declaration writes it: its one `{}` is where the secret goes. */
+/** The value of a credential as the declaration writes it: its one `{}` is where the secret goes. */
 export const credentialValue = (format: string, secret: string): string =>
   format.replace('{}', () => secret)
 
 const schemeOf = (host: string): string =>
   PLAIN_HOSTS.has(host.replace(/:\d+$/u, '')) ? 'http' : 'https'
 
-/** The request as it leaves: plain http to this machine alone, the code's header of the credential's name replaced by the credential. */
-export function outgoing(request: OutboundRequest, injected?: Injected): Outgoing | undefined {
+const named = (part: string): string | undefined => new URLSearchParams(part).keys().next().value
+
+function pathWith(path: string, name: string, value: string): string {
+  const at = path.indexOf('?')
+  const written = at < 0 ? [] : path.slice(at + 1).split('&')
+  const kept = written.filter(part => part !== '' && named(part) !== name)
+  return `${at < 0 ? path : path.slice(0, at)}?${[...kept, `${name}=${encodeURIComponent(value)}`].join('&')}`
+}
+
+function headersWith(
+  headers: OutboundRequest['headers'],
+  name: string,
+  value: string,
+): OutboundRequest['headers'] {
+  const kept = Object.entries(headers).filter(([each]) => each.toLowerCase() !== name.toLowerCase())
+  return Object.fromEntries([...kept, [name, value]])
+}
+
+function filled(request: OutboundRequest, injected?: Injected): OutboundRequest {
+  if (injected === undefined) return request
+  const { value } = injected
+  return 'query' in injected
+    ? { ...request, path: pathWith(request.path, injected.query, value) }
+    : { ...request, headers: headersWith(request.headers, injected.header, value) }
+}
+
+/** The request as it leaves: plain http to this machine alone, what the code wrote in the place of the credential replaced by the credential. */
+export function outgoing(written: OutboundRequest, injected?: Injected): Outgoing | undefined {
+  const request = filled(written, injected)
   const base = `${schemeOf(request.host)}://${request.host}`
   let url: URL
   try {
@@ -136,14 +164,8 @@ export function outgoing(request: OutboundRequest, injected?: Injected): Outgoin
   } catch {
     return undefined
   }
-  const kept = Object.entries(request.headers).filter(
-    ([name]) => injected === undefined || name.toLowerCase() !== injected.header.toLowerCase(),
-  )
-  const headers = Object.fromEntries(
-    injected === undefined ? kept : [...kept, [injected.header, injected.value]],
-  )
   const body = request.body === undefined ? {} : { body: request.body }
-  return { url: url.href, method: request.method, headers, ...body }
+  return { url: url.href, method: request.method, headers: request.headers, ...body }
 }
 
 function textOf(bytes: Uint8Array): Readonly<{ body: string; encoding?: 'base64' }> {
@@ -154,18 +176,21 @@ function textOf(bytes: Uint8Array): Readonly<{ body: string; encoding?: 'base64'
   }
 }
 
-/** The answer the code reads: no `set-cookie`, and no header whose value carries the secret this request was given. */
+/** The answer the code reads: no `set-cookie`, no header whose value carries the secret this request was given, and `***` where the text of the body does. */
 export function answered(received: Received, secret?: string): PortAnswer {
+  const secrets = secret === undefined ? [] : [secret, encodeURIComponent(secret)]
   const headers = received.headers.filter(
     ([name, value]) =>
-      name.toLowerCase() !== 'set-cookie' && (secret === undefined || !value.includes(secret)),
+      name.toLowerCase() !== 'set-cookie' && !secrets.some(each => value.includes(each)),
   )
+  const { body, ...encoding } = textOf(received.bytes)
   return {
     outcome: 'done',
     value: {
       status: received.status,
       headers: Object.fromEntries(headers.map(([name, value]) => [name.toLowerCase(), value])),
-      ...textOf(received.bytes),
+      body: secrets.reduce((text, each) => text.replaceAll(each, '***'), body),
+      ...encoding,
     },
   }
 }

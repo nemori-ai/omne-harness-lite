@@ -281,6 +281,8 @@ system
         shell.tokens
           DesktopShell#1  [effective]
       plugin.handed  [keyed-one, build, closed: grants-itself]
+        ui.IsolatedPage
+          desktop-isolated-page#1  [effective]
       plugin.ports  [keyed-one, build, closed: grants-itself]
         call
           live-ui#1  [effective]

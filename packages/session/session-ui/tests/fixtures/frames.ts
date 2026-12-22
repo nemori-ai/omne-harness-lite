@@ -13,17 +13,32 @@ export function stateFrame(run: string | null, revision: string): ObserveSession
   }
 }
 
-type Block = readonly [index: string, text: string] | Readonly<{ index: string; block: Plain }>
+type Block =
+  | readonly [index: string, text: string]
+  | Readonly<{ index: string; block: Plain }>
+  | Readonly<{ index: string; tool: string; written: string }>
+
+/** A call still being written: `written` is what came of its arguments so far. */
+const writtenCall = ({ index, tool, written }: Extract<Block, { tool: string }>): Plain => ({
+  kind: 'growing',
+  index,
+  mode: 'append',
+  content: 'tool-arguments',
+  tool,
+  value: written,
+})
 
 function blocks(list: readonly Block[]): Plain[] {
   return list.map(block =>
     Array.isArray(block)
       ? { kind: 'growing', index: block[0], mode: 'append', content: 'text', value: block[1] }
-      : {
-          kind: 'sealed',
-          index: (block as { index: string }).index,
-          block: (block as { block: Plain }).block,
-        },
+      : 'tool' in block
+        ? writtenCall(block)
+        : {
+            kind: 'sealed',
+            index: (block as { index: string }).index,
+            block: (block as { block: Plain }).block,
+          },
   )
 }
 
