@@ -846,6 +846,11 @@ describe('Code help', () => {
     )
     expect(text).toContain('Tools search with programmable set to true lists them')
     expect(text).toContain('Tools inspect with a tool name shows the functions of that tool')
+    expect(text).toContain(
+      'In the background\n- run_in_background set to true starts the program in the background.',
+    )
+    expect(text).toContain('nothing orders the two')
+    expect(text).toContain('Read them with BkgToolCalls output')
     expect(text).toContain('declare class ToolError extends Error')
     expect(text).not.toContain('declare const Files')
     expect(text).not.toContain('declare function Lookup')

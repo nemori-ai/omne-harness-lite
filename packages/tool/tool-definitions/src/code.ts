@@ -73,6 +73,12 @@ const FINDING = `Finding functions
 - Tools tells which tools a program can call and how. Tools search with programmable set to true lists them with their functions, the tools in your list too. Tools inspect with a tool name shows the functions of that tool.
 - A program calls a tool by name; it needs no loading. Write the name of each tool you call in the program: a program is given the tools its text names.`
 
+const BACKGROUND = `In the background
+- run_in_background set to true starts the program in the background. A program in the foreground goes there by itself when it runs past the foreground time, or when the person moves it or sends something meanwhile. It is not restarted, and its outcome comes back later as a system reminder: do not run it again to get the outcome.
+- In the background nobody can be asked. A call that needs approval is refused there: it throws ${PROGRAM_FAILURE} with kind denied, which the program can catch.
+- A program in the background runs at the same time as what you do next, and nothing orders the two. Do not change the same file or the same outside state from both.
+- console.log lines go to the output of the call while the program runs. Read them with BkgToolCalls output to see how far the program is; the outcome still carries all of them.`
+
 const GUIDE = `${RULES}
 
 help gives the limits here. Tools tells which tools a program can call and their functions: search with programmable set to true, or inspect one tool.`
@@ -104,7 +110,7 @@ const namesIn = (source: string): readonly string[] => [
 async function helpText(execution: ToolExecutionContext, limits: Limits) {
   return programToolsOf(execution) === undefined
     ? `rejected reason=unavailable Code help: ${NOT_ATTACHED}`
-    : `done Code help\n${RULES}\n\n${limitsLine(limits)}\n\n${FINDING}\n${DECLARED}`
+    : `done Code help\n${RULES}\n\n${BACKGROUND}\n\n${limitsLine(limits)}\n\n${FINDING}\n${DECLARED}`
 }
 
 /** What the program receives for one call: the value, or an error it can catch by its kind. */
