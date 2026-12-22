@@ -97,6 +97,7 @@ it('changes governance and implementation identities when the same named Tool im
     module: entry.module,
     definition: entry.definition,
     gates: entry.gates,
+    ...ordinarySettingsOf(entry),
   }
   expect(toolPermissionRelease(input)).toEqual(entry.governance)
   const replacement = toolPermissionRelease({

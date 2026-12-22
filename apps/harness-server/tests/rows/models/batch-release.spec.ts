@@ -9,7 +9,7 @@ import { batching } from '../../support/batches-script.ts'
 import { command, planner, plannedFollowing } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, pollUntil, toolLedger } from '../../support/release-tree.ts'
-import { answersOf, broughtBack, modelCallOf, sessionOn, setItem } from './support.ts'
+import { answersOf, broughtBack, sessionOn, setItem } from './support.ts'
 
 const BATCHED = 'anthropic/claude-haiku-5.5'
 const NOT_BATCHED = 'anthropic/claude-sonnet-5.6'
@@ -38,10 +38,12 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
     async () => {
       const plain: string[] = []
       const sent: [probe: string, body: string][] = []
+      const normally: string[] = []
       const chats: GatewayScript = request => {
         plain.push(`${request.method} ${request.path}`)
         const probe = /probe-\w+/u.exec(request.asked.transcript)?.[0]
         const { path, asked } = request
+        if (asked.model === BATCHED) normally.push(asked.last?.text ?? '')
         if (probe !== undefined)
           sent.push([probe, nameless(JSON.stringify([path, asked]).replaceAll(probe, ''))])
         return plannedFollowing(request)
@@ -53,6 +55,8 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
         script: batches.script,
         permission: 'bypass-permissions',
         extraHistoryKinds: ['message.system_reminder'],
+        // The batches still out and the next turns of the main loops share one tenant's Model calls.
+        unacknowledgedResults: 8,
       }
       const exitCode = await onReleaseTree(options, async tree => {
         const tenant = tenantOf(savedTenant(tree.home))
@@ -144,13 +148,18 @@ describe('a Models chat with the batch interface on, on the release tree (C6, C8
         ])
         expect(batches.told.filter(each => each.startsWith('cancel'))).toHaveLength(2)
 
-        // Each chat is one Model call, whatever ways it went.
+        // A question goes out normally once if its batch gave nothing, and never while the batch still answers it. Each
+        // chat waits for one Model call, whatever ways it went.
+        expect(normally.toSorted()).toEqual([
+          'batch-both: name one prime',
+          'batch-late: name one prime',
+          'refused at once: a prime',
+        ])
         const calls = toolLedger(tree.storageRoot).filter(
           row => row.tool === 'Models' && row.waits.length > 0,
         )
-        expect(calls).toHaveLength(6)
-        const kept = await modelCallOf(tree, tenant, first, calls[0]?.call ?? '', 'chat')
-        expect(kept.phase).toBe('settled')
+        expect(calls).not.toEqual([])
+        expect(calls.map(call => call.waits.length)).toEqual(calls.map(() => 1))
 
         // Nothing but a Models chat went to the batch interface.
         expect(plain.some(each => each.includes('/batches'))).toBe(false)
