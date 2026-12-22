@@ -1,10 +1,6 @@
-/**
- * The seven machines of the login gate (visual-standard M15): the same seventy-two beans, each time in other seats
- * and joined another way. One crank angle drives a whole machine, so what moves in one place moves everywhere it is
- * joined. Plain geometry: no canvas, no clock.
- */
+/** The machines of the login gate (visual-standard M15): the same beans, each time in other seats, one crank angle
+ * driving all of it. Plain geometry: no canvas, no clock. */
 export type Point = readonly [x: number, y: number, z: number]
-/** Two beans joined by one stroke of the given width. */
 export type Link = readonly [from: number, to: number, width: number]
 /** A stroke that hangs on a bean without another bean at its end. */
 export type Post = readonly [bean: number, from: Point, to: Point, width: number]
@@ -77,7 +73,6 @@ export const scattered: Form = {
   at: () => SCATTERED,
 }
 
-// Ranks: eight files of nine. One order runs like a wave from the front rank to the back.
 const rankAt = (i: number) => {
   const file = i % 9
   const rank = Math.floor(i / 9)
@@ -110,7 +105,6 @@ const ranks: Form = {
     }),
 }
 
-// The wooden kite: the crank pushes the shoulder, and the force passes rib by rib to the wing tip.
 const WING = 1.3
 const wingTilt = (phi: number, s: number, lag: number): number =>
   0.16 + 0.5 * sin(phi - 1.55 * s - lag) * (0.5 + 0.5 * s)
@@ -309,7 +303,6 @@ const horse: Form = {
   ],
 }
 
-// The dragon: each joint of the spine pushes the next, and the wave runs from the head to the tail.
 const spineAt = (s: number, phi: number): Point => [
   -1.3 + 2.45 * s,
   0.34 * sin(phi + s * 6.6) * (0.55 + 0.45 * sin(PI * s)) + 0.34 * s * s - 0.08,
@@ -403,7 +396,6 @@ const dragon: Form = {
   ],
 }
 
-// The armillary sphere: three rings, one inside another, each at its own rate.
 const POLE = 0.62
 const tilted = ([x, y, z]: Point): Point => [
   x * cos(POLE) - y * sin(POLE),
@@ -455,7 +447,6 @@ const sphere: Form = {
   ],
 }
 
-// The water wheel: the wheel carries the buckets round, and the water leaves at the top by itself.
 function dropAt(k: number, phi: number): Point {
   const u = (((k / 8 + phi / TAU / 1.4) % 1) + 1) % 1
   const z = 0.05 * ((k % 3) - 1)
@@ -517,7 +508,6 @@ const mill: Form = {
   ],
 }
 
-// The lotus: one stem pushes, the outer petals open first and the inner ones follow.
 function petal(a: number, base: number, long: number, wide: number, open: number): Point[] {
   const at = (u: number, aside: number): Point => {
     const lean = open * (0.35 + 0.65 * u)

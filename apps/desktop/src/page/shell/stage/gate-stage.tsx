@@ -5,6 +5,7 @@ import { createMachine, type Machine } from './machine.ts'
 import type { Box, Spot } from './ink-shapes.ts'
 
 export type StagePhase = 'open' | 'waiting' | 'leaving'
+export type Layout = 'wide' | 'narrow'
 
 const SHARPEST = 1.75
 const TAP = 5
@@ -19,7 +20,7 @@ const spotOf = (element: Element): Spot => {
   return [box.left + box.width / 2, box.top + box.height / 2]
 }
 
-/** The gap of the figure on the gate: up and to the right of its middle. */
+// The gap of the figure is up and to the right of its middle.
 function mouth(): Spot {
   const seat = document.querySelector('[data-figure-seat="gate"]')
   if (seat === null) return [window.innerWidth, 0]
@@ -98,7 +99,6 @@ function useTeeth(machine: Machine | null): void {
   }, [machine])
 }
 
-/** The hand over the stage: it turns the head, drags the crank, and a tap asks for the next machine. */
 function useHand(machine: Machine | null, still: boolean, next: () => void) {
   const grab = useRef<{ x: number; far: number } | null>(null)
   if (machine === null) return {}
@@ -134,16 +134,15 @@ function useHand(machine: Machine | null, still: boolean, next: () => void) {
   }
 }
 
-/**
- * The stage beside the login gate (visual-standard M15). It keeps nobody waiting: the gate works without it, it
- * comes in its own chunk, and once the app is there it only lets the beans go home, over everything and in no
- * one's way.
- */
+/** The stage beside the login gate (visual-standard M15): it keeps nobody waiting, and once the app is there it only
+ * lets the beans go home, over everything and in no one's way. */
 export default function GateStage({
   phase,
+  layout,
   gone,
 }: {
   readonly phase: StagePhase
+  readonly layout: Layout
   readonly gone: () => void
 }): React.JSX.Element {
   const still = useReducedMotion()
@@ -172,7 +171,12 @@ export default function GateStage({
   const hand = useHand(machine, still, () => turnTo((at + 1) % MACHINES.length))
   const { form, key } = MACHINES[at]!
   return (
-    <div className="shell-stage" data-phase={phase} inert={phase === 'leaving'}>
+    <div
+      className="shell-stage"
+      data-phase={phase}
+      data-layout={layout}
+      inert={phase === 'leaving'}
+    >
       <canvas ref={canvas} className="shell-stage-ink" aria-hidden="true" />
       <div ref={room} className="shell-stage-room" {...hand}>
         <p key={key} className="shell-stage-words" aria-hidden="true">

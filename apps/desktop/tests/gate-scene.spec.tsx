@@ -53,7 +53,7 @@ const stage = () => document.querySelector<HTMLElement>('.shell-stage')
 async function shown(login: ShellLoginState) {
   const scene = (state: ShellLoginState) => (
     <>
-      <GateScene login={state} />
+      <GateScene login={state} layout="narrow" />
       <input aria-label="登录名" />
       <input aria-label="密码" type="password" />
     </>
@@ -81,6 +81,7 @@ describe('在门前', () => {
     const t = await shown('signed-out')
     const machine = calls.machine!
     expect(machine.open).toHaveBeenCalledOnce()
+    expect(stage()?.dataset['layout']).toBe('narrow')
     await t.become('signing-in')
     expect(machine.wait).toHaveBeenLastCalledWith(true)
     await t.become('signed-out')

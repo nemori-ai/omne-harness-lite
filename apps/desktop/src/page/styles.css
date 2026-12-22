@@ -719,38 +719,36 @@ html[data-face='back'] .booting {
   padding-bottom: var(--omne-space-block);
 }
 
-@media (max-width: 767px) {
-  .shell-outside[data-staged] {
-    width: 100%;
-    min-height: 58dvh;
-    margin-top: 42dvh;
-  }
+.shell-outside[data-staged][data-layout='narrow'] {
+  width: 100%;
+  min-height: 58dvh;
+  margin-top: 42dvh;
+}
 
-  .shell-outside[data-staged] .shell-gate {
-    padding-top: 0;
-  }
+.shell-outside[data-staged][data-layout='narrow'] .shell-gate {
+  padding-top: 0;
+}
 
-  .shell-stage {
-    grid-template: 42dvh / minmax(0, 1fr);
-  }
+.shell-stage[data-layout='narrow'] {
+  grid-template: 42dvh / minmax(0, 1fr);
 }
 
 /* A low window gives its height to the form. */
-@media (max-width: 767px) and (max-height: 640px) {
-  .shell-outside[data-staged] {
+@media (max-height: 640px) {
+  .shell-outside[data-staged][data-layout='narrow'] {
     min-height: 76dvh;
     margin-top: 24dvh;
   }
 
-  .shell-stage {
+  .shell-stage[data-layout='narrow'] {
     grid-template: 24dvh / minmax(0, 1fr);
   }
 
-  .shell-stage-words {
+  .shell-stage[data-layout='narrow'] .shell-stage-words {
     display: none;
   }
 
-  .shell-stage-dots {
+  .shell-stage[data-layout='narrow'] .shell-stage-dots {
     place-self: end;
     padding-right: var(--omne-space-block);
   }

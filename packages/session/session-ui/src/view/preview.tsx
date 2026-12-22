@@ -148,6 +148,47 @@ function useDeliveredFiles(entries: readonly HistoryEntry[], listFiles: ListFile
   return { files, listing, read, live }
 }
 
+/** The side pane lent to the previews: shown for them, and given back as it was once the last one closes. */
+function useSidePane(frame: SideFrame | null) {
+  const before = useRef<Parameters<SideFrame['restore']>[0] | null>(null)
+  return {
+    show(): void {
+      if (frame === null) return
+      before.current ??= { shown: frame.shown, chosen: frame.chosen }
+      frame.reveal(PREVIEW_TAB, false)
+    },
+    giveBack(): void {
+      if (before.current !== null) frame?.restore(before.current)
+      before.current = null
+    },
+  }
+}
+
+type Acts = Pick<PreviewActions, 'openWeb' | 'openFile' | 'openLink' | 'refresh'>
+
+/** Every text of the transcript reads these: a new object each render would draw all of it again on each frame. */
+function useSteady(
+  acts: Acts,
+  { files, listing, opener }: Omit<PreviewActions, keyof Acts>,
+): PreviewActions {
+  const latest = useRef(acts)
+  useLayoutEffect(() => {
+    latest.current = acts
+  })
+  return useMemo(
+    () => ({
+      files,
+      listing,
+      openWeb: url => latest.current.openWeb(url),
+      openFile: source => latest.current.openFile(source),
+      openLink: href => latest.current.openLink(href),
+      refresh: () => latest.current.refresh(),
+      opener,
+    }),
+    [files, listing, opener],
+  )
+}
+
 export function PreviewBoundary({
   scope,
   session,
@@ -177,17 +218,11 @@ export function PreviewBoundary({
   const { files, listing, read, live } = useDeliveredFiles(entries, listFiles)
   const asks = listFiles !== undefined
   const opener = useRef<HTMLButtonElement>(null)
-  const before = useRef<Parameters<SideFrame['restore']>[0] | null>(null)
-  const show = (): void => {
-    if (frame === null) return
-    before.current ??= { shown: frame.shown, chosen: frame.chosen }
-    frame.reveal(PREVIEW_TAB, false)
-  }
+  const { show, giveBack } = useSidePane(frame)
   const shut = (key: string): void => {
     const next = closePreview(previews, key)
     setPreviews(next)
-    if (next.active === null && before.current !== null) frame?.restore(before.current)
-    if (next.active === null) before.current = null
+    if (next.active === null) giveBack()
   }
   const select = (target: PreviewTarget, from: string | null = null): void => {
     setPreviews(state => openPreview(state, target, from))
@@ -217,23 +252,7 @@ export function PreviewBoundary({
     openLink: (href: string): boolean => follow(href, null),
     refresh: (): void => void read(),
   }
-  // Every text of the transcript reads these: a new object each render would draw all of it again on each frame.
-  const latest = useRef(acts)
-  useLayoutEffect(() => {
-    latest.current = acts
-  })
-  const actions = useMemo<PreviewActions>(
-    () => ({
-      files,
-      listing,
-      openWeb: url => latest.current.openWeb(url),
-      openFile: source => latest.current.openFile(source),
-      openLink: href => latest.current.openLink(href),
-      refresh: () => latest.current.refresh(),
-      opener,
-    }),
-    [files, listing],
-  )
+  const actions = useSteady(acts, { files, listing, opener })
   const follow = (href: string, from: string | null): boolean => {
     const plan = scope === undefined || session === null ? null : linkPlan(href, files, asks)
     if (plan === null) return false

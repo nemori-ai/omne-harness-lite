@@ -96,6 +96,13 @@ describe('外壳的版式：窄窗口（OD-19）', () => {
     expect(value(NARROW, 'width')).toBe('auto')
     expect(RULES.some(rule => rule.context.some(part => /76[78]px/u.test(part)))).toBe(false)
   })
+
+  it('登录门与旁边的台也跟这一种走：窄时台在上、门在下，各占整宽', () => {
+    expect(value(".shell-stage[data-layout='narrow']", 'grid-template')).toBe('42dvh/minmax(0,1fr)')
+    const gate = ".shell-outside[data-staged][data-layout='narrow']"
+    expect(value(gate, 'margin-top')).toBe('42dvh')
+    expect(value(gate, 'width')).toBe('100%')
+  })
 })
 
 describe('外壳的版式：侧栏在哪一边都一样（UR-0616、UR-0618）', () => {

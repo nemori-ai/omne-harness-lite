@@ -30,7 +30,6 @@ export function camera(form: Form, box: Box, look: Spot): (point: Point) => Seen
   }
 }
 
-/** How dark a thing this near is written: what is far is lighter. */
 export const inkAt = (near: number): number => min(0.96, max(0.2, 0.34 + (near - 0.82) * 1.7))
 
 export type Pen = Pick<CanvasRenderingContext2D, 'moveTo' | 'lineTo'>

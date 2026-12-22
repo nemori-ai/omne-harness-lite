@@ -39,7 +39,6 @@ const sameExtent = (was: Extent | undefined, now: Extent): boolean =>
 const sameRoom = (was: Room | null, now: Room): boolean =>
   sameExtent(was?.window, now.window) && sameExtent(was?.item, now.item)
 
-/** The window and the item as they measure now; told again whenever either changes size. */
 function useRoom(frame: React.RefObject<HTMLDivElement | null>): Room | null {
   const [room, setRoom] = useState<Room | null>(null)
   useLayoutEffect(() => {
@@ -251,7 +250,6 @@ type FrameProps = Readonly<{
   note: FloatNote
 }>
 
-/** One floating item where a person left it: dragged by its grip, kept whole inside the window. */
 function Frame({ item, scope, places, note }: FrameProps) {
   const frame = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<FloatPlace | undefined>(() => places.read(item.id))
