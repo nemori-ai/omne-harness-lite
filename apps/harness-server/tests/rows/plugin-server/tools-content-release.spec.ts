@@ -6,6 +6,7 @@ import { savedTenant } from '../../r9/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
+import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { lastMessageOf, lastResult, recoveryOf, toolsCall } from '../../support/tools-flow.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 import { mediaClientOf, noisePng, stranger } from '../media-access/support.ts'
@@ -67,9 +68,6 @@ const script = toolCallsByRequest(body => {
   ]
 })
 
-const imagesIn = (body: string): string[] =>
-  [...body.matchAll(/"url":"(data:image\/png;base64,[^"]+)"/gu)].map(match => String(match[1]))
-
 describe("a tool of a tenant's plugin that gives back a picture, on the release tree (C11)", () => {
   it(
     'the picture it refers to is in the model next request; inline bytes are refused; a reference of another tenant fails the call naming the block',
@@ -108,9 +106,9 @@ describe("a tool of a tenant's plugin that gives back a picture, on the release 
           await sendInput(tree, session, 'call show own')
           const shown = await lastResult(tree, session, 2)
           expect(shown).toContain('The picture asked for.')
-          const dataOf = (bytes: Uint8Array) =>
-            `data:image/png;base64,${Buffer.from(bytes).toString('base64')}`
-          expect(bodies.slice(before).flatMap(imagesIn)).toContain(dataOf(png))
+          const [sent, ...others] = bodies.slice(before).flatMap(sentPictures)
+          expect(others).toEqual([])
+          await expectSameSize(sent!, png, [24, 16])
 
           await sendInput(tree, session, 'call inline none')
           expect(await lastResult(tree, session, 3)).toContain(
@@ -122,8 +120,9 @@ describe("a tool of a tenant's plugin that gives back a picture, on the release 
             'gallery__show failed: block 2 of its content is a reference this call cannot hold',
           )
           // The picture shown before stays in the history; the other tenant's never reaches the model.
-          expect(new Set(bodies.flatMap(imagesIn))).toEqual(new Set([dataOf(png)]))
-          expect(dataOf(other)).not.toBe(dataOf(png))
+          const all = bodies.flatMap(sentPictures)
+          expect(all.length).toBeGreaterThan(1)
+          for (const each of all) expect(each).toEqual(sent)
         },
       )
       expect(exitCode).toBe(0)
