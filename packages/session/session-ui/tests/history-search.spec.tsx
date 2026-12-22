@@ -289,7 +289,7 @@ describe('the search page', () => {
     expect(search).toHaveBeenCalledTimes(1)
   })
 
-  it('lists the hits newest first as the rows of a list: the session, the snippet, then who said it and when', async () => {
+  it('lists the hits newest first as the rows of a list: the snippet, then who said it, in which session and when', async () => {
     const at = parseInstant(new Date(Date.now() - 3 * 60_000).toISOString())
     if (!at.ok) throw new Error('fixture instant')
     const tool = hit('5', { session: 'ses_unknown_session', kind: 'message.tool' })
@@ -302,10 +302,9 @@ describe('the search page', () => {
     expect(rows[0]!.closest('[data-glide-menu]')).not.toBeNull()
     const part = (name: string) =>
       rows.map(row => row.querySelector(`.list-reading-row-${name}`)?.textContent)
-    expect(part('title')).toEqual(['甲', 'ses_unkn'])
-    expect(part('facts')).toEqual(['关于受理的设计', '关于受理的设计'])
-    expect(part('time')).toEqual(['你 · 3 分钟前', '工具结果'])
-    const snippet = rows[0]!.querySelector('.list-reading-row-facts .omne-search-snippet')
+    expect(part('title')).toEqual(['关于受理的设计', '关于受理的设计'])
+    expect(part('facts')).toEqual(['你说的 · 甲 · 3 分钟前', '工具结果 · ses_unkn'])
+    const snippet = rows[0]!.querySelector('.list-reading-row-title .omne-search-snippet')
     expect(snippet?.querySelector('mark')?.textContent).toBe('受理')
     expect(
       rows[0]!.querySelector('.list-reading-row-mark svg[data-icon="conversation"]'),
@@ -318,8 +317,7 @@ describe('the search page', () => {
     const { ask } = shown([found([hit('4', { session: 'ses_b' })])])
     await ask('受理')
     const row = screen.getByRole('listitem')
-    expect(row.querySelector('.list-reading-row-title')?.textContent).toBe('乙')
-    expect(row.querySelector('.list-reading-row-time')?.textContent).toBe('你 · 已归档')
+    expect(row.querySelector('.list-reading-row-facts')?.textContent).toBe('你说的 · 乙 · 已归档')
   })
 
   it('asks again at once when a switch or the way of asking changes with words in the field', async () => {
@@ -598,8 +596,7 @@ describe('the row a hit is shown at', () => {
     })
     await settle()
     const row = document.querySelector('.omne-search-hits li')!
-    expect(row.querySelector('.list-reading-row-title')?.textContent).toBe('旧的')
-    expect(row.querySelector('.list-reading-row-time')?.textContent).toBe('你 · 已归档')
+    expect(row.querySelector('.list-reading-row-facts')?.textContent).toBe('你说的 · 旧的 · 已归档')
   })
 
   it('keeps one ask at a time and gives it up once it is taken', () => {

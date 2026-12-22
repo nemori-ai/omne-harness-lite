@@ -17,6 +17,7 @@ import {
   Segmented,
   TimeIcon,
   ReadBlock,
+  useAgeClock,
 } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { readOnce, useReading, type Answer, type Reading } from '../model/reading.ts'
@@ -24,13 +25,13 @@ import type { SessionTitlesReader } from '../model/session-titles.ts'
 import { useShownAgain } from './shown-again.ts'
 import {
   ENDED,
-  nextText,
   scheduleName,
   stateNote,
   type ScheduleCard,
   type ScheduleDetail,
   type Succeeded,
 } from '../model/words.ts'
+import { planText } from '../model/rhythm.ts'
 import { shown } from './shown.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { JobDetailView, type JobDetailProps } from './job-detail.tsx'
@@ -58,7 +59,7 @@ type ReadPage = (cursor: string | null, signal: AbortSignal) => Promise<Answer>
 const PAGE_LIMIT = 50
 const TITLE = '日程'
 const DESCRIPTION = '定好什么时候提醒你、什么时候让 agent 干活；在会话里也能让 agent 建。'
-const NONE_YET = '还没有日程'
+const NONE_YET = '定好的日程会列在这里。'
 const NONE_CURRENT = '没有当前的日程；已结束的在「全部，含已结束的」里。'
 const LIST_REFUSED = () => '日程列表现在读不出。'
 const JUMPED = '这份日程'
@@ -497,12 +498,13 @@ function LaterPage({
   )
 }
 
-/** One row per schedule: its mark, its name, a word only when it is not the normal one, and its next time. */
+/** One row per schedule: its mark, its name, and under it how often and when next, or the word for why it does not run. */
 function Rows({
   items,
   picked,
   onPick,
 }: Readonly<{ items: readonly ScheduleCard[] }> & Choice): JSX.Element {
+  const now = useAgeClock(false)
   return (
     <>
       {items.map(item => (
@@ -512,8 +514,7 @@ function Rows({
           data-schedule-row={item.schedule}
           mark={<TimeIcon />}
           title={scheduleName(item)}
-          facts={stateNote(item)?.word}
-          time={nextText(item)}
+          facts={stateNote(item)?.word ?? planText(item, now)}
           selected={item.schedule === picked?.schedule}
           onSelect={() => onPick({ schedule: item.schedule, name: scheduleName(item) })}
         />

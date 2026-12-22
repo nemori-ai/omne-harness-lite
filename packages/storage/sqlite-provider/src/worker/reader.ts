@@ -63,6 +63,7 @@ port.on('message', (message: ReaderMessage) => {
         case 'read':
           reply = await runRead(state, message.request.handler, message.request.input)
           break
+        case 'disconnect':
         case 'close':
           closeQuietly()
           reply = { kind: 'closed' }

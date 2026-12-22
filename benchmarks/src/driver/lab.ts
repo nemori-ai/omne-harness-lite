@@ -60,6 +60,7 @@ export type Readings = Readonly<{
   syncs?: readonly Readonly<{ domain: string; synced: number; failed: number }>[]
   statements?: readonly StatementCount[]
   writers?: readonly Readonly<{ domain: string } & WriterStarts>[]
+  readers?: readonly Readonly<{ domain: string; opened: number; stayed: number }>[]
 }>
 
 export type WriterStarts = Readonly<{

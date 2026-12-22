@@ -28,15 +28,21 @@
     height: var(--omne-control-height);
   }
 
+  .canvas-bare > span {
+    display: block;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
   .canvas-bare {
     position: absolute;
     top: 100%;
     left: 50%;
     translate: -50% 0;
     margin: var(--omne-space-section) 0 0;
-    font-size: var(--omne-text-caption);
-    line-height: var(--omne-leading-ui);
-    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-body);
+    line-height: var(--omne-leading-wrapped);
+    color: var(--omne-ink-muted);
+    text-align: center;
     white-space: nowrap;
     pointer-events: none;
   }

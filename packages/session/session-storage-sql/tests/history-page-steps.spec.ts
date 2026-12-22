@@ -2,7 +2,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { measureStatement } from '@omne-harness/sqlite-provider/testing'
 import { describe, expect, it } from 'vitest'
 import { pageQuery } from '../src/worker/read-history.ts'
-import { SCHEMA_STATEMENTS } from '../src/worker/schema.ts'
+import { SCHEMA_STATEMENTS, SESSION_LIST_STATEMENTS } from '../src/worker/schema.ts'
 
 const ENTRIES = 20_000
 const STEPS_A_PAGE = 20_000
@@ -11,14 +11,19 @@ const BIND = ['t', 's']
 
 function longSession(): DatabaseSync {
   const db = new DatabaseSync(':memory:')
-  for (const statement of SCHEMA_STATEMENTS) db.exec(statement)
+  for (const statement of [...SCHEMA_STATEMENTS, ...SESSION_LIST_STATEMENTS]) db.exec(statement)
   const insert = db.prepare(
     `INSERT INTO sl_entry (tenant, session, position, revision, kind, entry, bytes)
       VALUES ('t', 's', ?, ?, ?, x'00', 1)`,
   )
+  const time = db.prepare(
+    `INSERT INTO sl_commit_time (tenant, session, commit_seq, at) VALUES ('t', 's', ?, ?)`,
+  )
   db.exec('BEGIN')
-  for (let position = 1; position <= ENTRIES; position += 1)
+  for (let position = 1; position <= ENTRIES; position += 1) {
     insert.run(position, position, position % 3 === 0 ? 'message.user' : 'history.annotated')
+    time.run(position, `t${String(position)}`)
+  }
   db.exec('COMMIT')
   return db
 }

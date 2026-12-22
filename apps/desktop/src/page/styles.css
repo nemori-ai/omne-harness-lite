@@ -281,7 +281,7 @@ html[data-face='back'] .booting {
   gap: var(--omne-space-inline);
 }
 
-/* The two scrollers of the column reach out by the ring room and take it back as their padding (S15, K1): a raised
+/* The scrollers of the column reach out by the ring room and take it back as their padding (S15, K1): a raised
    control at the column's edge keeps its edge, shadow and ring, and nothing in the column moves. */
 .shell-navigation-content {
   display: flex;
@@ -328,15 +328,22 @@ html[data-face='back'] .booting {
   padding-inline: calc((var(--omne-nav-row-height) - var(--omne-icon-label)) / 2);
 }
 
+/* What does not fit scrolls above the entries at the foot, which stay in sight; the whole column scrolls only when
+   not even three rows are left above them. */
 .shell-navigation-main {
   display: flex;
-  flex: 1;
+  flex: 1 1 0;
   flex-direction: column;
   gap: var(--omne-space-inline);
+  min-height: calc(3 * var(--omne-nav-row-height));
+  margin: calc(-1 * var(--omne-ring-room));
+  padding: var(--omne-ring-room);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-/* The sidebar slot's primary items scroll on their own and the nav rows above them stay (SPEC 页面). When not even one
-   row of them fits, the whole column scrolls instead, so every row stays reachable. */
+/* The sidebar slot's primary items scroll on their own and the nav rows above them stay (SPEC 页面), as long as one
+   row of them fits. */
 .shell-sidebar-primary {
   display: flex;
   flex: 1 1 0;
@@ -349,7 +356,7 @@ html[data-face='back'] .booting {
   overscroll-behavior: contain;
 }
 
-/* At the 老花 size the pages' rows leave the items too little room: the column scrolls as one, with one scrollbar. */
+/* At the 老花 size the pages' rows leave the items too little room: the two scroll as one, with one scrollbar. */
 :root[data-size='reading'] .shell-sidebar-primary {
   flex: none;
   min-height: auto;
@@ -542,18 +549,13 @@ html[data-face='back'] .booting {
     calc((var(--omne-sidebar-rail-width) - var(--omne-nav-row-height)) / 2) var(--omne-space-block);
 }
 
-/* In the drawer one part scrolls, the pages and the slot's items; the entries at its foot stay in sight (M9). */
+/* In the drawer the pages and the slot's items scroll as one. */
 .shell-sheet .shell-navigation-content {
   overflow: visible;
 }
 
 .shell-sheet .shell-navigation-main {
-  flex: 1 1 0;
   min-height: 0;
-  margin: calc(-1 * var(--omne-ring-room));
-  padding: var(--omne-ring-room);
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 .shell-sheet .shell-sidebar-primary {
@@ -653,6 +655,10 @@ html[data-face='back'] .booting {
   align-items: flex-start;
   width: min(100%, calc(var(--omne-measure-decision) * 0.6));
   padding-top: 24dvh;
+}
+
+.shell-outside[data-staged] .shell-gate-card {
+  align-items: flex-start;
 }
 
 .shell-stage {

@@ -69,13 +69,13 @@ describe('the seat of the figure', () => {
 describe('the bare sheet', () => {
   it('says beside the seat what goes here and how, until the first thing lies on it', async () => {
     await opened(canvas([item('gone', { state: 'off' })]))
-    const said = screen.getByText(BARE_TEXT)
+    const said = screen.getByText(BARE_TEXT, { exact: false })
     expect(
       said.closest('[data-slot="paper-spot"]')?.querySelector('[data-figure-seat]'),
     ).not.toBeNull()
     cleanup()
     await opened(canvas([item('a')]))
-    expect(screen.queryByText(BARE_TEXT)).toBeNull()
+    expect(screen.queryByText(BARE_TEXT, { exact: false })).toBeNull()
   })
 })
 

@@ -3,6 +3,7 @@ import {
   Button,
   ConversationIcon,
   EmptyState,
+  formatDay,
   IconButton,
   OpenIcon,
   LoadingState,
@@ -55,6 +56,7 @@ import {
   type BlockSource,
   type Item,
 } from '../model/conversation.ts'
+import { dayStarts } from '../model/days.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import type { SessionNames } from '../model/session-names.ts'
 import type { SessionPlaces } from '../model/session-place.ts'
@@ -775,6 +777,7 @@ function Conversation({
     () => drawnItems(content.entries, content.kept, runActive, weights),
     [content.entries, content.kept, runActive, weights],
   )
+  const days = useDayStarts(committed, content.entries)
   const live = useMemo(
     () =>
       content.live === null
@@ -833,6 +836,8 @@ function Conversation({
     rows.push(<HandedFrom key="handed-from" from={earlier} open={openSession} />)
   for (const item of committed) {
     const key = rowKey(item)
+    const day = days.get(item.key)
+    if (day !== undefined) rows.push(<DayRow key={`day:${item.key}`} at={day} />)
     rows.push(
       <TranscriptRow
         key={key}
@@ -908,7 +913,17 @@ const rowKey = (item: Item): string =>
     ? sentKey(item.message)
     : item.key
 
-/** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
+const useDayStarts = (items: readonly Item[], entries: Open['content']['entries']) =>
+  useMemo(() => dayStarts(items, entries, new Date()), [items, entries])
+
+function DayRow({ at }: { readonly at: string }) {
+  return (
+    <div className="omne-marker omne-day">
+      <time dateTime={at}>{formatDay(at, Date.now())}</time>
+    </div>
+  )
+}
+
 /** Where the history of a session handed off to starts: it says so, and opens the session it came from. */
 function HandedFrom({
   from,
@@ -927,6 +942,7 @@ function HandedFrom({
   )
 }
 
+/** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
 function pendingInputView(input: PendingInput, driver: SessionDriver): ReactNode {
   const key = sentKey(input.messageId)
   const item: Item = {

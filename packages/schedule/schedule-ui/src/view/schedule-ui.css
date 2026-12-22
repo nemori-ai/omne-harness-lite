@@ -127,6 +127,21 @@
   gap: calc(var(--spacing) * 4);
   max-width: calc(var(--spacing) * 160);
 }
+.schedule-asked {
+  display: grid;
+  gap: var(--omne-space-inline);
+  justify-items: start;
+}
+.schedule-words {
+  margin: 0;
+  color: var(--omne-ink-primary);
+  font-family: var(--omne-font-reading);
+  font-size: var(--omne-text-body);
+  line-height: var(--omne-leading-reading);
+  letter-spacing: var(--omne-reading-tracking);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .schedule-weekdays {
   display: flex;
   flex-wrap: wrap;

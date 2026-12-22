@@ -125,7 +125,7 @@ describe('the inbox page', () => {
     ])
     await named(fake, ['demo.things', '演示的来源'], ['agent.posts', 'agent 写的'])
     const open = region('未了结')
-    expect(open.getByRole('heading').textContent).toBe('未了结（2）')
+    expect(open.getByRole('heading').textContent).toBe('未了结 2')
     const rows = open.getAllByRole('listitem')
     expect(rows.map(row => within(row).getAllByRole('button')[0]!.textContent)).toEqual([
       'Title e2',
@@ -168,7 +168,7 @@ describe('the inbox page', () => {
     expect([...head.children].map(child => child.className)).toEqual([
       'notification-mark',
       'notification-copy',
-      'notification-actions',
+      'notification-tail',
     ])
     const copy = head.querySelector('.notification-copy')!
     expect([...copy.children]).toEqual([title, copy.querySelector('.notification-meta')])
@@ -218,15 +218,13 @@ describe('the inbox page', () => {
   it('says in one short line what the page is, and puts everything under the header in one reading column', async () => {
     const { rendered } = await shown([entry('e1', 1)])
     const header = rendered.container.querySelector('header')!
-    expect(header.textContent).toBe('通知')
-    expect(header.textContent).not.toContain('办完或划掉之后')
+    expect(header.textContent).toBe('通知未了结全部')
     const column = rendered.container.querySelector('.notification-column')!
     expect(column.contains(header)).toBe(false)
     expect(column.contains(region('未了结').getByRole('list'))).toBe(true)
     expect(header.nextElementSibling).toBe(column)
     const scope = screen.getByRole('group', { name: '显示哪些通知' })
-    expect(header.contains(scope)).toBe(false)
-    expect(column.firstElementChild?.contains(scope)).toBe(true)
+    expect(header.contains(scope)).toBe(true)
   })
 
   it('settles the row it was brought to once, scrolls it near, puts the focus on its title, and draws no standing mark on it', async () => {
@@ -294,20 +292,21 @@ describe('the inbox page', () => {
     iconButton('Title done', '恢复', 'undo')
     iconButton('Title dismissed', '恢复', 'undo')
     const settled = region('已了结')
-    expect(settled.getByRole('heading').textContent).toBe('已了结（3）')
+    expect(settled.getByRole('heading').textContent).toBe('已了结 3')
     const labelOf = (title: string) =>
       screen
         .getByRole('button', { name: title })
         .closest('li')!
-        .querySelector('.notification-meta')!.textContent
-    expect(labelOf('Title done')).toMatch(/ · 已办完$/)
-    expect(labelOf('Title dismissed')).toMatch(/ · 已划掉$/)
-    expect(labelOf('Title old')).toMatch(/ · 已被顶替$/)
+        .querySelector('.notification-state')!.textContent
+    expect(labelOf('Title done')).toBe('已办完')
+    expect(labelOf('Title dismissed')).toBe('已划掉')
+    expect(labelOf('Title old')).toBe('已被顶替')
+    expect(labelOf('Title open')).toBe('')
     const wordOf = (title: string) =>
       screen
         .getByRole('button', { name: title })
         .closest('li')!
-        .querySelector('.notification-meta [data-state-word]')
+        .querySelector('.notification-state [data-state-word]')
     expect(wordOf('Title done')?.getAttribute('data-state-word')).toBe('handled')
     expect(wordOf('Title dismissed')?.getAttribute('data-state-word')).toBe('dismissed')
     expect(wordOf('Title old')?.getAttribute('data-state-word')).toBe('displaced')
@@ -414,7 +413,10 @@ describe('the inbox page', () => {
 
   it('opens a notification: shows its body, marks it seen, offers the way to where it is dealt with, and closes again', async () => {
     const went: string[] = []
-    const locate: Locate = locator => () => went.push(`${locator.kind} ${locator.ref}`)
+    const locate: Locate = locator => ({
+      name: '去那个会话',
+      go: () => went.push(`${locator.kind} ${locator.ref}`),
+    })
     const { fake } = await shown([entry('e1', 1)], null, undefined, locate)
     const title = screen.getByRole('button', { name: 'Title e1' })
     expect(title.getAttribute('aria-expanded')).toBe('false')
@@ -435,16 +437,13 @@ describe('the inbox page', () => {
         fact.querySelector('dt')!.textContent,
         fact.querySelector('dd')!.textContent,
       ]),
-    ).toEqual([
-      ['为什么收到', '这类通知默认发给你'],
-      ['去处', ''],
-    ])
+    ).toEqual([['为什么收到', '这类通知默认发给你']])
     expect(facts.previousElementSibling?.textContent).toBe('Line one\nLine two')
     expect(row.queryByText('repo/a')).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Title e1' }).closest('li')!.querySelector('code'),
     ).toBeNull()
-    await click(row.getByRole('button', { name: '到那里去看' }))
+    await click(row.getByRole('button', { name: '去那个会话' }))
     expect(went).toEqual(['session s-1'])
     expect(screen.queryByText(/未读/)).toBeNull()
     await click(title)
@@ -460,7 +459,9 @@ describe('the inbox page', () => {
         hub={new InboxHub({ client: fake.client })}
         tenant={TENANT}
         locate={locator =>
-          locator.kind === 'job' ? () => went.push(`${locator.kind} ${locator.ref}`) : undefined
+          locator.kind === 'job'
+            ? { name: '去那次执行', go: () => went.push(`${locator.kind} ${locator.ref}`) }
+            : undefined
         }
       />,
     )
@@ -473,9 +474,7 @@ describe('the inbox page', () => {
       body: { ...view(entry('e1', 1), ''), locator: { kind: 'job', ref: 'j-1' } },
     })
     await answer(fake, 'mark', { outcome: 'succeeded', body: seen })
-    const here = rowOf('Title e1').getByText('去处').closest('.fact-list-row')!
-    expect(here.querySelector('dd')!.textContent).toBe('')
-    await click(rowOf('Title e1').getByRole('button', { name: '到那里去看' }))
+    await click(rowOf('Title e1').getByRole('button', { name: '去那次执行' }))
     expect(went).toEqual(['job j-1'])
     await click(screen.getByRole('button', { name: 'Title e2' }))
     await answer(fake, 'read-notification', {
@@ -483,9 +482,8 @@ describe('the inbox page', () => {
       body: { ...view(entry('e2', 2), ''), locator: { kind: 'session', ref: 's-2' } },
     })
     await answer(fake, 'mark', { outcome: 'succeeded', body: seen })
-    expect(rowOf('Title e2').queryByText('去处')).toBeNull()
     expect(rowOf('Title e2').queryByText(/s-2/)).toBeNull()
-    expect(rowOf('Title e2').queryByRole('button', { name: '到那里去看' })).toBeNull()
+    expect(rowOf('Title e2').queryByRole('button', { name: /^去/u })).toBeNull()
   })
 
   it('names the event type as the catalogue does, draws the body as Markdown, and grounds the open row with its detail', async () => {
@@ -514,11 +512,10 @@ describe('the inbox page', () => {
         .map(item => item.textContent),
     ).toEqual(['one', 'two'])
     expect(rowOf('Title e1').getByText('session').tagName).toBe('CODE')
-    expect(li.getAttribute('data-glide-row')).toBe('')
-    expect(li.getAttribute('data-selected')).toBe('true')
+    expect(li.getAttribute('data-open')).toBe('true')
     expect(li.querySelector('.notification-head')!.hasAttribute('data-glide-row')).toBe(false)
     await click(screen.getByRole('button', { name: 'Title e1' }))
-    expect(li.hasAttribute('data-selected')).toBe(false)
+    expect(li.hasAttribute('data-open')).toBe(false)
     expect(li.querySelector('.notification-head')!.getAttribute('data-glide-row')).toBe('')
   })
 
@@ -616,11 +613,15 @@ describe('the inbox page', () => {
     expect((await fake.next('list-inbox')).body).toMatchObject({ filter: 'unresolved' })
   })
 
-  it('has no refresh: the list follows its observation, and the header holds no control', async () => {
+  it('has no refresh: the list follows its observation, and the header holds the scope and the way to the preferences', async () => {
     const { rendered } = await shown([entry('e1', 1)])
     expect(screen.queryByRole('button', { name: /刷新/ })).toBeNull()
     const header = rendered.container.querySelector('header')!
-    expect(within(header).queryAllByRole('button')).toEqual([])
+    expect(
+      within(header)
+        .queryAllByRole('button')
+        .map(button => button.getAttribute('aria-label') ?? button.textContent),
+    ).toEqual(['未了结', '全部', '订阅与提醒'])
   })
 
   it('reads again when a frame says the inbox may have changed', async () => {
@@ -707,11 +708,11 @@ describe('the inbox page', () => {
   it('heads each group with its name and how many it holds, under either filter', async () => {
     const { fake } = await shown([entry('e1', 1)])
     expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: '未了结（1）' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '未了结 1' })).toBeTruthy()
     await click(screen.getByRole('button', { name: '全部', pressed: false }))
     await answer(fake, 'list-inbox', page([entry('e1', 1), entry('e2', 2, { marks: done })]))
-    expect(screen.getByRole('heading', { name: '未了结（1）' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: '已了结（1）' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '未了结 1' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '已了结 1' })).toBeTruthy()
   })
 
   it.each([
@@ -821,9 +822,10 @@ describe('putting a row off until later', () => {
   }
   const choose = async (title: string, name: string) =>
     click((await menu(title)).getByRole('menuitem', { name }))
-  const meta = (title: string) =>
-    screen.getByRole('button', { name: title }).closest('li')!.querySelector('.notification-meta')!
-      .textContent
+  const partOf = (part: string) => (title: string) =>
+    screen.getByRole('button', { name: title }).closest('li')!.querySelector(part)!.textContent
+  const meta = partOf('.notification-meta')
+  const state = partOf('.notification-state')
 
   it('offers four times, waits only on its own button, and leaves the unresolved view until then while staying under all', async () => {
     const fake = await offered([entry('e1', 1), entry('e2', 2)])
@@ -845,20 +847,22 @@ describe('putting a row off until later', () => {
     const call = await answer(fake, 'snooze-notification', { outcome: 'succeeded', body: put })
     expect(call.body).toEqual(body(fake, instant(LATER)))
     expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: '未了结（1）' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '未了结 1' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Title e1' })).toBeNull()
 
     await click(screen.getByRole('button', { name: '全部', pressed: false }))
     await answer(fake, 'list-inbox', page([entry('e1', 1, { marks: put }), entry('e2', 2)]))
-    expect(screen.getByRole('heading', { name: '未了结（2）' })).toBeTruthy()
-    expect(meta('Title e1')).toBe(`2 小时前 · 稍后再提醒 · ${formatInstant(LATER)}`)
+    expect(screen.getByRole('heading', { name: '未了结 2' })).toBeTruthy()
+    expect(meta('Title e1')).toBe('2 小时前')
+    expect(state('Title e1')).toBe(`${formatInstant(LATER)} 再提醒`)
+    expect(state('Title e2')).toBe('')
     expect(meta('Title e2')).toBe('2 小时前')
     const now = (await menu('Title e1')).getAllByRole('menuitem').map(item => item.textContent)
     expect(now).toEqual(['1 小时后', '3 小时后', '明天上午 9 点', '下周一上午 9 点', '现在就提醒'])
     await click(screen.getByRole('menuitem', { name: '现在就提醒' }))
     const back = await answer(fake, 'snooze-notification', { outcome: 'succeeded', body: NONE })
     expect(back.body).toEqual(body(fake, null))
-    expect(meta('Title e1')).toBe('2 小时前')
+    expect(state('Title e1')).toBe('')
 
     await click(screen.getByRole('button', { name: '未了结', pressed: false }))
     await answer(fake, 'list-inbox', page([entry('e1', 1), entry('e2', 2)]))

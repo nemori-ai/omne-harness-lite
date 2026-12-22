@@ -179,7 +179,7 @@ describe('the column of what is still open', () => {
   it('lists each with its source and how long it has been open, counts them, and marks the strong ones', async () => {
     shown([listed(item('a'), item('b', { level: 'strong', source: 'other.source' }))])
     await settle()
-    expect(within(column()!).getByRole('heading').textContent).toBe('要你处理（2）')
+    expect(within(column()!).getByRole('heading').textContent).toBe('要你处理 2')
     const rows = within(column()!).getAllByRole('listitem')
     expect(
       rows.map(row => row.querySelector('.notification-copy > :first-child')?.textContent),
@@ -187,7 +187,10 @@ describe('the column of what is still open', () => {
     expect(
       rows.map(row => row.querySelector('.notification-meta')?.textContent?.split(' · ')[0]),
     ).toEqual(['日历供应', rows[1]!.querySelector('time')!.textContent])
-    expect(rows.map(row => row.querySelector('.notification-dot') !== null)).toEqual([false, true])
+    expect(rows.map(row => row.querySelector('svg[data-icon="warning"]') !== null)).toEqual([
+      false,
+      true,
+    ])
     expect(
       document.querySelectorAll('[data-omne-part="notification.page.standing.row"]'),
     ).toHaveLength(2)
@@ -196,7 +199,7 @@ describe('the column of what is still open', () => {
   it('a thing whose locator leads somewhere is a press that goes there; another shows no locator', async () => {
     const went: string[] = []
     const locate: Locate = locator =>
-      locator.kind === 'calendar' ? () => went.push(locator.ref) : undefined
+      locator.kind === 'calendar' ? { name: '去日历', go: () => went.push(locator.ref) } : undefined
     shown(
       [
         listed(
@@ -211,6 +214,8 @@ describe('the column of what is still open', () => {
     const [a, b, c] = within(column()!).getAllByRole('listitem')
     fireEvent.click(within(a!).getByRole('button', { name: '事项 a' }))
     expect(went).toEqual(['cal-1'])
+    expect(a!.querySelector('.notification-place')?.textContent).toBe('去日历')
+    expect(b!.querySelector('.notification-place')).toBeNull()
     expect(within(b!).queryByRole('button')).toBeNull()
     expect(b!.querySelector('.notification-meta')?.textContent).not.toContain('plugin:x')
     expect(within(c!).queryByRole('button')).toBeNull()

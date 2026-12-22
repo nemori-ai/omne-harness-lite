@@ -65,7 +65,7 @@ export type CloseDeps = Readonly<{
   inFlight: InFlight
   readers: ReaderPool
   latch: ReportLatch
-  readings: Readonly<{ snapshot(): Omit<StorageReadings, 'syncs' | 'writers'> }>
+  readings: Readonly<{ snapshot(): Omit<StorageReadings, 'syncs' | 'writers' | 'readers'> }>
 }>
 
 const sleep = (ms: number, signal: AbortSignal): Promise<'deadline'> =>
@@ -144,6 +144,7 @@ export function createControl(deps: CloseDeps): StorageControl {
       ...deps.readings.snapshot(),
       syncs: deps.durability.counts(),
       writers: deps.domains.writerCounts(),
+      readers: deps.readers.readerCounts(),
     }),
     sync: input => deps.durability.sync(input?.tenant, input?.domain),
   }

@@ -106,6 +106,15 @@ function CalendarFacts({
           )}
         </ReadBlock>
       </Section>
+      <Section id="calendar-lookup" title="查一天">
+        <DayLookup
+          client={client}
+          tenant={tenant}
+          calendars={shipped}
+          titleOf={titleOf}
+          key={tenantText}
+        />
+      </Section>
       {calendars.kind === 'read' && calendars.value.calendars.length === 0 ? null : (
         <Section id="calendar-shipped" title="可用的日历" {...calendarShipped.props}>
           <ReadBlock read={shown(calendars, () => '读不出日历清单。')} onRetry={rereadCalendars}>
@@ -121,15 +130,6 @@ function CalendarFacts({
           </ReadBlock>
         </Section>
       )}
-      <Section id="calendar-lookup" title="查一天">
-        <DayLookup
-          client={client}
-          tenant={tenant}
-          calendars={shipped}
-          titleOf={titleOf}
-          key={tenantText}
-        />
-      </Section>
     </>
   )
 }

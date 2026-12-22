@@ -205,12 +205,12 @@ describe('自己的话、不回答与「这一类动作」', () => {
     expect((await fake.next('submit-reply')).body).toMatchObject({ reply: { kind: 'decline' } })
   })
 
-  it('a lasting option chosen in 这一类动作 turns the buttons into 取消 and an armed 提交', async () => {
+  it('a lasting option chosen in 这一类动作 turns the buttons into 取消 and an armed one that says its name', async () => {
     const fake = await listed([offering(...ALL)])
     fireEvent.click(button('这一类动作'))
     fireEvent.click(screen.getByRole('radio', { name: '本会话放行' }))
-    expect(footNames()).toEqual(['取消', '提交'])
-    expect(button('提交').dataset['variant']).toBe('default')
+    expect(footNames()).toEqual(['取消', '本会话放行'])
+    expect(button('本会话放行').dataset['variant']).toBe('default')
     expect(screen.getByText('选了有持续效果的一档：以后同一类动作照它处理。')).toBeTruthy()
     fireEvent.click(button('取消'))
     expect(footNames()).toEqual(['本次不放行', '本次放行'])
@@ -218,7 +218,7 @@ describe('自己的话、不回答与「这一类动作」', () => {
     expect(button('这一类动作').getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(button('这一类动作'))
     fireEvent.click(screen.getByRole('radio', { name: '始终放行' }))
-    fireEvent.click(button('提交'))
+    fireEvent.click(button('始终放行'))
     expect((await fake.next('submit-reply')).body).toMatchObject({
       reply: { kind: 'selection', optionId: 'allow-always' },
     })
@@ -275,6 +275,96 @@ describe('行式：别的情形', () => {
     fireEvent.click(decline)
     fireEvent.click(button('提交'))
     expect((await fake.next('submit-reply')).body).toMatchObject({ reply: { kind: 'decline' } })
+  })
+})
+
+describe('数字键', () => {
+  const longOptions = (): HumanInterventionCardItem => {
+    const base = questionItem()
+    const question = base.card.question
+    if (question.kind === 'release') throw new Error('question fixture')
+    const options = ['一个超过八个字的选项甲', '一个超过八个字的选项乙'].map(label => ({
+      id: label,
+      label,
+      description: '',
+    }))
+    return { ...base, card: { ...base.card, question: { ...question, options } } }
+  }
+  const checked = () =>
+    screen.queryByRole('radio', { checked: true })?.querySelector('.omne-choice-label')?.textContent
+
+  it('chooses the row it stands on while the focus is on the paper, and sends nothing', async () => {
+    const fake = await listed([longOptions()])
+    const rows = screen.getAllByRole('radio')
+    const field = screen.getByRole('textbox')
+    expect([...rows, field].map(each => each.getAttribute('aria-keyshortcuts'))).toEqual([
+      '1',
+      '2',
+      '3',
+    ])
+    expect(document.querySelectorAll('.hitl-paper .omne-keycap')).toHaveLength(3)
+    fireEvent.keyDown(rows[0]!, { key: '2' })
+    expect(checked()).toBe('一个超过八个字的选项乙')
+    expect(document.activeElement).toBe(rows[1])
+    fireEvent.keyDown(rows[1]!, { key: '1', metaKey: true })
+    fireEvent.keyDown(rows[1]!, { key: '1', repeat: true })
+    fireEvent.keyDown(rows[1]!, { key: '7' })
+    fireEvent.keyDown(document.body, { key: '1' })
+    expect(checked()).toBe('一个超过八个字的选项乙')
+    fireEvent.keyDown(rows[1]!, { key: '3' })
+    expect(document.activeElement).toBe(field)
+    fireEvent.keyDown(field, { key: '1' })
+    expect(checked()).toBe('一个超过八个字的选项乙')
+    const sent = await Promise.race([fake.next('submit-reply'), Promise.resolve('nothing')])
+    expect(sent).toBe('nothing')
+  })
+
+  it('a release card has none: a press must not let a call go', async () => {
+    await listed([questionItem('a'), offering(...ALL)])
+    const release = document.querySelector<HTMLElement>('[data-kind="release"]')!
+    expect(release.querySelectorAll('[aria-keyshortcuts], .omne-keycap')).toHaveLength(0)
+  })
+})
+
+describe('推荐的一项', () => {
+  const recommending = (label: string): HumanInterventionCardItem => {
+    const base = questionItem()
+    const question = base.card.question
+    if (question.kind === 'release') throw new Error('question fixture')
+    const options = [
+      { id: 'o1', label, description: '' },
+      { id: 'o2', label: '下一版', description: '' },
+    ]
+    return { ...base, card: { ...base.card, question: { ...question, options } } }
+  }
+
+  it.each(['主干 (Recommended)', '主干（推荐）', '主干 (recommended) '])(
+    '%s 写成名字与旁边的「推荐」，摆成行；交出去的仍是那一项',
+    async label => {
+      const fake = await listed([recommending(label)])
+      const [first, second] = screen.getAllByRole('radio')
+      expect(first?.querySelector('.omne-choice-note')?.textContent?.trim()).toBe('推荐')
+      expect(first?.textContent).toContain('主干')
+      expect(first?.textContent).not.toMatch(/Recommended|[（(]/iu)
+      expect(second?.querySelector('.omne-choice-note')).toBeNull()
+      fireEvent.click(first!)
+      fireEvent.click(button('提交'))
+      expect((await fake.next('submit-reply')).body).toMatchObject({
+        reply: { kind: 'selection', optionId: 'o1' },
+      })
+    },
+  )
+})
+
+describe('还等着人的纸', () => {
+  it('its edge is marked and says what comes of leaving it, till everything on it is answered', async () => {
+    await listed([questionItem('a')])
+    const paper = document.querySelector<HTMLElement>('.hitl-paper')!
+    expect(paper.dataset['waiting']).toBe('true')
+    expect(screen.getByText('不处理，它会一直等你。')).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '自己写' } })
+    expect(paper.dataset['waiting']).toBeUndefined()
+    expect(screen.queryByText('不处理，它会一直等你。')).toBeNull()
   })
 })
 

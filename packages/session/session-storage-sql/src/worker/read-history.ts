@@ -28,7 +28,10 @@ export function pageQuery(page: Page): Readonly<{ sql: string; params: readonly 
   const { forward, edge, upper, kinds } = page
   const kindClause = kinds.length > 0 ? `AND kind IN (${kinds.map(() => '?').join(', ')})` : ''
   return {
-    sql: `SELECT position, entry, bytes FROM sl_entry
+    sql: `SELECT position, entry, bytes,
+        (SELECT at FROM sl_commit_time WHERE tenant = sl_entry.tenant AND session = sl_entry.session
+          AND commit_seq = sl_entry.revision LIMIT 1) AS at
+      FROM sl_entry
       WHERE tenant = ? AND session = ? AND ${forward ? 'position > ? AND position <= ?' : 'position <= ?'}
         ${kindClause}
       ORDER BY position ${forward ? 'ASC' : 'DESC'} LIMIT ?`,
@@ -159,6 +162,7 @@ export default handler('session.history', (raw, port) => {
     upper: String(upperRow?.['revision'] ?? journal['tail']),
     interpreter: sample === undefined ? null : readEntrySchemaOnly(packed(sample['entry'])),
     entries: rawEntries.map(raw => readHistoryEntryText(port, scope.tenant, raw)),
+    times: taken.map(row => row['at'] ?? null) as never,
     scannedThrough: String(lastPosition),
     next: exhausted
       ? null

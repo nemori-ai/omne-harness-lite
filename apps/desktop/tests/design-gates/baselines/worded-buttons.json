@@ -22,7 +22,7 @@
     "packages/assets/assets-ui/src/view/portrait-view.tsx | {item.text}": {
       "name": 1
     },
-    "packages/assets/assets-ui/src/view/setting-row.tsx | 设置": {
+    "packages/assets/assets-ui/src/view/setting-row.tsx | 保存": {
       "commit": 1
     },
     "packages/calendar/calendar-ui/src/view/calendar-page.tsx | 查": {
@@ -49,20 +49,23 @@
     "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | {option.label}": {
       "choice": 1
     },
+    "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | {word}": {
+      "commit": 1
+    },
     "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | 取消": {
       "commit": 1
     },
     "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | 另有 ${…} 张放行卡没答，可以先提交已答的": {
       "name": 1
     },
-    "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | 提交": {
-      "commit": 1
-    },
     "packages/human-intervention/human-intervention-ui/src/view/card-area.tsx | 还差 ${…} 题": {
       "name": 1
     },
     "packages/human-intervention/human-intervention-ui/src/view/card-view.tsx | 不回答这一题": {
       "choice": 1
+    },
+    "packages/human-intervention/human-intervention-ui/src/view/inbox-cards.tsx | 去回答": {
+      "name": 1
     },
     "packages/identity/identity-ui/src/view/login-card.tsx | {PENDING[form.mode]}/{TITLE[form.mode]}": {
       "commit": 1
@@ -95,6 +98,9 @@
       "commit": 1
     },
     "packages/notification/notification-ui/src/view/entry-row.tsx | {entry.title}": {
+      "name": 1
+    },
+    "packages/notification/notification-ui/src/view/entry-row.tsx | {place.name}": {
       "name": 1
     },
     "packages/notification/notification-ui/src/view/post-row.tsx | {named}": {
