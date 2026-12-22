@@ -550,6 +550,30 @@ describe('TL-87 a position that waits on a person', () => {
     expect(ok(await children.table(parent)).positions[0]).not.toHaveProperty('asking')
   })
 
+  it('answered clears the mark of a position that only waits to be released, writes nothing for a position with no mark, and refuses one that is not there', async () => {
+    const { children, store } = await world()
+    ok(await children.register(at(1)))
+    ok(await children.asking({ ...parent, ordinal: 1 }))
+    const cleared = ok(await children.answered({ ...parent, ordinal: 1 }))
+    expect(cleared).toMatchObject({ state: 'registered' })
+    expect(cleared).not.toHaveProperty('asking')
+    expect(ok(await children.table(parent)).positions[0]).not.toHaveProperty('asking')
+    ok(await children.register(at(2)))
+    ok(await children.handOff({ ...parent, ordinal: 2 }))
+    const commits = store.commits
+    expect(ok(await children.answered({ ...parent, ordinal: 1 }))).toMatchObject({
+      state: 'registered',
+    })
+    expect(ok(await children.answered({ ...parent, ordinal: 2 }))).toMatchObject({
+      state: 'handed',
+    })
+    expect(store.commits).toBe(commits)
+    expect(failure(await children.answered({ ...parent, ordinal: 9 }))).toMatchObject({
+      kind: 'invalid',
+      reason: 'unknown-position',
+    })
+  })
+
   it('is not marked on a position that has its conclusion, nor on one that is not there; answered leaves an unmarked position as it is', async () => {
     const { children, store } = await world()
     ok(await children.register(at(1)))

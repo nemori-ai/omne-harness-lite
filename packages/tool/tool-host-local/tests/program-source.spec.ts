@@ -6,6 +6,8 @@ import { hostKey } from '@omne-harness/tool'
 import { callId, operationId } from './coordinator-values.ts'
 import { sourceDomain, sourceKey } from '../src/invocation-forwarding.ts'
 import {
+  NOBODY_ANSWERS,
+  positionDigestOf,
   positionTargetOf,
   programConsumer,
   programPositionOf,
@@ -397,4 +399,29 @@ describe('a store that cannot be read once', () => {
       expect(failed).toBeGreaterThan(0)
     },
   )
+})
+
+describe('AG-72 the digest a position keeps of its call', () => {
+  it('is the digest of the definition, the command and the arguments, and of nothing else', async () => {
+    const f = await forwardingFixture({ programs: true })
+    const { request } = f.parent
+    const called = {
+      definition: request.availability.definition.adoption,
+      command: request.command,
+      arguments: request.arguments.effective,
+    }
+    expect(positionDigestOf(called)).toBe(positionTargetOf(request).digest)
+    expect(positionDigestOf({ ...called, arguments: '{"other":true}' })).not.toBe(
+      positionDigestOf(called),
+    )
+    expect(positionDigestOf({ ...called, command: 'another' })).not.toBe(positionDigestOf(called))
+    expect(
+      positionDigestOf({ ...called, definition: { ...called.definition, revision: 'next' } }),
+    ).not.toBe(positionDigestOf(called))
+  })
+
+  it('names the refusal of a wait on a person by the reason the ledger uses', () => {
+    expect(NOBODY_ANSWERS).toMatch(/^background-cannot-wait: /u)
+    expect(NOBODY_ANSWERS).toContain('nobody can answer')
+  })
 })
