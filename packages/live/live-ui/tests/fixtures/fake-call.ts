@@ -159,6 +159,7 @@ export function fakeCall(
   const watches: FakeWatch[] = []
   const state = { mic: options.mic ?? 'ok', busy: options.busy ?? false }
   const breaks: (() => void)[] = []
+  const sounds: (() => void)[] = []
   const held: ReturnType<typeof deferred<MicStream>>[] = []
   const browser: CallBrowser = {
     microphone() {
@@ -192,7 +193,8 @@ export function fakeCall(
         close: () => void log.push('close-line'),
       }
     },
-    hear(_event: PeerTrackEvent, broke) {
+    hear(_event: PeerTrackEvent, heard, broke) {
+      sounds.push(heard)
       breaks.push(broke)
       log.push('hear')
       return () => log.push('unhear')
@@ -250,6 +252,11 @@ export function fakeCall(
   })
   const liveTracks = () => tracks.filter(track => track.readyState === 'live')
   const last = (name: string) => calls.filter(call => call.operation === name).at(-1)
+  /** The track of the other end comes, and the first sound on it. */
+  const soundsBack = () => {
+    peers.at(-1)?.fire('track', { track: {}, streams: [] })
+    sounds.at(-1)?.()
+  }
   return {
     log,
     levels,
@@ -265,6 +272,8 @@ export function fakeCall(
     last,
     browser,
     breaks,
+    sounds,
+    soundsBack,
     client,
   }
 }

@@ -24,7 +24,7 @@ export type OfferReply =
   | Readonly<{ kind: 'refused'; notice: Notice }>
   | Readonly<{ kind: 'unknown' }>
 
-/** Where what the person says goes now: nowhere, kept on this device until the line is up, or sent. */
+/** Where what the person says goes now: nowhere, kept on this device until the other end is heard, or sent. */
 export type Voice = 'closed' | 'kept' | 'sent'
 
 export type DeviceState =
@@ -201,7 +201,7 @@ function awaiting(state: Extract<DeviceState, { phase: 'awaiting' }>, event: Dev
         [...(state.voice === 'kept' ? [] : [KEEP]), { kind: 'apply-answer', answer: event.answer }],
       )
     case 'media-up':
-      return unreachable('the line is up only after the answer is applied')
+      return unreachable('the other end is heard only after the answer is applied')
     case 'ended':
       return ended(state, event.reason)
     case 'unreachable':

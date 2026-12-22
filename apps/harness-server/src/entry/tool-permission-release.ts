@@ -1,7 +1,7 @@
 import type { SettingDefinitions } from '@omne-harness/settings'
 import { GovernanceDefinitionBundleSchema } from '@omne-harness/governance-contract'
 import { projectPermissionSettings, type PermissionDefinition } from '@omne-harness/permissions'
-import { canonicalDigest } from '@omne-harness/tool'
+import { canonicalDigest } from '@omne-harness/tool/digest'
 import {
   commandGatesOf,
   toolGatesOf,

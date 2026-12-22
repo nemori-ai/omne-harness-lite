@@ -9,7 +9,7 @@ import {
   settingsIdentity,
   type SettingDefinitions,
 } from '@omne-harness/settings'
-import { canonicalDigest } from '@omne-harness/tool'
+import { canonicalDigest } from '@omne-harness/tool/digest'
 import { z } from 'zod'
 import { PERMISSION_INTERPRETATION } from '../rows/governance/permission-interpretation.ts'
 import {

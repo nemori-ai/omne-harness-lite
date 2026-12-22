@@ -106,7 +106,7 @@ async function talking(at: Awaited<ReturnType<typeof mounted>>) {
   await act(async () => {
     at.call.watches[0]!.frame({ kind: 'answer', answer: 'v=0 answer' })
     await flush()
-    at.call.peers.at(-1)!.connected()
+    at.call.soundsBack()
     await flush()
   })
 }
@@ -420,7 +420,6 @@ describe('the word for where the call stands', () => {
     await tick(150)
     seen.push(word())
     at.call.levels.local = 0
-    at.call.peers[0]!.fire('track', { track: {}, streams: [{}] })
     at.call.levels.remote = 0.25
     await tick(150)
     seen.push(word())
@@ -558,6 +557,6 @@ describe('the protocol going away', () => {
       await flush()
     })
     expect(at.call.liveTracks()).toEqual([])
-    expect(at.call.log.slice(-1)).toEqual(['close'])
+    expect(at.call.log.slice(-2)).toEqual(['close', 'unhear'])
   })
 })

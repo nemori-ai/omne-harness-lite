@@ -34,8 +34,8 @@ export const browserCall: CallBrowser = {
       encodedInsertableStreams: true,
     } as RTCConfiguration) as unknown as Peer,
   line: browserLine,
-  hear(event, broke) {
-    throughEncoded(event, broke)
+  hear(event, heard, broke) {
+    throughEncoded(event, heard, broke)
     const audio = new Audio()
     audio.autoplay = true
     const [stream] = event.streams

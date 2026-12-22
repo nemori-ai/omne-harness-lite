@@ -44,7 +44,8 @@ export type CallBrowser = Readonly<{
   microphone(): Promise<MicStream>
   peer(): Peer
   line(peer: Peer, broke: () => void): VoiceLine
-  hear(event: PeerTrackEvent, broke: () => void): () => void
+  /** Plays the other end; `heard` is told once, at the first sound that came from it. */
+  hear(event: PeerTrackEvent, heard: () => void, broke: () => void): () => void
   meter?(stream: unknown): Meter | null
 }>
 
@@ -301,14 +302,16 @@ export class CallDevice {
     attempt.line = browser.line(peer, lost)
     peer.addEventListener('track', (event: PeerTrackEvent) => {
       if (!this.#current(attempt)) return
-      attempt.hearing = browser.hear(event, lost)
+      // Being connected says only that this end is done: what is sent before the other end is, it cannot read.
+      const heard = (): void => {
+        if (this.#current(attempt)) this.#dispatch({ kind: 'media-up' })
+      }
+      attempt.hearing = browser.hear(event, heard, lost)
       attempt.remote?.close()
       attempt.remote = browser.meter?.(event.streams[0] ?? event.track) ?? null
     })
     peer.addEventListener('connectionstatechange', () => {
       if (peer.connectionState === 'failed') lost()
-      if (peer.connectionState === 'connected' && this.#current(attempt))
-        this.#dispatch({ kind: 'media-up' })
     })
     peer.createDataChannel('oai-events')
     return peer

@@ -28,7 +28,7 @@ const test = base.extend<object, { server: string; live: Stack }>({
       const stack = await startLiveStack(
         () =>
           streamed([
-            { model: 'm', provider: 'OpenAI', choices: [{ delta: { content: REPLY } }] },
+            { model: 'm', choices: [{ delta: { content: REPLY } }] },
             { choices: [{ delta: {}, finish_reason: 'stop' }] },
           ]),
         offer => answering(offer),

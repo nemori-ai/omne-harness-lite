@@ -60,7 +60,7 @@ function packetsOf(
   }
 }
 
-/** The microphone's way to the other end: kept on this page from the first sound, sent at once when the line is up. */
+/** The microphone's way to the other end: kept on this page from the first sound, sent at once when it is released. */
 export function browserLine(peer: Peer, broke: () => void): VoiceLine {
   const { sender } = (peer as unknown as RTCPeerConnection).addTransceiver('audio')
   const worker = new Worker(new URL('./voice-line-worker.js', import.meta.url), { type: 'module' })
@@ -87,8 +87,18 @@ export function browserLine(peer: Peer, broke: () => void): VoiceLine {
 }
 
 /** On a connection that hands its encoded frames to the page, a track nobody passes on is silent. */
-export function throughEncoded(event: PeerTrackEvent, broke: () => void): void {
+export function throughEncoded(event: PeerTrackEvent, heard: () => void, broke: () => void): void {
   const { receiver } = event as unknown as RTCTrackEvent
   const { readable, writable } = (receiver as unknown as Encoded).createEncodedStreams()
-  readable.pipeTo(writable).catch(broke)
+  const pass = async () => {
+    const [reader, writer] = [readable.getReader(), writable.getWriter()]
+    const { done, value } = await reader.read()
+    if (done) return
+    heard()
+    await writer.write(value)
+    reader.releaseLock()
+    writer.releaseLock()
+    await readable.pipeTo(writable)
+  }
+  pass().catch(broke)
 }

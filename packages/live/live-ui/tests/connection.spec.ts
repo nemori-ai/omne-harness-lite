@@ -150,11 +150,15 @@ describe('the answer and the end', () => {
 })
 
 describe('what the person says before the line is up', () => {
-  it('goes out once the connection is up, once, and not before', async () => {
+  it('goes out once the other end is heard, once, and not when only this end holds the connection for up', async () => {
     const call = await inCall()
+    call.peers[0]!.connected()
+    call.peers[0]!.fire('track', { track: {}, streams: [] })
+    await flush()
     expect(call.log).not.toContain('release-voice')
-    call.peers[0]!.connected()
-    call.peers[0]!.connected()
+    expect(call.device.read().state).toMatchObject({ voice: 'kept' })
+    call.sounds[0]!()
+    call.sounds[0]!()
     await flush()
     expect(call.log.filter(each => each === 'release-voice')).toHaveLength(1)
     expect(call.log.filter(each => each === 'keep-voice')).toHaveLength(1)
@@ -205,8 +209,7 @@ describe('what the person says before the line is up', () => {
 
   it('ends the call as broken when the sound of the other end breaks', async () => {
     const call = await inCall()
-    call.peers[0]!.connected()
-    call.peers[0]!.fire('track', { track: {}, streams: [] })
+    call.soundsBack()
     expect(call.log).toContain('hear')
     call.breaks.at(-1)!()
     expect(call.device.read()).toMatchObject({ notice: { kind: 'media-lost' }, unsent: false })
@@ -354,7 +357,7 @@ async function play(call: ReturnType<typeof fakeCall>, each: Step): Promise<void
       call.device.hangUp()
       break
     case 'media-up':
-      call.peers.at(-1)?.connected()
+      call.soundsBack()
       break
     case 'break':
       call.breaks.at(-1)?.()

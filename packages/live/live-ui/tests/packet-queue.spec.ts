@@ -1,62 +1,73 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { KEPT_PACKETS, PACKET_SAMPLES, PacketQueue, type Timed } from '../src/model/packet-queue.ts'
+import {
+  KEPT_PACKETS,
+  PACKET_SAMPLES,
+  PACKETS_AT_ONCE,
+  PacketQueue,
+  type Timed,
+} from '../src/model/packet-queue.ts'
 
 const packet = (id: number): ArrayBuffer => new Uint32Array([id]).buffer
 const idOf = (data: ArrayBuffer): number => new Uint32Array(data)[0]!
 
-/** Keeps `kept` packets, holds `held` frames back, releases, then lets `after` frames through. */
-function run(kept: number, held: number, after: number, from: number) {
+/** A voice of one packet a frame: each is kept as it is made, and the frame of the same moment carries the same sound. */
+function speak(held: number, after: number, from: number) {
   const queue = new PacketQueue()
-  for (let id = 0; id < kept; id += 1) queue.keep(packet(id))
-  const frame = (n: number): Timed => ({
-    data: packet(100_000 + n),
-    at: (from + n * PACKET_SAMPLES) >>> 0,
-  })
-  const early = Array.from({ length: held }, (_, n) => queue.next(frame(n))).flat()
+  const tick = (n: number): readonly Timed[] => {
+    queue.keep(packet(n))
+    return queue.next({ data: packet(n), at: (from + n * PACKET_SAMPLES) >>> 0 })
+  }
+  const early = Array.from({ length: held }, (_, n) => tick(n)).flat()
   queue.release()
-  const out = Array.from({ length: after }, (_, n) => queue.next(frame(held + n))).flat()
-  return { early, out }
+  const out = Array.from({ length: after }, (_, n) => tick(held + n))
+  return { queue, early, out }
 }
 
+/** Frames it takes until nothing waits: each sends up to so many and one more comes meanwhile. */
+const framesFor = (kept: number): number => Math.ceil((kept + 1) / (PACKETS_AT_ONCE - 1)) + 1
+
 describe('the packets of a voice on their way out', () => {
-  it('sends nothing before the release, then every kept packet in order and every later frame behind them, 20 ms apart', () => {
+  it('sends nothing before the release, then every sound once, in order, 20 ms apart, never more than so many at once', () => {
     fc.assert(
-      fc.property(
-        fc.nat(300),
-        fc.nat(5),
-        fc.integer({ min: 1, max: 20 }),
-        fc.nat(0xffff_ffff),
-        (kept, held, after, from) => {
-          const { early, out } = run(kept, held, after, from)
-          expect(early).toEqual([])
-          const replaced = kept > 0 ? 1 : 0
-          expect(out.map(each => idOf(each.data))).toEqual([
-            ...Array.from({ length: kept }, (_, id) => id),
-            ...Array.from({ length: after - replaced }, (_, n) => 100_000 + held + replaced + n),
-          ])
-          out.slice(1).forEach((each, n) => {
-            expect((each.at - out[n]!.at) >>> 0).toBe(PACKET_SAMPLES)
-          })
-        },
-      ),
+      fc.property(fc.nat(KEPT_PACKETS - 1), fc.nat(20), fc.nat(0xffff_ffff), (held, more, from) => {
+        const after = framesFor(held) + more
+        const { queue, early, out } = speak(held, after, from)
+        expect(early).toEqual([])
+        expect(Math.max(...out.map(each => each.length))).toBeLessThanOrEqual(PACKETS_AT_ONCE)
+        const sent = out.flat()
+        expect(sent.map(each => idOf(each.data))).toEqual(
+          Array.from({ length: held + after }, (_, id) => id),
+        )
+        sent.slice(1).forEach((each, n) => {
+          expect((each.at - sent[n]!.at) >>> 0).toBe(PACKET_SAMPLES)
+        })
+        expect(sent[0]!.at).toBe((from + held * PACKET_SAMPLES) >>> 0)
+        expect(queue.through()).toBe(true)
+      }),
     )
+  })
+
+  it('is through once nothing waits, and not while something does', () => {
+    const { queue, out } = speak(PACKETS_AT_ONCE * 2, 1, 0)
+    expect([out[0]!.length, queue.through()]).toEqual([PACKETS_AT_ONCE, false])
   })
 
   it('holds the last half minute and no more', () => {
     const queue = new PacketQueue()
     for (let id = 0; id < KEPT_PACKETS + 3; id += 1) queue.keep(packet(id))
     queue.release()
-    const out = queue.next({ data: packet(0), at: 0 })
-    expect(out).toHaveLength(KEPT_PACKETS)
-    expect(idOf(out[0]!.data)).toBe(3)
+    const sent: number[] = []
+    for (let n = 0; !queue.through(); n += 1)
+      sent.push(...queue.next({ data: packet(0), at: n }).map(each => idOf(each.data)))
+    expect([sent.length, sent[0]]).toEqual([KEPT_PACKETS, 3])
   })
 
   it('keeps nothing more once the voice goes straight through', () => {
     const queue = new PacketQueue()
     queue.release()
     expect(queue.through()).toBe(false)
-    queue.next({ data: packet(1), at: 5 })
+    expect(queue.next({ data: packet(1), at: 5 }).map(each => each.at)).toEqual([5])
     expect(queue.through()).toBe(true)
     queue.keep(packet(9))
     queue.release()

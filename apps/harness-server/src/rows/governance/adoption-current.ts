@@ -16,7 +16,7 @@ import {
   standaloneSettingsPublicationCommand,
 } from '@omne-harness/settings-local'
 import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
-import { canonicalDigest } from '@omne-harness/tool'
+import { canonicalDigest } from '@omne-harness/tool/digest'
 import { GOVERNANCE_PUBLICATIONS } from './current-publications.ts'
 import { governedPublicationCommands } from './governed-capabilities.ts'
 import { PERMISSION_SUPPORT } from './permission-protocol.ts'
