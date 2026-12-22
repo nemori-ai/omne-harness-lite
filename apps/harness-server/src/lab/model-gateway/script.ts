@@ -460,23 +460,6 @@ export function withWarmFirstWait<L extends Layer>(layer: L, ms: string): L {
   )
 }
 
-const CONTEXT_ROW = 'request-context'
-
-export function withReloadShare<L extends Layer>(layer: L, percent: string): L {
-  if (!/^(100|[1-9]?[0-9])$/u.test(percent))
-    throw new Error(`compaction before reload: ${percent} is not a whole percent from 0 to 100`)
-  if (!layer.ops.some(op => op.id === CONTEXT_ROW))
-    throw new Error(`compaction before reload: the operator layer has no ${CONTEXT_ROW} row`)
-  return {
-    ...layer,
-    ops: layer.ops.map(op =>
-      op.id === CONTEXT_ROW
-        ? { ...op, config: { ...op.config, compactionReloadPercent: percent } }
-        : op,
-    ),
-  }
-}
-
 const PROFILES_ROW = 'model-profiles'
 const HOST_ROW = 'model-host'
 
