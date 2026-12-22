@@ -16,6 +16,8 @@ import {
   type Holding,
   type Mutation,
   type MutationBinding,
+  type InstallReleaseCommand,
+  type ReleaseItemOutcome,
   type Failure,
   type Summary,
   type Version,
@@ -263,6 +265,113 @@ function publishAndHold(
   if ('kind' in held) return held
   return { revision: published.revision, changed: published.changed || held.changed }
 }
+function installRelease(port: ParticipantPort, domain: DomainRef, command: InstallReleaseCommand) {
+  for (const item of command.items)
+    if (item.holding.scopeRef !== scopeRef(domain)) return rejected('forbidden')
+  if (!withinBudget(command.items)) return rejected('limit_exceeded')
+  let changed = false
+  const outcomes: ReleaseItemOutcome[] = []
+  for (const item of command.items) {
+    const current = readAsset(port, domain, item.assetRef)
+    const published = publish(port, domain, {
+      kind: 'publish',
+      operationId: command.operationId,
+      assetRef: item.assetRef,
+      expectedRevision: current?.revision ?? 0,
+      category: item.category,
+      name: item.name,
+      version: item.version,
+      source: item.source,
+      body: item.body,
+      declaration: item.declaration,
+      summary: item.summary,
+      ...(item.publisher === undefined ? {} : { publisher: item.publisher }),
+    })
+    if ('kind' in published) return published
+    changed = changed || published.changed
+    const existing = readHolding(port, domain, item.holding.holdingRef)
+    if (existing === null) {
+      const held = hold(port, domain, {
+        kind: 'hold',
+        operationId: command.operationId,
+        holdingRef: item.holding.holdingRef,
+        scopeRef: item.holding.scopeRef,
+        assetRef: item.assetRef,
+        selection: { kind: 'pinned', version: item.version },
+        sources: item.holding.sources,
+        grants: item.holding.grants,
+      })
+      if ('kind' in held) return held
+      changed = changed || held.changed
+      outcomes.push({
+        assetRef: item.assetRef,
+        holdingRef: item.holding.holdingRef,
+        status: 'ready',
+      })
+      continue
+    }
+    if (existing.assetRef !== item.assetRef) return rejected('holding_exists')
+    if (existing.state === 'removed') {
+      outcomes.push({
+        assetRef: item.assetRef,
+        holdingRef: item.holding.holdingRef,
+        status: 'inactive',
+      })
+      continue
+    }
+    let holding = existing
+    if (holding.state === 'withdrawn') {
+      const restored = changeHolding(port, domain, {
+        kind: 'changeHolding',
+        operationId: command.operationId,
+        holdingRef: item.holding.holdingRef,
+        scopeRef: item.holding.scopeRef,
+        expectedRevision: holding.revision,
+        change: { kind: 'restore' },
+      })
+      if ('kind' in restored) {
+        if (restored.reason !== 'holding_exists') return restored
+        outcomes.push({
+          assetRef: item.assetRef,
+          holdingRef: item.holding.holdingRef,
+          status: 'inactive',
+        })
+        continue
+      }
+      changed = changed || restored.changed
+      const next = readHolding(port, domain, item.holding.holdingRef)
+      if (next === null) return rejected('missing_definition')
+      holding = next
+    }
+    if (selectedVersion(port, holding)?.version.version !== item.version) {
+      const selected = changeHolding(port, domain, {
+        kind: 'changeHolding',
+        operationId: command.operationId,
+        holdingRef: item.holding.holdingRef,
+        scopeRef: item.holding.scopeRef,
+        expectedRevision: holding.revision,
+        change: { kind: 'selectVersion', selection: { kind: 'pinned', version: item.version } },
+      })
+      if ('kind' in selected) return selected
+      changed = changed || selected.changed
+      const next = readHolding(port, domain, item.holding.holdingRef)
+      if (next === null) return rejected('missing_definition')
+      holding = next
+    }
+    outcomes.push({
+      assetRef: item.assetRef,
+      holdingRef: item.holding.holdingRef,
+      status: holding.enabled ? 'ready' : 'inactive',
+    })
+  }
+  return {
+    kind: 'committed' as const,
+    operationId: command.operationId,
+    revision: readDomain(port)?.revision ?? 0,
+    changed,
+    items: outcomes,
+  }
+}
 function apply(port: ParticipantPort, domain: DomainRef, command: Mutation) {
   switch (command.kind) {
     case 'publish':
@@ -273,6 +382,8 @@ function apply(port: ParticipantPort, domain: DomainRef, command: Mutation) {
       return hold(port, domain, command)
     case 'changeHolding':
       return changeHolding(port, domain, command)
+    case 'installRelease':
+      return installRelease(port, domain, command)
   }
 }
 export function mutate(port: ParticipantPort, binding: MutationBinding) {

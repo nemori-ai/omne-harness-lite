@@ -33,8 +33,13 @@ export type CredentialItemDeclaration = Readonly<{
   clear: string
 }>
 
-/** One entry of the gateway: the interface it speaks there and its address. */
-export type ModelProviderEndpoint = Readonly<{ protocol: string; url: string; endMarker?: string }>
+/** One entry of the gateway: its interface, its address, and the request compression it takes. */
+export type ModelProviderEndpoint = Readonly<{
+  protocol: string
+  url: string
+  endMarker?: string
+  requestEncoding?: 'gzip'
+}>
 
 /** One model of the provider model catalog: what the provider adapts, and whether the release enables it. */
 type CatalogCommon = Readonly<{
@@ -122,7 +127,7 @@ const CREDENTIALS_GROUP = 'credentials'
 const SETTINGS_PROVIDER_ID = MODEL_PROVIDER_CATEGORY
 
 const schemaRead = readBodyText(
-  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"endpoints":[{"protocol":"string","url":"string","endMarker":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"},"prices":{"url":"string","query":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
+  '{"kind":"model-provider-body","properties":{"name":"string","auth":"string","productHosts":["string"],"uploads":{"url":"string","hosts":["string"],"lifetime":{"header":"string","field":"string"}},"endpoints":[{"protocol":"string","url":"string","endMarker":"string","requestEncoding":"string"}],"accounting":{"place":"string","costUnit":"string","generation":{"requestHeader":"string","path":"string"},"prices":{"url":"string","query":"string"}},"credentials":[{"item":"string","title":"string","description":"string","impact":"string","clear":"string"}],"models":[{"kind":"string","model":"string","title":"string","input":["string"],"output":["string"],"window":"string","efforts":["string"],"maxQuestions":"string","enabled":"boolean"}]}}',
   {
     maxBytes: 2000,
     maxDepth: 8,
@@ -227,13 +232,19 @@ function endpointsOf(
     if (out.some(item => item.protocol === protocol)) return 'duplicate-protocol'
     const url = stringField(entry, 'url')
     if (url === undefined || !isEndpointUrl(url)) return 'invalid-endpoint'
-    if (field(entry, 'endMarker') === undefined) {
-      out.push({ protocol, url })
-      continue
+    let endMarker: string | undefined
+    if (field(entry, 'endMarker') !== undefined) {
+      endMarker = stringField(entry, 'endMarker')
+      if (endMarker === undefined || endMarker === '') return 'invalid-endpoint'
     }
-    const endMarker = stringField(entry, 'endMarker')
-    if (endMarker === undefined || endMarker === '') return 'invalid-endpoint'
-    out.push({ protocol, url, endMarker })
+    const encoded = field(entry, 'requestEncoding') !== undefined
+    if (encoded && stringField(entry, 'requestEncoding') !== 'gzip') return 'invalid-endpoint'
+    out.push({
+      protocol,
+      url,
+      ...(endMarker === undefined ? {} : { endMarker }),
+      ...(encoded ? { requestEncoding: 'gzip' as const } : {}),
+    })
   }
   return out
 }

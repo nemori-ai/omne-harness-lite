@@ -8,8 +8,11 @@ import {
   type StorageScope,
 } from '@omne-harness/sql-contract'
 import { type Core, sameScope } from './core.ts'
+import type { Acquired } from './admission.ts'
+import type { Granted } from './waiting.ts'
+import type { OpenOutcome, ReadyDomain } from './domains.ts'
 import { DOMAIN_BYTES, decodeScope, isDigest, isName } from './fields.ts'
-import type { RegisterReply, RegistrationSpec } from './worker/protocol.ts'
+import type { RegisterBatchReply, RegisterReply, RegistrationSpec } from './worker/protocol.ts'
 import { observeReply, WorkerExited } from './writer-client.ts'
 
 type Judged =
@@ -51,7 +54,275 @@ function judge(core: Core, input: CombinationRegistrationV2): Judged {
   }
 }
 
+type BatchOutcome =
+  | Readonly<{ kind: 'reply'; reply: RegisterReply }>
+  | Readonly<{ kind: 'rejected'; reason: RegisterRejectReason }>
+  | Readonly<{ kind: 'unknown'; diagnostic: string }>
+  | Readonly<{ kind: 'error'; error: unknown }>
+
+type BatchItem = Readonly<{
+  spec: RegistrationSpec
+  resolve: (outcome: BatchOutcome) => void
+  expire: (diagnostic: string) => void
+}>
+
+type BatchQueue = {
+  readonly grant: Acquired | Promise<Acquired>
+  readonly items: BatchItem[]
+  scheduled: boolean
+}
+
+function sendBatch(
+  core: Core,
+  entry: ReadyDomain,
+  registrations: readonly RegistrationSpec[],
+  readersPaused: boolean,
+  onExpire: () => void,
+): Promise<RegisterBatchReply> {
+  return observeReply(
+    () =>
+      entry.client.request<RegisterBatchReply>({
+        kind: 'register_batch',
+        registrations,
+        readersPaused,
+      }),
+    core.replyObservationMs,
+    onExpire,
+  )
+}
+
+function replyOutcome(reply: RegisterReply | undefined): BatchOutcome {
+  return {
+    kind: 'reply',
+    reply: reply ?? { kind: 'unknown', diagnostic: 'provider_error' },
+  }
+}
+
+function resolveEnsureFailure(item: BatchItem, outcome: OpenOutcome): boolean {
+  if (outcome.kind === 'closing') {
+    item.resolve({ kind: 'unknown', diagnostic: 'withdrawn_before_start' })
+    return true
+  }
+  if (outcome.kind === 'unknown') {
+    item.resolve({ kind: 'unknown', diagnostic: outcome.diagnostic })
+    return true
+  }
+  if (outcome.kind !== 'ready') {
+    item.resolve({ kind: 'rejected', reason: 'domain_unavailable' })
+    return true
+  }
+  return false
+}
+
+function resolveReadyIssue(core: Core, item: BatchItem, ready: ReadyDomain): boolean {
+  if (!sameScope(ready.scope, item.spec.scope)) {
+    item.resolve({ kind: 'rejected', reason: 'domain_occupied' })
+    return true
+  }
+  if (core.lifecycle.closing) {
+    item.resolve({ kind: 'unknown', diagnostic: 'withdrawn_before_start' })
+    return true
+  }
+  if (ready.wal.state === 'write-stopped') {
+    item.resolve({ kind: 'rejected', reason: 'domain_unavailable' })
+    return true
+  }
+  return false
+}
+
+async function prepareBatch(
+  core: Core,
+  domain: string,
+  items: readonly BatchItem[],
+): Promise<Readonly<{ entry: ReadyDomain; active: BatchItem[] }> | null> {
+  let entry: ReadyDomain | null = null
+  const active: BatchItem[] = []
+  for (const item of items) {
+    const outcome = await core.domains.ensure(domain, item.spec)
+    if (resolveEnsureFailure(item, outcome)) continue
+    if (outcome.kind !== 'ready') continue
+    if (outcome.created === item.spec) {
+      item.resolve({ kind: 'reply', reply: { kind: 'registered' } })
+      continue
+    }
+    const ready = outcome.entry
+    if (resolveReadyIssue(core, item, ready)) continue
+    core.memo.doubt(ready)
+    entry = ready
+    active.push(item)
+  }
+  return entry === null || active.length === 0 ? null : { entry, active }
+}
+
+function pendingPositionsOf(replies: readonly RegisterReply[]): number[] {
+  const positions: number[] = []
+  replies.forEach((reply, position) => {
+    if (reply.kind === 'migration_pending') positions.push(position)
+  })
+  return positions
+}
+
+function resolveFirstReplies(
+  active: readonly BatchItem[],
+  firstReplies: readonly RegisterReply[],
+): void {
+  active.forEach((item, position) => item.resolve(replyOutcome(firstReplies[position])))
+}
+
+function resolveClosingItems(
+  active: readonly BatchItem[],
+  firstReplies: readonly RegisterReply[],
+  pendingPositions: readonly number[],
+): void {
+  const pending = new Set(pendingPositions)
+  active.forEach((item, position) => {
+    if (pending.has(position)) {
+      item.resolve({ kind: 'unknown', diagnostic: 'withdrawn_before_start' })
+      return
+    }
+    item.resolve(replyOutcome(firstReplies[position]))
+  })
+}
+
+async function sendPendingBatch(
+  core: Core,
+  entry: ReadyDomain,
+  active: readonly BatchItem[],
+  firstReplies: readonly RegisterReply[],
+  pendingPositions: readonly number[],
+): Promise<void> {
+  const pendingItems = pendingPositions.map(position => active[position]!)
+  const second = await sendBatch(
+    core,
+    entry,
+    pendingItems.map(item => item.spec),
+    true,
+    () => {
+      for (const item of pendingItems) item.expire('reply_wait_expired')
+    },
+  )
+  pendingItems.forEach((item, position) => item.resolve(replyOutcome(second.replies[position])))
+  active.forEach((item, position) => {
+    if (pendingPositions.includes(position)) return
+    item.resolve(replyOutcome(firstReplies[position]))
+  })
+}
+
+async function deliverBatch(
+  core: Core,
+  domain: string,
+  entry: ReadyDomain,
+  active: readonly BatchItem[],
+  firstReplies: readonly RegisterReply[],
+): Promise<void> {
+  const pendingPositions = pendingPositionsOf(firstReplies)
+  if (pendingPositions.length === 0) {
+    resolveFirstReplies(active, firstReplies)
+    return
+  }
+  const resume = await core.readers.pauseForMigration(domain)
+  try {
+    if (core.lifecycle.closing) {
+      resolveClosingItems(active, firstReplies, pendingPositions)
+      return
+    }
+    await sendPendingBatch(core, entry, active, firstReplies, pendingPositions)
+  } finally {
+    resume()
+  }
+}
+
+function rejectItems(items: readonly BatchItem[], reason: RegisterRejectReason): void {
+  for (const item of items) item.resolve({ kind: 'rejected', reason })
+}
+
+function withdrawItems(items: readonly BatchItem[]): void {
+  for (const item of items) item.resolve({ kind: 'unknown', diagnostic: 'withdrawn_before_start' })
+}
+
+async function sendPreparedBatch(
+  core: Core,
+  domain: string,
+  entry: ReadyDomain,
+  active: readonly BatchItem[],
+): Promise<void> {
+  const first = await sendBatch(
+    core,
+    entry,
+    active.map(item => item.spec),
+    false,
+    () => {
+      for (const item of active) item.expire('reply_wait_expired')
+    },
+  )
+  await deliverBatch(core, domain, entry, active, first.replies)
+}
+
+async function settleBatchGrant(
+  core: Core,
+  items: readonly BatchItem[],
+  pendingGrant: Acquired | Promise<Acquired>,
+): Promise<Granted | null> {
+  const grant = await pendingGrant
+  if (grant.kind === 'closing') {
+    rejectItems(items, 'closing')
+    return null
+  }
+  if (grant.kind !== 'granted') {
+    rejectItems(items, 'queue_full')
+    return null
+  }
+  if (core.lifecycle.closing) {
+    grant.release()
+    withdrawItems(items)
+    return null
+  }
+  return grant
+}
+
+async function flushBatch(
+  core: Core,
+  queues: Map<string, BatchQueue>,
+  domain: string,
+): Promise<void> {
+  const queue = queues.get(domain)
+  if (queue === undefined) return
+  queues.delete(domain)
+  const { grant: pendingGrant, items } = queue
+  const grant = await settleBatchGrant(core, items, pendingGrant)
+  if (grant === null) return
+  try {
+    const prepared = await prepareBatch(core, domain, items)
+    if (prepared !== null) await sendPreparedBatch(core, domain, prepared.entry, prepared.active)
+  } catch (error) {
+    const failure = error instanceof Error ? error : new Error(String(error))
+    for (const item of items) item.resolve({ kind: 'error', error: failure })
+  } finally {
+    grant.release()
+  }
+}
+
+function enqueueItem(
+  core: Core,
+  queues: Map<string, BatchQueue>,
+  domain: string,
+  item: BatchItem,
+): void {
+  let queue = queues.get(domain)
+  if (queue === undefined) {
+    queue = { grant: core.admission.reserveControl(domain), items: [], scheduled: false }
+    queues.set(domain, queue)
+  }
+  queue.items.push(item)
+  if (queue.scheduled) return
+  queue.scheduled = true
+  queueMicrotask(() => {
+    void flushBatch(core, queues, domain)
+  })
+}
+
 export function createRegister(core: Core): SqlStorage['registerCombination'] {
+  const queues = new Map<string, BatchQueue>()
   return async (input: CombinationRegistrationV2): Promise<RegisterResultV2> => {
     const rejection = (reason: RegisterRejectReason): RegisterResultV2 => ({
       kind: 'rejected_before_accept',
@@ -61,9 +332,6 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
     const judged = judge(core, input)
     if (judged.kind === 'rejected') return rejection(judged.reason)
     const { spec, transactionDomain } = judged
-    const grant = await core.admission.reserveControl(transactionDomain)
-    if (grant.kind === 'closing') return rejection('closing')
-    if (grant.kind !== 'granted') return rejection('queue_full')
     const registered = (scope: StorageScope): RegisterResultV2 => ({
       kind: 'registered',
       registration: {
@@ -96,42 +364,22 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
     })
     const work = async (): Promise<RegisterResultV2> => {
       try {
-        const outcome = await core.domains.ensure(transactionDomain, spec)
-        if (outcome.kind === 'closing') return unknown('withdrawn_before_start')
-        if (outcome.kind === 'unknown') return unknown(outcome.diagnostic)
-        if (outcome.kind !== 'ready') return rejection('domain_unavailable')
-        if (outcome.created === spec) return await onDisk(spec.scope)
-        const { entry } = outcome
-        if (!sameScope(entry.scope, spec.scope)) return rejection('domain_occupied')
-        if (core.lifecycle.closing) return unknown('withdrawn_before_start')
-        if (entry.wal.state === 'write-stopped') return rejection('domain_unavailable')
-        core.memo.doubt(entry)
-        const send = (readersPaused: boolean): Promise<RegisterReply> =>
-          observeReply(
-            () =>
-              entry.client.request<RegisterReply>({
-                kind: 'register',
-                registration: spec,
-                readersPaused,
-              }),
-            core.replyObservationMs,
-            () => expire('reply_wait_expired'),
-          )
-        let reply: RegisterReply
-        try {
-          reply = await send(false)
-          if (reply.kind === 'migration_pending') {
-            const resume = await core.readers.pauseForMigration(transactionDomain)
-            try {
-              if (core.lifecycle.closing) return unknown('withdrawn_before_start')
-              reply = await send(true)
-            } finally {
-              resume()
-            }
-          }
-        } catch (error) {
-          return unknown(error instanceof WorkerExited ? 'worker_exited' : 'provider_error')
+        const outcome = await new Promise<BatchOutcome>(resolve => {
+          enqueueItem(core, queues, transactionDomain, { spec, resolve, expire })
+        })
+        switch (outcome.kind) {
+          case 'rejected':
+            return rejection(outcome.reason)
+          case 'unknown':
+            return unknown(outcome.diagnostic)
+          case 'error':
+            return unknown(
+              outcome.error instanceof WorkerExited ? 'worker_exited' : 'provider_error',
+            )
+          case 'reply':
+            break
         }
+        const reply = outcome.reply
         switch (reply.kind) {
           case 'registered':
             return await onDisk(spec.scope)
@@ -151,7 +399,6 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
       } finally {
         unhold()
         leave()
-        grant.release()
       }
     }
     return Promise.race([work(), expired])

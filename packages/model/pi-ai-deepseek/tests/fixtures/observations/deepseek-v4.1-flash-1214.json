@@ -1,0 +1,1011 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "measuredAt": "2026-12-22",
+  "pin": "deepinfra/fp8",
+  "allowFallbacks": false,
+  "endpoint": {
+    "tag": "deepinfra/fp8",
+    "context_length": 1048576,
+    "max_completion_tokens": 393216,
+    "max_prompt_tokens": null
+  },
+  "samples": {
+    "adjacent-users": {
+      "requestSha256": "b82c84aa3d18b3e06bb899c14132ef237de5f685475a14c04c5494971ef66c2c",
+      "responseSha256": "57e806b9376a8e63faeb180f8073244e7f1ad13158362f4857c08f35c2c97f7b",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929352-ea0MqSeEZph4mFZQ3zVq",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 42,
+        "completion_tokens": 19,
+        "cost": "0.000009702",
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "40"
+    },
+    "assistant-last": {
+      "requestSha256": "9edf7dcb999583ab49bf88f43ea68a2786960e43dba8aa239c4ad97a4bca19db",
+      "responseSha256": "09a186822aebd824039ee59d0e6f090f3a2fdfb3d9e0970f16cf6e66852a8092",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929262-EmcmXsPH3P7wGM2EXWkQ",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 40,
+        "completion_tokens": 18,
+        "cost": "0.000009212",
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [],
+      "answer": "<｜begin▁of▁sentence｜>#Global task: reply only with \"ok\". No extra content.ok"
+    },
+    "cache-1": {
+      "requestSha256": "854795529e84b63a1893148615f144932b34d942de606465d2aa3ed51f81b4ba",
+      "responseSha256": "9faacc8a49f92aaae87596107fddfa4ecafc37e0e05db4fb5cab807fb430df4d",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929276-1dDYeCmqs2wj1IwOXccS",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 1415,
+        "completion_tokens": 25,
+        "cost": "0.00014602",
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "cache-2": {
+      "requestSha256": "1d4eb661d373a9a1fb369b5bbb8da27404c4405590cdb36aa247e8dfd591481b",
+      "responseSha256": "52ac7570260287208cfa39256aa980c39bacb1407f81397ee9a7ac38aaf718b1",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929277-SPjFLHDSzES1oXkh7of3",
+      "finish": "stop",
+      "cachedTokens": 1408,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 1430,
+        "completion_tokens": 36,
+        "cost": "0.00001687952",
+        "completion_tokens_details": {
+          "reasoning_tokens": 33,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "cache-3": {
+      "requestSha256": "11911041dd3b63b25620c331839007587b6cce797108a2d14d1e9a38be7de04e",
+      "responseSha256": "baf7dd675bb7ab8f5998b336876c53a0326e56a3012f994bfc11576b7d8dfba5",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929278-FGV1F8o1H7nP4kBYI3qn",
+      "finish": "stop",
+      "cachedTokens": 1408,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 1445,
+        "completion_tokens": 13,
+        "cost": "0.00001158752",
+        "completion_tokens_details": {
+          "reasoning_tokens": 10,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "calib-code": {
+      "requestSha256": "29bb2e482c4694bb7279e7903c4602ba0b5c681f9e8481f70f86309e70be0fe6",
+      "responseSha256": "7a8e638be2a6897fb7ada1e170b5467785c26634477ab6d468d97e8b01978725",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929352-mUI05MHSMAATZTGYnV0g",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 513,
+        "completion_tokens": 27,
+        "cost": "0.000058212",
+        "completion_tokens_details": {
+          "reasoning_tokens": 23,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "OK."
+    },
+    "calib-zh": {
+      "requestSha256": "89753bc12c07e0cc188e39c0eb5ea122a54733e1a905d620a8ea528b2e17fb06",
+      "responseSha256": "ec04e49d5cd49d7d8c98abcca9ca97fa52f51aaab21957bce89f547adf07ad00",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929352-ruMHwZkKQ6RiZoRGW5Vz",
+      "finish": "length",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 337,
+        "completion_tokens": 60,
+        "cost": "0.000050666",
+        "completion_tokens_details": {
+          "reasoning_tokens": 59,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": ""
+    },
+    "continuation": {
+      "requestSha256": "5c1fa5a6234d83449ec4b7bfe3cb79e24ed4be2a78c6d80c885fb5d54173dccc",
+      "responseSha256": "f66a1f6c38afafd0724a35775ac9e2b74c17f887dfe454de495cd9fb5993548c",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929352-1iunXYuCluyjcbPZBMQE",
+      "finish": "stop",
+      "cachedTokens": 256,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 380,
+        "completion_tokens": 17,
+        "cost": "0.00001790264",
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [],
+      "answer": "Ticket A17's code word is **SAPPHIRE-614**."
+    },
+    "effort-high": {
+      "requestSha256": "c4a7e40f3ddef44598a44ad4322660c5f0bb70deb0f3de23fc5d1bf237c13551",
+      "responseSha256": "41b45df86274bd886f04d52d77c7acaa9aa727b4e2d5bc75e2ed63c093dcc077",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929253-NKzWl3R8o2g4083H6yLJ",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 13,
+        "cost": "0.000007448",
+        "completion_tokens_details": {
+          "reasoning_tokens": 10,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "effort-low": {
+      "requestSha256": "d40f0b6e92ed263d4a61607ccbc3e89b5f9ed7c4e1a2029f93394b023ca811fc",
+      "responseSha256": "de3a8099795e610736b76e1e822f69558fbbdb38c6a60949ad4eaa07e3338b35",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929252-VmaSdMs74cIoR6CrJKAV",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 13,
+        "cost": "0.000007448",
+        "completion_tokens_details": {
+          "reasoning_tokens": 10,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "effort-max": {
+      "requestSha256": "ca25dad80e315aacf7268ba8b93bf35792fff7969e155c226742cb74a8e162d8",
+      "responseSha256": "6469d75fba09aeb316d8bc08129a54cfd24c37beadde220ce85bcf1c3c83dcd3",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929255-0moztR0Ftfim0znqNXd6",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 14,
+        "cost": "0.000007742",
+        "completion_tokens_details": {
+          "reasoning_tokens": 11,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "effort-medium": {
+      "requestSha256": "cdce2cb09b5f283d1a651c0f1a127718306a491065dce8df7627f6275e547503",
+      "responseSha256": "703193d948b58a0311c277bdb0093672bb2665f6e621f08fc9bb93080f58f734",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929253-twMKjd0IyLDNa4nIGAub",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 13,
+        "cost": "0.000007448",
+        "completion_tokens_details": {
+          "reasoning_tokens": 10,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "effort-minimal": {
+      "requestSha256": "eeabd86ef866f6e548ea6251e811481a5307865c0a338a3c581d0e53b00aa657",
+      "responseSha256": "aed513300ee89dde9ac0e47d335bf759639dafcaaceab5fa6453a539dc0efe55",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929252-QgEtXipHA3xCueeeh4kh",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 13,
+        "cost": "0.000007448",
+        "completion_tokens_details": {
+          "reasoning_tokens": 10,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "effort-none": {
+      "requestSha256": "55046af27e7036c352cc2c586540136ab517278763e94f4bc6ebe013f6b3901e",
+      "responseSha256": "bd1848c9b43fcff154206b4111059fbea54a4d1b33bf389485e298643c628182",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929251-xP53KgjBon1tVUHETABA",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 11,
+        "completion_tokens": 2,
+        "cost": "0.000001666",
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [],
+      "answer": "ok"
+    },
+    "effort-xhigh": {
+      "requestSha256": "3a068c9cbcb1927be4be57a82c3914efda9ab33be06985b3bcb219c480060536",
+      "responseSha256": "5faa9ce8dbcedcb8b37d16bd44de5f2434dccd21900d63fd24d3eafacb810597",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929254-cxBPnrSVeb67cxMj3eSb",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 10,
+        "cost": "0.000006566",
+        "completion_tokens_details": {
+          "reasoning_tokens": 7,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "image-0": {
+      "requestSha256": "ddb8e4d9602e4632b2044a9cfb6ad1cd106ab8a55f1d8157bc9c07895121eff4",
+      "responseSha256": "12437f1ee28cb92a5c637b86e48725ec3ad3a9e45727d73434467e2039dbbfce",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929302-mUOK0vaPJyPbWv1cv1Yi",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 121,
+        "cost": "0.0000392",
+        "completion_tokens_details": {
+          "reasoning_tokens": 117,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "Missing."
+    },
+    "image-1024": {
+      "requestSha256": "8574bf2f217adab6c5de3810eed40b7a5c3a3415e4dea35acd55f2a836d2f477",
+      "responseSha256": "933cf061e8537a45830e5942533b45f3d54fb4de1076f7e084300fafc3ab27d4",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929302-cdzz7OkLr16C9tfKb9xM",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 689,
+        "completion_tokens": 64,
+        "cost": "0.000086338",
+        "completion_tokens_details": {
+          "reasoning_tokens": 61,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "Gray"
+    },
+    "image-192": {
+      "requestSha256": "1ba134fd4bad96b7919fdb463a99cfd43fad944cbf4e7a44a96beb45d247519b",
+      "responseSha256": "39bc816e8f1a2ebff46c7cad6f3ce9282a6b07f1afe6327ac93577121b09a6a9",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929302-Vw30hJdSiaucRsXRJoxI",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 221,
+        "completion_tokens": 49,
+        "cost": "0.000036064",
+        "completion_tokens_details": {
+          "reasoning_tokens": 46,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "Gray"
+    },
+    "image-224x896": {
+      "requestSha256": "53814f2d3cb98e10d4c6b224580dd615165acad021f6a42b6ebd7dad1679f660",
+      "responseSha256": "438525a1e10a8601513fc7a7191f0f1a372480819ff45010938615661a634773",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929302-JUITTnSpKCIlMdREF4T2",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 247,
+        "completion_tokens": 57,
+        "cost": "0.000040964",
+        "completion_tokens_details": {
+          "reasoning_tokens": 54,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "Gray"
+    },
+    "image-384": {
+      "requestSha256": "a32379e19f2b78c15f01cbd2e99d9efe42d397f45b571fe516365bd9f5ce9971",
+      "responseSha256": "cd05802c1230c380c8e5e9fc40d413aac3492199a12c556059415f844d7744b4",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929302-5FyCGrbzex2kSbbq7kio",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 221,
+        "completion_tokens": 196,
+        "cost": "0.000079282",
+        "completion_tokens_details": {
+          "reasoning_tokens": 193,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "Blank"
+    },
+    "image-768": {
+      "requestSha256": "10d0aa13a813c7e2382a90546eb03f475553d81cd8a1624859afe3bbe7d1bbd2",
+      "responseSha256": "884eaad46aebf0e0902e5dfc72d4367fb364e4954231586bd99926ab70267866",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929302-pZH3ym5FiTdptQ0x8CR0",
+      "finish": "length",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 419,
+        "completion_tokens": 200,
+        "cost": "0.000099862",
+        "completion_tokens_details": {
+          "reasoning_tokens": 200,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": ""
+    },
+    "image-896x224": {
+      "requestSha256": "a7f9db1b07df903527f8ff2d994c9558fde2366f5b9ffc7f0f00fd33c5dce250",
+      "responseSha256": "7f5c33a4497fb4019f0ded83edcc9ea99d13731aef8f67a720a39cf8aafc0422",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929302-uXdGwMepiIhwS6PBSz1c",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 228,
+        "completion_tokens": 106,
+        "cost": "0.000053508",
+        "completion_tokens_details": {
+          "reasoning_tokens": 103,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "Gray"
+    },
+    "images-30": {
+      "requestSha256": "eeb12cfb8218bb61878ccb401a2b564b8ea8d5c128f7bdcbd3f813f59676b212",
+      "responseSha256": "fbfcfbce5d97ec1fdb3780b98a8269c250b3428735ed6f8764549dbb815a92e8",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929304-njrHXRYuszzUQwy4fyQg",
+      "finish": "length",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 5586,
+        "completion_tokens": 60,
+        "cost": "0.000565068",
+        "completion_tokens_details": {
+          "reasoning_tokens": 60,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": ""
+    },
+    "images-31": {
+      "requestSha256": "58c803bf2313954c70b3bdb449635cc5cca2244cc9dbff3e202309caf2b1d33a",
+      "responseSha256": "b26061d7cd549be7ad82557d37cedc0a7e9b4a976223265f43d3ce72e0342e48",
+      "status": 404,
+      "error": "No endpoints found for deepseek/deepseek-v4.1-flash-1214. Every candidate endpoint was removed during routing: Filter by Image Support removed deepinfra/fp8, inferact-vllm/fast; Filter by Tier Endpoint Rows removed fireworks/spot/flex, fireworks/flex, fireworks/ultrafast (Excluded tier endpoint rows the request did not opt into); Filter by Guardrails removed deepseek (Paid model training violation (account settings)); Filter by Fallback removed relace/prime, inferact-vllm/openrouter, modelrun/fp4, dekallm, wafer/us, pearl-research/fp4, hyperbolic/fp4, particle-ai/us, together/spot, wafer/mxfp4, doubleword/fp8/us, doubleword/fp8, siliconflow/fp8, fireworks/spot, stepfun/fp8, cloudflare, nex-agi, sail-research/fp4/us, sail-research/fp4, morph/fp8, fireworks/us/spot, tenstorrent/fp8, relace, cohere/fp8, makora/fp8, featherless/fp8, perplexity, anyscale/prime, anyscale, ionstream, venice/fp8, streamlake/fp8, river, primalabs/mxfp4, primeintellect, modal, inference-net/fp8/us, inference-net/fp8, inceptron/fp4, digitalocean, krea/fp8, reka, coreweave/fp8, fireworks, pareto-inference/fp8, parasail/fp8, fireworks/us, crusoe/fp8, together, baseten/us, baseten, modal/fast, together/us, inworld/us, alibaba, inference-net/us/fast, inference-net/fast, baseten/fast, chutes/fp8, morph/fast, particle-ai/us/fast."
+    },
+    "plain": {
+      "requestSha256": "c452368595c1b0f42c033150f4bb678489d5763dfde89d6b5631326f2138ab01",
+      "responseSha256": "b8355e5ccdd954294d987dd65cced2ca148287fcee82b68aa72d3e03fd710396",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929250-eaHInNPoyJZ6lybL9b0K",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 11,
+        "cost": "0.00000686",
+        "completion_tokens_details": {
+          "reasoning_tokens": 8,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "reasoning-off": {
+      "requestSha256": "fe717640964b72870656e760f0280c72effcffcb2b46c9f4b1b18c1a333b2356",
+      "responseSha256": "fe1f9649b14156c00eee062c5fcf1051bdc0b0ce721c7e5c8339fe4ba6b8373e",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929255-omCSz8cO2YPYRR8id8U9",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 11,
+        "completion_tokens": 2,
+        "cost": "0.000001666",
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [],
+      "answer": "ok"
+    },
+    "release-tools": {
+      "requestSha256": "0e10288acbe28c78e3550e640cd5d1345e21a3bec50f48d75c8aa5e347a12633",
+      "responseSha256": "329e483f46c09f882ed2d5783d3e5937c6da83b926662ba678e611aa837f3acc",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929444-GJorNYFErgoGjxgz0qL8",
+      "finish": "length",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 6738,
+        "completion_tokens": 16,
+        "cost": "0.000665028",
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": ""
+    },
+    "replay-altered": {
+      "requestSha256": "f032fc10d2605e96d14deb15d2ed7e217bf31cb91186bf6cfe243d9901a2439f",
+      "responseSha256": "09f44cdbb7afeca676dae8ee28a846180cacd89a5b1fa51a98a5de8d885e2113",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929306-Y4k1InfvdczujM6ZS0Cl",
+      "finish": "stop",
+      "cachedTokens": 256,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 377,
+        "completion_tokens": 130,
+        "cost": "0.00005083064",
+        "completion_tokens_details": {
+          "reasoning_tokens": 117,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "Ticket T-7's color is **teal**."
+    },
+    "replay-changed": {
+      "requestSha256": "edabff2078f5d6aa6e8f6f9967af52e8900581052ebdeb9dec145617344a1432",
+      "responseSha256": "69fdab763b8e6b0eac05fe42cad1f603dea29df2179fc0c4004bc02546e16a52",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929306-B6KnwruDVLnoRUlNrz0I",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 388,
+        "completion_tokens": 5,
+        "cost": "0.000039494",
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [],
+      "answer": "Teal."
+    },
+    "replay-omitted": {
+      "requestSha256": "7d9a99bfd9524d89bcd26d6325b11b67f6ea91d742ebc13a99de60c6f14d6c08",
+      "responseSha256": "5c27db98dd579aa569342adbffefb0d180b1e336172715c455e5943f94df1eef",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929306-kMvyIgdAtFrQ7GmtQqGS",
+      "finish": "stop",
+      "cachedTokens": 256,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 371,
+        "completion_tokens": 24,
+        "cost": "0.00001907864",
+        "completion_tokens_details": {
+          "reasoning_tokens": 12,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "Ticket T-7's color is teal."
+    },
+    "replay-retained": {
+      "requestSha256": "3a541b1937b2f6e3b82b7dba2512467f3c633fc46f3651f0153462372bf8d651",
+      "responseSha256": "fe6653c1db96ba6fff7e0f33e859f9de484aeaca7504b28bc35ab3d71d6c5e4d",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929306-LjIPyzyXXvzhtFQDiFfH",
+      "finish": "stop",
+      "cachedTokens": 256,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 383,
+        "completion_tokens": 10,
+        "cost": "0.00001613864",
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [],
+      "answer": "Ticket T-7 is teal."
+    },
+    "sampling-seed": {
+      "requestSha256": "480aa2d2fb61b4f27f279a8552a284d745d7ee681e1f559b0d480087bd6298e0",
+      "responseSha256": "6a80f087619c92f11ff01657fa0e986ddfa6f31a2cf9ba73c08b35a197af5bf5",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929258-Jkjmq7y8QJ2QocnKp7w5",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 13,
+        "cost": "0.000007448",
+        "completion_tokens_details": {
+          "reasoning_tokens": 10,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "sampling-temperature": {
+      "requestSha256": "8b1a174ebef72081846fb94c4a19a5928ebd6a9ec6879ecbd955de1ad4ae40bb",
+      "responseSha256": "08471a0b7a54661409d24d1e03b88a460cf82b90a2ffd09118dde67ac90fe480",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929256-UL2NJYt4508VPkRFRJ4a",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 10,
+        "cost": "0.000006566",
+        "completion_tokens_details": {
+          "reasoning_tokens": 7,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "sampling-top_k": {
+      "requestSha256": "7a81cd9825e1e07ad1bee4d99d132e1de8c9250faa12fd2e94ccb4f870f994e0",
+      "responseSha256": "9e70976d38426c1e8348b2f6663a341060133b2397e516b3c66c05a9f3ac3d1d",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929257-MmbvPxqzeRx6HgmROngB",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 10,
+        "cost": "0.000006566",
+        "completion_tokens_details": {
+          "reasoning_tokens": 7,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "sampling-top_p": {
+      "requestSha256": "884ed0794f5bf2e28cd7fba5386b6a96f9e60d12272ad6e612950c870a9b11a3",
+      "responseSha256": "7a9bcab61bd5f04963188387a76c078b934a6d7afcead47f1a649742f10247b8",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929256-mJtoyjtOPOROadh2K0JC",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 37,
+        "completion_tokens": 13,
+        "cost": "0.000007448",
+        "completion_tokens_details": {
+          "reasoning_tokens": 10,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "ok"
+    },
+    "short-output": {
+      "requestSha256": "213aaf22f300b782fab974f707b3ef6c7f6c29ed321d16bcf4ea5ddd4f06025d",
+      "responseSha256": "0d8c5c30ae8ad0d99ecce3742fb36b443d391c866e81d00ecff814d80b02ba68",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929352-AtcnQPvQHwHjaisu6Psg",
+      "finish": "length",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 38,
+        "completion_tokens": 16,
+        "cost": "0.000008428",
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": ""
+    },
+    "tool": {
+      "requestSha256": "eb479f5c2dff06faa461206249a882731c34852ffdf586adf571be3af2009466",
+      "responseSha256": "39ae54343c3a357e8d7d3f58ef77b2e578d66b913689aba903e84e330b379508",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929351-llWtBVBda8P2gcpx2qa7",
+      "finish": "tool_calls",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 315,
+        "completion_tokens": 41,
+        "cost": "0.000042924",
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [],
+      "answer": "",
+      "tool": "read_ticket",
+      "arguments": "{\"id\": \"A17\"}"
+    },
+    "tool-named": {
+      "requestSha256": "2295a81b8e74da919c53566a5f92b1d09753504da6795de4309e12bb4a097867",
+      "responseSha256": "9db8d5d06bb86ac9cadc1b12587567527e81b706d4dde910f76343eb5c1f867b",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929352-Ijv5Am2kl5vyiIwfE5vU",
+      "finish": "tool_calls",
+      "cachedTokens": 256,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 315,
+        "completion_tokens": 57,
+        "cost": "0.00002329264",
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "",
+      "tool": "read_ticket",
+      "arguments": "{\"id\": \"A17\"}"
+    },
+    "tool-none": {
+      "requestSha256": "fad7fd5a22dd7486ed80d77706e14e7f3e57b33539367eca49e9e34cea7bf75e",
+      "responseSha256": "33bfa61d7241222f20cc4f790709db14c406b9ee696c0e920e1fdf16567e21a4",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929352-r5wom9C1qGR9YUddRTaS",
+      "finish": "stop",
+      "cachedTokens": 0,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 51,
+        "completion_tokens": 111,
+        "cost": "0.000037632",
+        "completion_tokens_details": {
+          "reasoning_tokens": 64,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [
+        "reasoning.text:unknown"
+      ],
+      "answer": "I don't have access to any ticket system or file-reading tool in this conversation, so I can't read ticket A17. If you paste the ticket contents here, I can extract and report its code word for you."
+    },
+    "tool-required": {
+      "requestSha256": "40ebd8bc1c668950c724a7286cc53baeaf4579ee73bd6024fe0cdd8a6acb59d3",
+      "responseSha256": "1506fbcef70c88e9fcc031924dc2815e6d1ef71c848a27a3dafe0c3469d66246",
+      "status": 200,
+      "provider": "DeepInfra",
+      "upstreamModel": "deepseek/deepseek-v4.1-flash-1214",
+      "requestId": "gen-1797929352-fpTihIiMT0XP7lb6qo0v",
+      "finish": "tool_calls",
+      "cachedTokens": 256,
+      "cacheWriteTokens": 0,
+      "usage": {
+        "prompt_tokens": 315,
+        "completion_tokens": 41,
+        "cost": "0.00001858864",
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "detailFormats": [],
+      "answer": "",
+      "tool": "read_ticket",
+      "arguments": "{\"id\": \"A17\"}"
+    }
+  },
+  "coldCalibration": {
+    "tokenizer": "o200k_base",
+    "allowanceTokens": "803",
+    "takenFrom": "deepseek/deepseek-v4.1-flash-1017",
+    "why": "The same system prompt with fifteen tools, sent to both models in one minute, was counted alike by the upstream, and so was each image increment.",
+    "sameRequest": {
+      "deepseek-v4.1-flash-1017": 6738,
+      "deepseek-v4.1-flash-1214": 6738
+    }
+  },
+  "imageCalibration": {
+    "rule": {
+      "tilePixels": "384",
+      "tokensPerTile": "66",
+      "overheadTokens": "118"
+    },
+    "textOnlyPromptTokens": 37,
+    "sizesMeasured": [
+      "192",
+      "384",
+      "768",
+      "1024",
+      "896x224",
+      "224x896"
+    ]
+  }
+}

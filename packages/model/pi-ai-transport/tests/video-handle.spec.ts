@@ -8,6 +8,7 @@ import {
   LIMITS,
   callBlock,
   engineProbe,
+  type EngineProbe,
   fixedRequest,
   message,
   resultBlock,
@@ -50,7 +51,7 @@ const WITHOUT_READER: RequestParts = { tools: [tool('Shell')] }
 
 type Engine = Readonly<{
   name: string
-  bind(reader: MediaReaderBinding | undefined): PiChatBinding
+  bind(reader: MediaReaderBinding | undefined, probe?: EngineProbe): PiChatBinding
   record: Parameters<typeof fixedRequest>[0]
 }>
 
@@ -58,9 +59,8 @@ const ENGINES: readonly Engine[] = [
   {
     name: 'Chat Completions',
     record: testRecord(),
-    bind(reader) {
+    bind(reader, probe = engineProbe()) {
       const record = testRecord()
-      const probe = engineProbe()
       return bindChatCompletions({
         record,
         supplier: supplierOf(record),
@@ -75,12 +75,12 @@ const ENGINES: readonly Engine[] = [
   {
     name: 'Messages',
     record: messagesRecord(),
-    bind(reader) {
+    bind(reader, probe = engineProbe()) {
       const record = messagesRecord()
       return bindMessages({
         record,
         supplier: supplierOf(record),
-        meter: testMeter(record, engineProbe()),
+        meter: testMeter(record, probe),
         limits: LIMITS,
         ...(reader === undefined ? {} : { reader }),
         release: async () => {},
@@ -130,6 +130,23 @@ describe.each(ENGINES)('the $name interface writes a video as words on how to wa
     expect(texts(encode(engine, opened, WITH_READER, READER)).some(each => HANDLE.test(each))).toBe(
       true,
     )
+  })
+
+  it('and gives the meter the words it wrote where the video is, not a file', () => {
+    for (const messages of [asked, opened]) {
+      const probe = engineProbe()
+      const request: LlmModelRequest = fixedRequest(engine.record, { ...WITH_READER, messages })
+      const encoded = engine.bind(READER, probe).encode({
+        request,
+        media: [],
+        declaration: request.declarations[0],
+        unaccepted: [],
+      })
+      expect(encoded).toHaveProperty('ok')
+      const blocks = probe.views.at(-1)?.turns.flatMap(turn => turn.blocks) ?? []
+      expect(blocks.filter(block => block.kind === 'file')).toEqual([])
+      expect(blocks.some(block => block.kind === 'text' && HANDLE.test(block.text))).toBe(true)
+    }
   })
 
   it('and as unsupported, naming the block, where no reading tool is named or declared', () => {

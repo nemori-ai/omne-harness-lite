@@ -1,4 +1,4 @@
-import { sentFile, sentImage, sentWords, type MediaView } from '../media.ts'
+import { sentFile, sentImage, sentWords, wordsBlock, type MediaView } from '../media.ts'
 import { declaredReader, videoHandle, videoOfBlock } from '../video-handle.ts'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ContentBlock } from '@omne-harness/content-block'
@@ -81,13 +81,20 @@ function invalid(field: string, reason: string): Outcome<never, TransportFailure
   return { failure: { kind: 'invalid', field, reason } }
 }
 
+type Written = Readonly<{ json: JsonValue; block: ContentBlock }>
+
+function asWords(block: ContentBlock, words: string): Outcome<Written, TransportFailure> {
+  const json = object({ type: text('text'), text: text(words) })
+  return { ok: { json, block: wordsBlock(block, words) } }
+}
+
 function documentJson(
   block: ContentBlock,
   path: string,
   input: MessagesProjectionInput,
-): Outcome<JsonValue, TransportFailure> {
+): Outcome<Written, TransportFailure> {
   const words = sentWords(block, input.media)
-  if (words !== null) return { ok: object({ type: text('text'), text: text(words) }) }
+  if (words !== null) return asWords(block, words)
   const sent = sentFile(block, input.record.wire.file, input.media)
   if (sent === null) return unsupported(path, input.adapter)
   const source = object({
@@ -95,22 +102,23 @@ function documentJson(
     media_type: text(sent.mime),
     data: text(sent.data),
   })
-  return { ok: object({ type: text('document'), source }) }
+  return { ok: { json: object({ type: text('document'), source }), block } }
 }
 
 function contentJson(
   block: ContentBlock,
   path: string,
   input: MessagesProjectionInput,
-): Outcome<JsonValue | null, TransportFailure> {
+): Outcome<Written | null, TransportFailure> {
   if (!block.visibility.toModel) return { ok: null }
-  if (block.kind === 'text') return { ok: object({ type: text('text'), text: text(block.text) }) }
+  if (block.kind === 'text')
+    return { ok: { json: object({ type: text('text'), text: text(block.text) }), block } }
   const left = 'ref' in block ? input.media.omitted(block) : null
-  if (left !== null) return { ok: object({ type: text('text'), text: text(left) }) }
+  if (left !== null) return asWords(block, left)
   if (videoOfBlock(block) !== null) {
     const reader = declaredReader(input.reader, input.tools)
     if (reader === null) return unsupported(path, input.adapter)
-    return { ok: object({ type: text('text'), text: text(videoHandle(reader)) }) }
+    return asWords(block, videoHandle(reader))
   }
   if (block.kind === 'file') return documentJson(block, path, input)
   const sent = sentImage(block, input.record.wire.image?.mediaTypes, input.media)
@@ -120,7 +128,7 @@ function contentJson(
     media_type: text(sent.mime),
     data: text(sent.data),
   })
-  return { ok: object({ type: text('image'), source }) }
+  return { ok: { json: object({ type: text('image'), source }), block } }
 }
 
 export function projectMessages(
@@ -149,7 +157,7 @@ export function projectMessages(
   for (const [index, block] of input.system.entries()) {
     const json = contentJson(block, `/system/${index}`, input)
     if (!('ok' in json)) return json
-    if (json.ok !== null) system.push(json.ok)
+    if (json.ok !== null) system.push(json.ok.json)
   }
   const built: Built = { turns: [], view: [], pending: new Map(), results: null, carried: [] }
   for (const [index, message] of input.messages.entries()) {
@@ -235,8 +243,8 @@ function addUser(
     const json = contentJson(block, `${path}/blocks/${index}`, input)
     if (!('ok' in json)) return json
     if (json.ok === null) continue
-    content.push(json.ok)
-    blocks.push(block)
+    content.push(json.ok.json)
+    blocks.push(json.ok.block)
   }
   if (content.length === 0) return { ok: undefined }
   built.turns.push({ role: 'user', content })
@@ -421,8 +429,8 @@ function addResult(
     const json = contentJson(block, `${path}/blocks/${offset + 1}`, input)
     if (!('ok' in json)) return json
     if (json.ok === null) continue
-    content.push(json.ok)
-    blocks.push(block)
+    content.push(json.ok.json)
+    blocks.push(json.ok.block)
   }
   const part = object({
     type: text('tool_result'),

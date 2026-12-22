@@ -1,5 +1,5 @@
 import { parentPort, workerData } from 'node:worker_threads'
-import { openDomain, registerInDomain, rollbackQuietly, type WorkerState } from './domain.ts'
+import { openDomain, registerBatchInDomain, rollbackQuietly, type WorkerState } from './domain.ts'
 import { ModuleCache } from './modules.ts'
 import { runQuery } from './execute.ts'
 import { runRead } from './read-port.ts'
@@ -40,7 +40,11 @@ const wal = new WalMaintainer(
       state: walState,
     } satisfies WorkerEvent),
 )
-const WITHDRAWABLE: ReadonlySet<WorkerRequest['kind']> = new Set(['register', 'commit', 'query'])
+const WITHDRAWABLE: ReadonlySet<WorkerRequest['kind']> = new Set([
+  'register_batch',
+  'commit',
+  'query',
+])
 const inbox: Queued[] = []
 let notify: (() => void) | null = null
 let pumping = false
@@ -178,11 +182,11 @@ async function handle(item: Queued): Promise<unknown> {
       runner.invalidate()
       return reply
     }
-    case 'register': {
-      const { reply, migrated } = await registerInDomain(
+    case 'register_batch': {
+      const { reply, migrated } = await registerBatchInDomain(
         env,
         state,
-        request.registration,
+        request.registrations,
         request.readersPaused,
       )
       if (migrated) runner.invalidate()

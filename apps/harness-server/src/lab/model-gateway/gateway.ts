@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
 import { upgradeLive, type LiveScript } from './live-socket.ts'
-import { chatRequestOf, interfacePath, renderReply } from './wire.ts'
+import { chatRequestOf, interfacePath, pinnedUpstream, renderReply } from './wire.ts'
 
 export const GATEWAY_PATH = '/api/v1/chat/completions'
 export const GATEWAY_REFUSAL = JSON.stringify({
@@ -143,7 +143,7 @@ export async function startModelGateway(
             answeredMs,
           }
           const to = route(asked)
-          if (to === null) return renderReply(spoken, await answer(asked))
+          if (to === null) return renderReply(spoken, await answer(asked), pinnedUpstream(rawBody))
           await passOn(to, request.headers, rawBody, response)
           return null
         })

@@ -16,7 +16,7 @@ import {
   type ReleaseTree,
 } from '../support/release-tree.ts'
 
-const serving = { model: 'm', provider: 'OpenAI' }
+const serving = { model: 'm' }
 const words = (text: string) => ({ ...serving, choices: [{ delta: { content: text } }] })
 const stop = { choices: [{ delta: {}, finish_reason: 'stop' }] }
 const reply = (text: string) => ({

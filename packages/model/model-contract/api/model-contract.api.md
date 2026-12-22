@@ -2822,6 +2822,7 @@ export type GenerationProfile = Readonly<{
     parameters: readonly GenerationParameterDeclaration[];
     maxProducts: string;
     usageUnit?: string;
+    deadlineMs?: string;
 }>;
 export declare function generationInputOf(parameters: readonly GenerationParameterDeclaration[]): readonly [
     Modality,
@@ -3124,6 +3125,7 @@ export type ModelProviderEndpoint = Readonly<{
     protocol: string;
     url: string;
     endMarker?: string;
+    requestEncoding?: 'gzip';
 }>;
 type CatalogCommon = Readonly<{
     model: string;
@@ -3238,6 +3240,7 @@ export type ModelMediaLimits = Readonly<{
         maxWidth: number;
         maxHeight: number;
     }> | null;
+    fewestBytes?: true;
 }>;
 export type ModelMedia = Readonly<{
     mediaType: string;

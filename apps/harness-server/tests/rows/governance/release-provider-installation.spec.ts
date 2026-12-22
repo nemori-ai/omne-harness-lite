@@ -5,8 +5,9 @@ import {
   modelProviderCategoryDisplay,
 } from '@omne-harness/model-contract/provider-asset'
 import { originOf } from '@omne-harness/assets-local'
+import { canonicalDigest } from '@omne-harness/tool'
 import { releaseProviders } from '../../../src/assets/model-providers.ts'
-import { installReleaseProviders } from '../../../src/rows/governance/release-provider-installation.ts'
+import { releaseProviderItems } from '../../../src/rows/governance/release-provider-installation.ts'
 import { toolAssetsWorld } from './tool-assets-world.ts'
 
 const worlds: Awaited<ReturnType<typeof toolAssetsWorld>>[] = []
@@ -28,28 +29,33 @@ async function world() {
   return w
 }
 
-function warnings() {
-  const said: string[] = []
-  return { said, warn: (message: string) => void said.push(message) }
+async function batch(w: Awaited<ReturnType<typeof world>>, providers = releaseProviders()) {
+  const items = releaseProviderItems(providers, w.domain.scope.tenant).map(entry => entry.item)
+  const revision = await w.owner.domainRevision()
+  return w.owner.installReleaseAssets({
+    operationId: canonicalDigest({
+      kind: 'provider-test',
+      tenant: w.domain.scope.tenant,
+      items,
+      revision: revision.kind === 'domain' ? revision.revision : 0,
+    }),
+    items,
+  })
 }
 
 it('installs every release provider as an official holding of the tenant, pinned to the release version', async () => {
   const w = await world()
-  const log = warnings()
-  const input = {
-    owner: w.owner,
-    tenantRef: w.domain.scope.tenant,
-    providers: releaseProviders(),
-    warn: log.warn,
-  }
-  const installed = await installReleaseProviders(input)
+  const installed = await batch(w)
   const [openrouter] = releaseProviders()
   if (openrouter === undefined) throw new Error('the release brings no provider')
-  expect(installed).toEqual([
-    { provider: 'openrouter', kind: 'ready', target: expect.anything() },
-    { provider: 'openai', kind: 'ready', target: expect.anything() },
-    { provider: 'fal', kind: 'ready', target: expect.anything() },
-  ])
+  expect(installed).toMatchObject({
+    kind: 'committed',
+    items: [
+      { assetRef: expect.any(String), status: 'ready' },
+      { assetRef: expect.any(String), status: 'ready' },
+      { assetRef: expect.any(String), status: 'ready' },
+    ],
+  })
   const lookup = {
     holdingRef: 'harness.preinstalled.model-provider.openrouter',
     scopeRef: w.domain.scope.tenant,
@@ -59,93 +65,79 @@ it('installs every release provider as an official holding of the tenant, pinned
   expect(holding.holding).toMatchObject({ state: 'held', enabled: true, revision: 1 })
   expect(holding.selected?.version).toBe(openrouter.version)
   expect(originOf(holding.holding)).toBe('official')
-  expect(await installReleaseProviders(input)).toEqual(installed)
+  expect(await batch(w)).toMatchObject({
+    kind: 'committed',
+    changed: false,
+    items: [{ status: 'ready' }, { status: 'ready' }, { status: 'ready' }],
+  })
   expect(await w.owner.readHolding(lookup)).toEqual(holding)
-  expect(log.said).toEqual([])
 })
 
-it('a holding that could not be made is made at the next opening, and the failure is said once', async () => {
+it('a refused holding rolls the whole provider batch back, and a later opening installs all of them', async () => {
   const w = await world()
-  const log = warnings()
-  let refusals = 1
-  const owner: typeof w.owner = {
-    ...w.owner,
-    async hold(input) {
-      if (refusals > 0) {
-        refusals -= 1
-        return { kind: 'rejected', reason: 'unavailable' }
-      }
-      return w.owner.hold(input)
-    },
-  }
-  const input = {
-    owner,
-    tenantRef: w.domain.scope.tenant,
-    providers: releaseProviders(),
-    warn: log.warn,
-  }
-  // Only the first holding is refused: OpenRouter's; those of OpenAI and fal are made on the first opening.
-  expect(await installReleaseProviders(input)).toEqual([
-    { provider: 'openrouter', kind: 'unavailable', phase: 'holding' },
-    { provider: 'openai', kind: 'ready', target: expect.anything() },
-    { provider: 'fal', kind: 'ready', target: expect.anything() },
-  ])
-  expect(log.said).toEqual(['the release provider openrouter is not installed yet (holding)'])
-  expect(await installReleaseProviders(input)).toMatchObject([
-    { provider: 'openrouter', kind: 'ready' },
-    { provider: 'openai', kind: 'ready' },
-    { provider: 'fal', kind: 'ready' },
-  ])
-  expect(log.said).toHaveLength(1)
-})
-
-it('a holding whose reply was lost is recognised rather than made twice', async () => {
-  const w = await world()
-  const log = warnings()
-  const owner: typeof w.owner = {
-    ...w.owner,
-    async hold(input) {
-      const result = await w.owner.hold(input)
-      expect(result.kind).toBe('committed')
-      return { kind: 'unknown', operationId: input.operationId }
-    },
-  }
-  const input = {
-    owner,
-    tenantRef: w.domain.scope.tenant,
-    providers: releaseProviders(),
-    warn: log.warn,
-  }
-  expect(await installReleaseProviders(input)).toMatchObject([
-    { provider: 'openrouter', kind: 'ready' },
-    { provider: 'openai', kind: 'ready' },
-    { provider: 'fal', kind: 'ready' },
-  ])
-  expect(log.said).toEqual([])
+  const [openrouter] = releaseProviders()
+  if (openrouter === undefined) throw new Error('the release brings no provider')
+  const items = releaseProviderItems(releaseProviders(), w.domain.scope.tenant).map(
+    entry => entry.item,
+  )
+  const blocking = items[0]!
+  const other = items[1]!
+  const blocked = await w.owner.installReleaseAssets({
+    operationId: 'blocked-holding',
+    items: [
+      {
+        ...other,
+        holding: { ...other.holding, holdingRef: blocking.holding.holdingRef },
+      },
+    ],
+  })
+  if (blocked.kind !== 'committed') throw new Error(JSON.stringify(blocked))
+  const refused = await batch(w)
+  expect(refused).toMatchObject({ kind: 'rejected', reason: 'holding_exists' })
+  for (const item of items.slice(1))
+    expect(
+      await w.owner.readHolding({
+        holdingRef: item.holding.holdingRef,
+        scopeRef: item.holding.scopeRef,
+      }),
+    ).toEqual({ kind: 'absent' })
+  const fresh = await world()
+  expect(await batch(fresh)).toMatchObject({
+    kind: 'committed',
+    items: [{ status: 'ready' }, { status: 'ready' }, { status: 'ready' }],
+  })
 })
 
 it('a provider the release no longer brings is withdrawn, and comes back as it was when a release brings it again', async () => {
   const w = await world()
-  const log = warnings()
   const all = releaseProviders()
-  const install = (providers: typeof all) =>
-    installReleaseProviders({
-      owner: w.owner,
-      tenantRef: w.domain.scope.tenant,
-      providers,
-      warn: log.warn,
-    })
   const lookup = {
     holdingRef: 'harness.preinstalled.model-provider.openai',
     scopeRef: w.domain.scope.tenant,
   }
-  expect(await install(all)).toHaveLength(3)
-  expect(await install(all.filter(provider => provider.body.name !== 'openai'))).toHaveLength(2)
-  expect(await w.owner.readHolding(lookup)).toMatchObject({ holding: { state: 'withdrawn' } })
-  const again = await install(all)
-  expect(again.find(each => each.provider === 'openai')).toMatchObject({ kind: 'ready' })
-  expect(await w.owner.readHolding(lookup)).toMatchObject({
-    holding: { state: 'held', revision: 3 },
+  expect(await batch(w, all)).toMatchObject({ kind: 'committed' })
+  expect(
+    await batch(
+      w,
+      all.filter(provider => provider.body.name !== 'openai'),
+    ),
+  ).toMatchObject({
+    kind: 'committed',
   })
-  expect(log.said).toEqual([])
+  expect(await w.owner.readHolding(lookup)).toMatchObject({ holding: { state: 'held' } })
+  const holding = await w.owner.readHolding(lookup)
+  if (holding.kind !== 'holding') throw new Error(JSON.stringify(holding))
+  await w.owner.changeHolding({
+    operationId: 'withdraw-openai',
+    ...lookup,
+    expectedRevision: holding.holding.revision,
+    change: { kind: 'withdraw' },
+  })
+  expect(await batch(w, all)).toMatchObject({
+    kind: 'committed',
+    items: [{ status: 'ready' }, { status: 'ready' }, { status: 'ready' }],
+  })
+  expect(await w.owner.readHolding(lookup)).toMatchObject({
+    holding: { state: 'held' },
+  })
 })

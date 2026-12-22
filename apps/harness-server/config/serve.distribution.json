@@ -534,12 +534,12 @@
               "collaboration": "co-work"
             },
             "initialModelSelection": {
-              "name": "openai/gpt-6.2-sol",
+              "name": "anthropic/claude-sonnet-5.6",
               "basis": {
                 "owner": "harness-server-release",
                 "record": "serve.distribution.json#agent-adoptions/assistant/initialModelSelection",
-                "revision": "2",
-                "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
+                "revision": "3",
+                "digest": "sha256:bb6a7f36a53e93bfc350f94fe0429f195e32050d11a51d75b8ddea657211f05f"
               }
             },
             "definition": {
@@ -584,12 +584,12 @@
               "collaboration": "co-work"
             },
             "initialModelSelection": {
-              "name": "openai/gpt-6.2-sol",
+              "name": "anthropic/claude-sonnet-5.6",
               "basis": {
                 "owner": "harness-server-release",
                 "record": "serve.distribution.json#agent-adoptions/coding/initialModelSelection",
-                "revision": "2",
-                "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
+                "revision": "3",
+                "digest": "sha256:bb6a7f36a53e93bfc350f94fe0429f195e32050d11a51d75b8ddea657211f05f"
               }
             },
             "definition": {
@@ -917,12 +917,12 @@
               "collaboration": "co-work"
             },
             "initialModelSelection": {
-              "name": "openai/gpt-6.2-sol",
+              "name": "anthropic/claude-sonnet-5.6",
               "basis": {
                 "owner": "harness-server-release",
                 "record": "serve.distribution.json#agent-adoptions/examiner/initialModelSelection",
-                "revision": "2",
-                "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
+                "revision": "3",
+                "digest": "sha256:bb6a7f36a53e93bfc350f94fe0429f195e32050d11a51d75b8ddea657211f05f"
               }
             },
             "definition": {
@@ -1001,12 +1001,12 @@
             "collaboration": "co-work"
           },
           "initialModelSelection": {
-            "name": "openai/gpt-6.2-sol",
+            "name": "anthropic/claude-sonnet-5.6",
             "basis": {
               "owner": "harness-server-release",
               "record": "serve.distribution.json#agent-adoptions/custom/initialModelSelection",
-              "revision": "2",
-              "digest": "sha256:c82da8cd40b72818099712659d6a7c656115c43f0f069d805ca5943dff7ae447"
+              "revision": "3",
+              "digest": "sha256:bb6a7f36a53e93bfc350f94fe0429f195e32050d11a51d75b8ddea657211f05f"
             }
           }
         }

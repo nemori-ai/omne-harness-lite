@@ -63,7 +63,7 @@ description: 本项目桌面应用与共用界面件的视觉规范：设计语�
 | 改对话流里的任何东西：气泡、过程行、回执、决策卡片 | [对话流](references/conversation-stream.md) |
 | 动形：它是什么、不变的十条、为什么、怎么查；不要做的 | [形的前提与十条](references/figure.md) |
 | 写形的一笔：提按、收笔、墨色、真实大小下读不读得出 | [笔法](references/brushwork.md) |
-| 定一笔写多久、停多久、干多久；加随性；查动效 token；翻面分几段、各多久 | [时长](references/timing.md) |
+| 定一笔写多久、停多久、干多久；加随性；查动效 token；翻面分几段、各多久；登录门的机关与折线一笔写出各多久 | [时长](references/timing.md) |
 | 让形换座位、走一程；查座位与优先级；翻面时形怎样拿着纸边走 | [移动与座位](references/seats-and-journeys.md) |
 | 动形被人拿起、跟手、放到桌面上、回去的样子；说话笺；观测框与签；交给它的图 | [拿起、桌面与看窗口](references/hand-and-desk.md) |
 | 把东西摆到纸上；画纸面、页、一叠、纸上的一点，它们的状态、谁摆的、长度怎样随字号档与远近变 | [纸、页、一叠](references/paper.md) |

@@ -463,17 +463,9 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(sessionAccessConfig.safeParse(configOf(layer, 'session-access')).success).toBe(true)
   })
 
-  it('opens governance beside the release values and leaves half the query queue of a tenant domain to other callers', () => {
-    const governance = z
-      .object({ installationConcurrency: z.number().int() })
-      .parse(configOf(layer, 'governance'))
-    const storage = z.object({ queryQueuePerDomain: z.number() }).parse(configOf(layer, 'storage'))
-    expect(configOf(layer, 'governance')).toEqual({
-      ...releaseRow('governance')?.config,
-      ...governance,
-    })
-    expect(governance.installationConcurrency).toBeGreaterThan(1)
-    expect(2 * governance.installationConcurrency).toBeLessThanOrEqual(storage.queryQueuePerDomain)
+  it('opens governance beside the release values without an installation concurrency setting', () => {
+    expect(configOf(layer, 'governance')).toEqual(releaseRow('governance')?.config)
+    expect(configOf(layer, 'governance')).not.toHaveProperty('installationConcurrency')
   })
 
   it('gives the diagnostics access row the three projection settings together, valid for its configuration', () => {

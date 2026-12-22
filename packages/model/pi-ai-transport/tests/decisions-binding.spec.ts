@@ -128,6 +128,18 @@ describe('the body of a decision dispatch', () => {
     expect(await made.media(undefined, new AbortController().signal)).toEqual({ ok: [] })
   })
 
+  it('is bounded by the decision byte limit alone: a state within it is sent whatever its shape (#5b)', () => {
+    // The read-back of the body this transport wrote applies none of the budgets meant for answers.
+    let deep: DecisionAsk['state'] = { leaf: '叶' }
+    for (let level = 0; level < 80; level++) deep = { next: deep }
+    const wide = { items: Array.from({ length: 5000 }, (_, index) => index) }
+    const keyed = Object.fromEntries(Array.from({ length: 1500 }, (_, index) => [`k${index}`, 'v']))
+    for (const state of [wide, deep, keyed]) {
+      const made = send(requestOf({ ...ask, state }), 524_288)
+      expect(made.encode([], [])).not.toHaveProperty('failure')
+    }
+  })
+
   it('is refused for an ask over the byte limit, or one with more questions than the record takes', () => {
     const refused = { failure: { kind: 'invalid', field: 'request', reason: 'not-a-decision' } }
     const tight = send(requestOf(), 16)

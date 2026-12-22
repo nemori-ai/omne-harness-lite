@@ -22,7 +22,7 @@ import { OPENROUTER_ACCOUNTING, replayStream } from '@omne-harness/pi-ai-transpo
 import { request as httpsRequest } from 'node:https'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { chatRequestOf, interfacePath, renderReply } from './gateway-wire.ts'
+import { chatRequestOf, interfacePath, pinnedUpstream, renderReply } from './gateway-wire.ts'
 import { startModelGateway, type GatewayAnswer, type GatewayScript } from './model-gateway.ts'
 
 const RESPONSES = '/api/v1/responses'
@@ -461,6 +461,20 @@ describe('renderReply: the chat answer of a script, on the Messages interface', 
     expect(JSON.parse(start?.split('\ndata: ')[1] ?? 'null')).toMatchObject({
       message: { model: 'lab/model-a', provider: 'Lab' },
     })
+  })
+
+  it('names the upstream the request pins when the chat frames name none, as the gateway does', () => {
+    const unnamed = stream(sse([{ model: 'lab/model-a', choices: [{ delta: { content: 'x' } }] }]))
+    const startOf = (upstream: string | undefined): unknown =>
+      JSON.parse(
+        renderReply(MESSAGES, unnamed, upstream).body.split('\n\n')[0]?.split('\ndata: ')[1] ??
+          'null',
+      )
+    const pinned = pinnedUpstream(JSON.stringify({ provider: { order: ['lab'] } }))
+    expect(startOf(pinned)).toMatchObject({ message: { provider: 'lab' } })
+    expect(startOf(pinnedUpstream('{}'))).not.toHaveProperty('message.provider')
+    const named = renderReply(MESSAGES, stream(sse(TEXT_ONLY)), pinned).body
+    expect(named).toContain('"provider":"Lab"')
   })
 
   it('has no end marker', () => {

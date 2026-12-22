@@ -1,7 +1,7 @@
 // Derived from pi 1.0.0, commit a13d35a742c6ef8462812a28fbe1d8c8b7431c32 (convertMessages,
 // convertTools, addCacheControlToTextContent; the source file is named in provenance.json).
 // Copyright (c) 2025 Mario Zechner. MIT: ../../LICENSE.pi. See provenance.json.
-import { sentFile, sentImage, sentVoice, sentWords, type MediaView } from '../media.ts'
+import { sentFile, sentImage, sentVoice, sentWords, wordsBlock, type MediaView } from '../media.ts'
 import { declaredReader, videoHandle, videoOfBlock } from '../video-handle.ts'
 import { createHash } from 'node:crypto'
 import type { ContentBlock } from '@omne-harness/content-block'
@@ -125,20 +125,25 @@ function invalid(field: string, reason: string): Outcome<never, TransportFailure
   return { failure: { kind: 'invalid', field, reason } }
 }
 
+type Written = Readonly<{ part: WirePart; block: ContentBlock }>
+
+function asWords(block: ContentBlock, words: string): Outcome<Written, TransportFailure> {
+  return { ok: { part: { type: 'text', text: words }, block: wordsBlock(block, words) } }
+}
+
 function filePart(
   block: ContentBlock,
   path: string,
   senses: Senses,
   adapter: Adoption,
   media: MediaView,
-): Outcome<WirePart, TransportFailure> {
+): Outcome<Written, TransportFailure> {
   const words = sentWords(block, media)
-  if (words !== null) return { ok: { type: 'text', text: words } }
+  if (words !== null) return asWords(block, words)
   const sent = sentFile(block, senses.file, media)
   if (sent === null) return unsupported(path, adapter)
-  return {
-    ok: { type: 'file', filename: sent.filename, url: `data:${sent.mime};base64,${sent.data}` },
-  }
+  const url = `data:${sent.mime};base64,${sent.data}`
+  return { ok: { part: { type: 'file', filename: sent.filename, url }, block } }
 }
 
 function contentPart(
@@ -147,28 +152,26 @@ function contentPart(
   senses: Senses,
   adapter: Adoption,
   media: MediaView,
-): Outcome<WirePart | null, TransportFailure> {
+): Outcome<Written | null, TransportFailure> {
   if (!block.visibility.toModel) return { ok: null }
-  if (block.kind === 'text') return { ok: { type: 'text', text: block.text } }
+  if (block.kind === 'text') return { ok: { part: { type: 'text', text: block.text }, block } }
   const left = 'ref' in block ? media.omitted(block) : null
-  if (left !== null) return { ok: { type: 'text', text: left } }
+  if (left !== null) return asWords(block, left)
   if (block.kind === 'voice') {
     const heard = sentVoice(block, senses.voice?.formats, media)
-    return heard === null ? unsupported(path, adapter) : { ok: { type: 'audio', ...heard } }
+    if (heard === null) return unsupported(path, adapter)
+    return { ok: { part: { type: 'audio', ...heard }, block } }
   }
   if (videoOfBlock(block) !== null) {
     const reader = senses.video ?? null
-    return reader === null
-      ? unsupported(path, adapter)
-      : { ok: { type: 'text', text: videoHandle(reader) } }
+    return reader === null ? unsupported(path, adapter) : asWords(block, videoHandle(reader))
   }
   if (block.kind === 'file') return filePart(block, path, senses, adapter, media)
   const { image } = senses
   const sent = sentImage(block, image?.mediaTypes, media)
   if (sent === null || image === null) return unsupported(path, adapter)
-  return {
-    ok: { type: 'image', url: `data:${sent.mime};base64,${sent.data}`, detail: image.detail },
-  }
+  const url = `data:${sent.mime};base64,${sent.data}`
+  return { ok: { part: { type: 'image', url, detail: image.detail }, block } }
 }
 
 type PendingCalls = Map<string, string>
@@ -302,8 +305,8 @@ function instructionMessage(input: ProjectionInput): Outcome<WireMessage | null,
     const part = contentPart(block, path, WORDS_ONLY, input.adapter, input.media)
     if (!('ok' in part)) return part
     if (part.ok === null) continue
-    parts.push(part.ok)
-    blocks.push(block)
+    parts.push(part.ok.part)
+    blocks.push(part.ok.block)
   }
   if (parts.length === 0) return { ok: null }
   return { ok: plainMessage(input.record.wire.roles.instruction, null, parts, blocks) }
@@ -334,8 +337,8 @@ function contentMessage(
       blocks.push({ ...block, text: wrapped })
       continue
     }
-    parts.push(part.ok)
-    blocks.push(block)
+    parts.push(part.ok.part)
+    blocks.push(part.ok.block)
   }
   return { ok: parts.length === 0 ? null : plainMessage(role, message.id, parts, blocks) }
 }
@@ -412,8 +415,8 @@ function assistantMessage(
         const part = contentPart(block, at, WORDS_ONLY, input.adapter, input.media)
         if (!('ok' in part)) return part
         if (part.ok !== null) {
-          parts.push(part.ok)
-          blocks.push(block)
+          parts.push(part.ok.part)
+          blocks.push(part.ok.block)
         }
         continue
       }
@@ -491,12 +494,12 @@ function toolMessage(
     )
     if (!('ok' in part)) return part
     if (part.ok === null) continue
-    if (part.ok.type === 'image') {
-      images.push(part.ok)
-      imageBlocks.push(block)
+    if (part.ok.part.type === 'image') {
+      images.push(part.ok.part)
+      imageBlocks.push(part.ok.block)
     } else {
-      parts.push(part.ok)
-      blocks.push(block)
+      parts.push(part.ok.part)
+      blocks.push(part.ok.block)
     }
   }
   return {

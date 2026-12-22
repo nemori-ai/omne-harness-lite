@@ -161,6 +161,7 @@ export type GenerationProfile = Readonly<{
   parameters: readonly GenerationParameterDeclaration[]
   maxProducts: string
   usageUnit?: string
+  deadlineMs?: string
 }>
 
 export function generationInputOf(

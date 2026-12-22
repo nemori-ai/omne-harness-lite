@@ -72,7 +72,6 @@ const WORKFLOW = JSON.stringify({
 const sse = events => events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
 const piece = (body, content) => ({
   model: JSON.parse(body).model ?? 'm',
-  provider: 'OpenAI',
   choices: [{ delta: { content } }],
 })
 const STOP = { choices: [{ delta: {}, finish_reason: 'stop' }] }

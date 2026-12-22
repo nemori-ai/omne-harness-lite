@@ -201,6 +201,70 @@ describe('decode: events written for the case', () => {
     expect(facts.at(-1)).toEqual({ kind: 'ended', termination })
   })
 
+  it('fails a reply that never matched its schema, and seals none of its tool calls', () => {
+    const { facts } = run([
+      START,
+      frame({
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'tool_use', id: 'toolu_1', name: 'get_weather', input: {} },
+      }),
+      frame({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'input_json_delta', partial_json: '{"city":"Oslo"}' },
+      }),
+      frame({ type: 'content_block_stop', index: 0 }),
+      STOP('schema_enforcement_failed'),
+    ])
+    expect(sealed(facts)).toEqual([])
+    expect(facts.at(-1)).toEqual({
+      kind: 'ended',
+      termination: {
+        kind: 'failed',
+        fault: {
+          cause: 'input-rejected',
+          diagnostic: 'finish-reason-schema_enforcement_failed',
+          upstreamStatus: null,
+        },
+      },
+    })
+  })
+
+  it('takes the empty thinking deltas that keep the stream open, then the summary that comes whole', () => {
+    const thinking = (piece: string) =>
+      frame({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'thinking_delta', thinking: piece },
+      })
+    const { facts, fault } = run([
+      START,
+      frame({
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'thinking', thinking: '', signature: '' },
+      }),
+      thinking(''),
+      thinking(''),
+      thinking('Oslo is further north.'),
+      frame({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'signature_delta', signature: 'c2ln' },
+      }),
+      frame({ type: 'content_block_stop', index: 0 }),
+      ...TEXT.map(item => withIndex(item, 1)),
+      STOP('end_turn'),
+    ])
+    expect(fault).toBeNull()
+    expect(facts.filter(fact => fact.kind === 'block-delta').map(fact => fact.delta)).toEqual([
+      'Oslo is further north.',
+      'hi',
+    ])
+    expect(sealed(facts).map(block => block.kind)).toEqual(['thinking', 'text', 'reasoning_state'])
+  })
+
   it('does not seal a tool call that the output limit cut', () => {
     const { facts } = run([
       START,

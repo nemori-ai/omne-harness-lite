@@ -751,7 +751,7 @@ const GOAL_RULES: readonly Readonly<{ rule: object; chain: string }>[] = [
   },
 ]
 const JUDGINGS = [{ when: {}, criterion: 'holds' }]
-const OTHER_MODEL = 'anthropic/claude-sonnet-5.5'
+const OTHER_MODEL = 'anthropic/claude-sonnet-5.6'
 const RELOAD: Command = { kind: 'command', args: ['reload-session'], makes: 'system-changed' }
 const PLAIN: Round = { kind: 'round', shape: { steps: [] } }
 const plain = (count: number): Round[] => Array.from({ length: count }, () => PLAIN)

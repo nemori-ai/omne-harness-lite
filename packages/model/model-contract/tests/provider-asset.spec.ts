@@ -96,6 +96,20 @@ describe('modelProviderBodyContract: judge', () => {
     ])
   })
 
+  it('accepts an endpoint that takes gzip request bodies and reads it with that', () => {
+    const endpoints = [
+      {
+        protocol: 'chat-completions',
+        url: 'https://gateway.test/v1/chat',
+        endMarker: '[DONE]',
+        requestEncoding: 'gzip',
+      },
+      { protocol: 'messages', url: 'https://gateway.test/v1/messages', requestEncoding: 'gzip' },
+    ]
+    expect(judge(plainBody({ endpoints }))).toEqual({ ok: true })
+    expect(readModelProviderBody(body(plainBody({ endpoints })))?.endpoints).toEqual(endpoints)
+  })
+
   it('reads several endpoints, one per protocol, in their order', () => {
     const endpoints = [
       { protocol: 'chat-completions', url: 'https://gateway.test/v1/chat', endMarker: '[DONE]' },
@@ -154,6 +168,16 @@ describe('modelProviderBodyContract: judge', () => {
     [
       'an end marker that is not a string',
       one({ url: 'https://gateway.test/v1', endMarker: 7 }),
+      'invalid-endpoint',
+    ],
+    [
+      'a request encoding other than gzip',
+      one({ url: 'https://gateway.test/v1', requestEncoding: 'br' }),
+      'invalid-endpoint',
+    ],
+    [
+      'a request encoding that is not a string',
+      one({ url: 'https://gateway.test/v1', requestEncoding: true }),
       'invalid-endpoint',
     ],
     ['accounting without a cost unit', { accounting: { place: 'x' } }, 'invalid-accounting'],

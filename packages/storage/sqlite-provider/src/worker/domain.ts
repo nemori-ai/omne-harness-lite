@@ -22,7 +22,18 @@ import {
 } from './migrate.ts'
 import { MaterialMismatch, ModuleCache } from './modules.ts'
 import { applyPragmas, applySyncMode, isSupportedSqliteVersion } from './open.ts'
-import type { OpenReply, RegisterReply, RegistrationSpec, WorkerEnv } from './protocol.ts'
+import type {
+  OpenReply,
+  RegisterBatchReply,
+  RegisterReply,
+  RegistrationSpec,
+  WorkerEnv,
+} from './protocol.ts'
+import {
+  precheckRegisterBatch,
+  settleRegisterBatch,
+  type RegisterBatchPrecheck,
+} from './register-batch.ts'
 import { PROVIDER_SCHEMA, findSingletons } from './schema.ts'
 
 export type WorkerState = {
@@ -313,22 +324,49 @@ export async function openDomain(
   }
 }
 
-export type RegisterOutcome = Readonly<{ reply: RegisterReply; migrated: boolean }>
+export type RegisterBatchOutcome = Readonly<{ reply: RegisterBatchReply; migrated: boolean }>
 
-export async function registerInDomain(
+function batchFailure(error: unknown): RegisterReply {
+  if (error instanceof CommitUncertain)
+    return { kind: 'unknown', diagnostic: 'registration_commit_uncertain' }
+  return {
+    kind: 'unavailable',
+    diagnostic:
+      error instanceof Error && isStatic(error) ? error.message : describeError('register', error),
+  }
+}
+
+export async function registerBatchInDomain(
   env: WorkerEnv,
   state: WorkerState,
-  spec: RegistrationSpec,
+  registrations: readonly RegistrationSpec[],
   readersPaused: boolean,
-): Promise<RegisterOutcome> {
+): Promise<RegisterBatchOutcome> {
   const db = state.db as DatabaseSync
   let migrated = false
-  const outcome = (reply: RegisterReply): RegisterOutcome => ({ reply, migrated })
+  let precheck: RegisterBatchPrecheck | null = null
+  const outcome = (replacement: RegisterReply): RegisterBatchOutcome => ({
+    reply: settleRegisterBatch(precheck!, replacement),
+    migrated,
+  })
   try {
-    const stored = storedRegistration(db, spec.combinationVersion)
-    if (stored !== undefined)
-      return outcome(sameRegistration(stored, spec) ? { kind: 'registered' } : { kind: 'conflict' })
-    const plan = buildPlan(env.catalog, [spec.participants])
+    precheck = precheckRegisterBatch(
+      registrations.map(spec => {
+        const stored = storedRegistration(db, spec.combinationVersion)
+        return {
+          spec,
+          stored:
+            stored === undefined
+              ? undefined
+              : { manifestDigest: stored.manifest_digest, participants: stored.participants },
+        }
+      }),
+    )
+    if (precheck.fresh.length === 0) return outcome({ kind: 'registered' })
+    const plan = buildPlan(
+      env.catalog,
+      precheck.fresh.map(spec => spec.participants),
+    )
     const pending = pendingOf(db, plan.migrations)
     if (pending.length > 0 && !readersPaused) return outcome({ kind: 'migration_pending' })
     const loaded = await preloadMigrations(state.modules, pending)
@@ -336,18 +374,16 @@ export async function registerInDomain(
       const due = pendingOf(db, plan.migrations)
       migrated = due.length > 0
       runMigrations(db, env.catalog, due, loaded)
-      insertRegistration(db, spec)
+      for (const spec of precheck!.fresh) insertRegistration(db, spec)
     })
     return outcome({ kind: 'registered' })
   } catch (error) {
-    if (error instanceof CommitUncertain)
-      return outcome({ kind: 'unknown', diagnostic: 'registration_commit_uncertain' })
-    return outcome({
-      kind: 'unavailable',
-      diagnostic:
-        error instanceof Error && isStatic(error)
-          ? error.message
-          : describeError('register', error),
-    })
+    const failure = batchFailure(error)
+    if (precheck === null)
+      return {
+        reply: { kind: 'batch', replies: registrations.map(() => failure) },
+        migrated,
+      }
+    return outcome(failure)
   }
 }

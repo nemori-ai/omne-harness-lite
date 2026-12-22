@@ -10,7 +10,7 @@ import {
   SOURCE_SNAPSHOT_PROTOCOL,
   SOURCE_SNAPSHOT_FACT,
 } from './source-retention-schema.ts'
-import { sourceWriteObservationSchema } from './source-write.ts'
+import { sourceWriteManyObservationSchema, sourceWriteObservationSchema } from './source-write.ts'
 export {
   SOURCE_SNAPSHOT_PARTICIPANT,
   SOURCE_SNAPSHOT_PROTOCOL,
@@ -32,6 +32,12 @@ export default {
     }
     if (facts['kind'] === 'write') {
       const write = sourceWriteObservationSchema.safeParse(facts)
+      if (!write.success) return { kind: 'failed', diagnostic: 'settings_source_write_input' }
+      port.provideFact(SOURCE_SNAPSHOT_FACT, json(write.data))
+      return { kind: 'participated', response: null }
+    }
+    if (facts['kind'] === 'writeMany') {
+      const write = sourceWriteManyObservationSchema.safeParse(facts)
       if (!write.success) return { kind: 'failed', diagnostic: 'settings_source_write_input' }
       port.provideFact(SOURCE_SNAPSHOT_FACT, json(write.data))
       return { kind: 'participated', response: null }

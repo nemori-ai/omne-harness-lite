@@ -58,6 +58,21 @@ export type AssetsPublishAndHold = Readonly<
 export type AssetsCheckResult =
   | Readonly<{ kind: 'checked'; references: readonly CapabilityId[] }>
   | z.infer<typeof failureSchema>
+export type AssetsReleaseItem = Omit<AssetsPublishAndHold, 'operationId' | 'expectedRevision'>
+export type AssetsReleaseItemOutcome = Readonly<{
+  assetRef: string
+  holdingRef: string
+  status: 'ready' | 'inactive'
+}>
+export type AssetsReleaseInstallResult =
+  | Readonly<{
+      kind: 'committed'
+      operationId: string
+      changed: boolean
+      items: readonly AssetsReleaseItemOutcome[]
+    }>
+  | z.infer<typeof failureSchema>
+  | Readonly<{ kind: 'unknown'; operationId: string }>
 export type AssetsHold = z.infer<typeof holdSchema>
 export type AssetsHoldingChange = z.infer<typeof changeHoldingSchema>
 export type AssetsMutationResult =
@@ -84,6 +99,9 @@ export interface AssetsLocal {
   readAsset(input: z.infer<typeof assetLookupSchema>): Promise<AssetsReadResult>
   publish(input: AssetsPublish): Promise<AssetsMutationResult>
   publishAndHold(input: AssetsPublishAndHold): Promise<AssetsMutationResult>
+  installReleaseAssets(
+    input: Readonly<{ operationId: string; items: readonly AssetsReleaseItem[] }>,
+  ): Promise<AssetsReleaseInstallResult>
   checkPublication(input: AssetsPublish): Promise<AssetsCheckResult>
   hold(input: AssetsHold): Promise<AssetsMutationResult>
   changeHolding(input: AssetsHoldingChange): Promise<AssetsMutationResult>
