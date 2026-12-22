@@ -400,22 +400,7 @@ export class ReaderPool {
   }
 
   private acquire(d: DomainReaders, entry: VerifiedDomain): ReaderAcquisition {
-    const scope = scopeKey(entry.scope)
-    for (const reader of d.readers) {
-      if (reader.state !== 'idle' && reader.state !== 'reconnect') continue
-      // A tag that no longer fits isolates the connection. It is closed, never relabelled.
-      const stale = reader.state === 'idle' && reader.schema !== d.schema
-      if (reader.entry !== entry || stale || reader.boundScope !== scope) {
-        void this.retire(reader)
-        continue
-      }
-      this.stopIdle(reader)
-      if (reader.state === 'reconnect') {
-        reader.schema = d.schema
-        reader.state = 'starting'
-      } else reader.state = 'busy'
-      return reader
-    }
+    for (const reader of d.readers) if (this.taken(d, entry, reader)) return reader
     if (d.readers.length >= this.config.maxReadWorkersPerDomain) return null
     if (!this.hasSlot()) {
       this.domains.readerFoundNoSlot()
@@ -423,6 +408,20 @@ export class ReaderPool {
       return null
     }
     return this.spawn(d, entry)
+  }
+
+  private taken(d: DomainReaders, entry: VerifiedDomain, reader: PoolReader): boolean {
+    if (reader.state !== 'idle' && reader.state !== 'reconnect') return false
+    // A tag that no longer fits isolates the connection. It is closed, never relabelled.
+    const stale = reader.state === 'idle' && reader.schema !== d.schema
+    if (reader.entry !== entry || stale || reader.boundScope !== scopeKey(entry.scope)) {
+      void this.retire(reader)
+      return false
+    }
+    this.stopIdle(reader)
+    reader.schema = d.schema
+    reader.state = reader.state === 'reconnect' ? 'starting' : 'busy'
+    return true
   }
 
   private hasSlot(): boolean {
