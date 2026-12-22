@@ -74,6 +74,24 @@ describe('the daemon asking a child', () => {
     expect(pendingOf(child)).toBe(0)
   })
 
+  it('answers failed, and throws nothing, when the channel closed before the request went out', async () => {
+    const { child, emitter } = fakeChild()
+    const closed = new Error('Channel closed')
+    Object.assign(emitter, {
+      send: (_message: unknown, told?: (error: Error | null) => void) => {
+        if (told === undefined) emitter.emit('error', closed)
+        else told(closed)
+        return false
+      },
+    })
+    const lines: Line[] = []
+    await askChild(child)('a', line => lines.push(line))
+    expect(lines).toEqual([
+      { kind: 'result', outcome: 'failed', detail: 'the worker process ended' },
+    ])
+    expect(pendingOf(child)).toBe(0)
+  })
+
   it('sends nothing to a child it is no longer connected to', async () => {
     const { child, sent, end } = fakeChild(false)
     const asking = askChild(child)('a', () => undefined)

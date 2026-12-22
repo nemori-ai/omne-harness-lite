@@ -371,12 +371,15 @@ function standingOver(call: Call, holds: Holds, owner: string | undefined): Stan
   return async (domain, moving) => {
     if (owner === undefined)
       return { kind: 'unavailable', diagnostic: 'this connection holds as nobody' }
-    const answer = await unlessGone(
-      call('stand', [domain, owner, moving === true]) as Promise<StandAnswer>,
-      { kind: 'unavailable', diagnostic: 'storage_service_gone' } as const,
+    return holds.stand(leaseKeyOf(domain.scope, domain.transactionDomain), () =>
+      unlessGone(
+        call('stand', [domain, owner, moving === true]) as Promise<StandAnswer>,
+        {
+          kind: 'unavailable',
+          diagnostic: 'storage_service_gone',
+        } as const,
+      ),
     )
-    holds.stood(leaseKeyOf(domain.scope, domain.transactionDomain), answer)
-    return answer
   }
 }
 
