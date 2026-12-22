@@ -1,0 +1,29 @@
+[OMNE_WZ_SPINE_V3]
+[OMNE_FOLD_META epoch=1 inv=100 mut=0 dup=0]
+
+[Session Log Access] Every omitted entry remains verbatim in the original log.
+Labels `e<number>` are chronological markers; later positions supersede earlier ones when a value or plan was revised.
+
+Epistemic & Attribution Rules for Session Recall:
+- User-Stated vs Assistant-Suggested: lines under the User-Turn Ledger are what the USER stated, chose, or did; assistant replies often list extra options or examples the user never adopted. Count or attribute only what the user stated or confirmed.
+- State Updates vs Self-Contradictions: when a mutable metric, schedule, or target evolved over time, report the latest state; HOWEVER, if the user made two mutually incompatible claims about past history, explicitly report BOTH conflicting statements.
+- Whole-Timeline Macro Progression: when asked how a topic, project, or focus evolved in order, synthesize macro-stages spanning the ENTIRE timeline from the earliest entries through the latest retained tail.
+- No Hallucination: if a requested detail or premise was never stated in the session (even after `Sessions` search/read), answer "unknown".
+
+## Chronological User-Turn Ledger (grouped by session; exact user statements in order)
+e1: Find the price on the shop page and tell me the total.
+e6: Now check the second item too.
+
+## Folded Chronological Milestone Reasoning & Action-Outcome Spine (cold details via Sessions)
+[e2 ACT]: Browser(open)->ok (https://shop.test/list)
+[e4 ASST [->Browser]]: I see the list; reading the first item. | outcome: Browser(read)->ok (https://shop.test/item/1)
+
+## Whole-Timeline Stratified BM25 Episode Map & Versioned Cold-Log Coordinates
+- e1..e1: [] e1 U:Find the price on the shop page and tell me the total.
+- e2..e2 (after="ref_g_01"): [https://shop.test/list, Browser]
+- e3..e3 (after="ref_g_02"): [https://shop.test/list, 1.1, Save, Browser]
+- e4..e4 (after="ref_g_03"): [1.1, Browser]
+- e5..e5 (after="ref_g_04"): [https://shop.test/item/1, USD, 1.1, Browser]
+- e6..e6 (after="ref_g_05"): [Now] e6 U:Now check the second item too.
+- e7..e7 (after="ref_g_06"): [file_path, src/app.ts, Read]
+- e8..e8 (after="ref_g_07"): []

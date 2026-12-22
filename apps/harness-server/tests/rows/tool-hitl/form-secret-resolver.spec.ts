@@ -58,7 +58,7 @@ const take = (hitl: ToolHitlHolder, input: Partial<{ scope: string; body: string
 describe('a secret of a form, taken where a browser types it', () => {
   it('is taken by the tenant for the session that holds the scope, for the origin of the input', async () => {
     const { hitl, asked } = holder(bound, { kind: 'secret', text: 'hunter2' })
-    expect(await take(hitl)).toEqual({ kind: 'secret', text: 'hunter2', remembered: false })
+    expect(await take(hitl)).toEqual({ kind: 'secret', text: 'hunter2' })
     expect(asked).toEqual([
       {
         principal: 'registrar',

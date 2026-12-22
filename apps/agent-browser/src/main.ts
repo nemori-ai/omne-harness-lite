@@ -4,12 +4,18 @@ import {
   HOST_DATA_SWITCH,
   HOST_EXIT,
   HOST_PROTOCOL,
-  readHostRequest,
   type HostMessage,
   type HostTrip,
 } from '@omne-harness/browser-host-local/host-protocol'
-import { answer, type HostPhase } from './control.ts'
-import { PAGE_CHANNEL, SEAL_CHANNEL, readRendererReport } from './page-report.ts'
+import { respond, type HostPhase } from './control.ts'
+import {
+  PAGE_CHANNEL,
+  POPUP_CHANNEL,
+  SEAL_CHANNEL,
+  STORAGE_SEED_CHANNEL,
+  STORAGE_SNAPSHOT_CHANNEL,
+  readRendererReport,
+} from './page-report.ts'
 import { APP_SEAL, HOST_SWITCHES, browserUserAgent, type Report } from './seal.ts'
 import { refusalAtStart } from './start.ts'
 import { WindowTabs } from './tabs.ts'
@@ -42,6 +48,7 @@ const tabs = new WindowTabs(join(import.meta.dirname, 'preload.cjs'), {
   report,
   hidden: target => send({ event: 'window', target }),
   cookies: identity => send({ event: 'cookies', identity }),
+  storage: identity => send({ event: 'storage', identity }),
 })
 function report(...[contents, happened]: Parameters<Report>): void {
   const target = tabs.targetOf(contents)
@@ -81,15 +88,10 @@ function handleLogin(
 }
 
 async function handleMessage(raw: unknown): Promise<void> {
-  const request = readHostRequest(raw)
-  if (request === undefined) return
-  if (request.command.do === 'proxy') triedProxyAuth.clear()
-  const result = await answer(phase, request.command, tabs)
-  send(
-    typeof result === 'string'
-      ? { ask: request.ask, refused: result }
-      : { ask: request.ask, reply: result },
-  )
+  const reply = await respond(phase, raw, tabs, command => {
+    if (command.do === 'proxy') triedProxyAuth.clear()
+  })
+  if (reply !== undefined) send(reply)
 }
 
 process.on('disconnect', () => app.exit(HOST_EXIT.disconnected))
@@ -112,8 +114,17 @@ app.on('window-all-closed', () => {})
 app.on('before-quit', () => {
   phase = 'exiting'
 })
+ipcMain.on(POPUP_CHANNEL, event => {
+  event.returnValue = tabs.isPopup(event.sender)
+})
 ipcMain.on(SEAL_CHANNEL, event => {
   event.returnValue = tabs.pasteboardSealed(event.sender)
+})
+ipcMain.on(STORAGE_SEED_CHANNEL, (event, origin) => {
+  event.returnValue = tabs.storageSeed(event.sender, origin)
+})
+ipcMain.on(STORAGE_SNAPSHOT_CHANNEL, (event, value) => {
+  tabs.heardStorage(event.sender, value)
 })
 ipcMain.on(PAGE_CHANNEL, (event, value) => {
   const happened = readRendererReport(value)

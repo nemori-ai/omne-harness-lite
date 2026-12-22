@@ -15,6 +15,8 @@ export const executionHostRowConfig = z
       .object({
         executable: absolutePath,
         processes: z.number().int().positive().max(32).default(2),
+        tabsPerTenant: z.number().int().positive().safe().default(20),
+        readCharsMax: z.number().int().positive().safe().default(64_000),
         proxy: z
           .object({
             server: z.string().trim().min(1),

@@ -30,6 +30,7 @@
 - `DurableEvidence` · 包 `@omne-harness/exchange-refs`
 - `Effect` · `results.d.ts`
 - `ExternalResponse` · `records.d.ts`
+- `FillValue` · `fill-value.d.ts`
 - `FixedToolRequest` · `definitions.d.ts`
 - `ForegroundReturn` · `operations.d.ts`
 - `Handoff` · `operations.d.ts`
@@ -1030,6 +1031,7 @@ export type ToolAuthor<A, R, E, B extends ContentBlock> = Readonly<{
     codec: OutputCodec<R>;
     output: ToolReturnValidator<A, R>;
     renderer: TextRenderer<R>;
+    ephemeralGroup?: (value: R) => string | undefined;
     program: ToolProgramOutput<R>;
 }> | Readonly<{
     kind: 'structured';
@@ -2617,6 +2619,18 @@ export interface ToolCommands<P, B extends ContentBlock> {
 }
 ```
 
+## 声明文件 `fill-value.d.ts`
+
+```ts
+export type FillValue = {
+    readonly kind: 'text';
+    readonly text: string;
+} | {
+    readonly kind: 'secret';
+    readonly reference: string;
+};
+```
+
 ## 声明文件 `forwarding.d.ts`
 
 ```ts
@@ -2822,6 +2836,7 @@ export type { SearchArguments, SearchPage, InspectArguments, ToolUsageView, Tool
 export { declaredReturn } from './return-description.ts';
 export { unmetConditions } from './conditions.ts';
 export { readSecretReference, secretReference, startsAsSecretReference, type SecretReference, type SecretReferenceParts, } from './secret-reference.ts';
+export type { FillValue } from './fill-value.ts';
 ```
 
 ## 声明文件 `json-tree.d.ts`
@@ -4649,6 +4664,7 @@ export type ToolDirectoryVisit = Readonly<{
 export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     content: readonly B[];
     directoryVisit?: ToolDirectoryVisit;
+    ephemeralGroup?: string;
     data: ToolResultData;
     original: Readonly<{
         kind: 'none';

@@ -110,7 +110,7 @@ it('a route names its endpoints by interface, its accounting, auth, product host
             | 'videos'
             | 'speech'
             | 'completions-media',
-            Readonly<{ url: string; endMarker: string | null }>
+            Readonly<{ url: string; endMarker: string | null; requestEncoding?: 'gzip' }>
           >
         >
       >

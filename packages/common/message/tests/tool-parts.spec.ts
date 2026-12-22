@@ -168,6 +168,20 @@ describe('tool_result', () => {
       'extra',
     )
   })
+
+  it('admits an optional group of 1 to 128 characters without control characters', () => {
+    expect(judgePart({ ...result, group: 'browser:read:1.1:text:page' })).toEqual({
+      ok: { ...result, group: 'browser:read:1.1:text:page' },
+    })
+    expect(rejection({ ...result, group: '' })).toBe('group')
+    expect(rejection({ ...result, group: 'a'.repeat(129) })).toBe('group')
+    expect(rejection({ ...result, group: 'a\u0007b' })).toBe('group')
+    expect(rejection({ ...result, group: 'a\u0085b' })).toBe('group')
+    expect(rejection({ ...result, group: null })).toBe('group')
+    expect(rejection({ ...result, group: 7 })).toBe('group')
+    expect(rejection({ ...call, group: 'g' })).toBe('extra')
+    expect(rejection({ ...unparsed, group: 'g' })).toBe('extra')
+  })
 })
 
 describe('judgePart shape guards', () => {

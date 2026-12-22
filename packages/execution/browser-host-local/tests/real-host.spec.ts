@@ -10,16 +10,14 @@ import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { instanceFacility } from '@omne-harness/browser'
 import { memoryTenantIdentity, NO_SECRETS, secretsFrom } from '@omne-harness/browser/testing'
+import { originRef } from '@omne-harness/execution-environment-contract'
 import {
-  originRef,
   type BrowserIdentity,
   type BrowserTarget,
   type PageEvent,
-} from '@omne-harness/execution-environment-contract'
-import {
-  browserFacilityConformance,
-  runConformanceCase,
-} from '@omne-harness/execution-environment-contract/testing'
+} from '@omne-harness/browser-contract'
+import { runConformanceCase } from '@omne-harness/execution-environment-contract/testing'
+import { browserFacilityConformance } from '@omne-harness/browser-contract/testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { macosSeatProbe } from '../src/macos-seat.ts'
 import { diagnoseBrowser } from '../src/platforms.ts'
@@ -62,8 +60,14 @@ const facilityRequest = () => ({
 describe('the facility contract over the real backend', () => {
   const cases = browserFacilityConformance({
     async subject() {
-      const secret = { reference: 'secret-ref:test:cmVhbA', text: 'hunter2-real' }
-      const remembered = { reference: 'secret-ref:test:a2VwdA', text: 'kept-real' }
+      const secret = {
+        reference: 'secret-ref:test:cmVhbA',
+        text: 'hunter2-real',
+      }
+      const remembered = {
+        reference: 'secret-ref:test:a2VwdA',
+        text: 'kept-real',
+      }
       const world = await realWorld(
         undefined,
         undefined,

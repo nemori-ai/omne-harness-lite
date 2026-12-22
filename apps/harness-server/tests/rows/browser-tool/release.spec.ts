@@ -63,7 +63,7 @@ describe('Browser on the release tree', () => {
           tool: 'Browser',
           arguments: JSON.stringify({ command: 'open', params: { url: `${site.origin}/form` } }),
         })
-        const filling = Array.from({ length: 8 }, (_, n) => open(`call-fill-${String(n)}`))
+        const filling = Array.from({ length: 20 }, (_, n) => open(`call-fill-${String(n)}`))
         const options = {
           script: toolCallsThenText(body =>
             body.includes('fill the tabs') ? filling : [open('call-one-more')],
@@ -73,7 +73,7 @@ describe('Browser on the release tree', () => {
         }
         const exitCode = await onReleaseTree(options, async tree => {
           const filler = await inOneRound(tree, 'fill the tabs')
-          expect(toolResults(filler.entries)).toHaveLength(8)
+          expect(toolResults(filler.entries)).toHaveLength(20)
           const refused = await inOneRound(tree, 'open one more')
           expect(toolResults(refused.entries)).toEqual([
             expect.stringContaining('too many tabs or browsers are open'),

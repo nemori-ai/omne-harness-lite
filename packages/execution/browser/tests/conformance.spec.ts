@@ -1,9 +1,7 @@
 import { expect, it } from 'vitest'
 import { originRef } from '@omne-harness/execution-environment-contract'
-import {
-  browserFacilityConformance,
-  runConformanceCase,
-} from '@omne-harness/execution-environment-contract/testing'
+import { runConformanceCase } from '@omne-harness/execution-environment-contract/testing'
+import { browserFacilityConformance } from '@omne-harness/browser-contract/testing'
 import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
@@ -16,8 +14,14 @@ import {
   NO_TENANT_IDENTITY,
 } from '@omne-harness/browser/testing'
 
-const SECRET = { reference: 'secret-ref:test:aW5zdGFuY2U', text: 'hunter2-instance' }
-const REMEMBERED = { reference: 'secret-ref:test:a2VwdA', text: 'kept-instance' }
+const SECRET = {
+  reference: 'secret-ref:test:aW5zdGFuY2U',
+  text: 'hunter2-instance',
+}
+const REMEMBERED = {
+  reference: 'secret-ref:test:a2VwdA',
+  text: 'kept-instance',
+}
 
 let request = 0
 const cases = browserFacilityConformance({

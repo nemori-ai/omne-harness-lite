@@ -1,6 +1,6 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
-import { foldEntriesOf, type FoldEntry } from './folded-entries.ts'
+import { foldEntriesOf, supersededOf, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens, flattenText } from './folded-text.ts'
 import { isPriorFoldEntry } from './folded-progress.ts'
 import {
@@ -277,20 +277,26 @@ function pushReadOnlyNames(state: SpineCollect, calls: readonly FoldCall[]): voi
     state.roNames.push(extractCallTarget(call.name, call.arguments))
 }
 
+type FoldResult = Readonly<{ text: string; grouped: boolean; supersededBy: number | null }>
+
 function receiptEntries(
   calls: readonly FoldCall[],
   rawTxt: string,
-  resultByCallId: ReadonlyMap<string, string>,
+  resultByCallId: ReadonlyMap<string, FoldResult>,
 ): string[] {
   const receipts: string[] = []
   for (const call of calls.slice(0, 4)) {
     const readOnly = READ_ONLY_TOOLS.has(call.name.toLowerCase())
     if (readOnly && rawTxt.length > 0) continue
     const target = extractCallTarget(call.name, call.arguments)
-    const resultText = resultByCallId.get(call.callId)
-    receipts.push(
-      resultText !== undefined ? `${target}->${extractToolOutcomeMicro(resultText)}` : target,
-    )
+    const result = resultByCallId.get(call.callId)
+    if (result === undefined) receipts.push(target)
+    else if (result.supersededBy !== null)
+      receipts.push(`${target}->superseded-by=e${result.supersededBy}`)
+    else
+      receipts.push(
+        `${target}->${extractToolOutcomeMicro(result.text, { urlAnchors: result.grouped })}`,
+      )
   }
   return receipts
 }
@@ -328,7 +334,7 @@ function appendAssistantSpine(
   entry: FoldEntry,
   ordinal: number,
   rawTxt: string,
-  resultByCallId: ReadonlyMap<string, string>,
+  resultByCallId: ReadonlyMap<string, FoldResult>,
   epoch: number,
 ): void {
   const receipts = receiptEntries(entry.calls, rawTxt, resultByCallId)
@@ -355,13 +361,53 @@ function appendAssistantSpine(
   })
 }
 
-function collectResultTexts(input: CompactionInput): Map<string, string> {
-  const resultByCallId = new Map<string, string>()
+function collectResultTexts(
+  input: CompactionInput,
+  superseded: ReadonlyMap<RecordEntryRef, number>,
+): Map<string, FoldResult> {
+  const resultByCallId = new Map<string, FoldResult>()
   for (const entry of foldEntriesOf(input.history.entries, input.history.logOrder)) {
-    if (entry.resultCallId !== null && !resultByCallId.has(entry.resultCallId))
-      resultByCallId.set(entry.resultCallId, entry.text)
+    if (entry.resultCallId === null || resultByCallId.has(entry.resultCallId)) continue
+    const by = superseded.get(entry.ref)
+    resultByCallId.set(entry.resultCallId, {
+      text: entry.text,
+      grouped: entry.group !== null,
+      supersededBy: by ?? null,
+    })
   }
   return resultByCallId
+}
+
+function callNamesOf(entries: readonly FoldEntry[]): Map<string, string> {
+  const names = new Map<string, string>()
+  for (const entry of entries) {
+    for (const call of entry.calls) if (!names.has(call.callId)) names.set(call.callId, call.name)
+  }
+  return names
+}
+
+function addSupersededSpine(
+  state: SpineCollect,
+  entries: readonly FoldEntry[],
+  superseded: ReadonlyMap<RecordEntryRef, number>,
+  ordinals: ReadonlyMap<RecordEntryRef, number>,
+): void {
+  const names = callNamesOf(entries)
+  for (const entry of entries) {
+    const latest = superseded.get(entry.ref)
+    if (latest === undefined) continue
+    const ordinal = ordinals.get(entry.ref) ?? entry.index
+    const name = (entry.resultCallId === null ? undefined : names.get(entry.resultCallId)) ?? 'tool'
+    const micro = extractToolOutcomeMicro(entry.text, { urlAnchors: true })
+    const line = `[e${ordinal} ACT ${name} superseded-by=e${latest} ${micro}]`
+    state.spine.set(ordinal, {
+      ordinal,
+      kind: 'receipt',
+      signal: 0.85,
+      tokens: estimateTokens(line) + 1,
+      line,
+    })
+  }
 }
 
 export function collectSpine(
@@ -371,8 +417,10 @@ export function collectSpine(
   ordinals: ReadonlyMap<RecordEntryRef, number>,
   epoch: number,
 ): SpineItem[] {
-  const resultByCallId = collectResultTexts(input)
+  const superseded = supersededOf(summarized, ordinals)
+  const resultByCallId = collectResultTexts(input, superseded)
   const state: SpineCollect = { spine: new Map(priorSpine), roNames: [], roStart: null }
+  addSupersededSpine(state, summarized, superseded, ordinals)
   const freshOrdered = summarized
     .filter(entry => !isPriorFoldEntry(entry))
     .sort((left, right) => left.index - right.index)

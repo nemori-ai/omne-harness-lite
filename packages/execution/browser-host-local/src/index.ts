@@ -1,10 +1,26 @@
 export {
+  browserDevice,
+  browserTabWhere,
+  createBrowserFacility,
+  personBrowser,
+  releaseBrowserScope,
+  type BrowserOperation,
+  type BrowserSeat,
+  type HostBrowser,
+  type PersonBrowser,
+  type PersonCall,
+  type Reach,
+  type SeatAnswer,
+  type SeatCall,
+} from './host-device.ts'
+export {
   HOST_DATA_SWITCH,
   HOST_EXIT,
   HOST_LIMITS,
   HOST_PROTOCOL,
   HOST_PROTOCOL_KEY,
   clip,
+  readHostAsk,
   readHostMessage,
   readHostRequest,
   readPageEvent,
@@ -19,11 +35,8 @@ export {
   type HostRequest,
   type HostTrip,
 } from './host-protocol.ts'
-export {
-  normalizeBrowserProxy,
-  type BrowserHostConfig,
-  type BrowserProxyConfig,
-} from './macos-backend.ts'
+export { type BrowserHostConfig } from './macos-backend.ts'
+export { normalizeBrowserProxy, type BrowserProxyConfig } from './proxy.ts'
 export { type SeatProbe, macosSeatProbe } from './macos-seat.ts'
 export {
   type BrowserDiagnosis,

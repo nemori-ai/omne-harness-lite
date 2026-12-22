@@ -15,10 +15,12 @@ const WITHIN_2000 = { maxWidth: 2000, maxHeight: 2000 }
 describe('the limits a binding gives for a reference', () => {
   it('an image gets the image types of the wire profile, the byte limit of one image and the side it is sent within', () => {
     const limits = wireLimits({ image: PNG_AND_JPEG }, { image: 4_194_304 })
+    // A conversation sends its pictures again with every request, so their bytes count most.
     const expected = {
       mediaTypes: PNG_AND_JPEG.mediaTypes,
       maxBytes: 4_194_304,
       image: WITHIN_2000,
+      fewestBytes: true,
     }
     expect(limits(reference('image/png'))).toEqual(expected)
     // A type the model does not take is still an image: the source is asked for a version it takes.
@@ -30,6 +32,7 @@ describe('the limits a binding gives for a reference', () => {
       mediaTypes: PNG_AND_JPEG.mediaTypes,
       maxBytes: Number.MAX_SAFE_INTEGER,
       image: WITHIN_2000,
+      fewestBytes: true,
     })
   })
 

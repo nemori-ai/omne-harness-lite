@@ -74,6 +74,7 @@ export type ModelMediaLimits = Readonly<{
   mediaTypes: readonly string[]
   maxBytes: number
   image: Readonly<{ maxWidth: number; maxHeight: number }> | null
+  fewestBytes?: true
 }>
 export type ModelMedia = Readonly<{
   mediaType: string

@@ -14,6 +14,8 @@ import type {
   TransportDispatch,
   SentFact,
 } from '@omne-harness/model-contract/provider'
+import { promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { ConnectionReservation } from './capacity.ts'
 import type { CheckedConfig, CheckedRoute } from './config.ts'
@@ -89,7 +91,12 @@ function wireOf(
 }
 
 type MaterializedPhase =
-  | Readonly<{ kind: 'held'; reservation: ConnectionReservation; body: Uint8Array }>
+  | Readonly<{
+      kind: 'held'
+      reservation: ConnectionReservation
+      body: Uint8Array
+      transmitted: Uint8Array | null
+    }>
   | Readonly<{
       kind: 'uploading'
       reservation: ConnectionReservation
@@ -161,10 +168,12 @@ export async function materialize(
           }),
       ...(wire === undefined ? {} : { wire }),
     })
+    const uploading = send.uploads !== undefined && send.uploads.media.length > 0
     const materialized = createMaterialized({
       ...input,
       reservation,
       body,
+      transmitted: uploading ? null : await transmittedOf(input.route, body),
       receipt,
       diagnostics,
       carried: encoded.carried,
@@ -175,6 +184,16 @@ export async function materialize(
   } finally {
     if (!handedOver) reservation.release()
   }
+}
+
+const gzipped = promisify(gzip)
+
+async function transmittedOf(
+  route: Pick<CheckedRoute, 'requestEncoding'>,
+  body: Uint8Array,
+): Promise<Uint8Array> {
+  if (route.requestEncoding !== 'gzip') return body
+  return new Uint8Array(await gzipped(body, { level: 1 }))
 }
 
 type Fitted = Readonly<{
@@ -368,6 +387,7 @@ type Sending = MaterializeInput &
 function exchangeOf(
   input: Sending,
   held: Held,
+  transmitted: Uint8Array,
   header: string | null,
   signal: AbortSignal,
 ):
@@ -380,6 +400,7 @@ function exchangeOf(
     headers: {
       ...(header !== null && { authorization: header }),
       'content-type': 'application/json',
+      ...(route.requestEncoding === 'gzip' && { 'content-encoding': 'gzip' }),
       accept:
         route.framing === 'whole' || route.framing === 'job'
           ? 'application/json'
@@ -387,7 +408,7 @@ function exchangeOf(
             ? '*/*'
             : 'text/event-stream',
     },
-    body: held.body,
+    body: transmitted,
     connectTimeoutMs: config.limits.connectTimeoutMs,
     streamStallTimeoutMs: config.limits.streamStallTimeoutMs,
     maxErrorBodyBytes: config.limits.maxErrorBodyBytes,
@@ -472,6 +493,7 @@ function createMaterialized(
     Readonly<{
       reservation: ConnectionReservation
       body: Uint8Array
+      transmitted: Uint8Array | null
       receipt: MaterializationReceipt
       diagnostics: readonly ProviderDiagnostic[]
       carried: readonly CarriedState[]
@@ -482,12 +504,18 @@ function createMaterialized(
     kind: 'held',
     reservation: input.reservation,
     body: input.body,
+    transmitted: input.transmitted,
   }
 
-  function send(held: Held, header: string | null, signal: AbortSignal): AsyncIterable<SentFact> {
+  function send(
+    held: Held,
+    transmitted: Uint8Array,
+    header: string | null,
+    signal: AbortSignal,
+  ): AsyncIterable<SentFact> {
     if (signal.aborted || input.config.network.closed)
       return refusedBeforeSend(held, { kind: 'stopped' })
-    const sent = exchangeOf(input, held, header, signal)
+    const sent = exchangeOf(input, held, transmitted, header, signal)
     if ('refused' in sent) return endedBeforeSend(sent.refused)
     phase = { kind: 'started', exchange: sent.exchange }
     return sent.facts
@@ -506,7 +534,11 @@ function createMaterialized(
   ): AsyncIterable<SentFact> {
     const stop = new AbortController()
     const both = AbortSignal.any([signal, stop.signal])
-    const body = uploadedBody(input, held, header, uploads, both)
+    const body = uploadedBody(input, held, header, uploads, both).then(async got =>
+      'ok' in got
+        ? { ok: { body: got.ok, transmitted: await transmittedOf(input.route, got.ok) } }
+        : got,
+    )
     const done = body.then(
       () => undefined,
       () => undefined,
@@ -518,7 +550,7 @@ function createMaterialized(
   async function* afterUploads(
     held: Held,
     header: string | null,
-    body: Promise<Outcome<Uint8Array, SendEnd>>,
+    body: Promise<Outcome<Readonly<{ body: Uint8Array; transmitted: Uint8Array }>, SendEnd>>,
     signal: AbortSignal,
   ): AsyncGenerator<SentFact, void, undefined> {
     const got = await body.catch((error: unknown) => {
@@ -528,7 +560,7 @@ function createMaterialized(
     if (phase.kind !== 'uploading') return yield* refusedBeforeSend(held, { kind: 'stopped' })
     phase = { kind: 'started', exchange: null }
     if (!('ok' in got)) return yield* refusedBeforeSend(held, got.failure)
-    yield* send({ ...held, body: got.ok }, header, signal)
+    yield* send({ ...held, body: got.ok.body }, got.ok.transmitted, header, signal)
   }
 
   return {
@@ -556,8 +588,10 @@ function createMaterialized(
       const uploads = input.send.uploads
       if (uploads !== undefined && uploads.media.length > 0)
         return uploadThenSend(current, authorized.ok, uploads, signal)
+      if (current.transmitted === null)
+        throw new Error('a send without uploads holds the bytes it transmits')
       try {
-        return send(current, authorized.ok, signal)
+        return send(current, current.transmitted, authorized.ok, signal)
       } catch (error) {
         current.reservation.release()
         throw error

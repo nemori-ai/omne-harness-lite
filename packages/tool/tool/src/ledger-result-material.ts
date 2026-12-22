@@ -148,6 +148,7 @@ export function releasedResultValue(value: ResultValue): ResultValue {
   return {
     content: value.original.kind === 'offloaded' ? value.original.summary : [],
     ...(value.directoryVisit === undefined ? {} : { directoryVisit: value.directoryVisit }),
+    ...(value.ephemeralGroup === undefined ? {} : { ephemeralGroup: value.ephemeralGroup }),
     data: value.data,
     original: value.original,
     attachments: [],
