@@ -12,6 +12,16 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./stage": {
+      "source": "./src/stage.ts",
+      "types": "./dist/stage.d.ts",
+      "import": "./dist/stage.js"
+    },
+    "./apps": {
+      "source": "./src/apps.ts",
+      "types": "./dist/apps.d.ts",
+      "import": "./dist/apps.js"
     }
   },
   "files": [
@@ -26,6 +36,7 @@
     "test:slow": "vitest run --mode slow --typecheck.enabled=false"
   },
   "devDependencies": {
+    "@omne-harness/computer-helper": "workspace:*",
     "@types/node": "catalog:",
     "fast-check": "catalog:",
     "typescript": "catalog:",

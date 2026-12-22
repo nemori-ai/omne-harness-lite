@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { appPath, HAND, WINDOWS } from '../../scripts/build.ts'
-import { readLog, type Line } from '../../src/index.ts'
+import { appPath, HAND, PERSON, SUBJECT } from './apps.ts'
+import { readLog, type Line } from './log.ts'
 
 /** These tests put windows on the screen of whoever sits at this machine: they run only when somebody said they may. */
 export const MAY_USE_THE_SCREEN = process.env['OMNE_TESTBED_SCREEN'] === '1'
@@ -51,12 +51,16 @@ export class Running {
 
   /** Only this run of the program: its log is the one thing no other run has in its arguments. */
   async stop(): Promise<void> {
+    this.signal('TERM')
+    await this.over
+  }
+
+  signal(name: 'TERM' | 'USR1'): void {
     try {
-      execFileSync('pkill', ['-TERM', '-f', this.log])
+      execFileSync('pkill', [`-${name}`, '-f', this.log])
     } catch {
       // It had ended by itself.
     }
-    await this.over
   }
 }
 
@@ -72,7 +76,7 @@ export class Stage {
 
   /** The window the person works in: in front, with the keyboard. */
   async person(options: Options = {}): Promise<Readonly<{ window: Running; pid: number }>> {
-    const window = this.start(appPath(WINDOWS[0]!), 'person', { front: 'yes', ...options }, true)
+    const window = this.start(appPath(PERSON), 'person', { front: 'yes', ...options }, true)
     const ready = await window.first('ready')
     if (ready['key'] !== true) throw new Error('the window of the person did not get the keyboard')
     return { window, pid: Number(ready['pid']) }
@@ -80,7 +84,7 @@ export class Stage {
 
   /** A window that is not the person's, behind theirs. */
   async subject(options: Options = {}): Promise<Readonly<{ window: Running; pid: number }>> {
-    const window = this.start(appPath(WINDOWS[1]!), 'subject', { x: 700, ...options })
+    const window = this.start(appPath(SUBJECT), 'subject', { x: 700, ...options })
     return { window, pid: Number((await window.first('ready'))['pid']) }
   }
 

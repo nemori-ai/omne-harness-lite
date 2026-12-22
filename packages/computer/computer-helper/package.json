@@ -1,0 +1,21 @@
+{
+  "name": "@omne-harness/computer-helper",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The one program that touches the applications of the person: it looks, and has no way to send a key or a click",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./signing": "./scripts/signing.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.test.json"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

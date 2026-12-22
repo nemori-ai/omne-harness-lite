@@ -100,7 +100,9 @@ export function world(apps: ScriptedApp[] = [notes()]) {
       },
     },
   } as unknown as ComputerAuthorEnvironment
-  const directory: AppDirectory = { identify: (_tenant, app) => desktop.identify('mine', app) }
+  const directory: AppDirectory = {
+    identify: (_tenant, app, window) => desktop.identify('mine', app, window),
+  }
 
   /** Runs one command as a session would, after its release; `answers` is what the person says to a card. */
   async function call(
@@ -134,7 +136,8 @@ export function world(apps: ScriptedApp[] = [notes()]) {
       personAnswers: async () => (canAsk ? 'can-ask' : 'cannot-ask'),
     })
     if (typeof params['app'] === 'string') {
-      const app = await desktop.identify('mine', params['app'])
+      const window = typeof params['window'] === 'string' ? params['window'] : null
+      const app = await directory.identify(TENANT, params['app'], window)
       if (app.kind === 'given') scope = attachReleaseTarget(scope, targetKey(app.value))
     }
     if (operation.segments === null) {

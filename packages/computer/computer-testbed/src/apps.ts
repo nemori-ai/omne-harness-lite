@@ -1,0 +1,24 @@
+import { join } from 'node:path'
+
+export type App = Readonly<{ name: string; bundle: string; source: string; hidden: boolean }>
+
+/** Under this bundle and its certificate the owner of this machine allowed it: change either and it must be asked again. */
+export const HAND: App = {
+  name: 'OMNE Trial Helper',
+  bundle: 'ai.nemori.trial.helper',
+  source: 'hand',
+  hidden: true,
+}
+const windowed = (name: string): App => ({
+  name: `Testbed ${name}`,
+  // Not one of this product's own programs to the helper: those are never looked at.
+  bundle: `test.computer-testbed.${name.toLowerCase()}`,
+  source: 'window',
+  hidden: false,
+})
+export const PERSON = windowed('Person')
+export const SUBJECT = windowed('Subject')
+
+/** Where `scripts/build.ts` puts it. */
+export const appPath = (app: App): string =>
+  join(import.meta.dirname, '..', 'out', `${app.name}.app`)

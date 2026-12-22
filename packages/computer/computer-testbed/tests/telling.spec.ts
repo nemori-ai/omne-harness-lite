@@ -2,7 +2,7 @@
 // Slow: puts a window with every kind of control on the screen and reads it back off its picture.
 import { afterEach, describe, expect, it } from 'vitest'
 import { untrueOf, type Told } from '../src/index.ts'
-import { MAY_USE_THE_SCREEN, Stage } from './support/stage.ts'
+import { MAY_USE_THE_SCREEN, Stage } from '../src/stage.ts'
 
 const stages: Stage[] = []
 afterEach(() => Promise.all(stages.splice(0).map(stage => stage.close())))

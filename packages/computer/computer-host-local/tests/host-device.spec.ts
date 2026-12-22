@@ -1,0 +1,134 @@
+import { Desktop } from '@omne-harness/computer'
+import type { DesktopFacility } from '@omne-harness/computer-contract'
+import type { FacilityRequest } from '@omne-harness/execution-environment-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
+import { describe, expect, it } from 'vitest'
+import {
+  answerDesktop,
+  appDirectoryAt,
+  desktopDevice,
+  helperEyes,
+  type DesktopHolder,
+  type DesktopReply,
+} from '../src/index.ts'
+import { played, type Play } from './support.ts'
+
+const TENANT = 'mine' as unknown as TenantId
+const NOTES = {
+  key: 'notes',
+  name: 'Notes',
+  category: null,
+  opensWebAddresses: false,
+  runsScripts: false,
+  givesPasswords: false,
+  part: null,
+  ours: false,
+}
+const allowed = { app: 'Notes', class: 'ordinary', site: null } as const
+
+/** A desktop whose application is not running, asked over the device as a tool asks it. */
+function world(play: Play) {
+  const usual: Play = ask => {
+    if (ask.do === 'readiness') return { answer: { kind: 'ready', missing: [] } }
+    return ask.do === 'apps' ? { answer: [{ app: NOTES, run: null }] } : play(ask)
+  }
+  const { helper } = played(usual)
+  const eyes = helperEyes(helper, {
+    briefMs: 200,
+    appsMs: 200,
+    lookMs: 200,
+    guideMs: 200,
+    startMs: 50,
+  })
+  const desktop = new Desktop({
+    eyes,
+    tenant: 'mine',
+    listed: () => [],
+    now: () => '2026-01-01T00:00:00Z',
+    policy: { startWaitMs: 50 },
+  })
+  const holder: DesktopHolder = { ask: (_tenant, call) => answerDesktop(desktop, 'mine', call) }
+  return { helper, ...over(holder) }
+}
+function over(holder: DesktopHolder) {
+  const device = desktopDevice(holder, async () => 'satisfied')
+  const facility = device.facility(TENANT, 's') as DesktopFacility<unknown>
+  const request = {
+    requestId: 'r',
+    access: null,
+    origin: null,
+  } as object as FacilityRequest<unknown>
+  return { device, facility, request, directory: appDirectoryAt(holder) }
+}
+
+describe('when the helper goes while it is asked', () => {
+  it('says that it does not answer, for what only looks', async () => {
+    for (const play of ['apps', 'readiness']) {
+      const { helper } = played(ask =>
+        ask.do === play ? 'gone' : { answer: { kind: 'ready', missing: [] } },
+      )
+      const desktop = new Desktop({
+        eyes: helperEyes(helper),
+        tenant: 'mine',
+        listed: () => [],
+        now: () => '',
+      })
+      expect(await answerDesktop(desktop, 'mine', { op: 'apps', scope: 's', input: {} })).toEqual({
+        kind: 'answered',
+        answer: { kind: 'refused', refusal: { why: 'away', because: 'helper' } },
+      })
+      await helper.close()
+    }
+  })
+
+  it('says that nobody knows, once it was asked to start an application', async () => {
+    for (const way of ['gone', 'silent'] as const) {
+      const { helper, facility, request } = world(ask =>
+        ask.do === 'start' ? way : { answer: 'gone' },
+      )
+      expect(await facility.open({ ...request, allowed, window: null })).toEqual({
+        kind: 'unknown',
+        requestId: 'r',
+      })
+      await helper.close()
+    }
+  })
+})
+
+describe('the desktop as a device', () => {
+  const answering = (reply: DesktopReply) => {
+    const asked: unknown[] = []
+    return {
+      asked,
+      ...over({
+        async ask(tenant, call) {
+          asked.push({ tenant, call })
+          return reply
+        },
+      }),
+    }
+  }
+
+  it('asks the holder with the tenant and scope it was acquired for, and nothing of the request itself', async () => {
+    const answer = { kind: 'given', value: [] } as const
+    const { facility, request, asked } = answering({ kind: 'answered', answer })
+    expect(await facility.apps(request)).toEqual({ kind: 'done', requestId: 'r', value: answer })
+    await facility.done({ ...request, window: 'w1' })
+    expect(asked).toEqual([
+      { tenant: 'mine', call: { op: 'apps', scope: 's', input: {} } },
+      { tenant: 'mine', call: { op: 'done', scope: 's', input: { window: 'w1' } } },
+    ])
+  })
+
+  it.each([
+    ['unavailable', { kind: 'rejected', requestId: 'r', reason: 'unavailable' }, undefined],
+    ['unknown', { kind: 'unknown', requestId: 'r' }, { kind: 'unknown' }],
+  ] as const)('passes on a holder that is %s', async (kind, result, released) => {
+    const { device, facility, request, directory } = answering({ kind })
+    expect(await facility.apps(request)).toEqual(result)
+    expect(await device.release(TENANT, 's')).toEqual(released)
+    expect(await directory.identify(TENANT, 'Notes', null)).toMatchObject({
+      refusal: { why: 'away' },
+    })
+  })
+})

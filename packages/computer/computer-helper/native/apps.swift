@@ -1,0 +1,170 @@
+import AppKit
+import Security
+
+/// What an application says of itself in its own bundle, and who signed it. Nothing here knows an application by name,
+/// but for the parts of the system that have to be known for what they are.
+struct AppFacts {
+  let key: String
+  let bundle: String
+  let name: String
+  let category: String?
+  let opensWebAddresses: Bool
+  let runsScripts: Bool
+  let givesPasswords: Bool
+  let part: String?
+  let ours: Bool
+  let path: URL
+
+  var told: [String: Any] {
+    [
+      "key": key, "name": name, "category": category ?? NSNull(), "opensWebAddresses": opensWebAddresses,
+      "runsScripts": runsScripts, "givesPasswords": givesPasswords, "part": part ?? NSNull(), "ours": ours,
+    ]
+  }
+}
+
+private let systemParts = [
+  "com.apple.systempreferences": "settings",
+  "com.apple.shortcuts": "automation",
+  "com.apple.Automator": "automation",
+  "com.apple.Passwords": "secrets",
+  "com.apple.keychainaccess": "secrets",
+  "com.apple.SecurityAgent": "authorization",
+  "com.apple.LocalAuthentication.UIAgent": "authorization",
+  "com.apple.UserNotificationCenter": "authorization",
+  "com.apple.loginwindow": "authorization",
+]
+/// Types of file whose opening is their running.
+private let runnable: Set = [
+  "public.unix-executable", "public.shell-script", "com.apple.terminal.shell-script",
+  "com.apple.applescript.script", "com.apple.applescript.text",
+]
+private let ourPrefix = "ai.nemori."
+
+final class AppBook: @unchecked Sendable {
+  private var known: [String: (changed: Date, facts: AppFacts)] = [:]
+  private let lock = NSLock()
+
+  func facts(at place: URL) -> AppFacts? {
+    let url = place.resolvingSymlinksInPath()
+    let plist = url.appendingPathComponent("Contents/Info.plist")
+    let changed = (try? FileManager.default.attributesOfItem(atPath: plist.path)[.modificationDate]) as? Date
+    guard let changed else { return nil }
+    if let kept = lock.withLock({ known[url.path] }), kept.changed == changed { return kept.facts }
+    guard let read = Self.read(url, plist) else { return nil }
+    lock.withLock { known[url.path] = (changed, read) }
+    return read
+  }
+
+  private static func read(_ url: URL, _ plist: URL) -> AppFacts? {
+    guard let data = try? Data(contentsOf: plist),
+      let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+      let bundle = info["CFBundleIdentifier"] as? String
+    else { return nil }
+    let team = signer(url)
+    let fromSystem = url.path.hasPrefix("/System/")
+    let schemes = (info["CFBundleURLTypes"] as? [[String: Any]] ?? [])
+      .flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }.map { $0.lowercased() }
+    let types = (info["CFBundleDocumentTypes"] as? [[String: Any]] ?? [])
+      .flatMap { $0["LSItemContentTypes"] as? [String] ?? [] }
+    return AppFacts(
+      key: team.map { "\(bundle)@\($0)" } ?? (fromSystem ? bundle : "\(bundle)@\(url.path)"), bundle: bundle,
+      name: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""),
+      category: info["LSApplicationCategoryType"] as? String,
+      opensWebAddresses: schemes.contains("http") || schemes.contains("https"),
+      runsScripts: types.contains { runnable.contains($0) }, givesPasswords: offersCredentials(url),
+      part: fromSystem ? systemParts[bundle] : nil, ours: bundle.hasPrefix(ourPrefix), path: url)
+  }
+
+  private static func signer(_ url: URL) -> String? {
+    var code: SecStaticCode?
+    var info: CFDictionary?
+    guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
+      SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess
+    else { return nil }
+    return (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String
+  }
+
+  private static func offersCredentials(_ url: URL) -> Bool {
+    ["PlugIns", "Extensions"].contains { directory in
+      let place = url.appendingPathComponent("Contents/\(directory)")
+      let inside = (try? FileManager.default.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? []
+      return inside.contains { one in
+        guard let info = NSDictionary(contentsOf: one.appendingPathComponent("Contents/Info.plist")) else { return false }
+        let old = (info["NSExtension"] as? [String: Any])?["NSExtensionPointIdentifier"] as? String
+        let new = (info["EXAppExtensionAttributes"] as? [String: Any])?["EXExtensionPointIdentifier"] as? String
+        return (old ?? new ?? "").contains("credential-provider")
+      }
+    }
+  }
+
+  /// In the order asked for. Who signed an application is read from the disk, one wait each, so they are read together.
+  private func facts(of urls: [URL]) -> [AppFacts?] {
+    let read = UnsafeMutableBufferPointer<AppFacts?>.allocate(capacity: urls.count)
+    read.initialize(repeating: nil)
+    defer { read.deinitialize().deallocate() }
+    nonisolated(unsafe) let places = read
+    DispatchQueue.concurrentPerform(iterations: urls.count) { places[$0] = facts(at: urls[$0]) }
+    return Array(read)
+  }
+
+  /// Every application in the usual places, and every one that runs and shows itself.
+  func all() -> [(facts: AppFacts, run: Run?)] {
+    let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy != .prohibited && $0.bundleURL != nil }
+    let installed = Self.installed()
+    let read = facts(of: installed + running.map { $0.bundleURL! })
+    var found: [String: (facts: AppFacts, run: Run?)] = [:]
+    for facts in read.prefix(installed.count) { if let facts { found[facts.key] = (facts, nil) } }
+    for (app, facts) in zip(running, read.dropFirst(installed.count)) {
+      guard let facts, let run = Run(app) else { continue }
+      if app.activationPolicy == .regular || found[facts.key] != nil { found[facts.key] = (facts, run) }
+    }
+    return found.values.sorted { $0.facts.name.localizedCompare($1.facts.name) == .orderedAscending }
+  }
+
+  func facts(of run: Run) -> AppFacts? {
+    NSRunningApplication(processIdentifier: run.pid)?.bundleURL.flatMap(facts(at:))
+  }
+  func facts(key: String) -> AppFacts? { all().first { $0.facts.key == key }?.facts }
+
+  private static func installed() -> [URL] {
+    let home = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path
+    let roots = [
+      "/Applications", "/System/Applications", "/System/Applications/Utilities", "/System/Cryptexes/App/System/Applications", home,
+    ]
+    return roots.flatMap { root in
+      let inside = (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: root), includingPropertiesForKeys: nil)) ?? []
+      let nested = inside.filter { $0.pathExtension == "" && $0.hasDirectoryPath && root == "/Applications" }.flatMap {
+        (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? []
+      }
+      return (inside + nested).filter { $0.pathExtension == "app" }
+    }
+  }
+}
+
+/// One run of an application: its process, and when that process began, so that a number given out again is another run.
+struct Run {
+  let pid: pid_t
+  let name: String
+
+  init?(_ app: NSRunningApplication) {
+    pid = app.processIdentifier
+    guard pid > 0, let began = beginning(of: pid) else { return nil }
+    name = "\(pid)-\(began)"
+  }
+  init?(name: String) {
+    let parts = name.split(separator: "-")
+    guard parts.count == 2, let pid = pid_t(parts[0]), let began = beginning(of: pid), "\(began)" == parts[1] else {
+      return nil
+    }
+    self.pid = pid
+    self.name = name
+  }
+}
+
+private func beginning(of pid: pid_t) -> UInt64? {
+  var info = proc_bsdinfo()
+  let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+  guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+  return info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
+}

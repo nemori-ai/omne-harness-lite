@@ -35,6 +35,7 @@ private final class Flipped: NSView {
   let view: NSView = Flipped(frame: NSRect(x: 0, y: 0, width: 760, height: 560))
   private(set) var all: [Told] = []
   private let font = NSFont.systemFont(ofSize: 15)
+  private let rows = Int(number("rows", 40))
   static let secret = "hunter-7f3a91c2"
 
   override init() {
@@ -128,7 +129,7 @@ private final class Flipped: NSView {
     let scroll = NSScrollView()
     scroll.documentView = table
     scroll.hasVerticalScroller = true
-    add("table", "table", scroll, (480, 90, 250, 130), name: "Costs", value: "40 rows", shown: "Item 2")
+    add("table", "table", scroll, (480, 90, 250, 130), name: "Costs", value: "\(rows) rows", shown: "Item 2")
     let outline = NSOutlineView()
     let column = NSTableColumn(identifier: .init("Tree"))
     column.width = 200
@@ -141,7 +142,7 @@ private final class Flipped: NSView {
     outline.expandItem("Fruit")
   }
 
-  func numberOfRows(in _: NSTableView) -> Int { 40 }
+  func numberOfRows(in _: NSTableView) -> Int { rows }
   func tableView(_: NSTableView, objectValueFor column: NSTableColumn?, row: Int) -> Any? {
     column?.identifier.rawValue == "Item" ? "Item \(row + 1)" : "\((row + 1) * 125)"
   }

@@ -83,14 +83,21 @@ export class Desktop {
     this.policy = { ...DEFAULT_DESKTOP_POLICY, ...options.policy }
   }
 
-  async identify(tenant: string, app: string): Promise<Answer<AppIdentity & AppPlace>> {
+  async identify(
+    tenant: string,
+    app: string,
+    window: WindowRef | null = null,
+  ): Promise<Answer<AppIdentity & AppPlace>> {
     const away = await this.away(tenant, [])
     if (away !== undefined) return away
     const known = await this.named(app)
     if ('kind' in known) return known
-    const { run, judged } = known
-    const site = judged.class === 'web' && run.run !== null ? await this.eyes.site(run.run) : null
-    return given({ ...identityOf(known), site, running: run.run !== null })
+    const { run } = known
+    return given({
+      ...identityOf(known),
+      site: await this.siteAhead(known, window),
+      running: run.run !== null,
+    })
   }
 
   async apps(tenant: string): Promise<Answer<readonly AppInfo[]>> {
@@ -122,10 +129,8 @@ export class Desktop {
     const window = await this.chosen(scope, started.run, input.window)
     if ('kind' in window) return window
     const seen = await this.eyes.look(window.id, null)
-    const lost = lookLost(seen)
+    const lost = lookLost(seen) ?? (await this.elsewhere(allowed, window.id, input.allowed))
     if (lost !== undefined) return lost
-    if (allowed.judged.class === 'web' && (seen as Seen).site !== input.allowed.site)
-      return refused({ why: 'other-site', site: (seen as Seen).site })
     const held = this.hold(scope, started.run, window.id)
     return this.brief(allowed, held, window, seen as Seen, started.launch)
   }
@@ -186,7 +191,9 @@ export class Desktop {
     if ('kind' in place) return place
     const under = this.elementOf(place.held, input.scope)
     if (under === undefined) return refused({ why: 'stale' })
-    return this.frame(place.held, under, Math.min(input.longSide, this.policy.frameLongSide))
+    const longSide = Math.min(input.longSide, this.policy.frameLongSide)
+    const frame = await this.frame(place.held, under, longSide)
+    return (await this.elsewhere(place.known, place.held.id, input.allowed)) ?? frame
   }
 
   async guide(
@@ -327,15 +334,29 @@ export class Desktop {
     const under = this.elementOf(place.held, at)
     if (under === undefined) return refused({ why: 'stale' })
     const seen = await this.eyes.look(place.held.id, under)
-    const lost = lookLost(seen, under === null ? 'closed' : 'stale')
+    const lost =
+      lookLost(seen, under === null ? 'closed' : 'stale') ??
+      (await this.elsewhere(place.known, place.held.id, input.allowed))
     if (lost !== undefined) return lost
-    if (
-      place.known.judged.class === 'web' &&
-      under === null &&
-      (seen as Seen).site !== input.allowed.site
-    )
-      return refused({ why: 'other-site', site: (seen as Seen).site })
     return { held: place.held, seen: seen as Seen, items: this.items(place.held, seen as Seen) }
+  }
+
+  /** The site a call would land on: of the window it names, else of the one it would find first. */
+  private async siteAhead({ run, judged }: Known, wanted: WindowRef | null) {
+    if (judged.class !== 'web' || run.run === null) return null
+    if (wanted !== null) {
+      const held = [...this.scopes.values()].map(mine => mine.get(wanted)).find(Boolean)
+      return held?.run === run.run ? this.eyes.site(held.id) : null
+    }
+    const windows = await this.eyes.windows(run.run)
+    return Array.isArray(windows) && windows.length > 0 ? this.eyes.site(windows[0].id) : null
+  }
+
+  /** Asked once the content is taken and before it is given: the person may have gone to another page meanwhile. */
+  private async elsewhere({ judged }: Known, window: string, allowed: Allowed) {
+    if (judged.class !== 'web') return undefined
+    const site = await this.eyes.site(window)
+    return site === allowed.site ? undefined : refused({ why: 'other-site', site })
   }
 
   private items(held: Held, seen: Seen): readonly ElementInfo[] {

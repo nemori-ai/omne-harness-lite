@@ -131,10 +131,15 @@ describe('what the person is asked', () => {
     expect(automatic).toEqual(['apps', 'done', 'help'])
   })
 
-  const input = (of: ReturnType<typeof world>, app: string) => {
+  const input = (of: ReturnType<typeof world>, app: string, window?: string) => {
     const { signal } = new AbortController()
     lendAppDirectory(signal, of.directory)
-    return { principal: null, tenant: TENANT, signal, arguments: { text: () => app } as never }
+    return {
+      principal: null,
+      tenant: TENANT,
+      signal,
+      arguments: { text: () => app, optionalText: () => window } as never,
+    }
   }
 
   it('is asked for the application, and for one that opens web addresses for its site too', async () => {
@@ -151,6 +156,22 @@ describe('what the person is asked', () => {
     })
     delete surf.windows[0]!.site
     expect(await appTarget(input(of, 'Surf'))).toEqual({ kind: 'none' })
+  })
+
+  it('is asked for the site of the window the call names, so that a second one can be opened', async () => {
+    const surf = { ...notes(), facts: appFacts('Surf', { opensWebAddresses: true }), run: 'surf#1' }
+    surf.windows = ['a', 'b'].map(at => ({
+      ...notes().windows[0]!,
+      id: at,
+      site: `https://${at}.example`,
+    }))
+    const of = world([surf])
+    const call = { app: 'Surf', kind: 'web' }
+    const [, second] = (await of.call('open', call)).text.match(/w\d+/g)!
+    expect(await appTarget(input(of, 'Surf', second))).toMatchObject({
+      key: '{"app":"key.surf","site":"https://b.example"}',
+    })
+    expect((await of.call('open', { ...call, window: second })).text).toContain('Lisbon')
   })
 
   it('is warned of a sensitive application, and that one not running would be started and may come forward', async () => {

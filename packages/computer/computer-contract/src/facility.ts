@@ -64,7 +64,11 @@ export const desktopFacility: FacilityDescriptor<'desktop'> = describeFacility('
 
 /** Tells which application a name means, before anybody is asked to allow it. It starts nothing and waits for no work. */
 export interface AppDirectory {
-  identify(tenant: TenantId, app: string): Promise<Answer<AppIdentity & AppPlace>>
+  identify(
+    tenant: TenantId,
+    app: string,
+    window: WindowRef | null,
+  ): Promise<Answer<AppIdentity & AppPlace>>
 }
 /** The website in the window that would be used, for an application that opens them; null when it cannot be read. */
 export type AppPlace = Readonly<{ site: string | null; running: boolean }>

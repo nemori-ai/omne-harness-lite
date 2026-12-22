@@ -102,17 +102,17 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
         onScreen,
       }))
     },
-    async site(run) {
-      note(`site ${run}`)
-      return desktop.apps.find(each => each.run === run)?.windows[0]?.site ?? null
+    async site(id) {
+      note(`site ${id}`)
+      return holding(id)?.window.site ?? null
     },
     async look(id, element) {
       note(`look ${id}`)
       const found = holding(id)
       const elements = found && under(found.window, element)
       if (found === undefined || elements === undefined) return { kind: 'gone' }
-      const { complete = true, building = false, site = null } = found.window
-      return { kind: 'seen', elements, complete, building, site }
+      const { complete = true, building = false } = found.window
+      return { kind: 'seen', elements, complete, building }
     },
     async picture(id, element, longSide) {
       note(`picture ${id}`)

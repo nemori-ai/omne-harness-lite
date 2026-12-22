@@ -26,7 +26,7 @@ export async function answerBefore(
 ): Promise<string | null> {
   if (!USING.has(command) || typeof params.app !== 'string') return null
   const subject = `Computer ${command} app=${JSON.stringify(params.app)}`
-  const identified = await directory.identify(tenant, params.app)
+  const identified = await directory.identify(tenant, params.app, null)
   if (identified.kind === 'refused') return refusalText(identified.refusal, subject)
   const { value: app } = identified
   if (app.class === (params.kind ?? 'ordinary')) return null
@@ -46,7 +46,11 @@ export function releasedOf(key: string | undefined): Released | undefined {
 
 type Reading = Readonly<{ tenant: TenantId; arguments: Arguments; signal: AbortSignal }>
 async function identify(input: Reading): Promise<Answer<Identified> | undefined> {
-  return appDirectoryOf(input.signal)?.identify(input.tenant, input.arguments.text('app'))
+  return appDirectoryOf(input.signal)?.identify(
+    input.tenant,
+    input.arguments.text('app'),
+    input.arguments.optionalText('window') ?? null,
+  )
 }
 
 export const appTarget: ToolReleaseTargeter<Arguments> = async input => {

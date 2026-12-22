@@ -2,7 +2,7 @@
 // Slow: starts real windows and a real witness, and disturbs the person on purpose.
 import { afterEach, describe, expect, it } from 'vitest'
 import { countKeys, judgeSeat, missedClaims, SEAT_PARTS, type Claim } from '../src/index.ts'
-import { MAY_USE_THE_SCREEN, Stage } from './support/stage.ts'
+import { MAY_USE_THE_SCREEN, Stage } from '../src/stage.ts'
 
 const stages: Stage[] = []
 const staged = () => {

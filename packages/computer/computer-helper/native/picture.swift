@@ -1,0 +1,47 @@
+import AppKit
+import ScreenCaptureKit
+
+/// One window's own pixels, its password fields painted over before anything leaves this process.
+func picture(of window: Window, under id: String?, longSide: Double) async throws -> (png: Data, width: Int, height: Int) {
+  let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+  guard let shown = content.windows.first(where: { $0.windowID == window.number }) else { throw Refused.gone }
+  guard shown.isOnScreen else { throw Refused.notOnScreen }
+  let frame = shown.frame
+  let filter = SCContentFilter(desktopIndependentWindow: shown)
+  let settings = SCStreamConfiguration()
+  let dense = Double(filter.pointPixelScale)
+  settings.width = Int(frame.width * dense)
+  settings.height = Int(frame.height * dense)
+  settings.scalesToFit = true
+  settings.showsCursor = false
+  settings.ignoreShadowsSingleWindow = true
+  let whole = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings)
+  let hidden = secretPlaces(in: window)
+  var part = CGRect(origin: .zero, size: frame.size)
+  if let id {
+    guard let element = window.elements[id], let box = Box(element) else { throw Refused.gone }
+    part = box.frame.offsetBy(dx: -frame.minX, dy: -frame.minY).intersection(part)
+    guard !part.isEmpty else { throw Refused.notOnScreen }
+  }
+  let scale = min(longSide / max(part.width, part.height), max(dense, 2))
+  let (width, height) = (max(Int(part.width * scale), 1), max(Int(part.height * scale), 1))
+  guard
+    let canvas = CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+  else { throw Refused.gone }
+  canvas.interpolationQuality = .high
+  /// From points of the window, counted from its top left corner, to the canvas, which counts from below.
+  func place(_ box: CGRect) -> CGRect {
+    CGRect(
+      x: (box.minX - part.minX) * scale, y: Double(height) - (box.maxY - part.minY) * scale, width: box.width * scale,
+      height: box.height * scale)
+  }
+  canvas.draw(whole, in: place(CGRect(origin: .zero, size: frame.size)))
+  canvas.setFillColor(CGColor(gray: 0.2, alpha: 1))
+  for box in hidden { canvas.fill(place(box.offsetBy(dx: -frame.minX, dy: -frame.minY).insetBy(dx: -1, dy: -1))) }
+  guard let image = canvas.makeImage(),
+    let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+  else { throw Refused.gone }
+  return (png, width, height)
+}

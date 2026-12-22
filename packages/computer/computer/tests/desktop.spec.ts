@@ -220,30 +220,60 @@ describe('who may look', () => {
     })
   })
 
-  it('refuses a window whose website is not the one that was allowed, before telling what is in it', async () => {
-    const browser = { ...notes(), facts: appFacts('Surf', { opensWebAddresses: true }) }
-    browser.windows[0]!.site = 'https://b.example'
-    const { desktop, open } = world([browser])
+  describe('in an application that opens web addresses', () => {
     const surf = (site: string | null): Allowed => ({ app: 'Surf', class: 'web', site })
-    expect(await open(surf('https://a.example'))).toEqual({
-      kind: 'refused',
-      refusal: { why: 'other-site', site: 'https://b.example' },
-    })
-    const { window } = valueOf(await open(surf('https://b.example'))).window
-    browser.windows[0]!.site = 'https://c.example'
-    const input = { allowed: surf('https://b.example'), window, query: '', role: null }
-    expect(whyOf(await desktop.find(TENANT, 's', input))).toBe('other-site')
-  })
+    const [A, B] = ['https://a.example', 'https://b.example']
+    const browsing = (...sites: readonly string[]) => {
+      const [window] = notes().windows
+      const windows = sites.map((site, at) => ({ ...window!, id: `${at}`, site }))
+      const browser = { ...notes(), facts: appFacts('Surf', { opensWebAddresses: true }), windows }
+      return { windows, ...world([browser]) }
+    }
 
-  it('tells which website a call would land on without reading the window', async () => {
-    const browser = { ...notes(), facts: appFacts('Surf', { opensWebAddresses: true }) }
-    browser.windows[0]!.site = 'https://b.example'
-    const { paper, desktop } = world([browser])
-    expect(valueOf(await desktop.identify(TENANT, 'surf'))).toMatchObject({
-      class: 'web',
-      site: 'https://b.example',
+    it('refuses a window that shows another website than was allowed, and tells nothing of it', async () => {
+      const { open } = browsing(B)
+      expect(await open(surf(A))).toEqual({
+        kind: 'refused',
+        refusal: { why: 'other-site', site: B },
+      })
     })
-    expect(paper.asked).toEqual(['site notes#1'])
+
+    it('gives nothing of a page the person went to after they had answered', async () => {
+      const { windows, desktop, open } = browsing(A)
+      const { window } = valueOf(await open(surf(A))).window
+      const input = { allowed: surf(A), window }
+      const [first] = valueOf(
+        await desktop.find(TENANT, 's', { ...input, query: '', role: null }),
+      ).items
+      windows[0]!.site = B
+      for (const scope of [null, first!.ref])
+        expect([
+          whyOf(await desktop.read(TENANT, 's', { ...input, what: 'text', scope, cursor: null })),
+          whyOf(await desktop.shot(TENANT, 's', { ...input, scope, longSide: 100 })),
+        ]).toEqual(['other-site', 'other-site'])
+    })
+
+    it('looks at the site only after the content is taken', async () => {
+      const { paper, open } = browsing(A)
+      await open(surf(A))
+      expect(paper.asked).toEqual(['look 0', 'site 0'])
+    })
+
+    it('tells the site of the window a call names, else of the first, and reads neither', async () => {
+      const { paper, desktop, open } = browsing(A, B)
+      const answer = await open(surf(A))
+      if (answer.kind !== 'refused' || answer.refusal.why !== 'many-windows') throw new Error()
+      const [, second] = answer.refusal.windows
+      const siteOf = async (window: string | null) =>
+        valueOf(await desktop.identify(TENANT, 'surf', window)).site
+      expect([await siteOf(null), await siteOf(second!.window), await siteOf('w99')]).toEqual([
+        A,
+        B,
+        null,
+      ])
+      expect(paper.asked).toEqual(['site 0', 'site 1'])
+      expect(whyOf(await open(surf(B), second!.window))).toBe('given')
+    })
   })
 
   it('hides nothing of what is off limits but shows nothing of it either', async () => {

@@ -12,6 +12,7 @@ final class TellingApplication: NSApplication {
 
 @MainActor final class Owner: NSObject, NSApplicationDelegate {
   private var window: NSWindow!
+  private var twin: NSWindow?
   private var controls: Controls?
 
   func applicationDidFinishLaunching(_: Notification) {
@@ -30,11 +31,15 @@ final class TellingApplication: NSApplication {
       window.setContentSize(made.view.frame.size)
       window.contentView = made.view
       controls = made
+    } else if argument("show") == "canvas" {
+      window.contentView = Canvas(frame: NSRect(x: 0, y: 0, width: 460, height: 320))
     } else {
       window.contentView!.addSubview(text)
       window.makeFirstResponder(text)
     }
-    if argument("front") == "yes" {
+    if argument("show") == "twin" {
+      openTwin()
+    } else if argument("front") == "yes" {
       window.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
     } else {
@@ -51,6 +56,28 @@ final class TellingApplication: NSApplication {
       exit(0)
     }
   }
+
+  /// A window to be told apart from the next: at a signal it is closed and one just like it opened.
+  private func openTwin() {
+    let made = NSWindow(
+      contentRect: NSRect(x: 60, y: 60, width: 300, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
+    made.isReleasedWhenClosed = false
+    made.title = window.title
+    made.contentView = NSTextField(labelWithString: "Twin")
+    made.orderFrontRegardless()
+    twin = made
+    signal(SIGUSR1, SIG_IGN)
+    let asked = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+    asked.setEventHandler {
+      self.twin?.close()
+      asked.cancel()
+      self.openTwin()
+      log.write("again", [:])
+    }
+    asked.resume()
+    again = asked
+  }
+  private var again: DispatchSourceSignal?
 
   private func tell(_ name: Notification.Name, _ part: String) {
     NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in

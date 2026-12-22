@@ -20,7 +20,7 @@ export type AppFacts = Readonly<{
 export type AppRun = Readonly<{ app: AppFacts; run: string | null }>
 
 export type SeenWindow = Readonly<{
-  /** Never given to another window while the helper runs. */
+  /** Never given to another window, not even once these eyes were opened anew. */
   id: string
   title: string
   width: number
@@ -43,7 +43,6 @@ export type Look =
       elements: readonly SeenElement[]
       complete: boolean
       building: boolean
-      site: string | null
     }>
   | Readonly<{ kind: 'gone' | 'withheld' }>
 
@@ -58,8 +57,8 @@ export interface DesktopEyes {
   guide(permissions: readonly Permission[]): Promise<readonly Permission[]>
   apps(): Promise<readonly AppRun[]>
   windows(run: string): Promise<readonly SeenWindow[] | 'gone' | 'withheld'>
-  /** The website in front in it, and nothing else of the window; null when it cannot be told. */
-  site(run: string): Promise<string | null>
+  /** Where the page in it comes from, and nothing else of the window; null when it cannot be told. */
+  site(window: string): Promise<string | null>
   look(window: string, under: string | null): Promise<Look>
   picture(
     window: string,

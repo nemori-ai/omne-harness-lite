@@ -1,0 +1,139 @@
+import type { Desktop } from '@omne-harness/computer'
+import {
+  desktopFacility,
+  type Answer,
+  type AppDirectory,
+  type DesktopFacility,
+  type WindowRef,
+} from '@omne-harness/computer-contract'
+import type {
+  AcquisitionSettlement,
+  FacilityRequest,
+  FacilityResult,
+  HostDevice,
+  HostPrerequisite,
+} from '@omne-harness/execution-environment-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
+import { StartUnknown } from './eyes.ts'
+import { HelperLost } from './helper.ts'
+
+type Operation = keyof DesktopFacility<unknown>
+type Input<O extends Operation> = Omit<
+  Parameters<DesktopFacility<unknown>[O]>[0],
+  keyof FacilityRequest<unknown>
+>
+
+export type DesktopCall =
+  | { [O in Operation]: Readonly<{ op: O; scope: string; input: Input<O> }> }[Operation]
+  | Readonly<{ op: 'release'; scope: string }>
+  | Readonly<{ op: 'identify'; app: string; window: WindowRef | null }>
+
+export type DesktopReply =
+  | Readonly<{ kind: 'answered'; answer: Answer<unknown> }>
+  | Readonly<{ kind: 'unavailable' | 'unknown' }>
+
+/** The one way to the desktop of this machine: ask whoever holds it. */
+export interface DesktopHolder {
+  ask(tenant: TenantId, call: DesktopCall): Promise<DesktopReply>
+}
+
+const answered = (answer: Answer<unknown>): DesktopReply => ({ kind: 'answered', answer })
+const NO_HELPER = { kind: 'refused', refusal: { why: 'away', because: 'helper' } } as const
+
+/** What the holder does with a call. */
+export async function answerDesktop(
+  desktop: Desktop,
+  tenant: string,
+  call: DesktopCall,
+): Promise<DesktopReply> {
+  try {
+    return answered(await perform(desktop, tenant, call))
+  } catch (error) {
+    if (error instanceof StartUnknown) return { kind: 'unknown' }
+    if (error instanceof HelperLost) return answered(NO_HELPER)
+    throw error
+  }
+}
+
+async function perform(
+  desktop: Desktop,
+  tenant: string,
+  call: DesktopCall,
+): Promise<Answer<unknown>> {
+  switch (call.op) {
+    case 'release':
+      desktop.release(call.scope)
+      return { kind: 'given', value: null }
+    case 'identify':
+      return desktop.identify(tenant, call.app, call.window)
+    case 'apps':
+      return desktop.apps(tenant)
+    case 'open':
+      return desktop.open(tenant, call.scope, call.input)
+    case 'find':
+      return desktop.find(tenant, call.scope, call.input)
+    case 'read':
+      return desktop.read(tenant, call.scope, call.input)
+    case 'shot':
+      return desktop.shot(tenant, call.scope, call.input)
+    case 'guide':
+      return desktop.guide(tenant, call.input.permissions)
+    case 'done':
+      return desktop.done(tenant, call.scope, call.input.window)
+  }
+}
+
+function facilityOf(
+  holder: DesktopHolder,
+  tenant: TenantId,
+  scope: string,
+): DesktopFacility<unknown> {
+  const over =
+    <O extends Operation>(op: O) =>
+    async (request: FacilityRequest<unknown> & Input<O>): Promise<FacilityResult<never>> => {
+      const { requestId, access: _access, origin: _origin, binding: _binding, ...input } = request
+      const reply = await holder.ask(tenant, { op, scope, input } as unknown as DesktopCall)
+      if (reply.kind === 'answered')
+        return { kind: 'done', requestId, value: reply.answer as never }
+      if (reply.kind === 'unknown') return { kind: 'unknown', requestId }
+      return { kind: 'rejected', requestId, reason: 'unavailable' }
+    }
+  return {
+    apps: over('apps'),
+    open: over('open'),
+    find: over('find'),
+    read: over('read'),
+    shot: over('shot'),
+    guide: over('guide'),
+    done: over('done'),
+  }
+}
+
+/** The desktop as a device the host offers beside its own facilities. */
+export function desktopDevice(
+  holder: DesktopHolder,
+  prerequisites: () => Promise<HostPrerequisite>,
+): HostDevice {
+  return {
+    key: desktopFacility.key,
+    descriptor: desktopFacility as HostDevice['descriptor'],
+    facility: (tenant, scope) => facilityOf(holder, tenant, scope),
+    async release(tenant, scope): Promise<AcquisitionSettlement | undefined> {
+      const { kind } = await holder.ask(tenant, { op: 'release', scope })
+      // A holder that is gone has no windows left to let go of.
+      return kind === 'unknown' ? { kind } : undefined
+    },
+    prerequisites,
+  }
+}
+
+export function appDirectoryAt(holder: DesktopHolder): AppDirectory {
+  return {
+    async identify(tenant, app, window) {
+      const reply = await holder.ask(tenant, { op: 'identify', app, window })
+      return reply.kind === 'answered'
+        ? (reply.answer as Awaited<ReturnType<AppDirectory['identify']>>)
+        : NO_HELPER
+    },
+  }
+}
