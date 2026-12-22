@@ -53,11 +53,11 @@ describe('the read Workers a provider started', () => {
     expect(readersOf(provider)).toEqual([{ domain: DOMAIN, opened: 1, stayed: 0 }])
   })
 
-  it('counts the start of the read Worker that serves the first read after a migration', async () => {
+  it('counts a read Worker that stays across a migration, and no new start for the read after it', async () => {
     const provider = await readyProvider(workspace, built, { maxReadWorkersPerDomain: 1 }, 0)
     expect(summary(await provider.storage.read(readRequest('page')))).toBe('read')
     expect((await migrate(provider)).kind).toBe('registered')
     expect(summary(await provider.storage.read(readRequest('page')))).toBe('read')
-    expect(readersOf(provider)).toEqual([{ domain: DOMAIN, opened: 2, stayed: 0 }])
+    expect(readersOf(provider)).toEqual([{ domain: DOMAIN, opened: 1, stayed: 1 }])
   })
 })

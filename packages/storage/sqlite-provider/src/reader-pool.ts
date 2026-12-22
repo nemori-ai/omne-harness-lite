@@ -128,11 +128,12 @@ type PoolReader = {
   readonly generation: number
   readonly leaseName: string
   readonly lease: object
-  readonly schema: number
+  schema: number
   boundScope: string | null
-  state: 'starting' | 'idle' | 'busy' | 'closing'
+  state: 'starting' | 'idle' | 'busy' | 'reconnect' | 'closing'
   idleTimer: NodeJS.Timeout | null
   readonly loaded: Set<string>
+  readonly waiters: (() => void)[]
 }
 
 type ReaderAcquisition = PoolReader | 'start-failed' | null
@@ -250,8 +251,9 @@ export class ReaderPool {
   async pauseForMigration(domain: string): Promise<() => void> {
     const d = this.domainState(domain)
     d.pauses += 1
-    await Promise.all(d.readers.map(reader => this.retire(reader)))
+    await Promise.all(d.readers.map(reader => this.disconnect(reader)))
     d.schema += 1
+    this.startsOf(domain).stayed += d.readers.filter(reader => reader.state === 'reconnect').length
     let resumed = false
     return () => {
       if (resumed) return
@@ -400,14 +402,18 @@ export class ReaderPool {
   private acquire(d: DomainReaders, entry: VerifiedDomain): ReaderAcquisition {
     const scope = scopeKey(entry.scope)
     for (const reader of d.readers) {
-      if (reader.state !== 'idle') continue
+      if (reader.state !== 'idle' && reader.state !== 'reconnect') continue
       // A tag that no longer fits isolates the connection. It is closed, never relabelled.
-      if (reader.entry !== entry || reader.schema !== d.schema || reader.boundScope !== scope) {
+      const stale = reader.state === 'idle' && reader.schema !== d.schema
+      if (reader.entry !== entry || stale || reader.boundScope !== scope) {
         void this.retire(reader)
         continue
       }
       this.stopIdle(reader)
-      reader.state = 'busy'
+      if (reader.state === 'reconnect') {
+        reader.schema = d.schema
+        reader.state = 'starting'
+      } else reader.state = 'busy'
       return reader
     }
     if (d.readers.length >= this.config.maxReadWorkersPerDomain) return null
@@ -437,7 +443,8 @@ export class ReaderPool {
 
   retireIdle(): Promise<void> | null {
     for (const d of this.byDomain.values())
-      for (const reader of d.readers) if (reader.state === 'idle') return this.retire(reader)
+      for (const reader of d.readers)
+        if (reader.state === 'idle' || reader.state === 'reconnect') return this.retire(reader)
     return null
   }
 
@@ -467,6 +474,7 @@ export class ReaderPool {
       state: 'starting',
       idleTimer: null,
       loaded: new Set(),
+      waiters: [],
     }
     try {
       reader.client = new ReaderClient(
@@ -508,6 +516,7 @@ export class ReaderPool {
 
   private exited(d: DomainReaders, reader: PoolReader): void {
     this.stopIdle(reader)
+    this.freed(reader)
     const at = d.readers.indexOf(reader)
     if (at >= 0) d.readers.splice(at, 1)
     this.readerCount -= 1
@@ -670,10 +679,46 @@ export class ReaderPool {
     if (reader.state === 'closing') return
     if (this.closing || this.lifecycle.closing) return void this.retire(reader)
     reader.state = 'idle'
-    reader.idleTimer = setTimeout(() => void this.retire(reader), this.config.readerIdleMs)
-    reader.idleTimer.unref()
+    this.idleFrom(reader)
+    this.freed(reader)
     this.pump(reader.domain)
     this.pumpAll()
+  }
+
+  private idleFrom(reader: PoolReader): void {
+    reader.idleTimer = setTimeout(() => void this.retire(reader), this.config.readerIdleMs)
+    reader.idleTimer.unref()
+  }
+
+  private whenFree(reader: PoolReader): Promise<void> {
+    return new Promise(resolve => reader.waiters.push(resolve))
+  }
+
+  private freed(reader: PoolReader): void {
+    for (const waiter of reader.waiters.splice(0)) waiter()
+  }
+
+  /** Before a migration: the Worker finishes what it holds, then only its connection closes. */
+  private async disconnect(reader: PoolReader): Promise<void> {
+    while (reader.state === 'busy' || reader.state === 'starting') await this.whenFree(reader)
+    if (reader.state === 'closing') return reader.client.exited
+    if (reader.state === 'reconnect') return
+    this.stopIdle(reader)
+    reader.state = 'busy'
+    this.tokenCounter += 1
+    let reply: ReaderReply
+    try {
+      reply = await reader.client.call(
+        { kind: 'disconnect' },
+        `${String(reader.generation)}:${String(this.tokenCounter)}`,
+      )
+    } catch {
+      return this.retire(reader)
+    }
+    if (reply.kind !== 'closed' || this.isClosing(reader)) return this.retire(reader)
+    reader.state = 'reconnect'
+    this.idleFrom(reader)
+    this.freed(reader)
   }
 
   private stopIdle(reader: PoolReader): void {
@@ -688,6 +733,7 @@ export class ReaderPool {
   private retire(reader: PoolReader): Promise<void> {
     this.stopIdle(reader)
     reader.state = 'closing'
+    this.freed(reader)
     return reader.client.close()
   }
 }
