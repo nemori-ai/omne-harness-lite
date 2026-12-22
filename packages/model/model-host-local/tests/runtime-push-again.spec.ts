@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { LIMITS, quiet, scriptedReceiver, until, world } from './support/push-world.ts'
+import { LIMITS, quiet, scriptedReceiver, TWO_PAGES, until, world } from './support/push-world.ts'
 
 const DRIFT_MS = 200
 const UNREADABLE = 'could not be frozen (recovery)'
+const STALLED = 'could not be frozen (read-stalled)'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -96,6 +97,52 @@ it('wakes a call that stays unreadable again after 1 s, 5 s and 30 s', async () 
   expect(seen(w, UNREADABLE)).toBe(wakeups)
 })
 
+it.each([
+  ['in time', 0],
+  ['with 1.5 s of the store between its two pages', 1],
+] as const)(
+  'pushes a result read %s exactly once, whole, and gives the share back',
+  async (_, slow) => {
+    const { w, scripted } = await started({ share: 1, answer: TWO_PAGES })
+    w.hooks.acquireRead = () => (seen(w, STALLED) < slow ? 'stall' : 'pass')
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await w.admit('first')
+    await until(
+      () => seen(w, STALLED) === slow && (slow > 0 || w.record('first')?.cleanup === 'released'),
+      'the first read of the result',
+    )
+    await vi.advanceTimersByTimeAsync(120000)
+    await quiet()
+    expect(seen(w, STALLED)).toBe(slow)
+    expect(scripted.pushes).toHaveLength(1)
+    expect(scripted.pushes[0]).toMatchObject({
+      parts: [{ value: 'x'.repeat(5000) }, { value: 'tail' }],
+    })
+    expect(await w.custody('first')).toMatchObject({ kind: 'acknowledged', cleanup: 'released' })
+    expect(await w.tryAdmit('second')).toMatchObject({ ok: { recovered: false } })
+  },
+)
+
+it('reads a result whose every read stalls again after 1 s, 5 s and 30 s, until one does not', async () => {
+  const { w, scripted } = await started({ answer: TWO_PAGES })
+  const store = { slow: true }
+  w.hooks.acquireRead = () => (store.slow ? 'stall' : 'pass')
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await w.admit('one')
+  await until(() => seen(w, STALLED) === 1, 'the stalled read')
+  for (const pause of [1000, 5000, 30000, 30000]) {
+    const before = seen(w, STALLED)
+    await vi.advanceTimersByTimeAsync(pause - DRIFT_MS)
+    expect(seen(w, STALLED)).toBe(before)
+    await vi.advanceTimersByTimeAsync(DRIFT_MS)
+    await until(() => seen(w, STALLED) === before + 1, 'the next read')
+  }
+  store.slow = false
+  await vi.advanceTimersByTimeAsync(30000)
+  await until(() => w.record('one')?.cleanup === 'released', 'the push, ACK and cleanup')
+  expect(scripted.pushes).toHaveLength(1)
+})
+
 it('answers settled, not lost, for a call that waits for its next wakeup', async () => {
   const { w } = await started({ lostContact: () => null })
   w.hooks.loadRecovery = settled => (settled ? 'fail' : 'pass')
@@ -115,6 +162,40 @@ it('does not wake again a call whose recovery is refused', async () => {
   await vi.advanceTimersByTimeAsync(120000)
   expect(seen(w, UNREADABLE)).toBe(1)
   expect(scripted.pushes).toHaveLength(0)
+})
+
+it('does not wake again a settled call whose trusted input is refused', async () => {
+  const { w } = await started()
+  let asked = 0
+  w.hooks.resolve = () => (++asked === 1 ? 'pass' : 'refuse')
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await w.admit('one')
+  await until(() => asked === 2, 'the push of the settled call')
+  await vi.advanceTimersByTimeAsync(120000)
+  expect(asked).toBe(2)
+  expect(w.record('one')).toBeUndefined()
+})
+
+it('does not wake again a call that has not settled', async () => {
+  const w = world()
+  await w.services()
+  await w.load()
+  w.hooks.resolve = () => 'refuse'
+  await w.admit('one')
+  await quiet()
+  let read = 0
+  w.hooks.resolve = () => 'pass'
+  w.hooks.loadRecovery = settled => {
+    expect(settled).toBe(false)
+    read += 1
+    return 'pass'
+  }
+  w.ledger.write(w.owedRecord('one'))
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await w.register(scriptedReceiver().receiver)
+  await until(() => read === 1, 'the push of the open call')
+  await vi.advanceTimersByTimeAsync(120000)
+  expect(read).toBe(1)
 })
 
 it.each(['unavailable', 'backpressured'] as const)(

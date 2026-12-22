@@ -10,10 +10,16 @@ import type { ModelCommands } from '@omne-harness/model-contract/provider'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { referenceFailure } from './reference.ts'
 
+/** What this process still has for a call: a drive now or owed, only a wake at a set instant, a push of its result. */
+export type ModelHold = 'drive' | 'timed' | 'push'
+
 export type ModelLiveness = Readonly<{
-  holds(target: Readonly<{ tenant: TenantId; call: ModelCallId }>): 'drive' | 'push' | null
+  holds(target: Readonly<{ tenant: TenantId; call: ModelCallId }>): readonly ModelHold[]
   lostContact(call: ModelCallId): DurableEvidence | null
 }>
+
+const ADVANCES_OPEN: readonly ModelHold[] = ['drive', 'timed']
+const ADVANCES_SETTLED: readonly ModelHold[] = ['drive', 'push']
 
 export async function contactOf<P>(
   commands: ModelCommands<P>,
@@ -30,9 +36,9 @@ export async function contactOf<P>(
   if (settled && state.custody.kind === 'acknowledged') return { ok: { kind: 'settled' } }
   if (state.custody.kind === 'abandoned')
     return { ok: { kind: 'lost', evidence: structuredClone(state.custody.record) } }
-  const holder = liveness?.holds(resolved.ok) ?? null
-  if (holder === 'drive') return { ok: { kind: 'holding' } }
-  if (settled && holder === 'push') return { ok: { kind: 'settled' } }
+  const advances = settled ? ADVANCES_SETTLED : ADVANCES_OPEN
+  if (liveness?.holds(resolved.ok).some(hold => advances.includes(hold)) === true)
+    return { ok: { kind: settled ? 'settled' : 'holding' } }
   const evidence = liveness?.lostContact(resolved.ok.call) ?? null
   return { ok: evidence === null ? { kind: 'unknown' } : { kind: 'lost', evidence } }
 }
