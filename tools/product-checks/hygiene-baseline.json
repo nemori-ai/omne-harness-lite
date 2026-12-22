@@ -75,7 +75,7 @@
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1011,
       "packages/session/session-adapters/src/cordis/agent-journal.ts": 1443,
-      "packages/session/session-adapters/src/cordis/context-holder.ts": 1146,
+      "packages/session/session-adapters/src/cordis/context-holder.ts": 1142,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
       "packages/session/session-adapters/src/testing/journal.ts": 1991,
@@ -446,7 +446,7 @@
       },
       "packages/session/session-adapters/src/cordis/context-holder.ts": {
         "count": 1,
-        "longest": 287
+        "longest": 257
       },
       "packages/session/session-adapters/src/cordis/message-handoff.ts": {
         "count": 1,
