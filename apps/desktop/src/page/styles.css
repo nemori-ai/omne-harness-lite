@@ -655,6 +655,10 @@ html[data-face='back'] .booting {
   padding-top: 24dvh;
 }
 
+.shell-outside[data-staged] .shell-gate-card {
+  align-items: flex-start;
+}
+
 .shell-stage {
   position: fixed;
   inset: 0;
