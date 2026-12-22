@@ -198,8 +198,8 @@ export class TenantIdentity {
   /** Every kept entry of the tenant goes, and so does the identity in a running browser. */
   clear(): Promise<'cleared' | 'unavailable'> {
     this.#hush()
-    const effect = this.#apply({ kind: 'clear' })
-    const epoch = effect.do === 'clear' ? effect.epoch : this.#state.epoch
+    this.#apply({ kind: 'clear' })
+    const epoch = this.#state.epoch
     return this.#next(async () => {
       const cleared = await this.#keep.clear().catch(() => 'unavailable' as const)
       if (cleared === 'unavailable') return cleared

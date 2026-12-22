@@ -332,6 +332,17 @@ describe('the tenant identity guards', () => {
     expect(clock.items[0]?.cancelled).toBe(true)
   })
 
+  it('hushes a pending quiet timer when the browser ends', async () => {
+    const clock = quietTimers()
+    const identity = new TenantIdentity(kept(), clock.timers)
+    const driver = fakeDriver()
+    expect(await identity.ready(driver.driver)).toBe('ready')
+    driver.cookiesChanged(TENANT_IDENTITY)
+    expect(clock.items).toHaveLength(1)
+    identity.ended()
+    expect(clock.items[0]?.cancelled).toBe(true)
+  })
+
   it('watches cookie and storage changes only once for a driver', async () => {
     const keep = kept({ load: async () => 'unavailable' })
     const identity = new TenantIdentity(keep, timers)

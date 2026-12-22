@@ -921,7 +921,7 @@ class TabbedInstance implements BrowserInstance {
       this.cancelSweep()
       return
     }
-    if (this.idleAt !== undefined && this.idleAt <= earliest) return
+    if ((this.idleAt ?? Number.POSITIVE_INFINITY) <= earliest) return
     this.cancelSweep()
     this.idleAt = earliest
     this.idleSweep = this.timers.after(Math.max(0, earliest - now), () => {
