@@ -2,9 +2,10 @@
 import type { Supplier } from '@omne-harness/model-contract'
 import type { CallAccountReport, SentFact } from '@omne-harness/model-contract/provider'
 import { decimalProduct, plainDecimal } from './chat-completions/decimal.ts'
-import type { CheckedConfig, RouteAccounting } from './config.ts'
+import type { CheckedConfig, CheckedProviderRoute, RouteAccounting } from './config.ts'
 import { unreportedCost } from './cost-lookup.ts'
-import { isBindingOf, type GenerationUsage } from './family.ts'
+import { isBindingOf, type GenerationUsage, type PiChatBinding } from './family.ts'
+import type { BatchRoute } from './batch/follow.ts'
 import type { JobRoute, ListedPrice } from './job-follow.ts'
 
 const ACCOUNT_EVENT = 'usage'
@@ -12,7 +13,11 @@ const BILLED = 'billable'
 const BODY_BYTES = 1_048_576
 const DEFAULT_TIMEOUT_MS = 30_000
 
-export type JobRouteOutcome = Readonly<{ route: JobRoute }> | Readonly<{ refused: string }>
+/** Where a job is asked: a generation at its queue, a chat request at the batches it was submitted to. */
+export type JobRouteOutcome =
+  | Readonly<{ route: JobRoute }>
+  | Readonly<{ batch: BatchRoute; binding: PiChatBinding }>
+  | Readonly<{ refused: string }>
 
 /** Units times a listed price of the same unit and currency: an estimate, never what was billed. */
 function estimateOf(
@@ -69,7 +74,30 @@ function pricesOf(accounting: RouteAccounting, model: string): URL | null {
   return url
 }
 
-/** The route a job is followed on: the queue its supplier is served at, with the credential at hand. */
+function batchRouteOf(
+  config: CheckedConfig,
+  provider: CheckedProviderRoute,
+  secret: string,
+  binding: PiChatBinding,
+): JobRouteOutcome {
+  if (provider.batches === undefined) return { refused: 'batches-absent' }
+  return {
+    binding,
+    batch: {
+      submission: provider.batches.url,
+      files: provider.batches.files ?? null,
+      priceRatio: provider.batches.priceRatio ?? null,
+      authorization: authorizationOf(provider, secret),
+      timeoutMs: config.limits.connectTimeoutMs ?? DEFAULT_TIMEOUT_MS,
+      accounting: provider.accounting,
+    },
+  }
+}
+
+const authorizationOf = (provider: CheckedProviderRoute, secret: string): string =>
+  `${provider.auth?.kind === 'key' ? 'Key' : 'Bearer'} ${secret}`
+
+/** The route a job is asked on, with the credential at hand. */
 export async function jobRouteOf(
   config: CheckedConfig,
   supplier: Supplier,
@@ -80,13 +108,14 @@ export async function jobRouteOf(
   const secret =
     provider.auth === null ? undefined : config.credential.read()?.get(provider.auth.item)
   if (secret === undefined) return { refused: 'credential-missing' }
-  const { maxProductBytes, maxDownloadBytes, connectTimeoutMs } = config.limits
-  if (maxProductBytes === undefined) return { refused: 'limits.generation' }
   const acquired = await config.families.acquire(supplier, signal)
   if (!('ok' in acquired)) return { refused: 'family-unavailable' }
   const binding = acquired.ok
   await binding.release()
+  if (isBindingOf(binding, 'llm')) return batchRouteOf(config, provider, secret, binding)
   if (!isBindingOf(binding, 'generation')) return { refused: 'not-a-generation-model' }
+  const { maxProductBytes, maxDownloadBytes, connectTimeoutMs } = config.limits
+  if (maxProductBytes === undefined) return { refused: 'limits.generation' }
   const endpoint = provider.endpoints.get(binding.endpoint)
   if (endpoint === undefined) return { refused: 'queue-endpoint-absent' }
   if (binding.output === 'text') return { refused: 'not-a-generation-model' }
@@ -94,7 +123,7 @@ export async function jobRouteOf(
   return {
     route: {
       submission: endpoint.url,
-      authorization: `${provider.auth?.kind === 'key' ? 'Key' : 'Bearer'} ${secret}`,
+      authorization: authorizationOf(provider, secret),
       productHosts: provider.productHosts,
       output,
       unitsHeader: usage?.header ?? null,

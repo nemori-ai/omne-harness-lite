@@ -2,7 +2,6 @@ import { requestHead } from '@omne-harness/model-contract/provider'
 import { randomUUID } from 'node:crypto'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
-  decodeDispatchId,
   decodeModelInstanceId,
   decodeModelOperationId,
   decodeResultVersion,
@@ -66,11 +65,12 @@ import {
   closeForSettlement,
   takeOver,
   mergeReceiveWindow,
+  nextDispatch,
   reduceFacts,
   type ModelCommandCore,
 } from './state.ts'
 import { admittedAgain, shareRefusal, wishOf, WISH_UNREADABLE } from './admitted.ts'
-import { beginDispatch, initialAttempts, positionRetry, recordRetryDecision } from './attempts.ts'
+import { freshDispatch, initialAttempts, positionRetry, recordRetryDecision } from './attempts.ts'
 import { readInstant } from './instants.ts'
 import type { Applied, CallDocument, DispatchDocument, Draft } from './types.ts'
 import { initialRunPort, type BoundCommandAccess } from './initial.ts'
@@ -577,19 +577,17 @@ export function dispatchCommands<P>(
           dispatch: input.dispatch,
           supplier: input.supplier,
           policyDecision: input.policyDecision,
+          ...(input.batch === undefined ? {} : { batch: input.batch }),
         },
         call => {
           const failure = dispatchable(call, input.keepAlive)
           if (failure) return failure
-          if (
-            'failure' in decodeDispatchId(input.dispatch) ||
-            call.dispatches.some(d => d.record.dispatch === input.dispatch)
-          )
+          if (!freshDispatch(call, input.dispatch))
             return invalid('dispatch', 'duplicate-or-identity')
           if (call.request === null) return invalid('supplier', 'outside-request')
           const supplier = prepareSupplierFailure(call, call.request, input)
           if (supplier) return supplier
-          beginDispatch(call, input, readInstant(core.options.clock), input.keepAlive)
+          nextDispatch(call, input, readInstant(core.options.clock), input.keepAlive)
           return null
         },
       ),

@@ -131,7 +131,7 @@ describe('an urgent input while a loop execution waits', () => {
       { inputs: [{ text: URGENT }] },
     ])
     const told = () => w.tools.commands.control.calls.map(input => input.intent)
-    expect(told()).toEqual([{ kind: 'background', otherwise: 'withdraw' }])
+    expect(told()).toEqual([{ kind: 'background', otherwise: 'withdraw', by: 'new-input' }])
     // The same urgent input sent again is the one already taken: no call is told twice.
     const again = await interrupt(w, 'urgent-1')
     expect(again).toEqual({ ...first, receipt: { ...first.receipt, recovered: true } })

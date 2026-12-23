@@ -512,9 +512,13 @@ describe('prepare', () => {
   it('cannot ask the cost of a request where no route is, or where the accounting of the route states no way to ask', async () => {
     const signal = new AbortController().signal
     const { lookupCost } = build()
-    expect(await lookupCost(SUPPLIER, 'gen-1', signal)).toEqual({ kind: 'unsupported' })
+    expect(await lookupCost(SUPPLIER, { request: 'gen-1', job: null }, signal)).toEqual({
+      kind: 'unsupported',
+    })
     const elsewhere = { ...SUPPLIER, provider: providerName('elsewhere') }
-    expect(await lookupCost(elsewhere, 'gen-1', signal)).toEqual({ kind: 'unsupported' })
+    expect(await lookupCost(elsewhere, { request: 'gen-1', job: null }, signal)).toEqual({
+      kind: 'unsupported',
+    })
   })
 
   it('can ask the cost where the accounting states the header and the path, and then needs the secret of the route', async () => {
@@ -532,7 +536,13 @@ describe('prepare', () => {
       },
       credential: { read: () => undefined },
     })
-    expect(await stated.lookupCost(SUPPLIER, 'gen-1', new AbortController().signal)).toEqual({
+    expect(
+      await stated.lookupCost(
+        SUPPLIER,
+        { request: 'gen-1', job: null },
+        new AbortController().signal,
+      ),
+    ).toEqual({
       kind: 'unavailable',
       diagnostic: 'credential-missing',
     })

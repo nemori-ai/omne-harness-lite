@@ -2,7 +2,7 @@ import type { DurableEvidence, RunId, SessionRevision } from './identity.ts'
 import type { ControlProgress, ProducerRef, RunTerminal } from './values.ts'
 import type { SessionOperationId } from './identity.ts'
 
-const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
 export function validSelectionEffort(effort: unknown): boolean {
   return effort === undefined || EFFORTS.some(value => value === effort)

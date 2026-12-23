@@ -1,0 +1,84 @@
+{
+ "id": "batch-1797937829-3TlSQxucZYZYjum5y5Jx",
+ "object": "batch",
+ "endpoint": "/v1/messages",
+ "model": "anthropic/claude-haiku-5.5-20261007",
+ "completion_window": "24h",
+ "status": "completed",
+ "created_at": 1797937829,
+ "finalized_at": 1797938272,
+ "provider": "Anthropic",
+ "expires_at": 1798024229,
+ "request_counts": {
+  "total": 1,
+  "completed": 1,
+  "failed": 0
+ },
+ "usage": {
+  "prompt_tokens": 445,
+  "completion_tokens": 186,
+  "total_tokens": 631,
+  "cost": 0.00006875,
+  "is_byok": false
+ },
+ "error": null,
+ "results": [
+  {
+   "id": "msg_011CiGfNDHXSX4b983SqzQtC",
+   "custom_id": "one",
+   "response": {
+    "status_code": 200,
+    "request_id": null,
+    "body": {
+     "id": "msg_batch-1797937829-3TlSQxucZYZYjum5y5Jx:one",
+     "type": "message",
+     "role": "assistant",
+     "container": null,
+     "content": [
+      {
+       "type": "thinking",
+       "thinking": "I'm counting the integers from 1 to 99 that are divisible by 3 or 7 but not both, which comes to 39 by inclusion-exclusion, and since that's odd I'll pick Lima. Next I need a single get_weather call for Lima and a brief answer.\n\n",
+       "signature": "CAQS4AcKEAgkGAI4AUIIdGhpbmtpbmcSDK/kDKXxGBnVAELInxoMdYH1cVa6Hep2ysQ3IjDPR7bufr8ganHYIMqe29TvGbKXubTu8q43+ki381QcYHb+Z8jY6ar+95hNoM3iG4Mq/QZRtfxCMT3i8Y9g12by5wA9Oxt2k1R5/CqY5yg5UBm2ixvIoQxHs7hkZGsRhfaCSJUxMTvMx4gpdiOq076uKwQtIXw10yDUoVxUWAmAT7qe45ElYCvRicX7GCAoJ5QxO48xxEYJ+GXSPFLcmSttS1X268wj61BSqmA4PjfFu/akAUB18h3NIfGCfg/u9qfjFWdWyn8AxL31P1+teteCVp1a75CkgDdMuGKF8haaerTfKGuoBKiZaCG986JfQYnij9NvDYFT+MLR/2ISOn6NGZyEOUGrMmdzcwFJcdyXa2KnwEe5sAYr3bE5qkQ9ouvFgnS77PzR+UjpcDgkDdpv91+pah3WMDAnbeLDFM+auaPZUHk7xvbZncRKnJymrnc8dxve06PeJSFh0CoYA0jCVLLpHK9zwJr3eHFP0ye0Jyd44CmjqsZD9oYg76BixL3IJ5+hWqEFhHMmkFUix4UJfvPQxgovKwlMYnPbcg/5F9wMJf02L26OFOetQ6PYfs5jJq2bJD4eK2MOMzD7doF8CBMupKHgSSYPpuGElXzoEK/NttXuGvvHIC0h0NHs31sMSr8brMaNJHpyHWFPsrEdr8Jfrjjeql6AUwffBNJJ14adAFvvX9amXNBDT8914S0hwym664XXFBR5/IYri4AouY6Bc+thYHE3iBCbX1LFjFhDXC3gJD2ztzDjM/W58esEdhiZCKzbEi85HqWu7ud9ba9+VceGa0h30OzUwnNW7yDvM5Wd/vR+TCfaG4MC1A5uKVjq2c8xRvZW0eAPXvrziBwnMA4IXEgg+Sc0TV1RmYRZHGX4GCBInsk5OuXq1m2BQJbTgDz/jn/yY38Ft2ExbIqHauSK4/U+zBy7Du8dnlDFLM7kcmzafC0jNMvxGKd8vy/R94o93Ann62xpR7plUJinLMVdDrVFU+GGv7fo2eJwHvWyLrMgxIT7WsZK0MsQyKxbUKjTRQbWCcpNrcIiQyPykHCyHQgx/4rFxvvYqj3QY3D+7OzxpwPttMoYq8WmwriUHWmm6Y3lZyGg9BL/Qkj6YLtGeEYEcX+1P5FU5exn/GrK1WMk3tKBviWNniWjVNn2SeEoZWfLwDBFb66GkbXdHKRVGzg6FNbIwOm7gSukg4xvLwC4bsBnc6go7Zv6LWQmZisawzI7/hwR5eP1oN+B9razdVVvi0S7zRgy3RgB.eyJlbmRwb2ludF9zbHVnIjoiYW50aHJvcGljL2NsYXVkZS1oYWlrdS01LjUtMjAyNjEwMDc6YmF0Y2h8YW50aHJvcGljIn0"
+      },
+      {
+       "type": "tool_use",
+       "id": "toolu_01Mt3GB3jowPCgytgaU7TLkd",
+       "caller": {
+        "type": "direct"
+       },
+       "name": "get_weather",
+       "input": {
+        "city": "Lima"
+       }
+      }
+     ],
+     "model": "anthropic/claude-haiku-5.5",
+     "stop_reason": "tool_use",
+     "stop_details": null,
+     "stop_sequence": null,
+     "usage": {
+      "input_tokens": 445,
+      "output_tokens": 186,
+      "output_tokens_details": {
+       "thinking_tokens": 135
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 0,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "inference_geo": "global",
+      "server_tool_use": null,
+      "service_tier": "batch",
+      "speed": "standard",
+      "cost": null
+     },
+     "context_management": null,
+     "provider": "Anthropic"
+    }
+   },
+   "error": null
+  }
+ ]
+}

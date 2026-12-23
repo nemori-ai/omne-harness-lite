@@ -239,3 +239,17 @@ export function identity<T>(
 export function describeRejection(rejection: ShapeRejection): string {
   return `${rejection.field}: ${rejection.reason}`
 }
+
+export const nonNegativeSafeInteger: Check<number> = (value, at) => {
+  if (typeof value !== 'number') return reject(at, 'type')
+  return Number.isSafeInteger(value) && value >= 0 ? succeed(value) : reject(at, 'range')
+}
+
+/** A text of at most so many code points. */
+export const within =
+  (limit: number, check: Check<string>): Check<string> =>
+  (value, at) => {
+    const checked = check(value, at)
+    if ('failure' in checked) return checked
+    return [...checked.ok].length > limit ? reject(at, 'too-long') : checked
+  }

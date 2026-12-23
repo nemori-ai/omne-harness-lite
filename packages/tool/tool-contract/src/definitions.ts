@@ -205,6 +205,7 @@ export type ToolCallFields = Readonly<{
   scope: ResourceScope
   consumer: ConsumerRef
   releaseTarget?: string
+  course?: string
   batchDecision: DurableEvidence | null
   mode: 'foreground' | 'background'
   limits: Readonly<{

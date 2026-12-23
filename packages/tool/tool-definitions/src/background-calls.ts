@@ -166,7 +166,7 @@ function parameterCodec(name: CommandName): ParameterCodec<BackgroundArguments> 
 
 const returns = textReturns(backgroundCallsAdoption)
 const guide =
-  'BkgToolCalls sees, reads and stops the calls of this Session that run in the background. list shows each call with its short id (b1, b2, ...), intent, action, state and last output line. output reads one call: pass the next position it gives as after to read only what came since. terminate asks Tool to stop one call and needs a reason; the answer is requested, not stopped, and the outcome still arrives later as a system reminder. Do not poll: you are woken when a background call ends. It starts nothing in the background itself.'
+  'BkgToolCalls sees, reads and stops the calls of this Session that run in the background. list shows each call with its short id (b1, b2, ...), intent, action, state, last output line and, when the tool says it, which way the call goes. output reads one call: pass the next position it gives as after to read only what came since. terminate asks Tool to stop one call and needs a reason; the answer is requested, not stopped, and the outcome still arrives later as a system reminder. Do not poll: you are woken when a background call ends. It starts nothing in the background itself.'
 const menu: CommandTable = {
   name: BKG_TOOL_CALLS,
   encoding: 'wrapped',
@@ -198,7 +198,8 @@ export function listLine(item: BackgroundCallItem): string {
       ? ''
       : `  [${STOP_TEXT[item.stop.progress]} by ${item.stop.by}${item.stop.reason === null ? '' : `: ${item.stop.reason}`}]`
   const last = item.lastLine === null ? '' : `  | ${item.lastLine}`
-  return `${item.id}  ${item.status}  ${item.intent ?? '(no intent)'}  ${item.action}${stop}${last}`
+  const note = item.note === null ? '' : `\n    ${item.note}`
+  return `${item.id}  ${item.status}  ${item.intent ?? '(no intent)'}  ${item.action}${stop}${last}${note}`
 }
 
 function pagedOutputText(

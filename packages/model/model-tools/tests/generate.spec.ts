@@ -41,6 +41,7 @@ function sourceOf(
     tenant: TENANT,
     call: 'tcall_one',
     byProgram: given.byProgram ?? false,
+    course: undefined,
     profiles: () => undefined,
     requirement: { modalities: ['text'], source: {} as never },
     runtime: () => undefined,

@@ -9,6 +9,7 @@ import type {
 } from '@omne-harness/model-contract'
 import type {
   CostLookupAnswer,
+  JobHandle,
   ModelTransport,
   TransportFact,
 } from '@omne-harness/model-contract/provider'
@@ -84,7 +85,7 @@ it('the factory takes the configuration and gives a model transport, the cost lo
       transport: ModelTransport
       lookupCost(
         supplier: Supplier,
-        request: string,
+        asked: Readonly<{ request: string; job: JobHandle | null }>,
         signal: AbortSignal,
       ): Promise<CostLookupAnswer>
       close(): Promise<void>
@@ -127,6 +128,13 @@ it('a route names its endpoints by interface, its accounting, auth, product host
         url: string
         hosts: readonly string[]
         lifetime: Readonly<{ header: string; field: string }>
+      }>
+      batches?: Readonly<{
+        url: string
+        paths: Readonly<Partial<Record<'chat-completions' | 'messages' | 'responses', string>>>
+        cancels: boolean
+        files?: string
+        priceRatio?: string
       }>
     }>
   >()

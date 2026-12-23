@@ -13,7 +13,7 @@ import {
 } from '@omne-harness/legal-identity'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
 import type { LeafKind, Rule } from './rule.ts'
-import { livesAt } from './revision.ts'
+import { knownAt, livesAt } from './revision.ts'
 
 export type Fields = Readonly<Record<string, unknown>>
 export type Converted = { readonly local: unknown; readonly wire: JsonValue }
@@ -577,7 +577,12 @@ export function allowsOf(rule: Rule): string {
   }
 }
 
-function literal(rule: Extract<Rule, { kind: 'literal' }>, value: unknown): Converted | undefined {
+function literal(
+  rule: Extract<Rule, { kind: 'literal' }>,
+  value: unknown,
+  revision: number | undefined,
+): Converted | undefined {
+  if (!knownAt(rule, value, revision)) return undefined
   if (typeof value === 'string' && rule.values.includes(value))
     return { local: value, wire: stringWire(value) }
   if (typeof value === 'boolean' && rule.values.includes(value))
@@ -615,7 +620,7 @@ function convertObject(
     }
     const converted = convert(field.rule, data[key], direction, limits, revision)
     if (isRefused(converted)) return under(key, converted)
-    if (later(key)) continue
+    if (later(key) || !knownAt(field.rule, converted.local, revision)) continue
     local[key] = converted.local
     wire[key] = converted.wire
   }
@@ -638,7 +643,7 @@ function convertList(
   for (const [index, item] of data.entries()) {
     const converted = convert(rule.item, item, direction, limits, revision)
     if (isRefused(converted)) return under(index, converted)
-    values.push(converted)
+    if (knownAt(rule.item, converted.local, revision)) values.push(converted)
   }
   return {
     local: values.map(value => value.local),
@@ -677,7 +682,10 @@ export function convert(
     return leaves[rule.kind](input, direction, limits) ?? refuse(input, LEAF_ALLOWS[rule.kind])
   switch (rule.kind) {
     case 'literal':
-      return literal(rule, primitive(input, direction)) ?? refuse(input, literalAllows(rule.values))
+      return (
+        literal(rule, primitive(input, direction), direction === 'decode' ? revision : undefined) ??
+        refuse(input, literalAllows(rule.values))
+      )
     case 'object':
       return convertObject(
         rule,

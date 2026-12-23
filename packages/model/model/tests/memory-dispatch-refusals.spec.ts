@@ -113,6 +113,54 @@ describe('the first dispatch of a call', () => {
   )
 })
 
+describe('the dispatches of a call that goes through the batch interface first', () => {
+  const batched: LlmModelRequest = { ...request, batchFirst: { waitMs: '5000' } }
+  const normal = unbox(decodeDispatchId('mdisp_two'))
+  const plan = { supplier: request.suppliers[0], policyDecision: null } as const
+  const refusal = (field: string, reason: string) => ({
+    failure: { kind: 'invalid', field, reason },
+  })
+
+  it('takes the batch only as the first dispatch, and only when the request asks for it', async () => {
+    const plain = await claimed()
+    expect(
+      await plain.commands.prepareDispatch({
+        ...(await plain.write()),
+        ...plan,
+        dispatch,
+        batch: true,
+      }),
+    ).toEqual(refusal('batch', 'first-dispatch-only'))
+    const f = await claimed(batched)
+    expect(await f.commands.prepareDispatch({ ...(await f.write()), ...plan, dispatch })).toEqual(
+      refusal('batch', 'first-dispatch-only'),
+    )
+    unbox(
+      await f.commands.prepareDispatch({ ...(await f.write()), ...plan, dispatch, batch: true }),
+    )
+    expect(
+      await f.commands.prepareDispatch({
+        ...(await f.write()),
+        ...plan,
+        dispatch: normal,
+        batch: true,
+      }),
+    ).toEqual(refusal('batch', 'first-dispatch-only'))
+  })
+
+  it('ends the batch lost as it prepares the normal dispatch of a batch nobody can say arrived', async () => {
+    const f = await claimed(batched)
+    unbox(
+      await f.commands.prepareDispatch({ ...(await f.write()), ...plan, dispatch, batch: true }),
+    )
+    unbox(await f.commands.prepareDispatch({ ...(await f.write()), ...plan, dispatch: normal }))
+    expect(unbox(await f.commands.dispatches(f.admit))).toMatchObject([
+      { batch: true, account: null, terminal: { fault: { cause: 'runtime-lost' } } },
+      { terminal: null },
+    ])
+  })
+})
+
 describe('the receipt of a dispatch', () => {
   async function prepared() {
     const f = await claimed()

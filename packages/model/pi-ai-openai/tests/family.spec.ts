@@ -68,11 +68,11 @@ describe('defineOpenAiFamily', () => {
     }
   })
 
-  it('binds the effort mapping it is given: xhigh goes out only when the mapping holds it', async () => {
+  it('binds the efforts it is given: xhigh goes out only when they hold it', async () => {
     const request = fixedRequest(LAB, {
       parameters: [{ kind: 'reasoning-effort', value: 'xhigh' }],
     })
-    const withXhigh = (record: OpenAiRecord) => ({ ...labEfforts(record), xhigh: 'xhigh' as const })
+    const withXhigh = (record: OpenAiRecord) => [...labEfforts(record), 'xhigh' as const]
     for (const [efforts, effort] of [
       [labEfforts, null],
       [withXhigh, 'xhigh'],

@@ -9,7 +9,7 @@ import {
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createXaiMeter } from './meter.ts'
 import { XAI_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import { XAI_RECORDS } from './records.ts'
 import { xaiHooks } from './rules.ts'
 
@@ -28,7 +28,7 @@ export function createXaiFamily(config: XaiFamilyConfig): PiFamily<PiChatBinding
         throw new RangeError(`record ${record.name} has no image-bytes limit`)
       return bindChatCompletions({
         record,
-        bindingEfforts: effortMapping(),
+        bindingEfforts: effortsOf(),
         supplier,
         hooks: xaiHooks(record),
         meter: createXaiMeter(record, tokenizer, config.margin),

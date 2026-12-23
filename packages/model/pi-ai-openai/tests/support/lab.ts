@@ -1,4 +1,4 @@
-import type { ReasoningEffortMapping } from '@omne-harness/model-contract'
+import type { ReasoningEffort } from '@omne-harness/model-contract'
 import {
   OPENAI_REASONING_FORMAT,
   type OpenAiChatRecord,
@@ -157,11 +157,11 @@ export const LAB_HEARING = {
 
 export const LAB_RECORDS: readonly OpenAiRecord[] = [LAB_CHAT, LAB_RESPONSES, LAB_HEARING]
 
-const THREE: ReasoningEffortMapping = { low: 'low', medium: 'medium', high: 'high' }
-const FOUR: ReasoningEffortMapping = { ...THREE, xhigh: 'xhigh' }
+const THREE: readonly ReasoningEffort[] = ['low', 'medium', 'high']
+const FOUR: readonly ReasoningEffort[] = [...THREE, 'xhigh']
 
 /** The efforts of a lab record: three on the chat record, four on the Responses records. */
-export function labEfforts(record: OpenAiRecord): ReasoningEffortMapping {
+export function labEfforts(record: OpenAiRecord): readonly ReasoningEffort[] {
   return 'engine' in record ? FOUR : THREE
 }
 

@@ -1,4 +1,5 @@
 import { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES } from '@omne-harness/agent-contract'
+import { REASONING_EFFORTS } from '@omne-harness/model-contract'
 import { fail, type Outcome, succeed } from '@omne-harness/operation-result'
 import {
   type Asker,
@@ -120,7 +121,6 @@ const ENTRIES: readonly CommandEntry[] = Object.freeze([
   },
 ])
 
-const EFFORTS: readonly string[] = Object.freeze(['low', 'medium', 'high', 'xhigh'])
 const NO_EFFORTS = '这个型号不能调推理档位'
 
 type Asking<P> = Readonly<{ asker: Asker<P>; naming: Naming; signal: AbortSignal }>
@@ -270,7 +270,7 @@ function offers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Offer
       const { choice, reasoningEffort } = found.ok
       const offered = choice?.reasoningEfforts ?? []
       if (offered.length === 0)
-        return succeed(EFFORTS.map(value => ({ value, unavailable: NO_EFFORTS })))
+        return succeed(REASONING_EFFORTS.map(value => ({ value, unavailable: NO_EFFORTS })))
       const current = reasoningEffort ?? choice?.defaultReasoningEffort
       return succeed(
         offered.map(value => (value === current ? { value, current: true as const } : { value })),

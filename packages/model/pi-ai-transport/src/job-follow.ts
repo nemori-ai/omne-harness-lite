@@ -33,7 +33,7 @@ export type ListedPrice = Readonly<{ lexeme: string; unit: string; currency: str
 
 type Answer = JobAnswer<SentFact>
 export type Ask = Readonly<{
-  method: 'GET' | 'PUT' | 'POST'
+  method: 'GET' | 'PUT' | 'POST' | 'DELETE'
   url: URL
   headers: Readonly<Record<string, string>>
   timeoutMs: number
@@ -65,12 +65,19 @@ async function* only(facts: readonly SentFact[]): AsyncGenerator<SentFact, void,
   yield* facts
 }
 
-const finished = (facts: readonly SentFact[]): Answer => ({ kind: 'finished', facts: only(facts) })
+export const finishedJob = (facts: readonly SentFact[]): Answer => ({
+  kind: 'finished',
+  facts: only(facts),
+})
 
-function failed(cause: ModelFault['cause'], diagnostic: string, status: number | null): Answer {
+export function failedJob(
+  cause: ModelFault['cause'],
+  diagnostic: string,
+  status: number | null,
+): Answer {
   const upstreamStatus = status === null ? null : String(status)
   const fault = { cause, diagnostic, upstreamStatus } as ModelFault
-  return finished([{ kind: 'ended', termination: { kind: 'failed', fault } }])
+  return finishedJob([{ kind: 'ended', termination: { kind: 'failed', fault } }])
 }
 
 export function fetchBytes(
@@ -139,24 +146,24 @@ export function fetchBytes(
   })
 }
 
-function addressOf(address: string | null, host: string): URL | null {
+export function addressOf(address: string | null, host: string): URL | null {
   if (address === null || !URL.canParse(address)) return null
   const url = new URL(address)
   return url.protocol === 'https:' && url.host === host && url.username === '' ? url : null
 }
 
-function refusalOf(status: number): Answer | null {
-  if (status === 404) return failed('output-unavailable', 'job-not-found', status)
-  if (status === 401 || status === 403) return failed('credential', `http-${status}`, status)
+export function refusalOf(status: number): Answer | null {
+  if (status === 404) return failedJob('output-unavailable', 'job-not-found', status)
+  if (status === 401 || status === 403) return failedJob('credential', `http-${status}`, status)
   if (status === 429 || status >= 500) return unavailable(`status-${status}`)
-  if (status < 200 || status >= 300) return failed('upstream-protocol', `http-${status}`, status)
+  if (status < 200 || status >= 300) return failedJob('upstream-protocol', `http-${status}`, status)
   return null
 }
 
 function resultRefusalOf(status: number): Answer | null {
-  if (status === 422) return failed('input-rejected', 'job-input-rejected', status)
+  if (status === 422) return failedJob('input-rejected', 'job-input-rejected', status)
   if (status === 499)
-    return finished([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
+    return finishedJob([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
   return refusalOf(status)
 }
 
@@ -273,7 +280,7 @@ async function takeProduct(
 ): Promise<Taken> {
   const url = URL.canParse(listed.url) ? new URL(listed.url) : null
   if (url === null || !hostAllowed(url, route.productHosts, route.submission.host))
-    return { answer: failed('output-unavailable', 'product-host', null) }
+    return { answer: failedJob('output-unavailable', 'product-host', null) }
   // A product on the submission's own host is taken with the credential, as the endpoint's answer would be.
   const headers = url.host === route.submission.host ? headersOf(route) : { accept: '*/*' }
   const got = await fetchBytes(
@@ -292,11 +299,11 @@ async function takeProduct(
     return {
       answer:
         got.diagnostic === 'body-too-large'
-          ? failed('output-unavailable', 'product-too-large', null)
+          ? failedJob('output-unavailable', 'product-too-large', null)
           : unavailable(got.diagnostic),
     }
   if (got.status === 404 || got.status === 410)
-    return { answer: failed('output-unavailable', 'product-gone', got.status) }
+    return { answer: failedJob('output-unavailable', 'product-gone', got.status) }
   if (got.status !== 200) return { answer: unavailable(`product-status-${got.status}`) }
   const claimed = got.headers['content-type']
   const mediaType = listed.mediaType ?? (typeof claimed === 'string' ? claimed : null)
@@ -360,9 +367,9 @@ async function takeResult(
   const refused = resultRefusalOf(got.status)
   if (refused !== null) return refused
   const body = recordOf(got.bytes)
-  if (body === null) return failed('upstream-protocol', 'job-result-not-an-object', null)
+  if (body === null) return failedJob('upstream-protocol', 'job-result-not-an-object', null)
   const listed = listProducts(body, route.output)
-  if (listed.length === 0) return failed('upstream-protocol', 'job-no-product', null)
+  if (listed.length === 0) return failedJob('upstream-protocol', 'job-no-product', null)
   return takeListed(
     resources,
     route,
@@ -381,7 +388,7 @@ export async function followJob(
   signal: AbortSignal,
 ): Promise<Answer> {
   const poll = addressOf(job.poll, route.submission.host)
-  if (poll === null) return failed('upstream-protocol', 'job-address', null)
+  if (poll === null) return failedJob('upstream-protocol', 'job-address', null)
   const got = await fetchBytes(
     resources,
     {
@@ -398,20 +405,21 @@ export async function followJob(
   if (refused !== null) return refused
   const body = recordOf(got.bytes)
   const state = body?.['status']
-  if (typeof state !== 'string') return failed('upstream-protocol', 'job-status-unknown', null)
+  if (typeof state !== 'string') return failedJob('upstream-protocol', 'job-status-unknown', null)
   if (RUNNING.has(state)) return { kind: 'running' }
   if (CANCELLED.has(state))
-    return finished([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
+    return finishedJob([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
   if (FAILED.has(state))
-    return failed(
+    return failedJob(
       'output-unavailable',
       withWords('job-failed', wordsOfBody(got.bytes.toString('utf8'))),
       null,
     )
-  if (!COMPLETED.has(state)) return failed('upstream-protocol', 'job-status-unknown', null)
+  if (!COMPLETED.has(state)) return failedJob('upstream-protocol', 'job-status-unknown', null)
   if (job.result === null) {
     const listed = listProducts(body ?? {}, route.output)
-    if (listed.length === 0) return failed('upstream-protocol', 'job-without-result-address', null)
+    if (listed.length === 0)
+      return failedJob('upstream-protocol', 'job-without-result-address', null)
     return takeListed(
       resources,
       route,
@@ -422,7 +430,7 @@ export async function followJob(
     )
   }
   const result = addressOf(job.result, route.submission.host)
-  if (result === null) return failed('upstream-protocol', 'job-without-result-address', null)
+  if (result === null) return failedJob('upstream-protocol', 'job-without-result-address', null)
   return takeResult(resources, route, result, signal)
 }
 

@@ -45,6 +45,7 @@ import {
   type ModelsCommandName,
 } from './protocol.ts'
 import { inspectModel, listProviders, searchModels, type Answer } from './queries.ts'
+import { modelsSettings } from './settings.ts'
 
 const MODELS_GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看模型', default: 'auto' },
@@ -63,6 +64,12 @@ const MODELS_GATE_OF: Readonly<Record<ModelsCommandName, string>> = {
 const ENCODING = 'wrapped' as const
 /** A generation takes long and its products come back to the session: it never holds the turn. */
 const GENERATE_IN_BACKGROUND: ToolCommandBackground = { unless: [], start: 'launch' }
+/** A question starts in front unless the call says otherwise, and may go on in the background. */
+const BACKGROUND_OF: Readonly<Partial<Record<ModelsCommandName, ToolCommandBackground>>> = {
+  generate: GENERATE_IN_BACKGROUND,
+  chat: { unless: [] },
+  decide: { unless: [] },
+}
 const UNREACHABLE =
   'the models of this tenant cannot be reached from this call now. Try again later.'
 
@@ -70,9 +77,10 @@ const guide = [
   'Models reads the models of this tenant the way a person sees them in the model list: search lists the candidates of a kind with whether each can be used and why not; inspect gives the facts of one model; providers gives the providers and whether each has a usable key.',
   'A model you cannot use says why: not enabled, no key, a modality it does not take, locked, or out of your scope. The tenant turns models on and sets keys; Models only reads them.',
   'The price of a call is not known before it: its cost is recorded after it. Live models are listed, but a live call is started by a live loop, not by Models.',
-  'chat asks one model one question without tools. maxOutputTokens counts the reasoning of a reasoning model too: a small one can end the call before any text, and the result then says the model stopped at its limit. output is a JSON Schema the provider holds the reply to: the reply is then JSON text of that shape. Its keywords are type, properties, required, additionalProperties, items, enum and description; a model that takes no output schema refuses the call and says so.',
+  'chat asks one model one question without tools. reasoningEffort sets how hard it thinks: search and inspect give the reasoningEfforts each model has, an empty list means it takes none, and one it lacks is refused with the ones it has. A higher one is slower and costs more. maxOutputTokens counts the reasoning of a reasoning model too: a small one can end the call before any text, and the result then says the model stopped at its limit. output is a JSON Schema the provider holds the reply to: the reply is then JSON text of that shape. Its keywords are type, properties, required, additionalProperties, items, enum and description; a model that takes no output schema refuses the call and says so.',
   'generate makes an image, a video or a recording with a generation model. Inspect the model first: its parameters are what it takes, prompt among them, with the values each allows. Its media parameters take content references from a receipt, the conversation or Files open: images (pictures to draw from or edit), firstFrame and lastFrame (of a video), videos (a video to edit, extend, dub or follow) and audios (a recording whose voice or sound to use); inspect says which a model takes, how many and how large. It runs in the background from the start: give it an intent, then go on; its result wakes you as a reminder. The person sees the products; you get a receipt with the content reference and facts of each, and the usage and cost. Pass a reference on as media, for example to chat, to have a model look at it, or to another generate. Do not poll and do not generate the same thing again.',
   'decide asks a decision model typed questions about one material, for example {"model": "<a decisions model>", "ask": {"state": "The build passed on the last commit.", "questions": {"passed": {"type": "noul", "instructions": "Did the build pass?"}, "verdict": {"type": "choice", "instructions": "Is it ready to ship?", "criteria": {"ship": "safe to release", "hold": "needs more work"}}}}}. Each question needs instructions that say what to judge: decision models refuse a question without them. A noul question is answered with a probability that it holds, a choice question with one option name, a score question with a score.',
+  'chat and decide take an intent and wait in the foreground. Set run_in_background=true when the next step does not need the answer, or to ask several models at once. A call that has waited long, or that a new message overtakes, moves to the background by itself and goes on there: its answer comes as a system reminder, so do not ask the same question again. BkgToolCalls lists these calls, reads them and stops them. The answer says in went how the question really went: which way gave it, how long it took and what it cost.',
   'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
 
@@ -201,13 +209,14 @@ export function createModelsAuthor(
     const operation = operationOf(name, read.data.resultMaxBytes)
     if ('failure' in operation)
       return fail({ field: 'commands', reason: JSON.stringify(operation.failure) })
+    const background = BACKGROUND_OF[name]
     operations[name] = {
       summary: modelsSummaries[name],
       operation: operation.ok,
       release: { gate: MODELS_GATE_OF[name] },
       program: programAccessOf(name),
       readOnly: MODELS_GATE_OF[name] === 'read',
-      ...(name === 'generate' ? { background: GENERATE_IN_BACKGROUND } : {}),
+      ...(background === undefined ? {} : { background }),
     }
   }
   const author = defineCommandTool({
@@ -223,7 +232,7 @@ export function createModelsAuthor(
         inputModalities: ['text'],
         // The images of generate are for the person: the model perceives only text from Models.
         outputModalities: ['text'],
-        settings: null,
+        settings: modelsSettings,
       },
     },
     encoding: ENCODING,

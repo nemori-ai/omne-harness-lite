@@ -67,7 +67,15 @@ function itemOf(view: BackgroundCallView): BackgroundCallItem {
     view.stop === null
       ? null
       : { by: view.stop.initiator, reason: view.stop.reason, progress: view.stop.progress }
-  return { id: view.id, intent, action, status: view.status, stop, lastLine: view.lastLine }
+  return {
+    id: view.id,
+    intent,
+    action,
+    status: view.status,
+    stop,
+    lastLine: view.lastLine,
+    note: view.note ?? null,
+  }
 }
 
 // The arguments this call fixed at admission; the port answers only them (as TodoItems does).

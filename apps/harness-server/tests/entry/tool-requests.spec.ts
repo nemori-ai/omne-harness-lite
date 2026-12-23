@@ -134,6 +134,7 @@ async function world() {
     scopeBinding: () => bindings,
     release: () => releaseOf(fixture.root),
     operatorSettings: () => ({}),
+    tenantSettings: async () => succeed({}),
     interaction: async () =>
       succeed({ attendance: 'attended', humanInteraction: true, child: false, deepest: false }),
     workingDirectory: async () =>
@@ -335,8 +336,16 @@ describe('the trusted Tool request source', () => {
 
   it('reads the time limits from the Shell settings before admission (C6)', async () => {
     const { ports, principalA } = await world()
-    const limitsOf = async (args: string, operator = ports.operatorSettings) => {
-      const source = createReleaseToolRequests({ ...ports, operatorSettings: operator })
+    const limitsOf = async (
+      args: string,
+      operator = ports.operatorSettings,
+      tenantSettings = ports.tenantSettings,
+    ) => {
+      const source = createReleaseToolRequests({
+        ...ports,
+        operatorSettings: operator,
+        tenantSettings,
+      })
       const input = actionInput(principalA, TENANT_A, 'Shell', args)
       const described = await source.describe(input)
       if ('failure' in described || described.ok.kind === 'answered') throw new Error('describe')
@@ -358,6 +367,19 @@ describe('the trusted Tool request source', () => {
       foregroundMs: 9000,
       backgroundAfterMs: 1500,
     })
+    // What the tenant sets holds over the operator's, item by item, for its next call.
+    expect(
+      limits(await limitsOf(once, lowered, async () => succeed({ backgroundAfterMs: 5000 }))),
+    ).toMatchObject({ foregroundMs: 9000, backgroundAfterMs: 5000 })
+    // The tenant holds its permission for the tool beside its settings: that one sets no limit and spoils none.
+    const permitted = async () => succeed({ run: { choice: 'deny' }, backgroundAfterMs: 5000 })
+    expect(limits(await limitsOf(once, lowered, permitted))).toMatchObject({
+      foregroundMs: 9000,
+      backgroundAfterMs: 5000,
+    })
+    expect(
+      await limitsOf(once, lowered, async () => fail('the settings of Shell are unavailable')),
+    ).toMatchObject({ failure: { kind: 'unavailable' } })
     // A call that may not go to the background gets no threshold, only the foreground limit.
     expect(limits(await limitsOf(terminal, lowered))).toMatchObject({
       foregroundMs: 9000,
@@ -379,6 +401,9 @@ describe('the trusted Tool request source', () => {
     const source = createReleaseToolRequests({
       ...ports,
       operatorSettings: () => {
+        throw new Error('read')
+      },
+      tenantSettings: () => {
         throw new Error('read')
       },
     })
@@ -415,6 +440,32 @@ describe('the trusted Tool request source', () => {
     expect(request.availability.definition).toEqual(definitions.get('Shell')?.adoption)
     expect(request.availability).toMatchObject({ name: 'Shell' })
     expect(request).not.toHaveProperty('environment')
+  })
+
+  it('keeps the course the tool settles with the call: what is said of it in the label, what its executor needs beside it', async () => {
+    const { ports, principalA } = await world()
+    const noted: unknown[] = []
+    const made = async (
+      settled: Awaited<ReturnType<NonNullable<ToolRequestPorts['courseOf']>>>,
+    ) => {
+      const courseOf: ToolRequestPorts['courseOf'] = async (call, access) => {
+        noted.push([call.definition.name, call.effectiveArguments, access.tenant])
+        noted.push(call.settings.get('backgroundAfterMs'))
+        return settled
+      }
+      const request = okOf(await prepared({ ...ports, courseOf }, principalA), 'prepare')
+      return request as ToolInvokeRequest
+    }
+    const note = 'It goes the usual way.'
+    const plain = await made({ note })
+    expect(plain.label).toMatchObject({ tool: 'Shell', note })
+    expect(plain).not.toHaveProperty('course')
+    expect(await made({ note, course: 'slowly' })).toMatchObject({ course: 'slowly' })
+    expect((await made(undefined)).label).not.toHaveProperty('note')
+    expect(noted.slice(0, 2)).toEqual([
+      ['Shell', EXECUTE, TENANT_A],
+      plain.limits.backgroundAfterMs,
+    ])
   })
 
   it('pins the call to the working directory the coordinator reads for its session when the call is prepared', async () => {

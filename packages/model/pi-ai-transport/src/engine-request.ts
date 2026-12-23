@@ -4,7 +4,7 @@ import type { CarriedState } from './family.ts'
 import { sealJson, type JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
-  ReasoningEffortMapping,
+  ReasoningEffort,
   LlmModelRequest,
   MeterRepresentation,
   ModelProfile,
@@ -39,7 +39,7 @@ export function carriedStates(treatments: readonly ReplayTreatment[]): readonly 
 
 export type EngineBinding = Readonly<{
   record: Pick<ChatCompletionsRecord, 'parameters' | 'extensions'>
-  bindingEfforts?: ReasoningEffortMapping | undefined
+  bindingEfforts?: readonly ReasoningEffort[] | undefined
   images: ImageIntake
   meter: FamilyMeter
   supplier: Supplier
