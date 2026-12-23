@@ -110,6 +110,11 @@
       "id": "canvas",
       "label": "画布",
       "source": "packages/canvas/SPEC.md"
+    },
+    {
+      "id": "computer",
+      "label": "桌面操作",
+      "source": "packages/computer/SPEC.md"
     }
   ],
   "roles": [
@@ -1768,6 +1773,46 @@
       ],
       "status": "candidate",
       "source": "packages/canvas/SPEC.md"
+    },
+    {
+      "id": "packages/computer/computer",
+      "paths": ["packages/computer/computer/src/**"],
+      "layer": "unknown",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
+    },
+    {
+      "id": "packages/computer/computer-contract",
+      "paths": ["packages/computer/computer-contract/src/**"],
+      "layer": "contract",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
+    },
+    {
+      "id": "packages/computer/computer-host-local",
+      "paths": ["packages/computer/computer-host-local/src/**"],
+      "layer": "unknown",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
+    },
+    {
+      "id": "packages/computer/computer-tools",
+      "paths": ["packages/computer/computer-tools/src/**"],
+      "layer": "unknown",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
+    },
+    {
+      "id": "packages/computer/computer-testbed",
+      "paths": ["packages/computer/computer-testbed/src/**"],
+      "layer": "unknown",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
     }
   ],
   "rules": [

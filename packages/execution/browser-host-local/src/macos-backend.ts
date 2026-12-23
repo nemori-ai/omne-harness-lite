@@ -139,17 +139,7 @@ export class MacosBrowserBackend implements BrowserBackend {
     }
     const proxyError = await this.#applyProxy(started, checked.proxy)
     if (proxyError !== undefined) return { unavailable: proxyError }
-    driver = new HostDriver(started, async work => {
-      const before = await probe.pasteboardCount()
-      try {
-        return await work()
-      } finally {
-        const after = await probe.pasteboardCount()
-        if (before === undefined || after === undefined)
-          log('browser: the pasteboard count could not be read')
-        else if (before !== after) trip('pasteboard-changed', true)
-      }
-    })
+    driver = new HostDriver(started)
     const unwatch = mark.watch(which => trip(which, false))
     void started.ended.then(unwatch)
     return driver

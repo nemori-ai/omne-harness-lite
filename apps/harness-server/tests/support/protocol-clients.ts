@@ -111,7 +111,7 @@ const NO_PAGE: HistoryPage = { entries: [], next: null, exhausted: false }
 
 type ReadHistory = ProtocolClients['session']['read-history']
 
-function plainOf(value: JsonValue): unknown {
+export function plainOf(value: JsonValue): unknown {
   return JSON.parse(writeJsonText(value))
 }
 

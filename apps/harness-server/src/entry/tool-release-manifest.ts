@@ -44,6 +44,7 @@ export const ASSETS_TOOLS_PACKAGE = '@omne-harness/assets-tools' as const
 export const AGENT_TOOLS_PACKAGE = '@omne-harness/agent-tools' as const
 export const DRB_TOOLS_PACKAGE = '@omne-harness/drb-tools' as const
 export const BROWSER_TOOLS_PACKAGE = '@omne-harness/browser-tools' as const
+export const COMPUTER_TOOLS_PACKAGE = '@omne-harness/computer-tools' as const
 export const MODEL_TOOLS_PACKAGE = '@omne-harness/model-tools' as const
 export const USAGE_TOOLS_PACKAGE = '@omne-harness/usage-tools' as const
 /** The packages a release tool may come from; each is checked by the digest of its own artifacts. */
@@ -63,6 +64,7 @@ export const RELEASE_PACKAGES = Object.freeze([
   AGENT_TOOLS_PACKAGE,
   DRB_TOOLS_PACKAGE,
   BROWSER_TOOLS_PACKAGE,
+  COMPUTER_TOOLS_PACKAGE,
   MODEL_TOOLS_PACKAGE,
   USAGE_TOOLS_PACKAGE,
 ] as const)
@@ -273,6 +275,13 @@ export const RELEASE_TOOLS = Object.freeze([
       'imageMaxDecodedBytes',
       'imageConcurrency',
     ]),
+  }),
+  Object.freeze({
+    name: 'Computer',
+    package: COMPUTER_TOOLS_PACKAGE,
+    capabilities: Object.freeze(['desktop.use']),
+    export: 'computerToolModule',
+    construction: Object.freeze(['resultMaxBytes', 'captureMaxLongSide']),
   }),
   Object.freeze({
     name: 'Screen',

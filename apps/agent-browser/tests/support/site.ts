@@ -16,6 +16,8 @@ export const TRIES = {
   file: '(document.getElementById("file").click(), "asked")',
   copy: '(getSelection().selectAllChildren(document.getElementById("text")), document.execCommand("copy"), heard ? "heard" : "unheard")',
   write: 'await navigator.clipboard.writeText("from the page").then(() => "written", e => e.name)',
+  forge:
+    '(document.dispatchEvent(new CustomEvent("omne-sealed", { detail: false })), await navigator.clipboard.writeText("from the page").then(() => "written", e => e.name))',
   read: 'await navigator.clipboard.readText().then(() => "read", e => e.name)',
   speak: 'String(speechSynthesis.speak(new SpeechSynthesisUtterance("loud")))',
   pip: 'await document.createElement("video").requestPictureInPicture().then(() => "shown", e => e.name)',
