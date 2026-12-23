@@ -41,7 +41,7 @@ export type VisibleHistoryEntry = Readonly<{
   sequence: string
   message: Message
   sourceCall?: M.ModelCallId
-  /** A reminder that was sent to the agent as an input, unlike what tells it of the state of things. */
+  /** Sent to the agent as an input. */
   delivered?: true
   represented: readonly M.AssembledModelInput['messages'][number][]
 }>
@@ -252,8 +252,7 @@ export type CompactionHandoff = Readonly<{ consumer: ConsumerRef }> &
   )
 
 export interface ContextCompaction<P> {
-  /** Resolves when the task may have left its pending phase: a hint to look at it, never a result. One that is lost
-   *  costs only time, since whoever waits still looks again on its own. */
+  /** A hint to look at the task, never its result: one that is lost costs only time. */
   settled(input: Access<P> & Readonly<{ ref: CompactionTaskRef }>): Promise<void>
   admit(
     input: Access<P> & Readonly<{ request: CompactionRequest }>,

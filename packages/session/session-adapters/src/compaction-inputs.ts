@@ -64,19 +64,19 @@ const manifestSchema = z
   })
   .strict()
 
-/** A long history is worked through in stretches this long, so that the other sessions of the process go on between them. */
 const STRETCH_MS = 20
 
 function stretches(): () => Promise<void> {
-  let since = performance.now()
+  const now = () =>
+    /* wall-clock: operation-timing -- how long a stretch has run decides when it gives way; it never reaches a result */ performance.now()
+  let since = now()
   return async () => {
-    if (performance.now() - since < STRETCH_MS) return
+    if (now() - since < STRETCH_MS) return
     await nextTurn()
-    since = performance.now()
+    since = now()
   }
 }
 
-/** Whether two trees say the same; what they share is not walked. */
 function same(left: unknown, right: unknown): boolean {
   if (left === right) return true
   if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null)
@@ -95,7 +95,6 @@ function same(left: unknown, right: unknown): boolean {
 
 type Frozen = Omit<CompactionInput, 'outputMessageId'>
 
-/** Each body once under its digest, and the manifest that names them. */
 async function manifestOf(value: CompactionInput) {
   const head = compactionHeadValue({ ...value, frame: { system: [], tools: [] } })
   if ('failure' in head) return fail(invalid('input', head.failure.field))

@@ -27,10 +27,8 @@ export type FoldEntry = Readonly<{
   calls: readonly FoldCall[]
   resultCallId: string | null
   group: string | null
-  /** How the call of a result ended where it did not complete, and whether it only read, as they were written down. */
   outcome?: NonNullable<ToolResultPart['outcome']>
   readOnly?: true
-  /** A reminder someone or something sent to the agent as an input. */
   delivered?: true
   tokens: number
   /** The last entry a compaction covers. */
@@ -44,7 +42,6 @@ function modelTextBlocks(message: Message): string[] {
   for (const block of message.blocks) {
     if (!('visibility' in block) || block.visibility.toModel !== VISIBLE.toModel) continue
     if (block.kind === 'text') texts.push(block.text)
-    // What was said aloud is what was said.
     else if (block.kind === 'voice' && 'ref' in block && block.transcript !== null)
       texts.push(block.transcript)
   }

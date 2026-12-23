@@ -241,6 +241,45 @@ async function boundSource<P>(
   })
 }
 
+/** Whether what is to be frozen is still the history of the session. */
+async function verified(storage: SqlStorage, scope: Scope, manifest: string): Reply<void> {
+  const history = z
+    .object({
+      entries: z.array(z.unknown()),
+      head: z.object({ history: z.object({ epoch: z.string() }).passthrough() }).passthrough(),
+    })
+    .transform(({ entries, head }) => ({ history: { ...head.history, entries } }))
+    .safeParse(JSON.parse(manifest))
+  if (!history.success) return fail(invalid('invalid input manifest'))
+  const check = await readOutput(storage, {
+    domain: scope.domain,
+    handler: SESSION_COMPACTION_INPUT_CHECK_HANDLER,
+    protocol: SESSION_READ_PROTOCOL,
+    input: {
+      tenant: scope.tenant,
+      session: scope.session,
+      history: {
+        ...history.data.history,
+        epoch: sessionEpochOf(history.data.history.epoch),
+      } as JsonValue,
+    },
+  })
+  if (check.kind === 'unread') return fail(unavailable(check.reason))
+  const checked = z
+    .object({
+      kind: z.enum(['verified', 'changed', 'invalid', 'unavailable']),
+      reason: z.string().optional(),
+    })
+    .safeParse(check.output)
+  if (!checked.success) return fail(invalid('invalid history validation response'))
+  if (checked.data.kind === 'changed') return fail({ kind: 'changed' })
+  if (checked.data.kind === 'invalid')
+    return fail(invalid(checked.data.reason ?? 'the history differs'))
+  if (checked.data.kind !== 'verified')
+    return fail(unavailable('the current history evidence is unavailable'))
+  return succeed(undefined)
+}
+
 export function createSqlCompactionInputs<P>(
   options: SessionCompactionInputsOptions<P>,
 ): CompactionInputStore<P> {
@@ -252,40 +291,8 @@ export function createSqlCompactionInputs<P>(
       if ('failure' in scope) return scope
       const manifest = input.blobs.find(body => body.digest === input.manifest)
       if (manifest === undefined) return fail(invalid('the frozen input manifest is missing'))
-      const history = z
-        .object({
-          entries: z.array(z.unknown()),
-          head: z.object({ history: z.object({ epoch: z.string() }).passthrough() }).passthrough(),
-        })
-        .transform(({ entries, head }) => ({ history: { ...head.history, entries } }))
-        .safeParse(JSON.parse(manifest.payload))
-      if (!history.success) return fail(invalid('invalid input manifest'))
-      const check = await readOutput(options.storage, {
-        domain: scope.ok.domain,
-        handler: SESSION_COMPACTION_INPUT_CHECK_HANDLER,
-        protocol: SESSION_READ_PROTOCOL,
-        input: {
-          tenant: scope.ok.tenant,
-          session: scope.ok.session,
-          history: {
-            ...history.data.history,
-            epoch: sessionEpochOf(history.data.history.epoch),
-          } as JsonValue,
-        },
-      })
-      if (check.kind === 'unread') return fail(unavailable(check.reason))
-      const checked = z
-        .object({
-          kind: z.enum(['verified', 'changed', 'invalid', 'unavailable']),
-          reason: z.string().optional(),
-        })
-        .safeParse(check.output)
-      if (!checked.success) return fail(invalid('invalid history validation response'))
-      if (checked.data.kind === 'changed') return fail({ kind: 'changed' })
-      if (checked.data.kind === 'invalid')
-        return fail(invalid(checked.data.reason ?? 'the history differs'))
-      if (checked.data.kind !== 'verified')
-        return fail(unavailable('the current history evidence is unavailable'))
+      const current = await verified(options.storage, scope.ok, manifest.payload)
+      if ('failure' in current) return current
       const originals: { digest: string; entry: string }[] = []
       for (const body of input.blobs) {
         if (body.history === undefined) continue

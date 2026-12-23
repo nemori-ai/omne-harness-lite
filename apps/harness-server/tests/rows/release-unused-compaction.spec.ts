@@ -152,7 +152,7 @@ it('a session left unused past the life of its cache is compacted before its nex
       /** One session of two rounds, the clock moved between them; answers what the second round came to. */
       const round = async (tokens: number, minutes: number, first = 'first words') => {
         reported = tokens
-        said = 'memo '.repeat(tokens)
+        said = 'a '.repeat(tokens)
         const session = await tree.startSession(first)
         const ends = (count: number) =>
           pollUntil(
@@ -167,7 +167,10 @@ it('a session left unused past the life of its cache is compacted before its nex
         const more = await tree.cli(['send-input', '--session', session, '--text', 'back again'])
         expect(more.status, more.stderr).toBe(0)
         const history = await ends(2)
-        expect(outcomes(history)).toEqual(['completed', 'completed'])
+        expect(
+          outcomes(history),
+          JSON.stringify(kindsOf(history, 'run.terminal').map(entry => entry.payload)),
+        ).toEqual(['completed', 'completed'])
         expect(requests).toHaveLength(sent + 1)
         const last = requests.at(-1)
         expect(last?.transcript).toContain('back again')

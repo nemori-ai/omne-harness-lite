@@ -40,7 +40,7 @@ import type {
 } from '@omne-harness/request-context-cordis-contract'
 import { ContextHolderSourcesService } from '@omne-harness/request-context-cordis-contract/cordis'
 import { decodeScopeRef, type ScopeRef } from '@omne-harness/runtime-context-contract'
-import { DELIVERED_PROVENANCE } from '@omne-harness/session-contract'
+import { wasDelivered } from '@omne-harness/session-contract'
 import type {
   ModelViewBasis,
   ModelViewRead,
@@ -183,10 +183,7 @@ function rowOf(row: ModelViewRow): HistoryRow | undefined {
     bytes: String(row.bytes),
     prefixDigest: row.prefixDigest,
     message: row.message,
-    ...(row.provenance?.some(source => source.owner === DELIVERED_PROVENANCE) &&
-    row.message.role === 'system_reminder'
-      ? { delivered: true }
-      : {}),
+    ...(wasDelivered(row) ? { delivered: true } : {}),
   } as HistoryRow
 }
 

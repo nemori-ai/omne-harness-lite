@@ -18,6 +18,13 @@ export function placedProvenance(
   return [{ owner: DELIVERED_PROVENANCE, key: 'input', blocks }]
 }
 
+/** Whether the message itself came as an input; a summary inherits the source of one, and is not one. */
+export const wasDelivered = (
+  row: Readonly<{ message: Pick<Message, 'role'>; provenance?: readonly ModelProvenance[] }>,
+): boolean =>
+  row.message.role === 'system_reminder' &&
+  row.provenance?.some(source => source.owner === DELIVERED_PROVENANCE) === true
+
 /** A mixed summary inherits every input source; no textual guessing can separate its authors. */
 export function summarizeModelProvenance(
   inputs: readonly (readonly ModelProvenance[] | undefined)[],

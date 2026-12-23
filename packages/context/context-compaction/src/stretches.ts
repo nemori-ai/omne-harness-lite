@@ -21,10 +21,12 @@ export function atOnce<T>(work: Generator<void, T>): T {
 }
 
 export function stretches(): () => Promise<void> {
-  let since = performance.now()
+  const now = () =>
+    /* wall-clock: operation-timing -- how long a stretch has run decides when it gives way; it never reaches a result */ performance.now()
+  let since = now()
   return async () => {
-    if (performance.now() - since < STRETCH_MS) return
+    if (now() - since < STRETCH_MS) return
     await nextTurn()
-    since = performance.now()
+    since = now()
   }
 }

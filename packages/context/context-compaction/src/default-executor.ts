@@ -218,7 +218,6 @@ async function readThrough({ history }: CompactionInput): Promise<void> {
   }
 }
 
-/** The outcome a failure ends the task with, or the failure itself where the task stays open. */
 function settledOr(failed: Readonly<{ failure: CompactionFailure }>): Reply {
   const settled = ended(failed.failure)
   return settled === null ? failed : succeed(settled)
@@ -245,7 +244,6 @@ function measured<P>(context: ExecutionContext<P>, messages: readonly Message[],
   )
 }
 
-/** Whether the whole request with these messages keeps the limits of the model and the goals it was frozen with. */
 async function requestFits<P>(
   context: ExecutionContext<P>,
   messages: readonly Message[],
@@ -259,7 +257,6 @@ type Attempt =
   | Readonly<{ kind: 'done'; reply: Reply }>
   /** The folded text does not fit beside what is kept: less of it is to be kept. */
   | Readonly<{ kind: 'no-room' }>
-  /** The request is over a limit of the model: the history is to take less in all. */
   | Readonly<{ kind: 'over-limit' }>
 
 function foldProgressOf(summarized: readonly FoldEntry[], windowTokens: number): FoldMeta {
@@ -321,7 +318,6 @@ const LEAST_ROOM = 120
 type FoldRoom = Readonly<{
   /** The most tokens the whole history may take. */
   limit: number
-  /** What of them is left for the folded text. */
   room: number
 }>
 

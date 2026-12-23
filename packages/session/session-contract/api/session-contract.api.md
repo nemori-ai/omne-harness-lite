@@ -519,6 +519,7 @@
 - `uninterpretedCalls` · `uninterpreted-calls.d.ts`
 - `waitingCalls` · `intake-reads.d.ts`
 - `wakingInputs` · `intake.d.ts`
+- `wasDelivered` · `model-provenance.d.ts`
 - `withIntakeTerms` · `input-sources.d.ts`
 - `withdrawalAnswer` · `decide-withdrawal.d.ts`
 - `withdrawalOf` · `operations.d.ts`
@@ -3134,7 +3135,7 @@ export { INPUT_FATE_KINDS, foldInputFate, type InputFate } from './input-fate.ts
 export { PENDING_PAGE_LIMIT, PENDING_PREVIEW_CHARS, inputFateOfRows, pendingAcceptances, pendingInputOf, pendingPageOf, previewOf, waitingCalls, type PendingInput, type PendingPage, type WaitingCall, } from './intake-reads.ts';
 export { checkedProcessor, createBeforeIntakeRegistry, judgeIntakeBlocks, bringsOrigin, keepsTheWords, originalContent, screenInput, type BeforeIntakeRegistry, type IntakeBlockRefusal, type IntakeProcessor, type IntakeScreening, type IntakeVerdict, type Screened, } from './before-intake.ts';
 export { projectModelMessage } from './model-projection.ts';
-export { DELIVERED_PROVENANCE, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
+export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
 ```
@@ -3993,6 +3994,10 @@ import type { ModelProvenance } from './values.ts';
 export declare const UNKNOWN_MODEL_PROVENANCE = "@omne-harness/session-contract/unknown-model-provenance";
 export declare const DELIVERED_PROVENANCE = "@omne-harness/session-contract/delivered-input";
 export declare function placedProvenance(kind: string, message: Pick<Message, 'role' | 'blocks'>): readonly ModelProvenance[] | undefined;
+export declare const wasDelivered: (row: Readonly<{
+    message: Pick<Message, 'role'>;
+    provenance?: readonly ModelProvenance[];
+}>) => boolean;
 export declare function summarizeModelProvenance(inputs: readonly (readonly ModelProvenance[] | undefined)[], blocks: readonly string[]): readonly ModelProvenance[];
 export declare function projectModelProvenance(sources: readonly ModelProvenance[] | undefined, withdrawn: ReadonlySet<string>): readonly ModelProvenance[] | undefined;
 ```
@@ -4824,8 +4829,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ebbd6296f658c3a8fe9bad40c6af36de89ad2d65d7df2a8d7e34730846ae5b58";
-export declare const SESSION_RELEASE_DIGEST = "sha256:ebbd6296f658c3a8fe9bad40c6af36de89ad2d65d7df2a8d7e34730846ae5b58";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:e7a1760b74a5f8679bc7af02ebe66dde55393f826572d004cde2fc21cae38f9a";
+export declare const SESSION_RELEASE_DIGEST = "sha256:e7a1760b74a5f8679bc7af02ebe66dde55393f826572d004cde2fc21cae38f9a";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

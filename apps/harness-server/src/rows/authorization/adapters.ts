@@ -393,7 +393,6 @@ function reachesTarget(
   )
 }
 
-/** Who asks: a login or the work of a session; the compaction provider for the one read of its own, and for nothing else. */
 function sessionPrincipalOf(operation: string, principal: unknown): ReturnType<typeof classify> {
   const who = classify(principal)
   if (who !== null || operation !== 'history.readCompactionInput') return who

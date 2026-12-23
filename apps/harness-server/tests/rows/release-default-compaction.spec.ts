@@ -128,14 +128,15 @@ it(
           .join('\n')
         expect(summary).toContain('[OMNE_WZ_SPINE_V3]')
         expect(summary).toMatch(/\[OMNE_FOLD_META epoch=1 /)
-        expect(summary, 'what the person asked for').toContain(ASKED)
         expect(summary, 'what the agent concluded').toContain('tenant isolation is mandatory')
-        const acts = summary.split('\n').filter(line => / ACT\]: .*unknown-command/u.test(line))
-        expect(acts.length, 'what the agent did').toBeGreaterThan(0)
-        expect(acts.join('\n'), 'a refused call is not told as done').not.toMatch(/-> ok/)
+        const acts = summary.match(/Ask unknown-command->\w+/gu)
+        expect(new Set(acts), 'a refused call is told as one').toEqual(
+          new Set(['Ask unknown-command->err']),
+        )
         const [before, after] = main.slice(-2).map(asked => asked.transcript) as [string, string]
         expect(Buffer.byteLength(after)).toBeLessThan(Buffer.byteLength(before))
         expect(after).toContain(summary)
+        expect(after, 'what the person asked for').toContain(ASKED)
         expect(after).not.toContain(FIRST)
         expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
         expect(history.filter(entry => entry.kind === 'run.started')).toHaveLength(1)

@@ -106,23 +106,34 @@ export type CompactionProvider<P> = Readonly<{
   withdraw(): void
 }>
 
+function createWaiters() {
+  const waiting = new Map<string, Set<() => void>>()
+  const keyOf = (ref: CompactionTaskRef) => canonical([ref.tenant, ref.task])
+  return {
+    told: (ref: CompactionTaskRef) =>
+      new Promise<void>(resolve => {
+        const key = keyOf(ref)
+        waiting.set(key, (waiting.get(key) ?? new Set()).add(resolve))
+      }),
+    tell(ref: CompactionTaskRef): void {
+      const key = keyOf(ref)
+      const wakes = waiting.get(key)
+      waiting.delete(key)
+      for (const wake of wakes ?? []) wake()
+    },
+    tellAll(): void {
+      const all = [...waiting.values()]
+      waiting.clear()
+      for (const wakes of all) for (const wake of wakes) wake()
+    },
+  }
+}
+
 export function createContextCompaction<P>(
   options: CompactionProviderOptions<P>,
 ): CompactionProvider<P> {
   let accepting = true
-  const waiting = new Map<string, Set<() => void>>()
-  const keyOf = (ref: CompactionTaskRef) => canonical([ref.tenant, ref.task])
-
-  function tell(ref: CompactionTaskRef): void {
-    const waiters = waiting.get(keyOf(ref))
-    waiting.delete(keyOf(ref))
-    for (const wake of waiters ?? []) wake()
-  }
-  function tellAll(): void {
-    const all = [...waiting.values()]
-    waiting.clear()
-    for (const waiters of all) for (const wake of waiters) wake()
-  }
+  const waiters = createWaiters()
 
   async function authorize(
     input: Access<P>,
@@ -151,15 +162,11 @@ export function createContextCompaction<P>(
       const allowed = await authorize(input, 'inspect', input.ref)
       if ('failure' in allowed) return
       // The waiter stands before the state is read, so an end between the two is not missed.
-      const told = new Promise<void>(resolve => {
-        const key = keyOf(input.ref)
-        const waiters = waiting.get(key) ?? new Set()
-        waiting.set(key, waiters.add(resolve))
-      })
+      const told = waiters.told(input.ref)
       const found = await read(input.ref)
       const pending = 'ok' in found && found.ok?.state.phase === 'pending'
       if (accepting && pending) return told
-      tell(input.ref)
+      waiters.tell(input.ref)
     },
     async inspect(input) {
       const allowed = await authorize(input, 'inspect', input.ref)
@@ -194,7 +201,7 @@ export function createContextCompaction<P>(
       const cancelled = await options.store.change(input.ref, record =>
         cancelledRecord(input, record),
       )
-      tell(input.ref)
+      waiters.tell(input.ref)
       return cancelled
     },
     async acknowledge(input) {
@@ -246,7 +253,7 @@ export function createContextCompaction<P>(
       reconciledRecord(ref, record, update, latest),
     )
     // A commit nobody can tell the end of may have ended the task all the same.
-    if ('failure' in changed || changed.ok.phase !== 'pending') tell(ref)
+    if ('failure' in changed || changed.ok.phase !== 'pending') waiters.tell(ref)
     return changed
   }
 
@@ -266,10 +273,10 @@ export function createContextCompaction<P>(
   return {
     service,
     reconcile,
-    look: tellAll,
+    look: waiters.tellAll,
     withdraw() {
       accepting = false
-      tellAll()
+      waiters.tellAll()
     },
   }
 }

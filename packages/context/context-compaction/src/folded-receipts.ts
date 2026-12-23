@@ -166,7 +166,9 @@ export function extractToolOutcomeMicro(
   const urls = options.urlAnchors === true ? collectUrls(toolText) : []
   const extras = [...urls, ...errs, ...quants].slice(0, 3)
   if (extras.length > 0) return `${status} [${extras.join(', ')}]`
-  return `${status} (${(lines.at(-1) ?? '').slice(0, 54)})`
+  // A tool says why it refused first and how it is used after; a command says how it went at its end.
+  const told = status === 'err' ? lines[0] : lines.at(-1)
+  return `${status} (${(told ?? '').slice(0, 54)})`
 }
 
 export function scoreAssistantSignal(text: string, hasMutatingCall: boolean): number {

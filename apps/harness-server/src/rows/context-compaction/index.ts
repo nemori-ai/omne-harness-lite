@@ -24,7 +24,7 @@ import { createContextCompactionPlugin } from '@omne-harness/context-compaction/
 import type { PrincipalIssuer } from '@omne-harness/identity'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { fail, succeed } from '@omne-harness/operation-result'
+import { fail, failureWords, succeed } from '@omne-harness/operation-result'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { COMPACTION_COMPONENT, COMPACTION_WORK_OWNER } from '../../model/principals.ts'
@@ -137,7 +137,7 @@ export function createContextCompactionRow(input: ContextCompactionRowInput) {
               return fail({
                 kind: 'unavailable',
                 owner: 'context-compaction',
-                diagnostic: `no standing to read the input: ${access.failure.kind}`,
+                diagnostic: `no standing to read the input: ${failureWords(access.failure)}`,
               })
             return inputs.read({ ...access.ok, reference: request.input })
           },

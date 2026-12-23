@@ -537,6 +537,7 @@
 - `uninterpretedCalls` · 包 `@omne-harness/session-contract`
 - `waitingCalls` · 包 `@omne-harness/session-contract`
 - `wakingInputs` · 包 `@omne-harness/session-contract`
+- `wasDelivered` · 包 `@omne-harness/session-contract`
 - `withIntakeTerms` · 包 `@omne-harness/session-contract`
 - `withdrawalAnswer` · 包 `@omne-harness/session-contract`
 - `withdrawalOf` · 包 `@omne-harness/session-contract`

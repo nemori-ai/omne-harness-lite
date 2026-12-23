@@ -239,7 +239,6 @@ export function commandOperation<A, E>(
     const { text, data, failure, ephemeralGroup } = await run(args, environment, execution)
     const shown = bounded(text, maximum)
     const group = ephemeralGroup === undefined ? {} : { ephemeralGroup }
-    // A value is for programs; that the call failed is for whoever called.
     if (failure !== undefined)
       return {
         text: shown,

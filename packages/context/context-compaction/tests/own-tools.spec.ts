@@ -110,6 +110,11 @@ describe('what the fold keeps of the calls of our own tools', () => {
       /->err/u,
     ],
     [
+      'why a tool refused, not how it is used',
+      acted('Ask', wrapped('poll', {}), 'unknown command "poll"\nUse form for several values.'),
+      /->err \(unknown command "poll"\)$/u,
+    ],
+    [
       'a call that was denied',
       acted(
         'Files',

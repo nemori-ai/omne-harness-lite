@@ -38,7 +38,6 @@ type Compact = AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 
 
 export class CompactSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
-  /** The task this drive waits for, and the one whose end it asked to be told of. */
   private awaited: CompactionTaskRef | null = null
   private told: string | null = null
 
@@ -160,7 +159,6 @@ export class CompactSteps<P, B extends ContentBlock> {
     return 'idle'
   }
 
-  /** Whether the service still works on the task this drive waits for; null where it waits for none. */
   async holds(): Promise<boolean | null> {
     const ref = this.awaited
     if (ref === null) return null

@@ -417,7 +417,6 @@ export type HistoryRow = Readonly<{
   entry: RecordEntryRef
   bytes: string
   prefixDigest: string
-  /** A reminder that was sent to the agent as an input, unlike what tells it of the state of things. */
   delivered?: true
 }> &
   SourcedMessage

@@ -4,7 +4,6 @@ import type { JsonValue } from '@omne-harness/json-text'
 export type CallDescription = Readonly<{
   /** The tool, with the command it was asked for where the call names one apart from its parameters. */
   tool: string
-  /** What the call works on, as given; null where the arguments name nothing. */
   target: string | null
 }>
 
@@ -51,7 +50,6 @@ const TARGET_KEYS = [
   'description',
   'intent',
 ]
-/** Lists whose first member names what a call works on. */
 const LISTS = ['edits', 'items', 'questions']
 
 type ObjectValue = Extract<JsonValue, { kind: 'object' }>
