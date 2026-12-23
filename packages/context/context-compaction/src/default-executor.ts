@@ -185,11 +185,11 @@ async function execute<P>(execution: Execution<P>): CompactionReply<CompactionEx
     if ('failure' in planned) return settledOr(planned)
     if (planned.ok.kind !== 'planned') return succeed(terminal(planned.ok))
     const plan = planned.ok
-    const prepared = prepareFold(context, plan)
-    const progress = foldProgressOf(prepared.summarized, windowTokens)
+    const summarized = coveredEntries(context, plan.retained)
+    const progress = foldProgressOf(summarized, windowTokens)
     const reading = handoffAdvice(history, plan.genre, progress, windowTokens, configuration)
-    if (reading !== null) return handoff(context, prepared, reading, progress)
-    const folded = await foldWithin(context, prepared, progress, {
+    if (reading !== null) return handoff(context, plan.genre, reading, progress)
+    const folded = await foldWithin(context, { plan, summarized }, progress, {
       limit: available + standing.ok,
       room: available - Number(plan.retainedTokens),
     })
@@ -320,7 +320,7 @@ type FoldRoom = Readonly<{
 /** Writes the fold into its room. The budget of the writer is an estimate, so what the model counts corrects it. */
 async function foldWithin<P>(
   context: ExecutionContext<P>,
-  { plan, summarized }: PreparedFold,
+  { plan, summarized }: Readonly<{ plan: FoldedPlan; summarized: readonly FoldEntry[] }>,
   progress: FoldMeta,
   { limit, room }: FoldRoom,
 ): Promise<Attempt> {
@@ -365,22 +365,19 @@ async function foldWithin<P>(
     : { kind: 'over-limit' }
 }
 
-type PreparedFold = Readonly<{
-  kind: 'compact'
-  plan: FoldedPlan
-  summarized: readonly FoldEntry[]
-}>
-
-function prepareFold<P>(context: ExecutionContext<P>, plan: FoldedPlan): PreparedFold {
-  const history = context.input.history
+/** The entries a compaction may cover, less the ones it leaves as they are. */
+function coveredEntries<P>(
+  context: ExecutionContext<P>,
+  retained: readonly RecordEntryRef[] = [],
+): readonly FoldEntry[] {
+  const { history } = context.input
   const covered = new Set(coverablePrefix(history))
-  const retained = new Set(plan.retained)
-  const summarizedVisible = history.logOrder
-    .filter(ref => covered.has(ref) && !retained.has(ref))
+  for (const ref of retained) covered.delete(ref)
+  const visible = history.logOrder
+    .filter(ref => covered.has(ref))
     .map(ref => context.byRef.get(ref))
     .filter((entry): entry is VisibleHistoryEntry => entry !== undefined)
-  const summarized = foldEntriesOf(summarizedVisible, history.logOrder)
-  return { kind: 'compact', plan, summarized }
+  return foldEntriesOf(visible, history.logOrder)
 }
 
 function compactionContextOf(
@@ -418,48 +415,28 @@ function batonMessage(input: CompactionInput, text: string) {
   })
 }
 
-export function handoffDiagnosticOf(
-  reading?: OnlineHandoffSensorReading,
-  progress?: FoldMeta,
-): string {
-  if (reading === undefined || progress === undefined) return 'degradation-sensor'
-  return `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},k=${progress.epoch})`
-}
-
 /** A successor counts its own compactions: what a person asked for goes on in the ledger of the baton, not in the counters. */
 const FRESH_META: FoldMeta = { epoch: 0, inv: 0, mut: 0, dup: 0 }
 
-function batonEntriesOf<P>(context: ExecutionContext<P>): readonly FoldEntry[] {
-  const { history } = context.input
-  const covered = new Set(coverablePrefix(history))
-  const visible = history.logOrder
-    .filter(ref => covered.has(ref))
-    .map(ref => context.byRef.get(ref))
-    .filter((entry): entry is VisibleHistoryEntry => entry !== undefined)
-  return foldEntriesOf(visible, history.logOrder)
-}
-
 const ancestorOf = (archive: string | null): readonly string[] =>
   archive === null ? [] : [archive]
-const genreOf = (prepared: PreparedFold | { kind: 'handoff' }): FoldedPlan['genre'] =>
-  prepared.kind === 'compact' ? prepared.plan.genre : 'trajectory'
 
 async function handoff<P>(
   context: ExecutionContext<P>,
-  prepared: PreparedFold | { kind: 'handoff' },
-  reading?: OnlineHandoffSensorReading,
-  progress?: FoldMeta,
+  genre: FoldedPlan['genre'],
+  reading: OnlineHandoffSensorReading,
+  progress: FoldMeta,
 ): Promise<Reply> {
   const input = context.input
   const archive = input.history.archive ?? null
   const chain = [...(input.history.originChain ?? []), ...ancestorOf(archive)]
-  const diagnostic = handoffDiagnosticOf(reading, progress)
+  const diagnostic = `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},k=${progress.epoch})`
   const material = await inStretches(
     gatherFold({
       input,
-      summarized: batonEntriesOf(context),
+      summarized: coveredEntries(context),
       kind: 'baton',
-      genre: genreOf(prepared),
+      genre,
       configuration: context.configuration,
       meta: FRESH_META,
       diagnostic,
