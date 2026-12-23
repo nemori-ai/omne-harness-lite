@@ -261,7 +261,7 @@ Workspace 包组回答一个问题：加在一份物理资源上的这层逻辑�
 | INV-WS27 | 读一个来源采用记录以当时的关系为准；关系解除之后的第一次读就不通过 | 被移除的租户继续用上这个项目的资产 | `workspace/tests/sources.spec.ts`：关系解除之后，已记下的键读不出；`workspace-asset-source` 的层答读不到 |
 | INV-WS28 | 工作区目录里的文件不能给「工作区之外的文件」配值；这项设置的说明不声称隔离 | 一个仓库给自己开了出工作区的口；人以为命令被关在工作区里 | `workspace-local/tests/outside-files.spec.ts`：值只从租户这一层的独立设置读，说明里没有「隔离」「保证」；`apps/harness-server/tests/rows/session-ad03/reaching-targets.spec.ts`：文件范围只由租户的值与实例的根算出；`session-adapters/tests/working-directory.spec.ts`：没有选工作区的会话不问端口，两侧都不限 |
 | INV-WS29 | 内容约定不改变谁能碰到哪里、内容怎样合并、在哪里运行 | 装一份 Plugin 或改一句声明，权限就变了 | 判资格与算文件范围的函数不收约定；性质测试：任意声明下算出的范围逐字相同 |
-| INV-WS30 | 经本组的写与收下，不拿走一处发起者没看过的内容；拿走时另存并写明在哪 | 人或另一个 agent 的字不见了，没人知道 | 模型 [`ContentSwap`](../../docs/architecture/verification/content-swap/formal-mapping.md)、[`FileDraft`](../../docs/architecture/verification/file-draft/formal-mapping.md) 与 [`CopyLanding`](../../docs/architecture/verification/copy-landing/formal-mapping.md)；真实文件系统上的并发用例 |
+| INV-WS30 | 经本组的写与收下，不拿走一处发起者没看过的内容；拿走时另存并写明在哪 | 人或另一个 agent 的字不见了，没人知道 | 模型 [`ContentSwap`](../../docs/architecture/verification/content-swap/formal-mapping.md)、[`FileDraft`](../../docs/architecture/verification/file-save/formal-mapping.md) 与 [`CopyLanding`](../../docs/architecture/verification/copy-landing/formal-mapping.md)；真实文件系统上的并发用例 |
 | INV-WS31 | 记成收下而没有退回的改动源里都有；源里出现一次收下的一部分时，一定有一条没做完的记录 | 断电之后收了一半没人知道，或有的改动再也不被提起 | 模型 `CopyLanding`；真实 Git 上在每个写之后断一次再接的用例 |
 | INV-WS32 | 副本里没收过的改动，只在看过它的人说不要时放弃，而且保留期内找得回来 | 一次误点丢掉没收的工作 | 模型 `CopyLanding`；丢弃的入参必有看到的那一版 |
 | INV-WS33 | Plugin 的代码经口只读得到此刻由它解读的子目录 | 装一个看笔记的 Plugin，它读走了整个项目 | 口的用例：子目录之外、别家解读的、撞名的、撤下之后各一条 |

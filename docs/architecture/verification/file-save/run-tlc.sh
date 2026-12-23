@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Runs every configuration of this directory with TLC. Logs go to the directory given as the
-# first argument (default: the repository tmp/formal-file-draft/). A configuration named
+# first argument (default: the repository tmp/formal-file-save/). A configuration named
 # bad-* must end in an invariant violation (TLC exit 12); the others must end clean (exit 0).
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
-out="${1:-$here/../../../../tmp/formal-file-draft}"
+out="${1:-$here/../../../../tmp/formal-file-save}"
 jar="${TLA2TOOLS_JAR:-/opt/tlaplus/tla2tools.jar}"
 workers="${TLC_WORKERS:-2}"
 mkdir -p "$out"

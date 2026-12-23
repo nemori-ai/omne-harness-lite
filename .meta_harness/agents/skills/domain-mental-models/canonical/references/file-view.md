@@ -35,5 +35,5 @@
 
 - `docs/domains/file-views/README.md`
 - `packages/file-view/SPEC.md` 与 `docs/specs/official-views.md`
-- `packages/frontend/SPEC.md`「由宿主挑的点」
-- `docs/architecture/verification/file-draft/`：一份草稿的模型
+- `packages/frontend/docs/specs/host-chosen-points.md`
+- `docs/architecture/verification/file-save/`：一份草稿的模型
