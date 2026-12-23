@@ -227,7 +227,7 @@ async function step(world: World, each: Command): Promise<Scope | undefined> {
       fake.crash()
       return undefined
     case 'trip':
-      fake.trip('pasteboard-changed')
+      fake.trip('became-active')
       world.tripped = true
       return undefined
     case 'idle':

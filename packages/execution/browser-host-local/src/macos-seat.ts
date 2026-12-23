@@ -17,7 +17,6 @@ export interface SeatProbe {
   frontPid(): Promise<number | undefined>
   /** How the system classes a process: `Foreground` is in the Dock and the switcher. */
   appType(pid: number): Promise<string | undefined>
-  pasteboardCount(): Promise<number | undefined>
   /** Whether the bundle is marked to stay out of the Dock from its first moment. */
   outOfDock(bundle: string): Promise<boolean | undefined>
   hostProtocol(bundle: string): Promise<number | undefined>
@@ -46,16 +45,6 @@ export const macosSeatProbe: SeatProbe = {
   async appType(pid) {
     const list = await run('/usr/bin/lsappinfo', ['list'])
     return new RegExp(`pid = ${String(pid)} [^\\n]*type="(\\w+)"`, 'u').exec(list ?? '')?.[1]
-  },
-  async pasteboardCount() {
-    return number(
-      await run('/usr/bin/osascript', [
-        '-l',
-        'JavaScript',
-        '-e',
-        'ObjC.import("AppKit"); $.NSPasteboard.generalPasteboard.changeCount',
-      ]),
-    )
   },
   async outOfDock(bundle) {
     const said = await declared(bundle, 'LSUIElement', /<(true|false)\/>/u)

@@ -1,12 +1,17 @@
 // Runs in the page's own world, before its scripts: what would reach the person by itself is held back here.
-import { BUSY_EVENT, COOKIE_EVENT, HELD_EVENT, SEALED_EVENT } from './words.ts'
+import { askedBy, BUSY_EVENT, COOKIE_EVENT, HELD_EVENT } from './words.ts'
+
+const globals = globalThis as { __omneSealing?: string }
+const sealing = globals.__omneSealing ?? ''
+delete globals.__omneSealing
 
 let sealed = true
 const say = (type: string, detail: unknown) =>
   document.dispatchEvent(new CustomEvent(type, { detail }))
-document.addEventListener(SEALED_EVENT, event => {
+document.addEventListener(sealing, event => {
   sealed = (event as CustomEvent<unknown>).detail !== false
 })
+say(askedBy(sealing), null)
 
 type Method = (this: unknown, ...args: unknown[]) => unknown
 /** Puts another behaviour in a method's place, which keeps its name and shape. */
