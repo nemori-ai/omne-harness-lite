@@ -56,10 +56,8 @@ import {
   settingsSqlReadHandler,
 } from '@omne-harness/settings-local'
 import type { TargetSnapshot } from '../../../src/rows/governance/target-snapshot.ts'
-import {
-  createTenantSettingsWrite,
-  type ReleaseSettingsRebaseDecision,
-} from '../../../src/rows/governance/tenant-settings-write.ts'
+import { createTenantSettingsWrite } from '../../../src/rows/governance/tenant-settings-write.ts'
+import type { ReleaseSettingsRebaseDecision } from '../../../src/rows/governance/settings-rebase.ts'
 import {
   reconcileToolSettings,
   releaseRebaseAssignments,
