@@ -102,8 +102,9 @@ describe('releasing what the devices of a scope hold', () => {
           return { png: scriptedScreenPng(4, 4), width: 4, height: 4, leftOut: 2 }
         },
       }),
-      prerequisites: async () => 'satisfied',
+      prerequisites: async () => 'unsatisfied',
     })
+    expect(await device.prerequisites()).toBe('unsatisfied')
     const capture = (tenant: string) =>
       (device.facility(tenant as never, 'scope') as ScreenFacility<unknown>).capture({
         requestId: 'r',

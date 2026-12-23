@@ -14,6 +14,7 @@ describe('what a lasting answer covers', () => {
     ['com.example.surf@TEAM', 'about:', null],
     ['unsigned@/Applications/My Own App.app', null, null],
     ['unsigned@/Applications/My Own App.app', 'https://a.example', null],
+    ['unsigned@/Applications/All about: me.app', null, null],
   ])('is read back from the words it is stored in: %s %s', (app, site, words) => {
     const key = releaseKeyOf({ app, site })
     if (words !== null) expect(key).toBe(words)
