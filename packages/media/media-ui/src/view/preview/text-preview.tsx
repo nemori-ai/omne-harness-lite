@@ -1,6 +1,7 @@
+import { languageOf } from '@omne-harness/file-kind'
 import { useMemo } from 'react'
 import { CodeView } from './code-view.tsx'
-import { decodedText, languageOf } from './decoded.ts'
+import { decodedText } from './decoded.ts'
 import type { PreviewerProps } from './previewers.ts'
 
 /** Plain text in the code reader: coloured when its name says it is code, plain when it is words. */

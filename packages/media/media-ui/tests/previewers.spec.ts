@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { csvRows } from '../src/model/csv.ts'
 import { jsonLayout } from '../src/model/json-layout.ts'
-import { languageOf } from '../src/view/preview/decoded.ts'
 import { DOCUMENT_TYPES } from '../src/model/document-types.ts'
 import { FALLBACK_LIMIT, PREVIEWERS, previewerOf } from '../src/view/preview/previewers.ts'
 
@@ -121,18 +120,5 @@ describe('JSON 的排版', () => {
       ].join('\n'),
     )
     expect(jsonLayout('{"a":')).toBeNull()
-  })
-})
-
-describe('按名字认语言', () => {
-  it('取扩展名；没有扩展名的几个名字按名字认；纯文字的名字不是代码', () => {
-    expect(['settings.yaml', 'a/b/main.PY', 'Dockerfile', 'Makefile'].map(languageOf)).toEqual([
-      'yaml',
-      'py',
-      'docker',
-      'make',
-    ])
-    expect(['flow.mermaid', 'flow.mmd'].map(languageOf)).toEqual(['mermaid', 'mermaid'])
-    expect(['notes.txt', 'run.log', 'README', '.env'].map(languageOf)).toEqual(['', '', '', ''])
   })
 })

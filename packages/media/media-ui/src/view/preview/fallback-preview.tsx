@@ -1,6 +1,7 @@
+import { languageOf } from '@omne-harness/file-kind'
 import { useMemo } from 'react'
 import { CodeView } from './code-view.tsx'
-import { decodedText, languageOf } from './decoded.ts'
+import { decodedText } from './decoded.ts'
 import type { PreviewerProps } from './previewers.ts'
 
 export const NO_PREVIEW = '这种格式不能预览，可以用「取回」保存原件。'

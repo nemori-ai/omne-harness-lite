@@ -204,6 +204,7 @@ describe('Files publish declares the types of sound and pictures (C7)', () => {
     ['.csv', 'text/csv'],
     ['Makefile', 'application/octet-stream'],
     ['main.py', 'application/octet-stream'],
+    ['a.constructor', 'application/octet-stream'],
   ])('a file named %s as %s', async (name, mediaType) => {
     const fixture = filesFixture({ [`/w/${name}`]: new Uint8Array([1, 2, 3]) })
     await runRaw(publishOf(), 'publish', { path: `/w/${name}` }, fixture.environment)

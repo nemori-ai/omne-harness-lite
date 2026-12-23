@@ -1,32 +1,10 @@
 import { judgeContentBlock } from '@omne-harness/content-block'
+import { storedTypeOf } from '@omne-harness/file-kind'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import type { ToolResult } from '@omne-harness/tool-contract'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import { confirmation } from './text.ts'
 
-const TYPES: Readonly<Record<string, string>> = {
-  md: 'text/markdown',
-  markdown: 'text/markdown',
-  txt: 'text/plain',
-  html: 'text/html',
-  htm: 'text/html',
-  csv: 'text/csv',
-  json: 'application/json',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  pdf: 'application/pdf',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  wav: 'audio/wav',
-  mp3: 'audio/mpeg',
-  mp4: 'video/mp4',
-  mov: 'video/quicktime',
-  webm: 'video/webm',
-}
 /** How much one read of a publish asks for: the file goes to media a page at a time. */
 export const PUBLISH_PAGE_BYTES = 4 * 1024 * 1024
 const VISIBLE = { toHuman: true, toModel: true }
@@ -101,7 +79,7 @@ export async function publishFile(
   }
   const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
   const stored = await environment.media.put({
-    mediaType: TYPES[extension] ?? 'application/octet-stream',
+    mediaType: storedTypeOf(extension) ?? 'application/octet-stream',
     bytes: pages(),
     declaredBytes: size,
   })

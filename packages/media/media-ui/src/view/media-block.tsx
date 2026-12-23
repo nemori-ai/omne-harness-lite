@@ -15,6 +15,7 @@ import {
   type PictureSize,
 } from '@omne-harness/ui-kit'
 import type { ContentBlockKind } from '@omne-harness/content-block'
+import { labelOf } from '@omne-harness/file-kind'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { PrintDocument } from '../model/preview-document.ts'
 import { FilePreview } from './preview/file-preview.tsx'
@@ -23,7 +24,7 @@ import type { RunDocument } from './preview/previewers.ts'
 import { IMAGE_TYPES } from '../model/attachment-tray.ts'
 import { mediaFile, mediaPicture, mediaRead } from '../parts.ts'
 import { UNREADABLE, unreadableOf, type Unreadable } from '../model/prepare.ts'
-import { kindName, videoTypeOf } from '../model/document-types.ts'
+import { videoTypeOf } from '../model/document-types.ts'
 import { saveName } from '../model/save-name.ts'
 import { readWhole, type DisplayTarget, type MediaClient, type Reference } from '../model/upload.ts'
 import {
@@ -415,7 +416,7 @@ function FileLine(
       <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
         <KindGlyph kind={props.read.kind} />
         {name === undefined ? '' : `${name} · `}
-        {kindName(videoTypeOf(ref.mediaType, name) ?? ref.mediaType)} · {sizeText(ref.bytes)}
+        {labelOf(videoTypeOf(ref.mediaType, name) ?? ref.mediaType)} · {sizeText(ref.bytes)}
       </p>
       {props.openPreview && (
         <IconButton label="预览文件" size="icon-compact" onClick={props.openPreview}>
@@ -498,7 +499,7 @@ function Voice(props: MediaBlockProps & { readonly read: Read }) {
   const inline = isRecord(props.content) && typeof props.content['transcript'] === 'string'
   const described = useDescription(props, ref, !inline)
   const transcript = transcriptOf(props.content, described)
-  const length = durationText(props.content) ?? kindName(ref.mediaType)
+  const length = durationText(props.content) ?? labelOf(ref.mediaType)
   return (
     <div className="omne-media-voice">
       <div className="omne-media-row">

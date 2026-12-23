@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -6,7 +6,7 @@ import { readUpload } from '../src/media-command.ts'
 
 let root: string
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'omne-upload-type-'))
+  root = await realpath(await mkdtemp(join(tmpdir(), 'omne-upload-type-')))
 })
 afterAll(() => rm(root, { recursive: true }))
 
