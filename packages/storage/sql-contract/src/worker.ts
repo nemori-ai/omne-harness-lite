@@ -48,6 +48,8 @@ export interface MigrationModule {
 
 export interface ReadPort {
   execute(sql: string, params: readonly SqlValue[]): QueryRows
+  /** Every row this read sees is committed: only then may a handler remember what it read past the read itself. */
+  readonly committed?: boolean
 }
 
 export type HandlerOutcome =

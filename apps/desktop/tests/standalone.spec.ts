@@ -25,7 +25,9 @@ async function start() {
           contracts: [identityProtocol, sessionProtocol],
         }),
         readPageFile: async segments =>
-          segments.join('/') === 'index.html' ? new TextEncoder().encode('<p>page</p>') : undefined,
+          ['index.html', 'assets/face.woff2'].includes(segments.join('/'))
+            ? new TextEncoder().encode('<p>page</p>')
+            : undefined,
         log: line => lines.push(line),
       }),
       log: line => lines.push(line),
@@ -42,9 +44,9 @@ async function start() {
   return { server, lines, base, port, post }
 }
 
-function withHost(port: number, host: string): Promise<number> {
+function withHost(port: number, host: string, path = '/'): Promise<number> {
   return new Promise((resolve, reject) => {
-    const sent = request({ host: '127.0.0.1', port, path: '/', headers: { host } }, response => {
+    const sent = request({ host: '127.0.0.1', port, path, headers: { host } }, response => {
       response.resume()
       resolve(response.statusCode ?? 0)
     })
@@ -73,6 +75,18 @@ describe('独立转发进程', () => {
     expect(await withHost(port, '[::1]:1')).toBe(200)
     expect(await withHost(port, 'evil.example')).toBe(403)
     expect(lines).toEqual(['refused GET /: host=evil.example'])
+  })
+
+  it('隔离页的主机名上只有它自己的两页与应用的字体，够不着转发的入口与应用的页面', async () => {
+    const { port, server } = await start()
+    const framed = `d-0f8fad5b-d9cb-469f-a165-70867728950e.localhost:${port}`
+    expect(await withHost(port, framed)).toBe(200)
+    expect(await withHost(port, framed, '/inner')).toBe(200)
+    expect(await withHost(port, framed, '/assets/face.woff2')).toBe(200)
+    for (const path of ['/index.html', '/bridge/events?page=p', '/bridge/call'])
+      expect(await withHost(port, framed, path)).toBe(404)
+    expect(server.seen).toEqual([])
+    expect(await withHost(port, `d-1.localhost:${port}`)).toBe(403)
   })
 
   it('经真的 HTTP：登录签发 cookie，带着它的调用带上登录证明；页面文件照发', async () => {

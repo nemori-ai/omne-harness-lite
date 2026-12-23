@@ -29,7 +29,11 @@ export async function observeReply<T>(
 const WRITER_EXTENSION = import.meta.url.endsWith('.ts') ? 'ts' : 'js'
 const WRITER_URL = new URL(`./worker/writer.${WRITER_EXTENSION}`, import.meta.url)
 
-type Waiter = Readonly<{ resolve(reply: unknown): void; reject(error: Error): void }>
+type Waiter = Readonly<{
+  resolve(reply: unknown): void
+  reject(error: Error): void
+  began?: (() => void) | undefined
+}>
 
 const MAY_WRITE: ReadonlySet<WorkerRequest['kind']> = new Set(['open', 'register_batch', 'commit'])
 
@@ -63,6 +67,7 @@ export class WriterClient {
       if (envelope.generation !== this.generation) return
       if ('event' in envelope) {
         if (envelope.event === 'wal') onWalState(envelope.state)
+        else if (envelope.event === 'read-began') this.waiting.get(envelope.id)?.began?.()
         else onWriteSet(envelope.writeSet)
         return
       }
@@ -86,12 +91,13 @@ export class WriterClient {
     })
   }
 
-  request<T>(request: WorkerRequest): Promise<T> {
+  /** `began` is called once a read starts: its code is loaded and nothing is before it any more. */
+  request<T>(request: WorkerRequest, began?: () => void): Promise<T> {
     if (this.ended) return Promise.reject(new WorkerExited('worker exited'))
     const id = this.nextId
     this.nextId += 1
     const answered = new Promise<T>((resolve, reject) => {
-      this.waiting.set(id, { resolve: reply => resolve(reply as T), reject })
+      this.waiting.set(id, { resolve: reply => resolve(reply as T), reject, began })
       this.worker.postMessage({ id, request })
     })
     if (MAY_WRITE.has(request.kind)) this.onWrite(answered)

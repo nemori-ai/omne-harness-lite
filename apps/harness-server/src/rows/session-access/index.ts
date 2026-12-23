@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
+import type { Context, Plugin } from '@deepseek-ai/cordis'
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
@@ -227,7 +227,7 @@ function definitionsOf(ctx: Context): DefinitionResolver | undefined {
   }
 }
 
-function prepareCreation(input: SessionCreateInput): SessionCreateInput {
+export function prepareCreation(input: SessionCreateInput): SessionCreateInput {
   const { initialization } = contextInitialization(input as unknown as ContextCreation)
   return { ...input, creation: { ...input.creation, initialization } }
 }
@@ -244,44 +244,49 @@ export function leavingOnDisk(journal: RequestJournal, pass: BeforeOutbound): Re
   }
 }
 
-const plugin = createSessionAccessPlugin({
-  journal: async (config: z.infer<typeof sessionAccessConfig>, ctx) =>
-    leavingOnDisk(await openRequestJournal(config.requestJournalFile), outboundGateOf(ctx)),
-  principals: targetTenantPrincipals,
-  facts: principalFacts,
-  definitions: definitionsOf,
-  listing: sessionListingOf,
-  causes: runFailureCauses,
-  modelTargets,
-  workspaceTargets,
-  drbTargets,
-  resourceSelections,
-  loopTargets,
-  loopSelections,
-  keptValues,
-  permissionModes: sessionPermissionModes,
-  prepareCreation,
-})
-
 const INJECTS = [accessRegistryKey, principalIssuerKey, OUTBOUND_GATE_KEY]
 
-export const sessionAccessRow = defineRow({
-  row: 'session-access',
-  implementation: 'real',
-  swap: 'implementation',
-  manifest: {
-    provides: [],
-    injects: INJECTS,
-    sameProviderGroup: null,
-  },
-  lifecycle: { kind: 'none' },
-  plugin: {
-    ...plugin,
-    inject: INJECTS,
-    Config: sessionAccessConfig,
-    async apply(ctx: Context, config: z.infer<typeof sessionAccessConfig>) {
-      ctx.plugin(sessionCommandsPlugin(principalFacts))
-      await plugin.apply(ctx, config)
+export function sessionAccessRowWith(
+  prepare: (input: SessionCreateInput) => SessionCreateInput,
+): Plugin.Object {
+  const plugin = createSessionAccessPlugin({
+    journal: async (config: z.infer<typeof sessionAccessConfig>, ctx) =>
+      leavingOnDisk(await openRequestJournal(config.requestJournalFile), outboundGateOf(ctx)),
+    principals: targetTenantPrincipals,
+    facts: principalFacts,
+    definitions: definitionsOf,
+    listing: sessionListingOf,
+    causes: runFailureCauses,
+    modelTargets,
+    workspaceTargets,
+    drbTargets,
+    resourceSelections,
+    loopTargets,
+    loopSelections,
+    keptValues,
+    permissionModes: sessionPermissionModes,
+    prepareCreation: prepare,
+  })
+  return defineRow({
+    row: 'session-access',
+    implementation: 'real',
+    swap: 'implementation',
+    manifest: {
+      provides: [],
+      injects: INJECTS,
+      sameProviderGroup: null,
     },
-  },
-})
+    lifecycle: { kind: 'none' },
+    plugin: {
+      ...plugin,
+      inject: INJECTS,
+      Config: sessionAccessConfig,
+      async apply(ctx: Context, config: z.infer<typeof sessionAccessConfig>) {
+        ctx.plugin(sessionCommandsPlugin(principalFacts))
+        await plugin.apply(ctx, config)
+      },
+    },
+  })
+}
+
+export const sessionAccessRow = sessionAccessRowWith(prepareCreation)

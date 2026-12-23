@@ -22,6 +22,8 @@ export type GoalHolder = {
   closures?: GoalClosures | null
   /** What a tenant set of examinations, read at each use; null from it when that cannot be read. */
   examination: ((tenant: string) => Promise<ExaminationSettings | null>) | null
+  /** Whether the agent of a session may set its own goal, as the goal row was assembled; false while that row is not started. */
+  agentSets: boolean
 }
 
 const holders = new WeakMap<Context, GoalHolder>()
@@ -39,6 +41,7 @@ export function goalHolder(ctx: Context): GoalHolder {
     changes: null,
     closures: null,
     examination: null,
+    agentSets: false,
   }
   holders.set(root, created)
   return created

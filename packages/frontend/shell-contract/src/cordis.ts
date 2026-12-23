@@ -84,6 +84,7 @@ import {
 } from './part.ts'
 import {
   standingDrawing,
+  type DrawingItem,
   type DrawingSource,
   type KeyRender,
   type StandingDrawing,
@@ -587,6 +588,10 @@ export abstract class ShellService extends Service implements ShellSlots {
       generic,
       { point, key },
     )
+  }
+
+  drawingItem(point: string, key: string): DrawingItem | undefined {
+    return this.standingDrawingAt(point, key, lookScope(this.scope.get(), this.worn))?.item
   }
 
   protected wrapTenantDrawing(

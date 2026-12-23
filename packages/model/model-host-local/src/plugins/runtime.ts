@@ -164,7 +164,7 @@ export type RuntimeEvent =
   | Readonly<{ kind: 'push-unknown' }>
   | Readonly<{ kind: 'push-failed'; failure: 'rejected' | 'receipt-mismatch'; detail: string }>
   | Readonly<{ kind: 'freeze-failed'; step: string }>
-  | Readonly<{ kind: 'ack-failed'; failure: ModelFailure['kind'] }>
+  | Readonly<{ kind: 'ack-failed'; failure: ModelFailure['kind']; detail: string }>
   | Readonly<{ kind: 'abandon-failed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'cost-lookup-pending'; reason: string }>
   | Readonly<{ kind: 'job-kept'; reason: string }>
@@ -541,7 +541,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       return owing.mark(record, recovery.failure)
     }
     const { state, admission } = recovery.ok
-    if (state.phase !== 'settled') return record
+    if (state.phase !== 'settled') return owing.excuse(record)
     const reference = encodeModelInvocationRef({
       tenant: record.tenant,
       call: record.call,
@@ -549,7 +549,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     })
     if ('failure' in reference) {
       report({ kind: 'freeze-failed', step: 'reference' })
-      return record
+      return owing.excuse(record)
     }
     const origin = frozen({ reference: reference.ok, consumer: state.consumer })
     if (state.custody.kind !== 'producer')
@@ -563,7 +563,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     const parts = await readParts(record, access, state.settlement.version)
     if (parts === 'acknowledged')
       return save({ ...record, origin, acknowledgement: 'acknowledged' })
-    if (parts === null) return record
+    if (!Array.isArray(parts)) return save(parts)
     const asked = askedOf(dispatches.ok)
     const delivery = frozen<ResultDelivery>({
       kind: 'result',
@@ -593,7 +593,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     record: ResultPushRecord,
     access: Access,
     result: ResultDelivery['key']['result'],
-  ): Promise<ResultPart[] | 'acknowledged' | null> {
+  ): Promise<ResultPart[] | 'acknowledged' | ResultPushRecord> {
     const call = { ...access, call: record.call }
     const started = await commands.acquireRead({
       ...call,
@@ -602,8 +602,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     })
     if ('failure' in started) {
       report({ kind: 'freeze-failed', step: 'read' })
-      owing.mark(record, started.failure)
-      return null
+      return owing.mark(record, started.failure)
     }
     if (started.ok.kind === 'acknowledged') return 'acknowledged'
     const { read } = started.ok
@@ -612,15 +611,14 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     for (;;) {
       if (state.kind === 'ended') {
         report({ kind: 'freeze-failed', step: `read-${state.reason}` })
-        return null
+        return { ...record, operations: { ...record.operations, read: newOperation() } }
       }
       parts.push(...state.page.parts)
       if (state.page.next === null) break
       const next = await commands.nextRead({ ...call, read, after: state.page.next })
       if ('failure' in next) {
         report({ kind: 'freeze-failed', step: 'read' })
-        owing.mark(record, next.failure)
-        return null
+        return owing.mark(record, next.failure)
       }
       state = next.ok
     }
@@ -927,7 +925,9 @@ export function reportRuntimeEvent(ctx: Context, event: RuntimeEvent): void {
       ctx.logger.warn(`model result push: a delivery could not be frozen (${event.step})`)
       return
     case 'ack-failed':
-      ctx.logger.warn(`model result push: the acknowledgement did not complete (${event.failure})`)
+      ctx.logger.warn(
+        `model result push: the acknowledgement did not complete (${event.failure})${event.detail === '' ? '' : `: ${event.detail}`}`,
+      )
       return
     case 'abandon-failed':
       ctx.logger.warn(`model result push: the abandonment did not complete (${event.failure})`)

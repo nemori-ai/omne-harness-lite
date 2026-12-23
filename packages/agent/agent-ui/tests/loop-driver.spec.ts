@@ -279,7 +279,7 @@ describe('the driver of one session loop', () => {
     expect(driver.view.link).toBe('open')
   })
 
-  it('keeps what the last read it asked answered when an earlier read answers after it', async () => {
+  it('has one read out at a time, shows each answer, and reads once more for all that changed meanwhile', async () => {
     const answers: ((answer: unknown) => void)[] = []
     const { client, feeds } = fakeClient([])
     const held = client as unknown as { 'read-session-loop': (body: unknown) => Promise<unknown> }
@@ -287,16 +287,34 @@ describe('the driver of one session loop', () => {
     const driver = new LoopDriver({ client, tenant: TENANT, session: 's' })
     const stop = driver.subscribe(() => undefined)
     await settle()
-    feeds[0]!.push({ kind: 'changed' })
+    for (let change = 0; change < 5; change += 1) feeds[0]!.push({ kind: 'changed' })
     await settle()
-    feeds[0]!.push({ kind: 'changed' })
-    await settle()
-    expect(answers).toHaveLength(3)
+    expect(answers).toHaveLength(1)
     const open = { kind: 'undriven', execution: 'e1', loop: { pin: idle.next.pin, graph: {} } }
-    answers[2]!({ outcome: 'succeeded', body: idle })
-    await settle()
-    answers[1]!({ outcome: 'succeeded', body: open })
     answers[0]!({ outcome: 'succeeded', body: open })
+    await settle()
+    expect(driver.view.shown).toEqual(open)
+    expect(answers).toHaveLength(2)
+    answers[1]!({ outcome: 'succeeded', body: idle })
+    await settle()
+    expect(driver.view.shown).toEqual(idle)
+    expect(answers).toHaveLength(2)
+    stop()
+  })
+
+  it('reads again for the one who watches next when the last watch left a read out', async () => {
+    const answers: ((answer: unknown) => void)[] = []
+    const { client } = fakeClient([])
+    const held = client as unknown as { 'read-session-loop': (body: unknown) => Promise<unknown> }
+    held['read-session-loop'] = () => new Promise(resolve => answers.push(resolve))
+    const driver = new LoopDriver({ client, tenant: TENANT, session: 's' })
+    driver.subscribe(() => undefined)()
+    await settle()
+    const stop = driver.subscribe(() => undefined)
+    await settle()
+    for (const answer of answers.splice(0)) answer({ outcome: 'uncertain' })
+    await settle()
+    answers[0]?.({ outcome: 'succeeded', body: idle })
     await settle()
     expect(driver.view.shown).toEqual(idle)
     stop()

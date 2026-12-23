@@ -257,14 +257,85 @@ describe('propose', () => {
       failure: { kind: 'invalid', reason: 'the answer is not the answer to the card of this call' },
     })
   })
+})
 
-  it('where nobody attends the domain refuses a proposal even if the command were offered', async () => {
+describe('propose where nobody attends', () => {
+  const NOBODY = 'nobody-attends: nobody attends this session, so its goal is not changed here'
+  const SET_AT_ONCE =
+    'done Goal propose\nNobody attends this session, so no card was put up. The goal stands as revision 1 and cannot be revised. Go on with the work in this turn; use show to read it and how far you are.'
+  const propose = (made: ReturnType<typeof world>, params: object) =>
+    proposeExecutor.initial({ command: 'propose', params } as never, null, made.context)
+
+  it('the agent with the standing to set a goal sets it at once: no card, no wait, drafted and confirmed by its call, nobody woken', async () => {
     const made = world('job-1')
-    expect(await made.proposed({ body: DRAFT })).toEqual({
-      failure: {
-        kind: 'unsupported',
-        reason: 'nobody-attends: nobody attends this session, so its goal is not changed here',
+    expect(await propose(made, { body: DRAFT })).toEqual({
+      ok: { kind: 'completed', value: SET_AT_ONCE },
+    })
+    expect(made.record()).toMatchObject({
+      state: { status: 'active', attendance: 'unattended', revision: 1 },
+      history: [
+        { via: 'direct', words: null, draftedBy: 'agent', confirmedBy: CALL, operation: CALL },
+      ],
+      wake: null,
+    })
+    expect(made.authority.asked.map(asked => asked.action)).toEqual(['propose', 'set'])
+    expect(made.sessions.woken).toEqual([])
+  })
+
+  it('without that standing the refusal is the one the domain gave, and nothing is set', async () => {
+    const made = world('job-1')
+    made.authority.answer(action => (action === 'set' ? 'denied' : 'permitted'))
+    expect(await propose(made, { body: DRAFT })).toEqual({
+      failure: { kind: 'unsupported', reason: NOBODY },
+    })
+    expect(made.record()).toBeNull()
+  })
+
+  it('a body that does not stand comes back with the entry and the field; a second goal is refused while one is in progress, and changes nobody may make', async () => {
+    const made = world('job-1')
+    const person = {
+      purpose: '做完',
+      criteria: [{ statement: '人看过', evidence: { kind: 'person' } }],
+    }
+    expect(await propose(made, { body: person })).toMatchObject({
+      failure: { kind: 'invalid', reason: expect.stringContaining('A1.evidence') },
+    })
+    expect(made.record()).toBeNull()
+    expect(await propose(made, { body: DRAFT })).toHaveProperty('ok')
+    const again = made.callOf('call-ref-2')
+    expect(
+      await proposeExecutor.initial(
+        { command: 'propose', params: { body: DRAFT } } as never,
+        null,
+        again.context,
+      ),
+    ).toMatchObject({
+      failure: { kind: 'conflict', reason: expect.stringMatching(/^goal-in-progress/u) },
+    })
+    const changes = made.callOf('call-ref-3')
+    expect(
+      await proposeExecutor.initial(
+        { command: 'propose', params: { changes: ADD_RULE } } as never,
+        null,
+        changes.context,
+      ),
+    ).toEqual({ failure: { kind: 'unsupported', reason: NOBODY } })
+    expect(made.record()?.state.revision).toBe(1)
+  })
+
+  it('a write nobody knows the result of is unknown: neither set nor refused', async () => {
+    const made = world('job-1')
+    Object.assign(made.goals, {
+      write: async () => {
+        throw new Error('down')
       },
+    })
+    expect(await propose(made, { body: DRAFT })).toMatchObject({
+      failure: { kind: 'unknown', operation: 'Goal.propose' },
+    })
+    Object.assign(made.goals, { write: async () => ({ kind: 'unknown' }) })
+    expect(await propose(made, { body: DRAFT })).toMatchObject({
+      failure: { kind: 'unknown', operation: 'Goal.propose' },
     })
   })
 })

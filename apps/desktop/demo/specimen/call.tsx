@@ -98,21 +98,27 @@ const ASKING: CallSaid = {
 }
 
 function viewOf(moment: Moment, muted: boolean): DeviceView {
-  const idle = { state: { phase: 'idle' }, muted: false, legTaken: false } as const
+  const idle = { state: { phase: 'idle' }, unsent: false, muted: false } as const
   if (moment === 'idle' || moment === 'done') return { ...idle, notice: null }
   if (moment === 'notice') return { ...idle, notice: { kind: 'unreachable' } }
   if (moment === 'busy' || moment === 'connecting')
     return {
-      state: { phase: 'awaiting', request: 'r', leg: null },
+      state: {
+        phase: 'awaiting',
+        request: 'r',
+        leg: null,
+        taken: false,
+        voice: moment === 'busy' ? 'closed' : 'kept',
+      },
       notice: null,
+      unsent: false,
       muted: false,
-      legTaken: false,
     }
   return {
-    state: { phase: 'in-call', request: 'r', leg: 'leg', answer: 'a', since: SINCE },
+    state: { phase: 'in-call', request: 'r', leg: 'leg', answer: 'a', since: SINCE, voice: 'sent' },
     notice: null,
+    unsent: false,
     muted: muted || moment === 'muted',
-    legTaken: true,
   }
 }
 

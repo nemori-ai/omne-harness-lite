@@ -16,7 +16,7 @@ import {
   settingsStandalonePublicationFact,
 } from '@omne-harness/settings-local'
 import type { ParticipantModule } from '@omne-harness/sql-contract/worker'
-import { canonicalDigest } from '@omne-harness/tool'
+import { canonicalDigest } from '@omne-harness/tool/digest'
 import {
   ADOPTION_CURRENT_PARTICIPANT,
   adoptionCurrentRequestSchema,

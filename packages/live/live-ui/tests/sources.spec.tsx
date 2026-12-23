@@ -75,7 +75,6 @@ const settle = () =>
 
 async function connect(call: ReturnType<typeof fakeCall>) {
   await settle()
-  call.peers.at(-1)?.gathered()
   await settle()
   await act(async () => {
     call.last('offer')!.answer({ outcome: 'succeeded', body: { leg: 'L1', state: 'ready' } })
@@ -95,7 +94,6 @@ describe('before a call', () => {
     expect([buttonNames(entry), entry?.textContent]).toEqual([['通话'], ''])
     fireEvent.click(screen.getByRole('button', { name: '通话' }))
     await settle()
-    call.peers.at(-1)?.gathered()
     await settle()
     expect('sources' in (call.last('offer')!.body as object)).toEqual(false)
   })
@@ -108,7 +106,6 @@ describe('before a call', () => {
     act(() => board.choose('desktop.camera', false))
     fireEvent.click(screen.getByRole('button', { name: '通话' }))
     await settle()
-    call.peers.at(-1)?.gathered()
     await settle()
     expect([
       shown,

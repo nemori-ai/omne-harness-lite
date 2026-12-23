@@ -1,9 +1,12 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { DesktopDocumentRun } from './document-run.tsx'
+import { isolatedPage, SAYS_ISOLATED_PAGE } from './isolated/isolated-page.tsx'
+import { appLook } from './isolated/look.ts'
 import { DesktopWebPreview } from './web-preview.tsx'
 import { bridgeSaveFile } from './save-file.ts'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import { watchInkLook } from '@omne-harness/ui-kit'
 import { GIVEN_ENTRIES } from './handed.ts'
 import '@omne-harness/agent-ui/agent-ui.css'
 import {
@@ -106,7 +109,7 @@ import {
 import '@omne-harness/session-ui/session-ui.css'
 import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needProtocol, PORTS_POINT, serviceKey } from '@omne-harness/shell-contract'
+import { HANDED_POINT, needProtocol, PORTS_POINT, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { endObservePort, OBSERVE_METHODS, observePort } from './surface/observe-port.ts'
 import { createComposer } from '@omne-harness/slash-command-contract'
@@ -114,7 +117,7 @@ import {
   createSlashCommandUiModule,
   slashCommandComposerKey,
 } from '@omne-harness/slash-command-ui/cordis'
-import { createToolUiModule, toolCallMedia } from '@omne-harness/tool-ui/cordis'
+import { createToolUiModule, passedOnCall, toolCallMedia } from '@omne-harness/tool-ui/cordis'
 import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
@@ -181,6 +184,21 @@ const observePortModule = defineUiModule({
         methods: OBSERVE_METHODS,
         unmake: endObservePort,
         example: '{"port": "observe", "method": "watch", "input": {"point": "notes.board"}}',
+      },
+    ) as () => void
+  },
+})
+
+const isolatedPageModule = defineUiModule({
+  name: 'desktop-isolated-page',
+  needs: {},
+  apply(shell) {
+    return shell.putItem(
+      { point: HANDED_POINT, key: 'ui.IsolatedPage' },
+      {
+        value: isolatedPage(appLook(document, watchInkLook)),
+        kind: 'part',
+        says: SAYS_ISOLATED_PAGE,
       },
     ) as () => void
   },
@@ -293,6 +311,7 @@ function pageModules(
       pictureIntake: mediaPictureIntakeKey,
       sessionLoop: sessionLoopViewKey,
       callFace: liveCallFaceKey,
+      passedOnCall,
       sessionsWaiting: sessionsWaitingKey,
     }),
     createAgentUiModule(),
@@ -302,6 +321,7 @@ function pageModules(
       preferences: accountPreferencesKey,
     }),
     observePortModule,
+    isolatedPageModule,
     sessionTitlesModule,
     createHumanInterventionUiModule({
       sessionDock,

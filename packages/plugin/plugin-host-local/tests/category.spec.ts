@@ -402,7 +402,7 @@ describe('judging a body', () => {
 
 describe('the settings of a plugin', () => {
   const TOKEN = { name: 'token', title: 'API token', header: 'authorization', format: 'Bearer {}' }
-  const KEY = { name: 'key', title: 'Key of the feed', header: 'x-api-key', format: '{}' }
+  const KEY = { name: 'key', title: 'Key of the feed', query: 'key', format: '{}' }
   async function settingsOf(outbound: unknown) {
     const { contract } = world()
     const text = JSON.stringify({
@@ -415,13 +415,13 @@ describe('the settings of a plugin', () => {
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
     return contract.settings?.(answer.ok)
   }
-  const item = (id: string, title: string, header: string) => ({
+  const item = (id: string, title: string, place: string) => ({
     id,
     groupId: 'credentials',
     category: 'placement-identity',
     presentation: {
       title,
-      description: `这份 plugin 向外发请求时带的凭据，放进请求头 ${header}。`,
+      description: `这份 plugin 向外发请求时带的凭据，放进${place}。`,
       impact: '下一次请求带上新值；没有设时带这份凭据的请求被拒。',
       clear: '这一层不再提供这份凭据。',
       adoption: 'next-read',
@@ -441,13 +441,13 @@ describe('the settings of a plugin', () => {
           id: 'credentials',
           parentId: null,
           title: '凭据',
-          description: 'plugin feeds 向外发请求时由宿主放进请求头的凭据。',
+          description: 'plugin feeds 向外发请求时由宿主放进请求的凭据。',
           order: 0,
         },
       ],
       items: [
-        item('token', 'API token', 'authorization'),
-        item('key', 'Key of the feed', 'x-api-key'),
+        item('token', 'API token', '请求头 authorization'),
+        item('key', 'Key of the feed', '网址参数 key'),
       ],
     }
     const version = digestBytes(encoder.encode(JSON.stringify(content)))

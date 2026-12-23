@@ -119,6 +119,40 @@ describe('an observation', () => {
     await client.waitForEvents(2)
   })
 
+  it('sends a frame its contributor says rests on nothing stored without the gate, and holds the ones after it', async () => {
+    fixture = await startAccessFixture({ beforeOutbound: gated() })
+    fixture.notes.rests.restsOnNothing = frame => (frame as typeof NOTE).title === 'free'
+    const client = opened(fixture)
+    ;(await gateEntered(1)).resolve()
+    const feed = await fixture.notes.opened(1)
+    feed.push({ ...NOTE, title: 'free' })
+    await client.waitForEvents(1)
+    expect(gates).toHaveLength(1)
+    feed.push(NOTE)
+    const held = await gateEntered(2)
+    feed.push({ ...NOTE, title: 'free' })
+    await sleep(30)
+    expect(client.events()).toHaveLength(1)
+    held.resolve()
+    await client.waitForEvents(3)
+    expect(gates).toHaveLength(2)
+  })
+
+  it('holds a frame at the gate when saying what it rests on throws', async () => {
+    fixture = await startAccessFixture({ beforeOutbound: gated() })
+    fixture.notes.rests.restsOnNothing = () => {
+      throw new Error('cannot say')
+    }
+    const client = opened(fixture)
+    ;(await gateEntered(1)).resolve()
+    const feed = await fixture.notes.opened(1)
+    feed.push(NOTE)
+    const held = await gateEntered(2)
+    expect(client.events()).toEqual([])
+    held.resolve()
+    await client.waitForEvents(1)
+  })
+
   it('is cut off without the frame when the gate refuses', async () => {
     const started = await entry()
     const client = opened(started)

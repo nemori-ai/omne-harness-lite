@@ -144,6 +144,21 @@ describe('the request as it leaves', () => {
       method: 'GET',
       headers: { accept: '*/*', authorization: 'Bearer s3' },
     }))
+  it.each([
+    ['/v1', '/v1?key=s%263%2F'],
+    ['/v1?', '/v1?key=s%263%2F'],
+    ['/v1?q=a%2Cb&n', '/v1?q=a%2Cb&n&key=s%263%2F'],
+    ['/v1?key=mine&q=1&k%65y=mine', '/v1?q=1&key=s%263%2F'],
+    ['/v1?q=1&keys=2', '/v1?q=1&keys=2&key=s%263%2F'],
+  ])(
+    '%s: the credential in place of the code parameter of its name, the rest as written',
+    (path, left) =>
+      expect(outgoing({ ...request, path }, { query: 'key', value: 's&3/' })).toEqual({
+        url: `https://api.example.com${left}`,
+        method: 'GET',
+        headers: request.headers,
+      }),
+  )
   it('goes by plain http to this machine alone, the code headers kept without a credential', () =>
     expect(outgoing({ ...request, host: '127.0.0.1:9', body: 'b', method: 'POST' })).toEqual({
       url: 'http://127.0.0.1:9/v1?q=1',
@@ -174,6 +189,27 @@ describe('the answer the code reads', () => {
     ).toEqual({
       outcome: 'done',
       value: { status: 200, headers: { 'content-type': 'text/plain' }, body: 'ok' },
+    }))
+  it('leaves the secret out of an address it is told again in, as written and as encoded', () =>
+    expect(
+      answered(
+        {
+          status: 302,
+          headers: [
+            ['location', 'https://a.example/next?key=s%263'],
+            ['x-page', '2'],
+          ],
+          bytes: new TextEncoder().encode('{"next":"/v1?key=s%263&page=2","key":"s&3"}'),
+        },
+        's&3',
+      ),
+    ).toEqual({
+      outcome: 'done',
+      value: {
+        status: 302,
+        headers: { 'x-page': '2' },
+        body: '{"next":"/v1?key=***&page=2","key":"***"}',
+      },
     }))
   it('gives a body that is not UTF-8 in base64', () =>
     expect(answered({ status: 302, headers: [], bytes: new Uint8Array([0xff, 0x00]) })).toEqual({
