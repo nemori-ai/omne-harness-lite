@@ -1,5 +1,5 @@
 /** Why a compaction was called for. The set is closed. */
-export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change'
+export type CompactionSource = 'budget' | 'requested' | 'before-rewrite'
 
 /** How a compaction ended, as the loop sees it. */
 export type CompactionEnding =

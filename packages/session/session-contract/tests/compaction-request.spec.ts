@@ -185,7 +185,7 @@ describe('the compaction request a session holds', () => {
   })
 
   it('is consumed by a compaction that ends without being adopted, whatever it was called for', async () => {
-    for (const calledFor of ['budget', 'requested', 'before-prefix-change'] as const) {
+    for (const calledFor of ['budget', 'requested', 'before-rewrite'] as const) {
       const s = await open()
       succeeded(await request(s, 'ask-1'), 'ask-1')
       succeeded(await end(s, 'end-1', ended('failed', calledFor)), 'end-1')

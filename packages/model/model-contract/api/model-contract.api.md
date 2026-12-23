@@ -37,7 +37,7 @@
 - `ContextLimits` · `profile.d.ts`
 - `ContextWindow` · `root.d.ts`
 - `ContinuedCall` · `cache-account.d.ts`
-- `ContinuedEntryFacts` · `profile-source.d.ts`
+- `ContinuedEntryFacts` · `profile.d.ts`
 - `ControlState` · `result.d.ts`
 - `CostLookupState` · `cost-lookup.d.ts`
 - `CredentialLayer` · `root.d.ts`
@@ -1912,7 +1912,7 @@ export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ReasoningEffortMapping, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, supportedReasoningEfforts, } from './profile.ts';
 export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, BYTES_PER_OUTPUT_TOKEN, outputCapOf, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
 declare module '@omne-harness/runtime-context-contract' {
@@ -1921,7 +1921,7 @@ declare module '@omne-harness/runtime-context-contract' {
     }
 }
 export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
-export type { ModelPreparationLease, ModelPreparationResources, ContinuedEntryFacts, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
+export type { ModelPreparationLease, ModelPreparationResources, ModelRequestRules, PreparationLineage, } from './profile-source.ts';
 export type * from './diagnostics.ts';
 export { decodeProviderName } from './provider-name.ts';
 export { MODEL_IDENTITY_MAX_LENGTH, MODEL_IDENTITY_PREFIXES, compareOutputCursors, decodeDispatchId, decodeModelCallId, decodeModelDiagnosticCursor, decodeModelDiagnosticId, decodeModelInstanceId, decodeModelOperationId, decodeOutputCursor, decodeResultVersion, decodeRevision, } from './identity-values.ts';
@@ -2607,19 +2607,11 @@ export type PreparationLineage = Readonly<{
         call: ModelCallId;
     }>[];
 }>;
-export type ContinuedEntryFacts = Readonly<{
-    alive: boolean | null;
-    inputTokens: string | null;
-    window: string | null;
-}>;
 export interface ModelPreparationResources<P> {
     acquire(input: Access<P> & Readonly<{
         profile: ModelProfile<'llm'>;
         lineage?: PreparationLineage;
     }>): Reply<ModelPreparationLease>;
-    continued(input: Access<P> & Readonly<{
-        call: ModelCallId;
-    }>): Reply<ContinuedEntryFacts | null>;
 }
 export interface ModelContentAuthority<P> {
     check(input: Access<P> & Readonly<{
@@ -2998,6 +2990,10 @@ export type CalibrationReport = Readonly<{
         reason: AnchorMiss;
     }>;
 }>;
+export type ContinuedEntryFacts = Readonly<{
+    alive: boolean | null;
+    quietMs: number | null;
+}>;
 export type RequestBudget = Readonly<{
     inputDigest: string;
     checks: readonly BudgetCheck[];
@@ -3006,6 +3002,7 @@ export type RequestBudget = Readonly<{
         ...ModelCountingBasis[]
     ];
     calibration?: CalibrationReport;
+    continued?: ContinuedEntryFacts;
 }> & (Readonly<{
     kind: 'complete';
 }> | Readonly<{

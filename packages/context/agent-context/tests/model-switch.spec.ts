@@ -43,7 +43,7 @@ async function switched(
     ...(models === undefined ? {} : { models: models(() => world as World) }),
     ...(options.entry === undefined
       ? {}
-      : { continued: () => ({ alive: true, inputTokens: '1000000000', window: null }) }),
+      : { rewrite: { lineOf: async () => ({ unusedMinutes: 55, sharePercent: 0 }) } }),
   })
   world = w
   const first = await w.requests.prepare(
@@ -131,19 +131,23 @@ describe('a summary request made where the model changed since the request befor
     expect(JSON.stringify(on.frozen?.frame)).toContain('said otherwise')
   })
 
-  it('compacts before the change for the model before, where its entry lives and it used its share of the window', async () => {
+  it('compacts before the change for the model before, where the request is at its share of the window', async () => {
     const { w, call, result, frozen } = await switched(asIs, { entry: 'due', requested: false })
-    expect(result).toMatchObject({ kind: 'needs-compaction', calledFor: 'before-prefix-change' })
+    expect(result).toMatchObject({ kind: 'needs-compaction', calledFor: 'before-rewrite' })
     expect(frozen?.target.profile).toEqual(w.selection.resolution)
     expect(frozen?.continues).toEqual({ call, change: 'none' })
   })
 
   it.each(gone)(
-    'does not compact before the change where the model before is not to be had, and goes on to the new one: %s',
+    'compacts before the change for the new model where the model before is not to be had: %s',
     async (_case, models) => {
-      const { w, result } = await switched(models, { entry: 'due', requested: false })
-      expect(result.kind).toBe('assembled')
-      expect(w.frozen).toEqual([])
+      const { result, frozen, selection } = await switched(models, {
+        entry: 'due',
+        requested: false,
+      })
+      expect(result).toMatchObject({ kind: 'needs-compaction', calledFor: 'before-rewrite' })
+      expect(frozen?.target.profile).toEqual(selection.resolution)
+      expect(frozen).not.toHaveProperty('continues')
     },
   )
 })

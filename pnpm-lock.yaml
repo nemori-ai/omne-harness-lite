@@ -3698,7 +3698,13 @@ importers:
       '@omne-harness/request-context-contract':
         specifier: workspace:*
         version: link:../request-context-contract
+      '@omne-harness/settings':
+        specifier: workspace:*
+        version: link:../../assets/settings
     devDependencies:
+      '@omne-harness/context-compaction':
+        specifier: workspace:*
+        version: link:../context-compaction
       '@omne-harness/pi-ai-openai':
         specifier: workspace:*
         version: link:../../model/pi-ai-openai
@@ -3778,6 +3784,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/assets-cordis-contract':
+        specifier: workspace:*
+        version: link:../../assets/assets-cordis-contract
       '@omne-harness/dynamis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis

@@ -5,8 +5,6 @@ import type {
   ModelPreparationLease,
   ModelPreparationResources,
   ModelRequestRules,
-  ContinuedEntryFacts,
-  ModelCallId,
 } from '@omne-harness/model-contract'
 import { ModelPreparationResourcesService } from '../cordis.ts'
 
@@ -19,8 +17,6 @@ export type ScriptedModelPreparationResourcesScript = Readonly<{
   plan?: (input: PlanInput) => ReturnType<ModelRequestRules['plan']>
   acquire?: () => ModelFailure | null
   release?: () => Released
-  /** What is known of the entry a call left; absent: nothing of any call reads. */
-  continued?: (call: ModelCallId) => ContinuedEntryFacts | null
 }>
 
 export interface ScriptedModelPreparationResources<P> extends ModelPreparationResources<P> {
@@ -52,7 +48,6 @@ export function createScriptedModelPreparationResources<P = unknown>(
   return {
     durability: 'none',
     outstanding: () => open,
-    continued: async input => ({ ok: script.continued?.(input.call) ?? null }),
     async acquire(input) {
       const refused = script.acquire?.() ?? null
       if (refused !== null) return { failure: refused }
@@ -94,12 +89,6 @@ class DelegatingModelPreparationResourcesService<P> extends ModelPreparationReso
 
   acquire(...args: Parameters<Acquire<P>>): ReturnType<Acquire<P>> {
     return this.source.acquire(...args)
-  }
-
-  continued(
-    ...args: Parameters<ModelPreparationResources<P>['continued']>
-  ): ReturnType<ModelPreparationResources<P>['continued']> {
-    return this.source.continued(...args)
   }
 }
 

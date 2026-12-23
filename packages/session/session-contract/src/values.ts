@@ -52,7 +52,7 @@ export type HandoffBaton = Readonly<{
   diagnostic: string
 }>
 export type CompactionEnded = Readonly<{
-  calledFor: 'budget' | 'requested' | 'before-prefix-change'
+  calledFor: 'budget' | 'requested' | 'before-rewrite'
   reason: string
 }> &
   (

@@ -205,9 +205,6 @@ export function assembleOver<P, N extends ClosableNetwork>(
       if (closing !== undefined) return { failure: ASSEMBLY_CLOSED }
       return leases.acquire(acquireInput)
     },
-    async continued(asked) {
-      return closing === undefined ? leases.continued(asked) : { failure: ASSEMBLY_CLOSED }
-    },
   }
   async function closeAll(): Promise<void> {
     const failures = [...(await failureOf(opened.close())), ...(await failureOf(network.close()))]

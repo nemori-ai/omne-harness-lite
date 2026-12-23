@@ -172,6 +172,7 @@ export type {
   ProfileScope,
   ProfileSupplier,
   ReplayDeclaration,
+  ContinuedEntryFacts,
   RequestBudget,
   TokenLimit,
   UpstreamLimit,
@@ -210,7 +211,6 @@ export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts'
 export type {
   ModelPreparationLease,
   ModelPreparationResources,
-  ContinuedEntryFacts,
   ModelRequestRules,
   PreparationLineage,
 } from './profile-source.ts'

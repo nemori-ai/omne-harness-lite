@@ -24,7 +24,7 @@ const baton: HandoffBaton = {
   diagnostic: 'hot-state-saturation(D=0.244,k=14)',
 }
 
-const handoffEnded = (calledFor: 'budget' | 'requested' | 'before-prefix-change' = 'budget') =>
+const handoffEnded = (calledFor: 'budget' | 'requested' | 'before-rewrite' = 'budget') =>
   ({ ending: 'handoff-advised', calledFor, reason: 'sensor', baton }) as const
 
 async function handOff(s: Scene, operation = 'handoff-1', ended = handoffEnded()) {
@@ -442,9 +442,7 @@ describe('continuity handoff under random input sequences', () => {
       }))
       const later = Math.floor(next() * 3)
       const replay = next() < 0.4
-      const calledFor = (['budget', 'requested', 'before-prefix-change'] as const)[
-        Math.floor(next() * 3)
-      ]
+      const calledFor = (['budget', 'requested', 'before-rewrite'] as const)[Math.floor(next() * 3)]
       seen.add(
         JSON.stringify([child, before.map(item => item.after), later, replay, calledFor]) +
           `#${seed % 7}`,

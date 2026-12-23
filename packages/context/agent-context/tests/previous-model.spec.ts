@@ -1,6 +1,6 @@
 import { chatNeedOf } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
-import { carriesOn, followedModel, framedFor, type ModelLookup } from '../src/previous-model.ts'
+import { followedModel, framedFor, type ModelLookup } from '../src/previous-model.ts'
 
 const ADOPTION = { owner: 'official', name: 'model', revision: '1', digest: 'sha256:model-1' }
 const PREVIOUS = {
@@ -29,7 +29,7 @@ type Over = Readonly<{
 const needOf = (over: Over = {}) =>
   ({
     kind: 'needs-compaction',
-    calledFor: over.calledFor ?? 'before-prefix-change',
+    calledFor: over.calledFor ?? 'before-rewrite',
     ...('previousModel' in over ? {} : { previousModel: PREVIOUS }),
     ...(over.previousModel === undefined ? {} : { previousModel: over.previousModel }),
     continued: { tools: 'tools-before', system: 'system-before' },
@@ -120,24 +120,12 @@ describe('the model of the call before, asked for by its route', () => {
 
 describe('what a need to compact comes to without the model before', () => {
   const REASONS = ['model-changed', 'system-prompt-changed'] as const
-  const SOURCES = ['before-prefix-change', 'budget', 'requested'] as const
+  const SOURCES = ['before-rewrite', 'budget', 'requested'] as const
   const cells = [FOLLOWED, null].flatMap(followed =>
     REASONS.flatMap(prefixBreak =>
       SOURCES.map(calledFor => ({ followed, prefixBreak, calledFor })),
     ),
   )
-
-  it('carries on without compacting only where the change of the model alone called for it and that model is not to be had', () => {
-    expect(
-      cells
-        .filter(({ followed, prefixBreak, calledFor }) =>
-          carriesOn(needOf({ prefixBreak, calledFor }), followed as never),
-        )
-        .map(({ followed, ...cell }) => ({ ...cell, followed: followed !== null })),
-    ).toEqual([
-      { prefixBreak: 'model-changed', calledFor: 'before-prefix-change', followed: false },
-    ])
-  })
 
   it('drops the frame of the call before only where the model changed and is not to be had', () => {
     const framed = cells.map(({ followed, prefixBreak, calledFor }) => {
