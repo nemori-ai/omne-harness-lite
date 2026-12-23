@@ -139,7 +139,11 @@ export const GENERATION_PARAMETERS = [
   'sourceVideo',
   'sourceAudio',
 ] as const
-export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number]
+export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number] | `x-${string}`
+const OWN_NAME = /^x-[a-z][A-Za-z]*$/u
+export const isGenerationParameterName = (value: unknown): value is GenerationParameterName =>
+  GENERATION_PARAMETERS.some(name => name === value) ||
+  (typeof value === 'string' && OWN_NAME.test(value))
 export type GenerationMediaModality = Exclude<Modality, 'text'>
 export const GENERATION_MEDIA: Readonly<
   Partial<Record<GenerationParameterName, GenerationMediaModality>>
@@ -154,8 +158,15 @@ export const GENERATION_MEDIA: Readonly<
 })
 export const GENERATION_SOURCES: readonly GenerationParameterName[] = ['sourceVideo', 'sourceAudio']
 export type GenerationValueRule =
-  | Readonly<{ kind: 'text'; maxLength: string }>
+  | Readonly<{
+      kind: 'text'
+      maxLength: string
+      minLength?: string
+      otherMaxLength?: string
+    }>
   | Readonly<{ kind: 'integer'; min: string; max: string }>
+  | Readonly<{ kind: 'decimal'; min: string; max: string }>
+  | Readonly<{ kind: 'pairs'; maxLength: string }>
   | Readonly<{ kind: 'choice'; values: readonly [string, ...string[]] }>
   | Readonly<{ kind: 'switch' }>
   | Readonly<{
@@ -191,6 +202,7 @@ export type GenerationProfile = Readonly<{
   output: readonly [GenerationOutput]
   parameters: readonly GenerationParameterDeclaration[]
   rules?: readonly GenerationRule[]
+  inlineBytes?: string
   maxProducts: string
   usageUnit?: string
   deadlineMs?: string

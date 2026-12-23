@@ -1,6 +1,7 @@
 import {
   generationInputOf,
   type Adoption,
+  type GenerationValueRule,
   type ModelProfileDefinition,
 } from '@omne-harness/model-contract'
 import type { GenerationEndpoint } from '../config.ts'
@@ -26,7 +27,7 @@ export const VIDEO_DEADLINE_MS = '3600000'
 const UNSTATED_TEXT_LENGTH = '65536'
 
 export const wordsParameter = (
-  name: 'prompt' | 'text' | 'negativePrompt' | 'lyrics',
+  name: 'prompt' | 'text' | 'negativePrompt' | 'lyrics' | `x-${string}`,
   required: boolean,
   maxLength: string = UNSTATED_TEXT_LENGTH,
 ) => ({ name, required, value: { kind: 'text', maxLength } }) as const
@@ -37,6 +38,20 @@ export const SEED_PARAMETER = {
   required: false,
   value: { kind: 'integer', min: '0', max: '2147483647' },
 } as const
+
+export const ownParameter = <V extends GenerationValueRule>(name: `x-${string}`, value: V) =>
+  ({ name, required: false, value }) as const
+
+export const speedParameter = (min: string, max: string) =>
+  ownParameter('x-speed', { kind: 'decimal', min, max })
+
+// 32 MiB, the request ceiling a deployment has when it says nothing, once base64 has grown the bytes by a third.
+const INLINE_BYTES = '25165824'
+
+const inlineOf = ({ wire }: GenerationRecordData['generation']) =>
+  Object.values(wire).some(field => field?.media !== undefined && field.media.delivery !== 'upload')
+    ? { inlineBytes: INLINE_BYTES }
+    : {}
 
 export const notMeasured = (read: string, what: string, ...sources: readonly string[]): string =>
   `Not measured, read ${read} at ${sources.join(' and ')}: ${what}`
@@ -82,6 +97,7 @@ export function officialGenerationProfilesOf(
       retryPolicy: input.retryPolicy,
       maxProducts: record.generation.maxProducts,
       parameters: record.generation.parameters,
+      ...inlineOf(record.generation),
       ...(record.generation.rules === undefined ? {} : { rules: record.generation.rules }),
       ...(record.generation.usage === undefined ? {} : { usageUnit: record.generation.usage.unit }),
       ...(record.generation.deadlineMs === undefined

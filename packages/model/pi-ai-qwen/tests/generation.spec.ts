@@ -34,7 +34,7 @@ it('fixes the first voice where the upstream requires one, and offers no voice w
     { voice: 'vivian', response_format: 'mp3' },
   ])
   const next = QWEN_SPEECH_RECORDS[2]
-  expect(next?.generation.parameters.map(each => each.name)).toEqual(['text'])
+  expect(next?.generation.parameters.map(each => each.name)).toEqual(['text', 'x-speed'])
 })
 
 it('writes the references of a HappyWan film as pictures beside its seed, and its 4K only for the prime one', async () => {

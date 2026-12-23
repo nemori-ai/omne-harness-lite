@@ -1,6 +1,7 @@
 import {
   generationExample,
   generationRuleText,
+  inlineTaken,
   type GenerationGuide,
   type GenerationNote,
   type ModelProfileDefinition,
@@ -31,13 +32,19 @@ const present = (name: string, items: readonly unknown[]) =>
 
 function guided(definition: Definition, guide: GenerationGuide) {
   const { sources, all } = notebook()
-  const media = Object.entries(guide.media).map(([name, notes]) => [name, all(notes)] as const)
+  const noted = (notes: GenerationGuide['media']) => {
+    const lines = Object.entries(notes).map(([name, each]) => [name, all(each)] as const)
+    return lines.length === 0 ? undefined : Object.fromEntries(lines)
+  }
+  const media = noted(guide.media)
+  const own = noted(guide.own ?? {})
   return {
     tasks: guide.tasks.map(({ task, parameters }) => ({
       task,
       parameters: generationExample(definition, parameters),
     })),
-    ...(media.length === 0 ? {} : { media: Object.fromEntries(media) }),
+    ...(media === undefined ? {} : { media }),
+    ...(own === undefined ? {} : { own }),
     ...present('leftOut', all(guide.leftOut)),
     ...present('prompt', all(guide.prompt)),
     ...present('pitfalls', all(guide.pitfalls)),
@@ -60,7 +67,10 @@ export function generationCard(definition: Definition, guide: GenerationGuide | 
     parameters: Object.fromEntries(
       definition.parameters.map(declared => [declared.name, parameterTaken(declared)]),
     ),
-    ...present('rules', (definition.rules ?? []).map(generationRuleText)),
+    ...present('rules', [
+      ...(definition.rules ?? []).map(generationRuleText),
+      ...(definition.inlineBytes === undefined ? [] : [inlineTaken(definition.inlineBytes)]),
+    ]),
     ...(guide === undefined ? { guide: NO_GUIDE } : guided(definition, guide)),
   }
 }

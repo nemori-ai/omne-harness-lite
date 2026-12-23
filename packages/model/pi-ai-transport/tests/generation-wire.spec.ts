@@ -117,6 +117,62 @@ describe('how a record writes a parameter', () => {
     })
   })
 
+  it('writes pairs of words as a list of objects, a decimal as a number, and a field for each of two providers', () => {
+    const dubbed = record({
+      parameters: [
+        { name: 'x-glossary', required: false, value: { kind: 'pairs', maxLength: '256' } },
+        { name: 'x-speed', required: false, value: { kind: 'decimal', min: '0.5', max: '2' } },
+        { name: 'x-format', required: false, value: { kind: 'choice', values: ['mov'] } },
+      ],
+      wire: {
+        'x-glossary': { field: 'glossaries', pairs: ['source', 'target'] },
+        'x-speed': { field: 'speed' },
+        'x-format': { field: 'format', within: ['options', 'a'], alsoWithin: ['options', 'b'] },
+      },
+    })
+    expect(
+      bodyOf(dubbed, 'queue', [
+        { name: 'x-format', value: 'mov' },
+        { name: 'x-glossary', value: 'Kling = 可灵\n\nx = a = b\n' },
+        { name: 'x-speed', value: '1.25' },
+      ]),
+    ).toEqual({
+      glossaries: [
+        { source: 'Kling', target: '可灵' },
+        { source: 'x', target: 'a = b' },
+      ],
+      speed: 1.25,
+      options: { a: { format: 'mov' }, b: { format: 'mov' } },
+    })
+  })
+
+  it('has a file to put first for a text the upstream takes as one, though no medium goes there', () => {
+    const titled = record({
+      parameters: [{ name: 'x-subtitles', required: false, value: WORDS }],
+      wire: { 'x-subtitles': { field: 'subtitle_url', file: { mediaType: 'text/srt' } } },
+    })
+    const { uploads } = codecOf(titled, 'queue', [{ name: 'x-subtitles', value: '你好' }])
+    expect(uploads?.media).toEqual([])
+    expect(uploads?.made.map(({ mime, bytes }) => [mime, Buffer.from(bytes).toString()])).toEqual([
+      ['text/srt', '你好'],
+    ])
+  })
+
+  it('does not write what a switch sets when the switch is off', () => {
+    const song = record({
+      parameters: [{ name: 'x-writeLyrics', required: false, value: { kind: 'switch' } }],
+      wire: { 'x-writeLyrics': { field: 'optimizer', sets: { instrumental: false } } },
+      fixed: { instrumental: true },
+    })
+    const bodies = [true, false].map(value =>
+      bodyOf(song, 'queue', [{ name: 'x-writeLyrics', value }]),
+    )
+    expect(bodies).toEqual([
+      { optimizer: true, instrumental: false },
+      { optimizer: false, instrumental: true },
+    ])
+  })
+
   it('puts a sound of a completions-media request after its words, as raw base64 with its format', () => {
     const song = record({
       parameters: [

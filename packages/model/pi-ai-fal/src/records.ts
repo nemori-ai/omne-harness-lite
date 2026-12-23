@@ -2,6 +2,8 @@ import {
   SEED_PARAMETER,
   VIDEO_DEADLINE_MS,
   notMeasured,
+  ownParameter,
+  speedParameter,
   wordsParameter,
   type GenerationRecord,
 } from '@omne-harness/pi-ai-transport/family-kit'
@@ -90,12 +92,17 @@ export const FAL_RECORDS: readonly GenerationRecord[] = [
           required: false,
           value: { kind: 'choice', values: KOKORO_AMERICAN_VOICES },
         },
+        speedParameter('0.1', '5'),
       ],
-      wire: { prompt: { field: 'prompt' }, voice: { field: 'voice' } },
+      wire: {
+        prompt: { field: 'prompt' },
+        voice: { field: 'voice' },
+        'x-speed': { field: 'speed' },
+      },
       usage: { header: 'x-fal-billable-units', unit: '1k-characters' },
     },
     profile: {
-      evidence: `fal.ai queue interface, measured 2026-12-02 (probe F-speech): a submission with prompt answers 200 with request_id and the status, response and cancel addresses; the result names its speech as { url, content_type: audio/wav, file_name, file_size: null } and the response header x-fal-billable-units reads 1; the catalog prices it by the thousand characters. ${notMeasured(FAL_READ, "the voices; the ceiling of the words is this record's own.", falSchema('fal-ai/kokoro/american-english'))}`,
+      evidence: `fal.ai queue interface, measured 2026-12-02 (probe F-speech): a submission with prompt answers 200 with request_id and the status, response and cancel addresses; the result names its speech as { url, content_type: audio/wav, file_name, file_size: null } and the response header x-fal-billable-units reads 1; the catalog prices it by the thousand characters. ${notMeasured(FAL_READ, "the voices and the speed; the ceiling of the words is this record's own.", falSchema('fal-ai/kokoro/american-english'))}`,
     },
   },
   {
@@ -106,16 +113,27 @@ export const FAL_RECORDS: readonly GenerationRecord[] = [
     generation: {
       output: 'voice',
       maxProducts: '1',
-      parameters: [wordsParameter('prompt', true, '2000'), wordsParameter('lyrics', false, '3500')],
+      parameters: [
+        {
+          name: 'prompt',
+          required: true,
+          value: { kind: 'text', minLength: '10', maxLength: '2000' },
+        },
+        wordsParameter('lyrics', false, '3500'),
+        ownParameter('x-writeLyrics', { kind: 'switch' }),
+        ownParameter('x-format', { kind: 'choice', values: ['mp3', 'wav'] }),
+      ],
       wire: {
         prompt: { field: 'prompt' },
         lyrics: { field: 'lyrics', sets: { is_instrumental: false } },
+        'x-writeLyrics': { field: 'lyrics_optimizer', sets: { is_instrumental: false } },
+        'x-format': { field: 'format', within: ['audio_setting'] },
       },
       fixed: { is_instrumental: true },
       usage: { header: 'x-fal-billable-units', unit: 'tracks' },
     },
     profile: {
-      evidence: `fal.ai queue interface, measured 2026-12-02 (probe G-music): a submission with prompt and is_instrumental took 184 seconds; the result names its music as { url, content_type: audio/mpeg, file_name: output.mp3, file_size: 5367735 } and the response header x-fal-billable-units reads 1. The catalog prices it by the track; the response header names no unit string, so the record labels the unit tracks. ${notMeasured(FAL_READ, 'lyrics up to 3,500 characters with is_instrumental false, and the 2,000 characters of the prompt.', falSchema('fal-ai/minimax-music/v2.6'))}`,
+      evidence: `fal.ai queue interface, measured 2026-12-02 (probe G-music): a submission with prompt and is_instrumental took 184 seconds; the result names its music as { url, content_type: audio/mpeg, file_name: output.mp3, file_size: 5367735 } and the response header x-fal-billable-units reads 1. The catalog prices it by the track; the response header names no unit string, so the record labels the unit tracks. ${notMeasured(FAL_READ, 'lyrics up to 3,500 characters with is_instrumental false, lyrics_optimizer in their place, audio_setting.format wav, and the 10 to 2,000 characters of the prompt.', falSchema('fal-ai/minimax-music/v2.6'))}`,
     },
   },
   ...FAL_MEDIA_RECORDS,

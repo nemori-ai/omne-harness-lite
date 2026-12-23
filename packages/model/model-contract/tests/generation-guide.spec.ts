@@ -60,6 +60,39 @@ describe('the guide of a generation model', () => {
       expect(nearestGenerationExample(TERMS, guide, given)).toMatchObject({ prompt })
   })
 
+  it('reads a film given as a reference as the one to work on, when that one is missing', () => {
+    const film = { ...picture('4'), modality: 'video', mediaTypes: ['video/mp4'] } as const
+    const terms: GenerationProfileTerms = {
+      maxProducts: '1',
+      parameters: [
+        { name: 'sourceVideo', required: true, value: { ...film, max: '1' } },
+        { name: 'videos', required: false, value: film },
+        { name: 'images', required: false, value: picture('3') },
+        { name: 'prompt', required: true, value: { kind: 'text', maxLength: '50' } },
+      ],
+    }
+    const tasks = [
+      {
+        task: 'edit-video-by-references',
+        parameters: { sourceVideo: 1, videos: 1, images: 1, prompt: 'by' },
+      },
+      { task: 'edit-video', parameters: { sourceVideo: 1, prompt: 'plain' } },
+    ] as const
+    const near = (given: Readonly<Record<string, unknown>>) =>
+      nearestGenerationExample(terms, { ...GUIDE, tasks }, given)
+    expect(near({ videos: [{}], prompt: 'x' })).toMatchObject({ prompt: 'plain' })
+    expect(near({ sourceVideo: {}, videos: [{}], prompt: 'x' })).toMatchObject({ prompt: 'by' })
+  })
+
+  it('asks a word on every parameter only this model has', () => {
+    const own = { name: 'x-speed', required: false, value: { kind: 'switch' } } as const
+    const terms = { ...TERMS, parameters: [...TERMS.parameters, own] }
+    expect(generationGuideProblems(terms, GUIDE)).toEqual(['x-speed is not explained'])
+    const said = { ...GUIDE, own: { 'x-speed': [note('how fast')] } }
+    expect(generationGuideProblems(terms, said)).toEqual([])
+    expect(generationGuideProblems(TERMS, said)).toEqual(['x-speed is explained and not declared'])
+  })
+
   it.each<[string, Partial<GenerationGuide>, string]>([
     [
       'an example its model would refuse',

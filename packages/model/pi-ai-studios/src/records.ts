@@ -1,6 +1,8 @@
 import {
   VIDEO_DEADLINE_MS,
   notMeasured,
+  ownParameter,
+  speedParameter,
   wordsParameter,
   type GenerationRecord,
 } from '@omne-harness/pi-ai-transport/family-kit'
@@ -12,9 +14,16 @@ const SPEECH_LIST = 'https://openrouter.ai/api/v1/audio/speech/models'
 export const STUDIOS_VIDEOS_OWNER = '@omne-harness/pi-ai-studios/videos'
 export const STUDIOS_SPEECH_OWNER = '@omne-harness/pi-ai-studios/speech'
 
+const MOTION = notMeasured(
+  READ,
+  'the prompt, which the model list takes as text: that it reaches the motion prompt of the maker, of up to 1,200 characters, is not said; and motion_expressiveness under provider.options.heygen.',
+  'https://openrouter.ai/api/v1/videos/models',
+  'https://developers.heygen.com/docs/models/avatar-6.md',
+)
+
 const avatar = (model: string, evidence: string): GenerationRecord => ({
   name: model,
-  revision: '2',
+  revision: '3',
   route: { provider: 'openrouter', model },
   status: 'current',
   generation: {
@@ -45,6 +54,8 @@ const avatar = (model: string, evidence: string): GenerationRecord => ({
         },
       },
       { name: 'resolution', required: false, value: { kind: 'choice', values: ['1080p', '2K'] } },
+      wordsParameter('prompt', false, '1200'),
+      ownParameter('x-motionExpressiveness', { kind: 'choice', values: ['default', 'less'] }),
     ],
     wire: {
       images: { field: 'input_references', media: { entry: 'image_url' } },
@@ -53,9 +64,14 @@ const avatar = (model: string, evidence: string): GenerationRecord => ({
         media: { entry: 'audio_url' },
       },
       resolution: { field: 'resolution' },
+      prompt: { field: 'prompt' },
+      'x-motionExpressiveness': {
+        field: 'motion_expressiveness',
+        within: ['provider', 'options', 'heygen'],
+      },
     },
   },
-  profile: { evidence },
+  profile: { evidence: `${evidence} ${MOTION}` },
 })
 
 export const STUDIOS_VIDEOS_RECORDS: readonly GenerationRecord[] = [
@@ -146,6 +162,7 @@ const speech = (
   required: boolean,
   maxLength: string,
   evidence: string,
+  speed?: ReturnType<typeof speedParameter>,
 ): GenerationRecord => ({
   name: model,
   revision: '2',
@@ -157,8 +174,13 @@ const speech = (
     parameters: [
       wordsParameter('text', true, maxLength),
       { name: 'voice', required: false, value: { kind: 'choice', values: voices } },
+      ...(speed === undefined ? [] : [speed]),
     ],
-    wire: { text: { field: 'input' }, voice: { field: 'voice' } },
+    wire: {
+      text: { field: 'input' },
+      voice: { field: 'voice' },
+      ...(speed === undefined ? {} : { 'x-speed': { field: 'speed' } }),
+    },
     fixed: { ...(required ? { voice: voices[0] } : {}), response_format: 'mp3' },
   },
   profile: { evidence },
@@ -170,7 +192,8 @@ export const STUDIOS_SPEECH_RECORDS: readonly GenerationRecord[] = [
     STEP_AUDIO_VOICES,
     true,
     '1000',
-    `OpenRouter speech interface, upstream StepFun, measured 2026-12-16 (probes S5a, S5b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice lively-girl and response_format mp3 it answers 200 in 1.3 seconds with audio/mpeg, mono 24 kHz, 3.1 seconds; total_cost 0.000686. ${notMeasured(READ, 'the 6 other voices and the 1,000 characters of the text.', SPEECH_LIST)}`,
+    `OpenRouter speech interface, upstream StepFun, measured 2026-12-16 (probes S5a, S5b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice lively-girl and response_format mp3 it answers 200 in 1.3 seconds with audio/mpeg, mono 24 kHz, 3.1 seconds; total_cost 0.000686. ${notMeasured(READ, 'the 6 other voices, the speed and the 1,000 characters of the text.', SPEECH_LIST)}`,
+    speedParameter('0.5', '2'),
   ),
   speech(
     'assemblyai/assemblyai-tts-1-1',
@@ -200,6 +223,8 @@ export const STUDIOS_SPEECH_RECORDS: readonly GenerationRecord[] = [
             mediaTypes: ['audio/mpeg'],
           },
         },
+        wordsParameter('x-instructions', false),
+        speedParameter('0.5', '2'),
       ],
       wire: {
         text: { field: 'input' },
@@ -207,12 +232,14 @@ export const STUDIOS_SPEECH_RECORDS: readonly GenerationRecord[] = [
           field: 'input_references',
           media: { entry: 'input_audio' },
         },
+        'x-instructions': { field: 'instructions' },
+        'x-speed': { field: 'speed' },
       },
       fixed: { response_format: 'mp3' },
     },
     profile: {
       evidence:
-        "OpenRouter speech interface, upstream Fish Audio, measured 2026-12-16 (probes S7a, P2e, P2f): input and response_format mp3 without voice answer 200 in 0.7 seconds with audio/mpeg of 3.0 seconds, total_cost 0.000735; with one input_audio part holding a 7.9 second MP3 as a data address, with or without a text part holding its transcript, it answers 200 in about a second with 4.6 and 5.1 seconds of audio whose transcription is the input, total_cost 0.00129 each. One part and the 15 MiB are read from the speech guide and the model list, not measured; whether the voice matches the recording is not measured. The ceiling of the text is this record's own: the speech model list, read 2026-12-24, states none.",
+        "OpenRouter speech interface, upstream Fish Audio, measured 2026-12-16 (probes S7a, P2e, P2f): input and response_format mp3 without voice answer 200 in 0.7 seconds with audio/mpeg of 3.0 seconds, total_cost 0.000735; with one input_audio part holding a 7.9 second MP3 as a data address, with or without a text part holding its transcript, it answers 200 in about a second with 4.6 and 5.1 seconds of audio whose transcription is the input, total_cost 0.00129 each. One part and the 15 MiB are read from the speech guide and the model list, not measured; whether the voice matches the recording is not measured. Instructions and a speed are of the speech model list, read 2026-12-24, not measured. The ceilings of the text and the instructions are this record's own: the list states none.",
     },
   },
 ]

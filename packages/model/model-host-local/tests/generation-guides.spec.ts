@@ -2,12 +2,11 @@ import { createModelProfiles } from '@omne-harness/model'
 import {
   generationExample,
   generationGuideProblems,
-  generationRuleText,
-  generationTaken,
   type GenerationParameterDeclaration,
   type GenerationRule,
   type ModelProfileDefinition,
 } from '@omne-harness/model-contract'
+import { attachModels, modelsExecutor } from '@omne-harness/model-tools'
 import { NO_LENGTH } from '@omne-harness/pi-ai-transport/family-kit'
 import { describe, expect, it } from 'vitest'
 import { createGenerationPreparation } from '../src/generation-preparation.ts'
@@ -57,6 +56,34 @@ function desk() {
   }
 }
 
+/** The card a caller reads: what inspect answers, whole. */
+async function cardOf(model: string): Promise<string> {
+  type Context = Parameters<typeof modelsExecutor.execute>[2]
+  const context = { signal: new AbortController().signal } as Context
+  const profiles = createModelProfiles(
+    createOfficialProfileSource<unknown>({ ...INPUT, guides: officialGuides }),
+  )
+  const scope = { context, limits: {}, finish: async () => ({ ok: undefined }) }
+  attachModels(
+    scope as never,
+    {
+      principal: 'alice',
+      tenant: ACCESS.tenant,
+      profiles: () => profiles,
+      requirement: {
+        modalities: ['text'],
+        source: { owner: 'tests', record: 'need', revision: '1', digest: 'x' },
+      },
+    } as never,
+  )
+  const said = await modelsExecutor.execute(
+    { command: 'inspect', params: { model, kind: 'generation' } },
+    null,
+    context,
+  )
+  return said.text
+}
+
 const medium = ({ name, value }: GenerationParameterDeclaration, index: number, type?: string) => ({
   storage: 'content',
   key: `${name}-${String(index)}`,
@@ -70,9 +97,12 @@ function taken(declared: GenerationParameterDeclaration): unknown {
   const { value } = declared
   switch (value.kind) {
     case 'text':
-      return 'x'
+      return 'x'.repeat(Number(value.minLength ?? 1))
     case 'integer':
+    case 'decimal':
       return Number(value.min)
+    case 'pairs':
+      return 'one = other'
     case 'choice':
       return value.values[0]
     case 'switch':
@@ -89,7 +119,10 @@ function past(declared: GenerationParameterDeclaration): readonly unknown[] {
     case 'text':
       return ['', 'x'.repeat(Number(value.maxLength) + 1), 7]
     case 'integer':
+    case 'decimal':
       return [Number(value.min) - 1, Number(value.max) + 1, 'x']
+    case 'pairs':
+      return ['no pair', `a = ${'x'.repeat(Number(value.maxLength) + 1)}`, 7]
     case 'choice':
       return ['no-such-value', true]
     case 'switch':
@@ -189,20 +222,31 @@ describe('the guides of the official generation models', () => {
     },
   )
 
-  it.each(MODELS)('%s has a card of 4,800 characters at most, about 1,200 tokens', (route, one) => {
-    const { media, tasks, notFound = [], ...said } = guideOf(route)
-    const notes = [...Object.values(media).flat(), ...Object.values(said).flat()]
-    const sources = new Set(notes.map(({ basis }) => JSON.stringify(basis)))
-    const words = [
-      ...one.parameters.map(({ name, value }) => `${name}: ${generationTaken(value)}`),
-      ...(one.rules ?? []).map(generationRuleText),
-      ...tasks.map(each => JSON.stringify(generationExample(one, each.parameters))),
-      ...notes.map(({ says }) => says),
-      ...notFound,
-      ...sources,
-    ]
-    expect(words.join('\n').length).toBeLessThanOrEqual(4_800)
+  it.each(MODELS)('%s has a card of at most 5,000 characters, about 1,200 tokens', async model => {
+    const text = await cardOf(model)
+    expect(text).toContain('"tasks"')
+    expect(text.length).toBeLessThanOrEqual(5_000)
   })
+
+  it.each(MODELS)(
+    '%s says no count or length twice: what is declared is not in a note',
+    (route, one) => {
+      const { media, own = {}, prompt } = guideOf(route)
+      for (const { name, value } of one.parameters) {
+        const notes = [...(media[name] ?? []), ...(own[name] ?? []), ...prompt].map(
+          ({ says }) => says,
+        )
+        const declared =
+          value.kind === 'media' ? value.max : value.kind === 'text' ? value.maxLength : null
+        if (declared === null || declared === '1') continue
+        const twice = new RegExp(
+          `(?:up to|at most|to) ${Number(declared).toLocaleString('en-US')}(?! seconds)\\b`,
+          'iu',
+        )
+        expect(notes.filter(says => twice.test(says))).toEqual([])
+      }
+    },
+  )
 
   it.each(MODELS)(
     '%s says the length its maker gives, or that none is given, where only the ceiling of this host is declared',

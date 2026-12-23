@@ -41,6 +41,8 @@ it('the root entry exports exactly the runtime values of the consumer face', asy
       'generationExample',
       'generationGuideProblems',
       'nearestGenerationExample',
+      'generationPairs',
+      'inlineTaken',
       'generationRuleText',
       'generationTaken',
       'judgeGeneration',

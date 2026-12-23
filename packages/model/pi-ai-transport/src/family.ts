@@ -135,8 +135,11 @@ export type GenerationWireField = Readonly<{
   values?: Readonly<Record<string, string>>
   numeric?: true
   media?: GenerationMediaWire
+  file?: Readonly<{ mediaType: string }>
+  pairs?: readonly [string, string]
   lead?: string
   within?: readonly [string, ...string[]]
+  alsoWithin?: readonly [string, ...string[]]
   sets?: GenerationFixed
   framing?: 'whole'
 }>

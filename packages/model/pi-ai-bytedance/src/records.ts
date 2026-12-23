@@ -2,6 +2,8 @@ import {
   SEED_PARAMETER,
   VIDEO_DEADLINE_MS,
   notMeasured,
+  ownParameter,
+  speedParameter,
   wordsParameter,
   type GenerationRecord,
 } from '@omne-harness/pi-ai-transport/family-kit'
@@ -23,6 +25,14 @@ const FRAME_RULES = [
   { kind: 'apart', one: ['firstFrame', 'lastFrame'], other: ['images'] },
   { kind: 'needs', given: 'lastFrame', also: 'firstFrame' },
 ] as const
+
+// The gateway hands these options to the provider it routes to, by its name: this model has two.
+const FILM_FORMAT = ownParameter('x-format', { kind: 'choice', values: ['mp4', 'mov'] })
+const FILM_FORMAT_WIRE = {
+  field: 'output_format',
+  within: ['provider', 'options', 'seed'],
+  alsoWithin: ['provider', 'options', 'byteplus'],
+} as const
 
 export const BYTEDANCE_IMAGES_RECORDS: readonly GenerationRecord[] = [
   {
@@ -158,6 +168,7 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
           },
         },
         SEED_PARAMETER,
+        FILM_FORMAT,
       ],
       rules: FRAME_RULES,
       wire: {
@@ -176,10 +187,11 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
         },
         images: { field: 'input_references', media: { entry: 'image_url' } },
         seed: { field: 'seed' },
+        'x-format': FILM_FORMAT_WIRE,
       },
     },
     profile: {
-      evidence: `OpenRouter videos interface, measured 2026-12-05 (probes V1, V2): duration 4, resolution 480p and aspect_ratio 16:9, with generate_audio false and true, answer 202 in 2 to 3 seconds with id and polling_url, the body led by blank keep-alive lines; the status goes in_progress then completed in about 100 seconds; the finished answer names one unsigned_urls entry on openrouter.ai and no urls, and usage.cost 0.415481 for each. Measured 2026-12-08 (V1–V3): frame_images with a JPEG first_frame, and with a JPEG first_frame and a PNG last_frame (a 2.4 MB request), answer 202 within 2 and 12 seconds and complete in about 100 seconds at cost 0.41516 each, the video opening on the given image; a broken data address answers 400 at once with no job. WebP frames are not measured, so a WebP is asked of media as PNG or JPEG. ${notMeasured(READ, "the durations 4 to 30, 720p and 1080p, the ratios beside 16:9, up to 30 reference images as image_url entries of input_references holding data addresses, the seed, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
+      evidence: `OpenRouter videos interface, measured 2026-12-05 (probes V1, V2): duration 4, resolution 480p and aspect_ratio 16:9, with generate_audio false and true, answer 202 in 2 to 3 seconds with id and polling_url, the body led by blank keep-alive lines; the status goes in_progress then completed in about 100 seconds; the finished answer names one unsigned_urls entry on openrouter.ai and no urls, and usage.cost 0.415481 for each. Measured 2026-12-08 (V1–V3): frame_images with a JPEG first_frame, and with a JPEG first_frame and a PNG last_frame (a 2.4 MB request), answer 202 within 2 and 12 seconds and complete in about 100 seconds at cost 0.41516 each, the video opening on the given image; a broken data address answers 400 at once with no job. WebP frames are not measured, so a WebP is asked of media as PNG or JPEG. ${notMeasured(READ, "the durations 4 to 30, 720p and 1080p, the ratios beside 16:9, up to 30 reference images as image_url entries of input_references holding data addresses, the seed, output_format mov under provider.options of either provider of the model, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
     },
   },
   {
@@ -243,6 +255,7 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
           },
         },
         SEED_PARAMETER,
+        FILM_FORMAT,
       ],
       rules: FRAME_RULES,
       wire: {
@@ -261,10 +274,11 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
         },
         images: { field: 'input_references', media: { entry: 'image_url' } },
         seed: { field: 'seed' },
+        'x-format': FILM_FORMAT_WIRE,
       },
     },
     profile: {
-      evidence: `OpenRouter videos interface, measured 2026-12-16 (probe V1): prompt, duration 4, resolution 480p, aspect_ratio 16:9, generate_audio false and frame_images with one JPEG first_frame as a data address answer 202 with id and polling_url; the job completes in 32 seconds with one unsigned_urls entry, an 854x480 mp4 of 4.04 seconds without sound that opens on the given image, and usage.cost 0.27181. A last frame is written as the measured first frame is, with frame_type last_frame. ${notMeasured(READ, "the durations beside 4, 720p, the ratios beside 16:9, the last frame, up to 10 reference images as image_url entries of input_references holding data addresses, the seed, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
+      evidence: `OpenRouter videos interface, measured 2026-12-16 (probe V1): prompt, duration 4, resolution 480p, aspect_ratio 16:9, generate_audio false and frame_images with one JPEG first_frame as a data address answer 202 with id and polling_url; the job completes in 32 seconds with one unsigned_urls entry, an 854x480 mp4 of 4.04 seconds without sound that opens on the given image, and usage.cost 0.27181. A last frame is written as the measured first frame is, with frame_type last_frame. ${notMeasured(READ, "the durations beside 4, 720p, the ratios beside 16:9, the last frame, up to 10 reference images as image_url entries of input_references holding data addresses, the seed, output_format mov under provider.options of either provider of the model, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
     },
   },
 ]
@@ -281,12 +295,19 @@ export const BYTEDANCE_SPEECH_RECORDS: readonly GenerationRecord[] = [
       parameters: [
         wordsParameter('text', true, '10000'),
         { name: 'voice', required: false, value: { kind: 'choice', values: SEED_TTS_VOICES } },
+        wordsParameter('x-instructions', false),
+        speedParameter('0.5', '2'),
       ],
-      wire: { text: { field: 'input' }, voice: { field: 'voice' } },
+      wire: {
+        text: { field: 'input' },
+        voice: { field: 'voice' },
+        'x-instructions': { field: 'instructions' },
+        'x-speed': { field: 'speed' },
+      },
       fixed: { voice: 'multi_female_skye_v3_uranus_bigtts', response_format: 'mp3' },
     },
     profile: {
-      evidence: `OpenRouter speech interface, measured 2026-12-05 (probes T1, T2, T3): without voice the request answers 400, an explicit voice is required; with voice multi_female_skye_v3_uranus_bigtts and response_format mp3 it answers 200 in 0.9 seconds with audio/mpeg bytes, MPEG-2 Layer III at 24 kHz mono, 3.48 seconds; wav answers a RIFF whose sizes read 0xFFFFFFFF. The answer header X-Generation-Id names the request and GET /api/v1/generation reports total_cost 0.00096. ${notMeasured(READ, 'the voices beside Skye and the 10,000 characters of the text.', SPEECH_LIST)}`,
+      evidence: `OpenRouter speech interface, measured 2026-12-05 (probes T1, T2, T3): without voice the request answers 400, an explicit voice is required; with voice multi_female_skye_v3_uranus_bigtts and response_format mp3 it answers 200 in 0.9 seconds with audio/mpeg bytes, MPEG-2 Layer III at 24 kHz mono, 3.48 seconds; wav answers a RIFF whose sizes read 0xFFFFFFFF. The answer header X-Generation-Id names the request and GET /api/v1/generation reports total_cost 0.00096. ${notMeasured(READ, "the voices beside Skye, the instructions, the speed and the 10,000 characters of the text; the ceiling of the instructions is this record's own.", SPEECH_LIST)}`,
     },
   },
   {
@@ -322,6 +343,7 @@ export const BYTEDANCE_SPEECH_RECORDS: readonly GenerationRecord[] = [
             mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
           },
         },
+        speedParameter('0.5', '2'),
       ],
       rules: [
         { kind: 'apart', one: ['voice'], other: ['audios', 'images'] },
@@ -338,11 +360,12 @@ export const BYTEDANCE_SPEECH_RECORDS: readonly GenerationRecord[] = [
           field: 'input_references',
           media: { entry: 'image_url' },
         },
+        'x-speed': { field: 'speed' },
       },
       fixed: { response_format: 'mp3' },
     },
     profile: {
-      evidence: `OpenRouter speech interface, measured 2026-12-05 (probes A1, A2, A3): a prompt for five seconds of piano without response_format answers headerless audio/pcm at 24 kHz stereo; with response_format mp3 it answers 200 in 8 to 15 seconds with audio/mpeg, MPEG-1 Layer III at 44.1 kHz stereo, whose first frame is an Info frame of 193 frames (5.04 seconds); voice Skye reads a sentence. X-Generation-Id names the request and GET /api/v1/generation reports total_cost 0.0125 for five seconds. Measured 2026-12-16 (probe P2g): input_references with one input_audio part holding a 7.9 second MP3 as a data address, and an input asking to read a sentence in that voice, answer 200 in 23 seconds with 5.7 seconds of audio/mpeg; a transcription of it is the sentence asked; total_cost 0.0149. Up to three parts and the 15 MiB each are read from the speech guide and the endpoint list (supports_multiple_audio_references), not measured; whether the voice matches the recording is not measured. ${notMeasured(READ, 'the voices beside Skye, the 10,000 characters of the prompt, and one image_url entry of input_references with a data address, up to 15 MiB; that a voice goes with no reference and a picture with no recording is of the list.', SPEECH_LIST, SPEECH_REQUEST)} A reference video is left out: the interface takes it only at a public http(s) address.`,
+      evidence: `OpenRouter speech interface, measured 2026-12-05 (probes A1, A2, A3): a prompt for five seconds of piano without response_format answers headerless audio/pcm at 24 kHz stereo; with response_format mp3 it answers 200 in 8 to 15 seconds with audio/mpeg, MPEG-1 Layer III at 44.1 kHz stereo, whose first frame is an Info frame of 193 frames (5.04 seconds); voice Skye reads a sentence. X-Generation-Id names the request and GET /api/v1/generation reports total_cost 0.0125 for five seconds. Measured 2026-12-16 (probe P2g): input_references with one input_audio part holding a 7.9 second MP3 as a data address, and an input asking to read a sentence in that voice, answer 200 in 23 seconds with 5.7 seconds of audio/mpeg; a transcription of it is the sentence asked; total_cost 0.0149. Up to three parts and the 15 MiB each are read from the speech guide and the endpoint list (supports_multiple_audio_references), not measured; whether the voice matches the recording is not measured. ${notMeasured(READ, 'the voices beside Skye, the speed, the 10,000 characters of the prompt, and one image_url entry of input_references with a data address, up to 15 MiB; that a voice goes with no reference and a picture with no recording is of the list.', SPEECH_LIST, SPEECH_REQUEST)} A reference video is left out: the interface takes it only at a public http(s) address.`,
     },
   },
 ]

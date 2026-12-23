@@ -1,4 +1,8 @@
-import type { GenerationParameterDeclaration, GenerationParameterName } from './profile.ts'
+import {
+  GENERATION_SOURCES,
+  type GenerationParameterDeclaration,
+  type GenerationParameterName,
+} from './profile.ts'
 import { judgeGeneration, type GenerationProfileTerms } from './generation-rules.ts'
 
 export const GENERATION_TASKS = [
@@ -38,16 +42,19 @@ export type GenerationNote = Readonly<{
 export type GenerationExample = Readonly<
   Partial<Record<GenerationParameterName, string | number | boolean>>
 >
+type GenerationParameterNotes = Readonly<
+  Partial<Record<GenerationParameterName, readonly GenerationNote[]>>
+>
 /** How one model is used well, beside what its profile declares: kept apart from the profile, whose bytes are the identity of a request. */
 export type GenerationGuide = Readonly<{
   tasks: readonly [GenerationTask, ...GenerationTask[]]
-  media: Readonly<Partial<Record<GenerationParameterName, readonly GenerationNote[]>>>
+  media: GenerationParameterNotes
+  own?: GenerationParameterNotes
   leftOut: readonly GenerationNote[]
   prompt: readonly GenerationNote[]
   pitfalls: readonly GenerationNote[]
   cost: readonly GenerationNote[]
   notMeasured?: readonly GenerationNote[]
-  /** The questions no source answers, said as they are. */
   notFound?: readonly string[]
 }>
 export type GenerationTask = Readonly<{ task: GenerationTaskName; parameters: GenerationExample }>
@@ -77,7 +84,20 @@ export function generationExample(
   return filledBy(terms, example, ({ name }, index) => `<${name} reference ${String(index + 1)}>`)
 }
 
-/** The example nearest to what a call gave: the one that shares the most media with it, then the most parameters. */
+/** What a call meant: a medium given as a reference while the one to work on is missing was that one. */
+function meantBy(terms: Pick<GenerationProfileTerms, 'parameters'>, given: Filled): Filled {
+  const source = GENERATION_SOURCES.find(
+    name =>
+      !Object.hasOwn(given, name) &&
+      terms.parameters.some(each => each.name === name && each.required),
+  )
+  const reference = source === 'sourceVideo' ? 'videos' : 'audios'
+  if (source === undefined || !Object.hasOwn(given, reference)) return given
+  const { [reference]: medium, ...rest } = given
+  return { ...rest, [source]: medium }
+}
+
+/** The example nearest to what a call meant: the one that shares the most media with it, then asks for the fewest more, then shares the most parameters. */
 export function nearestGenerationExample(
   terms: Pick<GenerationProfileTerms, 'parameters'>,
   guide: GenerationGuide,
@@ -85,11 +105,12 @@ export function nearestGenerationExample(
 ): Filled {
   const isMedia = (name: string) =>
     terms.parameters.some(each => each.name === name && each.value.kind === 'media')
+  const meant = meantBy(terms, given)
   const nearness = ({ parameters }: GenerationTask): number => {
     const names = Object.keys(parameters)
-    const shared = names.filter(name => Object.hasOwn(given, name))
-    const unasked = names.filter(name => isMedia(name) && !Object.hasOwn(given, name))
-    return shared.length + 10 * shared.filter(isMedia).length - 5 * unasked.length
+    const shared = names.filter(name => Object.hasOwn(meant, name))
+    const unasked = names.filter(name => isMedia(name) && !Object.hasOwn(meant, name))
+    return 10_000 * shared.filter(isMedia).length - 100 * unasked.length + shared.length
   }
   const [first, ...rest] = guide.tasks
   const nearest = rest.reduce(
@@ -130,15 +151,22 @@ export function generationGuideProblems(
     return 'ok' in judged ? [] : judged.problems.map(({ text }) => `${task}: ${text}`)
   })
   const unshown = media.filter(name => !guide.tasks.some(({ parameters }) => name in parameters))
-  const unsaid = media.filter(name => (guide.media[name] ?? []).length === 0)
+  const own = terms.parameters.flatMap(({ name }) => (name.startsWith('x-') ? [name] : []))
+  const unsaid = [
+    ...media.filter(name => (guide.media[name] ?? []).length === 0),
+    ...own.filter(name => (guide.own?.[name] ?? []).length === 0),
+  ]
+  const notesOf = (notes: GenerationParameterNotes) =>
+    Object.values(notes).flatMap(each => each ?? [])
   const stray = Object.keys(guide.media).filter(name => !media.some(each => each === name))
-  const { tasks: _tasks, media: explained, notFound = [], ...said } = guide
-  const notes = [...Object.values(explained).flat(), ...Object.values(said).flat()]
+  const { tasks: _tasks, media: explained, own: owned = {}, notFound = [], ...said } = guide
+  const unknown = Object.keys(owned).filter(name => !own.some(each => each === name))
+  const notes = [...notesOf(explained), ...notesOf(owned), ...Object.values(said).flat()]
   return [
     ...examples,
     ...unshown.map(name => `${name} is in no task`),
     ...unsaid.map(name => `${name} is not explained`),
-    ...stray.map(name => `${name} is explained and not declared`),
+    ...[...stray, ...unknown].map(name => `${name} is explained and not declared`),
     ...(guide.cost.length === 0 ? ['no cost is given'] : []),
     ...notes.filter(noteProblem).map(({ says }) => `a note without its basis: ${says}`),
     ...notFound.filter(each => each.trim() === '').map(() => 'an empty question'),

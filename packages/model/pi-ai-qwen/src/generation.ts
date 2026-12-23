@@ -6,6 +6,8 @@ import {
   defineGenerationFamily,
   notMeasured,
   officialGenerationProfilesOf,
+  ownParameter,
+  speedParameter,
   wordsParameter,
   type GenerationRecord,
 } from '@omne-harness/pi-ai-transport/family-kit'
@@ -34,10 +36,15 @@ const frame = {
   maxBytes: '10485760',
   mediaTypes: ['image/jpeg'],
 } as const
+const HDR_RULES = [
+  { kind: 'needs', given: 'x-dynamicRange', also: 'resolution' },
+  { kind: 'when', given: 'x-dynamicRange', is: 'hdr', limits: 'resolution', among: ['4K'] },
+] as const
 const happyWan = (
   model: string,
   resolutions: readonly [string, ...string[]],
   evidence: string,
+  hdr = false,
 ): GenerationRecord => ({
   name: model,
   revision: '3',
@@ -65,8 +72,14 @@ const happyWan = (
       { name: 'lastFrame', required: false, value: frame },
       { name: 'images', required: false, value: { ...frame, max: '50' } },
       SEED_PARAMETER,
+      ...(hdr
+        ? [ownParameter('x-dynamicRange', { kind: 'choice', values: ['sdr', 'hdr'] } as const)]
+        : []),
     ],
-    rules: [{ kind: 'apart', one: ['firstFrame', 'lastFrame'], other: ['images'] }],
+    rules: [
+      { kind: 'apart', one: ['firstFrame', 'lastFrame'], other: ['images'] },
+      ...(hdr ? HDR_RULES : []),
+    ],
     wire: {
       prompt: { field: 'prompt' },
       durationSeconds: { field: 'duration' },
@@ -83,6 +96,14 @@ const happyWan = (
       },
       images: { field: 'input_references', media: { entry: 'image_url' } },
       seed: { field: 'seed' },
+      ...(hdr
+        ? {
+            'x-dynamicRange': {
+              field: 'dynamic_range',
+              within: ['provider', 'options', 'alibaba'],
+            } as const,
+          }
+        : {}),
     },
   },
   profile: { evidence: `${evidence} ${REFERENCES} ${VIDEO_ADDRESSES}` },
@@ -97,15 +118,21 @@ export const QWEN_VIDEOS_RECORDS: readonly GenerationRecord[] = [
   happyWan(
     'alibaba/happywan-prime',
     ['480p', '720p', '1080p', '4K'],
-    'OpenRouter videos interface, measured 2026-12-16 (probe V4): prompt, duration 2, resolution 480p, aspect_ratio 16:9 and frame_images with a JPEG first_frame as a data address, without generate_audio, answer 202; the job completes in 43 seconds with one unsigned_urls entry, an 854x480 mp4 of 2.04 seconds with sound (so sound is on when not asked), and usage.cost 0.136. The durations 2 to 45, 720p to 4K, the other ratios, generate_audio false and the last frame are read from the videos model list, not measured here; they are measured on alibaba/happywan.',
+    'OpenRouter videos interface, measured 2026-12-16 (probe V4): prompt, duration 2, resolution 480p, aspect_ratio 16:9 and frame_images with a JPEG first_frame as a data address, without generate_audio, answer 202; the job completes in 43 seconds with one unsigned_urls entry, an 854x480 mp4 of 2.04 seconds with sound (so sound is on when not asked), and usage.cost 0.136. The durations 2 to 45, 720p to 4K, the other ratios, generate_audio false and the last frame are read from the videos model list, not measured here; they are measured on alibaba/happywan. dynamic_range under provider.options.alibaba is of the same list and of the interface of the maker, which takes hdr at 4K only; not measured.',
+    true,
   ),
 ]
 
+type Delivery = Readonly<{
+  maxLength?: string
+  speed: readonly [string, string]
+  instructions?: boolean
+}>
 const speech = (
   model: string,
   voices: readonly [string, ...string[]] | null,
   evidence: string,
-  maxLength?: string,
+  { maxLength, speed, instructions = false }: Delivery,
 ): GenerationRecord => ({
   name: model,
   revision: '2',
@@ -119,8 +146,15 @@ const speech = (
       ...(voices === null
         ? []
         : [{ name: 'voice', required: false, value: { kind: 'choice', values: voices } } as const]),
+      ...(instructions ? [wordsParameter('x-instructions', false)] : []),
+      speedParameter(...speed),
     ],
-    wire: { text: { field: 'input' }, ...(voices === null ? {} : { voice: { field: 'voice' } }) },
+    wire: {
+      text: { field: 'input' },
+      ...(voices === null ? {} : { voice: { field: 'voice' } }),
+      ...(instructions ? { 'x-instructions': { field: 'instructions' } } : {}),
+      'x-speed': { field: 'speed' },
+    },
     fixed: { ...(voices === null ? {} : { voice: voices[0] }), response_format: 'mp3' },
   },
   profile: { evidence },
@@ -130,23 +164,26 @@ export const QWEN_SPEECH_RECORDS: readonly GenerationRecord[] = [
   speech(
     'qwen/qwen-audio-3.1-tts-flash',
     QWEN_AUDIO_FLASH_VOICES,
-    `OpenRouter speech interface, upstream Alibaba, measured 2026-12-16 (probes S1a, S1b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice longanhuan_v3.1 and response_format mp3 it answers 200 in 1.9 seconds with audio/mpeg, mono 24 kHz, 3.8 seconds; GET /api/v1/generation reports total_cost 0.00009065. ${notMeasured(READ, "the 152 other voices; the ceiling of the text is this record's own, for the list states none.", SPEECH_LIST)}`,
+    `OpenRouter speech interface, upstream Alibaba, measured 2026-12-16 (probes S1a, S1b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice longanhuan_v3.1 and response_format mp3 it answers 200 in 1.9 seconds with audio/mpeg, mono 24 kHz, 3.8 seconds; GET /api/v1/generation reports total_cost 0.00009065. ${notMeasured(READ, "the 152 other voices, the instructions and the speed; the ceilings of the words are this record's own, for the list states none.", SPEECH_LIST)}`,
+    { speed: ['0.5', '2'], instructions: true },
   ),
   speech(
     'qwen/qwen-audio-3.1-tts-plus',
     QWEN_AUDIO_PLUS_VOICES,
-    `OpenRouter speech interface, upstream Alibaba, measured 2026-12-16 (probes S2a, S2b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice longanlingxin_v3.1 and response_format mp3 it answers 200 in 2.9 seconds with audio/mpeg, mono 24 kHz, 3.3 seconds; total_cost 0.00147. ${notMeasured(READ, "the 3 other voices; the ceiling of the text is this record's own, for the list states none.", SPEECH_LIST)}`,
+    `OpenRouter speech interface, upstream Alibaba, measured 2026-12-16 (probes S2a, S2b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice longanlingxin_v3.1 and response_format mp3 it answers 200 in 2.9 seconds with audio/mpeg, mono 24 kHz, 3.3 seconds; total_cost 0.00147. ${notMeasured(READ, "the 3 other voices, the instructions and the speed; the ceilings of the words are this record's own, for the list states none.", SPEECH_LIST)}`,
+    { speed: ['0.5', '2'], instructions: true },
   ),
   speech(
     'qwen/qwen-audio-3.1-tts-next',
     null,
-    `OpenRouter speech interface, upstream Alibaba, measured 2026-12-16 (probe P2b): input and response_format mp3, without voice, answer 200 in 19.7 seconds with audio/mpeg of 6.4 seconds whose transcription is the input; total_cost 0.00058. With one input_audio reference part, with or without its transcript (probes P2, P2c, P2d), it answers 200 but the transcription is not the input, so the record takes no reference recording. ${notMeasured(READ, 'the 3,000 characters of the text.', SPEECH_LIST)}`,
-    '3000',
+    `OpenRouter speech interface, upstream Alibaba, measured 2026-12-16 (probe P2b): input and response_format mp3, without voice, answer 200 in 19.7 seconds with audio/mpeg of 6.4 seconds whose transcription is the input; total_cost 0.00058. With one input_audio reference part, with or without its transcript (probes P2, P2c, P2d), it answers 200 but the transcription is not the input, so the record takes no reference recording. ${notMeasured(READ, 'the 3,000 characters of the text and the speed.', SPEECH_LIST)}`,
+    { maxLength: '3000', speed: ['0.5', '2'] },
   ),
   speech(
     'qwen/qwen3-tts-1.7b',
     QWEN3_TTS_VOICES,
-    `OpenRouter speech interface, upstream Together, measured 2026-12-16 (probes S4a, S4b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice vivian and response_format mp3 it answers 200 in 0.5 seconds with audio/mpeg, mono 24 kHz, 4.0 seconds; total_cost 0.00098. ${notMeasured(READ, "the 8 other voices; the ceiling of the text is this record's own, for the list states none.", SPEECH_LIST)}`,
+    `OpenRouter speech interface, upstream Together, measured 2026-12-16 (probes S4a, S4b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice vivian and response_format mp3 it answers 200 in 0.5 seconds with audio/mpeg, mono 24 kHz, 4.0 seconds; total_cost 0.00098. ${notMeasured(READ, "the 8 other voices and the speed, which one of the two providers of this model does not list; the ceiling of the text is this record's own, for the list states none.", SPEECH_LIST)}`,
+    { speed: ['0.25', '4'] },
   ),
 ]
 

@@ -36,10 +36,6 @@ const wanGuide = documented(
   FAL_READ,
 )
 
-const klingPrompt = (of: typeof kling): GenerationNote =>
-  of(
-    'English and other letters are counted apart: English ÷ 52,000 + others ÷ 22,000 may not pass 1, so a Chinese prompt holds 22,000 characters.',
-  )
 const klingCost = (of: typeof kling): readonly GenerationNote[] => [
   of('0.066 USD a second at 480p, a draft, and 0.246 at 1080p.'),
 ]
@@ -65,12 +61,12 @@ const magiCost = (of: typeof kling): readonly GenerationNote[] => [
 ]
 const magiLeft = (of: typeof kling): readonly GenerationNote[] => [
   of(
-    'Sound is made unless audio is false. The model can rewrite the prompt; whether it does when not told is not said, and there is no parameter for it here.',
+    'Sound is made unless audio is false. Whether the prompt is rewritten when x-rewritePrompt is left out is not said.',
   ),
 ]
 const magiUntried = (of: typeof kling): GenerationNote =>
   of(
-    'seed, the lengths past 4 seconds and the ratios are of the public schema; no call has tried them.',
+    'seed, x-rewritePrompt, the lengths past 4 seconds and the ratios are of the public schema; no call has tried them.',
   )
 
 export const FAL_GUIDES: GenerationGuides = {
@@ -117,11 +113,12 @@ export const FAL_GUIDES: GenerationGuides = {
   'fal-ai/kokoro/american-english': {
     tasks: [{ task: 'speak', parameters: { prompt: LINE, voice: 'af_heart' } }],
     media: {},
+    own: { 'x-speed': [kokoro('How fast it is read; 1 when left out.')] },
     leftOut: [kokoro('Without voice, af_heart reads it.')],
     prompt: [kokoro('prompt is the text to read aloud, not a description. American English.')],
-    pitfalls: [kokoro('The model also takes a speed; it is not offered here.')],
+    pitfalls: [],
     cost: [kokoro('0.02 USD a thousand characters.')],
-    notMeasured: [kokoro('voice is of the public schema; no call has tried it.')],
+    notMeasured: [kokoro('voice and x-speed are of the public schema; no call has tried them.')],
     notFound: [NO_LENGTH],
   },
   'fal-ai/minimax-music/v2.6': {
@@ -139,20 +136,28 @@ export const FAL_GUIDES: GenerationGuides = {
       },
     ],
     media: {},
-    leftOut: [measured('2026-12-02', 'Without lyrics it is instrumental.')],
+    own: {
+      'x-writeLyrics': [
+        minimax(
+          'true lets the model write words from the prompt and sing them, when lyrics is left out.',
+        ),
+      ],
+      'x-format': [
+        minimax('wav loses nothing, for a film that is still to be mixed; mp3 when left out.'),
+      ],
+    },
+    leftOut: [measured('2026-12-02', 'Without lyrics and x-writeLyrics it is instrumental.')],
     prompt: [
+      minimax('prompt says the style, the mood and the scene. It does not hold the words to sing.'),
       minimax(
-        'prompt says the style, the mood and the scene, in 10 to 2,000 characters. It does not hold the words to sing.',
-      ),
-      minimax(
-        'lyrics: one line a line, up to 3,500 characters, with tags such as [Intro], [Verse], [Chorus], [Bridge], [Outro].',
+        'lyrics: one line a line, with tags such as [Intro], [Verse], [Chorus], [Bridge], [Outro].',
       ),
     ],
-    pitfalls: [
-      minimax('A prompt under 10 characters is refused. The length of the song cannot be set.'),
-    ],
+    pitfalls: [minimax('The length of the song cannot be set.')],
     cost: [minimax('0.15 USD a song.'), measured('2026-12-02', 'It took about 3 minutes.')],
-    notMeasured: [minimax('lyrics are of the public schema; no call has tried them.')],
+    notMeasured: [
+      minimax('lyrics, x-writeLyrics and wav are of the public schema; no call has tried them.'),
+    ],
   },
   'kling/v4.5-preview/text-to-video': {
     tasks: [
@@ -168,10 +173,10 @@ export const FAL_GUIDES: GenerationGuides = {
       ),
       klingSound,
     ],
-    prompt: [klingPrompt(kling)],
+    prompt: [],
     pitfalls: [
       kling(
-        '480p is a draft. Turning a draft into the same film at 1080p exists upstream and is not offered here.',
+        '480p is a draft. Turning a draft into the same film at 1080p exists upstream; it is not offered here yet.',
       ),
     ],
     cost: klingCost(kling),
@@ -204,7 +209,7 @@ export const FAL_GUIDES: GenerationGuides = {
       ],
     },
     leftOut: [klingFrames('Without resolution it is 1080p, the dearer one.'), klingSound],
-    prompt: [klingPrompt(klingFrames)],
+    prompt: [],
     pitfalls: [klingFrames('A picture thinner than 2:5 or wider than 5:2 is refused.')],
     cost: klingCost(klingFrames),
     notMeasured: [
@@ -228,7 +233,7 @@ export const FAL_GUIDES: GenerationGuides = {
     ],
     media: {},
     leftOut: pixverseLeft(pixverse),
-    prompt: [pixverse('Up to 20,000 characters.')],
+    prompt: [],
     pitfalls: [],
     cost: pixverseCost(pixverse),
     notMeasured: [pixverseUntried(pixverse)],
@@ -253,9 +258,7 @@ export const FAL_GUIDES: GenerationGuides = {
       ],
     },
     leftOut: pixverseLeft(pixverseFrame),
-    prompt: [
-      pixverseFrame('It says how things move; up to 20,000 characters, and may be left out.'),
-    ],
+    prompt: [pixverseFrame('It says how things move, and may be left out.')],
     pitfalls: [],
     cost: pixverseCost(pixverseFrame),
     notMeasured: [pixverseUntried(pixverseFrame)],
@@ -269,8 +272,13 @@ export const FAL_GUIDES: GenerationGuides = {
       },
     ],
     media: {},
+    own: {
+      'x-rewritePrompt': [
+        magi('true lets the maker rewrite the prompt before it is used; false keeps your words.'),
+      ],
+    },
     leftOut: magiLeft(magi),
-    prompt: [magi('Up to 15,000 characters.')],
+    prompt: [],
     pitfalls: [],
     cost: magiCost(magi),
     notMeasured: [magiUntried(magi)],
@@ -293,11 +301,18 @@ export const FAL_GUIDES: GenerationGuides = {
       firstFrame: [magiFrames('The film opens on it.')],
       lastFrame: [magiFrames('The film ends on it; it may be left out.')],
     },
+    own: {
+      'x-rewritePrompt': [
+        magiFrames(
+          'true lets the maker rewrite the prompt before it is used; false keeps your words.',
+        ),
+      ],
+    },
     leftOut: [
       ...magiLeft(magiFrames),
       magiFrames('Without aspectRatio it is 16:9, whatever the shape of the picture.'),
     ],
-    prompt: [magiFrames('It says how things move; up to 15,000 characters, and may be left out.')],
+    prompt: [magiFrames('It says how things move, and may be left out.')],
     pitfalls: [],
     cost: magiCost(magiFrames),
     notMeasured: [magiUntried(magiFrames)],
@@ -318,23 +333,30 @@ export const FAL_GUIDES: GenerationGuides = {
       },
     ],
     media: {
-      images: [magiFollows('Who or what is in it, up to 10.')],
-      videos: [magiFollows('Movement to follow, up to 5, each 2 to 30 seconds and 30 in all.')],
+      images: [magiFollows('Who or what is in it.')],
+      videos: [magiFollows('Movement to follow, each 2 to 30 seconds and 30 in all.')],
       audios: [
-        magiFollows('Up to 5, each 2 to 30 seconds and 30 in all.'),
+        magiFollows('Each 2 to 30 seconds and 30 in all.'),
         measured(
           '2026-12-16',
           'With one picture and one recording the person of the picture spoke.',
         ),
       ],
     },
+    own: {
+      'x-rewritePrompt': [
+        magiFollows(
+          'true lets the maker rewrite the prompt before it is used; false keeps your words.',
+        ),
+      ],
+    },
     leftOut: magiLeft(magiFollows),
-    prompt: [magiFollows('Up to 15,000 characters; it may be left out when a reference is given.')],
+    prompt: [magiFollows('It may be left out when a reference is given.')],
     pitfalls: [],
     cost: [...magiCost(magiFollows), magiFollows('The references cost nothing.')],
     notMeasured: [
       magiFollows(
-        'videos, more than one of each, seed and the lengths past 4 seconds are of the public schema; no call has tried them.',
+        'videos, more than one of each, seed, x-rewritePrompt and the lengths past 4 seconds are of the public schema; no call has tried them.',
       ),
     ],
     notFound: ['How the prompt names one reference among several.', NOT_SAID],
@@ -356,17 +378,13 @@ export const FAL_GUIDES: GenerationGuides = {
       },
     ],
     media: {
-      images: [follow('Subjects, places or styles, up to 50: Image 1 is the first.')],
+      images: [follow('Subjects, places or styles: Image 1 is the first.')],
       videos: [
         follow(
-          'Movement, camera or style, up to 10: Video 1 is the first. Each 2 to 45 seconds, 45 in all, 24 to 60 frames a second.',
+          'Movement, camera or style: Video 1 is the first. Each 2 to 45 seconds, 45 in all, 24 to 60 frames a second.',
         ),
       ],
-      audios: [
-        follow(
-          'Voices or sounds, up to 10: Audio 1 is the first. Each 2 to 45 seconds, 45 in all.',
-        ),
-      ],
+      audios: [follow('Voices or sounds: Audio 1 is the first. Each 2 to 45 seconds, 45 in all.')],
     },
     leftOut: [
       follow(
@@ -374,9 +392,7 @@ export const FAL_GUIDES: GenerationGuides = {
       ),
     ],
     prompt: [
-      follow(
-        'Say what to take from each reference, by its name and number. Up to 25,000 characters.',
-      ),
+      follow('Say what to take from each reference, by its name and number.'),
       wanGuide(
         'English or Chinese. Shots by time without gaps: "0–4 seconds: …". Write speech word for word.',
       ),
@@ -425,23 +441,21 @@ export const FAL_GUIDES: GenerationGuides = {
       sourceVideo: [
         edit('The film to change. The prompt names it Video 1. The product is as long as it is.'),
       ],
-      images: [edit('What to take looks from, up to 50: Image 1 is the first.')],
+      images: [edit('What to take looks from: Image 1 is the first.')],
       videos: [
         edit(
-          'What to take movement or style from, up to 9: they go on from Video 2. All films together last at most 45 seconds.',
+          'What to take movement or style from: they go on from Video 2. All films together last at most 45 seconds.',
         ),
       ],
       audios: [
-        edit(
-          'Voices or sounds to take, up to 10: Audio 1 is the first. Each 2 to 45 seconds, 45 in all.',
-        ),
+        edit('Voices or sounds to take: Audio 1 is the first. Each 2 to 45 seconds, 45 in all.'),
       ],
     },
     leftOut: [
       edit('Without resolution it is 1080p, the dearest. It has sound unless audio is false.'),
     ],
     prompt: [
-      edit('Say what to change and, beside it, what stays. Up to 25,000 characters.'),
+      edit('Say what to change and, beside it, what stays.'),
       wanGuide(
         'English or Chinese. The words of the maker for the media are @Image1, @Video1 or Image 1, Video 1.',
       ),
@@ -484,7 +498,7 @@ export const FAL_GUIDES: GenerationGuides = {
       sourceVideo: [extend('The film to go on from; the prompt names it Video 1.')],
       videos: [
         extend(
-          'Films to follow, up to 9: they go on from Video 2. All films together last at most 45 seconds.',
+          'Films to follow: they go on from Video 2. All films together last at most 45 seconds.',
         ),
       ],
     },
@@ -493,7 +507,7 @@ export const FAL_GUIDES: GenerationGuides = {
         'Without durationSeconds it is 5 seconds; without resolution 1080p, the dearest. Sound is made unless audio is false.',
       ),
     ],
-    prompt: [extend('Say what happens next. Up to 25,000 characters.')],
+    prompt: [extend('Say what happens next.')],
     pitfalls: [
       measured(
         '2026-12-16',
@@ -520,16 +534,20 @@ export const FAL_GUIDES: GenerationGuides = {
       ],
       audios: [lips('The speech the lips follow. It takes the place of the sound of the film.')],
     },
-    leftOut: [],
+    own: {
+      'x-syncMode': [
+        lips(
+          'What to do when the two differ in length. cut_off ends with the shorter. silence ends with the longer: a short film goes back and forth, a short recording ends in silence. loop, bounce and remap last as long as the recording: the film starts over, goes back and forth, or is slowed or sped, from half to twice.',
+        ),
+      ],
+    },
+    leftOut: [measured('2026-12-16', 'Without x-syncMode it is cut_off.')],
     prompt: [],
     pitfalls: [
-      measured(
-        '2026-12-16',
-        'The product is as long as the shorter of the two: cut the film and the recording to one length first.',
-      ),
       lips('It must last from 0.54 to 600 seconds. It takes no words: make the recording first.'),
     ],
     cost: [lips('0.08 USD a second of product.')],
+    notMeasured: [lips('x-syncMode beside cut_off is of the public schema; no call has tried it.')],
   },
   'bytedance/seed-audio-1.5/video-translation': {
     tasks: [{ task: 'translate-video', parameters: { sourceVideo: 1, language: 'zh' } }],
@@ -540,18 +558,32 @@ export const FAL_GUIDES: GenerationGuides = {
         ),
       ],
     },
+    own: {
+      'x-subtitles': [
+        translate(
+          'The words to speak, in the target language, as the text of an SRT file: nothing is translated then. No piece longer than 15 seconds.',
+        ),
+      ],
+      'x-glossary': [
+        translate('Terms and how each is translated, for names: "Kling = 可灵", one a line.'),
+      ],
+      'x-dialogueEnhancement': [translate('Brings the speech forward; off when left out.')],
+    },
     leftOut: [],
     prompt: [],
     pitfalls: [
       translate('language is the one to speak in; the one spoken is found out.'),
       measured(
         '2026-12-16',
-        'Subtitles and a sound track are made beside the film; only the film comes back.',
+        'Subtitles of both languages and a sound track are made beside the film; only the film comes back here.',
       ),
     ],
     cost: [translate('0.90 USD a minute.')],
+    notFound: [NO_LENGTH],
     notMeasured: [
-      translate('The languages beside zh are of the public schema; no call has tried them.'),
+      translate(
+        'The languages beside zh, x-subtitles, x-glossary and x-dialogueEnhancement are of the public schema; no call has tried them.',
+      ),
     ],
   },
   'bytedance/seed-audio-1.5/video-dubbing': {
@@ -579,15 +611,21 @@ export const FAL_GUIDES: GenerationGuides = {
       ],
       audios: [
         dub(
-          'Voices to speak in, up to 6, each 2 to 30 seconds and 180 in all. The prompt says which speaker takes which, in the order given.',
+          'Voices to speak in, each 2 to 30 seconds and 180 in all. The prompt says which speaker takes which, in the order given.',
         ),
+      ],
+    },
+    own: {
+      'x-speed': [dub('How fast the speech goes; 1 when left out.')],
+      'x-pitch': [dub('Half tones up or down; 12 is an octave.')],
+      'x-volume': [dub('2 is twice as loud; 1 when left out.')],
+      'x-format': [
+        dub('wav loses nothing, for a film that is still to be mixed; mp3 when left out.'),
       ],
     },
     leftOut: [],
     prompt: [
-      dub(
-        'All the words that are spoken, with the voice, the feeling and the pace of each. Up to 10,000 characters.',
-      ),
+      dub('All the words that are spoken, with the voice, the feeling and the pace of each.'),
     ],
     pitfalls: [
       measured(
@@ -596,19 +634,29 @@ export const FAL_GUIDES: GenerationGuides = {
       ),
     ],
     cost: [dub('0.60 USD a minute of the longer of the film and the recording.')],
-    notMeasured: [dub('audios are of the public schema; no call has tried them.')],
+    notMeasured: [
+      dub(
+        'audios, x-speed, x-pitch, x-volume and wav are of the public schema; no call has tried them.',
+      ),
+    ],
   },
   'bytedance/seed-audio-1.5/stem-separation': {
     tasks: [{ task: 'split-sound', parameters: { sourceAudio: 1 } }],
     media: { sourceAudio: [stems('The recording to split, 2 to 360 seconds.')] },
-    leftOut: [],
-    prompt: [],
+    own: {
+      'x-format': [
+        stems('wav loses nothing, for a film that is still to be mixed; mp3 when left out.'),
+      ],
+    },
+    leftOut: [stems('Without prompt it is split into voice, sound effects and music.')],
+    prompt: [stems('Says which parts to split it into. Ask for no more than three.')],
     pitfalls: [
       measured(
         '2026-12-16',
         'Three recordings of the full length come back, in this order: voice, sound effects, music. Which is which is told by the order alone.',
       ),
     ],
-    cost: [stems('0.05 USD a minute for each of the three: 0.15 a minute.')],
+    cost: [stems('0.05 USD a minute for each part: 0.15 a minute for three.')],
+    notMeasured: [stems('prompt and wav are of the public schema; no call has tried them.')],
   },
 }

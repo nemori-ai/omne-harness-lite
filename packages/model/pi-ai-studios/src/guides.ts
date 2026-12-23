@@ -28,20 +28,34 @@ const avatar = (cost: readonly GenerationNote[]) =>
         heygen('The speech they perform, word for word: the film lasts as long as it does.'),
       ],
     },
+    own: {
+      'x-motionExpressiveness': [
+        heygen('less gives fewer, smaller gestures and a calmer face; prompt goes before it.'),
+      ],
+    },
     leftOut: [heygen('Without resolution the film is 1080p.')],
-    prompt: [],
+    prompt: [
+      heygen(
+        'Gestures, face, posture and camera, not what is said: "small, natural hand gestures, a warm smile".',
+      ),
+    ],
     pitfalls: [
       videos(
-        'It takes no words: for a script, make the recording first with a model that speaks, then give it as audios.',
+        'prompt holds no words to speak: for a script, make the recording first with a model that speaks, then give it as audios.',
       ),
       heygen(
-        'A direction for the movement, or a film of the person to move like, exists upstream and is not offered here.',
+        'A film of the person to move like exists upstream; it is taken only at a public address, which this host does not give.',
       ),
     ],
     cost,
-    notMeasured: [videos('2K is of the public list; no call has tried it.')],
+    notMeasured: [
+      videos(
+        '2K, prompt and x-motionExpressiveness are of the public lists; no call has tried them, and that prompt reaches the motion of the maker is not said.',
+      ),
+    ],
   }) as const
 
+const router = documented('https://openrouter.ai/docs/guides/overview/multimodal/tts.md', READ)
 const TEXT = 'The last train leaves at nine.'
 
 export const STUDIOS_GUIDES: GenerationGuides = {
@@ -84,7 +98,7 @@ export const STUDIOS_GUIDES: GenerationGuides = {
       firstFrame: [fluxLimits('The film opens on it. There is no last frame.')],
       images: [
         flux(
-          'Subjects, places or products, one subject a picture, up to 8. The prompt names them image 1, image 2 in the order given, without @, and gives each a role.',
+          'Subjects, places or products, one subject a picture. The prompt names them image 1, image 2 in the order given, without @, and gives each a role.',
         ),
       ],
     },
@@ -128,18 +142,17 @@ export const STUDIOS_GUIDES: GenerationGuides = {
     tasks: [{ task: 'speak', parameters: { text: TEXT, voice: 'lively-girl' } }],
     media: {},
     leftOut: [measured('2026-12-16', 'Without voice, lively-girl reads it.')],
-    prompt: [
-      speech(
-        'text is read aloud as it is written, up to 1,000 characters; English, Chinese and Japanese.',
-      ),
-    ],
-    pitfalls: [speech('The model also takes a speed; it is not offered here.')],
+    prompt: [speech('text is read aloud as it is written; English, Chinese and Japanese.')],
+    own: { 'x-speed': [router('1 when left out.')] },
+    pitfalls: [],
     cost: [
       speech('0.000014 USD a character.'),
       measured('2026-12-16', '3.1 seconds of speech took 1.3 seconds.'),
     ],
     notMeasured: [
-      speech('The voices beside lively-girl are of the public list; no call has tried them.'),
+      speech(
+        'The voices beside lively-girl and x-speed are of the public list; no call has tried them.',
+      ),
     ],
   },
   'assemblyai/assemblyai-tts-1-1': {
@@ -147,7 +160,7 @@ export const STUDIOS_GUIDES: GenerationGuides = {
     media: {},
     leftOut: [measured('2026-12-16', 'Without voice the provider picks one.')],
     prompt: [
-      speech('Up to 5,000 characters; any voice speaks any of 25 languages.'),
+      speech('Any voice speaks any of 25 languages.'),
       aai(
         'Punctuation is the direction: ! for force, commas or … for a short pause, a WORD in capitals for stress, "uh," for a filler. Write numbers and dates as usual.',
       ),
@@ -167,6 +180,12 @@ export const STUDIOS_GUIDES: GenerationGuides = {
       { task: 'clone-voice', parameters: { text: `[calm] ${TEXT}`, audios: 1 } },
     ],
     media: { audios: [speech('One recording of the voice to speak in.')] },
+    own: {
+      'x-instructions': [
+        router('How the whole text is said; it goes before it as a direction in brackets does.'),
+      ],
+      'x-speed': [router('1 when left out.')],
+    },
     leftOut: [measured('2026-12-16', 'Without audios the provider picks a voice.')],
     prompt: [
       fish(
@@ -178,6 +197,12 @@ export const STUDIOS_GUIDES: GenerationGuides = {
         '2026-12-16',
         'With a recording it said the text; whether the voice is like the recording has not been judged.',
       ),
+      router(
+        'Lines of several speakers in one call exist upstream; they are not offered here yet: make each line apart.',
+      ),
+    ],
+    notMeasured: [
+      speech('x-instructions and x-speed are of the public list; no call has tried them.'),
     ],
     cost: [
       speech('0.000015 USD a character, the brackets among them.'),

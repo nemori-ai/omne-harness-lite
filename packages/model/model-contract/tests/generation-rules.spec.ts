@@ -4,6 +4,7 @@ import {
   generationTaken,
   judgeGeneration,
   type GenerationProfileTerms,
+  type GenerationValueRule,
 } from '../src/index.ts'
 
 const SOUND = {
@@ -22,6 +23,16 @@ describe('what a declaration says in words', () => {
     [
       { kind: 'choice', values: Array.from({ length: 41 }, (_, n) => `v${n}`) as never },
       'one of 41 values',
+    ],
+    [
+      { kind: 'text', maxLength: '52000', otherMaxLength: '22000' },
+      'text, up to 52000 ASCII characters or 22000 others, a mixed text in proportion',
+    ],
+    [{ kind: 'text', minLength: '10', maxLength: '20' }, 'text, 10 to 20 characters'],
+    [{ kind: 'decimal', min: '0.5', max: '2' }, 'a number from 0.5 to 2'],
+    [
+      { kind: 'pairs', maxLength: '256' },
+      'text, one pair a line as term = translation, each side up to 256 characters',
     ],
     [{ kind: 'switch' }, 'true or false'],
     [SOUND, 'up to 3 recordings, audio/mpeg or audio/wav, at most 15 MiB each'],
@@ -44,6 +55,98 @@ describe('what a declaration says in words', () => {
     ],
   ] as const)('%o', (rule, words) => {
     expect(generationRuleText(rule)).toBe(words)
+  })
+})
+
+describe('a value held to its rule', () => {
+  const takes = (value: GenerationValueRule, given: unknown): boolean =>
+    'ok' in
+    judgeGeneration(
+      { maxProducts: '1', parameters: [{ name: 'x-own', required: false, value }] },
+      { 'x-own': given },
+    )
+  const mixed = { kind: 'text', minLength: '2', maxLength: '10', otherMaxLength: '4' } as const
+  const speed = { kind: 'decimal', min: '0.5', max: '2' } as const
+  const pairs = { kind: 'pairs', maxLength: '3' } as const
+  it.each<[GenerationValueRule, unknown, boolean]>([
+    [mixed, 'a', false],
+    [mixed, 'ab', true],
+    [mixed, 'a'.repeat(10), true],
+    [mixed, 'a'.repeat(11), false],
+    [mixed, '字'.repeat(4), true],
+    [mixed, '字'.repeat(5), false],
+    [mixed, `${'a'.repeat(5)}字字`, true],
+    [mixed, `${'a'.repeat(6)}字字`, false],
+    [speed, 0.5, true],
+    [speed, '1.25', true],
+    [speed, 2, true],
+    [speed, 2.01, false],
+    [speed, 0.49, false],
+    [speed, '1e0', false],
+    [speed, Number.NaN, false],
+    [speed, 'fast', false],
+    [pairs, 'a = b', true],
+    [pairs, 'a=b\n\nc = d', true],
+    [pairs, 'a = long', false],
+    [pairs, 'a =', false],
+    [pairs, 'no pair', false],
+    [pairs, '\n', false],
+  ])('%j given %j', (rule, given, taken) => {
+    expect(takes(rule, given)).toBe(taken)
+  })
+
+  it.each([
+    ['x-speed', true],
+    ['x-writeLyrics', true],
+    ['x-', false],
+    ['x-Speed', false],
+    ['speed', false],
+  ])('takes %s as a name a request may hold: %s', (name, taken) => {
+    const answered = judgeGeneration({ maxProducts: '1', parameters: [] }, { [name]: 1 })
+    expect('problems' in answered && answered.problems[0].reason).toBe(
+      taken ? 'not-taken' : 'unknown-parameter',
+    )
+  })
+
+  it('holds the sounds of a call to what the request carries, and never a picture', () => {
+    const medium = (mediaType: string, bytes: string) => ({
+      storage: 'media',
+      key: 'k',
+      mediaType,
+      bytes,
+      digest: `sha256:${'0'.repeat(64)}`,
+    })
+    const sent = (inlineBytes: string | undefined, sounds: readonly string[], picture: string) =>
+      judgeGeneration(
+        {
+          maxProducts: '1',
+          ...(inlineBytes === undefined ? {} : { inlineBytes }),
+          parameters: [
+            { name: 'audios', required: false, value: SOUND },
+            {
+              name: 'images',
+              required: false,
+              value: { ...SOUND, modality: 'image', mediaTypes: ['image/png'] },
+            },
+          ],
+        },
+        {
+          audios: sounds.map(bytes => medium('audio/wav', bytes)),
+          images: medium('image/png', picture),
+        },
+      )
+    expect(sent('2097152', ['1048576', '1048576'], '9')).toHaveProperty('ok')
+    expect(sent('2097152', ['1'], '99999999')).toHaveProperty('ok')
+    expect(sent(undefined, ['9999999', '9999999'], '9')).toHaveProperty('ok')
+    expect(sent('2097152', ['1048576', '1048577'], '9')).toEqual({
+      problems: [
+        {
+          parameter: 'audios',
+          reason: 'too-large',
+          text: 'the media travel inside the request, 2 MiB in all; a picture counts after it is made to fit, at most 2000 px a side; these make 2097153 bytes',
+        },
+      ],
+    })
   })
 })
 

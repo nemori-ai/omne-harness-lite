@@ -372,6 +372,16 @@
               "pending": false
             },
             {
+              "name": "generationPairs",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "inlineTaken",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "GenerationTaskName",
               "kind": "type",
               "pending": false

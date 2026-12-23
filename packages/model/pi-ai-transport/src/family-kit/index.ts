@@ -24,6 +24,8 @@ export {
   officialGenerationProfilesOf,
   SEED_PARAMETER,
   VIDEO_DEADLINE_MS,
+  ownParameter,
+  speedParameter,
   wordsParameter,
   type GenerationRecord,
 } from './generation.ts'

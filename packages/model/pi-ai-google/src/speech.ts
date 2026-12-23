@@ -20,14 +20,16 @@ export const GOOGLE_SPEECH_RECORDS: readonly GenerationRecord[] = [
       parameters: [
         wordsParameter('text', true),
         { name: 'voice', required: false, value: { kind: 'choice', values: GEMINI_VOICES } },
+        wordsParameter('x-instructions', false),
       ],
       wire: {
         text: { field: 'input' },
         voice: { field: 'voice' },
+        'x-instructions': { field: 'instructions' },
       },
     },
     profile: {
-      evidence: `OpenRouter speech interface, measured 2026-12-02 (probes OE, OF, OH): a submission answers 200 in 2.8 seconds with the audio/wav bytes as the body; the answer header X-Generation-Id names the request; the answer carries no cost, and GET /api/v1/generation?id= reports total_cost for speech as well (OH). The text goes in input and the voice in voice; the sample named the voice Kore. ${notMeasured('2026-12-24', "the 29 voices beside Kore; the ceiling of the text is this record's own, for the list states none.", 'https://openrouter.ai/api/v1/audio/speech/models')}`,
+      evidence: `OpenRouter speech interface, measured 2026-12-02 (probes OE, OF, OH): a submission answers 200 in 2.8 seconds with the audio/wav bytes as the body; the answer header X-Generation-Id names the request; the answer carries no cost, and GET /api/v1/generation?id= reports total_cost for speech as well (OH). The text goes in input and the voice in voice; the sample named the voice Kore. ${notMeasured('2026-12-24', "the 29 voices beside Kore and the instructions; the ceilings of the text and the instructions are this record's own, for the list states none.", 'https://openrouter.ai/api/v1/audio/speech/models')}`,
     },
   },
 ]

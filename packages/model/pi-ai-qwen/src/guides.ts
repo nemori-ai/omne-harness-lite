@@ -1,4 +1,4 @@
-import type { GenerationNote } from '@omne-harness/model-contract'
+import type { GenerationGuide, GenerationNote } from '@omne-harness/model-contract'
 import {
   NO_LENGTH,
   documented,
@@ -19,6 +19,7 @@ const happyWan = (
     leftOut: readonly GenerationNote[]
     cost: readonly GenerationNote[]
     untried: string
+    own?: GenerationGuide['own']
   }>,
 ) =>
   ({
@@ -58,10 +59,11 @@ const happyWan = (
       lastFrame: [api('The film ends on it. It may stand without a first frame.')],
       images: [
         guide(
-          'Subjects, clothes, places, styles or key frames, up to 50. The prompt names them @Image1, @Image2 in the order given, and says what to take from each and what to leave.',
+          'Subjects, clothes, places, styles or key frames. The prompt names them @Image1, @Image2 in the order given, and says what to take from each and what to leave.',
         ),
       ],
     },
+    ...(given.own === undefined ? {} : { own: given.own }),
     leftOut: [
       ...given.leftOut,
       api(
@@ -70,7 +72,7 @@ const happyWan = (
     ],
     prompt: [
       api(
-        'English or Chinese, up to 25,000 characters; what is past that is cut off without a word.',
+        'English or Chinese. The maker cuts off what is too long without a word, so it is refused here first.',
       ),
       guide(
         'Shots by time without gaps, to a tenth of a second: "0–4 seconds: …". Write speech word for word and say who speaks it.',
@@ -86,6 +88,10 @@ const happyWan = (
     notMeasured: [videos(given.untried)],
   }) as const
 
+const DELIVERY = {
+  'x-instructions': [next('How the whole text is read: tone, pace, feeling.')],
+  'x-speed': [next('1 when left out.')],
+} as const
 const TEXT = 'The last train leaves at nine.'
 const spoken = (voice: string | null) =>
   [{ task: 'speak', parameters: { text: TEXT, ...(voice === null ? {} : { voice }) } }] as const
@@ -101,6 +107,11 @@ export const QWEN_GUIDES: GenerationGuides = {
       'images, seed, 720p, 1080p, the lengths past 2 seconds and the ratios beside 16:9 are of the public list; no call has tried them.',
   }),
   'alibaba/happywan-prime': happyWan({
+    own: {
+      'x-dynamicRange': [
+        api('hdr is a brighter picture for screens that show it, at 4K alone; sdr when left out.'),
+      ],
+    },
     leftOut: [measured('2026-12-16', 'Sound is made unless audio is false.')],
     cost: [
       videos(
@@ -109,12 +120,13 @@ export const QWEN_GUIDES: GenerationGuides = {
       measured('2026-12-16', '2 seconds at 480p took 43 seconds.'),
     ],
     untried:
-      'images, seed, lastFrame, 720p to 4K, the lengths past 2 seconds and the ratios beside 16:9 are of the public list; no call has tried them.',
+      'images, seed, lastFrame, x-dynamicRange, 720p to 4K, the lengths past 2 seconds and the ratios beside 16:9 are of the public list; no call has tried them.',
   }),
   'qwen/qwen-audio-3.1-tts-flash': {
     tasks: spoken('longanhuan_v3.1'),
     media: {},
     leftOut: [measured('2026-12-16', 'Without voice, longanhuan_v3.1 reads it.')],
+    own: DELIVERY,
     prompt: [
       speech(
         'text is read aloud. The model has tags for emotion and for sounds that are not words; the list does not name them.',
@@ -123,7 +135,9 @@ export const QWEN_GUIDES: GenerationGuides = {
     pitfalls: [next('A voice whose name ends in a locale is of that language: _pt_br, _hi, _tr.')],
     cost: [measured('2026-12-16', '3.8 seconds of speech cost 0.00009 USD and took 1.9 seconds.')],
     notMeasured: [
-      speech('The voices beside longanhuan_v3.1 are of the public list; no call has tried them.'),
+      speech(
+        'The voices beside longanhuan_v3.1, x-instructions and x-speed are of the public list; no call has tried them.',
+      ),
     ],
     notFound: [NO_LENGTH],
   },
@@ -131,19 +145,20 @@ export const QWEN_GUIDES: GenerationGuides = {
     tasks: spoken('longanlingxin_v3.1'),
     media: {},
     leftOut: [measured('2026-12-16', 'Without voice, longanlingxin_v3.1 reads it.')],
+    own: DELIVERY,
     prompt: [
       speech(
         'text is read aloud. The model has emotion tags and SSML; the list does not name them.',
       ),
     ],
-    pitfalls: [speech('Only 4 voices; qwen/qwen-audio-3.1-tts-flash has 153.')],
+    pitfalls: [speech('Few voices; qwen/qwen-audio-3.1-tts-flash has many more.')],
     cost: [
       speech('0.00003 USD a character.'),
       measured('2026-12-16', '3.3 seconds of speech took 2.9 seconds.'),
     ],
     notMeasured: [
       speech(
-        'The voices beside longanlingxin_v3.1 are of the public list; no call has tried them.',
+        'The voices beside longanlingxin_v3.1, x-instructions and x-speed are of the public list; no call has tried them.',
       ),
     ],
     notFound: [NO_LENGTH],
@@ -156,7 +171,8 @@ export const QWEN_GUIDES: GenerationGuides = {
         'It has no voices to choose: the speaker, the tone and the delivery are described in text itself.',
       ),
     ],
-    prompt: [speech('Up to 3,000 characters, the description and the words to speak together.')],
+    own: { 'x-speed': DELIVERY['x-speed'] },
+    prompt: [speech('The description and the words to speak count together.')],
     pitfalls: [
       measured(
         '2026-12-16',
@@ -175,13 +191,16 @@ export const QWEN_GUIDES: GenerationGuides = {
         'text is read aloud as it is written, in one of 10 languages, English, Chinese, Japanese and Korean among them.',
       ),
     ],
-    pitfalls: [speech('The model also takes a speed; it is not offered here.')],
+    own: { 'x-speed': DELIVERY['x-speed'] },
+    pitfalls: [],
     cost: [
       speech('0.00002 USD a character.'),
       measured('2026-12-16', '4 seconds of speech took half a second.'),
     ],
     notMeasured: [
-      speech('The voices beside vivian are of the public list; no call has tried them.'),
+      speech(
+        'The voices beside vivian and x-speed are of the public list; no call has tried them.',
+      ),
     ],
     notFound: [NO_LENGTH],
   },
@@ -189,10 +208,7 @@ export const QWEN_GUIDES: GenerationGuides = {
     tasks: [{ task: 'transcribe', parameters: { sourceAudio: 1, language: 'en' } }],
     media: {
       sourceAudio: [
-        documented(
-          'https://openrouter.ai/openapi.json',
-          READ,
-        )('The recording to write down, up to 25 MB.'),
+        documented('https://openrouter.ai/openapi.json', READ)('The recording to write down.'),
       ],
     },
     leftOut: [

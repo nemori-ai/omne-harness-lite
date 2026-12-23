@@ -8009,7 +8009,8 @@
           ]
         }
       }
-    ]
+    ],
+    "inlineBytes": "25165824"
   },
   {
     "kind": "generation",
@@ -8148,7 +8149,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "fal-ai/kokoro/american-english",
           "revision": "2",
-          "digest": "b27de676886cd4fea5ffd9647077e84f3bc3b615f9862f860468cbd728aea557"
+          "digest": "e8cb0cbdd5631326f0cc70865b28dcbba42ae0bb0b6d217611aa8060d66140b3"
         },
         "provider": "fal",
         "model": "fal-ai/kokoro/american-english"
@@ -8205,6 +8206,15 @@
             "am_santa"
           ]
         }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.1",
+          "max": "5"
+        }
       }
     ],
     "usageUnit": "1k-characters"
@@ -8217,7 +8227,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "fal-ai/minimax-music/v2.6",
           "revision": "2",
-          "digest": "ad19bfcd912870b405018a1bae6d73033f5821cf49ff9c2180f600b6b3bdbfc2"
+          "digest": "121d71aaf84c7e3474433ddb0f71facc419ecff0a3e6eef9689c3fbb1e476418"
         },
         "provider": "fal",
         "model": "fal-ai/minimax-music/v2.6"
@@ -8243,6 +8253,7 @@
         "required": true,
         "value": {
           "kind": "text",
+          "minLength": "10",
           "maxLength": "2000"
         }
       },
@@ -8252,6 +8263,24 @@
         "value": {
           "kind": "text",
           "maxLength": "3500"
+        }
+      },
+      {
+        "name": "x-writeLyrics",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
+      },
+      {
+        "name": "x-format",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "mp3",
+            "wav"
+          ]
         }
       }
     ],
@@ -8265,7 +8294,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "kling/v4.5-preview/text-to-video",
           "revision": "3",
-          "digest": "93fefc6b1afe0950815724209a4086fdaac1cba0709e7690234f2445b8a9b594"
+          "digest": "e8f943d4e5c5b1a91e8bd4f5896f92721e6e42cef3c1a0959391a9bb7ba5510a"
         },
         "provider": "fal",
         "model": "kling/v4.5-preview/text-to-video"
@@ -8291,7 +8320,8 @@
         "required": true,
         "value": {
           "kind": "text",
-          "maxLength": "52000"
+          "maxLength": "52000",
+          "otherMaxLength": "22000"
         }
       },
       {
@@ -8342,7 +8372,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "kling/v4.5-preview/image-to-video",
           "revision": "3",
-          "digest": "0dd8de89bf10dd5d3706ff75aa4e394a06becbca5926d8633b1af4c615fbc270"
+          "digest": "b0e1a6bf972f4d806bdccc0fb64256e11fab88a808ee69f77d0204f203e06893"
         },
         "provider": "fal",
         "model": "kling/v4.5-preview/image-to-video"
@@ -8369,7 +8399,8 @@
         "required": false,
         "value": {
           "kind": "text",
-          "maxLength": "52000"
+          "maxLength": "52000",
+          "otherMaxLength": "22000"
         }
       },
       {
@@ -8639,7 +8670,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "sand-ai/magi-2/text-to-video",
           "revision": "3",
-          "digest": "85b68388be095cfbb4eaac45fab2c05a95d737bb4a23c017e396d3305c1dbcbc"
+          "digest": "7cd2ac84f0d0508251293db0be956769ce54b3c1854010fd1505eebfea7e67a0"
         },
         "provider": "fal",
         "model": "sand-ai/magi-2/text-to-video"
@@ -8707,6 +8738,13 @@
           "min": "0",
           "max": "4294967295"
         }
+      },
+      {
+        "name": "x-rewritePrompt",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
       }
     ],
     "usageUnit": "seconds",
@@ -8720,7 +8758,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "sand-ai/magi-2/image-to-video",
           "revision": "3",
-          "digest": "d1c2eef637678220bfa70b3bc192c20e4f3ef78115ccf2d96726eab1ef182ac8"
+          "digest": "a16b873c7495e59b9e6e13f72fdd4238d78d87f8f534b9dc9ffe8394366b9318"
         },
         "provider": "fal",
         "model": "sand-ai/magi-2/image-to-video"
@@ -8819,6 +8857,13 @@
           "min": "0",
           "max": "4294967295"
         }
+      },
+      {
+        "name": "x-rewritePrompt",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
       }
     ],
     "usageUnit": "seconds",
@@ -8832,7 +8877,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "sand-ai/magi-2/reference-to-video",
           "revision": "3",
-          "digest": "e72cf085df80cb6bb30b5d3835096ca202c56532851de7f6a2632309238f6936"
+          "digest": "86eb60ad4952b4a2027300fda7fc4b428b857018c089c0073024be17c1bd0a8d"
         },
         "provider": "fal",
         "model": "sand-ai/magi-2/reference-to-video"
@@ -8945,6 +8990,13 @@
           "kind": "integer",
           "min": "0",
           "max": "4294967295"
+        }
+      },
+      {
+        "name": "x-rewritePrompt",
+        "required": false,
+        "value": {
+          "kind": "switch"
         }
       }
     ],
@@ -9319,7 +9371,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "descript/lipsync/v2.5",
           "revision": "3",
-          "digest": "edb1ffd395d83c12f28cbeb1cb147e3f9d34f6f9f39fc6176702820839287821"
+          "digest": "2b89fe7312c706da4945d80308eeee24790ec6af7b6cfb74cc9ec401389b89d1"
         },
         "provider": "fal",
         "model": "descript/lipsync/v2.5"
@@ -9369,6 +9421,20 @@
             "audio/wav"
           ]
         }
+      },
+      {
+        "name": "x-syncMode",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "cut_off",
+            "silence",
+            "loop",
+            "bounce",
+            "remap"
+          ]
+        }
       }
     ],
     "usageUnit": "seconds",
@@ -9382,7 +9448,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "bytedance/seed-audio-1.5/video-translation",
           "revision": "3",
-          "digest": "b06cb40bdf4e277287c887812c40ca038e897d3fab9fd2772b0914da3d02a1be"
+          "digest": "a208c5d4eddc32b84f55e05d40633cc7e1f20f8477170a41ff7dc6afff87f8b4"
         },
         "provider": "fal",
         "model": "bytedance/seed-audio-1.5/video-translation"
@@ -9456,6 +9522,46 @@
             "hi"
           ]
         }
+      },
+      {
+        "name": "x-subtitles",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "65536"
+        }
+      },
+      {
+        "name": "x-glossary",
+        "required": false,
+        "value": {
+          "kind": "pairs",
+          "maxLength": "256"
+        }
+      },
+      {
+        "name": "x-dialogueEnhancement",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "off",
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      }
+    ],
+    "rules": [
+      {
+        "kind": "apart",
+        "one": [
+          "x-subtitles"
+        ],
+        "other": [
+          "x-glossary"
+        ]
       }
     ],
     "usageUnit": "minutes",
@@ -9469,7 +9575,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "bytedance/seed-audio-1.5/video-dubbing",
           "revision": "2",
-          "digest": "5ef124f0054a43ca757f89561d348aad4fc5d0723aec2433ca2edcc156d3c96e"
+          "digest": "40261fb96d4b6f0c3d59165dd91049bc362ea25aa9c884f3f62198456ad45fe3"
         },
         "provider": "fal",
         "model": "bytedance/seed-audio-1.5/video-dubbing"
@@ -9527,6 +9633,44 @@
             "audio/wav"
           ]
         }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.5",
+          "max": "2"
+        }
+      },
+      {
+        "name": "x-pitch",
+        "required": false,
+        "value": {
+          "kind": "integer",
+          "min": "-12",
+          "max": "12"
+        }
+      },
+      {
+        "name": "x-volume",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.5",
+          "max": "2"
+        }
+      },
+      {
+        "name": "x-format",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "mp3",
+            "wav"
+          ]
+        }
       }
     ],
     "usageUnit": "minutes"
@@ -9539,7 +9683,7 @@
           "owner": "@omne-harness/pi-ai-fal",
           "name": "bytedance/seed-audio-1.5/stem-separation",
           "revision": "2",
-          "digest": "e87aee8398dcfde167035af7b705414fbb18e8f8595f50334fd24d51572334ff"
+          "digest": "c8f5ac6c8e93729178e6b50cbe976b02d5bfd8d098b22fce8a2edb2fc04bba69"
         },
         "provider": "fal",
         "model": "bytedance/seed-audio-1.5/stem-separation"
@@ -9574,6 +9718,25 @@
             "audio/wav"
           ]
         }
+      },
+      {
+        "name": "prompt",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "10000"
+        }
+      },
+      {
+        "name": "x-format",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "mp3",
+            "wav"
+          ]
+        }
       }
     ],
     "usageUnit": "minutes"
@@ -9586,7 +9749,7 @@
           "owner": "@omne-harness/pi-ai-google-video",
           "name": "google/veo-3.1-lite",
           "revision": "3",
-          "digest": "3421ef9ad873b0a1479de5d6cf7ec8688c69a4548c7405a10e0f6e2b7a776fae"
+          "digest": "a357e75eab36af673d6965af5a75c917ebcbbc787db6b68698e14f2a4e8fb982"
         },
         "provider": "openrouter",
         "model": "google/veo-3.1-lite"
@@ -9701,8 +9864,16 @@
           "min": "0",
           "max": "2147483647"
         }
+      },
+      {
+        "name": "x-rewritePrompt",
+        "required": false,
+        "value": {
+          "kind": "switch"
+        }
       }
     ],
+    "inlineBytes": "25165824",
     "rules": [
       {
         "kind": "needs",
@@ -9729,7 +9900,7 @@
           "owner": "@omne-harness/pi-ai-google-speech",
           "name": "google/gemini-3.8-flash-tts",
           "revision": "2",
-          "digest": "31bd1c814d6495d0e24d549b3b2885310ac19db75075de6fb0ba4bfe89121701"
+          "digest": "1588b9cf945d4ed6736694f2ce4145ae8f1b01ec14fcf2141afb05df85dfe53a"
         },
         "provider": "openrouter",
         "model": "google/gemini-3.8-flash-tts"
@@ -9795,6 +9966,14 @@
             "Sadaltager",
             "Sulafat"
           ]
+        }
+      },
+      {
+        "name": "x-instructions",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "65536"
         }
       }
     ]
@@ -9868,7 +10047,8 @@
           "max": "2147483647"
         }
       }
-    ]
+    ],
+    "inlineBytes": "25165824"
   },
   {
     "kind": "generation",
@@ -9962,7 +10142,8 @@
           ]
         }
       }
-    ]
+    ],
+    "inlineBytes": "25165824"
   },
   {
     "kind": "generation",
@@ -9972,7 +10153,7 @@
           "owner": "@omne-harness/pi-ai-bytedance/videos",
           "name": "bytedance/seedance-2.5",
           "revision": "4",
-          "digest": "47bd19adf0de04cf4c29cda81033e6608977de1691953d67b32df3b8b38dfc62"
+          "digest": "8717cedc7c25a52677b9a0964cb6e861407e4caca8489f059eee9f7599e4fe80"
         },
         "provider": "openrouter",
         "model": "bytedance/seedance-2.5"
@@ -10095,8 +10276,20 @@
           "min": "0",
           "max": "2147483647"
         }
+      },
+      {
+        "name": "x-format",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "mp4",
+            "mov"
+          ]
+        }
       }
     ],
+    "inlineBytes": "25165824",
     "rules": [
       {
         "kind": "apart",
@@ -10124,7 +10317,7 @@
           "owner": "@omne-harness/pi-ai-bytedance/videos",
           "name": "bytedance/seedance-2.5-flash",
           "revision": "3",
-          "digest": "fa221b0e42e4fe36142c34e69d55517186725e3b911c2a62b0e49314c5483c1b"
+          "digest": "91f90434bbb88c76e630fb2b410dbce391de2ae3b3c1b61f0771b0c05be0ac46"
         },
         "provider": "openrouter",
         "model": "bytedance/seedance-2.5-flash"
@@ -10243,8 +10436,20 @@
           "min": "0",
           "max": "2147483647"
         }
+      },
+      {
+        "name": "x-format",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "mp4",
+            "mov"
+          ]
+        }
       }
     ],
+    "inlineBytes": "25165824",
     "rules": [
       {
         "kind": "apart",
@@ -10272,7 +10477,7 @@
           "owner": "@omne-harness/pi-ai-bytedance/speech",
           "name": "bytedance-seed/seed-tts-3-0",
           "revision": "2",
-          "digest": "ea1452b47222b58a388fc31c4f031c6d1a8c5d2ec7df4ccd2969dbe5ae97a7fc"
+          "digest": "4525cb9415c05e448f04842a2d33665c8d690f0f89719c095301de3448b408ad"
         },
         "provider": "openrouter",
         "model": "bytedance-seed/seed-tts-3-0"
@@ -10811,6 +11016,23 @@
             "multi_female_csrihab_v3_uranus_bigtts"
           ]
         }
+      },
+      {
+        "name": "x-instructions",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "65536"
+        }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.5",
+          "max": "2"
+        }
       }
     ]
   },
@@ -10822,7 +11044,7 @@
           "owner": "@omne-harness/pi-ai-bytedance/speech",
           "name": "bytedance-seed/seed-audio-1-5",
           "revision": "3",
-          "digest": "e3422420765b46e8e816aec19ceb88a3c0956537fb84baf2ef7afbf8ffddd037"
+          "digest": "7fe0560683a08d2f93260b053d4ef1bc54b05b1fbfc14934faa0ae0f028e013f"
         },
         "provider": "openrouter",
         "model": "bytedance-seed/seed-audio-1-5"
@@ -11070,8 +11292,18 @@
             "image/webp"
           ]
         }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.5",
+          "max": "2"
+        }
       }
     ],
+    "inlineBytes": "25165824",
     "rules": [
       {
         "kind": "apart",
@@ -11224,6 +11456,7 @@
         }
       }
     ],
+    "inlineBytes": "25165824",
     "rules": [
       {
         "kind": "apart",
@@ -11246,7 +11479,7 @@
           "owner": "@omne-harness/pi-ai-qwen/videos",
           "name": "alibaba/happywan-prime",
           "revision": "3",
-          "digest": "906596ded84b92fe78046270a1e944a886e61d8c40e9edb2a093b03441e1a742"
+          "digest": "b4376eeeb5efef77068707d772ef030646d05a1bcef9c2dee94708590bad39d8"
         },
         "provider": "openrouter",
         "model": "alibaba/happywan-prime"
@@ -11367,8 +11600,20 @@
           "min": "0",
           "max": "2147483647"
         }
+      },
+      {
+        "name": "x-dynamicRange",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "sdr",
+            "hdr"
+          ]
+        }
       }
     ],
+    "inlineBytes": "25165824",
     "rules": [
       {
         "kind": "apart",
@@ -11378,6 +11623,20 @@
         ],
         "other": [
           "images"
+        ]
+      },
+      {
+        "kind": "needs",
+        "given": "x-dynamicRange",
+        "also": "resolution"
+      },
+      {
+        "kind": "when",
+        "given": "x-dynamicRange",
+        "is": "hdr",
+        "limits": "resolution",
+        "among": [
+          "4K"
         ]
       }
     ],
@@ -11391,7 +11650,7 @@
           "owner": "@omne-harness/pi-ai-qwen/speech",
           "name": "qwen/qwen-audio-3.1-tts-flash",
           "revision": "2",
-          "digest": "2c91aeab480ddfe9f3f1cb3e5daccb5ee365aefdddabfe3f0b5894fa3966e724"
+          "digest": "fdfb83ac58a3ec9d59c115ff6c813fe43a430bb81a0ed1f9392b5a4879a30651"
         },
         "provider": "openrouter",
         "model": "qwen/qwen-audio-3.1-tts-flash"
@@ -11581,6 +11840,23 @@
             "qwen-audio-3.1-tts-flash-hiraya_tl"
           ]
         }
+      },
+      {
+        "name": "x-instructions",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "65536"
+        }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.5",
+          "max": "2"
+        }
       }
     ]
   },
@@ -11592,7 +11868,7 @@
           "owner": "@omne-harness/pi-ai-qwen/speech",
           "name": "qwen/qwen-audio-3.1-tts-plus",
           "revision": "2",
-          "digest": "1e6f8845f088710cd19c6fe1093c74402aee95a4281f131d5cbb6581abf47eaf"
+          "digest": "cd9057bd40c0b9bbc05c091e9c48c5d91b627da659b8111fbb759a4e7c6151da"
         },
         "provider": "openrouter",
         "model": "qwen/qwen-audio-3.1-tts-plus"
@@ -11633,6 +11909,23 @@
             "longanfengyue_v3.1"
           ]
         }
+      },
+      {
+        "name": "x-instructions",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "65536"
+        }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.5",
+          "max": "2"
+        }
       }
     ]
   },
@@ -11644,7 +11937,7 @@
           "owner": "@omne-harness/pi-ai-qwen/speech",
           "name": "qwen/qwen-audio-3.1-tts-next",
           "revision": "2",
-          "digest": "20aa5ccecf163578275f312536488179bcb04b85bb04cecb5f5ec42876b55cc7"
+          "digest": "324c6d89eb53f10aed880611feed8ecf8b3ee5b1a11ff2e619ca19e40b740843"
         },
         "provider": "openrouter",
         "model": "qwen/qwen-audio-3.1-tts-next"
@@ -11672,6 +11965,15 @@
           "kind": "text",
           "maxLength": "3000"
         }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.5",
+          "max": "2"
+        }
       }
     ]
   },
@@ -11683,7 +11985,7 @@
           "owner": "@omne-harness/pi-ai-qwen/speech",
           "name": "qwen/qwen3-tts-1.7b",
           "revision": "2",
-          "digest": "f6b44ab08313aab894cc0ea99e6b4a1b02393189171d33c0fa76577048076ea5"
+          "digest": "378f25d28ec25ee560dbe82bd04757710038a773217a71dbe837794fb950655e"
         },
         "provider": "openrouter",
         "model": "qwen/qwen3-tts-1.7b"
@@ -11728,6 +12030,15 @@
             "ono_anna",
             "sohee"
           ]
+        }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.25",
+          "max": "4"
         }
       }
     ]
@@ -11790,7 +12101,8 @@
           "maxLength": "16"
         }
       }
-    ]
+    ],
+    "inlineBytes": "25165824"
   },
   {
     "kind": "generation",
@@ -11907,6 +12219,7 @@
         }
       }
     ],
+    "inlineBytes": "25165824",
     "rules": [
       {
         "kind": "apart",
@@ -11927,8 +12240,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-studios/videos",
           "name": "heygen/heygen-avatar-6",
-          "revision": "2",
-          "digest": "d78959c93900b4f9cfd306c9a2478f6cebab263a5d1fcacf6d14647606a3db6e"
+          "revision": "3",
+          "digest": "04ccf6b94a028115c67fe9b01508d254a1bac5cd8a717d5c4d4f5f3022704af9"
         },
         "provider": "openrouter",
         "model": "heygen/heygen-avatar-6"
@@ -11987,8 +12300,28 @@
             "2K"
           ]
         }
+      },
+      {
+        "name": "prompt",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "1200"
+        }
+      },
+      {
+        "name": "x-motionExpressiveness",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "default",
+            "less"
+          ]
+        }
       }
     ],
+    "inlineBytes": "25165824",
     "deadlineMs": "3600000"
   },
   {
@@ -11998,8 +12331,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-studios/videos",
           "name": "heygen/heygen-avatar-6-turbo",
-          "revision": "2",
-          "digest": "eba26d5522dfb6bd1cb86a4ef46ec0439815055135e523974314ee074a4a36c7"
+          "revision": "3",
+          "digest": "91b71307b9d995a9a1b3051a34e99f6ac7ba2cb6b7f3641cf1f48e885c473a02"
         },
         "provider": "openrouter",
         "model": "heygen/heygen-avatar-6-turbo"
@@ -12058,8 +12391,28 @@
             "2K"
           ]
         }
+      },
+      {
+        "name": "prompt",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "1200"
+        }
+      },
+      {
+        "name": "x-motionExpressiveness",
+        "required": false,
+        "value": {
+          "kind": "choice",
+          "values": [
+            "default",
+            "less"
+          ]
+        }
       }
     ],
+    "inlineBytes": "25165824",
     "deadlineMs": "3600000"
   },
   {
@@ -12070,7 +12423,7 @@
           "owner": "@omne-harness/pi-ai-studios/speech",
           "name": "stepfun/stepaudio-3-tts",
           "revision": "2",
-          "digest": "aa62d0aed19aec492dc82a0e43a4761eec52e777dc3284c38ff2f8174ebba9c6"
+          "digest": "ba006035b7342f7b198a04095081768ec3d2ae33d74ac438c4d82aee7d738cb4"
         },
         "provider": "openrouter",
         "model": "stepfun/stepaudio-3-tts"
@@ -12113,6 +12466,15 @@
             "soft-spoken-gentleman",
             "zixinnansheng"
           ]
+        }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.5",
+          "max": "2"
         }
       }
     ]
@@ -12214,7 +12576,7 @@
           "owner": "@omne-harness/pi-ai-studios/speech",
           "name": "fish-audio/s3-pro",
           "revision": "2",
-          "digest": "021ae56a7d2f313fd198dfeeca77be346aa3464c4ab0a6d95ada18f35662a792"
+          "digest": "841c648c747f2d2de4164993d5263bf1965d74d4dc5f5846286811bd702fc41c"
         },
         "provider": "openrouter",
         "model": "fish-audio/s3-pro"
@@ -12256,7 +12618,25 @@
             "audio/mpeg"
           ]
         }
+      },
+      {
+        "name": "x-instructions",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "65536"
+        }
+      },
+      {
+        "name": "x-speed",
+        "required": false,
+        "value": {
+          "kind": "decimal",
+          "min": "0.5",
+          "max": "2"
+        }
       }
-    ]
+    ],
+    "inlineBytes": "25165824"
   }
 ]

@@ -3,6 +3,7 @@ import {
   GENERATION_OUTPUTS,
   GENERATION_SOURCES,
   generationInputOf,
+  isGenerationParameterName,
   type ContextLimits,
   type GenerationParameterDeclaration,
   type GenerationRule,
@@ -66,7 +67,13 @@ const INTEGER = /^(0|-?[1-9][0-9]*)$/
 function ruleProblem(rule: GenerationValueRule): boolean {
   switch (rule.kind) {
     case 'text':
+      return [rule.maxLength, rule.minLength, rule.otherMaxLength].some(
+        each => each !== undefined && !POSITIVE.test(each),
+      )
+    case 'pairs':
       return !POSITIVE.test(rule.maxLength)
+    case 'decimal':
+      return !(Number(rule.min) < Number(rule.max))
     case 'integer':
       return (
         !INTEGER.test(rule.min) || !INTEGER.test(rule.max) || BigInt(rule.min) > BigInt(rule.max)
@@ -83,6 +90,7 @@ function ruleProblem(rule: GenerationValueRule): boolean {
 }
 
 function declarationProblem({ name, value }: GenerationParameterDeclaration): boolean {
+  if (!isGenerationParameterName(name)) return true
   const media = GENERATION_MEDIA[name]
   if (value.kind !== 'media') return media !== undefined
   return media !== value.modality || (GENERATION_SOURCES.includes(name) && value.max !== '1')
@@ -122,6 +130,8 @@ function generationProblems(definition: ModelProfileDefinition<'generation'>): r
   if (output.length !== 1 || !GENERATION_OUTPUTS.some(each => each === output[0]))
     problems.push('output')
   if (!POSITIVE.test(definition.maxProducts)) problems.push('maxProducts')
+  if (definition.inlineBytes !== undefined && !POSITIVE.test(definition.inlineBytes))
+    problems.push('inlineBytes')
   if (definition.deadlineMs !== undefined && !POSITIVE.test(definition.deadlineMs))
     problems.push('deadlineMs')
   const seen = new Set<string>()

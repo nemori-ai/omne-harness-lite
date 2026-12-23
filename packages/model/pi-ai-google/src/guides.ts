@@ -12,6 +12,7 @@ const options = documented(
   'https://openrouter.ai/docs/cookbook/video-generation/provider-specific-video-options.md',
   READ,
 )
+const guide = documented('https://openrouter.ai/docs/guides/overview/multimodal/tts.md', READ)
 const tts = documented('https://ai.google.dev/gemini-api/docs/speech-generation', READ)
 const speech = documented('https://openrouter.ai/api/v1/audio/speech/models', READ)
 const music = documented('https://ai.google.dev/gemini-api/docs/music-generation', READ)
@@ -46,6 +47,13 @@ export const GOOGLE_GUIDES: GenerationGuides = {
       firstFrame: [veo('The film opens on it.')],
       lastFrame: [veo('The film ends on it and moves from the first one to it.')],
     },
+    own: {
+      'x-rewritePrompt': [
+        options(
+          'true lets the maker rewrite the prompt before it is used; false keeps your words.',
+        ),
+      ],
+    },
     leftOut: [
       veo('Without resolution the film is 720p.'),
       videos('Sound is made unless audio is false, and costs more.'),
@@ -68,10 +76,11 @@ export const GOOGLE_GUIDES: GenerationGuides = {
     ],
     notMeasured: [
       videos(
-        '1080p, aspectRatio, both frames, seed and negativePrompt are of the public lists; no call has tried them.',
+        '1080p, aspectRatio, both frames, seed, negativePrompt and x-rewritePrompt are of the public lists; no call has tried them.',
       ),
       veo('That 1080p lasts 8 seconds only is said of the interface of the maker.'),
     ],
+    notFound: ['Whether the prompt is rewritten when x-rewritePrompt is left out.'],
   },
   'google/gemini-3.8-flash-tts': {
     tasks: [
@@ -84,6 +93,13 @@ export const GOOGLE_GUIDES: GenerationGuides = {
       },
     ],
     media: {},
+    own: {
+      'x-instructions': [
+        guide(
+          'How the whole text is said: "warm and friendly", "tired, yawning". It is not read aloud.',
+        ),
+      ],
+    },
     leftOut: [],
     prompt: [
       tts(
@@ -92,14 +108,21 @@ export const GOOGLE_GUIDES: GenerationGuides = {
     ],
     pitfalls: [
       tts(
-        'A direction such as "sadly:" written in text is read aloud. A style for the whole text exists upstream and is not offered here: choose a voice instead.',
+        'A direction such as "sadly:" written in text is read aloud: write it in x-instructions.',
+      ),
+      guide(
+        'Lines of several speakers in one call exist upstream; they are not offered here yet: make each line apart.',
       ),
     ],
     cost: [
       speech('0.0000005 USD a token of text and 0.000009 a token of sound.'),
       measured('2026-12-02', 'A sentence took 2.8 seconds.'),
     ],
-    notMeasured: [speech('The voices beside Kore are of the public list; no call has tried them.')],
+    notMeasured: [
+      speech(
+        'The voices beside Kore and x-instructions are of the public list; no call has tried them.',
+      ),
+    ],
     notFound: ['Which voice reads when none is given.', NO_LENGTH],
   },
   'google/lyria-4': {

@@ -1,5 +1,6 @@
 import type { GenerationNote } from '@omne-harness/model-contract'
 import {
+  NO_LENGTH,
   documented,
   measured,
   type GenerationGuides,
@@ -10,11 +11,13 @@ const ARK = 'https://docs.byteplus.com/en/docs/ModelArk'
 const image = documented(`${ARK}/image-generation-tutorial`, READ)
 const seedance = documented(`${ARK}/seedance-2-5-prompt-guide`, READ)
 const task = documented(`${ARK}/create-video-generation-task-api`, READ)
+const tutorial = documented(`${ARK}/seedance-2-5-and-2-6`, READ)
 const sound = documented(`${ARK}/seed-audio-1-5`, READ)
 const script = documented(`${ARK}/seed-audio-1-5-prompt-guide`, READ)
 const images = documented('https://openrouter.ai/api/v1/images/models', READ)
 const videos = documented('https://openrouter.ai/api/v1/videos/models', READ)
 const speech = documented('https://openrouter.ai/api/v1/audio/speech/models', READ)
+const router = documented('https://openrouter.ai/docs/guides/overview/multimodal/tts.md', READ)
 const faces = documented(
   'https://openrouter.ai/docs/cookbook/video-generation/reference-to-video.md',
   READ,
@@ -22,7 +25,6 @@ const faces = documented(
 
 const seedanceGuide = (
   given: Readonly<{
-    references: number
     leftOut: readonly GenerationNote[]
     cost: readonly GenerationNote[]
     pitfall: GenerationNote
@@ -70,9 +72,16 @@ const seedanceGuide = (
       ],
       images: [
         seedance(
-          `Subjects, places, styles or key frames, up to ${String(given.references)}. The prompt names them Image 1, Image 2 in the order given, and says what each is for: "Images 1-2 are the boy, Image 3 is the street".`,
+          'Subjects, places, styles or key frames. The prompt names them Image 1, Image 2 in the order given, and says what each is for: "Images 1-2 are the boy, Image 3 is the street".',
         ),
         seedance('1 to 8 subjects are steady; more may need several tries.'),
+      ],
+    },
+    own: {
+      'x-format': [
+        tutorial(
+          'mov keeps more colour and holds its sound unpacked: ask for it when the film is to be cut, changed or gone on with. Without it the film is an mp4.',
+        ),
       ],
     },
     leftOut: [videos('Sound is made unless audio is false.'), ...given.leftOut],
@@ -100,7 +109,7 @@ const seedanceGuide = (
     notFound: ['Which resolution and shape hold when they are left out: give both.'],
     notMeasured: [
       videos(
-        'images, seed, the lengths past 4 seconds and the ratios beside 16:9 are of the public list; no call has tried them.',
+        'images, seed, x-format, the lengths past 4 seconds and the ratios beside 16:9 are of the public list; no call has tried them.',
       ),
     ],
   }) as const
@@ -128,7 +137,7 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
     media: {
       images: [
         image(
-          'The picture to edit and what to take from others, up to 10 in one list. The prompt names them Image 1, Image 2 in the order given and says which is edited.',
+          'The picture to edit and what to take from others, in one list. The prompt names them Image 1, Image 2 in the order given and says which is edited.',
         ),
       ],
     },
@@ -136,7 +145,12 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
       images('aspectRatio also takes auto; the list does not say what holds when it is left out.'),
     ],
     prompt: [image('Keep it under 600 English words: past that the model drops details.')],
-    pitfalls: [measured('2026-12-05', 'One picture a call.')],
+    pitfalls: [
+      measured('2026-12-05', 'One picture a call.'),
+      images(
+        'A picture without a background (background) exists upstream; it is not offered here yet.',
+      ),
+    ],
     cost: [
       measured(
         '2026-12-05',
@@ -151,7 +165,6 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
     ],
   },
   'bytedance/seedance-2.5': seedanceGuide({
-    references: 30,
     leftOut: [measured('2026-12-05', 'The price is the same with sound and without.')],
     pitfall: measured('2026-12-08', 'A broken picture is refused at once and costs nothing.'),
     cost: [
@@ -165,7 +178,6 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
     ],
   }),
   'bytedance/seedance-2.5-flash': seedanceGuide({
-    references: 10,
     leftOut: [],
     pitfall: videos('No 1080p: 480p and 720p only.'),
     cost: [
@@ -186,6 +198,10 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
       },
     ],
     media: {},
+    own: {
+      'x-instructions': [router('How the whole text is read: tone, pace, feeling.')],
+      'x-speed': [router('1 when left out.')],
+    },
     leftOut: [
       measured('2026-12-05', 'Without voice, multi_female_skye_v3_uranus_bigtts reads it.'),
     ],
@@ -195,15 +211,18 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
       ),
     ],
     pitfalls: [
-      speech('The model also takes delivery instructions and a speed; neither is offered here.'),
+      speech(
+        'When each word is said (timestamp_granularities) exists upstream; it is not offered here yet.',
+      ),
     ],
     cost: [
       speech('0.00002 USD a character; a Han character counts as two.'),
       measured('2026-12-05', '3.5 seconds of speech took 0.9 seconds.'),
     ],
+    notFound: [NO_LENGTH],
     notMeasured: [
       speech(
-        'The voices beside multi_female_skye_v3_uranus_bigtts are of the public list; no call has tried them.',
+        'The voices beside multi_female_skye_v3_uranus_bigtts, x-instructions and x-speed are of the public list; no call has tried them.',
       ),
     ],
   },
@@ -243,6 +262,7 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
       ],
       images: [sound('One picture of a character: the voice is made to fit it.')],
     },
+    own: { 'x-speed': [router('How fast the speech goes; 1 when left out.')] },
     leftOut: [
       measured(
         '2026-12-05',
@@ -262,6 +282,9 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
         'A film to make sound for is not taken here: bytedance/seed-audio-1.5/video-dubbing takes one as sourceVideo.',
       ),
       speech('Whether a cloned voice is like the recording has not been judged.'),
+      speech(
+        'Splitting a recording is not taken here: bytedance/seed-audio-1.5/stem-separation does it.',
+      ),
     ],
     cost: [
       speech('0.0025 USD a second of sound.'),
@@ -269,7 +292,7 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
     ],
     notMeasured: [
       speech(
-        'images, the voices beside Skye and more than one recording are of the public list; no call has tried them.',
+        'images, x-speed, the voices beside Skye and more than one recording are of the public list; no call has tried them.',
       ),
     ],
   },

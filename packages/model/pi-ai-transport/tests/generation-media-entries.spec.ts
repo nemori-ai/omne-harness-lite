@@ -236,10 +236,12 @@ it('names the media to upload once each, in the order given, with the upstream s
   ])
   expect(send.uploads).toEqual({
     media: [video, song, ref('a2', 'audio/mpeg')],
+    made: [],
     deadlineMs: 900000,
   })
   expect(sendFor(UPLOADED, [{ name: 'prompt', value: 'remix' }]).uploads).toEqual({
     media: [],
+    made: [],
     deadlineMs: 900000,
   })
   expect(

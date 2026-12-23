@@ -1,6 +1,6 @@
 import { judgeGenerationMedia, type GenerationParameter } from './generation-call.ts'
 import {
-  GENERATION_PARAMETERS,
+  isGenerationParameterName,
   type GenerationParameterDeclaration,
   type GenerationParameterName,
   type GenerationProfile,
@@ -10,7 +10,10 @@ import {
 
 type RuleOf<K extends GenerationValueRule['kind']> = Extract<GenerationValueRule, { kind: K }>
 type Given = Readonly<Record<string, unknown>>
-export type GenerationProfileTerms = Pick<GenerationProfile, 'parameters' | 'rules' | 'maxProducts'>
+export type GenerationProfileTerms = Pick<
+  GenerationProfile,
+  'parameters' | 'rules' | 'maxProducts' | 'inlineBytes'
+>
 
 /** One way a set of parameters is not what the model takes: where, a closed reason, and a sentence for whoever wrote it. */
 export type GenerationProblem = Readonly<{
@@ -30,6 +33,7 @@ export type GenerationProblem = Readonly<{
 }>
 
 const MIB = 1_048_576
+const ASCII = /\p{ASCII}/gu
 const LISTED = 40
 const MEDIA_WORDS = { image: 'picture', video: 'video', voice: 'recording' } as const
 
@@ -49,13 +53,28 @@ function mediaTaken({ modality, max, maxBytes, mediaTypes }: RuleOf<'media'>): s
     : `${count}, ${either(mediaTypes)}, at most ${sizeOf(maxBytes)}${max === '1' ? '' : ' each'}`
 }
 
+function textTaken({ minLength, maxLength, otherMaxLength }: RuleOf<'text'>): string {
+  const from = minLength === undefined ? 'up to' : `${minLength} to`
+  return otherMaxLength === undefined
+    ? `text, ${from} ${maxLength} characters`
+    : `text, ${from} ${maxLength} ASCII characters or ${otherMaxLength} others, a mixed text in proportion`
+}
+
+export function inlineTaken(bytes: string): string {
+  return `the media travel inside the request, ${sizeOf(bytes)} in all; a picture counts after it is made to fit, at most 2000 px a side`
+}
+
 /** What a parameter takes, said in words: the one sentence a card and a refusal both show. */
 export function generationTaken(value: GenerationValueRule): string {
   switch (value.kind) {
     case 'text':
-      return `text, up to ${value.maxLength} characters`
+      return textTaken(value)
     case 'integer':
       return `a whole number from ${value.min} to ${value.max}`
+    case 'decimal':
+      return `a number from ${value.min} to ${value.max}`
+    case 'pairs':
+      return `text, one pair a line as term = translation, each side up to ${value.maxLength} characters`
     case 'choice':
       return value.values.length > LISTED
         ? `one of ${String(value.values.length)} values`
@@ -101,7 +120,37 @@ function broken(rule: GenerationRule, given: Given): GenerationParameterName | n
 
 function textValue(rule: RuleOf<'text'>, given: unknown): string | null {
   if (typeof given !== 'string' || given.length === 0) return null
-  return BigInt(given.length) <= BigInt(rule.maxLength) ? given : null
+  const [most, least] = [Number(rule.maxLength), Number(rule.minLength ?? '1')]
+  if (given.length < least || given.length > most) return null
+  if (rule.otherMaxLength === undefined) return given
+  const others = given.replaceAll(ASCII, '').length
+  return (given.length - others) / most + others / Number(rule.otherMaxLength) <= 1 ? given : null
+}
+
+const NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]{1,6})?$/u
+function decimalValue(rule: RuleOf<'decimal'>, given: unknown): string | null {
+  const text = typeof given === 'number' ? String(given) : given
+  if (typeof text !== 'string' || !NUMBER.test(text)) return null
+  return Number(text) >= Number(rule.min) && Number(text) <= Number(rule.max) ? text : null
+}
+
+export function generationPairs(text: string): readonly (readonly [string, string])[] | null {
+  const pairs: (readonly [string, string])[] = []
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    const at = line.indexOf('=')
+    const pair = [line.slice(0, at).trim(), line.slice(at + 1).trim()] as const
+    if (at < 0 || pair.includes('')) return null
+    pairs.push(pair)
+  }
+  return pairs.length === 0 ? null : pairs
+}
+
+function pairsValue(rule: RuleOf<'pairs'>, given: unknown): string | null {
+  if (typeof given !== 'string') return null
+  const pairs = generationPairs(given)
+  const short = (side: string) => side.length <= Number(rule.maxLength)
+  return pairs?.every(pair => pair.every(short)) === true ? given : null
 }
 
 function integerValue(rule: RuleOf<'integer'>, given: unknown): string | null {
@@ -120,6 +169,10 @@ function plainValue(
       return textValue(rule, given)
     case 'integer':
       return integerValue(rule, given)
+    case 'decimal':
+      return decimalValue(rule, given)
+    case 'pairs':
+      return pairsValue(rule, given)
     case 'choice': {
       const asked = typeof given === 'number' ? String(given) : given
       return typeof asked === 'string' && rule.values.includes(asked) ? asked : null
@@ -192,17 +245,33 @@ function wrongValue(
   return problem(name, reason, `${name} was given ${shown(given)}; it takes ${taken}`)
 }
 
-const inVocabulary = (name: string) => GENERATION_PARAMETERS.some(each => each === name)
-
 function undeclared(terms: GenerationProfileTerms, name: string): GenerationProblem {
   const takes = terms.parameters.map(each => each.name).join(', ')
-  return inVocabulary(name)
+  return isGenerationParameterName(name)
     ? problem(name, 'not-taken', `this model has no ${name}; it takes ${takes}`)
     : problem(
         name,
         'unknown-parameter',
         `${name} is no parameter of any model; this one takes ${takes}`,
       )
+}
+
+/** The sounds and films of a call past what the request holds; how much a picture weighs is not known before it is converted. */
+function tooHeavy(
+  { parameters: declared, inlineBytes }: GenerationProfileTerms,
+  given: readonly GenerationParameter[],
+): GenerationProblem | null {
+  if (inlineBytes === undefined) return null
+  const sent = given.flatMap(({ name, value }) => {
+    const rule = declared.find(each => each.name === name)?.value
+    if (typeof value !== 'object' || rule?.kind !== 'media' || rule.modality === 'image') return []
+    return [{ name, bytes: value.reduce((sum, { bytes }) => sum + BigInt(bytes), 0n) }]
+  })
+  const total = sent.reduce((sum, { bytes }) => sum + bytes, 0n)
+  const [first] = sent
+  return first === undefined || total <= BigInt(inlineBytes)
+    ? null
+    : problem(first.name, 'too-large', `${inlineTaken(inlineBytes)}; these make ${total} bytes`)
 }
 
 /** The parameters a call gives, held to what the model declares: every one that is not as declared is named, all at once. */
@@ -227,6 +296,8 @@ export function judgeGeneration(
   for (const { name, required, value } of terms.parameters)
     if (required && !Object.hasOwn(given, name))
       problems.push(problem(name, 'missing', `${name} is required: ${generationTaken(value)}`))
+  const heavy = tooHeavy(terms, parameters)
+  if (heavy !== null) problems.push(heavy)
   for (const rule of terms.rules ?? []) {
     const at = broken(rule, given)
     if (at !== null) problems.push(problem(at, 'relation', generationRuleText(rule)))

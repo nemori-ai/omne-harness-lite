@@ -190,7 +190,9 @@ export {
   type GenerationTaskName,
 } from './generation-guide.ts'
 export {
+  generationPairs,
   generationRuleText,
+  inlineTaken,
   generationTaken,
   judgeGeneration,
   type GenerationProblem,

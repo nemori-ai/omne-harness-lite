@@ -2,6 +2,7 @@ import {
   SEED_PARAMETER,
   VIDEO_DEADLINE_MS,
   notMeasured,
+  ownParameter,
   wordsParameter,
   type GenerationRecord,
 } from '@omne-harness/pi-ai-transport/family-kit'
@@ -49,6 +50,7 @@ export const GOOGLE_VIDEO_RECORDS: readonly GenerationRecord[] = [
         { name: 'firstFrame', required: false, value: frame },
         { name: 'lastFrame', required: false, value: frame },
         SEED_PARAMETER,
+        ownParameter('x-rewritePrompt', { kind: 'switch' }),
       ],
       rules: [
         { kind: 'needs', given: 'lastFrame', also: 'firstFrame' },
@@ -73,10 +75,14 @@ export const GOOGLE_VIDEO_RECORDS: readonly GenerationRecord[] = [
           media: { entry: 'image_url', frame: 'last_frame' },
         },
         seed: { field: 'seed' },
+        'x-rewritePrompt': {
+          field: 'enhancePrompt',
+          within: ['provider', 'options', 'google-vertex', 'parameters'],
+        },
       },
     },
     profile: {
-      evidence: `OpenRouter videos interface, measured 2026-12-02 (probes OC, OD, OH, OG): the submission answers 202 with id and polling_url; the status goes pending, in_progress, completed; the finished answer names unsigned_urls and urls and its usage.cost (0.12 for 4 seconds at 720p without sound); a cancel answers 404 and the job goes on, and an unknown job answers 404. ${notMeasured('2026-12-24', "1080p, the ratios, the first and the last frame as frame_images entries holding data addresses, the negative prompt under provider.options.google-vertex.parameters, and the seed; the ceilings of the words and the range of the seed are this record's own. That a last frame needs a first one and that 1080p lasts 8 seconds is of the guide of the maker for this model on its own interface.", 'https://ai.google.dev/gemini-api/docs/veo', 'https://openrouter.ai/api/v1/videos/models', 'https://openrouter.ai/docs/cookbook/video-generation/provider-specific-video-options.md')}`,
+      evidence: `OpenRouter videos interface, measured 2026-12-02 (probes OC, OD, OH, OG): the submission answers 202 with id and polling_url; the status goes pending, in_progress, completed; the finished answer names unsigned_urls and urls and its usage.cost (0.12 for 4 seconds at 720p without sound); a cancel answers 404 and the job goes on, and an unknown job answers 404. ${notMeasured('2026-12-24', "1080p, the ratios, the first and the last frame as frame_images entries holding data addresses, the negative prompt and enhancePrompt under provider.options.google-vertex.parameters, and the seed; the ceilings of the words and the range of the seed are this record's own. That a last frame needs a first one and that 1080p lasts 8 seconds is of the guide of the maker for this model on its own interface.", 'https://ai.google.dev/gemini-api/docs/veo', 'https://openrouter.ai/api/v1/videos/models', 'https://openrouter.ai/docs/cookbook/video-generation/provider-specific-video-options.md')}`,
     },
   },
 ]

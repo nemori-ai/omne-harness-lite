@@ -35,7 +35,7 @@ export const OPENAI_IMAGE_GUIDES: GenerationGuides = {
     media: {
       images: [
         guide(
-          'The picture to edit first, then up to 15 to take from. No wording to name them by is laid down; say "the first image".',
+          'The picture to edit first, then what to take from. No wording to name them by is laid down; say "the first image".',
         ),
       ],
     },
@@ -46,6 +46,9 @@ export const OPENAI_IMAGE_GUIDES: GenerationGuides = {
         'low is for drafts; compare the higher ones for a final picture, for they take longer and cost more.',
       ),
       guide('An edit may change what the prompt does not name: say what stays.'),
+      list(
+        'A picture without a background (background) and showing by marks what to change (markup) exist upstream; neither is offered here yet.',
+      ),
     ],
     cost: [
       list('0.00003 USD a token of picture made, 0.000008 a token of picture given.'),

@@ -150,7 +150,10 @@ function valueOf(
     case 'text':
       return prompt.slice(0, Number(rule.maxLength))
     case 'integer':
+    case 'decimal':
       return rule.min
+    case 'pairs':
+      return 'one = other'
     case 'choice':
       return rule.values[0]
     case 'switch':

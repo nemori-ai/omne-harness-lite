@@ -312,10 +312,12 @@
 - `generationGuideProblems` · `generation-guide.d.ts`
 - `generationInputOf` · `profile.d.ts`
 - `generationMediaOf` · `generation-call.d.ts`
+- `generationPairs` · `generation-rules.d.ts`
 - `generationReference` · `generation-call.d.ts`
 - `generationRuleText` · `generation-rules.d.ts`
 - `generationTaken` · `generation-rules.d.ts`
 - `growingContentOf` · `call-surface.d.ts`
+- `inlineTaken` · `generation-rules.d.ts`
 - `isModelKind` · `model-kind.d.ts`
 - `isNativeFileType` · `profile.d.ts`
 - `isProfileOf` · `profile.d.ts`
@@ -1848,7 +1850,7 @@ export declare function judgeGenerationMedia(rule: Extract<GenerationValueRule, 
 ## 声明文件 `generation-guide.d.ts`
 
 ```ts
-import type { GenerationParameterName } from './profile.ts';
+import { type GenerationParameterName } from './profile.ts';
 import { type GenerationProfileTerms } from './generation-rules.ts';
 export declare const GENERATION_TASKS: readonly [
     'text-to-image',
@@ -1888,12 +1890,14 @@ export type GenerationNote = Readonly<{
     }>;
 }>;
 export type GenerationExample = Readonly<Partial<Record<GenerationParameterName, string | number | boolean>>>;
+type GenerationParameterNotes = Readonly<Partial<Record<GenerationParameterName, readonly GenerationNote[]>>>;
 export type GenerationGuide = Readonly<{
     tasks: readonly [
         GenerationTask,
         ...GenerationTask[]
     ];
-    media: Readonly<Partial<Record<GenerationParameterName, readonly GenerationNote[]>>>;
+    media: GenerationParameterNotes;
+    own?: GenerationParameterNotes;
     leftOut: readonly GenerationNote[];
     prompt: readonly GenerationNote[];
     pitfalls: readonly GenerationNote[];
@@ -1943,14 +1947,19 @@ export interface ModelGenerationPreparation<P> {
 import { type GenerationParameter } from './generation-call.ts';
 import { type GenerationProfile, type GenerationRule, type GenerationValueRule } from './profile.ts';
 type Given = Readonly<Record<string, unknown>>;
-export type GenerationProfileTerms = Pick<GenerationProfile, 'parameters' | 'rules' | 'maxProducts'>;
+export type GenerationProfileTerms = Pick<GenerationProfile, 'parameters' | 'rules' | 'maxProducts' | 'inlineBytes'>;
 export type GenerationProblem = Readonly<{
     parameter: string;
     reason: 'unknown-parameter' | 'not-taken' | 'missing' | 'value' | 'over-max-products' | 'too-many' | 'modality' | 'media-type' | 'too-large' | 'relation';
     text: string;
 }>;
+export declare function inlineTaken(bytes: string): string;
 export declare function generationTaken(value: GenerationValueRule): string;
 export declare function generationRuleText(rule: GenerationRule): string;
+export declare function generationPairs(text: string): readonly (readonly [
+    string,
+    string
+])[] | null;
 export declare function judgeGeneration(terms: GenerationProfileTerms, given: Given): Readonly<{
     ok: readonly GenerationParameter[];
 }> | Readonly<{
@@ -2040,7 +2049,7 @@ export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judg
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
 export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { GENERATION_TASKS, generationExample, generationGuideProblems, nearestGenerationExample, type GenerationExample, type GenerationGuide, type GenerationNote, type GenerationTask, type GenerationTaskName, } from './generation-guide.ts';
-export { generationRuleText, generationTaken, judgeGeneration, type GenerationProblem, type GenerationProfileTerms, } from './generation-rules.ts';
+export { generationPairs, generationRuleText, inlineTaken, generationTaken, judgeGeneration, type GenerationProblem, type GenerationProfileTerms, } from './generation-rules.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, GENERATION_SOURCES, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, reasoningEffortOf, supportedReasoningEfforts, } from './profile.ts';
 export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, BYTES_PER_OUTPUT_TOKEN, outputCapOf, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
 declare module '@omne-harness/runtime-context-contract' {
@@ -2926,17 +2935,27 @@ export declare const GENERATION_PARAMETERS: readonly [
     'sourceVideo',
     'sourceAudio'
 ];
-export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number];
+export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number] | `x-${string}`;
+export declare const isGenerationParameterName: (value: unknown) => value is GenerationParameterName;
 export type GenerationMediaModality = Exclude<Modality, 'text'>;
 export declare const GENERATION_MEDIA: Readonly<Partial<Record<GenerationParameterName, GenerationMediaModality>>>;
 export declare const GENERATION_SOURCES: readonly GenerationParameterName[];
 export type GenerationValueRule = Readonly<{
     kind: 'text';
     maxLength: string;
+    minLength?: string;
+    otherMaxLength?: string;
 }> | Readonly<{
     kind: 'integer';
     min: string;
     max: string;
+}> | Readonly<{
+    kind: 'decimal';
+    min: string;
+    max: string;
+}> | Readonly<{
+    kind: 'pairs';
+    maxLength: string;
 }> | Readonly<{
     kind: 'choice';
     values: readonly [
@@ -2999,6 +3018,7 @@ export type GenerationProfile = Readonly<{
     ];
     parameters: readonly GenerationParameterDeclaration[];
     rules?: readonly GenerationRule[];
+    inlineBytes?: string;
     maxProducts: string;
     usageUnit?: string;
     deadlineMs?: string;

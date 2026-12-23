@@ -460,7 +460,7 @@ function exchangeOf(
 }
 
 const putsFirst = ({ uploads, filed }: PiRequestSend): boolean =>
-  filed !== undefined || (uploads !== undefined && uploads.media.length > 0)
+  filed !== undefined || (uploads !== undefined && uploads.media.length + uploads.made.length > 0)
 
 function uploadedBody(
   input: MaterializeInput & Readonly<{ media: readonly PiMaterializedMedia[] }>,
