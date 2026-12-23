@@ -179,6 +179,7 @@ it('exports exactly the declared root runtime surface', () => {
     'summarizeModelProvenance',
     'uninterpretedCalls',
     'waitingCalls',
+    'wasDelivered',
     'wakingInputs',
     'withIntakeTerms',
     'withdrawalAnswer',

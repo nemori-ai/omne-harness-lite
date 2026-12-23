@@ -386,7 +386,6 @@ function reachesTarget(
   operation: keyof typeof SESSION_POLICY,
 ): boolean {
   if (who.column !== 'work' || target.kind !== 'session') return true
-  // The work of a compaction is its task, not the session: the frozen input it names is bound to both where it is kept.
   if (who.principal.work.owner === COMPACTION_WORK_OWNER) return true
   return (
     who.principal.work.work === target.session || readsAcrossTenant(SESSION_POLICY[operation].work)

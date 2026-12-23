@@ -270,15 +270,11 @@ export function createContextCompaction<P>(
     return succeed({ ...advance.ok, outcome })
   }
 
-  return {
-    service,
-    reconcile,
-    look: waiters.tellAll,
-    withdraw() {
-      accepting = false
-      waiters.tellAll()
-    },
+  const withdraw = () => {
+    accepting = false
+    waiters.tellAll()
   }
+  return { service, reconcile, look: waiters.tellAll, withdraw }
 }
 
 // The store changes of the provider. Each takes the record it changes and returns the next one.

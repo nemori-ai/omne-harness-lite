@@ -100,7 +100,6 @@ export class CompactSteps<P, B extends ContentBlock> {
     if ('failure' in received) return this.host.unless(received.failure)
     if (received.ok.kind === 'pending') return this.awaits(task)
     if (received.ok.kind === 'away') return this.away(compaction, task, received.ok.failure)
-    // Taking the result over moved the record: what follows is judged against what it says now.
     if (received.ok.fresh) return 'progress'
     const consumed = { result: produced(task, received.ok.result), consumption: task.consumption }
     const { outcome } = received.ok
@@ -134,7 +133,6 @@ export class CompactSteps<P, B extends ContentBlock> {
     return this.adopt(read, call, assessed.ok.value, outcome.message, calledFor)
   }
 
-  /** Cancels the task in flight and keeps its result: the call is then handed over. */
   async cancel(view: LoopRecordView, call: number): Promise<Step | null> {
     const compaction = compactionOf(view, call)
     const state = this.state(compaction)
@@ -147,7 +145,6 @@ export class CompactSteps<P, B extends ContentBlock> {
     return 'failure' in cancelled ? this.host.unless(cancelled.failure) : null
   }
 
-  /** Waits for the service to say that the task may have ended; the check of a quiet wait stands behind it. */
   private awaits({ task }: CompactionState): Step {
     const ref = { ...task, tenant: this.host.access.tenant }
     this.awaited = ref

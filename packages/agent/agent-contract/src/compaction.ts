@@ -41,7 +41,6 @@ export type VisibleHistoryEntry = Readonly<{
   sequence: string
   message: Message
   sourceCall?: M.ModelCallId
-  /** Sent to the agent as an input. */
   delivered?: true
   represented: readonly M.AssembledModelInput['messages'][number][]
 }>
@@ -126,7 +125,6 @@ export type CompactionRequest = Readonly<{
   provider: Adoption
   consumer: ConsumerRef
   preparation: ActionId
-  /** The frozen input stays with its holder: a task names it and never carries a copy of the history. */
   input: CompactionInputRef
 }>
 
@@ -252,7 +250,6 @@ export type CompactionHandoff = Readonly<{ consumer: ConsumerRef }> &
   )
 
 export interface ContextCompaction<P> {
-  /** A hint to look at the task, never its result: one that is lost costs only time. */
   settled(input: Access<P> & Readonly<{ ref: CompactionTaskRef }>): Promise<void>
   admit(
     input: Access<P> & Readonly<{ request: CompactionRequest }>,

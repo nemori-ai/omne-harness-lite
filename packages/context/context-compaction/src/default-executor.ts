@@ -150,7 +150,6 @@ type ExecutionContext<P> = Execution<P> &
     /** The most tokens the history may take after the compaction. What stands before it is not in the hands of a compaction. */
     ceiling: number
     byRef: ReadonlyMap<string, VisibleHistoryEntry>
-    /** What comes after the covered prefix: it stays as it is. */
     after: readonly Message[]
   }>
 
@@ -207,7 +206,6 @@ async function execute<P>(execution: Execution<P>): CompactionReply<CompactionEx
   )
 }
 
-/** Goes through the whole history once, giving way between stretches; the steps after it find each entry read. */
 async function readThrough({ history }: CompactionInput): Promise<void> {
   const pause = stretches()
   const position = new Map(history.logOrder.map((ref, index) => [ref, index] as const))
@@ -255,7 +253,6 @@ async function requestFits<P>(
 type Reply = Awaited<CompactionReply<CompactionExecution>>
 type Attempt =
   | Readonly<{ kind: 'done'; reply: Reply }>
-  /** The folded text does not fit beside what is kept: less of it is to be kept. */
   | Readonly<{ kind: 'no-room' }>
   | Readonly<{ kind: 'over-limit' }>
 
@@ -316,7 +313,6 @@ const FILLED = 0.85
 const LEAST_ROOM = 120
 
 type FoldRoom = Readonly<{
-  /** The most tokens the whole history may take. */
   limit: number
   room: number
 }>
