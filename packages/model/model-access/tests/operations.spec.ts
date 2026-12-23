@@ -148,7 +148,7 @@ describe('what Model answers becomes an outcome of the protocol', () => {
   it('lists each resolved profile with whether it can be selected, why not, and its credential', async () => {
     const { world, list } = assembled()
     world.state.listing = [
-      resolved('anthropic/claude-sonnet-5', {}, { low: 'low', medium: 'medium', high: 'high' }),
+      resolved('anthropic/claude-sonnet-5', {}, ['low', 'medium', 'high']),
       resolved('openai/gpt-6-astra', { credential: 'missing' }),
       resolved('locked', { selectable: false, reasons: ['locked', 'scope'] }),
       resolved('unread', { credential: 'unreadable' }),
@@ -200,7 +200,7 @@ describe('what Model answers becomes an outcome of the protocol', () => {
     const { world, list } = assembled()
     world.state.listing = [
       resolved('off', { selectable: false, reasons: ['not-enabled'] }),
-      resolved('on', { defaultReasoningEffort: 'high' }, { high: 'high' }),
+      resolved('on', { defaultReasoningEffort: 'high' }, ['high']),
     ]
     const answer = await list()
     expect(answer.outcome === 'succeeded' && answer.body.models).toMatchObject([

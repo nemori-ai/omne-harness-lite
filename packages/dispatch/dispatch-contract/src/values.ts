@@ -100,7 +100,7 @@ export function dispatchLoopKey(
   return 'graph' in loop ? `graph:${JSON.stringify(loop.graph)}` : null
 }
 
-export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const
+export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 export const effortSchema = z.enum(REASONING_EFFORTS)
 export type ReasoningEffort = z.infer<typeof effortSchema>
 

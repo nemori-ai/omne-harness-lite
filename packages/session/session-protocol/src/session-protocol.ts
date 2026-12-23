@@ -36,9 +36,12 @@ const refusal = ruleCodec(
   }),
 )
 
+export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+const effort = { kind: 'literal', values: REASONING_EFFORTS, later: { max: 22 } } as const
+
 const modelSelection = {
   model: { rule: text },
-  reasoningEffort: { rule: literal('low', 'medium', 'high', 'xhigh'), optional: true, since: 2 },
+  reasoningEffort: { rule: effort, optional: true, since: 2 },
 } as const
 
 const producer = object({ kind: { rule: literal('model', 'tool') }, call: { rule: text } })
