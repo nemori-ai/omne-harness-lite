@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Helper, helperEyes, launchBySystem } from '../src/index.ts'
 import { keepsToThePort } from './conformance.ts'
 
-const TRIAL = join(import.meta.dirname, '../../computer-helper/out/trial/OMNE Trial Helper.app')
+const TRIAL = join(import.meta.dirname, '../../computer-helper/dist/trial/OMNE Trial Helper.app')
 const ending: (() => Promise<void>)[] = []
 afterEach(async () => {
   for (const end of ending.splice(0)) await end()

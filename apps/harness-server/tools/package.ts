@@ -36,7 +36,7 @@ const NATIVE_PROGRAMS: readonly Alongside[] =
         },
         {
           build: [['--filter', COMPUTER_HELPER, 'run', 'build']],
-          from: 'packages/computer/computer-helper/out/release/omne.app',
+          from: 'packages/computer/computer-helper/dist/release/omne.app',
           to: SHIPPED_COMPUTER_HELPER,
         },
       ]

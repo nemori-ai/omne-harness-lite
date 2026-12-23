@@ -51,9 +51,6 @@ private func program(of pid: pid_t) -> String? {
   return proc_pidpath(pid, &path, UInt32(path.count)) > 0 ? String(cString: path) : nil
 }
 
-/// The number of a window is given out again, so it is told with the process that has it.
-func named(_ number: CGWindowID, of pid: pid_t) -> String { "\(pid).\(number)" }
-
 private func listed() -> [[String: Any]] {
   CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
 }

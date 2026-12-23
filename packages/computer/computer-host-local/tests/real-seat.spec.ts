@@ -12,7 +12,7 @@ import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { Helper, helperEyes, launchBySystem, StartUnknown } from '../src/index.ts'
 
-const TRIAL = join(import.meta.dirname, '../../computer-helper/out/trial/OMNE Trial Helper.app')
+const TRIAL = join(import.meta.dirname, '../../computer-helper/dist/trial/OMNE Trial Helper.app')
 
 it(
   'looking touches nothing of the seat: no key of the person is lost, and none comes late',
