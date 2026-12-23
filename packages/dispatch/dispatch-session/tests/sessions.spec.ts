@@ -262,7 +262,11 @@ describe('creating the session of a dispatch', () => {
   ] as const satisfies readonly (readonly [string, SessionPlace])[]
   const MODES_OF_DISPATCH = ['spawn', 'delegate', 'handoff', 'workflow'] as const
 
-  it.each(PLACES.flatMap(([name, place]) => MODES_OF_DISPATCH.map(mode => [mode, name, place])))(
+  it.each(
+    PLACES.flatMap(([name, place]) =>
+      MODES_OF_DISPATCH.map(mode => [mode, name, place as SessionPlace] as const),
+    ),
+  )(
     'gives the session of a %s the place its dispatch was accepted at, whatever the dispatching session selected since: %s',
     async (mode, _name, place) => {
       const { sessions, script, made } = world()

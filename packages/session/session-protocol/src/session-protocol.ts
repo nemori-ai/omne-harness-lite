@@ -820,6 +820,7 @@ export const sessionProtocol = defineProtocol({
             roots: { rule: { kind: 'array', item: drbRoot } },
             reason: { rule: nullable(text) },
             revision: { rule: anyText },
+            emptied: { rule: boolean, optional: true, since: 23 },
           }),
         ),
         'not-found': empty,

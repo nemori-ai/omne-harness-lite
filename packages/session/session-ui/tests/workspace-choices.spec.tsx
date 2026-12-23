@@ -142,6 +142,20 @@ it('a list is handed over: a new session starts in the instance picked; taken aw
   expect(shell.items('pages').map(item => item.id)).toEqual(['conversation', 'history-search'])
 })
 
+it('a session whose workspaces were all taken away says so, and can still be set to work without one', async () => {
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  await act(async () => {
+    holderOf(root).attach(list)
+  })
+  const emptied = { resource: null, state: 'default', directory: '/srv/default', emptied: true }
+  await opened(fake, emptied)
+  expect(heading()!.textContent).toContain('没有工作区')
+  expect(screen.getByText('读写都不许；要不限目录，选「不选工作区」')).toBeTruthy()
+  await pickOption(heading()!, /不选工作区/u)
+  expect((await fake.next('select-resource')).body).toMatchObject({ resource: null })
+})
+
 it('the heading shows where the session works and changes it, to another instance or to none', async () => {
   const fake = createFakeClient()
   const { root } = await mountModule(fake.client, TENANT)

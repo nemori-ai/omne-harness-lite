@@ -221,6 +221,10 @@ it('keeps the original A fact but does not adopt a late A visit as a B target', 
     kind: 'session.workspace-changed',
     workspace: testingWorkspace(B),
     workspaceAttachment: { instance: 'b', basis: 'verified' },
+    attached: [],
+    attachedBefore: [],
+    by: { who: 'person', session: 'this' },
+    duringRun: false,
     basis: evidence('select-B'),
   })
   s.replay(

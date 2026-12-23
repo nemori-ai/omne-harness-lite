@@ -32,7 +32,6 @@ export type AcceptFacts = Readonly<{
   /** The loop the request names, as Agent judges it against the target definition now; `none`: it names none. */
   loop: 'none' | 'fits' | 'unfit'
   model: 'none' | 'fits' | 'unfit'
-  /** Whether a session can be made where the dispatching session works now. */
   place: 'usable' | 'unusable'
   graph: Readonly<{ kind: 'none' }> | GraphFact
   definition:

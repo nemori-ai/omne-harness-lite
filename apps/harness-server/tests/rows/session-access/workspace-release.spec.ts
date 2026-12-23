@@ -50,7 +50,7 @@ async function stranger(tree: ReleaseTree) {
 }
 
 const WORKSPACE_KINDS = ['session.created', 'session.workspace-changed']
-const ofKind = (entries: readonly { kind: string }[], kind: string) =>
+const ofKind = <E extends { kind: string }>(entries: readonly E[], kind: string) =>
   entries.filter(entry => entry.kind === kind)
 
 describe('a session and the workspace it works in', () => {
@@ -112,11 +112,12 @@ describe('a session and the workspace it works in', () => {
         expect(again.outcome).toBe('succeeded')
         const refused = replyOf((await select(bogus)).stdout)
         expect(refused).toMatchObject({ outcome: 'invalid', body: { reason: 'not-permitted' } })
-        // Selecting the selection it stands at commits like any other, as selecting the current model does.
         const changed = ofKind(await historyOf(tree, session), 'session.workspace-changed')
-        expect(changed).toHaveLength(2)
-        expect(JSON.stringify(changed)).toContain(shop.instance)
-        expect(JSON.stringify(changed)).not.toContain(blog.instance)
+        expect(changed).toHaveLength(1)
+        expect(changed[0]?.payload).toMatchObject({
+          workspace: shop.workspace,
+          workspaceAttachment: { instance: shop.instance },
+        })
         expect(await read()).toMatchObject({
           outcome: 'succeeded',
           body: {
@@ -130,7 +131,7 @@ describe('a session and the workspace it works in', () => {
           outcome: 'succeeded',
           body: { directory: null },
         })
-        expect(ofKind(await historyOf(tree, session), 'session.workspace-changed')).toHaveLength(3)
+        expect(ofKind(await historyOf(tree, session), 'session.workspace-changed')).toHaveLength(2)
         const none = await read()
         expect(none).toMatchObject({
           outcome: 'succeeded',

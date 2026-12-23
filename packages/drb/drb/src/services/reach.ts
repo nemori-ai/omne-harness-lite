@@ -1,4 +1,4 @@
-import { reach, reachedFrom, DRB_KIND } from '@omne-harness/drb-contract'
+import { reach, reachedFrom, selectedDrb, DRB_KIND } from '@omne-harness/drb-contract'
 import type {
   Actor,
   Asker,
@@ -47,7 +47,8 @@ export async function pruneAround(
   if (using.kind === 'unavailable') return
   for (const { ref } of using.value) {
     const selected = await consumers.selected(asker.tenant, ref)
-    if (selected.kind === 'read') await pruneOutOfReach(deps, asker, ref, selected.value)
+    if (selected.kind === 'read')
+      await pruneOutOfReach(deps, asker, ref, selectedDrb(selected.value))
   }
 }
 
@@ -99,7 +100,7 @@ async function selections(consumers: Consumers, tenant: TenantId, open: readonly
   const unread: Unread[] = []
   for (const { ref } of using.value) {
     const selected = await consumers.selected(tenant, ref)
-    if (selected.kind === 'read') real.set(ref, selected.value)
+    if (selected.kind === 'read') real.set(ref, selectedDrb(selected.value))
     else unread.push(...open.map(drb => ({ drb, reason: `${ref}: ${selected.reason}` })))
   }
   return unread.length > 0 ? unread : real

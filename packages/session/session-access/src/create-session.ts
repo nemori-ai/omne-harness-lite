@@ -5,6 +5,7 @@ import type {
   SavedModelSelection,
   SessionCreation,
   SessionId,
+  SessionPlace,
 } from '@omne-harness/session-contract'
 import {
   commitCall,
@@ -104,26 +105,26 @@ async function initialLoop(
     : { initialLoop: { name, basis: check.basis } }
 }
 
-type Attached = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb'>
-
 // The resource a session starts in is verified by its owner before anything is committed. A
 // target it refuses fails the creation: the session is not created without the resource instead.
 async function initialResource(
   ports: CreateSessionPorts,
   caller: Readonly<{ principal: Principal; tenant: TenantId }>,
   asked: Body<'create-session'>['resource'],
-): Promise<Attached | typeof INVALID | typeof UNAVAILABLE> {
+): Promise<SessionPlace | typeof INVALID | typeof UNAVAILABLE> {
   if (asked === undefined) return { workspace: null, workspaceAttachment: null }
   if (asked.kind === 'drb') {
     const target = await checkedDrb(ports.drbs, caller, asked.drb)
     if (target.kind === 'unavailable') return UNAVAILABLE
     if (target.kind === 'refused') return INVALID
-    return { workspace: null, workspaceAttachment: null, drb: target.selected }
+    const { selected, attached } = target
+    return { workspace: null, workspaceAttachment: null, drb: selected, attached }
   }
   const target = await checkedWorkspace(ports.workspaces, caller, asked)
   if (target.kind === 'unavailable') return UNAVAILABLE
   if (target.kind === 'refused') return INVALID
-  return { workspace: target.workspace, workspaceAttachment: target.attachment }
+  const { workspace, attachment, attached } = target
+  return { workspace, workspaceAttachment: attachment, attached: [attached] }
 }
 
 /** What the session starts with, each judged by its owner before anything is committed: the model, the loop, the resource. */

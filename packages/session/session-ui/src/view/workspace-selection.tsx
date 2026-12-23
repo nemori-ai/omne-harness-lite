@@ -41,6 +41,7 @@ import { sessionHeaderWorkspace } from '../parts.ts'
 import { outcomeSentence } from '../model/notices.ts'
 
 const NONE = '::none'
+const EMPTIED = 'emptied'
 
 type Choices = Readonly<{ workspaces: readonly WorkspaceChoice[]; drbs: readonly DrbChoice[] }>
 type Option = Readonly<{
@@ -119,16 +120,13 @@ function ResourceSelect({
   onValueChange,
 }: {
   readonly label: string
-  readonly value: SelectedResource | null
+  readonly value: string
   readonly shown: string
   readonly choices: Choices
   readonly onValueChange: (value: SelectedResource | null) => void
 }) {
   return (
-    <Select
-      value={valueOf(value)}
-      onValueChange={picked => onValueChange(resourceOf(choices, picked))}
-    >
+    <Select value={value} onValueChange={picked => onValueChange(resourceOf(choices, picked))}>
       <SelectTrigger aria-label={label} size="sm">
         <SelectValue>{shown}</SelectValue>
       </SelectTrigger>
@@ -191,6 +189,10 @@ function placeOf(view: Read, drbLabel: string | null): Readonly<{ text: string; 
   const owner = drbLabel ?? '工作区'
   if (view.state === 'unusable') {
     const text = `${owner}用不了：${reasonText(view.reason ?? '')}`
+    return { text, hint: text }
+  }
+  if (view.emptied === true) {
+    const text = '读写都不许；要不限目录，选「不选工作区」'
     return { text, hint: text }
   }
   const first = drbLabel === null ? view.directory : (view.roots[0]?.directory ?? view.directory)
@@ -264,10 +266,12 @@ export function WorkspaceAction({ store, tenant, session, onOpenDrb }: Props) {
   const offered = choicesOf(workspaces, drbs)
   const choices = offered === null ? null : withCurrent(offered, view, drbLabel)
   const at = view.resource ?? null
+  // Standing at none because all was taken away is not the choice of working without one: that can still be picked.
+  const picked = view.emptied === true ? EMPTIED : valueOf(at)
   const shown =
     drbLabel ??
     choices?.workspaces.find(choice => sameTarget(choice, workspaceAt(at)))?.label ??
-    '不选工作区'
+    (view.emptied === true ? '没有工作区' : '不选工作区')
   const place = placeOf(view, drbLabel)
   const openedDrb = drbOf(view)
   const sentence =
@@ -286,7 +290,7 @@ export function WorkspaceAction({ store, tenant, session, onOpenDrb }: Props) {
           {choices === null ? null : (
             <ResourceSelect
               label="工作区"
-              value={at}
+              value={picked}
               shown={shown}
               choices={choices}
               onValueChange={target => select(target, say)}
@@ -312,7 +316,7 @@ export function WorkspaceAction({ store, tenant, session, onOpenDrb }: Props) {
           {choices === null ? null : (
             <FoldedChoice
               label="工作区"
-              value={valueOf(at)}
+              value={picked}
               shown={shown}
               options={[
                 { value: NONE, label: '不选工作区' },

@@ -86,7 +86,6 @@ export type FakeSessions = DispatchSessions &
     cancelAnswers(answer: CancelAnswer['kind']): void
     readable(on: boolean, only?: 'rows' | 'looks' | 'models' | 'places'): void
     choose(tenant: TenantId, session: SessionRef, selection: ModelSelection | null): void
-    /** Where a session works now; every session works at `place-of-<session>` until this says otherwise. */
     work(tenant: TenantId, session: SessionRef, answer: PlaceAnswer): void
   }>
 

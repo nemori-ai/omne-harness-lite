@@ -1,5 +1,11 @@
 import type { WorkspaceId } from '@omne-harness/legal-identity'
-import type { DeclarationChange, SelectedDrb, WorkSnapshot, WorkspaceAttachment } from './values.ts'
+import type {
+  AttachedWorkspace,
+  DeclarationChange,
+  SelectedDrb,
+  WorkSnapshot,
+  WorkspaceAttachment,
+} from './values.ts'
 
 export type WorkspaceSelection = Readonly<{
   workspace: WorkspaceId
@@ -13,35 +19,45 @@ export type SelectedResource =
   | (WorkspaceSelection & Readonly<{ kind: 'workspace' }>)
   | (SelectedDrb & Readonly<{ kind: 'drb' }>)
 
-/** The resource a session stands at: its last change, or what it was created with. Null: none. */
-export function selectedResource(
-  snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>,
-): SelectedResource | null {
-  const changed = snapshot.changes?.findLast(
-    (change): change is WorkspaceChange => change.kind === 'workspace',
-  )
+/** `never`: it selected none so far. `opted-out`: a person chose to work without a workspace. `emptied`: all that was attached was taken away. Only the last one leaves files out of reach. */
+export type NothingSelected = Readonly<{
+  kind: 'none'
+  why: 'never' | 'opted-out' | 'emptied'
+}>
+
+type Standing = Pick<WorkSnapshot, 'creation' | 'changes'>
+
+const lastChange = (snapshot: Standing): WorkspaceChange | undefined =>
+  snapshot.changes?.findLast((change): change is WorkspaceChange => change.kind === 'workspace')
+
+/** The resource a session stands at: its last change, or what it was created with. */
+export function selectedResource(snapshot: Standing): SelectedResource | NothingSelected {
+  const changed = lastChange(snapshot)
   const { creation } = snapshot
   // A workspace is committed with its attachment or not at all, and never with a DRB: the commands are judged so.
-  const [workspace, attachment, drb] =
+  const [workspace, attachment, stands] =
     changed === undefined
-      ? [creation.workspace, creation.workspaceAttachment, creation.drb]
-      : [changed.value, changed.workspaceAttachment, changed.drb]
-  if (drb !== undefined) return { kind: 'drb', ...drb }
-  return workspace === null
-    ? null
-    : { kind: 'workspace', workspace, attachment: attachment as WorkspaceAttachment }
+      ? [creation.workspace, creation.workspaceAttachment, creation]
+      : [changed.value, changed.workspaceAttachment, changed]
+  if (stands.drb !== undefined) return { kind: 'drb', ...stands.drb }
+  if (workspace !== null)
+    return { kind: 'workspace', workspace, attachment: attachment as WorkspaceAttachment }
+  if (stands.emptied === true) return { kind: 'none', why: 'emptied' }
+  return { kind: 'none', why: changed === undefined ? 'never' : 'opted-out' }
 }
 
-export function workspaceSelection(
-  snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>,
-): WorkspaceSelection | null {
+/** The workspaces attached to a session as they were last written down, the main one first. */
+export const attachedWorkspaces = (snapshot: Standing): readonly AttachedWorkspace[] =>
+  (lastChange(snapshot) ?? snapshot.creation).attached ?? []
+
+export function workspaceSelection(snapshot: Standing): WorkspaceSelection | null {
   const selected = selectedResource(snapshot)
-  if (selected?.kind !== 'workspace') return null
+  if (selected.kind !== 'workspace') return null
   return { workspace: selected.workspace, attachment: selected.attachment }
 }
 
 /** Returning to the same instance starts a new binding after an intervening selection. */
-export function workspaceGeneration(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>): string {
+export function workspaceGeneration(snapshot: Standing): string {
   let previous = snapshot.creation.workspaceAttachment?.instance ?? null
   let previousWorkspace = snapshot.creation.workspace
   let generation = 0

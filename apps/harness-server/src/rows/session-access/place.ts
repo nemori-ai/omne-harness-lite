@@ -44,7 +44,7 @@ export async function checkedPlaceWith(
     if (check === undefined || check.kind === 'unavailable') return UNAVAILABLE
     return check.kind === 'refused'
       ? unusable(`the DRB ${drb.drb}`, check.reason)
-      : usable({ ...place, drb: check.selected })
+      : usable({ ...place, drb: check.selected, attached: check.attached })
   }
   if (workspace === null || attachment === null) return usable(place)
   const { instance } = attachment
@@ -52,7 +52,7 @@ export async function checkedPlaceWith(
   if (check === undefined || check.kind === 'unavailable') return UNAVAILABLE
   return check.kind === 'refused'
     ? unusable(`the workspace instance ${instance}`, check.reason)
-    : usable({ ...place, workspaceAttachment: check.attachment })
+    : usable({ ...place, workspaceAttachment: check.attachment, attached: [check.attached] })
 }
 
 export const checkedPlace = (

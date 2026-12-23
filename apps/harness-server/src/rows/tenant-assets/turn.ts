@@ -25,7 +25,7 @@ export function hasSelected(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>
 
 export function drbMark(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>) {
   const selected = selectedResource(snapshot)
-  return selected?.kind === 'drb' ? { drb: selected.drb } : {}
+  return selected.kind === 'drb' ? { drb: selected.drb } : {}
 }
 
 /** The key of the turn a session is in, once it has had a selected resource; with `last`, of the last turn it had. */

@@ -208,7 +208,8 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
   find: 'Search tenant DRBs by text and state (defaults to state="open").',
   create: 'Create a DRB for a piece of work (set use=true to attach it to this session at once).',
   use: 'Attach this session to the named DRB.',
-  leave: 'Detach this session from its current DRB and end its subscriptions.',
+  leave:
+    'Detach this session from its current DRB and end its subscriptions. Files are then out of reach until a workspace or a DRB is attached again.',
   adjust: 'Update members, purpose, scope, or sleep at the observed revision.',
   subscribe:
     'Subscribe this session to changes of an attached DRB or one member (level: weak=inbox default, strong=immediate delivery).',

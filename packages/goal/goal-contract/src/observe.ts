@@ -253,7 +253,6 @@ export function evidence(
     answers: Readonly<Partial<Record<CriterionId, Handed>>> | null
     digest?: string
     unread?: readonly CriterionId[]
-    /** Why nothing was handed in, when that is known. */
     untold?: string
   }>,
 ): EvidenceStep {

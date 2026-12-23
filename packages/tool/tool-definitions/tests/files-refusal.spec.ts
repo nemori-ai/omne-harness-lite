@@ -93,6 +93,18 @@ describe('a refusal of the fence, said by the files this call may reach', () => 
     )
   })
 
+  it('says no workspace is attached when nothing at all may be reached, whatever the setting', async () => {
+    const nothing = fenced({ read: [], write: [] })
+    const why = (doing: string) => `no workspace is attached that this session may use for ${doing}`
+    expect(await read(nothing, '/etc/passwd')).toBe(
+      `rejected request="host" reason=outsideScope path="/etc/passwd" effect=read ${why('reading')}: attach one first`,
+    )
+    const made = { path: '/etc/out.txt', text: 'x', mode: 'create' }
+    expect(await run(author, 'write', made, nothing)).toBe(
+      `rejected request="host" reason=outsideScope path="/etc/out.txt" effect=write ${why('writing')}: attach one first`,
+    )
+  })
+
   it('leaves the refusal as it is when the scope does not explain it', async () => {
     const reads = fenced({ write: '/work' })
     expect(await read(reads, '/etc/passwd')).toBe('rejected request="host" reason=notAuthorized')

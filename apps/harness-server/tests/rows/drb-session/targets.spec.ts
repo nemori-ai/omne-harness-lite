@@ -10,6 +10,7 @@ import type {
 } from '@omne-harness/drb-contract'
 import type { FilesReach } from '@omne-harness/session-adapters'
 import {
+  attachedBy,
   drbDirectoryTargetsOf,
   drbEvidence,
   drbTargetsOf,
@@ -108,6 +109,7 @@ describe('the DRB target of the session protocol: whether a session may select a
     expect(await targets.check(asked(id))).toEqual({
       kind: 'selectable',
       selected: { drb: id, basis: 'in-use@1' },
+      attached: [],
       basis: drbEvidence(id, 1),
       directory: '/b',
     })
@@ -125,6 +127,7 @@ describe('the DRB target of the session protocol: whether a session may select a
     expect(await drbTargetsOf(() => w.services).check(asked(id))).toEqual({
       kind: 'selectable',
       selected: { drb: id, basis: 'in-use@1' },
+      attached: [],
       basis: drbEvidence(id, 1),
       directory: null,
     })
@@ -228,6 +231,43 @@ describe('the DRB target of the step: the roots of the selected DRB now', () => 
       kind: 'unavailable',
       diagnostic: 'the DRB provider is not installed',
     })
+  })
+})
+
+describe('the workspaces a DRB brings a session', () => {
+  const root = (member: string, directory: string, scope: unknown) =>
+    ({ directory, scope, from: [member] }) as never
+  const named = (member: string, workspace: string) =>
+    ({
+      key: `workspace:${workspace}`,
+      source: { kind: 'workspace', workspace, instance: `i-${workspace}` },
+      from: [member],
+    }) as never
+  const attached = (workspace: string, name: string, writable: boolean) => ({
+    workspace,
+    instance: `i-${workspace}`,
+    name,
+    writable,
+  })
+
+  it('are the roots the workspace kind gave, in member order, each named by its directory and writable unless its reach lets nothing be written', () => {
+    const roots = [
+      root('m2', '/srv/shop', { read: '/srv/shop', write: '/srv/shop' }),
+      root('m1', '/srv/docs', {}),
+      root('m3', '/srv/api', { read: '/srv/api', write: [] }),
+    ]
+    const layer = [named('m1', 'docs'), named('m2', 'shop'), named('m3', 'api')]
+    expect(attachedBy({ roots, layer })).toEqual([
+      attached('shop', 'shop', true),
+      attached('docs', 'docs', true),
+      attached('api', 'api', false),
+    ])
+  })
+
+  it('leave out a root that is of no workspace, and a source that names none', () => {
+    const roots = [root('m1', '/srv/drive', {}), root('m2', '/srv/odd', {})]
+    const odd = { key: 'odd', source: { kind: 'printer' }, from: ['m2'] } as never
+    expect(attachedBy({ roots, layer: [odd] })).toEqual([])
   })
 })
 

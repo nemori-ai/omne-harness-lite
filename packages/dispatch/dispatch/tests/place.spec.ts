@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { DispatchRequest } from '@omne-harness/dispatch-contract'
 import { PARENT, TENANT, valueOf, world, type World } from './world.ts'
 
 const WORK = { instruction: 'look into it', call: 'call-1', agent: 'coding' } as const
@@ -9,7 +10,7 @@ const WORKFLOW = {
   call: 'call-1',
   graph: { start: 'end' },
 } as const
-const REQUESTS = [
+const REQUESTS: readonly DispatchRequest[] = [
   DELEGATE,
   { ...DELEGATE, mode: 'spawn' },
   { ...DELEGATE, mode: 'handoff' },

@@ -400,9 +400,9 @@ describe('using, handing over and ending a DRB', () => {
     valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', id, 'u1'))
     valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1', 'l1'))
     expect(w.ports.selecting).toEqual([
-      { consumer: 'session-1', drb: id, request: 'u1' },
-      { consumer: 'session-1', drb: id, request: 'u1' },
-      { consumer: 'session-1', drb: null, request: 'l1' },
+      { by: 'agent', consumer: 'session-1', drb: id, request: 'u1' },
+      { by: 'agent', consumer: 'session-1', drb: id, request: 'u1' },
+      { by: 'agent', consumer: 'session-1', drb: null, request: 'l1' },
     ])
   })
 

@@ -50,6 +50,8 @@ const NAMES = {
   answerOnly: 'an answer-only control writes no revision and replays the original answer',
   malformedControl:
     'a malformed cancelRun or stopCall is refused invalid and saves neither an answer nor an operation',
+  samePlace:
+    'a change to where the session stands already answers no receipt and writes no revision; one that moves it writes one',
   modelSelection:
     'readModelSelection is not-ready before any selection and then returns the saved one with its original source',
 } as const
@@ -393,6 +395,16 @@ const variants: readonly Variant<Fixture>[] = [
             })
           : answer
       },
+    })),
+  },
+  {
+    name: 'rewrites-the-same-place: a change to where the session stands already is answered by its state again',
+    fails: [NAMES.samePlace],
+    fixture: variant(real => ({
+      commit: (async input => {
+        const answer = await real.commit(input)
+        return 'ok' in answer && answer.ok === null ? succeed({ kind: 'unchanged' }) : answer
+      }) as Port['commit'],
     })),
   },
   {

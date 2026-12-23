@@ -42,7 +42,6 @@ export type CreateAnswer =
   | Readonly<{ kind: 'failed'; detail: string }>
   | Readonly<{ kind: 'unknown' }>
 
-/** Where a session works now, as text only Session reads, or why no session can be made there. */
 export type PlaceAnswer =
   | Readonly<{ kind: 'usable'; place: string }>
   | Readonly<{ kind: 'unusable'; detail: string }>

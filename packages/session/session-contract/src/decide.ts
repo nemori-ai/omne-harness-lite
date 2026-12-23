@@ -76,6 +76,8 @@ import {
 } from './decision-support.ts'
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { judgeSelected } from './judge-selected.ts'
+import { standsAlready } from './session-place.ts'
+import { attachedWorkspaces } from './workspace-selection.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { isTitle } from './title.ts'
 import { closingEntries } from './run-closure.ts'
@@ -156,6 +158,7 @@ function decideCreate(
     workspace: 'creation.workspace',
     attachment: 'creation.workspaceAttachment',
     drb: 'creation.drb',
+    none: 'creation',
   })
   if (selected !== null) return selected
   if (creation.modes.kind === 'explicit' && emptyAdoption(creation.modes.value.environment))
@@ -493,6 +496,54 @@ function modeRevisionRefusal(
     : { kind: 'rejected', failure: { kind: 'changed', revision: snapshot.revision } }
 }
 
+function decideWorkspaceChange(
+  snapshot: WorkSnapshot,
+  command: Extract<SessionCommand, { kind: 'change' }>,
+  declaration: Extract<DeclarationChange, { kind: 'workspace' }>,
+): Decision {
+  if (snapshot.lifecycle === 'archived') return rejected({ kind: 'archived' })
+  const loading = snapshot.creation.initialization?.sources.find(
+    source => source.kind === 'workspace-load',
+  )
+  if (
+    loading !== undefined &&
+    snapshot.tasks.some(
+      task =>
+        task.kind === 'initialization' &&
+        task.owner === loading.owner &&
+        task.item === loading.item,
+    )
+  )
+    return invalid('declaration.value', 'the original workspace-load item is not ready')
+  const { value, workspaceAttachment, drb, emptied, attached, by, basis } = declaration
+  const refused = judgeSelected({ ...declaration, workspace: value }, workspaceAttachment, {
+    workspace: 'declaration.value',
+    attachment: 'declaration.workspaceAttachment',
+    drb: 'declaration.drb',
+    none: 'declaration',
+  })
+  if (refused !== null) return refused
+  const optsOut = value === null && drb === undefined && emptied === undefined
+  if (optsOut && by.who !== 'person')
+    return invalid('declaration.by', 'only a person chooses to work without a workspace')
+  if (standsAlready(snapshot, declaration)) return entries([])
+  const entry = {
+    kind: 'session.workspace-changed',
+    workspace: value,
+    workspaceAttachment,
+    ...(drb === undefined ? {} : { drb }),
+    ...(emptied === undefined ? {} : { emptied }),
+    attached,
+    attachedBefore: attachedWorkspaces(snapshot),
+    by,
+    duringRun: snapshot.run.kind === 'active',
+    basis,
+  } as const
+  return entries([
+    encodeEntry(entry, sessionOrigin(commandEvidence(command.input.operation, 'change'))),
+  ])
+}
+
 function decideChange(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'change' }>,
@@ -525,45 +576,7 @@ function decideChange(
     (emptyAdoption(declaration.value) || !completeEvidence(declaration.setting))
   )
     return invalid('declaration', 'incomplete environment adoption or setting')
-  if (declaration.kind === 'workspace') {
-    const loading = snapshot.creation.initialization?.sources.find(
-      source => source.kind === 'workspace-load',
-    )
-    if (
-      loading !== undefined &&
-      snapshot.tasks.some(
-        task =>
-          task.kind === 'initialization' &&
-          task.owner === loading.owner &&
-          task.item === loading.item,
-      )
-    )
-      return invalid('declaration.value', 'the original workspace-load item is not ready')
-    const refused = judgeSelected(
-      { workspace: declaration.value, drb: declaration.drb },
-      declaration.workspaceAttachment,
-      {
-        workspace: 'declaration.value',
-        attachment: 'declaration.workspaceAttachment',
-        drb: 'declaration.drb',
-      },
-    )
-    if (refused !== null) return refused
-  }
-  const source = commandEvidence(command.input.operation, 'change')
-  if (declaration.kind === 'workspace')
-    return entries([
-      encodeEntry(
-        {
-          kind: 'session.workspace-changed',
-          workspace: declaration.value,
-          workspaceAttachment: declaration.workspaceAttachment,
-          ...(declaration.drb === undefined ? {} : { drb: declaration.drb }),
-          basis: declaration.basis,
-        },
-        sessionOrigin(source),
-      ),
-    ])
+  if (declaration.kind === 'workspace') return decideWorkspaceChange(snapshot, command, declaration)
   return entries(declaredEntries(snapshot, command.input.operation, declaration))
 }
 

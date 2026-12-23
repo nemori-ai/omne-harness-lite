@@ -41,6 +41,8 @@ export type SwitchPorts = Readonly<{
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
 }>
 
+const AGENT = Object.freeze({ who: 'agent', session: 'this' } as const)
+
 /** Taking the workspace away is the agent's own declaration: nothing of Workspace stands behind it. */
 const NO_WORKSPACE: DurableEvidence = Object.freeze({
   owner: '@omne-harness/workspace-tools',
@@ -121,17 +123,19 @@ export function createBoundWorkspaceSwitch(
     aim: Aim | null,
   ): Promise<Readonly<{ declaration: Declaration; directory: string | null }> | Stop> {
     if (aim === null) {
-      const declaration = { value: null, workspaceAttachment: null, basis: NO_WORKSPACE }
+      const none = { value: null, workspaceAttachment: null, emptied: true, attached: [] } as const
+      const declaration = { ...none, by: AGENT, basis: NO_WORKSPACE }
       return { declaration: { kind: 'workspace', ...declaration }, directory: null }
     }
     const { workspace, instance } = aim
     const verification = await ports.instances()?.verify(access, { workspace, instance })
     if (verification === undefined) return unavailable(SWITCH_ABSENT)
-    const check = targetOf(verification)
+    const check = targetOf(verification, { workspace, instance })
     if (check.kind === 'unavailable') return unavailable('unavailable')
     if (check.kind === 'refused') return refused(check.reason)
-    const { attachment: workspaceAttachment, basis, directory } = check
-    const declaration = { value: workspace, workspaceAttachment, basis }
+    const { attachment: workspaceAttachment, attached, basis, directory } = check
+    const selected = { value: workspace, workspaceAttachment, attached: [attached] }
+    const declaration = { ...selected, by: AGENT, basis }
     return { declaration: { kind: 'workspace', ...declaration }, directory }
   }
 

@@ -181,6 +181,13 @@ export const WORKSPACE = 'wsp_00000000000000000000000001'
 export const WORKSPACE_INSTANCE = 'wsi_00000000000000000000000001'
 export const WORKSPACE_DIRECTORY = '/srv/blog'
 export const WORKSPACE_ATTACHMENT = { instance: WORKSPACE_INSTANCE, basis: 'unpinned' }
+/** The instance as its owner names it at the check. */
+export const WORKSPACE_ATTACHED = {
+  workspace: WORKSPACE,
+  instance: WORKSPACE_INSTANCE,
+  name: 'blog',
+  writable: true,
+}
 export const WORKSPACE_BASIS = {
   owner: 'workspace',
   record: `${WORKSPACE}/${WORKSPACE_INSTANCE}`,
@@ -190,6 +197,10 @@ export const WORKSPACE_BASIS = {
 export const DRB = 'drb_00000000000000000000000001'
 export const DRB_DIRECTORY = '/srv/drb/repo'
 export const DRB_SELECTED = { drb: DRB, basis: 'drb-revision-3' }
+export const DRB_ATTACHED = [
+  WORKSPACE_ATTACHED,
+  { ...WORKSPACE_ATTACHED, instance: 'wsi_notes', name: 'notes', writable: false },
+]
 export const DRB_BASIS = { owner: 'drb', record: DRB, revision: '3', digest: 'c'.repeat(64) }
 export const TARGET_BASIS = {
   owner: 'model-profiles',
@@ -413,6 +424,7 @@ export function createWorld(
     kind: 'attachable',
     directory: WORKSPACE_DIRECTORY,
     attachment: WORKSPACE_ATTACHMENT,
+    attached: WORKSPACE_ATTACHED,
     basis: WORKSPACE_BASIS,
   }
   const workspaceTargets: WorkspaceTargets = {
@@ -427,6 +439,7 @@ export function createWorld(
   let drbChecked: DrbScript = {
     kind: 'selectable',
     selected: DRB_SELECTED,
+    attached: DRB_ATTACHED,
     basis: DRB_BASIS,
     directory: DRB_DIRECTORY,
   }
@@ -467,7 +480,7 @@ export function createWorld(
   const selectionCalls: SessionAccess<Principal>[] = []
   let held: SelectionScript = {
     kind: 'read',
-    selection: null,
+    selection: { kind: 'none', why: 'never' },
     directory: { state: 'default', directory: '/srv/default' },
     revision: '1',
   }

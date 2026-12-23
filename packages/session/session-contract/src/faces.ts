@@ -324,7 +324,9 @@ export interface SessionManagement<P> {
   completeInitialization(
     input: Mutation<P> & Readonly<{ result: InitializationResult }>,
   ): Reply<CommitReceipt>
-  change(input: Mutation<P> & Readonly<{ declaration: DeclarationChange }>): Reply<CommitReceipt>
+  change(
+    input: Mutation<P> & Readonly<{ declaration: DeclarationChange }>,
+  ): Reply<CommitReceipt | null>
   setResident(input: Mutation<P> & Readonly<{ resident: boolean }>): Reply<CommitReceipt>
   recordCommand(
     input: Mutation<P> & Readonly<{ name: string; args: string; acceptId: string }>,

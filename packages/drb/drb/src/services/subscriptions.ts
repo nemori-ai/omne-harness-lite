@@ -4,6 +4,7 @@ import {
   reach,
   reachedFrom,
   recipientKey,
+  selectedDrb,
   standingOf,
   subscriptionsOf,
   wantedKey,
@@ -185,10 +186,8 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
     for (const recipient of recipients) {
       if (recipient.kind !== 'session' || reached.has(recipient.consumer)) continue
       const selected = await consumers?.selected(tenant, recipient.consumer)
-      const from =
-        selected?.kind === 'read' && selected.value !== null
-          ? { kind: DRB_KIND, identity: selected.value }
-          : null
+      const at = selected?.kind === 'read' ? selectedDrb(selected.value) : null
+      const from = at === null ? null : { kind: DRB_KIND, identity: at }
       reached.set(
         recipient.consumer,
         selected?.kind === 'read' ? new Set(reach(graph, from)) : null,

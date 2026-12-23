@@ -9,6 +9,7 @@ const minted = workspaceCodec.parse(`wsp_${'a'.repeat(26)}`)
 if (!minted.ok) throw new Error('fixture workspace')
 const WORKSPACE = minted.value
 const text = (workspaceCodec.encode(WORKSPACE) as { value: string }).value
+const emptied = { creation: { workspace: null, workspaceAttachment: null, emptied: true } }
 const created = (workspace: unknown, workspaceAttachment: unknown) =>
   ({ creation: { workspace, workspaceAttachment } }) as never
 
@@ -25,6 +26,7 @@ describe('what a schedule saves of the session a tool call is in', () => {
 
   it('saves the workspace the session stands at with its attachment, and none for a session at none', () => {
     expect(savedResourceOf(created(null, null))).toEqual({ workspace: null })
+    expect(savedResourceOf(emptied as never)).toEqual({ workspace: null, emptied: true })
     expect(savedResourceOf(created(WORKSPACE, { instance: 'i-1', basis: 'b-1' }))).toEqual({
       workspace: { workspaceRef: text, instanceRef: 'i-1', basisRef: 'b-1' },
     })

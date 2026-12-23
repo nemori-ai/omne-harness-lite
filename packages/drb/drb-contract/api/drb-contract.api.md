@@ -109,6 +109,7 @@
 - `ResourceRef` · `values.d.ts`
 - `Role` · `values.d.ts`
 - `Schedules` · `ports.d.ts`
+- `Selected` · `ports.d.ts`
 - `Selection` · `services.d.ts`
 - `SettleEvent` · `resource.d.ts`
 - `SettleKey` · `services.d.ts`
@@ -165,6 +166,7 @@
 - `refusal` · `values.d.ts`
 - `resourceRefSchema` · `values.d.ts`
 - `roleSchema` · `values.d.ts`
+- `selectedDrb` · `ports.d.ts`
 - `settledOnWake` · `resource-answers.d.ts`
 - `sleepPolicySchema` · `values.d.ts`
 - `standingOf` · `lifecycle.d.ts`
@@ -316,6 +318,7 @@ export * from './idle.ts';
 export * from './lifecycle.ts';
 export * from './limits.ts';
 export type * from './ports.ts';
+export { selectedDrb } from './ports.ts';
 export * from './record.ts';
 export * from './release.ts';
 export * from './resource-answers.ts';
@@ -370,7 +373,7 @@ export declare function pageOf<T>(read: readonly T[], limit: number): Readonly<{
 ```ts
 import type { Asker, ResourceKind } from './resource.ts';
 import type { Recipient, Target, Wanted } from './subscriptions.ts';
-import type { DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts';
+import type { Actor, DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts';
 export type PortRead<T> = Readonly<{
     kind: 'read';
     value: T;
@@ -382,10 +385,22 @@ export type Consumer = Readonly<{
     ref: string;
     idleSince: Instant | null;
 }>;
+export type Selected = Readonly<{
+    kind: 'none';
+    emptied: boolean;
+}> | Readonly<{
+    kind: 'workspace';
+    workspace: string;
+    instance: string;
+}> | Readonly<{
+    kind: 'drb';
+    drb: DrbId;
+}>;
+export declare const selectedDrb: (selected: Selected) => DrbId | null;
 export interface Consumers {
     using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>;
-    select(asker: Asker, consumer: string, drb: DrbId | null, request: string): Promise<PortAnswer>;
-    selected(tenant: TenantId, consumer: string): Promise<PortRead<DrbId | null>>;
+    select(asker: Asker, by: Actor, consumer: string, drb: DrbId | null, request: string): Promise<PortAnswer>;
+    selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>;
 }
 export type PortAnswer = Readonly<{
     kind: 'done';

@@ -293,6 +293,16 @@ describe('a batch handed to a session that examines', () => {
     expect([w.made, w.accepted]).toEqual([[], []])
   })
 
+  it('a goal whose session had all its workspaces taken away is not examined anywhere, and nobody is asked for a place', async () => {
+    const w = examiners()
+    w.state.work = workingIn({ ...NOWHERE, emptied: true })
+    expect(await w.examining.hand(TENANT, batchOf())).toEqual({
+      kind: 'refused',
+      detail: 'the workspaces of the session of the goal were all taken away',
+    })
+    expect([w.checked, w.made, w.accepted]).toEqual([[], [], []])
+  })
+
   it('a kept examining session whose place is not known now leaves the batch not known', async () => {
     const w = examiners()
     const first = idsOf().session

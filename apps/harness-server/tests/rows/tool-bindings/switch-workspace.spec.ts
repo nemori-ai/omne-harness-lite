@@ -120,6 +120,15 @@ describe('switching to a directory that is an instance', () => {
         kind: 'workspace',
         value: made.workspace,
         workspaceAttachment: { instance: made.instance },
+        attached: [
+          {
+            workspace: text(made.workspace),
+            instance: made.instance,
+            name: 'repo',
+            writable: true,
+          },
+        ],
+        by: { who: 'agent', session: 'this' },
         basis: { owner: 'workspace' },
       },
     })
@@ -321,7 +330,7 @@ describe('switching to a workspace by its identity', () => {
 })
 
 describe('switching to no workspace', () => {
-  it('commits a selection of none, asking the workspace owner nothing', async () => {
+  it('takes away all the session had, by the agent, asking the workspace owner nothing', async () => {
     const w = await world()
     const h = harness(w)
     const before = w.authority.asked().length
@@ -335,6 +344,9 @@ describe('switching to no workspace', () => {
       kind: 'workspace',
       value: null,
       workspaceAttachment: null,
+      emptied: true,
+      attached: [],
+      by: { who: 'agent', session: 'this' },
       basis: {
         owner: '@omne-harness/workspace-tools',
         record: 'switch-workspace/none',

@@ -4,6 +4,7 @@ import type { SessionId } from '@omne-harness/session-contract'
 import {
   DEFINITION,
   WORKSPACE,
+  WORKSPACE_ATTACHED,
   WORKSPACE_ATTACHMENT,
   WORKSPACE_BASIS,
   WORKSPACE_DIRECTORY,
@@ -92,6 +93,8 @@ describe('select-resource of a workspace, row by row', () => {
         kind: 'workspace',
         value: WORKSPACE_ID,
         workspaceAttachment: WORKSPACE_ATTACHMENT,
+        attached: [WORKSPACE_ATTACHED],
+        by: { who: 'person', session: 'this' },
         basis: WORKSPACE_BASIS,
       },
     ])
@@ -110,6 +113,8 @@ describe('select-resource of a workspace, row by row', () => {
         kind: 'workspace',
         value: null,
         workspaceAttachment: null,
+        attached: [],
+        by: { who: 'person', session: 'this' },
         basis: {
           owner: 'session-access',
           record: 'select-resource/none',
@@ -298,6 +303,24 @@ describe('read-resource-selection', () => {
       },
     })
   })
+
+  it.each([
+    ['never', false],
+    ['opted-out', false],
+    ['emptied', true],
+  ] as const)(
+    'says of a session that selects nothing (%s) whether that is because all it had was taken away: %s',
+    async (why, emptied) => {
+      const world = createWorld()
+      const session = await created(world)
+      const directory = { state: 'default', directory: '/srv/default' } as const
+      const selection = { kind: 'none', why } as const
+      world.holdSelection({ kind: 'read', selection, directory, revision: '2' })
+      const answer = await read(world, session)
+      expect(answer).toMatchObject({ outcome: 'succeeded', body: { resource: null } })
+      expect('body' in answer && 'emptied' in answer.body).toBe(emptied)
+    },
+  )
 
   it('answers the instance the session stands at, with the state and directory of its step', async () => {
     const world = createWorld()

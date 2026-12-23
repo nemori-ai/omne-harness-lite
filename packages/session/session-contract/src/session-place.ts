@@ -1,31 +1,66 @@
 import { workspaceCodec } from '@omne-harness/legal-identity'
-import { selectedResource } from './workspace-selection.ts'
-import type { SessionCreation, WorkSnapshot } from './values.ts'
+import { attachedWorkspaces, selectedResource } from './workspace-selection.ts'
+import type {
+  AttachedWorkspace,
+  DeclarationChange,
+  SessionCreation,
+  WorkSnapshot,
+} from './values.ts'
 
-/** What a creation says of where the session works. */
-export type SessionPlace = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb'>
+export type SessionPlace = Pick<
+  SessionCreation,
+  'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached'
+>
 
-/** The place of a session that is to work where this one works now. */
+const NOWHERE = Object.freeze({ workspace: null, workspaceAttachment: null })
+
 export function placeOf(origin: Pick<WorkSnapshot, 'creation' | 'changes'>): SessionPlace {
   const selected = selectedResource(origin)
-  if (selected?.kind === 'drb')
-    return {
-      workspace: null,
-      workspaceAttachment: null,
-      drb: { drb: selected.drb, basis: selected.basis },
-    }
-  if (selected?.kind === 'workspace')
-    return { workspace: selected.workspace, workspaceAttachment: selected.attachment }
-  return { workspace: null, workspaceAttachment: null }
+  const now = attachedWorkspaces(origin)
+  const attached = now.length === 0 ? {} : { attached: now }
+  switch (selected.kind) {
+    case 'drb':
+      return { ...NOWHERE, drb: { drb: selected.drb, basis: selected.basis }, ...attached }
+    case 'workspace':
+      return {
+        workspace: selected.workspace,
+        workspaceAttachment: selected.attachment,
+        ...attached,
+      }
+    case 'none':
+      return selected.why === 'emptied' ? { ...NOWHERE, emptied: true } : NOWHERE
+  }
 }
 
-/** Whether two places are the same one to work in, whatever evidence each stands on. */
 export function samePlace(one: SessionPlace, other: SessionPlace): boolean {
   return (
     one.drb?.drb === other.drb?.drb &&
+    one.emptied === other.emptied &&
     one.workspace?.text === other.workspace?.text &&
     one.workspaceAttachment?.instance === other.workspaceAttachment?.instance
   )
+}
+
+const sameAttached = (one: readonly AttachedWorkspace[], other: readonly AttachedWorkspace[]) =>
+  one.length === other.length &&
+  one.every((each, index) => {
+    const { workspace, instance, name, writable } = other[index]!
+    return (
+      each.workspace === workspace &&
+      each.instance === instance &&
+      each.name === name &&
+      each.writable === writable
+    )
+  })
+
+/** Whether a change leaves a session where it stands. A DRB can stay selected while the workspaces in it change. */
+export function standsAlready(
+  snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>,
+  change: Extract<DeclarationChange, { kind: 'workspace' }>,
+): boolean {
+  const next = placeOf({ creation: snapshot.creation, changes: [change] })
+  if (!samePlace(placeOf(snapshot), next)) return false
+  return next.drb === undefined || sameAttached(attachedWorkspaces(snapshot), change.attached)
 }
 
 /** A place as text, for an owner that only keeps it and hands it back. */

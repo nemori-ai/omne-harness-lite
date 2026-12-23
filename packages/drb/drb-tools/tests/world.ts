@@ -1,6 +1,13 @@
 import { readJsonText } from '@omne-harness/json-text'
 import { createDrbServices } from '@omne-harness/drb'
-import type { DrbId, DrbServices, Instant, PortRead, TenantId } from '@omne-harness/drb-contract'
+import type {
+  DrbId,
+  DrbServices,
+  Instant,
+  PortRead,
+  Selected,
+  TenantId,
+} from '@omne-harness/drb-contract'
 import {
   createMemoryStore,
   directoryKind,
@@ -114,10 +121,13 @@ export function author(maximum = 65_536) {
 const tool = author()
 
 /** What the session port of the binding answers: the selection the fake consumers port keeps. */
-const selectionOf = (d: Domain, session: string) => async (): Promise<PortRead<DrbId | null>> => ({
-  kind: 'read',
-  value: d.ports.selected.get(session) ?? null,
-})
+const selectionOf = (d: Domain, session: string) => async (): Promise<PortRead<Selected>> => {
+  const drb = d.ports.selected.get(session) ?? null
+  return {
+    kind: 'read',
+    value: drb === null ? { kind: 'none', emptied: false } : { kind: 'drb', drb },
+  }
+}
 
 /** One agent's calls of the tool in one session. `overrides` replace what the binding would give. */
 export function caller(d: Domain, overrides: Partial<DrbCallSource> = {}) {

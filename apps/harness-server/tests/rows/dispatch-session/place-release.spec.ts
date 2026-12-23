@@ -68,14 +68,15 @@ it(
       expect(places).toEqual({ delegate: same, spawn: same, handoff: same, workflow: same })
 
       await releaseDrb(tree, drb)
-      const before = await registry.made()
+      const callsMade = async () => (await registry.made()).map(({ call }) => call)
+      const before = await callsMade()
       const again = { mode: 'delegate', call: 'call-after-release', ...WORK } as const
       expect(await registry.dispatching.dispatch(registry.ctx, again as never)).toEqual({
         kind: 'refused',
         reason: 'place-unusable',
         detail: `the DRB ${drb}: it was released`,
       })
-      expect(await registry.made()).toEqual(before)
+      expect(await callsMade()).toEqual(before)
     })
     expect(exitCode).toBe(0)
   },

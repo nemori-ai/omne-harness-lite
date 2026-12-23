@@ -40,6 +40,13 @@ describe('read-resource-selection', () => {
     const at = { revision: '7', reason: null, roots: [] }
     const succeeded = read.outcomes.succeeded
     expectRoundTrip(succeeded, { ...at, resource: null, state: 'default', directory: '/srv/d' })
+    expectRoundTrip(succeeded, {
+      ...at,
+      resource: null,
+      state: 'default',
+      directory: '/srv/d',
+      emptied: true,
+    })
     expectRoundTrip(succeeded, { ...at, resource: workspace, state: 'attached', directory: '/a' })
     expectRoundTrip(succeeded, {
       ...at,

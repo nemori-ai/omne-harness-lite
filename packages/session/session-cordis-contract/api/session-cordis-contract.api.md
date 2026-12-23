@@ -18,6 +18,7 @@
 - `AgentInstanceRef` · 包 `@omne-harness/session-contract`
 - `ArchiveCollapse` · 包 `@omne-harness/session-contract`
 - `ArchivedBy` · 包 `@omne-harness/session-contract`
+- `AttachedWorkspace` · 包 `@omne-harness/session-contract`
 - `AttemptId` · 包 `@omne-harness/session-contract`
 - `Attendance` · 包 `@omne-harness/session-contract`
 - `AuthorizationConsumer` · 包 `@omne-harness/session-contract`
@@ -164,6 +165,7 @@
 - `Mutation` · 包 `@omne-harness/session-contract`
 - `MutationName` · 包 `@omne-harness/session-contract`
 - `NotedStart` · 包 `@omne-harness/session-contract`
+- `NothingSelected` · 包 `@omne-harness/session-contract`
 - `OnceAuthorization` · 包 `@omne-harness/session-contract`
 - `OpenWork` · 包 `@omne-harness/session-contract`
 - `OperationAsked` · 包 `@omne-harness/session-contract`
@@ -381,12 +383,14 @@
 - `WaitingCall` · 包 `@omne-harness/session-contract`
 - `WorkSnapshot` · 包 `@omne-harness/session-contract`
 - `WorkspaceAttachment` · 包 `@omne-harness/session-contract`
+- `WorkspaceChanger` · 包 `@omne-harness/session-contract`
 - `admitDerived` · 包 `@omne-harness/session-contract`
 - `admitDerivedOf` · 包 `@omne-harness/session-contract`
 - `admitSource` · 包 `@omne-harness/session-contract`
 - `advanceAnswerOf` · 包 `@omne-harness/session-contract`
 - `archiveCollapse` · 包 `@omne-harness/session-contract`
 - `atDeepestLayer` · 包 `@omne-harness/session-contract`
+- `attachedWorkspaces` · 包 `@omne-harness/session-contract`
 - `backgroundCallView` · 包 `@omne-harness/session-contract`
 - `backgroundCalls` · 包 `@omne-harness/session-contract`
 - `backgroundInputId` · 包 `@omne-harness/session-contract`

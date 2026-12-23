@@ -19,7 +19,17 @@ const inDrb = (drb: string, basis = 'in-use@1'): SessionPlace => ({
   ...NOWHERE,
   drb: { drb, basis },
 })
-const PLACES: readonly SessionPlace[] = [NOWHERE, at(shop, 'i1'), inDrb('drb_1')]
+const EMPTIED: SessionPlace = { ...NOWHERE, emptied: true }
+const BOTH = [
+  { workspace: 'wsp_1', instance: 'i1', name: 'shop', writable: true },
+  { workspace: 'wsp_2', instance: 'i2', name: 'docs', writable: false },
+]
+const PLACES: readonly SessionPlace[] = [
+  NOWHERE,
+  EMPTIED,
+  { ...at(shop, 'i1'), attached: BOTH.slice(0, 1) },
+  { ...inDrb('drb_1'), attached: BOTH },
+]
 const sessionAt = (creation: SessionPlace, ...changed: readonly SessionPlace[]) =>
   ({
     creation,
@@ -55,7 +65,8 @@ describe('the place a new session takes from another', () => {
   it('is the same place whatever evidence it stands on, and another one when any part of it differs', () => {
     expect(samePlace(at(shop, 'i1'), at(shop, 'i1', 'b2'))).toBe(true)
     expect(samePlace(inDrb('drb_1'), inDrb('drb_1', 'in-use@2'))).toBe(true)
-    const all = [NOWHERE, at(shop, 'i1'), at(shop, 'i2'), at(docs, 'i1'), inDrb('drb_1')]
+    expect(samePlace(inDrb('drb_1'), { ...inDrb('drb_1'), attached: BOTH })).toBe(true)
+    const all = [NOWHERE, EMPTIED, at(shop, 'i1'), at(shop, 'i2'), at(docs, 'i1'), inDrb('drb_1')]
     for (const one of [...all, inDrb('drb_2')])
       for (const other of [...all, inDrb('drb_2')])
         expect(samePlace(one, other)).toBe(one === other || placeText(one) === placeText(other))

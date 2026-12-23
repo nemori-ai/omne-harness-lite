@@ -99,8 +99,9 @@ export type StepDirectoryPorts<P> = Readonly<{
 type InForce = WorkingDirectory | Readonly<{ unavailable: string }>
 
 const REFRESHED = Object.freeze({ kind: 'refreshed' })
-// Without a workspace there is no root to keep file requests inside.
+// Without a workspace there is no root to keep file requests inside; once all were taken away, nothing is within reach.
 const UNLIMITED: FilesReach = Object.freeze({})
+const NOTHING: FilesReach = Object.freeze({ read: [], write: [] })
 const down = (diagnostic: string): StepDirectoryResult => ({ kind: 'unavailable', diagnostic })
 
 /** The directory of the step that begins on this snapshot: the selection, verified now. */
@@ -140,8 +141,10 @@ async function verifiedDirectory<P>(
   input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant' | 'snapshot'>,
 ): Promise<{ value: InForce; rootIdentity?: string | undefined }> {
   const selection = selectedResource(input.snapshot)
-  if (selection === null)
-    return { value: { state: 'default', directory: ports.defaultDirectory, files: UNLIMITED } }
+  if (selection.kind === 'none') {
+    const files = selection.why === 'emptied' ? NOTHING : UNLIMITED
+    return { value: { state: 'default', directory: ports.defaultDirectory, files } }
+  }
   if (selection.kind === 'drb') return { value: await drbDirectory(ports, input, selection.drb) }
   const workspace = workspaceCodec.encode(selection.workspace)
   if (!workspace.ok)

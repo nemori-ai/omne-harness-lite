@@ -2,23 +2,19 @@ import { createHash } from 'node:crypto'
 import type { BatchOut, GoalExamining, GoalHistory, HandAnswer } from '@omne-harness/goal'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
-  placeOf,
-  samePlace,
   sourceRequestIdentities,
-  type SessionFailure,
   type SessionId,
   type SessionOperationId,
   type SessionPlace,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import { createExaminerPlaces, GONE } from './examiner-places.ts'
 import { reminderInput } from './inputs.ts'
 import type { ExaminerCalls, SessionCalls } from './ports.ts'
 import { GOAL_SOURCES } from './sources.ts'
 
 const FAMILY = 'goal-session/1'
 const UNAVAILABLE = { kind: 'unavailable' } as const
-const MOVED = 'the session of the goal went to work elsewhere while this was being handed over'
-const GONE = new Set<SessionFailure['kind']>(['archived', 'frozen', 'denied', 'not-found'])
 /** An examining session is used again for the next batch of its goal within this long of the last one: its prompt cache is still warm. */
 export const EXAMINER_REUSE_MS = 15 * 60_000
 
@@ -64,6 +60,7 @@ export function createSessionExamining(
   const reuseMs = options.reuseMs ?? EXAMINER_REUSE_MS
   const lastHanded = new Map<string, number>()
   const closing = new Set<Promise<void>>()
+  const places = createExaminerPlaces(calls)
   const legalOf = (tenant: string) => {
     const parsed = tenantCodec.parse(tenant)
     return parsed.ok ? parsed.value : undefined
@@ -88,24 +85,6 @@ export function createSessionExamining(
     return GONE.has(answer.failure.kind) ? 'gone' : 'unknown'
   }
 
-  /** Where the work a batch examines is done now, checked as a session can be made there. Null: not known now. */
-  async function placeBeside(tenant: TenantId, session: SessionId) {
-    const at = { tenant, session }
-    const work = await calls.work(at).catch(() => UNAVAILABLE)
-    if (work.kind !== 'read' || work.value === null) return null
-    const checked = await calls
-      .checkPlace({ ...at, place: placeOf(work.value) })
-      .catch(() => UNAVAILABLE)
-    return checked.kind === 'read' ? checked.value : null
-  }
-
-  /** Whether an examining session works at this place now. Null: not known now. */
-  async function worksAt(tenant: TenantId, session: SessionId, place: SessionPlace) {
-    const work = await calls.work({ tenant, session }).catch(() => UNAVAILABLE)
-    if (work.kind !== 'read') return null
-    return work.value !== null && samePlace(placeOf(work.value), place)
-  }
-
   async function inNew(
     tenant: TenantId,
     batch: Parameters<GoalExamining['hand']>[1],
@@ -113,18 +92,8 @@ export function createSessionExamining(
   ): Promise<HandAnswer> {
     const ids = sourceRequestIdentities(requestOf(tenant, batch))
     const at = { tenant, session: ids.session }
-    const created = await calls
-      .create({ ...at, operation: ids.create, place })
-      .catch(() => 'unknown' as const)
-    if (created === 'unknown') return { kind: 'unknown' }
-    if ('failure' in created) {
-      const { kind } = created.failure
-      if (GONE.has(kind) || kind === 'invalid') return { kind: 'refused' }
-      // The session of this batch is there, made with other evidence of its place than now.
-      const there = kind === 'conflict' ? await worksAt(tenant, ids.session, place) : null
-      if (there === null) return { kind: 'unknown' }
-      if (!there) return { kind: 'refused', detail: MOVED }
-    }
+    const stopped = await places.makeAt({ ...at, operation: ids.create }, place)
+    if (stopped !== null) return stopped
     const sent = await send(tenant, ids.session, batch)
     if (sent === 'sent') lastHanded.set(ids.session, options.now())
     return sent === 'sent'
@@ -169,12 +138,12 @@ export function createSessionExamining(
     async hand(tenant, batch) {
       const legal = legalOf(tenant)
       if (legal === undefined) return { kind: 'refused' }
-      const placed = await placeBeside(legal, batch.session as SessionId)
+      const placed = await places.beside(legal, batch.session as SessionId)
       if (placed === null) return { kind: 'unknown' }
       if (placed.kind === 'unusable') return { kind: 'refused', detail: placed.detail }
       const { place } = placed
       if (!warm(batch.examiner)) return inNew(legal, batch, place)
-      const there = await worksAt(legal, batch.examiner as SessionId, place)
+      const there = await places.worksAt(legal, batch.examiner as SessionId, place)
       if (there === null) return { kind: 'unknown' }
       if (!there) return inNew(legal, batch, place)
       const sent = await send(legal, batch.examiner as SessionId, batch)

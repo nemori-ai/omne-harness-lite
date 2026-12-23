@@ -72,7 +72,9 @@ export type {
   SessionWaiting,
   Waiting,
   WorkSnapshot,
+  AttachedWorkspace,
   SelectedDrb,
+  WorkspaceChanger,
   WorkspaceAttachment,
 } from './values.ts'
 export type {
@@ -262,8 +264,10 @@ export {
 } from './title.ts'
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts'
 export {
-  workspaceGeneration,
+  attachedWorkspaces,
   selectedResource,
+  workspaceGeneration,
+  type NothingSelected,
   type SelectedResource,
 } from './workspace-selection.ts'
 export {

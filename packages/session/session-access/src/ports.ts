@@ -17,6 +17,8 @@ import type {
   SessionHistory,
   SessionId,
   SessionManagement,
+  AttachedWorkspace,
+  NothingSelected,
   SelectedDrb,
   SelectedResource,
   SessionWork,
@@ -156,7 +158,7 @@ export type HeldWorkingDirectory =
 export type ResourceSelectionReading =
   | Readonly<{
       kind: 'read'
-      selection: SelectedResource | null
+      selection: SelectedResource | NothingSelected
       directory: HeldWorkingDirectory
       revision: string
     }>
@@ -281,6 +283,7 @@ export type WorkspaceTargetCheck =
       directory: string
       rootIdentity?: string
       attachment: WorkspaceAttachment
+      attached: AttachedWorkspace
       basis: DurableEvidence
     }>
   | Readonly<{ kind: 'refused'; reason: 'not-permitted' | 'instance-unavailable' }>
@@ -301,6 +304,7 @@ export type DrbTargetCheck =
   | Readonly<{
       kind: 'selectable'
       selected: SelectedDrb
+      attached: readonly AttachedWorkspace[]
       basis: DurableEvidence
       directory: string | null
     }>

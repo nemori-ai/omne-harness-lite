@@ -13,15 +13,18 @@ const IN_WORKSPACE: SessionPlace = {
 }
 const IN_DRB: SessionPlace = { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@1' } }
 const basis = { owner: 'owner', record: 'r', revision: '1', digest: 'sha256:0' }
+const SHOP = { workspace: 'wsp_1', instance: 'wsi_1', name: 'shop', writable: true }
 const ATTACHABLE: WorkspaceTargetCheck = {
   kind: 'attachable',
   directory: '/srv/shop',
   attachment: { instance: 'wsi_1', basis: 'now' },
+  attached: SHOP,
   basis,
 }
 const SELECTABLE: DrbTargetCheck = {
   kind: 'selectable',
   selected: { drb: 'drb_1', basis: 'in-use@2' },
+  attached: [SHOP],
   directory: '/srv/shop',
   basis,
 }
@@ -48,7 +51,10 @@ describe('whether a new session can be made at a place now', () => {
     const drb = owners(null, SELECTABLE)
     expect(await checkedPlaceWith(drb.targets, ASKING, IN_DRB)).toEqual({
       kind: 'read',
-      value: { kind: 'usable', place: { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@2' } } },
+      value: {
+        kind: 'usable',
+        place: { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@2' }, attached: [SHOP] },
+      },
     })
     expect(drb.asked).toEqual([{ ...ASKING, drb: 'drb_1' }])
     const workspace = owners(ATTACHABLE, null)
@@ -59,20 +65,24 @@ describe('whether a new session can be made at a place now', () => {
         place: {
           workspace: WORKSPACE,
           workspaceAttachment: { instance: 'wsi_1', basis: 'now' },
+          attached: [SHOP],
         },
       },
     })
     expect(workspace.asked).toEqual([{ ...ASKING, workspace: WORKSPACE, instance: 'wsi_1' }])
   })
 
-  it('can always be made where nothing is selected, asked of nobody', async () => {
-    const { targets, asked } = owners(null, null)
-    expect(await checkedPlaceWith(targets, ASKING, NOWHERE)).toEqual({
-      kind: 'read',
-      value: { kind: 'usable', place: NOWHERE },
-    })
-    expect(asked).toEqual([])
-  })
+  it.each([NOWHERE, { ...NOWHERE, emptied: true } as const])(
+    'can always be made where nothing is selected, asked of nobody, and stays out of reach of files where all was taken away: %o',
+    async place => {
+      const { targets, asked } = owners(null, null)
+      expect(await checkedPlaceWith(targets, ASKING, place)).toEqual({
+        kind: 'read',
+        value: { kind: 'usable', place },
+      })
+      expect(asked).toEqual([])
+    },
+  )
 
   it.each([
     [

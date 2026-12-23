@@ -1486,6 +1486,7 @@ export declare const sessionProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly directory: string | null;
+                    readonly emptied?: boolean;
                     readonly reason: string | null;
                     readonly resource: {
                         readonly instance: string;

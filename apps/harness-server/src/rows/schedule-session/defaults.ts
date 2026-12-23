@@ -27,9 +27,10 @@ export function savedModesOf(modes: Modes): ForNew['modes'] {
 /** The resource a session selects now as a schedule saves it: its workspace, none, or the DRB in place of a workspace. Undefined: the workspace id has no text. */
 export function savedResourceOf(
   work: Pick<WorkSnapshot, 'creation' | 'changes'>,
-): Pick<ForNew, 'workspace' | 'drbRef'> | undefined {
+): Pick<ForNew, 'workspace' | 'drbRef' | 'emptied'> | undefined {
   const selected = selectedResource(work)
-  if (selected === null) return { workspace: null }
+  if (selected.kind === 'none')
+    return selected.why === 'emptied' ? { workspace: null, emptied: true } : { workspace: null }
   if (selected.kind === 'drb') return { workspace: null, drbRef: selected.drb }
   const text = workspaceCodec.encode(selected.workspace)
   const { attachment } = selected

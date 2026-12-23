@@ -4,10 +4,12 @@ import type { SessionId } from '@omne-harness/session-contract'
 import {
   DEFINITION,
   DRB,
+  DRB_ATTACHED,
   DRB_BASIS,
   DRB_DIRECTORY,
   DRB_SELECTED,
   WORKSPACE,
+  WORKSPACE_ATTACHED,
   WORKSPACE_ATTACHMENT,
   WORKSPACE_BASIS,
   WORKSPACE_INSTANCE,
@@ -37,11 +39,14 @@ const NONE_BASIS = {
   revision: '1',
   digest: '0'.repeat(64),
 }
+const BY_PERSON = { who: 'person', session: 'this' }
 const DRB_DECLARED = {
   kind: 'workspace',
   value: null,
   workspaceAttachment: null,
   drb: DRB_SELECTED,
+  attached: DRB_ATTACHED,
+  by: BY_PERSON,
   basis: DRB_BASIS,
 }
 
@@ -92,6 +97,7 @@ describe('select-resource of a DRB', () => {
     world.drbs.answer({
       kind: 'selectable',
       selected: DRB_SELECTED,
+      attached: [],
       basis: DRB_BASIS,
       directory: null,
     })
@@ -138,9 +144,18 @@ describe('select-resource of a DRB', () => {
       kind: 'workspace',
       value: WORKSPACE_ID,
       workspaceAttachment: WORKSPACE_ATTACHMENT,
+      attached: [WORKSPACE_ATTACHED],
+      by: BY_PERSON,
       basis: WORKSPACE_BASIS,
     }
-    const none = { kind: 'workspace', value: null, workspaceAttachment: null, basis: NONE_BASIS }
+    const none = {
+      kind: 'workspace',
+      value: null,
+      workspaceAttachment: null,
+      attached: [],
+      by: BY_PERSON,
+      basis: NONE_BASIS,
+    }
     expect(declarations(world)).toEqual([workspace, DRB_DECLARED, none, DRB_DECLARED, workspace])
   })
 })
@@ -197,17 +212,22 @@ describe('read-resource-selection of a DRB', () => {
 describe('create-session with a DRB', () => {
   const resourceOf = (world: World) => {
     const input = calls(world, 'create')[0]?.input as
-      | Readonly<{ workspace: unknown; workspaceAttachment: unknown; drb?: unknown }>
+      | Readonly<Record<'workspace' | 'workspaceAttachment' | 'drb' | 'attached', unknown>>
       | undefined
-    return (
-      input && { workspace: input.workspace, attachment: input.workspaceAttachment, drb: input.drb }
-    )
+    if (input === undefined) return undefined
+    const { workspace, workspaceAttachment: attachment, drb, attached } = input
+    return { workspace, attachment, drb, attached }
   }
 
   it('a DRB its owner confirms is created with the identity the owner gave and no workspace', async () => {
     const world = createWorld()
     expect((await create(world, { resource: TO_DRB })).outcome).toBe('succeeded')
-    expect(resourceOf(world)).toEqual({ workspace: null, attachment: null, drb: DRB_SELECTED })
+    expect(resourceOf(world)).toEqual({
+      workspace: null,
+      attachment: null,
+      drb: DRB_SELECTED,
+      attached: DRB_ATTACHED,
+    })
     expect(asked(world)).toEqual([[ALICE.tenant, DRB]])
     expect(world.workspaces.calls()).toEqual([])
   })

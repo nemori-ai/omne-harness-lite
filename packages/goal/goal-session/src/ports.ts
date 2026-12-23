@@ -36,12 +36,10 @@ export type SessionCalls = Readonly<{
     input: At & Readonly<{ after: string | null; cursor: string | null }>,
   ): Promise<PortRead<HistoryResults>>
 }>
-/** A place as a new session would be made at it now, or why none can be. */
 export type PlaceCheck =
   | Readonly<{ kind: 'usable'; place: SessionPlace }>
   | Readonly<{ kind: 'unusable'; detail: string }>
 export type ExaminerCalls = Readonly<{
-  /** Checked as the session of the goal, the one named here. */
   checkPlace(input: At & Readonly<{ place: SessionPlace }>): Promise<PortRead<PlaceCheck>>
   create(
     input: At & Readonly<{ operation: SessionOperationId; place: SessionPlace }>,

@@ -38,7 +38,6 @@ export type CreationOfDispatch = Readonly<{
   modes: Modes | null
 }>
 
-/** A place as a new session would be made at it now, or why none can be. */
 export type PlaceCheck =
   | Readonly<{ kind: 'usable'; place: SessionPlace }>
   | Readonly<{ kind: 'unusable'; detail: string }>

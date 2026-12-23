@@ -80,8 +80,12 @@ export function explainedRefusal(
   )
   if (outside === undefined) return text
   const doing = outside.effect === 'read' ? 'reading' : 'writing'
+  const why =
+    scopeRoots(scope, outside.effect)?.length === 0
+      ? `no workspace is attached that this session may use for ${doing}: attach one first`
+      : `the setting for files outside the workspace keeps this call from ${doing} there`
   return text.replace(
     'reason=notAuthorized',
-    `reason=outsideScope path=${JSON.stringify(outside.path)} effect=${outside.effect} the setting for files outside the workspace keeps this call from ${doing} there`,
+    `reason=outsideScope path=${JSON.stringify(outside.path)} effect=${outside.effect} ${why}`,
   )
 }

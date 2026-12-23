@@ -30,6 +30,7 @@ it('exports exactly the declared root runtime surface', () => {
     'advanceAnswerOf',
     'archiveCollapse',
     'atDeepestLayer',
+    'attachedWorkspaces',
     'backgroundCallView',
     'backgroundCalls',
     'backgroundInputId',

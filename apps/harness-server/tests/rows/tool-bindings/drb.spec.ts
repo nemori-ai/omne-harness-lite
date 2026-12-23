@@ -71,11 +71,14 @@ describe('the DRB call source of one tool call', () => {
     const consumers = {
       async selected(tenant: string, session: string) {
         selected.push([tenant, session])
-        return { kind: 'read', value: null } as const
+        return { kind: 'read', value: { kind: 'none', emptied: true } } as const
       },
     }
     const verified = source({ kind: 'session', principal: work, session: 'session-1' }, consumers)
-    expect(await verified.made.selected()).toEqual({ kind: 'read', value: null })
+    expect(await verified.made.selected()).toEqual({
+      kind: 'read',
+      value: { kind: 'none', emptied: true },
+    })
     expect(selected).toEqual([[drbTenantOf(TENANT), 'session-1']])
     expect(await source({ kind: 'denied' }, consumers).made.selected()).toEqual({
       kind: 'unavailable',

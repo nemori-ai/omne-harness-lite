@@ -14,8 +14,9 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { DrbTargetCheck, DrbTargets } from '@omne-harness/session-access'
 import type { DrbRoot, FilesReach } from '@omne-harness/session-adapters'
 import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
-import type { DurableEvidence } from '@omne-harness/session-contract'
+import type { AttachedWorkspace, DurableEvidence } from '@omne-harness/session-contract'
 import { z } from 'zod'
+import { nameOfDirectory } from '../session-access/workspace-targets.ts'
 
 type Selections = Pick<DrbServices, 'selection'>
 type Usable = Extract<Selection, { state: 'usable' }>
@@ -46,6 +47,8 @@ export function drbEvidence(drb: string, revision: number): DurableEvidence {
   }
 }
 
+const pathText = (path: MemberPath): string => path.join('/')
+
 type Asked = Readonly<{ principal: unknown; tenant: TenantId; drb: string }>
 type Read =
   | Readonly<{ kind: 'usable'; selection: Usable }>
@@ -74,6 +77,26 @@ async function selectionOf(services: Selections | undefined, asked: Asked): Prom
   }
 }
 
+const workspaceSource = z.object({
+  kind: z.literal('workspace'),
+  workspace: z.string().min(1),
+  instance: z.string().min(1),
+})
+
+/** The roots the workspace kind gave, in the order of the members, each with the workspace the same member named. */
+export function attachedBy({ roots, layer }: Pick<Usable, 'roots' | 'layer'>): AttachedWorkspace[] {
+  return roots.flatMap(({ from, directory, scope }) => {
+    const member = pathText(from)
+    const named = layer.find(each => pathText(each.from) === member)
+    const source = workspaceSource.safeParse(named?.source)
+    if (!source.success) return []
+    const { workspace, instance } = source.data
+    const write = reachOf(scope)?.write
+    const writable = write === undefined || write.length > 0
+    return [{ workspace, instance, name: nameOfDirectory(directory), writable }]
+  })
+}
+
 /** DRB's answer in the words of the check before a session selects it. */
 export function drbTargetsOf(services: () => Selections | undefined): DrbTargets {
   return {
@@ -87,6 +110,7 @@ export function drbTargetsOf(services: () => Selections | undefined): DrbTargets
             selected: { drb: input.drb, basis: `in-use@${String(revision)}` },
             basis: drbEvidence(input.drb, revision),
             directory: roots[0]?.directory ?? null,
+            attached: attachedBy(read.selection),
           }
         }
         case 'unusable':
@@ -131,8 +155,6 @@ export function joinedReach(reaches: readonly FilesReach[]): FilesReach {
   const write = joinedSide(reaches, 'write')
   return { ...(read === undefined ? {} : { read }), ...(write === undefined ? {} : { write }) }
 }
-
-const pathText = (path: MemberPath): string => path.join('/')
 
 /** DRB's answer in the words of the step that settles a session's working directory. */
 export function drbDirectoryTargetsOf(
