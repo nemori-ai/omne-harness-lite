@@ -1,71 +1,74 @@
-import type { TabHold } from '@omne-harness/browser-contract'
+import { barredHold, type TabHold } from '@omne-harness/browser-contract/hold'
 
-export const AGENT_HOLD: TabHold = Object.freeze({ holder: 'agent' })
+type Held = Extract<TabHold, { holder: 'person' }>
 
-export type HoldGive = Readonly<{ kind: 'moved'; hold: TabHold }> | Readonly<{ kind: 'conflict' }>
+export const AGENT_HOLD: TabHold = Object.freeze({ holder: 'agent', locked: false })
 
-export function givenHold(hold: TabHold, token: string): HoldGive {
+/** The person may put their hands in the page: they pressed take over and there is no lock. */
+export const operable = (hold: TabHold): boolean =>
+  hold.holder === 'person' && hold.operating && !hold.locked
+
+export type HoldMove = Readonly<{ kind: 'moved'; hold: TabHold }> | Readonly<{ kind: 'conflict' }>
+
+/** The agent gives the tab for a card. A lock stays on: else a hand-off would take it off. */
+export function givenHold(hold: TabHold, token: string): HoldMove {
   if (hold.holder === 'person' && hold.token !== null) return { kind: 'conflict' }
   return {
     kind: 'moved',
     hold:
       hold.holder === 'agent'
-        ? { holder: 'person', window: 'hidden', why: 'card', token }
+        ? { holder: 'person', locked: hold.locked, operating: false, why: 'card', token }
         : { ...hold, token },
   }
 }
 
-export type HoldRelease = Readonly<{ hold: TabHold; hide: boolean }>
-
-export function releasedHold(hold: TabHold): HoldRelease {
-  return { hold: AGENT_HOLD, hide: hold.holder === 'person' && hold.window === 'shown' }
-}
-
-export type HoldTakeBack =
-  | Readonly<{ kind: 'moved'; hold: TabHold; hide: boolean }>
-  | Readonly<{ kind: 'same' }>
-  | Readonly<{ kind: 'conflict' }>
-
-export function takenBackHold(hold: TabHold, token: string): HoldTakeBack {
+/** The agent takes the tab back: the card was answered, or it is dead. A dead card does not take a lock off. */
+export function takenBackHold(
+  hold: TabHold,
+  { token, answered }: Readonly<{ token: string; answered: boolean }>,
+): HoldMove | Readonly<{ kind: 'same' }> {
   if (hold.holder === 'agent') return { kind: 'same' }
-  if (hold.token !== token) return { kind: 'conflict' }
-  return { kind: 'moved', ...releasedHold(hold) }
+  if (hold.token !== token || (hold.locked && !answered)) return { kind: 'conflict' }
+  return { kind: 'moved', hold: { holder: 'agent', locked: hold.locked } }
 }
 
-export type HoldShow = Readonly<{ held: TabHold; shown: TabHold }>
+/** What the person did, and whether it cut the agent off: then the agent is told. */
+export type HoldTurn = Readonly<{ hold: TabHold; cut: boolean }>
 
-export function shownHold(hold: TabHold): HoldShow {
-  const held: Extract<TabHold, { holder: 'person' }> =
-    hold.holder === 'agent'
-      ? { holder: 'person', window: 'hidden', why: 'person', token: null }
-      : hold
-  return { held, shown: { ...held, window: 'shown' } }
+export function takenHold(hold: TabHold): HoldTurn {
+  if (hold.holder === 'person')
+    return { hold: { ...hold, operating: true, locked: false }, cut: false }
+  return {
+    hold: { holder: 'person', locked: false, operating: true, why: 'person', token: null },
+    cut: true,
+  }
 }
 
-export type HoldHide = Readonly<{ hold: TabHold; hide: boolean }>
+export const lockedHold = (hold: TabHold): HoldTurn => ({
+  hold: { ...hold, locked: true },
+  cut: !barredHold(hold),
+})
 
-export function hiddenHold(hold: TabHold): HoldHide {
-  if (hold.holder === 'person' && hold.window === 'shown')
-    return { hold: { ...hold, window: 'hidden' }, hide: true }
-  return { hold, hide: false }
-}
-
-export function personHiddenHold(hold: TabHold): TabHold {
-  return hold.holder === 'person' ? { ...hold, window: 'hidden' } : hold
-}
+export const unlockedHold = (hold: TabHold): TabHold => ({ ...hold, locked: false })
 
 export type HoldCard = Readonly<{ token: string; waits: 'yes' | 'no' | 'unknown' }>
 
 export type HoldGiveBack =
-  | Readonly<{ kind: 'ask'; token: string }>
+  | Readonly<{ kind: 'ask'; token: string; hold: TabHold }>
   | Readonly<{ kind: 'card-waits' }>
-  | Readonly<{ kind: 'returned'; hold: TabHold; hide: boolean; used: boolean }>
+  | Readonly<{ kind: 'returned'; hold: TabHold; used: boolean }>
 
+/** The person gives the tab back. With a card on it, the card is asked about first: giving back is its answer. */
 export function givenBackHold(hold: TabHold, card: HoldCard | null): HoldGiveBack {
-  if (hold.holder === 'person' && hold.token !== null) {
-    if (card === null) return { kind: 'ask', token: hold.token }
+  if (hold.holder === 'agent') return { kind: 'returned', hold: unlockedHold(hold), used: false }
+  if (hold.token !== null) {
+    if (card === null) return { kind: 'ask', token: hold.token, hold: restedHold(hold) }
     if (card.token !== hold.token || card.waits !== 'no') return { kind: 'card-waits' }
   }
-  if (hold.holder === 'agent') return { kind: 'returned', hold, hide: false, used: false }
-  return { kind: 'returned', ...releasedHold(hold), used: true }
+  return { kind: 'returned', hold: AGENT_HOLD, used: true }
 }
+
+const restedHold = (hold: Held): TabHold => ({ ...hold, operating: false, locked: false })
+
+/** Whether the time nobody touched the tab counts: a lock stops it. */
+export const lapsing = (hold: TabHold): hold is Held => hold.holder === 'person' && !hold.locked

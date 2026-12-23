@@ -2,14 +2,17 @@ import { type ChildProcess, spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Duplex } from 'node:stream'
+import type { LivePicture } from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/browser-contract'
 import {
   HOST_DATA_SWITCH,
   HOST_EXIT,
   HOST_PROTOCOL,
   eachMessage,
+  eachPicture,
   readHostMessage,
   type HostCommand,
+  type HostNews,
   type HostRefusal,
   type HostReply,
   type HostTrip,
@@ -21,7 +24,9 @@ export const HOST_STOP_MS = 2_000
 export type HostListener = {
   readonly trip: (which: HostTrip) => void
   readonly page: (target: string, happened: PageEvent) => void
-  readonly window: (target: string) => void
+  readonly live: (target: string, news: HostNews) => void
+  readonly picture: (target: string, picture: LivePicture) => void
+  readonly opened: (target: string, by: string) => void
   readonly cookies: (identity: string) => void
   readonly storage: (identity: string) => void
   readonly log: (line: string) => void
@@ -37,11 +42,12 @@ const exitReason = (ended: HostEnded): string => {
   return named === undefined ? `exit ${JSON.stringify(ended)}` : `exit ${named}`
 }
 
-/** A started host program: its process and the one channel to it. Only its starter commands it. */
+/** A started host program: its process, the channel its commands go by and the one pictures come by. Only its starter commands it. */
 export class HostProcess {
   readonly child: ChildProcess
   readonly ended: Promise<HostEnded>
   readonly #channel: Duplex
+  readonly #pictures: Duplex
   readonly #asked = new Map<number, (answer: HostReply | HostRefusal | undefined) => void>()
   #ask = 1
 
@@ -53,7 +59,8 @@ export class HostProcess {
   ) {
     this.child = child
     this.#channel = child.stdio[3] as Duplex
-    this.#channel.on('error', () => {})
+    this.#pictures = child.stdio[4] as unknown as Duplex
+    for (const line of [this.#channel, this.#pictures]) line.on('error', () => {})
     this.ended = new Promise(resolve =>
       child.once('exit', (code, signal) => {
         void rm(data, { recursive: true, force: true })
@@ -73,6 +80,7 @@ export class HostProcess {
       for (const line of chunk.split('\n')) if (line.trim() !== '') listener.log(line)
     })
     eachMessage(this.#channel, raw => this.#heard(raw, listener, ready))
+    eachPicture(this.#pictures, listener.picture)
   }
 
   #heard(raw: unknown, listener: HostListener, ready: (protocol: number) => void): void {
@@ -84,7 +92,8 @@ export class HostProcess {
     } else if (message.event === 'ready') ready(message.protocol)
     else if (message.event === 'trip') listener.trip(message.which)
     else if (message.event === 'page') listener.page(message.target, message.happened)
-    else if (message.event === 'window') listener.window(message.target)
+    else if (message.event === 'live') listener.live(message.target, message.news)
+    else if (message.event === 'opened') listener.opened(message.target, message.by)
     else if (message.event === 'cookies') listener.cookies(message.identity)
     else if (message.event === 'storage') listener.storage(message.identity)
   }
@@ -104,7 +113,7 @@ export class HostProcess {
       TMPDIR: data,
     }
     const child = spawn(executable, [`--${HOST_DATA_SWITCH}=${data}`], {
-      stdio: ['ignore', 'ignore', 'pipe', 'pipe'],
+      stdio: ['ignore', 'ignore', 'pipe', 'pipe', 'pipe'],
       env,
     })
     let ready: (protocol: number) => void = () => {}
@@ -148,6 +157,7 @@ export class HostProcess {
   async stop(): Promise<HostEnded> {
     if (this.running) {
       this.#channel.destroy()
+      this.#pictures.destroy()
       const late = setTimeout(() => this.child.kill('SIGKILL'), HOST_STOP_MS)
       await this.ended
       clearTimeout(late)

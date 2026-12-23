@@ -3,6 +3,14 @@ import type {
   BrowserCookie,
   BrowserStorage,
   BrowserStorageOrigin,
+  LivePicture,
+  PageFace,
+  PageNews,
+  PagePlace,
+  PageQuestion,
+  PageSize,
+  PersonInput,
+  QuestionAnswer,
   SeatTrip,
 } from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/browser-contract'
@@ -12,7 +20,7 @@ export type { BrowserCookie, BrowserStorage, BrowserStorageOrigin }
 export type HostPageEvent = Exclude<PageEvent, { readonly kind: 'person-used' }>
 
 /** The messages between a browser backend and the host program it starts; both ends read them through these parsers. */
-export const HOST_PROTOCOL = 6
+export const HOST_PROTOCOL = 7
 
 export const HOST_PROTOCOL_KEY = 'OmneHostProtocol'
 
@@ -34,6 +42,15 @@ export const HOST_LIMITS = {
   url: 2048,
   message: 500,
   permission: 64,
+  title: 500,
+  fileName: 200,
+  copied: 1_000_000,
+  options: 500,
+  optionLabel: 200,
+  selection: 10_000,
+  path: 4096,
+  pictureHead: 1024,
+  picture: 16_777_216,
   cookies: 3300,
   cookieText: 4096,
   cookieAttribute: 1024,
@@ -103,7 +120,6 @@ export type PageCalm = {
 /** What the driver asks of the script the host runs beside each page; points are in pixels of the viewport. */
 export type PageScript = {
   document(): string
-  facts(): { readonly url: string; readonly title: string }
   tree(): readonly PageTreeNode[]
   alive(node: number): boolean
   origin(node: number): string | null
@@ -149,7 +165,7 @@ export type HostPageCommand =
       readonly args: readonly unknown[]
     }
   | ({ readonly do: 'input'; readonly target: string } & HostInput)
-  | { readonly do: 'leaving'; readonly target: string }
+  | { readonly do: 'leaving' | 'facts' | 'halt'; readonly target: string }
   | ({ readonly do: 'picture'; readonly target: string; readonly scale: number } & PageBox)
 
 export type HostCommand =
@@ -158,7 +174,17 @@ export type HostCommand =
   | { readonly do: 'close'; readonly target: string }
   | { readonly do: 'forget'; readonly identity: string }
   | { readonly do: 'seat' }
-  | { readonly do: 'show' | 'hide'; readonly target: string }
+  | { readonly do: 'watch'; readonly target: string; readonly width: number | null }
+  | { readonly do: 'seen'; readonly target: string; readonly number: number }
+  | { readonly do: 'attend'; readonly target: string; readonly attended: boolean }
+  | { readonly do: 'use'; readonly target: string; readonly inputs: readonly PersonInput[] }
+  | ({ readonly do: 'resize'; readonly target: string } & PageSize)
+  | {
+      readonly do: 'answer'
+      readonly target: string
+      readonly to: number
+      readonly answer: QuestionAnswer | null
+    }
   | { readonly do: 'export'; readonly identity: string }
   | { readonly do: 'import'; readonly identity: string; readonly cookies: readonly BrowserCookie[] }
   | { readonly do: 'export-storage'; readonly identity: string }
@@ -171,18 +197,29 @@ export type HostCommand =
 
 export type HostRequest = { readonly ask: number; readonly command: HostCommand }
 
+const NOTHING = [
+  'close',
+  'forget',
+  'halt',
+  'watch',
+  'seen',
+  'attend',
+  'use',
+  'resize',
+  'answer',
+  'import',
+  'import-storage',
+  'proxy',
+] as const
+type HostNothing = (typeof NOTHING)[number]
+
 export type HostReply =
   | { readonly to: 'open'; readonly target: string }
-  | { readonly to: 'close' }
-  | { readonly to: 'forget' }
   | { readonly to: 'seat'; readonly visible: number; readonly unmuted: number }
-  | { readonly to: 'show'; readonly shown: boolean }
-  | { readonly to: 'hide' }
+  | { readonly to: 'facts'; readonly url: string; readonly title: string }
+  | { readonly to: HostNothing }
   | { readonly to: 'export'; readonly cookies: readonly BrowserCookie[] }
-  | { readonly to: 'import' }
   | { readonly to: 'export-storage'; readonly origins: readonly BrowserStorageOrigin[] }
-  | { readonly to: 'import-storage' }
-  | { readonly to: 'proxy' }
   | { readonly to: 'load'; readonly outcome: HostArrival }
   | { readonly to: 'ask'; readonly value: unknown }
   | { readonly to: 'input'; readonly known: boolean }
@@ -199,9 +236,13 @@ export type HostEvent =
   | { readonly event: 'ready'; readonly protocol: number }
   | { readonly event: 'trip'; readonly which: HostTrip }
   | { readonly event: 'page'; readonly target: string; readonly happened: HostPageEvent }
-  | { readonly event: 'window'; readonly target: string }
+  | { readonly event: 'live'; readonly target: string; readonly news: HostNews }
+  | { readonly event: 'opened'; readonly target: string; readonly by: string }
   | { readonly event: 'cookies'; readonly identity: string }
   | { readonly event: 'storage'; readonly identity: string }
+
+/** Where the agent points is known to the driver, and pictures come on a channel of their own. */
+export type HostNews = Exclude<PageNews, { readonly kind: 'agent' | 'picture' }>
 
 export type HostMessage = HostAnswer | HostEvent
 
@@ -294,8 +335,9 @@ const byKind = <K extends string, R>(readers: Readers<K, R>, kind: unknown, fiel
 
 const REPLIES: Readers<HostReply['to'], HostReply> = {
   open: fields => having(targetOf(fields), target => ({ to: 'open', target })),
-  close: () => ({ to: 'close' }),
-  forget: () => ({ to: 'forget' }),
+  ...(Object.fromEntries(NOTHING.map(to => [to, () => ({ to })])) as Readonly<
+    Record<HostNothing, () => HostReply>
+  >),
   seat: fields => {
     const visible = count(fields.visible)
     const unmuted = count(fields.unmuted)
@@ -303,20 +345,16 @@ const REPLIES: Readers<HostReply['to'], HostReply> = {
       ? undefined
       : { to: 'seat', visible, unmuted }
   },
-  show: fields =>
-    typeof fields.shown === 'boolean' ? { to: 'show', shown: fields.shown } : undefined,
-  hide: () => ({ to: 'hide' }),
+  facts: ({ url, title }) =>
+    typeof url === 'string' && typeof title === 'string' ? { to: 'facts', url, title } : undefined,
   export: fields => {
     const cookies = readCookies(fields.cookies)
     return cookies === undefined ? undefined : { to: 'export', cookies }
   },
-  import: () => ({ to: 'import' }),
   'export-storage': fields => {
     const origins = readStorageOrigins(fields.origins)
     return origins === undefined ? undefined : { to: 'export-storage', origins }
   },
-  'import-storage': () => ({ to: 'import-storage' }),
-  proxy: () => ({ to: 'proxy' }),
   load: ({ outcome }) =>
     outcome === 'arrived' || outcome === 'failed' || outcome === 'unknown'
       ? { to: 'load', outcome }
@@ -356,6 +394,148 @@ export function readPageEvent(value: unknown): HostPageEvent | undefined {
   return carried === undefined ? undefined : ({ kind, [field]: carried } as HostPageEvent)
 }
 
+const size = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined
+
+const truth = (value: unknown): boolean | undefined =>
+  typeof value === 'boolean' ? value : undefined
+
+type Whole<T> = { readonly [K in keyof T]: T[K] | undefined }
+/** The fields of a message when every one of them was read. */
+const whole = <T extends object>(fields: Whole<T>): T | undefined =>
+  Object.values(fields).includes(undefined) ? undefined : (fields as T)
+
+const readPlace = (value: unknown): PagePlace | undefined => {
+  const { x, y, width, height } = record(value) ?? {}
+  return whole<PagePlace>({ x: size(x), y: size(y), width: size(width), height: size(height) })
+}
+
+type Option = { readonly label: string; readonly disabled: boolean }
+function readOptions(value: unknown): readonly Option[] | undefined {
+  if (!Array.isArray(value) || value.length > HOST_LIMITS.options) return undefined
+  const options = value.map(each => {
+    const { label, disabled } = record(each) ?? {}
+    return whole<Option>({
+      label: text(label, HOST_LIMITS.optionLabel),
+      disabled: truth(disabled),
+    })
+  })
+  return options.every(option => option !== undefined) ? options : undefined
+}
+
+type QuestionOf<K extends PageQuestion['kind']> = Extract<PageQuestion, { readonly kind: K }>
+
+const said =
+  <K extends 'alert' | 'confirm' | 'prompt'>(kind: K) =>
+  (fields: Fields) =>
+    whole<{ kind: K; message: string; given: string }>({
+      kind,
+      message: text(fields.message, HOST_LIMITS.message),
+      given: text(fields.given, HOST_LIMITS.message),
+    })
+
+const QUESTIONS: Readers<PageQuestion['kind'], PageQuestion> = {
+  alert: said('alert'),
+  confirm: said('confirm'),
+  prompt: said('prompt'),
+  leave: () => ({ kind: 'leave' }),
+  option: fields =>
+    whole<QuestionOf<'option'>>({
+      kind: 'option',
+      place: readPlace(fields.place),
+      options: readOptions(fields.options),
+      chosen: size(fields.chosen),
+    }),
+  value: ({ place, type, value, min, max, step }) =>
+    whole<QuestionOf<'value'>>({
+      kind: 'value',
+      place: readPlace(place),
+      type: text(type, HOST_LIMITS.permission),
+      value: text(value, HOST_LIMITS.permission),
+      min: text(min, HOST_LIMITS.permission),
+      max: text(max, HOST_LIMITS.permission),
+      step: text(step, HOST_LIMITS.permission),
+    }),
+  menu: ({ place, text: chosen, edits, link, image }) => {
+    const menu = whole<QuestionOf<'menu'>>({
+      kind: 'menu',
+      place: readPlace(place),
+      text: text(chosen, HOST_LIMITS.selection),
+      edits: truth(edits),
+    })
+    const to = text(link, HOST_LIMITS.url)
+    const picture = text(image, HOST_LIMITS.url)
+    return menu === undefined
+      ? undefined
+      : {
+          ...menu,
+          ...(to === undefined ? {} : { link: to }),
+          ...(picture === undefined ? {} : { image: picture }),
+        }
+  },
+  files: ({ several, directories }) =>
+    whole<QuestionOf<'files'>>({
+      kind: 'files',
+      several: truth(several),
+      directories: truth(directories),
+    }),
+  download: ({ name, bytes, url }) =>
+    whole<QuestionOf<'download'>>({
+      kind: 'download',
+      name: text(name, HOST_LIMITS.fileName),
+      bytes: count(bytes),
+      url: text(url, HOST_LIMITS.url),
+    }),
+}
+
+type NewsOf<K extends HostNews['kind']> = Extract<HostNews, { readonly kind: K }>
+
+const NEWS: Readers<HostNews['kind'], HostNews> = {
+  face: fields => {
+    const { url, title, loading, back, forward, width, height } = record(fields.face) ?? {}
+    const face = whole<PageFace>({
+      url: text(url, HOST_LIMITS.url),
+      title: text(title, HOST_LIMITS.title),
+      loading: truth(loading),
+      back: truth(back),
+      forward: truth(forward),
+      width: size(width),
+      height: size(height),
+    })
+    return having(face, face => ({ kind: 'face', face }))
+  },
+  cursor: ({ cursor }) =>
+    having(text(cursor, HOST_LIMITS.permission), cursor => ({ kind: 'cursor', cursor })),
+  caret: ({ place }) =>
+    place === null
+      ? { kind: 'caret', place: null }
+      : having(readPlace(place), place => ({ kind: 'caret', place })),
+  asked: ({ ask, question }) => {
+    const fields = record(question)
+    return whole<NewsOf<'asked'>>({
+      kind: 'asked',
+      ask: count(ask),
+      question: fields === undefined ? undefined : byKind(QUESTIONS, fields.kind, fields),
+    })
+  },
+  settled: ({ ask }) => having(count(ask), ask => ({ kind: 'settled', ask })),
+  copied: fields =>
+    having(text(fields.text, HOST_LIMITS.copied), copied => ({ kind: 'copied', text: copied })),
+  saved: fields =>
+    whole<NewsOf<'saved'>>({
+      kind: 'saved',
+      path: text(fields.path, HOST_LIMITS.path),
+      whole: truth(fields.whole),
+    }),
+  failed: ({ why }) => having(text(why, HOST_LIMITS.message), why => ({ kind: 'failed', why })),
+  closed: () => ({ kind: 'closed' }),
+}
+
+function readHostNews(value: unknown): HostNews | undefined {
+  const fields = record(value)
+  return fields === undefined ? undefined : byKind(NEWS, fields.kind, fields)
+}
+
 const REFUSALS: ReadonlySet<unknown> = new Set<HostRefusal>(['not-ready', 'exiting', 'failed'])
 const TRIPS: ReadonlySet<unknown> = new Set<HostTrip>(['became-active', 'window-shown'])
 
@@ -370,7 +550,16 @@ const EVENTS: Readers<HostEvent['event'], HostEvent> = {
       ? undefined
       : { event: 'page', target, happened }
   },
-  window: fields => having(targetOf(fields), target => ({ event: 'window', target })),
+  live: fields => {
+    const target = targetOf(fields)
+    const news = readHostNews(fields.news)
+    return target === undefined || news === undefined ? undefined : { event: 'live', target, news }
+  },
+  opened: fields => {
+    const target = targetOf(fields)
+    const by = text(fields.by, HOST_LIMITS.target)
+    return target === undefined || by === undefined ? undefined : { event: 'opened', target, by }
+  },
   cookies: fields => having(identityOf(fields), identity => ({ event: 'cookies', identity })),
   storage: fields => having(identityOf(fields), identity => ({ event: 'storage', identity })),
 }
@@ -384,6 +573,62 @@ export function readHostMessage(value: unknown): HostMessage | undefined {
   if (REFUSALS.has(fields.refused)) return { ask, refused: fields.refused as HostRefusal }
   const reply = readReply(fields.reply)
   return reply === undefined ? { ask, refused: 'failed' } : { ask, reply }
+}
+
+type PictureHead = Omit<LivePicture, 'bytes'> & { readonly target: string }
+
+function readPictureHead(bytes: Buffer): PictureHead | undefined {
+  let fields: Fields | undefined
+  try {
+    fields = record(JSON.parse(bytes.toString('utf8')))
+  } catch {
+    return undefined
+  }
+  if (fields === undefined) return undefined
+  const { codec } = fields
+  return whole<PictureHead>({
+    target: targetOf(fields),
+    number: count(fields.number),
+    codec: codec === null ? null : text(codec, HOST_LIMITS.permission),
+    width: count(fields.width),
+    height: count(fields.height),
+  })
+}
+
+/** Hands on each picture of a stream: the length of its head, the length of its body, both in four bytes, then the two.
+ * A stream that says a length no picture has can not be read any further and is let go. */
+export function eachPicture(
+  stream: Duplex,
+  heard: (target: string, picture: LivePicture) => void,
+): void {
+  const LENGTHS = 8
+  let parts: Buffer[] = []
+  let held = 0
+  let wanted = LENGTHS
+  const read = (whole: Buffer): number | undefined => {
+    const head = whole.readUInt32LE(0)
+    const body = whole.readUInt32LE(4)
+    if (head > HOST_LIMITS.pictureHead || body > HOST_LIMITS.picture) return undefined
+    const end = LENGTHS + head + body
+    if (whole.length < end) return end
+    const known = readPictureHead(whole.subarray(LENGTHS, LENGTHS + head))
+    if (known !== undefined) {
+      const { target, ...picture } = known
+      heard(target, { ...picture, bytes: new Uint8Array(whole.subarray(LENGTHS + head, end)) })
+    }
+    parts = whole.length === end ? [] : [whole.subarray(end)]
+    held = whole.length - end
+    return LENGTHS
+  }
+  stream.on('data', (chunk: Buffer) => {
+    parts.push(chunk)
+    held += chunk.length
+    while (held >= wanted) {
+      const next = read(Buffer.concat(parts))
+      if (next === undefined) return void stream.destroy()
+      wanted = next
+    }
+  })
 }
 
 /** Hands on each whole line of a stream as the JSON it holds; a line that holds none is dropped. */

@@ -1,3 +1,4 @@
+import type { TabHold } from './hold.ts'
 import {
   describeFacility,
   type FacilityDescriptor,
@@ -67,6 +68,7 @@ export type StepRefusal =
   | 'no-secret'
   | 'no-shot'
   | 'off-shot'
+  | 'stopped'
 
 export type OutlineItem = {
   readonly ref: ElementRef
@@ -110,6 +112,8 @@ export type PageBrief = {
   readonly more: number
   readonly events: readonly PageEvent[]
   readonly challenge: PageChallenge | null
+  /** The person has the tab or locked it: the page was not read. */
+  readonly stopped?: true
   readonly viewport?: PageViewport
 }
 
@@ -149,6 +153,8 @@ export type ActReport = {
   readonly challenge: PageChallenge | null
   readonly canvas: boolean
   readonly unchanged: boolean
+  /** The person stopped it: what is told here was known before, the page was not read again. */
+  readonly stopped?: true
   readonly viewport?: PageViewport
   readonly textChanges?: readonly string[]
 }
@@ -163,13 +169,6 @@ export type PageFrame = {
   }
   readonly takenAt: string
 }
-
-export type TabHold =
-  | { readonly holder: 'agent' }
-  | ({ readonly holder: 'person'; readonly window: 'hidden' | 'shown' } & (
-      | { readonly why: 'card'; readonly token: string }
-      | { readonly why: 'person'; readonly token: string | null }
-    ))
 
 export type TabInfo = {
   readonly tab: BrowserTabId
@@ -230,10 +229,20 @@ export interface BrowserFacility<P> {
     request: FacilityRequest<P> & { readonly close: BrowserTabId | null },
   ): Promise<FacilityResult<readonly TabInfo[]>>
   give(
-    request: FacilityRequest<P> & { readonly tab: BrowserTabId; readonly token: string },
+    request: FacilityRequest<P> & {
+      readonly tab: BrowserTabId
+      readonly token: string
+      /** How long nobody may touch the tab before it goes back, unless it is locked; null: never. */
+      readonly returnAfterMs: number | null
+    },
   ): Promise<FacilityResult<PageBrief>>
   takeBack(
-    request: FacilityRequest<P> & { readonly tab: BrowserTabId; readonly token: string },
+    request: FacilityRequest<P> & {
+      readonly tab: BrowserTabId
+      readonly token: string
+      /** The person answered the card; otherwise the card is dead, and a locked tab stays. */
+      readonly answered: boolean
+    },
   ): Promise<FacilityResult<PageBrief>>
   signInFacts(
     request: FacilityRequest<P> & { readonly tab: BrowserTabId },

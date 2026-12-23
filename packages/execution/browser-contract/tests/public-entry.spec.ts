@@ -9,6 +9,7 @@ it('the root entry exports the browser facility, its sign-in rules and the passw
       'BROWSER_BLOCK_TITLE_CHARS',
       'BROWSER_BLOCK_URL_CHARS',
       'PASSWORD_MASK',
+      'barredHold',
       'browserBlockSchema',
       'browserBlockValueOf',
       'browserFacility',
@@ -18,6 +19,10 @@ it('the root entry exports the browser facility, its sign-in rules and the passw
       'signInFieldOf',
     ].sort(),
   )
+})
+
+it('the hold entry exports the one rule of a hold alone', async () => {
+  expect(Object.keys(await import('@omne-harness/browser-contract/hold'))).toEqual(['barredHold'])
 })
 
 it('the testing entry exports the scripted browser, its site and the conformance suite', async () => {

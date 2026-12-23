@@ -83,6 +83,8 @@ const SEAT_PAGES: Readonly<Record<string, string>> = {
 }
 
 const EXTRA_PAGES: Readonly<Record<string, string>> = {
+  '/extra/count':
+    '<input aria-label="Name"><button>Go</button><script>let n = 0; for (const t of ["keydown", "mousedown", "input"]) addEventListener(t, () => { n += 1; document.title = String(n) }, true)</script>',
   '/extra/late':
     '<div id="root"><img alt="" width="40" height="40"></div><script>setTimeout(() => { document.getElementById("root").innerHTML = "<h1>Drawn</h1><button>Late</button>" }, 1500)</script>',
   '/extra/nothing': '<div></div>',

@@ -6,22 +6,26 @@ import {
   type SiteElement,
   type SitePage,
 } from '@omne-harness/browser-contract/testing'
-import type { SecretResolver } from './instance.ts'
+import type { SecretResolver } from './instance-types.ts'
 import type { TenantIdentityKeep } from './tenant-identity.ts'
 import type { BrowserStorage, BrowserStorageOrigin } from './backend.ts'
-import type {
-  BrowserBackend,
-  BrowserCookie,
-  BrowserDriver,
-  DriverAction,
-  DriverOutcome,
-  DriverPage,
-  NodeId,
-  Point,
-  ProcessLease,
-  ScopeKey,
-  SeatTrip,
-  TreeNode,
+import { FakePersonPage, type FakeLive, type OpenedListener } from './testing-live.ts'
+
+export type { FakeLive }
+import {
+  Stopped,
+  type BrowserBackend,
+  type BrowserCookie,
+  type BrowserDriver,
+  type DriverAction,
+  type DriverOutcome,
+  type DriverPage,
+  type NodeId,
+  type Point,
+  type ProcessLease,
+  type ScopeKey,
+  type SeatTrip,
+  type TreeNode,
 } from './backend.ts'
 
 export const FAKE_SITE_ORIGIN = 'http://fake.test'
@@ -133,15 +137,14 @@ export type FakeBrowserBackend = Readonly<{
   idleWindow<T>(run: () => T): T
   /** After this many more performed steps, the page that performs the last of them is on another site. */
   moveAfter(steps: number, origin: string): void
-  /** How many live pages show a window now. */
-  windows(): number
-  failShows(how: boolean | 'refused'): void
-  holdShows(): () => void
-  personHides(): void
   /** Page actions wait until the returned function is called. */
   holdPerforms(): () => void
   typed(): readonly Readonly<{ scope: ScopeKey; text: string; secret: boolean }>[]
   points(): readonly Readonly<{ scope: ScopeKey } & Point>[]
+  /** The person's side of each open page, in the order they were opened. */
+  live(): readonly FakeLive[]
+  /** The page opened as this one of them opens a window; false when it was not taken in. */
+  openWindow(at: number): boolean
   reframe(name: string, origin: string): void
 }>
 
@@ -185,8 +188,6 @@ class FakeMachine {
   performed: ScopeKey[] = []
   current: FakeDriver | undefined
   move: { left: number; origin: string } | undefined
-  showFails: boolean | 'refused' = false
-  shows: Promise<void> | undefined
   performs: Promise<void> | undefined
   failExports = false
   typed: { scope: ScopeKey; text: string; secret: boolean }[] = []
@@ -194,10 +195,9 @@ class FakeMachine {
   readonly frames = new Map<string, string>()
 }
 
-class FakePage implements DriverPage {
+class FakePage extends FakePersonPage implements DriverPage {
   history = ['about:blank']
   away: string | undefined
-  showing = false
   at = 0
   generation = 0
   documents = 0
@@ -210,13 +210,23 @@ class FakePage implements DriverPage {
   readonly driver: FakeDriver
   readonly machine: FakeMachine
 
-  constructor(identity: ScopeKey, driver: FakeDriver, machine: FakeMachine) {
+  private readonly gate: () => boolean
+  private readonly sent = new Set<Promise<unknown>>()
+
+  constructor(identity: ScopeKey, driver: FakeDriver, machine: FakeMachine, gate: () => boolean) {
+    super()
     this.identity = identity
+    this.gate = gate
     this.driver = driver
     this.machine = machine
   }
   private check(): void {
     if (this.closed || !this.driver.up) throw new Error('the page is gone')
+  }
+  /** What the agent asks passes the gate in the same turn it is sent. */
+  private enter(): void {
+    this.check()
+    if (!this.gate()) throw new Stopped('the gate is shut')
   }
   private page(): SitePage {
     const at = this.history[this.at] ?? ''
@@ -241,11 +251,11 @@ class FakePage implements DriverPage {
     return element === undefined || !this.shown(element) ? undefined : { index, element }
   }
   async document() {
-    this.check()
+    this.enter()
     return String(this.documents)
   }
   async go(destination: { readonly url: string } | { readonly go: 'back' | 'forward' | 'reload' }) {
-    this.check()
+    this.enter()
     if ('url' in destination) {
       const url = new URL(destination.url)
       this.away = url.origin === FAKE_SITE_ORIGIN ? undefined : url.origin
@@ -268,7 +278,7 @@ class FakePage implements DriverPage {
     return { url: `${origin}${this.history[this.at] ?? ''}`, title: this.page().title }
   }
   async tree() {
-    this.check()
+    this.enter()
     const base = this.generation * WIDTH
     const page = this.page()
     const nodes: TreeNode[] = page.elements.flatMap((element, index) =>
@@ -299,11 +309,11 @@ class FakePage implements DriverPage {
     return nodes
   }
   async alive(node: NodeId) {
-    this.check()
+    this.enter()
     return this.found(node) !== undefined
   }
   async frameOriginOf(node: NodeId) {
-    this.check()
+    this.enter()
     const found = this.found(node)
     if (found === undefined) return undefined
     const own = this.away ?? FAKE_SITE_ORIGIN
@@ -312,6 +322,15 @@ class FakePage implements DriverPage {
     return this.machine.frames.get(found.element.name) ?? framed ?? own
   }
   async perform(action: DriverAction): Promise<DriverOutcome> {
+    if (!this.gate()) return { kind: 'stopped' }
+    const landing = this.land(action)
+    const sent: Promise<unknown> = landing
+      .catch(() => undefined)
+      .then(() => void this.sent.delete(sent))
+    this.sent.add(sent)
+    return landing
+  }
+  private async land(action: DriverAction): Promise<DriverOutcome> {
     if (this.machine.performs !== undefined) await this.machine.performs
     this.check()
     this.machine.performed.push(this.identity)
@@ -375,7 +394,7 @@ class FakePage implements DriverPage {
     return { kind: 'done' }
   }
   async appears(text: string) {
-    this.check()
+    this.enter()
     if (
       this.page().elements.some(
         element => element.kind === 'text' && element.later && element.text.includes(text),
@@ -391,7 +410,7 @@ class FakePage implements DriverPage {
       .join('\n')
   }
   async picture(scope: NodeId | null, longSide: number) {
-    this.check()
+    this.enter()
     const [wide, high] = scope === null ? [64, 40] : [16, 8]
     const scale = Math.min(1, longSide / Math.max(wide, high))
     const width = Math.max(1, Math.round(wide * scale))
@@ -399,7 +418,7 @@ class FakePage implements DriverPage {
     return { width, height, bytes: scriptedScreenPng(width, height) }
   }
   async hit({ fy }: Point) {
-    this.check()
+    this.enter()
     const page = this.page()
     if (this.covered || page.elements.some(element => element.kind === 'canvas')) return null
     const rows = page.elements.flatMap((element, index) =>
@@ -411,11 +430,11 @@ class FakePage implements DriverPage {
       : this.generation * WIDTH + row.index
   }
   async canvasShare() {
-    this.check()
+    this.enter()
     return this.page().elements.some(element => element.kind === 'canvas') ? CANVAS_SHARE : 0
   }
   async challenge() {
-    this.check()
+    this.enter()
     const mark = this.page().elements.find(element => element.kind === 'challenge')
     return mark?.kind === 'challenge' ? mark.vendor : null
   }
@@ -424,26 +443,10 @@ class FakePage implements DriverPage {
     this.events = []
     return drained
   }
-  private readonly hidden: (() => void)[] = []
-  async show() {
-    this.check()
-    await this.machine.shows
-    if (this.machine.showFails === 'refused') throw new Error('the host refused to show it')
-    if (this.machine.showFails) return false
-    this.showing = true
-    return true
+  async still() {
+    while (this.sent.size > 0) await Promise.allSettled(this.sent)
   }
-  async hide() {
-    this.check()
-    this.showing = false
-  }
-  onHidden(listener: () => void) {
-    this.hidden.push(listener)
-  }
-  personHides() {
-    this.showing = false
-    for (const listener of this.hidden) listener()
-  }
+  async halt() {}
   async close() {
     this.closed = true
     this.machine.pages.delete(this)
@@ -473,15 +476,29 @@ class FakeDriver implements BrowserDriver {
     if (this.machine.current === this) this.machine.current = undefined
     this.end()
   }
-  async open(identity: ScopeKey) {
+  async open(identity: ScopeKey, gate: () => boolean) {
     if (!this.up) throw new Error('the process is gone')
     this.machine.opening += 1
     await Promise.resolve()
     this.machine.opening -= 1
     if (!this.up) throw new Error('the process is gone')
-    const page = new FakePage(identity, this, this.machine)
+    const page = new FakePage(identity, this, this.machine, gate)
     this.machine.pages.add(page)
     return page
+  }
+  opened: OpenedListener | undefined
+  onOpened(listener: OpenedListener) {
+    this.opened = listener
+  }
+  /** A page opens a window, as a real one does when a person clicks in it. */
+  openWindow(opener: FakePage): boolean {
+    let gate: (() => boolean) | undefined
+    const page = new FakePage(opener.identity, this, this.machine, () => gate?.() ?? false)
+    page.attended = true
+    this.machine.pages.add(page)
+    gate = this.opened?.(opener, page)
+    if (gate === undefined) void page.close()
+    return gate !== undefined
   }
   readonly cookies = new Map<ScopeKey, readonly BrowserCookie[]>()
   private readonly heard: ((identity: ScopeKey) => void)[] = []
@@ -619,23 +636,6 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
     moveAfter(steps, origin) {
       machine.move = { left: steps, origin }
     },
-    windows() {
-      return [...machine.pages].filter(page => page.driver.up && page.showing).length
-    },
-    failShows(how) {
-      machine.showFails = how
-    },
-    holdShows() {
-      const held = Promise.withResolvers<void>()
-      machine.shows = held.promise
-      return () => {
-        machine.shows = undefined
-        held.resolve()
-      }
-    },
-    personHides() {
-      for (const page of machine.pages) if (page.driver.up && page.showing) page.personHides()
-    },
     holdPerforms() {
       const held = Promise.withResolvers<void>()
       machine.performs = held.promise
@@ -659,6 +659,11 @@ export function createFakeBrowserBackend(): FakeBrowserBackend {
       const drained = machine.typed
       machine.typed = []
       return drained
+    },
+    live: () => [...machine.pages].map(page => page.live(page.identity)),
+    openWindow(at) {
+      const opener = [...machine.pages][at]
+      return opener !== undefined && opener.driver.openWindow(opener)
     },
     reframe(name, origin) {
       machine.frames.set(name, origin)

@@ -41,6 +41,18 @@ const PAGES: Readonly<Record<string, string>> = {
     '<!doctype html><title>contents</title><div style="display:contents"><section style="display:contents"><button>Inside</button></section></div><div style="display:none"><button>Gone</button></div><div style="visibility:hidden"><button>Unseen</button><button style="visibility:visible">Back</button></div><div hidden><button>Hidden</button></div>',
   '/hidden-list':
     '<!doctype html><title>hidden list</title><div id="d"></div><script>const r = document.getElementById("d").attachShadow({ mode: "closed" }); r.innerHTML = "<select style=\\"width:300px;height:60px\\"><option>Free</option><option>Pro</option></select>"; const s = r.querySelector("select"); s.onfocus = () => { document.title = "focused" }; onkeydown = e => { document.title = "key " + e.code }</script>',
+  '/moving':
+    '<!doctype html><title>moving</title><body style="margin:0"><div id="d" style="width:200px;height:200px;background:teal"></div><script>let n=0;(function f(){document.getElementById("d").style.transform=`translateX(${(n+=4)%600}px)`;requestAnimationFrame(f)})()</script>',
+  '/upload':
+    '<!doctype html><title>upload</title><input type="file" multiple style="display:block;width:100%;height:200px"><script>document.querySelector("input").onchange=async e=>{document.title=[...e.target.files].map(f=>f.name).join()+" "+await e.target.files[0].text()}</script>',
+  '/day':
+    '<!doctype html><title>day</title><input type="date" style="display:block;width:100%;height:200px"><script>document.querySelector("input").onchange=e=>{document.title=e.target.value}</script>',
+  '/tall':
+    '<!doctype html><title>tall</title><div style="height:5000px">tall</div><script>addEventListener("scroll",()=>{document.title="at "+Math.round(scrollY)})</script>',
+  '/keys':
+    '<!doctype html><title>keys</title><input aria-label="Field"><script>const seen=[];for(const t of ["compositionstart","compositionend","keydown"])addEventListener(t,e=>{seen.push(t==="keydown"?e.key:t);document.title=seen.join()})</script>',
+  '/menu':
+    '<!doctype html><title>menu</title><a href="/plain">Link</a><button oncontextmenu="event.preventDefault();document.title=\'own\'">Own</button>',
   '/plain': '<!doctype html><title>plain</title><p id="text">copy me</p>',
   '/input': '<!doctype html><title>input</title><p id="text">copy me</p><input id="i">',
   '/links': '<!doctype html><title>links</title><a id="save" href="/file" download>save</a>',

@@ -1,11 +1,14 @@
 import {
   facilityResultOf,
-  type CardAnswer,
+  type BrowserInstance,
+  type Cut,
   type GivenBack,
   type InstanceAnswer,
-  type Knowing,
-  type Shown,
-  type TabPicture,
+  type HoldCard,
+  type PersonBatch,
+  type PersonUse,
+  type QuestionAnswer,
+  type SeenTab,
   type TabWhere,
 } from '@omne-harness/browser'
 import type {
@@ -18,8 +21,6 @@ import {
   browserFacility,
   type BrowserFacility,
   type ElementRef,
-  type PageFrame,
-  type TabInfo,
 } from '@omne-harness/browser-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { BrowserPrerequisites } from './platforms.ts'
@@ -45,14 +46,22 @@ export type SeatCall =
   | { readonly op: 'where'; readonly tab: string; readonly refs: readonly ElementRef[] }
   | { readonly op: 'person'; readonly call: PersonCall }
 
-/** What the person asks of the tabs of their tenant: one tab by its number, or the tabs of one scope. */
+type Open = Parameters<BrowserInstance['openForPerson']>[1]
+
+/** What the person asks of the tabs of their tenant: one tab by its number, or a new one in a scope. */
 export type PersonCall =
-  | { readonly kind: 'tabs'; readonly scope: string }
-  | { readonly kind: 'show'; readonly tab: string; readonly present: Knowing }
-  | { readonly kind: 'hide'; readonly tab: string }
-  | { readonly kind: 'giveBack'; readonly tab: string; readonly card: CardAnswer | null }
-  | { readonly kind: 'picture'; readonly tab: string }
-  | { readonly kind: 'clearIdentity' }
+  | { readonly kind: 'list' | 'clearIdentity' }
+  | { readonly kind: 'open'; readonly scope: string; readonly input: Open }
+  | { readonly kind: 'take'; readonly tab: string; readonly returnAfterMs: number | null }
+  | { readonly kind: 'lock' | 'unlock' | 'interrupted' | 'close'; readonly tab: string }
+  | { readonly kind: 'giveBack'; readonly tab: string; readonly card: HoldCard | null }
+  | { readonly kind: 'use'; readonly tab: string; readonly batch: PersonBatch }
+  | {
+      readonly kind: 'answer'
+      readonly tab: string
+      readonly ask: number
+      readonly answer: QuestionAnswer | null
+    }
 
 export type SeatAnswer =
   | { readonly kind: 'answered'; readonly answer: unknown }
@@ -167,48 +176,43 @@ const oneOf =
   (answer: unknown): T | undefined =>
     values.find(value => value === answer)
 
-function tabOf(value: unknown): TabInfo | undefined {
+function tabOf(value: unknown): SeenTab | undefined {
   const tab = fields(value)
   const hold = fields(tab?.hold)
   const held = hold?.holder === 'agent' || hold?.holder === 'person'
-  return tab !== undefined && text(tab.tab) && text(tab.url) && text(tab.title) && held
-    ? (tab as unknown as TabInfo)
+  return tab !== undefined && text(tab.tab) && text(tab.scope) && text(tab.url) && held
+    ? (tab as unknown as SeenTab)
     : undefined
 }
 
-function tabsOf(answer: unknown): readonly TabInfo[] | undefined {
+function tabsOf(answer: unknown): readonly SeenTab[] | undefined {
   if (!Array.isArray(answer)) return undefined
   const tabs = answer.map(tabOf)
   return tabs.every(tab => tab !== undefined) ? tabs : undefined
 }
 
-function givenBackOf(answer: unknown): GivenBack | undefined {
-  const plain = oneOf('returned', 'card-waits', 'not-found')(answer)
-  if (plain !== undefined) return plain
-  const ask = fields(answer)?.ask
-  return text(ask) ? { ask } : undefined
-}
-
-function frameOf(value: unknown): PageFrame | undefined {
-  const frame = fields(value)
-  const image = fields(frame?.image)
-  const drawn =
-    image !== undefined &&
-    image.mediaType === 'image/png' &&
-    image.bytes instanceof Uint8Array &&
-    typeof image.width === 'number' &&
-    typeof image.height === 'number'
-  return frame !== undefined && text(frame.tab) && text(frame.takenAt) && drawn
-    ? (frame as unknown as PageFrame)
-    : undefined
-}
-
-function pictureOf(answer: unknown): TabPicture | 'not-found' | undefined {
+function cutOf(answer: unknown): Cut | 'not-found' | undefined {
   if (answer === 'not-found') return answer
-  const picture = fields(answer)
-  const info = tabOf(picture?.info)
-  const frame = frameOf(picture?.frame)
-  return info === undefined || frame === undefined ? undefined : { info, frame }
+  const { scope, cut } = fields(answer) ?? {}
+  return text(scope) && typeof cut === 'boolean' ? { scope, cut } : undefined
+}
+
+function givenBackOf(answer: unknown): GivenBack | undefined {
+  if (answer === 'not-found') return answer
+  const given = fields(answer)
+  if (given?.kind === 'card-waits') return { kind: 'card-waits' }
+  if (given?.kind === 'ask' && text(given.token)) return { kind: 'ask', token: given.token }
+  const cut = given?.kind === 'returned' ? cutOf(given) : undefined
+  return typeof cut === 'object' ? { kind: 'returned', ...cut } : undefined
+}
+
+const usedOf = oneOf<PersonUse>('done', 'invalid', 'not-found', 'not-operating')
+
+function openedOf(answer: unknown): InstanceAnswer<string> | undefined {
+  const { kind, value, reason } = fields(answer) ?? {}
+  if (kind === 'unknown') return { kind }
+  if (kind === 'done' && text(value)) return { kind, value }
+  return kind === 'rejected' && text(reason) ? (answer as InstanceAnswer<string>) : undefined
 }
 
 /** The person reaches the tabs of their tenant only by asking its holder, as the facility does. */
@@ -224,21 +228,60 @@ export function personBrowser(seat: BrowserSeat) {
     return value === undefined ? { kind: 'unknown' } : { kind: 'answered', value }
   }
   return {
-    tabs: (tenant: TenantId, scope: string) => ask(tenant, { kind: 'tabs', scope }, tabsOf),
-    show: (tenant: TenantId, tab: string, present: Knowing) =>
-      ask<Shown>(
-        tenant,
-        { kind: 'show', tab, present },
-        oneOf('shown', 'not-present', 'not-found', 'failed'),
-      ),
-    hide: (tenant: TenantId, tab: string) =>
-      ask(tenant, { kind: 'hide', tab }, oneOf('hidden', 'not-found')),
-    giveBack: (tenant: TenantId, tab: string, card: CardAnswer | null) =>
+    list: (tenant: TenantId) => ask(tenant, { kind: 'list' }, tabsOf),
+    open: (tenant: TenantId, scope: string, input: Open) =>
+      ask(tenant, { kind: 'open', scope, input }, openedOf),
+    take: (tenant: TenantId, tab: string, returnAfterMs: number | null) =>
+      ask(tenant, { kind: 'take', tab, returnAfterMs }, cutOf),
+    lock: (tenant: TenantId, tab: string) => ask(tenant, { kind: 'lock', tab }, cutOf),
+    close: (tenant: TenantId, tab: string) => ask(tenant, { kind: 'close', tab }, cutOf),
+    unlock: (tenant: TenantId, tab: string) =>
+      ask(tenant, { kind: 'unlock', tab }, oneOf('unlocked', 'not-found')),
+    /** The agent of the tab was at work when it was cut off; it is told to go on once the tab comes back. */
+    interrupted: (tenant: TenantId, tab: string) =>
+      ask(tenant, { kind: 'interrupted', tab }, oneOf('noted')),
+    giveBack: (tenant: TenantId, tab: string, card: HoldCard | null) =>
       ask(tenant, { kind: 'giveBack', tab, card }, givenBackOf),
-    picture: (tenant: TenantId, tab: string) => ask(tenant, { kind: 'picture', tab }, pictureOf),
+    use: (tenant: TenantId, tab: string, batch: PersonBatch) =>
+      ask(tenant, { kind: 'use', tab, batch }, usedOf),
+    answer: (tenant: TenantId, tab: string, to: number, answer: QuestionAnswer | null) =>
+      ask(tenant, { kind: 'answer', tab, ask: to, answer }, usedOf),
     clearIdentity: (tenant: TenantId) =>
       ask(tenant, { kind: 'clearIdentity' }, oneOf('cleared', 'unavailable')),
   }
 }
 
 export type PersonBrowser = ReturnType<typeof personBrowser>
+
+/** What the holder of a tenant's browser does for a call of the person. */
+export async function personalAnswer(
+  instance: BrowserInstance,
+  call: PersonCall,
+): Promise<unknown> {
+  const { person } = instance
+  switch (call.kind) {
+    case 'list':
+      return instance.list()
+    case 'open':
+      return instance.openForPerson(call.scope, call.input)
+    case 'close':
+      return instance.closeForPerson(call.tab)
+    case 'take':
+      return person.take(call.tab, call.returnAfterMs)
+    case 'lock':
+      return person.lock(call.tab)
+    case 'unlock':
+      return person.unlock(call.tab)
+    case 'interrupted':
+      person.interrupted(call.tab)
+      return 'noted'
+    case 'giveBack':
+      return person.giveBack(call.tab, call.card)
+    case 'use':
+      return person.use(call.tab, call.batch)
+    case 'answer':
+      return person.answer(call.tab, call.ask, call.answer)
+    case 'clearIdentity':
+      return instance.clearTenantIdentity()
+  }
+}

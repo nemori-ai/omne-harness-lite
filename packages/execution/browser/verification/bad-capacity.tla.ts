@@ -25,11 +25,11 @@ export const doOpen = (scope: 'a' | 'b') => {
   if (tabs.length >= LIMIT) {
     const oldest = tabs[0]
     if (oldest !== undefined) {
-      if (oldest.holder === 'person' || oldest.waiting > 0) bad = true
+      if (oldest.kept || oldest.waiting > 0) bad = true
       tabs = tabs.filter(tab => tab.id !== oldest.id)
     }
   }
-  tabs = [...tabs, { id: `t${String(nextId)}`, scope, holder: 'agent', touched: now, waiting: 0 }]
+  tabs = [...tabs, { id: `t${String(nextId)}`, scope, kept: false, touched: now, waiting: 0 }]
   nextId += 1
   check()
 }
@@ -38,7 +38,7 @@ export const doGive = (index: 0 | 1 | 2) => {
   if (!take()) return
   const tab = tabs[index]
   if (tab === undefined) return
-  tabs = tabs.map(each => (each.id === tab.id ? { ...each, holder: 'person' } : each))
+  tabs = tabs.map(each => (each.id === tab.id ? { ...each, kept: true } : each))
 }
 
 export const doIdle = (advance: 0 | 1 | 2) => {

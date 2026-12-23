@@ -3,6 +3,7 @@ import type { PageScript } from '@omne-harness/browser-host-local/host-protocol'
 import * as acts from './acts.ts'
 import { introduce } from './frames.ts'
 import { elementOf, nodeOf } from './nodes.ts'
+import { besideThePerson } from './person.ts'
 import * as read from './read.ts'
 import { treeOf } from './tree.ts'
 import { askedBy, BUSY_EVENT, COOKIE_EVENT, HELD_EVENT } from './words.ts'
@@ -72,7 +73,10 @@ addEventListener('pageshow', event => {
   introduce(name)
 })
 
-// While sealed, neither the pasteboard nor a control that would open on the screen is reached; the page's own listeners never run.
+const person = besideThePerson(tell, () => sealed)
+
+// While sealed the pasteboard is not reached and the page's own listeners never run. A control that would open a window
+// of the system never does: the person is asked where they watch.
 const hold = (event: Event) => {
   event.preventDefault()
   event.stopImmediatePropagation()
@@ -88,14 +92,15 @@ for (const type of ['copy', 'cut', 'paste'] as const)
     true,
   )
 const OPENS_ON_SCREEN =
-  'select,input:is([type=color],[type=date],[type=time],[type=datetime-local])'
+  'select:not([multiple],[size]:not([size="1"])),input:is([type=color],[type=date],[type=time],[type=datetime-local],[type=month],[type=week])'
 const opener = (event: Event) =>
   (event.composedPath()[0] as Partial<Element> | undefined)?.closest?.(OPENS_ON_SCREEN) ?? null
 addEventListener(
   'mousedown',
   event => {
     const control = opener(event)
-    if (!sealed || control === null) return
+    if (control === null) return
+    if (!sealed && !person.asksFor(control)) return
     event.preventDefault()
     ;(control as HTMLElement).focus()
   },
@@ -104,14 +109,7 @@ addEventListener(
 addEventListener(
   'click',
   event => {
-    if (sealed && opener(event) !== null) event.preventDefault()
-  },
-  true,
-)
-addEventListener(
-  'contextmenu',
-  event => {
-    if (sealed) event.preventDefault()
+    if (opener(event) !== null) event.preventDefault()
   },
   true,
 )
@@ -119,7 +117,7 @@ addEventListener(
   'focusin',
   event => {
     const field = event.composedPath()[0] as Partial<Element> | undefined
-    if (sealed) field?.removeAttribute?.('list')
+    field?.removeAttribute?.('list')
   },
   true,
 )
@@ -184,9 +182,8 @@ const page: PageScript = {
     quietMs: now() - last,
   }),
   document: () => name,
-  facts: () => ({ url: location.href, title: document.title }),
   tree: () => treeOf(document),
   alive: node => nodeOf(node) !== undefined,
   origin: node => elementOf(node)?.ownerDocument.location.origin ?? null,
 }
-globals.__omne = { ...page, fill, storage, seal }
+globals.__omne = { ...page, fill, storage, seal, answered: person.answered }
