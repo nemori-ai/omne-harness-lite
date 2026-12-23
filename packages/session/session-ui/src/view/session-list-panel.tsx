@@ -13,10 +13,12 @@ import {
   RetryIcon,
   useMotionCue,
   useReducedMotion,
+  PinIcon,
 } from '@omne-harness/ui-kit'
 import { attachWhile, type Reader } from '@omne-harness/shell-contract'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import {
+  Fragment,
   memo,
   useCallback,
   useContext,
@@ -24,6 +26,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ReactNode,
 } from 'react'
 import type { SessionDriver } from '../model/session-driver.ts'
 import {
@@ -47,6 +50,8 @@ import { useSession } from './use-session.ts'
 import { sessionList, sessionListItem, sessionListNew } from '../parts.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { ComposerKeysContext } from './composer.tsx'
+import { Receipt } from './archive.tsx'
+import { useRowMenu, type AskRow, type RowVerbs } from './session-row-menu.tsx'
 
 export type SessionListPanelProps = Readonly<{
   workspaces: SessionWorkspaces
@@ -58,6 +63,8 @@ export type SessionListPanelProps = Readonly<{
   /** Whether the conversation page is on show; without it, it always is. */
   conversationShown?: Readonly<{ get(): boolean; subscribe(listener: () => void): () => void }>
   waiting?: Reader<SessionsWaiting>
+  /** What a row's menu does to its session; without them a row has no menu. */
+  verbs?: RowVerbs
 }>
 
 type ConversationShown = NonNullable<SessionListPanelProps['conversationShown']>
@@ -98,6 +105,7 @@ export function SessionListPanel({
   onShow,
   conversationShown = ALWAYS_SHOWN,
   waiting = NOBODY,
+  verbs,
 }: SessionListPanelProps) {
   const handle = useSession(workspaces, scope)
   if (handle.kind !== 'ready' || scope === undefined)
@@ -112,6 +120,7 @@ export function SessionListPanel({
       onShow={onShow}
       shown={conversationShown}
       waiting={waiting}
+      verbs={verbs}
     />
   )
 }
@@ -153,7 +162,9 @@ function Panel({
   onShow,
   shown,
   waiting,
+  verbs,
 }: {
+  readonly verbs: RowVerbs | undefined
   readonly driver: SessionDriver
   readonly places: WorkspaceSelectionStore
   readonly definitions: DefinitionChoiceStore
@@ -222,6 +233,8 @@ function Panel({
         waiting={states}
         onOpen={openRow}
         driver={driver}
+        verbs={verbs}
+        tenant={tenant}
       />
     </div>
   )
@@ -260,6 +273,8 @@ type RowFaceProps = Readonly<{
   age: string | null
   current: boolean
   onOpen: (session: string) => void
+  asked: boolean
+  onAsk: AskRow | undefined
 }>
 
 const RowFace = memo(function RowFace({
@@ -269,6 +284,8 @@ const RowFace = memo(function RowFace({
   age,
   current,
   onOpen,
+  asked,
+  onAsk,
 }: RowFaceProps) {
   const at = item.lastActivityAt === null ? null : encodeInstant(item.lastActivityAt)
   return (
@@ -281,7 +298,9 @@ const RowFace = memo(function RowFace({
       data-selected={current}
       aria-current={current ? 'true' : undefined}
       {...(at === null ? {} : { title: formatInstant(at) || at })}
+      data-asked={asked || undefined}
       onClick={() => onOpen(item.session)}
+      {...(onAsk === undefined ? {} : { onContextMenu: event => onAsk(item, event) })}
     >
       <span className="omne-session-item-words">
         <span className="omne-session-item-title">{sessionName(item)}</span>
@@ -290,6 +309,12 @@ const RowFace = memo(function RowFace({
       <span className="omne-session-item-tail">
         <RowTail item={item} usual={usual} waiting={waiting} />
       </span>
+      {item.pinned === true ? (
+        <>
+          <PinIcon className="omne-session-item-pin" />
+          <span className="sr-only">已置顶</span>
+        </>
+      ) : null}
     </button>
   )
 })
@@ -297,14 +322,20 @@ const RowFace = memo(function RowFace({
 function SessionRow({
   arriving,
   nodes,
+  field,
   ...face
-}: RowFaceProps & Readonly<{ arriving: boolean; nodes: Map<string, HTMLElement> }>) {
+}: RowFaceProps &
+  Readonly<{ arriving: boolean; nodes: Map<string, HTMLElement>; field: ReactNode }>) {
   const { item, current } = face
   const node = useRef<HTMLLIElement | null>(null)
   const reduced = useReducedMotion()
   useMotionCue(node, item.session, { kind: 'content', initial: arriving, disabled: !reduced })
   const drawer = useContext(PartDrawContext)
   const row = () => <RowFace {...face} />
+  const drawn = () =>
+    drawer === null
+      ? row()
+      : sessionListItem.draw(drawer, row, { title: sessionName(item), selected: current })
   return (
     <li
       ref={element => {
@@ -313,10 +344,9 @@ function SessionRow({
         else nodes.set(item.session, element)
       }}
       data-arriving={arriving || undefined}
+      data-pinned={item.pinned || undefined}
     >
-      {drawer === null
-        ? row()
-        : sessionListItem.draw(drawer, row, { title: sessionName(item), selected: current })}
+      {field ?? drawn()}
     </li>
   )
 }
@@ -451,7 +481,11 @@ export function SessionListView({
   waiting = NOT_WAITING,
   onOpen,
   driver,
+  verbs,
+  tenant,
 }: {
+  readonly verbs?: RowVerbs | undefined
+  readonly tenant?: string
   readonly list: SessionList
   readonly current: string | null
   readonly usual?: string | null
@@ -466,29 +500,43 @@ export function SessionListView({
   const [nodes] = useState(() => new Map<string, HTMLElement>())
   const reduced = useReducedMotion()
   useMakeRoom(nodes, arriving, reduced)
+  const rowOf = useCallback(
+    (session: string) => nodes.get(session)?.querySelector<HTMLElement>('[data-glide-row]'),
+    [nodes],
+  )
+  const menu = useRowMenu(verbs, { tenant, sessions }, () => driver.loadList(), rowOf)
+  const { said } = menu
+  const receipt = said === null ? null : <Receipt key="receipt" text={said.text} />
+  const rows = sessions.map(item => (
+    <Fragment key={item.session}>
+      <SessionRow
+        item={item}
+        usual={usual}
+        waiting={waiting.get(item.session)}
+        age={ageOf(item, now)}
+        current={item.session === current}
+        arriving={arriving.has(item.session)}
+        nodes={nodes}
+        onOpen={onOpen}
+        asked={menu.asked === item.session}
+        onAsk={menu.ask}
+        field={menu.field(item)}
+      />
+      {said?.session === item.session ? receipt : null}
+    </Fragment>
+  ))
+  if (said !== null && !sessions.some(item => item.session === said.session))
+    rows.splice(said.index, 0, <Fragment key="receipt">{receipt}</Fragment>)
   return (
     <nav className="omne-sessions" aria-label="会话列表">
-      {sessions.length === 0 ? null : (
+      {rows.length === 0 ? null : (
         <GlideMenu>
-          <ul className="omne-session-items">
-            {sessions.map(item => (
-              <SessionRow
-                key={item.session}
-                item={item}
-                usual={usual}
-                waiting={waiting.get(item.session)}
-                age={ageOf(item, now)}
-                current={item.session === current}
-                arriving={arriving.has(item.session)}
-                nodes={nodes}
-                onOpen={onOpen}
-              />
-            ))}
-          </ul>
+          <ul className="omne-session-items">{rows}</ul>
         </GlideMenu>
       )}
       <ListState list={list} driver={driver} />
       <ListEnd list={list} shown={shown} driver={driver} />
+      {menu.menu}
     </nav>
   )
 }

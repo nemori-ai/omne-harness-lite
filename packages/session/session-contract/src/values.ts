@@ -441,6 +441,7 @@ export type DeclarationChange =
   | (Readonly<{ kind: 'model' }> & SavedModelSelection)
   | Readonly<{ kind: 'loop'; name: string | null; authorization: DurableEvidence }>
   | Readonly<{ kind: 'title'; value: string | null; authorization: DurableEvidence }>
+  | Readonly<{ kind: 'pinned'; value: boolean; authorization: DurableEvidence }>
   | Readonly<{ kind: 'declaration'; item: string; value: JsonValue | null; basis: DurableEvidence }>
   | Readonly<{
       kind: 'context-registration'

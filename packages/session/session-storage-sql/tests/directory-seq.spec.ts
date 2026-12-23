@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import {
+  CACHE_PINNED_STATEMENTS,
   DIRECTORY_CACHE_STATEMENTS,
   DIRECTORY_NAMED_STATEMENTS,
   DIRECTORY_SEQ_STATEMENTS,
@@ -18,6 +19,7 @@ function memory(): Executor {
     ...DIRECTORY_CACHE_STATEMENTS,
     ...DIRECTORY_SEQ_STATEMENTS,
     ...DIRECTORY_NAMED_STATEMENTS,
+    ...CACHE_PINNED_STATEMENTS,
   ])
     db.exec(statement)
   return {

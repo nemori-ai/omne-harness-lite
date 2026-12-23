@@ -152,6 +152,23 @@
   .omne-session-item-tail:empty {
     display: none;
   }
+  .omne-session-item-pin {
+    flex: none;
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+    color: var(--omne-ink-faint);
+  }
+  /* The row whose menu is open keeps the ground of the pointer, which has moved on to the menu. */
+  .omne-session-item[data-asked] {
+    background: var(--omne-hover);
+  }
+  /* The side bar draws no lines: a gap sets the pinned rows apart. */
+  .omne-session-items li[data-pinned] + li:not([data-pinned]) {
+    margin-block-start: var(--omne-space-block);
+  }
+  .omne-session-items .omne-session-title-field {
+    margin-block: var(--omne-space-inline);
+  }
   .omne-session-item-meta,
   .omne-archived-meta {
     display: flex;
@@ -867,8 +884,8 @@
    rows fade out over its end padding, fast at first: no edge cuts a row above the sheet, and the fade asks nothing
    of the sheet's corners. The bar keeps its ink. */
   .omne-conversation:has(
-      + .omne-conversation-end + .omne-call-deck > :is(.omne-composer, .omne-call-bar):first-child
-    ) {
+    + .omne-conversation-end + .omne-call-deck > :is(.omne-composer, .omne-call-bar):first-child
+  ) {
     margin-bottom: calc(var(--spacing) * -3);
     mask:
       linear-gradient(black, black) right / var(--omne-scrollbar-size) 100% no-repeat,

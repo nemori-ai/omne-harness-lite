@@ -546,6 +546,7 @@ export type SessionListItem = Readonly<{
   lastActivityAt: string | null
   lifecycle: WorkSnapshot['lifecycle']
   title: string | null
+  pinned?: true
   archivedAt: string | null
   archivedBy: ArchivedBy | null
   relation: SessionListRelation
@@ -582,7 +583,7 @@ export type UnarchivedLifecycle = Exclude<WorkSnapshot['lifecycle'], 'archived'>
 export interface SessionDirectory<P> {
   list(
     input: DirectoryAccess<P> &
-      Readonly<{ lifecycle?: UnarchivedLifecycle; titleContains?: string }>,
+      Readonly<{ lifecycle?: UnarchivedLifecycle; titleContains?: string; pinnedFirst?: true }>,
   ): Reply<SessionListPage>
   listArchived(
     input: DirectoryAccess<P> &

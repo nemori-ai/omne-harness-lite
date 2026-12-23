@@ -102,7 +102,7 @@ export type SessionPlace = Readonly<{
 }>
 
 export interface SessionListing {
-  list(input: ListingInput): ListingAnswer
+  list(input: ListingInput & Readonly<{ pinnedFirst: boolean }>): ListingAnswer
   listArchived(input: ListingInput & ArchiveFilters): ListingAnswer
   place(
     input: Readonly<{ principal: Principal; tenant: TenantId; session: SessionId }>,

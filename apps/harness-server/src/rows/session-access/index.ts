@@ -129,6 +129,7 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
     lastActivityAt,
     lifecycle,
     title,
+    ...(item.pinned === true ? { pinned: true } : {}),
     relation: relation.kind,
     parent: relation.kind === 'child' ? relation.parent : null,
     origin: relation.kind === 'handoff' ? relation.origin : null,
@@ -206,7 +207,14 @@ async function placeOf(
 export function sessionListingOf(directory: SessionDirectory<Principal>): SessionListing {
   return {
     place: input => placeOf(directory, input),
-    list: ({ filter, ...input }) => pageOf(directory.list({ ...input, filter: filterOf(filter) })),
+    list: ({ filter, pinnedFirst, ...input }) =>
+      pageOf(
+        directory.list({
+          ...input,
+          filter: filterOf(filter),
+          ...(pinnedFirst ? { pinnedFirst } : {}),
+        }),
+      ),
     listArchived: async ({ filter, ...input }) => {
       const from = boundOf(input.from)
       const to = boundOf(input.to)

@@ -41,6 +41,7 @@ const table = {
   'read-session-defaults': { identity: 'login', effect: 'read', limit: 'small' },
   'read-session-place': { identity: 'login', effect: 'read', limit: 'small' },
   'rename-session': { identity: 'login', effect: 'commit', limit: 'small' },
+  'pin-session': { identity: 'login', effect: 'commit', limit: 'small' },
 } as const
 
 const outcomes = {
@@ -82,6 +83,7 @@ const outcomes = {
   'read-session-defaults': [],
   'read-session-place': [],
   'rename-session': ['invalid', 'not-found', 'conflict', 'unknown'],
+  'pin-session': ['not-found', 'conflict', 'unknown'],
 } as const
 const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
@@ -184,6 +186,21 @@ describe('rename-session', () => {
     expectRoundTrip(answer, { controlId: 'c-1', title: '发布前的检查' })
     expectRoundTrip(answer, { controlId: 'c-1', title: null })
     expect(readSample(answer, { controlId: 'c-1', title: '' }).ok).toBe(false)
+  })
+})
+
+describe('pin-session', () => {
+  it('pins or lets go a session under a control identity; the list puts the pinned first when asked, since minor 23', () => {
+    const operation = operations['pin-session']
+    expect(operation.since).toBe(23)
+    for (const pinned of [true, false]) {
+      expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', pinned })
+      expectRoundTrip(operation.outcomes.succeeded, { controlId: 'c-1', pinned })
+    }
+    expect(readSample(operation.body, { tenant, session, controlId: 'c-1' }).ok).toBe(false)
+    const list = operations['list-sessions'].body
+    expectRoundTrip(list, { tenant, cursor: null, pinnedFirst: true })
+    expectRoundTrip(list, { tenant, cursor: null })
   })
 })
 

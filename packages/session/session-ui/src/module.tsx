@@ -76,7 +76,9 @@ import {
   type SessionBlockSubject,
   type SessionToolCallSubject,
 } from './points.ts'
-import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
+import { ArchivedSessions } from './view/archive.tsx'
+import { HeadingVerbs } from './view/session-verbs.tsx'
+import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
 import { LoopKindsStore } from './model/loop-kinds.ts'
@@ -612,6 +614,7 @@ const apply = (
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)
+  const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
   putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES)
   provide(sessionComposerKey, keys.composer)
@@ -627,7 +630,11 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  const list = listItem(shell, { workspaces, places, ...listed, conversationShown }, keys.around)
+  const list = listItem(
+    shell,
+    { workspaces, places, ...listed, conversationShown, verbs },
+    keys.around,
+  )
   shell.contribute('sidebar', list)
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,
@@ -673,14 +680,14 @@ const apply = (
                     />
                   )
                 }
-                more={(session, say) =>
+                more={(session, at) =>
                   scope === undefined ? null : (
-                    <ArchiveAction
-                      store={archive}
+                    <HeadingVerbs
+                      stores={verbs}
                       workspaces={workspaces}
                       tenant={scope}
                       session={session}
-                      say={say}
+                      {...at}
                     />
                   )
                 }

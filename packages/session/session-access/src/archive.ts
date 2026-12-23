@@ -147,7 +147,7 @@ export async function listSessions(
   body: Body<'list-sessions'>,
 ): Promise<Answer<'list-sessions'>> {
   const out = await listed<'list-sessions'>(ports, login, body, (listing, input) =>
-    listing.list(input),
+    listing.list({ ...input, pinnedFirst: body.pinnedFirst ?? false }),
   )
   return 'page' in out ? answerOf<'list-sessions'>(out.page, plain) : out
 }

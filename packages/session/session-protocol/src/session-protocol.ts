@@ -130,7 +130,10 @@ const page = {
   definition: { rule: nullable(text), optional: true },
   conversations: { rule: boolean, optional: true, since: 17 },
 } as const
-const listSessions = object(page)
+const listSessions = object({
+  ...page,
+  pinnedFirst: { rule: boolean, optional: true, since: 23 },
+})
 // The archived list narrows by archive time (from inclusive, to exclusive), by how, by title text.
 const listArchivedSessions = object({
   ...page,
@@ -156,6 +159,7 @@ const sessionItem = {
   lastActivityAt: { rule: nullable(instant) },
   lifecycle: { rule: literal('initializing', 'dormant', 'active', 'frozen', 'archived') },
   title: { rule: nullable(anyText) },
+  pinned: { rule: boolean, optional: true, since: 23 },
   ...standing,
 } as const
 const listOf = <const F extends Fields>(item: F) =>
@@ -908,6 +912,19 @@ export const sessionProtocol = defineProtocol({
       },
       countsAsAccess: true,
       since: 20,
+    },
+    'pin-session': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(object({ ...target, controlId: { rule: text }, pinned: { rule: boolean } })),
+      outcomes: {
+        succeeded: ruleCodec(object({ controlId: { rule: text }, pinned: { rule: boolean } })),
+        'not-found': empty,
+        conflict: empty,
+      },
+      countsAsAccess: true,
+      since: 23,
     },
     'take-back-input': {
       identity: 'login',

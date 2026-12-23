@@ -102,6 +102,7 @@ const declarationKinds = {
   model: true,
   loop: true,
   title: true,
+  pinned: true,
   declaration: true,
   'context-registration': true,
   'context-step-commit': true,

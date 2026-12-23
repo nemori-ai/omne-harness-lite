@@ -100,7 +100,12 @@ describe('会话列表的行', () => {
     const at = minutesAgo(3)
     const created = minutesAgo(600)
     const first = await fake.next('list-sessions')
-    expect(first.body).toEqual({ tenant: expect.anything(), cursor: null, conversations: true })
+    expect(first.body).toEqual({
+      tenant: expect.anything(),
+      cursor: null,
+      conversations: true,
+      pinnedFirst: true,
+    })
     first.answer(
       // The fixture types the creation time as absent; the wire may carry one, and the row must not show it.
       listPage([
@@ -319,6 +324,7 @@ describe('会话列表的末尾：进了视野就接着读，不放「更多」'
       tenant: expect.anything(),
       cursor: 'cur-2',
       conversations: true,
+      pinnedFirst: true,
     })
     act(() => view.enter())
     await settle()
@@ -331,6 +337,7 @@ describe('会话列表的末尾：进了视野就接着读，不放「更多」'
       tenant: expect.anything(),
       cursor: 'cur-3',
       conversations: true,
+      pinnedFirst: true,
     })
     third.answer(listPage([listed('ses_c', '丙')]))
     await settle()
@@ -407,6 +414,7 @@ describe('回到窗口时重读第一页：别的客户端建的会话跟上', (
       tenant: expect.anything(),
       cursor: null,
       conversations: true,
+      pinnedFirst: true,
     })
     again.answer(listPage([listed('ses_b', '乙'), listed('ses_a', '甲')]))
     await settle()

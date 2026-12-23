@@ -78,6 +78,7 @@ import {
 import { Composer } from './composer.tsx'
 import { HeadingFoldContext, HeadingRevisionContext, useHeadingFold } from './heading-fold.tsx'
 import { SessionMore } from './session-more.tsx'
+import type { SessionVerbsAt } from './session-verbs.tsx'
 import { NativeCall, useCallFace } from './call-places.tsx'
 import { CallFolds, CallFoldsContext } from './call-transcript.tsx'
 import type { SessionCallFace } from '../model/call-face.ts'
@@ -120,7 +121,7 @@ export type ConversationPageProps = Readonly<{
   reply?: Parts['reply']
   heading?: (session: string) => ReactNode
   /** Verbs on the open session in its `⋯`, such as archiving it; each tells what came of it through `say`. */
-  more?: (session: string, say: (text: string) => void) => ReactNode
+  more?: (session: string, at: SessionVerbsAt) => ReactNode
   /** What the open session still holds, read again at each log position; `inLine` tells whether the input accepted at a position waits in line. */
   work?: (session: string, revision: string | null, inLine: InLine) => ReactNode
   queue?: (session: string, revision: string | null, inLine: InLine) => ReactNode
@@ -246,7 +247,7 @@ function Page({
   readonly driver: SessionDriver
   readonly side: (session: string, preview?: AttachedEntry, definition?: string) => ReactNode
   readonly heading: (session: string) => ReactNode
-  readonly more: (session: string, say: (text: string) => void) => ReactNode
+  readonly more: (session: string, at: SessionVerbsAt) => ReactNode
 }) {
   const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
   const made = useMade(state)
@@ -299,6 +300,7 @@ function Page({
             key={known}
             session={known}
             verbs={state.kind === 'open' ? more : null}
+            pinned={listed === undefined && place?.parent !== null ? null : listed?.pinned === true}
             folded={open !== null && fold.folded > 0 ? fold.folded : 0}
             choices={heading}
             renaming={rename.renaming}
