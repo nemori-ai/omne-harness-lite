@@ -43,8 +43,9 @@ async function showingDenied(
   const hidden = new Set<string>()
   const told = new Map<string, ReadonlyMap<string, string | null>>()
   for (const window of windows) {
-    const forbidden = window.of === 'app' ? sites.get(window.app.key) : undefined
-    if (window.of !== 'app' || forbidden === undefined) continue
+    if (window.of !== 'app') continue
+    const forbidden = sites.get(window.app.key)
+    if (forbidden === undefined) continue
     const run = window.run ?? ''
     if (!told.has(run)) told.set(run, await sitesOf(eyes, run))
     const site = told.get(run)!.get(window.window) ?? null
