@@ -203,7 +203,13 @@ describe('taking a picture of a whole screen', () => {
       kind: 'given',
       value: {
         apps: [{ key: 'key.notes', name: 'Notes', running: true }],
-        given: [{ key: 'opens:web-addresses', name: null, words: 'Another way.' }],
+        given: [
+          {
+            key: 'opens:web-addresses',
+            kind: 'web-addresses',
+            name: null,
+          },
+        ],
         denied: [
           { key: 'key.notes', name: 'Notes', site: null },
           { key: 'key.gone', name: 'key.gone', site: 'https://a.example' },

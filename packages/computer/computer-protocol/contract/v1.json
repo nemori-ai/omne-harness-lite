@@ -1,0 +1,145 @@
+{
+  "digests": {
+    "1": "sha256:57431b81876a602dc07d502a8726e19123e53b0da9c570385b5890509f818dfe"
+  },
+  "major": 1,
+  "name": "computer",
+  "revision": 1,
+  "rules": {
+    "observations": {},
+    "operations": {
+      "read-keep-out": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "locked",
+                    "another-user",
+                    "another-server",
+                    "another-tenant",
+                    "list-unread",
+                    "helper",
+                    "unsupported"
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "apps": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "key": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "running": {
+                        "rule": {
+                          "kind": "boolean"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              },
+              "denied": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "key": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "site": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              },
+              "given": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "key": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "kind": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "app",
+                            "web-addresses"
+                          ]
+                        }
+                      },
+                      "name": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "words": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        }
+      }
+    }
+  }
+}

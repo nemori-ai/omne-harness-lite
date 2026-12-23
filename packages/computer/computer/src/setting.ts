@@ -22,7 +22,7 @@ export const keepOutSettings = {
       groupId: 'keep-out',
       category: 'placement-identity',
       presentation: {
-        title: '不许看也不许用的应用',
+        title: '名单',
         description:
           '名单里的应用，agent 要看要用都会被拒绝，也不会来问人。密码管理器和系统的授权窗口不用加，一直就不许。装配给的那几项是为了分工，可以放开。',
         impact:

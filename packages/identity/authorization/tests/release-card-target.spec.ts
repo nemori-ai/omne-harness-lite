@@ -35,7 +35,7 @@ const optionOf = (landing: ReleaseCardLanding | undefined, id: ReleaseOption) =>
 
 const COLUMNS = {
   'a gate not targeted': undefined,
-  'a target read': { kind: 'target', key: SITE },
+  'a target read': { kind: 'target', name: SITE },
   'a target that could not be read': { kind: 'unread' },
 } as const satisfies Readonly<Record<string, ReleaseCardLanding | undefined>>
 
@@ -76,7 +76,7 @@ describe('which options a release card offers, and for what (table two, the opti
 
   it('never offers what the issuer cannot offer, whatever the target', () => {
     const none: ReleaseOffer = { ...all, 'allow-session': false, 'allow-always': false }
-    const card = releaseCard({ ...action, landing: { kind: 'target', key: SITE } }, none)
+    const card = releaseCard({ ...action, landing: { kind: 'target', name: SITE } }, none)
     expect(card.options.filter(option => option.offered).map(option => option.id)).toEqual([
       'deny-once',
       'allow-once',

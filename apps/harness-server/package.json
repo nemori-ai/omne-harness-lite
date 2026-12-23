@@ -88,6 +88,7 @@
     "@omne-harness/canvas-protocol": "workspace:*",
     "@omne-harness/canvas-tools": "workspace:*",
     "@omne-harness/computer": "workspace:*",
+    "@omne-harness/computer-access": "workspace:*",
     "@omne-harness/computer-contract": "workspace:*",
     "@omne-harness/computer-host-local": "workspace:*",
     "@omne-harness/computer-tools": "workspace:*",

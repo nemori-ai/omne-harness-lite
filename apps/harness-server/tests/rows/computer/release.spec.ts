@@ -4,6 +4,16 @@ import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 import { A, B, desktop, doing, open, round, WEB } from './support.ts'
 
 const REFUSED = 'The tool call did not run: the person did not allow it this time.'
+const setList = (tree: ReleaseTree, changes: readonly object[]) =>
+  tree.cli([
+    'setting',
+    'set',
+    '--independent',
+    'computer/keep-out',
+    'changes',
+    '--value',
+    JSON.stringify(changes),
+  ])
 const slow = { tags: ['slow'], timeout: 480_000 }
 
 describe(
@@ -77,6 +87,13 @@ describe(
           expect(results[4]).toMatch(/^done /u)
           expect(await tree.cards({ sessionRef: session })).toEqual([])
           expect(played.asked().filter(ask => /^(look|picture|site)/u.test(ask))).toEqual([])
+
+          await setList(tree, [{ change: 'let-in', key: 'opens:web-addresses', name: 'browsers' }])
+          const web = open('Surf', { kind: 'web' })
+          const letIn = await round(tree, [web], 'allow-once')
+          expect(letIn.results[0]).toContain(`Page of ${A}`)
+          await setList(tree, [])
+          expect((await round(tree, [web])).results[0]).toContain(WEB.words)
         })
         expect(exitCode).toBe(0)
       },
@@ -94,16 +111,6 @@ describe(
         }
         const capture = { tool: 'Screen', command: 'capture', params: {} }
         const frames = () => played.asked().filter(ask => ask.startsWith('frame'))
-        const setList = (tree: ReleaseTree, changes: readonly object[]) =>
-          tree.cli([
-            'setting',
-            'set',
-            '--independent',
-            'computer/keep-out',
-            'changes',
-            '--value',
-            JSON.stringify(changes),
-          ])
         const exitCode = await onReleaseTree(options, async tree => {
           const whole = await round(tree, [capture], 'allow-always')
           expect(whole.results[0]).toMatch(/^done Screen capture .* taken_at=\S+$/u)

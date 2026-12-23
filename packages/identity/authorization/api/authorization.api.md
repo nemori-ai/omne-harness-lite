@@ -399,7 +399,7 @@ export type ReleaseCardDetail = Readonly<{
 }>;
 export type ReleaseCardLanding = Readonly<{
     kind: 'target';
-    key: string;
+    name: string;
 }> | Readonly<{
     kind: 'unread';
 }>;

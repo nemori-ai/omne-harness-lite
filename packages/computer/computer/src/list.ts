@@ -31,10 +31,10 @@ export function keepOutView(
     apps: running
       .filter(({ app }) => judgeApp(app, []).standing !== 'off-limits')
       .map(({ app, run }) => ({ key: app.key, name: app.name, running: run !== null })),
-    given: given.map(({ what, words }) => ({
+    given: given.map(({ what }) => ({
       key: listedKey(what),
+      kind: 'app' in what ? 'app' : 'web-addresses',
       name: 'app' in what ? (names.get(what.app) ?? null) : null,
-      words,
     })),
     denied: denied.map(({ app, site }) => ({ key: app, name: names.get(app) ?? app, site })),
   }

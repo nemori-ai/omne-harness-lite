@@ -57,6 +57,10 @@ export function releaseTargetIn(key: string): ReleaseTarget {
 
 export type KeepOutView = Readonly<{
   apps: readonly Readonly<{ key: AppKey; name: string; running: boolean }>[]
-  given: readonly Readonly<{ key: string; name: string | null; words: string | null }>[]
+  given: readonly Readonly<{
+    key: string
+    kind: 'app' | 'web-addresses'
+    name: string | null
+  }>[]
   denied: readonly Readonly<{ key: AppKey; name: string; site: string | null }>[]
 }>

@@ -21,6 +21,7 @@
 | `apps/harness-server/package.json` | 依赖里加接入插件成员 |
 | `apps/harness-server/src/rows/<行>/index.ts` | 新的一行（`defineRow`） |
 | `apps/harness-server/src/cordis.ts` | 导出这一行 |
+| `apps/harness-server/src/release-plugins.ts` | 发行树按名字装载的白名单加这一行；漏了类型检查与快层都不红，服务端起不来 |
 | `apps/harness-server/config/serve.distribution.json` | 发行树加一行：`id`、`plugin`、`config` |
 | `apps/harness-server/config/s0.distribution.json` | 替身发行树加一行，`plugin` 是替身插件 |
 | `apps/harness-server/src/s0/stubs.ts` | 替身表加这一行与它注入的名字 |
