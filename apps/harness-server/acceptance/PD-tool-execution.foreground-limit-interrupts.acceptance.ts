@@ -7,15 +7,15 @@ import { LIMIT_MS, history, record, release, textOf, until } from './fixtures/re
 const OPENING = 'start: S8 a terminal command with a foreground limit'
 const FOREGROUND_MS = 1500
 // Persistent terminals need Linux (bash, mkfifo and node-pty); elsewhere the scenario does not run.
-const TERMINAL = /terminal=\{\\"id\\":\\"([^\\"]+)\\",\\"generation\\":\\"([^\\"]+)\\"\}/u
+const TERMINAL = /terminal=\{"id":"([^"]+)","generation":"([^"]+)"\}/u
 
 it.skipIf(process.platform !== 'linux')(
   'S8 a terminal command that may not go to the background ends as interrupted at the foreground limit',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const script = toolCallsByRequest(body => {
-      if (!body.includes(OPENING) || body.includes('call_s8_run')) return []
-      const terminal = TERMINAL.exec(body)
+    const script = toolCallsByRequest(asked => {
+      if (!asked.mentions(OPENING) || asked.mentions('call_s8_run')) return []
+      const terminal = TERMINAL.exec(asked.transcript)
       if (terminal === null)
         return [
           {

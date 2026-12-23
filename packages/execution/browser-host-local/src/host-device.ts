@@ -12,6 +12,7 @@ import type {
   AcquisitionSettlement,
   FacilityRequest,
   FacilityResult,
+  HostDevice,
 } from '@omne-harness/execution-environment-contract'
 import {
   browserFacility,
@@ -20,7 +21,6 @@ import {
   type PageFrame,
   type TabInfo,
 } from '@omne-harness/browser-contract'
-import type { HostDevice } from '@omne-harness/execution-environment-host-local'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { BrowserPrerequisites } from './platforms.ts'
 

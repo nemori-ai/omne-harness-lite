@@ -3,7 +3,10 @@ import WebKit
 
 enum Exit: Int32 {
   case disconnected = 0, engine = 93, failed = 94, noDataDirectory = 95, tripped = 96, noChannel = 99
-  func now() -> Never { exit(rawValue) }
+  func now() -> Never {
+    Pasteboard.release()
+    exit(rawValue)
+  }
 }
 
 /// Injected beside every page: one script in a world the page cannot see, one in its own.
@@ -20,7 +23,7 @@ enum Scripts {
 }
 
 @MainActor final class Host: NSObject, NSApplicationDelegate {
-  static let `protocol` = 4
+  static let `protocol` = 6
   private enum Phase { case starting, ready, exiting }
 
   private let channel: Channel
@@ -34,7 +37,8 @@ enum Scripts {
   init(channel: Channel) { self.channel = channel }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    guard Engine.complete else { Exit.engine.now() }
+    guard Engine.complete, Pasteboard.keepFromPages(unless: { [weak self] in self?.anyShown ?? false })
+    else { Exit.engine.now() }
     NSApp.mainMenu = editingMenu()
     let center = NotificationCenter.default
     for name in [
@@ -171,7 +175,8 @@ enum Scripts {
         "value": try await tab.ask(
           method, command["args"] as? [Any] ?? [], in: command["frame"] as? String)
       ]
-    case "input": return ["known": try tab.input(command)]
+    case "input": return ["known": try await tab.input(command)]
+    case "leaving": return ["leaving": tab.isLeaving]
     case "picture": return ["png": try await tab.picture(command)]
     default: throw Refused()
     }

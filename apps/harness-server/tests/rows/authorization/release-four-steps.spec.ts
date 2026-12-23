@@ -63,8 +63,8 @@ const STEPS = [
     { command: 'create', params: { definition: definition('bypass') } },
   ],
 ] as const
-const script = toolCallsByRequest(body =>
-  STEPS.filter(([asked, id]) => body.includes(asked) && !body.includes(id)).map(
+const script = toolCallsByRequest(heard =>
+  STEPS.filter(([asked, id]) => heard.mentions(asked) && !heard.mentions(id)).map(
     ([, id, tool, call]) => ({ id, tool, arguments: JSON.stringify(call) }),
   ),
 )

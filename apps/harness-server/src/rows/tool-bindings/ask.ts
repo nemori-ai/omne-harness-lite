@@ -11,7 +11,8 @@ import {
 import type { ActingSettings } from '../governance/acting-settings.ts'
 import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
 import { answered } from './answered.ts'
-import { attachReleaseBrowserKeeping, type ReleaseCall } from '../browser/tool-bindings.ts'
+import { attachReleaseBrowserKeeping } from '../browser/tool-bindings.ts'
+import type { ReleaseCall } from './companion.ts'
 
 const ASK = { category: 'tool', name: 'Ask' } as const
 /** Forms answered together write the one setting together; each conflict means another write went in. */

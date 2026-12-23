@@ -53,7 +53,7 @@ function failingUntilOpened(): { script: GatewayScript; open(): void } {
     open: () => {
       failing = false
     },
-    script: ({ body }) =>
+    script: ({ asked }) =>
       failing
         ? {
             status: 400,
@@ -65,7 +65,7 @@ function failingUntilOpened(): { script: GatewayScript; open(): void } {
             contentType: 'text/event-stream',
             body: sse([
               {
-                model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+                model: asked.model,
                 choices: [{ delta: { content: 'answered after the retry' } }],
               },
               { choices: [{ delta: {}, finish_reason: 'stop' }] },

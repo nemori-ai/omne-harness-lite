@@ -6,7 +6,7 @@ import type { PrincipalIssuer } from '@omne-harness/identity'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import type { ScopeBindingSource } from '@omne-harness/runtime-context-contract'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
-import { readJsonText, type JsonValue } from '@omne-harness/json-text'
+import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { WorkingDirectory } from '@omne-harness/session-adapters'
@@ -243,6 +243,41 @@ describe('the trusted Tool request source', () => {
     )
     expect(await beside('Tools', carried('Nowhere', 'read', {}))).toBe(false)
     expect(await beside('Tools', carried('Files', 'no-such-command', {}))).toBe(false)
+  })
+
+  it('lets the domain of a release tool answer one call before anybody is asked, whichever way the call comes', async () => {
+    const { ports, principalA } = await world()
+    const asked: unknown[] = []
+    const source = createReleaseToolRequests({
+      ...ports,
+      async answeredByDomain({ tenant, tool, command, params }) {
+        asked.push([tenant === TENANT_A, tool, command, JSON.parse(writeJsonText(params))])
+        return tool === 'Files' ? 'use another way' : null
+      },
+    })
+    const kindOf = async (name: string, args: string) => {
+      const described = await source.describe(actionInput(principalA, TENANT_A, name, args))
+      if ('failure' in described) throw new Error(JSON.stringify(described))
+      return described.ok
+    }
+    const read = { command: 'read', params: { path: 'a.txt' } }
+    const carried = { name: 'Files', command: 'read', arguments: { path: 'a.txt' } }
+    const answered = { kind: 'answered', text: 'use another way' }
+    expect(await kindOf('Files', JSON.stringify(read))).toEqual(answered)
+    expect(await kindOf('Tools', JSON.stringify({ command: 'execute', params: carried }))).toEqual(
+      answered,
+    )
+    expect(await kindOf('Shell', EXECUTE)).toMatchObject({ kind: 'tool' })
+    expect(asked).toEqual([
+      [true, 'Files', 'read', { path: 'a.txt' }],
+      [true, 'Files', 'read', { path: 'a.txt' }],
+      [true, 'Shell', 'execute', { script: 'echo tool-b' }],
+    ])
+    await kindOf(
+      'Tools',
+      JSON.stringify({ command: 'execute', params: { ...carried, name: 'Nowhere' } }),
+    )
+    expect(asked).toHaveLength(3)
   })
 
   it('answers an execute without an intent with the usage, and never prepares it (C5)', async () => {

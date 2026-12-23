@@ -26,10 +26,12 @@ import {
   SEAT_PATHS,
   alive,
   appType,
+  copyAgain,
   filesHolding,
   hostProcesses,
   listeningPorts,
   packagedHost,
+  pasteboardIsPlainText,
   readSeat,
   realWorld,
   serveSite,
@@ -581,34 +583,30 @@ describe('a mark another worker writes', () => {
 })
 
 describe('the seat checks of the backend itself', () => {
-  it('stops the browser and marks the machine when the pasteboard count moves across an action', async () => {
-    let count = 0
-    let copying = false
-    const world = await realWorld('run-paste', undefined, {
-      ...macosSeatProbe,
-      pasteboardCount: async () => (copying ? (count += 1) : count),
-    })
+  it('keeps the browser running while the person copies something of their own', async ({
+    skip,
+  }) => {
+    skip(!pasteboardIsPlainText(), 'the pasteboard holds more than plain text: it is not touched')
+    const world = await realWorld('run-paste')
     try {
       const opened = await world.instance.open('a', {
         tab: null,
         destination: { url: `${site.origin}/seat/plain` },
       })
       if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
-      const host = hostProcesses()
-      copying = true
-      await world.instance.act('a', {
-        tab: opened.value.tab,
-        steps: [{ do: 'press', key: 'Shift' }],
-      })
-      expect(seatMarkAt(world.stateDirectory, 'run-paste').read()).toBe('pasteboard-changed')
-      const stopped = Date.now()
-      while (host.some(alive) && Date.now() - stopped < 5_000) await sleep(20)
-      expect(host.filter(alive)).toEqual([])
-      const again = await world.instance.open('a', {
-        tab: null,
-        destination: { url: `${site.origin}/seat/plain` },
-      })
-      expect(again).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
+      const before = readSeat([]).pasteboard
+      const copied = copyAgain()
+      for (let times = 0; times < 5; times += 1)
+        expect(
+          await world.instance.act('a', {
+            tab: opened.value.tab,
+            steps: [{ do: 'press', key: 'Shift' }],
+          }),
+        ).toMatchObject({ kind: 'done' })
+      await copied
+      expect(readSeat([]).pasteboard).toBeGreaterThan(before)
+      expect(seatMarkAt(world.stateDirectory, 'run-paste').read()).toBeUndefined()
+      expect(hostProcesses().filter(alive)).toHaveLength(1)
     } finally {
       await world.dispose()
     }
@@ -768,6 +766,45 @@ describe('the seat checks of the backend itself', () => {
           ),
         },
       })
+    } finally {
+      await world.dispose()
+    }
+  })
+
+  it('opens a page once its scripts have drawn something, and one that has none to draw it at once', async () => {
+    const world = await realWorld()
+    try {
+      const open = (path: string) =>
+        world.instance.open('a', { tab: null, destination: { url: `${site.origin}${path}` } })
+      const drawn = await open('/extra/late')
+      if (drawn.kind !== 'done') throw new Error(JSON.stringify(drawn))
+      expect(drawn.value.outline.map(each => each.name)).toContain('Late')
+      const began = Date.now()
+      expect((await open('/extra/nothing')).kind).toBe('done')
+      expect(Date.now() - began).toBeLessThan(3_000)
+    } finally {
+      await world.dispose()
+    }
+  })
+
+  it.each([
+    ['a click', { do: 'click', on: byName('button', 'Go') }],
+    ['a key', { do: 'press', key: 'Enter' }],
+  ] as const)('reports the page %s led to, though it took its time to come', async (_, step) => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/extra/to-slow` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const word = { do: 'fill', on: byName('textbox', 'Word') } as const
+      expect(
+        await world.instance.act('a', {
+          tab: opened.value.tab,
+          steps: [{ ...word, value: { kind: 'text', text: 'x' } }, step],
+        }),
+      ).toMatchObject({ kind: 'done', value: { title: 'came' } })
     } finally {
       await world.dispose()
     }

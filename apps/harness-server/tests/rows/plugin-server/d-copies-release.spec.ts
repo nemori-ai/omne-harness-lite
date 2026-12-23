@@ -1,5 +1,6 @@
 // @module-tag slow
 // The members to copy of the session points, the tenant blocks and the prompt, each published by one tenant (C15).
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { standingOf } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -162,9 +163,9 @@ describe('the members to copy of the session points, the tenant blocks and the p
     'each published by one tenant is used for that tenant and read by no other; the resolver of the deployment keeps the copy of the resolver out',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const bodies: string[] = []
-      const script = toolCallsByRequest(body => {
-        bodies.push(body)
+      const requests: Asked[] = []
+      const script = toolCallsByRequest(asked => {
+        requests.push(asked)
         return []
       })
       const exitCode = await onReleaseTree({ script }, async tree => {
@@ -214,7 +215,7 @@ describe('the members to copy of the session points, the tenant blocks and the p
           () => historyOf(tree, session),
           seen => seen.some(entry => entry.kind === 'run.terminal'),
         )
-        expect(bodies.some(body => body.includes('Notes: Keep each note short.'))).toBe(true)
+        expect(requests.some(asked => asked.mentions('Notes: Keep each note short.'))).toBe(true)
 
         const official = at.resolver.current(other)
         expect(official).not.toBeNull()

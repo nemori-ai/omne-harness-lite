@@ -16,6 +16,8 @@ import {
   type CompactionRequest,
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
+import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import { executionFailures, historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
 
 const SUMMARY = 'release-summary-marker: prior investigation completed; finish the original task.'
@@ -42,7 +44,7 @@ const WATCHED = [
 type ServiceFailure = { operation: string; failure: unknown; commit?: unknown }
 
 type CompactionRun = Readonly<{
-  requests: readonly string[]
+  requests: readonly Asked[]
   compactions: readonly CompactionRequest[]
   delivered: readonly unknown[]
   history: Awaited<ReturnType<typeof historyOf>>
@@ -96,10 +98,15 @@ function rulesExecutor(compactions: CompactionRequest[], delivered: unknown[]) {
 
 // Each model round before the last returns a large text and tool calls, so the next request needs
 // compaction. The first round asks for `oldToolCalls` calls; later rounds ask for one.
-function modelScript(requests: string[], cycles: number, oldToolCalls: number, tool: string) {
-  return async ({ body }: { body: string }) => {
-    requests.push(body)
-    const serving = { model: (JSON.parse(body) as { model: string }).model }
+function modelScript(
+  requests: Asked[],
+  cycles: number,
+  oldToolCalls: number,
+  tool: string,
+): GatewayScript {
+  return async ({ asked }) => {
+    requests.push(asked)
+    const serving = { model: asked.model }
     const events =
       requests.length <= cycles
         ? [
@@ -157,7 +164,7 @@ async function compactionRun(
   oldToolCalls: number,
   tool = TOOL,
 ): Promise<CompactionRun> {
-  const requests: string[] = []
+  const requests: Asked[] = []
   const compactions: CompactionRequest[] = []
   const delivered: unknown[] = []
   let outcome: CompactionRun | undefined
@@ -250,10 +257,10 @@ function expectCompletedRun(run: CompactionRun, cycles: number, oldToolCalls: nu
   expect(run.compactions).toHaveLength(cycles)
   expect(run.delivered).toHaveLength(cycles)
   expect(run.requests).toHaveLength(cycles + 1)
-  expect(run.requests[1]).toContain(SUMMARY)
-  expect(run.requests[1]).not.toContain(LARGE_HISTORY)
+  const after = run.requests[1]?.transcript ?? ''
+  expect(after).toContain(SUMMARY)
+  expect(after).not.toContain(LARGE_HISTORY)
   // C6: the step after the compaction tells the model the runtime context again, in full.
-  const after = run.requests[1] ?? ''
   expect(after.lastIndexOf('Runtime context: the current values.')).toBeGreaterThan(
     after.indexOf(SUMMARY),
   )
@@ -314,7 +321,9 @@ it(
         oldToolCalls,
         inputEntries: second.input.history.entries.length,
         protectedEntries: second.input.history.protected.length,
-        requestBytes: run.requests.map(body => Buffer.byteLength(body)).slice(1),
+        requestBytes: run.requests
+          .slice(1)
+          .map(({ said, tools }) => Buffer.byteLength(JSON.stringify([said, tools]))),
       })
     }
     const [first, ...rest] = measured

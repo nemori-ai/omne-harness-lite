@@ -43,7 +43,7 @@ describe('the mark that the seat of this machine was touched', () => {
     expect(other.read()).toBe('window-shown')
   })
 
-  it.each(['became-active', 'window-shown', 'pasteboard-changed', 'self-check-failed'] as const)(
+  it.each(['became-active', 'window-shown', 'self-check-failed'] as const)(
     'reads back a mark of the way %s',
     which => {
       const dir = stateDirectory()
@@ -80,12 +80,12 @@ describe('the mark that the seat of this machine was touched', () => {
   it('keeps the first way the seat was touched in a run', () => {
     const dir = stateDirectory()
     const mark = seatMarkAt(dir, 'run-1')
-    mark.write('pasteboard-changed', '2026-12-15T00:00:00.000Z')
+    mark.write('became-active', '2026-12-15T00:00:00.000Z')
     mark.write('window-shown', '2026-12-15T00:00:01.000Z')
-    expect(mark.read()).toBe('pasteboard-changed')
+    expect(mark.read()).toBe('became-active')
     expect(JSON.parse(readFileSync(join(dir, SEAT_MARK_FILE), 'utf8'))).toEqual({
       run: 'run-1',
-      which: 'pasteboard-changed',
+      which: 'became-active',
       at: '2026-12-15T00:00:00.000Z',
     })
   })

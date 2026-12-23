@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { cliOk } from '../support/planned-model.ts'
 import {
   executionFailures,
@@ -20,7 +21,7 @@ const REPLY_BYTES = 2 * 1024 * 1024
 const PIECE = 4096
 
 const FILES = 3
-const main = (body: string): boolean => body.includes('"name":"Files"')
+const main = (asked: Asked): boolean => asked.tool('Files') !== undefined
 const WARM: readonly Write[] = [{ path: 'note.md', text: 'a short note\n' }]
 const CONTENT_TABLES = new Set(['sl_blob', 'tl_body_chunk', 'md_chunk'])
 const FILE_BYTES = 720_000
@@ -203,7 +204,7 @@ describe('a reply above 2 MiB on the release tree', () => {
         path: `report-${String(file)}.md`,
         text: reportText(file),
       }))
-      const bodies: string[] = []
+      const requests: Asked[] = []
       const project = realpathSync(mkdtempSync(join(tmpdir(), 'two-mib-reply-')))
       try {
         await onReleaseTree(
@@ -211,19 +212,19 @@ describe('a reply above 2 MiB on the release tree', () => {
             permission: 'bypass-permissions',
             model: MODEL,
             unacknowledgedResults: 4,
-            script: ({ body }) => {
-              bodies.push(body)
+            script: ({ asked }) => {
+              requests.push(asked)
               return {
                 status: 200,
                 contentType: 'text/event-stream',
                 body:
-                  main(body) &&
-                  body.includes('write the long report') &&
-                  !body.includes('call_report_0')
+                  main(asked) &&
+                  asked.mentions('write the long report') &&
+                  !asked.mentions('call_report_0')
                     ? writeCallsStream(writes)
-                    : main(body) &&
-                        body.includes('write a short note') &&
-                        !body.includes('call_warm_0')
+                    : main(asked) &&
+                        asked.mentions('write a short note') &&
+                        !asked.mentions('call_warm_0')
                       ? writeCallsStream(WARM, 'call_warm_')
                       : sse([
                           {
@@ -311,9 +312,9 @@ describe('a reply above 2 MiB on the release tree', () => {
             }
             const reply = Buffer.byteLength(writeCallsStream(writes))
             expect(reply).toBeGreaterThan(REPLY_BYTES)
-            const next = bodies.find(
-              body => body.includes('call_report_2') && body.includes('done request='),
-            )
+            const next = requests.find(
+              asked => asked.mentions('call_report_2') && asked.mentions('done request='),
+            )?.transcript
             expect(Buffer.byteLength(next ?? '')).toBeGreaterThan(REPLY_BYTES)
             for (const { text } of writes) expect(next).toContain(text.split('\n').at(-2))
             expect(executionFailures(tree.storageRoot)).toEqual([])
@@ -386,10 +387,10 @@ describe('a reply above 2 MiB on the release tree', () => {
         {
           permission: 'bypass-permissions',
           model: MODEL,
-          script: ({ body }) => ({
+          script: ({ asked }) => ({
             status: 200,
             contentType: 'text/event-stream',
-            body: main(body)
+            body: main(asked)
               ? textStream
               : sse([
                   { model: MODEL, provider: 'Minimax', choices: [{ delta: { content: 'done' } }] },

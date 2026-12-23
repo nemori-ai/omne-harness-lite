@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GatewayAnswer, GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTreeRuns, pollUntil, textsOf } from '../../support/release-tree.ts'
 import { digestOf, noisePng } from '../media-access/support.ts'
@@ -48,19 +48,17 @@ const json = (body: unknown, status = 200, headers?: Record<string, string>): Ga
 const direct = (command: string, params: Record<string, unknown>, intent?: string) =>
   ({
     tool: 'Models',
-    command,
-    params,
-    ...(intent === undefined ? {} : { intent }),
+    arguments: { command, params, ...(intent === undefined ? {} : { intent }) },
   }) satisfies PlannedCall
 
 /** The fal queue of a scripted gateway: one submission, then a status that flips when the test says. */
 function queue() {
-  const submissions: string[] = []
+  const submissions: unknown[] = []
   let status: 'IN_QUEUE' | 'COMPLETED' = 'IN_QUEUE'
   const answers: string[] = []
   const script: GatewayScript = request => {
     if (request.path === SUBMISSION_PATH) {
-      submissions.push(request.rawBody)
+      submissions.push(request.posted)
       return json({
         status: 'IN_QUEUE',
         request_id: JOB,
@@ -158,7 +156,7 @@ describe('a queued generation across a restart of the release tree (C2, C6)', ()
             async () => ({ submissions: fal.submissions.length, answers: fal.answers.length }),
             saved => saved.submissions > 0 && saved.answers > 0,
           )
-          expect(JSON.parse(fal.submissions[0] ?? '{}')).toEqual({
+          expect(fal.submissions[0]).toEqual({
             prompt: PROMPT,
             image_size: 'square',
           })

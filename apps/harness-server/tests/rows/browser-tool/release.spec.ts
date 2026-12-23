@@ -65,8 +65,8 @@ describe('Browser on the release tree', () => {
         })
         const filling = Array.from({ length: 20 }, (_, n) => open(`call-fill-${String(n)}`))
         const options = {
-          script: toolCallsThenText(body =>
-            body.includes('fill the tabs') ? filling : [open('call-one-more')],
+          script: toolCallsThenText(asked =>
+            asked.mentions('fill the tabs') ? filling : [open('call-one-more')],
           ),
           permission: 'bypass-permissions',
           hostBrowser: BROWSER_HOST,

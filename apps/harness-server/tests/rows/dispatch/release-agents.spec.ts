@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { existsSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -16,7 +17,6 @@ import {
 import { blockIn } from '../../support/reminder-blocks.ts'
 import {
   DISPATCHED,
-  answered,
   call,
   dispatchIn,
   registryAs,
@@ -35,7 +35,7 @@ const OPTIONS = {
  * is busy in a tool, as a real one would be, and no model reply is held. `pick` answers every other request. */
 function busyChildren(
   pick: Parameters<typeof toolCallsByRequest>[0],
-  fileOf: (body: string) => string = () => 'go',
+  fileOf: (asked: Asked) => string = () => 'go',
 ) {
   const wait = (file: string) => ({
     id: 'c_wait',
@@ -46,8 +46,8 @@ function busyChildren(
       params: { script: `: > running; while [ ! -f ${file} ]; do sleep 0.1; done; echo released` },
     }),
   })
-  const script = toolCallsByRequest(body =>
-    body.includes(DISPATCHED) && !answered(body) ? [wait(fileOf(body))] : pick(body),
+  const script = toolCallsByRequest(asked =>
+    asked.mentions(DISPATCHED) && !asked.answered ? [wait(fileOf(asked))] : pick(asked),
   )
   const inWorkspace = (tree: ReleaseTree, file: string) =>
     join(dirname(tree.storageRoot), 'workspace', file)
@@ -88,8 +88,8 @@ async function cancelFirstRun(tree: ReleaseTree, session: string): Promise<void>
   expect(cancelled.status, cancelled.stderr).toBe(0)
 }
 
-const lateDispatch = (body: string) =>
-  body.includes('agents: delegate late') && !answered(body) && !body.includes('arrived after')
+const lateDispatch = (asked: Asked) =>
+  asked.mentions('agents: delegate late') && !asked.answered && !asked.mentions('arrived after')
     ? [
         call('c_dispatch', 'dispatch', {
           mode: 'delegate',
@@ -175,19 +175,23 @@ describe('the Agents tool on the release tree', () => {
     'spawns an agent whose session is forked from the conversation as it was when the work was dispatched',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const seen = { child: '', childRequests: 0, parentRequests: 0 }
+      const seen: { child?: Asked; childRequests: number; parentRequests: number } = {
+        childRequests: 0,
+        parentRequests: 0,
+      }
       const spawn = (id: string, instruction: string) =>
         call(id, 'dispatch', { mode: 'spawn', agent: 'coding', instruction })
-      const script = toolCallsByRequest(body => {
-        if (body.includes(DISPATCHED)) seen.childRequests += 1
+      const script = toolCallsByRequest(asked => {
+        if (asked.mentions(DISPATCHED)) seen.childRequests += 1
         else seen.parentRequests += 1
-        if (body.includes(DISPATCHED)) {
-          seen.child ||= body
-          return answered(body.slice(body.indexOf(DISPATCHED)))
+        if (asked.mentions(DISPATCHED)) {
+          seen.child ??= asked
+          const at = asked.said.findIndex(each => each.text.includes(DISPATCHED))
+          return asked.said.slice(at).some(each => each.from === 'tool')
             ? []
             : [call('c_report', 'report', { text: 'I know the word' })]
         }
-        if (body.includes('agents: spawn now') && !answered(body))
+        if (asked.mentions('agents: spawn now') && !asked.answered)
           return [spawn('c_spawn', 'Tell me the code word.')]
         return []
       })
@@ -267,15 +271,16 @@ describe('the Agents tool on the release tree', () => {
         expect(whole.stdout.endsWith(plain.stdout)).toBe(true)
 
         // Its first model request is given the conversation of the dispatcher, then its own rows.
-        expect(Buffer.byteLength(seen.child)).toBeGreaterThan(200_000)
-        const said = seen.child.indexOf('the code word is HERON')
-        const asked = seen.child.indexOf('agents: spawn now')
-        const work = seen.child.indexOf(DISPATCHED)
+        const given = seen.child?.transcript ?? ''
+        expect(Buffer.byteLength(given)).toBeGreaterThan(200_000)
+        const said = given.indexOf('the code word is HERON')
+        const asked = given.indexOf('agents: spawn now')
+        const work = given.indexOf(DISPATCHED)
         expect(said).toBeGreaterThan(-1)
         expect(asked).toBeGreaterThan(said)
         expect(work).toBeGreaterThan(asked)
-        expect(seen.child).not.toContain('c_spawn')
-        expect(seen.child).not.toContain('It starts from a copy of the conversation')
+        expect(given).not.toContain('c_spawn')
+        expect(given).not.toContain('It starts from a copy of the conversation')
 
         await forkLeavesOneCopy(tree, { parent, child: dispatch.session }, seen)
 
@@ -311,15 +316,15 @@ describe('the Agents tool on the release tree', () => {
         tool: 'Sessions',
         arguments: JSON.stringify({ command: 'list', params }),
       })
-      const script = toolCallsByRequest(body => {
-        if (body.includes(DISPATCHED))
-          return answered(body) ? [] : [call('c_report', 'report', { text: 'done' })]
-        if (body.includes('sessions: look') && !body.includes('c_children'))
+      const script = toolCallsByRequest(asked => {
+        if (asked.mentions(DISPATCHED))
+          return asked.answered ? [] : [call('c_report', 'report', { text: 'done' })]
+        if (asked.mentions('sessions: look') && !asked.mentions('c_children'))
           return [
             sessions('c_children', { relation: 'child' }),
             sessions('c_mains', { relation: 'main', attendance: 'attended' }),
           ]
-        return lateDispatch(body)
+        return lateDispatch(asked)
       })
       const exitCode = await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const parent = await tree.startSession('agents: delegate late')
@@ -410,14 +415,14 @@ describe('the Agents tool on the release tree', () => {
           params: { script: 'echo the child worked' },
         }),
       }
-      const script = toolCallsByRequest(body => {
-        if (body.includes(DISPATCHED)) {
-          if (!answered(body)) return [shell]
-          return body.includes('c_report')
+      const script = toolCallsByRequest(asked => {
+        if (asked.mentions(DISPATCHED)) {
+          if (!asked.answered) return [shell]
+          return asked.mentions('c_report')
             ? []
             : [call('c_report', 'report', { text: 'worked with a tool' })]
         }
-        return lateDispatch(body)
+        return lateDispatch(asked)
       })
       const exitCode = await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const parent = await tree.startSession('agents: delegate late')
@@ -438,15 +443,15 @@ describe('the Agents tool on the release tree', () => {
     'delegates work to a child session, returns its one report as the result of the call, and lists and shows the dispatch',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const declared = { parent: '', child: '' }
-      const script = toolCallsByRequest(body => {
-        const dispatched = body.includes(DISPATCHED)
-        if (dispatched) declared.child ||= body
-        else if (body.includes('agents: delegate')) declared.parent ||= body
+      const declared: { parent?: Asked; child?: Asked } = {}
+      const script = toolCallsByRequest(asked => {
+        const dispatched = asked.mentions(DISPATCHED)
+        if (dispatched) declared.child ??= asked
+        else if (asked.mentions('agents: delegate')) declared.parent ??= asked
         if (dispatched)
-          return answered(body) ? [] : [call('c_report', 'report', { text: 'the word is PELICAN' })]
-        if (body.includes('agents: look') && !body.includes('c_show')) {
-          const dispatch = dispatchIn(body)
+          return asked.answered ? [] : [call('c_report', 'report', { text: 'the word is PELICAN' })]
+        if (asked.mentions('agents: look') && !asked.mentions('c_show')) {
+          const dispatch = dispatchIn(asked)
           return [
             call('c_children', 'list', { relation: 'child' }),
             call('c_reported', 'list', { dispatch: 'reported' }),
@@ -459,7 +464,7 @@ describe('the Agents tool on the release tree', () => {
             },
           ]
         }
-        if (body.includes('agents: delegate') && !answered(body))
+        if (asked.mentions('agents: delegate') && !asked.answered)
           return [
             call('c_targets', 'targets'),
             call('c_dispatch', 'dispatch', {
@@ -506,13 +511,13 @@ describe('the Agents tool on the release tree', () => {
         expect(reminders(first.entries).filter(text => text.includes('PELICAN'))).toHaveLength(1)
         expect(reminders(first.entries).some(text => text.includes('arrived after'))).toBe(false)
 
-        expect(declared.parent).toContain('"name":"Agents"')
-        expect(declared.parent).toContain('dispatch {mode=')
+        const usageIn = (asked: Asked | undefined) => asked?.tool('Agents')?.description
+        expect(usageIn(declared.parent)).toContain('dispatch {mode=')
         // Both are given the whole tool; the one that was not dispatched is told that it cannot report.
-        expect(declared.parent).toContain('report {text}')
-        expect(declared.child).toContain('report {text}')
-        const closedOf = (body: string) =>
-          (blockIn(body, 'session.modes')['closed'] as { tool: string; command: string }[]).map(
+        expect(usageIn(declared.parent)).toContain('report {text}')
+        expect(usageIn(declared.child)).toContain('report {text}')
+        const closedOf = (asked: Asked | undefined) =>
+          (blockIn(asked, 'session.modes')['closed'] as { tool: string; command: string }[]).map(
             each => `${each.tool} ${each.command}`,
           )
         expect(closedOf(declared.parent)).toContain('Agents report')
@@ -571,9 +576,9 @@ describe('the Agents tool on the release tree', () => {
           params: { script: 'while [ ! -f hold ]; do sleep 0.1; done; echo held' },
         }),
       }
-      const { script, release } = busyChildren(body => {
-        if (!body.includes(DISPATCHED))
-          return body.includes('agents: delegate late') && !answered(body)
+      const { script, release } = busyChildren(asked => {
+        if (!asked.mentions(DISPATCHED))
+          return asked.mentions('agents: delegate late') && !asked.answered
             ? [
                 call('c_dispatch', 'dispatch', {
                   mode: 'delegate',
@@ -583,9 +588,9 @@ describe('the Agents tool on the release tree', () => {
                 hold,
               ]
             : []
-        if (!body.includes('c_report'))
+        if (!asked.mentions('c_report'))
           return [call('c_report', 'report', { text: 'the late word is HERON' })]
-        if (body.includes('c_again')) return []
+        if (asked.mentions('c_again')) return []
         return [
           call('c_again', 'report', { text: 'the late word is HERON' }),
           call('c_other', 'report', { text: 'another report' }),
@@ -645,12 +650,12 @@ describe('the Agents tool on the release tree', () => {
     'stops waiting when a person stops the background dispatch: the dispatch goes on, and its report arrives once as an input that wakes the session',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const { script, release } = busyChildren(body =>
-        body.includes(DISPATCHED)
-          ? body.includes('c_report')
+      const { script, release } = busyChildren(asked =>
+        asked.mentions(DISPATCHED)
+          ? asked.mentions('c_report')
             ? []
             : [call('c_report', 'report', { text: 'the stopped word is IBIS' })]
-          : lateDispatch(body),
+          : lateDispatch(asked),
       )
       const exitCode = await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const parent = await tree.startSession('agents: delegate late')
@@ -698,8 +703,8 @@ describe('the Agents tool on the release tree', () => {
     'takes back the open dispatch of a session that is archived, and archives the session it dispatched with it',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const { script, release, running } = busyChildren(body =>
-        body.includes(DISPATCHED) ? [] : lateDispatch(body),
+      const { script, release, running } = busyChildren(asked =>
+        asked.mentions(DISPATCHED) ? [] : lateDispatch(asked),
       )
       await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const parent = await tree.startSession('agents: delegate late')
@@ -783,18 +788,18 @@ describe('the Agents tool on the release tree', () => {
         }),
       )
       const { script, release } = busyChildren(
-        body => {
-          if (body.includes(DISPATCHED)) return []
-          if (body.includes('agents: withdraw'))
-            return body.includes('c_withdraw')
+        asked => {
+          if (asked.mentions(DISPATCHED)) return []
+          if (asked.mentions('agents: withdraw'))
+            return asked.mentions('c_withdraw')
               ? []
               : [
                   call('c_withdraw', 'withdraw', { dispatch: target.id }),
                   call('c_withdraw_again', 'withdraw', { dispatch: target.id }),
                 ]
-          return body.includes('agents: many') && !answered(body) ? many : []
+          return asked.mentions('agents: many') && !asked.answered ? many : []
         },
-        body => (body.includes('Do part 1.') ? 'go-first' : 'go-rest'),
+        asked => (asked.mentions('Do part 1.') ? 'go-first' : 'go-rest'),
       )
       const exitCode = await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const parent = await tree.startSession('agents: many')

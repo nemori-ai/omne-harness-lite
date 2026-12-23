@@ -5,10 +5,14 @@ import { introduce } from './frames.ts'
 import { elementOf, nodeOf } from './nodes.ts'
 import * as read from './read.ts'
 import { treeOf } from './tree.ts'
-import { BUSY_EVENT, COOKIE_EVENT, HELD_EVENT, SEALED_EVENT } from './words.ts'
+import { askedBy, BUSY_EVENT, COOKIE_EVENT, HELD_EVENT } from './words.ts'
 
 type Items = Readonly<Record<string, string>>
-type Start = { readonly sealed: boolean; readonly seeds: Readonly<Record<string, Items>> }
+type Start = {
+  readonly sealed: boolean
+  readonly sealing: string
+  readonly seeds: Readonly<Record<string, Items>>
+}
 type Globals = {
   __omneStart?: Start
   __omne?: unknown
@@ -20,7 +24,7 @@ const globals = globalThis as unknown as Globals
 const tell = (body: Readonly<Record<string, unknown>>) =>
   globals.webkit.messageHandlers.omne.postMessage(body)
 
-const start = globals.__omneStart ?? { sealed: true, seeds: {} }
+const start = globals.__omneStart ?? { sealed: true, sealing: '', seeds: {} }
 delete globals.__omneStart
 let sealed = start.sealed
 const name = crypto.getRandomValues(new Uint32Array(4)).join('-')
@@ -45,12 +49,13 @@ function storage(): Items {
 
 function seal(next: boolean): void {
   sealed = next
-  document.dispatchEvent(new CustomEvent(SEALED_EVENT, { detail: sealed }))
+  document.dispatchEvent(new CustomEvent(start.sealing, { detail: sealed }))
 }
 
 const seed = web ? start.seeds[location.origin] : undefined
 if (seed !== undefined) fill(seed)
-if (!sealed) seal(false)
+document.addEventListener(askedBy(start.sealing), () => seal(sealed))
+seal(sealed)
 tell({ kind: 'hello', document: name })
 introduce(name)
 document.addEventListener('DOMContentLoaded', () => tell({ kind: 'ready' }))
@@ -151,24 +156,33 @@ new MutationObserver(() => {
   last = now()
 }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
 
-const PAUSE_MS = 20
-const LOADING_MS = 1_500
-/** Waits until the page has been quiet for a while, at most so long; a page still loading is given a little more. */
-async function settle(capMs: number, quietMs: number): Promise<void> {
-  const began = now()
-  for (;;) {
-    const at = now()
-    const loading = document.readyState === 'loading'
-    if (at - began >= (loading ? Math.max(capMs, LOADING_MS) : capMs)) return
-    if (!loading && busy === 0 && at - last >= quietMs) return
-    await new Promise(resolve => setTimeout(resolve, PAUSE_MS))
-  }
+const USED =
+  /^(?:button|checkbox|combobox|link|listbox|menuitem|option|radio|searchbox|slider|spinbutton|switch|tab|textbox)$/u
+const LARGE = 200
+const large = (element: Element): boolean => {
+  const { width, height } = element.getBoundingClientRect()
+  return element.checkVisibility() && width >= LARGE && height >= LARGE
+}
+let drawn = false
+/** Nothing to read, use or look into yet. A page without scripts has drawn all it will; empty boxes and a picture are
+ * what a site shows while its scripts start. */
+function blank(): boolean {
+  drawn ||=
+    document.scripts.length === 0 ||
+    treeOf(document).some(({ role }) => role === 'StaticText' || USED.test(role)) ||
+    [...document.querySelectorAll('canvas,iframe,video')].some(large)
+  return !drawn
 }
 
 const page: PageScript = {
   ...acts,
   ...read,
-  settle,
+  calm: () => ({
+    blank: blank(),
+    loading: document.readyState === 'loading',
+    busy: busy > 0,
+    quietMs: now() - last,
+  }),
   document: () => name,
   facts: () => ({ url: location.href, title: document.title }),
   tree: () => treeOf(document),

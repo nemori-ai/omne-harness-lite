@@ -34,11 +34,11 @@ import {
   ABSENT,
   localityKey,
   matchAsked,
-  type Asked,
   type BodyHandle,
   type Here,
   type Locality,
 } from '../../locality/index.ts'
+import { within } from '../../locality/within.ts'
 import {
   machineProcesses,
   RUNNING_ASK_MS,
@@ -180,17 +180,6 @@ function holderHere(
   }
 }
 
-const UNANSWERED: Asked<never> = { kind: 'unknown', diagnostic: 'browser_ask_deadline' }
-
-function within<T>(asking: Promise<Asked<T>>, ms: number): Promise<Asked<T>> {
-  let timer: NodeJS.Timeout | undefined
-  const late = new Promise<Asked<T>>(resolve => {
-    timer = setTimeout(resolve, ms, UNANSWERED)
-    timer.unref()
-  })
-  return Promise.race([asking.catch(() => UNANSWERED), late]).finally(() => clearTimeout(timer))
-}
-
 /** The seat of this worker: every operation goes to the holder of the tenant unit, this worker or another. */
 export function browserSeat(
   body: () => BodyHandle<Asking, unknown> | undefined,
@@ -313,6 +302,8 @@ const UNKEPT: TenantIdentityKeep = {
   loadStorage: async () => 'unavailable',
   putStorage: () => Promise.reject(new Error('the tenant cannot be read')),
   removeStorage: () => Promise.reject(new Error('the tenant cannot be read')),
+  markUsed: () => Promise.reject(new Error('the tenant cannot be read')),
+  unmarkUsed: () => Promise.reject(new Error('the tenant cannot be read')),
   clear: async () => 'unavailable',
   lost: () => undefined,
 }
@@ -325,6 +316,7 @@ function identityOf(ctx: Context, tenant: string): TenantIdentityKeep {
     () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
     decoded.value,
     line => logger.info('%s', line),
+    rememberedAtOf(ctx),
   )
 }
 

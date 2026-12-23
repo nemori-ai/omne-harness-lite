@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { rowDeclarationOf } from '../../../src/row.ts'
 import { mediaModelSourceRow } from '../../../src/rows/media-model-source/index.ts'
 import { rowManifests } from '../../../src/s0/stubs.ts'
-import { interfacePath } from '../../fixtures/gateway-wire.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { bodyOf } from '../../r9/support.ts'
 import {
@@ -25,7 +24,7 @@ const PICTURE = noisePng(64, 48)
 const IMAGE_BYTES_LIMIT = 4_194_304
 const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
 
-type Received = Parameters<GatewayScript>[0] & Readonly<{ spoken: string }>
+type Received = Parameters<GatewayScript>[0]
 /** The upstream a route prefix is served by, as the gateway reports it. */
 const UPSTREAMS: Readonly<Record<string, string>> = {
   anthropic: 'Anthropic',
@@ -35,8 +34,8 @@ const UPSTREAMS: Readonly<Record<string, string>> = {
 function recording() {
   const received: Received[] = []
   const script: GatewayScript = request => {
-    received.push({ ...request, spoken: interfacePath(request.path, request.rawBody) })
-    const { model } = JSON.parse(request.body) as { model: string }
+    received.push(request)
+    const { model } = request.asked
     const serving = { model, provider: UPSTREAMS[model.slice(0, model.indexOf('/'))] ?? 'OpenAI' }
     return {
       status: 200,
@@ -99,13 +98,13 @@ describe('a picture an input refers to, when its request is sent (C15)', () => {
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'source-upload-1', PICTURE)
         const { entries } = await pictured(tree, ref)
-        const carrying = received.filter(request => sentPictures(request.rawBody).length > 0)
+        const carrying = received.filter(request => request.asked.media.length > 0)
         expect(carrying).toHaveLength(1)
-        const [sent, ...others] = sentPictures(carrying[0]!.rawBody)
+        const [sent, ...others] = sentPictures(carrying[0]!.asked)
         expect(others).toEqual([])
         await expectSameSize(sent!, PICTURE, [64, 48])
         expect(carrying[0]?.spoken.endsWith(spoken)).toBe(true)
-        expect(JSON.parse(carrying[0]!.rawBody)).toMatchObject({ model })
+        expect(carrying[0]!.asked.model).toBe(model)
         expect(terminalOf(entries)).toMatchObject({ terminal: { outcome: 'completed' } })
         const raw = Buffer.from(PICTURE.subarray(64, 128)).toString('latin1')
         const inside = [sent!, PICTURE].map(bytes => base64Of(bytes).slice(40, 120))
@@ -133,11 +132,10 @@ describe('a picture that cannot be sent as it is (C16)', () => {
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'source-upload-large', large)
         const { entries } = await pictured(tree, ref)
-        const sent = received.flatMap(request => [
-          ...request.body.matchAll(/data:(image\/[a-z]+);base64,([A-Za-z0-9+/=]+)/gu),
-        ])
+        const sent = received.flatMap(request => request.asked.media)
         expect(sent).toHaveLength(1)
-        const [, mediaType = '', data = ''] = sent[0] ?? []
+        const [, mediaType = '', data = ''] =
+          /^data:(image\/[a-z]+);base64,([A-Za-z0-9+/=]+)$/u.exec(sent[0]!.url) ?? []
         const bytes = Buffer.from(data, 'base64')
         expect(bytes.byteLength).toBeGreaterThan(1_000)
         expect(bytes.byteLength).toBeLessThanOrEqual(IMAGE_BYTES_LIMIT)

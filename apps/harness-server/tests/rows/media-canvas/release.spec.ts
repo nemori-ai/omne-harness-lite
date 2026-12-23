@@ -111,7 +111,9 @@ describe('the media-canvas row on the release tree', () => {
     'holds before it puts on, once per reference, keeps the hold when taken away, and refuses alike what it cannot hold (ME-4, CV-13)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const script = toolCallsThenText(body => (body.includes('canvas: kinds') ? [KINDS_CALL] : []))
+      const script = toolCallsThenText(asked =>
+        asked.mentions('canvas: kinds') ? [KINDS_CALL] : [],
+      )
       const exitCode = await onReleaseTree({ script }, async tree => {
         expect(await kindsOf(tree.port, tree.home)).toEqual({
           'canvas.app': expect.any(String),

@@ -247,7 +247,7 @@ function summary(values: readonly number[]): string {
 
 const gateway = heldAnswer('Hello', ' world')
 const script: typeof gateway.script = request =>
-  notices && request.body.includes(TOOL_INPUT) ? toolScript(request) : gateway.script(request)
+  notices && request.asked.mentions(TOOL_INPUT) ? toolScript(request) : gateway.script(request)
 const permission = notices ? { permission: 'bypass-permissions' } : {}
 await onReleaseTree({ script, ...permission }, async tree => {
   const recorder = notices

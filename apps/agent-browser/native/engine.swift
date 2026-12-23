@@ -8,9 +8,11 @@ enum Engine {
 
   private static let tracking = Selector(("_setResourceLoadStatisticsEnabled:"))
   private static let accept = Selector(("_setCookieAcceptPolicy:completionHandler:"))
+  private static let taken = Selector(("_doAfterProcessingAllPendingMouseEvents:"))
 
   static let complete =
     WKWebView.instancesRespond(to: mute) && WKWebView.instancesRespond(to: hover)
+    && WKWebView.instancesRespond(to: taken)
     && WKWebsiteDataStore.instancesRespond(to: tracking)
     && WKHTTPCookieStore.instancesRespond(to: accept)
 
@@ -31,6 +33,14 @@ enum Engine {
 
   static func move(_ web: WKWebView, _ event: NSEvent) {
     web.perform(hover, with: event)
+  }
+
+  /// Returns once the page has taken every press of the mouse given to its view.
+  @MainActor static func pressesTaken(_ web: WKWebView) async {
+    typealias Call = @convention(c) (AnyObject, Selector, @escaping @convention(block) () -> Void) -> Void
+    await withCheckedContinuation { continuation in
+      unsafeBitCast(web.method(for: taken), to: Call.self)(web, taken) { continuation.resume() }
+    }
   }
 
   /// The engine is the system's WebKit, so it names itself as the Safari of this system does.

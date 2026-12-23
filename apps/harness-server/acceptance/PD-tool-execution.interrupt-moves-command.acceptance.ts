@@ -20,6 +20,7 @@ import {
   until,
   untilQuiet,
 } from './fixtures/release.ts'
+import type { Asked } from '../src/lab/model-gateway/asked.ts'
 
 const OPENING = 'start: S9 a long command the agent waits for'
 const URGENT = 'S9 urgent: read this before the command ends'
@@ -28,10 +29,10 @@ it(
   'S9 an urgent input while the agent waits on a command that may go to the background: it moves, the turn takes the input',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const bodies: string[] = []
-    const script = toolCallsByRequest(body => {
-      bodies.push(body)
-      return body.includes(OPENING) && !body.includes('"role":"tool"')
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
+      return asked.mentions(OPENING) && !asked.answered
         ? [{ id: 'call_s9', tool: 'Shell', arguments: foregroundCommand('go-s9') }]
         : []
     })
@@ -65,7 +66,7 @@ it(
             'the command moved to the background with a placeholder',
           )
           assert.ok(
-            bodies.some(body => body.includes(URGENT) && body.includes('"role":"tool"')),
+            requests.some(asked => asked.mentions(URGENT) && asked.answered),
             'the same turn gave the urgent input to the model, after the placeholder',
           )
           assert.equal(count(entries, 'run.started'), 1, 'no other turn took it')

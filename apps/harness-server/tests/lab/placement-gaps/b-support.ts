@@ -63,7 +63,7 @@ export const BASE_SCRIPT = {
   usage: true,
   steps: [
     {
-      when: { has: ['检验档位 k23', '"effort":"low"'], lacks: [] },
+      when: { has: ['检验档位 k23'], lacks: [], effort: 'low' },
       say: '档位已更新为 low。',
     },
     { when: { has: ['检验档位 k23'], lacks: [] }, say: '档位仍是旧值。' },

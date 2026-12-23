@@ -1,0 +1,80 @@
+import {
+  limitOf,
+  type Absence,
+  type AppIdentity,
+  type Permission,
+  type Refusal,
+} from '@omne-harness/computer-contract'
+
+const quote = (text: string) => JSON.stringify(text)
+
+export const PERMISSION_WORDS: Readonly<Record<Permission, string>> = {
+  accessibility: 'Accessibility',
+  'screen-recording': 'Screen Recording',
+}
+
+const ABSENT: Readonly<Record<Absence, string>> = {
+  locked: 'the screen is locked',
+  'another-user': 'another login user is using the screen',
+  'another-server': 'another server of this login user already uses the desktop',
+  'another-tenant':
+    'the desktop of this machine is not given to this tenant; whoever runs this server sets whose it is',
+  helper: 'the program that looks at the desktop does not answer',
+  unsupported: 'this system is not supported yet',
+}
+
+const appLine = ({ name, key, class: kind }: AppIdentity) =>
+  `- app=${quote(key)} name=${quote(name)} kind=${kind}`
+
+function told(refusal: Refusal): string {
+  switch (refusal.why) {
+    case 'no-such-app':
+      return `there is no such application${refusal.near.length === 0 ? '' : `; near names: ${refusal.near.map(quote).join(', ')}`}; apps lists them`
+    case 'many-apps':
+      return `several applications have this name; name one by its app:\n${refusal.apps.map(appLine).join('\n')}`
+    case 'many-windows':
+      return `it has several windows; open one with window:\n${refusal.windows.map(each => `- window=${each.window} ${quote(each.title)} ${String(each.width)}x${String(each.height)}`).join('\n')}`
+    case 'other-class':
+      return `${quote(refusal.app.name)} is of the kind ${refusal.app.class}; call again with kind=${refusal.app.class}`
+    case 'other-site':
+      return `the window shows ${refusal.site ?? 'a page whose site cannot be told'} now, not the site this was allowed for; open it again`
+    case 'off-limits':
+      return refusal.words ?? 'this application is never looked at'
+    case 'not-running-and-not-started':
+      return 'it is not running, and applications of this sort are looked at only while the person has them open'
+    case 'person-here':
+      return 'the person is at work, and it might come to the front when it starts; nothing was started. Do something else first'
+    case 'no-window':
+      return 'it shows no window now'
+    case 'not-on-screen':
+      return 'the window cannot be seen now: it is minimized or on another desktop'
+    case 'closed':
+      return 'this window is gone, or not one of this session; open the application again'
+    case 'stale':
+      return 'this no longer matches the window; look again with find or read'
+    case 'needs-permission':
+      return `the system has not given omne ${refusal.missing.map(each => PERMISSION_WORDS[each]).join(' and ')} yet`
+    case 'app-withheld':
+      return 'the system keeps this application from omne; the person can add it in System Settings, under Privacy & Security'
+    case 'away':
+      return ABSENT[refusal.because]
+  }
+}
+
+const LIMITED: Readonly<Record<string, string>> = {
+  product: 'a rule of the product',
+  assembly: 'this installation',
+  tenant: 'a setting',
+  system: 'the system',
+  person: 'the person at the machine',
+}
+
+/** One line for a call that was not done: why, who keeps it from being done, and whether that can change. */
+export function refusalText(refusal: Refusal, subject: string): string {
+  const { by, changeable } = limitOf(refusal)
+  const limit =
+    by === 'nobody'
+      ? ''
+      : ` limited-by=${quote(LIMITED[by]!)} can-change=${changeable ? 'yes' : 'no'}`
+  return `rejected reason=${refusal.why}${limit} ${subject}: ${told(refusal)}`
+}

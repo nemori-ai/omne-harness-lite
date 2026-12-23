@@ -31,9 +31,11 @@ import { runServe, type S0Record } from '../../src/run.ts'
 import type { EntryEnv, EntryObjectModule } from '../../src/types.ts'
 import {
   startModelGateway,
+  type GatewayAnswer,
   type GatewayRoute,
   type GatewayScript,
 } from '../fixtures/model-gateway.ts'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import type { LiveScript } from '../../src/lab/model-gateway/live-socket.ts'
 import {
   bodyOf,
@@ -101,50 +103,50 @@ export const sse = (events: readonly unknown[]): string =>
 export type ScriptedToolCall = Readonly<{ id: string; tool: string; arguments: string }>
 
 export function toolCallsThenText(
-  pick: (body: string) => readonly ScriptedToolCall[],
+  pick: (asked: Asked) => readonly ScriptedToolCall[],
 ): GatewayScript {
-  return toolCallsByRequest(body => (body.includes('"role":"tool"') ? [] : pick(body)))
+  return toolCallsByRequest(asked => (asked.answered ? [] : pick(asked)))
+}
+
+/** The answer with these calls, or with text when there are none. */
+export function answerWith({ model }: Asked, calls: readonly ScriptedToolCall[]): GatewayAnswer {
+  const serving = { model, provider: model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI' }
+  return {
+    status: 200,
+    contentType: 'text/event-stream',
+    body: sse(
+      calls.length === 0
+        ? [
+            { ...serving, choices: [{ delta: { content: 'done' } }] },
+            { choices: [{ delta: {}, finish_reason: 'stop' }] },
+          ]
+        : [
+            {
+              ...serving,
+              choices: [
+                {
+                  delta: {
+                    tool_calls: calls.map((call, index) => ({
+                      index,
+                      id: call.id,
+                      type: 'function',
+                      function: { name: call.tool, arguments: call.arguments },
+                    })),
+                  },
+                },
+              ],
+            },
+            { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+          ],
+    ),
+  }
 }
 
 /** A model that answers each request with the calls `pick` gives, or with text when it gives none. */
-export function toolCallsByRequest(
-  pick: (body: string) => readonly ScriptedToolCall[],
-): GatewayScript {
-  return ({ body }) => {
-    const model = (JSON.parse(body) as { model?: string }).model ?? 'm'
-    const serving = { model, provider: model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI' }
-    const calls = pick(body)
-    return {
-      status: 200,
-      contentType: 'text/event-stream',
-      body: sse(
-        calls.length === 0
-          ? [
-              { ...serving, choices: [{ delta: { content: 'done' } }] },
-              { choices: [{ delta: {}, finish_reason: 'stop' }] },
-            ]
-          : [
-              {
-                ...serving,
-                choices: [
-                  {
-                    delta: {
-                      tool_calls: calls.map((call, index) => ({
-                        index,
-                        id: call.id,
-                        type: 'function',
-                        function: { name: call.tool, arguments: call.arguments },
-                      })),
-                    },
-                  },
-                ],
-              },
-              { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
-            ],
-      ),
-    }
-  }
-}
+export const toolCallsByRequest =
+  (pick: (asked: Asked) => readonly ScriptedToolCall[]): GatewayScript =>
+  ({ asked }) =>
+    answerWith(asked, pick(asked))
 
 /**
  * A scripted model that, like a real one, has nothing to add when a request ends with its own
@@ -153,19 +155,15 @@ export function toolCallsByRequest(
  */
 export function likeARealModel(script: GatewayScript, asked: { ownReply: number }): GatewayScript {
   return request => {
-    const body = JSON.parse(request.body) as {
-      model?: string
-      messages?: readonly Readonly<{ role?: string; tool_calls?: readonly unknown[] }>[]
-    }
-    const last = body.messages?.at(-1)
-    if (last?.role !== 'assistant' || (last.tool_calls?.length ?? 0) > 0) return script(request)
+    const last = request.asked.said.at(-1)
+    if (last?.from !== 'assistant' || last.calls.length > 0) return script(request)
     asked.ownReply += 1
     return {
       status: 200,
       contentType: 'text/event-stream',
       body: sse([
         {
-          model: body.model ?? 'm',
+          model: request.asked.model,
           choices: [{ delta: {}, finish_reason: 'stop' }],
         },
       ]),
@@ -292,14 +290,11 @@ function withModelEndpoints(
   }
 }
 
-function withHostBrowser(layer: unknown, executable: string | undefined): unknown {
-  if (executable === undefined) return layer
+function withHostDevices(layer: unknown, devices: Readonly<Record<string, unknown>>): unknown {
   const { ops } = layer as { ops: Readonly<{ kind: string; id: string; config?: object }>[] }
   return {
     ops: ops.map(op =>
-      op.id === 'execution-host'
-        ? { ...op, config: { ...op.config, browser: { executable } } }
-        : op,
+      op.id === 'execution-host' ? { ...op, config: { ...op.config, ...devices } } : op,
     ),
   }
 }
@@ -895,6 +890,8 @@ export type ReleaseTreeOptions = Readonly<{
   rowConfigAt?: (stateRoot: string) => Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /** The browser host program the host row starts; absent: the host row offers no browser. */
   hostBrowser?: string
+  /** What the operator writes for the devices of the host row, by the name of each. */
+  hostDevices?: Readonly<Record<string, unknown>>
   /** The screen backend the host row is given; absent: the one of the machine the test runs on. */
   hostScreen?: NonNullable<Parameters<typeof runServe>[0]['hostScreen']>
   /** The fallback checks of a waiting Agent; absent: every 50 ms, so no test waits on the clock. */
@@ -1099,7 +1096,7 @@ async function serveOnce(
                   withHistoryKinds(
                     withCompaction(
                       withModelEndpoints(
-                        withHostBrowser(
+                        withHostDevices(
                           operatorLayer({
                             storageRoot: dir.storageRoot,
                             port,
@@ -1108,7 +1105,12 @@ async function serveOnce(
                               ? {}
                               : { unacknowledgedResults: options.unacknowledgedResults }),
                           }),
-                          options.hostBrowser,
+                          {
+                            ...(options.hostBrowser === undefined
+                              ? {}
+                              : { browser: { executable: options.hostBrowser } }),
+                            ...options.hostDevices,
+                          },
                         ),
                         options.modelEndpoints,
                       ),

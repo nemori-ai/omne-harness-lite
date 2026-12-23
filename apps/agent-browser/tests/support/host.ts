@@ -1,5 +1,15 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Duplex } from 'node:stream'
@@ -33,6 +43,19 @@ export function packagedHost(): { readonly app: string; readonly executable: str
     execFileSync(process.execPath, ['scripts/build.ts'], { cwd: appDir, stdio: 'inherit' })
   if (!existsSync(executable)) throw new Error('making the host left no app in out/')
   return { app: appPath, executable }
+}
+
+/** The same host with its page scripts told from the start that nothing is held back: only what the host itself keeps from a page is left. */
+export function hostWithOpenPages(): { readonly executable: string; remove(): void } {
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'omne-agent-browser-open-')))
+  const app = join(directory, `${PRODUCT_NAME}.app`)
+  cpSync(packagedHost().app, app, { recursive: true })
+  const script = join(app, 'Contents', 'Resources', 'isolated.js')
+  writeFileSync(script, `globalThis.__omneStart.sealed = false;\n${readFileSync(script, 'utf8')}`)
+  return {
+    executable: join(app, 'Contents', 'MacOS', PRODUCT_NAME),
+    remove: () => rmSync(directory, { recursive: true, force: true }),
+  }
 }
 
 export type LaunchOptions = {

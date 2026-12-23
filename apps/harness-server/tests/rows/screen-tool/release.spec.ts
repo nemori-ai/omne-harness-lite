@@ -18,7 +18,6 @@ import { mediaClientOf, noisePng } from '../media-access/support.ts'
 
 type Offered = Awaited<ReturnType<NonNullable<ReleaseTreeOptions['hostScreen']>['screen']>>
 type Backend = Extract<Offered, { kind: 'offered' }>['backend']
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 type Received = Parameters<GatewayScript>[0]
 
 const LEFT = {
@@ -82,13 +81,10 @@ function paramsOf(tool: string, argument: string | undefined) {
 /** A model that makes the one call its last user message names, then answers with words. */
 function calling() {
   const received: Received[] = []
-  const pick = toolCallsByRequest(body => {
-    const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-    const at = lastSpelledAt(messages, /CALL /u)
-    const asked = /CALL (\w+) (\w+)(?: ([\w.:]+))?/u.exec(
-      JSON.stringify(messages[at]?.content ?? ''),
-    )
-    const called = messages.slice(at + 1).some(message => (message.tool_calls?.length ?? 0) > 0)
+  const pick = toolCallsByRequest(({ said }) => {
+    const at = lastSpelledAt(said, /CALL /u)
+    const asked = /CALL (\w+) (\w+)(?: ([\w.:]+))?/u.exec(said[at]?.text ?? '')
+    const called = said.slice(at + 1).some(each => each.calls.length > 0)
     if (asked === null || called) return []
     const [, tool = '', command = '', argument] = asked
     const params = paramsOf(tool, argument)
@@ -174,7 +170,7 @@ describe('Screen on the release tree, over a machine with two screens (C20)', ()
             body: { state: 'held', facts: { kind: 'image', widthPixels: 64, heightPixels: 48 } },
           },
         )
-        const after = received.slice(before).map(request => sentPictures(request.rawBody))
+        const after = received.slice(before).map(request => sentPictures(request.asked))
         expect(after.map(pictures => pictures.length)).toEqual([0, 1])
         await expectSameSize(after[1]![0]!, FRAMES['left']!, [64, 48])
         const named = await called(tree, session, 'Screen capture right', 3)
@@ -245,7 +241,7 @@ describe('where Screen cannot work it says why, and what can work goes on (C20, 
           'Screen is not available now (dependency-unavailable:screen.read). Continue without it.',
         ])
         expect(picturesOf(entries)).toEqual([])
-        expect(received.filter(request => request.body.includes('image_url'))).toEqual([])
+        expect(received.flatMap(request => request.asked.media)).toEqual([])
         const read = await called(tree, session, 'Files list .', 2)
         expect(read.results.at(-1)).toMatch(/^done /u)
       })
@@ -269,7 +265,7 @@ describe('where Screen cannot work it says why, and what can work goes on (C20, 
         expect(picturesOf(entries)).toEqual([])
         const listed = await called(tree, session, 'Screen screens', 2)
         expect(listed.results.at(-1)).toContain('screen="left" name="Built-in" primary=true')
-        expect(received.filter(request => request.body.includes('image_url'))).toEqual([])
+        expect(received.flatMap(request => request.asked.media)).toEqual([])
       })
       expect(exitCode).toBe(0)
     },

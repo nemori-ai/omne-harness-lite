@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdtempSync,
@@ -12,6 +12,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
@@ -82,6 +83,11 @@ const SEAT_PAGES: Readonly<Record<string, string>> = {
 }
 
 const EXTRA_PAGES: Readonly<Record<string, string>> = {
+  '/extra/late':
+    '<div id="root"><img alt="" width="40" height="40"></div><script>setTimeout(() => { document.getElementById("root").innerHTML = "<h1>Drawn</h1><button>Late</button>" }, 1500)</script>',
+  '/extra/nothing': '<div></div>',
+  '/extra/to-slow':
+    '<form action="/extra/slow-page"><input aria-label="Word"><button>Go</button></form>',
   '/extra/iframe-parent':
     '<div style="height:180px">Header</div><iframe src="/extra/iframe-child" style="margin-left:140px;width:420px;height:240px;border:1px solid #888"></iframe>',
   '/extra/iframe-child':
@@ -91,6 +97,9 @@ const EXTRA_PAGES: Readonly<Record<string, string>> = {
   '/extra/graft-and-alt':
     '<div style="cursor:pointer;padding:6px;border:1px solid #333;width:180px" onclick="fetch(\'/extra/slow-json\').then(r=>r.text()).then(t=>{document.getElementById(\'res\').textContent=t})"><span>Thursday, July 18</span></div><img alt="d/dx(x^2) = 11.2" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="20"><div id="res">IDLE</div>',
 }
+
+/** A page that takes its time to answer, longer than a page is watched when it goes nowhere. */
+const SLOW_PAGE_MS = 700
 
 export type Site = { readonly origin: string; close(): Promise<void> }
 
@@ -118,6 +127,13 @@ export async function serveSite(): Promise<Site> {
     if (path === '/seat/file') {
       response.writeHead(200, { 'content-disposition': 'attachment; filename="a.bin"' })
       response.end('not for the disk')
+      return
+    }
+    if (path === '/extra/slow-page') {
+      setTimeout(() => {
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        response.end('<!doctype html><title>came</title><p>the slow page</p>')
+      }, SLOW_PAGE_MS)
       return
     }
     if (path === '/extra/slow-json') {
@@ -178,6 +194,24 @@ export function readSeat(owners: readonly number[]): SeatReading {
     }),
   ) as SeatReading
 }
+
+const PLAIN = `ObjC.import('AppKit'); const p = $.NSPasteboard.generalPasteboard;
+const plain = (ObjC.deepUnwrap(p.types) || []).every(t => t === 'public.utf8-plain-text' || t === 'NSStringPboardType');`
+
+/** Whether the pasteboard holds nothing but plain text, the only kind a case may touch. */
+export const pasteboardIsPlainText = (): boolean =>
+  execFileSync('osascript', ['-l', 'JavaScript', '-e', `${PLAIN} plain`], {
+    encoding: 'utf8',
+  }).trim() === 'true'
+
+/** The person copies what they have already copied: the count moves and what is held stays the same, never leaving that process. */
+export const copyAgain = (): Promise<unknown> =>
+  promisify(execFile)('osascript', [
+    '-l',
+    'JavaScript',
+    '-e',
+    `${PLAIN} if (plain) { const held = p.stringForType($.NSPasteboardTypeString); p.clearContents; if (!held.isNil()) p.setStringForType(held, $.NSPasteboardTypeString) }; 0`,
+  ])
 
 export function appType(pid: number): string | undefined {
   const list = execFileSync('lsappinfo', ['list'], { encoding: 'utf8' })

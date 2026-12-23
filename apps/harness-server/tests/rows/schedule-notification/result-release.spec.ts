@@ -140,12 +140,12 @@ describe('the attention of a result policy on the release tree', () => {
     'once the publication took, notify puts a named strong "result arrived, remind me" in the owner inbox, inbox a weak "result arrived", and silent nothing',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const child = toolCallsByRequest(body =>
-        !body.includes(DRAFT.purpose)
+      const child = toolCallsByRequest(asked =>
+        !asked.mentions(DRAFT.purpose)
           ? []
-          : body.includes(TRACK.id)
+          : asked.mentions(TRACK.id)
             ? []
-            : body.includes(WRITE.id)
+            : asked.mentions(WRITE.id)
               ? [TRACK]
               : [WRITE],
       )

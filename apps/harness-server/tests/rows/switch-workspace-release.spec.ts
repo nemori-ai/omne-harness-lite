@@ -13,59 +13,29 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runOmne } from '../r9/support.ts'
+import {
+  command,
+  direct,
+  files,
+  plan,
+  plannedModel,
+  type PlannedCall,
+} from '../support/planned-model.ts'
 import { answerCard, pendingCard } from './authorization/release-flow-support.ts'
 import {
   historyOf,
   onReleaseTree,
   pollUntil,
-  toolCallsByRequest,
   toolResults,
   type ReleaseTree,
 } from '../support/release-tree.ts'
 
-type Call =
-  | Readonly<{ tool: 'Files' | 'Shell'; command: string; params: Record<string, unknown> }>
-  | Readonly<{ tool: 'SwitchWorkspace'; target: Record<string, unknown> }>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 type Reply = { outcome: string; body: Record<string, unknown> }
 
-const write = (path: string, text: string): Call => ({
-  tool: 'Files',
-  command: 'write',
-  params: { path, text, mode: 'create' },
-})
-const shell = (script: string): Call => ({ tool: 'Shell', command: 'execute', params: { script } })
-const switchTo = (target: Record<string, unknown>): Call => ({ tool: 'SwitchWorkspace', target })
-
-/** A user message that tells the scripted model which calls to make in each of its next steps. */
-const plan = (...steps: readonly (readonly Call[])[]) => `PLAN ${JSON.stringify(steps)} END`
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-// A function tool takes its fields directly; a command tool names its command and intent.
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  const steps = JSON.parse(text) as readonly (readonly Call[])[]
-  const done = messages
-    .slice(at + 1)
-    .filter(message => message.role === 'assistant' && (message.tool_calls?.length ?? 0) > 0).length
-  return (steps[done] ?? []).map((call, index) => ({
-    id: `call_${String(at)}_${String(done)}_${String(index)}`,
-    tool: call.tool,
-    arguments: JSON.stringify(
-      call.tool === 'SwitchWorkspace'
-        ? call.target
-        : { command: call.command, intent: 'test call', params: call.params },
-    ),
-  }))
-})
+const write = (path: string, text: string): PlannedCall =>
+  files('write', { path, text, mode: 'create' })
+const shell = (script: string): PlannedCall => command('Shell', 'execute', { script }, 'test call')
+const switchTo = (target: Record<string, unknown>): PlannedCall => direct('SwitchWorkspace', target)
 
 const IDENTITY = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid']
 const git = (cwd: string, ...args: string[]) =>
@@ -137,7 +107,7 @@ const reminders = (entries: readonly { kind: string }[]) =>
       text => text.includes('session.working-directory') && text.includes('these values changed'),
     )
 const options = {
-  script: planned,
+  script: plannedModel,
   permission: 'bypass-permissions',
   extraHistoryKinds: ['message.system_reminder'],
 } as const

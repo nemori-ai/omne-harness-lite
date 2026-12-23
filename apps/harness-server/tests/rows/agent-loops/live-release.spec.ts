@@ -3,12 +3,12 @@
 // to choose, so the loop does not fit and choosing it is refused, saying what is missing (the live nodes need one).
 import { describe, expect, it } from 'vitest'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plannedFollowing,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import { onReleaseTree } from '../../support/release-tree.ts'
 
 const MODEL = 'no-such-live-model'
@@ -39,8 +39,7 @@ const GRAPH = JSON.stringify({
 
 const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
   tool: 'Tools',
-  command: 'execute',
-  params: { name: 'Loops', command, arguments: params },
+  arguments: { command: 'execute', params: { name: 'Loops', command, arguments: params } },
 })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
@@ -57,7 +56,7 @@ describe('a loop that opens a live call, on the release tree (C216)', () => {
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const said = await askerIn(tree)(
+        const said = await planner(tree)(
           session,
           [write('loops/calling/LOOP.md', LOOP)],
           [write('loops/calling/loop.json', GRAPH)],

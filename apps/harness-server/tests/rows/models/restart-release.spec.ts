@@ -15,69 +15,18 @@ import {
   writeOperator,
   type ServerHandle,
 } from '../../r9/support.ts'
-import { chatRequestOf } from '../../../src/lab/model-gateway/wire-request.ts'
-import { interfacePath } from '../../fixtures/gateway-wire.ts'
-import { plan } from '../../support/planned-calls.ts'
-import { toolLedger } from '../../support/release-tree.ts'
-import { lastSpelledAt } from '../../support/tools-flow.ts'
+import { plan, plannedStep } from '../../support/planned-model.ts'
+import { answerWith, toolLedger } from '../../support/release-tree.ts'
 import {
   diagnosticsBodyOf,
   registerAndLogin,
   startScenarioGateway,
   type Cli,
-  type ScenarioAnswer,
 } from '../session-diagnostics/support.ts'
 import { models } from './support.ts'
 
 const HELD = 'models-restart-prompt'
 const CREDENTIAL = 'erin-pw-MODELS-RESTART-4b1d'
-
-const sse = (events: readonly unknown[]): string =>
-  `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
-
-type Message = Readonly<{ role: string; content: unknown }>
-
-/** The agent's turn: the planned calls of the last user message, once; after any tool result, done. */
-function agentAnswer(body: string): ScenarioAnswer {
-  const { model = 'm', messages = [] } = JSON.parse(body) as {
-    model?: string
-    messages?: Message[]
-  }
-  const at = lastSpelledAt(messages, /PLAN /u)
-  const found = /PLAN (.*) END/su.exec(JSON.stringify(messages[at]?.content ?? ''))?.[1]
-  const answered = messages.slice(at + 1).some(message => message.role === 'assistant')
-  const serving = { model }
-  if (found === undefined || answered)
-    return {
-      kind: 'answer',
-      status: 200,
-      contentType: 'text/event-stream',
-      body: sse([{ ...serving, choices: [{ delta: { content: 'done' }, finish_reason: 'stop' }] }]),
-    }
-  const steps = JSON.parse(JSON.parse(`"${found}"`) as string) as {
-    tool: string
-    command: string
-    params: unknown
-  }[][]
-  const calls = (steps[0] ?? []).map((call, index) => ({
-    index,
-    id: `call_${String(index)}`,
-    type: 'function',
-    function: {
-      name: call.tool,
-      arguments: JSON.stringify({ command: call.command, params: call.params }),
-    },
-  }))
-  return {
-    kind: 'answer',
-    status: 200,
-    contentType: 'text/event-stream',
-    body: sse([
-      { ...serving, choices: [{ delta: { tool_calls: calls } }] },
-      { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
-    ]),
-  }
-}
 
 const stops: (() => Promise<void>)[] = []
 afterEach(async () => {
@@ -90,16 +39,13 @@ describe('a Models call across a restart of the server, real processes (C7)', ()
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       let held = 0
-      // The gateway passes a request on as the interface speaks it; the script reads it as a chat request.
       const gateway = await startScenarioGateway(request => {
-        const pathname = new URL(request.path, 'https://127.0.0.1').pathname
-        const body = chatRequestOf(interfacePath(pathname, request.body), request.body)
-        const tools = (JSON.parse(body) as { tools?: unknown[] }).tools ?? []
-        if (body.includes(HELD) && tools.length === 0) {
+        const { asked } = request
+        if (asked.mentions(HELD) && asked.tools.length === 0) {
           held += 1
           return { kind: 'hold' }
         }
-        return agentAnswer(body)
+        return { kind: 'answer', ...answerWith(asked, plannedStep(asked)) }
       })
       const scratch = newScratch('models-restart-')
       const port = await freePort()

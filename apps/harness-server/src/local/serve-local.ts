@@ -13,6 +13,7 @@ import {
 } from './operator-defaults.ts'
 import { resolveLocations, type LocationInput } from './locations.ts'
 import { readSettings, type ServerSettings } from './settings.ts'
+import type { ShippedPrograms } from './shipped.ts'
 
 export type LocalServeInput = LocationInput &
   Readonly<{
@@ -21,8 +22,8 @@ export type LocalServeInput = LocationInput &
     distribution: unknown
     shutdownDeadlineMs: number
     vaultKeys?: VaultKeys
-    /** The browser host program the running release carries, used when the settings name none. */
-    shippedBrowserHost?: string
+    /** The native programs the running release carries, used where the settings name none. */
+    shipped?: ShippedPrograms
   }>
 
 export type LocalServe =
@@ -139,13 +140,7 @@ export function localServeInputs(input: LocalServeInput): LocalServe {
     const profile = localOperatorLayer({
       distribution: input.distribution,
       locations,
-      settings: {
-        ...settings,
-        workspace,
-        ...(settings.browserHost === undefined && input.shippedBrowserHost !== undefined
-          ? { browserHost: input.shippedBrowserHost }
-          : {}),
-      },
+      settings: { ...input.shipped, ...settings, workspace },
       shutdownDeadlineMs: input.shutdownDeadlineMs,
       platform: input.platform,
       video: videoTools(input.env),
