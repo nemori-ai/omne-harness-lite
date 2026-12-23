@@ -716,7 +716,7 @@ describe('folded plan measurement and planning', () => {
     const blockedInput = makeInput({ entries: [single], barriers: [single.ref] }).input
     const measure = async () => succeed(1n)
     const noPrefix = ok(
-      await planFoldedCompaction(blockedInput, measure, DEFAULT_COMPACTION_CONFIGURATION),
+      await planFoldedCompaction(blockedInput, measure, DEFAULT_COMPACTION_CONFIGURATION, 13_800),
     )
     expect(noPrefix).toMatchObject({
       kind: 'cannot-fit',
@@ -728,7 +728,7 @@ describe('folded plan measurement and planning', () => {
       base: { kind: 'previous', record: 'cmp_prev' as never, pairings: [] },
     }).input
     const missingRecord = ok(
-      await planFoldedCompaction(previousInput, measure, DEFAULT_COMPACTION_CONFIGURATION),
+      await planFoldedCompaction(previousInput, measure, DEFAULT_COMPACTION_CONFIGURATION, 13_800),
     )
     expect(missingRecord).toMatchObject({
       kind: 'cannot-fit',
@@ -740,7 +740,7 @@ describe('folded plan measurement and planning', () => {
       base: { kind: 'previous', record: single.ref, pairings: [] },
     }).input
     const included = ok(
-      await planFoldedCompaction(includedInput, measure, DEFAULT_COMPACTION_CONFIGURATION),
+      await planFoldedCompaction(includedInput, measure, DEFAULT_COMPACTION_CONFIGURATION, 13_800),
     )
     expect(included).toMatchObject({ kind: 'planned', retained: [] })
   })
@@ -765,6 +765,7 @@ describe('folded plan measurement and planning', () => {
           return succeed(1n)
         },
         DEFAULT_COMPACTION_CONFIGURATION,
+        13_800,
       ),
     )
     expect(protectedResult).toMatchObject({
@@ -786,12 +787,14 @@ describe('folded plan measurement and planning', () => {
       }).input,
       async () => fail({ kind: 'unavailable', dependency: 'meter', diagnostic: 'down' }),
       DEFAULT_COMPACTION_CONFIGURATION,
+      13_800,
     )
     expect(forcedFailure).toMatchObject({ failure: { kind: 'unavailable' } })
     const measuredFailure = await planFoldedCompaction(
       dialogueInput,
       async () => fail({ kind: 'invalid', field: 'tokenInput', reason: 'schema' }),
       DEFAULT_COMPACTION_CONFIGURATION,
+      13_800,
     )
     expect(measuredFailure).toMatchObject({ failure: { kind: 'invalid' } })
   })
@@ -811,7 +814,7 @@ describe('folded plan measurement and planning', () => {
       trajectoryRetainPercent: 50,
     }
     const measure = async () => succeed(10n)
-    const tinyDialogue = ok(await planFoldedCompaction(dialogueInput, measure, config))
+    const tinyDialogue = ok(await planFoldedCompaction(dialogueInput, measure, config, 138))
     expect(tinyDialogue).toMatchObject({ kind: 'cannot-fit', reason: 'protected-floor' })
     const toolInput = makeInput({
       entries: [
@@ -826,14 +829,19 @@ describe('folded plan measurement and planning', () => {
       protected: [refOf('ref_t_01')],
       window: 1000,
     }).input
-    const toolTrajectory = ok(await planFoldedCompaction(toolInput, measure, config))
+    const toolTrajectory = ok(await planFoldedCompaction(toolInput, measure, config, 138))
     expect(toolTrajectory).toMatchObject({ kind: 'planned', genre: 'trajectory' })
     const singleProtected = makeInput({
       entries: [entry('ref_s_01', 1, userMessage('only turn'))],
       protected: [refOf('ref_s_01')],
     }).input
     const allKept = ok(
-      await planFoldedCompaction(singleProtected, measure, DEFAULT_COMPACTION_CONFIGURATION),
+      await planFoldedCompaction(
+        singleProtected,
+        measure,
+        DEFAULT_COMPACTION_CONFIGURATION,
+        13_800,
+      ),
     )
     expect(allKept).toMatchObject({
       kind: 'cannot-fit',
@@ -847,7 +855,7 @@ describe('folded plan measurement and planning', () => {
       ],
     }).input
     const planned = ok(
-      await planFoldedCompaction(twoTurn, measure, DEFAULT_COMPACTION_CONFIGURATION),
+      await planFoldedCompaction(twoTurn, measure, DEFAULT_COMPACTION_CONFIGURATION, 13_800),
     )
     expect(planned).toMatchObject({
       kind: 'planned',

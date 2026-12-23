@@ -314,21 +314,23 @@ function selectMapLines(lines: readonly MapItem[], avail: number): string[] {
   return lines.filter(item => state.kept.has(item.start)).map(item => item.line)
 }
 
-export function buildMap(
+export function collectMap(
   input: CompactionInput,
   summarized: readonly FoldEntry[],
-  priorMap: Map<number, MapItem>,
+  priorMap: ReadonlyMap<number, MapItem>,
   archive: string | null,
-  ordinals: Map<RecordEntryRef, number>,
-  budgetTokens: number,
-): string {
+  ordinals: ReadonlyMap<RecordEntryRef, number>,
+): MapItem[] {
   const fresh = freshMapEntries(summarized, ordinals, supersededOf(summarized, ordinals))
   const map = new Map<number, MapItem>(priorMap)
   addMapEpisodes(map, fresh, input, archive)
-  if (map.size === 0) return ''
+  return [...map.values()].sort((left, right) => left.start - right.start)
+}
+
+export function buildMap(lines: readonly MapItem[], budgetTokens: number): string {
+  if (lines.length === 0) return ''
   const headerTokens = estimateTokens(MAP_HEADER) + 24
   const avail = Math.max(120, budgetTokens - headerTokens)
-  const lines = [...map.values()].sort((left, right) => left.start - right.start)
   const total = lines.reduce((sum, item) => sum + item.tokens, 0)
   if (total <= avail) return [MAP_HEADER, ...lines.map(item => item.line)].join('\n')
   const chosen = selectMapLines(lines, avail)

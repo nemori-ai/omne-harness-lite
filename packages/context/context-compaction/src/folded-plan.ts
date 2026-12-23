@@ -45,11 +45,6 @@ export const afterCompaction = (diagnostic: string): CannotFit => ({
   diagnostic,
 })
 
-export function windowTokensOf(input: CompactionInput): number {
-  const provided = input.target.profile.profile.definition.context.window.provided
-  return Number(BigInt(provided))
-}
-
 export function messagesOf(refs: readonly RecordEntryRef[], input: CompactionInput): Message[] {
   const byRef = new Map(input.history.entries.map(entry => [entry.ref, entry] as const))
   return refs.flatMap(ref => byRef.get(ref)?.represented ?? [])
@@ -409,11 +404,12 @@ export async function shrinkToBudget(
   return measuredTokens
 }
 
+/** Plans within the tokens the history may take after the compaction; what is kept takes its configured part of them. */
 export async function planFoldedCompaction(
   input: CompactionInput,
   measure: (messages: readonly Message[]) => CompactionReply<bigint>,
   configuration: StateFoldedWzConfiguration,
-  retainScale = 1,
+  available: number,
 ): Promise<Awaited<CompactionReply<FoldedPlan | CannotFit>>> {
   const history = input.history
   const refs = coverablePrefix(history)
@@ -426,12 +422,14 @@ export async function planFoldedCompaction(
   const { covered, genre } = prepareCovered(input, refs)
   const { units, error } = unitsOf(covered, input)
   if (error !== null) return succeed(error)
-  const windowTokens = windowTokensOf(input)
   const retainPercent =
     genre === 'dialogue'
       ? configuration.dialogueRetainPercent
       : configuration.trajectoryRetainPercent
-  const targetBudget = Math.max(0, Math.floor((windowTokens * retainPercent * retainScale) / 100))
+  const targetBudget = Math.max(
+    0,
+    Math.floor((available * retainPercent) / configuration.postCompactionMaxPercent),
+  )
   const forcedTokens = await measureForced(units, input, measure, targetBudget)
   if (typeof forcedTokens !== 'bigint') return forcedTokens
   const kept = selectByDensity(units, targetBudget, genre)

@@ -11,7 +11,7 @@ import {
   collectLedger,
   type LedgerItem,
 } from './folded-ledger.ts'
-import { MAP_HEADER, buildMap, type MapItem } from './folded-map.ts'
+import { MAP_HEADER, buildMap, collectMap, type MapItem } from './folded-map.ts'
 import { scoreAssistantSignal } from './folded-receipts.ts'
 import { SPINE_HEADER, buildSpine, collectSpine, type SpineItem } from './folded-spine.ts'
 
@@ -207,17 +207,44 @@ export function batonHeaderOf(request: FoldEncodeRequest, archive: string | null
   ].join('\n')
 }
 
-export function encodeFoldedState(request: FoldEncodeRequest): string {
-  const { input, summarized, kind, genre, configuration, meta } = request
+/** What a fold can say, gathered once: how much of it is said is a matter of room. */
+export type FoldMaterial = Readonly<{
+  request: Omit<FoldEncodeRequest, 'budgetTokens'>
+  ledger: readonly LedgerItem[]
+  spine: readonly SpineItem[]
+  map: readonly MapItem[]
+}>
+
+export type FoldText = Readonly<{
+  text: string
+  /** Whether everything gathered is in the text. */
+  whole: boolean
+}>
+
+export function gatherFold(request: Omit<FoldEncodeRequest, 'budgetTokens'>): FoldMaterial {
+  const { input, summarized, genre, meta } = request
   const archive = input.history.archive ?? null
   const prior = parsePriorArtifacts(summarized)
   const ordinals = freshOrdinals(
     summarized.filter(entry => !isPriorFoldEntry(entry)),
     prior.carriedMax,
   )
-  const ledgerItems = collectLedger(prior.ledger, summarized, archive, genre, ordinals)
-  const spineItems = collectSpine(input, prior.spine, summarized, ordinals, meta.epoch)
-  const batonHeader = batonHeaderOf(request, archive)
+  return {
+    request,
+    ledger: collectLedger(prior.ledger, summarized, archive, genre, ordinals),
+    spine: collectSpine(input, prior.spine, summarized, ordinals, meta.epoch),
+    map: collectMap(input, summarized, prior.map, archive, ordinals),
+  }
+}
+
+const LEDGER_ITEM_RE = /^e\d+: /u
+const countOf = (text: string, line: RegExp): number =>
+  text.split('\n').filter(each => line.test(each)).length
+
+export function writeFold(material: FoldMaterial, budgetTokens: number): FoldText {
+  const { input, kind, genre, configuration, meta } = material.request
+  const archive = input.history.archive ?? null
+  const batonHeader = batonHeaderOf({ ...material.request, budgetTokens }, archive)
   const marker = [
     '[OMNE_WZ_SPINE_V3]',
     `[OMNE_FOLD_META epoch=${meta.epoch} inv=${meta.inv} mut=${meta.mut} dup=${meta.dup}]`,
@@ -234,7 +261,7 @@ export function encodeFoldedState(request: FoldEncodeRequest): string {
     MAP_HEADER,
   ].filter(part => part.length > 0)
   const fixedTokens = fixedParts.reduce((sum, part) => sum + estimateTokens(part) + 2, 0)
-  const room = Math.max(120, request.budgetTokens - fixedTokens)
+  const room = Math.max(120, budgetTokens - fixedTokens)
   const window = Number(BigInt(input.target.profile.profile.definition.context.window.provided))
   const mapBudget = Math.min(
     Math.floor((window * configuration.mapMaxPercent) / 100),
@@ -244,10 +271,21 @@ export function encodeFoldedState(request: FoldEncodeRequest): string {
   const ledgerBudget =
     genre === 'dialogue' ? Math.floor(afterMap * 0.62) : Math.floor(afterMap * 0.36)
   const spineBudget = Math.max(120, afterMap - ledgerBudget)
-  const ledgerText = buildUserLedger(ledgerItems, ledgerBudget)
-  const spineText = buildSpine(spineItems, spineBudget, configuration.receiptMaxShare)
-  const mapText = buildMap(input, summarized, prior.map, archive, ordinals, mapBudget)
-  return [batonHeader, marker, card, rules, ledgerText, spineText, mapText]
-    .filter(part => part.length > 0)
-    .join('\n\n')
+  const ledgerText = buildUserLedger(material.ledger, ledgerBudget)
+  const spineText = buildSpine(material.spine, spineBudget, configuration.receiptMaxShare)
+  const mapText = buildMap(material.map, mapBudget)
+  const said =
+    countOf(ledgerText, LEDGER_ITEM_RE) +
+    countOf(spineText, SPINE_LINE_RE) +
+    countOf(mapText, MAP_LINE_RE)
+  return {
+    text: [batonHeader, marker, card, rules, ledgerText, spineText, mapText]
+      .filter(part => part.length > 0)
+      .join('\n\n'),
+    whole: said >= material.ledger.length + material.spine.length + material.map.length,
+  }
+}
+
+export function encodeFoldedState({ budgetTokens, ...request }: FoldEncodeRequest): string {
+  return writeFold(gatherFold(request), budgetTokens).text
 }
