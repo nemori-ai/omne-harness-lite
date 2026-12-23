@@ -40,8 +40,16 @@ import {
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
 import type { CredentialSelection } from '../send.ts'
+import { beginDispatch } from './attempts.ts'
 import { arrivalsFit, keepInstant } from './instants.ts'
-import { executionFailed, MALFORMED_FAULT, malformedFault, runtimeLost } from './judge.ts'
+import {
+  executionFailed,
+  hasDispatchContent,
+  MALFORMED_FAULT,
+  malformedFault,
+  runtimeLost,
+} from './judge.ts'
+import { RUNTIME_LOST } from '../lost-sends.ts'
 import {
   checkedActor,
   decimal,
@@ -346,13 +354,6 @@ export function recordSendState(
   if (state === 'started') keepInstant(dispatch, 'sent', sentAt)
   return null
 }
-export function hasDispatchContent(dispatch: DispatchDocument): boolean {
-  return (
-    dispatch.record.firstContent === 'observed' ||
-    dispatch.blocks.length > 0 ||
-    dispatch.hadContent.size > 0
-  )
-}
 export function completesNotSentWindow(
   call: CallDocument,
   dispatch: DispatchDocument,
@@ -419,6 +420,20 @@ export function loseKeepAlive(
   dispatch.record = { ...dispatch.record, terminal: structuredClone(UNENDED) }
   for (const [window, state] of dispatch.windows)
     if (state === 'open') mergeReceiveWindow(call, dispatch, window, false)
+}
+/** A batch dispatch nobody can say reached the upstream ends lost as the normal one is prepared; it showed no content. */
+type Following =
+  Parameters<typeof beginDispatch> extends [CallDocument, ...infer Rest] ? Rest : never
+export function nextDispatch(call: CallDocument, ...given: Following): void {
+  loseBatch(call)
+  beginDispatch(call, ...given)
+}
+function loseBatch(call: CallDocument): void {
+  const batch = call.dispatches.at(-1)
+  if (batch?.record.batch !== true || batch.logicalTerminal !== null) return
+  batch.logicalTerminal = structuredClone(RUNTIME_LOST)
+  batch.record = { ...batch.record, terminal: structuredClone(RUNTIME_LOST) }
+  for (const window of batch.windows.keys()) mergeReceiveWindow(call, batch, window, true)
 }
 function endLeftKeepAlives(call: CallDocument): void {
   if (call.state.phase !== 'settled') return

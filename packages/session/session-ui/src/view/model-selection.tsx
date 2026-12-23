@@ -1,3 +1,4 @@
+import { REASONING_EFFORTS } from '@omne-harness/session-protocol'
 import {
   DropdownMenuItem,
   Select,
@@ -40,7 +41,6 @@ import { useModelChoiceAsked } from '../model/model-choice-ask.ts'
 import { sessionHeaderModel } from '../parts.ts'
 import { outcomeSentence } from '../model/notices.ts'
 
-const EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const satisfies readonly ReasoningEffort[]
 const DEFAULT = 'default'
 const defaultLabel = (choice: ModelChoice | undefined) =>
   `模型默认（${choice?.defaultReasoningEffort === undefined ? '供应商默认' : EFFORT_WORD[choice.defaultReasoningEffort]}）`
@@ -258,7 +258,7 @@ export function ModelAction({ store, tenant, session }: Props) {
         ? null
         : [
             { value: DEFAULT, label: defaultLabel(current), disabled: !current?.selectable },
-            ...EFFORTS.map(value => {
+            ...REASONING_EFFORTS.map(value => {
               const supported = current?.reasoningEfforts?.includes(value)
               return {
                 value,
@@ -269,7 +269,7 @@ export function ModelAction({ store, tenant, session }: Props) {
             }),
           ],
     onPick(picked) {
-      const effort = EFFORTS.find(value => value === picked)
+      const effort = REASONING_EFFORTS.find(value => value === picked)
       if (picked !== DEFAULT && effort === undefined) return
       void store.select(tenant, session, view.model, effort).then(text => {
         if (text !== null) tell(text)

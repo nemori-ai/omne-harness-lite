@@ -8,6 +8,7 @@ const ROOT = join(import.meta.dirname, '../../../../..')
 const LISTS = [
   'apps/desktop/src/page/assembly.tsx',
   'apps/desktop/src/shared/protocols.ts',
+  'apps/harness-server/src/contract-members.json',
   'apps/harness-server/src/cordis.ts',
   'apps/harness-server/src/entry/tool-release-manifest.ts',
   'apps/harness-server/src/local/operator-defaults.ts',

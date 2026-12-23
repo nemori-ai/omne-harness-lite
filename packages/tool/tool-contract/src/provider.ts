@@ -94,7 +94,7 @@ export {
 } from './request-reference.ts'
 export { judgePreparationFact } from './judge-preparation.ts'
 export { judgeConsumerRef, judgeHandoff } from './judge-release.ts'
-export { judgeToolState } from './judge-state.ts'
+export { judgeToolState, toolBackgroundSource } from './judge-state.ts'
 export {
   commandAddedModalities,
   commandCutsSlices,
@@ -298,7 +298,7 @@ export {
   intentFault,
   needsIntent,
 } from './command-call.ts'
-export { PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts'
+export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts'
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts'
 export { attachToolsCapability } from './tools-capability.ts'
 export { isProgramCall, markProgramCall } from './program-call.ts'

@@ -77,6 +77,12 @@ function lineOf(resolution: Resolved) {
     ...(reasons.length === 0 ? {} : { why: reasons }),
     enabled: !resolution.reasons.includes('not-enabled'),
     key: KEY[resolution.credential],
+    ...(definition.kind === 'llm'
+      ? { reasoningEfforts: supportedReasoningEfforts(definition) }
+      : {}),
+    ...(resolution.defaultReasoningEffort === undefined
+      ? {}
+      : { defaultReasoningEffort: resolution.defaultReasoningEffort }),
   }
 }
 
@@ -158,7 +164,6 @@ function factsOf(definition: ModelProfileDefinition) {
         ...(definition.fileTypes === undefined ? {} : { files: [...definition.fileTypes] }),
         limits: definition.limits.map(({ metric, provided }) => ({ metric, max: provided })),
         parameters: definition.parameters.map(parameter => parameter.kind),
-        reasoningEfforts: supportedReasoningEfforts(definition),
       }
     case 'decisions':
       return { maxQuestions: definition.maxQuestions }
@@ -210,9 +215,6 @@ export async function inspectModel(
     const { definition } = resolution.ok.profile
     found.push({
       ...lineOf(resolution.ok),
-      ...(resolution.ok.defaultReasoningEffort === undefined
-        ? {}
-        : { defaultReasoningEffort: resolution.ok.defaultReasoningEffort }),
       usage: KIND_TRAITS[definition.kind as ProfileKind].usage,
       price: PRICE,
       ...factsOf(definition),

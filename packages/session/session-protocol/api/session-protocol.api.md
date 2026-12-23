@@ -8,6 +8,7 @@
 
 - `ObserveSessionFrame` · `session-protocol.d.ts`
 - `ObserveSessionOpen` · `session-protocol.d.ts`
+- `REASONING_EFFORTS` · `session-protocol.d.ts`
 - `SessionProtocol` · `session-protocol.d.ts`
 - `UserAttachment` · `user-message.d.ts`
 - `UserMessage` · `user-message.d.ts`
@@ -232,7 +233,7 @@ export declare const historyEntryPart: {
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { sessionProtocol, type ObserveSessionFrame, type ObserveSessionOpen, type SessionProtocol, } from './session-protocol.ts';
+export { REASONING_EFFORTS, sessionProtocol, type ObserveSessionFrame, type ObserveSessionOpen, type SessionProtocol, } from './session-protocol.ts';
 export { userMessage, userMessageId, userTextMessage, type UserAttachment, type UserMessage, } from './user-message.ts';
 ```
 
@@ -303,6 +304,13 @@ export declare const target: {
 
 ```ts
 import { type RuleValue } from '@omne-harness/public-contract';
+export declare const REASONING_EFFORTS: readonly [
+    'low',
+    'medium',
+    'high',
+    'xhigh',
+    'max'
+];
 declare const observeSessionOpen: {
     readonly kind: 'object';
     readonly fields: {
@@ -607,7 +615,7 @@ export declare const sessionProtocol: {
                 readonly loop?: string;
                 readonly model?: string;
                 readonly purpose: string;
-                readonly reasoningEffort?: "high" | "low" | "medium" | "xhigh";
+                readonly reasoningEffort?: "high" | "low" | "max" | "medium" | "xhigh";
                 readonly resource?: {
                     readonly instance: string;
                     readonly kind: "workspace";
@@ -1407,7 +1415,7 @@ export declare const sessionProtocol: {
                     readonly controlId: string;
                     readonly credential: "available" | "missing" | "unknown";
                     readonly model: string;
-                    readonly reasoningEffort?: "high" | "low" | "medium" | "xhigh";
+                    readonly reasoningEffort?: "high" | "low" | "max" | "medium" | "xhigh";
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly blocks?: readonly {
@@ -1432,7 +1440,7 @@ export declare const sessionProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly controlId: string;
                 readonly model: string;
-                readonly reasoningEffort?: "high" | "low" | "medium" | "xhigh";
+                readonly reasoningEffort?: "high" | "low" | "max" | "medium" | "xhigh";
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
@@ -1572,7 +1580,7 @@ export declare const sessionProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly model: string;
-                    readonly reasoningEffort?: "high" | "low" | "medium" | "xhigh";
+                    readonly reasoningEffort?: "high" | "low" | "max" | "medium" | "xhigh";
                     readonly revision: string;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{}>;

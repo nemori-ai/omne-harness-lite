@@ -240,15 +240,15 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     await independentTargets.ensure(options.independentSettings())
     return assembly.readSettings(request)
   }
-  const values: TenantSettingsAccess['values'] = async target => {
+  const valuesOf: TenantSettingsAccess['valuesOf'] = async target => {
     if (target.kind === 'independent')
       await independentTargets.ensure(options.independentSettings())
-    return assembly.settings.values(target)
+    return assembly.settings.valuesOf(target)
   }
   return {
     ...assembly,
     readSettings,
-    settings: { ...assembly.settings, read: readSettings, values },
+    settings: { ...assembly.settings, read: readSettings, valuesOf },
     assets: holdings,
     open: () => (opening ??= open()),
   }

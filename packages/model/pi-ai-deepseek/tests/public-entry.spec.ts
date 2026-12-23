@@ -77,8 +77,8 @@ it('rejects invalid compaction settings before publishing profiles', () => {
 it('maps the selectable levels to the native modes of each release', () => {
   const profiles = officialDeepSeekProfiles(options)
   const efforts = Object.fromEntries(profiles.map(p => [p.suppliers[0].model, p.reasoningEfforts]))
-  const twoLevels = { medium: 'high', high: 'max' }
-  const threeLevels = { low: 'low', medium: 'high', high: 'max' }
+  const twoLevels = ['high', 'xhigh']
+  const threeLevels = ['low', 'high', 'max']
   expect(efforts).toEqual({
     'deepseek/deepseek-v4-pro': twoLevels,
     'deepseek/deepseek-v4-flash': twoLevels,

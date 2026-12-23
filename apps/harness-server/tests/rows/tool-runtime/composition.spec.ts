@@ -327,6 +327,7 @@ function requestSource(ctx: Context) {
     scopeBinding: () => ctx.get(executionScopeBindingKey),
     release: () => releaseOf(ctx),
     operatorSettings: () => ({}),
+    tenantSettings: async () => succeed({}),
     interaction: async () => fail('no meta command in this test'),
     workingDirectory: async () => succeed({ state: 'default', directory: pinnedTo, files: {} }),
   })

@@ -22,7 +22,7 @@ export type ReleaseCardDetail =
   | Readonly<{ state: 'unavailable' }>
 
 export type ReleaseCardLanding =
-  | Readonly<{ kind: 'target'; name: string }>
+  | Readonly<{ kind: 'target'; key: string; name?: string }>
   | Readonly<{ kind: 'unread' }>
 
 /** What the card is about: the action as the system resolved it, never text the model wrote. */
@@ -107,8 +107,9 @@ export function releaseCard(action: ReleaseCardAction, offer: ReleaseOffer): Rel
   const target = { tool: action.tool, command: action.command, preview: action.preview }
   const call = action.command === null ? action.tool : `${action.tool} ${action.command}`
   const gate = `「${action.tool}：${action.gateTitle}」`
-  const landsOn = action.landing?.kind === 'target' ? action.landing.name : undefined
-  const unread = action.landing?.kind === 'unread'
+  const { landing } = action
+  const landsOn = landing?.kind === 'target' ? (landing.name ?? landing.key) : undefined
+  const unread = landing?.kind === 'unread'
   const optionOf = (id: ReleaseOption): ReleaseCardOption => {
     const lasting = id !== 'deny-once' && id !== 'allow-once'
     return {

@@ -21,7 +21,12 @@ export type LeafKind =
   | 'user-message'
 export type Rule =
   | { readonly kind: LeafKind }
-  | { readonly kind: 'literal'; readonly values: readonly (string | boolean)[] }
+  | {
+      readonly kind: 'literal'
+      readonly values: readonly (string | boolean)[]
+      /** The values that came at a later revision: only in an optional field, or among the items of a list. */
+      readonly later?: Readonly<Record<string, number>>
+    }
   | {
       readonly kind: 'object'
       readonly fields: Readonly<Record<string, FieldRule>>

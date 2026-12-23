@@ -3,14 +3,14 @@ import {
   byteLimitOf,
   defineGatewayFamily,
   requestLimitsOf,
-  type EffortMappingOf,
+  type EffortsOf,
   type GatewayFamilyConfig,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { bindMessages } from '@omne-harness/pi-ai-transport/messages'
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createAnthropicMeter } from './meter.ts'
 import { ANTHROPIC_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import type { AnthropicRecord } from './record.ts'
 import { ANTHROPIC_RECORDS } from './records.ts'
 
@@ -22,7 +22,7 @@ export function defineAnthropicFamily(
   owner: string,
   records: readonly AnthropicRecord[],
   config: AnthropicFamilyConfig,
-  efforts: EffortMappingOf<AnthropicRecord>,
+  efforts: EffortsOf<AnthropicRecord>,
 ): PiFamily<PiChatBinding> {
   return defineGatewayFamily({
     owner,
@@ -47,5 +47,5 @@ export function defineAnthropicFamily(
 }
 
 export function createAnthropicFamily(config: AnthropicFamilyConfig): PiFamily<PiChatBinding> {
-  return defineAnthropicFamily(ANTHROPIC_OWNER, ANTHROPIC_RECORDS, config, effortMapping)
+  return defineAnthropicFamily(ANTHROPIC_OWNER, ANTHROPIC_RECORDS, config, effortsOf)
 }

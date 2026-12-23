@@ -48,14 +48,14 @@ it('moves a foreground call to the background by itself once its threshold passe
       await world.api.invoke(limited(world, 'long', { backgroundAfterMs: 50 })),
     )
     await expect.poll(() => kinds(world), { timeout: 10_000 }).toEqual(['placeholder'])
-    expect(world.deliveries[0]).toMatchObject({ source: { kind: 'threshold' } })
+    expect(world.deliveries[0]).toMatchObject({ source: { kind: 'threshold', afterMs: 50 } })
     const moved = await found(world, reference)
     expect(moved).toMatchObject({
       phase: 'running',
       relation: 'background',
       controls: [
         {
-          intent: { kind: 'background', otherwise: 'reject' },
+          intent: { kind: 'background', otherwise: 'reject', by: 'limit' },
           progress: { kind: 'relation-changed' },
         },
       ],
@@ -97,10 +97,10 @@ it('ends the foreground of a call that cannot move once its foreground limit pas
     const ended = await found(world, reference)
     const [threshold, limit] = ended.controls
     expect(threshold).toMatchObject({
-      intent: { kind: 'background', otherwise: 'reject' },
+      intent: { kind: 'background', otherwise: 'reject', by: 'limit' },
       progress: { kind: 'rejected', reason: 'background-not-allowed' },
     })
-    expect(limit?.intent).toEqual({ kind: 'background', otherwise: 'stop' })
+    expect(limit?.intent).toEqual({ kind: 'background', otherwise: 'stop', by: 'limit' })
     expect(['accepted', 'stopped']).toContain(limit?.progress.kind)
     expect(world.launches()).toBe(1)
   } finally {

@@ -145,6 +145,7 @@ function routeOf(provider: ReleaseProvider, url: string | undefined): PiRoute {
   if (body.credentials.length > 1)
     throw new Error(`the provider ${body.name} declares several credential items and no bearer`)
   const [credential] = body.credentials
+  const { batches } = body
   return {
     endpoints,
     accounting: body.accounting,
@@ -156,6 +157,19 @@ function routeOf(provider: ReleaseProvider, url: string | undefined): PiRoute {
           uploads: {
             ...body.uploads,
             url: url === undefined ? body.uploads.url : storeOn(body.uploads.url, url),
+          },
+        }),
+    ...(batches === undefined
+      ? {}
+      : {
+          batches: {
+            url: url === undefined ? batches.url : storeOn(batches.url, url),
+            paths: Object.fromEntries(batches.paths.map(({ protocol, path }) => [protocol, path])),
+            cancels: batches.cancels,
+            ...(batches.files === undefined
+              ? {}
+              : { files: url === undefined ? batches.files : storeOn(batches.files, url) }),
+            ...(batches.priceRatio === undefined ? {} : { priceRatio: batches.priceRatio }),
           },
         }),
   }

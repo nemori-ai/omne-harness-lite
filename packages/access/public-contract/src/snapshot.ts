@@ -1,5 +1,5 @@
 import type { ObservationContract, OperationContract, ProtocolContract } from './protocol.ts'
-import { isRevision, livesAt, revisionOf } from './revision.ts'
+import { isRevision, knownAt, livesAt, revisionOf } from './revision.ts'
 import type { Rule } from './rule.ts'
 
 type Plain = string | number | boolean | null | readonly Plain[] | { readonly [key: string]: Plain }
@@ -25,7 +25,12 @@ function ruleData(rule: Rule, at: number | undefined): Plain {
   if (rule.kind === 'array') return { ...rule, item: ruleData(rule.item, at) }
   if (rule.kind === 'one-of')
     return { kind: rule.kind, rules: rule.rules.map(r => ruleData(r, at)) }
-  if (rule.kind === 'literal') return { kind: rule.kind, values: [...rule.values] }
+  if (rule.kind === 'literal')
+    return {
+      kind: rule.kind,
+      values: rule.values.filter(value => knownAt(rule, value, at)),
+      ...(at === undefined && rule.later !== undefined && { later: rule.later }),
+    }
   if (rule.kind !== 'object') return { kind: rule.kind }
   const fields = Object.entries(rule.fields)
     .filter(([, field]) => livesAt(field.since, at))

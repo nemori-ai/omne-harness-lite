@@ -18,11 +18,17 @@ const producer = { kind: 'tool', call: 'tool-call-7' } as const
 const view: BackgroundCallView = {
   id: 'b1',
   producer,
-  label: { intent: 'build', tool: 'Shell', command: 'execute', preview: 'pnpm build' },
+  label: {
+    intent: 'build',
+    tool: 'Shell',
+    command: 'execute',
+    preview: 'pnpm build',
+  },
   source: 'threshold',
   status: 'running',
   stop: null,
   lastLine: 'step 3/7',
+  note: 'It goes the cheap way.',
 }
 
 type Answers = Partial<{
@@ -92,6 +98,7 @@ describe('the BkgToolCalls binding: Session from the work principal, Tool for th
             status: 'running',
             stop: null,
             lastLine: 'step 3/7',
+            note: 'It goes the cheap way.',
           },
         ],
       })

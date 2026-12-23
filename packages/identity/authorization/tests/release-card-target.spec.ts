@@ -35,7 +35,7 @@ const optionOf = (landing: ReleaseCardLanding | undefined, id: ReleaseOption) =>
 
 const COLUMNS = {
   'a gate not targeted': undefined,
-  'a target read': { kind: 'target', name: SITE },
+  'a target read': { kind: 'target', key: SITE },
   'a target that could not be read': { kind: 'unread' },
 } as const satisfies Readonly<Record<string, ReleaseCardLanding | undefined>>
 
@@ -74,9 +74,17 @@ describe('which options a release card offers, and for what (table two, the opti
     expect(optionOf(COLUMNS['a target that could not be read'], id).offered).toBe(false)
   })
 
+  it('calls a target by its name where it has one, and nowhere by its key', () => {
+    const named = { kind: 'target', key: 'com.example.mail https:', name: 'Mail https:' } as const
+    for (const id of ['allow-session', 'allow-always', 'deny-always'] as const) {
+      expect(optionOf(named, id).scope).toContain('在 Mail https: 上')
+      expect(optionOf(named, id).scope).not.toContain('com.example')
+    }
+  })
+
   it('never offers what the issuer cannot offer, whatever the target', () => {
     const none: ReleaseOffer = { ...all, 'allow-session': false, 'allow-always': false }
-    const card = releaseCard({ ...action, landing: { kind: 'target', name: SITE } }, none)
+    const card = releaseCard({ ...action, landing: { kind: 'target', key: SITE } }, none)
     expect(card.options.filter(option => option.offered).map(option => option.id)).toEqual([
       'deny-once',
       'allow-once',

@@ -75,7 +75,7 @@ describe('parameters', () => {
     },
   )
 
-  it('writes xhigh on a record whose effort mapping holds it and refuses it on a record whose mapping does not', async () => {
+  it('writes xhigh on a record whose efforts hold it and refuses it on a record whose efforts do not', async () => {
     const effort = { kind: 'reasoning-effort', value: 'xhigh' } as const
     const declined = { failure: { kind: 'unsupported', field: effort.kind } }
     expect(await plan(LAB, [effort])).toMatchObject(declined)

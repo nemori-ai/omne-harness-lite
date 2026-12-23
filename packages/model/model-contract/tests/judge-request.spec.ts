@@ -220,8 +220,8 @@ describe('parameter values and request-local identities', () => {
     },
   )
 
-  it('retains the scale of a unified choice and refuses native-only values on that scale', () => {
-    for (const value of ['low', 'medium', 'high', 'xhigh']) {
+  it('retains the scale of a unified choice and refuses none on that scale', () => {
+    for (const value of ['low', 'medium', 'high', 'xhigh', 'max']) {
       const input = {
         ...request,
         parameters: [{ kind: 'reasoning-effort', scale: 'unified', value }],
@@ -229,7 +229,7 @@ describe('parameter values and request-local identities', () => {
       expect(judgeModelRequest('llm', input)).toEqual({ ok: input })
     }
     for (const parameter of [
-      { kind: 'reasoning-effort', scale: 'unified', value: 'max' },
+      { kind: 'reasoning-effort', scale: 'unified', value: 'none' },
       { kind: 'reasoning-effort', scale: 'other', value: 'high' },
     ])
       expect(judgeModelRequest('llm', { ...request, parameters: [parameter] })).toHaveProperty(
@@ -261,11 +261,11 @@ describe('parameter values and request-local identities', () => {
     ).toEqual({ failure: { field: '/parameters/0/basis', reason: 'value' } })
   })
 
-  it('refuses a native-only value on the unified scale, and the two effort keys on any other parameter', () => {
+  it('refuses none on the unified scale, and the two effort keys on any other parameter', () => {
     expect(
       judgeModelRequest('llm', {
         ...request,
-        parameters: [{ kind: 'reasoning-effort', scale: 'unified', value: 'max' }],
+        parameters: [{ kind: 'reasoning-effort', scale: 'unified', value: 'none' }],
       }),
     ).toEqual({ failure: { field: '/parameters/0/value', reason: 'value' } })
     expect(
@@ -1253,5 +1253,22 @@ describe('the context window the request was prepared with', () => {
     expect(judgeModelRequest('llm', { ...request, contextWindow })).toMatchObject({
       failure: { field, reason },
     })
+  })
+})
+
+describe('a request that goes through the batch interface first', () => {
+  it('keeps how long the batch is waited for, and a request that does not say so is unchanged', () => {
+    const batched = { ...request, batchFirst: { waitMs: '600000' } }
+    expect(judgeModelRequest('llm', batched)).toEqual({ ok: batched })
+    expect(must(judgeModelRequest('llm', request))).not.toHaveProperty('batchFirst')
+  })
+
+  it.each([
+    ['no wait', {}, 'missing'],
+    ['a wait of nothing', { waitMs: '0' }, 'integer'],
+    ['a wait that is no decimal text', { waitMs: 600_000 }, 'integer'],
+    ['another field', { waitMs: '1', price: 'half' }, 'unknown-field'],
+  ])('refuses %s', (_what, batchFirst, reason) => {
+    rejection({ ...request, batchFirst }, reason)
   })
 })

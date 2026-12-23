@@ -31,7 +31,7 @@ import {
   type GovernanceLocalOptions,
   type GovernanceProviderClose,
 } from '@omne-harness/governance-local'
-import type { StoredValues } from './tenant-settings-write.ts'
+import type { SetValues } from './tenant-settings-write.ts'
 import type { SessionPermissionSettingsResolver } from './session-permission-settings.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
 import { createGovernanceAdoptionProjection } from './adoption-current.ts'
@@ -319,7 +319,7 @@ async function open(
 export type TenantSettingsAccess = Readonly<{
   read(request: SettingsViewRequest): Promise<SettingsBasis | SettingsFailure>
   /** Reads and never commits; `unknown` when the stored values cannot be told, or are of another declaration. */
-  values(target: SettingsTarget): Promise<StoredValues>
+  valuesOf(target: SettingsTarget): Promise<SetValues>
   writer: TenantSettingsWriter
   /** One signal after each committed change of a tenant setting. */
   changes: ChangeSignal<SettingsTarget>

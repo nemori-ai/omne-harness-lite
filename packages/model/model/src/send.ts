@@ -53,6 +53,7 @@ function snapshot<P>(input: SendDemand<P>): SendDemand<P> {
       initiator: input.initiator,
     }),
     ...(input.keepAlive === true ? { keepAlive: true as const } : {}),
+    ...(input.batch === true ? { batch: true as const } : {}),
   }
 }
 function sameDemand<P>(left: SendDemand<P>, right: SendDemand<P>): boolean {
@@ -67,6 +68,7 @@ function sameDemand<P>(left: SendDemand<P>, right: SendDemand<P>): boolean {
     consumer: input.consumer,
     initiator: input.initiator,
     keepAlive: input.keepAlive === true,
+    batch: input.batch === true,
   })
   return isDeepStrictEqual(data(left), data(right))
 }

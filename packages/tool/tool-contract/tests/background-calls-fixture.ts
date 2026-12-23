@@ -68,7 +68,7 @@ export function state(): ToolState {
     foreground: {
       kind: 'background',
       call: callId(),
-      source: { kind: 'launched' },
+      source: { kind: 'launched', by: 'request' },
       delivery: {
         kind: 'pending',
         delivery: placeholderDelivery(),

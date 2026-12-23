@@ -217,12 +217,14 @@ export type DeclarationStateRead = (
   capability: Readonly<{ category: string; name: string }>,
 ) => Promise<DeclarationState>
 
+export const releaseToolHolding = (tool: string): string => `harness.preinstalled.tool.${tool}`
+
 export function releasedDeclaration(entry: ToolReleaseEntry): PermissionDeclaration {
   return {
     asset: toolCapability(entry.asset.name),
     definition: entry.asset.adoption,
     governance: entry.governance,
-    holdingRef: `harness.preinstalled.tool.${entry.asset.name}`,
+    holdingRef: releaseToolHolding(entry.asset.name),
     tenantRef: null,
   }
 }

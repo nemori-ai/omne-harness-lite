@@ -18,6 +18,7 @@ export {
   verifyModelsHandoff,
   type CallPurpose,
 } from './identities.ts'
+export { courseNote, courseText, settleCourse, type AskCourse } from './course.ts'
 export { attachModels, modelsOf, type ModelsCallSource } from './port.ts'
 export {
   createModelsReceiver,
@@ -26,6 +27,7 @@ export {
   type ModelsReceiverInput,
   type SendAnswer,
 } from './receiver.ts'
+export { MODELS_BACKGROUND_AFTER_SETTING, modelsSettings } from './settings.ts'
 export {
   CALL_COMMANDS,
   MODALITY_NAMES,

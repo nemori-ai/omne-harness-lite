@@ -1,13 +1,12 @@
 import type { Failure, ModelSelection } from '@omne-harness/agent-contract'
 import {
   chatNeedOf,
+  reasoningEffortOf,
   supportedReasoningEfforts,
   type ModalityRequirement,
   type ModelFailure,
-  type Parameter,
   type ProfileResolution,
   type ProfileResolveInput,
-  type ReasoningEffort,
 } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
@@ -67,16 +66,6 @@ function fromProfiles(failure: ProfilesFailure): Failure {
     default:
       return unavailable('modelProfiles', `the profile cannot be read (${failure.kind})`)
   }
-}
-
-// The session's choice first, then the tenant's default for the model; with neither the profile's own stays.
-function effortOf(
-  chosen: ReasoningEffort | undefined,
-  preferred: ReasoningEffort | undefined,
-): Parameter | undefined {
-  if (chosen !== undefined) return { kind: 'reasoning-effort', value: chosen, scale: 'unified' }
-  if (preferred === undefined) return undefined
-  return { kind: 'reasoning-effort', value: preferred, scale: 'unified', basis: 'preference' }
 }
 
 // A model turned off, withdrawn or unknown does not come back on its own: the Run ends, not waits.
@@ -139,7 +128,7 @@ export async function selectModel(
   )
     return fail({ kind: 'invalid', field: 'reasoningEffort', reason: 'unsupported-effort' })
 
-  const effort = effortOf(reasoningEffort, resolution.defaultReasoningEffort)
+  const effort = reasoningEffortOf(reasoningEffort, resolution.defaultReasoningEffort)
   return succeed({
     recipient: { route, profile: resolution.profile.adoption },
     resolution: { ...resolution, selectable: true },

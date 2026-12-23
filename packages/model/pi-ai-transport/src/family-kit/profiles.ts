@@ -2,7 +2,7 @@ import type {
   Adoption,
   ModelLimit,
   ModelProfileDefinition,
-  ReasoningEffortMapping,
+  ReasoningEffort,
   TokenLimit,
   UpstreamLimit,
 } from '@omne-harness/model-contract'
@@ -15,7 +15,8 @@ export type OfficialProfilesInput = Readonly<{
   compactionTriggerPercent: string
 }>
 
-export type EffortMappingOf<R extends GatewayRecord> = (record: R) => ReasoningEffortMapping
+/** The efforts the supplier lists for a model: what a user can choose, sent under the same name. */
+export type EffortsOf<R extends GatewayRecord> = (record: R) => readonly ReasoningEffort[]
 
 const PERCENT = /^(100|[1-9][0-9]?)$/
 
@@ -41,7 +42,8 @@ function profileOf<R extends GatewayRecord>(
   owner: string,
   record: R,
   input: OfficialProfilesInput,
-  effortMapping: EffortMappingOf<R>,
+  effortsOf: EffortsOf<R>,
+  batches: ReadonlySet<string> | undefined,
 ): ModelProfileDefinition<'llm'> {
   const supplier = recordAdoption(owner, record)
   const { context } = record.profile
@@ -79,26 +81,31 @@ function profileOf<R extends GatewayRecord>(
     },
     limits,
     parameters: [],
-    reasoningEfforts: effortMapping(record),
+    reasoningEfforts: effortsOf(record),
+    ...(batches?.has(record.name) === true ? { batch: true as const } : {}),
     representation: componentAdoption(owner, record, 'representation'),
     meter: componentAdoption(owner, record, 'meter'),
     retryPolicy: input.retryPolicy,
   }
 }
 
-/** The official profile of every current record: frozen records keep serving old adoptions only. */
+// The official profile of every current record: frozen ones keep serving old adoptions only. Whether a model answers
+// batches is no part of its record, whose bytes every kept reply cites.
 export function officialProfilesOf<R extends GatewayRecord>(
   owner: string,
   records: readonly R[],
   input: OfficialProfilesInput,
-  effortMapping: EffortMappingOf<R>,
+  effortsOf: EffortsOf<R>,
+  batches?: ReadonlySet<string>,
 ): readonly ModelProfileDefinition<'llm'>[] {
   if (
     typeof input.compactionTriggerPercent !== 'string' ||
     !PERCENT.test(input.compactionTriggerPercent)
   )
     throw new RangeError('compactionTriggerPercent must be a decimal integer from 1 to 100')
-  return records
-    .filter(record => record.status === 'current')
-    .map(record => profileOf(owner, record, input, effortMapping))
+  const current = records.filter(record => record.status === 'current')
+  for (const name of batches ?? [])
+    if (!current.some(record => record.name === name))
+      throw new RangeError(`batches name ${name}, which is no current record`)
+  return current.map(record => profileOf(owner, record, input, effortsOf, batches))
 }

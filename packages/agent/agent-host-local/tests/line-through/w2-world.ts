@@ -795,9 +795,10 @@ export async function openW2World(options: W2Options) {
       afterSave()
     }
     if (step.movable === true)
-      movable.set(reference, operation => place({ kind: 'control', operation }))
+      movable.set(reference, operation => place({ kind: 'control', operation, by: 'new-input' }))
     await sleep(definedDelay)
-    if (step.background === true || request.mode === 'background') await place({ kind: 'launched' })
+    if (step.background === true || request.mode === 'background')
+      await place({ kind: 'launched', by: 'request' })
     if (step.hold !== undefined) await step.hold
     const delivery: ToolDelivery<ContentBlock> = {
       kind: 'result',

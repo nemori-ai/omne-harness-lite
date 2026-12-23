@@ -5,7 +5,7 @@ import type {
   Adoption,
   LlmModelRequest,
   MediaReaderBinding,
-  ReasoningEffortMapping,
+  ReasoningEffort,
   Supplier,
 } from '@omne-harness/model-contract'
 import type { RouteAccounting } from '../config.ts'
@@ -23,7 +23,7 @@ import {
 import { recordDeclaration } from '../chat-completions/projection.ts'
 import type { FamilyMeter, GatewayField, ParameterTable } from '../chat-completions/vocabulary.ts'
 import { createResponsesDecoder } from './decoder.ts'
-import { toolJson } from './projection.ts'
+import { nativeReader, toolJson } from './projection.ts'
 import {
   encodeResponses,
   planResponses,
@@ -33,7 +33,7 @@ import {
 import type { ResponsesLimits, ResponsesRecord } from './vocabulary.ts'
 
 export type ResponsesBindingInput = Readonly<{
-  bindingEfforts?: ReasoningEffortMapping | undefined
+  bindingEfforts?: readonly ReasoningEffort[] | undefined
   record: ResponsesRecord
   supplier: Supplier
   meter: FamilyMeter
@@ -123,7 +123,6 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
   const limits = Object.freeze({ toolArguments: Object.freeze({ ...input.limits.toolArguments }) })
   const mediaLimits = wireLimits(record.wire, { image: input.imageBytes, voice: input.voiceBytes })
   const reader = input.reader ?? null
-  const nativeReader = record.wire.video === undefined ? null : reader
   const context: ResponsesContext = {
     images: { limits: mediaLimits, most: input.imageCount },
     record,
@@ -175,12 +174,13 @@ export function bindResponses(input: ResponsesBindingInput): PiChatBinding {
         throw new RangeError(
           `the request of a decoder has tool names that encode refuses: ${names.failure.kind}`,
         )
+      const videoReader = nativeReader({ record, reader, tools: request.tools })
       const video =
-        nativeReader === null
+        videoReader === null
           ? null
           : {
-              name: names.ok.wire(nativeReader.tool),
-              reader: nativeReader,
+              name: names.ok.wire(videoReader.tool),
+              reader: videoReader,
               table: videoTable(request),
             }
       return createResponsesDecoder({ record, accounting, limits, budget, names: names.ok, video })

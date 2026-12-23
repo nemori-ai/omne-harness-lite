@@ -4,11 +4,12 @@ import { readListChanges, releaseTargetIn } from '@omne-harness/computer-contrac
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { PermissionRuleSchema } from '@omne-harness/permissions'
 import { SettingDefinitionsSchema } from '@omne-harness/settings'
+import { releaseToolHolding } from '../../entry/permission-declarations.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
 
 export const keepOutDefinition = SettingDefinitionsSchema.parse(keepOutSettings)
-const COMPUTER = { category: 'tool', name: 'Computer' } as const
+const COMPUTER = releaseToolHolding('Computer')
 
 const deniedIn = (rule: unknown): readonly string[] =>
   (PermissionRuleSchema.parse(rule).targets ?? [])
@@ -20,17 +21,17 @@ export const tenantSaysOf = (ctx: Context): TenantSays => ({
   async changes(tenant) {
     const values = await ctx
       .get(tenantIndependentSettingsKey, false)
-      ?.values(tenant, keepOutDefinition)
+      ?.valuesOf(tenant, keepOutDefinition)
     return values === undefined || values === 'unknown'
       ? undefined
-      : readListChanges(values.get(KEEP_OUT_ITEM))
+      : readListChanges(values[KEEP_OUT_ITEM] ?? [])
   },
   async denied(tenant) {
     const who = tenantCodec.parse(tenant)
     if (!who.ok) return undefined
-    const values = await ctx.get(tenantAssetSettingsKey, false)?.values(who.value, COMPUTER)
-    if (values === undefined || values === 'unknown') return undefined
-    if (values === 'not-held') return []
-    return [...values.values()].flatMap(deniedIn).map(releaseTargetIn)
+    const values = await ctx.get(tenantAssetSettingsKey, false)?.valuesOf(who.value, COMPUTER)
+    return values === undefined || values === 'unknown'
+      ? undefined
+      : Object.values(values).flatMap(deniedIn).map(releaseTargetIn)
   },
 })

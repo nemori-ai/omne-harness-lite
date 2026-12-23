@@ -84,7 +84,7 @@ describe('what list-models answers', () => {
   })
 
   it.each([
-    ['a native effort outside the four user settings', { ...sonnet, reasoningEfforts: ['max'] }],
+    ['an effort Model does not name', { ...sonnet, reasoningEfforts: ['ultra'] }],
     ['a model without a route', { ...sonnet, route: '' }],
     ['a reason outside the three', { ...sonnet, reasons: ['withdrawn'] }],
     ['a credential state outside the three', { ...sonnet, credential: 'unreadable' }],

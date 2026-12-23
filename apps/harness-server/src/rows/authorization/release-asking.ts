@@ -125,7 +125,11 @@ function draftOf(
 const landingOf = (target: ReleaseTarget | undefined): ReleaseCardLanding =>
   target === undefined
     ? { kind: 'unread' }
-    : { kind: 'target', name: target.rows.flatMap(({ value }) => value).join(' ') }
+    : {
+        kind: 'target',
+        key: target.key,
+        name: target.rows.flatMap(({ value }) => value).join(' '),
+      }
 
 /** The card for an action a person must release; its words come from the action, not the model. */
 export async function askedDecision(

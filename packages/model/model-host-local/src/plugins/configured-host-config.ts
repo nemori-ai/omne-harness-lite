@@ -24,6 +24,7 @@ const RUNTIME_BOUNDS = {
   observerBufferBytes: { minimum: 1, safe: false },
   observerCheckIntervalMs: { minimum: 1, safe: true },
   jobFollowIntervalMs: { minimum: 1, safe: true, optional: true },
+  batchFollowIntervalMs: { minimum: 1, safe: true, optional: true },
   readIdleMs: { minimum: 1, safe: false },
   resultPageTargetBytes: { minimum: 1, safe: false },
 } satisfies Record<Exclude<keyof ModelConfiguration, 'keepAlive'>, Bound>

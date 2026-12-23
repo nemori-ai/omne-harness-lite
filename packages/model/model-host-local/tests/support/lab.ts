@@ -5,7 +5,7 @@ import type {
   Adoption,
   LlmModelRequest,
   ModelProfileDefinition,
-  ReasoningEffortMapping,
+  ReasoningEffort,
 } from '@omne-harness/model-contract'
 import { NO_RESEND_RETRY_POLICY } from '@omne-harness/model'
 import { judgeModelRequest, judgeReplayDeclaration } from '@omne-harness/model-contract/provider'
@@ -275,8 +275,8 @@ function ownerOf(record: LabRecord): string {
   return record === LAB_ANTHROPIC ? LAB_ANTHROPIC_OWNER : LAB_OPENAI_OWNER
 }
 
-const THREE_EFFORTS: ReasoningEffortMapping = { low: 'low', medium: 'medium', high: 'high' }
-const FOUR_EFFORTS: ReasoningEffortMapping = { ...THREE_EFFORTS, xhigh: 'xhigh' }
+const THREE_EFFORTS: readonly ReasoningEffort[] = ['low', 'medium', 'high']
+const FOUR_EFFORTS: readonly ReasoningEffort[] = [...THREE_EFFORTS, 'xhigh']
 const LAB_OPENAI_RECORDS: readonly OpenAiRecord[] = [LAB_OPENAI, LAB_OPENAI_RESPONSES]
 const openAiEfforts = (record: OpenAiRecord) =>
   record === LAB_OPENAI ? THREE_EFFORTS : FOUR_EFFORTS

@@ -163,7 +163,7 @@ function reasoningParameter(record: Record<string, unknown>, field: string): Che
     return rejected(`${field}/basis`, 'value')
   if (Object.hasOwn(record, 'scale')) return unifiedEffort(record, field)
   const item = record.value
-  return isReasoningEffort(item) || item === 'none' || item === 'max'
+  return isReasoningEffort(item) || item === 'none'
     ? succeed({ kind: 'reasoning-effort', value: item })
     : rejected(`${field}/value`, 'value')
 }
@@ -428,12 +428,14 @@ const LLM_KEYS = [
 ]
 
 function llmRequest(value: unknown, field: string): Checked<LlmModelRequest> {
-  const record = closed(value, LLM_KEYS, field, ['replay', 'contextWindow', 'chain'])
+  const record = closed(value, LLM_KEYS, field, ['replay', 'contextWindow', 'chain', 'batchFirst'])
   if ('failure' in record) return record
   const window = contextWindowOf(record.ok, field)
   if ('failure' in window) return window
   const chain = chainOf(record.ok, field)
   if ('failure' in chain) return chain
+  const batchFirst = batchFirstOf(record.ok, field)
+  if ('failure' in batchFirst) return batchFirst
   const routing = requestRouting(record.ok, field)
   if ('failure' in routing) return routing
   const content = requestContent(record.ok, field)
@@ -450,7 +452,20 @@ function llmRequest(value: unknown, field: string): Checked<LlmModelRequest> {
     ...replay.ok,
     ...provenance.ok,
     ...chain.ok,
+    ...batchFirst.ok,
   })
+}
+
+function batchFirstOf(
+  input: Record<string, unknown>,
+  field: string,
+): Checked<Pick<LlmModelRequest, 'batchFirst'>> {
+  if (!Object.hasOwn(input, 'batchFirst')) return succeed({})
+  const at = `${field}/batchFirst`
+  const record = closed(input.batchFirst, ['waitMs'], at)
+  if ('failure' in record) return record
+  const waitMs = integer(record.ok.waitMs, `${at}/waitMs`, true)
+  return 'failure' in waitMs ? waitMs : succeed({ batchFirst: { waitMs: waitMs.ok } })
 }
 
 function decisionsRequest(value: unknown, field: string): Checked<DecisionsModelRequest> {

@@ -12,7 +12,8 @@ import {
 } from '@omne-harness/tool-contract'
 import { programCallRefusal, type ToolTask } from '@omne-harness/tool-contract/provider'
 import { deliveryId, sameFactValue } from './evidence.ts'
-import type { CallRecord } from './ledger-store.ts'
+import type { Snapshot } from './ledger-decider.ts'
+import type { CallRecord, WaitLedgerRecord } from './ledger-store.ts'
 import { type StateBody } from './ledger-state.ts'
 
 export const PLACEHOLDER_DELIVERY = deliveryId(0)
@@ -101,18 +102,33 @@ export function acceptedRelation(
     : 'foreground'
 }
 
-/** A call already in the background may wait only on an ask whose contract declares it may. */
+/** Whether a wait needs nobody in front of the call: the contract of an ask declares it. */
 export function mayWaitInBackground(wait: Pick<WaitIntent, 'kind' | 'schemas'>): boolean {
   return wait.kind === 'ask' && wait.schemas.background === 'waits'
 }
 
-export function backgroundCell(call: CallRecord): BackgroundCell {
+/** The wait a suspended call is on, from its registration on: the state names it only once registered. */
+export function currentWait(snapshot: Pick<Snapshot, 'waits'>): WaitLedgerRecord | undefined {
+  return [...snapshot.waits.values()].find(wait => wait.record.phase !== 'closed')
+}
+
+export function backgroundCell(
+  snapshot: Pick<Snapshot, 'waits'>,
+  call: CallRecord,
+): BackgroundCell {
   const { source: _source, ...body } = call.state
   if (body.phase === 'settled') return { kind: 'ended' }
   if (body.relation === 'background') return { kind: 'background' }
   if (!backgroundAllowed(call.request)) return refused('background-not-allowed')
-  if (body.wait.kind === 'ask') return refused('ask-wait')
-  if (body.wait.kind !== 'none') return refused('waiting')
+  const { wait } = body
+  if (wait.kind !== 'none' && wait.kind !== 'ask') return refused('waiting')
+  if (body.phase === 'suspended') {
+    const saved = currentWait(snapshot)
+    return saved !== undefined && mayWaitInBackground(saved.record.intent)
+      ? { kind: 'movable', body: { ...body, relation: 'background', wait } }
+      : refused('ask-wait')
+  }
+  if (wait.kind === 'ask') return refused('ask-wait')
   return { kind: 'movable', body: { ...body, relation: 'background', wait: { kind: 'none' } } }
 }
 

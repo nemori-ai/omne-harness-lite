@@ -1,3 +1,4 @@
+import { REASONING_EFFORTS } from '@omne-harness/model-protocol'
 import {
   formatNumber,
   InlineNotice,
@@ -123,9 +124,16 @@ function ModelLine({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={PROVIDER_DEFAULT}>供应商默认</SelectItem>
-                  {row.efforts.map(effort => (
-                    <SelectItem key={effort} value={effort}>
+                  {REASONING_EFFORTS.map(effort => (
+                    <SelectItem
+                      key={effort}
+                      value={effort}
+                      disabled={!row.efforts.includes(effort)}
+                    >
                       {effort}
+                      {!row.efforts.includes(effort) && (
+                        <span className="omne-model-row-fact">（此型号未提供）</span>
+                      )}
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
-  decodeDispatchId,
   decodeOutputCursor,
-  JOB_DEADLINE_DIAGNOSTIC,
   type DispatchRecord,
   type ModelFailure,
   type Termination,
@@ -25,8 +23,9 @@ import {
 } from '@omne-harness/model-contract/provider'
 import { createObservation } from './observation.ts'
 import { executionFailure, verdictOf } from './commands/execution-write.ts'
-import { createReceiver, newOperation, type TerminalCompetition } from './receive.ts'
-import { jobOverdue } from './job-deadline.ts'
+import { createReceiver, newDispatch, newOperation, type TerminalCompetition } from './receive.ts'
+import { endOf, pastDeadline } from './job-endings.ts'
+import { jobOverdue, nextLook, type FollowIntervals } from './job-deadline.ts'
 import { createRetryStage } from './retry-stage.ts'
 import { refreshing, type Refreshes } from './driver-refresh.ts'
 import { createWarmth, type KeepAlivePolicy } from './cache/warmth.ts'
@@ -104,23 +103,12 @@ type Activity<P> = {
   spent: Receiver<P>[]
 }
 
-type Ending = Extract<TransportFact, { kind: 'ended' }>['termination']
-const JOB_DEADLINE: Ending = Object.freeze({
-  kind: 'failed',
-  fault: Object.freeze({
-    cause: 'upstream-unavailable',
-    upstreamStatus: null,
-    diagnostic: JOB_DEADLINE_DIAGNOSTIC,
-  }),
-})
-async function* endedAt(termination: Ending): AsyncGenerator<TransportFact, void, undefined> {
-  yield { kind: 'ended', termination }
-}
 function lostSend<P>(active: Activity<P>, demand: SendDemand<P>, termination: Termination | null) {
   if (termination === null) return null
   const live: LiveFinish | undefined =
     demand.request.kind === 'live' ? { events: 'unknown', runner: null } : undefined
-  const more = live ? { resolved: true, live } : { resolved: true }
+  const resolved = demand.batch !== true
+  const more = live ? { resolved, live } : { resolved }
   active.stage = finishing(demand.execution, termination, null, more)
   return { ok: undefined }
 }
@@ -186,9 +174,12 @@ function beginActivity<P>(
         ...execution,
         expected: recovery.state.revision,
         operation: newOperation(),
-        dispatch: generated(decodeDispatchId(`mdisp_${randomUUID()}`)),
+        dispatch: newDispatch(),
         supplier: structuredClone(recovery.request.suppliers[0]),
         policyDecision: null,
+        ...(recovery.request.kind === 'llm' && recovery.request.batchFirst !== undefined
+          ? { batch: true as const }
+          : {}),
       },
     }
 }
@@ -211,6 +202,8 @@ function finishing<P>(
   }
   return live === undefined ? stage : { ...stage, live }
 }
+const batchOf = (from: Readonly<{ batch?: true }>) =>
+  from.batch === true ? { batch: true as const } : {}
 const batching = (c: { outputBatchBytes: number; outputBatchDelayMs: number }) => ({
   batchBytes: c.outputBatchBytes,
   batchDelayMs: c.outputBatchDelayMs,
@@ -310,6 +303,7 @@ async function resumedStage<P>(
           supplier: latest.supplier,
           consumer: recovery.state.consumer,
           initiator: recovery.initiator,
+          ...batchOf(latest),
         },
       },
     }
@@ -317,7 +311,7 @@ async function resumedStage<P>(
   if (ending !== null || latest.materialization !== null) {
     const live: LiveFinish | undefined =
       recovery.request.kind === 'live' ? { events: 'unknown', runner: null } : undefined
-    const resolved = ending === null
+    const resolved = ending === null && latest.batch !== true
     return {
       ok: finishing(
         execution,
@@ -342,6 +336,7 @@ async function resumedStage<P>(
         supplier: latest.supplier,
         consumer: recovery.state.consumer,
         initiator: recovery.initiator,
+        ...batchOf(latest),
       },
     },
   }
@@ -488,9 +483,8 @@ export function createModelDriver<P>(
     observerCheckIntervalMs: number
     outputBatchBytes: number
     outputBatchDelayMs: number
-    jobFollowIntervalMs: number
     keepAlive?: KeepAlivePolicy
-  },
+  } & FollowIntervals,
   send: ModelSendBoundary<P>,
   retry: ModelRetryPolicy<P>,
   live: DriverLive<P>,
@@ -658,6 +652,7 @@ export function createModelDriver<P>(
         supplier: entry.input.supplier,
         consumer: recovery.state.consumer,
         initiator: recovery.initiator,
+        ...batchOf(entry.input),
       },
     }
     refreshProjection(input)
@@ -749,16 +744,15 @@ export function createModelDriver<P>(
       return { failure: { kind: 'invalid', field: 'follow', reason: 'not-provided' } }
     // Past the deadline the upstream is still asked once: products it finished are taken, not thrown away.
     const answer = await follow(entry.demand, signal)
-    if (answer.kind === 'finished') return receiveJobEnd(active, entry, input, answer.facts)
+    if (answer.kind === 'finished')
+      return receiveJobEnd(active, entry, input, endOf(answer.facts, current.ok.state.control))
     if (!overdue) {
-      entry.nextAt = new Date(
-        Date.parse(clock.now()) + configuration.jobFollowIntervalMs,
-      ).toISOString()
+      entry.nextAt = nextLook(clock.now(), configuration, entry)
       return { ok: undefined }
     }
     const stopped = await askStop(entry, current.ok.state, input, signal, true)
     if ('failure' in stopped) return stopped
-    return receiveJobEnd(active, entry, input, endedAt(JOB_DEADLINE))
+    return receiveJobEnd(active, entry, input, pastDeadline())
   }
   async function receiveJobEnd(
     active: Activity<P>,
@@ -809,7 +803,7 @@ export function createModelDriver<P>(
         demand: entry.demand,
         execution: entry.execution,
         job,
-        nextAt: new Date(Date.parse(clock.now()) + configuration.jobFollowIntervalMs).toISOString(),
+        nextAt: nextLook(clock.now(), configuration, entry),
       }
       return { ok: true }
     }
@@ -860,7 +854,7 @@ export function createModelDriver<P>(
     refreshProjection(input)
     return { ok: true }
   }
-  // True: the retry policy decided another dispatch, and its prepare stage is set.
+  // True: another dispatch follows, a retry or the normal one after a batch, and its prepare stage is set.
   async function conclude(
     active: Activity<P>,
     entry: Finishing<P>,

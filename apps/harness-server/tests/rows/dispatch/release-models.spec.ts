@@ -56,7 +56,7 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
           session: sessionRef(parent),
           controlId: 'choose',
           model: GLM53,
-          reasoningEffort: 'medium',
+          reasoningEffort: 'max',
         })
         expect(chosen).toMatchObject({ outcome: 'succeeded' })
         const sent = await tree.cli([
@@ -76,14 +76,14 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
         )
         if (dispatch === undefined) throw new Error('no dispatch of the parent')
         expect(dispatch.model?.name).toEqual(GLM53)
-        expect(dispatch.model?.reasoningEffort).toEqual('medium')
+        expect(dispatch.model?.reasoningEffort).toEqual('max')
         const read = await client['read-model-selection']({
           tenant,
           session: sessionRef(dispatch.session),
         })
         expect(read).toMatchObject({
           outcome: 'succeeded',
-          body: { model: GLM53, reasoningEffort: 'medium' },
+          body: { model: GLM53, reasoningEffort: 'max' },
         })
         const listed = await client['list-sessions']({
           tenant,
@@ -94,10 +94,9 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
         expect(listed.body.sessions.map(item => [item.session, item.definition])).toEqual([
           [dispatch.session, 'coding'],
         ])
-        // GLM 5.3 takes the unified medium as high on the wire.
         expect(children.length).toBeGreaterThan(0)
         expect(new Set(children.map(asked => `${asked.model} ${asked.effort}`))).toEqual(
-          new Set([`${GLM53} high`]),
+          new Set([`${GLM53} max`]),
         )
       })
       expect(exitCode).toBe(0)

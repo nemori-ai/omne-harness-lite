@@ -23,6 +23,7 @@ function callFieldsOf(request: ToolCallFields): ToolCallFields {
     scope: request.scope,
     consumer: request.consumer,
     ...(request.releaseTarget === undefined ? {} : { releaseTarget: request.releaseTarget }),
+    ...(request.course === undefined ? {} : { course: request.course }),
     batchDecision: request.batchDecision,
     mode: request.mode,
     limits: request.limits,

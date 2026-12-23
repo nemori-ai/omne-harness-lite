@@ -630,6 +630,7 @@ import type { Rule } from './rule.ts';
 export declare const livesAt: (since: number | undefined, revision: number | undefined) => boolean;
 export declare const MAX_REVISION = 999999999;
 export declare const isRevision: (value: unknown) => value is number;
+export declare const knownAt: (rule: Rule, value: unknown, revision: number | undefined) => boolean;
 export declare function checkRule(rule: Rule): void;
 export declare function projectRule(rule: Rule, revision: number): Rule;
 export declare function revisionOf(protocol: ProtocolContract): number;
@@ -777,6 +778,7 @@ export type Rule = {
 } | {
     readonly kind: 'literal';
     readonly values: readonly (string | boolean)[];
+    readonly later?: Readonly<Record<string, number>>;
 } | {
     readonly kind: 'object';
     readonly fields: Readonly<Record<string, FieldRule>>;

@@ -24,7 +24,7 @@ import type { DeclaredAsset } from '../settings/tenant-secrets.ts'
 import { createSettingsGuard, type CardsReader } from '../authorization/settings-access.ts'
 import { actingAdmit, createActingSettings, type ActingSettings } from './acting-settings.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
-import type { StoredValues } from './tenant-settings-write.ts'
+import type { SetValues } from './tenant-settings-write.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
 import { createSettingsRevisions, type SettingsRevisions } from './settings-revisions.ts'
 
@@ -240,7 +240,8 @@ export function provideTenantSettings(ctx: Context, given: TenantSettingsService
     ctx,
     createTenantSettingsFace(options, async () => (options.active() ? 'allowed' : 'unavailable')),
     revisions,
-    options,
+    declaredOf(options),
+    holdingValuesOf(options),
   )
   const acting = actingAdmit(options.identity, options.active)
   new TenantActingSettingsImpl(
@@ -267,29 +268,23 @@ export abstract class TenantAssetSettingsService extends Service {
   /** Moves whenever a setting or secret of the tenant changes, here or in another process. */
   abstract readonly revision: (tenant: TenantId) => string | undefined
   abstract readonly declared: (tenant: TenantId) => Promise<readonly DeclaredAsset[] | 'unknown'>
-  /** Every value of one governed asset as it is now, by a read that commits nothing. */
-  abstract readonly values: (
-    tenant: TenantId,
-    asset: TenantSettingsAssetRef,
-  ) => Promise<StoredValues | 'not-held'>
+  abstract readonly valuesOf: HoldingValues
 }
 
-function valuesOf(options: TenantSettingsServiceOptions): TenantAssetSettingsService['values'] {
-  const holdingOf = settingsHoldingOf(options.host)
-  return async (tenant, { category, name }) => {
-    const tenantRef = tenantRefOf(tenant)
-    if (tenantRef === undefined) return 'unknown'
-    const declared = governedDeclarations(options.release(), options.declared?.(tenantRef) ?? [])
-    const [entry, ...others] = declared.filter(
-      ({ asset }) => asset.category === category && asset.name === name,
-    )
-    if (entry === undefined || others.length > 0) return 'unknown'
-    const { holdingRef } = entry
-    const target = { kind: 'asset', holdingRef, scopeRef: tenantRef } as const
+/** What the organization and the tenant set for one holding, by a read of it alone that commits nothing: every call of a tool asks. Empty when it is not held. */
+export type HoldingValues = (tenant: TenantId, holdingRef: string) => Promise<SetValues>
+
+export function holdingValuesOf({
+  host,
+}: Readonly<{ host: Pick<TenantGovernanceHost, 'assets' | 'settings'> }>): HoldingValues {
+  const holdingOf = settingsHoldingOf(host)
+  return async (tenant, holdingRef) => {
+    const scopeRef = tenantRefOf(tenant)
+    if (scopeRef === undefined) return 'unknown'
+    const target = { kind: 'asset', holdingRef, scopeRef } as const
     try {
-      if ((await holdingOf(tenant, target)) === undefined) return 'not-held'
-      const settings = await options.host.settings(tenantRef)
-      return (await settings?.values(target)) ?? 'unknown'
+      if ((await holdingOf(tenant, target)) === undefined) return {}
+      return (await (await host.settings(scopeRef))?.valuesOf(target)) ?? 'unknown'
     } catch {
       return 'unknown'
     }
@@ -335,12 +330,13 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
   readonly items: TenantAssetSettingsService['items']
   readonly revision: TenantAssetSettingsService['revision']
   readonly declared: TenantAssetSettingsService['declared']
-  readonly values: TenantAssetSettingsService['values']
+  readonly valuesOf: HoldingValues
   constructor(
     ctx: Context,
     face: Face,
     revisions: SettingsRevisions,
-    options: TenantSettingsServiceOptions,
+    declared: TenantAssetSettingsService['declared'],
+    valuesOf: HoldingValues,
   ) {
     super(ctx)
     this.items = async query => {
@@ -369,7 +365,7 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
       const tenantRef = tenantRefOf(tenant)
       return tenantRef === undefined ? undefined : revisions.stamp(tenantRef)
     }
-    this.declared = declaredOf(options)
-    this.values = valuesOf(options)
+    this.declared = declared
+    this.valuesOf = valuesOf
   }
 }

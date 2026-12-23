@@ -108,8 +108,8 @@ export type ReleaseSettingsObservation =
   | Readonly<{ kind: 'changed'; stored: ReleaseSettingsStored }>
   | Readonly<{ kind: 'unknown' }>
 
-/** The values of one target by item; an item without a value is not among them. */
-export type StoredValues = ReadonlyMap<string, unknown> | 'unknown'
+/** What was set for one target, by item. A default nobody set is not among them. */
+export type SetValues = Readonly<Record<string, unknown>> | 'unknown'
 
 type Prepared = ReturnType<typeof createIdentityQualifiedSettingsPreparation>
 
@@ -223,17 +223,22 @@ async function observeStored(
     : { kind: 'unknown' }
 }
 
-async function valuesOf(shared: Shared, target: SettingsTarget): Promise<StoredValues> {
+/** The last layer that set an item gives it. */
+export function setValuesIn(stored: Parameters<typeof evaluateSettings>[0]): SetValues {
+  const evaluated = evaluateSettings(stored)
+  if (evaluated.kind !== 'complete') return 'unknown'
+  return Object.fromEntries(
+    evaluated.entries.flatMap(({ itemId, source, value }) =>
+      source !== 'default' && value.kind === 'value' ? [[itemId, value.value]] : [],
+    ),
+  )
+}
+
+async function valuesOf(shared: Shared, target: SettingsTarget): Promise<SetValues> {
   const read = await viewOf(shared, target)
   if (read === undefined || read.presence === 'unavailable') return 'unknown'
   const { definition, state } = read.view
-  const evaluated = evaluateSettings({ definition, sources: state.sources })
-  if (evaluated.kind !== 'complete') return 'unknown'
-  return new Map(
-    evaluated.entries.flatMap(({ itemId, value }) =>
-      value.kind === 'value' ? [[itemId, value.value] as const] : [],
-    ),
-  )
+  return setValuesIn({ definition, sources: state.sources })
 }
 
 async function rebaseThrough(
@@ -454,7 +459,7 @@ export function createTenantSettingsWrite(options: TenantSettingsWriteOptions) {
   }
   return {
     writer,
-    values: (target: SettingsTarget) => valuesOf(shared, target),
+    valuesOf: (target: SettingsTarget) => valuesOf(shared, target),
     changes,
     secretWritten,
     observe: release.observe,

@@ -1,4 +1,4 @@
-import type { ModelProfileDefinition, ReasoningEffortMapping } from '@omne-harness/model-contract'
+import type { ModelProfileDefinition, ReasoningEffort } from '@omne-harness/model-contract'
 import {
   officialProfilesOf,
   type OfficialProfilesInput,
@@ -7,18 +7,18 @@ import { KIMI_OWNER } from './owner.ts'
 import type { KimiRecord } from './record.ts'
 import { KIMI_RECORDS } from './records.ts'
 
-export function effortMapping(record: KimiRecord): ReasoningEffortMapping {
+export function effortsOf(record: KimiRecord): readonly ReasoningEffort[] {
   switch (record.name) {
     case 'moonshotai/kimi-k3.1-pro':
     case 'moonshotai/kimi-k3':
-      return { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' }
+      return ['low', 'high', 'max']
     default:
-      return {}
+      return []
   }
 }
 
 export function officialKimiProfiles(
   input: OfficialProfilesInput,
 ): readonly ModelProfileDefinition<'llm'>[] {
-  return officialProfilesOf(KIMI_OWNER, KIMI_RECORDS, input, effortMapping)
+  return officialProfilesOf(KIMI_OWNER, KIMI_RECORDS, input, effortsOf)
 }
