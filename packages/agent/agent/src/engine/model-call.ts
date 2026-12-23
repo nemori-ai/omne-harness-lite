@@ -119,7 +119,6 @@ function dataOf(tree: ActionToolCall['arguments']): LoopData {
   }
 }
 
-/** A tool call as a reply holds it: one whose arguments could not be read keeps the text it came with. */
 export type ProposedToolCall = ActionToolCall | UnparsedToolCallPart
 
 const callsOf = (

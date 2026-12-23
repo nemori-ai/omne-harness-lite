@@ -276,7 +276,6 @@ export type TenantLayerStore = Readonly<{
         revision: number
         content: AssetContent
         settings: boolean
-        /** Told by what keeps it when no layer has it as a candidate. */
         standing?: AssetStanding
       }>
     | Readonly<{ kind: 'absent' | 'unavailable' }>

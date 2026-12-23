@@ -58,7 +58,6 @@ export function resolveStep(root: Document, step: TryoutStep): Element | Refused
   return ownedByTenantPlugin(target) ? target : { kind: 'refused', reason: 'not-yours' }
 }
 
-/** The parts that hold an isolated page now, each once. */
 function framingParts(root: Document, framed: FramedAt | undefined): readonly string[] {
   if (framed === undefined) return []
   const named = framesIn(root.documentElement, framed).map(({ frame }) =>

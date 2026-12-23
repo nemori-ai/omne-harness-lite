@@ -335,7 +335,7 @@ function loadsOf(manifest: PluginManifest): string {
   return `loads on: ${sides.join(', ')}.${sides.includes('server') ? '' : ' Server: nothing to load.'}${reaches}`
 }
 
-function waitersOn(input: PluginImpactInput, now: readonly Placed[]): readonly ImpactLine[] {
+function waitersOn(input: PluginImpactInput): readonly ImpactLine[] {
   const declared = declaredPoints(input.manifest.server?.members ?? [])
   if (declared.size === 0) return []
   return input.held
@@ -368,7 +368,7 @@ export function pluginImpact(input: PluginImpactInput): PluginImpact {
           .filter(old => !now.some(placed => same(placed, old)))
           .map(old => line('-', old, '→ goes away: the new version does not write it'))
   const members = [...now, ...(before === undefined ? [] : placedOf(before.manifest))]
-  const waits = going ? waitersOn(input, now) : []
+  const waits = going ? waitersOn(input) : []
   return {
     lines: named(
       [...told.flatMap(each => each.lines), ...dropped, ...waits],

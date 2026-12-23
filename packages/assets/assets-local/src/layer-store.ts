@@ -167,7 +167,6 @@ function broughtRow(
 
 type Bringer = Readonly<{ asset: string; version: string; enabled: boolean }>
 
-/** The held asset that `<category>:<name>` names, as far as an entry it brought needs it. */
 async function bringerOf(local: AssetsLocal, from: string): Promise<Bringer | undefined> {
   const at = from.indexOf(':')
   const capability = capabilityId(from.slice(0, at), from.slice(at + 1))
@@ -209,12 +208,11 @@ async function elsewhereRows(
   if (elsewhere === undefined) return []
   try {
     const items = await elsewhere.list(tenantRef)
-    const bringers = new Map<string, Promise<Bringer | undefined>>()
-    for (const { from } of items)
-      if (!bringers.has(from)) bringers.set(from, bringerOf(local, from))
+    const froms = [...new Set(items.map(({ from }) => from))]
+    const found = await Promise.all(froms.map(from => bringerOf(local, from)))
     const rows = await Promise.all(
       items.map(async item => {
-        const bringer = await bringers.get(item.from)
+        const bringer = found[froms.indexOf(item.from)]
         const row = bringer === undefined ? undefined : elsewhereRow(category, item, bringer)
         return row === undefined ? [] : [{ row, item }]
       }),

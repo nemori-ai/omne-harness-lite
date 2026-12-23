@@ -34,7 +34,6 @@ export type CategoryContribution = Readonly<{
 export type ElsewhereEntry = Readonly<{
   name: string
   from: string
-  /** The place of what brought it that gives it, such as the member of a plugin on a point. */
   via?: Readonly<{ point: string; key: string }>
   summary: AssetSummary | null
   body: JsonValue

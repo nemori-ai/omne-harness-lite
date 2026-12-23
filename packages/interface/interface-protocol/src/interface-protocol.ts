@@ -72,14 +72,12 @@ const layerSeen = object({
   label: { rule: string },
   text: { rule: string },
 })
-/** A control of an isolated page, as that page told it: a step names it by its name. */
 const controlSeen = object({
   name: { rule: text },
   role: { rule: text },
   value: { rule: string },
   box: { rule: box },
 })
-/** An isolated page drawn in a part, whose place in the list `within` gives. What is in it is what it said itself. */
 const framedSeen = object({
   within: { rule: oneOf(count, nothing) },
   label: { rule: string },

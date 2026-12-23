@@ -275,7 +275,6 @@ const guestCode = () => ({
   files: (name: string, version: string) => pluginFilePath(name, version, ''),
 })
 
-/** Nobody scrolls a page drawn only to be looked at, so a frame that waits to be near the view would never load. */
 function loadEveryFrame(): void {
   for (const frame of document.querySelectorAll<HTMLIFrameElement>('iframe[loading="lazy"]'))
     frame.loading = 'eager'

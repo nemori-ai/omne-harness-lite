@@ -54,7 +54,6 @@ const sha256 = (bytes: Uint8Array | string): string =>
 
 type Known = Readonly<{
   size: bigint
-  /** What the file system says of the file: a file that says something else has changed. */
   stamp: string
   /** The file was at rest when it was digested, so a file that still says the same is still that content. */
   rested: boolean
