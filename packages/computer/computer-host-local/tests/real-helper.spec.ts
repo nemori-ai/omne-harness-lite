@@ -180,6 +180,41 @@ describe('the eyes on this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
     expect(shadesOf('field').length).toBeGreaterThan(3)
   })
 
+  it('paint over a password field that a table of thousands of cells comes before', async () => {
+    const { eyes, app, window } = await subject({ show: 'controls', rows: 3000 })
+    const told = (await window.first('truth'))['controls'] as readonly Told[]
+    const { window: id } = await lookOf(eyes, app.run!)
+    const picture = await eyes.picture(id, null, 760)
+    if (typeof picture === 'string') throw new Error(picture)
+    const [x, y, width, height] = told.find(one => one.id === 'secret')!.box
+    expect(shadesIn(picture.bytes, { x, y, width, height })).toHaveLength(1)
+  })
+
+  it('say of an application that hangs that it does not answer, keep nobody else waiting, and know its window again', async () => {
+    const { eyes, app, window } = await subject({ show: 'controls' })
+    const { window: id, elements } = await lookOf(eyes, app.run!)
+    window.signal('STOP')
+    try {
+      const began = performance.now()
+      const hanging = Promise.all([
+        eyes.windows(app.run!),
+        eyes.look(id, null),
+        eyes.picture(id, null, 100),
+        eyes.site(id),
+      ])
+      expect((await eyes.screens()).length).toBeGreaterThan(0)
+      expect((await eyes.apps()).length).toBeGreaterThan(10)
+      expect(performance.now() - began).toBeLessThan(1500)
+      expect(await hanging).toEqual(['no-answer', { kind: 'no-answer' }, 'no-answer', null])
+      expect(performance.now() - began).toBeLessThan(15_000)
+    } finally {
+      window.signal('CONT')
+    }
+    const again = await eyes.look(id, null)
+    if (again.kind !== 'seen') throw new Error(again.kind)
+    expect(again.elements.map(each => each.id)).toEqual(elements.map(each => each.id))
+  })
+
   it('leave out of a long table what does not fit, say so, and read it on when asked for it alone', async () => {
     const { eyes, app } = await subject({ show: 'controls', rows: 3000 })
     const { elements, complete, window } = await lookOf(eyes, app.run!)

@@ -28,7 +28,7 @@ const socket = connect(given('socket'))
 const say = line => socket.write(JSON.stringify(line) + '\\n')
 socket.on('close', () => process.exit(0))
 socket.on('error', () => process.exit(0))
-say({ event: 'ready', protocol: 2, token: given('token') })
+say({ event: 'ready', protocol: 3, token: given('token') })
 const answers = {
   readiness: () => ({ kind: 'ready', missing: [] }),
   apps: (_, apps) => apps.map(({ facts, run }) => ({ app: facts, run })),
@@ -37,6 +37,7 @@ const answers = {
     return app ? [{ id: app.facts.key, title: app.facts.name, width: 800, height: 600, onScreen: true, number: app.facts.key }] : 'gone'
   },
   site: ({ window }, apps) => apps.find(each => each.facts.key === window)?.site ?? null,
+  ping: () => null,
   screens: (_, __, { width, height }) => [
     { id: 'played', name: 'Played', primary: true, pixels: { width, height }, scale: 1, origin: { x: 0, y: 0 } },
   ],

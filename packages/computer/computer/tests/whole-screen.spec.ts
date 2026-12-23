@@ -163,6 +163,7 @@ describe('taking a picture of a whole screen', () => {
         denied: async () => (denied === 'unread' ? undefined : denied),
       },
       now: () => '2026-01-01T00:00:00Z',
+      mark: 'm',
     })
     const take = async (screen = '1') => {
       const answer = await desktop.screenPicture('mine', { screen, part: null })
