@@ -114,6 +114,29 @@ describe('the settings of a held asset, for one call of OmneExtensions', () => {
     expect(asked).toEqual([['list', { principal: PRINCIPAL, tenant: TENANT, asset: DOCS }]])
   })
 
+  it('asks after one secret at a time, however many secrets the asset declares', async () => {
+    const many = Array.from({ length: 6 }, (_, index) => ({
+      ...head(`secret-${String(index)}`, `秘密 ${String(index)}`),
+      kind: 'secret' as const,
+    }))
+    const reads = { now: 0, most: 0 }
+    const { settings } = world({
+      acting: { list: async () => many, write: async () => ({ kind: 'written', revision: '5' }) },
+      secrets: () =>
+        ({
+          presence: async () => {
+            reads.now += 1
+            reads.most = Math.max(reads.most, reads.now)
+            await new Promise(resolve => setImmediate(resolve))
+            reads.now -= 1
+            return 'available'
+          },
+        }) as never,
+    })
+    expect(await settings.list(DOCS)).toHaveLength(6)
+    expect(reads.most).toBe(1)
+  })
+
   it.each([
     ['available', 'yes'],
     ['unset', 'no'],

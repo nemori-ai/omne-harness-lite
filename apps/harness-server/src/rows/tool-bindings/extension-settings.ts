@@ -95,7 +95,9 @@ export function heldSettingsOf(input: HeldSettingsInput): HeldSettings {
       const read = await acting.list({ principal, tenant, asset })
       if (read === 'not-visible') return asset.category === 'independent' ? 'not-held' : []
       if (read === 'denied' || read === 'unavailable') return read
-      return Promise.all(read.map(view => rowOf(asset, view)))
+      const rows: HeldSetting[] = []
+      for (const view of read) rows.push(await rowOf(asset, view))
+      return rows
     },
     async write({ asset, item, operation, revision, change }) {
       const written = await acting.write({
