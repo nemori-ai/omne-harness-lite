@@ -10,6 +10,7 @@ export {
   type InspectionMode,
   type InspectionNow,
   type InspectionReason,
+  type PageThere,
   type InspectionResult,
   type InterfaceProtocol,
   type LayerSeen,

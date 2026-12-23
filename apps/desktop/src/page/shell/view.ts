@@ -1,12 +1,14 @@
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import {
   VIEW_MARK,
+  VIEW_PAGES,
   VIEW_PARTS,
   VIEW_STRUCTURE,
   VIEW_THREW,
   type ViewAsked,
   type ViewLook,
   type ViewMark,
+  type ViewPage,
   type ViewStep,
   type ViewTryoutReason,
 } from '../../shared/view.ts'
@@ -17,7 +19,7 @@ import type { TenantTexts } from './tenant-text.ts'
 /** What the drawing page knows at one moment. `settled` is true once everything the tenant loads has had an outcome. */
 export type ViewFacts = Readonly<{
   signedIn: boolean
-  pages: readonly string[]
+  pages: readonly ViewPage[]
   drawn: boolean
   settled: boolean
   worn: string | undefined
@@ -29,7 +31,7 @@ export function judgeView(view: ViewAsked, facts: ViewFacts): ViewMark | undefin
   if (facts.fellBack) return 'no-skin'
   if (!facts.settled) return undefined
   const wanted = view.look.kind === 'skin' ? view.look.name : undefined
-  if (!facts.pages.includes(view.page)) return 'no-page'
+  if (!facts.pages.some(page => page.id === view.page)) return 'no-page'
   if (facts.worn !== wanted) return 'no-skin'
   return facts.signedIn && facts.drawn ? 'ready' : undefined
 }
@@ -196,9 +198,10 @@ export function viewWatch(
         settled = true
       })
       const timer = setInterval(() => {
+        const pages = state.slots.items('pages').map(({ id, title }) => ({ id, title }))
         const mark = judgeView(view, {
           signedIn: shell.login.state() === 'signed-in',
-          pages: state.slots.items('pages').map(page => page.id),
+          pages,
           drawn: atRest(),
           settled,
           worn: shell.look(),
@@ -207,6 +210,7 @@ export function viewWatch(
         if (mark === undefined) return
         clearInterval(timer)
         changes.disconnect()
+        if (mark === 'no-page') root.setAttribute(VIEW_PAGES, JSON.stringify(pages))
         if (mark !== 'ready') return root.setAttribute(VIEW_MARK, mark)
         void told(view, root, input.reading, stop.signal)
       }, POLL_MS)

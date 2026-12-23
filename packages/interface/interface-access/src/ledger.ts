@@ -3,6 +3,7 @@ import type {
   InspectionNow,
   InspectionReason,
   InspectionResult,
+  PageThere,
   SeenResult,
   TryoutReason,
 } from '@omne-harness/interface-protocol'
@@ -30,6 +31,7 @@ export type Answer =
       reason: InspectionReason
       tryout?: TryoutReason
       parts?: readonly string[]
+      pages?: readonly PageThere[]
     }>
   | Readonly<{ kind: 'client-absent' }>
   | Readonly<{
@@ -154,6 +156,7 @@ function deliver(
           reason: result.reason,
           ...(result.tryout !== undefined && { tryout: result.tryout }),
           ...(result.parts !== undefined && { parts: result.parts }),
+          ...(result.pages !== undefined && { pages: result.pages }),
         }
       : event.kind === 'deliver-seen'
         ? { kind: 'seen', seen: result, met: event.met }

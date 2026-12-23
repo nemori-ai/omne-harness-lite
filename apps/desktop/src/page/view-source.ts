@@ -2,7 +2,9 @@ import {
   DEVICE_SHOT,
   DEVICE_VIEW,
   type ViewAsked,
+  viewPagesOf,
   type ViewCannot,
+  type ViewPage,
   type ViewTryoutReason,
 } from '../shared/view.ts'
 
@@ -20,6 +22,7 @@ export type ViewAnswer =
       reason: ViewCannot
       tryout?: ViewTryoutReason
       parts?: readonly string[]
+      pages?: readonly ViewPage[]
     }>
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>
@@ -53,6 +56,7 @@ export function hostView(
       reason?: unknown
       tryout?: unknown
       parts?: unknown
+      pages?: unknown
       png?: unknown
       threw?: unknown
     }
@@ -79,11 +83,13 @@ export function hostView(
     const validParts = Array.isArray(parts)
       ? parts.filter((each): each is string => typeof each === 'string')
       : undefined
+    const pages = viewPagesOf(told.pages)
     return {
       kind: 'cannot',
       reason: reason as ViewCannot,
       ...(validTryout !== undefined ? { tryout: validTryout } : {}),
       ...(validParts !== undefined ? { parts: validParts } : {}),
+      ...(pages !== undefined ? { pages } : {}),
     }
   }
 }

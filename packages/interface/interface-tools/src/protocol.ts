@@ -20,7 +20,7 @@ import { z } from 'zod'
 export const appViewAdoption = describedAdoption({
   owner: '@omne-harness/interface-tools',
   name: 'app-view-protocol',
-  revision: '3',
+  revision: '4',
   changes:
     'Four commands: look at a page in a mode offscreen; inspect or shot what the person sees now; act inside a part drawn by a plugin this tenant holds, on an offscreen page.',
 })
@@ -68,12 +68,14 @@ const pageFields = {
   page: z
     .string()
     .min(1)
-    .describe('The id of the page, as the pages of the app are listed on shell.pages.'),
+    .describe(
+      'The id of the page, as shell.pages lists it; an id no page has answers with the pages there are.',
+    ),
   subject: z
     .string()
     .min(1)
     .optional()
-    .describe('What the page is opened on, as that page reads it.'),
+    .describe('What the page is opened on, as that page reads it, such as the id of a session.'),
   theme: z.enum(THEMES).optional().describe('light (the default) or dark.'),
   size: z
     .enum(SIZE_TIERS)

@@ -17,6 +17,7 @@
 - `LayerSeen` · `interface-protocol.d.ts`
 - `MODE_BOUNDS` · `mode.d.ts`
 - `PART_ROLES` · `interface-protocol.d.ts`
+- `PageThere` · `interface-protocol.d.ts`
 - `PartSeen` · `interface-protocol.d.ts`
 - `SIZE_TIERS` · `interface-protocol.d.ts`
 - `SeenResult` · `interface-protocol.d.ts`
@@ -33,7 +34,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { INSPECTION_REASONS, PART_ROLES, SIZE_TIERS, THEMES, TRYOUT_REASONS, TRYOUT_STEP_LIMIT, interfaceProtocol, type InspectionAsked, type InspectionMode, type InspectionNow, type InspectionReason, type InspectionResult, type InterfaceProtocol, type LayerSeen, type PartSeen, type SeenResult, type Structure, type TryoutReason, type TryoutStep, type Until, } from './interface-protocol.ts';
+export { INSPECTION_REASONS, PART_ROLES, SIZE_TIERS, THEMES, TRYOUT_REASONS, TRYOUT_STEP_LIMIT, interfaceProtocol, type InspectionAsked, type InspectionMode, type InspectionNow, type InspectionReason, type PageThere, type InspectionResult, type InterfaceProtocol, type LayerSeen, type PartSeen, type SeenResult, type Structure, type TryoutReason, type TryoutStep, type Until, } from './interface-protocol.ts';
 export { DEFAULT_MODE, MODE_BOUNDS, modeOf } from './mode.ts';
 ```
 
@@ -741,6 +742,21 @@ declare const now: {
         };
     };
 };
+declare const pageThere: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly id: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly title: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+    };
+};
 declare const result: {
     readonly kind: 'one-of';
     readonly rules: readonly [
@@ -956,6 +972,28 @@ declare const result: {
                     };
                     readonly optional: true;
                     readonly since: 3;
+                };
+                readonly pages: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly id: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly title: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 4;
                 };
             };
         }
@@ -1322,6 +1360,28 @@ declare const seen: {
                     readonly optional: true;
                     readonly since: 3;
                 };
+                readonly pages: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly id: {
+                                    rule: {
+                                        readonly kind: 'text';
+                                    };
+                                };
+                                readonly title: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 4;
+                };
             };
         }
     ];
@@ -1374,6 +1434,10 @@ export declare const interfaceProtocol: {
                     readonly width: number;
                 } | {
                     readonly kind: "cannot";
+                    readonly pages?: readonly {
+                        readonly id: string;
+                        readonly title: string;
+                    }[];
                     readonly parts?: readonly string[];
                     readonly reason: "bad-mode" | "no-page" | "no-skin" | "not-settled" | "unsupported";
                     readonly tryout?: "not-drawn" | "not-yours";
@@ -1429,6 +1493,10 @@ export declare const interfaceProtocol: {
                     readonly width: number;
                 } | {
                     readonly kind: "cannot";
+                    readonly pages?: readonly {
+                        readonly id: string;
+                        readonly title: string;
+                    }[];
                     readonly parts?: readonly string[];
                     readonly reason: "bad-mode" | "no-page" | "no-skin" | "not-settled" | "unsupported";
                     readonly tryout?: "not-drawn" | "not-yours";
@@ -1535,6 +1603,7 @@ export declare const interfaceProtocol: {
     };
 };
 export type InterfaceProtocol = typeof interfaceProtocol;
+export type PageThere = RuleValue<typeof pageThere>;
 export type InspectionMode = RuleValue<typeof mode>;
 export type InspectionAsked = RuleValue<typeof asked>;
 export type InspectionNow = RuleValue<typeof now>;

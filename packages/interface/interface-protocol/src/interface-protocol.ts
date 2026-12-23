@@ -24,6 +24,7 @@ const boundedArray = <const R extends Rule>(item: R, max: number) =>
   ({ kind: 'array', item, nonempty: true, max }) as const
 const later = <const R extends Rule>(rule: R) => ({ rule, optional: true, since: 2 }) as const
 const since3 = <const R extends Rule>(rule: R) => ({ rule, optional: true, since: 3 }) as const
+const since4 = <const R extends Rule>(rule: R) => ({ rule, optional: true, since: 4 }) as const
 
 export const THEMES = ['light', 'dark'] as const
 export const SIZE_TIERS = ['small', 'medium', 'large', 'reading'] as const
@@ -111,11 +112,14 @@ const image = object({
   structure: later(structure),
   threw: since3(text),
 })
+/** A page this client has now: its id is what a request names it by. */
+const pageThere = object({ id: { rule: text }, title: { rule: string } })
 const cannot = object({
   kind: kind('cannot'),
   reason: { rule: literal(...INSPECTION_REASONS) },
   tryout: since3(literal(...TRYOUT_REASONS)),
   parts: since3(array(text)),
+  pages: since4(array(pageThere)),
 })
 const result = oneOf(image, cannot)
 const seen = oneOf(
@@ -171,6 +175,7 @@ export const interfaceProtocol = defineProtocol({
 })
 
 export type InterfaceProtocol = typeof interfaceProtocol
+export type PageThere = RuleValue<typeof pageThere>
 export type InspectionMode = RuleValue<typeof mode>
 export type InspectionAsked = RuleValue<typeof asked>
 export type InspectionNow = RuleValue<typeof now>

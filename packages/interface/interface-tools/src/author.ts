@@ -44,7 +44,7 @@ const GATES: readonly ToolGate[] = [
 
 const GUIDE = [
   'AppView look takes a picture of one page of this app, as it would be drawn for this tenant in the mode you name, in a place nobody sees: the page the person is on, what they typed and their own choices do not change. It needs the desktop app to be open; when it is not, it says so and gives no picture.',
-  'The ids of the pages are the keys on shell.pages: OmneExtensionPoints show shell.pages lists them, a page a plugin brings among them. Not giving a mode is the light theme, the standard text size, the built-in look, 1280 by 800.',
+  'A page is named by its id, never by its title: OmneExtensionPoints show shell.pages lists the ids, a page a plugin brings among them, and a look at an id no page has answers no-page with every page there is. subject opens a page on one thing, as that page reads it, such as the id of a session. Not giving a mode is the light theme, the standard text size, the built-in look, 1280 by 800.',
   'The line after the picture names the page and the mode. When the app cannot draw it, the line says why: no-page, no-skin, bad-mode, not-settled (the page did not finish drawing in time) or unsupported.',
   'AppView inspect reads what the person sees right now, in the window they use: each part drawn with its text and its box, and any dialog, alert or menu open on top. AppView shot is a picture of that window now; with part, of that part only. Neither changes the page, the focus or what the person typed.',
   'AppView act tries out UI drawn by a plugin this tenant holds, on the same offscreen page: up to 20 steps (click, type, key), each naming a data-omne-part. The code in that part runs for real, while the window the person uses does not move. If any step lands on built-in or restyled UI, the whole tryout is refused with reason=not-yours and zero steps run; if a part is not drawn, it answers reason=not-drawn and lists the drawn parts; if a handler throws, the thrown message is reported; if the outcome is unavailable after sending, do not repeat act blindly—look first.',
@@ -102,6 +102,10 @@ function cannotLine(looked: Extract<Looked, { kind: 'cannot' }>, subject: string
     const listed =
       looked.parts === undefined || looked.parts.length === 0 ? 'none' : looked.parts.join(', ')
     return `rejected reason=not-drawn ${subject} that part is not drawn on this page now (drawn parts: ${listed})`
+  }
+  if (looked.reason === 'no-page' && looked.pages !== undefined) {
+    const listed = looked.pages.map(({ id, title }) => `${id} (${title})`).join(', ')
+    return `rejected reason=no-page ${subject} no page has that id; the pages now: ${listed || 'none'}`
   }
   return `rejected reason=${looked.reason} ${subject}`
 }
@@ -455,7 +459,7 @@ export const appViewToolModule: ToolImplementationModule<null, ToolMessageConten
   executor: describedAdoption({
     owner: '@omne-harness/interface-tools',
     name: APP_VIEW,
-    revision: '3',
+    revision: '4',
     changes:
       'Three read-only commands (look, inspect, shot) and act for interface tryout inside parts drawn by plugins this tenant holds; pictures are kept as products of the call.',
   }),

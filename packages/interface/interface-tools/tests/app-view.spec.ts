@@ -362,6 +362,25 @@ describe('AppView act: interface tryout (C209, IV-8, IV-9)', () => {
     )
   })
 
+  it('names every page there is when no page has the id asked for', async () => {
+    const { result, kept } = await call(
+      { page: 'session' },
+      {
+        kind: 'cannot',
+        reason: 'no-page',
+        pages: [
+          { id: 'conversation', title: '对话' },
+          { id: 'notes', title: '记事' },
+        ],
+      },
+      'look',
+    )
+    expect(kept).toEqual([])
+    expect(textOf(result)[0]).toBe(
+      'rejected reason=no-page page="session" theme=light size=medium viewport=1280x800 no page has that id; the pages now: conversation (对话), notes (记事)',
+    )
+  })
+
   it('5. answers client-absent when no client of this tenant is connected, and warns not to repeat blindly on unknown', async () => {
     const absent = await call({ page: 'reading', steps }, { kind: 'client-absent' }, 'act')
     expect(absent.kept).toEqual([])

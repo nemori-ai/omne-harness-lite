@@ -47,7 +47,7 @@ describe('the mode a request is sent in (IV-5)', () => {
 })
 
 describe('interface/v1', () => {
-  it('a frame names the request, the page, its subject and the mode; a delivery carries the image or why not', () => {
+  it('a frame names the request, the page, its subject and the mode; a delivery carries the image or why not, with the pages there are when none has the id', () => {
     const { frame } = interfaceProtocol.observations['observe-requests']
     const asked = { request: 'r-1', page: 'notes', subject: 's', mode: DEFAULT_MODE }
     const written = frame.write(asked, LIMITS)
@@ -72,6 +72,14 @@ describe('interface/v1', () => {
         height: number(800),
       }),
       object({ kind: string('cannot'), reason: string('no-page') }),
+      object({
+        kind: string('cannot'),
+        reason: string('no-page'),
+        pages: {
+          kind: 'array',
+          items: [object({ id: string('conversation'), title: string('对话') })],
+        },
+      }),
     ]) {
       const wire = object({
         tenant: string(tenant),

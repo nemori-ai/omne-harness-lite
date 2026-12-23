@@ -5,6 +5,7 @@ export const VIEW_PARAM = 'view'
 export const VIEW_MARK = 'data-view'
 export const VIEW_STRUCTURE = 'data-view-structure'
 export const VIEW_PARTS = 'data-view-parts'
+export const VIEW_PAGES = 'data-view-pages'
 export const VIEW_THREW = 'data-view-threw'
 
 export const VIEW_THEMES = ['light', 'dark'] as const
@@ -21,6 +22,7 @@ export type ViewStep =
   | Readonly<{ do: 'click'; part: string; nth?: number }>
   | Readonly<{ do: 'type'; part: string; nth?: number; text: string }>
   | Readonly<{ do: 'key'; part: string; nth?: number; key: string }>
+export type ViewPage = Readonly<{ id: string; title: string }>
 export type ViewTryoutReason = 'not-yours' | 'not-drawn'
 export type ViewAsked = Readonly<{
   /** The tenant the page is drawn for, as the shell names it; the server still judges every call. */
@@ -40,6 +42,18 @@ export type ViewAsked = Readonly<{
 /** What the drawing page says once it knows; the window tells the rest (not drawn in time, no window). */
 export type ViewMark = 'ready' | 'no-page' | 'no-skin' | 'not-yours' | 'not-drawn' | 'not-settled'
 export type ViewCannot = 'no-page' | 'no-skin' | 'bad-mode' | 'not-settled' | 'unsupported'
+
+/** The pages out of what was read across the boundary, or undefined when it is no list. */
+export function viewPagesOf(value: unknown): readonly ViewPage[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value.flatMap((each: unknown) => {
+    if (typeof each !== 'object' || each === null) return []
+    const { id, title } = each as Record<string, unknown>
+    return typeof id === 'string' && id.length > 0 && typeof title === 'string'
+      ? [{ id, title }]
+      : []
+  })
+}
 
 const TEXT_LIMIT = 512
 

@@ -2,11 +2,12 @@
   "digests": {
     "1": "sha256:ca249f94bc7c658cf1c9152f7f2501f3bd4721f5281696eeebe1f8a93e3bdddd",
     "2": "sha256:fa9c2f6b3072da10433d6dbb7c4361bbf98be78eb4296656141b4b2c4f69f0ea",
-    "3": "sha256:c4c162ce9c88fa08fcad2ca2eb86bd2429c818ca7b21270220d3bc02774b4c84"
+    "3": "sha256:c4c162ce9c88fa08fcad2ca2eb86bd2429c818ca7b21270220d3bc02774b4c84",
+    "4": "sha256:03d92a7d872bb8a7a34e52166d08e82b50ac438432a57b573743a55aee63bbfe"
   },
   "major": 1,
   "name": "interface",
-  "revision": 3,
+  "revision": 4,
   "rules": {
     "observations": {
       "observe-now": {
@@ -519,6 +520,28 @@
                           ]
                         }
                       },
+                      "pages": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "id": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "title": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 4
+                      },
                       "parts": {
                         "optional": true,
                         "rule": {
@@ -929,6 +952,28 @@
                             "cannot"
                           ]
                         }
+                      },
+                      "pages": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "id": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              },
+                              "title": {
+                                "rule": {
+                                  "kind": "string"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 4
                       },
                       "parts": {
                         "optional": true,

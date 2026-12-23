@@ -25,6 +25,7 @@ function standIn(
     structure?: string
     parts?: string
     threw?: string
+    pages?: string
   },
 ) {
   const listeners = new Map<string, Set<Listener>>()
@@ -47,6 +48,7 @@ function standIn(
         if (code.includes('data-view-structure')) return page.structure ?? null
         if (code.includes('data-view-parts')) return page.parts ?? null
         if (code.includes('data-view-threw')) return page.threw ?? null
+        if (code.includes('data-view-pages')) return page.pages ?? null
         return page.marks.length > 1 ? page.marks.shift() : page.marks[0]
       },
     },
@@ -193,6 +195,17 @@ describe('what the drawing page drew, with its picture', () => {
       height: 300,
       structure,
     })
+  })
+
+  it('tells the pages there are when none has the id asked for', async () => {
+    const pages = [{ id: 'conversation', title: '对话' }]
+    const route = deviceViewRoute({
+      open: () =>
+        standIn([], 'w', { mounts: true, marks: ['no-page'], pages: JSON.stringify(pages) }),
+      deadlineMs: 1000,
+      sleep: async () => undefined,
+    })
+    expect(await (await route(post(ASKED)))?.json()).toEqual({ reason: 'no-page', pages })
   })
 
   it('passes tryout refusal reasons (not-yours, not-drawn with drawn parts) and thrown handler text through', async () => {

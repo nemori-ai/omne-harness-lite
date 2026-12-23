@@ -2,6 +2,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import { identityProtocol } from '@omne-harness/identity-protocol'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { createClient, createHttpProtocolTransport } from '@omne-harness/sdk/core'
+import { sessionProtocol } from '@omne-harness/session-protocol'
 import { fileURLToPath } from 'node:url'
 import { PASSWORD, signUp } from './desk.ts'
 import { expect, test } from './desktop.ts'
@@ -60,13 +61,24 @@ async function tenantOf(origin: string, name: string): Promise<string> {
   return tenant.value
 }
 
+async function firstSession(origin: string, name: string): Promise<string> {
+  const { tenant, credentials } = await assetsOf(origin, name)
+  const sessions = createClient(
+    sessionProtocol,
+    createHttpProtocolTransport({ origin, credentials }),
+  )
+  const listed = await sessions['list-sessions']({ tenant, cursor: null })
+  if (listed.outcome !== 'succeeded') throw new Error(`list-sessions: ${listed.outcome}`)
+  return listed.body.sessions[0]!.session
+}
+
 // Strings, not functions: this file is checked without the DOM's types.
 const look = (page: Page, asked: unknown): Promise<Looked> =>
   page.evaluate(`(async () => {
     const response = await fetch('/device/view', { method: 'POST', body: ${JSON.stringify(JSON.stringify(asked))} })
     if (response.headers.get('content-type') !== 'image/png') {
       const told = await response.json()
-      if (typeof told.png !== 'string') return { reason: told.reason }
+      if (typeof told.png !== 'string') return told
       return { width: String(told.width), height: String(told.height), png: told.png, structure: told.structure }
     }
     let text = ''
@@ -186,11 +198,42 @@ test('看界面的窗口答得出做不到的原因：没有这一页、没有�
 }) => {
   const { page } = await launchApp()
   const asked = { ...SETTINGS_DARK, tenant: await tenantOf(server, await signUp(page)) }
-  expect(await look(page, { ...asked, page: 'no-such-page' })).toEqual({ reason: 'no-page' })
+  expect(await look(page, { ...asked, page: 'no-such-page' })).toEqual({
+    reason: 'no-page',
+    pages: expect.arrayContaining([
+      { id: 'conversation', title: '对话' },
+      { id: 'settings', title: expect.any(String) },
+    ]),
+  })
   expect(await look(page, { ...asked, look: { kind: 'skin', name: 'no-such-skin' } })).toEqual({
     reason: 'no-skin',
   })
   expect(await look(page, { ...asked, width: 100 })).toEqual({ reason: 'bad-mode' })
+})
+
+test('看界面的窗口打得开一个会话：对话页的 subject 就是会话的 id', async ({
+  launchApp,
+  server,
+}) => {
+  const { page } = await launchApp()
+  const name = await signUp(page)
+  await page.getByRole('button', { name: '新建会话' }).click()
+  const said = '离屏也要看得到这一句'
+  await page.getByRole('textbox', { name: '输入消息' }).fill(said)
+  await page.getByRole('textbox', { name: '输入消息' }).press('Enter')
+  const row = page.locator('[data-page="conversation"]:not([hidden])').getByText(said)
+  await expect(row.first()).toBeVisible({ timeout: 30_000 })
+  const session = await firstSession(server, name)
+  const looked = await look(page, {
+    ...SETTINGS_DARK,
+    page: 'conversation',
+    subject: session,
+    width: 1280,
+    height: 800,
+    tenant: await tenantOf(server, name),
+  })
+  if (!('png' in looked) || looked.structure === undefined) throw new Error(JSON.stringify(looked))
+  expect(looked.structure.page).toBe('conversation')
 })
 
 test('看界面的窗口看得到这个租户装的 Plugin 带来的页', async ({ launchApp, server }) => {
