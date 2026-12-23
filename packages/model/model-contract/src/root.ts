@@ -46,7 +46,7 @@ export type ActorRef = Readonly<{ owner: string; subject: string; revision: stri
 export type ModelReferenceAccess<P> = Access<P> & Readonly<{ reference: ModelInvocationRef }>
 export type CallAccess<P> = Access<P> & Readonly<{ call: ModelCallId }>
 export type Mutation<P> = CallAccess<P> & Readonly<{ operation: ModelOperationId }>
-export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh'] as const
+export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number]
 export function isReasoningEffort(value: unknown): value is ReasoningEffort {
   return REASONING_EFFORTS.some(effort => effort === value)
@@ -58,7 +58,7 @@ export type Parameter =
   | Readonly<{ kind: 'stop'; value: readonly string[] }>
   | Readonly<{
       kind: 'reasoning-effort'
-      value: ReasoningEffort | 'none' | 'max'
+      value: ReasoningEffort | 'none'
       scale?: never
       basis?: never
     }>
@@ -115,6 +115,8 @@ export type LlmRequest = Readonly<{
   representation: Adoption
   parameterAdoptions: readonly ParameterAdoption[]
   chain?: RequestChain
+  /** The first dispatch goes through the batch interface; with no result in this span, the next goes the normal way. */
+  batchFirst?: Readonly<{ waitMs: string }>
 }>
 export type DecisionsRequest = Readonly<{ kind: 'decisions'; ask: DecisionAsk }>
 /** A live session: what it is told first, the conversation it continues, its voice, and how its media go. */

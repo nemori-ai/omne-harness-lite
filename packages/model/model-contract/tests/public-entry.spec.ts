@@ -112,6 +112,7 @@ it('the root entry exports exactly the runtime values of the consumer face', () 
       'outputTokenBudgetSchema',
       'meetsNeed',
       'isReasoningEffort',
+      'reasoningEffortOf',
       'supportedReasoningEfforts',
       'judgeModelDelivery',
       'receiptMismatch',

@@ -15,7 +15,8 @@ import {
 } from '../../entry/tool-program-requests.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { currentHeldTool } from '../tool-host/held-current.ts'
-import { toolOperatorSettingsKey } from '../tool-host/operator-settings.ts'
+import { modelsCoursesOf } from '../model-tools/course.ts'
+import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
 
@@ -35,7 +36,8 @@ export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unkno
     view: () => releaseCatalogViewOf(ctx),
     held: (access, name) => currentHeldTool(ctx, access, name),
     sourced: () => sourcedEntriesOf(ctx),
-    operatorSettings: tool => ctx.get(toolOperatorSettingsKey)?.read(tool),
+    ...toolSettingReadsOf(ctx),
+    courseOf: modelsCoursesOf(ctx),
   }
   return createLocalProgramCalls<unknown>({
     source: () => bundle()?.programSources(),

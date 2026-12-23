@@ -142,7 +142,7 @@ describe('judgeToolDelivery', () => {
       key: { kind: 'placeholder' as const, producer: 'tool' as const, reference: reference(own()) },
       consumer: { owner: 'agent', work: 'w', position: 'p', purpose: 'action' },
       delivery: minted(decodeToolDeliveryId('d-placeholder')),
-      source: { kind: 'threshold' as const },
+      source: { kind: 'threshold' as const, afterMs: 60_000 },
       label: { intent: 'build', tool: 'Shell', command: 'execute', preview: 'pnpm build' },
       evidence: evidence('placeholder'),
     }

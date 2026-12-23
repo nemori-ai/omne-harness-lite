@@ -10,7 +10,7 @@ import {
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createGlmMeter } from './meter.ts'
 import { GLM_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import { GLM_RECORDS } from './records.ts'
 import { withToolChoiceRule } from './rules.ts'
 
@@ -27,7 +27,7 @@ export function createGlmFamily(config: GlmFamilyConfig): PiFamily<PiChatBinding
       const imageBytes = optionalImageBytes(record)
       const binding = bindChatCompletions({
         record,
-        bindingEfforts: effortMapping(record),
+        bindingEfforts: effortsOf(record),
         supplier,
         hooks: chatTextHooks(GLM_OWNER, record),
         meter: createGlmMeter(record, tokenizer, config.margin),

@@ -1,0 +1,22 @@
+{
+ "id": "batch-1797937255-7USa7M7paPZWZiVqAkiB",
+ "object": "batch",
+ "endpoint": "/v1/messages",
+ "model": "anthropic/claude-haiku-5.5-20261007",
+ "completion_window": "24h",
+ "status": "failed",
+ "created_at": 1797937255,
+ "finalized_at": 1797937257,
+ "provider": "Anthropic",
+ "expires_at": 1798023655,
+ "request_counts": {
+  "total": 1,
+  "completed": 0,
+  "failed": 1
+ },
+ "usage": null,
+ "results": null,
+ "error": {
+  "message": "Batch request 'one' sets 'max_tokens' below 1; each batched request must allow at least 1 output token."
+ }
+}

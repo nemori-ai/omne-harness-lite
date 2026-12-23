@@ -7,17 +7,25 @@
 ## 入口 `.` · `index.d.ts`
 
 - `ModelProtocol` · `model-protocol.d.ts`
+- `REASONING_EFFORTS` · `model-protocol.d.ts`
 - `modelProtocol` · `model-protocol.d.ts`
 
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { modelProtocol, type ModelProtocol } from './model-protocol.ts';
+export { modelProtocol, REASONING_EFFORTS, type ModelProtocol } from './model-protocol.ts';
 ```
 
 ## 声明文件 `model-protocol.d.ts`
 
 ```ts
+export declare const REASONING_EFFORTS: readonly [
+    'low',
+    'medium',
+    'high',
+    'xhigh',
+    'max'
+];
 export declare const modelProtocol: {
     readonly operations: {
         readonly 'list-models': {
@@ -29,13 +37,13 @@ export declare const modelProtocol: {
                             readonly message: string;
                         }[];
                         readonly credential: "available" | "missing" | "unknown";
-                        readonly defaultReasoningEffort?: "high" | "low" | "medium" | "xhigh";
+                        readonly defaultReasoningEffort?: "high" | "low" | "max" | "medium" | "xhigh";
                         readonly enabled?: boolean;
                         readonly input: readonly ("image" | "text" | "voice")[];
                         readonly kind?: "decisions" | "live" | "llm";
                         readonly output: readonly ("image" | "text" | "voice")[];
                         readonly provider?: string;
-                        readonly reasoningEfforts?: readonly ("high" | "low" | "medium" | "xhigh")[];
+                        readonly reasoningEfforts?: readonly ("high" | "low" | "max" | "medium" | "xhigh")[];
                         readonly reasons: readonly ("locked" | "modality" | "scope")[];
                         readonly route: string;
                         readonly selectable: boolean;

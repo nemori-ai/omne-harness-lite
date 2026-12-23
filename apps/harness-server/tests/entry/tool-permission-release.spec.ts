@@ -97,6 +97,7 @@ it('changes governance and implementation identities when the same named Tool im
     module: entry.module,
     definition: entry.definition,
     gates: entry.gates,
+    ...ordinarySettingsOf(entry),
   }
   expect(toolPermissionRelease(input)).toEqual(entry.governance)
   const replacement = toolPermissionRelease({
@@ -122,7 +123,7 @@ it('changes governance and implementation identities when the same named Tool im
   )
 })
 
-it('makes the settings Web, Ask and Browser declare the tenant own, and leaves the settings of the other tools to the operator', () => {
+it('makes the settings Web, Ask, Browser, Shell and Models declare the tenant own', () => {
   const ordinary = release.manifest.entries.flatMap(entry => {
     const items = (ordinarySettingsOf(entry).ordinarySettings?.items ?? []).map(item => item.id)
     return items.length === 0 ? [] : [[entry.asset.name, items] as const]
@@ -130,6 +131,8 @@ it('makes the settings Web, Ask and Browser declare the tenant own, and leaves t
   expect(Object.fromEntries(ordinary)).toEqual({
     Ask: ['rememberedAnswers'],
     Browser: ['sharedLogin'],
+    Models: ['batchFirst', 'batchWaitMs', 'backgroundAfterMs'],
+    Shell: ['backgroundAfterMs', 'foregroundMs'],
     Web: ['searchConfiguration'],
   })
 })

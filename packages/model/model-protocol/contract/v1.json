@@ -5,11 +5,12 @@
     "3": "sha256:050259eaa5eff88845777912efd9dc16f07cbf1a89bffbceb2d13dfad9c876d8",
     "4": "sha256:6db509c927923331b7644393f7e43fc7f0ec323fe059005ada7304e9884567fb",
     "5": "sha256:6bb0cd34636d535417b55b017a0dd8c857088c3f6e2f50468265c9a23b1bfb9b",
-    "6": "sha256:3c0cad30bd276bd6c53a6c7c848c137196836003a2f7c88107c85e9e87eb9b64"
+    "6": "sha256:3c0cad30bd276bd6c53a6c7c848c137196836003a2f7c88107c85e9e87eb9b64",
+    "7": "sha256:2f51018557e82e6f3c63de83a954091f0036b9312d865887b449880a52568a0b"
   },
   "major": 1,
   "name": "model",
-  "revision": 6,
+  "revision": 7,
   "rules": {
     "observations": {},
     "operations": {
@@ -94,11 +95,15 @@
                         "optional": true,
                         "rule": {
                           "kind": "literal",
+                          "later": {
+                            "max": 7
+                          },
                           "values": [
                             "low",
                             "medium",
                             "high",
-                            "xhigh"
+                            "xhigh",
+                            "max"
                           ]
                         },
                         "since": 3
@@ -160,11 +165,15 @@
                         "rule": {
                           "item": {
                             "kind": "literal",
+                            "later": {
+                              "max": 7
+                            },
                             "values": [
                               "low",
                               "medium",
                               "high",
-                              "xhigh"
+                              "xhigh",
+                              "max"
                             ]
                           },
                           "kind": "array"

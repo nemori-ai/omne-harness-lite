@@ -123,6 +123,51 @@ describe('the request of a chat with a named model', () => {
     expect(assembled['parameters']).toEqual([{ kind: 'max-output-tokens', value: '64' }])
   })
 
+  const reasoning = (efforts: readonly string[], over: Input = {}) => {
+    const definition = { ...profile.definition, reasoningEfforts: efforts }
+    const { seen, ports: given } = ports()
+    const answer = succeed({ ...resolved, profile: { definition }, ...over })
+    const sent = async (chosen?: 'low' | 'max') => {
+      const formed = await formNamedChat(
+        { ...given, ...resolving(answer) } as never,
+        access,
+        origin,
+        {
+          model: 'm-1',
+          prompt: 'say hi',
+          ...(chosen === undefined ? {} : { reasoningEffort: chosen }),
+        } as never,
+      )
+      return 'failure' in formed ? formed : (seen.prepare.at(-1)?.['assembled'] as Input)
+    }
+    return { seen, sent }
+  }
+
+  it('carries the reasoning effort the caller chose, over the default the tenant set for the model', async () => {
+    const { sent } = reasoning(['low', 'high'], { defaultReasoningEffort: 'high' })
+    expect(await sent('low')).toMatchObject({
+      parameters: [{ kind: 'reasoning-effort', value: 'low', scale: 'unified' }],
+    })
+    expect(await sent()).toMatchObject({
+      parameters: [
+        { kind: 'reasoning-effort', value: 'high', scale: 'unified', basis: 'preference' },
+      ],
+    })
+    expect(await reasoning(['low', 'high']).sent()).toMatchObject({ parameters: [] })
+  })
+
+  it.each([
+    [['low', 'medium', 'high'], 'm-1 takes the reasoning efforts low, medium, high, not max.'],
+    [[], 'm-1 takes no reasoning effort: leave it out.'],
+  ])(
+    'is refused with the efforts the model has when it lacks the one chosen: %j',
+    async (has, text) => {
+      const { seen, sent } = reasoning(has, { defaultReasoningEffort: 'high' })
+      expect(await sent('max')).toEqual(refusal('refused', 'no-such-effort', text))
+      expect(seen.prepare).toEqual([])
+    },
+  )
+
   const SCHEMA = {
     type: 'object',
     properties: { city: { type: 'string' } },

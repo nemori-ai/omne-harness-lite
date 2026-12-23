@@ -11,9 +11,9 @@ const jsonOf = (written: Written) => (written.ok ? JSON.parse(writeJsonText(writ
 
 describe('create-session with a reasoning effort (revision 9)', () => {
   it('takes one of the four efforts, as select-model does, and no other', () => {
-    for (const reasoningEffort of ['low', 'medium', 'high', 'xhigh'])
+    for (const reasoningEffort of ['low', 'medium', 'high', 'xhigh', 'max'])
       expectRoundTrip(create.body, { ...base, reasoningEffort })
-    expect(readSample(create.body, { ...base, reasoningEffort: 'max' }).ok).toBe(false)
+    expect(readSample(create.body, { ...base, reasoningEffort: 'ultra' }).ok).toBe(false)
     expect(readSample(create.body, { ...base, reasoningEffort: '' }).ok).toBe(false)
   })
 

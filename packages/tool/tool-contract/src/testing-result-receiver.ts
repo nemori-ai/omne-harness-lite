@@ -125,7 +125,7 @@ function placeholderDelivery(
   access: Access<unknown>,
   consumer: ConsumerRef,
   name: string,
-  source: BackgroundSource = { kind: 'launched' },
+  source: BackgroundSource = { kind: 'launched', by: 'request' },
 ): Extract<ToolDelivery<ContentBlock>, { kind: 'placeholder' }> {
   const call = callId(name)
   return {
@@ -344,7 +344,7 @@ async function placeholderConflicts<P>(fixture: Fixture<P>): Promise<void> {
   const s = scene(fixture)
   const first = await s.saved(s.placeholder('call-1'), 'push of the placeholder')
   const other = failureOf(
-    await s.push(s.placeholder('call-1', { kind: 'threshold' })),
+    await s.push(s.placeholder('call-1', { kind: 'threshold', afterMs: 60_000 })),
     'push of another placeholder of the same call',
   )
   assert.equal(other.kind, 'conflict')

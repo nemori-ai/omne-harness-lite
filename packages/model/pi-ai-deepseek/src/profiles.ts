@@ -1,4 +1,4 @@
-import type { ModelProfileDefinition, ReasoningEffortMapping } from '@omne-harness/model-contract'
+import type { ModelProfileDefinition, ReasoningEffort } from '@omne-harness/model-contract'
 import {
   officialProfilesOf,
   type OfficialProfilesInput,
@@ -7,7 +7,7 @@ import { DEEPSEEK_OWNER } from './owner.ts'
 import type { DeepSeekRecord } from './record.ts'
 import { DEEPSEEK_RECORDS } from './records.ts'
 
-export function effortMapping(record: DeepSeekRecord): ReasoningEffortMapping {
+export function effortsOf(record: DeepSeekRecord): readonly ReasoningEffort[] {
   switch (record.name) {
     case 'deepseek/deepseek-v4.1-flash':
     case 'deepseek/deepseek-v4.1-flash-1017':
@@ -15,17 +15,17 @@ export function effortMapping(record: DeepSeekRecord): ReasoningEffortMapping {
     case 'deepseek/deepseek-v4-pro-0813':
     case 'deepseek/deepseek-v4-flash-0731':
     case 'deepseek/deepseek-v4-flash-vision-exp':
-      return { low: 'low', medium: 'high', high: 'max' }
+      return ['low', 'high', 'max']
     case 'deepseek/deepseek-v4-pro':
     case 'deepseek/deepseek-v4-flash':
-      return { medium: 'high', high: 'max' }
+      return ['high', 'xhigh']
     default:
-      return {}
+      return []
   }
 }
 
 export function officialDeepSeekProfiles(
   input: OfficialProfilesInput,
 ): readonly ModelProfileDefinition<'llm'>[] {
-  return officialProfilesOf(DEEPSEEK_OWNER, DEEPSEEK_RECORDS, input, effortMapping)
+  return officialProfilesOf(DEEPSEEK_OWNER, DEEPSEEK_RECORDS, input, effortsOf)
 }

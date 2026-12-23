@@ -10,7 +10,7 @@ import {
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createQwenMeter } from './meter.ts'
 import { QWEN_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import { QWEN_RECORDS } from './records.ts'
 
 export type QwenFamilyConfig = GatewayFamilyConfig &
@@ -28,7 +28,7 @@ export function createQwenFamily(config: QwenFamilyConfig): PiFamily<PiChatBindi
         throw new RangeError(`record ${record.name} has no voice-bytes limit`)
       return bindChatCompletions({
         record,
-        bindingEfforts: effortMapping(record),
+        bindingEfforts: effortsOf(record),
         supplier,
         hooks: chatTextHooks(QWEN_OWNER, record),
         meter: createQwenMeter(record, tokenizer, config.margin),

@@ -121,6 +121,7 @@ export function valueSchema(id: string, maxBytes = 1_024): ToolValueSchema<unkno
 export function askContract(
   maxBytes = 1_024,
   name = 'ask-protocol',
+  background?: 'waits',
 ): ToolWaitContract<string, 'ask'> {
   const fixed = defineToolWaitContract<string, 'ask'>({
     kind: 'ask',
@@ -128,6 +129,7 @@ export function askContract(
     request: valueSchema('request', maxBytes),
     response: valueSchema('response', maxBytes) as ToolValueSchema<string>,
     expiry: 'forbidden',
+    ...(background === undefined ? {} : { background }),
   })
   if ('failure' in fixed) throw new Error(fixed.failure.reason)
   return fixed.ok

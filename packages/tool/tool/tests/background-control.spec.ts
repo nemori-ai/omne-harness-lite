@@ -30,9 +30,16 @@ import {
 import { evidence, operationId, principalA, tenantA } from './runtime-values.ts'
 import { auditQueues } from './start-values.ts'
 
+const LIMITS = {
+  concurrency: 1,
+  scopeBudget: null,
+  foregroundMs: 90_000,
+  backgroundAfterMs: 60_000,
+}
+
 afterEach(auditQueues)
 
-const BACKGROUND: ToolControl = { kind: 'background', otherwise: 'reject' }
+const BACKGROUND: ToolControl = { kind: 'background', otherwise: 'reject', by: 'person' }
 
 function permitted(snapshot: CallSnapshot): CallSnapshot {
   return withCall(snapshot, record => {
@@ -43,6 +50,7 @@ function permitted(snapshot: CallSnapshot): CallSnapshot {
       ...record,
       request: {
         ...request,
+        limits: LIMITS,
         availability: { ...availability, definition: { ...definition, backgroundAllowed: true } },
       },
     }
@@ -275,7 +283,9 @@ describe('what a background control writes', () => {
   it('withdraws a call that waits for a person when the intent says otherwise withdraw', async () => {
     const { harness } = await suspendedCall()
     const snapshot = permitted(await snapshotOfCall(harness))
-    const decision = committed(decideStop(snapshot, { kind: 'background', otherwise: 'withdraw' }))
+    const decision = committed(
+      decideStop(snapshot, { kind: 'background', otherwise: 'withdraw', by: 'new-input' }),
+    )
     expect(decision.value.state).toMatchObject({
       phase: 'settled',
       relation: 'foreground',
@@ -322,11 +332,13 @@ describe('a call in the background that waits on an ask (the row the background 
 
 describe('the public control intent', () => {
   it.each([
-    [{ kind: 'background', otherwise: 'reject' }, true],
-    [{ kind: 'background', otherwise: 'withdraw' }, true],
-    [{ kind: 'background', otherwise: 'stop' }, false],
+    [{ kind: 'background', otherwise: 'reject', by: 'person' }, true],
+    [{ kind: 'background', otherwise: 'withdraw', by: 'new-input' }, true],
+    [{ kind: 'background', otherwise: 'stop', by: 'limit' }, false],
     [{ kind: 'background' }, false],
-    [{ kind: 'background', otherwise: 'reject', extra: 1 }, false],
+    [{ kind: 'background', otherwise: 'reject' }, false],
+    [{ kind: 'background', otherwise: 'reject', by: 'limit' }, false],
+    [{ kind: 'background', otherwise: 'reject', by: 'person', extra: 1 }, false],
     [{ kind: 'withdraw', reach: 'all' }, true],
     [{ kind: 'withdraw', reach: 'foreground-and-unadmitted' }, true],
     [{ kind: 'withdraw', reach: 'all', extra: 1 }, false],
@@ -611,7 +623,9 @@ describe('a withdraw or stop of a foreground call (the foreground rows of the co
 
   it('a background that cannot move withdraws the foreground when it says otherwise withdraw', async () => {
     const snapshot = await runningCallSnapshot()
-    const decision = committed(decideStop(snapshot, { kind: 'background', otherwise: 'withdraw' }))
+    const decision = committed(
+      decideStop(snapshot, { kind: 'background', otherwise: 'withdraw', by: 'new-input' }),
+    )
     expect(stateOf(decision)).toMatchObject({
       phase: 'settled',
       relation: 'foreground',
@@ -697,13 +711,17 @@ describe('the foreground timers (threshold and foreground limit)', () => {
 
   it('a threshold moves a call that may move with a placeholder whose source is the threshold', async () => {
     const decision = committed(
-      decide(permitted(await runningCallSnapshot()), BACKGROUND, { origin: 'threshold' }),
+      decide(
+        permitted(await runningCallSnapshot()),
+        { kind: 'background', otherwise: 'reject', by: 'limit' },
+        { origin: 'threshold' },
+      ),
     )
     const placeholder = tasksOf(decision).find(task => task.kind === 'placeholder')
-    expect(placeholder).toMatchObject({ source: { kind: 'threshold' } })
+    expect(placeholder).toMatchObject({ source: { kind: 'threshold', afterMs: 60_000 } })
     expect(stateOf(decision)).toMatchObject({
       relation: 'background',
-      foreground: { kind: 'background', source: { kind: 'threshold' } },
+      foreground: { kind: 'background', source: { kind: 'threshold', afterMs: 60_000 } },
     })
   })
 
@@ -711,12 +729,12 @@ describe('the foreground timers (threshold and foreground limit)', () => {
     const decision = committed(
       decide(
         permitted(await runningCallSnapshot()),
-        { kind: 'background', otherwise: 'stop' },
+        { kind: 'background', otherwise: 'stop', by: 'limit' },
         { origin: 'foreground-limit' },
       ),
     )
     expect(tasksOf(decision).find(task => task.kind === 'placeholder')).toMatchObject({
-      source: { kind: 'foreground-limit' },
+      source: { kind: 'foreground-limit', afterMs: 90_000 },
     })
   })
 
@@ -725,7 +743,7 @@ describe('the foreground timers (threshold and foreground limit)', () => {
     const decision = committed(
       decideStop(
         snapshot,
-        { kind: 'background', otherwise: 'stop' },
+        { kind: 'background', otherwise: 'stop', by: 'limit' },
         { origin: 'foreground-limit' },
       ),
     )
@@ -752,7 +770,7 @@ describe('the foreground timers (threshold and foreground limit)', () => {
       return first.need.closedResult
     }
     const limit = closedResultOf(
-      { kind: 'background', otherwise: 'stop' },
+      { kind: 'background', otherwise: 'stop', by: 'limit' },
       { origin: 'foreground-limit' },
     )
     // The words the model reads name the terminal the call got: interrupted, by the limit.

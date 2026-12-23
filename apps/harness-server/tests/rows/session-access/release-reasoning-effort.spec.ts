@@ -49,7 +49,7 @@ it(
         const selections = [
           [glm52, 'high'],
           [glm52, 'xhigh'],
-          [glm53, 'medium'],
+          [glm53, 'max'],
         ] as const
         for (const [index, [model, reasoningEffort]] of selections.entries()) {
           const change = await client['select-model']({
@@ -85,12 +85,12 @@ it(
         })
         expect(await client['read-model-selection'](target)).toMatchObject({
           outcome: 'succeeded',
-          body: { model: glm53, reasoningEffort: 'medium' },
+          body: { model: glm53, reasoningEffort: 'max' },
         })
         expect(outbound.map(asked => [asked.model, asked.effort])).toEqual([
           [glm52, 'high'],
           [glm52, 'xhigh'],
-          [glm53, 'high'],
+          [glm53, 'max'],
         ])
       },
     )
@@ -153,20 +153,19 @@ it(
           ...target,
           controlId: 'chosen',
           model: glm53,
-          reasoningEffort: 'medium',
+          reasoningEffort: 'max',
         })
         expect(chosen).toMatchObject({ outcome: 'succeeded' })
         await ask(2)
-        // GLM 5.3 takes the unified low, medium and high as low, high and max on the wire.
         expect(outbound.map(asked => [asked.model, asked.effort])).toEqual([
-          [glm53, 'max'],
-          [glm53, 'low'],
           [glm53, 'high'],
+          [glm53, 'low'],
+          [glm53, 'max'],
         ])
         expect(recorded).toEqual([
           { kind: 'reasoning-effort', value: 'high', scale: 'unified', basis: 'preference' },
           { kind: 'reasoning-effort', value: 'low', scale: 'unified', basis: 'preference' },
-          { kind: 'reasoning-effort', value: 'medium', scale: 'unified' },
+          { kind: 'reasoning-effort', value: 'max', scale: 'unified' },
         ])
       },
     )

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
-import type { ReasoningEffortMapping } from '@omne-harness/model-contract'
+import type { ReasoningEffort } from '@omne-harness/model-contract'
 import type { ModelTextTokenizer } from '@omne-harness/model-contract/provider'
 import { bindChatCompletions } from '../src/chat-completions/index.ts'
 import type { ProjectedRequest } from '../src/chat-completions/index.ts'
@@ -59,7 +59,7 @@ function kitRecord(overrides: object = {}) {
 }
 
 const INPUT = { retryPolicy: adoption('retry'), compactionTriggerPercent: '80' }
-const EFFORTS = (): ReasoningEffortMapping => ({ low: 'low' })
+const EFFORTS = (): readonly ReasoningEffort[] => ['low']
 
 describe('officialProfilesOf', () => {
   it('projects every current record in order and leaves frozen records out', () => {
@@ -101,12 +101,23 @@ describe('officialProfilesOf', () => {
         },
       ],
       parameters: [],
-      reasoningEfforts: { low: 'low' },
+      reasoningEfforts: ['low'],
       representation: { ...supplier, name: 'model-a#representation' },
       meter: { ...supplier, name: 'model-a#meter' },
       retryPolicy: adoption('retry'),
     })
     expect(Object.keys(profile ?? {})).not.toContain('fileTypes')
+  })
+
+  it('says of a record its family names that its upstream answers batches, and refuses a name it has no record of', () => {
+    const record = kitRecord()
+    const [named] = officialProfilesOf(OWNER, [record], INPUT, EFFORTS, new Set([record.name]))
+    expect(named?.batch).toBe(true)
+    const [other] = officialProfilesOf(OWNER, [record], INPUT, EFFORTS, new Set())
+    expect(other).not.toHaveProperty('batch')
+    expect(() =>
+      officialProfilesOf(OWNER, [record], INPUT, EFFORTS, new Set(['lab/gone'])),
+    ).toThrow(RangeError)
   })
 
   it('declares the file types right after the input modalities when the wire takes files', () => {
@@ -476,7 +487,7 @@ describe('defineGatewayFamily', () => {
         if (bound.name !== 'model-a') throw new Error('wrong record')
         return bindChatCompletions({
           record: bound,
-          bindingEfforts: {},
+          bindingEfforts: [],
           supplier: input.supplier,
           hooks: testHooks(engineProbe()),
           meter: createGatewayMeter({
