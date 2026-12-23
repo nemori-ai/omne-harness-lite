@@ -167,7 +167,12 @@ function legObservation(input: LiveContributionInput, held: HeldLegs): FrameSour
         stop()
       }
     }
-    return { outcome: 'succeeded', frames: frames() }
+    // What an answer rests on was on disk before the upstream was asked; how a call ended was only just written.
+    return {
+      outcome: 'succeeded',
+      frames: frames(),
+      restsOnNothing: frame => frame.kind === 'answer',
+    }
   }
 }
 

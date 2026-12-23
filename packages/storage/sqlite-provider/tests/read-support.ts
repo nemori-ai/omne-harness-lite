@@ -63,6 +63,10 @@ const HANDLERS: Readonly<Record<string, string>> = {
     return { kind: 'read', output: { count: result.rows.length } }
   },
 }`,
+  committed: `export default {
+  handler: 'committed', protocol: '1',
+  read(input, port) { return { kind: 'read', output: { committed: port.committed } } },
+}`,
   swallow: `export default {
   handler: 'swallow', protocol: '1',
   read(input, port) {

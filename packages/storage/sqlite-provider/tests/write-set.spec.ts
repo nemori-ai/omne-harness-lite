@@ -107,6 +107,24 @@ describe('a write set stays open until the gate', () => {
     expect(commitsOf(counted(provider))[0]?.committed).toBe(before + 1)
   })
 
+  it('tells a read whether all it sees is committed: not while the set is open, again once it passed the gate', async () => {
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
+    await provider.control.sync()
+    let turn = 0
+    // The same read at the same version is answered from memory, so each turn asks its own.
+    const seen = async () => {
+      const read = await provider.storage.read(
+        readRequest('committed', { turn: (turn += 1) }, DOMAIN),
+      )
+      return read.kind === 'read' ? read.output : read
+    }
+    expect(await seen()).toEqual({ committed: true })
+    await provider.storage.commit(commitOf(built, 'a'))
+    expect(await seen()).toEqual({ committed: false })
+    await provider.control.sync()
+    expect(await seen()).toEqual({ committed: true })
+  })
+
   it('keeps reading the domain of one owner through its writer once the set is committed: no reader is started for it', async () => {
     const provider = await readyProvider(
       workspace,

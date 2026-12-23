@@ -69,11 +69,21 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
     needs: { live: needProtocol<ClientOf<LiveProtocol>>(liveProtocol) },
     apply(shell, { live: client }, provide) {
       for (const part of liveParts) part.declare(shell)
+      const round = roundOf(shell)
       const devices = heldPer(({ tenant: text, session }) => {
         const tenant = readTenantText(text)
         if (tenant === undefined) return undefined
         const request = () => crypto.randomUUID()
-        return new CallDevice({ client, browser, clock, tenant, session, graceMs, request })
+        return new CallDevice({
+          client,
+          browser,
+          clock,
+          tenant,
+          session,
+          graceMs,
+          request,
+          busy: round.running,
+        })
       })
       const boards = heldPer(({ tenant: text, session }) => {
         const tenant = readTenantText(text)
@@ -82,7 +92,7 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
       const cells = callCells({
         device: devices.of,
         board: place => boards.of(place) ?? null,
-        run: roundOf(shell),
+        run: round,
         graceMs,
         now: clock.now,
       })

@@ -74,6 +74,7 @@ export type Executor = Readonly<{
     rows: readonly (readonly SqlCell[])[]
     changes: bigint
   }>
+  committed?: boolean
 }>
 
 export function rowsOf(port: Executor, sql: string, params: readonly SqlValue[] = []): Row[] {

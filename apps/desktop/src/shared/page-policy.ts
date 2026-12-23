@@ -1,3 +1,5 @@
+import { ISOLATED_SCHEME } from './isolated-page.ts'
+
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -6,7 +8,7 @@ export const CONTENT_SECURITY_POLICY = [
   "media-src 'self' https: blob:",
   "font-src 'self' https: data:",
   "connect-src 'self' https: wss:",
-  'frame-src https:',
+  `frame-src https: http://*.localhost:* ${ISOLATED_SCHEME}:`,
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

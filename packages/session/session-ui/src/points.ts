@@ -241,7 +241,7 @@ export type SessionToolCallSubject = Readonly<{
   call: string | null
   name: string
   arguments: unknown
-  state: 'working' | 'completed' | 'failed' | 'no-result'
+  state: 'writing' | 'working' | 'completed' | 'failed' | 'no-result'
   result: string | null
 }>
 
@@ -253,8 +253,14 @@ export const sessionToolCall: RenderPoint<SessionToolCallSubject> = defineRender
     'How a call of one tool is drawn in the conversation: the card of the call, by the tool.',
   keysFrom: TOOL_NAMES,
   subject:
-    'one call of the tool: session; call, its reference, or null before it has one; name; arguments; state, which is working, completed, failed or no-result; result, its text (a failed one says why), or null',
+    'one call of the tool: session; call, its reference, or null before it has one; name; arguments, which while the call is being written are as far as they are written; state, which is writing, working, completed, failed or no-result; result, its text (a failed one says why), or null',
   example: TOOL_CALL_EXAMPLE,
+  carries: {
+    writing: {
+      shape: { kind: 'boolean' },
+      says: 'true to draw the call while the model is still writing it too; without it the drawing is asked once the arguments are whole',
+    },
+  },
 })
 
 export type SessionRunFailureSubject = Readonly<{

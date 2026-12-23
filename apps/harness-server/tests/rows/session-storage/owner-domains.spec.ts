@@ -69,13 +69,13 @@ describe('where the facts of one owner live', () => {
     expect(asked).toHaveLength(2)
   })
 
-  it('asks once more when the outcome of a registration is unknown, then says the domain is unavailable', async () => {
+  it('asks again while the outcome of a registration is unknown, then says the domain is unavailable, and why', async () => {
     const { owners, asked } = domains([unknown('storage_service_gone')])
     expect(await owners.session({ tenant: TENANT, session: 's1' })).toEqual({
       kind: 'unavailable',
-      diagnostic: 'registration outcome unknown after one retry',
+      diagnostic: 'registration outcome unknown (storage_service_gone)',
     })
-    expect(asked).toHaveLength(2)
+    expect(asked).toHaveLength(3)
   })
 
   function standingAs(standing: 'held' | 'absent' | 'unknown', isOpen = true) {
@@ -131,7 +131,12 @@ describe('where the facts of one owner live', () => {
     })
     expect(stopping.asked).toEqual([])
     const { owners, asked } = domains([
-      () => ({ kind: 'rejected_before_accept', reason: 'manifest_mismatch' }) as RegisterResultV2,
+      () =>
+        ({
+          kind: 'rejected_before_accept',
+          reason: 'manifest_mismatch',
+          diagnostic: null,
+        }) as RegisterResultV2,
       registered,
     ])
     expect(await owners.session({ tenant: TENANT, session: 's-1' })).toEqual({
