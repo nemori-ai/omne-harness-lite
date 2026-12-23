@@ -290,7 +290,7 @@ describe('the working directory of a session that selected a DRB', () => {
       { state: 'drb', drb: 'drb_1', roots: [], files: {} },
     ])
       expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
-    expect(SESSION_WORKING_DIRECTORY.revision).toBe('3')
+    expect(SESSION_WORKING_DIRECTORY.revision).toBe('4')
   })
 })
 

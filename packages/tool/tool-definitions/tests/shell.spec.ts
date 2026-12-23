@@ -331,6 +331,32 @@ it('checks a start against the files of the call before it starts, and names the
   )
 })
 
+it('starts nothing in a workspace attached for reference only, and says where to change its files instead', async () => {
+  const fixture = shellFixture()
+  const { config } = fixture
+  const author = value(createShellAuthor(config))
+  const ref = { root: '/srv/ref', below: 'deepest' } as const
+  const source = { root: '/srv/src', below: 'all', instead: '/srv/copy' } as const
+  const env = {
+    ...fixture.environment,
+    directory: '/srv/ref',
+    scope: { except: { write: [ref, source] } },
+  }
+  const only =
+    'this workspace is attached to this session for reference only: read it, change nothing in it'
+  const cwd = 'no command starts in it, give a cwd outside it'
+  expect(await run(author, 'execute', { script: 'pwd' }, env)).toBe(
+    `rejected reason=readOnlyRoot path="/srv/ref" effect=write root="/srv/ref" ${only}; ${cwd}; zero starts`,
+  )
+  expect(await run(author, 'create_session', {}, env)).toContain('reason=readOnlyRoot')
+  expect(await run(author, 'execute', { script: 'pwd', cwd: '/srv/src/lib' }, env)).toBe(
+    `rejected reason=sourceOfCopy path="/srv/src/lib" effect=write root="/srv/src" this is the source your copy was made from; in your copy it is "/srv/copy/lib": change it there; ${cwd}; zero starts`,
+  )
+  expect([fixture.starts, fixture.creates]).toEqual([[], []])
+  await run(author, 'execute', { script: 'pwd', cwd: '/srv' }, env)
+  expect(fixture.starts).toHaveLength(1)
+})
+
 it('judges a segment of a retained terminal by the system of its host, not by the one-shot program', async () => {
   const fixture = shellFixture()
   const author = value(createShellAuthor(fixture.config))

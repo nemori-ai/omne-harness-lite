@@ -105,6 +105,68 @@ describe('a refusal of the fence, said by the files this call may reach', () => 
     )
   })
 
+  describe('of a root left out of the writes', () => {
+    const REF = '/etc/ref'
+    const only =
+      'this workspace is attached to this session for reference only: read it, change nothing in it'
+    const write = (environment: FilesAuthorEnvironment, path: string) =>
+      run(author, 'write', { path, text: 'x', mode: 'create' }, environment)
+
+    it('names the workspace attached for reference only, and not the setting', async () => {
+      for (const side of [{ write: '/etc' }, {}]) {
+        const scope: FilesScope = {
+          ...side,
+          except: { write: [{ root: REF, below: 'deepest' }] },
+        }
+        expect(await write(fenced(scope), '/etc/ref/a.md')).toBe(
+          `rejected request="host" reason=readOnlyRoot path="/etc/ref/a.md" effect=write root="${REF}" ${only}`,
+        )
+      }
+    })
+
+    it('names it when a move or a removal would take with it a directory that holds it', async () => {
+      const scope: FilesScope = { except: { write: [{ root: REF, below: 'deepest' }] } }
+      const why = `effect=write root="${REF}" the path holds a directory left out of this call: ${only}`
+      const moved = { path: '/etc', target: '/work/etc' }
+      expect(await run(author, 'move', moved, fenced(scope))).toBe(
+        `rejected request="host" reason=readOnlyRoot path="/etc" ${why}`,
+      )
+    })
+
+    it('names the same file in the copy when the path is in the source of one', async () => {
+      const source = { root: '/etc/src', below: 'all', instead: '/work/copy' } as const
+      const scope: FilesScope = { except: { write: [source] } }
+      expect(await write(fenced(scope), '/etc/src/lib/a.ts')).toBe(
+        'rejected request="host" reason=sourceOfCopy path="/etc/src/lib/a.ts" effect=write root="/etc/src" this is the source your copy was made from; in your copy it is "/work/copy/lib/a.ts": change it there',
+      )
+      const said: FilesScope = { except: { write: [{ ...source, why: 'Three are in it now.' }] } }
+      expect(await write(fenced(said), '/etc/src/lib/a.ts')).toContain(
+        'root="/etc/src" Three are in it now; in your copy it is',
+      )
+    })
+
+    it('gives the reason that goes with a root all of which is out, when no other place is named', async () => {
+      const kept = { root: '/etc/kept', below: 'all', why: 'It is kept as it was' } as const
+      expect(await write(fenced({ except: { write: [kept] } }), '/etc/kept/a')).toBe(
+        'rejected request="host" reason=readOnlyRoot path="/etc/kept/a" effect=write root="/etc/kept" It is kept as it was: read it, change nothing in it',
+      )
+    })
+
+    it('does not call a path read from a root left out of the reads one to write', async () => {
+      const scope: FilesScope = { except: { read: [{ root: '/etc', below: 'deepest' }] } }
+      expect(await read(fenced(scope), '/etc/passwd')).toBe(
+        'rejected request="host" reason=outsideScope path="/etc/passwd" effect=read root="/etc" this call may not read there',
+      )
+    })
+
+    it('asks for the plain path when one with `..` cannot be told', async () => {
+      const scope: FilesScope = { except: { write: [{ root: REF, below: 'deepest' }] } }
+      expect(await write(fenced(scope), '/etc/x/../y')).toBe(
+        'rejected request="host" reason=outsideScope path="/etc/x/../y" effect=write name the path plainly: absolute and without ".."',
+      )
+    })
+  })
+
   it('leaves the refusal as it is when the scope does not explain it', async () => {
     const reads = fenced({ write: '/work' })
     expect(await read(reads, '/etc/passwd')).toBe('rejected request="host" reason=notAuthorized')

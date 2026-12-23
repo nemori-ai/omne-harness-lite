@@ -22,6 +22,7 @@ import {
 import type { Answer } from './program-side.ts'
 import { collectProcess } from './shell-output.ts'
 import { isPosixShell, precheck } from './shell-precheck.ts'
+import { scopeRefusalText } from './scope-refusal.ts'
 import {
   OutputStage,
   STAGING_BATCH_MS,
@@ -192,10 +193,13 @@ function outsideScope(
   }>,
 ): string | undefined {
   if (environment.scope === undefined) return undefined
-  const verdict = precheck({ ...start, scope: environment.scope, home: start.env['HOME'] })
-  return verdict.kind === 'start'
-    ? undefined
-    : `rejected reason=outsideScope path=${JSON.stringify(verdict.path)} effect=${verdict.effect} the setting for files outside the workspace keeps this call from ${verdict.effect === 'read' ? 'reading' : 'writing'} there; zero starts`
+  const refusal = precheck({ ...start, scope: environment.scope, home: start.env['HOME'] })
+  if (refusal === undefined) return undefined
+  const elsewhere =
+    refusal.cause.kind === 'excluded' && refusal.path === start.cwd
+      ? '; no command starts in it, give a cwd outside it'
+      : ''
+  return `rejected ${scopeRefusalText(refusal)}${elsewhere}; zero starts`
 }
 const shownDirectory = (environment: ShellAuthorEnvironment): string =>
   JSON.stringify(environment.directory ?? null)

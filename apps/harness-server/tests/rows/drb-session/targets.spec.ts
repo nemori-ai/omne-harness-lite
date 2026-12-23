@@ -295,6 +295,22 @@ describe('the reach of several roots together', () => {
       ],
       { read: ['/a'], write: ['/a'] },
     ],
+    [
+      'what one root leaves out of a side is out of it for all, unlimited or not',
+      [
+        { read: '/a', except: { write: [{ root: '/a', below: 'deepest' }] } },
+        { except: { write: [{ root: '/src', below: 'all', instead: '/copy' }] } },
+      ],
+      {
+        except: {
+          read: [],
+          write: [
+            { root: '/a', below: 'deepest' },
+            { root: '/src', below: 'all', instead: '/copy' },
+          ],
+        },
+      },
+    ],
     ['one root unlimited on both sides is unlimited', [{}, { read: '/a', write: '/a' }], {}],
   ]
   it.each(cases)('%s', (_name, reaches, joined) => {

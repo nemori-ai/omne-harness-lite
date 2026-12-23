@@ -12,7 +12,7 @@ import {
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { DrbTargetCheck, DrbTargets } from '@omne-harness/session-access'
-import type { DrbRoot, FilesReach } from '@omne-harness/session-adapters'
+import { filesReachSchema, type DrbRoot, type FilesReach } from '@omne-harness/session-adapters'
 import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
 import type { AttachedWorkspace, DurableEvidence } from '@omne-harness/session-contract'
 import { z } from 'zod'
@@ -124,19 +124,13 @@ export function drbTargetsOf(services: () => Selections | undefined): DrbTargets
   }
 }
 
-const text = z.string().min(1)
-const side = z.union([text, z.array(text)]).optional()
-const scopeSchema = z.strictObject({ read: side, write: side })
-
 /** The reach of one root as its member gave it; null when the member gave no such shape. */
 export function reachOf(scope: unknown): FilesReach | null {
-  const parsed = scopeSchema.safeParse(scope)
-  if (!parsed.success) return null
-  const { read, write } = parsed.data
-  return { ...(read === undefined ? {} : { read }), ...(write === undefined ? {} : { write }) }
+  const parsed = filesReachSchema.safeParse(scope)
+  return parsed.success ? parsed.data : null
 }
 
-type Side = keyof FilesReach
+type Side = 'read' | 'write'
 
 function joinedSide(reaches: readonly FilesReach[], name: Side): readonly string[] | undefined {
   const joined: string[] = []
@@ -149,11 +143,19 @@ function joinedSide(reaches: readonly FilesReach[], name: Side): readonly string
   return joined
 }
 
-/** The reach of several roots together: a side some root leaves unlimited is unlimited; else the roots of that side in order, each once. */
+const excludedOf = (reaches: readonly FilesReach[], name: Side) =>
+  reaches.flatMap(reach => reach.except?.[name] ?? [])
+
+/** The reach of several roots together: a side some root leaves unlimited is unlimited; else the roots of that side in order, each once. What one of them leaves out of a side is out of it for all. */
 export function joinedReach(reaches: readonly FilesReach[]): FilesReach {
   const read = joinedSide(reaches, 'read')
   const write = joinedSide(reaches, 'write')
-  return { ...(read === undefined ? {} : { read }), ...(write === undefined ? {} : { write }) }
+  const except = { read: excludedOf(reaches, 'read'), write: excludedOf(reaches, 'write') }
+  return {
+    ...(read === undefined ? {} : { read }),
+    ...(write === undefined ? {} : { write }),
+    ...(except.read.length + except.write.length === 0 ? {} : { except }),
+  }
 }
 
 /** DRB's answer in the words of the step that settles a session's working directory. */

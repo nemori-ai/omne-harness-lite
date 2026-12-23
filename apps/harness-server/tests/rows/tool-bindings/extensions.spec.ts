@@ -147,6 +147,20 @@ describe('a directory of the working directory of the call, as a package', () =>
     }
   })
 
+  it('answers outside for a directory left out of the reads, or one that holds it, and reads the one beside it', async () => {
+    const root = workspace({
+      'plugins/kept/plugin.json': '{}',
+      'skins/sea/plugin.json': '{}',
+    })
+    const files = {
+      except: { read: [{ root: join(root, 'plugins/kept'), below: 'deepest' as const }] },
+    }
+    const { source } = world({ workingDirectory: async () => ({ path: root, files }) })
+    expect(await source.directory('plugins/kept')).toBe('outside')
+    expect(await source.directory('plugins')).toBe('outside')
+    expect(typeof (await source.directory('skins/sea'))).toBe('object')
+  })
+
   it('says what the call has for a working directory: none, or one that cannot be asked about', async () => {
     expect(await world().source.directory('plugins/tidy')).toBe('absent')
     const gone = world({ workingDirectory: async () => 'unavailable' })

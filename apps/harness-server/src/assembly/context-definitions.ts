@@ -16,11 +16,11 @@ import {
   type SessionContextDefinitions,
 } from '@omne-harness/session-adapters/cordis'
 import {
+  EARLIER_SESSION_WORKING_DIRECTORIES,
   SESSION_WORKSPACE_GUIDANCE,
   SESSION_MODES_PUBLICATION,
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
   SESSION_WORKING_DIRECTORY,
-  SESSION_WORKING_DIRECTORY_BEFORE_DRB,
 } from '@omne-harness/session-adapters'
 import type { Adoption } from '@omne-harness/session-contract'
 import {
@@ -112,16 +112,11 @@ const ADOPTED: readonly DeclaredContextBlocks[] = [
     bindings: sessionModesBindings,
     declarations: [],
   },
-  {
-    definition: SESSION_WORKING_DIRECTORY,
+  ...[SESSION_WORKING_DIRECTORY, ...EARLIER_SESSION_WORKING_DIRECTORIES].map(definition => ({
+    definition,
     bindings: workingDirectoryBindings,
     declarations: [workingDirectoryDescriptor],
-  },
-  {
-    definition: SESSION_WORKING_DIRECTORY_BEFORE_DRB,
-    bindings: workingDirectoryBindings,
-    declarations: [workingDirectoryDescriptor],
-  },
+  })),
   {
     definition: SESSION_WORKSPACE_GUIDANCE,
     bindings: workspaceGuidanceBindings,

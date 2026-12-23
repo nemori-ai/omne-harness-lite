@@ -509,6 +509,19 @@ describe('request judgment', () => {
         { ...attached, files: { root: '/srv' } },
         { field: 'directory.files.root', reason: 'unknown-field' },
       ],
+      [
+        'an excluded root that does not say how much below it is out',
+        { ...attached, files: { except: { write: [{ root: '/srv/ref' }] } } },
+        { field: 'directory.files.except.write[0].below', reason: 'missing' },
+      ],
+      [
+        'a place to write instead for a root weighed with the allowed ones',
+        {
+          ...attached,
+          files: { except: { write: [{ root: '/srv', below: 'deepest', instead: '/x' }] } },
+        },
+        { field: 'directory.files.except.write[0].instead', reason: 'unknown-field' },
+      ],
     ]
     for (const [label, directory, expected] of bad) {
       expect(rejection({ ...request(), directory }), label).toEqual(expected)
@@ -516,6 +529,21 @@ describe('request judgment', () => {
       if ('ok' in invoke) throw new Error(`${label} was accepted`)
       expect(invoke.failure, label).toEqual(expected)
     }
+  })
+
+  it('request judgment: the files pinned with a directory keep the roots left out of either side', () => {
+    const files = {
+      write: ['/srv/blog', '/srv/copy'],
+      except: {
+        read: [{ root: '/srv/key', below: 'all' }],
+        write: [
+          { root: '/srv/blog/ref', below: 'deepest' },
+          { root: '/srv/src', below: 'all', why: 'it is the source', instead: '/srv/copy' },
+        ],
+      },
+    }
+    const directory = { path: '/srv/blog', workspace: null, files }
+    expect(judgeFixedToolRequest({ ...request(), directory })).toMatchObject({ ok: { directory } })
   })
 
   it('request judgment: a scope is an owner, a key and the evidence of the grant', () => {

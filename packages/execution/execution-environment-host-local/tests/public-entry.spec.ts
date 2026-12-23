@@ -5,14 +5,16 @@ import { expect, it } from 'vitest'
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url))
 
-it('exports the host files facility, its object token reader, the root position judgment, the domain, the host provider, the device port and the process tree from the root', async () => {
+it('exports the host files facility, its object token reader, the judgments of a path against a root and against what a scope leaves out, the domain, the host provider, the device port and the process tree from the root', async () => {
   const root: Record<string, unknown> =
     await import('@omne-harness/execution-environment-host-local')
   expect(Object.keys(root).sort()).toEqual([
+    'canonicalHostPath',
     'createHostFileLookup',
     'createHostFiles',
     'createHostFilesDomain',
     'createHostFilesProvider',
+    'excludedOnHost',
     'hostObjectToken',
     'hostSegmentsBelowRoot',
     'killTree',

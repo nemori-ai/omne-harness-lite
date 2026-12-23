@@ -3,13 +3,14 @@ import {
   scopeRootOf,
   scopeRoots,
   segmentsBelow,
-  withinScope,
+  takesWhole,
   type FileEffect,
   type FilesScope,
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
 import { placePath, type WorkingDirectory } from './files-paths.ts'
 import type { Arguments } from './protocol.ts'
+import { scopeRefusal, scopeRefusalText, type PathUse } from './scope-refusal.ts'
 
 const OPERATIONS: Readonly<Record<string, ScopedFileOperation>> = {
   read: 'read',
@@ -26,19 +27,26 @@ const OPERATIONS: Readonly<Record<string, ScopedFileOperation>> = {
   copy: 'copy',
 }
 
-type Asked = Readonly<{ path: string; effect: FileEffect }>
-
-function askedOf(command: string, args: Arguments, directory: WorkingDirectory | undefined) {
+function askedOf(
+  command: string,
+  args: Arguments,
+  directory: WorkingDirectory | undefined,
+): readonly PathUse[] {
   const operation = OPERATIONS[command]
   if (operation === undefined) return []
   const effects: Readonly<{ path: FileEffect; target?: FileEffect }> = fileEffects[operation]
   const paths = command === 'patch' ? args.edits().map(edit => edit.path) : [args.text('path')]
-  const asked: Asked[] = paths.map(path => ({
+  const asked: PathUse[] = paths.map(path => ({
     path: placePath(path, directory),
     effect: effects.path,
+    whole: takesWhole(operation, args.flag('recursive')),
   }))
   if (effects.target !== undefined)
-    asked.push({ path: placePath(args.text('target'), directory), effect: effects.target })
+    asked.push({
+      path: placePath(args.text('target'), directory),
+      effect: effects.target,
+      whole: false,
+    })
   return asked
 }
 
@@ -48,7 +56,7 @@ const ACROSS =
   'the paths are under two different roots of the files this session may reach, and this machine cannot move or copy across them'
 
 /** Whether no root of the scope holds every path asked: the paths lie across two of its roots. */
-function acrossRoots(scope: FilesScope, asked: readonly Asked[]): boolean {
+function acrossRoots(scope: FilesScope, asked: readonly PathUse[]): boolean {
   const roots = [...(scopeRoots(scope, 'read') ?? []), ...(scopeRoots(scope, 'write') ?? [])]
   if (
     asked.length < 2 ||
@@ -58,7 +66,7 @@ function acrossRoots(scope: FilesScope, asked: readonly Asked[]): boolean {
   return !roots.some(root => asked.every(each => segmentsBelow(root, each.path) !== undefined))
 }
 
-// The fence decides; a refusal outside the files this call may reach only says why, by `withinScope`.
+// The fence decides; a refusal of what the scope of the call does not let it use only says why.
 export function explainedRefusal(
   text: string,
   input: Readonly<{
@@ -70,22 +78,13 @@ export function explainedRefusal(
 ): string {
   const { scope } = input
   if (scope === undefined) return text
-  if (UNSUPPORTED.test(text))
-    return acrossRoots(scope, askedOf(input.command, input.args, input.directory))
-      ? `${text} ${ACROSS}`
-      : text
+  const asked = () => askedOf(input.command, input.args, input.directory)
+  if (UNSUPPORTED.test(text)) return acrossRoots(scope, asked()) ? `${text} ${ACROSS}` : text
   if (!REFUSED.test(text)) return text
-  const outside = askedOf(input.command, input.args, input.directory).find(
-    asked => !withinScope(scope, asked.effect, asked.path),
-  )
-  if (outside === undefined) return text
-  const doing = outside.effect === 'read' ? 'reading' : 'writing'
-  const why =
-    scopeRoots(scope, outside.effect)?.length === 0
-      ? `no workspace is attached that this session may use for ${doing}: attach one first`
-      : `the setting for files outside the workspace keeps this call from ${doing} there`
-  return text.replace(
-    'reason=notAuthorized',
-    `reason=outsideScope path=${JSON.stringify(outside.path)} effect=${outside.effect} ${why}`,
-  )
+  for (const use of asked()) {
+    const refusal = scopeRefusal(scope, use)
+    if (refusal !== undefined)
+      return text.replace('reason=notAuthorized', () => scopeRefusalText(refusal))
+  }
+  return text
 }

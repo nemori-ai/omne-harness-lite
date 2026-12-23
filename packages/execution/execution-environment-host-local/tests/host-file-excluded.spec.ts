@@ -1,0 +1,387 @@
+import {
+  link,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import {
+  originRef,
+  type ExcludedRoot,
+  type FacilityResult,
+  type FileRequest,
+  type FilesScope,
+  type FileSystemFacility,
+  type ObjectToken,
+} from '@omne-harness/execution-environment-contract'
+import { hostObjectToken as token } from '@omne-harness/execution-environment-host-local'
+import { canonicalHostPath, excludedOnHost } from '../src/excluded-paths.ts'
+import { createHostFilesEngine } from '../src/host-files.ts'
+
+const bases: string[] = []
+
+beforeEach(({ skip }) => {
+  skip(process.platform !== 'linux' && process.platform !== 'darwin')
+})
+
+afterEach(async () => {
+  await Promise.all(bases.splice(0).map(base => rm(base, { recursive: true, force: true })))
+})
+
+const tenant = (() => {
+  const parsed = tenantCodec.parse(
+    JSON.stringify({
+      organization: 'org_0123456789abcdefghjkmnpqrs',
+      account: 'acc_0123456789abcdefghjkmnpqrs',
+    }),
+  )
+  if (!parsed.ok) throw new Error('tenant fixture did not parse')
+  return parsed.value
+})()
+
+const text = (value: string) => new TextEncoder().encode(value)
+const common = {
+  access: { principal: 'subject-a', tenant },
+  origin: originRef('call-1'),
+  binding: { kind: 'host_machine' },
+} as const
+const request = (
+  path: string,
+  named: ObjectToken | null,
+  requestId: string,
+): FileRequest<string> => ({ requestId, ...common, path, named })
+
+type Files = FileSystemFacility<unknown>
+type Place = Readonly<{ dir: string; file: string }>
+type Operation = (f: Files, from: Place, to: Place) => Promise<FacilityResult<unknown>>
+
+async function place(dir: string): Promise<Place> {
+  await mkdir(join(dir, 'sub'), { recursive: true })
+  await writeFile(join(dir, 'file.txt'), 'bytes')
+  await writeFile(join(dir, 'sub', 'inner.txt'), 'inner')
+  return { dir, file: join(dir, 'file.txt') }
+}
+
+/** `work` holds `ref`, which holds `draft`; `away` lies beside `work`. */
+async function world(
+  scopeOf: (at: Readonly<Record<'work' | 'ref' | 'draft', string>>) => FilesScope,
+) {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'omne-exec-excluded-')))
+  bases.push(base)
+  const work = await place(join(base, 'work'))
+  const ref = await place(join(work.dir, 'ref'))
+  const draft = await place(join(ref.dir, 'draft'))
+  const away = await place(join(base, 'away'))
+  const state = join(base, 'state')
+  await mkdir(state)
+  const scope = scopeOf({ work: work.dir, ref: ref.dir, draft: draft.dir })
+  const engine = createHostFilesEngine({ scope, stateDirectory: state })
+  return { base, work, ref, draft, away, files: engine.facilityFor('excluded') }
+}
+
+const nested = (root: string): ExcludedRoot => ({ root, below: 'deepest' })
+const whole = (root: string): ExcludedRoot => ({ root, below: 'all' })
+
+const reads: Readonly<Record<string, Operation>> = {
+  read: async (f, from) => f.read(request(from.file, await token(from.file), 'read')),
+  stat: async (f, from) => f.stat(request(from.file, await token(from.file), 'stat')),
+  list: async (f, from) => f.list(request(from.dir, await token(from.dir), 'list')),
+  search: async (f, from) =>
+    f.search({
+      ...request(join(from.dir, 'sub'), await token(join(from.dir, 'sub')), 'search'),
+      pattern: text('inner'),
+      match: 'content',
+      recursive: true,
+    }),
+}
+
+const batch = async (requestId: string, paths: readonly (readonly [string, string])[]) => ({
+  requestId,
+  ...common,
+  entries: await Promise.all(
+    paths.map(async ([dir, name]) => ({
+      path: join(dir, name),
+      named: await token(dir),
+      bytes: text(requestId),
+      expectedVersion: null,
+    })),
+  ),
+})
+
+const writes: Readonly<Record<string, Operation>> = {
+  replace: async (f, from) =>
+    f.write({
+      ...request(from.file, await token(from.file), 'replace'),
+      bytes: text('replaced'),
+      mode: 'replace',
+    }),
+  create: async (f, from) =>
+    f.write({
+      ...request(join(from.dir, 'created.txt'), await token(from.dir), 'create'),
+      bytes: text('created'),
+      mode: 'create',
+    }),
+  mkdir: async (f, from) =>
+    f.mkdir({ ...request(join(from.dir, 'made'), await token(from.dir), 'mkdir'), parents: false }),
+  chain: async (f, from) =>
+    f.mkdir({
+      ...request(join(from.dir, 'x', 'y'), await token(from.dir), 'chain'),
+      parents: true,
+    }),
+  patch: async (f, from) => f.commitBatch(await batch('patch', [[from.dir, 'patched.txt']])),
+  remove: async (f, from) =>
+    f.remove({ ...request(from.file, await token(from.file), 'remove'), recursive: false }),
+}
+
+const transfer = async (requestId: string, from: Place, to: Place) => ({
+  ...request(from.file, await token(from.file), requestId),
+  target: { path: join(to.dir, `${requestId}.txt`), named: await token(to.dir) },
+  replace: false,
+})
+const move: Operation = async (f, from, to) => f.move(await transfer('move', from, to))
+const copy: Operation = async (f, from, to) => f.copy(await transfer('copy', from, to))
+
+const refused = (requestId: string, reason = 'notAuthorized') => ({
+  kind: 'rejected',
+  requestId,
+  reason,
+})
+const done = { kind: 'done' }
+
+async function snapshot(dir: string): Promise<string> {
+  const entries = (await readdir(dir, { recursive: true })).sort()
+  const files = entries.map(
+    async entry => `${entry}=${await readFile(join(dir, entry), 'utf8').catch(() => '<dir>')}`,
+  )
+  return (await Promise.all(files)).join('\n')
+}
+
+type At = Readonly<{ work: string; ref: string; draft: string }>
+const shapes: Readonly<Record<string, (at: At) => FilesScope>> = {
+  'inside a writable root': at => ({ write: at.work, except: { write: [nested(at.ref)] } }),
+  'with writes not limited': at => ({ except: { write: [nested(at.ref)] } }),
+  'among several roots, one of them the same directory': at => ({
+    write: [at.work, at.ref],
+    except: { write: [nested(at.ref)] },
+  }),
+}
+
+for (const [shape, scopeOf] of Object.entries(shapes))
+  describe(`a root left out of the writes ${shape}`, () => {
+    for (const [name, operation] of Object.entries(writes))
+      it(`refuses ${name} in it and leaves no trace, and carries it out beside it`, async () => {
+        const w = await world(scopeOf)
+        const before = await snapshot(w.ref.dir)
+        expect(await operation(w.files, w.ref, w.ref)).toEqual(refused(name))
+        expect(await snapshot(w.ref.dir)).toBe(before)
+        expect(await operation(w.files, w.work, w.work)).toMatchObject(done)
+      })
+
+    for (const [name, operation] of Object.entries(reads))
+      it(`still carries out ${name} in it`, async () => {
+        const w = await world(scopeOf)
+        expect(await operation(w.files, w.ref, w.ref)).toMatchObject(done)
+      })
+
+    it('judges both ends of a move and only the target of a copy', async () => {
+      const w = await world(scopeOf)
+      const before = await snapshot(w.base)
+      expect(await move(w.files, w.work, w.ref)).toEqual(refused('move'))
+      expect(await move(w.files, w.ref, w.work)).toEqual(refused('move'))
+      expect(await copy(w.files, w.work, w.ref)).toEqual(refused('copy'))
+      expect(await snapshot(w.base)).toBe(before)
+      expect(await copy(w.files, w.ref, w.work)).toMatchObject(done)
+    })
+
+    it('writes nothing of a batch with one entry in it', async () => {
+      const w = await world(scopeOf)
+      const before = await snapshot(w.base)
+      const entries = [[w.work.dir, 'a.txt'] as const, [w.ref.dir, 'b.txt'] as const]
+      expect(await w.files.commitBatch(await batch('mixed', entries))).toEqual(refused('mixed'))
+      expect(await snapshot(w.base)).toBe(before)
+    })
+
+    it('refuses to move or remove a directory that holds it, whole', async () => {
+      const w = await world(scopeOf)
+      const before = await snapshot(w.work.dir)
+      const outer = join(w.work.dir, 'outer')
+      const inner = join(outer, 'kept')
+      await mkdir(inner, { recursive: true })
+      const scope = scopeOf({ work: w.work.dir, ref: inner, draft: w.draft.dir })
+      const files = createHostFilesEngine({ scope }).facilityFor('outer')
+      expect(
+        await files.remove({
+          ...request(outer, await token(outer), 'remove'),
+          recursive: true,
+        }),
+      ).toEqual(refused('remove'))
+      expect(
+        await files.move({
+          ...request(outer, await token(outer), 'move'),
+          target: { path: join(w.work.dir, 'renamed'), named: await token(w.work.dir) },
+          replace: false,
+        }),
+      ).toEqual(refused('move'))
+      expect(await readdir(outer)).toEqual(['kept'])
+      await rm(outer, { recursive: true })
+      expect(await snapshot(w.work.dir)).toBe(before)
+    })
+  })
+
+describe('a root allowed below a root left out', () => {
+  const scopeOf = (by: (root: string) => ExcludedRoot) => (at: At) => ({
+    write: [at.work, at.draft],
+    except: { write: [by(at.ref)] },
+  })
+  for (const [name, operation] of Object.entries(writes))
+    it(`gives ${name} back under an ordinary one, and not under one that takes out all below it`, async () => {
+      const ordinary = await world(scopeOf(nested))
+      expect(await operation(ordinary.files, ordinary.draft, ordinary.draft)).toMatchObject(done)
+      expect(await operation(ordinary.files, ordinary.ref, ordinary.ref)).toEqual(refused(name))
+      const source = await world(scopeOf(whole))
+      expect(await operation(source.files, source.draft, source.draft)).toEqual(refused(name))
+    })
+})
+
+describe('a root left out of the reads', () => {
+  for (const limited of [true, false])
+    for (const [name, operation] of Object.entries(reads))
+      it(`refuses ${name} in it when reads are ${limited ? '' : 'not '}limited, and carries it out beside it`, async () => {
+        const w = await world(at => ({
+          ...(limited ? { read: at.work } : {}),
+          except: { read: [whole(at.ref)] },
+        }))
+        expect(await operation(w.files, w.ref, w.ref)).toEqual(refused(name))
+        expect(await operation(w.files, w.work, w.work)).toMatchObject(done)
+      })
+
+  it('refuses the source of a copy, and a search that would go down into it', async () => {
+    const w = await world(at => ({ except: { read: [nested(at.ref)] } }))
+    expect(await copy(w.files, w.ref, w.work)).toEqual(refused('copy'))
+    const search = async (recursive: boolean) =>
+      w.files.search({
+        ...request(w.work.dir, await token(w.work.dir), 'search'),
+        pattern: text('ref'),
+        match: 'name',
+        recursive,
+      })
+    expect(await search(true)).toEqual(refused('search'))
+    expect(await search(false)).toMatchObject(done)
+  })
+})
+
+describe('another way into a root left out while writes are not limited', () => {
+  const open = (at: At): FilesScope => ({ except: { write: [nested(at.ref)] } })
+  const create = async (f: Files, dir: string, real: string) =>
+    f.write({
+      ...request(join(dir, 'new.txt'), await token(real), 'create'),
+      bytes: text('x'),
+      mode: 'create',
+    })
+
+  it('refuses a write through a link to it, or through `..`', async () => {
+    const w = await world(open)
+    const door = join(w.away.dir, 'door')
+    await symlink(w.ref.dir, door)
+    const before = await snapshot(w.ref.dir)
+    expect(await create(w.files, door, w.ref.dir)).toEqual(refused('create'))
+    expect(await create(w.files, `${w.work.dir}/sub/../ref`, w.ref.dir)).toEqual(refused('create'))
+    expect(
+      await w.files.mkdir({
+        ...request(join(door, 'x', 'y'), await token(w.ref.dir), 'mkdir'),
+        parents: true,
+      }),
+    ).toEqual(refused('mkdir'))
+    expect(await snapshot(w.ref.dir)).toBe(before)
+    // The link itself is no part of it.
+    expect(
+      await w.files.remove({ ...request(door, await token(door), 'remove'), recursive: false }),
+    ).toMatchObject(done)
+  })
+
+  it('refuses it by its real place when it was named through a link', async () => {
+    const w = await world(open)
+    const door = join(w.base, 'door')
+    await symlink(w.ref.dir, door)
+    const files = createHostFilesEngine({
+      scope: { except: { write: [nested(door)] } },
+    }).facilityFor('named-by-link')
+    expect(await create(files, w.ref.dir, w.ref.dir)).toEqual(refused('create'))
+    expect(await create(files, w.work.dir, w.work.dir)).toMatchObject(done)
+  })
+
+  it('refuses to write the bytes of a file with a second name in it', async () => {
+    const w = await world(open)
+    const twin = join(w.away.dir, 'twin.txt')
+    await link(w.ref.file, twin)
+    const twins = { dir: w.away.dir, file: twin }
+    expect(await writes['replace']!(w.files, twins, twins)).toEqual(refused('replace'))
+    expect(await readFile(w.ref.file, 'utf8')).toBe('bytes')
+    expect(await reads['read']!(w.files, twins, twins)).toMatchObject(done)
+  })
+})
+
+it('takes the bytes of a write as they were when it was asked for', async () => {
+  const w = await world(at => ({ write: at.work, except: { write: [nested(at.ref)] } }))
+  const bytes = text('first')
+  const asked = {
+    ...request(join(w.work.dir, 'new.txt'), await token(w.work.dir), 'create'),
+    bytes,
+    mode: 'create' as const,
+  }
+  const writing = w.files.write(asked)
+  bytes.fill(0)
+  expect(await writing).toMatchObject(done)
+  expect(await readFile(join(w.work.dir, 'new.txt'), 'utf8')).toBe('first')
+})
+
+it('leaves a malformed path to the operation, which says so', async () => {
+  const w = await world(at => ({ except: { write: [nested(at.ref)] } }))
+  expect(
+    await w.files.mkdir({ ...request('ref/x', { token: '1:1' }, 'mkdir'), parents: false }),
+  ).toEqual(refused('mkdir', 'invalidInput'))
+})
+
+it('takes no excluded root that is not an absolute path', () => {
+  expect(() => createHostFilesEngine({ scope: { except: { write: [nested('ref')] } } })).toThrow(
+    TypeError,
+  )
+})
+
+describe('where a host path stands to the roots left out', () => {
+  it('follows a link the path itself is only when the use does', async () => {
+    const w = await world(() => ({}))
+    const door = join(w.away.dir, 'door')
+    await symlink(w.ref.dir, door)
+    const scope: FilesScope = { except: { write: [nested(w.ref.dir)] } }
+    expect(await excludedOnHost(scope, 'write', door)).toBe('free')
+    expect(await excludedOnHost(scope, 'write', door, { follow: true })).toBe('excluded')
+    expect(await excludedOnHost(scope, 'read', w.ref.dir)).toBe('free')
+    expect(await canonicalHostPath(door, false)).toBe(door)
+    expect(await canonicalHostPath(join(door, 'none', 'x'), false)).toBe(
+      join(w.ref.dir, 'none', 'x'),
+    )
+  })
+
+  it('answers unknown for a link that leads round to itself, and the operation is not supported', async () => {
+    const w = await world(at => ({ except: { write: [nested(at.ref)] } }))
+    const loop = join(w.away.dir, 'loop')
+    await symlink(loop, loop)
+    const scope: FilesScope = { except: { write: [nested(w.ref.dir)] } }
+    expect(await excludedOnHost(scope, 'write', join(loop, 'x'))).toBe('unknown')
+    expect(
+      await w.files.mkdir({
+        ...request(join(loop, 'x'), await token(w.away.dir), 'mkdir'),
+        parents: false,
+      }),
+    ).toEqual(refused('mkdir', 'unsupported'))
+  })
+})
