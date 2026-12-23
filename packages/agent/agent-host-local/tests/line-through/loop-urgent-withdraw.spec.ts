@@ -101,7 +101,7 @@ describe('an urgent input while the step waits on a tool call Tool cannot move (
       { inputs: [{ text: URGENT }] },
     ])
     expect(w.tools.commands.control.calls.map(input => input.intent)).toEqual([
-      { kind: 'background', otherwise: 'withdraw' },
+      { kind: 'background', otherwise: 'withdraw', by: 'new-input' },
     ])
     expect(w.tools.invoke.calls).toHaveLength(1)
   })

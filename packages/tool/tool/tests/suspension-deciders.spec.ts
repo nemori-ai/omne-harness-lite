@@ -213,6 +213,23 @@ describe('decideSuspend: the commit of a suspension', () => {
     ])
   })
 
+  it('keeps the clock of a call in the foreground whose wait needs nobody, and no clock of one in the background', async () => {
+    const { snapshot, command } = suspendOf(await suspendedCall())
+    const waits = withFacts(snapshot, fact => {
+      const { kind, value } = (fact.fact ?? {}) as Record_
+      if (kind !== 'wait') return fact
+      const schemas = { ...((value as Record_).schemas as Record_), background: 'waits' }
+      return { ...fact, fact: { kind, value: { ...(value as Record_), schemas } } }
+    })
+    const timingIn = (relation: 'foreground' | 'background') => {
+      const at = withState(waits, { relation })
+      return committed(decideSuspend(at, command, mintOf(at))).value.timing
+    }
+    expect(timingIn('foreground')).toEqual(snapshot.call?.state.timing)
+    expect(timingIn('background')).toEqual(command.timing)
+    expect(snapshot.call?.state.timing).not.toEqual(command.timing)
+  })
+
   it('keeps the environment of the segment while output lives only in it', async () => {
     const { snapshot, command } = suspendOf(await suspendedCall())
     const holding = withProcessOutput(snapshot, refProcess('held'))

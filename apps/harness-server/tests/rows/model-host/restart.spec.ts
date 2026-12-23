@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -31,21 +32,18 @@ const RUN_END_TIMEOUT_MS = 120_000
 const sse = (events: readonly unknown[]): string =>
   events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
 
-const modelOf = (body: string): string =>
-  (JSON.parse(body) as { model?: string }).model ?? 'unknown'
-
 /** The first frames of an answer: some content, no finish. */
-const half = (body: string, text: string): string =>
-  sse([{ model: modelOf(body), choices: [{ delta: { content: text } }] }])
+const half = (asked: Asked, text: string): string =>
+  sse([{ model: asked.model, choices: [{ delta: { content: text } }] }])
 
 /** A whole streamed answer: the text, then the finish. */
-const whole = (body: string, text: string) =>
+const whole = (asked: Asked, text: string) =>
   ({
     kind: 'answer',
     status: 200,
     contentType: 'text/event-stream',
     body: `${sse([
-      { model: modelOf(body), choices: [{ delta: { content: text } }] },
+      { model: asked.model, choices: [{ delta: { content: text } }] },
       { choices: [{ delta: {}, finish_reason: 'stop' }] },
     ])}data: [DONE]\n\n`,
   }) as const
@@ -129,10 +127,10 @@ describe('a Model call whose server is killed and started again (real processes)
     { timeout: 300_000 },
     async () => {
       const w = await world(request =>
-        request.body.includes('RESTART-HALF')
+        request.asked.mentions('RESTART-HALF')
           ? {
               kind: 'partial',
-              body: half(request.body, 'half an answer that '),
+              body: half(request.asked, 'half an answer that '),
               more: sse([{ choices: [{ delta: { content: 'goes on ' } }] }]),
               everyMs: 150,
             }
@@ -193,7 +191,7 @@ describe('a Model call whose server is killed and started again (real processes)
       let killed: Promise<void> | undefined
       const w = await world(request => {
         killed ??= sleep(30).then(() => w.server().kill())
-        return whole(request.body, 'the whole reply')
+        return whole(request.asked, 'the whole reply')
       })
       const session = await createSession(w.cli)
       await sendInput(w.cli, session, 'RESTART-WHOLE answer briefly')

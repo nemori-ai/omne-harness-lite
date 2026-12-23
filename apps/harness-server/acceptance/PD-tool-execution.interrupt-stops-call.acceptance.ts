@@ -12,6 +12,7 @@ import {
   until,
   untilQuiet,
 } from './fixtures/release.ts'
+import type { Asked } from '../src/lab/model-gateway/asked.ts'
 
 const OPENING = 'start: S10 the agent asks the person and waits'
 const URGENT = 'S10 urgent: never mind the question'
@@ -36,10 +37,10 @@ it(
   'S10 an urgent input while the agent waits on a call that cannot go to the background: it is interrupted, the turn takes the input',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const bodies: string[] = []
-    const script = toolCallsByRequest(body => {
-      bodies.push(body)
-      return body.includes(OPENING) && !body.includes('"role":"tool"')
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
+      return asked.mentions(OPENING) && !asked.answered
         ? [{ id: 'call_s10', tool: 'Ask', arguments: ASK }]
         : []
     })
@@ -68,7 +69,7 @@ it(
             'the turn to take the urgent input',
             () => history(tree, session),
             value =>
-              count(value, 'message.tool') >= 1 && bodies.some(body => body.includes(URGENT)),
+              count(value, 'message.tool') >= 1 && requests.some(asked => asked.mentions(URGENT)),
           )
           const result = entries.find(entry => entry.kind === 'message.tool')
           observed['result'] = result === undefined ? null : textOf(result).slice(0, 600)
@@ -79,7 +80,7 @@ it(
             'the result says why the call ended without an answer',
           )
           assert.ok(
-            bodies.some(body => body.includes(URGENT)),
+            requests.some(asked => asked.mentions(URGENT)),
             'the same turn took the urgent input',
           )
           assert.equal(count(entries, 'run.started'), 1, 'no other turn took it')

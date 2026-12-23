@@ -1,6 +1,6 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
-import { interfacePath } from '../fixtures/gateway-wire.ts'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { historyOf, onReleaseTree, pollUntil, type Entry } from '../support/release-tree.ts'
 
 const sse = (events: readonly unknown[]) =>
@@ -11,8 +11,7 @@ const OPENAI = 'openai/gpt-6.2-sol'
 const CLAUDE = 'anthropic/claude-sonnet-5.6'
 const SIGNED = 'SIGNATURE-OF-THE-CLAUDE-THINKING'
 
-type Body = Readonly<{ model: string; messages: readonly Readonly<Record<string, unknown>>[] }>
-type Sent = Readonly<{ body: Body; raw: string; spoken: string }>
+type Sent = Readonly<{ asked: Asked; spoken: string }>
 
 const terminals = (entries: readonly Entry[]) =>
   entries.filter(entry => entry.kind === 'run.terminal').length
@@ -25,11 +24,10 @@ it('C19: a session on a Claude model switches to OpenAI and back; the switch-out
       permission: 'bypass-permissions',
       collaboration: 'co-work',
       model: CLAUDE,
-      script: ({ body, rawBody, path }) => {
-        const request = JSON.parse(body) as Body
-        sent.push({ body: request, raw: rawBody, spoken: interfacePath(path, rawBody) })
-        const claude = request.model.startsWith('anthropic/')
-        const serving = { model: request.model, provider: claude ? 'Anthropic' : 'OpenAI' }
+      script: ({ asked, spoken }) => {
+        sent.push({ asked, spoken })
+        const claude = asked.model.startsWith('anthropic/')
+        const serving = { model: asked.model, provider: claude ? 'Anthropic' : 'OpenAI' }
         const thinking = claude
           ? [
               {
@@ -85,15 +83,15 @@ it('C19: a session on a Claude model switches to OpenAI and back; the switch-out
       await turn(3)
     },
   )
-  expect(sent.map(item => [item.spoken, item.body.model])).toEqual([
+  expect(sent.map(item => [item.spoken, item.asked.model])).toEqual([
     ['/api/v1/messages', CLAUDE],
     ['/api/v1/responses', OPENAI],
     ['/api/v1/messages', CLAUDE],
   ])
   const [, out, back] = sent as [Sent, Sent, Sent]
-  expect(out.raw).not.toContain(SIGNED)
-  const first = back.body.messages.find(message => message['role'] === 'assistant')
-  expect(JSON.stringify(first ?? null)).toContain(SIGNED)
+  expect(out.asked.said.flatMap(each => each.carried)).toEqual([])
+  expect(out.asked.carries(SIGNED)).toBe(false)
+  expect(back.asked.said.find(each => each.from === 'assistant')?.carried).toContain(SIGNED)
   for (const [earlier, later] of [
     [reads[0], reads[1]],
     [reads[1], reads[2]],

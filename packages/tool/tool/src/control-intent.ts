@@ -15,8 +15,11 @@ const PARSERS: Readonly<Record<string, (value: object, size: number) => ToolCont
   },
   background: (value, size) => {
     const otherwise = own(value, 'otherwise')
-    return size === 2 && (otherwise === 'reject' || otherwise === 'withdraw')
-      ? { kind: 'background', otherwise }
+    const by = own(value, 'by')
+    return size === 3 &&
+      (otherwise === 'reject' || otherwise === 'withdraw') &&
+      (by === 'person' || by === 'new-input')
+      ? { kind: 'background', otherwise, by }
       : null
   },
 }

@@ -10,18 +10,18 @@ const TAB = /tab=([0-9a-z]+[.][0-9]+[.][0-9]+)/u
 
 /** The agent opens the form, then finds by words no element name has; the decision model picks Save. */
 function script(site: string, asked: AskedDecision[]): GatewayScript {
-  const agent = toolCallsByRequest(body => {
-    if (!body.includes('call-open')) {
+  const agent = toolCallsByRequest(asked => {
+    if (!asked.mentions('call-open')) {
       const open = { command: 'open', params: { url: `${site}/form` } }
       return [{ id: 'call-open', tool: 'Browser', arguments: JSON.stringify(open) }]
     }
-    const tab = TAB.exec(body)?.[1]
-    if (body.includes('call-find') || tab === undefined) return []
+    const tab = TAB.exec(asked.transcript)?.[1]
+    if (asked.mentions('call-find') || tab === undefined) return []
     const find = { command: 'find', params: { tab, query: QUERY } }
     return [{ id: 'call-find', tool: 'Browser', arguments: JSON.stringify(find) }]
   })
   return async request => {
-    const ask = decisionOf(request.rawBody)
+    const ask = decisionOf(request)
     if (ask === null) return agent(request)
     asked.push(ask)
     const { candidates } = ask.state as { candidates: { id: string; name: string }[] }

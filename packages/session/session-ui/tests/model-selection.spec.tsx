@@ -320,7 +320,7 @@ describe('the model in the heading of a conversation', () => {
     ])
   })
 
-  it('offers the four efforts, disables unsupported xhigh and reads back the selected effort', async () => {
+  it('offers the five efforts, disables the ones the model lacks and reads back the selected effort', async () => {
     const { store, select } = storeWith(
       [
         selection(GPT, '1'),
@@ -338,10 +338,10 @@ describe('the model in the heading of a conversation', () => {
       '中',
       '高',
       '极高（此型号未提供）',
+      '最高（此型号未提供）',
     ])
-    expect(
-      screen.getByRole('option', { name: /极高.*此型号未提供/u }).getAttribute('aria-disabled'),
-    ).toBe('true')
+    for (const name of [/极高.*此型号未提供/u, /最高.*此型号未提供/u])
+      expect(screen.getByRole('option', { name }).getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(screen.getByRole('option', { name: '高' }))
     await settle()
     expect(select.mock.calls[0]?.[0]).toMatchObject({ model: GPT, reasoningEffort: 'high' })

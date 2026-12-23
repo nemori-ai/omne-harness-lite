@@ -263,7 +263,7 @@ test('create-session differs only in that definition may be left out, and a mode
         readonly definition?: string
         readonly model?: string
         readonly loop?: string
-        readonly reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh'
+        readonly reasoningEffort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
         readonly resource?:
           | {
               readonly kind: 'workspace'

@@ -12,7 +12,7 @@ import {
 import type { JsonValue } from '@omne-harness/json-text'
 import {
   type Adoption,
-  type ReasoningEffortMapping,
+  type ReasoningEffort,
   type AssembledContent,
   type LlmModelRequest,
   type MeterRepresentation,
@@ -49,7 +49,7 @@ import type {
 } from './vocabulary.ts'
 
 export type RequestContext = Readonly<{
-  bindingEfforts?: ReasoningEffortMapping | undefined
+  bindingEfforts?: readonly ReasoningEffort[] | undefined
   images: ImageIntake
   record: ChatCompletionsRecord
   hooks: VendorHooks

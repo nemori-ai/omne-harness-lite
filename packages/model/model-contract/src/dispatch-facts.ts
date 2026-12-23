@@ -40,6 +40,7 @@ export type ModelDispatchFact = Readonly<{
   effort?: DispatchEffort
   cache?: CacheAccount
   keepAlive?: true
+  batch?: true
 }>
 /** A materialized request may already be out: until its start is recorded, its send is unknown, never not-sent. */
 export function dispatchSend(

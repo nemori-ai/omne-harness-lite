@@ -1,10 +1,11 @@
 {
   "digests": {
-    "1": "sha256:88364b9771f54a3c267b95b924158e4ee45f2d776276e2c4e0e8bfad8ab07f30"
+    "1": "sha256:88364b9771f54a3c267b95b924158e4ee45f2d776276e2c4e0e8bfad8ab07f30",
+    "2": "sha256:64892236c6c75c62d8d772ae7d3b293441255e485dd8737b69f0f38cab575a2d"
   },
   "major": 1,
   "name": "browser",
-  "revision": 1,
+  "revision": 2,
   "rules": {
     "observations": {
       "observe-browser": {
@@ -196,6 +197,64 @@
             "kind": "object"
           }
         }
+      },
+      "list-sites": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "sites": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "how": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "used",
+                            "opened",
+                            "other"
+                          ]
+                        }
+                      },
+                      "site": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "usedAt": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "instant"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 2
       },
       "list-tabs": {
         "body": {

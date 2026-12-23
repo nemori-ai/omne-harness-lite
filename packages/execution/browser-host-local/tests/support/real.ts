@@ -83,6 +83,9 @@ const SEAT_PAGES: Readonly<Record<string, string>> = {
 }
 
 const EXTRA_PAGES: Readonly<Record<string, string>> = {
+  '/extra/late':
+    '<div id="root"><img alt="" width="40" height="40"></div><script>setTimeout(() => { document.getElementById("root").innerHTML = "<h1>Drawn</h1><button>Late</button>" }, 1500)</script>',
+  '/extra/nothing': '<div></div>',
   '/extra/to-slow':
     '<form action="/extra/slow-page"><input aria-label="Word"><button>Go</button></form>',
   '/extra/iframe-parent':

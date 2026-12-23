@@ -959,7 +959,7 @@ describe('13 invocation permission', () => {
       foreground: {
         kind: 'background',
         call: 'call-1',
-        source: { kind: 'launched' },
+        source: { kind: 'launched', by: 'request' },
         delivery: { kind: 'pending', delivery: 'd0', consumer: launched.consumer },
       },
     })

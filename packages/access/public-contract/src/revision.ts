@@ -12,6 +12,27 @@ export const isRevision = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_REVISION
 
 type Field = Extract<Rule, { kind: 'object' }>['fields'][string]
+type Literal = Extract<Rule, { kind: 'literal' }>
+
+export const knownAt = (rule: Rule, value: unknown, revision: number | undefined): boolean =>
+  rule.kind !== 'literal' || livesAt(rule.later?.[String(value)], revision)
+
+function laterLiterals(rule: Rule, omittable = false): (readonly [Literal, boolean])[] {
+  switch (rule.kind) {
+    case 'literal':
+      return rule.later === undefined ? [] : [[rule, omittable]]
+    case 'array':
+      return laterLiterals(rule.item, rule.nonempty !== true)
+    case 'one-of':
+      return rule.rules.flatMap(option => laterLiterals(option))
+    case 'object':
+      return Object.values(rule.fields).flatMap(field =>
+        laterLiterals(field.rule, field.optional === true),
+      )
+    default:
+      return []
+  }
+}
 
 /** Every field of a rule, at any depth, with its name. */
 function fieldsOf(rule: Rule): (readonly [string, Field])[] {
@@ -24,8 +45,15 @@ function fieldsOf(rule: Rule): (readonly [string, Field])[] {
   ])
 }
 
-/** A later field must be optional: a writer of an earlier revision could not have written it. */
+/** What came later must be possible to leave out: a writer of an earlier revision could not have written it. */
 export function checkRule(rule: Rule): void {
+  for (const [literal, omittable] of laterLiterals(rule)) {
+    if (!omittable)
+      throw new TypeError('a literal with later values stands in no optional field and no list')
+    for (const [value, since] of Object.entries(literal.later ?? {}))
+      if (!literal.values.includes(value) || !isRevision(since))
+        throw new TypeError(`the later value ${value} is none of the values, or has no revision`)
+  }
   for (const [name, field] of fieldsOf(rule)) {
     const since: unknown = field.since
     if (since === undefined) continue
@@ -37,10 +65,18 @@ export function checkRule(rule: Rule): void {
 }
 
 const latestIn = (rule: Rule | undefined): number =>
-  rule === undefined ? 1 : Math.max(1, ...fieldsOf(rule).map(([, field]) => field.since ?? 1))
+  rule === undefined
+    ? 1
+    : Math.max(
+        1,
+        ...fieldsOf(rule).map(([, field]) => field.since ?? 1),
+        ...laterLiterals(rule).flatMap(([literal]) => Object.values(literal.later ?? {})),
+      )
 
-/** The rule as it was at a revision: the fields that came later are not in it. */
+/** The rule as it was at a revision: the fields and the values that came later are not in it. */
 export function projectRule(rule: Rule, revision: number): Rule {
+  if (rule.kind === 'literal')
+    return { kind: rule.kind, values: rule.values.filter(value => knownAt(rule, value, revision)) }
   if (rule.kind === 'array') return { ...rule, item: projectRule(rule.item, revision) }
   if (rule.kind === 'one-of')
     return { ...rule, rules: rule.rules.map(option => projectRule(option, revision)) }

@@ -132,7 +132,7 @@ it('pushes nothing ahead while the call owes its placeholder', async () => {
     diagnostic: null,
     delivery,
     consumer: f.call.request.consumer,
-    source: { kind: 'control', operation: operationId('background-move') },
+    source: { kind: 'control', operation: operationId('background-move'), by: 'person' },
     evidence: evidence('placeholder'),
   }
   const committed = await f.store.commit({

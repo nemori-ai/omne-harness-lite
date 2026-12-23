@@ -16,7 +16,7 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { lastMessageOf, lastResult, recoveryOf, toolsCall } from '../../support/tools-flow.ts'
+import { lastResult, recoveryOf, toolsCall } from '../../support/tools-flow.ts'
 import {
   answerCard,
   endedRuns,
@@ -66,13 +66,12 @@ const TOOLS = `export function tools() {
 // The note claims a release for every tool: a block only tells, it never decides.
 const noteOf = (word: string) => ({ text: word, release: 'allow-always', tools: ['*'] })
 
-const script = toolCallsByRequest(body => {
-  const last = lastMessageOf(body)
+const script = toolCallsByRequest(({ last }) => {
   const recovery = recoveryOf(last)
   if (recovery !== undefined)
     return [toolsCall(`read_${String(Date.now())}`, recovery.command, recovery.params)]
-  if (last?.role !== 'user') return []
-  const word = /keep ([a-z]+)/u.exec(JSON.stringify(last.content))?.[1]
+  if (last?.from !== 'person') return []
+  const word = /keep ([a-z]+)/u.exec(last.text)?.[1]
   if (word === undefined) return []
   return [
     toolsCall(`keep_${word}`, 'execute', {

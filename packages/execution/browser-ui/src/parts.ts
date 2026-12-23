@@ -46,9 +46,18 @@ export const browserRememberedRow = definePart({
 export const browserLoginState = definePart({
   name: 'browser.page.login-state',
   label: '登录状态',
-  summary: '这个账户的会话共用的网站登录状态，清除它',
+  summary: '这个账户的会话共用的登录状态留着哪些网站，清除它',
   within: 'browser.page',
   depths: ['tokens', 'style'],
+})
+
+export const browserLoginSite = definePart({
+  name: 'browser.page.login-state.site',
+  label: '一个留着登录状态的网站',
+  summary: '一个网站：名字，与你在上面登录或操作过的时刻',
+  within: 'browser.page.login-state',
+  depths: ['tokens', 'style'],
+  when: '有网站留着登录状态时',
 })
 
 export const browserParts = [
@@ -58,4 +67,5 @@ export const browserParts = [
   browserRemembered,
   browserRememberedRow,
   browserLoginState,
+  browserLoginSite,
 ] as const

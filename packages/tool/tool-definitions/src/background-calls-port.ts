@@ -14,6 +14,8 @@ export type BackgroundCallItem = Readonly<{
     progress: 'requested' | 'accepted' | 'proven'
   }> | null
   lastLine: string | null
+  /** What the tool says of the way the call goes; null when it says nothing. */
+  note: string | null
 }>
 
 export type BackgroundOutputPart =

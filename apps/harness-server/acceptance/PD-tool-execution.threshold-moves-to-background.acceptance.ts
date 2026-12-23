@@ -26,8 +26,8 @@ it(
   'S7 a long one-shot command moves to the background at the threshold, starts once, and its outcome comes back',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const script = toolCallsThenText(body =>
-      body.includes(OPENING)
+    const script = toolCallsThenText(asked =>
+      asked.mentions(OPENING)
         ? [{ id: 'call_s7', tool: 'Shell', arguments: foregroundCommand('go-s7') }]
         : [],
     )
@@ -52,7 +52,7 @@ it(
           observed['placeholder'] = textOf(placeholder)
           assert.match(
             textOf(placeholder),
-            /moved to the background after its foreground threshold/u,
+            /moved to the background: it had waited [\d.]+ seconds? in the foreground, the limit set for Shell/u,
             'the placeholder names the threshold as the reason',
           )
           const [reference] = await backgroundCalls(tree, session)

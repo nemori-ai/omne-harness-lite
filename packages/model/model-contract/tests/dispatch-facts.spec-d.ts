@@ -3,7 +3,10 @@ import type {
   ContextWindow,
   CostLookupState,
   DispatchEffort,
+  DispatchRecord,
+  LateProductsState,
   LlmModelRequest,
+  lateProductsOf,
   ModelDispatchFact,
   ModelDispatchFacts,
   ModelDispatchFactsPage,
@@ -27,6 +30,7 @@ it('a dispatch fact names the call, the consumer and the adoptions, and carries 
     | 'costLookup'
     | 'effort'
     | 'keepAlive'
+    | 'batch'
   >()
   expectTypeOf<ModelDispatchFact['effort']>().toEqualTypeOf<DispatchEffort | undefined>()
   expectTypeOf<ModelDispatchFact['costLookup']>().toEqualTypeOf<CostLookupState>()
@@ -43,4 +47,11 @@ it('the read takes a query and answers a page with the undated count', () => {
   expectTypeOf<
     Parameters<ModelDispatchFacts<unknown>['list']>[0]
   >().toMatchTypeOf<ModelDispatchFactsQuery>()
+})
+
+it('where the products of a job that outlived its call stand is read from its dispatch', () => {
+  expectTypeOf<LateProductsState>().toEqualTypeOf<'none' | 'following' | 'undelivered' | 'closed'>()
+  expectTypeOf<typeof lateProductsOf>().toEqualTypeOf<
+    (record: DispatchRecord) => LateProductsState
+  >()
 })

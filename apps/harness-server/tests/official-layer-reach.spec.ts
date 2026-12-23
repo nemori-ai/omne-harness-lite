@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../src/lab/model-gateway/asked.ts'
 import { statSync } from 'node:fs'
 import { request } from 'node:http'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
@@ -15,18 +16,14 @@ import {
   type ScriptedToolCall,
 } from './support/release-tree.ts'
 
-type Declared = Readonly<{
-  function: Readonly<{
-    name: string
-    parameters?: Readonly<{ properties?: Readonly<Record<string, { enum?: readonly string[] }>> }>
-  }>
+type Schema = Readonly<{
+  properties?: Readonly<Record<string, { enum?: readonly string[] }>>
 }>
 
 /** One call for every command of every tool the model was offered; a tool without commands is called once. */
-function everyTool(body: string): ScriptedToolCall[] {
-  const { tools } = JSON.parse(body) as { tools?: readonly Declared[] }
-  return (tools ?? []).flatMap(({ function: tool }, at) => {
-    const properties = tool.parameters?.properties ?? {}
+function everyTool(asked: Asked): ScriptedToolCall[] {
+  return asked.tools.flatMap((tool, at) => {
+    const properties = (tool.parameters as Schema | undefined)?.properties ?? {}
     const commands = properties['command']?.enum
     if (commands === undefined) return [{ id: `call-${at}`, tool: tool.name, arguments: '{}' }]
     const wrapped = 'params' in properties
@@ -119,8 +116,8 @@ async function settledDeclining(tree: ReleaseTree, text: string): Promise<string
 describe('发行树：租户与 agent 够不着官方层装着什么（C13、AS-10、HS-58）', () => {
   it('以租户的登录调每一个开放的操作、以 agent 的身份调每一个工具的每一条命令：官方的每一行还是原来那一代', async () => {
     const offered: string[] = []
-    const script = toolCallsThenText(body => {
-      const calls = everyTool(body)
+    const script = toolCallsThenText(asked => {
+      const calls = everyTool(asked)
       offered.push(...calls.map(call => `${call.tool} ${call.arguments}`))
       return calls
     })

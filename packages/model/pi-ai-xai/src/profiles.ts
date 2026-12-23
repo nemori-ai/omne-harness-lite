@@ -1,4 +1,4 @@
-import type { ModelProfileDefinition, ReasoningEffortMapping } from '@omne-harness/model-contract'
+import type { ModelProfileDefinition, ReasoningEffort } from '@omne-harness/model-contract'
 import {
   officialProfilesOf,
   type OfficialProfilesInput,
@@ -7,19 +7,14 @@ import { XAI_OWNER } from './owner.ts'
 import { XAI_RECORDS } from './records.ts'
 
 // xAI lists low, medium, high and xhigh for Grok 4.6 and 4.7; the user levels take their namesakes.
-const EFFORTS: ReasoningEffortMapping = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  xhigh: 'xhigh',
-}
+const EFFORTS: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh']
 
-export function effortMapping(): ReasoningEffortMapping {
+export function effortsOf(): readonly ReasoningEffort[] {
   return EFFORTS
 }
 
 export function officialXaiProfiles(
   input: OfficialProfilesInput,
 ): readonly ModelProfileDefinition<'llm'>[] {
-  return officialProfilesOf(XAI_OWNER, XAI_RECORDS, input, effortMapping)
+  return officialProfilesOf(XAI_OWNER, XAI_RECORDS, input, effortsOf)
 }

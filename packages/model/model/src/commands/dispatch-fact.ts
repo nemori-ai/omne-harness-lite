@@ -58,6 +58,7 @@ export function dispatchFactOf(call: CallDocument, dispatch: DispatchDocument): 
     account: record.account,
     ...(record.cache === undefined ? {} : { cache: record.cache }),
     ...(record.keepAlive === undefined ? {} : { keepAlive: record.keepAlive }),
+    ...(record.batch === undefined ? {} : { batch: record.batch }),
     costLookup: costLookupOf(record),
     ...effortField(call.request),
   })

@@ -2,13 +2,13 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runOmne, savedTenant } from '../../r9/support.ts'
 import { until } from '../../support/listening.ts'
+import { plan, plannedModel, skills } from '../../support/planned-model.ts'
 import { uploadAsset, uploadPlugin } from '../../support/plugin-packages.ts'
 import { savedClients, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
   onReleaseTree,
   pollUntil,
-  toolCallsByRequest,
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
@@ -16,9 +16,6 @@ import {
   pluginServerKey,
   type PluginServerService,
 } from '../../../src/rows/plugin-server/service.ts'
-
-type Call = Readonly<{ command: string; params: Record<string, unknown> }>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 
 const SKILL = '---\nname: notes\ndescription: How notes are kept.\n---\nKeep each note short.\n'
 const GUIDE = '# Guide\n\nOne line a note.\n'
@@ -29,35 +26,11 @@ const MANIFEST = JSON.stringify({
   server: { members: [{ point: 'skill.skills', key: 'notes', directory: 'skills/notes' }] },
 })
 
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-/** The steps written in the last user message are the model's tool calls, one step a request. */
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  const steps = JSON.parse(text) as readonly (readonly Call[])[]
-  const done = messages
-    .slice(at + 1)
-    .filter(message => message.role === 'assistant' && (message.tool_calls?.length ?? 0) > 0).length
-  return (steps[done] ?? []).map((call, index) => ({
-    id: `call_${String(at)}_${String(done)}_${String(index)}`,
-    tool: 'Skills',
-    arguments: JSON.stringify(call),
-  }))
-})
-const plan = (...steps: readonly (readonly Call[])[]) => `PLAN ${JSON.stringify(steps)} END`
 const READS = plan(
-  [{ command: 'search', params: { query: 'notes' } }],
-  [{ command: 'read', params: { skill: 'notes' } }],
-  [{ command: 'list', params: { skill: 'notes' } }],
-  [{ command: 'read_file', params: { skill: 'notes', path: 'guide.md' } }],
+  [skills('search', { query: 'notes' })],
+  [skills('read', { skill: 'notes' })],
+  [skills('list', { skill: 'notes' })],
+  [skills('read_file', { skill: 'notes', path: 'guide.md' })],
 )
 
 type As = Readonly<{ tree: ReleaseTree; tenant: string }>
@@ -104,7 +77,7 @@ describe('a skill a plugin carries, on the release tree', () => {
     'is found and read by Skills exactly as the same skill held on its own, and goes when the plugin is disabled',
     { tags: ['slow'], timeout: 600_000 },
     async () => {
-      const exit = await onReleaseTree({ script: planned }, async tree => {
+      const exit = await onReleaseTree({ script: plannedModel }, async tree => {
         const alice: As = { tree, tenant: savedTenant(tree.home) }
         const aliceSession = String(
           (await ok(alice, ['create-session', '--definition', 'coding'])).body['session'],
@@ -155,12 +128,7 @@ describe('a skill a plugin carries, on the release tree', () => {
         })
         expect(off.outcome).toBe('succeeded')
         await until(() => states()?.has('tidy') !== true, 'the plugin to go', 30_000)
-        const gone = await ran(
-          bob,
-          bobSession,
-          2,
-          plan([{ command: 'search', params: { query: 'notes' } }]),
-        )
+        const gone = await ran(bob, bobSession, 2, plan([skills('search', { query: 'notes' })]))
         expect(gone.at(-1)).toContain('results=0')
         expect(gone.at(-1)).not.toContain('1. notes')
       })

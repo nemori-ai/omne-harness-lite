@@ -41,13 +41,13 @@ const waitFor = (name: string) =>
 const echo = (text: string) =>
   JSON.stringify({ command: 'execute', intent: 'test call', params: { script: `echo ${text}` } })
 
-const script = toolCallsThenText(body =>
-  body.includes('start: ask and wait')
+const script = toolCallsThenText(asked =>
+  asked.mentions('start: ask and wait')
     ? [
         { id: 'call_a', tool: 'Ask', arguments: ASK },
         { id: 'call_b', tool: 'Shell', arguments: waitFor('go-b') },
       ]
-    : body.includes('start: wait x')
+    : asked.mentions('start: wait x')
       ? [{ id: 'call_x', tool: 'Shell', arguments: waitFor('go-x') }]
       : [{ id: 'call_y', tool: 'Shell', arguments: echo('y-done') }],
 )
@@ -62,8 +62,8 @@ const inBackground = JSON.stringify({
   },
 })
 // The first reply starts a call in the background; the reply to its placeholder makes one more call.
-const thenOneMore = toolCallsByRequest(body => {
-  const results = body.split('"role":"tool"').length - 1
+const thenOneMore = toolCallsByRequest(asked => {
+  const results = asked.by('tool').length
   if (results === 0) return [{ id: 'call_x', tool: 'Shell', arguments: inBackground }]
   return results === 1 ? [{ id: 'call_q', tool: 'Shell', arguments: echo('q-done') }] : []
 })

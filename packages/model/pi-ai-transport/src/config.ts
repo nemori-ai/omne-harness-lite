@@ -76,18 +76,29 @@ export type PiRouteUploads = Readonly<{
   hosts: readonly string[]
   lifetime: Readonly<{ header: string; field: string }>
 }>
+export type PiRouteBatches = Readonly<{
+  url: string
+  paths: Readonly<Partial<Record<EngineEndpoint, string>>>
+  cancels: boolean
+  files?: string
+  priceRatio?: string
+}>
 export type PiRoute = Readonly<{
   endpoints: Readonly<Partial<Record<ProviderEndpoint, PiRouteEndpoint>>>
   accounting: RouteAccounting
   auth: PiRouteAuth
   productHosts?: readonly string[]
   uploads?: PiRouteUploads
+  batches?: PiRouteBatches
 }>
 export type CheckedUploads = Readonly<{
   url: URL
   hosts: readonly string[]
   lifetime: Readonly<{ header: string; field: string }>
 }>
+
+export type CheckedBatches = Omit<PiRouteBatches, 'url' | 'files'> &
+  Readonly<{ url: URL; files?: URL }>
 
 export type PiCredentialSlot = Readonly<{ read(): ReadonlyMap<string, string> | undefined }>
 
@@ -141,6 +152,7 @@ export type CheckedProviderRoute = Readonly<{
   auth: PiRouteAuth
   productHosts: readonly string[]
   uploads?: CheckedUploads
+  batches?: CheckedBatches
 }>
 
 const ENGINE_ENDPOINTS: readonly EngineEndpoint[] = ['chat-completions', 'messages', 'responses']
@@ -267,6 +279,7 @@ function checkRoutes(
       auth: checkAuth(route.auth),
       productHosts: checkProductHosts(route.productHosts),
       ...(route.uploads === undefined ? {} : { uploads: checkUploads(route.uploads) }),
+      ...(route.batches === undefined ? {} : { batches: checkBatches(route.batches) }),
     })
   }
   return checked
@@ -310,6 +323,40 @@ function checkUploads(uploads: PiRouteUploads): CheckedUploads {
   )
     throw new RangeError('each route uploads lifetime names a header and a field')
   return Object.freeze({ url, hosts, lifetime: Object.freeze({ header, field }) })
+}
+
+const PRICE_RATIO = /^(?:0(?:\.[0-9]+)?|1)$/u
+
+function checkBatches(batches: PiRouteBatches): CheckedBatches {
+  const under = (text: string): URL => {
+    const url = URL.canParse(text) ? new URL(text) : null
+    if (isPlainHttpsUrl(url) && !url.pathname.endsWith('/')) return url
+    throw new RangeError(
+      'each route batches url and files must be an https: URL without credentials, query, fragment or closing slash',
+    )
+  }
+  const url = under(isObject(batches) ? batches.url : '')
+  const files = batches.files === undefined ? undefined : under(batches.files)
+  if (files !== undefined && files.host !== url.host)
+    throw new RangeError('each route batches files must be on the host of its url')
+  const { priceRatio } = batches
+  if (priceRatio !== undefined && !PRICE_RATIO.test(priceRatio))
+    throw new RangeError('each route batches priceRatio must be a decimal from 0 to 1')
+  const paths = isObject(batches.paths) ? Object.entries(batches.paths) : []
+  if (
+    paths.length === 0 ||
+    !paths.every(([name, path]) => isEngineEndpoint(name) && String(path).startsWith('/'))
+  )
+    throw new RangeError('each route batches paths names the path of a chat interface')
+  if (typeof batches.cancels !== 'boolean')
+    throw new RangeError('each route batches cancels must be true or false')
+  return Object.freeze({
+    url,
+    paths: Object.freeze({ ...batches.paths }),
+    cancels: batches.cancels,
+    ...(files === undefined ? {} : { files }),
+    ...(priceRatio === undefined ? {} : { priceRatio }),
+  })
 }
 
 function checkAuth(auth: PiRouteAuth): PiRouteAuth {

@@ -53,10 +53,13 @@ function unscheduled(decision: SyntheticDecision<Fired>, key: string): Synthetic
     : decision
 }
 
-// Only a call that runs in front accumulates foreground time; any other drops its entry.
+// Only a call whose foreground clock runs has a limit to pass; any other drops its entry.
 function inFront(snapshot: Snapshot): boolean {
   const state = snapshot.call?.state
-  return state?.phase === 'running' && state.relation === 'foreground'
+  if (state?.relation !== 'foreground') return false
+  return (
+    state.phase === 'running' || (state.phase === 'suspended' && state.timing.kind === 'running')
+  )
 }
 
 export function createLedgerTimers<P>(ports: TimerPorts<P>): ToolLedgerTimers<P> {
@@ -70,7 +73,8 @@ export function createLedgerTimers<P>(ports: TimerPorts<P>): ToolLedgerTimers<P>
     const before = await ports.read(domain)
     if ('failure' in before) return before
     const timing = before.ok.call?.state.timing
-    const intent = { kind: 'background', otherwise: origin === 'threshold' ? 'reject' : 'stop' }
+    const otherwise = origin === 'threshold' ? 'reject' : 'stop'
+    const intent = { kind: 'background', otherwise, by: 'limit' }
     const place = { tenant, call, operation: operation.ok }
     const command = {
       principal,

@@ -14,11 +14,6 @@ references:
 You review code. MARK-REVIEWER
 `
 
-const toolNamesOf = (body: string): string[] =>
-  ((JSON.parse(body) as { tools?: { function?: { name?: string } }[] }).tools ?? []).map(
-    tool => tool.function?.name ?? '',
-  )
-
 describe('work handed to a definition the tenant published, on the release tree', () => {
   it(
     'is among the targets of this tenant and not of another, and the session it starts works by the definition and its resident tools',
@@ -62,15 +57,13 @@ describe('work handed to a definition the tenant published, on the release tree'
             seen => seen.some(entry => entry.kind === 'run.terminal'),
           )
           const results = toolResults(entries).join('\n')
-          const ofReviewer = model.bodies.filter((_, at) =>
-            model.systems[at]?.includes('MARK-REVIEWER'),
-          )
+          const ofReviewer = model.requests.filter(asked => asked.system.includes('MARK-REVIEWER'))
           expect(results).toContain('the word is plover')
 
           // Its requests carry the instructions of the definition and exactly its resident tools.
           const own = ofReviewer
           expect(own.length).toBeGreaterThan(0)
-          for (const body of own) expect(toolNamesOf(body)).toEqual(['Files'])
+          for (const asked of own) expect(asked.tools.map(tool => tool.name)).toEqual(['Files'])
 
           // Another tenant does not see the definition among its targets, and cannot hand work to it.
           const other = await otherTenant(tree)

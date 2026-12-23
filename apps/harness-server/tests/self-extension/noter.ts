@@ -1,4 +1,5 @@
 // A delegated session of a small definition the test publishes, and a person acting on it by the command line.
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   agents,
@@ -72,21 +73,14 @@ export const reload = (tree: ReleaseTree, session: string, controlId: string) =>
 export const say = (tree: ReleaseTree, session: string, text: string) =>
   cliOk(tree, ['send-input', '--session', session, '--text', text, '--tenant', ownerOf(tree)])
 
-type Sent = Readonly<{ messages?: readonly { role: string; tool_calls?: unknown }[] }>
-
 /** A request with the call of the publish and its result after it: the new version is in force from then on. */
-const publishedIn = (body: string, id: string): boolean => {
-  if (!body.startsWith('{')) return false
-  const messages = (JSON.parse(body) as Sent).messages ?? []
-  const at = messages.findIndex(
-    message =>
-      message.role === 'assistant' && JSON.stringify(message.tool_calls ?? []).includes(id),
-  )
-  return at >= 0 && messages.slice(at + 1).some(message => message.role === 'tool')
+const publishedIn = ({ said }: Asked, id: string): boolean => {
+  const at = said.findIndex(each => each.calls.some(call => call.arguments.includes(id)))
+  return at >= 0 && said.slice(at + 1).some(each => each.from === 'tool')
 }
-export const published = (bodies: readonly string[], id: string) =>
+export const published = (requests: readonly Asked[], id: string) =>
   pollUntil(
     `the publish ${id} to be done`,
-    async () => bodies.some(body => publishedIn(body, id)),
+    async () => requests.some(asked => publishedIn(asked, id)),
     Boolean,
   )

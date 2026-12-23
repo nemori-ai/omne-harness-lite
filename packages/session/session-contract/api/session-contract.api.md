@@ -814,6 +814,7 @@ export type BackgroundCallState = Readonly<{
     phase: 'queued' | 'running' | 'settled';
     stop: 'pending' | 'accepted' | 'stopped' | null;
     lastLine: string | null;
+    note?: string;
 }>;
 export type BackgroundCallStatus = 'queued' | 'running' | 'ended-pending' | 'stopping' | 'unknown';
 export type StopView = Readonly<{
@@ -829,6 +830,7 @@ export type BackgroundCallView = Readonly<{
     status: BackgroundCallStatus;
     stop: StopView | null;
     lastLine: string | null;
+    note?: string;
 }>;
 export declare function shortCallId(ordinal: number): string;
 export declare function backgroundCallView(record: BackgroundCallRecord, state: BackgroundCallState | null): BackgroundCallView;
@@ -1399,7 +1401,8 @@ declare const EFFORTS: readonly [
     'low',
     'medium',
     'high',
-    'xhigh'
+    'xhigh',
+    'max'
 ];
 export declare function validSelectionEffort(effort: unknown): boolean;
 export type SavedModelSelection = Readonly<{
@@ -4837,8 +4840,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d1069607369c39da4378de41d723e7518ebe3772a6936584147a712abbb9d1d6";
-export declare const SESSION_RELEASE_DIGEST = "sha256:d1069607369c39da4378de41d723e7518ebe3772a6936584147a712abbb9d1d6";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:e5d52f38105a2cabb3791e3a34163ac96fd06e5ee0e2e428d87769403a8c2989";
+export declare const SESSION_RELEASE_DIGEST = "sha256:e5d52f38105a2cabb3791e3a34163ac96fd06e5ee0e2e428d87769403a8c2989";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

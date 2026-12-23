@@ -10,7 +10,7 @@ import {
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createDeepSeekMeter } from './meter.ts'
 import { DEEPSEEK_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import { DEEPSEEK_RECORDS } from './records.ts'
 
 export type DeepSeekFamilyConfig = GatewayFamilyConfig &
@@ -26,7 +26,7 @@ export function createDeepSeekFamily(config: DeepSeekFamilyConfig): PiFamily<PiC
       const imageBytes = optionalImageBytes(record)
       const binding = bindChatCompletions({
         record,
-        bindingEfforts: effortMapping(record),
+        bindingEfforts: effortsOf(record),
         supplier,
         hooks: chatTextHooks(DEEPSEEK_OWNER, record),
         meter: createDeepSeekMeter(record, tokenizer, config.margin),

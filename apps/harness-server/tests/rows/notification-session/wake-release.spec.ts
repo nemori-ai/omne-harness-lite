@@ -22,11 +22,9 @@ const call = (command: string, params: Record<string, unknown>) =>
  * A model that does what the last message asks: subscribes strongly to the posts of a session, posts under a name,
  * and relays a notification that brought the note `relay it`; it has nothing to add to a tool result.
  */
-const script = toolCallsByRequest(body => {
-  const messages = (JSON.parse(body) as { messages?: readonly { role?: string }[] }).messages ?? []
-  const last = messages.at(-1)
-  const said = JSON.stringify(last ?? '')
-  if (last?.role === 'tool') return []
+const script = toolCallsByRequest(asked => {
+  if (asked.last === undefined || asked.last.from === 'tool') return []
+  const said = asked.last.text
   const subscribed = /subscribe to ([0-9a-f]{64})/u.exec(said)?.[1]
   if (subscribed !== undefined)
     return [
@@ -52,7 +50,7 @@ const script = toolCallsByRequest(body => {
       },
     ]
   if (said.includes('A notification reached this session') && said.includes('relay it')) {
-    const turn = body.split('A notification reached this session').length - 1
+    const turn = asked.transcript.split('A notification reached this session').length - 1
     return [
       {
         id: `call_relay_${String(turn)}`,

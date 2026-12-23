@@ -205,12 +205,17 @@ export function decideSuspend(
   const registration = registrationOperation(intent.wait)
   if ('failure' in registration) return reply(registration)
   const { checkpoint } = command
+  // A wait that may move to the background keeps the foreground clock running, so its limits fall due.
+  const timing =
+    record.state.relation === 'foreground' && mayWaitInBackground(intent)
+      ? record.state.timing
+      : command.timing
   const body: StateBody = {
     ...commonOf(record.state),
     phase: 'suspended',
     checkpoint: checkpoint.payload,
     execution: { kind: 'suspended', checkpoint: checkpoint.payload },
-    timing: command.timing,
+    timing,
     ...keptRelation(record.state),
     wait: { kind: 'none' },
   }
@@ -258,7 +263,7 @@ export function decideSuspend(
       },
     }),
   ]
-  if (command.timing.kind === 'unknown')
+  if (timing.kind === 'unknown')
     writes.push(
       put({
         kind: 'task',
@@ -266,7 +271,7 @@ export function decideSuspend(
           kind: 'clock',
           operation: command.operation,
           state: 'blocked',
-          diagnostic: command.timing.diagnostic,
+          diagnostic: timing.diagnostic,
           basis: saved.evidence,
         },
       }),

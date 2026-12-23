@@ -48,7 +48,7 @@ describe('defineAnthropicFamily', () => {
   it.each(CURRENT.map(record => [record.name, record] as const))(
     '%s binds under the owner it is given: adoption and meter',
     async (_name, record) => {
-      const family = defineAnthropicFamily(OWNER, [record], CONFIG, () => ({}))
+      const family = defineAnthropicFamily(OWNER, [record], CONFIG, () => [])
       const supplier = { ...supplierOf(record), adoption: recordAdoption(OWNER, record) }
       const acquired = await composeFamilies([family]).acquire(supplier, live())
       if (!('ok' in acquired)) throw new Error(JSON.stringify(acquired.failure))
@@ -59,14 +59,14 @@ describe('defineAnthropicFamily', () => {
   )
 
   it.each(CURRENT.map(record => [record.name, record] as const))(
-    '%s binds the effort mapping it is given: xhigh goes out only when the mapping holds it',
+    '%s binds the efforts it is given: xhigh goes out only when they hold it',
     async (_name, record) => {
       const request = fixedRequest(record, {
         parameters: [{ kind: 'reasoning-effort', value: 'xhigh' }],
       })
       for (const [efforts, effort] of [
-        [() => ({}), null],
-        [() => ({ xhigh: 'xhigh' as const }), 'xhigh'],
+        [() => [], null],
+        [() => ['xhigh' as const], 'xhigh'],
       ] as const) {
         const family = defineAnthropicFamily(ANTHROPIC_OWNER, [record], CONFIG, efforts)
         const acquired = await composeFamilies([family]).acquire(supplierOf(record), live())

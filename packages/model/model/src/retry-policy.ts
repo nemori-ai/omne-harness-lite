@@ -1,3 +1,4 @@
+import { countsAsTry } from './commands/attempts.ts'
 import {
   faultIsTransient,
   type Adoption,
@@ -58,9 +59,10 @@ function decisionOf<P>(
   now: string,
 ): RetryDecision {
   const { request, dispatches, failure } = input
+  const tries = dispatches.filter(countsAsTry)
   const stop: RetryDecision = { kind: 'stop', fault: failure }
   if (failure.cause === 'replay-rejected') return resendOrStop(input, options.replayResend, stop)
-  const sent = dispatches.filter(d => d.replayResend !== true).length
+  const sent = tries.length
   const supplier = request.fallback ? request.suppliers[sent] : request.suppliers[0]
   if (
     !faultIsTransient(failure.cause) ||
@@ -68,7 +70,7 @@ function decisionOf<P>(
     (!request.fallback && sent >= 2)
   )
     return stop
-  const elapsedMs = sinceFirstFailure(dispatches, now)
+  const elapsedMs = sinceFirstFailure(tries, now)
   const next = decideRetry(options.policy, { failures: sent, elapsedMs }, options.random)
   if (next.kind === 'exhausted') return stop
   const notBefore = new Date(Date.parse(now) + next.delayMs).toISOString()

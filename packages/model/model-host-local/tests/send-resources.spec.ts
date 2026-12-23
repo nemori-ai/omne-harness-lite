@@ -102,7 +102,7 @@ function observingFactory() {
     const fault = faults.get(transports.length) ?? {}
     transports.push(observed)
     return {
-      lookupCost: (_supplier, request) => {
+      lookupCost: (_supplier, { request }) => {
         observed.looked = { request, secrets: config.credential.read() }
         return Promise.resolve({ kind: 'missed' as const })
       },
@@ -422,7 +422,7 @@ describe('the media source of a resource', () => {
     const withSource = observed([], undefined, undefined, () => null)
     await acquired(withSource.resources)
     await withSource.resources.lookupCost?.(
-      { supplier: REQUEST.suppliers[0], request: 'request-1', secrets: secretsOf('s') },
+      { supplier: REQUEST.suppliers[0], request: 'request-1', job: null, secrets: secretsOf('s') },
       new AbortController().signal,
     )
     expect(withSource.factory.transports.map(each => each.config.media !== undefined)).toEqual([
@@ -796,7 +796,7 @@ describe('release and close', () => {
     const secrets = new Map([['apiKey', 'lookup-secret']])
     const ask = () =>
       resources.lookupCost?.(
-        { supplier: DEMAND.supplier, request: 'gen-1', secrets },
+        { supplier: DEMAND.supplier, request: 'gen-1', job: null, secrets },
         new AbortController().signal,
       )
     expect(await ask()).toEqual({ kind: 'missed' })

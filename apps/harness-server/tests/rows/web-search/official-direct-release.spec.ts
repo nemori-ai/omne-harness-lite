@@ -136,8 +136,8 @@ it(
       const status = await onReleaseTree(
         {
           permission: 'auto_permission',
-          script: toolCallsThenText(body =>
-            body.includes('native-search')
+          script: toolCallsThenText(asked =>
+            asked.mentions('native-search')
               ? [
                   {
                     id: 'official-search',

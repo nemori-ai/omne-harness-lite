@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { GatewayAnswer, GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTree, pollUntil, textsOf } from '../../support/release-tree.ts'
 import { filesUnder, storedTexts } from '../../support/stored-texts.ts'
@@ -37,7 +37,7 @@ const json = (body: unknown, status = 200): GatewayAnswer => ({
 
 function upstream() {
   const puts: string[] = []
-  const submissions: string[] = []
+  const submissions: unknown[] = []
   const script: GatewayScript = request => {
     if (request.path === STORE)
       return json({
@@ -50,7 +50,7 @@ function upstream() {
       return { status: 200, contentType: 'text/plain', body: 'ok' }
     }
     if (request.path === SUBMISSION) {
-      submissions.push(request.rawBody)
+      submissions.push(request.posted)
       return json({
         status: 'IN_QUEUE',
         request_id: JOB,
@@ -103,12 +103,14 @@ describe('editing a video through the fal store on the release tree (C3, C7, C8)
           )
           const call: PlannedCall = {
             tool: 'Models',
-            command: 'generate',
-            params: {
-              model: EDITOR,
-              parameters: { videos: clip, prompt: 'make the sky blue', resolution: '480p' },
+            arguments: {
+              command: 'generate',
+              params: {
+                model: EDITOR,
+                parameters: { videos: clip, prompt: 'make the sky blue', resolution: '480p' },
+              },
+              intent: 'edit the clip',
             },
-            intent: 'edit the clip',
           }
           const sent = await send(tree, session, 'fal-edit-1', [words('blk_asked', plan([call]))])
           expect(sent.outcome, JSON.stringify(sent)).toBe('succeeded')
@@ -127,7 +129,7 @@ describe('editing a video through the fal store on the release tree (C3, C7, C8)
           const calls = tree.modelAuthorizations()
           expect(calls.length).toBeGreaterThanOrEqual(5)
           expect(up.puts).toEqual(['\u0000\u0000\u0000\u0018ftypisom\u0001\u0002\u0003'])
-          expect(up.submissions.map(raw => JSON.parse(raw) as unknown)).toEqual([
+          expect(up.submissions).toEqual([
             {
               video_url: FILE,
               prompt: 'make the sky blue',

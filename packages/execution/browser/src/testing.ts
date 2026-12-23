@@ -35,6 +35,8 @@ export const NO_TENANT_IDENTITY: TenantIdentityKeep = {
   loadStorage: async () => 'unavailable',
   putStorage: async () => Promise.reject(new Error('nothing is kept')),
   removeStorage: async () => Promise.reject(new Error('nothing is kept')),
+  markUsed: async () => Promise.reject(new Error('nothing is kept')),
+  unmarkUsed: async () => Promise.reject(new Error('nothing is kept')),
   clear: async () => 'unavailable',
   lost: () => undefined,
 }
@@ -42,6 +44,7 @@ export const NO_TENANT_IDENTITY: TenantIdentityKeep = {
 export function memoryTenantIdentity() {
   const entries = new Map<string, readonly BrowserCookie[]>()
   const storage = new Map<string, BrowserStorage>()
+  const used = new Set<string>()
   const state = { reachable: true, writesLeft: Infinity, writes: 0, lost: [] as string[] }
   const write = () => {
     if (!state.reachable || state.writesLeft <= 0) throw new Error('the keep cannot be written')
@@ -67,15 +70,22 @@ export function memoryTenantIdentity() {
       write()
       storage.delete(origin)
     },
+    async markUsed(site) {
+      used.add(site)
+    },
+    async unmarkUsed(site) {
+      used.delete(site)
+    },
     async clear() {
       if (!state.reachable) return 'unavailable'
       entries.clear()
       storage.clear()
+      used.clear()
       return 'cleared'
     },
     lost: reason => void state.lost.push(reason),
   }
-  return { keep, entries, storage, state }
+  return { keep, entries, storage, used, state }
 }
 
 export function secretsFrom(table: ScriptedSecrets): SecretResolver {

@@ -7,6 +7,7 @@ import { LIVE_LOOP } from '@omne-harness/agent'
 import { inputSourceName, type SessionId } from '@omne-harness/session-contract'
 import { operationId, ordinaryInput } from '@omne-harness/session-contract/testing'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { LiveLink, LiveMessage } from '../../../src/lab/model-gateway/live-socket.ts'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import { savedTenant } from '../../r9/support.ts'
@@ -32,10 +33,6 @@ const FRONT = JSON.parse(
 const BACK = JSON.parse(node('spawn_plain')['instruction']!) as string
 const ANSWER = 'The train leaves at nine.'
 
-type Chat = Readonly<{ messages: readonly Readonly<{ role: string; content: unknown }>[] }>
-const textOf = (content: unknown) =>
-  typeof content === 'string' ? content : textsOf(content).join('') || JSON.stringify(content)
-
 /** The live upstream as the test holds it: each session opened, what it heard, and whether it opens at all. */
 function liveUpstream(opens = true) {
   const links: LiveLink[] = []
@@ -55,21 +52,21 @@ function liveUpstream(opens = true) {
 
 /** The chat upstream: the anchor's runs answer text; the spawned session answers the errand with a speak. */
 function chatUpstream(anchor: { id: string }) {
-  const anchorBodies: Chat[] = []
-  const backBodies: Chat[] = []
+  const anchorRequests: Asked[] = []
+  const backRequests: Asked[] = []
   const plain = toolCallsByRequest(() => [])
-  const back = toolCallsByRequest(body => {
-    const at = body.lastIndexOf('find a train')
-    return at >= 0 && !body.slice(at).includes('"role":"tool"')
+  const back = toolCallsByRequest(asked => {
+    const at = asked.said.findLastIndex(each => each.text.includes('find a train'))
+    return at >= 0 && !asked.said.slice(at).some(each => each.from === 'tool')
       ? [call('c_speak', 'message', { to: anchor.id, text: `speak d1\n${ANSWER}` })]
       : []
   })
   return {
-    anchorBodies,
-    backBodies,
+    anchorRequests,
+    backRequests,
     script: async (request: Parameters<typeof plain>[0]) => {
-      const spawned = request.body.includes(BACK.slice(0, 60))
-      ;(spawned ? backBodies : anchorBodies).push(JSON.parse(request.body) as Chat)
+      const spawned = request.asked.mentions(BACK.slice(0, 60))
+      ;(spawned ? backRequests : anchorRequests).push(request.asked)
       return (spawned ? back : plain)(request)
     },
   }
@@ -185,7 +182,7 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         // 1. A text run.
         const session = await talked(tree, anchor)
         const before = { loop: await loopOf(tree, session), model: await modelOf(tree, session) }
-        const system = chat.anchorBodies[0]?.messages.find(message => message.role === 'system')
+        const system = chat.anchorRequests[0]?.system
 
         // 2. The leg with the reselection: the loop is live, and the run that takes it is the live loop's.
         await call_(tree, session, 'leg-1')
@@ -240,13 +237,13 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         )
         await pollUntil(
           'the spawned session to ask',
-          () => chat.backBodies.length,
+          () => chat.backRequests.length,
           n => n >= 1,
         )
-        const backSystem = chat.backBodies[0]?.messages.find(message => message.role === 'system')
-        expect(textOf(backSystem?.content)).toEqual(textOf(system?.content))
-        const forked = chat.backBodies[0]!.messages.filter(message => message.role === 'user')
-        expect(forked.map(message => textOf(message.content))).toContain('Plan a trip to Bergen')
+        expect(chat.backRequests[0]?.system).toEqual(system)
+        expect(chat.backRequests[0]!.by('person').map(each => each.text)).toContain(
+          'Plan a trip to Bergen',
+        )
 
         // 5. What the caller said and an errand: the spawned session is told once, with the errand's number.
         link.send({
@@ -258,11 +255,11 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         link.send({ type: 'session.delegation.created', offset_ms: 950, delegation: { id: 'd1' } })
         await pollUntil(
           'the errand handed over',
-          () => chat.backBodies.length,
+          () => chat.backRequests.length,
           count => count >= 2,
         )
-        const told = chat.backBodies[1]!.messages.map(message => textOf(message.content)).filter(
-          text => text.includes('find a train to Bergen'),
+        const told = chat.backRequests[1]!.said.map(each => each.text).filter(text =>
+          text.includes('find a train to Bergen'),
         )
         expect(told.map(text => text.includes('d1\nfind a train to Bergen'))).toEqual([true])
 
@@ -299,7 +296,7 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         ])
         expect(sent.status, sent.stderr).toBe(0)
         await runs(tree, session, 3)
-        const last = chat.anchorBodies.at(-1)!.messages.map(message => textOf(message.content))
+        const last = chat.anchorRequests.at(-1)!.said.map(each => each.text)
         const folded = last.filter(text => text.startsWith('Live call '))
         // The call's reference is the Model's; the words around it are what the anchor's log made of the call.
         expect(folded.map(text => text.replace(/^Live call \[[^\]]*\]/u, 'Live call'))).toEqual([
@@ -423,8 +420,8 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         const fourth = await runs(tree, session, 4)
         expect(outcomesOf(fourth)).toEqual(['completed', 'cancelled', 'failed', 'completed'])
         expect(await loopOf(tree, session)).toEqual(before)
-        const asked = chat.anchorBodies.at(-1)!.messages.map(message => textOf(message.content))
-        expect(asked.filter(text => text === 'Is it booked?')).toEqual(['Is it booked?'])
+        const said = chat.anchorRequests.at(-1)!.said.map(each => each.text)
+        expect(said.filter(text => text === 'Is it booked?')).toEqual(['Is it booked?'])
       })
       expect(exitCode).toBe(0)
     },

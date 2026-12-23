@@ -191,9 +191,9 @@ export function heldAnswer(
 ): Readonly<{ script: GatewayScript; held(): number; release(): void }> {
   const waiting: (() => void)[] = []
   let releaseNext = false
-  const script: GatewayScript = ({ body }) => {
+  const script: GatewayScript = ({ asked }) => {
     const serving = {
-      model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+      model: asked.model,
     }
     const head = `data: ${JSON.stringify({ ...serving, choices: [{ delta: { content: first } }] })}\n\n`
     const tail = sse([
@@ -222,12 +222,12 @@ export function heldAnswer(
 }
 
 export function textAnswer(text: string): GatewayScript {
-  return ({ body }) => ({
+  return ({ asked }) => ({
     status: 200,
     contentType: 'text/event-stream',
     body: sse([
       {
-        model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+        model: asked.model,
         choices: [{ delta: { content: text } }],
       },
       { choices: [{ delta: {}, finish_reason: 'stop' }] },

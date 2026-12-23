@@ -94,6 +94,10 @@ export function runtimeFixture(
     returns: number
     closes: number
     suppliers: string[]
+    /** Whether each start was asked to go through the batch interface. */
+    readonly batches: boolean[]
+    /** A stream of its own for each start; without it every start reads the one that is pushed to. */
+    streams?: readonly AsyncIterable<TransportFact>[]
     releaseFails: boolean
     /** A start that throws, so the send cannot tell whether the request left; off by default. */
     startThrows: boolean
@@ -124,6 +128,7 @@ export function runtimeFixture(
         returns: 0,
         closes: 0,
         suppliers: [],
+        batches: [],
         releaseFails: false,
         startThrows: false,
         refusal: null,
@@ -226,6 +231,7 @@ export function runtimeFixture(
             ...script.transport,
             prepare(request, supplier, dispatch) {
               stream.unaccepted.push([...dispatch.unaccepted])
+              stream.batches.push(dispatch.batch === true)
               return script.transport.prepare(request, supplier, dispatch)
             },
           },
@@ -236,7 +242,7 @@ export function runtimeFixture(
             stream.starts++
             stream.suppliers.push(demand.supplier.adoption.name)
             if (stream.startThrows) throw new Error('synthetic-start-unknown')
-            return stream.iterable
+            return stream.streams?.[stream.starts - 1] ?? stream.iterable
           },
           async release() {
             await stream.beforeRelease()

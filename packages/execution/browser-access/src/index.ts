@@ -6,6 +6,7 @@ export type {
   BrowserRemembered,
   BrowserSurroundings,
   Knowing,
+  KeptSite,
   KeptWrite,
   Reach,
   RememberedEntry,

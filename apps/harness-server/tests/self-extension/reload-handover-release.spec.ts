@@ -83,7 +83,7 @@ describe('a person reloads a session while its run goes on, on the release tree'
             [replace('work/noter/AGENT.md', definition('MARK-TWO', TOOLS))],
             [publish('op-2')],
           )
-          await published(model.bodies, 'op-2')
+          await published(model.requests, 'op-2')
           await say(tree, child, 'QUEUED-ONE')
           await say(tree, child, 'QUEUED-TWO')
 
@@ -101,11 +101,11 @@ describe('a person reloads a session while its run goes on, on the release tree'
               .filter(r => r === 'reload'),
           ).toHaveLength(1)
           expect(readFileSync(join(project, 'runs.txt'), 'utf8').trim().split('\n')).toEqual(['go'])
-          const noter = model.bodies.filter((_, at) => (model.systems[at] ?? '').includes(NOTER))
-          const answered = noter.filter(body => body.includes('RELEASED'))
+          const noter = model.requests.filter(asked => asked.system.includes(NOTER))
+          const answered = noter.filter(asked => asked.mentions('RELEASED'))
           expect(answered.length).toBeGreaterThan(0)
-          for (const body of answered) expect(body).toContain('MARK-TWO')
-          const last = noter.at(-1) ?? ''
+          for (const { system } of answered) expect(system).toContain('MARK-TWO')
+          const last = noter.at(-1)?.transcript ?? ''
           expect(last.indexOf('QUEUED-ONE')).toBeGreaterThan(-1)
           expect(last.indexOf('QUEUED-ONE')).toBeLessThan(last.indexOf('QUEUED-TWO'))
         },
@@ -124,8 +124,8 @@ describe('a person reloads a session while its run goes on, on the release tree'
       // The second request of the run is held while the Model answers: the first event goes out, the rest waits.
       const script: GatewayScript = async input => {
         const answer = await model.script(input)
-        const asked = input.body.includes('FIRST-DONE') && !input.body.includes('SECOND-DONE')
-        if (!asked || held > 0 || !(model.systems.at(-1) ?? '').includes(NOTER)) return answer
+        const asked = input.asked.mentions('FIRST-DONE') && !input.asked.mentions('SECOND-DONE')
+        if (!asked || held > 0 || !input.asked.system.includes(NOTER)) return answer
         held += 1
         const cut = answer.body.indexOf('\n\n') + 2
         return {
@@ -152,7 +152,7 @@ describe('a person reloads a session while its run goes on, on the release tree'
               [replace('work/noter/AGENT.md', definition('MARK-TWO', TOOLS))],
               [publish('op-2')],
             )
-            await published(model.bodies, 'op-2')
+            await published(model.requests, 'op-2')
             writeFileSync(join(project, 'first'), 'FIRST-DONE')
             await pollUntil(
               'the Model to be asked',
@@ -179,15 +179,15 @@ describe('a person reloads a session while its run goes on, on the release tree'
                 .map(reasonOf)
                 .filter(r => r === 'reload'),
             ).toHaveLength(1)
-            const noter = model.bodies.filter((_, at) => (model.systems[at] ?? '').includes(NOTER))
+            const noter = model.requests.filter(asked => asked.system.includes(NOTER))
             const asked = noter.filter(
-              body => body.includes('FIRST-DONE') && !body.includes('SECOND-DONE'),
+              asked => asked.mentions('FIRST-DONE') && !asked.mentions('SECOND-DONE'),
             )
             expect(asked).toHaveLength(1)
-            expect(asked[0]).toContain('MARK-ONE')
-            const last = noter.filter(body => body.includes('SECOND-DONE'))
+            expect(asked[0]?.system).toContain('MARK-ONE')
+            const last = noter.filter(asked => asked.mentions('SECOND-DONE'))
             expect(last.length).toBeGreaterThan(0)
-            for (const body of last) expect(body).toContain('MARK-TWO')
+            for (const { system } of last) expect(system).toContain('MARK-TWO')
             expect(readFileSync(join(project, 'runs.txt'), 'utf8').trim().split('\n')).toEqual([
               'first',
               'second',
@@ -220,7 +220,7 @@ describe('a person reloads a session while its run goes on, on the release tree'
             [replace('work/noter/AGENT.md', definition('MARK-TWO', TOOLS))],
             [publish('op-2')],
           )
-          await published(model.bodies, 'op-2')
+          await published(model.requests, 'op-2')
           const run = String(
             (
               of(await history(tree.port, tree.home, child), 'run.started').at(-1)?.payload as {
@@ -270,7 +270,7 @@ describe('a person reloads a session while its run goes on, on the release tree'
             [write('work/noter/AGENT.md', definition('MARK-ONE', [...TOOLS, 'Ask']))],
             [publish('op-1')],
           )
-          await published(model.bodies, 'op-1')
+          await published(model.requests, 'op-1')
           const made = await cliOk(tree, ['create-session', '--definition', 'noter'])
           const child = String(made.body['session'])
           await say(tree, child, plan([askPort], []))
@@ -283,7 +283,7 @@ describe('a person reloads a session while its run goes on, on the release tree'
             [replace('work/noter/AGENT.md', definition('MARK-TWO', [...TOOLS, 'Ask']))],
             [publish('op-2')],
           )
-          await published(model.bodies, 'op-2')
+          await published(model.requests, 'op-2')
 
           expect(answerOf(await reload(tree, child, 'reload-1'))).toEqual({
             outcome: 'succeeded',
@@ -299,10 +299,10 @@ describe('a person reloads a session while its run goes on, on the release tree'
               .map(reasonOf)
               .filter(r => r === 'reload'),
           ).toHaveLength(1)
-          const noter = model.bodies.filter((_, at) => (model.systems[at] ?? '').includes(NOTER))
-          const answered = noter.filter(body => body.includes('8081 please'))
+          const noter = model.requests.filter(asked => asked.system.includes(NOTER))
+          const answered = noter.filter(asked => asked.mentions('8081 please'))
           expect(answered.length).toBeGreaterThan(0)
-          for (const body of answered) expect(body).toContain('MARK-TWO')
+          for (const { system } of answered) expect(system).toContain('MARK-TWO')
         },
         { script: model.script, extraHistoryKinds: ['run.attempt-started'] },
       )
