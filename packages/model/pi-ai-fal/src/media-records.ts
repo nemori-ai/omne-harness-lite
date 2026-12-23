@@ -288,6 +288,40 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     `fal.ai queue interface, measured 2026-12-16 (probe P5): one JPEG and one 7.9 second MP3 uploaded to the fal store first and named in reference_image_urls and reference_audio_urls, with prompt, duration 4, aspect_ratio 16:9 and generate_audio true, complete with one 1920x1080 mp4 of 4.24 seconds with sound, the person of the image speaking; x-fal-billable-units reads 4 (seconds). The byte ceilings of videos and sounds are this record's own guard.`,
     'the reference videos, the counts (10 images, 5 videos, 5 sounds of 2 to 30 seconds), the durations 4 to 30, the 15,000 characters of the prompt, that a reference may stand without one, and the seed.',
   ),
+  {
+    ...record(
+      'alibaba/happy-wan/reference-to-video',
+      {
+        output: 'video',
+        maxProducts: '1',
+        deadlineMs: VIDEO_DEADLINE_MS,
+        parameters: [
+          prompt(true, '25000'),
+          { name: 'images', required: false, value: media('image', '50', 10) },
+          { name: 'videos', required: false, value: media('video', '10', 100) },
+          { name: 'audios', required: false, value: media('voice', '10', 15) },
+          seconds('2', '45', false),
+          choice('resolution', WAN_RESOLUTIONS),
+          choice('aspectRatio', ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16']),
+          audio,
+        ],
+        wire: {
+          prompt: { field: 'prompt' },
+          images: { field: 'reference_image_urls', media: LIST },
+          videos: { field: 'reference_video_urls', media: LIST },
+          audios: { field: 'reference_audio_urls', media: LIST },
+          durationSeconds: { field: 'duration' },
+          resolution: { field: 'resolution' },
+          aspectRatio: { field: 'aspect_ratio' },
+          audio: { field: 'audio' },
+        },
+        usage: billed('seconds'),
+      },
+      "fal.ai queue interface. No call of its own has been made: its two sisters, edit-video and extend-video, are measured on the same interface with media named in the same way. The byte ceiling of a picture is this record's own guard.",
+      'every parameter; up to 50 pictures, 10 videos of 2 to 45 seconds and 100 MB, 45 seconds in all, and 10 sounds of 2 to 45 seconds and 15 MB, 45 seconds in all.',
+    ),
+    revision: '1',
+  },
   record(
     'alibaba/happy-wan/edit-video',
     {

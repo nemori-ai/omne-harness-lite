@@ -62,6 +62,30 @@ it('names the video it works on apart from what the prompt may refer to', async 
   })
 })
 
+it('sends the pictures, films and recordings a new film follows, each in its own list', async () => {
+  expect(
+    await generationBody(fal, 'alibaba/happy-wan/reference-to-video', {
+      prompt: 'the woman of Image 1 dances as in Video 1 to Audio 1',
+      images: 1,
+      videos: 2,
+      audios: 1,
+      durationSeconds: 5,
+      aspectRatio: 'adaptive',
+      resolution: '480p',
+      audio: true,
+    }),
+  ).toEqual({
+    prompt: 'the woman of Image 1 dances as in Video 1 to Audio 1',
+    reference_image_urls: [stored],
+    reference_video_urls: [stored, stored],
+    reference_audio_urls: [stored],
+    duration: 5,
+    aspect_ratio: 'adaptive',
+    resolution: '480p',
+    audio: true,
+  })
+})
+
 it.each([
   ['descript/lipsync/v2.5', { sourceVideo: 1, audios: 1 }, ['audio_url', 'sync_mode', 'video_url']],
   [
