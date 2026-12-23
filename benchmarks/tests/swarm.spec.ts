@@ -2,6 +2,7 @@ import { judged, outcomeOf } from '@omne-harness/perf-harness'
 import { describe, expect, it } from 'vitest'
 import {
   measuredOf,
+  roundsInOneTenant,
   SWARM,
   watchSession,
   type Level,
@@ -304,5 +305,27 @@ describe('the swarm gates past the design point', () => {
     const unread = measuredOf(wide({ writers: null }))
     expect(gateOf(takeBack, wide({ writers: null }))?.state).toBe('blocked')
     expect(unread.gates.find(gate => gate.name === ratio)?.state).toBe('pass')
+  })
+})
+
+describe('what a comparison of two commits times beside the widest level', () => {
+  it('is the round among the most sessions of one tenant and of one alone, never of a spread level', () => {
+    const levels = [
+      level({ roundMs: [900, 1000, 1100] }),
+      level({ sessions: 4, roundMs: [1500] }),
+      level({ sessions: 8, roundMs: [1800, 1700, 1900] }),
+      level({ sessions: 8, arrangement: 'spread', tenants: 4, roundMs: [5000] }),
+    ]
+    expect(roundsInOneTenant(levels)).toEqual({
+      'round ms of a session at the most sessions of one tenant': 1800,
+      'round ms of a session alone': 1000,
+    })
+  })
+
+  it('leaves out what the levels do not hold', () => {
+    expect(roundsInOneTenant([])).toEqual({})
+    expect(roundsInOneTenant([level({ sessions: 4, roundMs: [1500] })])).toEqual({
+      'round ms of a session at the most sessions of one tenant': 1500,
+    })
   })
 })
