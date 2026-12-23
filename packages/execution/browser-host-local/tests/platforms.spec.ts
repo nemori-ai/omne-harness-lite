@@ -31,7 +31,6 @@ function bundle(): { readonly executable: string; readonly stateDirectory: strin
 const probe = (outOfDock: boolean | undefined, protocol: number | undefined): SeatProbe => ({
   frontPid: async () => 1,
   appType: async () => 'UIElement',
-  pasteboardCount: async () => 0,
   outOfDock: async () => outOfDock,
   hostProtocol: async () => protocol,
 })

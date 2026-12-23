@@ -162,6 +162,7 @@ export function checkRowStateRegistered(
   const dirToRowIds = new Map<string, Set<string>>([
     ['tool-hitl', new Set(['tool-runtime'])],
     ['browser', new Set(['execution-host'])],
+    ['computer', new Set(['execution-host'])],
   ])
   for (const file of files) {
     const m = ROW_SOURCE.exec(file.path)

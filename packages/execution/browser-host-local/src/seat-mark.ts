@@ -5,7 +5,6 @@ import type { SeatTrip } from '@omne-harness/browser'
 const TRIPS: ReadonlySet<unknown> = new Set<SeatTrip>([
   'became-active',
   'window-shown',
-  'pasteboard-changed',
   'self-check-failed',
 ])
 

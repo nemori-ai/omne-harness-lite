@@ -1,0 +1,46 @@
+{
+  "name": "@omne-harness/computer-testbed",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "What proves that an agent left the person's seat alone: a witness, windows that tell the truth, and a driver that plants disturbances. Never released",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./stage": {
+      "source": "./src/stage.ts",
+      "types": "./dist/stage.d.ts",
+      "import": "./dist/stage.js"
+    },
+    "./apps": {
+      "source": "./src/apps.ts",
+      "types": "./dist/apps.d.ts",
+      "import": "./dist/apps.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build:native": "node scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "devDependencies": {
+    "@omne-harness/computer-helper": "workspace:*",
+    "@types/node": "catalog:",
+    "electron": "catalog:",
+    "fast-check": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

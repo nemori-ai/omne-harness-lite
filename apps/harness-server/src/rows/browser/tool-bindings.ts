@@ -1,14 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BrowserIdentity } from '@omne-harness/browser-contract'
 import { browserTabWhere } from '@omne-harness/browser-host-local'
-import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
-import type { ScopeRef } from '@omne-harness/runtime-context-contract'
-import {
-  encodeToolInvocationRef,
-  readSecretReference,
-  type FixedToolRequest,
-  type ToolCallId,
-} from '@omne-harness/tool-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
+import { encodeToolInvocationRef, readSecretReference } from '@omne-harness/tool-contract'
 import {
   decodeToolInvocationRef,
   type ToolExecutionScope,
@@ -23,9 +17,7 @@ import {
   type CardWaits,
 } from '@omne-harness/browser-tools'
 import { invocationSourceIdentities } from '@omne-harness/tool-host-local'
-import { heldConditions, type SessionInteractionRead } from '../../entry/meta-capabilities.ts'
 import { sessionInteractionOf } from '../../entry/session-interaction.ts'
-import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
 import { hostBrowserSeat } from './browser.ts'
 import { rememberedAtOf, rememberedSecrets, type RememberedSecrets } from './remembered-secrets.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
@@ -35,36 +27,11 @@ import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
 import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
 import { answered } from '../tool-bindings/answered.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
+import { personStanding, type PersonStandingInput } from '../tool-hitl/person-standing.ts'
+import type { ReleaseCall, ToolCompanion } from '../tool-bindings/companion.ts'
 
-/** The release of an action on a page reads the site of its tab and its elements at the holder of the tenant. */
-export function attachReleaseBrowser(
-  ctx: Context,
-  input: Readonly<{ tenant: TenantId; name: string; signal: AbortSignal }>,
-): () => void {
-  if (input.name !== 'Browser') return () => undefined
-  return attachBrowserReleaseSource(input.signal, async ({ tenant, tab, refs }) => {
-    const seat = hostBrowserSeat(ctx)
-    return seat === undefined ? undefined : browserTabWhere(seat, tenant, tab, refs)
-  })
-}
-
-/** One call of a release tool as its row sees it. */
-export type ReleaseCall = Readonly<{
-  principal: unknown
-  tenant: TenantId
-  call: ToolCallId
-  request: FixedToolRequest
-}>
-
-export type BrowserKeepingInput = Readonly<{
-  tenant: TenantId
-  principal: unknown
-  scope: ScopeRef
-  remembered: RememberedSecrets
-  forms: ReturnType<typeof formSecretOf>
-  owners: SessionScopeOwnershipSource | undefined
-  interaction: SessionInteractionRead
-}>
+export type BrowserKeepingInput = PersonStandingInput &
+  Readonly<{ remembered: RememberedSecrets; forms: ReturnType<typeof formSecretOf> }>
 
 /** What a Browser call keeps for sign-ins: remembered for the tenant, taken for the session its scope belongs to. */
 export function browserKeeping(input: BrowserKeepingInput): Omit<BrowserKeepingPort, 'identity'> {
@@ -88,18 +55,7 @@ export function browserKeeping(input: BrowserKeepingInput): Omit<BrowserKeepingP
       }
       return 'remembered'
     },
-    async personAnswers() {
-      const owner = await input.owners?.lookup(input.scope)
-      if (owner?.kind !== 'bound') return owner?.kind === 'unbound' ? 'cannot-ask' : 'unavailable'
-      if (!tenantEquals(owner.tenant, input.tenant)) return 'cannot-ask'
-      const facts = await input.interaction({
-        principal: input.principal,
-        tenant: input.tenant,
-        session: owner.session,
-      })
-      if ('failure' in facts) return 'unavailable'
-      return heldConditions(facts.ok).has('person-answers') ? 'can-ask' : 'cannot-ask'
-    },
+    personAnswers: () => personStanding(input),
   }
 }
 
@@ -171,6 +127,17 @@ export function attachReleaseBrowserHandoff(
     token: token.ok,
     cardWaits: text => asking(input.principal, input.tenant, text),
   })
+}
+
+/** The release of an action on a page reads the site of its tab and its elements at the holder of the tenant. */
+export const browserCompanion: ToolCompanion = {
+  tool: 'Browser',
+  lendToRelease: (ctx, { signal }) =>
+    attachBrowserReleaseSource(signal, async ({ tenant, tab, refs }) => {
+      const seat = hostBrowserSeat(ctx)
+      return seat === undefined ? undefined : browserTabWhere(seat, tenant, tab, refs)
+    }),
+  attachToCall: attachReleaseBrowserHandoff,
 }
 
 export function cardWaitsOf(ctx: Context) {

@@ -7,19 +7,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   acquisitionRef,
+  filesFacility,
   originRef,
   type EnvironmentProvider,
+  type HostDevice,
   type ProviderAcquireInput,
 } from '@omne-harness/execution-environment-contract'
 import { ExecutionEnvironmentRegistry } from '@omne-harness/execution-environment-host-local/cordis'
 import { hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { createFakeBrowserBackend } from '@omne-harness/browser/testing'
+import { ConfigError } from '../../../src/config-schema.ts'
 import { createHostFilesRuntime } from '../../../src/host-files.ts'
+import type { HostDeviceSource } from '../../../src/rows/execution-host/device-source.ts'
 import {
   createExecutionHostBinding,
   systemSources,
 } from '../../../src/rows/execution-host/index.ts'
 import type { BrowserSource } from '../../../src/rows/browser/browser.ts'
+import { browserDeviceSource } from '../../../src/rows/browser/device.ts'
 import { hostOffers } from '../../../src/rows/execution-host/offers.ts'
 import { hostBrowserOffer } from '../../../src/rows/browser/browser.ts'
 import { localityKey } from '../../../src/locality/index.ts'
@@ -82,17 +87,21 @@ it('keeps the maintenance field outside member config and requires native absolu
       maintainIntervalMs: 60000,
       screen: true,
       stateDirectory: config.stateDirectory,
+      devices: {},
       member: config,
     })
     expect(binding.parseConfig({ ...config, maintainIntervalMs: 23, screen: false })).toEqual({
       maintainIntervalMs: 23,
       screen: false,
       stateDirectory: config.stateDirectory,
+      devices: {},
       member: config,
     })
     const executable = `${root}/Host.app/Contents/MacOS/Host`
     expect(binding.parseConfig({ ...config, browser: { executable } })).toMatchObject({
-      browser: { executable, processes: 2, tabsPerTenant: 20, readCharsMax: 64_000 },
+      devices: {
+        browser: { executable, processes: 2, tabsPerTenant: 20, readCharsMax: 64_000 },
+      },
       member: config,
     })
     expect(
@@ -100,7 +109,7 @@ it('keeps the maintenance field outside member config and requires native absolu
         ...config,
         browser: { executable, tabsPerTenant: 3, readCharsMax: 20_000 },
       }),
-    ).toMatchObject({ browser: { tabsPerTenant: 3, readCharsMax: 20_000 } })
+    ).toMatchObject({ devices: { browser: { tabsPerTenant: 3, readCharsMax: 20_000 } } })
     for (const browser of [
       { executable: 'relative/Host' },
       { executable, processes: 0 },
@@ -344,7 +353,7 @@ describe('whether the host row offers the browser facility', () => {
     await root.plugin(Registry)
     const { plugin } = createExecutionHostBinding(runtime, {
       screen: async () => ({ kind: 'absent', reason: 'not looked at here' }),
-      browser: source,
+      devices: [browserDeviceSource(source)],
     })
     const fiber = await root.plugin(plugin, { stateDirectory: directory, ...config })
     return {
@@ -412,4 +421,44 @@ describe('whether the host row offers the browser facility', () => {
       await world.close()
     }
   })
+})
+
+it('offers a device it knows nothing of, with the settings under its name, and refuses what its source refuses', async () => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'app-host-device-')))
+  const runtime = createHostFilesRuntime({ diagnose: vi.fn() })
+  const root = new Context()
+  const open = vi.fn<HostDeviceSource['open']>(async () => ({
+    key: 'lathe' as HostDevice['key'],
+    descriptor: filesFacility as HostDevice['descriptor'],
+    facility: () => ({}) as ReturnType<HostDevice['facility']>,
+    release: async () => undefined,
+    prerequisites: async () => 'satisfied',
+  }))
+  const lathe: HostDeviceSource = {
+    name: 'lathe',
+    parse(value) {
+      if (value !== 'fast') throw new ConfigError('invalid-config', 'no such speed')
+      return { speed: value }
+    },
+    open,
+  }
+  try {
+    await root.plugin(DynamisService)
+    await root.plugin(ExecutionEnvironmentRegistry)
+    const { plugin, parseConfig } = createExecutionHostBinding(runtime, {
+      screen: async () => ({ kind: 'absent', reason: 'not looked at here' }),
+      devices: [lathe],
+    })
+    await root.plugin(plugin, { stateDirectory: directory, lathe: 'fast' })
+    expect(open.mock.calls[0]?.[1]).toEqual({
+      settings: { speed: 'fast' },
+      stateDirectory: directory,
+    })
+    expect([...(hostOffers(root) ?? [])]).toEqual(['files', 'command', 'terminal', 'lathe'])
+    expect(() => parseConfig({ stateDirectory: directory, lathe: 'slow' })).toThrow('no such speed')
+  } finally {
+    await runtime.close()
+    await root.fiber.dispose()
+    await rm(directory, { recursive: true, force: true })
+  }
 })

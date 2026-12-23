@@ -6,7 +6,7 @@ import {
   type Alongside,
   type ArtifactDefinition,
 } from '../../../tools/artifact-builder/src/index.ts'
-import { SHIPPED_BROWSER_APP } from '../src/local/shipped.ts'
+import { SHIPPED_BROWSER_APP, SHIPPED_COMPUTER_HELPER } from '../src/local/shipped.ts'
 
 const repoRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const { version } = JSON.parse(
@@ -23,14 +23,21 @@ if (told.product !== '@omne-harness/harness-server') throw new Error('not the se
 
 const HOST = '@omne-harness/agent-browser'
 
-/** The browser host program, on the one system that has a browser backend. */
-const BROWSER_HOST: readonly Alongside[] =
+const COMPUTER_HELPER = '@omne-harness/computer-helper'
+
+/** The native programs, on the one system that has them. */
+const NATIVE_PROGRAMS: readonly Alongside[] =
   process.platform === 'darwin'
     ? [
         {
           build: [['--filter', HOST, 'run', 'build']],
           from: `apps/agent-browser/out/${process.arch === 'arm64' ? 'mac-arm64' : 'mac'}/Omne Agent Browser.app`,
           to: SHIPPED_BROWSER_APP,
+        },
+        {
+          build: [['--filter', COMPUTER_HELPER, 'run', 'build']],
+          from: 'packages/computer/computer-helper/out/release/omne.app',
+          to: SHIPPED_COMPUTER_HELPER,
         },
       ]
     : []
@@ -43,7 +50,7 @@ export const SERVER_ARTIFACT: ArtifactDefinition = {
   readme:
     'The omne harness server, with its dependencies. `node dist/bin.js --version` says which build it is; install it with `harness-server versions install --from <this directory>`.\n',
   verifyScript: VERIFY,
-  alongside: BROWSER_HOST,
+  alongside: NATIVE_PROGRAMS,
 }
 
 if (import.meta.main) {

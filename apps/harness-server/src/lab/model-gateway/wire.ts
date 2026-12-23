@@ -14,7 +14,7 @@ import type { GatewayAnswer } from './gateway.ts'
 import { messagesWriter, responsesWriter } from './wire-writers.ts'
 
 // An operator address replaces every endpoint of the release, so any request can arrive on the chat path: the body tells.
-// A Responses body has `input` and no `messages`; a Messages body has `messages` and the `thinking` member its engine always writes.
+// A Responses body has a list of `input` and no `messages`, where a text to be spoken has a string; a Messages body has `messages` and the `thinking` member its engine always writes.
 export function interfacePath(path: string, raw: string): string {
   if (wireOf(path) !== null) return path
   let body: unknown
@@ -24,7 +24,8 @@ export function interfacePath(path: string, raw: string): string {
     return path
   }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return path
-  if ('input' in body && !('messages' in body)) return '/api/v1/responses'
+  if ('input' in body && Array.isArray(body.input) && !('messages' in body))
+    return '/api/v1/responses'
   if ('messages' in body && 'thinking' in body) return '/api/v1/messages'
   return path
 }

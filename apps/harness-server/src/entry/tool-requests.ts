@@ -59,6 +59,7 @@ import { judgeCallConditions, type SessionInteractionRead } from './meta-capabil
 import { sessionInteractionOf } from './session-interaction.ts'
 import { modelsCoursesOf, type CallCourses } from '../rows/model-tools/course.ts'
 import { toolSettingReadsOf } from '../rows/tool-host/setting-reads.ts'
+import { companionOf } from '../rows/tool-companions.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import { releaseOf, type ToolRelease } from './tool-release.ts'
 
@@ -85,6 +86,9 @@ export type ToolRequestPorts = ToolSettingReads &
     ): Promise<Outcome<WorkingDirectory | null, string>>
     held?(access: Access<unknown>, name: string): Promise<CurrentHeldTool>
     sourced?(): SourcedEntries
+    answeredByDomain?(
+      call: Readonly<{ tenant: TenantId; tool: string; command: string | null; params: JsonValue }>,
+    ): Promise<string | null>
   }>
 
 const unavailable = (diagnostic: string) =>
@@ -273,7 +277,35 @@ async function answeredInstead(
 ): Promise<Outcome<ToolCallAnswer | null, Failure>> {
   const products = await unavailableByProducts(asked, command)
   if ('failure' in products || products.ok !== null) return products
-  return closedBySession(ports, asked.input, session, { definition: asked.definition, command })
+  const { definition } = asked
+  const closed = await closedBySession(ports, asked.input, session, { definition, command })
+  if ('failure' in closed || closed.ok !== null) return closed
+  return answeredByDomain(ports, asked, command)
+}
+
+function actionOf({ definition, input }: CommandQuestion, command: string | null) {
+  const effective = input.effectiveArguments
+  if (definition.name === 'Tools' && command === 'execute') {
+    const call = { original: effective, effective, complete: true }
+    const intent = forwardIntentOfCall({ definition, command, arguments: call })
+    return intent && { tool: intent.name, command: intent.command, params: intent.arguments }
+  }
+  const call = definition.kind === 'function' ? null : decodeCommandCallText(definition, effective)
+  if (call !== null && 'failure' in call) return null
+  const params = call === null ? objectOf(effective) : call.ok.params
+  return params && { tool: definition.name, command, params }
+}
+
+async function answeredByDomain(
+  ports: ToolRequestPorts,
+  asked: CommandQuestion,
+  command: string | null,
+): Promise<Outcome<ToolCallAnswer | null, Failure>> {
+  const action = actionOf(asked, command)
+  const released = asked.release.manifest.entries.some(entry => entry.asset.name === action?.tool)
+  if (action === null || !released) return succeed(null)
+  const text = await ports.answeredByDomain?.({ tenant: asked.input.tenant, ...action })
+  return succeed(text == null ? null : { kind: 'answered', text })
 }
 
 async function unavailableByProducts(
@@ -591,5 +623,11 @@ export function releaseToolRequestsOf(ctx: Context): ReleaseToolRequests {
     },
     held: (access, name) => currentHeldTool(ctx, access, name),
     sourced: () => sourcedEntriesOf(ctx),
+    async answeredByDomain({ tenant, tool, command, params }) {
+      const domain = companionOf(tool)
+      if (domain?.answerBefore === undefined) return null
+      const plain = JSON.parse(writeJsonText(params)) as Readonly<Record<string, unknown>>
+      return domain.answerBefore(ctx, { tenant, command, params: plain })
+    },
   })
 }

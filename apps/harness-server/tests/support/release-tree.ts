@@ -290,14 +290,11 @@ function withModelEndpoints(
   }
 }
 
-function withHostBrowser(layer: unknown, executable: string | undefined): unknown {
-  if (executable === undefined) return layer
+function withHostDevices(layer: unknown, devices: Readonly<Record<string, unknown>>): unknown {
   const { ops } = layer as { ops: Readonly<{ kind: string; id: string; config?: object }>[] }
   return {
     ops: ops.map(op =>
-      op.id === 'execution-host'
-        ? { ...op, config: { ...op.config, browser: { executable } } }
-        : op,
+      op.id === 'execution-host' ? { ...op, config: { ...op.config, ...devices } } : op,
     ),
   }
 }
@@ -893,6 +890,8 @@ export type ReleaseTreeOptions = Readonly<{
   rowConfigAt?: (stateRoot: string) => Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /** The browser host program the host row starts; absent: the host row offers no browser. */
   hostBrowser?: string
+  /** What the operator writes for the devices of the host row, by the name of each. */
+  hostDevices?: Readonly<Record<string, unknown>>
   /** The screen backend the host row is given; absent: the one of the machine the test runs on. */
   hostScreen?: NonNullable<Parameters<typeof runServe>[0]['hostScreen']>
   /** The fallback checks of a waiting Agent; absent: every 50 ms, so no test waits on the clock. */
@@ -1097,7 +1096,7 @@ async function serveOnce(
                   withHistoryKinds(
                     withCompaction(
                       withModelEndpoints(
-                        withHostBrowser(
+                        withHostDevices(
                           operatorLayer({
                             storageRoot: dir.storageRoot,
                             port,
@@ -1106,7 +1105,12 @@ async function serveOnce(
                               ? {}
                               : { unacknowledgedResults: options.unacknowledgedResults }),
                           }),
-                          options.hostBrowser,
+                          {
+                            ...(options.hostBrowser === undefined
+                              ? {}
+                              : { browser: { executable: options.hostBrowser } }),
+                            ...options.hostDevices,
+                          },
                         ),
                         options.modelEndpoints,
                       ),
