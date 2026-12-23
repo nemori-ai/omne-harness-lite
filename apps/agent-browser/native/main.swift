@@ -175,7 +175,8 @@ enum Scripts {
         "value": try await tab.ask(
           method, command["args"] as? [Any] ?? [], in: command["frame"] as? String)
       ]
-    case "input": return ["known": try tab.input(command)]
+    case "input": return ["known": try await tab.input(command)]
+    case "leaving": return ["leaving": tab.isLeaving]
     case "picture": return ["png": try await tab.picture(command)]
     default: throw Refused()
     }

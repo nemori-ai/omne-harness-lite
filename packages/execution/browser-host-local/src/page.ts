@@ -14,6 +14,8 @@ import type { HostDestination, HostInput, PageProbe, PageScript } from './host-p
 import { FrameBook, type InFrame } from './frame-book.ts'
 
 const APPEARS_POLL_MS = 100
+const LOOK_MS = 20
+const MOVING_MS = 1_500
 const REACH_TRIES = 3
 const REACH_GAP_MS = 50
 const HOVER_MS = 60
@@ -78,9 +80,24 @@ export class HostPage implements DriverPage {
     return (await this.#ask({ do: 'input', target: this.#target, ...input })).known
   }
 
-  /** A page that left while it was settling has nothing more to settle. */
-  async #settle(capMs: number, quietMs: number): Promise<void> {
-    await this.#page('settle', capMs, quietMs).catch(() => undefined)
+  /** Waits until a document has been quiet for a while from now on, at most so long. A page on its way to another, or
+   * still read in, is given a little more. No question is left open in a page meanwhile: one that leaves answers none. */
+  async #settle(frame: string | null, capMs: number, quietMs: number): Promise<void> {
+    const now = () =>
+      /* wall-clock: operation-timing -- How long to wait for a page to be quiet. */ performance.now()
+    const began = now()
+    for (;;) {
+      const [calm, { leaving }] = await Promise.all([
+        this.#in(frame, 'calm').catch(() => undefined),
+        this.#ask({ do: 'leaving', target: this.#target }),
+      ])
+      if (calm === undefined && frame !== null) return
+      const moving = leaving || calm === undefined || calm.loading
+      const spent = now() - began
+      if (spent >= (moving ? Math.max(capMs, MOVING_MS) : capMs)) return
+      if (!moving && !calm.busy && Math.min(calm.quietMs, spent) >= quietMs) return
+      await pause(LOOK_MS)
+    }
   }
 
   document(): Promise<DocumentId> {
@@ -89,7 +106,7 @@ export class HostPage implements DriverPage {
 
   async go(destination: HostDestination): Promise<'arrived' | 'failed' | 'unknown'> {
     const { outcome } = await this.#ask({ do: 'load', target: this.#target, ...destination })
-    if (outcome === 'arrived') await this.#settle(650, 70)
+    if (outcome === 'arrived') await this.#settle(null, 650, 70)
     return outcome
   }
 
@@ -152,7 +169,12 @@ export class HostPage implements DriverPage {
   }
 
   perform(action: DriverAction): Promise<DriverOutcome> {
-    return this.#perform(action).catch(() => ({ kind: 'unknown' }))
+    return this.#perform(action)
+      .then(async outcome => {
+        if (outcome.kind === 'done') await this.#settleAfter(action).catch(() => undefined)
+        return outcome
+      })
+      .catch(() => ({ kind: 'unknown' }))
   }
 
   async #perform(action: DriverAction): Promise<DriverOutcome> {
@@ -225,9 +247,13 @@ export class HostPage implements DriverPage {
       : at
   }
 
-  async #settleBoth(frame: string | null): Promise<void> {
-    const inFrame = frame === null ? undefined : this.#in(frame, 'settle', 260, 45)
-    await Promise.all([this.#settle(260, 45), inFrame?.catch(() => undefined)])
+  async #settleAfter(action: DriverAction): Promise<void> {
+    const node = 'node' in action ? action.node : undefined
+    const frame = node === undefined ? null : this.#frames.placeOf(node).frame
+    await Promise.all([
+      this.#settle(null, 260, 45),
+      frame === null ? undefined : this.#settle(frame, 260, 45),
+    ])
   }
 
   async #onNode(action: OnNode): Promise<DriverOutcome> {
@@ -240,7 +266,6 @@ export class HostPage implements DriverPage {
     switch (action.do) {
       case 'click':
         await this.#input({ act: 'click', x: at.x, y: at.y })
-        await this.#settleBoth(place.frame)
         return DONE
       case 'hover':
         await this.#input({ act: 'move', x: at.x, y: at.y })

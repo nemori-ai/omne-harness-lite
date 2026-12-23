@@ -771,6 +771,29 @@ describe('the seat checks of the backend itself', () => {
     }
   })
 
+  it.each([
+    ['a click', { do: 'click', on: byName('button', 'Go') }],
+    ['a key', { do: 'press', key: 'Enter' }],
+  ] as const)('reports the page %s led to, though it took its time to come', async (_, step) => {
+    const world = await realWorld()
+    try {
+      const opened = await world.instance.open('a', {
+        tab: null,
+        destination: { url: `${site.origin}/extra/to-slow` },
+      })
+      if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+      const word = { do: 'fill', on: byName('textbox', 'Word') } as const
+      expect(
+        await world.instance.act('a', {
+          tab: opened.value.tab,
+          steps: [{ ...word, value: { kind: 'text', text: 'x' } }, step],
+        }),
+      ).toMatchObject({ kind: 'done', value: { title: 'came' } })
+    } finally {
+      await world.dispose()
+    }
+  })
+
   it('routes traffic through an authenticated upstream proxy without leaking credentials on argv and preserves link hrefs', async () => {
     const seenAuth: string[] = []
     const expectedAuth = `Basic ${Buffer.from('res-user:s3cr3t-pass').toString('base64')}`

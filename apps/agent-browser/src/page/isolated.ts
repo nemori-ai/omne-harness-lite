@@ -156,24 +156,14 @@ new MutationObserver(() => {
   last = now()
 }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
 
-const PAUSE_MS = 20
-const LOADING_MS = 1_500
-/** Waits until the page has been quiet for a while, at most so long; a page still loading is given a little more. */
-async function settle(capMs: number, quietMs: number): Promise<void> {
-  const began = now()
-  for (;;) {
-    const at = now()
-    const loading = document.readyState === 'loading'
-    if (at - began >= (loading ? Math.max(capMs, LOADING_MS) : capMs)) return
-    if (!loading && busy === 0 && at - last >= quietMs) return
-    await new Promise(resolve => setTimeout(resolve, PAUSE_MS))
-  }
-}
-
 const page: PageScript = {
   ...acts,
   ...read,
-  settle,
+  calm: () => ({
+    loading: document.readyState === 'loading',
+    busy: busy > 0,
+    quietMs: now() - last,
+  }),
   document: () => name,
   facts: () => ({ url: location.href, title: document.title }),
   tree: () => treeOf(document),

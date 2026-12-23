@@ -83,6 +83,8 @@ const SEAT_PAGES: Readonly<Record<string, string>> = {
 }
 
 const EXTRA_PAGES: Readonly<Record<string, string>> = {
+  '/extra/to-slow':
+    '<form action="/extra/slow-page"><input aria-label="Word"><button>Go</button></form>',
   '/extra/iframe-parent':
     '<div style="height:180px">Header</div><iframe src="/extra/iframe-child" style="margin-left:140px;width:420px;height:240px;border:1px solid #888"></iframe>',
   '/extra/iframe-child':
@@ -92,6 +94,9 @@ const EXTRA_PAGES: Readonly<Record<string, string>> = {
   '/extra/graft-and-alt':
     '<div style="cursor:pointer;padding:6px;border:1px solid #333;width:180px" onclick="fetch(\'/extra/slow-json\').then(r=>r.text()).then(t=>{document.getElementById(\'res\').textContent=t})"><span>Thursday, July 18</span></div><img alt="d/dx(x^2) = 11.2" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="40" height="20"><div id="res">IDLE</div>',
 }
+
+/** A page that takes its time to answer, longer than a page is watched when it goes nowhere. */
+const SLOW_PAGE_MS = 700
 
 export type Site = { readonly origin: string; close(): Promise<void> }
 
@@ -119,6 +124,13 @@ export async function serveSite(): Promise<Site> {
     if (path === '/seat/file') {
       response.writeHead(200, { 'content-disposition': 'attachment; filename="a.bin"' })
       response.end('not for the disk')
+      return
+    }
+    if (path === '/extra/slow-page') {
+      setTimeout(() => {
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        response.end('<!doctype html><title>came</title><p>the slow page</p>')
+      }, SLOW_PAGE_MS)
       return
     }
     if (path === '/extra/slow-json') {
