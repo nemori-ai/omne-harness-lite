@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { bodyOf, runOmne } from '../../r9/support.ts'
@@ -11,7 +12,6 @@ import {
 } from '../../support/release-tree.ts'
 import {
   DISPATCHED,
-  answered,
   call,
   outcomesOf,
   registryAs,
@@ -25,8 +25,8 @@ const OPTIONS = {
   extraHistoryKinds: ['message.system_reminder'],
 } as const
 const NOBODY = 'f'.repeat(64)
-/** The work of a dispatched session as its starting input words it, in the JSON text of a model request. */
-const workOf = (name: string) => `Work:\\n${name}: dispatch on`
+/** The work of a dispatched session as its starting input words it. */
+const workOf = (name: string) => `Work:\n${name}: dispatch on`
 
 /** A session of another tenant on the same server. */
 async function strangerSession(tree: ReleaseTree): Promise<string> {
@@ -55,8 +55,8 @@ describe('messages between agents on the release tree', () => {
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const ids = { a: '', b: '', archived: '', foreign: '' }
-      const script = toolCallsByRequest(body => {
-        if (!body.includes('agents: message') || answered(body)) return []
+      const script = toolCallsByRequest(asked => {
+        if (!asked.mentions('agents: message') || asked.answered) return []
         return [
           call('c_ok', 'message', { to: ids.b, text: 'hello from A', id: 'note-1' }),
           call('c_again', 'message', { to: ids.b, text: 'hello from A', id: 'note-1' }),
@@ -107,33 +107,34 @@ describe('messages between agents on the release tree', () => {
     async () => {
       const delegate = (id: string, instruction: string) =>
         call(id, 'dispatch', { mode: 'delegate', agent: 'coding', instruction })
-      const relay = (body: string, level: string, next: string) => {
-        if (!answered(body)) return [delegate(`c_${level}`, next)]
-        if (body.includes(`c_${level}_report`)) return []
+      const relay = (asked: Asked, level: string, next: string) => {
+        if (!asked.answered) return [delegate(`c_${level}`, next)]
+        if (asked.mentions(`c_${level}_report`)) return []
         // The dispatch starts in the background: report once its outcome has come back.
-        if (!body.includes('This is background call')) return []
-        const said = /too-deep[^"\\]*/u.exec(body)?.[0] ?? 'no refusal seen'
+        if (!asked.mentions('This is background call')) return []
+        const said = /too-deep[^"\\\n]*/u.exec(asked.transcript)?.[0] ?? 'no refusal seen'
         return [
           call(`c_${level}_report`, 'report', { text: `${level} heard: ${said.slice(0, 60)}` }),
         ]
       }
-      const script = toolCallsByRequest(body => {
-        if (body.includes(DISPATCHED)) {
-          if (body.includes(workOf('chain-3'))) return relay(body, 'three', 'chain-4: dispatch on')
-          if (body.includes(workOf('chain-2'))) return relay(body, 'two', 'chain-3: dispatch on')
-          if (body.includes(workOf('chain-1'))) return relay(body, 'one', 'chain-2: dispatch on')
+      const script = toolCallsByRequest(asked => {
+        if (asked.mentions(DISPATCHED)) {
+          if (asked.mentions(workOf('chain-3')))
+            return relay(asked, 'three', 'chain-4: dispatch on')
+          if (asked.mentions(workOf('chain-2'))) return relay(asked, 'two', 'chain-3: dispatch on')
+          if (asked.mentions(workOf('chain-1'))) return relay(asked, 'one', 'chain-2: dispatch on')
           return []
         }
-        if (body.includes('agents: relations'))
-          return body.includes('c_handed')
+        if (asked.mentions('agents: relations'))
+          return asked.mentions('c_handed')
             ? []
             : [
                 call('c_handed', 'list', { relation: 'handed-off' }),
                 call('c_children', 'list', { relation: 'child' }),
               ]
-        if (answered(body)) return []
-        if (body.includes('agents: chain')) return [delegate('c_zero', 'chain-1: dispatch on')]
-        if (body.includes('agents: handoff'))
+        if (asked.answered) return []
+        if (asked.mentions('agents: chain')) return [delegate('c_zero', 'chain-1: dispatch on')]
+        if (asked.mentions('agents: handoff'))
           return [
             call('c_unknown', 'dispatch', { mode: 'delegate', agent: 'nobody', instruction: 'x' }),
             call('c_assistant', 'dispatch', {

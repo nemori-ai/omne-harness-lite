@@ -82,8 +82,8 @@ describe('a run whose new definition cannot be used, on the release tree', () =>
           expect(notes[0]?.payload).toMatchObject({ note: { kind: 'kept' } })
           expect(JSON.stringify(notes[0]?.payload)).toContain('the new version of noter')
           expect(JSON.stringify(notes[0]?.payload)).toContain('nosuchtool')
-          const own = model.bodies.filter((_, at) => model.systems[at]?.includes('MARK-NOTER'))
-          for (const body of own) expect(body).not.toContain('the new version of noter')
+          const own = model.requests.filter(asked => asked.system.includes('MARK-NOTER'))
+          for (const asked of own) expect(asked.carries('the new version of noter')).toBe(false)
         },
         { script: model.script },
       )

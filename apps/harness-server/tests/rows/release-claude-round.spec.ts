@@ -1,6 +1,6 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
-import { interfacePath } from '../fixtures/gateway-wire.ts'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
 
 const sse = (events: readonly unknown[]) =>
@@ -9,19 +9,16 @@ const sse = (events: readonly unknown[]) =>
 const MODEL = 'anthropic/claude-sonnet-5.6'
 const SIGNED = 'SIGNATURE-OF-THE-FIRST-THINKING-BLOCK'
 
-type Body = Readonly<{ model: string; messages: readonly Readonly<Record<string, unknown>>[] }>
-
 it('C17: a session on a Claude model of the release goes through the Messages interface and carries its thinking back', async () => {
-  const sent: Readonly<{ body: Body; spoken: string }>[] = []
+  const sent: Readonly<{ asked: Asked; spoken: string }>[] = []
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
       collaboration: 'co-work',
       model: MODEL,
-      script: ({ body, rawBody, path }) => {
-        const request = JSON.parse(body) as Body
-        sent.push({ body: request, spoken: interfacePath(path, rawBody) })
-        const serving = { model: request.model, provider: 'Anthropic' }
+      script: ({ asked, spoken }) => {
+        sent.push({ asked, spoken })
+        const serving = { model: asked.model, provider: 'Anthropic' }
         const events: unknown[] =
           sent.length === 1
             ? [
@@ -80,10 +77,10 @@ it('C17: a session on a Claude model of the release goes through the Messages in
     },
   )
   expect(sent).toHaveLength(2)
-  for (const { body, spoken } of sent) {
+  for (const { asked, spoken } of sent) {
     expect(spoken).toBe('/api/v1/messages')
-    expect(body.model).toBe(MODEL)
+    expect(asked.model).toBe(MODEL)
   }
-  const assistant = sent[1]?.body.messages.find(message => message['role'] === 'assistant')
-  expect(JSON.stringify(assistant ?? null)).toContain(SIGNED)
+  const assistant = sent[1]?.asked.said.find(each => each.from === 'assistant')
+  expect(assistant?.carried).toContain(SIGNED)
 })

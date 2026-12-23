@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import type { Asked, Said } from '../../src/lab/model-gateway/asked.ts'
 import { endedRuns } from '../rows/authorization/release-flow-support.ts'
 import { toolResults, type ReleaseTree } from './release-tree.ts'
 
@@ -9,34 +10,9 @@ export const toolsCall = (id: string, command: string, params: unknown) => ({
   arguments: JSON.stringify({ command, intent: 'test call', params }),
 })
 
-type Message = Readonly<{ role: string; content: unknown }>
-
-const textOf = (content: unknown): string =>
-  typeof content === 'string' ? content : JSON.stringify(content)
-
-/** A reminder is a developer message, or on the Messages interface a user message, of one text or several. */
-const isReminder = ({ role, content }: Message): boolean => {
-  const parts: readonly unknown[] = Array.isArray(content) ? content : [{ text: content }]
-  return (
-    (role === 'developer' || role === 'user') &&
-    parts.every(part => String((part as { text?: unknown }).text).startsWith('Runtime context:'))
-  )
-}
-
-/**
- * The last message of a model request that a model answers: a tool result or a person's words. The
- * reminders of changed runtime context the session puts after it are passed over.
- */
-export function lastMessageOf(body: string): Message | undefined {
-  const messages = (JSON.parse(body) as { messages?: Message[] }).messages ?? []
-  return messages.findLast(message => !isReminder(message))
-}
-
-/** Where the person last spelled a command: on the Messages interface a reminder after it is a user message too. */
-export const lastSpelledAt = (messages: readonly Message[], command: RegExp): number =>
-  messages.findLastIndex(
-    message => message.role === 'user' && command.test(textOf(message.content)),
-  )
+/** Where the person last spelled a command. */
+export const lastSpelledAt = (said: readonly Said[], command: RegExp): number =>
+  said.findLastIndex(each => each.from === 'person' && command.test(each.text))
 
 export type NextCall = Readonly<{ command: string; params: Record<string, unknown> }>
 
@@ -57,40 +33,16 @@ export function nextCallOf(text: string): NextCall | undefined {
 }
 
 /** The recovery call the last answer of Tools names: a model copies it to read the result. */
-export function recoveryOf(last: Message | undefined) {
-  if (last?.role !== 'tool') return undefined
-  const texts =
-    typeof last.content === 'string'
-      ? [last.content]
-      : (last.content as { text?: unknown }[]).flatMap(part =>
-          typeof part.text === 'string' ? [part.text] : [],
-        )
-  for (const text of texts) {
-    const next = nextCallOf(text)
-    if (next !== undefined) return next
-  }
-  return undefined
-}
+export const recoveryOf = (last: Said | undefined): NextCall | undefined =>
+  last?.from === 'tool' ? last.texts.map(nextCallOf).find(next => next !== undefined) : undefined
 
-function pendingReadReference(last: Message | undefined): string | null | undefined {
-  if (last?.role !== 'tool') return undefined
-  const texts =
-    typeof last.content === 'string'
-      ? [last.content]
-      : Array.isArray(last.content)
-        ? last.content.flatMap(part => (typeof part?.text === 'string' ? [part.text] : []))
-        : []
-  for (const text of texts) {
+function pendingReadReference(last: Said | undefined): string | null | undefined {
+  if (last?.from !== 'tool') return undefined
+  for (const text of last.texts) {
     try {
       const value: unknown = JSON.parse(text)
-      if (
-        typeof value === 'object' &&
-        value !== null &&
-        'kind' in value &&
-        value.kind === 'pending'
-      ) {
-        return 'reference' in value && typeof value.reference === 'string' ? value.reference : null
-      }
+      if (isRecord(value) && value['kind'] === 'pending')
+        return typeof value['reference'] === 'string' ? value['reference'] : null
     } catch {
       /* Other tool text is not a pending read. */
     }
@@ -104,7 +56,7 @@ export function createToolsRecovery(limit = 40) {
     throw new Error('invalid Tools recovery read limit')
   let active: { next: NonNullable<ReturnType<typeof recoveryOf>>; reference: string } | undefined
   let reads = 0
-  return (last: Message | undefined): ReturnType<typeof recoveryOf> => {
+  return (last: Said | undefined): ReturnType<typeof recoveryOf> => {
     const announced = recoveryOf(last)
     if (announced !== undefined) {
       const params = announced.params
@@ -236,10 +188,5 @@ export function foundIn(text: string): Found {
 }
 
 /** What a request gives the model before the conversation: the system part and the tool declarations. */
-export function prefixOf(body: string): string {
-  const request = JSON.parse(body) as { messages?: { role: string }[]; tools?: unknown }
-  return JSON.stringify({
-    system: request.messages?.filter(message => message.role === 'system'),
-    tools: request.tools,
-  })
-}
+export const prefixOf = (asked: Asked): string =>
+  JSON.stringify({ system: asked.system, tools: asked.tools })

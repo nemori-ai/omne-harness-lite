@@ -222,8 +222,8 @@ describe('agent work in a new session on the release tree', () => {
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const judged: AskedDecision[] = []
-      const chat = toolCallsByRequest(body =>
-        body.includes(TRACK.id) ? [] : body.includes(WRITE.id) ? [TRACK] : [WRITE],
+      const chat = toolCallsByRequest(asked =>
+        asked.mentions(TRACK.id) ? [] : asked.mentions(WRITE.id) ? [TRACK] : [WRITE],
       )
       await onReleaseTreeRuns(
         {
@@ -368,12 +368,12 @@ const SAID_IN_THE_ROUND = {
 }
 
 function saying(text: string): GatewayScript {
-  return ({ body }) => ({
+  return ({ asked }) => ({
     status: 200,
     contentType: 'text/event-stream',
     body: sse([
       {
-        model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+        model: asked.model,
         choices: [{ delta: { content: text } }],
       },
       { choices: [{ delta: {}, finish_reason: 'stop' }] },
@@ -481,7 +481,7 @@ describe('agent work in a session that exists, on the release tree', () => {
     'in a quiet session of a person the Job opens a round of its own by setting its goal, which stands for the Job; it succeeds when the goal is achieved, and no session is created for it',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const chat = toolCallsByRequest(body => (body.includes(WRITE.id) ? [] : [WRITE]))
+      const chat = toolCallsByRequest(asked => (asked.mentions(WRITE.id) ? [] : [WRITE]))
       await onReleaseTreeRuns(
         {
           ...TREE,
@@ -645,7 +645,7 @@ describe('agent work in a session that exists, on the release tree', () => {
     'a session that already has a goal in progress blocks the Job with that reason; once that goal ended the Job starts there',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const chat = toolCallsByRequest(body => (body.includes(WRITE.id) ? [] : [WRITE]))
+      const chat = toolCallsByRequest(asked => (asked.mentions(WRITE.id) ? [] : [WRITE]))
       const held = holding()
       let first = true
       const script: typeof chat = request => {
@@ -693,7 +693,7 @@ describe('agent work in a session that exists, on the release tree', () => {
     'a session with a round of its own going makes the Job wait for it, with no blocked notice, and nothing of the Job enters that round; once the session is quiet the Job runs in a round of its own',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const chat = toolCallsByRequest(body => (body.includes(WRITE.id) ? [] : [WRITE]))
+      const chat = toolCallsByRequest(asked => (asked.mentions(WRITE.id) ? [] : [WRITE]))
       const held = holding()
       let first = true
       const script: typeof chat = request => {

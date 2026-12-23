@@ -65,8 +65,8 @@ it(
     }))
     stub.trustInProcess()
     try {
-      const script = toolCallsThenText(body =>
-        body.includes('plugin-engine-query')
+      const script = toolCallsThenText(asked =>
+        asked.mentions('plugin-engine-query')
           ? [
               {
                 id: 'plugin-engine',

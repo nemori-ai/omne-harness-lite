@@ -68,15 +68,15 @@ it('round trips a frozen profile through JSON and restores legal identity', () =
   expect(Object.isFrozen(restored.profile.definition)).toBe(true)
 })
 
-it('retains exactly the selectable effort keys and their native values', () => {
+it('retains exactly the efforts a profile offers', () => {
   const value = JSON.parse(JSON.stringify(ok(profileResolutionValue(resolution))))
-  value.profile.definition.reasoningEfforts = { high: 'max', low: 'low', medium: 'high' }
+  value.profile.definition.reasoningEfforts = ['high', 'low', 'max']
   const decoded = ok(readProfileResolution(value, 'llm'))
   if (decoded.kind !== 'resolved') throw new Error('not resolved')
-  expect(supportedReasoningEfforts(decoded.profile.definition)).toEqual(['low', 'medium', 'high'])
+  expect(supportedReasoningEfforts(decoded.profile.definition)).toEqual(['low', 'high', 'max'])
   expect(ok(profileResolutionValue(decoded))).toEqual(value)
   expect(supportedReasoningEfforts({})).toEqual([])
-  for (const invalid of [{ max: 'max' }, { xhigh: 'none' }, ['low']]) {
+  for (const invalid of [{ high: 'high' }, ['none'], ['low', 'low']]) {
     value.profile.definition.reasoningEfforts = invalid
     expect(readProfileResolution(value, 'llm')).toHaveProperty('failure')
   }

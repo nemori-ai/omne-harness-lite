@@ -40,7 +40,6 @@ import type {
   ProviderName,
   ReadId,
   ReasoningEffort,
-  ReasoningEffortMapping,
   ResultVersion,
   Revision,
   Supplier,
@@ -158,13 +157,9 @@ it('access inputs carry the tenant and nest the call and the operation', () => {
   expectTypeOf<TenantId>().toEqualTypeOf<Access<string>['tenant']>()
 })
 
-it('distinguishes the four user efforts from the native effort in a model mapping', () => {
-  expectTypeOf<ReasoningEffort>().toEqualTypeOf<'low' | 'medium' | 'high' | 'xhigh'>()
+it('names five efforts, and turning reasoning off is none of them', () => {
+  expectTypeOf<ReasoningEffort>().toEqualTypeOf<'low' | 'medium' | 'high' | 'xhigh' | 'max'>()
   expectTypeOf<Extract<Parameter, { scale: 'unified' }>['value']>().toEqualTypeOf<ReasoningEffort>()
-  expectTypeOf<keyof ReasoningEffortMapping>().toEqualTypeOf<ReasoningEffort>()
-  expectTypeOf<ReasoningEffortMapping['high']>().toEqualTypeOf<
-    ReasoningEffort | 'max' | undefined
-  >()
 })
 
 it('Parameter is a closed union of kinds', () => {

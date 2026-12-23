@@ -1,5 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
@@ -11,7 +12,7 @@ import {
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 import { uploaded } from '../media-intake/support.ts'
-import { DISPATCHED, answered, call, outcomesOf, registryAs, settled } from './release-support.ts'
+import { DISPATCHED, call, outcomesOf, registryAs, settled } from './release-support.ts'
 
 const OPTIONS = {
   permission: 'bypass-permissions',
@@ -19,16 +20,14 @@ const OPTIONS = {
 } as const
 const GLM53 = 'z-ai/glm-5.3'
 
-type Outbound = Readonly<{ model: string; reasoning?: { effort?: string } }>
-
 /** The scripted model, keeping every request a dispatched agent made. GLM is served by Z.AI: its record pins that provider. */
 function recording(pick: Parameters<typeof toolCallsByRequest>[0]) {
-  const children: Outbound[] = []
+  const children: Asked[] = []
   const inner = toolCallsByRequest(pick)
   const script: GatewayScript = async request => {
-    if (request.body.includes(DISPATCHED)) children.push(JSON.parse(request.body) as Outbound)
+    if (request.asked.mentions(DISPATCHED)) children.push(request.asked)
     const answer = await inner(request)
-    const glm = request.body.includes(`"model":"${GLM53}"`)
+    const glm = request.asked.model === GLM53
     return glm ? { ...answer, body: answer.body.replaceAll('"OpenAI"', '"Z.AI"') } : answer
   }
   return { script, children }
@@ -39,10 +38,10 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
     'a spawn that names no definition, model or effort starts its session on the definition, the model and the effort of the dispatcher',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const { script, children } = recording(body => {
-        if (body.includes(DISPATCHED))
-          return answered(body) ? [] : [call('c_report', 'report', { text: 'inherited' })]
-        if (body.includes('agents: inherit') && !answered(body))
+      const { script, children } = recording(asked => {
+        if (asked.mentions(DISPATCHED))
+          return asked.answered ? [] : [call('c_report', 'report', { text: 'inherited' })]
+        if (asked.mentions('agents: inherit') && !asked.answered)
           return [call('c_spawn', 'dispatch', { mode: 'spawn', instruction: 'inherit: report' })]
         return []
       })
@@ -57,7 +56,7 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
           session: sessionRef(parent),
           controlId: 'choose',
           model: GLM53,
-          reasoningEffort: 'medium',
+          reasoningEffort: 'max',
         })
         expect(chosen).toMatchObject({ outcome: 'succeeded' })
         const sent = await tree.cli([
@@ -77,14 +76,14 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
         )
         if (dispatch === undefined) throw new Error('no dispatch of the parent')
         expect(dispatch.model?.name).toEqual(GLM53)
-        expect(dispatch.model?.reasoningEffort).toEqual('medium')
+        expect(dispatch.model?.reasoningEffort).toEqual('max')
         const read = await client['read-model-selection']({
           tenant,
           session: sessionRef(dispatch.session),
         })
         expect(read).toMatchObject({
           outcome: 'succeeded',
-          body: { model: GLM53, reasoningEffort: 'medium' },
+          body: { model: GLM53, reasoningEffort: 'max' },
         })
         const listed = await client['list-sessions']({
           tenant,
@@ -95,10 +94,9 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
         expect(listed.body.sessions.map(item => [item.session, item.definition])).toEqual([
           [dispatch.session, 'coding'],
         ])
-        // GLM 5.3 takes the unified medium as high on the wire.
         expect(children.length).toBeGreaterThan(0)
-        expect(new Set(children.map(body => `${body.model} ${body.reasoning?.effort}`))).toEqual(
-          new Set([`${GLM53} high`]),
+        expect(new Set(children.map(asked => `${asked.model} ${asked.effort}`))).toEqual(
+          new Set([`${GLM53} max`]),
         )
       })
       expect(exitCode).toBe(0)
@@ -109,8 +107,8 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
     'a delegate that names a model the tenant cannot select is refused with why, and creates no session',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const script = toolCallsByRequest(body =>
-        body.includes('agents: no such model') && !answered(body)
+      const script = toolCallsByRequest(asked =>
+        asked.mentions('agents: no such model') && !asked.answered
           ? [
               call('c_gone', 'dispatch', {
                 mode: 'delegate',
@@ -146,8 +144,8 @@ describe('a message that names stored media, on the release tree (C105)', () => 
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const ids = { b: '', ref: null as unknown }
-      const script = toolCallsByRequest(body =>
-        body.includes('agents: pass it on') && !answered(body)
+      const script = toolCallsByRequest(asked =>
+        asked.mentions('agents: pass it on') && !asked.answered
           ? [call('c_media', 'message', { to: ids.b, text: 'look at this', media: [ids.ref] })]
           : [],
       )

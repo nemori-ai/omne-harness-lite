@@ -1,5 +1,6 @@
 // @module-tag slow
 // A plugin's tool installed while a turn runs: Tools finds it in that turn, whose request prefix stays the same (C24).
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { OFFICIAL_SKILLS } from '@omne-harness/plugin-host-local'
@@ -13,7 +14,7 @@ import {
   toolCallsByRequest,
   toolResults,
 } from '../../support/release-tree.ts'
-import { lastMessageOf, prefixOf } from '../../support/tools-flow.ts'
+import { prefixOf } from '../../support/tools-flow.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 
 const handbook = OFFICIAL_SKILLS.find(skill => skill.name === 'extending-the-app')?.directory ?? ''
@@ -21,12 +22,7 @@ const READER = join(handbook, 'examples', 'page-reader')
 const HELD =
   /^\s+工具的条目来源「reader__」\s+plugin:page-reader#\d+ this tenant\s+\[in effect\]$/mu
 
-const textOf = (content: unknown): string =>
-  typeof content === 'string'
-    ? content
-    : (content as { text?: string }[]).map(part => part.text ?? '').join('')
-
-const bodies: string[] = []
+const requests: Asked[] = []
 let step = 0
 const call = (tool: string, command: string, params: object) => ({
   id: `c_${String((step += 1))}`,
@@ -35,10 +31,10 @@ const call = (tool: string, command: string, params: object) => ({
 })
 
 /** One turn: it reads the entry sources until the plugin's tools are there, then searches for them once, then ends. */
-const script = toolCallsByRequest(body => {
-  bodies.push(body)
-  const last = lastMessageOf(body)
-  const said = last?.role === 'tool' ? textOf(last.content) : ''
+const script = toolCallsByRequest(asked => {
+  requests.push(asked)
+  const last = asked.last
+  const said = last?.from === 'tool' ? last.text : ''
   if (said.includes('"tools":[')) return []
   if (HELD.test(said))
     return [
@@ -55,11 +51,11 @@ describe("a plugin's tool installed while a turn runs, on the release tree", () 
       const exitCode = await onReleaseTree({ script }, async tree => {
         const session = await tree.startSession('hello')
         await endedRuns(tree, session, 1)
-        const from = bodies.length
+        const from = requests.length
         await sendInput(tree, session, 'go')
         await pollUntil(
           'the turn to have asked the model',
-          () => Promise.resolve(bodies.length),
+          () => Promise.resolve(requests.length),
           seen => seen > from,
         )
         const files = Object.fromEntries(
@@ -71,10 +67,10 @@ describe("a plugin's tool installed while a turn runs, on the release tree", () 
 
         const results = toolResults(await endedRuns(tree, session, 2))
         expect(results.at(-1)).toContain('reader__read')
-        const turn = bodies.slice(from)
+        const turn = requests.slice(from)
         expect(turn.length).toBeGreaterThanOrEqual(3)
         expect(new Set(turn.map(prefixOf)).size).toBe(1)
-        expect(turn.at(0)).not.toContain('reader__read')
+        expect(turn[0]!.carries('reader__read')).toBe(false)
       })
       expect(exitCode).toBe(0)
     },

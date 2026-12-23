@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { DEFAULT_AGENT_RESULT_POLICY } from '@omne-harness/schedule-contract'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { bodyOf, type CliRun } from '../../r9/support.ts'
 import { answeringDecisions } from '../../support/decisions-script.ts'
 import { nextCallOf, type NextCall } from '../../support/tools-flow.ts'
@@ -69,19 +70,6 @@ const call = (id: string, tool: string, command: string, params: unknown): Scrip
     : { id, tool, arguments: JSON.stringify({ command, params }) }
 const SHOW_MINE = call('call-show-mine', 'Jobs', 'show', {})
 
-type Message = Readonly<{ role?: string; tool_call_id?: string; content?: unknown }>
-const textOf = (content: unknown): string =>
-  typeof content === 'string'
-    ? content
-    : Array.isArray(content)
-      ? content.map(part => String((part as { text?: unknown }).text ?? '')).join('')
-      : ''
-/** What the tool answered a call, as the request shows it to the model; undefined while it has not answered. */
-function answerTo(body: string, id: string): string | undefined {
-  const { messages = [] } = JSON.parse(body) as { messages?: readonly Message[] }
-  const found = messages.find(message => message.role === 'tool' && message.tool_call_id === id)
-  return found === undefined ? undefined : textOf(found.content)
-}
 const pendingOf = (answer: string): Readonly<{ next: NextCall }> | null => {
   const next = nextCallOf(answer)
   return next === undefined ? null : { next }
@@ -89,25 +77,25 @@ const pendingOf = (answer: string): Readonly<{ next: NextCall }> | null => {
 const READS = 40
 
 /** The next call of a chain: the call itself, then the reads Tools asks for while it answers pending, then nothing. */
-function following(body: string, made: ScriptedToolCall): readonly ScriptedToolCall[] {
+function following(asked: Asked, made: ScriptedToolCall): readonly ScriptedToolCall[] {
   let id = made.id
   for (let read = 0; read <= READS; read += 1) {
-    const answer = answerTo(body, id)
+    const answer = asked.answerTo(id)
     if (answer === undefined) return read === 0 ? [made] : []
     const pending = pendingOf(answer)
     if (pending?.next === undefined) return []
     id = `${made.id}-read-${String(read)}`
-    if (answerTo(body, id) === undefined)
+    if (asked.answerTo(id) === undefined)
       return [{ id, tool: 'Tools', arguments: JSON.stringify(pending.next) }]
   }
   return []
 }
 
 /** What a chain ended with: the answer that is not pending; undefined while it is still going. */
-function endOf(body: string, made: ScriptedToolCall): string | undefined {
+function endOf(asked: Asked, made: ScriptedToolCall): string | undefined {
   let id = made.id
   for (let read = 0; read <= READS; read += 1) {
-    const answer = answerTo(body, id)
+    const answer = asked.answerTo(id)
     if (answer === undefined || pendingOf(answer) === null) return answer
     id = `${made.id}-read-${String(read)}`
   }
@@ -116,9 +104,9 @@ function endOf(body: string, made: ScriptedToolCall): string | undefined {
 
 type Shown = Readonly<{ where?: { sessionRef?: string; account?: { since?: string | null } } }>
 /** Reading the round of a Job as an agent does: show the Job, then read its session after the position it names. */
-function roundOf(body: string, job: string | undefined): readonly ScriptedToolCall[] {
+function roundOf(asked: Asked, job: string | undefined): readonly ScriptedToolCall[] {
   const show = call('call-show-round', 'Jobs', 'show', { job })
-  const done = DONE.exec(endOf(body, show) ?? '')
+  const done = DONE.exec(endOf(asked, show) ?? '')
   const { where } = done === null ? {} : (JSON.parse(done[2] ?? '{}') as Shown)
   if (where?.sessionRef === undefined) return [show]
   const after = where.account?.since ?? null
@@ -127,17 +115,17 @@ function roundOf(body: string, job: string | undefined): readonly ScriptedToolCa
 }
 
 /** What the person's session asks its agent to do, by the words of the person; a session of a Job works by its goal. */
-function calls(body: string): readonly ScriptedToolCall[] {
-  const asked = /parity: ([a-z]+)(?: ([0-9a-f-]{36}))?/u.exec(body)
+function calls(asked: Asked): readonly ScriptedToolCall[] {
+  const wanted = /parity: ([a-z]+)(?: ([0-9a-f-]{36}))?/u.exec(asked.transcript)
   const chain = (made: readonly ScriptedToolCall[]) => {
     for (const one of made) {
-      const next = following(body, one)
+      const next = following(asked, one)
       if (next.length > 0) return next
     }
     return []
   }
-  if (asked === null) return chain([SHOW_MINE, WRITE])
-  const [, what, job] = asked
+  if (wanted === null) return chain([SHOW_MINE, WRITE])
+  const [, what, job] = wanted
   if (what === 'schedules')
     return chain([
       call('call-here', 'Schedules', 'create', {
@@ -149,7 +137,7 @@ function calls(body: string): readonly ScriptedToolCall[] {
     return chain([call('call-start', 'Jobs', 'start', { work: agent({ mode: 'new' }) })])
   if (what === 'blocked') return chain([call('call-blocked', 'Jobs', 'start', { work: NOWHERE })])
   if (what === 'cancel') return chain([call('call-cancel', 'Jobs', 'cancel', { job })])
-  if (what === 'round') return chain(roundOf(body, job))
+  if (what === 'round') return chain(roundOf(asked, job))
   if (what === 'here') {
     const session = { mode: 'existing', sessionRef: 'current' }
     return chain([call('call-here-job', 'Jobs', 'start', { work: agent(session) })])

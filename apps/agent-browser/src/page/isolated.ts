@@ -156,10 +156,29 @@ new MutationObserver(() => {
   last = now()
 }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
 
+const USED =
+  /^(?:button|checkbox|combobox|link|listbox|menuitem|option|radio|searchbox|slider|spinbutton|switch|tab|textbox)$/u
+const LARGE = 200
+const large = (element: Element): boolean => {
+  const { width, height } = element.getBoundingClientRect()
+  return element.checkVisibility() && width >= LARGE && height >= LARGE
+}
+let drawn = false
+/** Nothing to read, use or look into yet. A page without scripts has drawn all it will; empty boxes and a picture are
+ * what a site shows while its scripts start. */
+function blank(): boolean {
+  drawn ||=
+    document.scripts.length === 0 ||
+    treeOf(document).some(({ role }) => role === 'StaticText' || USED.test(role)) ||
+    [...document.querySelectorAll('canvas,iframe,video')].some(large)
+  return !drawn
+}
+
 const page: PageScript = {
   ...acts,
   ...read,
   calm: () => ({
+    blank: blank(),
     loading: document.readyState === 'loading',
     busy: busy > 0,
     quietMs: now() - last,

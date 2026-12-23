@@ -36,7 +36,7 @@ export {
 } from './family.ts'
 export { arr, createGatewayMeter, memberOf, obj, str, type GatewayMeterSpec } from './meter.ts'
 export { O200K_PROXY_TOKENIZER } from './o200k.ts'
-export { officialProfilesOf, type EffortMappingOf, type OfficialProfilesInput } from './profiles.ts'
+export { officialProfilesOf, type EffortsOf, type OfficialProfilesInput } from './profiles.ts'
 export type {
   GatewayRecord,
   ImageTokenRule,

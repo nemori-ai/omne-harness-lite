@@ -8,18 +8,7 @@ import {
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { lastMessageOf } from '../../support/tools-flow.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
-
-/** What the person says, read by the scripted model: each word after the verb is one call of a tool. */
-function said(body: string): string | undefined {
-  const last = lastMessageOf(body)
-  if (last?.role !== 'user') return undefined
-  const content = last.content
-  return typeof content === 'string'
-    ? content
-    : (content as { text?: string }[]).map(part => part.text ?? '').join('')
-}
 
 let calls = 0
 const call = (tool: string, command: string, params: object) => ({
@@ -28,8 +17,9 @@ const call = (tool: string, command: string, params: object) => ({
   arguments: JSON.stringify({ command, params }),
 })
 
-const script = toolCallsByRequest(body => {
-  const [verb, ...names] = (said(body) ?? '').split(' ')
+/** The scripted model reads what the person says: each word after the verb is one call of a tool. */
+const script = toolCallsByRequest(({ last }) => {
+  const [verb, ...names] = (last?.from === 'person' ? last.text : '').split(' ')
   if (verb === 'tree') return [call('OmneExtensionPoints', 'tree', { side: 'server' })]
   if (verb === 'show') return names.map(name => call('OmneExtensionPoints', 'show', { name }))
   if (verb === 'plugins')

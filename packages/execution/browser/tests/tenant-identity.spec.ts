@@ -122,6 +122,8 @@ describe('the tenant identity across browser processes', () => {
       remove: async () => {},
       loadStorage: async () => new Map(),
       putStorage: async () => {},
+      markUsed: async () => {},
+      unmarkUsed: async () => {},
       removeStorage: async () => {},
       clear: async () => 'cleared',
       lost: () => {},
@@ -162,6 +164,8 @@ describe('the tenant identity across browser processes', () => {
       remove: async () => {},
       loadStorage: async () => new Map(),
       putStorage: async () => {},
+      markUsed: async () => {},
+      unmarkUsed: async () => {},
       removeStorage: async () => {},
       clear: async () => 'cleared',
       lost: () => {},
@@ -201,6 +205,8 @@ describe('the tenant identity across browser processes', () => {
         writes.push(`${origin}:${JSON.stringify(items)}`)
         stored.set(origin, items)
       },
+      markUsed: async () => {},
+      unmarkUsed: async () => {},
       removeStorage: async origin => {
         writes.push(`remove:${origin}`)
         stored.delete(origin)
@@ -244,6 +250,8 @@ function kept(overrides: Partial<TenantIdentityKeep> = {}): TenantIdentityKeep {
     remove: async () => {},
     loadStorage: async () => new Map(),
     putStorage: async () => {},
+    markUsed: async () => {},
+    unmarkUsed: async () => {},
     removeStorage: async () => {},
     clear: async () => 'cleared',
     lost: () => {},
@@ -635,6 +643,8 @@ describe('the tenant identity guards', () => {
           ['https://a.test', { x: '1' }],
           ['https://c.test', { z: '3' }],
         ]),
+      markUsed: async () => {},
+      unmarkUsed: async () => {},
       removeStorage: async origin => {
         removed.push(origin)
         if (origin === 'https://a.test') {
@@ -660,6 +670,8 @@ describe('the tenant identity guards', () => {
     const removed: string[] = []
     const keep = kept({
       loadStorage: async () => new Map([['https://a.test', { x: '1' }]]),
+      markUsed: async () => {},
+      unmarkUsed: async () => {},
       removeStorage: async origin => {
         removed.push(origin)
       },

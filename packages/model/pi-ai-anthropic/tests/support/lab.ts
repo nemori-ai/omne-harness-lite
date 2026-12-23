@@ -1,4 +1,4 @@
-import type { ReasoningEffortMapping } from '@omne-harness/model-contract'
+import { REASONING_EFFORTS, type ReasoningEffort } from '@omne-harness/model-contract'
 import { anthropicTokenizerResources, type AnthropicRecord } from '@omne-harness/pi-ai-anthropic'
 import type { RecordProvenance } from '@omne-harness/pi-ai-transport'
 
@@ -116,13 +116,6 @@ export const LAB_PREFIX = {
 
 export const LAB_RECORDS: readonly AnthropicRecord[] = [LAB_MESSAGES, LAB_PREFIX]
 
-const EFFORTS: ReasoningEffortMapping = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  xhigh: 'xhigh',
-}
-
-export function labEfforts(): ReasoningEffortMapping {
-  return EFFORTS
+export function labEfforts(): readonly ReasoningEffort[] {
+  return REASONING_EFFORTS
 }

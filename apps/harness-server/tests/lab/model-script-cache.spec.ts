@@ -1,9 +1,10 @@
 import { readJsonText } from '@omne-harness/json-text'
 import { wireBlocks } from '@omne-harness/pi-ai-transport'
 import { describe, expect, it } from 'vitest'
+import { askedIn } from '../../src/lab/model-gateway/asked.ts'
 import { createGatewayCache, shapeOf, usageOf } from '../../src/lab/model-gateway/cache.ts'
 import { answeredBy, parseModelScript } from '../../src/lab/model-gateway/script.ts'
-import { renderReply } from '../../src/lab/model-gateway/wire.ts'
+import { interfacePath, renderReply } from '../../src/lab/model-gateway/wire.ts'
 
 const MESSAGES = '/api/v1/messages'
 const RESPONSES = '/api/v1/responses'
@@ -234,9 +235,10 @@ describe('a script that turns the cache simulation on', () => {
     index: 0,
     method: 'POST',
     origin: 'https://openrouter.ai',
-    body: JSON.stringify({ model: 'm', messages: [] }),
     rawBody,
     path,
+    spoken: interfacePath(path, rawBody),
+    ...askedIn(path, rawBody),
   })
   const usageOfReply = (body: string): unknown[] =>
     body
@@ -293,7 +295,7 @@ describe('a script that turns the cache simulation on', () => {
     const { answer } = answeredBy(script, request)
     expect(usageOfReply(answer.body)).toEqual([
       {
-        prompt_tokens: Math.ceil(Buffer.byteLength(request.body) / 4),
+        prompt_tokens: Math.ceil(Buffer.byteLength(request.rawBody) / 4),
         prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
         completion_tokens: 1,
         completion_tokens_details: { reasoning_tokens: 0 },

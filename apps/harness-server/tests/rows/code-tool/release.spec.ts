@@ -63,12 +63,9 @@ const PROGRAMS: Readonly<Record<string, string>> = {
 }
 
 // Each new user message asks for one call: a program by its label, or one direct read of a file.
-const codeScript = toolCallsByRequest(body => {
-  const last = (
-    JSON.parse(body) as { messages?: { role: string; content: unknown }[] }
-  ).messages?.at(-1)
-  if (last?.role !== 'user') return []
-  const text = JSON.stringify(last.content)
+const codeScript = toolCallsByRequest(({ last }) => {
+  if (last?.from !== 'person') return []
+  const { text } = last
   const label = /start: code ([a-z0-9-]+)/.exec(text)?.[1]
   const code = label === undefined ? undefined : PROGRAMS[label]
   if (code !== undefined)

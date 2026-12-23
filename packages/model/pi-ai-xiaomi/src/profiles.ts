@@ -1,4 +1,4 @@
-import type { ModelProfileDefinition, ReasoningEffortMapping } from '@omne-harness/model-contract'
+import type { ModelProfileDefinition, ReasoningEffort } from '@omne-harness/model-contract'
 import {
   officialProfilesOf,
   type OfficialProfilesInput,
@@ -7,19 +7,14 @@ import { XIAOMI_OWNER } from './owner.ts'
 import { XIAOMI_RECORDS } from './records.ts'
 
 // MiMo V2.6 accepts low, medium, high and xhigh; the four user levels take their namesakes.
-const EFFORTS: ReasoningEffortMapping = {
-  low: 'low',
-  medium: 'medium',
-  high: 'high',
-  xhigh: 'xhigh',
-}
+const EFFORTS: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh']
 
-export function effortMapping(): ReasoningEffortMapping {
+export function effortsOf(): readonly ReasoningEffort[] {
   return EFFORTS
 }
 
 export function officialXiaomiProfiles(
   input: OfficialProfilesInput,
 ): readonly ModelProfileDefinition<'llm'>[] {
-  return officialProfilesOf(XIAOMI_OWNER, XIAOMI_RECORDS, input, effortMapping)
+  return officialProfilesOf(XIAOMI_OWNER, XIAOMI_RECORDS, input, effortsOf)
 }

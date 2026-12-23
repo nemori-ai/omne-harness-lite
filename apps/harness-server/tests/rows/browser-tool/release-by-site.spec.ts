@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { describe, expect, it } from 'vitest'
 import { faceOf } from '../../governance/tenant-settings-support.ts'
 import { loginAccess } from '../../model/public-stream-support.ts'
@@ -18,22 +19,23 @@ import {
 
 const BROWSER = { kind: 'asset', category: 'tool', name: 'Browser' } as const
 const GO = /act on (http:\/\/127[.]0[.]0[.]1:[0-9]+) as ([a-z]+)/u
-const tabIn = (text: string) => /tab=([0-9a-z]+[.][0-9]+[.][0-9]+)/u.exec(text)?.[1] ?? ''
+const tabIn = (asked: Asked) =>
+  /tab=([0-9a-z]+[.][0-9]+[.][0-9]+)/u.exec(asked.transcript)?.[1] ?? ''
 const REFUSED = 'The tool call did not run: the person did not allow it this time.'
 
 /** The agent opens the form of the site the message names and fills in the name it gives. */
-const acting = toolCallsByRequest(body => {
-  const go = GO.exec(body)
+const acting = toolCallsByRequest(asked => {
+  const go = GO.exec(asked.transcript)
   if (go === null) return []
   const [, site = '', name = ''] = go
-  const results = (body.match(/"role":"tool"/gu) ?? []).length
+  const results = asked.by('tool').length
   const call = (id: string, command: string, params: object) => [
     { id, tool: 'Browser', arguments: JSON.stringify({ command, params }) },
   ]
   if (results === 0) return call('call_open', 'open', { url: `${site}/form` })
   if (results === 1)
     return call('call_act', 'act', {
-      tab: tabIn(body),
+      tab: tabIn(asked),
       steps: [{ do: 'fill', on: { role: 'textbox', name: 'Name' }, text: name }],
     })
   return []

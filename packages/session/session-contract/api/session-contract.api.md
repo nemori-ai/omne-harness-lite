@@ -1395,7 +1395,8 @@ declare const EFFORTS: readonly [
     'low',
     'medium',
     'high',
-    'xhigh'
+    'xhigh',
+    'max'
 ];
 export declare function validSelectionEffort(effort: unknown): boolean;
 export type SavedModelSelection = Readonly<{
@@ -4818,8 +4819,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7df6708bd5c968f5b4e608505b4e2c1efbd4f77f4696eb8aaa1138466df043b6";
-export declare const SESSION_RELEASE_DIGEST = "sha256:7df6708bd5c968f5b4e608505b4e2c1efbd4f77f4696eb8aaa1138466df043b6";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2933714b465a6196124240085a18631d08a55265e8ad54e8f276de964c50ecfa";
+export declare const SESSION_RELEASE_DIGEST = "sha256:2933714b465a6196124240085a18631d08a55265e8ad54e8f276de964c50ecfa";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

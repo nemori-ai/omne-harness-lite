@@ -10,7 +10,7 @@ import {
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createKimiMeter } from './meter.ts'
 import { KIMI_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import { KIMI_RECORDS } from './records.ts'
 
 export type KimiFamilyConfig = GatewayFamilyConfig &
@@ -28,7 +28,7 @@ export function createKimiFamily(config: KimiFamilyConfig): PiFamily<PiChatBindi
         throw new RangeError(`record ${record.name} has no image-bytes limit`)
       return bindChatCompletions({
         record,
-        bindingEfforts: effortMapping(record),
+        bindingEfforts: effortsOf(record),
         supplier,
         hooks: chatTextHooks(KIMI_OWNER, record),
         meter: createKimiMeter(record, tokenizer, config.margin),

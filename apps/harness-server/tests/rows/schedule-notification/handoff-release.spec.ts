@@ -210,12 +210,12 @@ describe('a timed handoff on the release tree', () => {
     'at the due minute a child of the master session does the work; the master agent gets one named return pointing at the report; a master archived before then is not replaced, and the return stays in its inbox',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const child = toolCallsByRequest(body =>
-        !body.includes(DRAFT.purpose)
+      const child = toolCallsByRequest(asked =>
+        !asked.mentions(DRAFT.purpose)
           ? []
-          : body.includes(TRACK.id)
+          : asked.mentions(TRACK.id)
             ? []
-            : body.includes(WRITE.id)
+            : asked.mentions(WRITE.id)
               ? [TRACK]
               : [WRITE],
       )
@@ -390,11 +390,9 @@ describe('a timed handoff on the release tree', () => {
     async () => {
       const HOLD = 'wait for go-master'
       const child = gate()
-      const work = toolCallsByRequest(body => {
-        const messages = (JSON.parse(body) as { messages?: readonly { role?: string }[] }).messages
-        const last = messages?.at(-1)
-        if (body.includes(HOLD))
-          return last?.role !== 'tool' && JSON.stringify(last ?? '').includes(HOLD)
+      const work = toolCallsByRequest(asked => {
+        if (asked.mentions(HOLD))
+          return asked.last?.from !== 'tool' && asked.last?.text.includes(HOLD)
             ? [
                 {
                   id: 'call_wait_master',
@@ -407,12 +405,12 @@ describe('a timed handoff on the release tree', () => {
                 },
               ]
             : []
-        if (!body.includes(DRAFT.purpose) || body.includes(TRACK.id)) return []
-        return body.includes(WRITE.id) ? [TRACK] : [WRITE]
+        if (!asked.mentions(DRAFT.purpose) || asked.mentions(TRACK.id)) return []
+        return asked.mentions(WRITE.id) ? [TRACK] : [WRITE]
       })
       // The child's first request waits at the gate: its Job stays at work while the next slots come.
       const holding: GatewayScript = async request => {
-        if (request.body.includes(DRAFT.purpose) && !request.body.includes(WRITE.id))
+        if (request.asked.mentions(DRAFT.purpose) && !request.asked.mentions(WRITE.id))
           await child.opened
         return work(request)
       }

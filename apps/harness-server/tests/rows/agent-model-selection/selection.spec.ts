@@ -57,7 +57,7 @@ describe('the selected model', () => {
           { kind: 'max-output-tokens', value: '256' },
           { kind: 'reasoning-effort', value: 'low' },
         ] as const,
-        reasoningEfforts: { low: 'low', high: 'high' } as const,
+        reasoningEfforts: ['low', 'high'] as const,
       },
     }
     const state = savedSelection(ROUTE)
@@ -95,7 +95,7 @@ describe('the selected model', () => {
           { kind: 'max-output-tokens', value: '256' },
           { kind: 'reasoning-effort', value: 'low' },
         ] as const,
-        reasoningEfforts: { low: 'low', high: 'high' } as const,
+        reasoningEfforts: ['low', 'high'] as const,
       },
     }
     const state = savedSelection(ROUTE)
@@ -141,7 +141,7 @@ describe('the selected model', () => {
           { kind: 'max-output-tokens', value: '256' },
           { kind: 'reasoning-effort', value: 'low' },
         ] as const,
-        reasoningEfforts: { low: 'low', high: 'high' } as const,
+        reasoningEfforts: ['low', 'high'] as const,
       },
     }
     const state = savedSelection(ROUTE)

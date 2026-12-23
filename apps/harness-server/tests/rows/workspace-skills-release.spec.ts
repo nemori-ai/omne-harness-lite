@@ -4,58 +4,21 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import { runOmne, savedTenant } from '../r9/support.ts'
+import { plan, plannedModel, skills, type PlannedCall } from '../support/planned-model.ts'
 import {
   historyOf,
   onReleaseTree,
   pollUntil,
-  toolCallsByRequest,
   toolResults,
   type ReleaseTree,
 } from '../support/release-tree.ts'
 
-type Call =
-  | Readonly<{ tool: 'Skills'; command: string; params: Record<string, unknown> }>
-  | Readonly<{ tool: 'Disk'; path: string; text: string }>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 type Reply = { outcome: string; body: Record<string, unknown> }
 
-const search = (query: string): Call => ({ tool: 'Skills', command: 'search', params: { query } })
-const read = (skill: string): Call => ({ tool: 'Skills', command: 'read', params: { skill } })
-/** Not a tool call: the script writes the file itself before the calls of its step run. */
-const disk = (path: string, text: string): Call => ({ tool: 'Disk', path, text })
-
-const plan = (...steps: readonly (readonly Call[])[]) => `PLAN ${JSON.stringify(steps)} END`
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  const steps = JSON.parse(text) as readonly (readonly Call[])[]
-  const done = messages
-    .slice(at + 1)
-    .filter(message => message.role === 'assistant' && (message.tool_calls?.length ?? 0) > 0).length
-  const calls = steps[done] ?? []
-  for (const call of calls) if (call.tool === 'Disk') writeFileSync(call.path, call.text)
-  return calls.flatMap((call, index) =>
-    call.tool === 'Disk'
-      ? []
-      : [
-          {
-            id: `call_${String(at)}_${String(done)}_${String(index)}`,
-            tool: call.tool,
-            arguments: JSON.stringify({ command: call.command, params: call.params }),
-          },
-        ],
-  )
-})
+const search = (query: string): PlannedCall => skills('search', { query })
+const read = (skill: string): PlannedCall => skills('read', { skill })
 
 async function ok(tree: ReleaseTree, args: readonly string[]): Promise<Reply> {
   const ran = await tree.cli(args)
@@ -105,15 +68,19 @@ function project() {
   return { root, file }
 }
 
-const options = { script: planned }
-
 describe('a Skill kept in the workspace (C9)', () => {
   it(
     'is found and read in the next turn, kept as adopted for the rest of a turn, and not seen by a session without the workspace',
     { timeout: 600_000 },
     async () => {
       const { root, file } = project()
-      const exit = await onReleaseTree(options, async tree => {
+      // The file changes while the first turn goes on: after its second result, before its third call.
+      const script: GatewayScript = request => {
+        if (request.asked.by('tool').length === 2)
+          writeFileSync(file, skillText('SECOND TEXT of the notes'))
+        return plannedModel(request)
+      }
+      const exit = await onReleaseTree({ script }, async tree => {
         const made = (await ok(tree, ['workspace', 'register', root])).body
         const at = { workspace: String(made['workspace']), instance: String(made['instance']) }
         const session = await sessionIn(tree, at)
@@ -121,11 +88,7 @@ describe('a Skill kept in the workspace (C9)', () => {
           tree,
           session,
           1,
-          plan(
-            [search('blog notes')],
-            [read('blog-notes')],
-            [disk(file, skillText('SECOND TEXT of the notes')), read('blog-notes')],
-          ),
+          plan([search('blog notes')], [read('blog-notes')], [read('blog-notes')]),
         )
         expect(first[0]).toContain('blog-notes')
         expect(first[1]).toContain('FIRST TEXT')
@@ -153,7 +116,7 @@ describe('a Skill kept in the workspace (C9)', () => {
     { timeout: 600_000 },
     async () => {
       const { root } = project()
-      const exit = await onReleaseTree(options, async tree => {
+      const exit = await onReleaseTree({ script: plannedModel }, async tree => {
         const made = (await ok(tree, ['workspace', 'register', root])).body
         const at = { workspace: String(made['workspace']), instance: String(made['instance']) }
         const frank = await another(tree, 'frank')

@@ -5,6 +5,7 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { expect } from 'vitest'
 import { cliOk, files, planner, plannedModel, type PlannedCall } from '../support/planned-model.ts'
 import { nextCallOf } from '../support/tools-flow.ts'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import { runOmne } from '../r9/support.ts'
 import {
@@ -37,28 +38,13 @@ export async function otherTenant(tree: ReleaseTree, name = 'frank') {
   return { cli, home, port: tree.port }
 }
 
-/** The system text of each request the scripted model was sent, in order. */
-export function recordingModel(): Readonly<{
-  script: GatewayScript
-  systems: string[]
-  bodies: string[]
-}> {
-  const systems: string[] = []
-  const bodies: string[] = []
+/** A planned model that keeps each conversation it was asked, in order. */
+export function recordingModel(): Readonly<{ script: GatewayScript; requests: Asked[] }> {
+  const requests: Asked[] = []
   return {
-    systems,
-    bodies,
+    requests,
     script: input => {
-      bodies.push(input.body)
-      const { messages } = JSON.parse(input.body) as {
-        messages: readonly { role: string; content: unknown }[]
-      }
-      systems.push(
-        messages
-          .filter(message => message.role === 'system')
-          .map(message => JSON.stringify(message.content))
-          .join('\n'),
-      )
+      requests.push(input.asked)
       return plannedModel(input)
     },
   }

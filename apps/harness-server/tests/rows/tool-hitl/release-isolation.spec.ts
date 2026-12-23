@@ -45,13 +45,13 @@ const OTHER = JSON.stringify({
   },
 })
 const options = {
-  script: toolCallsThenText(body =>
-    body.includes('start: two')
+  script: toolCallsThenText(asked =>
+    asked.mentions('start: two')
       ? [
           { id: 'call_a', tool: 'Ask', arguments: ASK },
           { id: 'call_b', tool: 'Ask', arguments: OTHER },
         ]
-      : body.includes('start: ask')
+      : asked.mentions('start: ask')
         ? [{ id: 'call_a', tool: 'Ask', arguments: ASK }]
         : [],
   ),

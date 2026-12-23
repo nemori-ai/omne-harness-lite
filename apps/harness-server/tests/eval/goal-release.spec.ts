@@ -1,5 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { goalsOf } from '../rows/goal/journey.ts'
 import { blockIn } from '../support/reminder-blocks.ts'
 import {
@@ -19,8 +20,8 @@ describe('the release beside the eval assembly, where nobody attends', () => {
     'an agent is not given propose: it is told so, the call is closed, and no goal is set',
     { timeout: 240_000 },
     async () => {
-      const bodies: string[] = []
-      const script = toolCallsThenText(body => (bodies.push(body), [PROPOSE]))
+      const asks: Asked[] = []
+      const script = toolCallsThenText(asked => (asks.push(asked), [PROPOSE]))
       await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
         const part = systemPart(tree)
         const session = sessionNamed('eval-goal-release')
@@ -33,7 +34,7 @@ describe('the release beside the eval assembly, where nobody attends', () => {
           () => historyOf(tree, session),
           seen => seen.some(entry => entry.kind === 'run.terminal'),
         )
-        expect(blockIn(bodies[0], 'session.modes')['closed']).toContainEqual({
+        expect(blockIn(asks[0], 'session.modes')['closed']).toContainEqual({
           tool: 'Goal',
           command: 'propose',
           reason: NOBODY,

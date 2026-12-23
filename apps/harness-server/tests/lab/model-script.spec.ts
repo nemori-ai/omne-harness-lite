@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { askedIn } from '../../src/lab/model-gateway/asked.ts'
+import { interfacePath } from '../../src/lab/model-gateway/wire.ts'
 import { resolveLocations } from '../../src/local/locations.ts'
 import { localOperatorLayer } from '../../src/local/operator-defaults.ts'
 import { captureShellEnvironment } from '../../src/local/settings.ts'
@@ -18,15 +20,17 @@ import {
 } from '../../src/lab/model-gateway/script.ts'
 import { distributionPath } from '../r9/support.ts'
 
+const CHAT = '/api/v1/chat/completions'
 const chat = (...texts: string[]) =>
   JSON.stringify({ model: 'openai/m', messages: texts.map(content => ({ role: 'user', content })) })
 const asked = (body: string) => ({
   index: 0,
   method: 'POST',
   origin: 'https://openrouter.ai',
-  body,
   rawBody: body,
-  path: '/api/v1/chat/completions',
+  path: CHAT,
+  spoken: interfacePath(CHAT, body),
+  ...askedIn(CHAT, body),
 })
 const frames = (body: string): unknown[] =>
   body
