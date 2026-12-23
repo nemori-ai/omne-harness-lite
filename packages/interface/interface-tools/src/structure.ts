@@ -25,8 +25,12 @@ function framedLines(framed: FramedSeen, indent: string): string[] {
   const { label, answered, text, controls, more, faults } = framed
   const titled = label === '' ? '' : ` ${JSON.stringify(label)}`
   const drawn = answered ? JSON.stringify(text) : 'it did not answer, so what it shows is not known'
+  const how =
+    controls.length === 0
+      ? ''
+      : '   (act names its controls with the part above and control=<name>)'
   return [
-    `${indent}page drawn inside${titled}   ${drawn}`,
+    `${indent}page drawn inside${titled}   ${drawn}${how}`,
     ...faults.map(fault => `${indent}  its script failed: ${fault}`),
     ...controls.map(({ name, role, value, box: { x, y, w, h } }) => {
       const now = value === '' ? '' : ` = ${JSON.stringify(value)}`

@@ -370,6 +370,7 @@ describe('tryout: acting only inside parts drawn by this tenant’s own plugins 
 
 describe('a page drawn inside a part, which nothing outside can read into', () => {
   const TOOL_CARD = `
+    <div data-omne-part="session.turn"><p>先说了一句</p></div>
     <div data-omne-part="session.turn">
       <div data-omne-drawn-by="pay-plan"><iframe title="月供"></iframe></div>
     </div>
@@ -401,7 +402,7 @@ describe('a page drawn inside a part, which nothing outside can read into', () =
   const { signal } = new AbortController()
   const step = { do: 'type', part: 'session.turn', control: '月份', text: '24' } as const
 
-  it('a step works a control of it though the part around it is the application’s own; whose it is is asked of the frame', async () => {
+  it('a step works a control of it in whichever part of that name holds it, though the part around it is the application’s own; whose it is is asked of the frame', async () => {
     document.body.innerHTML = TOOL_CARD
     const { steps, at } = holding(['月份'])
     expect(await tryout(document, [step], { signal, framed: at })).toEqual({ kind: 'done' })
@@ -439,6 +440,12 @@ describe('a page drawn inside a part, which nothing outside can read into', () =
     expect(await tryout(document, [step], { signal })).toEqual({
       kind: 'refused',
       reason: 'not-drawn',
+      parts: [],
+    })
+    const { at } = holding(['月份'])
+    expect(await tryout(document, [{ ...step, nth: 1 }], { signal, framed: at })).toEqual({
+      kind: 'refused',
+      reason: 'not-drawn',
       parts: ['session.turn'],
     })
   })
@@ -447,7 +454,7 @@ describe('a page drawn inside a part, which nothing outside can read into', () =
     document.body.innerHTML = TOOL_CARD
     const read = (at?: ReturnType<typeof holding>['at']) => measureFramed(document, {}, at, signal)
     expect((await read(holding(['月份']).at)).framed).toMatchObject([
-      { within: 0, label: '月供', answered: true, text: '每月 500', faults: ['Error: no series'] },
+      { within: 1, label: '月供', answered: true, text: '每月 500', faults: ['Error: no series'] },
     ])
     expect((await read(holding([], false).at)).framed).toMatchObject([
       { answered: false, controls: [] },

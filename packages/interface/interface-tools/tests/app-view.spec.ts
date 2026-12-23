@@ -252,7 +252,7 @@ describe('AppView inspect and shot: what the person sees now', () => {
     expect(textOf(result)[0]!.split('\n').slice(3)).toEqual([
       '  weather.page   0,0 1280x800   "天气 晴"',
       '    weather.card   10,20 300x100   hidden   "晴"',
-      '      page drawn inside "月供"   "每月 500"',
+      '      page drawn inside "月供"   "每月 500"   (act names its controls with the part above and control=<name>)',
       '        its script failed: Error: no such series',
       '        control "月份" slider = "24"   12,30 200x20',
       '        control "重算" button   12,30 200x20',
@@ -376,6 +376,20 @@ describe('AppView act: interface tryout (C209, IV-8, IV-9)', () => {
     expect(kept).toEqual([])
     expect(textOf(result)[0]).toMatch(
       /^rejected reason=not-yours page="reading".*plugin this tenant holds/u,
+    )
+  })
+
+  it('a step on a control that no page answers for lists the parts that hold such pages', async () => {
+    const { result } = await call(
+      {
+        page: 'conversation',
+        steps: [{ do: 'type', part: 'session.turn', control: '月份', text: '24' }],
+      },
+      { kind: 'cannot', reason: 'unsupported', tryout: 'not-drawn', parts: ['session.message'] },
+      'act',
+    )
+    expect(textOf(result)[0]).toContain(
+      'no page drawn inside that part answers for controls now (parts holding such a page: session.message)',
     )
   })
 

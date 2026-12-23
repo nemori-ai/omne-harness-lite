@@ -95,13 +95,19 @@ const subjectOf = (asked: LookAsked): string => {
   return `page=${JSON.stringify(asked.page)}${subject} theme=${theme} size=${size}${skin} viewport=${String(width)}x${String(height)}${steps}`
 }
 
-function cannotLine(looked: Extract<Looked, { kind: 'cannot' }>, subject: string): string {
+function cannotLine(
+  looked: Extract<Looked, { kind: 'cannot' }>,
+  subject: string,
+  controlled: boolean,
+): string {
   if (looked.tryout === 'not-yours')
     return `rejected reason=not-yours ${subject} act only touches parts drawn by a plugin this tenant holds; built-in or restyled parts can only be inspected`
   if (looked.tryout === 'not-drawn') {
     const listed =
       looked.parts === undefined || looked.parts.length === 0 ? 'none' : looked.parts.join(', ')
-    return `rejected reason=not-drawn ${subject} that part is not drawn on this page now (drawn parts: ${listed})`
+    return controlled
+      ? `rejected reason=not-drawn ${subject} no page drawn inside that part answers for controls now (parts holding such a page: ${listed})`
+      : `rejected reason=not-drawn ${subject} that part is not drawn on this page now (drawn parts: ${listed})`
   }
   if (looked.reason === 'no-page' && looked.pages !== undefined) {
     const listed = looked.pages.map(({ id, title }) => `${id} (${title})`).join(', ')
@@ -113,8 +119,10 @@ function cannotLine(looked: Extract<Looked, { kind: 'cannot' }>, subject: string
 function offscreenRefusal(
   command: OffscreenCommand,
   looked: Exclude<Looked, { kind: 'image' }>,
-  subject: string,
+  asked: LookAsked,
 ): ToolResult<ToolMessageContentBlock> {
+  const subject = subjectOf(asked)
+  const controlled = asked.steps?.some(step => step.control !== undefined) === true
   if (looked.kind === 'client-absent')
     return resultOf(
       `unavailable reason=client-absent ${subject} no desktop app of this tenant is open; ask the person to open it`,
@@ -129,7 +137,7 @@ function offscreenRefusal(
     return resultOf(`unavailable reason=${looked.why} ${subject} ${tail}`, undefined, command)
   }
   if (looked.kind === 'cancelled') return resultOf(`cancelled ${subject}`, undefined, command)
-  return resultOf(cannotLine(looked, subject), undefined, command)
+  return resultOf(cannotLine(looked, subject, controlled), undefined, command)
 }
 
 function imageReadLines(
@@ -153,7 +161,7 @@ async function answered(
   signal: AbortSignal,
 ): Promise<ToolResult<ToolMessageContentBlock>> {
   const subject = subjectOf(asked)
-  if (looked.kind !== 'image') return offscreenRefusal(command, looked, subject)
+  if (looked.kind !== 'image') return offscreenRefusal(command, looked, asked)
   const picture = await open({ bytes: looked.image.bytes, budget, signal })
   if (picture.kind !== 'opened')
     return resultOf(

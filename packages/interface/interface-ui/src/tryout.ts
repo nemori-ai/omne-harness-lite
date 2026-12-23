@@ -58,15 +58,30 @@ export function resolveStep(root: Document, step: TryoutStep): Element | Refused
   return ownedByTenantPlugin(target) ? target : { kind: 'refused', reason: 'not-yours' }
 }
 
-/** The isolated pages in the part of a step that names a control. Whose they are is what IV-8 asks of: the part around them may be the application's own. */
+/** The parts that hold an isolated page now, each once. */
+function framingParts(root: Document, framed: FramedAt | undefined): readonly string[] {
+  if (framed === undefined) return []
+  const named = framesIn(root.documentElement, framed).map(({ frame }) =>
+    frame.closest(PART_SELECTOR)?.getAttribute(PART_ATTRIBUTE),
+  )
+  return [...new Set(named.filter(name => typeof name === 'string' && name !== ''))] as string[]
+}
+
+/** The isolated pages in the part of a step that names a control: in every part of that name, unless it names which one. Whose they are is what IV-8 asks of: the part around them may be the application's own. */
 function framedTarget(
   root: Document,
   step: TryoutStep,
   framed: FramedAt | undefined,
 ): readonly FramedPage[] | Refused {
-  const part = findTarget(root, step.part, step.nth)
-  const pages = part === undefined || framed === undefined ? [] : framesIn(part, framed)
-  if (pages.length === 0) return { kind: 'refused', reason: 'not-drawn', parts: drawnParts(root) }
+  const parts =
+    step.nth === undefined
+      ? [...root.querySelectorAll(PART_SELECTOR)].filter(
+          each => !isHidden(each) && each.getAttribute(PART_ATTRIBUTE) === step.part,
+        )
+      : [findTarget(root, step.part, step.nth)].filter(each => each !== undefined)
+  const pages = framed === undefined ? [] : parts.flatMap(part => framesIn(part, framed))
+  if (pages.length === 0)
+    return { kind: 'refused', reason: 'not-drawn', parts: framingParts(root, framed) }
   const own = pages.filter(({ frame }) => ownedByTenantPlugin(frame))
   return own.length === 0 ? { kind: 'refused', reason: 'not-yours' } : own.map(({ page }) => page)
 }
