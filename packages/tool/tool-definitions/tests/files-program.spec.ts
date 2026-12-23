@@ -134,7 +134,8 @@ it('gives the entries, hits and facts of the reading commands as values', async 
       { name: 'a.txt', type: 'file', size_bytes: 5 },
       { name: 'b.txt', type: 'file', size_bytes: 4 },
     ],
-    next_offset: 7,
+    next: 'last',
+    skipped: [],
   })
   expect((await answered(fixture, 'info', { path: '/a.txt' })).data).toEqual({
     type: 'file',
@@ -142,8 +143,14 @@ it('gives the entries, hits and facts of the reading commands as values', async 
     modified_ms: 123,
     version: '1',
   })
-  const found = await answered(fixture, 'find', { path: '/', pattern: 'a', match: 'name' })
-  expect(found.data).toMatchObject({ hits: expect.any(Array), truncated: expect.any(Boolean) })
+  const found = await answered(fixture, 'find', { path: '/', pattern: 'a', match: 'content' })
+  expect(found.data).toMatchObject({
+    hits: [{ path: '/text-hit', line: 3, text: 'the line' }],
+    next: '3:a:b/c',
+    skipped: [{ why: 'ignored', count: 2, first: ['/x', '/y'] }, { why: 'unreadable' }],
+  })
+  const names = await answered(fixture, 'find', { path: '/', pattern: 'a' })
+  expect(names.data).toMatchObject({ hits: [{ path: '/name-hit', line: null, text: null }] })
 })
 
 it('gives the writing commands a small value that says they were done', async () => {
@@ -171,7 +178,7 @@ it('derives the functions a program writes, and TypeScript accepts them', () => 
     'read(params: { path: string; offset_bytes?: number; limit_bytes?: number }): Promise<{ text: string; offset_bytes: number; next_offset_bytes: number; eof: boolean; version: string }>',
   )
   expect(text).toContain(
-    'list(params: { path: string; offset?: number; limit?: number }): Promise<{ entries: { name: string; type: "file" | "directory" | "symlink"; size_bytes: number }[]; next_offset: number | null }>',
+    'list(params: { path: string; after?: string; limit?: number }): Promise<{ entries: { name: string; type: "file" | "directory" | "symlink"; size_bytes: number }[]; next: string | null; skipped: { why: string; count: number; first: string[] }[] }>',
   )
   expect(text).not.toMatch(/\bopen\(|\bhelp\(/)
   expect(

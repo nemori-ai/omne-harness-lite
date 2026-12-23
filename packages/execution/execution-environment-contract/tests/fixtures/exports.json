@@ -210,6 +210,41 @@
               "pending": false
             },
             {
+              "name": "FileSearchEnd",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchHit",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchPattern",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchPosition",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSkipReason",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSkips",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "FileSystemFacility",
               "kind": "type",
               "pending": false

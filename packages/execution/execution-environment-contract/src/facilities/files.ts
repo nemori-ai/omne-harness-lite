@@ -59,6 +59,61 @@ export type FileBatchRecognition = {
   readonly conflicting: readonly string[]
 }
 
+/** Why one entry was left out, or one directory not entered, of a list or a search that went on without it. */
+export type FileSkipReason =
+  | 'binary'
+  | 'excluded'
+  | 'ignored'
+  | 'link'
+  | 'nameNotUtf8'
+  | 'otherVolume'
+  | 'outsideScope'
+  | 'rulesUnread'
+  | 'shared'
+  | 'tooLarge'
+  | 'unreadable'
+
+export type FileSkips = {
+  readonly why: FileSkipReason
+  readonly count: number
+  readonly first: readonly string[]
+}
+
+/** A glob with a slash is about the path below the start, one without about the name. An expression is RE2. */
+export type FileSearchPattern =
+  | { readonly by: 'name'; readonly glob: string }
+  | { readonly by: 'text'; readonly text: string }
+  | { readonly by: 'regex'; readonly regex: string }
+
+/** The last entry looked at, by its path below the start, and the last line in a file not read to its end. */
+export type FileSearchPosition = { readonly path: string; readonly line?: number }
+
+export type FileSearchRequest<P> = FileRequest<P> & {
+  readonly pattern: FileSearchPattern
+  readonly ignoreCase?: boolean
+  readonly recursive: boolean
+  readonly excludeDirectories?: readonly string[]
+  /** The names of files written as a .gitignore is, read in each directory searched. */
+  readonly ignoreFiles?: readonly string[]
+  readonly after?: FileSearchPosition
+  readonly limit?: number
+}
+
+export type FileSearchHit = {
+  readonly path: string
+  readonly object: ObjectToken
+  readonly type: FileInformation['type']
+  readonly line?: { readonly number: number; readonly excerpt: string }
+}
+
+export type FileSearchEnd =
+  | { readonly kind: 'complete' }
+  | {
+      readonly kind: 'more'
+      readonly after: FileSearchPosition
+      readonly stopped: 'hits' | 'entries' | 'time'
+    }
+
 export interface FileSystemFacility<P> {
   read(
     request: FileRequest<P> & { readonly offsetBytes?: number; readonly limitBytes?: number },
@@ -83,31 +138,21 @@ export interface FileSystemFacility<P> {
     request: FileRequest<P> & { readonly handle: HandleGeneration },
   ): Promise<FacilityResult<{ readonly handle: HandleGeneration }>>
 
-  list(request: FileRequest<P> & { readonly offset?: number; readonly limit?: number }): Promise<
+  /** By the byte order of names, one of which `after` and `next` are. */
+  list(request: FileRequest<P> & { readonly after?: string; readonly limit?: number }): Promise<
     FacilityResult<{
       readonly directory: FileIdentity
       readonly entries: readonly FileEntry[]
-      readonly nextOffset?: number
+      readonly skipped: readonly FileSkips[]
+      readonly next?: string
     }>
   >
-  search(
-    request: FileRequest<P> & {
-      readonly pattern: Uint8Array
-      readonly match: 'name' | 'content'
-      readonly recursive: boolean
-      readonly offset?: number
-      readonly limit?: number
-    },
-  ): Promise<
+  search(request: FileSearchRequest<P>): Promise<
     FacilityResult<{
       readonly root: FileIdentity
-      readonly hits: readonly {
-        readonly path: string
-        readonly object: ObjectToken
-        readonly offsetBytes?: number
-      }[]
-      readonly nextOffset?: number
-      readonly truncated: boolean
+      readonly hits: readonly FileSearchHit[]
+      readonly skipped: readonly FileSkips[]
+      readonly end: FileSearchEnd
     }>
   >
   mkdir(

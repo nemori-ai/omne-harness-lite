@@ -15,9 +15,9 @@ declare const Files: {
   /** Preflight all exact edits before one batch submission. */
   patch(params: { edits: { path: string; old_text: string; new_text: string }[] }): Promise<{ published: string[] }>
   /** List actual entry names and metadata (relative paths like "." resolve from the working directory). */
-  list(params: { path: string; offset?: number; limit?: number }): Promise<{ entries: { name: string; type: "file" | "directory" | "symlink"; size_bytes: number }[]; next_offset: number | null }>
-  /** Find names or file content with facility pagination (match defaults to "name"). */
-  find(params: { path: string; pattern: string; match?: "name" | "content"; recursive?: boolean; offset?: number; limit?: number }): Promise<{ hits: { path: string; offset_bytes: number | null }[]; next_offset: number | null; truncated: boolean }>
+  list(params: { path: string; after?: string; limit?: number }): Promise<{ entries: { name: string; type: "file" | "directory" | "symlink"; size_bytes: number }[]; next: string | null; skipped: { why: string; count: number; first: string[] }[] }>
+  /** Find entries by name, or lines of files by text or regular expression, and tell what was skipped (match defaults to "name"). */
+  find(params: { path: string; pattern: string; match?: "name" | "content" | "regex"; recursive?: boolean; ignore_case?: boolean; exclude?: string[]; gitignore?: boolean; after?: string; limit?: number }): Promise<{ hits: { path: string; line: number | null; text: string | null }[]; next: string | null; skipped: { why: string; count: number; first: string[] }[] }>
   /** Observe metadata and a bounded binary sample. */
   info(params: { path: string }): Promise<{ type: "file" | "directory" | "symlink"; size_bytes: number; modified_ms: number; version: string }>
   /** Move a path to an authorized destination. */

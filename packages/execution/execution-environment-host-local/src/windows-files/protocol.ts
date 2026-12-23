@@ -1,4 +1,4 @@
-import type { FileInformation } from '@omne-harness/execution-environment-contract'
+import type { EntryMetadata } from '../file-search/paged-tree.ts'
 import type { Failure } from '../host-paths.ts'
 
 export type Start = Readonly<{
@@ -14,7 +14,7 @@ export type RunInput = Start &
   Final &
   Readonly<{
     named: string
-    operation: 'read' | 'stat' | 'list' | 'search'
+    operation: 'read' | 'stat' | 'list'
     offset: number
     limit: number
     pattern: string
@@ -85,24 +85,13 @@ export type NativeInput =
   | CopyInput
   | PublishInput
 
-export type Metadata = Readonly<{
-  token: string
-  version: string
-  size: number
-  modified: number
-  type: FileInformation['type']
-  name: string
-}>
-
-export type Hit = Readonly<{ path: string; token: string; offsetBytes: number }>
+export type Metadata = EntryMetadata
 
 export type NativeReply = Readonly<{
   info: Metadata
   bytes: string
   entries: readonly Metadata[]
   next: number
-  hits: readonly Hit[]
-  truncated: boolean
   eof: boolean
   source?: Metadata
   directory?: string
@@ -162,11 +151,6 @@ function failure(value: unknown): Failure {
   }
 }
 
-function hit(value: unknown): Hit | undefined {
-  const { path, token, offsetBytes } = fieldsOf(value) ?? {}
-  return text(path) && text(token) && number(offsetBytes) ? { path, token, offsetBytes } : undefined
-}
-
 function metadata(value: unknown): Metadata | undefined {
   const { token, version, size, modified, type, name } = fieldsOf(value) ?? {}
   return text(token) &&
@@ -207,21 +191,17 @@ function copyNames(fields: Fields): Pick<NativeReply, 'source' | 'target'> | und
 function reply(value: unknown): NativeReply | Failure {
   const fields = fieldsOf(value)
   if (fields === undefined || !('info' in fields)) return 'unknown'
-  const { bytes, entries, next, hits } = fields
+  const { bytes, entries, next } = fields
   if (!text(bytes) || !Array.isArray(entries) || !number(next)) return 'unknown'
   const info = metadata(fields['info'])
   const listed = each(entries, metadata)
-  const found = Array.isArray(hits) ? each(hits, hit) : []
   const names = copyNames(fields)
-  if (info === undefined || listed === undefined || found === undefined || names === undefined)
-    return 'unknown'
+  if (info === undefined || listed === undefined || names === undefined) return 'unknown'
   return {
     info,
     bytes,
     entries: listed,
     next,
-    hits: found,
-    truncated: fields['truncated'] === true,
     eof: fields['eof'] === true,
     ...names,
     ...(typeof fields['targetDirectory'] === 'string'

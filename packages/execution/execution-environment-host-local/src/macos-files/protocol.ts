@@ -1,4 +1,4 @@
-import type { FileInformation } from '@omne-harness/execution-environment-contract'
+import type { EntryMetadata } from '../file-search/paged-tree.ts'
 import type { Failure } from '../host-paths.ts'
 
 export type Endpoint = Readonly<{
@@ -14,7 +14,6 @@ export type NativeInput = Endpoint &
       | 'stat'
       | 'write'
       | 'list'
-      | 'search'
       | 'mkdir'
       | 'remove'
       | 'move'
@@ -31,8 +30,6 @@ export type NativeInput = Endpoint &
     trailingSlash?: boolean
     offset?: number
     limit?: number
-    pattern?: string
-    content?: boolean
     recursive?: boolean
     replace?: boolean
     targetRoot?: string
@@ -40,27 +37,15 @@ export type NativeInput = Endpoint &
     targetSegments?: readonly string[]
     targetRooted?: boolean
     targetNamed?: string
-    entryBudget?: number
-    byteBudget?: number
-    fileBytes?: number
   }>
 
-export type Metadata = Readonly<{
-  token: string
-  version: string
-  size: number
-  modified: number
-  type: FileInformation['type']
-  name: string
-}>
+export type Metadata = EntryMetadata
 
 export type NativeReply = Readonly<{
   info: Metadata
   bytes: string
   entries: readonly Metadata[]
   next: number
-  hits: readonly { path: string; token: string; offsetBytes: number }[]
-  truncated: boolean
   eof: boolean
   directory?: string
   targetDirectory?: string
@@ -120,12 +105,9 @@ export function parseReply(value: unknown): NativeReply | Failure {
   if ('failure' in value) return failure(value['failure'])
   try {
     const entries = value['entries']
-    const hits = value['hits']
     const bytes = string(value['bytes'])
     if (
       !Array.isArray(entries) ||
-      !Array.isArray(hits) ||
-      typeof value['truncated'] !== 'boolean' ||
       typeof value['eof'] !== 'boolean' ||
       Buffer.from(bytes, 'base64').toString('base64') !== bytes
     )
@@ -135,15 +117,6 @@ export function parseReply(value: unknown): NativeReply | Failure {
       bytes,
       entries: entries.map(metadata),
       next: integer(value['next'], -1),
-      hits: hits.map(item => {
-        if (!record(item)) throw new Error('invalid helper hit')
-        return {
-          path: string(item['path']),
-          token: string(item['token']),
-          offsetBytes: integer(item['offsetBytes'], -1),
-        }
-      }),
-      truncated: value['truncated'],
       eof: value['eof'],
       ...('targetDirectory' in value ? { targetDirectory: string(value['targetDirectory']) } : {}),
       ...('directory' in value ? { directory: string(value['directory']) } : {}),

@@ -189,7 +189,8 @@ function withoutEntryNames(original: FileSystemFacility<unknown>): FileSystemFac
             const { name: _omitted, ...rest } = entry
             return rest
           }),
-          ...(listed.value.nextOffset === undefined ? {} : { nextOffset: listed.value.nextOffset }),
+          skipped: listed.value.skipped,
+          ...(listed.value.next === undefined ? {} : { next: listed.value.next }),
         },
       }
     },
