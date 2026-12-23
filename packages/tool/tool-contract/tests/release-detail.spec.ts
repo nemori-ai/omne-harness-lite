@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
+import { releaseRowsOf } from '@omne-harness/tool-contract'
 import { readToolOperation } from '@omne-harness/tool-contract/binding'
 import {
   DEFAULT_RELEASE_DETAIL_POLICY as POLICY,
@@ -24,6 +25,38 @@ const tree = (value: unknown) => {
 }
 const DETAIL = { kind: 'test.detail@1', schema: tree({ type: 'object' }) }
 const ONE = [{ label: 'l', value: 'v' }]
+
+describe('a list as rows', () => {
+  const { maxItems, maxItem } = POLICY
+  it.each([1, maxItems, maxItems + 1, 3 * maxItems])(
+    'of %i entries is taken whole, in their order, whatever their length',
+    count => {
+      const entries = Array.from(
+        { length: count },
+        (_, at) => `${String(at)}${'𠮷'.repeat(at * 60)}`,
+      )
+      const rows = releaseRowsOf('步骤', entries)
+      expect(judgeReleaseDescription({ rows }, undefined, POLICY)).toEqual({ ok: { rows } })
+      const told = rows.flatMap(({ value }) => value)
+      expect(told).toHaveLength(count)
+      for (const [at, entry] of entries.entries()) {
+        const length = [...entry].length
+        if (length <= maxItem) expect(told[at]).toBe(entry)
+        else {
+          expect(told[at]!.endsWith(`…（共 ${String(length)} 字）`)).toBe(true)
+          expect([...told[at]!]).toHaveLength(maxItem)
+        }
+      }
+    },
+  )
+
+  it('keeps its label while it is one row, and says which entries a row holds when it is more', () => {
+    const labels = (count: number) =>
+      releaseRowsOf('步骤', Array.from({ length: count }, String)).map(({ label }) => label)
+    expect(labels(maxItems)).toEqual(['步骤'])
+    expect(labels(maxItems + 1)).toEqual(['步骤 1 到 12', '步骤 13 到 13'])
+  })
+})
 
 describe('what a description may hold, judged against its declaration and the budget', () => {
   it('keeps rows of text and of lists, and a typed value only when the command declares a kind', () => {
