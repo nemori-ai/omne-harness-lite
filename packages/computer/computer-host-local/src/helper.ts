@@ -5,7 +5,7 @@ import { createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { LINE_START, stepLine, type LineEvent } from './line-state.ts'
+import { LINE_START, stepLine, type LineEffect, type LineEvent } from './line-state.ts'
 import { HelperReader, PROTOCOL, type HelperMessage } from './wire.ts'
 
 /** The helper went, or never came. What it was asked last may have been done or not. */
@@ -74,9 +74,10 @@ class Line {
 
   heard(message: Exclude<HelperMessage, Readonly<{ event: unknown }>>): void {
     const waiting = this.settled(message.ask)
-    this.step({ kind: 'heard', ask: message.ask })
-    if ('failed' in message) waiting?.fail(new HelperFailed(message.failed))
-    else waiting?.give(message)
+    const wanted = this.step({ kind: 'heard', ask: message.ask }).some(each => each.do === 'answer')
+    if (!wanted || waiting === undefined) return
+    if ('failed' in message) waiting.fail(new HelperFailed(message.failed))
+    else waiting.give(message)
   }
 
   get busy(): boolean {
@@ -105,7 +106,7 @@ class Line {
     return waiting
   }
 
-  private step(event: LineEvent, because = SILENT): void {
+  private step(event: LineEvent, because = SILENT): readonly LineEffect[] {
     const { state, effects } = stepLine(this.state, event)
     this.state = state
     for (const effect of effects) {
@@ -116,6 +117,7 @@ class Line {
       if (effect.do === 'probe') this.probe(effect.ask)
       if (effect.do === 'cut') this.cut(effect.lost, because)
     }
+    return effects
   }
 
   private probe(ask: number): void {

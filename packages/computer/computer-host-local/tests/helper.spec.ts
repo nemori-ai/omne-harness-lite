@@ -54,6 +54,20 @@ describe('the helper', () => {
     expect(lines).toEqual([])
   })
 
+  it('asks the helper whether it is there once a question is late, and says in the log when it is not', async () => {
+    const heard: string[] = []
+    const { helper, lines } = world(ask => {
+      heard.push(ask.do)
+      return 'deaf'
+    })
+    const late = helper.ask('hang', {}, 40)
+    await expect(late).rejects.toThrow('hang had no answer in its time')
+    const other = helper.ask('hang', {}, 5000)
+    await expect(other).rejects.toThrow('it does not answer at all')
+    expect(heard).toEqual(['hang', 'ping', 'hang'])
+    expect(lines).toEqual(['the computer helper is gone: it does not answer at all'])
+  })
+
   it.each(['deaf', 'gone', 'nonsense'] as const)(
     'is let go when it is %s, every open question told so, and started anew by the next',
     async way => {

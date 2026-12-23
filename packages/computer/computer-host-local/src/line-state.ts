@@ -12,7 +12,7 @@ export type LineEvent =
   | Readonly<{ kind: 'heard' | 'late'; ask: number }>
 
 export type LineEffect =
-  | Readonly<{ do: 'send' | 'probe' | 'answer' | 'late'; ask: number }>
+  | Readonly<{ do: 'probe' | 'answer' | 'late'; ask: number }>
   /** The helper is let go, and with it every question that was open. */
   | Readonly<{ do: 'cut'; lost: readonly number[] }>
 
@@ -33,10 +33,7 @@ const cut = (state: LineState, lost: readonly number[]): Step => ({
 function asked(state: LineState): Step {
   const ask = state.asked + 1
   if (state.gone) return cut({ ...state, asked: ask }, [ask])
-  return {
-    state: { ...state, asked: ask, open: [...state.open, ask] },
-    effects: [{ do: 'send', ask }],
-  }
+  return still({ ...state, asked: ask, open: [...state.open, ask] })
 }
 
 /** One application that hangs keeps one question waiting. Only a helper that does not answer the probe is not there. */
