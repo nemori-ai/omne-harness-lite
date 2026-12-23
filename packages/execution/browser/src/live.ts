@@ -12,7 +12,7 @@ export type PageFace = Readonly<{
 
 export type PagePlace = Readonly<{ x: number; y: number; width: number; height: number }>
 
-/** The next picture of a page being watched. One with a codec stands on its own; any other needs the one before it. */
+/** The next picture of a page being watched; the numbers rise for as long as the page is open. One with a codec stands on its own; any other needs the one before it. */
 export type LivePicture = Readonly<{
   number: number
   codec: string | null

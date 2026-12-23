@@ -92,7 +92,12 @@ export const HANDED_BACK = Object.freeze({ done: GIVE_BACK, cannot: CANNOT })
 const closedResult =
   'The hand-off was closed before the person answered: nobody came in the time the tenant allows, or it was called off. The next command on the tab takes it back, unless the person has it for themselves or locked it.'
 
-function card(reason: string, page: PageBrief) {
+const waitsFor = (ms: number | null): string =>
+  ms === null
+    ? '不处理，它会一直等你。'
+    : `${String(ms / 60_000)} 分钟没人动这一页，它就不等了，自己另想办法。`
+
+function card(reason: string, page: PageBrief, returnAfterMs: number | null) {
   const site = (() => {
     try {
       return new URL(page.url).origin
@@ -104,7 +109,7 @@ function card(reason: string, page: PageBrief) {
     cardId: 'h1',
     kind: 'question',
     title: reason,
-    description: `agent 需要你在这一页上做一件事：${reason}。到浏览器里按「接管」做完，再按「交还」；也可以在这里答一句。`,
+    description: `agent 需要你在这一页上做一件事：${reason}。到浏览器里按「接管」做完，再按「交还」；也可以在这里答一句。${waitsFor(returnAfterMs)}`,
     declineConsequence: 'agent 收到你没有答复，会接着用这一页。',
     detail: {
       state: 'given',
@@ -204,7 +209,7 @@ export function handoffExecutor(
           kind: 'ask' as const,
           key: 'handoff',
           contract: hitlDecisionWait,
-          request: tree({ questions: [card(reason, given.value)] }),
+          request: tree({ questions: [card(reason, given.value, returnAfterMs)] }),
         },
       })
     },

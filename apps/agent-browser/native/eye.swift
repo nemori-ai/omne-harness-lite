@@ -22,7 +22,8 @@ import WebKit
   private var pool: CVPixelBufferPool?
   private var size = (width: 0, height: 0)
   private var last: CVPixelBuffer?
-  private var number = 0
+  /// Of the last picture. The count goes on where the one before stopped: taking a picture is told by its number.
+  private(set) var number: Int
   private var flying: Set<Int> = []
   private var wantsKey = true
   private var unchanged = 0
@@ -31,11 +32,12 @@ import WebKit
   private var rest: (id: Int, wake: CheckedContinuation<Void, Never>)?
   private var rests = 0
 
-  init(_ web: WKWebView, target: String, width: Double, pictures: Pictures) {
+  init(_ web: WKWebView, target: String, width: Double, pictures: Pictures, after number: Int) {
     self.web = web
     self.target = target
     self.width = width
     self.pictures = pictures
+    self.number = number
     Task { await self.watch() }
   }
 

@@ -27,7 +27,6 @@ const linkAfter = (end: Readonly<{ kind: string; outcome?: string }>): Link => {
 }
 
 /** One tab a person looks at: what is known of it, its pictures as they come, and what they do to it. */
-/** Whether the person is past what they were last told: more than the pointer drifting over the page. */
 export const goesOn = ({ act }: BrowserInput): boolean => act !== 'move' && act !== 'up'
 
 export class WatchedTab {

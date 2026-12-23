@@ -7,7 +7,6 @@ export const AGENT_HOLD: TabHold = Object.freeze({ holder: 'agent', locked: fals
 export const operable = (hold: TabHold): boolean =>
   hold.holder === 'person' && hold.operating && !hold.locked
 
-/** Each time the tab leaves the agent it counts one more: a turn begun under another count is over for good. */
 export const epochAfter = (epoch: number, from: TabHold, to: TabHold): number =>
   barredHold(to) && !barredHold(from) ? epoch + 1 : epoch
 
@@ -42,7 +41,6 @@ export function takenBackHold(
   return { kind: 'moved', hold: { holder: 'agent', locked: hold.locked } }
 }
 
-/** What the person did, and whether it cut the agent off: then the agent is told. */
 export type HoldTurn = Readonly<{ hold: TabHold; cut: boolean }>
 
 export function takenHold(hold: TabHold): HoldTurn {

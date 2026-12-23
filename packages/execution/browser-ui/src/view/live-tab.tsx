@@ -98,6 +98,7 @@ export function LiveTab({
   useEffect(() => {
     if (mine) keys.current?.focus({ preventScroll: true })
   }, [mine])
+  const over = state.link === 'closed' || state.link === 'refused'
   const turn = async (which: Turn) => {
     setWaiting(which)
     setTold(null)
@@ -117,13 +118,15 @@ export function LiveTab({
   return (
     <>
       <PageBar face={state.face} mine={mine} onDo={input => watched.do(input)} onLeave={back} />
-      <HoldBar
-        hold={hold}
-        busy={view.busy}
-        waiting={waiting}
-        take={button}
-        onTurn={which => void turn(which)}
-      />
+      {over ? null : (
+        <HoldBar
+          hold={hold}
+          busy={view.busy}
+          waiting={waiting}
+          take={button}
+          onTurn={which => void turn(which)}
+        />
+      )}
       <PageStage
         state={state}
         canvas={canvas}

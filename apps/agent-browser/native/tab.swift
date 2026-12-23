@@ -40,6 +40,7 @@ struct Refused: Error {}
   private var watching: [NSKeyValueObservation] = []
   private var told = ""
   var eye: Eye?
+  private var pictured = 0
   /// The person has their hands in the page: what would open on a screen is asked of them.
   private(set) var isAttended = false
   /// The questions of the page the person has not answered yet.
@@ -301,6 +302,7 @@ struct Refused: Error {}
   /// `width`: how many pixels wide whoever watches sees the page; nil when nobody does.
   func watch(_ width: Double?, by pictures: Pictures? = nil) {
     guard let width, let pictures else {
+      pictured = eye?.number ?? pictured
       eye?.close()
       eye = nil
       return
@@ -310,7 +312,7 @@ struct Refused: Error {}
       if eye.width != width { eye.width = width }
       eye.refresh()
     } else {
-      eye = Eye(web, target: target, width: width, pictures: pictures)
+      eye = Eye(web, target: target, width: width, pictures: pictures, after: pictured)
     }
   }
 

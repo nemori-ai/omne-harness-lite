@@ -107,6 +107,9 @@ describe('watching a page', () => {
     await tab.go(`${site.origin}/moving`)
     await sleep(500)
     expect(pictures().length).toBe(left)
+    await watch()
+    await vi.waitFor(() => expect(pictures().length).toBeGreaterThan(left + 10), inFive)
+    expect(pictures()[left]?.number).toBeGreaterThan(pictures()[left - 1]?.number ?? 0)
   })
 
   it('says what the page is and takes the size it is given', async () => {

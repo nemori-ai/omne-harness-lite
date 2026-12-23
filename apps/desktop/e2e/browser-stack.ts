@@ -190,6 +190,8 @@ export function quietly(): (app: ElectronApplication) => Promise<void> {
         window.setContentSize(1440, 900)
       }
     })
-    if (bundle !== undefined) asked('/usr/bin/open', '-b', bundle)
+    // A prompt of the system was in front: it is no app to go back to.
+    if (bundle !== undefined && !bundle.endsWith('.SecurityAgent'))
+      asked('/usr/bin/open', '-b', bundle)
   }
 }

@@ -242,6 +242,16 @@ it('does not show an old picture as the page of now: says when it is cut off, cl
   await settle()
   expect(document.body.textContent).toContain('正在重新连上')
   expect(document.querySelector('.browser-stage')?.getAttribute('data-link')).toBe('away')
+  expect(words()).toEqual(['接管', '熔断'])
+})
+
+it('offers nothing to do with a tab that is closed', async () => {
+  const { sights, see } = await shown([agentTab])
+  await see(...live(agentTab.hold))
+  sights.at(-1)?.end({ kind: 'ended', reason: 'closed' })
+  await settle()
+  expect(document.body.textContent).toContain('这一页已经关了')
+  expect(words()).toEqual([])
 })
 
 it('takes no picture while the panel is not on screen', async () => {

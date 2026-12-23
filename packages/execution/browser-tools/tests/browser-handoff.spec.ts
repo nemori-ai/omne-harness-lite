@@ -162,7 +162,7 @@ describe('handoff gives a tab to the person and takes it back with their answer'
           cardId: 'h1',
           kind: 'question',
           title: 'Solve the check for humans',
-          description: expect.stringContaining('Solve the check for humans'),
+          description: expect.stringMatching(/Solve the check for humans.*30 分钟没人动这一页/u),
           declineConsequence: nonEmpty,
           detail: {
             state: 'given',
