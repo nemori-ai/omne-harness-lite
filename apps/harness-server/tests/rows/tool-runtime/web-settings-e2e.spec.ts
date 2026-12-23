@@ -59,7 +59,6 @@ const sse = (events: readonly unknown[]): string =>
 
 const serving = (body: string) => ({
   model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-  provider: 'OpenAI',
 })
 
 type Call = Readonly<{ id: string; arguments: string; name?: string }>

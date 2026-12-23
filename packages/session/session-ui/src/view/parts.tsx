@@ -1,5 +1,6 @@
 import {
   CodeSurface,
+  CopyButton,
   Disclosure,
   DropdownMenu,
   DropdownMenuContent,
@@ -7,6 +8,8 @@ import {
   DropdownMenuTrigger,
   FactList,
   FactRow,
+  formatClock,
+  formatInstant,
   IconButton,
   MediaPile,
   MoreIcon,
@@ -438,19 +441,61 @@ export function Bubble({
   return sessionTranscriptBubble.draw(drawer, builtIn, { role, live, content: children })
 }
 
+const isText = (part: Part): part is Extract<Part, { kind: 'text' }> => part.kind === 'text'
+
+function Beside({
+  time,
+  copied,
+}: {
+  readonly time: string | undefined
+  readonly copied: readonly Part[] | undefined
+}) {
+  return (
+    <span className="omne-message-beside">
+      {time === undefined ? null : (
+        <time dateTime={time} title={formatInstant(time)}>
+          {formatClock(time)}
+        </time>
+      )}
+      {copied === undefined ? null : <CopyReply parts={copied} />}
+    </span>
+  )
+}
+
+const CopyReply = ({ parts }: { readonly parts: readonly Part[] }) => (
+  <CopyButton
+    value={() =>
+      parts
+        .filter(isText)
+        .map(part => part.text)
+        .join('\n\n')
+    }
+    label="复制这条回复"
+    copiedLabel="已复制"
+    failedLabel="没有复制成"
+    size="icon-compact"
+  />
+)
+
 function Parts({
   parts,
   live,
   role,
+  time,
 }: {
   readonly parts: readonly Part[]
   readonly live: boolean
   readonly role?: string
+  readonly time?: string | undefined
 }) {
   const last = parts.at(-1)?.key
+  const runs = runsOf(parts)
+  const copied = role === 'assistant' && !live && parts.some(isText)
+  const beside = copied || time !== undefined
+  const lastBubble = beside ? runs.findLast(run => 'words' in run)?.key : undefined
   return (
     <>
-      {runsOf(parts).map(run => {
+      {runs.map(run => {
         if ('line' in run)
           return <LinePart key={run.key} part={run.line} live={live && run.key === last} />
         const words = groupMedia(run.words).map(part =>
@@ -476,6 +521,9 @@ function Parts({
         ) : (
           <Bubble key={run.key} role={role} live={live}>
             {words}
+            {run.key === lastBubble ? (
+              <Beside time={time} copied={copied ? parts : undefined} />
+            ) : null}
           </Bubble>
         )
       })}
@@ -509,7 +557,7 @@ function Message({
   const part = messagePart(item.role)
   const content = (
     <>
-      <Parts parts={item.parts} live={item.live} role={item.role} />
+      <Parts parts={item.parts} live={item.live} role={item.role} time={item.time} />
       {sending?.note}
     </>
   )

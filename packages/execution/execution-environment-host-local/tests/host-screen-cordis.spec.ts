@@ -12,6 +12,7 @@ import {
 } from '@omne-harness/execution-environment-host-local/cordis'
 import { scriptedScreenPng } from '@omne-harness/execution-environment-contract/testing'
 import type { ScreenBackend } from '@omne-harness/screen'
+import { screenDevice } from '../src/device.ts'
 import { testPorts } from './ports.ts'
 
 const backend: ScreenBackend = {
@@ -47,7 +48,8 @@ async function world(screen?: ScreenBackend) {
   const host = await ctx.plugin({
     name: plugin.name,
     inject: plugin.inject,
-    apply: (inner: Context) => plugin.apply(inner, {}, screen === undefined ? {} : { screen }),
+    apply: (inner: Context) =>
+      plugin.apply(inner, {}, screen === undefined ? {} : { devices: [screenDevice(screen)] }),
   })
   const service = ctx.get(executionEnvironmentKey)
   if (service === undefined) throw new Error('service missing')

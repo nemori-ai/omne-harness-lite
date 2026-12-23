@@ -367,151 +367,6 @@
           ]
         },
         {
-          "title": "浏览器设施",
-          "names": [
-            {
-              "name": "browserFacility",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "isSignInSubmit",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "PASSWORD_MASK",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "signInFieldOf",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "ActReport",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "BrowserDestination",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "BrowserFacility",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "BrowserIdentity",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "BrowserStep",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "BrowserTabId",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "BrowserTarget",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "ElementRef",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "FillValue",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "Matches",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "OutlineItem",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "PageBrief",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "PageChallenge",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "PageEvent",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "PageFrame",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "PageViewport",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "ReadPage",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "ScrollDirection",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "SignInFacts",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "SignInFieldName",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "StepOutcome",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "StepRefusal",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "TabHold",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "TabInfo",
-              "kind": "type",
-              "pending": false
-            }
-          ]
-        },
-        {
           "title": "屏幕设施",
           "names": [
             {
@@ -1474,61 +1329,6 @@
               "pending": false
             },
             {
-              "name": "createScriptedBrowserFacility",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "SCRIPTED_SITE_ORIGIN",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "browserFacilityConformance",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "BROWSER_TEST_SITE",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "browserTestPage",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "ScriptedBrowserFacility",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "ScriptedSecrets",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "BrowserConformanceSubject",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "BrowserConformanceOptions",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "SiteElement",
-              "kind": "type",
-              "pending": false
-            },
-            {
-              "name": "SitePage",
-              "kind": "type",
-              "pending": false
-            },
-            {
               "name": "screenFacilityConformance",
               "kind": "value",
               "pending": false
@@ -1637,13 +1437,22 @@
     {
       "module": "@omne-harness/runtime-context-contract",
       "interface": "ContextBlocks",
-      "members": ["execution.placement", "execution.host-facts"],
+      "members": [
+        "execution.placement",
+        "execution.host-facts"
+      ],
       "pending": false
     },
     {
       "module": "../facility.ts",
       "interface": "EnvironmentFacilities",
-      "members": ["files", "command", "terminal", "screen", "browser", "program"],
+      "members": [
+        "files",
+        "command",
+        "terminal",
+        "screen",
+        "program"
+      ],
       "pending": false
     }
   ]

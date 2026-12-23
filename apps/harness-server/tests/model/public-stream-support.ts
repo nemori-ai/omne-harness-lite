@@ -194,7 +194,6 @@ export function heldAnswer(
   const script: GatewayScript = ({ body }) => {
     const serving = {
       model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-      provider: 'OpenAI',
     }
     const head = `data: ${JSON.stringify({ ...serving, choices: [{ delta: { content: first } }] })}\n\n`
     const tail = sse([
@@ -229,7 +228,6 @@ export function textAnswer(text: string): GatewayScript {
     body: sse([
       {
         model: (JSON.parse(body) as { model?: string }).model ?? 'm',
-        provider: 'OpenAI',
         choices: [{ delta: { content: text } }],
       },
       { choices: [{ delta: {}, finish_reason: 'stop' }] },

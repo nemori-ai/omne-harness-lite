@@ -34,7 +34,12 @@ export const modelHostConfig = z.strictObject({
     maxRedeliveries: count(0),
     maxCleanupSteps: count(1),
     maxPendingAccountsPerTenant: count(1),
-    maxCostMisses: count(1),
+    costLookupAfterMs: z
+      .array(count(0))
+      .min(1)
+      .refine(times => times.every((ms, at) => at === 0 || ms >= (times[at - 1] ?? 0)), {
+        message: 'must never decrease',
+      }),
     delaysMs: z.array(count(1)).min(1),
   }),
   live: z.strictObject({

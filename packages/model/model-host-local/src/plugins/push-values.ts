@@ -58,6 +58,16 @@ export function isDelayTable(value: unknown): value is readonly number[] {
   )
 }
 
+export function isLookupSchedule(value: unknown): value is readonly number[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (ms, at) => Number.isSafeInteger(ms) && ms >= 0 && (at === 0 || ms >= value[at - 1]),
+    )
+  )
+}
+
 /** The pause before the next try after `failures` in a row: the next delay of the table, then its last. */
 export function delayAfter(delaysMs: readonly number[], failures: number): number {
   return delaysMs[Math.min(failures, delaysMs.length - 1)] ?? 0
@@ -95,6 +105,10 @@ function retried({ standing }: Held): boolean {
     standing.status === 'unknown' ||
     (standing.status === 'waiting' && standing.reason !== 'no-receiver')
   )
+}
+
+export function unfrozen(record: PushProgress): boolean {
+  return record.result === null && !custodyEnded(record.acknowledgement)
 }
 
 export function workLeft(record: PushProgress): boolean {

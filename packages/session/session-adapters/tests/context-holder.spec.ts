@@ -560,6 +560,52 @@ function lastInput<T>(f: Awaited<ReturnType<typeof assembled>>, method: string):
   return last.input as T
 }
 
+describe('a scope another process kept writing to is read again before it is trusted (#2511)', () => {
+  // The process replayed the scope when the session began; every later commit was another process's, so no notice of
+  // them reached it. The checkpointed blocks those commits stepped are not in what it holds until it reads again.
+  async function replayedThenWrittenElsewhere() {
+    const f = await assembled()
+    f.append(A, REGISTRATION, add(atA, 'r1', NOTES, 0, 'checkpointed'))
+    await f.committed(A, [REGISTRATION])
+    expect(await f.holder.recoverSession({ ...A, scope: scopeA })).toEqual({ kind: 'ready' })
+    f.append(A, 'message.user')
+    f.append(A, STEP, step(atA, 's-elsewhere', NOTES, 7))
+    f.append(A, 'run.terminal')
+    return f
+  }
+  const appliedCommits = (f: Awaited<ReturnType<typeof assembled>>) =>
+    f.rcCalls
+      .filter(call => call.method === 'applyCommit')
+      .map(call => (call.input as { commit: { commit: string } }).commit.commit)
+
+  it('a notice that skips revisions reads the history again, though its own kinds would not', async () => {
+    const f = await replayedThenWrittenElsewhere()
+    f.append(A, 'message.user')
+    await f.committed(A, ['message.user'])
+    expect(appliedCommits(f)).toContain('s-elsewhere')
+    await f.ctx.fiber.dispose()
+  })
+
+  it('a step that begins on a later revision than the holder followed reads the history again', async () => {
+    const f = await replayedThenWrittenElsewhere()
+    const at = String(4) as SessionRevision
+    expect(await f.holder.recoverSession({ ...A, scope: scopeA, at })).toEqual({ kind: 'ready' })
+    expect(appliedCommits(f)).toContain('s-elsewhere')
+    await f.ctx.fiber.dispose()
+  })
+
+  it('a notice right after the last one it followed, of no context kind, reads nothing', async () => {
+    const f = await assembled()
+    f.append(A, REGISTRATION, add(atA, 'r1', NOTES, 0, 'checkpointed'))
+    await f.committed(A, [REGISTRATION])
+    const reads = f.sessionCalls.length
+    f.append(A, 'message.user')
+    await f.committed(A, ['message.user'])
+    expect(f.sessionCalls).toHaveLength(reads)
+    await f.ctx.fiber.dispose()
+  })
+})
+
 describe('a scope seen for the first time is recovered with the complete material (1a)', () => {
   it('recovers a known Session on cold start without a committed notice, rejects a foreign scope and stops on disposal', async () => {
     const f = await assembled()

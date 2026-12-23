@@ -6,9 +6,8 @@ const PROTOCOL = [
   'HOST_LIMITS',
   'HOST_PROTOCOL',
   'HOST_PROTOCOL_KEY',
-  'clip',
+  'eachMessage',
   'readHostMessage',
-  'readHostRequest',
   'readPageEvent',
 ]
 
@@ -24,13 +23,18 @@ it('the root entry exports the host protocol, the platform table and the seat ma
   const root = (await import('@omne-harness/browser-host-local')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
-      ...PROTOCOL,
+      ...PROTOCOL.filter(name => name !== 'eachMessage'),
       'SEAT_MARK_FILE',
       'browserBackendFor',
+      'browserDevice',
+      'browserTabWhere',
+      'createBrowserFacility',
       'browserPrerequisites',
       'diagnoseBrowser',
       'macosSeatProbe',
       'normalizeBrowserProxy',
+      'personBrowser',
+      'releaseBrowserScope',
       'seatMarkAt',
       'serverRun',
     ].sort(),

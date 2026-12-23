@@ -1143,7 +1143,7 @@ describe('the cache suite', () => {
           round([[LIST]]),
           {
             kind: 'command',
-            args: ['select-model', '--model', 'anthropic/claude-sonnet-5.5'],
+            args: ['select-model', '--model', 'anthropic/claude-sonnet-5.6'],
             makes: 'first',
           },
           round([[LIST]]),
@@ -1386,7 +1386,7 @@ describe('the cache suite', () => {
           ...Array.from({ length: 7 }, () => round([], 100_000)),
           {
             kind: 'command',
-            args: ['select-model', '--model', 'anthropic/claude-sonnet-5.5'],
+            args: ['select-model', '--model', 'anthropic/claude-sonnet-5.6'],
             makes: 'first',
           },
           round([]),

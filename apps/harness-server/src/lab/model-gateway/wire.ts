@@ -31,29 +31,52 @@ export function interfacePath(path: string, raw: string): string {
   return path
 }
 
-/** The chat answer of a script, written in the interface of the request path; what is no successful stream goes out as written. */
-export function renderReply(path: string, reply: GatewayAnswer): GatewayAnswer {
+/** The upstream a request pins, as the gateway reports the one that served it; undefined when it pins none. */
+export function pinnedUpstream(raw: string): string | undefined {
+  let body: unknown
+  try {
+    body = JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+  const order = (body as Readonly<{ provider?: Readonly<{ order?: unknown }> }> | null)?.provider
+    ?.order
+  const first: unknown = Array.isArray(order) ? order[0] : undefined
+  return typeof first === 'string' ? first : undefined
+}
+
+/** The chat answer of a script, written in the interface of the request path; what is no successful stream goes out as written. A reply whose frames name no upstream was served by `upstream`. */
+export function renderReply(path: string, reply: GatewayAnswer, upstream?: string): GatewayAnswer {
   const wire = wireOf(path)
   if (wire === null || reply.status !== 200 || reply.contentType !== 'text/event-stream')
     return reply
-  const translate = translator(writerOf(wire))
+  const translate = translator(writerOf(wire), upstream)
   const body = translate(reply.body)
   if (reply.rest === undefined) return { ...reply, body }
   return { ...reply, body, rest: { after: reply.rest.after, body: translate(reply.rest.body) } }
 }
 
 /** A translator for one streamed reply on `path`, fed the chat frames in order; null on the chat-completions path. */
-export function streamTranslator(path: string): ((part: string) => string) | null {
+export function streamTranslator(
+  path: string,
+  upstream?: string,
+): ((part: string) => string) | null {
   const wire = wireOf(path)
-  return wire === null ? null : translator(writerOf(wire))
+  return wire === null ? null : translator(writerOf(wire), upstream)
 }
 
 function writerOf(wire: Wire): Writer {
   return wire === 'responses' ? responsesWriter() : messagesWriter()
 }
 
+function servedBy(frame: ChatFrame, upstream: string | undefined): ChatFrame {
+  return frame.provider !== undefined || upstream === undefined
+    ? frame
+    : { ...frame, provider: upstream }
+}
+
 // The reply finishes at the end marker, or at the end of a part once a finish reason came: a usage frame after it still counts.
-function translator(writer: Writer): (part: string) => string {
+function translator(writer: Writer, upstream: string | undefined): (part: string) => string {
   let started = false
   let next = 0
   let open: Open | null = null
@@ -115,7 +138,7 @@ function translator(writer: Writer): (part: string) => string {
     if (finished) throw new Error('gateway-wire: a chat frame after the reply finished')
     const chat = JSON.parse(data) as ChatFrame
     if (chat.error !== undefined) return writer.error(chat.error)
-    let out = started ? '' : writer.start(chat)
+    let out = started ? '' : writer.start(servedBy(chat, upstream))
     started = true
     if (chat.usage !== undefined) usage = chat.usage
     const choice = chat.choices?.[0]

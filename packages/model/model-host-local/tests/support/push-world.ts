@@ -26,6 +26,8 @@ import {
   type ModelCallId,
   type ModelDelivery,
   type ModelDeliveryFailure,
+  type ModelFailure,
+  type ModelOperationId,
   type ModelResultReceiver,
   type ModelSavedReceipt,
 } from '@omne-harness/model-contract'
@@ -50,6 +52,7 @@ import {
   type ResultPushLedger,
   type ResultPushLimits,
   type ResultPushOptions,
+  type ResultPushRecord,
 } from '../../src/cordis.ts'
 import { providerName } from './credentials.ts'
 
@@ -66,6 +69,7 @@ const PRINCIPAL = Object.freeze({ subject: 'model-host' })
 export const CONSUMER = 'agent-consumer'
 const callOf = (name: string): ModelCallId => unbox(decodeModelCallId(`mcall_${name}`))
 const op = (name: string) => unbox(decodeModelOperationId(`mop_${name}`))
+const STORE_START = '2026-11-02T00:00:00.000Z'
 const ADOPTION = { owner: 'o', name: 'n', revision: '1', digest: '0'.repeat(64) }
 const SETTINGS = { concurrencyLimit: 4, scanBatchSize: 10, delaysMs: [25] }
 export const LIMITS: ResultPushLimits = {
@@ -73,7 +77,7 @@ export const LIMITS: ResultPushLimits = {
   maxRedeliveries: 2,
   maxCleanupSteps: 8,
   maxPendingAccountsPerTenant: 4,
-  maxCostMisses: 3,
+  costLookupAfterMs: [0, 0, 0],
   delaysMs: [1000, 5000, 30000],
 }
 const CONFIGURATION: ModelConfiguration = {
@@ -120,6 +124,12 @@ const report = (revision: string): CallAccountReport => ({
   revision,
 })
 
+export const TWO_PAGES: readonly Exclude<TransportFact, { kind: 'ended' }>[] = [
+  { kind: 'block-open', index: '0', content: 'text', mode: 'append' },
+  { kind: 'block-delta', index: '0', delta: 'x'.repeat(5000) },
+  { kind: 'block-open', index: '1', content: 'text', mode: 'append' },
+  { kind: 'block-delta', index: '1', delta: 'tail' },
+]
 const ANSWER: readonly Exclude<TransportFact, { kind: 'ended' }>[] = [
   { kind: 'block-open', index: '0', content: 'text', mode: 'append' },
   { kind: 'block-delta', index: '0', delta: 'kept' },
@@ -207,9 +217,15 @@ export function scriptedReceiver() {
 type Hooks = {
   handoff?(): 'lost' | 'pass'
   advanceCleanup?(): 'fail' | 'pass'
-  dispatches?(): Promise<void> | void
   resolve?(): Promise<'pass' | 'refuse'> | 'pass' | 'refuse'
   loadRecovery?(settled: boolean): 'fail' | 'deny' | 'pass'
+  /** Asked once the store took a read: 'stall' lets the store take 1.5 s before its first page is given. */
+  acquireRead?(): 'stall' | 'pass'
+  /** Asked once the store served a settled call: a failure is given in place of the reply. */
+  reply?(
+    command: 'dispatches' | 'acquireRead' | 'nextRead',
+    operation?: ModelOperationId,
+  ): ModelFailure | null
   /** Runs before the transport of a send is taken: a send waits here as long as it returns a pending promise. */
   acquire?(call: ModelCallId): Promise<void> | void
 }
@@ -233,6 +249,7 @@ export function world(
     ledger?: ResultPushLedger
     custodyEvidence?: 'verified' | 'unavailable'
     share?: number
+    answer?: readonly Exclude<TransportFact, { kind: 'ended' }>[]
     lostContact?: (instance: string) => DurableEvidence | null
     crossing?: ResultPushOptions['crossing']
     /** The bounds of an observation source the host publishes to; absent: the host has none. */
@@ -247,7 +264,7 @@ export function world(
     ...(input.observation === undefined
       ? {}
       : { observation: { limits: input.observation, timing: OBSERVATION_TIMING } }),
-    start: '2026-11-02T00:00:00.000Z',
+    start: STORE_START,
     maxWaiters: 32,
     maxQueued: 32,
     sends: [],
@@ -339,6 +356,7 @@ export function world(
     },
   })
   const raw = memory.dependencies.commands
+  let storeMs = Date.parse(STORE_START)
   const commands: ModelCommands<unknown> = {
     ...raw,
     loadRecovery: async target => {
@@ -360,9 +378,25 @@ export function world(
       hooks.advanceCleanup?.() === 'fail'
         ? { failure: { kind: 'unavailable', dependency: 'cleanup', diagnostic: 'synthetic' } }
         : raw.advanceCleanup(step),
+    acquireRead: async input => {
+      const started = await raw.acquireRead(input)
+      if (hooks.acquireRead?.() === 'stall') {
+        storeMs += 1500
+        memory.controls.clock.advanceTo(new Date(storeMs).toISOString())
+      }
+      const failure = hooks.reply?.('acquireRead', input.operation) ?? null
+      return failure === null ? started : { failure }
+    },
+    nextRead: async input => {
+      const next = await raw.nextRead(input)
+      const failure = hooks.reply?.('nextRead') ?? null
+      return failure === null ? next : { failure }
+    },
     dispatches: async input => {
-      await hooks.dispatches?.()
-      return raw.dispatches(input)
+      const loaded = await raw.loadRecovery(input)
+      const settled = 'ok' in loaded && loaded.ok.state.phase === 'settled'
+      const failure = (settled ? hooks.reply?.('dispatches') : null) ?? null
+      return failure === null ? raw.dispatches(input) : { failure }
     },
   }
   const resources: SendResources<unknown> = {
@@ -374,7 +408,7 @@ export function world(
           representation: requestRepresentation(demand.request),
           payloadDigest: 'a'.repeat(64),
         },
-        facts: ANSWER,
+        facts: input.answer ?? ANSWER,
         ending: { kind: 'terminated', termination: ENDING },
         rejection: null,
       })
@@ -629,6 +663,20 @@ export function world(
     },
     record(name: string) {
       return ledger.read({ tenant: TENANT, call: callOf(name) })
+    },
+    /** The record the push writes for a call the first time it looks at it. */
+    owedRecord(name: string): ResultPushRecord {
+      return {
+        tenant: TENANT,
+        call: callOf(name),
+        operations: { read: op('read'), ack: op('ack'), abandon: op('abandon') },
+        origin: null,
+        result: null,
+        acknowledgement: 'none',
+        cleanup: 'pending',
+        delivered: {},
+        accounts: [],
+      }
     },
     async dispatches(name: string) {
       return unbox(

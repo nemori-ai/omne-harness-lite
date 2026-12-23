@@ -3,6 +3,7 @@ import {
   Button,
   ConversationIcon,
   EmptyState,
+  formatDay,
   IconButton,
   OpenIcon,
   LoadingState,
@@ -55,6 +56,7 @@ import {
   type BlockSource,
   type Item,
 } from '../model/conversation.ts'
+import { dayStarts } from '../model/days.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import type { SessionNames } from '../model/session-names.ts'
 import type { SessionPlaces } from '../model/session-place.ts'
@@ -697,10 +699,11 @@ const saysSomething = (item: Item): boolean =>
 function drawnItems(
   entries: Open['content']['entries'],
   kept: Open['content']['kept'],
+  replies: Open['content']['replies'],
   runActive: boolean,
   weights: ReadonlyMap<string, MarkerWeight>,
 ): readonly Item[] {
-  const items = conversationItems({ ...EMPTY_CONTENT, entries, kept }, runActive)
+  const items = conversationItems({ ...EMPTY_CONTENT, entries, kept, replies }, runActive)
   return joinCalls(joinFailures(items.filter(item => weights.get(item.key) !== 'unspoken')))
 }
 
@@ -772,9 +775,10 @@ function Conversation({
   const weights = useMemo(() => markerWeights(content.entries), [content.entries])
   const [folds] = useState(() => new CallFolds())
   const committed = useMemo(
-    () => drawnItems(content.entries, content.kept, runActive, weights),
-    [content.entries, content.kept, runActive, weights],
+    () => drawnItems(content.entries, content.kept, content.replies, runActive, weights),
+    [content.entries, content.kept, content.replies, runActive, weights],
   )
+  const days = useDayStarts(committed, content.entries)
   const live = useMemo(
     () =>
       content.live === null
@@ -806,10 +810,10 @@ function Conversation({
   const keys = [
     ...committed.map(rowKey),
     ...shownInputs.map(input => sentKey(input.messageId)),
-    ...live.map(item => item.key),
+    ...live.map(rowKey),
   ]
   const publication = usePublication(epoch, keys, loaded)
-  const arriving = (key: string) => publication.arrivals.has(key) && !key.startsWith('kept:')
+  const arriving = (key: string) => publication.arrivals.has(key)
   const anchor = waitingAnchor(committed, waiting)
   const anchored = committed.find(item => item.key === anchor)
   const retried = anchored?.kind === 'marker' && (anchored.failures ?? 1) > 1
@@ -833,6 +837,8 @@ function Conversation({
     rows.push(<HandedFrom key="handed-from" from={earlier} open={openSession} />)
   for (const item of committed) {
     const key = rowKey(item)
+    const day = days.get(item.key)
+    if (day !== undefined) rows.push(<DayRow key={`day:${item.key}`} at={day} />)
     rows.push(
       <TranscriptRow
         key={key}
@@ -862,7 +868,7 @@ function Conversation({
   }
   for (const item of live)
     rows.push(
-      <TranscriptRow key={item.key} arriving={arriving(item.key)} speaker={speakerOf(item)}>
+      <TranscriptRow key={rowKey(item)} arriving={arriving(rowKey(item))} speaker={speakerOf(item)}>
         <ItemView item={item} />
       </TranscriptRow>,
     )
@@ -903,12 +909,23 @@ const waitsInLine = (input: PendingInput): boolean => SENT_NOT_TAKEN.has(input.s
 
 const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-1)?.acceptId ?? null
 
-const rowKey = (item: Item): string =>
-  item.kind === 'message' && item.role === 'user' && item.message !== undefined
-    ? sentKey(item.message)
-    : item.key
+function rowKey(item: Item): string {
+  if (item.kind !== 'message') return item.key
+  const sent = item.role === 'user' ? item.message : undefined
+  return sent === undefined ? (item.row ?? item.key) : sentKey(sent)
+}
 
-/** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
+const useDayStarts = (items: readonly Item[], entries: Open['content']['entries']) =>
+  useMemo(() => dayStarts(items, entries, new Date()), [items, entries])
+
+function DayRow({ at }: { readonly at: string }) {
+  return (
+    <div className="omne-marker omne-day">
+      <time dateTime={at}>{formatDay(at, Date.now())}</time>
+    </div>
+  )
+}
+
 /** Where the history of a session handed off to starts: it says so, and opens the session it came from. */
 function HandedFrom({
   from,
@@ -927,6 +944,7 @@ function HandedFrom({
   )
 }
 
+/** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
 function pendingInputView(input: PendingInput, driver: SessionDriver): ReactNode {
   const key = sentKey(input.messageId)
   const item: Item = {

@@ -70,11 +70,11 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
 
   it('reads the known figures', async () => {
     expect(await summaryOf(measures(1))).toEqual([
-      '费用0.0123 USD1 笔费用不知道',
+      '费用0.012 USD1 笔费用不知道',
       'Token（输入与输出）1,200',
       '模型请求0',
       '缓存命中率25%',
-      '首字延迟（中位）310 毫秒',
+      '首字延迟（中位）0.3 秒',
     ])
   })
 
@@ -94,7 +94,7 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
     const partly = { ...base.rates, cacheEfficiency: { kind: 'known' as const, value: '0.8' } }
     expect(
       (await summaryOf({ ...base, rates: partly, cacheLost: lost('12000', '0', '300', '0') }))[3],
-    ).toBe('缓存命中率25%命中效率 80%；没读到：有原因的变化 1.2万、上游 300')
+    ).toBe('缓存命中率25%命中效率 80%；没读到：内容换过 1.2万、供应商没认 300')
     cleanup()
     const unknown = { ...base.rates, cacheEfficiency: { kind: 'unknown' as const } }
     expect((await summaryOf({ ...base, rates: unknown }))[3]).toBe('缓存命中率25%')
@@ -114,6 +114,30 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
     expect((await summaryOf({ ...base, keepAlive: kept }))[4]).toBe(
       '缓存保温3读回 2.1万 token，0.0015 USD',
     )
+  })
+
+  it('counts an estimate into the cost and says how much of it is estimated, apart from what is not known', async () => {
+    const base = measures(1)
+    const figures = await summaryOf({
+      ...base,
+      cost: {
+        sums: [
+          { unit: 'USD', known: '0.0123', estimated: '0.0746' },
+          { unit: 'usd', known: '0', estimated: '0.5' },
+        ],
+        unknown: 3,
+        estimated: 2,
+      },
+    })
+    expect(figures[0]).toBe(
+      '费用0.087 USD + 0.50 usd其中估算 0.075 USD + 0.50 usd（2 笔，按公布单价）；1 笔费用不知道',
+    )
+    cleanup()
+    const all = await summaryOf({
+      ...base,
+      cost: { sums: [{ unit: 'USD', known: '0', estimated: '0.25' }], unknown: 1, estimated: 1 },
+    })
+    expect(all[0]).toBe('费用0.25 USD其中估算 0.25 USD（1 笔，按公布单价）')
   })
 
   it('writes unknown for a cost with no known sum, tokens all unknown, an unknown ratio and no latency', async () => {
@@ -156,7 +180,7 @@ describe('the summary widget writes what is unknown as unknown, never as zero', 
       ],
       unknown: 0,
     }
-    expect((await summaryOf({ ...base, cost: two }))[0]).toBe('费用1.5 USD + 2 CNY')
+    expect((await summaryOf({ ...base, cost: two }))[0]).toBe('费用1.50 USD + 2.00 CNY')
   })
 })
 

@@ -36,9 +36,10 @@ import {
 } from '@omne-harness/model-cordis-contract/cordis'
 import { wakingCommands } from './delegated-commands.ts'
 import { createPushAgain } from './push-again.ts'
+import { checkedLimits, type ResultPushLimits } from './push-limits.ts'
 import { closureOf, createCustodyEnd, savedResultOf } from './push-custody.ts'
-import { createCostLookups } from './cost-lookups.ts'
 import { createLateAccounts, pendingOf } from './late-accounts.ts'
+import { createFollowUps } from './follow-ups.ts'
 import {
   answerOf,
   askedOf,
@@ -47,7 +48,6 @@ import {
   definite,
   due,
   frozen,
-  isDelayTable,
   laterRevision,
   refusalOf,
   unfinished,
@@ -130,16 +130,6 @@ export function createMemoryResultPushLedger(): ResultPushLedger {
   }
 }
 
-export type ResultPushLimits = Readonly<{
-  maxConcurrentCalls: number
-  maxRedeliveries: number
-  maxCleanupSteps: number
-  maxPendingAccountsPerTenant: number
-  maxCostMisses: number
-  /** The pauses before a call that still owes work is woken again; the last one repeats. */
-  delaysMs: readonly number[]
-}>
-
 export type ResultPushRecovery = Readonly<{
   scopes(): Reply<readonly Access<unknown>[]>
 }>
@@ -162,6 +152,7 @@ export type ResultPushOptions = Readonly<{
   limits: ResultPushLimits
   recovery?: ResultPushRecovery
   lookup?: NonNullable<ModelSendBoundary<unknown>['lookupCost']>
+  follow?: NonNullable<ModelSendBoundary<unknown>['follow']>
   crossing?(local: ModelCrossingLocal): ModelCrossingBetween
 }>
 
@@ -171,9 +162,10 @@ export type RuntimeEvent =
   | Readonly<{ kind: 'push-unknown' }>
   | Readonly<{ kind: 'push-failed'; failure: 'rejected' | 'receipt-mismatch'; detail: string }>
   | Readonly<{ kind: 'freeze-failed'; step: string }>
-  | Readonly<{ kind: 'ack-failed'; failure: ModelFailure['kind'] }>
+  | Readonly<{ kind: 'ack-failed'; failure: ModelFailure['kind']; detail: string }>
   | Readonly<{ kind: 'abandon-failed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'cost-lookup-pending'; reason: string }>
+  | Readonly<{ kind: 'late-products-pending'; reason: string }>
   | Readonly<{ kind: 'late-account-unconfirmed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'cleanup-pending'; reason: string }>
   | Readonly<{ kind: 'late-account-refused'; pending: number }>
@@ -189,26 +181,6 @@ export type RuntimeEvent =
 
 const mismatched = (detail: string) =>
   ({ kind: 'push-failed', failure: 'receipt-mismatch', detail }) as const
-
-const LIMIT_NAMES = [
-  'maxConcurrentCalls',
-  'maxRedeliveries',
-  'maxCleanupSteps',
-  'maxPendingAccountsPerTenant',
-  'maxCostMisses',
-] as const
-
-function checkedLimits(limits: ResultPushLimits): ResultPushLimits {
-  for (const name of LIMIT_NAMES) {
-    const value: unknown = limits?.[name]
-    const lower = name === 'maxRedeliveries' ? 0 : 1
-    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < lower)
-      throw new RangeError(`model result push: ${name} must be an integer of at least ${lower}`)
-  }
-  if (!isDelayTable(limits?.delaysMs))
-    throw new RangeError('model result push: delaysMs must list integers of at least 1')
-  return { ...limits, delaysMs: [...limits.delaysMs] }
-}
 
 async function originOf(
   stage: Pick<StageInput, 'commands' | 'report'>,
@@ -452,17 +424,17 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
   let phase: 'ready' | 'started' | 'stopped' = 'ready'
   let release: (() => void) | undefined
   let scanning: Promise<void> = Promise.resolve()
-  const owing = createPushAgain<Target>({ keyOf, paused, wake, delaysMs: limits.delaysMs })
+  const owing = createPushAgain<Target>({ keyOf, paused, wake, clock, delaysMs: limits.delaysMs })
   const custody = createCustodyEnd({
     ...input,
     ...limits,
     stopping: stopping.signal,
     mark: owing.mark,
   })
-  const costs = createCostLookups({ ...input, ...options, operation: newOperation })
+  const given = { ...input, ...options, operation: newOperation }
+  const owed = createFollowUps(given, { push, recordLateFact, stopping: stopping.signal })
   const late = createLateAccounts({
-    ...input,
-    operation: newOperation,
+    ...given,
     reservations,
     maxPendingPerTenant: limits.maxPendingAccountsPerTenant,
     hold,
@@ -513,7 +485,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       record = await pushResult(record, access)
       record = await clean(save(await custody.end(record, access)), resolved.ok)
       await pushAccounts(record, access)
-      if (await costs.step(target.call, access, recordLateFact, stopping.signal)) owing.mark(target)
+      owing.owe(target, await owed.step(record, access))
     } catch {
       report({ kind: 'work-threw' })
       owing.mark(target)
@@ -566,7 +538,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
       return owing.mark(record, recovery.failure)
     }
     const { state, admission } = recovery.ok
-    if (state.phase !== 'settled') return record
+    if (state.phase !== 'settled') return owing.excuse(record)
     const reference = encodeModelInvocationRef({
       tenant: record.tenant,
       call: record.call,
@@ -574,7 +546,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     })
     if ('failure' in reference) {
       report({ kind: 'freeze-failed', step: 'reference' })
-      return record
+      return owing.excuse(record)
     }
     const origin = frozen({ reference: reference.ok, consumer: state.consumer })
     if (state.custody.kind !== 'producer')
@@ -588,7 +560,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     const parts = await readParts(record, access, state.settlement.version)
     if (parts === 'acknowledged')
       return save({ ...record, origin, acknowledgement: 'acknowledged' })
-    if (parts === null) return record
+    if (!Array.isArray(parts)) return save(parts)
     const asked = askedOf(dispatches.ok)
     const delivery = frozen<ResultDelivery>({
       kind: 'result',
@@ -618,7 +590,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     record: ResultPushRecord,
     access: Access,
     result: ResultDelivery['key']['result'],
-  ): Promise<ResultPart[] | 'acknowledged' | null> {
+  ): Promise<ResultPart[] | 'acknowledged' | ResultPushRecord> {
     const call = { ...access, call: record.call }
     const started = await commands.acquireRead({
       ...call,
@@ -627,8 +599,7 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     })
     if ('failure' in started) {
       report({ kind: 'freeze-failed', step: 'read' })
-      owing.mark(record, started.failure)
-      return null
+      return owing.mark(record, started.failure)
     }
     if (started.ok.kind === 'acknowledged') return 'acknowledged'
     const { read } = started.ok
@@ -637,15 +608,14 @@ function createResultPush(input: StageInput, options: ResultPushOptions): Runtim
     for (;;) {
       if (state.kind === 'ended') {
         report({ kind: 'freeze-failed', step: `read-${state.reason}` })
-        return null
+        return { ...record, operations: { ...record.operations, read: newOperation() } }
       }
       parts.push(...state.page.parts)
       if (state.page.next === null) break
       const next = await commands.nextRead({ ...call, read, after: state.page.next })
       if ('failure' in next) {
         report({ kind: 'freeze-failed', step: 'read' })
-        owing.mark(record, next.failure)
-        return null
+        return owing.mark(record, next.failure)
       }
       state = next.ok
     }
@@ -952,13 +922,18 @@ export function reportRuntimeEvent(ctx: Context, event: RuntimeEvent): void {
       ctx.logger.warn(`model result push: a delivery could not be frozen (${event.step})`)
       return
     case 'ack-failed':
-      ctx.logger.warn(`model result push: the acknowledgement did not complete (${event.failure})`)
+      ctx.logger.warn(
+        `model result push: the acknowledgement did not complete (${event.failure})${event.detail === '' ? '' : `: ${event.detail}`}`,
+      )
       return
     case 'abandon-failed':
       ctx.logger.warn(`model result push: the abandonment did not complete (${event.failure})`)
       return
     case 'cost-lookup-pending':
       ctx.logger.warn(`model result push: a cost lookup stays pending (${event.reason})`)
+      return
+    case 'late-products-pending':
+      ctx.logger.warn(`model result push: late products stay pending (${event.reason})`)
       return
     case 'late-account-unconfirmed':
       ctx.logger.warn(

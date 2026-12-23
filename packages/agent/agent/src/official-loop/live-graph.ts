@@ -686,7 +686,16 @@ export const LIVE_GRAPH = {
       kind: 'choice',
       exits: { evaluated: { set: { i: 'i + 1' }, to: 'route', back: 'budget' } },
     },
-    pass: message(handing(null), { to: 'passed' }),
+    pass: {
+      ...message(handing(null), { to: 'passed' }),
+      exits: {
+        result: { to: 'passed' },
+        ...toAll(['failed', 'blocked'], {
+          set: { typed: at(`typed || ${is('member')}`) },
+          to: 'passed',
+        }),
+      },
+    },
     passed: {
       kind: 'choice',
       exits: {

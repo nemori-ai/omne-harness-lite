@@ -30,7 +30,7 @@
 
 - **控制边界**：派发者可显式撤回 spawn／delegate 的工作；父 Run 停止不自动停止子会话执行，报告结束派发而不决定子 Run 终态。只有[承载会话](#ul-carrier-session--承载会话--carrier-session)例外：它那一轮被取消时，它派出去的、还在跑的节点一并停下。
 - **形态**：过程
-- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 32）
+- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 33）
 - **注意 ①**：**两处分水岭，各自只有一条。**`spawn` 与 `delegate` 只差
   「**它带着什么开始干活**」——**一个带副本加交代，一个只带交代**；
   `spawn`/`delegate` 与 `handoff` 只差
@@ -42,6 +42,7 @@
   `spawn`/`delegate` 产生，`handoff` 不产生。**这不是第六个维度**，两者在三种模式上取值一一对应
 - **注意 ⑥**：**三种方式是一个命令的参数**：工具 `Agents` 只有一个 `dispatch` 命令，方式写在 `mode` 里。**跟谁能[通信](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)不是派发的维度**——同租户未归档的会话之间都通
 - **注意 ⑦**：**派发可以嵌套，深度至多 3**：主会话是第 0 层，第 3 层的会话不能再 `spawn` 或 `delegate`；`handoff` 出的主会话从第 0 层算起
+- **注意 ⑩**：`spawn` 与 `delegate` 可以点名，让子会话带上几条[沿用许可](#ul-carried-permission--沿用许可--carried-permission)
 - **注意 ⑧**：每次派发留下一条[派发记录](#ul-dispatch-record--派发记录--dispatch-record)，那才是有身份的东西
 - **注意 ⑨**：三种方式都可以再指名一个[环定义](capabilities-and-composition.md#ul-loop-definition--环定义--loop-definition)；不指名时建出的会话用那份 Agent 定义缺省的环
 - **注意 ⑤**：**`spawn` 的子会话是从派发者的会话[分叉](agent-runtime-loop.md#ul-session-fork--会话分叉--session-fork)出来的**
@@ -63,7 +64,7 @@
 
 - **形态**：属性
 - **出处**：[元能力：三种派发模式](../../product/meta-capabilities/design.md#三种派发模式) ·
-  [元能力：一次报告与后续消息](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 32）
+  [元能力：一次报告与后续消息](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 33）
 - **别混 ①**：与「**派发出去的 agent**」不是一回事——**后者含 `handoff`，它不含**。
   [agent 间通信](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)对两者一视同仁
 - **别混 ②**：**与 [agent 类型](capabilities-and-composition.md#ul-agent-type--agent-类型--agent-type)不是一回事**——
@@ -94,7 +95,7 @@
 
 - **归档边界**：接收会话归档期间拒绝新的消息，告知发送方；既有执行的迟到结果和账不丢失，也不作为新任务入队。
 - **形态**：规则
-- **出处**：[元能力：双向通信与消息失败](../../product/meta-capabilities/design.md#双向通信与消息失败)（rev 32）
+- **出处**：[元能力：双向通信与消息失败](../../product/meta-capabilities/design.md#双向通信与消息失败)（rev 33）
 - **注意 ①**：**「没有归档」就是通路存在的条件**——一个会话已被归档的 agent，不是「暂时联系不上」，是这条通路不存在了。
   **没有删除会话的概念，也就没有「会话结束」这回事**
 - **注意 ②**：**发不出去时要说清是哪一条不满足**：对方不存在或不在本租户（两者答同一句）、对方已归档、发给了自己、此刻不许。
@@ -122,7 +123,7 @@
 > **a report comes once**, messages any number of times.
 
 - **形态**：对象
-- **出处**：[元能力：报告与消息是两样东西](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 32）
+- **出处**：[元能力：报告与消息是两样东西](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 33）
 - **⚠️ 它终结的是这次派发，不是那个会话。**[子 agent](#ul-subagent--子-agent--subagent) 交回报告之后，
   它的会话不会因此归档，也不据此认定子 Run 终态；后续消息仍须满足[当前通信准入](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)。
   **不点破这一条，就会被做成「报告一到就把那个会话收掉」——而且不报错**
@@ -146,7 +147,7 @@
 > dispatching tool call.**
 
 - **形态**：对象
-- **出处**：[元能力：Agents 派发与通信](../../product/meta-capabilities/design.md#agents-派发与通信)（rev 32）
+- **出处**：[元能力：Agents 派发与通信](../../product/meta-capabilities/design.md#agents-派发与通信)（rev 33）
 - **身份靠什么**：受理时定下的派发标识；建出的会话的身份由它派生，所以重做认回同一个会话
 - **怎么生怎么灭**：受理即生；`spawn`、`delegate` 以报告成立、失败或撤回了结，`handoff` 以会话建成或建不成了结。了结之后仍读得到
 - **别混 ①**：**不是[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)**。派发了结了，那个会话照旧在
@@ -163,7 +164,7 @@
 > person; both a person and the launching agent can interrupt it.
 
 - **形态**：过程
-- **出处**：[元能力：DynamicWorkflow 动态工作流](../../product/meta-capabilities/design.md#dynamicworkflow-动态工作流)（rev 32）；负责人 2026-12-02
+- **出处**：[元能力：DynamicWorkflow 动态工作流](../../product/meta-capabilities/design.md#dynamicworkflow-动态工作流)（rev 33）；负责人 2026-12-02
 - **别混 ①**：**不是这个会话换上的环**——发起它的会话照旧用自己的环
 - **别混 ②**：**不是 Code 的程序**——程序只编排工具调用，在前台或后台跑，进程丢了不续跑；动态工作流还能派 agent，进程丢了接着走
 - **注意 ①**：每一次留下一个[承载会话](#ul-carrier-session--承载会话--carrier-session)与一条[派发记录](#ul-dispatch-record--派发记录--dispatch-record)，那两样才是有身份的东西
@@ -182,7 +183,7 @@
 > told and returned.
 
 - **形态**：变体（父：[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)）
-- **出处**：[元能力：谁在跑它，人怎样看](../../product/meta-capabilities/design.md#谁在跑它人怎样看)（rev 32）；负责人 2026-12-02
+- **出处**：[元能力：谁在跑它，人怎样看](../../product/meta-capabilities/design.md#谁在跑它人怎样看)（rev 33）；负责人 2026-12-02
 - **别混**：**不是 agent 节点的子会话**——图里一个派 agent 的节点另有它自己的子会话，在承载会话的下一层
 - **注意 ①**：它在会话树里占一层
 - **注意 ②**：它的那一轮被取消时，它派出去的、还在跑的节点一并停下。别的会话被取消时不替子会话取消
@@ -291,7 +292,7 @@
 > is guessed.
 
 - **形态**：属性
-- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 32） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 8）
+- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 33） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 8）
 - **别混**：不是[放行详情](#ul-release-detail--放行详情--release-detail)——详情讲这一次要做什么，只给人看；放行目标参加判断与核对。也不是[秘密去处](#ul-secret-destination--秘密去处--secret-destination)——去处管一个秘密值可以填进哪里，由消费它的设施另核
 - **注意 ①**：**有放行目标不等于持续授权按目标给**：一项权限声明了自己带目标，卡片上的持续三档才只管这个目标
 - **注意 ②**：**目标变了，动作不执行**：人作答之后变了，这次不执行；执行到一半变了，后面的步骤不做。这不是再判一次许不许
@@ -367,6 +368,7 @@
 - **形态**：过程
 - **出处**：[PF-008 §4 放行判断](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#放行判断) · [§5.2](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#52-那个判断函数)（rev 7） · [PF-012 §5.8 系统自带的几件](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#系统自带的几件各站在哪) · [系统自带的几件，不可用时各有定法](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#系统自带的几件不可用时各有定法)（rev 25）
 - **注意 ①**：**没有任何一样单独说了算。**获批不等于自动放行，有权限设置也不等于不用再问人
+- **注意 ⑦**：派发出的子会话另有一样输入：[沿用许可](#ul-carried-permission--沿用许可--carried-permission)
 - **注意 ⑤**：**判的是模型实际要执行的动作**——经 `Tools()` 取用一个工具时，判的是被取用的工具与它的参数，不是 `Tools()` 这次调用（[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 20））
 - **注意 ②**：**权限设置里明确禁止的，会话授权翻不了案**——
   否则任何禁止都能靠「让用户在会话里点个同意」绕过去，
@@ -391,7 +393,7 @@
 > own**. **Several questions may be asked at once.**
 
 - **形态**：过程
-- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 32）
+- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 33）
 - **别混**：与系统发起的放行卡片**问的不是一类事**——
   **问询要的是信息或选择，答复交回 agent 接着想；放行卡片问的是许不许，答复交授权的拥有者，不经 agent**。
   agent 不拿问询向人要授权：人在问询里答的话不产生任何许可
@@ -414,7 +416,7 @@
 > is needed the system raises the release card.
 
 - **形态**：过程
-- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 32）
+- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 33）
 - **别混**：agent 主动问人的有[问询](#ul-inquiry--问询--inquiry)与[表单卡](#ul-form-card--表单卡--form-card)，都不产生许可
 
 ### UL-session-authorization-context · 会话授权上下文 · Session Authorization Context
@@ -432,7 +434,7 @@
 > the session's run mode.
 
 - **形态**：对象
-- **出处**：[元能力：会话授权上下文](../../product/meta-capabilities/design.md#会话授权上下文)（rev 32）
+- **出处**：[元能力：会话授权上下文](../../product/meta-capabilities/design.md#会话授权上下文)（rev 33）
 - **注意 ①**：**流水里的每一笔是一次[授权表达](#ul-authorization-expression--授权表达--authorization-expression)**，
   **三个维度**——**来源**（结构化：界面上对着条目操作 / **语义化：用嘴说**）、
   **方向**（给出 / 撤回）、**作用域**（这一次 / 本会话 / **全局，即本租户下未来所有会话**）。
@@ -473,7 +475,7 @@
 > that the setting is effective.
 
 - **形态**：对象
-- **出处**：[元能力：一笔授权表达有三个维度](../../product/meta-capabilities/design.md#会话授权上下文)（rev 32）
+- **出处**：[元能力：一笔授权表达有三个维度](../../product/meta-capabilities/design.md#会话授权上下文)（rev 33）
 - **别混**：**不是[会话授权上下文](#ul-session-authorization-context--会话授权上下文--session-authorization-context)**——
   那是流水**整份**，这是流水里的**一笔**
 - **注意 ①**：**撤回也是一笔**——**不是把先前那笔擦掉**，是往后再记一笔
@@ -482,6 +484,17 @@
   权限结果为「问一下」时，按本会话流水（本会话 ＋ 这一次）判断这次动作是否已获准。
   由全局那一档落成的租户层权限值不在这一步，它在第 ① 步随权限设置一起求值
 - **弃用**：~~「决策记录」~~——**撞[记录条目](record-and-context.md#ul-record-entry--记录条目--record-entry)**，过不了取名那一关
+
+### UL-carried-permission · 沿用许可 · Carried Permission
+
+> **中**：派发时点名带给子会话的一条引用，指明派发者那个会话、一项权限与它的一个[放行目标](#ul-release-target--放行目标--release-target)。子会话每次动作时，看派发者此刻在这一项、这个目标上放不放得行：放得行，子会话也放得行；放不行，这一条就不算数。它可以用很多次，随子会话创建固定，之后不增。
+>
+> **EN**: One reference that a dispatch names and gives to the child session. It names the dispatching session, one permission and one release target of it. At each action of the child, it counts only if the dispatcher could be released on that permission and target at that moment. It can be used many times. It is fixed when the child session is created and none is added later.
+
+- **形态**：属性
+- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 33）
+- **别混**：不是本次放行，那绑定一个动作、只用一次；也不是[授权引用](#ul-grant-reference--授权引用--grant-reference)，那是放行之后记下凭的是哪一份
+
 
 ### UL-grant-reference · 授权引用 · Grant Reference
 
@@ -501,13 +514,14 @@
 > and no other domain copies it.
 
 - **形态**：属性
-- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 32）
+- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 33）
 - **别混**：**不是[放行详情](#ul-release-detail--放行详情--release-detail)**——
   放行详情讲这次调用要做什么，写给人看；授权引用讲这次放行凭什么，记在放行判断的记录里
 - **别混**：**不是一次工具调用的引用**——调用引用点名一次调用，授权引用点名一份授权；
   调用的记录会被清理，授权引用不指向它
 - **别混**：**不是条目的创建者**——日程、订阅这类由动作创建的条目记的是创建者，不记授权引用
 - **注意 ①**：**凭的那一份授权只管一个[放行目标](#ul-release-target--放行目标--release-target)时，引用带上这个目标**
+- **注意 ③**：子会话凭[沿用许可](#ul-carried-permission--沿用许可--carried-permission)放行时，引用指到派发者那一笔，不另立一笔
 - **注意 ②**：**放行不凭任何授权时没有它**——经 `Tools()` 转调时，`Tools()` 这次调用只核了没被禁止，
   它的放行不带授权引用；被转调的那个动作自己放行时才带
 
@@ -1776,7 +1790,7 @@
 > `live` carries it, in the run the session makes after it selects the loop for calls. A session has at most one at a time.
 
 - **形态**：对象
-- **出处**：[通话：在任何会话里通话](../../product/live/design.md#在任何会话里通话) · [通话里办事](../../product/live/design.md#通话里办事)（rev 3）
+- **出处**：[通话：在任何会话里通话](../../product/live/design.md#在任何会话里通话) · [通话里办事](../../product/live/design.md#通话里办事)（rev 4）
 - **别混**：**不是另一个会话，也不是会话的一个状态字段**。打电话时会话换的是它选的环；打完电话接着打字的还是同一个会话、同一份日志。
   也不是[一次模型调用](execution-and-outcome.md#ul-model-call--一次模型调用--model-call)的一份回复：它进行中两边一直在送内容，没有「完整的一份回复」。
   **也不是和另一个对象说话**：人面对的仍是这个会话，`live` 类型的模型在前面实时应答，[通话后台会话](#ul-live-back-session--通话后台会话--live-back-session)在后面办事。
@@ -1792,7 +1806,7 @@
 > durable record. When it is gone the device hangs up; it does not decide how the call ended.
 
 - **形态**：对象
-- **出处**：[通话：接听](../../product/live/design.md#接听)（rev 3）
+- **出处**：[通话：接听](../../product/live/design.md#接听)（rev 4）
 - **别混**：**不是通话本身**。通话怎样收场、花了多少，是那次模型调用的事实；接听只说「哪台设备的麦克风接着它」。
 
 ### UL-live-delegation · 通话委托 · Live Delegation
@@ -1805,7 +1819,7 @@
 > the live back session, and the answer goes back into the call under that identifier.
 
 - **形态**：对象
-- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 3）
+- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 4）
 - **别混**：**不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `delegate` 模式**。派发建一个会话；通话委托是 `live` 类型的模型发出的一件事，不建会话，交给整通通话唯一的那个后台会话。
 
 ### UL-live-back-session · 通话后台会话 · Live Back Session
@@ -1819,7 +1833,7 @@
 > stays as a child session of that session.
 
 - **形态**：属性
-- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 3）
+- **出处**：[通话：通话里办事](../../product/live/design.md#通话里办事)（rev 4）
 - **别混**：**不是通话的拥有者，也不是人面对的那个会话**。人面对的会话只有一个；它在后面办事，自己的工具调用与推理记在自己的日志里。
 
 ### UL-live-intake-source · 通话输入来源 · Live Intake Source
@@ -1836,7 +1850,7 @@
 > on the screen during a sentence and the original is the picture of that screen.
 
 - **形态**：对象
-- **出处**：[通话：通话的输入来源](../../product/live/design.md#通话的输入来源)（rev 3）
+- **出处**：[通话：通话的输入来源](../../product/live/design.md#通话的输入来源)（rev 4）
 - **别混**：**不是[输入来源](#ul-input-source--输入来源--input-source)的一个变体**：它交来的条目经 Live 成为会话的输入，那条输入的输入来源是 Live 登记的同一个。
 
 ### UL-speech-span · 说话段 · Speech Span
@@ -1860,11 +1874,23 @@
 > **EN**: Giving one browser tab to the person to operate, and getting it back when the person is done. It is two flips of the tab holder: to the person when it is given, back to the agent after the person answers the card. The agent starts it with the `handoff` command, which raises a decision card. When the tab comes back, the facility reads the page again and the original call continues with the page's new state.
 
 - **形态**：过程
-- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 32）
+- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 33）
 - **别混**：不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `handoff` 方式，那是把工作交给另一个主会话。也不是会话单元在工作进程之间的单元交接，或研发流程里的交接信息包。**正文裸写「交接」不指它**
 - **注意 ①**：人答「交回」只表示人认为做完了。页面实际是什么状态，以设施重读的为准
 - **注意 ②**：人自己把一个标签拿过去再还回来，不出卡片，不是页面交接，只是标签归属的翻转
 - **注意 ③**：卡片因工作结束而作废时没有第二次翻转：标签留在人手里，到 agent 下一次用到它时收回。这时还开着的窗口由人自己收起
+
+### UL-window-handoff · 窗口交接 · Window Handoff
+
+> **中**：把一样东西交给人操作，人做完再还给 agent 的那件事。这样东西有三种：一个应用窗口，一个应用的全部窗口，或系统弹出的一个框。它由 agent 的 `handoff` 命令发起，并出一张[决策卡片](#ul-decision-card--决策卡片--decision-card)。交的是应用窗口时，它由[窗口归属](grounding-and-isolation.md#ul-window-holder--窗口归属--window-holder)的两次翻转组成：交出时归人，人答复卡片后归还给原来的会话。系统的框不归任何会话，没有翻转，只等人答复。还回来之后，交出之前看到的内容与引用全部作废，agent 先重新看。
+>
+> **EN**: Giving one thing to the person to operate: one application window, all windows of one application, or one dialog of the system, and getting it back when the person is done. The agent starts it with the `handoff` command, which raises a decision card. For application windows it is two flips of the window holder: to the person when they are given, back to the session after the person answers the card. A dialog of the system is held by no session, so nothing flips. After it comes back, everything the agent saw before and every reference from then is void, and the agent looks again first.
+
+- **形态**：过程
+- **出处**：[元能力：Computer() 图形界面操作](../../product/meta-capabilities/design.md#meta-computer)（rev 33）
+- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那交的是 agent 自己浏览器里的一个标签；也不是[座位借用](grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan)：交接是请人来做，借用是请人让 agent 来做。**正文裸写「交接」不指它**
+- **注意 ①**：人不等卡片、自己接手一个窗口再还回来，只是窗口归属的翻转，不是窗口交接
+- **注意 ②**：卡片因工作结束而作废时没有第二次翻转：窗口留在人手里，到 agent 下一次用到它时收回，人也可以自己还
 
 ### UL-form-card · 表单卡 · Form Card
 

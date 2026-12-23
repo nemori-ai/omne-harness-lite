@@ -29,7 +29,13 @@ function world() {
       async registerCombination(input: Registration) {
         registered.push(input)
         if (state.register === 'throws') throw new Error('storage is down')
-        return { kind: state.register === 'registered' ? 'registered' : 'invalid_storage' }
+        return state.register === 'registered'
+          ? { kind: 'registered' }
+          : {
+              kind: 'rejected_before_accept',
+              reason: 'registration_conflict',
+              diagnostic: 'registration_conflict',
+            }
       },
     } as unknown as Pick<SqlStorage, 'registerCombination'>,
     lookup: { lookup: async ({ tenant }) => domains.get(tenant) ?? { kind: 'unregistered' } },
@@ -140,7 +146,7 @@ describe('where a tenant keeps the metadata of its media', () => {
     [
       'the storage refuses the combination',
       'refused',
-      `${A}: the storage answered invalid_storage`,
+      `${A}: the storage answered rejected: registration_conflict`,
     ],
     ['the storage throws', 'throws', `${A}: Error: storage is down`],
   ] as const)('says why when %s, once for each try', async (_name, register, line) => {

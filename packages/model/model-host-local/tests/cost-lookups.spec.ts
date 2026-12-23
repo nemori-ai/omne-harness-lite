@@ -12,6 +12,9 @@ import { reportRuntimeEvent, type RuntimeEvent } from '../src/plugins/runtime.ts
 
 const ACCESS = { principal: 'host', tenant: 'tenant' as unknown as TenantId }
 const CALL = 'mcall_one' as ModelCallId
+const ENDED = '2026-12-22T00:00:00.000Z'
+const SCHEDULE = [0, 60_000, 600_000]
+const after = (ms: number) => new Date(Date.parse(ENDED) + ms).toISOString()
 const op = (() => {
   let n = 0
   return () => {
@@ -21,7 +24,9 @@ const op = (() => {
   }
 })()
 
-function dispatch(over: Partial<DispatchRecord> = {}): DispatchRecord {
+type Over = { readonly [K in keyof DispatchRecord]?: DispatchRecord[K] | undefined }
+
+function dispatch(over: Over = {}): DispatchRecord {
   return {
     dispatch: 'mdisp_one',
     send: 'started',
@@ -31,6 +36,13 @@ function dispatch(over: Partial<DispatchRecord> = {}): DispatchRecord {
     },
     account: null,
     request: 'gen-1',
+    instants: {
+      prepared: null,
+      sent: null,
+      responseStarted: null,
+      firstContent: null,
+      ended: ENDED,
+    },
     ...over,
   } as DispatchRecord
 }
@@ -40,7 +52,7 @@ function stepping(
   record: DispatchRecord,
   answer: CostLookupAnswer,
   refuse = false,
-  given: Readonly<{ records?: 'unavailable'; lookup?: 'absent' }> = {},
+  given: Readonly<{ records?: 'unavailable'; lookup?: 'absent'; now?: string }> = {},
 ) {
   const facts: Parameters<ModelCommands<unknown>['recordLateFact']>[0][] = []
   const asked: unknown[] = []
@@ -63,7 +75,8 @@ function stepping(
             asked.push(input)
             return Promise.resolve(answer)
           },
-    limits: { maxCostMisses: 3 },
+    limits: { costLookupAfterMs: SCHEDULE },
+    clock: { now: () => given.now ?? ENDED },
     report: event => reports.push(event),
     operation: op,
   })
@@ -89,7 +102,7 @@ const FOUND: CostLookupAnswer = {
 describe('the cost lookups of a settled call', () => {
   it('records a found cost as the next revision of the account, from the request id, and owes nothing more', async () => {
     const s = stepping(dispatch(), FOUND)
-    expect(await s.step()).toBe(false)
+    expect(await s.step()).toBeNull()
     expect(s.asked).toEqual([
       { records: { ...ACCESS, call: CALL } },
       { ...ACCESS, call: CALL, dispatch: 'mdisp_one' },
@@ -125,31 +138,72 @@ describe('the cost lookups of a settled call', () => {
     expect(later.facts[0]?.fact).toMatchObject({ value: { revision: '5' } })
   })
 
-  it('counts a miss and owes another wake, and the miss that reaches the bound gives up', async () => {
+  it('counts a miss and owes a wake when the next lookup of the schedule is due', async () => {
     const first = stepping(dispatch(), { kind: 'missed' })
-    expect(await first.step()).toBe(true)
+    expect(await first.step()).toBe(60_000)
     expect(first.facts[0]?.fact).toEqual({ kind: 'cost-miss', event: 'miss-1', final: false })
-    const last = stepping(dispatch({ lookup: { misses: 2, exhausted: false } }), { kind: 'missed' })
-    expect(await last.step()).toBe(false)
+  })
+
+  it('asks nothing before the next lookup is due, and names the time left until it is', async () => {
+    const early = stepping(dispatch({ lookup: { misses: 1, exhausted: false } }), FOUND, false, {
+      now: after(45_000),
+    })
+    expect(await early.step()).toBe(15_000)
+    expect(early.asked).toEqual([{ records: { ...ACCESS, call: CALL } }])
+    expect(early.facts).toEqual([])
+  })
+
+  it('asks once the lookup is due, and the miss at the last entry of the schedule gives up', async () => {
+    const due = stepping(
+      dispatch({ lookup: { misses: 1, exhausted: false } }),
+      { kind: 'missed' },
+      false,
+      {
+        now: after(60_000),
+      },
+    )
+    expect(await due.step()).toBe(540_000)
+    expect(due.facts[0]?.fact).toEqual({ kind: 'cost-miss', event: 'miss-2', final: false })
+    const last = stepping(
+      dispatch({ lookup: { misses: 2, exhausted: false } }),
+      { kind: 'missed' },
+      false,
+      {
+        now: after(600_000),
+      },
+    )
+    expect(await last.step()).toBeNull()
     expect(last.facts[0]?.fact).toEqual({ kind: 'cost-miss', event: 'miss-3', final: true })
+  })
+
+  it('asks at once for a dispatch whose end is not known, and past the schedule only once more', async () => {
+    const { instants: _instants, ...endless } = dispatch({
+      lookup: { misses: 1, exhausted: false },
+    })
+    const unknownEnd = stepping(endless, { kind: 'missed' })
+    expect(await unknownEnd.step()).toBe(0)
+    expect(unknownEnd.facts[0]?.fact).toEqual({ kind: 'cost-miss', event: 'miss-2', final: false })
+    const past = stepping(dispatch({ lookup: { misses: 5, exhausted: false } }), { kind: 'missed' })
+    expect(await past.step()).toBeNull()
+    expect(past.facts[0]?.fact).toEqual({ kind: 'cost-miss', event: 'miss-6', final: true })
   })
 
   it('gives up at once on a route that cannot look a cost up', async () => {
     const s = stepping(dispatch(), { kind: 'unsupported' })
-    expect(await s.step()).toBe(false)
+    expect(await s.step()).toBeNull()
     expect(s.facts[0]?.fact).toEqual({ kind: 'cost-miss', event: 'miss-1', final: true })
   })
 
   it('records nothing for an unavailable answer, which does not count, and owes another wake', async () => {
     const s = stepping(dispatch(), { kind: 'unavailable', diagnostic: 'status-502' })
-    expect(await s.step()).toBe(true)
+    expect(await s.step()).toBe(0)
     expect(s.facts).toEqual([])
     expect(s.reports).toEqual([{ kind: 'cost-lookup-pending', reason: 'unavailable status-502' }])
   })
 
   it('owes another wake when the found cost could not be recorded', async () => {
     const s = stepping(dispatch(), FOUND, true)
-    expect(await s.step()).toBe(true)
+    expect(await s.step()).toBe(0)
     expect(s.reports).toEqual([{ kind: 'cost-lookup-pending', reason: 'unrecorded unavailable' }])
   })
 
@@ -160,20 +214,20 @@ describe('the cost lookups of a settled call', () => {
       dispatch({ lookup: { misses: 3, exhausted: true } }),
     ]) {
       const s = stepping(record, FOUND)
-      expect(await s.step()).toBe(false)
+      expect(await s.step()).toBeNull()
       expect(s.asked).toEqual([{ records: { ...ACCESS, call: CALL } }])
     }
   })
 
   it('owes another wake when the records cannot be read or the wake is stopping, and nothing without a lookup', async () => {
-    expect(await stepping(dispatch(), FOUND, false, { records: 'unavailable' }).step()).toBe(true)
+    expect(await stepping(dispatch(), FOUND, false, { records: 'unavailable' }).step()).toBe(0)
     const stopped = new AbortController()
     stopped.abort()
     const s = stepping(dispatch(), FOUND)
-    expect(await s.step(stopped.signal)).toBe(true)
+    expect(await s.step(stopped.signal)).toBe(0)
     expect(s.facts).toEqual([])
     const none = stepping(dispatch(), FOUND, false, { lookup: 'absent' })
-    expect(await none.step()).toBe(false)
+    expect(await none.step()).toBeNull()
     expect(none.asked).toEqual([])
   })
 })

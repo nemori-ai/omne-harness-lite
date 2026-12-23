@@ -1,4 +1,4 @@
-import { canonicalDigest } from '@omne-harness/tool'
+import { canonicalDigest } from '@omne-harness/tool/digest'
 import { canonicalText } from '@omne-harness/authorization'
 import type { AssetsPublicationProjection } from '@omne-harness/assets-local'
 import type { GovernanceAdoptionCurrent } from '@omne-harness/governance-local'

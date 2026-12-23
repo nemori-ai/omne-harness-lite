@@ -21,7 +21,7 @@ import {
 
 export const SCRATCH_ROOT = '/tmp/bw2333-red-b'
 
-export const DEFAULT_CHAT_MODEL = 'openai/gpt-6.2-sol'
+export const DEFAULT_CHAT_MODEL = 'anthropic/claude-sonnet-5.6'
 
 const holdShellCalls = (tag: string, count: number) => {
   const readyDir = join(SCRATCH_ROOT, `${tag}-ready`)

@@ -962,6 +962,12 @@
           "scenario": "—"
         },
         {
+          "name": "asking",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "before",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1053,6 +1059,12 @@
         },
         {
           "name": "links",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "mine",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

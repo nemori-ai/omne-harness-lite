@@ -74,6 +74,7 @@ export type ModelMediaLimits = Readonly<{
   mediaTypes: readonly string[]
   maxBytes: number
   image: Readonly<{ maxWidth: number; maxHeight: number }> | null
+  fewestBytes?: true
 }>
 export type ModelMedia = Readonly<{
   mediaType: string
@@ -318,6 +319,8 @@ export type LateDispatchFact =
   | Readonly<{ kind: 'account'; event: string; value: CallAccountReport }>
   | Readonly<{ kind: 'terminal'; event: string; actual: Termination }>
   | Readonly<{ kind: 'cost-miss'; event: string; final: boolean }>
+  | Readonly<{ kind: 'products'; event: string; products: readonly ModelBlock[] }>
+  | Readonly<{ kind: 'products-delivered'; event: string }>
 export type CostLookupAnswer =
   | Readonly<{ kind: 'found'; cost: CallAccountReport['cost']; place: string }>
   | Readonly<{ kind: 'missed' }>
@@ -430,6 +433,10 @@ export type SendDemand<P> = CallAccess<P> &
     initiator: ActorRef
     keepAlive?: true
   }>
+export type JobFollow<P> = Pick<
+  SendDemand<P>,
+  'principal' | 'tenant' | 'call' | 'dispatch' | 'consumer'
+>
 export type SendResult =
   | Readonly<{ kind: 'started'; window: string; facts: AsyncIterable<TransportFact> }>
   | Readonly<{ kind: 'started-live'; window: string; session: LiveSession }>
@@ -441,7 +448,7 @@ export interface ModelSendBoundary<P> {
     input: CallAccess<P> & Readonly<{ dispatch: DispatchId }>,
     signal: AbortSignal,
   ): Promise<CostLookupAnswer>
-  follow?(input: SendDemand<P>, signal: AbortSignal): Promise<JobAnswer>
+  follow?(input: JobFollow<P>, signal: AbortSignal): Promise<JobAnswer>
   cancelJob?(
     input: CallAccess<P> & Readonly<{ dispatch: DispatchId }>,
     signal: AbortSignal,

@@ -255,6 +255,38 @@ describe('folding, on cases written out', () => {
     expect(none.total.cacheLost).toEqual(lost('0', '0', '0', '0'))
   })
 
+  it('counts no keep-alive as a call, a retry, a failure or a wait, and still adds up what it used and cost', () => {
+    const query = checked('UTC', 'none', [])
+    const real = fact({
+      unit: 'a-real',
+      at: at(1),
+      cost: { unit: 'usd', state: 'known', lexeme: '0.01' },
+    })
+    const kept = (unit: string, minute: number, more: Partial<UsageFact> = {}) =>
+      fact({
+        unit,
+        at: at(minute),
+        keepAlive: true,
+        durations: { toResponse: 50, total: 90_000, toFirstContent: 80_000, generation: 10_000 },
+        cost: { unit: 'usd', state: 'known', lexeme: '0.001' },
+        ...more,
+      })
+    // One went out before the request of the same call was dated, one failed, one was cut short.
+    const facts = [
+      kept('b-early', 0),
+      real,
+      kept('c-failed', 2, { outcome: 'failed', cause: 'timeout' }),
+      kept('d-cut', 3, { outcome: 'interrupted' }),
+    ]
+    const { total } = fold(facts, query, { sources: [], undated: 0 })
+    const alone = fold([real], query, { sources: [], undated: 0 }).total
+    for (const name of ['calls', 'units', 'retried', 'interrupted', 'failed', 'duration'] as const)
+      expect(total[name], name).toEqual(alone[name])
+    expect(total.rates).toEqual(alone.rates)
+    expect(total.keepAlive?.units).toBe(3)
+    expect(total.cost.sums).toEqual([{ unit: 'usd', known: '0.013' }])
+  })
+
   it('leaves the keep-alive of a chain out of both cache ratios and lists what it read and cost on its own', () => {
     const query = checked('UTC', 'none', [])
     const lost = (declared: string) => ({ declared, expired: '0', upstream: '0', unexplained: '0' })
@@ -280,6 +312,8 @@ describe('folding, on cases written out', () => {
       read: '700',
       cost: [{ unit: 'usd', known: '0.0005' }],
     })
+    // What Model sent of its own accord is spent all the same, and no call was tried again for it.
+    expect(result.total.cost.sums).toEqual([{ unit: 'usd', known: '0.0105' }])
     // With none of them the line is there all the same, at nought: a reader need not ask whether it ran.
     const alone = fold([real], query, { sources: [], undated: 0 })
     expect(alone.total.keepAlive).toEqual({ units: 0, read: '0', cost: [] })
@@ -315,6 +349,47 @@ describe('folding, on cases written out', () => {
       alone.total.rates.cacheHit,
       alone.total.rates.cacheEfficiency,
     ])
+  })
+
+  it('keeps an estimate of an unknown cost apart from the known sum, by unit, and counts it among the unknown', () => {
+    const query = checked('UTC', 'none', [])
+    const known = fact({ at: at(1), cost: { unit: 'usd', state: 'known', lexeme: '0.01' } })
+    const guessed = fact({
+      at: at(2),
+      cost: { state: 'unknown' },
+      estimate: { lexeme: '0.25', unit: 'usd' },
+    })
+    const other = fact({
+      at: at(3),
+      cost: { state: 'unknown' },
+      estimate: { lexeme: '0.5', unit: 'openrouter-credit' },
+    })
+    const blind = fact({ at: at(4), cost: { state: 'unknown' } })
+    const result = fold([known, guessed, other, blind], query, { sources: [], undated: 0 })
+    expect(result.total.cost).toEqual({
+      sums: [
+        { unit: 'openrouter-credit', known: '0', estimated: '0.5' },
+        { unit: 'usd', known: '0.01', estimated: '0.25' },
+      ],
+      unknown: 3,
+      estimated: 2,
+    })
+    expect(result.coverage.costUnknown).toBe(3)
+    // Without an estimate the shape is what it was: no estimated count, no estimated sum.
+    expect(fold([known, blind], query, { sources: [], undated: 0 }).total.cost).toEqual({
+      sums: [{ unit: 'usd', known: '0.01' }],
+      unknown: 1,
+    })
+    // An estimate beside a known cost is not one: the known cost is what was paid.
+    const both = fact({
+      at: at(5),
+      cost: { unit: 'usd', state: 'known', lexeme: '0.02' },
+      estimate: { lexeme: '9', unit: 'usd' },
+    })
+    expect(fold([both], query, { sources: [], undated: 0 }).total.cost).toEqual({
+      sums: [{ unit: 'usd', known: '0.02' }],
+      unknown: 0,
+    })
   })
 
   it('gives the hit rate of the total from the sums when the buckets weigh differently', () => {

@@ -64,6 +64,7 @@ function fe(
     text,
     calls: [],
     resultCallId: null,
+    group: null,
     tokens,
   }
 }

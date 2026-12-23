@@ -19,6 +19,7 @@ afterEach(cleanup)
 const entryOf = (name: string, title: string, description: string): PluginEntry => ({
   row: { name, enabled: true, summary: { title, description } },
   settings: [],
+  asking: [],
   detail: { kind: 'read', asset: {} },
   action: { kind: 'none' },
 })
@@ -45,6 +46,7 @@ function governanceOf(
     setEnabled,
     remove: () => undefined,
     confirmAsset: () => undefined,
+    allowGates: () => undefined,
     close: () => undefined,
     Row: () => null,
   }

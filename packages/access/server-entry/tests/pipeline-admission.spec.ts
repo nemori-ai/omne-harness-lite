@@ -185,6 +185,7 @@ describe('step 6: the in-flight budget', () => {
     const busy = await call(fixture.port, 'read-note', { body: '{"noteId":"n-2"}' })
     expectBare(busy, 429)
     expect(busy.headers['x-omne-limit']).toBe('in-flight-requests')
+    expect(busy.headers['retry-after']).toBe('1')
     expect(fixture.log.entries).toEqual([
       { name: 'read-note', left: false },
       { name: 'read-note', left: true },

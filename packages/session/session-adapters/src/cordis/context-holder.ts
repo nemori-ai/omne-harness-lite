@@ -30,6 +30,7 @@ import {
   type SessionContextScope,
   type SessionFailure,
   type SessionId,
+  type SessionRevision,
 } from '@omne-harness/session-contract'
 import type {
   SessionReplayFacts,
@@ -43,6 +44,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { readableBy, under, type ParentScope, type Registered } from './context-scope-readers.ts'
+import { followedLog, holdsOpen, readThroughOf, sessionChains } from './followed-log.ts'
 
 const LOGGER = 'session-adapters/context-holder'
 const SCOPE_INDEX_ENTRIES = 4096
@@ -119,7 +121,7 @@ type ScopesRead = (bound: Bound) => Promise<Outcome<readonly SessionContextScope
 type Known = Extract<SessionScopeLookupAnswer, { kind: 'known' }>
 
 interface ReplayFiber {
-  recoverSession(bound: Bound, scope: ScopeRef): Promise<ScopeView>
+  recoverSession(bound: Bound, scope: ScopeRef, at?: SessionRevision): Promise<ScopeView>
   ensure(scope: ScopeRef, tenant: TenantId): Promise<ScopeView>
 }
 
@@ -472,6 +474,30 @@ type Synced =
 const SYNCED = { kind: 'synced' } as const
 const STOPPED = { kind: 'unavailable', diagnostic: 'the replay sub-plugin has stopped' } as const
 
+function viewOfState(state: ScopeState | undefined, closed: boolean, bound: Bound): ScopeView {
+  if (closed) return STOPPED
+  if (state === undefined)
+    return { kind: 'unavailable', diagnostic: 'the session log holds no record of the scope' }
+  switch (state.phase) {
+    case 'failed':
+      return { kind: 'unavailable', diagnostic: 'the recovery of the scope did not complete' }
+    case 'ended':
+      return { kind: 'ended' }
+    case 'open':
+      return {
+        kind: 'open',
+        bound,
+        recovery: state.recovery,
+        revision: state.revision,
+        final: state.final,
+      }
+    default: {
+      const exhaustive: never = state
+      return exhaustive
+    }
+  }
+}
+
 function startReplay<P>(ctx: Context, shared: Shared<P>): void {
   const holder: RuntimeContextOperations<unknown> = ctx[runtimeContextKey]
   const logger = ctx.logger(LOGGER)
@@ -479,22 +505,9 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
   const readRecords = recordReader(ctx, shared, logger)
   const readScopes = scopesReader(ctx, shared)
   const states = new Map<string, ScopeState>()
-  const chains = new Map<string, Promise<void>>()
+  const { serialize, settled } = sessionChains()
+  const followed = followedLog()
   let closed = false
-
-  function serialize<T>(key: string, task: () => Promise<T>): Promise<T> {
-    const previous = chains.get(key) ?? Promise.resolve()
-    const next = previous.then(task)
-    const settled = next.then(
-      () => undefined,
-      () => undefined,
-    )
-    chains.set(key, settled)
-    void settled.then(() => {
-      if (chains.get(key) === settled) chains.delete(key)
-    })
-    return next
-  }
 
   async function notifyRegistration(bound: Bound, scope: ScopeRef): Promise<void> {
     const state = states.get(scope.ref)
@@ -656,10 +669,6 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
     return SYNCED
   }
 
-  async function settled(): Promise<void> {
-    await Promise.all(chains.values())
-  }
-
   async function locate(
     scope: ScopeRef,
     tenant: TenantId,
@@ -680,44 +689,27 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
     }
   }
 
-  function viewOf(scope: ScopeRef, bound: Bound): ScopeView {
-    const state = states.get(scope.ref)
-    if (closed) return STOPPED
-    if (state === undefined)
-      return { kind: 'unavailable', diagnostic: 'the session log holds no record of the scope' }
-    switch (state.phase) {
-      case 'failed':
-        return { kind: 'unavailable', diagnostic: 'the recovery of the scope did not complete' }
-      case 'ended':
-        return { kind: 'ended' }
-      case 'open':
-        return {
-          kind: 'open',
-          bound,
-          recovery: state.recovery,
-          revision: state.revision,
-          final: state.final,
-        }
-      default: {
-        const exhaustive: never = state
-        return exhaustive
-      }
-    }
-  }
+  const viewOf = (scope: ScopeRef, bound: Bound) =>
+    viewOfState(states.get(scope.ref), closed, bound)
+  const readThrough = readThroughOf(followed, serialize, sync, SYNCED as Synced)
 
   const fiber: ReplayFiber = {
-    async recoverSession(bound, scope) {
+    async recoverSession(bound, scope, at) {
       if (closed) return STOPPED
       const key = sessionKeyOf(bound)
       if (key === undefined) return { kind: 'unavailable', diagnostic: 'unminted tenant' }
       const owned = (owner = index.get(scope.ref)): boolean =>
         owner?.session === bound.session && tenantEquals(owner.tenant, bound.tenant)
-      // An open scope replayed here is kept current by the commits of its session: no history is read.
-      if (owned() && states.get(scope.ref)?.phase === 'open')
-        return fiber.ensure(scope, bound.tenant)
+      // An open scope replayed here is current once the log has been read through the revision the step begins on.
+      if (owned() && states.get(scope.ref)?.phase === 'open') {
+        const synced = at === undefined ? SYNCED : await readThrough(bound, key, at, 0n)
+        return synced.kind === 'synced' ? fiber.ensure(scope, bound.tenant) : synced
+      }
       const indexed = await indexScopes(shared, bound, key, readScopes, true)
       if ('failure' in indexed) return { kind: 'unavailable', diagnostic: indexed.failure }
-      return owned() ? fiber.ensure(scope, bound.tenant) : { kind: 'unseen' }
+      const view = owned() ? await fiber.ensure(scope, bound.tenant) : ({ kind: 'unseen' } as const)
+      if (at !== undefined && view.kind === 'open') followed.follow(key, at)
+      return view
     },
     async ensure(scope, tenant) {
       if (closed) return STOPPED
@@ -741,12 +733,16 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
     },
   }
 
-  ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) => {
-    if (closed || !kinds.some(kind => input.translation.kinds.includes(kind))) return
+  ctx.on('session-cordis-contract/committed', (tenant, session, revision, _source, kinds) => {
+    if (closed) return
     const bound = { tenant, session }
     const key = sessionKeyOf(bound)
     if (key === undefined) return
-    return serialize(key, () => sync(bound)).then(
+    // A notice past the next revision says another process committed in between: what it wrote is read here too.
+    const skipped = holdsOpen(index, states, bound) && followed.behind(key, revision, 1n)
+    if (!skipped && !kinds.some(kind => input.translation.kinds.includes(kind)))
+      return followed.follow(key, revision)
+    return readThrough(bound, key, revision, skipped ? 1n : -1n).then(
       () => undefined,
       cause => logger.warn(`the sync of a session failed: ${describe(cause)}`),
     )
@@ -1098,12 +1094,12 @@ export function createSessionContextHolder<P>(input: SessionContextHolderInput<P
   }
   return {
     async recoverSession(
-      bound: Bound & Readonly<{ scope: ScopeRef }>,
+      bound: Bound & Readonly<{ scope: ScopeRef; at?: SessionRevision }>,
     ): Promise<Readonly<{ kind: 'ready' | 'absent' | 'unavailable' }>> {
       const replay = shared.link.replay
       if (replay === undefined) return { kind: 'unavailable' }
       try {
-        const result = await replay.recoverSession(bound, bound.scope)
+        const result = await replay.recoverSession(bound, bound.scope, bound.at)
         return {
           kind:
             result.kind === 'open' ? 'ready' : result.kind === 'ended' ? 'absent' : 'unavailable',

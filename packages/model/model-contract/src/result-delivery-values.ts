@@ -2,7 +2,7 @@ import type { CallAccount } from '@omne-harness/call-account'
 import type { ResultPart } from './call-surface.ts'
 import type { LiveFrame } from './live-call.ts'
 import type { ModelInvocationRef } from './reference.ts'
-import type { Settlement } from './result.ts'
+import type { ModelBlock, Settlement } from './result.ts'
 import type { ConsumerRef, DispatchId, ResultVersion } from './root.ts'
 
 export type ModelDeliveryKey =
@@ -17,6 +17,7 @@ export type ModelDeliveryKey =
       dispatch: DispatchId
       revision: CallAccount['revision']
     }>
+  | Readonly<{ kind: 'products'; reference: ModelInvocationRef; dispatch: DispatchId }>
   | Readonly<{ kind: 'live'; reference: ModelInvocationRef; from: number; to: number }>
 
 export type ModelAccountSnapshot = Readonly<{
@@ -38,6 +39,13 @@ export type ModelDelivery =
       key: Extract<ModelDeliveryKey, { kind: 'account' }>
       consumer: ConsumerRef
       account: CallAccount
+    }>
+  | Readonly<{
+      kind: 'products'
+      key: Extract<ModelDeliveryKey, { kind: 'products' }>
+      consumer: ConsumerRef
+      /** What a job gave after the deadline had ended its call; the settlement stays as it was. */
+      products: readonly ModelBlock[]
     }>
   | Readonly<{
       kind: 'live'

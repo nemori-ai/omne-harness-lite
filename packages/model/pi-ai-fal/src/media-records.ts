@@ -1,4 +1,4 @@
-import type { GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
+import { VIDEO_DEADLINE_MS, type GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
 
 // Every medium these models take is put in fal's store first; the request names the address it gives.
 type Types = readonly [string, ...string[]]
@@ -28,7 +28,7 @@ const record = (
   evidence: string,
 ): GenerationRecord => ({
   name: model,
-  revision: '1',
+  revision: generation.deadlineMs === undefined ? '1' : '2',
   route: { provider: 'fal', model },
   status: 'current',
   generation,
@@ -83,6 +83,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         prompt(true),
         seconds('3', '45'),
@@ -104,6 +105,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         prompt(false),
         { name: 'firstFrame', required: true, value: media('image', '1', 10) },
@@ -127,6 +129,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         prompt(true),
         seconds('3', '60'),
@@ -150,6 +153,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         prompt(false),
         { name: 'firstFrame', required: true, value: media('image', '1', 10) },
@@ -173,6 +177,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [prompt(true), seconds('4', '30'), choice('aspectRatio', MAGI_RATIOS), audio],
       wire: {
         prompt: { field: 'prompt' },
@@ -189,6 +194,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         prompt(false),
         { name: 'firstFrame', required: true, value: media('image', '1', 10) },
@@ -214,6 +220,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         prompt(true),
         { name: 'images', required: false, value: media('image', '10', 10) },
@@ -241,6 +248,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'videos', required: true, value: media('video', '1', 100) },
         prompt(true),
@@ -262,6 +270,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'videos', required: true, value: media('video', '1', 100) },
         prompt(true),
@@ -285,6 +294,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'videos', required: true, value: media('video', '1', 200) },
         { name: 'audios', required: true, value: media('voice', '1', 100) },
@@ -303,6 +313,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'video',
       maxProducts: '1',
+      deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'videos', required: true, value: media('video', '1', 200) },
         { name: 'language', required: true, value: { kind: 'choice', values: DUBBED } },

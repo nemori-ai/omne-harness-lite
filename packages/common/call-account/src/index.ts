@@ -99,18 +99,19 @@ export function sourceSubtotal(account: unknown, source: unknown): SubtotalResul
   const judged = judgeCallAccount(account)
   if ('rejected' in judged) return judged
   if (!isCostSource(source)) return rejected('source')
-  const rows = knownCosts(judged.ok.cost, source)
+  const rows = costsIn(judged.ok.cost, source, 'known')
   if (rows.length === 0) return { ok: { state: 'unknown' } }
   return sumKnown(rows)
 }
 
-function knownCosts(
+function costsIn(
   cost: readonly CostItem[],
   source: CostSource,
+  state: 'known' | 'provisional',
 ): readonly { readonly lexeme: string; readonly unit: string }[] {
   const rows: { lexeme: string; unit: string }[] = []
   for (const item of cost) {
-    if (item.source === source && item.state === 'known')
+    if (item.source === source && item.state === state)
       rows.push({ lexeme: item.lexeme, unit: item.unit })
   }
   return rows
@@ -140,6 +141,17 @@ export function payableAmount(account: unknown): PayableResult {
   if ('rejected' in ledger) return ledger
   if (ledger.ok.state === 'known') return ledger
   return sourceSubtotal(account, 'billable')
+}
+
+/** The provisional estimate of what is payable, by the same order of sources; never part of it. */
+export function estimatedAmount(account: unknown): PayableResult {
+  const judged = judgeCallAccount(account)
+  if ('rejected' in judged) return judged
+  for (const source of ['ledger', 'billable'] as const) {
+    const rows = costsIn(judged.ok.cost, source, 'provisional')
+    if (rows.length > 0) return sumKnown(rows)
+  }
+  return { ok: { state: 'unknown' } }
 }
 
 export function canonicalAccount(account: CallAccount): string {

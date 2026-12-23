@@ -90,6 +90,7 @@ const route = (over: Partial<JobRoute> = {}): JobRoute => ({
   timeoutMs: 5000,
   maxBodyBytes: 65_536,
   maxProductBytes: 1_048_576,
+  prices: null,
   account: accountOf,
   ...over,
 })
@@ -177,6 +178,63 @@ describe('following a queued job', () => {
       ENDED,
     ])
     expect(await facts(await follow({ unitsHeader: null }))).toContainEqual(accountOf(null)[0])
+  })
+
+  it('asks the price list once when the job billed units and reported no cost, and hands the one price it gives to the account', async () => {
+    const PRICES = '/v1/models/pricing'
+    const priced: unknown[] = []
+    const listed = new URL(local(PRICES))
+    listed.searchParams.set('endpoint_id', 'fal-ai/flux/schnell')
+    const withPrice = (over: Partial<JobRoute> = {}) =>
+      follow({
+        prices: listed,
+        account: (units, cost, price) => {
+          priced.push(price)
+          return accountOf(units)
+        },
+        ...over,
+      })
+    const answer = (prices: unknown[]) =>
+      on('GET', `${PRICES}?endpoint_id=fal-ai%2Fflux%2Fschnell`, {
+        status: 200,
+        body: JSON.stringify({ prices, next_cursor: null, has_more: false }),
+      })
+    const one = {
+      endpoint_id: 'fal-ai/flux/schnell',
+      unit_price: 0.003,
+      unit: UNIT,
+      currency: 'USD',
+    }
+    const finished = (
+      headers: Readonly<Record<string, string>> = { 'x-fal-billable-units': '1.05' },
+    ) => {
+      completed({ status: 200, body: images(local(PRODUCT)), headers })
+      on('GET', PRODUCT, { status: 200, body: BYTES, headers: { 'content-type': 'image/png' } })
+    }
+    finished()
+    answer([one])
+    await facts(await withPrice())
+    expect(priced).toEqual([{ lexeme: '0.003', unit: UNIT, currency: 'USD' }])
+    expect(seen().at(-1)?.headers.authorization).toBe('Key test-key')
+    for (const prices of [[], [one, one], [{ ...one, unit_price: 'free' }]]) {
+      finished()
+      answer(prices)
+      await facts(await withPrice())
+    }
+    expect(priced.slice(1)).toEqual([null, null, null])
+    // No units, or no list: nothing is asked.
+    priced.length = 0
+    finished({})
+    const before = seen().length
+    await facts(await withPrice())
+    finished()
+    await facts(await withPrice({ prices: null }))
+    expect(priced).toEqual([null, null])
+    expect(
+      seen()
+        .slice(before)
+        .some(request => request.path?.startsWith(PRICES) === true),
+    ).toBe(false)
   })
 
   it('ends a job whose result the upstream refused with the failure its table gives', async () => {

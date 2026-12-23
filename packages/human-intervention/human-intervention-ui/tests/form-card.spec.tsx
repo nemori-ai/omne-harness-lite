@@ -39,7 +39,7 @@ const type = (card: ReturnType<typeof within>, label: string, text: string) =>
   fireEvent.change(box(card, label), { target: { value: text } })
 const secretMark = (card: ReturnType<typeof within>, label: string) =>
   card.getByRole('checkbox', { name: `加密「${label}」` })
-const submit = () => screen.getByRole('button', { name: '提交' }) as HTMLButtonElement
+const submit = () => screen.getByRole('button', { name: /^(提交|再交一次)$/u }) as HTMLButtonElement
 const pick = async (card: ReturnType<typeof within>, label: string, option: string) => {
   fireEvent.keyDown(card.getByRole('combobox', { name: label }), { key: 'Enter' })
   fireEvent.click(await screen.findByRole('option', { name: option }))

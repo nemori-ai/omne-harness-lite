@@ -1,3 +1,4 @@
+import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
 import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
@@ -17,6 +18,24 @@ export const DEFAULT_SHUTDOWN_DEADLINE_MS = 10_000
 export const DEFAULT_DRAIN_DEADLINE_MS = 120_000
 export const DEFAULT_ROOT_DISPOSAL_DEADLINE_MS = 10_000
 export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
+
+export const MODEL_TRANSPORT_LIMITS = {
+  connectTimeoutMs: 10_000,
+  connectRetry: { backoffMs: [500, 1000] },
+  maxDecisionBytes: 524_288,
+  maxProductBytes: 20_971_520,
+  maxDownloadBytes: 268_435_456,
+  maxRequestBytes: 33_554_432,
+  maxErrorBodyBytes: 4096,
+  json: {
+    maxBytes: 1_048_576,
+    maxDepth: 64,
+    maxItems: 4096,
+    maxMembers: 1024,
+    maxStringLength: 1_048_576,
+    maxNumberLength: 64,
+  },
+}
 
 export const WORKER_RESTART_LIMIT = { max: 5, stableMs: 10_000 } as const
 
@@ -218,7 +237,7 @@ const MODEL_HOST = {
     maxRedeliveries: 2,
     maxCleanupSteps: 8,
     maxPendingAccountsPerTenant: LOCAL_CONCURRENT_MODEL_CALLS,
-    maxCostMisses: 5,
+    costLookupAfterMs: [0, 30_000, 120_000, 600_000, 3_600_000, 21_600_000, 86_400_000],
     delaysMs: [1000, 5000, 30_000],
   },
   live: {
@@ -250,6 +269,11 @@ function modelRecords(combinationVersion: string) {
       {
         consumerOwner: MODELS_CONSUMER,
         evidence: { ...ADOPTION, name: 'local-single-user/model-tools-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
+        consumerOwner: BROWSER_DECISIONS_CONSUMER,
+        evidence: { ...ADOPTION, name: 'local-single-user/browser-decisions-consumer-evidence' },
         work: { kind: 'exempt' },
       },
     ],
@@ -293,23 +317,7 @@ function modelRecords(combinationVersion: string) {
       preparation: PREPARATION,
       network: { maxConnections: LOCAL_CONCURRENT_MODEL_CALLS, idleConnectionTimeoutMs: 60_000 },
       endpoints: {},
-      transportLimits: {
-        connectTimeoutMs: 10_000,
-        connectRetry: { backoffMs: [500, 1000] },
-        maxDecisionBytes: 524_288,
-        maxProductBytes: 20_971_520,
-        maxDownloadBytes: 268_435_456,
-        maxRequestBytes: 33_554_432,
-        maxErrorBodyBytes: 4096,
-        json: {
-          maxBytes: 1_048_576,
-          maxDepth: 64,
-          maxItems: 4096,
-          maxMembers: 1024,
-          maxStringLength: 1_048_576,
-          maxNumberLength: 64,
-        },
-      },
+      transportLimits: MODEL_TRANSPORT_LIMITS,
     },
   }
 }
@@ -403,15 +411,25 @@ export function shellArguments(platform: NodeJS.Platform, executable: string): r
   return platform === 'win32' ? WINDOWS_POWERSHELL_ARGS : POWERSHELL_ARGS
 }
 
+const NOBODY_AT_GIT = { GIT_PAGER: 'cat', GIT_EDITOR: 'true', GIT_TERMINAL_PROMPT: '0' } as const
+
 export function shellEnvironment(
   platform: NodeJS.Platform,
   saved: Readonly<Record<string, string>>,
   hostFilesDir: string,
 ): Record<string, string> {
   const kept = Object.fromEntries(Object.entries(saved).filter(([name]) => !isSecretName(name)))
-  if (platform !== 'win32') return { PATH: '/usr/bin:/bin', ...kept, TMPDIR: hostFilesDir }
+  if (platform !== 'win32')
+    return {
+      PAGER: 'cat',
+      ...NOBODY_AT_GIT,
+      PATH: '/usr/bin:/bin',
+      ...kept,
+      TMPDIR: hostFilesDir,
+    }
   const systemRoot = kept['SystemRoot'] ?? 'C:\\Windows'
   return {
+    ...NOBODY_AT_GIT,
     SystemRoot: systemRoot,
     WINDIR: systemRoot,
     ...kept,

@@ -24,7 +24,7 @@ function replying(bodies: Body[]) {
   return ({ body }: { body: string }) => {
     const request = JSON.parse(body) as Body & { model: string }
     bodies.push(request)
-    const serving = { model: request.model, provider: 'OpenAI' }
+    const serving = { model: request.model }
     return {
       status: 200,
       contentType: 'text/event-stream',
@@ -36,12 +36,15 @@ function replying(bodies: Body[]) {
   }
 }
 
-const textOf = (message: Readonly<Record<string, unknown>>): string =>
-  typeof message['content'] === 'string' ? message['content'] : JSON.stringify(message['content'])
+/** The texts of one message: the Messages interface puts the reminders and the person's words in one user message. */
+const textsOf = ({ content }: Readonly<Record<string, unknown>>): readonly string[] =>
+  Array.isArray(content)
+    ? content.map(part => String((part as { text?: unknown }).text))
+    : [String(content)]
 const told = (body: Body, marker: string): string[] =>
   body.messages
     .filter(message => message['role'] !== 'system')
-    .map(textOf)
+    .flatMap(textsOf)
     .filter(text => text.includes(marker) && text.includes(KEY))
 /** The reminders the request after `earlier` added about the working directory. */
 const added = (earlier: Body, later: Body): string[] =>
@@ -122,7 +125,7 @@ describe('the working directory the model is told', () => {
       expect(before).toContain(JSON.stringify(shopRoot))
       expect(before).not.toContain(JSON.stringify(blogRoot))
       expect(previous).toContain(JSON.stringify(blogRoot))
-      expect(textOf(two.messages.at(-1) ?? {})).toContain('Second.')
+      expect(textsOf(two.messages.at(-1) ?? {}).join('\n')).toContain('Second.')
 
       expect(added(two, three)).toEqual([])
 

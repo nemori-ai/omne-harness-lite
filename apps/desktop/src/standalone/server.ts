@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { Readable } from 'node:stream'
 import type { AddressInfo } from 'node:net'
 import type { Forwarding } from '../forwarding/app.ts'
+import { answerIsolated, isIsolatedHost } from '../shared/isolated-page.ts'
 
 export type StandaloneOptions = {
   readonly forwarding: Forwarding
@@ -76,6 +77,14 @@ export function createStandalone(options: StandaloneOptions): Standalone {
 
   async function route(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const host = request.headers.host ?? ''
+    if (isIsolatedHost(host)) {
+      const { pathname } = new URL(request.url ?? '/', 'http://host')
+      const font = (path: string): Promise<Response> =>
+        options.forwarding.fetch(
+          new Request(`http://localhost${path}`, { signal: pageGone(response) }),
+        )
+      return deliver(await answerIsolated(request.method ?? 'GET', pathname, font), response)
+    }
     if (!LOOPBACK_HOST.test(host)) {
       const path = new URL(request.url ?? '/', 'http://host').pathname
       log(`refused ${request.method ?? ''} ${path}: host=${host}`)

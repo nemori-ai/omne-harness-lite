@@ -3,11 +3,12 @@
     "1": "sha256:44c074074ca970129047ef2adfe1dcb4f4d1c08b90dafff6c259a47321a480ec",
     "2": "sha256:21d8dc747847365b7cd6be18c70cc7a22871ec0e931495301ead54305bc86e52",
     "3": "sha256:9a0f269b7c6f4e832547609f6260c5ec6364c6c8b3c5714263227ae44df0c7b8",
-    "4": "sha256:e47b49bb8683f0d04858df36a1425c1920250266ea28ee8319a52b24147fb4ff"
+    "4": "sha256:e47b49bb8683f0d04858df36a1425c1920250266ea28ee8319a52b24147fb4ff",
+    "5": "sha256:0aca2fa93c5e12a130ff8b62e2a5838b3f5c8234116e2a55df2806d87785fa15"
   },
   "major": 1,
   "name": "usage",
-  "revision": 4,
+  "revision": 5,
   "rules": {
     "observations": {},
     "operations": {
@@ -403,6 +404,25 @@
                           },
                           "kind": "object"
                         }
+                      },
+                      "estimate": {
+                        "optional": true,
+                        "rule": {
+                          "fields": {
+                            "lexeme": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "unit": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "since": 5
                       },
                       "keepAlive": {
                         "optional": true,
@@ -877,10 +897,24 @@
                                     "cost": {
                                       "rule": {
                                         "fields": {
+                                          "estimated": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "count"
+                                            },
+                                            "since": 5
+                                          },
                                           "sums": {
                                             "rule": {
                                               "item": {
                                                 "fields": {
+                                                  "estimated": {
+                                                    "optional": true,
+                                                    "rule": {
+                                                      "kind": "text"
+                                                    },
+                                                    "since": 5
+                                                  },
                                                   "known": {
                                                     "rule": {
                                                       "kind": "text"
@@ -1502,10 +1536,24 @@
                             "cost": {
                               "rule": {
                                 "fields": {
+                                  "estimated": {
+                                    "optional": true,
+                                    "rule": {
+                                      "kind": "count"
+                                    },
+                                    "since": 5
+                                  },
                                   "sums": {
                                     "rule": {
                                       "item": {
                                         "fields": {
+                                          "estimated": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
+                                            },
+                                            "since": 5
+                                          },
                                           "known": {
                                             "rule": {
                                               "kind": "text"
@@ -2209,10 +2257,24 @@
                             "cost": {
                               "rule": {
                                 "fields": {
+                                  "estimated": {
+                                    "optional": true,
+                                    "rule": {
+                                      "kind": "count"
+                                    },
+                                    "since": 5
+                                  },
                                   "sums": {
                                     "rule": {
                                       "item": {
                                         "fields": {
+                                          "estimated": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "text"
+                                            },
+                                            "since": 5
+                                          },
                                           "known": {
                                             "rule": {
                                               "kind": "text"
@@ -2829,10 +2891,24 @@
                     "cost": {
                       "rule": {
                         "fields": {
+                          "estimated": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "count"
+                            },
+                            "since": 5
+                          },
                           "sums": {
                             "rule": {
                               "item": {
                                 "fields": {
+                                  "estimated": {
+                                    "optional": true,
+                                    "rule": {
+                                      "kind": "text"
+                                    },
+                                    "since": 5
+                                  },
                                   "known": {
                                     "rule": {
                                       "kind": "text"

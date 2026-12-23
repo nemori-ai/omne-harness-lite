@@ -810,6 +810,9 @@ export class LoopDrive<P, B extends ContentBlock> {
     const candidate = toolResultCandidate(this.execution, act.ok, {
       content: delivery.value.content,
       terminal: delivery.terminal,
+      ...(delivery.value.ephemeralGroup === undefined
+        ? {}
+        : { group: delivery.value.ephemeralGroup }),
     })
     const { id } = act.ok
     const place = { id: `${id}/after_action`, action: id, position: 'after_action' } as const

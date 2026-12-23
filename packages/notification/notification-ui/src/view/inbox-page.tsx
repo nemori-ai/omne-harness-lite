@@ -29,6 +29,7 @@ import { EntryRow, type RowDrawer } from './entry-row.tsx'
 import { useInbox, useTenant } from './use-inbox.ts'
 import type { ObjectPicker } from './pane.ts'
 import { PreferencesBlock } from './preferences-block.tsx'
+import { SectionTitle } from './section-title.tsx'
 import { StandingSection, type Locate } from './standing-section.tsx'
 import {
   notificationPage,
@@ -106,42 +107,47 @@ function Inbox(props: InboxProps): JSX.Element {
   const [preferences, setPreferences] = useState(false)
   return (
     <PageColumn className="notification-page" {...notificationPage.props}>
-      <PageHeader title="通知" />
+      <PageHeader
+        title="通知"
+        actions={
+          <>
+            {preferences ? null : (
+              <div className="notification-scope" {...notificationPageFilter.props}>
+                <Segmented
+                  label="显示哪些通知"
+                  value={state.filter}
+                  options={FILTERS}
+                  onValueChange={filter => driver.filter(filter)}
+                />
+              </div>
+            )}
+            <IconButton
+              label="订阅与提醒"
+              aria-pressed={preferences}
+              onClick={() => setPreferences(open => !open)}
+              {...notificationPreferencesToggle.props}
+            >
+              <SettingsIcon />
+            </IconButton>
+          </>
+        }
+      />
       <div className="notification-column">
-        <div className="notification-topline">
-          {preferences ? (
-            <h3 className="notification-section-title">订阅与提醒</h3>
-          ) : (
-            <div className="notification-scope" {...notificationPageFilter.props}>
-              <Segmented
-                label="显示哪些通知"
-                value={state.filter}
-                options={FILTERS}
-                onValueChange={filter => driver.filter(filter)}
-              />
-            </div>
-          )}
-          <IconButton
-            label="订阅与提醒"
-            aria-pressed={preferences}
-            onClick={() => setPreferences(open => !open)}
-            {...notificationPreferencesToggle.props}
-          >
-            <SettingsIcon />
-          </IconButton>
-        </div>
         {preferences ? (
-          <PreferencesBlock
-            hub={hub}
-            tenant={tenant}
-            tenantText={props.tenantText}
-            picker={props.picker}
-            titles={props.titles}
-          />
+          <>
+            <SectionTitle title="订阅与提醒" />
+            <PreferencesBlock
+              hub={hub}
+              tenant={tenant}
+              tenantText={props.tenantText}
+              picker={props.picker}
+              titles={props.titles}
+            />
+          </>
         ) : (
           <>
             <LiveLine state={state} />
-            {sections}
+            <div className="notification-others">{sections}</div>
             <StandingSection
               driver={hub.standing(tenant)}
               readAgain={state.read}
@@ -200,9 +206,7 @@ function Section({
       aria-label={title}
       {...notificationPageGroup.props}
     >
-      <h3 className="notification-section-title">
-        {title}（{entries.length}）
-      </h3>
+      <SectionTitle title={title} count={entries.length} />
       <GlideMenu>
         <ul className="notification-list">
           {entries.map(entry => (
@@ -265,6 +269,7 @@ function Body({ state, driver, focus, row, locate }: BodyProps): JSX.Element {
         <EmptyState
           icon={MailIcon}
           role="status"
+          className="notification-none"
           title={state.filter === 'all' ? '还没有通知' : '没有未了结的通知'}
         />
       ) : read.kind === 'failed' ? null : (

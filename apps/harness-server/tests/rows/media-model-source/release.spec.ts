@@ -16,6 +16,7 @@ import {
   sse,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { filesUnder, storedTexts } from '../../support/stored-texts.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 import { picture, send, uploaded, words, type Reference } from '../media-intake/support.ts'
@@ -88,9 +89,9 @@ describe('a picture an input refers to, when its request is sent (C15)', () => {
   it.each([
     ['chat-completions', 'moonshotai/kimi-k3', '/chat/completions'],
     ['Responses', 'openai/gpt-6.2-sol', '/responses'],
-    ['Messages', 'anthropic/claude-sonnet-5.5', '/messages'],
+    ['Messages', 'anthropic/claude-sonnet-5.6', '/messages'],
   ] as const)(
-    'on %s the gateway receives the bytes of the original, and the storage holds none of them',
+    'on %s the gateway receives the picture at its pixels in no more bytes, and the storage holds none of them',
     { tags: ['slow'], timeout: 360_000 },
     async (_engine, model, spoken) => {
       const { received, script } = recording()
@@ -98,17 +99,21 @@ describe('a picture an input refers to, when its request is sent (C15)', () => {
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'source-upload-1', PICTURE)
         const { entries } = await pictured(tree, ref)
-        const sent = base64Of(PICTURE)
-        const carrying = received.filter(request => request.rawBody.includes(sent))
+        const carrying = received.filter(request => sentPictures(request.rawBody).length > 0)
         expect(carrying).toHaveLength(1)
+        const [sent, ...others] = sentPictures(carrying[0]!.rawBody)
+        expect(others).toEqual([])
+        await expectSameSize(sent!, PICTURE, [64, 48])
         expect(carrying[0]?.spoken.endsWith(spoken)).toBe(true)
         expect(JSON.parse(carrying[0]!.rawBody)).toMatchObject({ model })
         expect(terminalOf(entries)).toMatchObject({ terminal: { outcome: 'completed' } })
         const raw = Buffer.from(PICTURE.subarray(64, 128)).toString('latin1')
-        const inside = sent.slice(40, 120)
+        const inside = [sent!, PICTURE].map(bytes => base64Of(bytes).slice(40, 120))
         const texts = storedTexts(tree.storageRoot)
         expect(texts.some(text => text.includes(ref.key))).toBe(true)
-        expect(texts.filter(text => text.includes(inside) || text.includes(raw))).toEqual([])
+        const held = (text: string) =>
+          inside.some(part => text.includes(part)) || text.includes(raw)
+        expect(texts.filter(held)).toEqual([])
         expect(executionFailures(tree.storageRoot)).toEqual([])
       })
       expect(exitCode).toBe(0)

@@ -140,6 +140,7 @@ export type ToolAuthor<A, R, E, B extends ContentBlock> = Readonly<{
         codec: OutputCodec<R>
         output: ToolReturnValidator<A, R>
         renderer: TextRenderer<R>
+        ephemeralGroup?: (value: R) => string | undefined
         program: ToolProgramOutput<R>
       }>
     | Readonly<{

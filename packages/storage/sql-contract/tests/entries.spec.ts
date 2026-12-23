@@ -78,6 +78,15 @@ describe('runtime exports of the entries', () => {
     ])
   })
 
+  it('the register entry exports the asking of a registration and nothing else', async () => {
+    const register = await import('@omne-harness/sql-contract/register')
+    expect(Object.keys(register).sort()).toEqual([
+      'REGISTER_ASKS',
+      'registerKnown',
+      'registrationText',
+    ])
+  })
+
   it('the testing entry exports the doubles and the suites', async () => {
     const testing = await import('@omne-harness/sql-contract/testing')
     expect(Object.keys(testing).sort()).toEqual([
@@ -95,8 +104,14 @@ describe('the package manifest', () => {
     dependencies: Record<string, string>
   }
 
-  it('declares exactly the four entries', () => {
-    expect(Object.keys(manifest.exports)).toEqual(['.', './worker', './cordis', './testing'])
+  it('declares exactly the five entries', () => {
+    expect(Object.keys(manifest.exports)).toEqual([
+      '.',
+      './worker',
+      './cordis',
+      './register',
+      './testing',
+    ])
   })
 
   it('depends on Cordis only through the catalog and on no other member', () => {
@@ -108,6 +123,7 @@ describe('Cordis-free entries', () => {
   it.each([
     ['root', 'index.ts'],
     ['worker', 'worker.ts'],
+    ['register', 'register-known.ts'],
   ])('the %s entry reaches no Cordis module', (_name, entry) => {
     const { files, external } = closure(join(src, entry))
     expect([...external].filter(name => name.includes('cordis'))).toEqual([])

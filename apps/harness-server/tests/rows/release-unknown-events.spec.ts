@@ -49,7 +49,7 @@ const CASES: readonly Case[] = [
     skipped: ['response.queued', 'response.output_text.annotation.added'],
   },
   {
-    model: 'anthropic/claude-sonnet-5',
+    model: 'anthropic/claude-sonnet-5.6',
     provider: 'Anthropic',
     path: '/api/v1/messages',
     reply: 'done on Claude',

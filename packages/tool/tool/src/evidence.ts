@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-import { canonicalRecordText } from '@omne-harness/canonical-json/record'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
   decodeToolOperationId,
@@ -16,22 +14,15 @@ import {
   decodeToolRevision,
   fixedRequestReference,
 } from '@omne-harness/tool-contract/provider'
+import { canonicalDigest as digestOf, canonicalJson } from './digest.ts'
 import type { TenantId } from './ledger-store.ts'
+
+export { canonicalJson, digestOf }
 
 export const LEDGER_OWNER = '@omne-harness/tool'
 
-const STRICT_SCALARS = { strictScalars: true } as const
-
-export function canonicalJson(value: unknown): string {
-  return canonicalRecordText(value, STRICT_SCALARS)
-}
-
 export function sameFactValue(left: unknown, right: unknown): boolean {
   return canonicalJson(left) === canonicalJson(right)
-}
-
-export function digestOf(value: unknown): string {
-  return `sha256:${createHash('sha256').update(canonicalJson(value)).digest('hex')}`
 }
 
 export function fixedDigest(request: FixedToolRequest): string {

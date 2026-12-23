@@ -4,7 +4,9 @@ const grouped = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 })
 const compact = new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 })
 const percent = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
 const integer = new Intl.NumberFormat('zh-CN')
-const DECIMAL = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?$/
+const cents = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const small = new Intl.NumberFormat('zh-CN', { maximumSignificantDigits: 2 })
+const DECIMAL = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/
 
 const known = (value: number | null): value is number => value !== null && Number.isFinite(value)
 
@@ -32,10 +34,10 @@ export function formatBytes(bytes: number | null): string {
   return `${grouped.format(Number(size.toFixed(1)))} ${SIZES[unit]}`
 }
 
-export function formatAmount(lexeme: string | null, unit: string): string {
-  const parts = lexeme === null ? null : DECIMAL.exec(lexeme)
-  if (parts === null) return UNKNOWN_TEXT
-  const [, sign = '', whole = '0', fraction] = parts
-  const digits = integer.format(BigInt(whole))
-  return `${sign}${digits}${fraction === undefined ? '' : `.${fraction}`} ${unit}`
+export function formatAmount(lexeme: string | null, unit = ''): string {
+  if (lexeme === null || !DECIMAL.test(lexeme)) return UNKNOWN_TEXT
+  const digits = (Math.abs(Number(lexeme)) < 0.1 ? small : cents).format(
+    lexeme as Intl.StringNumericLiteral,
+  )
+  return unit === '' ? digits : `${digits} ${unit}`
 }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { refused } from '../model/notices.ts'
 import type { QueuedInput, SessionWorkStore } from '../model/session-work.ts'
 import { sessionQueue } from '../parts.ts'
+import { REREAD_EVERY_MS, usePaced } from './paced.ts'
 
 const because = (outcome: string): string =>
   outcome === 'unavailable' ? '连不上服务。' : refused(outcome, '').text
@@ -13,14 +14,17 @@ function useSessionWork(store: SessionWorkStore, tenant: string, session: string
     [store, tenant, session],
   )
   const work = useSyncExternalStore(subscribe, () => store.read(tenant, session))
+  const paced = usePaced(at, REREAD_EVERY_MS)
   useEffect(() => {
     void store.refresh(tenant, session)
-  }, [store, tenant, session, at])
+  }, [store, tenant, session, paced])
   return work
 }
 
 const heading = (count: number, more: boolean): string =>
   more ? `至少还有 ${count} 句话排着没处理` : `还有 ${count} 句话排着没处理`
+
+const SHOWN = 2
 
 type WorkProps = Readonly<{
   store: SessionWorkStore
@@ -40,7 +44,7 @@ function Inputs({ items }: { readonly items: readonly QueuedInput[] }) {
   )
 }
 
-/** The words a person sent while a run was underway that no run took yet, one line unfolding into the list. */
+/** The words a person sent while a run was underway that no run took yet: the first ones written out, the rest behind a fold. */
 export function SessionWork({
   store,
   tenant,
@@ -59,9 +63,15 @@ export function SessionWork({
       {pending.kind === 'unreadable' ? (
         <p className="omne-session-work-line">还排着哪些话现在读不到：{because(pending.outcome)}</p>
       ) : (
-        <Disclosure label={heading(items.length, pending.more)} triggerClassName="text-xs">
-          <Inputs items={items} />
-        </Disclosure>
+        <>
+          <p className="omne-session-work-line">{heading(items.length, pending.more)}</p>
+          <Inputs items={items.slice(0, SHOWN)} />
+          {items.length <= SHOWN ? null : (
+            <Disclosure label={`另外 ${items.length - SHOWN} 句`} triggerClassName="text-xs">
+              <Inputs items={items.slice(SHOWN)} />
+            </Disclosure>
+          )}
+        </>
       )}
     </section>
   )

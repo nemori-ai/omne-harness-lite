@@ -20,6 +20,7 @@ export type FoldEntry = Readonly<{
   text: string
   calls: readonly FoldCall[]
   resultCallId: string | null
+  group: string | null
   tokens: number
 }>
 
@@ -75,6 +76,12 @@ export function resultCallIdOfMessage(message: Message): string | null {
   return first.kind === 'tool_result' ? first.callId : null
 }
 
+export function groupOfMessage(message: Message): string | null {
+  if (message.role !== 'tool') return null
+  const first = message.blocks[0]
+  return first.kind === 'tool_result' && first.group !== undefined ? first.group : null
+}
+
 export function isPriorFolded(entry: FoldEntry): boolean {
   return (
     entry.role === 'compaction' ||
@@ -98,6 +105,7 @@ export function foldEntryOf(entry: VisibleHistoryEntry, index: number): FoldEntr
     text,
     calls,
     resultCallId: resultCallIdOfMessage(message),
+    group: groupOfMessage(message),
     tokens,
   }
 }
@@ -111,6 +119,28 @@ export function foldEntriesOf(
     (left, right) => (position.get(left.ref) ?? 0) - (position.get(right.ref) ?? 0),
   )
   return ordered.map(entry => foldEntryOf(entry, position.get(entry.ref) ?? 0))
+}
+
+/** Superseded grouped results among the summarized entries: ref → the ordinal of the group's latest entry. */
+export function supersededOf(
+  summarized: readonly FoldEntry[],
+  ordinals: ReadonlyMap<RecordEntryRef, number>,
+): Map<RecordEntryRef, number> {
+  const latest = new Map<string, { ref: RecordEntryRef; ordinal: number }>()
+  for (const entry of summarized) {
+    if (isPriorFolded(entry) || entry.group === null) continue
+    const ordinal = ordinals.get(entry.ref) ?? entry.index
+    const seen = latest.get(entry.group)
+    if (seen === undefined || ordinal > seen.ordinal)
+      latest.set(entry.group, { ref: entry.ref, ordinal })
+  }
+  const superseded = new Map<RecordEntryRef, number>()
+  for (const entry of summarized) {
+    if (isPriorFolded(entry) || entry.group === null) continue
+    const top = latest.get(entry.group)
+    if (top !== undefined && top.ref !== entry.ref) superseded.set(entry.ref, top.ordinal)
+  }
+  return superseded
 }
 
 export function genreOf(entries: readonly FoldEntry[]): FoldGenre {

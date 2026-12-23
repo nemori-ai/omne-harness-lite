@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest'
+import type { JsonValue } from '@omne-harness/json-text'
+import { judgePart } from '@omne-harness/message'
+
+const visibility = { toHuman: true, toModel: true }
+const hidden = { toHuman: false, toModel: false }
+const args: JsonValue = { kind: 'null' }
+const call = {
+  kind: 'tool_call',
+  id: 'c1',
+  visibility,
+  callId: 'call_1',
+  name: 'echo',
+  arguments: args,
+}
+const incomplete = {
+  kind: 'tool_call_incomplete',
+  id: 'i1',
+  visibility: hidden,
+  callId: 'call_1',
+  name: 'echo',
+  partial: '{"a"',
+}
+const unparsed = {
+  kind: 'tool_call_unparsed',
+  id: 'u1',
+  visibility,
+  callId: 'call_1',
+  name: 'echo',
+  raw: '{"a":}',
+}
+const result = { kind: 'tool_result', id: 'r1', visibility, callId: 'call_1' }
+const state = {
+  kind: 'reasoning_state',
+  id: 's1',
+  visibility: hidden,
+  payload: {
+    kind: 'object',
+    entries: [{ key: 'signature', value: { kind: 'string', value: 'sig' } }],
+  },
+  pairs: [],
+}
+
+function rejection(part: unknown): string | undefined {
+  const judged = judgePart(part)
+  return 'rejected' in judged ? judged.rejected : undefined
+}
+
+describe('tool_result group boundary', () => {
+  const accepted = ['a', 'a'.repeat(128), '😀'.repeat(128), 'a b', 'a~b', 'a b']
+
+  it.each(accepted)('accepts %j', value => {
+    expect(judgePart({ ...result, group: value })).toEqual({
+      ok: { ...result, group: value },
+    })
+  })
+
+  it.each([
+    '',
+    'a'.repeat(129),
+    '😀'.repeat(129),
+    '\u0000',
+    '\u001f',
+    '\u007f',
+    '\u0085',
+    '\u009f',
+    null,
+    7,
+    {},
+    [],
+    true,
+  ])('rejects %j', value => {
+    expect(rejection({ ...result, group: value })).toBe('group')
+  })
+
+  it('omits an absent group key', () => {
+    const judged = judgePart(result)
+    expect(judged).toEqual({ ok: result })
+    if (!('ok' in judged)) throw new Error('expected ok')
+    expect(Object.hasOwn(judged.ok, 'group')).toBe(false)
+  })
+})
+
+describe('closed optional fields', () => {
+  it.each([call, incomplete, unparsed])('rejects a Stryker key on %j', part => {
+    expect(rejection({ ...part, 'Stryker was here': 1 })).toBe('extra')
+  })
+
+  it('rejects a Stryker key on a reasoning state part', () => {
+    expect(rejection({ ...state, 'Stryker was here': 1 })).toBe('extra')
+    expect(judgePart(state)).toEqual({ ok: state })
+  })
+})

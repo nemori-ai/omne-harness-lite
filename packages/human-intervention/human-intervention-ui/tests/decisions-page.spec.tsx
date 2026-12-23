@@ -67,7 +67,8 @@ const words = (scope: Scope, text: string) => {
   write(scope, text)
 }
 
-const submitButton = () => screen.getByRole('button', { name: '提交' }) as HTMLButtonElement
+const submitButton = () =>
+  screen.getByRole('button', { name: /^(提交|再交一次)$/u }) as HTMLButtonElement
 
 const titled = (title: string, cardId: string): HumanInterventionCardItem => {
   const item = rowedItem(cardId)
@@ -332,7 +333,7 @@ it('V12 一帧来了就重读，新的卡出现', async () => {
   expect(screen.getByRole('heading', { name: '用哪个分支发布？' })).toBeTruthy()
 })
 
-it('V12b 这一题在别处答了：人写了字的那一节留着，写「已在别处答了」，字还在、不能再交，按「知道了」去掉；没写字的直接收起', async () => {
+it('V12b 这一题在别处答了：人写了字的那一节留着，写「已在别处答了」与填过的字，不能再交，按「知道了」去掉；没写字的直接收起', async () => {
   const a = titled('第一问', 'card-a')
   const b = titled('第二问', 'card-b')
   const fake = await listed([a, b])
@@ -357,9 +358,8 @@ it('V12b 这一题在别处答了：人写了字的那一节留着，写「已�
   await settle()
   expect(closed.getByText('已在别处答了。你写的字还在，按「知道了」收起。')).toBeTruthy()
   expect(closed.queryByText(/没有采用/)).toBeNull()
-  const box = closed.getByRole('textbox') as HTMLTextAreaElement
-  expect(box.value).toBe('我想想，先留着吧')
-  expect(box.disabled).toBe(true)
+  expect(closed.getByText('你填的是「我想想，先留着吧」。')).toBeTruthy()
+  expect(closed.queryByRole('textbox')).toBeNull()
   expect(screen.queryByRole('button', { name: '提交' })).toBeNull()
   fireEvent.click(closed.getByRole('button', { name: '知道了' }))
   expect(screen.queryByRole('article')).toBeNull()
@@ -582,10 +582,12 @@ it('V16 一组三题一次提交：每题各交一次、依次发出；结局逐
   expect(
     closed.getByText('已在别处答了，这次的答复没有采用。').closest('[data-inline-notice]'),
   ).toBeNull()
-  expect(closed.getByText('已在别处答了，这次的答复没有采用。').className).toBe('hitl-closed-line')
+  expect(
+    closed.getByText('已在别处答了，这次的答复没有采用。').closest('.hitl-closed-line')
+      ?.textContent,
+  ).toMatch(/你填的是「.+」。$/u)
   expect(closed.getByRole('button', { name: '知道了' }).textContent).toBe('')
-  const kept = closed.getByRole('radio', { checked: true }) as HTMLInputElement
-  expect(kept.disabled).toBe(true)
+  expect(closed.queryByRole('radio')).toBeNull()
   expect(screen.queryByRole('button', { name: '提交' })).toBeNull()
   fireEvent.click(closed.getByRole('button', { name: '知道了' }))
   expect(shownCard().getByText('这次提问已经关掉：那一轮被取消了。')).toBeTruthy()
@@ -666,9 +668,9 @@ it('V21 组头写会话的标题，不露标识；没有标题照会话列表写
   )
   await settle()
   const heads = () => screen.getAllByRole('heading', { level: 3 }).map(head => head.textContent)
-  expect(heads()).toContain('整理资产页')
-  expect(heads()).toContain('会话')
-  expect(heads()).toContain('新会话')
+  expect(heads()).toContain('来自会话 整理资产页')
+  expect(heads()).toContain('来自会话 会话')
+  expect(heads()).toContain('来自会话 新会话')
   expect(heads().join('')).not.toMatch(/ses_/u)
   expect(screen.getByRole('region', { name: '整理资产页' })).toBeTruthy()
   expect(asked[0]?.sort()).toEqual(

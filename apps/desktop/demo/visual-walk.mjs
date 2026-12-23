@@ -12,6 +12,7 @@ import {
   devtools,
   evaluate,
   record,
+  reminds,
   screenshot,
   startChrome,
   startStack,
@@ -263,7 +264,6 @@ const releaseHeld = () => {
 const sse = events => events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
 const piece = (body, content) => ({
   model: JSON.parse(body).model ?? 'm',
-  provider: 'OpenAI',
   choices: [{ delta: { content } }],
 })
 const STOP = { choices: [{ delta: {}, finish_reason: 'stop' }] }
@@ -307,13 +307,9 @@ function answer({ body }) {
   const request = JSON.parse(body)
   const messages = request.messages ?? []
   // The session may put a reminder of changed runtime context after a tool result: it is passed over.
-  const last = messages.findLast(
-    message =>
-      !(
-        message.role === 'developer' && JSON.stringify(message.content).includes('Runtime context:')
-      ),
-  )
-  const said = JSON.stringify(messages.filter(message => message.role === 'user').at(-1) ?? {})
+  const spoken = messages.filter(message => !reminds(message))
+  const last = spoken.at(-1)
+  const said = JSON.stringify(spoken.findLast(message => message.role === 'user') ?? {})
   const reply = { status: 200, contentType: 'text/event-stream' }
   if (said.includes('失败'))
     return {
@@ -1389,7 +1385,10 @@ const SCENES = [
     title: '冷启动到登录门',
     before: true,
     tiers: true,
-    act: `await wait('the login gate', () => document.querySelector('input[name=loginIdentifier]'))`,
+    act: `
+      await wait('the login gate', () => document.querySelector('input[name=loginIdentifier]'))
+      await wait('the stage beside it', () => document.querySelector('.shell-stage-ink'))
+      await sleep(5500)`,
   },
   {
     id: 'A2-login-failed',

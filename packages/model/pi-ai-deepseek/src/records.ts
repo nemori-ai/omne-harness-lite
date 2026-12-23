@@ -15,6 +15,8 @@ type Route = Readonly<{
   required: boolean
   named: boolean
   efforts: readonly Effort[]
+  /** The one day every fact of the route was measured on; without it, the days of the first campaign. */
+  measuredAt?: string
 }>
 
 type Effort = 'low' | 'medium' | 'high' | 'max'
@@ -63,7 +65,11 @@ function parameters(route: Route): ParameterTable {
 function provenanceFor(route: Route): RecordProvenance {
   const evidence =
     'packages/model/pi-ai-deepseek/tests/fixtures/observations/' + route.model + '.json'
-  const fact = (note: string) => ({ measuredAt: '2026-11-23', evidence, note })
+  const fact = (note: string) => ({
+    measuredAt: route.measuredAt ?? '2026-11-23',
+    evidence,
+    note,
+  })
   return {
     engine: fact(
       'The fixed endpoint answered a text prompt and returned a tool call. Its continuation answered with the value supplied only by the tool.',
@@ -95,7 +101,7 @@ function provenanceFor(route: Route): RecordProvenance {
       'Usage is read from the stream, including cache, reasoning and billed cost as reported. Cold prompt estimates are calibrated against sampled requests.',
     ),
     'output-schema': {
-      measuredAt: '2026-12-04',
+      measuredAt: route.measuredAt ?? '2026-12-04',
       evidence: 'packages/model/pi-ai-deepseek/tests/fixtures/observations/output-schema.json',
       note:
         route.model === 'deepseek-v4-flash-vision-exp'
@@ -144,7 +150,7 @@ function record(route: Route): DeepSeekRecord {
       evidence:
         'Window and output capacity come from the pinned endpoint snapshot. ' +
         (route.image
-          ? 'The adapter accepts PNGs up to 4 MiB. Image calibration uses measured prompt deltas for synthetic PNGs. Measured on 2026-12-07: a request with 30 images was answered (images-30); one with 31 answered 404, no endpoint accepting that many images (images-31).'
+          ? `The adapter accepts PNGs up to 4 MiB. Image calibration uses measured prompt deltas for synthetic PNGs. Measured on ${route.measuredAt ?? '2026-12-07'}: a request with 30 images was answered (images-30); one with 31 answered 404, no endpoint accepting that many images (images-31).`
           : 'The adapter declares text input.'),
     },
     rules: {
@@ -165,6 +171,19 @@ function record(route: Route): DeepSeekRecord {
 }
 
 export const DEEPSEEK_RECORDS = [
+  record({
+    model: 'deepseek-v4.1-flash-1214',
+    upstream: 'deepinfra/fp8',
+    reports: 'DeepInfra',
+    window: '1048576',
+    output: '393216',
+    cold: '803',
+    image: { tilePixels: '384', tokensPerTile: '66', overheadTokens: '118' },
+    required: true,
+    named: true,
+    efforts: ['low', 'medium', 'high', 'max'],
+    measuredAt: '2026-12-22',
+  }),
   record({
     model: 'deepseek-v4.1-flash-1017',
     upstream: 'deepinfra/fp8',

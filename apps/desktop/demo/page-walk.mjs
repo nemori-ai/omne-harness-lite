@@ -72,7 +72,6 @@ const WORKFLOW = JSON.stringify({
 const sse = events => events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
 const piece = (body, content) => ({
   model: JSON.parse(body).model ?? 'm',
-  provider: 'OpenAI',
   choices: [{ delta: { content } }],
 })
 const STOP = { choices: [{ delta: {}, finish_reason: 'stop' }] }
@@ -744,7 +743,7 @@ async function walk(browser, origin, proofs, elsewhere) {
       [...page.querySelectorAll('li.assets-setting')].find(item => item.querySelector('.assets-setting-title')?.textContent === '运行'))
     const toggle = row.querySelector('[role=switch]')
     if (toggle.getAttribute('aria-checked') !== 'false') throw new Error('run is not off by default')
-    const set = () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '设置')
+    const set = () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '保存')
     if (!set().disabled) throw new Error('set is enabled before the switch moved')
     toggle.click()
     ;(await wait('an enabled set', () => (set().disabled ? undefined : set()))).click()
@@ -882,10 +881,10 @@ async function walk(browser, origin, proofs, elsewhere) {
       [...page.querySelectorAll('li.assets-setting')].find(item =>
         item.innerText.includes('没有挑选') &&
         item.querySelector('[data-segment][aria-pressed=false]') &&
-        [...item.querySelectorAll('button')].some(button => button.textContent.trim() === '设置')))
+        [...item.querySelectorAll('button')].some(button => button.textContent.trim() === '保存')))
     const title = row.querySelector('.assets-setting-title').textContent
     row.querySelector('[data-segment][aria-pressed=false]').click()
-    const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '设置' && !button.disabled))
+    const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '保存' && !button.disabled))
     set.click()
     await wait('the write', () => row.innerText.includes('已写入。') && !row.innerText.includes('没有挑选'))
     const clear = await wait('an enabled clear', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '清除' && !button.disabled))
@@ -903,7 +902,7 @@ async function walk(browser, origin, proofs, elsewhere) {
     if (own() !== '未配置') throw new Error('the secret already had a value on this layer: ' + own())
     if (input.autocomplete !== 'off') throw new Error('the password field allows autocomplete')
     fill(input, ${JSON.stringify(SECRET_SENTINEL)})
-    const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '设置' && !button.disabled))
+    const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '保存' && !button.disabled))
     set.click()
     await wait('the field to empty at once', () => input.value === '')
     await wait('the secret to read back as available', () => own() === '可用')
@@ -924,7 +923,7 @@ async function walk(browser, origin, proofs, elsewhere) {
         await sleep(50)
         const rows = [...page.querySelectorAll('li.assets-setting')].filter(item => item.innerText.includes('被上层锁定'))
         locked += rows.length
-        if (rows.some(item => [...item.querySelectorAll('button')].some(button => ['设置', '清除'].includes(button.textContent.trim()))))
+        if (rows.some(item => [...item.querySelectorAll('button')].some(button => ['保存', '清除'].includes(button.textContent.trim()))))
           throw new Error('a locked setting shows controls on ' + tab.textContent + ' › ' + name)
         await backToList()
       }
@@ -960,7 +959,7 @@ async function walk(browser, origin, proofs, elsewhere) {
     const picks = [...page.querySelectorAll('li.assets-setting')].filter(item => item.querySelector('[data-segment], [role=combobox]')).length
     if (picks < 1) throw new Error('the enum setting shows no choices: ' + picks)
     fill(row.querySelector('.assets-setting-value input'), 'Europe/Paris')
-    const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '设置' && !button.disabled))
+    const set = await wait('an enabled set', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '保存' && !button.disabled))
     set.click()
     await wait('the write', () => row.innerText.includes('已写入。') && row.innerText.includes('Europe/Paris'))
     const clear = await wait('an enabled clear', () => [...row.querySelectorAll('button')].find(button => button.textContent.trim() === '清除' && !button.disabled))

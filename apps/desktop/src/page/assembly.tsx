@@ -1,9 +1,12 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { DesktopDocumentRun } from './document-run.tsx'
+import { isolatedPage, SAYS_ISOLATED_PAGE } from './isolated/isolated-page.tsx'
+import { appLook } from './isolated/look.ts'
 import { DesktopWebPreview } from './web-preview.tsx'
 import { bridgeSaveFile } from './save-file.ts'
 import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import { watchInkLook } from '@omne-harness/ui-kit'
 import { GIVEN_ENTRIES } from './handed.ts'
 import '@omne-harness/agent-ui/agent-ui.css'
 import {
@@ -41,6 +44,7 @@ import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
 import {
   createHumanInterventionUiModule,
   releaseDetail,
+  sessionsWaitingKey,
   type SessionTitles,
 } from '@omne-harness/human-intervention-ui/cordis'
 import { accountPreferencesKey, identityUiModule } from '@omne-harness/identity-ui/cordis'
@@ -105,7 +109,7 @@ import {
 import '@omne-harness/session-ui/session-ui.css'
 import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needProtocol, PORTS_POINT, serviceKey } from '@omne-harness/shell-contract'
+import { HANDED_POINT, needProtocol, PORTS_POINT, serviceKey } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { endObservePort, OBSERVE_METHODS, observePort } from './surface/observe-port.ts'
 import { createComposer } from '@omne-harness/slash-command-contract'
@@ -113,7 +117,7 @@ import {
   createSlashCommandUiModule,
   slashCommandComposerKey,
 } from '@omne-harness/slash-command-ui/cordis'
-import { createToolUiModule, toolCallMedia } from '@omne-harness/tool-ui/cordis'
+import { createToolUiModule, passedOnCall, toolCallMedia } from '@omne-harness/tool-ui/cordis'
 import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
@@ -185,6 +189,21 @@ const observePortModule = defineUiModule({
   },
 })
 
+const isolatedPageModule = defineUiModule({
+  name: 'desktop-isolated-page',
+  needs: {},
+  apply(shell) {
+    return shell.putItem(
+      { point: HANDED_POINT, key: 'ui.IsolatedPage' },
+      {
+        value: isolatedPage(appLook(document, watchInkLook)),
+        kind: 'part',
+        says: SAYS_ISOLATED_PAGE,
+      },
+    ) as () => void
+  },
+})
+
 const sessionTitlesModule = defineUiModule({
   name: 'desktop-session-titles',
   needs: { session: needProtocol<ClientOf<SessionProtocol>>(sessionProtocol) },
@@ -212,12 +231,12 @@ export type PageOptions = Readonly<{
 
 /** Whether the page has put its own interface where the line it boots with stood. */
 export const STANDING_TARGETS = {
-  calendar: () => ({ page: CALENDAR_PAGE_ID }),
-  drb: drbTarget,
-  extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref }),
-  job: scheduleJobTarget,
-  schedule: scheduleTarget,
-  session: (ref: string) => conversationTarget(ref),
+  calendar: () => ({ page: CALENDAR_PAGE_ID, name: '去日历' }),
+  drb: (ref: string) => ({ ...drbTarget(ref), name: '去那份 DRB' }),
+  extension: (ref: string) => ({ page: ASSETS_PAGE, subject: ref, name: '去资产' }),
+  job: (ref: string) => ({ ...scheduleJobTarget(ref), name: '去那次执行' }),
+  schedule: (ref: string) => ({ ...scheduleTarget(ref), name: '去那份日程' }),
+  session: (ref: string) => ({ ...conversationTarget(ref), name: '去那个会话' }),
 } as const
 
 const DRB_PLACES = {
@@ -292,6 +311,8 @@ function pageModules(
       pictureIntake: mediaPictureIntakeKey,
       sessionLoop: sessionLoopViewKey,
       callFace: liveCallFaceKey,
+      passedOnCall,
+      sessionsWaiting: sessionsWaitingKey,
     }),
     createAgentUiModule(),
     createSlashCommandUiModule({
@@ -300,6 +321,7 @@ function pageModules(
       preferences: accountPreferencesKey,
     }),
     observePortModule,
+    isolatedPageModule,
     sessionTitlesModule,
     createHumanInterventionUiModule({
       sessionDock,

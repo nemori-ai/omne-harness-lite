@@ -3,8 +3,8 @@ import type { Adoption } from '@omne-harness/model-contract'
 import { parseRetryPolicy, type RetryPolicy } from '@omne-harness/retry'
 import { fieldOf, isRecord } from '../fields.ts'
 import { modelHostConfigSchema, type ModelHostSettings } from './config.ts'
-import { isDelayTable } from './push-values.ts'
-import type { ResultPushLimits } from './runtime.ts'
+import { isDelayTable, isLookupSchedule } from './push-values.ts'
+import type { ResultPushLimits } from './push-limits.ts'
 
 export type ConfiguredModelHostSettings = Readonly<{
   host: ModelHostSettings
@@ -37,8 +37,7 @@ const RESULT_BOUNDS = {
   maxRedeliveries: { minimum: 0, safe: true },
   maxCleanupSteps: { minimum: 1, safe: true },
   maxPendingAccountsPerTenant: { minimum: 1, safe: true },
-  maxCostMisses: { minimum: 1, safe: true },
-} satisfies Record<Exclude<keyof ResultPushLimits, 'delaysMs'>, Bound>
+} satisfies Record<Exclude<keyof ResultPushLimits, 'delaysMs' | 'costLookupAfterMs'>, Bound>
 const LIVE_BOUNDS = { capacity: { minimum: 1, safe: true } } satisfies Record<'capacity', Bound>
 const DEADLINE_BOUNDS = {
   openMs: { minimum: 0, safe: true },
@@ -86,6 +85,12 @@ function parseDelays(value: unknown, group: string): Parsed<readonly number[]> {
   return isDelayTable(value)
     ? { value: [...value] }
     : { issues: [{ message: `${group} must list integers of at least 1` }] }
+}
+
+function parseSchedule(value: unknown, group: string): Parsed<readonly number[]> {
+  return isLookupSchedule(value)
+    ? { value: [...value] }
+    : { issues: [{ message: `${group} must list integers of at least 0, never decreasing` }] }
 }
 
 function parseRetry(value: unknown): Parsed<ConfiguredModelHostSettings['retry']> {
@@ -137,6 +142,11 @@ function parseConfig(value: unknown): Parsed<ConfiguredModelHostSettings> {
   if ('issues' in results) return results
   const delays = parseDelays(fieldOf(fieldOf(value, 'results'), 'delaysMs'), 'results.delaysMs')
   if ('issues' in delays) return delays
+  const schedule = parseSchedule(
+    fieldOf(fieldOf(value, 'results'), 'costLookupAfterMs'),
+    'results.costLookupAfterMs',
+  )
+  if ('issues' in schedule) return schedule
   const retry = parseRetry(fieldOf(value, 'retry'))
   if ('issues' in retry) return retry
   const live = parseNumbers(fieldOf(value, 'live'), 'live', LIVE_BOUNDS)
@@ -151,7 +161,7 @@ function parseConfig(value: unknown): Parsed<ConfiguredModelHostSettings> {
     value: {
       host: host.value,
       runtime: warmthRuntime(runtime.value, warmth.value),
-      results: { ...results.value, delaysMs: delays.value },
+      results: { ...results.value, delaysMs: delays.value, costLookupAfterMs: schedule.value },
       retry: retry.value,
       live: { capacity: live.value.capacity, deadlines: deadlines.value },
     },

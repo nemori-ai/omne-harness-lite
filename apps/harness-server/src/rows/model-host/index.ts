@@ -193,6 +193,9 @@ function hostPlugin(
           limits: config.results,
           recovery: startScan(ctx, binding),
           lookup: lateBoundCostLookup(ctx),
+          follow: (job, signal) =>
+            send.follow?.(job, signal) ??
+            Promise.resolve({ kind: 'unavailable', diagnostic: 'job-follow-unsupported' }),
           crossing: local => modelCrossing(crossingDeps(ctx))(local),
         },
         ...(input.lostContact === undefined ? {} : { lostContact: input.lostContact }),

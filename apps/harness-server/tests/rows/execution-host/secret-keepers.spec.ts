@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resolverOf, type SecretKeeper } from '../../../src/rows/execution-host/browser.ts'
+import { resolverOf, type SecretKeeper } from '../../../src/rows/browser/browser.ts'
 
 const SITE = 'https://shop.example.com'
 

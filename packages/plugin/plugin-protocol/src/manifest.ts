@@ -25,12 +25,9 @@ export type Member = DataMember | DirectoryMember | ModuleMember
 export type SideName = 'client' | 'server'
 /** What a plugin says it is. One that says nothing is a plain plugin. */
 export type PluginKind = 'skin'
-export type OutboundCredential = Readonly<{
-  name: string
-  title: string
-  header: string
-  format: string
-}>
+export type CredentialPlace = Readonly<{ header: string }> | Readonly<{ query: string }>
+export type OutboundCredential = Readonly<{ name: string; title: string; format: string }> &
+  CredentialPlace
 export type Outbound = Readonly<{
   hosts: readonly string[]
   credentials?: readonly OutboundCredential[]
@@ -157,6 +154,8 @@ const HOP_HEADERS = [
   'cookie',
 ]
 
+const PARAMETER = /^[A-Za-z0-9._~-]+$/u
+
 function isHost(value: unknown): value is string {
   const matched = typeof value === 'string' ? HOST.exec(value) : null
   if (matched === null) return false
@@ -175,18 +174,30 @@ function headerFault(header: unknown): string | null {
   return null
 }
 
+function credentialPlaceOf({ header, query }: Fields, at: string): CredentialPlace {
+  if ((header === undefined) === (query === undefined))
+    throw new Refused(`${at} does not say one of header and query`)
+  if (query === undefined) {
+    const fault = headerFault(header)
+    if (fault !== null) throw new Refused(`${at}.header ${fault}`)
+    return { header: header as string }
+  }
+  if (typeof query !== 'string' || !PARAMETER.test(query))
+    throw new Refused(`${at}.query is not the name of a parameter of an address`)
+  return { query }
+}
+
 function credentialOf(value: unknown, at: string, before: readonly string[]): OutboundCredential {
   if (!isFields(value)) throw new Refused(`${at} is not an object`)
-  const { name, title, header, format } = value
+  const { name, title, format } = value
   if (typeof name !== 'string' || !SETTING_ID.test(name))
     throw new Refused(`${at}.name is not the name of a setting item`)
   if (before.includes(name)) throw new Refused(`${at}.name ${name} is the name of another one`)
   if (typeof title !== 'string' || title.trim() === '') throw new Refused(`${at}.title is empty`)
-  const fault = headerFault(header)
-  if (fault !== null) throw new Refused(`${at}.header ${fault}`)
+  const place = credentialPlaceOf(value, at)
   if (typeof format !== 'string' || format.split('{}').length !== 2)
     throw new Refused(`${at}.format does not have one {} where the value goes`)
-  return { name, title, header: header as string, format }
+  return { name, title, ...place, format }
 }
 
 function outboundOf(value: unknown, at: string): Outbound {

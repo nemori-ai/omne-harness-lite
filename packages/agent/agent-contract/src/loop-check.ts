@@ -455,13 +455,37 @@ function lawful(site: Site, region: LoopRegion, around: readonly string[]): void
       lawful({ ...site, path: [...site.path, node] }, written.body, [...readable, 'item', 'index'])
 }
 
-/** The graph the data writes, checked against the catalog; or everything wrong with it, each with its place. */
+type Checked = Outcome<LoopGraph, readonly LoopGraphProblem[]>
+
+const CHECKED_GRAPHS = 32
+const keptOf = new WeakMap<LoopNodeCatalog, Map<string, Checked>>()
+
+function frozen<T>(value: T): T {
+  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
+  for (const inner of Object.values(value)) frozen(inner)
+  return Object.freeze(value)
+}
+
+/** The graph the data writes, checked against the catalog; or everything wrong with it, each with its place. The same data is checked once: its answer is frozen and given again. */
 export function parseLoopGraph(
   raw: unknown,
   catalog: LoopNodeCatalog,
 ): Outcome<LoopGraph, readonly LoopGraphProblem[]> {
-  const site: Site = { catalog, path: [], problems: [] }
   const plain = copyPlain(raw, LOOP_GRAPH_LIMITS)
+  if (!plain.ok) return checkedGraph(plain, catalog)
+  const kept = keptOf.get(catalog) ?? new Map<string, Checked>()
+  keptOf.set(catalog, kept)
+  const text = JSON.stringify(plain.value)
+  const checked = kept.get(text) ?? frozen(checkedGraph(plain, catalog))
+  kept.delete(text)
+  kept.set(text, checked)
+  const [oldest] = kept.keys()
+  if (kept.size > CHECKED_GRAPHS && oldest !== undefined) kept.delete(oldest)
+  return checked
+}
+
+function checkedGraph(plain: ReturnType<typeof copyPlain>, catalog: LoopNodeCatalog): Checked {
+  const site: Site = { catalog, path: [], problems: [] }
   const region = plain.ok
     ? regionOf(site, plain.value)
     : refuse(

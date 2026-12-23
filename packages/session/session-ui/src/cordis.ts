@@ -9,6 +9,8 @@ export {
   sessionPickerKey,
   sessionRunsEndedKey,
   sessionUiModule,
+  type PassedOnCall,
+  type PassedOnReader,
   type SessionUiOptions,
 } from './module.tsx'
 export type {
@@ -22,6 +24,7 @@ export type { PictureIntake, PicturesTaken } from './model/pictures.ts'
 export type { SessionLoopSource } from './model/session-loop.ts'
 export type { SessionComposer } from './model/composer-handles.ts'
 export type { SessionRunsEnded } from './model/runs-ended.ts'
+export type { SessionsWaiting } from './model/sessions-waiting.ts'
 export type { CallCellProps, CallPlace, CallStanding, SessionCallFace } from './model/call-face.ts'
 export type {
   Assist,

@@ -3,13 +3,13 @@ import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import {
   ExecutionEnvironmentRegistry,
-  browserFacilityPlugin,
   commandFacilityPlugin,
   filesFacilityPlugin,
   programFacilityPlugin,
   screenFacilityPlugin,
   terminalFacilityPlugin,
 } from '@omne-harness/execution-environment-host-local/cordis'
+import { browserFacilityPlugin } from '@omne-harness/browser-host-local/cordis'
 import { createProgramProvider } from '@omne-harness/execution-environment-program'
 import { defineRow } from '../../row.ts'
 import { recordProgramOffer } from '../execution-host/offers.ts'

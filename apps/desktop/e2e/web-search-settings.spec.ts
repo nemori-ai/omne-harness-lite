@@ -107,7 +107,7 @@ test('Web 选择随另一客户端发布更新，并可去精确的 Exa 资产�
   await options.fill('{"type":"deep","highlightChars":321}')
   await options
     .locator('xpath=ancestor::li[1]')
-    .getByRole('button', { name: '设置', exact: true })
+    .getByRole('button', { name: '保存', exact: true })
     .click()
   await expect(options.locator('xpath=ancestor::li[1]').getByRole('status')).toContainText('已保存')
   const readOptions = () =>
@@ -184,7 +184,7 @@ test('Web 选择随另一客户端发布更新，并可去精确的 Exa 资产�
   }
   await choice
     .locator('xpath=ancestor::li[1]')
-    .getByRole('button', { name: '设置', exact: true })
+    .getByRole('button', { name: '保存', exact: true })
     .click()
   await expect(choice.locator('xpath=ancestor::li[1]').getByRole('status')).toContainText('已保存')
   await page.getByRole('tab', { name: '搜索引擎', exact: true }).click()

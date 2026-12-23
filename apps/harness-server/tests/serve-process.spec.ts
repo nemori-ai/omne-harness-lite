@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
+import { START_OUTCOME_FILE } from '../src/local/start-outcome.ts'
 import { COMBINATION_VERSION } from '../src/rows/agent-journal/config.ts'
 import { rowIds } from '../src/s0/rows.ts'
 import {
@@ -385,6 +386,7 @@ describe('serve process', () => {
       Object.fromEntries(
         (readdirSync(release.stateRoot, { recursive: true }) as string[])
           .filter(name => statSync(join(release.stateRoot, name)).isFile())
+          .filter(name => name !== START_OUTCOME_FILE)
           .sort()
           .map(name => [
             name,
@@ -397,6 +399,9 @@ describe('serve process', () => {
     expect(Object.keys(before).length).toBeGreaterThan(5)
     const refused = await runBin(args)
     expect(refused.code).toBe(2)
+    expect(
+      JSON.parse(readFileSync(join(release.stateRoot, START_OUTCOME_FILE), 'utf8')),
+    ).toMatchObject({ outcome: 'refused' })
     expect(refused.stdout).toBe('')
     expect(refused.stderr).toContain(
       'state-root-newer: written by harness-server@9.9.9; this build does not know: page-bundles, session-composite',

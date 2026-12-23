@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/execution-environment-contract/testing'
 import type { Monitor, ScreenBackend, ScreenPermission, Shot } from '@omne-harness/screen'
 import { createHostFilesDomain } from '../src/host-domain.ts'
+import { screenDevice } from '../src/device.ts'
 import { createHostFilesProvider } from '../src/host-provider.ts'
 import { createScreenFacility, offeredScreen } from '../src/host-screen.ts'
 
@@ -269,7 +270,10 @@ describe('whether this host offers the screen facility', () => {
 
   it('a provider given a backend lists screen among its facilities and leases it; one given none does not', async () => {
     const { backend, state } = backendOf()
-    const withScreen = createHostFilesProvider({ domain: createHostFilesDomain(), screen: backend })
+    const withScreen = createHostFilesProvider({
+      domain: createHostFilesDomain(),
+      devices: [screenDevice(backend)],
+    })
     expect(withScreen.facilities).toEqual(['files', 'command', 'terminal', 'screen'])
     expect((await withScreen.describe()).facilities).toEqual(withScreen.facilities)
     const bare = createHostFilesProvider({ domain: createHostFilesDomain() })

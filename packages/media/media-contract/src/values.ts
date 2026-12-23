@@ -29,6 +29,7 @@ export type VariantTarget = Readonly<{
   maxBytes: number
   maxWidth: number
   maxHeight: number
+  fewestBytes?: true
 }>
 
 export type MediaUnavailable = Readonly<{

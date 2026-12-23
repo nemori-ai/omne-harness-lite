@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   defaultTitle,
@@ -26,6 +27,24 @@ describe('the rules of a title', () => {
     expect(defaultTitle('😀'.repeat(33))).toBe('😀'.repeat(32))
     expect(defaultTitle('  短 的  ')).toBe('短 的')
     expect(defaultTitle('   ')).toBeNull()
+  })
+
+  it('gives a default that can stand as a title, wherever the cut falls', () => {
+    const words = fc.array(fc.constantFrom('a', '字', '😀', ' ', '\n'), { maxLength: 60 })
+    fc.assert(
+      fc.property(
+        words.map(each => each.join('')),
+        text => {
+          const title = defaultTitle(text)
+          expect(title === null ? foldTitle(text) : isTitle(title)).toBe(
+            title === null ? null : true,
+          )
+        },
+      ),
+    )
+    expect(defaultTitle('You do the work of this session while the person is on a call.')).toBe(
+      'You do the work of this session',
+    )
   })
 
   it('takes as a title only a folded, non-empty text of at most 80 characters', () => {

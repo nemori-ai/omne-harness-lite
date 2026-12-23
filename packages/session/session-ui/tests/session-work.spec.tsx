@@ -62,7 +62,7 @@ const calls = (items: readonly unknown[]) => ({ outcome: 'succeeded', body: { ca
 const work = () => document.querySelector<HTMLElement>('section.omne-session-work')
 const fold = () => within(work()!).getByRole('button')
 
-it('排着的话：一行回执重量的字「还有 n 句话排着没处理」，原地展开成这些话本身；系统排的、这一轮已取走的不算；在等人答的调用不另写一行', async () => {
+it('排着的话：一行回执重量的字「还有 n 句话排着没处理」，下面写出这些话本身，至多两句，其余的收着；系统排的、这一轮已取走的不算；在等人答的调用不另写一行', async () => {
   const fake = createFakeClient()
   await opened(fake)
   const asked = await fake.next('read-pending')
@@ -71,6 +71,8 @@ it('排着的话：一行回执重量的字「还有 n 句话排着没处理」�
     pending([
       input('in_0', '先看第一个文件', { position: '2' }),
       input('in_1', '再帮我看一下第二个文件'),
+      input('in_3', '第三个也看'),
+      input('in_4', '看完说一声'),
       input('in_2', '定时检查提醒', {
         source: { name: 'schedule.fire', label: '定时' },
         role: 'system_reminder',
@@ -87,16 +89,18 @@ it('排着的话：一行回执重量的字「还有 n 句话排着没处理」�
   const region = work()!
   expect(region.getAttribute('data-omne-part')).toBe('session.queue')
   expect(screen.getByRole('region', { name: '排着的话' })).toBe(region)
-  expect(fold().textContent).toBe('还有 1 句话排着没处理')
-  expect(fold().getAttribute('aria-expanded')).toBe('false')
+  expect(region.querySelector('p')?.textContent).toBe('还有 3 句话排着没处理')
+  const [shown, folded] = [...region.querySelectorAll('ul')]
+  const said = (list: Element | undefined) =>
+    [...(list?.querySelectorAll('li') ?? [])].map(item => item.textContent)
+  expect(said(shown)).toEqual(['再帮我看一下第二个文件', '第三个也看'])
+  expect(shown?.closest('[aria-hidden="true"]')).toBeNull()
+  expect(fold().textContent).toBe('另外 1 句')
   expect(fold().className).toContain('text-xs')
-  const list = region.querySelector('ul')!
-  expect(list.closest('[aria-hidden="true"]')).not.toBeNull()
+  expect(folded?.closest('[aria-hidden="true"]')).not.toBeNull()
   fireEvent.click(fold())
   expect(fold().getAttribute('aria-expanded')).toBe('true')
-  expect([...list.querySelectorAll('li')].map(item => item.textContent)).toEqual([
-    '再帮我看一下第二个文件',
-  ])
+  expect(said(folded)).toEqual(['看完说一声'])
   expect(region.textContent).not.toContain('在等人答')
   expect(region.textContent).not.toContain('deploy')
   expect(region.textContent).not.toContain('card_9')
@@ -135,14 +139,13 @@ it('读不到是一行中性的原因，不说成没有，也不给人看结果�
   expect(region.querySelector('[data-tone]')).toBeNull()
 })
 
-it('到了上界：写「至少还有 n 句话排着没处理」，展开后只列前面的', async () => {
+it('到了上界：写「至少还有 n 句话排着没处理」，只列读到的', async () => {
   const fake = createFakeClient()
   await opened(fake)
   ;(await fake.next('read-pending')).answer(pending([input('in_1', '第一句')], '7'))
   ;(await fake.next('read-waiting-calls')).answer(calls([]))
   await settle()
-  expect(fold().textContent).toBe('至少还有 1 句话排着没处理')
-  fireEvent.click(fold())
+  expect(work()!.querySelector('p')?.textContent).toBe('至少还有 1 句话排着没处理')
   expect([...work()!.querySelectorAll('li')].map(item => item.textContent)).toEqual(['第一句'])
 })
 

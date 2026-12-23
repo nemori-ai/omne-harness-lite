@@ -10,16 +10,14 @@ import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { instanceFacility } from '@omne-harness/browser'
 import { memoryTenantIdentity, NO_SECRETS, secretsFrom } from '@omne-harness/browser/testing'
+import { originRef } from '@omne-harness/execution-environment-contract'
 import {
-  originRef,
   type BrowserIdentity,
   type BrowserTarget,
   type PageEvent,
-} from '@omne-harness/execution-environment-contract'
-import {
-  browserFacilityConformance,
-  runConformanceCase,
-} from '@omne-harness/execution-environment-contract/testing'
+} from '@omne-harness/browser-contract'
+import { runConformanceCase } from '@omne-harness/execution-environment-contract/testing'
+import { browserFacilityConformance } from '@omne-harness/browser-contract/testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { macosSeatProbe } from '../src/macos-seat.ts'
 import { diagnoseBrowser } from '../src/platforms.ts'
@@ -62,8 +60,14 @@ const facilityRequest = () => ({
 describe('the facility contract over the real backend', () => {
   const cases = browserFacilityConformance({
     async subject() {
-      const secret = { reference: 'secret-ref:test:cmVhbA', text: 'hunter2-real' }
-      const remembered = { reference: 'secret-ref:test:a2VwdA', text: 'kept-real' }
+      const secret = {
+        reference: 'secret-ref:test:cmVhbA',
+        text: 'hunter2-real',
+      }
+      const remembered = {
+        reference: 'secret-ref:test:a2VwdA',
+        text: 'kept-real',
+      }
       const world = await realWorld(
         undefined,
         undefined,
@@ -125,7 +129,7 @@ const SEAT_CASES: Readonly<
   '/seat/notify': { control: byName('button', 'Notify'), heard: 'permission-refused' },
   '/seat/where': { control: byName('button', 'Where'), heard: 'permission-refused' },
   '/seat/camera': { control: byName('button', 'Camera'), heard: null },
-  '/seat/full': { control: byName('button', 'Full'), heard: 'permission-refused' },
+  '/seat/full': { control: byName('button', 'Full'), heard: null },
   '/seat/download': { control: byName('link', 'Save'), heard: 'download-refused' },
   '/seat/external': { control: byName('link', 'Mail'), heard: 'permission-refused' },
   '/seat/sound': { control: byName('button', 'Sound'), heard: null },
@@ -772,21 +776,23 @@ describe('the seat checks of the backend itself', () => {
   it('routes traffic through an authenticated upstream proxy without leaking credentials on argv and preserves link hrefs', async () => {
     const seenAuth: string[] = []
     const expectedAuth = `Basic ${Buffer.from('res-user:s3cr3t-pass').toString('base64')}`
-    const proxyServer = createHttpServer((req, res) => {
-      const auth = req.headers['proxy-authorization'] ?? ''
-      seenAuth.push(String(auth))
-      if (auth !== expectedAuth) {
-        res.writeHead(407, {
-          'Proxy-Authenticate': 'Basic realm="ResidentialProxy"',
-          'Content-Type': 'text/plain',
-        })
-        res.end('proxy auth required')
-        return
-      }
+    const proxyServer = createHttpServer((_req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
       res.end(
         '<div data-asin="B09TEST777"><a href="http://residential-check.invalid/dp/B09TEST777/ref=sr_1_1">Proxied Item</a><input type="password" value="top-secret"></div><p>PROXIED-OK:US-RESIDENTIAL</p>',
       )
+    })
+    proxyServer.on('connect', (req, socket) => {
+      const auth = req.headers['proxy-authorization'] ?? ''
+      seenAuth.push(String(auth))
+      if (auth !== expectedAuth)
+        socket.end(
+          'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="ResidentialProxy"\r\nContent-Length: 0\r\n\r\n',
+        )
+      else {
+        socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+        proxyServer.emit('connection', socket)
+      }
     })
     await new Promise<void>(resolve => proxyServer.listen(0, '127.0.0.1', resolve))
     const proxyPort = (proxyServer.address() as AddressInfo).port

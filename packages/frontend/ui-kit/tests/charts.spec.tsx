@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   AreaChart,
@@ -18,7 +18,7 @@ import {
 } from '../src/index.ts'
 
 // happy-dom lays nothing out; the responsive container needs a measured box to draw.
-beforeAll(() => {
+beforeAll(async () => {
   const box = { width: 480, height: 200, top: 0, left: 0, right: 480, bottom: 200, x: 0, y: 0 }
   HTMLElement.prototype.getBoundingClientRect = () => ({ ...box, toJSON: () => box }) as DOMRect
   for (const [name, value] of [
@@ -28,7 +28,12 @@ beforeAll(() => {
     ['offsetHeight', 200],
   ] as const)
     Object.defineProperty(HTMLElement.prototype, name, { configurable: true, get: () => value })
-})
+  render(<LineChart label="先取来画图的那一份" series={series} rows={rows} />)
+  await waitFor(() => expect(document.querySelector('.recharts-surface')).not.toBeNull(), {
+    timeout: 50_000,
+  })
+  cleanup()
+}, 60_000)
 afterEach(cleanup)
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 30))
@@ -60,9 +65,16 @@ describe('the number formats', () => {
     expect(UNKNOWN_TEXT).toBe('—')
     expect(formatNumber(0)).toBe('0')
     expect(formatPercent(0.4567)).toBe('45.7%')
-    expect(formatAmount('12345.0123', 'USD')).toBe('12,345.0123 USD')
-    expect(formatAmount('-0.5', 'USD')).toBe('-0.5 USD')
-    expect(formatAmount('7', 'CNY')).toBe('7 CNY')
+    expect(formatAmount('12345.0163', 'USD')).toBe('12,345.02 USD')
+    expect(formatAmount('90071992547409931234.565', 'USD')).toBe(
+      '90,071,992,547,409,931,234.57 USD',
+    )
+    expect(formatAmount('-0.5', 'USD')).toBe('-0.50 USD')
+    expect(formatAmount('7', 'CNY')).toBe('7.00 CNY')
+    expect(formatAmount('0.0123', 'USD')).toBe('0.012 USD')
+    expect(formatAmount('0.0000049', 'USD')).toBe('0.0000049 USD')
+    expect(formatAmount('0', 'USD')).toBe('0 USD')
+    expect(formatAmount('1.5')).toBe('1.50')
     expect(formatBytes(14)).toBe('14 字节')
     expect(formatBytes(2048)).toBe('2 KB')
     expect(formatBytes(1536)).toBe('1.5 KB')
@@ -116,7 +128,7 @@ describe.each([
         Number(bar.getAttribute('width')),
       )
       expect(widths.length).toBeGreaterThan(0)
-      expect(widths.every(width => width > 50)).toBe(true)
+      expect(new Set(widths)).toEqual(new Set([32]))
       const lefts = [...container.querySelectorAll('.recharts-rectangle')].map(bar =>
         Number(bar.getAttribute('x')),
       )
@@ -398,7 +410,7 @@ describe('the sparkline and the stat block', () => {
     const { container } = render(
       <StatBlock label="费用" value={formatAmount('0.0123', 'USD')} detail="2 笔未知" />,
     )
-    expect(container.textContent).toBe('费用0.0123 USD2 笔未知')
+    expect(container.textContent).toBe('费用0.012 USD2 笔未知')
     cleanup()
     const bare = render(<StatBlock label="费用" value={null} />).container
     expect(bare.textContent).toBe(`费用${UNKNOWN_TEXT}`)
@@ -411,6 +423,7 @@ describe('the chart words', () => {
     empty: 'No data',
     unknown: 'Nothing usable',
     unknownValue: 'Unknown',
+    unread: 'No plot',
     table: 'Table',
     unknownCount: (count: number) => `${count} unknown`,
   }

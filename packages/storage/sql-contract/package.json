@@ -23,6 +23,11 @@
       "types": "./dist/cordis.d.ts",
       "import": "./dist/cordis.js"
     },
+    "./register": {
+      "source": "./src/register-known.ts",
+      "types": "./dist/register-known.d.ts",
+      "import": "./dist/register-known.js"
+    },
     "./testing": {
       "source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",

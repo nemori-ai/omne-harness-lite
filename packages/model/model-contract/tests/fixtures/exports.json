@@ -552,6 +552,21 @@
               "pending": false
             },
             {
+              "name": "JOB_DEADLINE_DIAGNOSTIC",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "lateProductsOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "LateProductsState",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "accountUndelivered",
               "kind": "value",
               "pending": false
@@ -2033,6 +2048,11 @@
             },
             {
               "name": "LateDispatchFact",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "JobFollow",
               "kind": "type",
               "pending": false
             },

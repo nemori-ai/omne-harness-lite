@@ -82,10 +82,12 @@
 - `GrowingContentKind` · `call-surface.d.ts`
 - `Handoff` · `result.d.ts`
 - `Identity` · `root.d.ts`
+- `JOB_DEADLINE_DIAGNOSTIC` · `late-products.d.ts`
 - `KIND_TRAITS` · `model-kind.d.ts`
 - `KindTraits` · `model-kind.d.ts`
 - `LIMIT_METRICS` · `profile.d.ts`
 - `LIVE_REPRESENTATION` · `live-call.d.ts`
+- `LateProductsState` · `late-products.d.ts`
 - `LayerMark` · `cache-account.d.ts`
 - `LimitMetric` · `profile.d.ts`
 - `LiveAnswerGiven` · `live-call.d.ts`
@@ -308,6 +310,7 @@
 - `judgeModelDelivery` · `result-delivery-judge.d.ts`
 - `judgeModelParameters` · `profile-codec.d.ts`
 - `judgeToolDeclarations` · `profile-codec.d.ts`
+- `lateProductsOf` · `late-products.d.ts`
 - `mediaLimitMetric` · `profile.d.ts`
 - `meetsNeed` · `profile.d.ts`
 - `namedCallEnd` · `named-call.d.ts`
@@ -394,6 +397,7 @@
 - `IndependentModelFact` · `provider-protocol.d.ts`
 - `JobAnswer` · `provider-protocol.d.ts`
 - `JobCancelAnswer` · `provider-protocol.d.ts`
+- `JobFollow` · `provider-protocol.d.ts`
 - `JobHandle` · `provider-protocol.d.ts`
 - `LateDispatchFact` · `provider-protocol.d.ts`
 - `LiveDevice` · `provider-protocol.d.ts`
@@ -825,6 +829,10 @@ export type DispatchRecord = Readonly<{
         exhausted: boolean;
     }>;
     lateDelivered?: string;
+    late?: Readonly<{
+        products: readonly ModelBlock[];
+        delivered: boolean;
+    }>;
     continued?: ContinuedCall;
     cache?: CacheAccount;
     keepAlive?: true;
@@ -1879,6 +1887,7 @@ export { faultProblem } from './fault-shape.ts';
 export { profileProblems } from './profile-problems.ts';
 export { defaultFrames, videoFragmentOf, videoReadingArguments, videoReadingOf, type MediaReaderBinding, type VideoFragment, type VideoFragmentRequest, type VideoModality, type VideoReading, readVideoReadBlocks, videoReadHeader, type VideoFrameOptions, type VideoMetadataAnswer, type VideoReadResult, } from './video-read.ts';
 export { accountUndelivered, askedDispatches, costLookupOf, type CostLookupState, } from './cost-lookup.ts';
+export { JOB_DEADLINE_DIAGNOSTIC, lateProductsOf, type LateProductsState } from './late-products.ts';
 export { dispatchSend } from './dispatch-facts.ts';
 export type * from './result-delivery-values.ts';
 export type * from './result-delivery.ts';
@@ -2010,6 +2019,15 @@ import { type Outcome } from '@omne-harness/operation-result';
 import type { ModelInputRejection } from './judge-request.ts';
 export declare const isJudgedMessage: (value: unknown) => value is Message;
 export declare function judgeModelMessage(value: unknown): Outcome<Message, ModelInputRejection>;
+```
+
+## 声明文件 `late-products.d.ts`
+
+```ts
+import type { DispatchRecord } from './call-surface.ts';
+export declare const JOB_DEADLINE_DIAGNOSTIC = "job-deadline";
+export type LateProductsState = 'none' | 'following' | 'undelivered' | 'closed';
+export declare function lateProductsOf(record: DispatchRecord): LateProductsState;
 ```
 
 ## 声明文件 `live-call.d.ts`
@@ -2822,6 +2840,7 @@ export type GenerationProfile = Readonly<{
     parameters: readonly GenerationParameterDeclaration[];
     maxProducts: string;
     usageUnit?: string;
+    deadlineMs?: string;
 }>;
 export declare function generationInputOf(parameters: readonly GenerationParameterDeclaration[]): readonly [
     Modality,
@@ -3124,6 +3143,7 @@ export type ModelProviderEndpoint = Readonly<{
     protocol: string;
     url: string;
     endMarker?: string;
+    requestEncoding?: 'gzip';
 }>;
 type CatalogCommon = Readonly<{
     model: string;
@@ -3164,6 +3184,10 @@ export type ProviderAccounting = Readonly<{
     generation?: Readonly<{
         requestHeader: string;
         path: string;
+    }>;
+    prices?: Readonly<{
+        url: string;
+        query: string;
     }>;
 }>;
 export type ProviderAuth = 'bearer' | 'key';
@@ -3234,6 +3258,7 @@ export type ModelMediaLimits = Readonly<{
         maxWidth: number;
         maxHeight: number;
     }> | null;
+    fewestBytes?: true;
 }>;
 export type ModelMedia = Readonly<{
     mediaType: string;
@@ -3579,6 +3604,13 @@ export type LateDispatchFact = Readonly<{
     kind: 'cost-miss';
     event: string;
     final: boolean;
+}> | Readonly<{
+    kind: 'products';
+    event: string;
+    products: readonly ModelBlock[];
+}> | Readonly<{
+    kind: 'products-delivered';
+    event: string;
 }>;
 export type CostLookupAnswer = Readonly<{
     kind: 'found';
@@ -3712,6 +3744,7 @@ export type SendDemand<P> = CallAccess<P> & Readonly<{
     initiator: ActorRef;
     keepAlive?: true;
 }>;
+export type JobFollow<P> = Pick<SendDemand<P>, 'principal' | 'tenant' | 'call' | 'dispatch' | 'consumer'>;
 export type SendResult = Readonly<{
     kind: 'started';
     window: string;
@@ -3733,7 +3766,7 @@ export interface ModelSendBoundary<P> {
     lookupCost?(input: CallAccess<P> & Readonly<{
         dispatch: DispatchId;
     }>, signal: AbortSignal): Promise<CostLookupAnswer>;
-    follow?(input: SendDemand<P>, signal: AbortSignal): Promise<JobAnswer>;
+    follow?(input: JobFollow<P>, signal: AbortSignal): Promise<JobAnswer>;
     cancelJob?(input: CallAccess<P> & Readonly<{
         dispatch: DispatchId;
     }>, signal: AbortSignal): Promise<JobCancelAnswer>;
@@ -3793,7 +3826,7 @@ export interface ModelProvider<P> {
 
 ```ts
 export type { ActorRef, FixedRequestHead } from '../root.ts';
-export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, ExecutionRef, IndependentModelFact, LateDispatchFact, LiveDevice, LiveFact, LiveInput, LiveSession, MaterializedLiveTransport, MaterializedTransport, ModelClock, ModelCommands, ModelInstanceDirectory, ModelInstanceHost, MaterializeFailure, JobAnswer, JobCancelAnswer, JobHandle, MediaRefusal, ModelMedia, ModelMediaFailure, ModelMediaLimits, ModelMediaSource, OmittedMedium, ModelProductStore, ProductStoreFailure, ModelProvider, ModelRetryPolicy, ModelSendBoundary, ModelToolPayloadAdapter, ModelTransport, PreparedTransport, ProviderDiagnostic, Publication, RecoveryRecord, ControlRecord, CallOrigin, SendDemand, SendResult, TransportDispatch, ContinuedPrefix, TransportFact, ProductFact, SentFact, TransportTermination, WriteContext, } from '../provider-protocol.ts';
+export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, ExecutionRef, IndependentModelFact, JobFollow, LateDispatchFact, LiveDevice, LiveFact, LiveInput, LiveSession, MaterializedLiveTransport, MaterializedTransport, ModelClock, ModelCommands, ModelInstanceDirectory, ModelInstanceHost, MaterializeFailure, JobAnswer, JobCancelAnswer, JobHandle, MediaRefusal, ModelMedia, ModelMediaFailure, ModelMediaLimits, ModelMediaSource, OmittedMedium, ModelProductStore, ProductStoreFailure, ModelProvider, ModelRetryPolicy, ModelSendBoundary, ModelToolPayloadAdapter, ModelTransport, PreparedTransport, ProviderDiagnostic, Publication, RecoveryRecord, ControlRecord, CallOrigin, SendDemand, SendResult, TransportDispatch, ContinuedPrefix, TransportFact, ProductFact, SentFact, TransportTermination, WriteContext, } from '../provider-protocol.ts';
 export type { CalibratedInputMeter, MeterCalibration, ModelChoices, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, OutputWithheld, ProfileChange, ReplayBinding, ReplayDiagnostic, ReplayOmission, ReplayProjection, ReplayProjectionInput, ReplayTreatment, } from '../profile.ts';
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts';
 export type { ModelDecisionPreparation } from '../decision-preparation.ts';
@@ -3930,6 +3963,9 @@ export type ModelDeliveryRejection = Readonly<{
     field: 'accounts';
     reason: 'duplicate-dispatch' | 'call-mismatch';
 }> | Readonly<{
+    field: 'products';
+    reason: 'empty';
+}> | Readonly<{
     field: 'frames';
     reason: 'range-mismatch';
 }>;
@@ -3947,7 +3983,7 @@ import type { CallAccount } from '@omne-harness/call-account';
 import type { ResultPart } from './call-surface.ts';
 import type { LiveFrame } from './live-call.ts';
 import type { ModelInvocationRef } from './reference.ts';
-import type { Settlement } from './result.ts';
+import type { ModelBlock, Settlement } from './result.ts';
 import type { ConsumerRef, DispatchId, ResultVersion } from './root.ts';
 export type ModelDeliveryKey = Readonly<{
     kind: 'result';
@@ -3958,6 +3994,10 @@ export type ModelDeliveryKey = Readonly<{
     reference: ModelInvocationRef;
     dispatch: DispatchId;
     revision: CallAccount['revision'];
+}> | Readonly<{
+    kind: 'products';
+    reference: ModelInvocationRef;
+    dispatch: DispatchId;
 }> | Readonly<{
     kind: 'live';
     reference: ModelInvocationRef;
@@ -3984,6 +4024,13 @@ export type ModelDelivery = Readonly<{
     }>;
     consumer: ConsumerRef;
     account: CallAccount;
+}> | Readonly<{
+    kind: 'products';
+    key: Extract<ModelDeliveryKey, {
+        kind: 'products';
+    }>;
+    consumer: ConsumerRef;
+    products: readonly ModelBlock[];
 }> | Readonly<{
     kind: 'live';
     key: Extract<ModelDeliveryKey, {

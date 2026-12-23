@@ -47,7 +47,9 @@ export declare const usageProtocol: {
                                 };
                                 readonly calls: number;
                                 readonly cost: {
+                                    readonly estimated?: number;
                                     readonly sums: readonly {
+                                        readonly estimated?: string;
                                         readonly known: string;
                                         readonly unit: string;
                                     }[];
@@ -162,7 +164,9 @@ export declare const usageProtocol: {
                             };
                             readonly calls: number;
                             readonly cost: {
+                                readonly estimated?: number;
                                 readonly sums: readonly {
+                                    readonly estimated?: string;
                                     readonly known: string;
                                     readonly unit: string;
                                 }[];
@@ -290,7 +294,9 @@ export declare const usageProtocol: {
                             };
                             readonly calls: number;
                             readonly cost: {
+                                readonly estimated?: number;
                                 readonly sums: readonly {
+                                    readonly estimated?: string;
                                     readonly known: string;
                                     readonly unit: string;
                                 }[];
@@ -404,7 +410,9 @@ export declare const usageProtocol: {
                         };
                         readonly calls: number;
                         readonly cost: {
+                            readonly estimated?: number;
                             readonly sums: readonly {
+                                readonly estimated?: string;
                                 readonly known: string;
                                 readonly unit: string;
                             }[];
@@ -585,6 +593,10 @@ export declare const usageProtocol: {
                             readonly toFirstContent: number | null;
                             readonly toResponse: number | null;
                             readonly total: number | null;
+                        };
+                        readonly estimate?: {
+                            readonly lexeme: string;
+                            readonly unit: string;
                         };
                         readonly keepAlive?: boolean;
                         readonly labels: {

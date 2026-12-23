@@ -76,10 +76,9 @@ export function backgroundReminder(
       ...notes,
     ].join(' '),
   }
-  const summary = value.original.kind === 'offloaded' ? value.original.summary : []
   return {
     id: `msg_${id}` as MessageId,
     role: 'system_reminder',
-    blocks: [head, ...shown(value.content), ...shown(summary)],
+    blocks: [head, ...shown(value.content)],
   }
 }

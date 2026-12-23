@@ -112,6 +112,21 @@ function endOf(
 }
 
 type Frames = AsyncGenerator<unknown, unknown>
+/** The frames of an observation, and which of them need not wait at the gate; one that cannot say waits. */
+type Accepted = Readonly<{ frames: Frames; free(frame: unknown): boolean }>
+
+function acceptedOf(frames: Frames, restsOnNothing?: (frame: never) => boolean): Accepted {
+  return {
+    frames,
+    free(frame) {
+      try {
+        return restsOnNothing?.(frame as never) === true
+      } catch {
+        return false
+      }
+    },
+  }
+}
 
 function nextStep(frames: Frames, ended: Promise<Step>): Promise<Step> {
   return Promise.race<Step>([
@@ -140,7 +155,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     cancel()
   }
 
-  async function decide(input: HubOpen, source: AbortController): Promise<Frames | undefined> {
+  async function decide(input: HubOpen, source: AbortController): Promise<Accepted | undefined> {
     const { entered, res, messageId, note } = input
     const watch = watchCall(entered.signal, res)
     const decided = await watch.attend(() =>
@@ -156,7 +171,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     )
     watch.release()
     if (decided.kind === 'done' && decided.value.outcome === 'succeeded')
-      return decided.value.frames
+      return acceptedOf(decided.value.frames, decided.value.restsOnNothing)
     if (decided.kind === 'interrupted' && decided.by === 'gone') return undefined
     if (decided.kind === 'threw') note('access.frame-source-fault')
     const outcome = decided.kind === 'done' ? decided.value.outcome : 'basis-unavailable'
@@ -180,6 +195,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     claim: ObservationClaim<string>,
     stream: SseStream,
     frame: unknown,
+    free: boolean,
   ): boolean {
     const written = input.contract.frame.write(frame, settings.writeLimits, input.revision)
     if (!written.ok) {
@@ -187,7 +203,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
       claim.end('unavailable')
       return false
     }
-    stream.event(frameText(written.value))
+    stream.event(frameText(written.value), free)
     return true
   }
 
@@ -195,7 +211,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     input: HubOpen,
     claim: ObservationClaim<string>,
     stream: SseStream,
-    frames: Frames,
+    { frames, free }: Accepted,
     ended: Promise<Step>,
   ): Promise<void> {
     const paced = isPaced(frames)
@@ -203,7 +219,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     for (;;) {
       const step = await nextStep(frames, ended)
       if (step.kind !== 'frame') return endBy(input, claim, step)
-      if (!put(input, claim, stream, step.value)) return
+      if (!put(input, claim, stream, step.value, free(step.value))) return
       report?.()
       report = undefined
       if (stream.queuedFrameBytes > settings.frameQueueBytes) {
@@ -244,8 +260,8 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
       return entered.leave()
     }
     const source = new AbortController()
-    const frames = await decide(input, source)
-    if (frames === undefined) {
+    const accepted = await decide(input, source)
+    if (accepted === undefined) {
       claim.discard()
       source.abort()
       return entered.leave()
@@ -258,11 +274,11 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
       const onAbort = (): void => claim.end('unavailable')
       entered.signal.addEventListener('abort', onAbort)
       if (entered.signal.aborted) onAbort()
-      await pump(input, claim, stream, frames, ended)
+      await pump(input, claim, stream, accepted, ended)
       entered.signal.removeEventListener('abort', onAbort)
     }
     source.abort()
-    void frames.return(undefined).catch(() => {})
+    void accepted.frames.return(undefined).catch(() => {})
     await drained(stream, res)
     entered.leave()
   }

@@ -1,5 +1,5 @@
 // 规则在共享预设里维护：@omne-harness/repo-config 的 dependency-cruiser.cjs，版本由 pnpm-workspace.yaml 的 catalog 钉住。
-// 这里只加本仓库应用独有的三条：发行的服务端装配不导入模拟时间源（apps/harness-server/SPEC.md HS-50），不导入实验装配；换官方行的那一段只由本机的控制口导入（HS-58）。
+// 这里只加本仓库应用独有的几条：发行的服务端装配不导入模拟时间源（apps/harness-server/SPEC.md HS-50），不导入实验装配与评测装配；换官方行的那一段只由本机的控制口导入（HS-58）。
 // 另把预设的 capability-not-assembly 收窄一处：装配组自己的 Cordis 绑定 assembly-cordis 依赖 assembly（packages/assembly/SPEC.md「总体架构」），它不是业务能力。预设下一版带上这一处之后删掉。
 const preset = require('@omne-harness/repo-config/dependency-cruiser.cjs')
 
@@ -13,6 +13,29 @@ module.exports = {
         ? { ...rule, from: { ...rule.from, pathNot: ASSEMBLY_GROUP } }
         : rule,
     ),
+    {
+      name: 'no-generic-to-browser',
+      comment:
+        'Generic members know no browser: only the browser members import a browser package; the rows of the browser tool and the tool-hitl row are generic too. docs/architecture/layers-and-dependencies.md「领域语义依赖与模型边界」',
+      severity: 'error',
+      from: {
+        path: '^packages/|^apps/harness-server/src/rows/tool-hitl/',
+        pathNot: '^packages/execution/browser',
+      },
+      to: { path: '^packages/execution/browser' },
+    },
+    {
+      name: 'browser-core-stays-contract-only',
+      comment:
+        'The browser contract is pure data, pure functions and a scripted double: it depends only on the execution-environment contract and its own files. docs/architecture/layers-and-dependencies.md「领域语义依赖与模型边界」',
+      severity: 'error',
+      from: { path: '^packages/execution/browser-contract/src/' },
+      to: {
+        path: '^packages/|(^|/)node_modules/|^(node:)?(assert|buffer|child_process|constants|crypto|dgram|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)$',
+        pathNot:
+          '^packages/execution/browser-contract/|^packages/execution/execution-environment-contract/|^packages/tool/tool-contract/|^packages/context/runtime-context-contract/|^(node:)?(assert|zlib)$',
+      },
+    },
     {
       name: 'only-the-control-port-swaps',
       comment:
@@ -60,6 +83,14 @@ module.exports = {
       severity: 'error',
       from: { path: '^apps/harness-server/src/', pathNot: '^apps/harness-server/src/lab/' },
       to: { path: '^apps/harness-server/src/lab/' },
+    },
+    {
+      name: 'release-server-not-eval',
+      comment:
+        'The release assembly of the server does not import the eval assembly: the shorter row table and the unattended creation are for the eval entry (src/eval). apps/harness-server/SPEC.md HS-81',
+      severity: 'error',
+      from: { path: '^apps/harness-server/src/', pathNot: '^apps/harness-server/src/eval/' },
+      to: { path: '^apps/harness-server/src/eval/' },
     },
   ],
 }

@@ -76,15 +76,23 @@ const ICONS = [
 const REST = [
   'AreaChart',
   'CHART_COPY',
+  'ChartSwatch',
   'formatAmount',
   'formatBytes',
+  'formatClock',
+  'formatDay',
   'formatNumber',
   'formatPercent',
+  'KeyCap',
+  'LevelBar',
   'LineChart',
   'LineMap',
   'ShareBar',
+  'ShareLine',
+  'ShareList',
   'ShareRing',
   'Sparkline',
+  'SpreadBar',
   'StackedBarChart',
   'StatBlock',
   'UNKNOWN_TEXT',
@@ -270,6 +278,7 @@ const REST = [
   'usePaperAt',
   'useSizeFactor',
   'useSettleCue',
+  'watchInkLook',
 ]
 
 it('the root entry exports the controls, patterns, charts, Prose, icons, motion, theme and size controllers', async () => {

@@ -10,6 +10,8 @@ import {
 } from '../rows/session-ad03/recent-tool-calls-producer.ts'
 import { OUTPUT_TOKEN_BUDGET_KEY } from '@omne-harness/model-contract'
 import { outputTokenBudgetProducer } from '../rows/model-profiles/output-token-budget-producer.ts'
+import { BROWSER_BLOCK_KEY } from '@omne-harness/browser-contract'
+import { browserBlockProducer } from '../rows/browser/live-block.ts'
 import { ENTRY_COMPONENTS, SESSION_MODES_WORK } from './principals.ts'
 import type { SessionScopeOwnership, SessionScopeOwnershipSource } from './session-scope-source.ts'
 
@@ -25,6 +27,7 @@ const PRODUCED = new Map<string, string>([
   [GOAL_EXAMINING_KEY, goalExaminingProducer.producer],
   [RECENT_TOOL_CALLS_KEY, recentToolCallsProducer.producer],
   [OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetProducer.producer],
+  [BROWSER_BLOCK_KEY, browserBlockProducer.producer],
 ])
 
 async function supplyPrincipal(

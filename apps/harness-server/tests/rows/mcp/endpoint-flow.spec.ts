@@ -25,12 +25,14 @@ import {
 } from '../../support/release-tree.ts'
 import {
   journey,
+  foundIn,
   lastMessageOf,
   lastResult,
   prefixOf,
   recoveryOf,
   settled,
   toolsCall,
+  type Found,
 } from '../../support/tools-flow.ts'
 import {
   answerCard,
@@ -288,19 +290,8 @@ async function configured(w: World, name: string, item: string, value: unknown, 
   expect(written, `set ${item} of ${name}`).toMatchObject({ outcome: 'succeeded' })
 }
 
-type Found = Readonly<{
-  tools: readonly Readonly<{
-    name: string
-    availability?: string
-    resident?: boolean
-    commands?: readonly Readonly<{ name: string; summary?: string }>[]
-    program?: string
-  }>[]
-  withheld?: readonly Readonly<{ name: string; reason: string }>[]
-}>
-
 async function searched(tree: ReleaseTree, session: string, runs: number): Promise<Found> {
-  return JSON.parse(await lastResult(tree, session, runs)) as Found
+  return foundIn(await lastResult(tree, session, runs))
 }
 
 const mcpOf = (found: Found) => found.tools.filter(entry => entry.name.startsWith('mcp__'))
@@ -318,7 +309,7 @@ it(
         const session = await tree.startSession('start: search')
         const before = await searched(tree, session, 1)
         expect(mcpOf(before)).toEqual([])
-        expect(before.withheld ?? []).toEqual([])
+        expect(before.withheld).toEqual([])
         const prefix = prefixOf(bodies[0] ?? '')
 
         at('register docs')
@@ -354,9 +345,9 @@ it(
           resident: false,
           availability: 'available',
         })
-        expect(docs?.commands?.map(command => command.name)).toEqual(['echo', 'fail'])
-        expect(docs?.commands?.[0]?.summary).toBe('[peer] Echoes the text.')
-        expect(found.withheld ?? []).toEqual([])
+        expect(docs?.commands.map(command => command.name)).toEqual(['echo', 'fail'])
+        expect(docs?.commands[0]?.summary).toBe('[peer] Echoes the text.')
+        expect(found.withheld).toEqual([])
 
         at('inspect docs echo')
         await sendInput(tree, session, 'start: inspect docs echo')
@@ -492,7 +483,7 @@ it(
         await sendInput(tree, fresh, 'start: search')
         const gone = await searched(tree, fresh, 5)
         expect(mcpOf(gone)).toEqual([])
-        expect(gone.withheld ?? []).toEqual([])
+        expect(gone.withheld).toEqual([])
       }),
     )
     expect(exit).toBe(0)
@@ -665,7 +656,7 @@ it(
         await sendInput(tree, session, 'start: search')
         const after = await searched(tree, session, 4)
         expect(mcpOf(after).map(entry => entry.name)).toEqual(['mcp__secured'])
-        expect(after.withheld ?? []).toEqual([])
+        expect(after.withheld).toEqual([])
 
         at('called with the credential')
         await sendInput(tree, session, 'start: call secured echo keyed')
@@ -793,8 +784,8 @@ it(
         await sendInput(tree, session, 'start: callable')
         const callable = mcpOf(await searched(tree, session, 10))
         expect(callable.map(entry => entry.name)).toEqual(['mcp__shop'])
-        expect(callable[0]?.program).toContain('declare const mcp__shop')
-        expect(callable[0]?.program).toContain('count(')
+        expect(callable[0]?.text).toContain('declare const mcp__shop')
+        expect(callable[0]?.text).toContain('count(')
 
         at('an action without an output schema gives the program its content items')
         await sendInput(tree, session, 'start: code plain')
@@ -819,7 +810,7 @@ it(
           entry => entry.name === 'Files',
         )
         expect(files).toMatchObject({ resident: true })
-        expect(files?.program).toContain('declare const Files')
+        expect(files?.text).toContain('declare const Files')
         const declared = (
           JSON.parse(bodies.at(-1) ?? '{}') as {
             tools?: { function: { name: string; description: string } }[]

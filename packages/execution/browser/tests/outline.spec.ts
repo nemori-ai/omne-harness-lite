@@ -1,14 +1,18 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { PASSWORD_MASK } from '@omne-harness/execution-environment-contract'
+import { PASSWORD_MASK } from '@omne-harness/browser-contract'
 import {
   changesBetween,
   DEFAULT_BROWSER_POLICY,
   matchesFor,
   outlineOf,
   sameTree,
+  renderStructure,
+  structureNodesOf,
   structureOf,
   type TreeNode,
 } from '@omne-harness/browser'
+import { renderStructureLine, structureNodesIn } from '../src/outline.ts'
 
 const SECRET = 'hunter2-fixture'
 let next = 1
@@ -280,5 +284,136 @@ describe('whether a page answered an act', () => {
     expect(
       matchesFor(tree, 'crystal-rose-sterling-silver-ring', 'link', ref, 3200).items,
     ).toHaveLength(1)
+  })
+})
+
+describe('structure nodes and their text', () => {
+  it('renders the text of a structure from the same nodes, with the same refs and masked passwords', () => {
+    const tree = PAGES['form'] ?? []
+    const nodes = structureNodesOf(tree, null, ref)
+    const text = renderStructure(nodes)
+    expect(text).toBe(structureOf(tree, null, ref))
+    const lines = text.split('\n')
+    expect(nodes).toHaveLength(lines.length)
+    const password = nodes.find(each => each.name === 'Password')
+    expect(password?.value).toBe(PASSWORD_MASK)
+    expect(password?.role).toBe('textbox')
+    expect(JSON.stringify(nodes)).not.toContain(SECRET)
+    expect(text).not.toContain(SECRET)
+    nodes.forEach((each, index) => {
+      const line = lines[index] ?? ''
+      expect(line.startsWith(`${'  '.repeat(each.depth)}${each.role} `)).toBe(true)
+      expect(line.includes(' ref=')).toBe(each.ref !== null)
+      if (each.ref !== null) expect(line.endsWith(` ref=${each.ref}`)).toBe(true)
+      if (each.states.length > 0) expect(line).toContain(`[${each.states.join(', ')}]`)
+      expect(line.includes(' value="')).toBe(each.value !== null)
+    })
+    const paragraph = nodes.find(each => each.role === 'paragraph')
+    expect(paragraph?.ref).toBeNull()
+  })
+
+  it('keeps a scope as the root node at depth zero and drops what lies outside it', () => {
+    const root = node('dialog', 'Confirm')
+    const inner = node('button', 'Yes', { parent: root.node })
+    const outside = node('button', 'Elsewhere')
+    const nodes = structureNodesOf([root, inner, outside], root.node, ref)
+    expect(nodes.map(each => [each.role, each.name, each.depth])).toEqual([
+      ['dialog', 'Confirm', 0],
+      ['button', 'Yes', 1],
+    ])
+    expect(renderStructure(nodes)).toBe(structureOf([root, inner, outside], root.node, ref))
+  })
+
+  it('renders every generated tree from its nodes and never shows a secret value (property)', () => {
+    const ROLES = [
+      'heading',
+      'paragraph',
+      'button',
+      'link',
+      'textbox',
+      'checkbox',
+      'dialog',
+      'InlineTextBox',
+      'RootWebArea',
+      'main',
+    ] as const
+    const spec = fc.record({
+      role: fc.constantFrom(...ROLES),
+      name: fc.oneof(fc.string({ maxLength: 20 }), fc.string({ minLength: 81, maxLength: 120 })),
+      value: fc.option(
+        fc.oneof(fc.string({ maxLength: 20 }), fc.string({ minLength: 81, maxLength: 260 })),
+        { nil: null },
+      ),
+      secret: fc.boolean(),
+      states: fc.uniqueArray(fc.constantFrom('checked', 'disabled', 'expanded'), { maxLength: 2 }),
+      parentIndex: fc.option(fc.integer({ min: 0, max: 9 }), { nil: null }),
+    })
+    const distinct = new Set<string>()
+    fc.assert(
+      fc.property(
+        fc.array(spec, { maxLength: 10 }),
+        fc.option(fc.integer({ min: 0, max: 9 }), { nil: null }),
+        (specs, scopeIndex) => {
+          const made = specs.map((each, index) => ({ ...each, id: index + 1 }))
+          const tree: TreeNode[] = made.map((each, index) => ({
+            node: each.id,
+            role: each.role,
+            name: each.name,
+            states: each.states,
+            value: each.value,
+            secret: each.secret,
+            parent:
+              each.parentIndex === null || each.parentIndex >= index
+                ? null
+                : (made[each.parentIndex]?.id ?? null),
+          }))
+          const scope =
+            scopeIndex !== null && scopeIndex < made.length ? (made[scopeIndex]?.id ?? null) : null
+          const nodes = structureNodesOf(tree, scope, ref)
+          const text = renderStructure(nodes)
+          expect(text).toBe(structureOf(tree, scope, ref))
+          const lines = nodes.length === 0 ? [] : text.split('\n')
+          expect(lines).toHaveLength(nodes.length)
+          const shown = new Set(tree.filter(each => !each.secret).map(each => each.value))
+          for (const node of tree)
+            if (
+              node.secret &&
+              node.value !== null &&
+              node.value !== '' &&
+              node.value !== PASSWORD_MASK &&
+              !shown.has(node.value)
+            )
+              expect(text).not.toContain(`value="${node.value}"`)
+          nodes.forEach((each, index) => {
+            const line = lines[index] ?? ''
+            const value = each.value === null ? '' : ` value="${each.value}"`
+            const states = each.states.length === 0 ? '' : ` [${each.states.join(', ')}]`
+            const tag = each.ref === null ? '' : ` ref=${each.ref}`
+            expect(line).toBe(
+              `${'  '.repeat(each.depth)}${each.role} "${each.name}"${value}${states}${tag}`,
+            )
+          })
+          distinct.add(JSON.stringify(nodes))
+        },
+      ),
+      { numRuns: 300, seed: 0x2222 },
+    )
+    console.log(`[browser.structure-nodes property] distinct=${distinct.size}`)
+    expect(distinct.size).toBeGreaterThanOrEqual(200)
+  })
+
+  it('clips a non-link value to the name length and keeps a link value up to the URL length', () => {
+    const long = 'x'.repeat(100)
+    const tree = [node('textbox', 'Field', { value: long }), node('link', 'Link', { value: long })]
+    const nodes = structureNodesOf(tree, null, ref)
+    expect(nodes[0]?.value).toBe(`${'x'.repeat(79)}…`)
+    expect(nodes[1]?.value).toBe(long)
+  })
+
+  it('gives no node whose line begins exactly at the end of the read', () => {
+    const tree = [node('button', 'One'), node('button', 'Two')]
+    const nodes = structureNodesOf(tree, null, ref)
+    const first = renderStructureLine(nodes[0]!).length
+    expect(structureNodesIn(nodes, 0, first + 1).map(each => each.name)).toEqual(['One'])
   })
 })

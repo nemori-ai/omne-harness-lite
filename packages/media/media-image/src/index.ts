@@ -45,16 +45,27 @@ function budgetOf(config: ImageCodecConfig): ImageBudget {
   return created.budget
 }
 
+/** The smallest encoding of the first group that has one within the bytes; a tie keeps the earlier. */
 async function firstThatFits(handle: OpenImageHandle, source: Source, target: VariantTarget) {
-  for (const attempt of attempts(source, target)) {
-    const encoded = await handle.encode(attempt)
-    if (encoded.kind === 'encoded' && encoded.bytes.byteLength <= target.maxBytes)
-      return succeed({
+  for (const group of attempts(source, target)) {
+    let best: {
+      mediaType: string
+      bytes: Uint8Array
+      widthPixels: number
+      heightPixels: number
+    } | null = null
+    for (const attempt of group) {
+      const encoded = await handle.encode(attempt)
+      if (encoded.kind !== 'encoded' || encoded.bytes.byteLength > target.maxBytes) continue
+      if (best !== null && encoded.bytes.byteLength >= best.bytes.byteLength) continue
+      best = {
         mediaType: encoded.mediaType as string,
         bytes: new Uint8Array(encoded.bytes),
         widthPixels: attempt.width,
         heightPixels: attempt.height,
-      })
+      }
+    }
+    if (best !== null) return succeed(best)
   }
   return fail({ kind: 'cannot-fit' as const })
 }
