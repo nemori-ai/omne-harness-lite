@@ -9,7 +9,7 @@ import { answeringDecisions, type AskedDecision } from '../../support/decisions-
 import { planner, plannedFollowing } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTree, pollUntil } from '../../support/release-tree.ts'
-import { answersOf, callsByCommand, modelCallOf, models, usable } from './support.ts'
+import { answersOf, callsByCommand, listed, modelCallOf, models, usable } from './support.ts'
 
 const PROMPT = 'models-call-prompt: name one prime number'
 const ASK = {
@@ -50,7 +50,10 @@ describe('the Models calls on the release tree (C3, C4)', () => {
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
         const ask = planner(tree)
-        const llm = usable(await ask(session, [models('search', { kind: 'llm' })]))
+        const found = await ask(session, [models('search', { kind: 'llm' })])
+        const llm = usable(found)
+        const efforts = listed(found).find(line => line['model'] === llm)?.['reasoningEfforts']
+        expect(efforts).toEqual(['low', 'medium', 'high', 'xhigh', 'max'])
         const decisions = usable(await ask(session, [models('search', { kind: 'decisions' })]))
 
         const said = await ask(
@@ -58,10 +61,27 @@ describe('the Models calls on the release tree (C3, C4)', () => {
           [models('chat', { model: llm, prompt: PROMPT, system: 'Answer in one word.' })],
           [models('decide', { model: decisions, ask: ASK })],
         )
-        expect(answersOf(said, 'chat'), said).toEqual([{ model: llm, reply: 'done' }])
+        const went = expect.stringMatching(
+          /^It went as a normal request and took [\d a-z]+; cost: /u,
+        )
+        expect(answersOf(said, 'chat'), said).toEqual([{ model: llm, reply: 'done', went }])
         expect(prompts).toHaveLength(1)
         expect(prompts[0]?.model).toBe(llm)
         expect(prompts[0]?.transcript).toContain('Answer in one word.')
+
+        // The effort of the call is the effort of the request; one the model lacks sends nothing.
+        await ask(session, [models('chat', { model: llm, prompt: PROMPT, reasoningEffort: 'low' })])
+        await ask(session, [models('chat', { model: llm, prompt: PROMPT, reasoningEffort: 'max' })])
+        const effortsOf = (line: Record<string, unknown>) => line['reasoningEfforts'] as string[]
+        const less = listed(found).find(line => line['usable'] && !effortsOf(line).includes('max'))
+        if (less === undefined) throw new Error('every usable model has the highest effort')
+        const refused = await ask(session, [
+          models('chat', { model: less['model'], prompt: PROMPT, reasoningEffort: 'max' }),
+        ])
+        expect(refused).toContain(
+          `${String(less['model'])} takes the reasoning efforts ${effortsOf(less).join(', ')}, not max.`,
+        )
+        expect(prompts.map(each => each.effort).slice(1)).toEqual(['low', 'max'])
 
         expect(answersOf(said, 'decide')).toEqual([
           {
@@ -70,6 +90,7 @@ describe('the Models calls on the release tree (C3, C4)', () => {
               passed: { type: 'choice', choice: 'holds', probabilities: { holds: 0.97 } },
               Alive: { type: 'noul', noul: 0.97 },
             },
+            went,
           },
         ])
         expect(decided.map(item => item.questions)).toEqual([ASK.questions])

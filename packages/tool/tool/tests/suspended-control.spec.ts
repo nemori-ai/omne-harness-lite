@@ -226,7 +226,7 @@ describe('a stop of a call suspended on its wait', () => {
       await harness.commands.control({
         ...ACCESS,
         operation: operationId('background-c1'),
-        intent: { kind: 'background', otherwise: 'reject' },
+        intent: { kind: 'background', otherwise: 'reject', by: 'person' },
       }),
     )
     expect(background.progress.kind).toBe('rejected')
@@ -676,7 +676,7 @@ describe('decideControl: a stop of a call suspended on its wait', () => {
       [
         'running',
         { kind: 'running', accumulatedMs: '3', segment },
-        { kind: 'running', accumulatedMs: '3', segment },
+        { kind: 'unknown', accumulatedMs: '3', segment, diagnostic: 'withdrawn' },
       ],
       [
         'unknown',
@@ -684,7 +684,7 @@ describe('decideControl: a stop of a call suspended on its wait', () => {
         { kind: 'unknown', accumulatedMs: '4', segment, diagnostic: 'clock lost' },
       ],
     ])(
-      'closes a %s timing with its accumulated time; any other timing stays as it was',
+      'ends a %s timing with its accumulated time, unknown when the command does not close a running one',
       async (_name, timing, expected) => {
         const { harness } = await suspendedCall()
         const snapshot = await snapshotOfCall(harness)
@@ -759,7 +759,9 @@ describe('decideControl: a stop of a call suspended on its wait', () => {
     expect(decision.value.state).toMatchObject({
       terminal: { cause: { kind: 'control', withdrawn: true } },
     })
-    const background = committed(decideStop(snapshot, { kind: 'background', otherwise: 'reject' }))
+    const background = committed(
+      decideStop(snapshot, { kind: 'background', otherwise: 'reject', by: 'person' }),
+    )
     expect(background.value.progress.kind).toBe('rejected')
     expect(background.value.state).toMatchObject({ phase: 'suspended', relation: 'foreground' })
   })

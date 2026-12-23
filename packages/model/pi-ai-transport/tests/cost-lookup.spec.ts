@@ -164,7 +164,11 @@ describe('the cost lookup of a transport', () => {
     })
     const pending = server.nextRequest()
     expect(
-      await transport.lookupCost(SUPPLIER, 'gen-route-1', new AbortController().signal),
+      await transport.lookupCost(
+        SUPPLIER,
+        { request: 'gen-route-1', job: null },
+        new AbortController().signal,
+      ),
     ).toMatchObject({ kind: 'found', place: 'openrouter' })
     const seen = await pending
     expect(seen.path).toBe('/api/v1/generation?id=gen-route-1')
@@ -177,10 +181,14 @@ describe('the cost lookup of a transport', () => {
     const signal = new AbortController().signal
     const transport = transportOver(resources, { url })
     expect(
-      await transport.lookupCost({ ...SUPPLIER, provider: providerName('elsewhere') }, 'g', signal),
+      await transport.lookupCost(
+        { ...SUPPLIER, provider: providerName('elsewhere') },
+        { request: 'g', job: null },
+        signal,
+      ),
     ).toEqual({ kind: 'unsupported' })
     await transport.close()
-    expect(await transport.lookupCost(SUPPLIER, 'g', signal)).toEqual({
+    expect(await transport.lookupCost(SUPPLIER, { request: 'g', job: null }, signal)).toEqual({
       kind: 'unavailable',
       diagnostic: 'credential-missing',
     })
@@ -190,7 +198,7 @@ describe('the cost lookup of a transport', () => {
       { auth: null },
     ]) {
       const secretless = transportOver(resources, { url, ...options })
-      expect(await secretless.lookupCost(SUPPLIER, 'g', signal)).toEqual({
+      expect(await secretless.lookupCost(SUPPLIER, { request: 'g', job: null }, signal)).toEqual({
         kind: 'unavailable',
         diagnostic: 'credential-missing',
       })
@@ -200,7 +208,9 @@ describe('the cost lookup of a transport', () => {
       url,
       accounting: { place: 'gateway', costUnit: 'usd' },
     })
-    expect(await elsewhere.lookupCost(SUPPLIER, 'g', signal)).toEqual({ kind: 'unsupported' })
+    expect(await elsewhere.lookupCost(SUPPLIER, { request: 'g', job: null }, signal)).toEqual({
+      kind: 'unsupported',
+    })
     await elsewhere.close()
   })
 })

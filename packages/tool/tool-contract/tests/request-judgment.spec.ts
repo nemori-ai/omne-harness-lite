@@ -242,6 +242,19 @@ describe('request judgment', () => {
     })
   })
 
+  it('keeps the course the request source settled as it was given, bounded, and carries it to the invoke request', () => {
+    const course = 'c'.repeat(2_000)
+    const fixed = judgeFixedToolRequest({ ...request(), course })
+    if ('failure' in fixed) throw new Error(JSON.stringify(fixed.failure))
+    expect([fixed.ok.course, toolInvokeRequestOf(fixed.ok).course]).toEqual([course, course])
+    expect('course' in toolInvokeRequestOf(request())).toBe(false)
+    expect(rejection({ ...request(), course: `${course}c` })).toEqual({
+      field: 'course',
+      reason: 'too-long',
+    })
+    expect(rejection({ ...request(), course: '' })).toEqual({ field: 'course', reason: 'empty' })
+  })
+
   it('request judgment: a command on a function tool is rejected', () => {
     expect(rejection({ ...request(), command: 'read' })).toEqual({
       field: 'command',

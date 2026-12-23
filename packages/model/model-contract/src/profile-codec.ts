@@ -98,14 +98,16 @@ const llmDefinition = z
       .array(z.enum(REASONING_EFFORTS))
       .refine(efforts => new Set(efforts).size === efforts.length)
       .optional(),
+    batch: z.literal(true).optional(),
     representation: adopted,
     meter: adopted,
     retryPolicy: adopted,
   })
-  .transform(({ fileTypes, reasoningEfforts, ...value }) => ({
+  .transform(({ fileTypes, reasoningEfforts, batch, ...value }) => ({
     ...(reasoningEfforts === undefined ? {} : { reasoningEfforts }),
     ...value,
     ...(fileTypes === undefined ? {} : { fileTypes }),
+    ...(batch === undefined ? {} : { batch }),
   }))
 const decisionsDefinition = z.strictObject({
   kind: z.literal('decisions'),

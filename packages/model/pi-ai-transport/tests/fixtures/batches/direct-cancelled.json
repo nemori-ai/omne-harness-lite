@@ -1,0 +1,40 @@
+{
+ "id": "batch_6b2a6445fa4881909f586d19650a71f2",
+ "object": "batch",
+ "endpoint": "/v1/responses",
+ "model": "gpt-6-luna",
+ "errors": null,
+ "input_file_id": "file-Srr5oprztP3aC3tKmi7pRa",
+ "completion_window": "24h",
+ "status": "cancelled",
+ "output_file_id": null,
+ "error_file_id": "file-2dE2YQoo5VtWxte9LcjHUQ",
+ "created_at": 1797940293,
+ "in_progress_at": 1797940294,
+ "expires_at": 1798026693,
+ "finalizing_at": null,
+ "completed_at": null,
+ "failed_at": null,
+ "expired_at": null,
+ "cancelling_at": 1797940302,
+ "cancelled_at": 1797940908,
+ "request_counts": {
+  "total": 1,
+  "completed": 0,
+  "failed": 0
+ },
+ "usage": {
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "total_tokens": 0,
+  "input_tokens_details": {
+   "cached_tokens": 0
+  },
+  "output_tokens_details": {
+   "reasoning_tokens": 0
+  }
+ },
+ "metadata": {
+  "omne": "probe"
+ }
+}

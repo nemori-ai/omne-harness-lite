@@ -73,6 +73,14 @@ export function supportedReasoningEfforts(
 ): readonly ReasoningEffort[] {
   return REASONING_EFFORTS.filter(level => definition.reasoningEfforts?.includes(level) === true)
 }
+export function reasoningEffortOf(
+  chosen: ReasoningEffort | undefined,
+  preferred: ReasoningEffort | undefined,
+): Parameter | undefined {
+  if (chosen !== undefined) return { kind: 'reasoning-effort', value: chosen, scale: 'unified' }
+  if (preferred === undefined) return undefined
+  return { kind: 'reasoning-effort', value: preferred, scale: 'unified', basis: 'preference' }
+}
 export type ProfileCommon = Readonly<{
   suppliers: readonly [ProfileSupplier, ...ProfileSupplier[]]
   fallback: boolean
@@ -87,6 +95,7 @@ export type LlmProfile = Readonly<{
   limits: readonly ModelLimit[]
   parameters: readonly Parameter[]
   reasoningEfforts?: readonly ReasoningEffort[]
+  batch?: true
   representation: Adoption
   meter: Adoption
 }>

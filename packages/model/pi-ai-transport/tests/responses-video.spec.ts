@@ -750,9 +750,13 @@ describe('decode: a call of the native reader', () => {
     ])
   })
 
-  it('is refused as out of place when no reader is bound', () => {
-    const request = fixedRequest(WATCHING, { messages: [asked], tools: TOOLS })
-    const decoder = bind(WATCHING, null).createDecoder({
+  it.each([
+    ['no reader is bound', null, TOOLS],
+    ['the request offers no tool, so nothing was given to read with', READER, []],
+  ])('is refused as out of place when %s', (_name, reader, tools) => {
+    const words = message('u1', 'user', [textBlock('t1', 'what happens?')])
+    const request = fixedRequest(WATCHING, { messages: [words], tools })
+    const decoder = bind(WATCHING, reader).createDecoder({
       request,
       accounting: ACCOUNTING,
       budget: TEST_BUDGET,

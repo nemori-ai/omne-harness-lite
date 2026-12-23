@@ -235,16 +235,11 @@ function interpretationOf(
   switch (delivery.kind) {
     case 'account':
       return [account]
-    case 'placeholder':
-      return [
-        {
-          kind: 'backgrounded',
-          producer,
-          source,
-          label: delivery.label,
-          how: delivery.source.kind,
-        },
-      ]
+    case 'placeholder': {
+      const { intent, tool, command, preview } = delivery.label
+      const label = { intent, tool, command, preview }
+      return [{ kind: 'backgrounded', producer, source, label, how: delivery.source.kind }]
+    }
     case 'result': {
       const { consumer } = entry
       const step = agentAction(consumer) ? stepOfToolAction(consumer.position) : null

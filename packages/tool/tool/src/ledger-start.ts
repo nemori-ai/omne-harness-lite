@@ -892,8 +892,10 @@ function started(
   const { relation } = record.state
   if (relation === 'foreground' && command.segment === null)
     return reply(invalid('segment', 'missing-for-foreground'))
-  const timing: ToolState['timing'] =
-    relation === 'foreground' && command.segment !== null
+  const clockKept = relation === 'foreground' && current.timing.kind === 'running'
+  const timing: ToolState['timing'] = clockKept
+    ? current.timing
+    : relation === 'foreground' && command.segment !== null
       ? { kind: 'running', accumulatedMs: current.timing.accumulatedMs, segment: command.segment }
       : { kind: 'paused', accumulatedMs: current.timing.accumulatedMs }
   const body: StateBody = {
@@ -920,7 +922,7 @@ function started(
       }),
       put(operationRecord(command, { kind: 'record-start', state }, mint)),
       ...deleteTasks(snapshot, ['start']),
-      ...timerSchedules(record.request, timing, command.startedAt ?? null),
+      ...(clockKept ? [] : timerSchedules(record.request, timing, command.startedAt ?? null)),
       put({
         kind: 'task',
         task: {

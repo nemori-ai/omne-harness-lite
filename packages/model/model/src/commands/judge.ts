@@ -39,6 +39,7 @@ import type {
   ProviderDiagnostic,
   TransportFact,
 } from '@omne-harness/model-contract/provider'
+import { countsAsTry } from './attempts.ts'
 import { canonical, decimal, digest, invalid } from './value.ts'
 import type { CallDocument, DispatchDocument, EvidenceContext, TenantDocuments } from './types.ts'
 
@@ -50,9 +51,12 @@ export function encodedBytes(value: unknown): number {
   return Buffer.byteLength(canonical(value), 'utf8')
 }
 
+/** What a batch given up had begun to say is no part of the result: the normal dispatch after it says it all. */
+const saysNothing = (dispatch: DispatchDocument, at: number, all: readonly DispatchDocument[]) =>
+  dispatch.record.batch === true && at < all.length - 1
 export function resultParts(call: CallDocument): readonly ResultPart[] {
-  return call.dispatches.flatMap(dispatch =>
-    dispatch.blocks.flatMap((block): ResultPart[] => {
+  return call.dispatches.flatMap((dispatch, at, all) =>
+    (saysNothing(dispatch, at, all) ? [] : dispatch.blocks).flatMap((block): ResultPart[] => {
       const trims = dispatch.trims.get(block.index) ?? []
       if (block.kind === 'sealed') return [{ kind: 'sealed', block: block.block, trims }]
       return dispatch.hadContent.has(block.index) || trims.length > 0
@@ -212,6 +216,13 @@ export function receiptBinds(
     mediaBind(receipt)
   )
 }
+export function hasDispatchContent(dispatch: DispatchDocument): boolean {
+  return (
+    dispatch.record.firstContent === 'observed' ||
+    dispatch.blocks.length > 0 ||
+    dispatch.hadContent.size > 0
+  )
+}
 export function dispatchOf(call: CallDocument, id: string): DispatchDocument | ModelFailure {
   return call.dispatches.find(d => d.record.dispatch === id) ?? invalid('dispatch', 'not-found')
 }
@@ -241,7 +252,7 @@ export function retryable(call: CallDocument, dispatch: DispatchDocument): Model
 }
 type DispatchPlan = Pick<
   Parameters<ModelCommands<never>['prepareDispatch']>[0],
-  'supplier' | 'policyDecision' | 'keepAlive'
+  'supplier' | 'policyDecision' | 'keepAlive' | 'batch'
 >
 export function prepareSupplierFailure(
   call: CallDocument,
@@ -253,10 +264,21 @@ export function prepareSupplierFailure(
   if (input.keepAlive === true)
     return input.policyDecision === null ? null : invalid('policyDecision', 'not-decided')
   const prior = call.dispatches.at(-1)
-  if (prior) return retrySupplierFailure(call, prior, input)
+  const batched = request.kind === 'llm' && request.batchFirst !== undefined
+  if ((input.batch === true) !== (batched && prior === undefined))
+    return invalid('batch', 'first-dispatch-only')
+  if (prior !== undefined && prior.record.batch !== true)
+    return retrySupplierFailure(call, prior, input)
   if (digest(input.supplier) !== digest(request.suppliers[0]) || input.policyDecision !== null)
     return invalid('supplier', 'first-supplier')
-  return null
+  return prior === undefined ? null : batchFailure(prior)
+}
+/** Why the normal dispatch may not follow the batch one yet: it still runs, or it ended otherwise. What a failed one gave is left behind with it. */
+function batchFailure(prior: DispatchDocument): ModelFailure | null {
+  const { logicalTerminal, record } = prior
+  const over =
+    logicalTerminal === null ? record.job === undefined : logicalTerminal.kind === 'failed'
+  return over ? null : invalid('dispatch', 'batch-not-given-up')
 }
 function retrySupplierFailure(
   call: CallDocument,
@@ -307,7 +329,7 @@ export function retryChoiceFailure(
   if (decision.kind === 'resend-unaccepted') return resendFailure(positioned, decision.supplier)
   if (decision.kind === 'retry') {
     // The resend does not take a place of the ordinary retries.
-    const dispatchCount = call.dispatches.filter(d => d.record.replayResend !== true).length
+    const dispatchCount = call.dispatches.filter(d => countsAsTry(d.record)).length
     if (
       !parseInstant(decision.notBefore).ok ||
       digest(decision.basis) !== digest(request.retryPolicy)

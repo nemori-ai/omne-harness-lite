@@ -21,6 +21,7 @@ export type {
   MaterializeFailure,
   JobAnswer,
   JobCancelAnswer,
+  JobDropAnswer,
   JobHandle,
   MediaRefusal,
   ModelMedia,

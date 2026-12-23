@@ -12,7 +12,7 @@ async function backgrounded() {
   const f = await fixture()
   const consumer = f.call.request.consumer
   const delivery = ok(decodeToolDeliveryId('d0'))
-  const source = { kind: 'control', operation: MOVE } as const
+  const source = { kind: 'control', operation: MOVE, by: 'person' } as const
   const task: ToolTask = {
     kind: 'placeholder',
     operation: MOVE,

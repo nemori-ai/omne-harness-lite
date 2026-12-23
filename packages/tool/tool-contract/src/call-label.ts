@@ -2,7 +2,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { succeed } from '@omne-harness/operation-result'
 import { intentFault, type CommandCall } from './command-call.ts'
 import type { ParameterContract, ToolDefinition } from './definitions.ts'
-import { filled, nullable, record, reject, text, type Check } from './shape.ts'
+import { filled, nullable, record, reject, text, within, type Check } from './shape.ts'
 
 /** How a person and the model recognise a call. Fixed at admission; no decision reads it. */
 export type ToolCallLabel = Readonly<{
@@ -10,10 +10,14 @@ export type ToolCallLabel = Readonly<{
   tool: string
   command: string | null
   preview: string
+  /** What the tool says of the way this call goes, true however it turns out. */
+  note?: string
 }>
 
 /** The upper bound of the action preview in code points. */
 export const PREVIEW_MAX_CHARS = 120
+/** The upper bound of the note in code points. */
+export const NOTE_MAX_CHARS = 600
 
 type CallParts = Pick<CommandCall, 'intent' | 'params'> & Readonly<{ command: string | null }>
 
@@ -68,15 +72,12 @@ const intent: Check<string> = (value, at) => {
   const fault = intentFault(value)
   return fault === null ? succeed(value as string) : reject(at, fault)
 }
-const preview: Check<string> = (value, at) => {
-  const checked = text(value, at)
-  if ('failure' in checked) return checked
-  return [...checked.ok].length > PREVIEW_MAX_CHARS ? reject(at, 'too-long') : checked
-}
-
-export const toolCallLabel: Check<ToolCallLabel> = record({
-  intent: nullable(intent),
-  tool: filled,
-  command: nullable(filled),
-  preview,
-})
+export const toolCallLabel: Check<ToolCallLabel> = record(
+  {
+    intent: nullable(intent),
+    tool: filled,
+    command: nullable(filled),
+    preview: within(PREVIEW_MAX_CHARS, text),
+  },
+  { note: within(NOTE_MAX_CHARS, filled) },
+)

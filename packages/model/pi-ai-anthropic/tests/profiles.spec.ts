@@ -7,6 +7,7 @@ import {
   type AnthropicRecord,
 } from '@omne-harness/pi-ai-anthropic'
 import { componentAdoption } from '@omne-harness/pi-ai-transport/family-kit'
+import { ANTHROPIC_BATCHES } from '../src/batches.ts'
 import { assembledOf, FAMILY, fixedRequest, officialProfile, RETRY } from './support/anthropic.ts'
 
 const RECORDS: readonly AnthropicRecord[] = ANTHROPIC_RECORDS
@@ -67,6 +68,7 @@ describe('officialAnthropicProfiles', () => {
         ],
         parameters: [],
         reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+        ...(ANTHROPIC_BATCHES.has(record.name) ? { batch: true } : {}),
         representation: componentAdoption(ANTHROPIC_OWNER, record, 'representation'),
         meter: componentAdoption(ANTHROPIC_OWNER, record, 'meter'),
         retryPolicy: RETRY,
