@@ -164,7 +164,8 @@ async function acquireFrom<B extends Binding>(
   const entry =
     table.get(adoptionKey(supplier.adoption)) ??
     (by === 'name' ? currentOf(table, supplier) : undefined)
-  if (entry === undefined) return { failure: unavailable(owner, 'adoption-not-installed') }
+  if (entry === undefined)
+    return { failure: { kind: 'invalid', field: 'supplier.adoption', reason: 'not-installed' } }
   if (supplier.provider !== entry.record.route.provider)
     return { failure: { kind: 'invalid', field: 'supplier.provider', reason: 'route-mismatch' } }
   if (supplier.model !== entry.record.route.model)

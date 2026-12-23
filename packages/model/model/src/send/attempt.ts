@@ -175,32 +175,42 @@ function transportRefusal(failure: MaterializeFailure): RefusalReason {
       },
     }
   const causes = { denied: 'excluded', invalid: 'input-rejected', unsupported: 'modality' } as const
+  const withdrawn = failure.kind === 'invalid' && failure.field === 'supplier.adoption'
   return {
     failure,
     fault: {
-      cause: causes[failure.kind],
+      cause: withdrawn ? 'profile-withdrawn' : causes[failure.kind],
       diagnostic: `transport-${failureWords(failure)}`,
       upstreamStatus: null,
     },
   }
 }
 const RECORD_TRIES = 8
-const sendDeadline = (): SendStart => ({
+const SEND_DEADLINE: Refusal = {
   kind: 'refused',
   failure: unavailable('model-send', 'send-deadline'),
   fault: { cause: 'upstream-unavailable', diagnostic: 'send-deadline', upstreamStatus: null },
-})
-/** Why a send about to begin does not: cancelled, or held past the instant it had to leave by. An unread clock decides nothing. */
+}
+/** Whether a request is held past the instant it had to leave by. An unread clock decides nothing. */
+function tooLate<P>(
+  { input: { request } }: SendAttempt<P>,
+  clock: ModelSendBoundaryOptions<P>['clock'],
+): boolean {
+  if (request.kind !== 'generation' || clock === undefined) return false
+  const now = readInstant(clock)
+  return now !== null && deadlinePassed(now, request.sendBy)
+}
+function refuse<P>(attempt: SendAttempt<P>, result: Refusal): Progress {
+  attempt.stage = { kind: 'refusal', result }
+  return { kind: 'continue' }
+}
 function heldBack<P>(
   attempt: SendAttempt<P>,
   clock: ModelSendBoundaryOptions<P>['clock'],
 ): SendStart | null {
   if (attempt.signal.aborted)
     return { kind: 'refused', failure: unavailable('model-send', 'cancelled-before-start') }
-  const { request } = attempt.input
-  if (request.kind !== 'generation' || clock === undefined) return null
-  const now = readInstant(clock)
-  return now !== null && deadlinePassed(now, request.sendBy) ? sendDeadline() : null
+  return tooLate(attempt, clock) ? SEND_DEADLINE : null
 }
 
 const outdatedAfterStart = <T>(
@@ -446,6 +456,8 @@ export function createAttemptRunner<P>(
       attempts.delete(id)
       return { kind: 'complete', result: unknown(attempt, 'original-send-already-attempted') }
     }
+    if (!attempt.signal.aborted && tooLate(attempt, options.clock))
+      return refuse(attempt, SEND_DEADLINE)
     const eligible = coordinator.check(input, 'prepare')
     if ('failure' in eligible)
       return { kind: 'complete', result: stop(id, attempt, eligible.failure) }
@@ -456,10 +468,8 @@ export function createAttemptRunner<P>(
       }
     const materialized = await acquireResources(options, attempt, records.ok, dispatch)
     if ('failure' in materialized) {
-      if (materialized.fault !== undefined) {
-        attempt.stage = { kind: 'refusal', result: { kind: 'refused', ...materialized } }
-        return { kind: 'continue' }
-      }
+      if (materialized.fault !== undefined)
+        return refuse(attempt, { kind: 'refused', ...materialized })
       return { kind: 'complete', result: stop(id, attempt, materialized.failure) }
     }
     const receipt = structuredClone(materialized.ok.receipt)
