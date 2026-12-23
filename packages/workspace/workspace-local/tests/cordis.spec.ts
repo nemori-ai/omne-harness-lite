@@ -44,7 +44,6 @@ const KEYS = [
   workspaceCatalogKey,
   workspaceSourcesKey,
 ]
-const scopeOf = (tenant: unknown) => ['tenant', String(tenant)]
 const sources = {
   files: localSourceFiles,
   digests: { file: () => 'f', package: () => 'p' },
@@ -63,7 +62,7 @@ it('starts when the storage is there, binds every face, and reads the types on t
   const ctx = new Context()
   try {
     await ctx.plugin(DynamisService)
-    const point = await ctx.plugin(workspaceTypesPlugin, { scopeOf })
+    const point = await ctx.plugin(workspaceTypesPlugin)
     const local = ctx.plugin(createWorkspaceLocalPlugin(), {
       sql: { bind: world.bind },
       authority: fakeAuthority(),

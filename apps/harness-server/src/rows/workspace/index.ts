@@ -23,7 +23,6 @@ import {
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import { workspaceOutsideFilesSettings } from '@omne-harness/workspace-local'
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
-import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
@@ -61,7 +60,7 @@ export const workspaceRow = defineRow({
   async body(ctx, raw) {
     const { node } = workspaceConfig.parse(raw)
     const logger = ctx.logger('workspace')
-    ctx.plugin(workspaceTypesPlugin, { scopeOf: tenantScope })
+    ctx.plugin(workspaceTypesPlugin)
     const provider = ctx.plugin(createWorkspaceLocalPlugin(), {
       node,
       sql: {

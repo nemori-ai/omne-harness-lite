@@ -86,7 +86,7 @@ export function createWorkspaceLocalPlugin() {
       const application = createWorkspaceLocalApplication({
         ...config,
         sql: { ...config.sql, storage: ctx.storage },
-        types: typeLookup(tenant => ctx.get(workspaceTypesKey)?.current(tenant) ?? []),
+        types: typeLookup(() => ctx.get(workspaceTypesKey)?.current() ?? []),
       })
       const bound = [
         ctx.plugin(LocalGovernance, application.governance),
