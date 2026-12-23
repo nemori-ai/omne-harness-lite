@@ -1,4 +1,4 @@
-# 环的调用不等、输入带来源、等点名的来源：性质、模型与设计的对应
+# 环的调用不等、输入带来源、等指定的来源：性质、模型与设计的对应
 
 本页说明 [LoopSourceWait.tla](LoopSourceWait.tla) 守住哪几条性质，模型的变量和动作对应设计里的什么，每份配置预期得到什么。
 
@@ -10,7 +10,7 @@
 
 1. 节点等着的调用，结局喂给这个节点。
 2. 写了「不等」的调用，结局先进协调者的保管，再按到达的次序成为一条输入，最后被某一步的 `take` 取到。
-3. `take` 可以只等一个点名的来源：只有那个来源的输入到了才叫醒它，叫醒之后它取的仍是队首。
+3. `take` 可以只等一个指定的来源：只有那个来源的输入到了才叫醒它，叫醒之后它取的仍是队首。
 4. 协调者只在那个来源的调用都关了或都被消费之后，才答「等不到」。
 
 两个领域各做一段：Agent 的引擎与驱动决定一次调用的结局喂给谁、`take` 什么时候醒；Session 保管后台的结局、把它变成输入，并判「等不到」。规则在 [Agent 的规格](../../../../packages/agent/SPEC.md#可替换的环)的「节点」与「对话那一组节点」，[Session 的规格](../../../../packages/session/SPEC.md)的「等待与结果交接」。
@@ -37,8 +37,8 @@
 | `waiting`      | `take` 在等的来源，或没有在等：节点的 `wait` 写来源名的列表                                                                                                                                                                                                                                                                                                                  |
 | `Settle`       | 调用有了结局：等着的喂给节点，不等的进保管。驱动见到不等的调用的占位就喂「已转后台」（`backgrounded`），最终结局不再喂节点；Session 照 `awaitsOutcome`（对 `loop-detach-<n>` 答不在等）把它当后台结局受理。用例 `loop-detach.spec.ts`                                                                                                                   |
 | `Accept`       | 协调者把保管的结局受理成一条输入：后台结局的结算与受理同一次提交，后台调用记录记下受理成的输入号（`applyBackgroundSettled`）                                                                                                                                                                                                                                                                       |
-| `Wait`、`Take` | `take` 等一个来源；那个来源的输入到了才醒，醒了取队首：`TakeSteps.take` 在这一批里有点名来源的才答，取队首起至多 `most` 条。用例 `loop-detach.spec.ts`「takes the head of the queue」                                                                                                                                                                                                                            |
-| `Unreachable`  | 协调者答「等不到」：`session-contract` 的 `judgeSourceReach`；Tool 交给这次执行的条目还有 Session 没消费的（最后一条的位置超过 `tool-received` 通道的进度）时不判。用例 `source-reach.spec.ts`（占位解释之前、结算与受理同一次提交的前后各判一次）。Agent 一侧：这一批里没有点名来源时问 Agent 日志的 `reach`，等不到就以空批喂 `{unreachable: true}`；用例 `loop-detach.spec.ts`「leaves by unreachable」 |
+| `Wait`、`Take` | `take` 等一个来源；那个来源的输入到了才醒，醒了取队首：`TakeSteps.take` 在这一批里有那个指定来源的才答，取队首起至多 `most` 条。用例 `loop-detach.spec.ts`「takes the head of the queue」                                                                                                                                                                                                                            |
+| `Unreachable`  | 协调者答「等不到」：`session-contract` 的 `judgeSourceReach`；Tool 交给这次执行的条目还有 Session 没消费的（最后一条的位置超过 `tool-received` 通道的进度）时不判。用例 `source-reach.spec.ts`（占位解释之前、结算与受理同一次提交的前后各判一次）。Agent 一侧：这一批里没有指定来源的输入时问 Agent 日志的 `reach`，等不到就以空批喂 `{unreachable: true}`；用例 `loop-detach.spec.ts`「leaves by unreachable」 |
 | `Close`        | 这个来源的一次调用不会再发出                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ## 配置

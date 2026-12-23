@@ -1,6 +1,6 @@
 ---
 name: domain-mental-models
-description: "本项目各领域的心智模型与跨领域协调的模型：每个领域是什么、不是什么、拿它怎样量一个设计。在 Session、Agent、Model、Tool、Context、执行环境、接入层、资产、设置与权限、Skill、MCP、Plugin、工作区、媒体、通话（Live）等任何一个领域里做设计或实现时加载；要让一个领域能被别的领域拓展、开或迁一个拓展点时加载；判断一个能力怎样到 agent 手上、一次变化要不要重新装配时加载；改动会波及别的领域、要判断一件事归谁、两个领域之间该怎样来往、生命周期与卸载怎样处理、要新增一个领域时也加载，任务里没有出现「心智模型」这个词也一样。只查一个已知事实、纯工具链或纯文档排版的改动不加载。"
+description: "本项目各领域的心智模型与跨领域协调的模型：每个领域是什么、不是什么、拿它怎样量一个设计。在 Session、Agent、Model、Tool、Context、执行环境、接入层、资产、设置与权限、Skill、MCP、Plugin、工作区、文件画法、媒体、通话（Live）等任何一个领域里做设计或实现时加载；要让一个领域能被别的领域拓展、开或迁一个拓展点时加载；判断一个能力怎样到 agent 手上、一次变化要不要重新装配时加载；改动会波及别的领域、要判断一件事归谁、两个领域之间该怎样来往、生命周期与卸载怎样处理、要新增一个领域时也加载，任务里没有出现「心智模型」这个词也一样。只查一个已知事实、纯工具链或纯文档排版的改动不加载。"
 ---
 
 # 各领域的心智模型
@@ -47,7 +47,7 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | Tool 作为被调用的一方：受理核什么、不判什么、定义与贡献的寿命 | [references/tool.md](references/tool.md) |
 | 一份事实该存几份、存多久；一次调用写进存储多少 | [references/cross-domain.md](references/cross-domain.md)「存一次，寿命跟着用途」 |
 | 写一个上限：它约束一件工作的大小还是被持有的东西；占了在哪里还、满了怎样答复；发行缺省里怎样登记 | [references/cross-domain.md](references/cross-domain.md)「上限与占用」 |
-| 在工作区这个领域里：登记与实例、关系与授权、管理类型、附着核验、会话的工作目录、agent 自己更换 | [references/workspace.md](references/workspace.md) |
+| 在工作区这个领域里：登记与实例、关系与授权、管理类型、内容约定、读写里面的文件、隔离副本与合入、一个会话挂几个工作区、知道别人改了什么、附着核验、会话的工作目录、agent 自己更换 | [references/workspace.md](references/workspace.md) |
 | 为一件事把几样资源放在一起：DRB 拥有什么、资源种类怎样接上来、会话选 DRB 时得到什么、释放怎样跨通知收场 | [references/drb.md](references/drb.md) |
 | 人和 agent 通话：设备怎样接进一通通话、通话怎样和同一个会话里的文字对话接续、麦克风什么时候必须关 | [references/live.md](references/live.md) |
 | Model 作为被调用的一方：受理核什么、不判什么；调用的寿命；型号、供应商与引擎 | [references/model.md](references/model.md) |
@@ -55,6 +55,7 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | 动作在哪里跑：落点、设施、提供者；Tool 向执行环境要什么；受限执行域 | [references/execution-environment.md](references/execution-environment.md) |
 | 在桌面操作这个领域里：读与操作人的应用而不打扰人；人的座位、窗口归谁、助手与持有者各管什么 | `packages/computer/SPEC.md`「心智模型」与「谁做什么」。它自成一块，别的领域不认识它，这里不另写一份 |
 | 设置项与权限项由谁声明、值配在哪一层、求值怎样给出胜出的值；它和授权的分别 | [references/settings-and-permissions.md](references/settings-and-permissions.md) |
+| 让一种文件能预览或能就地改；一个文件用哪种画法；没存的草稿、撞上与说不准 | [references/file-view.md](references/file-view.md) |
 | 在媒体这个领域里：非文字内容的保管与上传、表示与转换件、受理时的处理件、存放与元数据的端口；或别的领域要存、取、引用图片、语音、文件 | [references/media.md](references/media.md) |
 
 还没有写的领域：通知；日历与日程；画布；用量；身份；目标。碰到它们时读根 `AGENTS.md` 的两张图和跨领域那一份，再读那个领域的正文（`docs/domains/` 下它的目录）。
