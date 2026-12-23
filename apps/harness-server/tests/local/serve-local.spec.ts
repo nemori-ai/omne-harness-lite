@@ -242,7 +242,7 @@ describe('localServeInputs', () => {
     it('is the one the release carries when the settings name none', async () => {
       const h = serverHome()
       await h.setup()
-      expect(hostOf(localServeInputs(h.input({ shippedBrowserHost: shipped })))).toEqual({
+      expect(hostOf(localServeInputs(h.input({ shipped: { browserHost: shipped } })))).toEqual({
         executable: shipped,
       })
       expect(hostOf(localServeInputs(h.input()))).toBeUndefined()
@@ -250,7 +250,7 @@ describe('localServeInputs', () => {
 
     it('is the one the settings name, over the one the release carries', async () => {
       const h = await named('/Applications/Mine.app/Contents/MacOS/Mine')
-      expect(hostOf(localServeInputs(h.input({ shippedBrowserHost: shipped })))).toEqual({
+      expect(hostOf(localServeInputs(h.input({ shipped: { browserHost: shipped } })))).toEqual({
         executable: '/Applications/Mine.app/Contents/MacOS/Mine',
       })
     })

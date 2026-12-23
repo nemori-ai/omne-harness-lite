@@ -2,7 +2,7 @@ export { createHostFiles, hostObjectToken } from './host-files.ts'
 export { createHostFileLookup } from './host-file-lookup.ts'
 export { hostSegmentsBelowRoot } from './root-segments.ts'
 export { createHostFilesProvider } from './host-provider.ts'
-export { screenDevice, settlementOf, type HostDevice, type HostPrerequisite } from './device.ts'
+export { screenDevice, settlementOf } from './device.ts'
 export { createHostFilesDomain } from './host-domain.ts'
 export type {
   HostFilesDomain,

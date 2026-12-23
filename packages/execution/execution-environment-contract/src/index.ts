@@ -6,6 +6,8 @@ export type { BindingKind, EnvironmentBinding, EnvironmentContinuity } from './b
 
 export type { EnvironmentRequirement, IsolationClaim, IsolationClaims } from './requirement.ts'
 
+export type { HostDevice, HostPrerequisite } from './device.ts'
+
 export { describeFacility } from './facility.ts'
 export type {
   EnvironmentFacilities,

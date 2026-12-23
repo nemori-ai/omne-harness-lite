@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type {
   AcquisitionSettlement,
   FacilityKey,
+  HostDevice,
 } from '@omne-harness/execution-environment-contract'
-import { screenDevice, settlementOf, type HostDevice } from '../src/device.ts'
+import { screenDevice, settlementOf } from '../src/device.ts'
 import { createHostFilesDomain } from '../src/host-domain.ts'
 import { createHostFilesProvider } from '../src/host-provider.ts'
 

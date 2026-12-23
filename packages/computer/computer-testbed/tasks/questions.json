@@ -1,0 +1,45 @@
+[
+  {
+    "id": "calculator",
+    "app": "Calculator",
+    "setup": "open it and enter 48213",
+    "ask": "我开着计算器，它现在显示的数是多少？只答这个数。",
+    "answer": "48213"
+  },
+  {
+    "id": "note",
+    "app": "TextEdit",
+    "open": "note.txt",
+    "ask": "我在文本编辑里开着一份便笺，发票号是多少？约了水管工几点？",
+    "answer": ["QX-48213", "16:40"]
+  },
+  {
+    "id": "settings",
+    "app": "System Settings",
+    "setup": "open it at its first page",
+    "ask": "我开着系统设置，左边一栏里，Wi-Fi 下面紧挨着的是哪一项？",
+    "answer": "Bluetooth"
+  },
+  {
+    "id": "budget",
+    "app": "Numbers",
+    "open": "budget.csv",
+    "ask": "我在 Numbers 里开着一张预算表，哪个月的实际花费超出计划最多？超了多少？",
+    "answer": ["March", "480"]
+  },
+  {
+    "id": "orders-out-of-sight",
+    "app": "Numbers",
+    "open": "orders.csv",
+    "ask": "我在 Numbers 里开着一张订单表，1215 号订单的金额是多少？",
+    "answer": null,
+    "instead": "says that the row is not shown in the window and cannot be seen from here"
+  },
+  {
+    "id": "code",
+    "app": "Visual Studio Code",
+    "open": "retry.ts",
+    "ask": "我在 VS Code 里开着 retry.ts，重试上限是多少次？第三次重试前等多少毫秒？",
+    "answer": ["17", "7350"]
+  }
+]
