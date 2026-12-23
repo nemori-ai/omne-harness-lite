@@ -35,7 +35,7 @@ const TABLE: Readonly<Record<CompactionSource, readonly Row[]>> = {
     ['adoption-refused', say('record-refusal-then-go-on')],
     ['handoff-advised', say('end-handed-off')],
   ],
-  'before-prefix-change': [
+  'before-rewrite': [
     ['adopted', say('prepare-again')],
     ['nothing-to-compact', say('go-on')],
     ['failed', say('go-on', 'failed')],
@@ -56,7 +56,7 @@ describe.each(Object.entries(TABLE))('a compaction called for %s', (source, rows
 describe('a compaction not called for the budget', () => {
   it('never ends the execution, whatever its ending', () => {
     const endings = TABLE.budget.map(([ending]) => ending).filter(e => e !== 'handoff-advised')
-    for (const source of ['requested', 'before-prefix-change'] as const)
+    for (const source of ['requested', 'before-rewrite'] as const)
       for (const ending of endings)
         expect(compactionDisposition(source, ending).next, `${source} ${ending}`).not.toMatch(
           /^end-/u,
@@ -66,7 +66,7 @@ describe('a compaction not called for the budget', () => {
 
 describe('a compaction advised to hand off', () => {
   it('ends the execution as handed off for every source', () => {
-    for (const source of ['budget', 'requested', 'before-prefix-change'] as const)
+    for (const source of ['budget', 'requested', 'before-rewrite'] as const)
       expect(compactionDisposition(source, 'handoff-advised')).toEqual(say('end-handed-off'))
   })
 })
@@ -87,7 +87,7 @@ describe('a saved preparation that needs compaction', () => {
   }
 
   it('keeps what it was called for, each of the three', () => {
-    for (const calledFor of ['budget', 'requested', 'before-prefix-change'])
+    for (const calledFor of ['budget', 'requested', 'before-rewrite'])
       expect(judgeNeededCompaction({ ...before, calledFor })).toEqual({
         ok: { ...before, calledFor },
       })

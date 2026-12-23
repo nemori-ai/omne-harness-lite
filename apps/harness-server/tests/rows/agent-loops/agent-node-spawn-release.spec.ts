@@ -242,13 +242,12 @@ describe('an agent node that spawns, on the release tree', () => {
       const { script, children } = scripted()
       const options = { script, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
-        const named = { model: `"${GLM53}"`, effort: '"medium"' }
+        const named = { model: `"${GLM53}"`, effort: '"max"' }
         const { said, selection } = await spawnedIn(tree, named, async () => {})
-        expect([selection.model, selection.reasoningEffort]).toEqual([GLM53, 'medium'])
-        // GLM 5.3 takes the unified medium as high on the wire.
+        expect([selection.model, selection.reasoningEffort]).toEqual([GLM53, 'max'])
         const [first] = children
         if (first === undefined) throw new Error('the child sent no request')
-        expect([first.model, first.effort]).toEqual([GLM53, 'high'])
+        expect([first.model, first.effort]).toEqual([GLM53, 'max'])
         const human = first.by('person').map(each => each.text)
         expect(human.filter(text => text === said)).toEqual([said])
       })
@@ -269,15 +268,15 @@ describe('an agent node that spawns, on the release tree', () => {
             session: sessionRef(parent),
             controlId: 'choose',
             model: GLM53,
-            reasoningEffort: 'medium',
+            reasoningEffort: 'max',
           })
           expect(chosen.outcome).toEqual('succeeded')
         }
         const { selection } = await spawnedIn(tree, {}, choose)
-        expect([selection.model, selection.reasoningEffort]).toEqual([GLM53, 'medium'])
+        expect([selection.model, selection.reasoningEffort]).toEqual([GLM53, 'max'])
         const [first] = children
         if (first === undefined) throw new Error('the child sent no request')
-        expect([first.model, first.effort]).toEqual([GLM53, 'high'])
+        expect([first.model, first.effort]).toEqual([GLM53, 'max'])
       })
       expect(exitCode).toBe(0)
     },

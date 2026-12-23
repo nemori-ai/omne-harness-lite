@@ -3,6 +3,7 @@ import type { MessageId } from '@omne-harness/message'
 import type {
   ChainBasis,
   ContinuedCall,
+  ContinuedEntryFacts,
   DispatchRecord,
   FixedModelRequest,
   ModelCallId,
@@ -21,13 +22,34 @@ export type Chained = Readonly<{ prefix: ContinuedPrefix; call?: ContinuedCall }
 
 const UNREADABLE: ChainBasis = { kind: 'unreadable' }
 
-/** The dispatch of a call that reported its usage: the one a later request can be compared with. */
 /** The last real dispatch that was materialized and reported: a keep-alive only read what it left. */
 function settled(records: readonly DispatchRecord[]): DispatchRecord | undefined {
   return records.findLast(
     record =>
       record.keepAlive !== true && record.materialization !== null && record.account !== null,
   )
+}
+
+const keptAt = (records: readonly DispatchRecord[]) =>
+  records.findLast(each => each.keepAlive === true && each.account !== null)?.instants?.sent
+
+/** An entry lives from the moment it was last read for the longest lifetime it was marked with; the quiet counts from the request of the call itself. */
+export function entryOf(
+  call: ModelCallId,
+  records: readonly DispatchRecord[],
+  now: number | undefined,
+): ContinuedEntryFacts | null {
+  const record = settled(records)
+  const left = record === undefined ? null : continuedOf(call, record)
+  if (left === null) return null
+  const since = (at: string | null | undefined) => {
+    const ms = (now ?? Number.NaN) - (typeof at === 'string' ? Date.parse(at) : Number.NaN)
+    return Number.isNaN(ms) ? null : ms
+  }
+  const unread = since(keptAt(records) ?? left.at)
+  const alive =
+    unread === null || left.lifetime === null ? null : unread < Number(left.lifetime) * 1000
+  return { alive, quietMs: since(left.at) }
 }
 
 /** What a request continues, read with its caller's access when the request is fixed. A failed read is not a failure. */
@@ -45,8 +67,7 @@ export async function chainBasisOf<P>(
     if (record === undefined || receipt?.wire === undefined) return UNREADABLE
     const continued = continuedOf(call, record)
     if (continued === null) return UNREADABLE
-    const touched = records.ok.findLast(each => each.keepAlive === true && each.account !== null)
-      ?.instants?.sent
+    const touched = keptAt(records.ok)
     const unaccepted = [...new Set([...(record.unaccepted ?? []), ...(record.notAccepted ?? [])])]
     return {
       kind: 'known',

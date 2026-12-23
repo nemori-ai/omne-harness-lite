@@ -15,7 +15,6 @@ const decodeCompactionSettings: Decoder<CompactionSettingsValue> = (v, path) => 
       ? {
           triggerPercent: v.triggerPercent,
           headroomTokens: v.headroomTokens,
-          ...(v.reloadPercent === undefined ? {} : { reloadPercent: v.reloadPercent }),
         }
       : v,
   )
@@ -24,9 +23,7 @@ const decodeCompactionSettings: Decoder<CompactionSettingsValue> = (v, path) => 
     'issues' in policy ||
     !record(v) ||
     !adoption(v.policy) ||
-    Object.keys(v).some(
-      key => !['policy', 'triggerPercent', 'headroomTokens', 'reloadPercent'].includes(key),
-    )
+    Object.keys(v).some(key => !['policy', 'triggerPercent', 'headroomTokens'].includes(key))
   )
     return { ok: false, issues: [{ path, message: 'Invalid compaction settings' }] }
   return {

@@ -48,14 +48,13 @@ const USAGE =
   'usage: harness-server-lab setup [setup options]\n' +
   '       harness-server-lab serve [serve options] [--skip <duration>] [--speed <factor>] [--model-script <file>]\n' +
   '           [--examiner-model <model>] [--compaction-trigger <percent>] [--request-bytes <bytes>]\n' +
-  '           [--compaction-before-reload <percent>] [--warm-first-wait <milliseconds>]\n' +
+  '           [--warm-first-wait <milliseconds>]\n' +
   '--model-script: the model is a script read from the file at each request, not a provider;\n' +
   '    the requests its `provider` rules fit go to the provider as they came.\n' +
   '--examiner-model: every examination of a goal runs under this model, whatever the tenant set.\n' +
   '--compaction-trigger: a compaction is due at this share of the window of the model, 1 to 100.\n' +
   '--request-bytes: a model request may be this many bytes at most.\n' +
   '--warm-first-wait: a first request waits this long at most for another that writes the same beginning; 0: none waits.\n' +
-  '--compaction-before-reload: before a beginning that must change, compact when the call before used this share of its window, 0 to 100.\n' +
   '--declare-placement <tool>=<pure|pty|host-files>: a worker takes the tool to\n' +
   '    declare this of where it may run, though its definition declares nothing; may be given more than once.\n' +
   '--simulate-queued <worker-n>=<count>: that worker tells of this many more\n' +
@@ -76,7 +75,6 @@ const LAB_OPTIONS = {
   'declare-placement': { type: 'string', multiple: true },
   'simulate-queued': { type: 'string', multiple: true },
   'request-bytes': { type: 'string' },
-  'compaction-before-reload': { type: 'string' },
   'warm-first-wait': { type: 'string' },
 } as const
 
@@ -182,19 +180,13 @@ async function applyLabLimits(
   inputs: ServeInputs,
   limits: Readonly<{
     trigger: string | undefined
-    reload: string | undefined
     bytes: string | undefined
     wait: string | undefined
   }>,
 ): Promise<ServeInputs> {
-  if (
-    limits.trigger === undefined &&
-    limits.reload === undefined &&
-    limits.bytes === undefined &&
-    limits.wait === undefined
-  )
+  if (limits.trigger === undefined && limits.bytes === undefined && limits.wait === undefined)
     return inputs
-  const { withCompactionTrigger, withReloadShare, withRequestBytes, withWarmFirstWait } =
+  const { withCompactionTrigger, withRequestBytes, withWarmFirstWait } =
     await import('./model-gateway/script.ts')
   let next = inputs
   const apply = (
@@ -211,7 +203,6 @@ async function applyLabLimits(
     }
   }
   apply('--compaction-trigger', limits.trigger, withCompactionTrigger)
-  apply('--compaction-before-reload', limits.reload, withReloadShare)
   apply('--request-bytes', limits.bytes, withRequestBytes)
   apply('--warm-first-wait', limits.wait, withWarmFirstWait)
   return next
@@ -305,7 +296,6 @@ async function serve(argv: readonly string[]): Promise<number> {
     'examiner-model': examiner,
     'compaction-trigger': trigger,
     'request-bytes': bytes,
-    'compaction-before-reload': reload,
     'warm-first-wait': wait,
     'no-step-readings': unread,
     'declare-placement': declared,
@@ -386,7 +376,7 @@ async function serve(argv: readonly string[]): Promise<number> {
   try {
     const routed = model.route(await serveInputs({ ...given, 'state-root': dir }))
     const [inputs, extraPlugins] = await Promise.all([
-      applyLabLimits(routed, { trigger, reload, bytes, wait }),
+      applyLabLimits(routed, { trigger, bytes, wait }),
       pluginsOf(counted, examiner),
     ])
     const stop = values['stop-on-stdin-close'] === true

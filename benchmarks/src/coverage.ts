@@ -32,7 +32,7 @@ export const COVERED: Readonly<Record<string, Covered>> = {
   'call.result-processed': declared(ALL),
   'account.linked': declared(ALL),
   'entries.interpreted': declared(ALL),
-  'message.compaction': declared('compaction'),
+  'message.compaction': seen('compaction'),
   'history.annotated': declared('compaction'),
   'call.backgrounded': declared('background-calls'),
   'session.command-recorded': seen('cache'),

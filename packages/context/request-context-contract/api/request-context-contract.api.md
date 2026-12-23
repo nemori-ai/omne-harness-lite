@@ -125,6 +125,8 @@
 - `RequestContextRef` · `refs.d.ts`
 - `RequestLayers` · `values.d.ts`
 - `RequestPurpose` · `values.d.ts`
+- `RewriteLine` · `compaction-verdict.d.ts`
+- `RewriteLines` · `ports.d.ts`
 - `ScopeRef` · 包 `@omne-harness/runtime-context-contract`
 - `SelectedModel` · `values.d.ts`
 - `SourceDecision` · `sources.d.ts`
@@ -291,9 +293,10 @@ export declare function layersOf(prepared: Pick<StablePreparation, 'prompt' | 'd
 
 ```ts
 import type { AssemblyInput, AssemblyResult, RequestCandidate, FitVerdict } from './values.js';
+export declare const entered: (input: AssemblyInput<unknown>) => boolean;
 export declare function assemblyOutcome(input: AssemblyInput<unknown>, candidate: Omit<RequestCandidate, 'verdict'>, verdict: FitVerdict, goals: Extract<AssemblyResult, {
     kind: 'needs-compaction';
-}>['goals'], reloadPercent: number | null): AssemblyResult;
+}>['goals'], beforeRewrite: boolean): AssemblyResult;
 ```
 
 ## 声明文件 `assembly-representation.d.ts`
@@ -352,6 +355,7 @@ export type BudgetInput = Readonly<{
     limits: readonly M.ModelLimit[];
     policy: CompactionPolicy;
 }>;
+export declare function inputTokensOf(whole: M.RequestBudget): bigint;
 export declare function triggerOf(context: M.ContextLimits, policy: CompactionPolicy): bigint;
 export declare function overTrigger(whole: M.RequestBudget, context: M.ContextLimits, policy: CompactionPolicy): readonly M.BudgetCheck[];
 export declare function judgeBudget(input: BudgetInput): FitVerdict;
@@ -370,24 +374,29 @@ export {};
 ## 声明文件 `compaction-verdict.d.ts`
 
 ```ts
-export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change';
-export type PrefixChange = Readonly<{
-    alive: boolean | null;
-    sharePercent: number | null;
-}>;
-export type ContinuedEntry = Readonly<{
-    alive: boolean | null;
-    inputTokens: string | null;
-    window: string | null;
+import type { ContinuedEntryFacts } from '@omne-harness/model-contract';
+export type CompactionSource = 'budget' | 'requested' | 'before-rewrite';
+export type RewriteLine = Readonly<{
+    unusedMinutes: number;
+    sharePercent: number;
 }>;
 export declare const CHANGES_WHOLE: string[];
-export declare function prefixChangeOf(reason: string, entry: ContinuedEntry | undefined): PrefixChange | null;
+export type Rewrite = Readonly<{
+    kind: 'changed';
+}> | Readonly<{
+    kind: 'unused';
+    quietMs: number;
+}>;
+export declare function rewriteOf(prefixBreak: string, entry: ContinuedEntryFacts | undefined): Rewrite | null;
+export declare function dueBeforeRewrite(rewrite: Rewrite, size: Readonly<{
+    tokens: bigint;
+    window: bigint;
+}>, line: RewriteLine): boolean;
 export type CompactionQuestion = Readonly<{
     entered: boolean;
     overBudget: boolean;
     requested: boolean;
-    prefixChange: PrefixChange | null;
-    reloadPercent: number | null;
+    beforeRewrite: boolean;
 }>;
 export type CompactionVerdict = Readonly<{
     kind: 'compact';
@@ -518,6 +527,7 @@ export type { TakenAsItIs } from './native.js';
 export { takesNatively } from './native.js';
 export type { ProjectedMessage, ProjectedHistory, HumanProjection } from './projection.js';
 export { project, projectForHuman, projectMessageForModel } from './projection.js';
+export type { RewriteLine } from './compaction-verdict.js';
 export type { CompactionSettingsValue } from './blocks.js';
 export { compactionSettingsSchema, compactionSettingsBlock } from './blocks.js';
 export type { SystemPromptResult } from './prompt.js';
@@ -531,7 +541,7 @@ export { createAssemblyOperations } from './operations.js';
 export type { AssemblyReuse, CachedAssemblyMaterial, ContentControl } from './reuse.js';
 export type { SourceRead, SourceGroupValue, GroupSource, ContextGroupSources, AdoptedRead, AdoptedRequestSource, FixedLayersKeeper, SourceDecision, ContextReadEligibility, PrincipalBinding, ContextSources, SourceRegistrationAuthority, SourceSettlement, ContextRegistration, RegistrationResult, ContextSourceRegistry, ContextRegistryOptions, } from './sources.js';
 export type { HistoryResolution, HistoryEvidenceResolver } from './history-resolution.js';
-export type { HistoryRow, HistoryPage, HistoryReadResult, CompactionContextResult, CompactionContextValue, HistorySource, CompactionPolicy, CompactionPolicyPort, RepresentationPolicyConfig, RepresentationPolicyPort, } from './ports.js';
+export type { HistoryRow, HistoryPage, HistoryReadResult, CompactionContextResult, CompactionContextValue, HistorySource, CompactionPolicy, CompactionPolicyPort, RepresentationPolicyConfig, RepresentationPolicyPort, RewriteLines, } from './ports.js';
 export type { BudgetInput } from './budget.js';
 export { judgeBudget } from './budget.js';
 export type { ContributionRejection, ContributionResult, ContributionsResult, PromptContributionRegistry, } from './registry.js';
@@ -904,9 +914,11 @@ export declare function createAssemblyOperations<P>(input: AssemblyOperationsInp
 
 ```ts
 import type * as M from '@omne-harness/model-contract';
+import type { TenantId } from '@omne-harness/legal-identity';
 import type { CompactionContext, RecordEntryRef } from '@omne-harness/message';
 import type { ContentBlock } from '@omne-harness/content-block';
 import type { Access, Adoption } from './refs.js';
+import type { RewriteLine } from './compaction-verdict.js';
 import type { OpeningRequest, OpeningView } from './opening.js';
 import type { AssemblyCall, AssemblyFailure, AssemblyResult, AssemblyUnknown, HistoryCursor, HistoryEvidence, InvalidReason, RepresentationOption } from './values.js';
 export type { HistoryRow } from './values.js';
@@ -970,7 +982,6 @@ export interface HistorySource<P> {
 export type CompactionPolicy = Readonly<{
     triggerPercent: string | null;
     headroomTokens: string | null;
-    reloadPercent: string | null;
 }>;
 export interface CompactionPolicyPort {
     readonly identity: Adoption;
@@ -988,9 +999,13 @@ export interface RepresentationPolicyPort {
         available: readonly RepresentationOption[];
     }>): RepresentationOption | 'none';
 }
+export interface RewriteLines {
+    lineOf(tenant: TenantId): Promise<RewriteLine>;
+}
 export type AssemblyPolicies = Readonly<{
     compaction: CompactionPolicyPort;
     representation: RepresentationPolicyPort;
+    rewrite?: RewriteLines;
 }>;
 export interface AssemblyOperations<P> {
     assemble(call: AssemblyCall<P>): Promise<AssemblyResult>;
@@ -1367,7 +1382,6 @@ export { standardSchema, record, decimal } from './schema-primitives.js';
 export declare const compactionPolicySchema: import("@standard-schema/spec").StandardSchemaV1<unknown, Readonly<{
     triggerPercent: string | null;
     headroomTokens: string | null;
-    reloadPercent: string | null;
 }>>;
 export declare const representationPolicyConfigSchema: import("@standard-schema/spec").StandardSchemaV1<unknown, Readonly<{
     preferences: Readonly<Record<import("@omne-harness/model-contract").ModelModality, readonly ('original' | 'derived' | 'transcript')[]>>;
@@ -1691,9 +1705,7 @@ export type PreparationScript = Readonly<{
             kind: 'unavailable';
         }>;
     }>;
-    continued?: (call: M.ModelCallId) => M.ContinuedEntryFacts | null | Readonly<{
-        failure: M.ModelFailure;
-    }>;
+    continued?: (call: M.ModelCallId) => M.ContinuedEntryFacts | null;
 }>;
 export interface ScriptedPreparationResources<P> extends M.ModelPreparationResources<P> {
     readonly durability: 'none';
@@ -2012,7 +2024,6 @@ export type AssemblyInput<P> = Readonly<{
     adopted: AdoptedRequestFact | null;
     transition: TransitionEvidence | null;
     compactionRequested?: true;
-    continuedEntry?: import('./compaction-verdict.js').ContinuedEntry;
     promptContributions: PromptContributionSet | null;
     assembleContext: AssemblyContext;
     selection: SelectedModel;
@@ -2032,7 +2043,6 @@ export type InputGroups<P> = Readonly<{
         adopted: AdoptedRequestFact | null;
         transition: TransitionEvidence | null;
         compactionRequested?: true;
-        continuedEntry?: import('./compaction-verdict.js').ContinuedEntry;
     }>;
     prompt: Readonly<{
         promptContributions: PromptContributionSet | null;

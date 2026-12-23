@@ -352,11 +352,13 @@ export type MeterCalibration = Readonly<{
 export type CalibrationReport = Readonly<{
   anchor: Readonly<{ kind: 'hit' }> | Readonly<{ kind: 'miss'; reason: AnchorMiss }>
 }>
+export type ContinuedEntryFacts = Readonly<{ alive: boolean | null; quietMs: number | null }>
 export type RequestBudget = Readonly<{
   inputDigest: string
   checks: readonly BudgetCheck[]
   counting: readonly [ModelCountingBasis, ...ModelCountingBasis[]]
   calibration?: CalibrationReport
+  continued?: ContinuedEntryFacts
 }> &
   (
     | Readonly<{ kind: 'complete' }>
