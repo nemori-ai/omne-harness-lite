@@ -35,7 +35,7 @@ export type {
 } from './instance-types.ts'
 export type * from './live.ts'
 export type { TabSight, ViewRoom } from './page-watch.ts'
-export type { Cut, GivenBack, Lapse, OnLapse, PersonUse } from './person-side.ts'
+export type { GivenBack, Lapse, OnLapse, PersonUse, Turned } from './person-side.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'
 export { keptSites, siteOf, type KeptSite, type SiteUse } from './sites.ts'
 export { QUIET_MS, type TenantIdentityKeep } from './tenant-identity.ts'

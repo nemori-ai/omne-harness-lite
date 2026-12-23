@@ -4,6 +4,8 @@ it('the root entry exports the Browser tool, its executors and the official brow
   const root = (await import('@omne-harness/browser-tools')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
+      'BROWSER_RETURN_AFTER',
+      'BROWSER_RETURN_AFTER_DEFAULT',
       'BROWSER_SHARED_LOGIN',
       'OFFICIAL_SKILLS',
       'attachBrowserHandoff',
@@ -14,6 +16,7 @@ it('the root entry exports the Browser tool, its executors and the official brow
       'browserSettings',
       'browserToolModule',
       'createBrowserAuthor',
+      'returnAfterMsOf',
     ].sort(),
   )
 })

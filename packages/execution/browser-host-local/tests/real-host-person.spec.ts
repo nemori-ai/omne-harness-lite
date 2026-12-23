@@ -54,7 +54,7 @@ describe('stopping the agent in a real page', () => {
       const pressed = performance.now()
       const answer = round % 2 === 0 ? await person.take(tab, null) : await person.lock(tab)
       took.push(performance.now() - pressed)
-      expect(answer).toEqual({ scope: 'a', cut: true })
+      expect(answer).toMatchObject({ scope: 'a', notice: expect.any(String) as string })
       const at = await titleOf(tab)
       await sleep(120)
       expect(await titleOf(tab)).toBe(at)

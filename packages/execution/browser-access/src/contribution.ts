@@ -1,77 +1,55 @@
 import {
   createChangeObservation,
   type AccessContribution,
+  type EndOf,
   type FrameOf,
+  type FrameSource,
   type LoginIdentity,
   type Principal,
 } from '@omne-harness/access-cordis-contract'
-import type { BrowserProtocol, BrowserTabView } from '@omne-harness/browser-protocol'
-import type { TabInfo } from '@omne-harness/browser-contract'
+import type { BrowserProtocol } from '@omne-harness/browser-protocol'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { parseInstant } from '@omne-harness/utc-instant'
+import {
+  BASIS_UNAVAILABLE,
+  DENIED,
+  DONE,
+  INVALID,
+  NOT_COMMITTED,
+  NOT_FOUND,
+  UNKNOWN,
+  reached,
+} from './outcomes.ts'
 import type {
-  BrowserChanges,
+  AgentNotices,
   BrowserPeople,
   BrowserPrincipals,
   BrowserRemembered,
-  BrowserSurroundings,
+  BrowserSettings,
+  BrowserSights,
+  HandoffCards,
   KeptWrite,
-  Knowing,
-  Reach,
-  SessionScope,
   SessionScopes,
 } from './ports.ts'
+import { tabOperations } from './tabs.ts'
+import { sightFrame } from './views.ts'
 
 export type BrowserContributionInput = Readonly<{
   principals: BrowserPrincipals
   scopes: () => SessionScopes | undefined
   people: () => BrowserPeople | undefined
+  settings: () => BrowserSettings | undefined
+  notices: () => AgentNotices | undefined
+  cards: () => HandoffCards | undefined
   remembered: () => BrowserRemembered | undefined
-  surroundings: () => BrowserSurroundings | undefined
-  changes: () => BrowserChanges | undefined
+  sights: () => BrowserSights | undefined
 }>
 
 type Contribution = Omit<AccessContribution<BrowserProtocol>, 'protocol'>
-type Given = Awaited<ReturnType<BrowserPeople['giveBack']>>
+type Watched = BrowserProtocol['observations']['observe-tab']
 
-const DENIED = Object.freeze({ outcome: 'denied' as const })
-const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
-const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
-const DONE = Object.freeze({ outcome: 'succeeded' as const, body: Object.freeze({}) })
-const NOT_FOUND = Object.freeze({ outcome: 'not-found' as const, body: Object.freeze({}) })
-const NOT_COMMITTED = Object.freeze({ outcome: 'not-committed' as const, body: Object.freeze({}) })
-const INVALID = Object.freeze({ outcome: 'invalid' as const, body: Object.freeze({}) })
-const CARD_WAITS = Object.freeze({
-  outcome: 'conflict' as const,
-  body: Object.freeze({ reason: 'card-waits' as const }),
-})
 const CHANGED: FrameOf<BrowserProtocol['observations']['observe-browser']> = Object.freeze({
   kind: 'changed',
 })
-
-function viewOf({ tab, url, title, hold }: TabInfo): BrowserTabView {
-  return hold.holder === 'agent'
-    ? { tab, url, title, holder: 'agent' }
-    : { tab, url, title, holder: 'person', window: hold.window, why: hold.why }
-}
-
-const listed = (tabs: readonly BrowserTabView[]) =>
-  ({ outcome: 'succeeded', body: { tabs: [...tabs] } }) as const
-
-/** After a call that threw nobody knows whether it was done; a read answers that it could not be made. */
-async function reached<T>(ask: () => Promise<Reach<T>>) {
-  try {
-    return await ask()
-  } catch {
-    return { kind: 'unknown' } as const
-  }
-}
-
-/** What a commit answers when the holder did not: no browser there has no such tab. */
-function unreached(reach: Readonly<{ kind: 'absent' | 'unavailable' | 'unknown' }>) {
-  if (reach.kind === 'absent') return NOT_FOUND
-  return reach.kind === 'unknown' ? UNKNOWN : UNAVAILABLE
-}
 
 function kept(write: KeptWrite) {
   if (write === 'done') return DONE
@@ -79,11 +57,6 @@ function kept(write: KeptWrite) {
   if (write === 'not-written') return NOT_COMMITTED
   if (write === 'invalid') return INVALID
   return write === 'denied' ? DENIED : UNKNOWN
-}
-
-function returned(value: Extract<Given, { kind: 'answered' }>['value']) {
-  if (value === 'returned') return DONE
-  return value === 'not-found' ? NOT_FOUND : CARD_WAITS
 }
 
 type Steps = Readonly<{
@@ -96,7 +69,7 @@ type Steps = Readonly<{
     tenant: TenantId,
   ) => Promise<Readonly<{ principal: Principal; people: BrowserPeople }> | Refusal>
 }>
-type Refusal = typeof DENIED | typeof UNAVAILABLE
+type Refusal = typeof DENIED | typeof BASIS_UNAVAILABLE
 
 async function write(ask: () => Promise<KeptWrite>) {
   try {
@@ -118,7 +91,7 @@ function keptOperations(
     const issued = await acting(login, tenant)
     if ('outcome' in issued) return issued
     const remembered = input.remembered()
-    return remembered === undefined ? UNAVAILABLE : { remembered }
+    return remembered === undefined ? BASIS_UNAVAILABLE : { remembered }
   }
 
   return {
@@ -126,7 +99,7 @@ function keptOperations(
       const ready = await keeping(call.principal, body.tenant)
       if ('outcome' in ready) return ready
       const entries = await ready.remembered.list(body.tenant).catch(() => 'unavailable' as const)
-      if (entries === 'unavailable') return UNAVAILABLE
+      if (entries === 'unavailable') return BASIS_UNAVAILABLE
       return {
         outcome: 'succeeded',
         body: {
@@ -140,7 +113,7 @@ function keptOperations(
       const ready = await keeping(call.principal, body.tenant)
       if ('outcome' in ready) return ready
       const sites = await ready.remembered.sites(body.tenant).catch(() => 'unavailable' as const)
-      if (sites === 'unavailable') return UNAVAILABLE
+      if (sites === 'unavailable') return BASIS_UNAVAILABLE
       return {
         outcome: 'succeeded',
         body: {
@@ -165,7 +138,7 @@ function keptOperations(
       if ('outcome' in ready) return ready
       const reach = await reached(() => ready.people.clearIdentity(body.tenant))
       if (reach.kind === 'answered' && reach.value === 'cleared') return DONE
-      return reach.kind === 'unavailable' ? UNAVAILABLE : UNKNOWN
+      return reach.kind === 'unavailable' ? BASIS_UNAVAILABLE : UNKNOWN
     },
   }
 }
@@ -176,9 +149,9 @@ export function createBrowserContribution(input: BrowserContributionInput): Cont
     try {
       issued = await input.principals.actingFor(login, tenant)
     } catch {
-      return UNAVAILABLE
+      return BASIS_UNAVAILABLE
     }
-    if ('refused' in issued) return issued.refused === 'denied' ? DENIED : UNAVAILABLE
+    if ('refused' in issued) return issued.refused === 'denied' ? DENIED : BASIS_UNAVAILABLE
     return { principal: issued.ok }
   }
 
@@ -187,91 +160,45 @@ export function createBrowserContribution(input: BrowserContributionInput): Cont
     const issued = await acting(login, tenant)
     if ('outcome' in issued) return issued
     const people = input.people()
-    return people === undefined ? UNAVAILABLE : { principal: issued.principal, people }
+    return people === undefined ? BASIS_UNAVAILABLE : { principal: issued.principal, people }
   }
 
-  async function cardWaits(principal: Principal, tenant: TenantId, token: string) {
-    try {
-      return (await input.surroundings()?.cardWaits(principal, tenant, token)) ?? 'unknown'
-    } catch {
-      return 'unknown' satisfies Knowing
+  const watched: FrameSource<Watched> = async (context, { tenant, tab, ...room }) => {
+    const issued = await acting(context.principal, tenant)
+    if ('outcome' in issued) return issued
+    const sights = input.sights()
+    if (sights === undefined || context.signal.aborted) return BASIS_UNAVAILABLE
+    const seen = sights.watch(tenant, tab, room, context.signal)
+    async function* frames(): AsyncGenerator<FrameOf<Watched>, EndOf<Watched>> {
+      if (seen === undefined) return 'closed'
+      try {
+        for (;;) {
+          const next = await seen.next()
+          if (next.done === true) return next.value
+          yield sightFrame(next.value)
+        }
+      } finally {
+        await seen.return('closed')
+      }
     }
+    // A page is not on the disk, and one who is slow is better shown it as it is now.
+    return { outcome: 'succeeded', frames: frames(), paced: true, restsOnNothing: () => true }
   }
 
   return {
     operations: {
       ...keptOperations(input, { acting, prepare }),
-      async 'list-tabs'(call, body) {
-        const ready = await prepare(call.principal, body.tenant)
-        if ('outcome' in ready) return ready
-        let scope: SessionScope | undefined
-        try {
-          scope = await input.scopes()?.scopeOf(ready.principal, body.tenant, body.session)
-        } catch {
-          return UNAVAILABLE
-        }
-        if (scope === undefined) return UNAVAILABLE
-        if (scope.kind !== 'scope') {
-          if (scope.kind === 'ended') return listed([])
-          return scope.kind === 'denied' ? DENIED : UNAVAILABLE
-        }
-        const within = scope.scope
-        const reach = await reached(() => ready.people.tabs(body.tenant, within))
-        if (reach.kind === 'answered') return listed(reach.value.map(viewOf))
-        return reach.kind === 'absent' ? listed([]) : UNAVAILABLE
-      },
-      async 'show-tab'(call, body) {
-        const ready = await prepare(call.principal, body.tenant)
-        if ('outcome' in ready) return ready
-        const present = input.surroundings()?.present() ?? 'unknown'
-        const reach = await reached(() => ready.people.show(body.tenant, body.tab, present))
-        if (reach.kind !== 'answered') return unreached(reach)
-        if (reach.value === 'shown') return DONE
-        if (reach.value === 'not-found') return NOT_FOUND
-        return { outcome: 'conflict', body: { reason: reach.value } }
-      },
-      async 'hide-tab'(call, body) {
-        const ready = await prepare(call.principal, body.tenant)
-        if ('outcome' in ready) return ready
-        const reach = await reached(() => ready.people.hide(body.tenant, body.tab))
-        if (reach.kind !== 'answered') return unreached(reach)
-        return reach.value === 'hidden' ? DONE : NOT_FOUND
-      },
-      async 'return-tab'(call, body) {
-        const ready = await prepare(call.principal, body.tenant)
-        if ('outcome' in ready) return ready
-        const { tenant, tab } = body
-        const first = await reached(() => ready.people.giveBack(tenant, tab, null))
-        if (first.kind !== 'answered') return unreached(first)
-        if (typeof first.value !== 'object') return returned(first.value)
-        const token = first.value.ask
-        const waits = await cardWaits(ready.principal, tenant, token)
-        const then = await reached(() => ready.people.giveBack(tenant, tab, { token, waits }))
-        return then.kind === 'answered' ? returned(then.value) : unreached(then)
-      },
-      async 'read-tab-picture'(call, body) {
-        const ready = await prepare(call.principal, body.tenant)
-        if ('outcome' in ready) return ready
-        const reach = await reached(() => ready.people.picture(body.tenant, body.tab))
-        if (reach.kind === 'absent') return NOT_FOUND
-        if (reach.kind !== 'answered') return UNAVAILABLE
-        if (reach.value === 'not-found') return NOT_FOUND
-        const { info, frame } = reach.value
-        const at = parseInstant(frame.takenAt)
-        if (!at.ok) return UNAVAILABLE
-        const { bytes, width, height } = frame.image
-        const picture = { bytes, width, height, takenAt: at.value }
-        return { outcome: 'succeeded', body: { tab: viewOf(info), picture } }
-      },
+      ...tabOperations({ ...input, prepare }),
     },
     observations: {
+      'observe-tab': watched,
       'observe-browser': createChangeObservation({
         async admits(login, open) {
           const issued = await input.principals.actingFor(login, open.tenant)
           if ('ok' in issued) return 'admitted'
           return issued.refused
         },
-        subscribe: (open, listener) => input.changes()?.subscribe(open.tenant, listener),
+        subscribe: (open, listener) => input.sights()?.subscribe(open.tenant, listener),
         frame: CHANGED,
       }),
     },

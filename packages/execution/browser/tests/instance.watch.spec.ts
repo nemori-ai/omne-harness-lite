@@ -200,7 +200,11 @@ describe('the hands of the person in a page', () => {
     expect(await visit('file:///etc/passwd')).toBe('invalid')
     expect(await visit('https://example.test/')).toBe('done')
     expect(live().used).toHaveLength(3)
+    const part = { ask: 7, file: 0, name: 'a', part: 0, bytes: new Uint8Array([1]) }
+    expect(await person.handFile(tab, part)).toBe('taken')
     expect(await person.answer(tab, 7, { text: 'yes' })).toBe('done')
+    person.giveBack(tab, null)
+    expect(await person.handFile(tab, part)).toBe('not-operating')
     expect(live().answers).toEqual([[7, { text: 'yes' }]])
   })
 

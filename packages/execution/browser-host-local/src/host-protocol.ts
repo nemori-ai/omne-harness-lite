@@ -10,7 +10,6 @@ import type {
   PageQuestion,
   PageSize,
   PersonInput,
-  QuestionAnswer,
   SeatTrip,
 } from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/browser-contract'
@@ -155,6 +154,15 @@ export type HostDestination =
 
 export type HostArrival = 'arrived' | 'failed' | 'unknown'
 
+/** The answer of the person as the host takes it: files by where they are. */
+export type HostSaid = Readonly<{
+  text?: string
+  index?: number
+  value?: string
+  paths?: readonly string[]
+  path?: string
+}>
+
 export type HostPageCommand =
   | ({ readonly do: 'load'; readonly target: string } & HostDestination)
   | {
@@ -183,7 +191,7 @@ export type HostCommand =
       readonly do: 'answer'
       readonly target: string
       readonly to: number
-      readonly answer: QuestionAnswer | null
+      readonly answer: HostSaid | null
     }
   | { readonly do: 'export'; readonly identity: string }
   | { readonly do: 'import'; readonly identity: string; readonly cookies: readonly BrowserCookie[] }

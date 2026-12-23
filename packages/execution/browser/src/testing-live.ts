@@ -1,5 +1,12 @@
 import type { DriverPage, ScopeKey } from './backend.ts'
-import type { PageNews, PageSize, PersonInput, PersonPage, QuestionAnswer } from './live.ts'
+import type {
+  FilePart,
+  PageNews,
+  PageSize,
+  PersonInput,
+  PersonPage,
+  QuestionAnswer,
+} from './live.ts'
 
 /** What one fake page was told by the person's side, and a way to say what a real one would. */
 export type FakeLive = Readonly<{
@@ -24,6 +31,7 @@ export class FakePersonPage implements PersonPage {
   looks = 0
   readonly taken: number[] = []
   readonly used: PersonInput[] = []
+  readonly files: FilePart[] = []
   readonly answers: [number, QuestionAnswer | null][] = []
   size: PageSize | undefined
   private listener: ((news: PageNews) => void) | undefined
@@ -64,6 +72,10 @@ export class FakePersonPage implements PersonPage {
   }
   async resize(size: PageSize) {
     this.size = { width: size.width, height: size.height }
+  }
+  async handFile(part: FilePart) {
+    this.files.push(part)
+    return 'taken' as const
   }
   async answer(ask: number, answer: QuestionAnswer | null) {
     this.answers.push([ask, answer])

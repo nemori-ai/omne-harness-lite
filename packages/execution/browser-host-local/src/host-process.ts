@@ -45,6 +45,8 @@ const exitReason = (ended: HostEnded): string => {
 /** A started host program: its process, the channel its commands go by and the one pictures come by. Only its starter commands it. */
 export class HostProcess {
   readonly child: ChildProcess
+  /** The directory that is this host's alone and goes with it. */
+  readonly data: string
   readonly ended: Promise<HostEnded>
   readonly #channel: Duplex
   readonly #pictures: Duplex
@@ -58,6 +60,7 @@ export class HostProcess {
     ready: (protocol: number) => void,
   ) {
     this.child = child
+    this.data = data
     this.#channel = child.stdio[3] as Duplex
     this.#pictures = child.stdio[4] as unknown as Duplex
     for (const line of [this.#channel, this.#pictures]) line.on('error', () => {})

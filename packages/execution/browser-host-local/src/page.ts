@@ -4,6 +4,8 @@ import {
   type DriverAction,
   type DriverOutcome,
   type DriverPage,
+  type FilePart,
+  type FileTaken,
   type NodeId,
   type PageNews,
   type PageSize,
@@ -15,7 +17,14 @@ import {
 } from '@omne-harness/browser'
 import type { PageChallenge, PageEvent } from '@omne-harness/browser-contract'
 import type { HostAsk } from './driver.ts'
-import type { HostDestination, HostInput, PageProbe, PageScript } from './host-protocol.ts'
+import type {
+  HostDestination,
+  HostInput,
+  HostSaid,
+  PageProbe,
+  PageScript,
+} from './host-protocol.ts'
+import type { FileRoom } from './file-room.ts'
 import { FrameBook, type InFrame } from './frame-book.ts'
 
 const APPEARS_POLL_MS = 100
@@ -51,6 +60,9 @@ export class HostPage implements DriverPage {
   readonly #target: string
   readonly #host: HostAsk
   readonly #gone: () => void
+  readonly #files: FileRoom
+  /** What the names of the files asked for are, by question. */
+  readonly #offered = new Map<number, string>()
   readonly #gate: () => boolean
   readonly #sent = new Set<Promise<unknown>>()
   /** Whether an input of the action at work was sent. */
@@ -60,7 +72,14 @@ export class HostPage implements DriverPage {
   #news: ((news: PageNews) => void) | undefined
   #size: PageSize | undefined
 
-  constructor(target: string, ask: HostAsk, gate: () => boolean, gone: () => void) {
+  constructor(
+    target: string,
+    ask: HostAsk,
+    files: FileRoom,
+    gate: () => boolean,
+    gone: () => void,
+  ) {
+    this.#files = files
     this.#target = target
     this.#host = ask
     this.#gate = gate
@@ -73,6 +92,9 @@ export class HostPage implements DriverPage {
 
   told(news: PageNews): void {
     if (news.kind === 'face') this.#size = news.face
+    if (news.kind === 'asked' && news.question.kind === 'download')
+      this.#offered.set(news.ask, news.question.name)
+    if (news.kind === 'settled') this.#offered.delete(news.ask)
     this.#news?.(news)
   }
 
@@ -104,8 +126,21 @@ export class HostPage implements DriverPage {
     await this.#host({ do: 'resize', target: this.#target, ...size })
   }
 
+  handFile(part: FilePart): Promise<FileTaken> {
+    return this.#files.take(this.#target, part)
+  }
+
   async answer(to: number, answer: QuestionAnswer | null): Promise<void> {
-    await this.#host({ do: 'answer', target: this.#target, to, answer })
+    const said = answer === null ? null : await this.#said(to, answer)
+    await this.#host({ do: 'answer', target: this.#target, to, answer: said })
+  }
+
+  async #said(to: number, { files, save, ...plain }: QuestionAnswer): Promise<HostSaid | null> {
+    if (files !== undefined) return { ...plain, paths: this.#files.picked(this.#target, to, files) }
+    const name = this.#offered.get(to)
+    if (name === undefined) return plain
+    const path = save === true ? await this.#files.placeFor(name) : undefined
+    return path === undefined ? null : { ...plain, path }
   }
 
   /** The one place a command of the agent leaves: the gate is asked in the same turn it is written. */

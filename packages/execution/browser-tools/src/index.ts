@@ -12,9 +12,12 @@ export {
 } from './browser-handoff.ts'
 export {
   attachBrowserKeeping,
+  BROWSER_RETURN_AFTER,
+  BROWSER_RETURN_AFTER_DEFAULT,
   BROWSER_SHARED_LOGIN,
   browserKeepingOf,
   browserSettings,
+  returnAfterMsOf,
   type BrowserKeepingPort,
   type PersonStanding,
   type RememberedField,

@@ -537,6 +537,7 @@ class TabbedInstance implements BrowserInstance {
       turnEpoch: 0,
       personAt: 0,
       interrupted: false,
+      owed: null,
       lapse: undefined,
       attended: false,
       batch: undefined,
@@ -626,9 +627,9 @@ class TabbedInstance implements BrowserInstance {
   async closeForPerson(id: BrowserTabId) {
     const tab = this.personTab(id)
     if (tab === undefined) return 'not-found'
-    const cut = !barredHold(tab.hold)
+    const notice = barredHold(tab.hold) ? null : `${tab.id}/closed`
     this.discard(tab)
-    return { scope: tab.scope, cut }
+    return { scope: tab.scope, notice }
   }
 
   watch(id: BrowserTabId, room: ViewRoom, signal: AbortSignal) {
@@ -886,8 +887,10 @@ class TabbedInstance implements BrowserInstance {
       if (taken.kind === 'conflict') return heldAnswer(each.hold)
       if (taken.kind === 'moved') {
         this.person.move(each, taken.hold)
+        if (taken.hold.holder === 'person') return heldAnswer(taken.hold)
         this.used(each)
         each.interrupted = false
+        each.owed = null
       }
       const brief = inHand(each) ? await this.brief(each).catch(unread) : null
       return done(brief ?? this.briefUnread(each))

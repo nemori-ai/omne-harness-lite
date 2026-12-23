@@ -41,10 +41,11 @@ export const doTakeBack = (token: Token, answered: 0 | 1) => {
     if (tokenOf(hold) === token && !(hold.locked && answered === 0)) bad = true
     return
   }
-  if (tokenOf(hold) !== token || result.hold.holder !== 'agent') bad = true
+  const stays = hold.holder === 'person' && hold.why === 'person' && answered === 0
+  if (tokenOf(hold) !== token || (result.hold.holder === 'person') !== stays) bad = true
   if (result.hold.locked !== hold.locked) bad = true
   hold = result.hold
-  pressed = false
+  if (!stays) pressed = false
 }
 
 export const doTake = () => {

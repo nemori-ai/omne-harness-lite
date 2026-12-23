@@ -64,7 +64,7 @@ describe('taking a tab over and locking it', () => {
     await turn()
     expect(stopped).toBe(false)
     go()
-    expect(await taking).toEqual({ scope: 'a', cut: true })
+    expect(await taking).toEqual({ scope: 'a', notice: `${tab}/1/taken` })
     expect(fake.performed()).toHaveLength(1)
     expect(await acting).toMatchObject({
       kind: 'done',
@@ -175,13 +175,31 @@ describe('taking a tab over and locking it', () => {
     expect((await seen())?.hold).toEqual({ holder: 'agent', locked: false })
   })
 
-  it('says on giving back whether the agent was cut off in its work, once', async () => {
+  it('names what the agent is to be told, by the same name until it was heard', async () => {
     const { person, tab } = await world()
-    await person.take(tab, null)
-    person.interrupted(tab)
-    expect(person.giveBack(tab, null)).toEqual({ kind: 'returned', scope: 'a', cut: true })
-    await person.take(tab, null)
-    expect(person.giveBack(tab, null)).toEqual({ kind: 'returned', scope: 'a', cut: false })
+    const taken = { scope: 'a', notice: `${tab}/1/taken` }
+    expect(await person.take(tab, null)).toEqual(taken)
+    person.heard(tab, 'another', true)
+    expect(await person.take(tab, null)).toEqual(taken)
+    person.heard(tab, taken.notice, true)
+    expect(await person.take(tab, null)).toEqual({ scope: 'a', notice: null })
+    const back = { kind: 'returned', scope: 'a', notice: `${tab}/1/returned` }
+    expect(person.giveBack(tab, null)).toEqual(back)
+    expect(person.giveBack(tab, null)).toEqual(back)
+    person.heard(tab, back.notice, false)
+    expect(person.giveBack(tab, null)).toEqual({ ...back, notice: null })
+    expect(await person.lock(tab)).toEqual({ scope: 'a', notice: `${tab}/2/locked` })
+  })
+
+  it('does not tell an agent of a tab that came back when it was not at work, or never heard it was gone', async () => {
+    const { person, tab } = await world()
+    const taken = await person.take(tab, null)
+    expect(person.giveBack(tab, null)).toEqual({ kind: 'returned', scope: 'a', notice: null })
+    const again = await person.take(tab, null)
+    expect(again).not.toEqual(taken)
+    if (again === 'not-found' || again.notice === null) throw new Error('nothing to tell')
+    person.heard(tab, again.notice, false)
+    expect(person.giveBack(tab, null)).toMatchObject({ notice: null })
   })
 
   it('finds no tab once the holder let go, the tripwire was touched or its scope was released', async () => {
@@ -255,13 +273,13 @@ describe('a tab nobody touches', () => {
     const w = await world()
     const heard = lapses(w)
     await w.person.take(w.tab, 30 * MINUTE)
-    w.person.interrupted(w.tab)
+    w.person.heard(w.tab, `${w.tab}/1/taken`, true)
     await vi.advanceTimersByTimeAsync(29 * MINUTE)
     expect(await reaches(w)).toBe(true)
     await vi.advanceTimersByTimeAsync(29 * MINUTE)
     expect(heard).toEqual([])
     await vi.advanceTimersByTimeAsync(MINUTE)
-    expect(heard).toEqual([{ tab: w.tab, scope: 'a', token: null, cut: true }])
+    expect(heard).toEqual([{ tab: w.tab, scope: 'a', token: null, notice: `${w.tab}/1/returned` }])
     expect((await w.seen())?.hold).toEqual({ holder: 'agent', locked: false })
   })
 
@@ -294,7 +312,7 @@ describe('a tab nobody touches', () => {
     const heard = lapses(w, () => closes)
     await w.give('t1', MINUTE)
     await vi.advanceTimersByTimeAsync(MINUTE)
-    expect(heard).toEqual([{ tab: w.tab, scope: 'a', token: 't1', cut: false }])
+    expect(heard).toEqual([{ tab: w.tab, scope: 'a', token: 't1', notice: null }])
     expect((await w.seen())?.hold).toMatchObject({ holder: 'person' })
     closes = true
     await vi.advanceTimersByTimeAsync(DEFAULT_BROWSER_POLICY.lapseRetryMs)

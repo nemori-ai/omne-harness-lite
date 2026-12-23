@@ -1,6 +1,6 @@
 import { barredHold, type BrowserTabId, type TabHold } from '@omne-harness/browser-contract'
 import type { DriverPage, ScopeKey, Timers } from './backend.ts'
-import type { PersonBatch, QuestionAnswer } from './live.ts'
+import type { FilePart, FileTaken, PersonBatch, QuestionAnswer } from './live.ts'
 import type { PageWatch } from './page-watch.ts'
 import { webAddress } from './outcomes.ts'
 import {
@@ -14,16 +14,17 @@ import {
   type HoldCard,
 } from './hold.ts'
 
-/** Whose agent was cut off, or is to go on: the scope that opened the tab. */
-export type Cut = Readonly<{ scope: ScopeKey; cut: boolean }>
+/** What a turn of the person came to: the scope whose agent it is, and under what name that agent is still to be told of
+ * it; null when there is nothing to tell. Asked for again, it is the same name until it was heard. */
+export type Turned = Readonly<{ scope: ScopeKey; notice: string | null }>
 export type GivenBack =
-  | Readonly<{ kind: 'returned' } & Cut>
+  | Readonly<{ kind: 'returned' } & Turned>
   | Readonly<{ kind: 'ask'; token: string }>
   | Readonly<{ kind: 'card-waits' }>
   | 'not-found'
 
 /** Nobody touched a tab the person has for the time the tenant set. With a token the card is to be closed: `true` once it is. */
-export type Lapse = Readonly<{ tab: BrowserTabId; token: string | null } & Cut>
+export type Lapse = Readonly<{ tab: BrowserTabId; token: string | null } & Turned>
 export type OnLapse = (lapse: Lapse) => Promise<boolean>
 
 export type PersonUse = 'done' | 'invalid' | 'not-found' | 'not-operating'
@@ -31,7 +32,7 @@ export type PersonUse = 'done' | 'invalid' | 'not-found' | 'not-operating'
 export type HeldTab = {
   readonly id: BrowserTabId
   readonly scope: ScopeKey
-  readonly page: Pick<DriverPage, 'still' | 'halt' | 'attend' | 'use' | 'answer'>
+  readonly page: Pick<DriverPage, 'still' | 'halt' | 'attend' | 'use' | 'answer' | 'handFile'>
   readonly watch: PageWatch
   hold: TabHold
   /** How many times the tab went out of the hands of the agent. */
@@ -40,6 +41,8 @@ export type HeldTab = {
   personAt: number
   /** The person cut off work of the agent that has not been told to go on. */
   interrupted: boolean
+  /** What the agent is still to be told. */
+  owed: string | null
   lapse: (() => void) | undefined
   /** The page asks the person and takes their input. */
   attended: boolean
@@ -101,24 +104,28 @@ export class PersonSide<T extends HeldTab> {
     return tab.page.attend(attended).catch(() => undefined)
   }
 
-  async take(id: BrowserTabId, returnAfterMs: number | null): Promise<Cut | 'not-found'> {
+  async take(id: BrowserTabId, returnAfterMs: number | null): Promise<Turned | 'not-found'> {
     const tab = this.#tabOf(id)
     if (tab === undefined) return 'not-found'
     const { hold, cut } = takenHold(tab.hold)
     tab.returnAfterMs = returnAfterMs
     this.move(tab, hold)
+    if (cut) this.#owe(tab, 'taken')
     await this.#turnToPerson(tab)
-    return { scope: tab.scope, cut }
+    return { scope: tab.scope, notice: tab.owed }
   }
 
-  async lock(id: BrowserTabId): Promise<Cut | 'not-found'> {
+  async lock(id: BrowserTabId): Promise<Turned | 'not-found'> {
     const tab = this.#tabOf(id)
     if (tab === undefined) return 'not-found'
     const { hold, cut } = lockedHold(tab.hold)
     this.move(tab, hold)
-    if (cut) await tab.page.halt()
+    if (cut) {
+      this.#owe(tab, 'locked')
+      await tab.page.halt()
+    }
     await tab.page.still()
-    return { scope: tab.scope, cut }
+    return { scope: tab.scope, notice: tab.owed }
   }
 
   async unlock(id: BrowserTabId): Promise<'unlocked' | 'not-found'> {
@@ -137,13 +144,20 @@ export class PersonSide<T extends HeldTab> {
     this.move(tab, back.hold)
     if (back.kind === 'ask') return { kind: 'ask', token: back.token }
     if (back.used) this.#used(tab)
-    return { kind: 'returned', scope: tab.scope, cut: this.#settled(tab) }
+    if (back.used) this.#settled(tab)
+    return { kind: 'returned', scope: tab.scope, notice: tab.owed }
   }
 
-  /** The agent of the tab was at work when it was cut off, so it is told again when the tab comes back. */
-  interrupted(id: BrowserTabId): void {
+  /** The agent heard a notice; one that was at work when it did is told again when the tab comes back. */
+  heard(id: BrowserTabId, notice: string, interrupted: boolean): void {
     const tab = this.#tabOf(id)
-    if (tab !== undefined) tab.interrupted = true
+    if (tab === undefined || tab.owed !== notice) return
+    tab.owed = null
+    if (interrupted) tab.interrupted = true
+  }
+
+  #owe(tab: T, what: string): void {
+    tab.owed = `${tab.id}/${String(tab.epoch)}/${what}`
   }
 
   /** Input of the person. What was sent again because nobody knew whether it arrived is not done twice. */
@@ -155,6 +169,14 @@ export class PersonSide<T extends HeldTab> {
     tab.batch = { by, number }
     await tab.page.use(inputs)
     return 'done'
+  }
+
+  async handFile(
+    id: BrowserTabId,
+    part: FilePart,
+  ): Promise<Exclude<PersonUse, 'done'> | FileTaken> {
+    const tab = this.#operated(id)
+    return typeof tab === 'string' ? tab : tab.page.handFile(part)
   }
 
   async answer(id: BrowserTabId, ask: number, answer: QuestionAnswer | null): Promise<PersonUse> {
@@ -184,10 +206,11 @@ export class PersonSide<T extends HeldTab> {
     tab.lapse = undefined
   }
 
-  #settled(tab: T): boolean {
-    const { interrupted } = tab
+  /** The tab is the agent's again: it is told only when it had heard that it was cut off at work. */
+  #settled(tab: T): void {
+    tab.owed = null
+    if (tab.interrupted) this.#owe(tab, 'returned')
     tab.interrupted = false
-    return interrupted
   }
 
   #count(tab: T, atLeastMs = 0): void {
@@ -207,11 +230,12 @@ export class PersonSide<T extends HeldTab> {
     if (token === null) {
       this.move(tab, AGENT_HOLD)
       this.#used(tab)
-      const lapse = { tab: tab.id, scope: tab.scope, token, cut: this.#settled(tab) }
+      this.#settled(tab)
+      const lapse = { tab: tab.id, scope: tab.scope, token, notice: tab.owed }
       await this.#onLapse?.(lapse).catch(() => false)
       return
     }
-    const lapse = { tab: tab.id, scope: tab.scope, token, cut: false }
+    const lapse = { tab: tab.id, scope: tab.scope, token, notice: null }
     const closed = (await this.#onLapse?.(lapse).catch(() => false)) ?? false
     if (!lapsing(tab.hold) || tab.hold.token !== token) return
     if (!closed) return this.#count(tab, this.#retryMs)

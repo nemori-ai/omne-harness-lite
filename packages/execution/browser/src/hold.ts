@@ -22,13 +22,15 @@ export function givenHold(hold: TabHold, token: string): HoldMove {
   }
 }
 
-/** The agent takes the tab back: the card was answered, or it is dead. A dead card does not take a lock off. */
+/** The agent takes the tab back: the card was answered, or it is dead. A dead card takes no lock off, and a tab the
+ * person took themselves stays theirs without it. */
 export function takenBackHold(
   hold: TabHold,
   { token, answered }: Readonly<{ token: string; answered: boolean }>,
 ): HoldMove | Readonly<{ kind: 'same' }> {
   if (hold.holder === 'agent') return { kind: 'same' }
   if (hold.token !== token || (hold.locked && !answered)) return { kind: 'conflict' }
+  if (hold.why === 'person' && !answered) return { kind: 'moved', hold: { ...hold, token: null } }
   return { kind: 'moved', hold: { holder: 'agent', locked: hold.locked } }
 }
 

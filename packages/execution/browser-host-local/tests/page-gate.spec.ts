@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Stopped, type PageNews } from '@omne-harness/browser'
 import type { HostAsk } from '../src/driver.ts'
 import type { HostCommand } from '../src/host-protocol.ts'
+import { FileRoom } from '../src/file-room.ts'
 import { HostPage } from '../src/page.ts'
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
@@ -41,6 +42,7 @@ function world(kind = 'editable') {
   const page = new HostPage(
     't',
     ask,
+    new FileRoom('/nowhere', '/nowhere'),
     () => state.open,
     () => undefined,
   )

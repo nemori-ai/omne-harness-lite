@@ -61,6 +61,18 @@ describe('who has a tab and its lock', () => {
     })
   })
 
+  it('leaves a tab the person took themselves with them when a card on it dies, for another card to wait on', () => {
+    const given = givenHold(takenHold(AGENT_HOLD).hold, 't1')
+    if (given.kind !== 'moved') throw new Error('not given')
+    const dead = takenBackHold(given.hold, { token: 't1', answered: false })
+    expect(dead).toEqual({ kind: 'moved', hold: takenHold(AGENT_HOLD).hold })
+    expect(givenHold((dead as { hold: TabHold }).hold, 't2').kind).toBe('moved')
+    expect(takenBackHold(given.hold, { token: 't1', answered: true })).toEqual({
+      kind: 'moved',
+      hold: AGENT_HOLD,
+    })
+  })
+
   it('lets the person operate a tab only after take over, and never a locked one', () => {
     const given = givenHold(AGENT_HOLD, 't1')
     if (given.kind !== 'moved') throw new Error('not given')

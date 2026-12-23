@@ -253,8 +253,9 @@ describe("what the person asks of a tenant's browser", () => {
       hold: { holder: 'agent', locked: false },
     },
   ]
-  const cut = { scope: 's1', cut: true }
+  const cut = { scope: 's1', notice: 't1/1/taken' }
   const batch = { by: 'panel', number: 1, inputs: [{ act: 'key', key: 'a' }] } as const
+  const part = { ask: 3, file: 0, name: 'a', part: 1, bytes: new Uint8Array([1]) }
   const opening = { url: 'http://s/', identity: 'tenant', returnAfterMs: 5 } as const
   type Ask = (person: ReturnType<typeof personBrowser>) => Promise<unknown>
   const reach = async (answer: unknown, ask: Ask) => {
@@ -300,8 +301,8 @@ describe("what the person asks of a tenant's browser", () => {
     [
       'an agent to be told',
       'noted',
-      person => person.interrupted(tenant, 't1'),
-      { kind: 'interrupted', tab: 't1' },
+      person => person.heard(tenant, 't1', 'n', true),
+      { kind: 'heard', tab: 't1', notice: 'n', interrupted: true },
     ],
     [
       'the card to ask about',
@@ -328,6 +329,12 @@ describe("what the person asks of a tenant's browser", () => {
       { kind: 'use', tab: 't1', batch },
     ],
     [
+      'a part of a file out of its order',
+      'not-in-order',
+      person => person.handFile(tenant, 't1', part),
+      { kind: 'handFile', tab: 't1', part },
+    ],
+    [
       'an answer',
       'done',
       person => person.answer(tenant, 't1', 3, { text: 'x' }),
@@ -352,7 +359,7 @@ describe("what the person asks of a tenant's browser", () => {
     ['a tab with no address', [{ ...listed[0], url: null }], person => person.list(tenant)],
     ['a tab opened under no name', { kind: 'done' }, person => person.open(tenant, 's', opening)],
     ['a lock answered as an unlock', 'unlocked', person => person.lock(tenant, 't1')],
-    ['a cut that is not a yes or no', { scope: 's' }, person => person.take(tenant, 't1', null)],
+    ['a turn with no word of a notice', { scope: 's' }, person => person.take(tenant, 't1', null)],
     ['a card with no token', { kind: 'ask' }, person => person.giveBack(tenant, 't1', null)],
     ['a return to nobody', { kind: 'returned' }, person => person.giveBack(tenant, 't1', null)],
     ['input answered as a lock', cut, person => person.use(tenant, 't1', batch)],
@@ -386,10 +393,11 @@ describe("what the person asks of a tenant's browser", () => {
         take: did('take'),
         lock: did('lock'),
         unlock: did('unlock'),
-        interrupted: did('interrupted'),
+        heard: did('heard'),
         giveBack: did('giveBack'),
         use: did('use'),
         answer: did('answer'),
+        handFile: did('handFile'),
       },
     } as unknown as BrowserInstance
     const card = { token: 'k', waits: 'no' } as const
@@ -402,6 +410,7 @@ describe("what the person asks of a tenant's browser", () => {
       [{ kind: 'unlock', tab: 't' }, 'unlock', ['t']],
       [{ kind: 'giveBack', tab: 't', card }, 'giveBack', ['t', card]],
       [{ kind: 'use', tab: 't', batch }, 'use', ['t', batch]],
+      [{ kind: 'handFile', tab: 't', part }, 'handFile', ['t', part]],
       [{ kind: 'answer', tab: 't', ask: 2, answer: null }, 'answer', ['t', 2, null]],
       [{ kind: 'clearIdentity' }, 'clear', []],
     ]
@@ -409,8 +418,10 @@ describe("what the person asks of a tenant's browser", () => {
       expect(await personalAnswer(instance, call)).toBe(name)
       expect(calls.splice(0)).toEqual([[name, ...given]])
     }
-    expect(await personalAnswer(instance, { kind: 'interrupted', tab: 't' })).toBe('noted')
-    expect(calls).toEqual([['interrupted', 't']])
+    expect(
+      await personalAnswer(instance, { kind: 'heard', tab: 't', notice: 'n', interrupted: true }),
+    ).toBe('noted')
+    expect(calls).toEqual([['heard', 't', 'n', true]])
   })
 })
 

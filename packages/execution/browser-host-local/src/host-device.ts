@@ -1,15 +1,17 @@
 import {
   facilityResultOf,
   type BrowserInstance,
-  type Cut,
   type GivenBack,
   type InstanceAnswer,
+  type FilePart,
+  type FileTaken,
   type HoldCard,
   type PersonBatch,
   type PersonUse,
   type QuestionAnswer,
   type SeenTab,
   type TabWhere,
+  type Turned,
 } from '@omne-harness/browser'
 import type {
   AcquisitionSettlement,
@@ -53,9 +55,16 @@ export type PersonCall =
   | { readonly kind: 'list' | 'clearIdentity' }
   | { readonly kind: 'open'; readonly scope: string; readonly input: Open }
   | { readonly kind: 'take'; readonly tab: string; readonly returnAfterMs: number | null }
-  | { readonly kind: 'lock' | 'unlock' | 'interrupted' | 'close'; readonly tab: string }
+  | { readonly kind: 'lock' | 'unlock' | 'close'; readonly tab: string }
+  | {
+      readonly kind: 'heard'
+      readonly tab: string
+      readonly notice: string
+      readonly interrupted: boolean
+    }
   | { readonly kind: 'giveBack'; readonly tab: string; readonly card: HoldCard | null }
   | { readonly kind: 'use'; readonly tab: string; readonly batch: PersonBatch }
+  | { readonly kind: 'handFile'; readonly tab: string; readonly part: FilePart }
   | {
       readonly kind: 'answer'
       readonly tab: string
@@ -191,10 +200,10 @@ function tabsOf(answer: unknown): readonly SeenTab[] | undefined {
   return tabs.every(tab => tab !== undefined) ? tabs : undefined
 }
 
-function cutOf(answer: unknown): Cut | 'not-found' | undefined {
+function turnedOf(answer: unknown): Turned | 'not-found' | undefined {
   if (answer === 'not-found') return answer
-  const { scope, cut } = fields(answer) ?? {}
-  return text(scope) && typeof cut === 'boolean' ? { scope, cut } : undefined
+  const { scope, notice } = fields(answer) ?? {}
+  return text(scope) && (notice === null || text(notice)) ? { scope, notice } : undefined
 }
 
 function givenBackOf(answer: unknown): GivenBack | undefined {
@@ -202,11 +211,20 @@ function givenBackOf(answer: unknown): GivenBack | undefined {
   const given = fields(answer)
   if (given?.kind === 'card-waits') return { kind: 'card-waits' }
   if (given?.kind === 'ask' && text(given.token)) return { kind: 'ask', token: given.token }
-  const cut = given?.kind === 'returned' ? cutOf(given) : undefined
-  return typeof cut === 'object' ? { kind: 'returned', ...cut } : undefined
+  const turned = given?.kind === 'returned' ? turnedOf(given) : undefined
+  return typeof turned === 'object' ? { kind: 'returned', ...turned } : undefined
 }
 
 const usedOf = oneOf<PersonUse>('done', 'invalid', 'not-found', 'not-operating')
+
+const handedOf = oneOf<Exclude<PersonUse, 'done'> | FileTaken>(
+  'taken',
+  'not-in-order',
+  'too-large',
+  'invalid',
+  'not-found',
+  'not-operating',
+)
 
 function openedOf(answer: unknown): InstanceAnswer<string> | undefined {
   const { kind, value, reason } = fields(answer) ?? {}
@@ -232,18 +250,20 @@ export function personBrowser(seat: BrowserSeat) {
     open: (tenant: TenantId, scope: string, input: Open) =>
       ask(tenant, { kind: 'open', scope, input }, openedOf),
     take: (tenant: TenantId, tab: string, returnAfterMs: number | null) =>
-      ask(tenant, { kind: 'take', tab, returnAfterMs }, cutOf),
-    lock: (tenant: TenantId, tab: string) => ask(tenant, { kind: 'lock', tab }, cutOf),
-    close: (tenant: TenantId, tab: string) => ask(tenant, { kind: 'close', tab }, cutOf),
+      ask(tenant, { kind: 'take', tab, returnAfterMs }, turnedOf),
+    lock: (tenant: TenantId, tab: string) => ask(tenant, { kind: 'lock', tab }, turnedOf),
+    close: (tenant: TenantId, tab: string) => ask(tenant, { kind: 'close', tab }, turnedOf),
     unlock: (tenant: TenantId, tab: string) =>
       ask(tenant, { kind: 'unlock', tab }, oneOf('unlocked', 'not-found')),
-    /** The agent of the tab was at work when it was cut off; it is told to go on once the tab comes back. */
-    interrupted: (tenant: TenantId, tab: string) =>
-      ask(tenant, { kind: 'interrupted', tab }, oneOf('noted')),
+    /** The agent heard the notice of a turn; `interrupted`: it was at work, so it is told once the tab comes back. */
+    heard: (tenant: TenantId, tab: string, notice: string, interrupted: boolean) =>
+      ask(tenant, { kind: 'heard', tab, notice, interrupted }, oneOf('noted')),
     giveBack: (tenant: TenantId, tab: string, card: HoldCard | null) =>
       ask(tenant, { kind: 'giveBack', tab, card }, givenBackOf),
     use: (tenant: TenantId, tab: string, batch: PersonBatch) =>
       ask(tenant, { kind: 'use', tab, batch }, usedOf),
+    handFile: (tenant: TenantId, tab: string, part: FilePart) =>
+      ask(tenant, { kind: 'handFile', tab, part }, handedOf),
     answer: (tenant: TenantId, tab: string, to: number, answer: QuestionAnswer | null) =>
       ask(tenant, { kind: 'answer', tab, ask: to, answer }, usedOf),
     clearIdentity: (tenant: TenantId) =>
@@ -272,13 +292,15 @@ export async function personalAnswer(
       return person.lock(call.tab)
     case 'unlock':
       return person.unlock(call.tab)
-    case 'interrupted':
-      person.interrupted(call.tab)
+    case 'heard':
+      person.heard(call.tab, call.notice, call.interrupted)
       return 'noted'
     case 'giveBack':
       return person.giveBack(call.tab, call.card)
     case 'use':
       return person.use(call.tab, call.batch)
+    case 'handFile':
+      return person.handFile(call.tab, call.part)
     case 'answer':
       return person.answer(call.tab, call.ask, call.answer)
     case 'clearIdentity':

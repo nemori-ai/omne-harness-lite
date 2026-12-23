@@ -7,6 +7,7 @@ import type {
   ScopeKey,
 } from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/browser-contract'
+import type { FileRoom } from './file-room.ts'
 import type { HostProcess } from './host-process.ts'
 import type { HostCommand, HostReply } from './host-protocol.ts'
 import { HostPage } from './page.ts'
@@ -20,13 +21,15 @@ export type HostAsk = <C extends HostCommand>(
 export class HostDriver implements BrowserDriver {
   readonly ended: Promise<void>
   readonly #host: HostProcess
+  readonly #files: FileRoom
   readonly #pages = new Map<string, HostPage>()
   #opened: Parameters<BrowserDriver['onOpened']>[0] | undefined
   readonly #cookies: ((identity: ScopeKey) => void)[] = []
   readonly #storage: ((identity: ScopeKey) => void)[] = []
 
-  constructor(host: HostProcess) {
+  constructor(host: HostProcess, files: FileRoom) {
     this.#host = host
+    this.#files = files
     this.ended = host.ended.then(() => {})
   }
 
@@ -72,7 +75,9 @@ export class HostDriver implements BrowserDriver {
   }
 
   #page(target: string, gate: () => boolean): HostPage {
-    const page = new HostPage(target, this.#ask, gate, () => this.#pages.delete(target))
+    const page = new HostPage(target, this.#ask, this.#files, gate, () =>
+      this.#pages.delete(target),
+    )
     this.#pages.set(target, page)
     return page
   }

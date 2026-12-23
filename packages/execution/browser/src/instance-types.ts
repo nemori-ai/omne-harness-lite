@@ -14,7 +14,7 @@ import type {
 } from '@omne-harness/browser-contract'
 import type { ScopeKey } from './backend.ts'
 import type { TabSight, ViewRoom } from './page-watch.ts'
-import type { Cut, HeldTab, PersonSide } from './person-side.ts'
+import type { HeldTab, PersonSide, Turned } from './person-side.ts'
 
 export type InstanceRefusal =
   | 'notFound'
@@ -90,7 +90,7 @@ export interface BrowserInstance {
     }>,
   ): Promise<InstanceAnswer<BrowserTabId>>
   /** The person closes a tab, in whose hands it may be. */
-  closeForPerson(tab: BrowserTabId): Promise<Cut | 'not-found'>
+  closeForPerson(tab: BrowserTabId): Promise<Turned | 'not-found'>
   /** What there is to see of a tab from now on; undefined when there is no such tab. */
   watch(
     tab: BrowserTabId,

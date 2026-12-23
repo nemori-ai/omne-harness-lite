@@ -58,9 +58,21 @@ export type QuestionAnswer = Readonly<{
   text?: string
   index?: number
   value?: string
-  paths?: readonly string[]
-  path?: string
+  /** So many files were handed for it. */
+  files?: number
+  /** Keep what is downloaded, where the machine keeps downloads. */
+  save?: boolean
 }>
+
+/** One part of a file the person picked for a question; parts come in order from zero. */
+export type FilePart = Readonly<{
+  ask: number
+  file: number
+  name: string
+  part: number
+  bytes: Uint8Array
+}>
+export type FileTaken = 'taken' | 'not-in-order' | 'too-large'
 
 export type AskedQuestion = Readonly<{ ask: number; question: PageQuestion }>
 
@@ -117,5 +129,6 @@ export interface PersonPage {
   attend(attended: boolean): Promise<void>
   use(inputs: readonly PersonInput[]): Promise<void>
   resize(size: PageSize): Promise<void>
+  handFile(part: FilePart): Promise<FileTaken>
   answer(ask: number, answer: QuestionAnswer | null): Promise<void>
 }
