@@ -1,7 +1,7 @@
 // @module-tag slow
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { describe, expect, it } from 'vitest'
-import { BROWSER_HOST, browsable, serveTestSite } from '../../support/lab-browser.ts'
+import { BROWSER_HOST, browsable, browserApi, serveTestSite } from '../../support/lab-browser.ts'
 import {
   onReleaseTreeRuns,
   toolCallsByRequest,
@@ -69,6 +69,10 @@ describe('the login state the sessions of a tenant share, on the release tree', 
             expect(await visit(tree, `${site.origin}/cookie`)).toBe('mark=2')
           },
           async tree => {
+            expect(await browserApi(tree, 'list-sites', {})).toMatchObject({
+              outcome: 'succeeded',
+              body: { sites: [{ site: '127.0.0.1', how: 'other' }] },
+            })
             expect(await visit(tree, `${site.origin}/cookie`)).toBe('mark=2')
           },
         ])

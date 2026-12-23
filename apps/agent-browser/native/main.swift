@@ -23,7 +23,7 @@ enum Scripts {
 }
 
 @MainActor final class Host: NSObject, NSApplicationDelegate {
-  static let `protocol` = 5
+  static let `protocol` = 6
   private enum Phase { case starting, ready, exiting }
 
   private let channel: Channel
