@@ -56,6 +56,12 @@ it('compacts a history of more than a thousand messages, and the session goes on
     },
     async world => {
       const session = await world.startSession(ASKED)
+      // Reading the whole history again and again costs more than the run itself.
+      await pollUntil(
+        'the last step of the long run',
+        () => asked,
+        times => times > STEPS,
+      )
       await pollUntil(
         'the long run',
         () => historyOf(world, session),
@@ -69,7 +75,7 @@ it('compacts a history of more than a thousand messages, and the session goes on
         seen => outcomes(seen).length === 2,
       )
       expect(outcomes(history)).toEqual(['completed', 'completed'])
-      expect(kindsOf(history, 'message.tool-result').length).toBeGreaterThanOrEqual(STEPS)
+      expect(kindsOf(history, 'message.tool')).toHaveLength(STEPS * CALLS_PER_STEP)
       expect(kindsOf(history, 'message.compaction')).toHaveLength(1)
       const before = last
       const more = await world.cli(['send-input', '--session', session, '--text', 'And now?'])
