@@ -187,7 +187,7 @@ function Rows({ role, children }: Readonly<{ role: 'listbox' | 'menu'; children:
         const step = steps[event.key]
         if (step === undefined) return
         event.preventDefault()
-        const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button:enabled')]
+        const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled)')]
         const now = rows.indexOf(document.activeElement as HTMLElement)
         rows.at((now + step) % rows.length)?.focus()
       }}
