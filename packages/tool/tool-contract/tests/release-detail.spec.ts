@@ -50,6 +50,12 @@ describe('a list as rows', () => {
     },
   )
 
+  it('cuts an entry only when it is longer than one may be', () => {
+    const valueOf = (length: number) => releaseRowsOf('步骤', ['字'.repeat(length)])[0]!.value[0]!
+    expect(valueOf(maxItem)).toBe('字'.repeat(maxItem))
+    expect(valueOf(maxItem + 1)).toMatch(/…（共 201 字）$/u)
+  })
+
   it('keeps its label while it is one row, and says which entries a row holds when it is more', () => {
     const labels = (count: number) =>
       releaseRowsOf('步骤', Array.from({ length: count }, String)).map(({ label }) => label)
