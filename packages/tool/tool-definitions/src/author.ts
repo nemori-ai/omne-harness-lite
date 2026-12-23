@@ -47,26 +47,35 @@ import {
 
 export const ENCODING: CommandCallEncoding = 'wrapped'
 
+export type GateChoice = Pick<
+  Extract<ToolCommandRelease, { gates: readonly string[] }>,
+  'gates' | 'select'
+>
+
 export type CommandGates = Readonly<{
   gates: readonly ToolGate[]
-  of: Readonly<Record<string, string | null>>
+  of: Readonly<Record<string, string | null | GateChoice>>
 }>
 
 function releaseOf(gates: CommandGates, command: string, lands: boolean): ToolCommandRelease {
   const gate = gates.of[command]
   if (gate === undefined) throw new TypeError(`The command ${command} names no gate`)
-  return lands ? { gate, target: true } : { gate }
+  const under = typeof gate === 'object' && gate !== null ? gate : { gate }
+  return lands ? { ...under, target: true } : under
 }
 
 /** A command whose result is blocks, not text: what it adds to the tool's modalities, and its body. */
-export type StructuredCommand<E> = Readonly<{
-  modalities: readonly Modality[]
-  execute: (
-    args: Arguments,
-    environment: E,
-    execution: ToolExecutionContext,
-  ) => Promise<ToolResult<ToolMessageContentBlock>>
-}>
+export type StructuredCommand<E> = Readonly<{ modalities: readonly Modality[] }> &
+  (
+    | Readonly<{
+        execute: (
+          args: Arguments,
+          environment: E,
+          execution: ToolExecutionContext,
+        ) => Promise<ToolResult<ToolMessageContentBlock>>
+      }>
+    | Readonly<{ pausing: PausingCommand<E, ToolResult<ToolMessageContentBlock>> }>
+  )
 
 export type AuthorOptions<E> = Readonly<{
   settings?: ToolSettingsDeclaration | null
@@ -86,8 +95,10 @@ export type AuthorOptions<E> = Readonly<{
   checkpointed?: Readonly<Record<string, CheckpointedCommand<E>>>
 }>
 
-export type CheckpointedCommand<E> = Readonly<{
-  executor: CheckpointedToolExecutor<Arguments, string, E>
+export type CheckpointedCommand<E> = PausingCommand<E, string>
+
+type PausingCommand<E, R> = Readonly<{
+  executor: CheckpointedToolExecutor<Arguments, R, E>
   waits: readonly ToolWaitContract<unknown, 'ask' | 'resource'>[]
   conditions?: readonly string[]
 }>
@@ -103,14 +114,25 @@ const blocksReturns = (codec: ResultCodec) =>
     offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
   }) as const
 
-function structuredOperation<E>(command: Command, body: StructuredCommand<E>, codec: ResultCodec) {
+type ReleaseReaders = Readonly<{
+  describeRelease?: ToolReleaseDescriber<Arguments>
+  releaseTarget?: ToolReleaseTargeter<Arguments>
+}>
+
+function structuredOperation<E>(
+  command: Command,
+  body: StructuredCommand<E>,
+  codec: ResultCodec,
+  readers: ReleaseReaders,
+) {
   return defineToolOperation({
     parameters: { kind: 'declared', value: contract(command) },
+    ...readers,
     returns: blocksReturns(codec),
     author: {
       kind: 'structured',
       parameters: parameterCodec(command),
-      waits: [],
+      waits: 'pausing' in body ? body.pausing.waits : [],
       codec,
       output: {
         adoption,
@@ -120,7 +142,7 @@ function structuredOperation<E>(command: Command, body: StructuredCommand<E>, co
         },
       },
       program: { kind: 'none' },
-      executor: { execute: body.execute },
+      executor: 'pausing' in body ? body.pausing.executor : { execute: body.execute },
     },
   })
 }
@@ -198,7 +220,7 @@ export function createAuthor<E>(
       ),
     ),
   }
-  const releaseReaders = (name: string) => ({
+  const releaseReaders = (name: string): ReleaseReaders => ({
     ...(options.describe?.[name] === undefined ? {} : { describeRelease: options.describe[name] }),
     ...(options.target?.[name] === undefined ? {} : { releaseTarget: options.target[name] }),
   })
@@ -236,7 +258,7 @@ export function createAuthor<E>(
     const pausing = options.checkpointed?.[command.name]
     const operation =
       special !== undefined
-        ? structuredOperation(command, special, codec)
+        ? structuredOperation(command, special, codec, releaseReaders(command.name))
         : pausing !== undefined
           ? paused(command, pausing)
           : plain(command)
@@ -248,7 +270,9 @@ export function createAuthor<E>(
       gates,
       special?.modalities,
       lands,
-      pausing?.conditions,
+      special !== undefined && 'pausing' in special
+        ? special.pausing.conditions
+        : pausing?.conditions,
     )
   }
   const result = defineCommandTool({

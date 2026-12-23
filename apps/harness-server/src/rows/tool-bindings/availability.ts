@@ -137,6 +137,7 @@ function environmentInstalled(ctx: Context): boolean {
 const CAPABILITY_SERVICES: Readonly<Record<string, string | ((ctx: Context) => boolean)>> = {
   'screen.read': ctx => hostOffers(ctx)?.has('screen') === true,
   'browser.use': ctx => hostOffers(ctx)?.has('browser') === true,
+  'desktop.use': ctx => hostOffers(ctx)?.has('desktop') === true,
   'program.run': programOffered,
   'calendar.read': calendarCalculatorKey,
   'schedule.read': scheduleQueriesKey,

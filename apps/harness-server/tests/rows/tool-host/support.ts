@@ -124,6 +124,7 @@ export const TEST_CONSTRUCTION = Object.freeze({
     imageMaxDecodedBytes: 67_108_864,
     imageConcurrency: 2,
   },
+  Computer: { resultMaxBytes: 4096, captureMaxLongSide: 2048 },
   Screen: {
     resultMaxBytes: 4096,
     captureMaxLongSide: 2048,

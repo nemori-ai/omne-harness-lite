@@ -9,10 +9,10 @@ import {
   screenFacilityPlugin,
   terminalFacilityPlugin,
 } from '@omne-harness/execution-environment-host-local/cordis'
-import { browserFacilityPlugin } from '@omne-harness/browser-host-local/cordis'
 import { createProgramProvider } from '@omne-harness/execution-environment-program'
 import { defineRow } from '../../row.ts'
 import { recordProgramOffer } from '../execution-host/offers.ts'
+import { deviceFacilities } from '../host-facilities.ts'
 
 const PROVIDER = { [executionEnvironmentKey]: { caller: 'provider' as const } }
 
@@ -48,7 +48,7 @@ export const executionCommandRow = defineRow({
       commandFacilityPlugin.apply(ctx)
       terminalFacilityPlugin.apply(ctx)
       screenFacilityPlugin.apply(ctx)
-      browserFacilityPlugin.apply(ctx)
+      for (const facility of deviceFacilities) facility.apply(ctx)
     },
   },
 })

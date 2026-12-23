@@ -58,7 +58,7 @@ import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
 import { attachReleaseDrb, bindReleaseDrb } from './drb.ts'
-import { attachReleaseBrowser, attachReleaseBrowserHandoff } from '../browser/tool-bindings.ts'
+import { companionOf } from '../tool-companions.ts'
 import { isReleaseToolRequest, isReleaseToolsRequest } from '../../entry/tool-forward-requests.ts'
 import { attachReleaseAsk } from './ask.ts'
 import type { ToolBindingKey } from '@omne-harness/tool-contract/provider'
@@ -111,8 +111,11 @@ export function releaseCapability(
     const done = bound(input, scope)
     const targeted = key === undefined ? done : attachReleaseTarget(done, key)
     const release = releaseOf(ctx)
-    if (isReleaseToolRequest(release, input.request, 'Browser'))
-      return attachReleaseBrowserHandoff(ctx, input, targeted)
+    const { name } = input.request.availability.definition
+    if (isReleaseToolRequest(release, input.request, name)) {
+      const attached = companionOf(name)?.attachToCall?.(ctx, input, targeted)
+      if (attached !== undefined) return attached
+    }
     if (isReleaseToolRequest(release, input.request, 'Ask'))
       return attachReleaseAsk(ctx, input, targeted)
     return targeted
@@ -273,7 +276,7 @@ const bindingsPlugin: Plugin.Object = {
             attachReleaseScheduleReads(ctx, input),
             attachReleaseExtensions(ctx, input),
             attachReleaseDrb(ctx, input),
-            attachReleaseBrowser(ctx, input),
+            companionOf(input.name)?.lendToRelease?.(ctx, input) ?? (() => undefined),
             attachReleaseWeb(ctx, input),
           ]
           return () => detached.forEach(detach => detach())

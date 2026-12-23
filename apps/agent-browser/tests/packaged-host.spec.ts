@@ -10,13 +10,15 @@ import {
   HOST_PROTOCOL_KEY,
 } from '@omne-harness/browser-host-local/host-protocol'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type HostTab, LaunchedHost, packagedHost } from './support/host.ts'
+import { type HostTab, hostWithOpenPages, LaunchedHost, packagedHost } from './support/host.ts'
 import {
   alive,
   appType,
   engineHelpers,
   frontPid,
+  keepingPasteboard,
   pasteboardCount,
+  pasteboardIsPlainText,
   windowsOf,
 } from './support/seat.ts'
 import { type Site, type Try, serveSite } from './support/site.ts'
@@ -254,8 +256,38 @@ describe('what a page cannot do from inside the host', () => {
     expect(await tried(tab, 'copy')).toBe('unheard')
     expect(await tried(tab, 'write')).toBe('NotAllowedError')
     expect(await tried(tab, 'read')).toBe('NotAllowedError')
-    expect(tab.heard('copy-refused')).toHaveLength(3)
+    expect(await tried(tab, 'forge')).toBe('NotAllowedError')
+    expect(tab.heard('copy-refused')).toHaveLength(4)
     expect(pasteboardCount()).toBe(before)
+  })
+
+  it('gives a page a pasteboard of its own, never the person’s, even when its scripts hold nothing back', async ({
+    skip,
+  }) => {
+    skip(!pasteboardIsPlainText(), 'the pasteboard holds more than plain text: it is not touched')
+    const open = hostWithOpenPages()
+    try {
+      const loose = new LaunchedHost(open.executable)
+      started.push(loose)
+      await loose.ready
+      const page = await loose.open('a')
+      await keepingPasteboard(async () => {
+        const before = pasteboardCount()
+        expect(await tried(page, 'copy')).toBe('heard')
+        expect(await tried(page, 'write')).toBe('written')
+        await page.go(`${site.origin}/input`)
+        const field = (await page.page('tree')).find(node => node.role === 'textbox')!
+        await page.page('take', field.node)
+        await loose.ask({ do: 'input', target: page.target, act: 'key', key: 'Meta+v' })
+        await vi.waitFor(async () => {
+          const now = (await page.page('tree')).find(node => node.node === field.node)
+          expect(now?.value).toBe('from the page')
+        }, inFive)
+        expect(pasteboardCount()).toBe(before)
+      })
+    } finally {
+      open.remove()
+    }
   })
 
   it('speaks nothing, floats no video and fills no screen', async () => {
