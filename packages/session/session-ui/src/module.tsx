@@ -77,7 +77,7 @@ import {
   type SessionToolCallSubject,
 } from './points.ts'
 import { ArchivedSessions } from './view/archive.tsx'
-import { HeadingVerbs } from './view/session-verbs.tsx'
+import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
 import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
@@ -528,6 +528,23 @@ function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
   }
 }
 
+const verbsDrawer =
+  (
+    stores: SessionVerbStores,
+    workspaces: SessionWorkspaces,
+    scope: string | undefined,
+  ): NonNullable<ConversationPageProps['more']> =>
+  (session, at) =>
+    scope === undefined ? null : (
+      <HeadingVerbs
+        stores={stores}
+        workspaces={workspaces}
+        tenant={scope}
+        session={session}
+        {...at}
+      />
+    )
+
 type HeadingProps = Readonly<{
   stores: Readonly<{
     models: ModelSelectionStore
@@ -680,17 +697,7 @@ const apply = (
                     />
                   )
                 }
-                more={(session, at) =>
-                  scope === undefined ? null : (
-                    <HeadingVerbs
-                      stores={verbs}
-                      workspaces={workspaces}
-                      tenant={scope}
-                      session={session}
-                      {...at}
-                    />
-                  )
-                }
+                more={verbsDrawer(verbs, workspaces, scope)}
                 waitingCalls={waitingCalls}
                 call={call}
                 archived={standing}

@@ -19,9 +19,7 @@ export type SessionList =
       issued: number
       cursor: null
       shown: ListPage | null
-      /** The rows below the first page stay: nobody asked for this read. */
       unasked?: true
-      /** The list changed while this read was under way: it is read once more after it. */
       again?: true
     }>
   | Readonly<{
@@ -162,7 +160,6 @@ function pageOf(list: Reading, page: ListPage): ListPage {
   return list.unasked === true && list.shown !== null ? over(list.shown, page) : page
 }
 
-/** What the agent of a session does now, as its row shows it: null at rest. A Run comes before what it left behind. */
 export function workOf(item: ListedSession): 'working' | 'awaitingBackground' | null {
   if (item.lifecycle === 'active') return 'working'
   return (item.backgroundCalls ?? 0) > 0 ? 'awaitingBackground' : null

@@ -547,7 +547,6 @@ export type SessionListItem = Readonly<{
   lifecycle: WorkSnapshot['lifecycle']
   title: string | null
   pinned?: true
-  /** Its calls in the background whose outcome the session does not have yet. */
   backgroundCalls?: number
   archivedAt: string | null
   archivedBy: ArchivedBy | null

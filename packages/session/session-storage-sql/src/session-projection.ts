@@ -36,7 +36,6 @@ const DirectoryRow = z.strictObject({
   depth: z.number().int(),
   attendance: text,
   definition: text,
-  // A row written before a session had these says nothing of them.
   pinned_at: nullableText.default(null),
   background_calls: z.number().int().default(0),
 })

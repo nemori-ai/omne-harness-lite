@@ -279,7 +279,6 @@ export class SessionDriver {
     this.#readSoon('list-back')
   }
 
-  /** The server said that the list changed: it is read once the burst of changes settles. */
   listChanged(): void {
     this.#readSoon('list-changed')
   }

@@ -184,7 +184,6 @@ function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEnt
   }
 }
 
-/** When the session was pinned: by these entries at the time of their commit, else as it stood; null when it is not. */
 function pinnedOf(row: CachedRow, entries: readonly HistoryEntry[], at: string | null) {
   const last = lastDeclared(entries, 'pinned')
   if (last === undefined) return nullable(row?.['pinned_at'] ?? null)

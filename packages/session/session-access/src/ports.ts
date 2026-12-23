@@ -102,7 +102,6 @@ export type SessionPlace = Readonly<{
   title: string | null
 }>
 
-/** Says that a tenant's list may read differently now; who hears it reads the list again. */
 export interface SessionListChanges {
   subscribe(tenant: string, listener: ChangeListener): () => void
 }

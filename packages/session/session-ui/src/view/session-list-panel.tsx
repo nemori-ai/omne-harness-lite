@@ -65,7 +65,6 @@ export type SessionListPanelProps = Readonly<{
   /** Whether the conversation page is on show; without it, it always is. */
   conversationShown?: Readonly<{ get(): boolean; subscribe(listener: () => void): () => void }>
   waiting?: Reader<SessionsWaiting>
-  /** What a row's menu does to its session; without them a row has no menu. */
   verbs?: RowVerbs
 }>
 
@@ -268,8 +267,6 @@ function RowTail({
   return usual === null || with_ === undefined || with_ === usual ? null : <span>{with_}</span>
 }
 
-/** The line under the title: what the agent is at, else how long ago it last was. Work that waits for the person is
- *  said at the end of the row, and nothing moves here. */
 function RowNow({ work, age }: Readonly<{ work: ReturnType<typeof workOf>; age: string | null }>) {
   if (work === null && age === null) return null
   return (
