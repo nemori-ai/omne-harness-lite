@@ -11,7 +11,7 @@ import {
 } from '@omne-harness/sql-contract'
 import { attachNotices, noticesOf } from './notices.ts'
 import type { ServiceStorage } from './service.ts'
-import { isUnit, keyOf, unitClaims, type LocalUnits } from './unit-claims.ts'
+import { isUnit, keyOf, unitClaims, type LeaveNow, type LocalUnits } from './unit-claims.ts'
 
 export type { LocalUnits }
 
@@ -28,6 +28,7 @@ export type UnitStorage = ServiceStorage &
     present: DomainPresence
     heldFile: HeldFile
     letGo: LetUnitGo
+    leaveNow: LeaveNow
     notices: StorageNotices
   }>
 
@@ -153,6 +154,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     heldDomain,
     heldFile,
     letGo: claims.letGo,
+    leaveNow: claims.leaveNow,
     present: (domain: DomainRef) => local.presence(domain.transactionDomain),
     notices,
   })

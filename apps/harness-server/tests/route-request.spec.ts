@@ -15,6 +15,7 @@ import {
 const declaration: RouteDeclaration = {
   address: 'sessions/v1/send-input',
   field: 'session',
+  commits: true,
 }
 
 describe('the address a request names and the unit it belongs to', () => {
@@ -140,9 +141,11 @@ describe('the declarations a mounted protocol gives', () => {
       address: 'session/v1/send-input',
       field: 'session',
       tenantField: 'tenant',
+      commits: true,
     })
-    expect(at('read-history')).toMatchObject({ field: 'session' })
-    expect(at('cancel-run')).toMatchObject({ field: 'session' })
+    expect(at('read-history')).toMatchObject({ field: 'session', commits: false })
+    expect(at('cancel-run')).toMatchObject({ field: 'session', commits: true })
+    expect(at('observe-session')).toMatchObject({ field: 'session', commits: false })
   })
 
   it('routes an observation by the session its open names, at the address the entry serves it under', () => {
@@ -150,6 +153,7 @@ describe('the declarations a mounted protocol gives', () => {
       address: 'session/v1/observe-session',
       field: 'session',
       tenantField: 'tenant',
+      commits: false,
     })
     expect(addressOf('/api/session/v1/observe-session')).toBe('session/v1/observe-session')
   })
@@ -295,11 +299,11 @@ describe('what names nothing to route by', () => {
       },
     }
     expect(routesOf(contract as never)).toEqual([
-      { address: 'thing/v2/plain', field: 'session' },
-      { address: 'thing/v2/with-tenant', field: 'session', tenantField: 'tenant' },
-      { address: 'thing/v2/tenant-not-text', field: 'session' },
-      { address: 'thing/v2/either', field: 'session' },
-      { address: 'thing/v2/watch', field: 'session' },
+      { address: 'thing/v2/plain', field: 'session', commits: false },
+      { address: 'thing/v2/with-tenant', field: 'session', tenantField: 'tenant', commits: false },
+      { address: 'thing/v2/tenant-not-text', field: 'session', commits: false },
+      { address: 'thing/v2/either', field: 'session', commits: false },
+      { address: 'thing/v2/watch', field: 'session', commits: false },
     ])
   })
 

@@ -202,16 +202,24 @@ function pidOf(served: Daemon, slot: number): number {
   return Number(started.filter(child => Number(child['slot']) === slot).at(-1)?.['pid'])
 }
 
-/** A daemon starts its first slot only; load starts the others. Puts as many units on each slot as a slot takes
- *  before the next one starts, until every slot runs, so later units are placed as on slots that hold alike. */
+/** A daemon starts its first slot only; more work at once than the running slots take starts the others. Sends that
+ *  to sessions there are none of, until every slot runs: every one is refused, so no slot is left with work. */
 async function loadedUp(port: number, served: Daemon, workers: number): Promise<void> {
-  for (let at = 0; at < workers * SLOT_SPAWN_AT_BUSY; at += 1)
-    await fetch(`http://127.0.0.1:${String(port)}/api/session/v1/read-history`, {
+  const running = () =>
+    served.all().some(r => r['kind'] === 'child-started' && r['slot'] === workers)
+  const send = (at: number) =>
+    fetch(`http://127.0.0.1:${String(port)}/api/session/v1/send-input`, {
       method: 'POST',
-      body: JSON.stringify({ session: `ses_load_${String(at)}` }),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session: `ses_load_${String(at)}`, text: 'x' }),
     }).then(answer => answer.arrayBuffer())
-  const last = (r: Record_) => r['kind'] === 'child-started' && r['slot'] === workers
-  expect(await served.waitFor(last, 60_000), served.stderr.join('\n')).toBeDefined()
+  let sent = 0
+  const enough = async () => {
+    const burst = Array.from({ length: 4 * workers * SLOT_SPAWN_AT_BUSY }, () => send((sent += 1)))
+    await Promise.all(burst)
+    return running()
+  }
+  expect(await settle2(enough, 60_000), served.stderr.join('\n')).toBe(true)
 }
 
 /** Asks the storage service of a daemon, as a process that holds nothing, about the domain of a session. */
@@ -635,9 +643,10 @@ describe('N workers under one daemon', () => {
       const told = JSON.stringify(routes())
       for (const session of onSecond) expect(lastOf(session)?.['slot'], told).toBe(2)
       for (const session of onFirst) expect(lastOf(session)?.['slot'], told).toBe(1)
-      const moved = routes().filter(r => String(r['unit']).endsWith(`/${onSecond[0] ?? ''}`))
-      expect(moved.map(r => r['slot'])).toEqual([1, 2])
-      expect(served.stderr.join('\n')).toContain('is not on slot 1 but on worker-2')
+      // A worker says at once which sessions it came to hold, so the front door does not have to try.
+      const first = routes().filter(r => String(r['unit']).endsWith(`/${onSecond[0] ?? ''}`))
+      expect(first.map(r => r['slot'])).toEqual([2])
+      expect(served.stderr.join('\n')).not.toContain('is not on slot')
       const before = routes().length
       for (const session of [...onSecond, ...onFirst])
         await omne(front, 'send-input', '--session', session, '--text', 'again')

@@ -4,6 +4,7 @@ import { sessionAtRest } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { announceToParent } from '../../parent-channel.ts'
+import { unitActivity } from '../../unit-activity.ts'
 import type { OwnerDomains } from './owner-domains.ts'
 
 /** In a worker: a session unit whose work ended and whose writer idled out is let go. What this process kept
@@ -14,7 +15,10 @@ export function bindUnitLetGo(
   sessionOf: OwnerDomains['sessionOf'],
   tell: ((units: readonly string[]) => void) | null = process.send === undefined
     ? null
-    : units => announceToParent({ announce: 'released', units }),
+    : units => {
+        for (const unit of units) unitActivity.left(unit)
+        announceToParent({ announce: 'released', units })
+      },
 ): void {
   const { letGo } = unitsOf(storage)
   const sessionOfDomain = (domain: DomainRef) => {

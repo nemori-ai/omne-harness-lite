@@ -39,7 +39,7 @@ const told = () => {
   const said: Announcement[] = []
   return { said, announce: (message: Announcement) => void said.push(message) }
 }
-const route = (address: string) => ({ address, field: 'session' })
+const route = (address: string) => ({ address, field: 'session', commits: false })
 
 describe('the routes a worker reports to its daemon', () => {
   it('are those of what is mounted when it starts, with the largest body and its owner name', () => {

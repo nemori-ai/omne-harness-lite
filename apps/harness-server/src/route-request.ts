@@ -6,8 +6,13 @@ import {
   type TenantId,
 } from '@omne-harness/public-contract'
 
-/** What a mounted operation says about the unit its calls belong to: a top-level body field. */
-export type RouteDeclaration = Readonly<{ address: string; field: string; tenantField?: string }>
+/** What a mounted operation says about its calls: the body field that names their unit, and whether they change it. */
+export type RouteDeclaration = Readonly<{
+  address: string
+  field: string
+  tenantField?: string
+  commits: boolean
+}>
 
 const NAME = /^[A-Za-z][A-Za-z0-9-]*$/
 const MAJOR = /^v([1-9][0-9]*)$/
@@ -175,16 +180,18 @@ export function startsOf(contract: ProtocolContract): readonly string[] {
 /** The declarations one mounted protocol gives: a body or open that names a session is routed by it, an observation under its own name as an operation is. */
 export function routesOf(contract: ProtocolContract): readonly RouteDeclaration[] {
   const base = `${contract.name}/v${String(contract.major)}`
-  const operations = Object.entries(contract.operations).map(
-    ([name, operation]) => [name, (operation as { body?: { rule: unknown } }).body?.rule] as const,
-  )
-  const observations = Object.entries(contract.observations ?? {}).map(
-    ([name, observation]) =>
-      [name, (observation as { open?: { rule: unknown } }).open?.rule] as const,
-  )
-  return [...operations, ...observations].flatMap(([name, rule]) => {
+  const operations = Object.entries(contract.operations).map(([name, operation]) => {
+    const said = operation as { effect?: unknown; body?: { rule: unknown } }
+    return { name, rule: said.body?.rule, commits: said.effect === 'commit' }
+  })
+  const observations = Object.entries(contract.observations ?? {}).map(([name, observation]) => ({
+    name,
+    rule: (observation as { open?: { rule: unknown } }).open?.rule,
+    commits: false,
+  }))
+  return [...operations, ...observations].flatMap(({ name, rule, commits }) => {
     const route = routeOf(rule)
-    return route === undefined ? [] : [{ address: `${base}/${name}`, ...route }]
+    return route === undefined ? [] : [{ address: `${base}/${name}`, ...route, commits }]
   })
 }
 
