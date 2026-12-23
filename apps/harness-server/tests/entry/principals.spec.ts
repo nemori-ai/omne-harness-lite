@@ -284,6 +284,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
       'sessionWorkPrincipals',
       'tenantScopePrincipals',
       'toolDecisions',
+      'transcriptionPrincipals',
     ])
     const verifier = verifierOf(fixture.env)
     await expect(verifier.verify(principals.coordinator)).resolves.toMatchObject({

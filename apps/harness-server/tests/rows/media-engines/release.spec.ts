@@ -54,7 +54,12 @@ describe('the rows of the two converter engines', () => {
   it.each([
     [
       mediaEngineTranscribeRow,
-      ['s0.mediaEngines', 's0.modelRuntime', 's0.modelGenerationPreparation', 's0.principalIssuer'],
+      [
+        's0.mediaEngines',
+        's0.modelRuntime',
+        's0.modelGenerationPreparation',
+        's0.transcriptionPrincipals',
+      ],
     ],
     [mediaEnginePdfRow, ['s0.mediaEngines']],
   ] as const)('declares the manifest of the stub table', (row, injects) => {

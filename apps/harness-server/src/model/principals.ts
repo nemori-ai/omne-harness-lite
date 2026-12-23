@@ -8,7 +8,7 @@ export const MODEL_SCAN_OWNER = 'model-start-scan'
 export const COMPACTION_COMPONENT = 'contextCompaction'
 export const COMPACTION_WORK_OWNER = 'context-compaction'
 /** The converter engines that ask Model for the words of a recording no session asked for: a person makes it ready before it is sent. */
-export const TRANSCRIPTION_COMPONENT = 'mediaTranscription'
+export const TRANSCRIPTION_COMPONENT = 'transcriptionPrincipals'
 export const TRANSCRIPTION_WORK_OWNER = 'media-transcription'
 
 export type PrincipalClass = 'login' | 'work' | 'host' | 'scan'

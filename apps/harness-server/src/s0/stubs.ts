@@ -792,7 +792,12 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['tenantAssets', 'assetCategories'],
   },
   'media-engine-transcribe': {
-    injects: ['mediaEngines', 'modelRuntime', 'modelGenerationPreparation', 'principalIssuer'],
+    injects: [
+      'mediaEngines',
+      'modelRuntime',
+      'modelGenerationPreparation',
+      'transcriptionPrincipals',
+    ],
   },
   'media-engine-pdf': { injects: ['mediaEngines'] },
   'workspace-access': { injects: ['accessRegistry', 'principalIssuer'] },

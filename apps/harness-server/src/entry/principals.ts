@@ -36,6 +36,7 @@ import {
   PERSON_CALLS_COMPONENT,
   PERSON_CALLS_OWNER,
 } from '../rows/tool-runtime/person-call.ts'
+import { TRANSCRIPTION_COMPONENT, TRANSCRIPTION_WORK_OWNER } from '../model/principals.ts'
 import { SESSION_WORK_COMPONENT } from '../rows/tool-runtime/session-work.ts'
 import type { EntryEnv, EntryObjectModule } from '../types.ts'
 
@@ -50,6 +51,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   sessionModes: 'sessionModesPrincipals',
   toolDecisions: 'toolDecisions',
   tenantScope: 'tenantScopePrincipals',
+  transcription: TRANSCRIPTION_COMPONENT,
   dispatch: DISPATCH_COMPONENT,
   goal: GOAL_COMPONENT,
   schedule: SCHEDULE_COMPONENT,
@@ -72,6 +74,7 @@ type EntryPrincipals = Readonly<{
   sessionModesActor: SystemPrincipal
   toolDecisionsActor: SystemPrincipal
   tenantScopeActor: SystemPrincipal
+  transcriptionActor: SystemPrincipal
   dispatchActor: SystemPrincipal
   goalActor: SystemPrincipal
   scheduleActor: SystemPrincipal
@@ -105,6 +108,7 @@ function createEntryPrincipals(): EntryPrincipals {
     sessionModesActor: issueSystem(issuer, ENTRY_COMPONENTS.sessionModes),
     toolDecisionsActor: issueSystem(issuer, ENTRY_COMPONENTS.toolDecisions),
     tenantScopeActor: issueSystem(issuer, ENTRY_COMPONENTS.tenantScope),
+    transcriptionActor: issueSystem(issuer, ENTRY_COMPONENTS.transcription),
     dispatchActor: issueSystem(issuer, ENTRY_COMPONENTS.dispatch),
     goalActor: issueSystem(issuer, ENTRY_COMPONENTS.goal),
     scheduleActor: issueSystem(issuer, ENTRY_COMPONENTS.schedule),
@@ -178,6 +182,19 @@ export function tenantScopeIssuerOf(env: EntryEnv) {
       actor: tenantScopeActor,
       tenant,
       work: TENANT_SCOPE_WORK,
+    })
+    return 'ok' in result ? result.ok : undefined
+  }
+}
+
+/** The principal a recording no session asked for is put into words as; it may ask Model and nothing else. */
+export function transcriptionIssuerOf(env: EntryEnv) {
+  const { issuer, transcriptionActor } = principalsOf(env)
+  return (tenant: TenantId): ActingForTenantPrincipal | undefined => {
+    const result = issuer.issueActingForTenant({
+      actor: transcriptionActor,
+      tenant,
+      work: { owner: TRANSCRIPTION_WORK_OWNER, work: 'recording' },
     })
     return 'ok' in result ? result.ok : undefined
   }
