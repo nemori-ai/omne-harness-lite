@@ -23,10 +23,10 @@ describe('what a step takes of the inputs it is offered', () => {
     ['fewer than asked for', [BACK, from], 5, ['b'], 2],
     ['nothing when asked for none', [from, from], 0, [], 0],
   ] as const)('%s', (_name, provenance, most, taken, places) => {
-    const offered = ['a', 'b', 'c', 'd'].slice(0, provenance.length)
-    const kept = keptInputs(offered, provenance, most)
+    const inputs = ['a', 'b', 'c', 'd'].slice(0, provenance.length)
+    const kept = keptInputs({ from: 4, inputs }, provenance, most)
     expect(kept.taken.map(item => item.input)).toEqual(taken)
-    expect(kept.places).toBe(places)
+    expect(kept.range).toEqual({ from: 4, to: 4 + places })
   })
 })
 
