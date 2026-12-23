@@ -1,12 +1,6 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
 import {
-  coverablePrefix,
-  decodeCompactionOutcome,
-  type CompactionRequest,
-} from '@omne-harness/agent-contract'
-import { succeed } from '@omne-harness/operation-result'
-import {
   executionFailures,
   historyOf,
   onReleaseTree,
@@ -15,52 +9,10 @@ import {
   type Entry,
 } from '../support/release-tree.ts'
 
-const SUMMARY = 'long-history-summary-marker: what was said before is summed up here.'
+const ASKED = 'Look at the help many times. Never touch the release branch.'
+const FOLDED = '[OMNE_WZ_SPINE_V3]'
 const STEPS = 70
 const CALLS_PER_STEP = 16
-
-// A rules provider that sums up everything it may cover and keeps the protected entries and the person's words there.
-function rulesExecutor(compactions: CompactionRequest[]) {
-  return () => ({
-    async advance(request: CompactionRequest, generation: unknown) {
-      compactions.push(request)
-      const history = request.input.history
-      const coverable = coverablePrefix(history)
-      const kept = coverable.filter(
-        ref =>
-          history.protected.includes(ref) ||
-          history.entries.some(entry => entry.ref === ref && entry.message.role === 'user'),
-      )
-      const summary = { kind: 'text', id: 'summary', text: SUMMARY }
-      const message = {
-        role: 'compaction',
-        id: request.input.outputMessageId,
-        blocks: [{ ...summary, visibility: { toModel: true, toHuman: true } }],
-        covers: { from: history.origin, to: coverable.at(-1) },
-        retained: kept,
-        derivation: generation,
-      }
-      const judged = decodeCompactionOutcome(JSON.stringify({ kind: 'completed', message }))
-      if ('failure' in judged || judged.ok.kind !== 'completed')
-        throw new Error(JSON.stringify(judged))
-      return succeed({
-        phase: 'terminal' as const,
-        physical: 'settled' as const,
-        outcome: judged.ok,
-      })
-    },
-    cancel: async () => succeed('settled' as const),
-  })
-}
-
-const provider = (compactions: CompactionRequest[]) => ({
-  binding: {
-    authority: 'release/rules',
-    adoption: { owner: 'release-test', name: 'rules', revision: '1', digest: 'rules/1' },
-  },
-  inject: [],
-  executor: rulesExecutor(compactions),
-})
 
 const reply = (delta: object, finish: string) => ({
   status: 200,
@@ -87,15 +39,13 @@ const outcomes = (entries: readonly Entry[]) =>
   )
 
 // Everything sent to storage to freeze a history has to stay within its request limits, however many messages there are.
-it('compacts a history of more than a thousand messages, and the session goes on over the summary', async () => {
+it('compacts a history of more than a thousand messages, and the session goes on over the fold', async () => {
   let asked = 0
   let last = ''
-  const compactions: CompactionRequest[] = []
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
       collaboration: 'co-work',
-      compactionProvider: provider(compactions),
       script: async given => {
         asked += 1
         last = given.asked.transcript
@@ -105,7 +55,7 @@ it('compacts a history of more than a thousand messages, and the session goes on
       },
     },
     async world => {
-      const session = await world.startSession('Look at the help many times.')
+      const session = await world.startSession(ASKED)
       await pollUntil(
         'the long run',
         () => historyOf(world, session),
@@ -119,8 +69,9 @@ it('compacts a history of more than a thousand messages, and the session goes on
         seen => outcomes(seen).length === 2,
       )
       expect(outcomes(history)).toEqual(['completed', 'completed'])
-      expect(compactions[0]?.input.history.entries.length).toBeGreaterThan(STEPS * CALLS_PER_STEP)
+      expect(kindsOf(history, 'message.tool-result').length).toBeGreaterThanOrEqual(STEPS)
       expect(kindsOf(history, 'message.compaction')).toHaveLength(1)
+      const before = last
       const more = await world.cli(['send-input', '--session', session, '--text', 'And now?'])
       expect(more.status, more.stderr).toBe(0)
       await pollUntil(
@@ -128,7 +79,9 @@ it('compacts a history of more than a thousand messages, and the session goes on
         () => historyOf(world, session),
         seen => outcomes(seen).length === 3,
       )
-      expect(last).toContain(SUMMARY)
+      expect(last).toContain(FOLDED)
+      expect(last, 'what the person asked for').toContain(ASKED)
+      expect(last.length).toBeLessThan(before.length / 2)
       expect(executionFailures(world.storageRoot)).toEqual([])
     },
   )
