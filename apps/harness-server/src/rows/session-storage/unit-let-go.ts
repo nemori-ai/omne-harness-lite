@@ -5,9 +5,11 @@ import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { announceToParent } from '../../parent-channel.ts'
 import type { OwnerDomains } from './owner-domains.ts'
+import { sessionUnitHeld } from './unit-holds.ts'
 
 /** In a worker: a session unit whose work ended and whose writer idled out is let go. What this process kept
- *  for it is dropped first; the daemon is told after. A session this process never looked up is not let go. */
+ *  for it is dropped first; the daemon is told after. A session this process never looked up is not let go,
+ *  and neither is one that work of this process still holds. */
 export function bindUnitLetGo(
   ctx: Context,
   storage: SqlStorage,
@@ -15,6 +17,7 @@ export function bindUnitLetGo(
   tell: ((units: readonly string[]) => void) | null = process.send === undefined
     ? null
     : units => announceToParent({ announce: 'released', units }),
+  atRest: typeof sessionAtRest = sessionAtRest,
 ): void {
   const { letGo } = unitsOf(storage)
   const sessionOfDomain = (domain: DomainRef) => {
@@ -26,7 +29,11 @@ export function bindUnitLetGo(
   const off = letGo({
     may: async domain => {
       const named = sessionOfDomain(domain)
-      if (named === undefined || (await sessionAtRest(storage, domain, named.session)) !== true)
+      if (
+        named === undefined ||
+        sessionUnitHeld(named) ||
+        (await atRest(storage, domain, named.session)) !== true
+      )
         return false
       const locality = ctx.get(localityKey, false) as Locality | undefined
       locality?.dropUnit({ kind: 'session', tenant: named.tenant, session: named.session })
