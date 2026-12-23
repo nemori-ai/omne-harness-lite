@@ -124,15 +124,12 @@ function createFramer(maximum: number, oversized: Oversized) {
       if (text === '') return
       let from = previousCR && text.startsWith('\n') ? 1 : 0
       previousCR = text.endsWith('\r')
-      let lf = text.indexOf('\n', from)
-      let cr = text.indexOf('\r', from)
-      while (lf >= 0 || cr >= 0) {
-        const end = cr < 0 || (lf >= 0 && lf < cr) ? lf : cr
-        const event = take(text.slice(from, end), true)
+      const ends = /\r\n?|\n/g
+      ends.lastIndex = from
+      for (let end = ends.exec(text); end !== null; end = ends.exec(text)) {
+        const event = take(text.slice(from, end.index), true)
         if (event !== undefined) yield event
-        from = end === cr && lf === cr + 1 ? end + 2 : end + 1
-        if (lf >= 0 && lf < from) lf = text.indexOf('\n', from)
-        if (cr >= 0 && cr < from) cr = text.indexOf('\r', from)
+        from = ends.lastIndex
       }
       if (from < text.length) take(text.slice(from), false)
     },

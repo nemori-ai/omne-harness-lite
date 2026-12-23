@@ -159,6 +159,16 @@ export function judgeReleaseDescription(
   return 'failure' in read ? read : succeed({ rows: kept.ok, typed: read.ok })
 }
 
+function unreadTargetOf(
+  { reason, later, ...more }: Record<string, unknown>,
+  policy: ReleaseDetailPolicy,
+): Outcome<ReleaseTargetReading, string> {
+  if (Object.keys(more).length > 0) return fail('unknown-field')
+  if (later !== undefined && later !== true) return fail('later')
+  if (!fits(reason, policy.maxText)) return fail('reason')
+  return succeed({ kind: 'unavailable', reason, ...(later === true ? { later } : {}) })
+}
+
 export function judgeReleaseTarget(
   value: unknown,
   policy: ReleaseDetailPolicy,
@@ -167,13 +177,7 @@ export function judgeReleaseTarget(
   const { kind, ...rest } = value as Record<string, unknown>
   if (kind === 'none')
     return Object.keys(rest).length === 0 ? succeed({ kind }) : fail('unknown-field')
-  if (kind === 'unavailable') {
-    const { reason, later, ...more } = rest
-    if (Object.keys(more).length > 0) return fail('unknown-field')
-    if (later !== undefined && later !== true) return fail('later')
-    if (!fits(reason, policy.maxText)) return fail('reason')
-    return succeed({ kind, reason, ...(later === true ? { later } : {}) })
-  }
+  if (kind === 'unavailable') return unreadTargetOf(rest, policy)
   if (kind !== 'target') return fail('kind')
   const { key, rows, ...more } = rest
   if (Object.keys(more).length > 0) return fail('unknown-field')
