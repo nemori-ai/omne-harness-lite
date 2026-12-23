@@ -29,6 +29,8 @@ export const isUnit = (domain: DomainRef): boolean =>
 export const keyOf = (domain: DomainRef): string =>
   leaseKeyOf(domain.scope, domain.transactionDomain)
 
+type LeaveReason = 'idle' | 'asked'
+
 /** Asks the unit to leave without waiting for it to idle out; it stays while it has work. Says whether it is gone. */
 export type LeaveNow = (domain: DomainRef) => Promise<boolean>
 
@@ -83,23 +85,28 @@ export function unitClaims(local: LocalUnits, service: ServiceStorage): UnitClai
     // While its holders are only asked whether it may go, the unit is held as it was, and they read it to answer.
     const going = letting.get(key)
     if (going?.leaving === true) await going.done
+    else if (going !== undefined && mine.has(key) && !local.locked(domain.transactionDomain))
+      return (await local.open(domain.transactionDomain)).kind === 'ready'
     await claiming.get(key)
     if (local.locked(domain.transactionDomain)) return true
     return mine.has(key) && (await hold(domain)).kind === 'opened'
   }
 
-  const mayGo = async (domain: DomainRef): Promise<boolean> => {
-    for (const goer of goers) if (!(await goer.may(domain))) return false
+  const mayGo = async (domain: DomainRef, why: LeaveReason): Promise<boolean> => {
+    for (const goer of goers) {
+      if (why === 'idle' && goer.staysWhenIdle?.(domain) === true) return false
+      if (!(await goer.may(domain))) return false
+    }
     return true
   }
 
-  const depart = async (domain: DomainRef, asked: boolean, leave: () => void): Promise<void> => {
+  const depart = async (domain: DomainRef, why: LeaveReason, leave: () => void): Promise<void> => {
     const { transactionDomain } = domain
     const key = keyOf(domain)
-    const may = await mayGo(domain)
+    const may = await mayGo(domain, why)
     if (may) leave()
     // Only an idle writer rests although the unit stays; one that was asked is left as it is.
-    else if (asked) return
+    else if (why === 'asked') return
     const rested = await local.rest?.(transactionDomain)
     if (!may || rested !== true || local.locked(transactionDomain)) return
     if (service.holding(key) === undefined || !(await service.release(key))) return
@@ -110,13 +117,13 @@ export function unitClaims(local: LocalUnits, service: ServiceStorage): UnitClai
   const answered = (domain: DomainRef): boolean =>
     goers.size > 0 && domain.transactionDomain.startsWith('session/') && isUnit(domain)
 
-  const start = (domain: DomainRef, asked: boolean): Promise<void> => {
+  const start = (domain: DomainRef, why: LeaveReason): Promise<void> => {
     const key = keyOf(domain)
     const running = letting.get(key)
     if (running !== undefined) return running.done
     const going = { leaving: false, done: Promise.resolve() }
     letting.set(key, going)
-    going.done = depart(domain, asked, () => (going.leaving = true))
+    going.done = depart(domain, why, () => (going.leaving = true))
       .catch(() => undefined)
       .finally(() => letting.delete(key))
     return going.done
@@ -124,7 +131,7 @@ export function unitClaims(local: LocalUnits, service: ServiceStorage): UnitClai
 
   local.idle?.((transactionDomain, scope) => {
     const domain = { scope, transactionDomain }
-    void (answered(domain) ? start(domain, false) : local.rest?.(transactionDomain))
+    void (answered(domain) ? start(domain, 'idle') : local.rest?.(transactionDomain))
   })
 
   const leaveNow: LeaveNow = async domain => {
@@ -133,7 +140,7 @@ export function unitClaims(local: LocalUnits, service: ServiceStorage): UnitClai
     await letting.get(key)?.done
     if (!mine.has(key)) return true
     if (!answered(domain)) return false
-    await start(domain, true)
+    await start(domain, 'asked')
     return !mine.has(key)
   }
 

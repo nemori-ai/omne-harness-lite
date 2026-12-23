@@ -1,12 +1,21 @@
 // @module-tag slow
-// A session at rest whose worker is full is moved for the next thing it is told: over the lab server, with a first
-// round of several calls at once and one in the background behind it, everything it had is there on the other worker.
+// What becomes of a session at rest: one whose worker is full is moved for the next thing it is told: over the lab server, with a first
+// round of several calls at once and one in the background behind it, everything it had is there on the other worker; one that somebody
+// watches stays, though its writer rests, until a call has it moved.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { distributionPath, freePort, killTree, runOmne, serverBin } from '../r9/support.ts'
+import {
+  distributionPath,
+  freePort,
+  killTree,
+  runOmne,
+  savedTenant,
+  serverBin,
+} from '../r9/support.ts'
+import { savedClients, sessionRef, tenantOf } from '../support/protocol-clients.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const labBin = join(dirname(serverBin), 'lab', 'bin.js')
@@ -97,13 +106,13 @@ function lab(args: readonly string[], serverHome: string, input?: string) {
   return { child, ended, out: () => stdout, err: () => stderr }
 }
 
-async function serving() {
-  const home = join(root, 'home')
-  const workspace = join(root, 'workspace')
+async function serving(name: string) {
+  const home = join(root, `home-${name}`)
+  const workspace = join(root, `workspace-${name}`)
   mkdirSync(workspace, { recursive: true })
-  const script = join(root, 'script.json')
+  const script = join(root, `script-${name}.json`)
   writeFileSync(script, JSON.stringify(SCRIPT))
-  const distribution = join(root, 'two.distribution.json')
+  const distribution = join(root, `two-${name}.distribution.json`)
   const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as object
   writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 2 }))
   const port = await freePort()
@@ -120,10 +129,11 @@ async function serving() {
     120_000,
   )
   const credential = `pw-${randomBytes(8).toString('hex')}`
+  const cli = join(root, `omne-${name}`)
   const omne = (args: readonly string[]) =>
     runOmne({
       args,
-      home: join(root, 'omne'),
+      home: cli,
       server: `http://127.0.0.1:${String(port)}`,
       cwd: root,
       credential,
@@ -148,7 +158,62 @@ async function serving() {
     linesOf(server.out(), 'route').findLast(line => String(line['unit']).endsWith(`/${session}`))?.[
       'slot'
     ]
-  return { server, open, send, history, slotOf }
+  const over = (lines: readonly string[]): number =>
+    lines.filter(line => /run\.terminal: .* ended: completed/u.test(line)).length
+  /** A round of the session ended and nothing followed for a while: the command in the background came back too,
+   *  within that round or in one of its own. */
+  const quiet = async (session: string): Promise<readonly string[]> => {
+    let last: readonly string[] = []
+    let since = Date.now()
+    await until(async () => {
+      const lines = await history(session)
+      if (lines.length !== last.length) since = Date.now()
+      last = lines
+      const ended = /run\.terminal: .* ended: completed/u.test(lines.at(-1) ?? '')
+      return ended && Date.now() - since > 4_000
+    }, 'the session to be at rest')
+    return last
+  }
+  /** Two sessions that run for as long as the test does, on the worker they were made on: it is full. */
+  const fill = async (sessions: readonly string[]): Promise<void> => {
+    for (const each of sessions) await send(each, '占住')
+    await until(async () => {
+      const histories = await Promise.all(sessions.map(history))
+      return histories.every(lines => lines.some(line => line.includes('call.bound')))
+    }, 'both others to run on the first worker')
+  }
+  const watch = (session: string) => {
+    const { session: client } = savedClients(port, cli)
+    const seen: string[] = []
+    const ends: unknown[] = []
+    const stop = new AbortController()
+    const frames = client.observe['observe-session'](
+      { tenant: tenantOf(savedTenant(cli)), session: sessionRef(session) },
+      { signal: stop.signal },
+    )
+    void (async () => {
+      for (;;) {
+        const next = await frames.next()
+        if (next.done === true) return void ends.push(next.value)
+        seen.push(next.value.kind)
+      }
+    })()
+    return { seen, ends, close: () => stop.abort() }
+  }
+  const writersOf = async (): Promise<Readonly<{ opened: number; idled: number }>> => {
+    const before = linesOf(server.out(), 'lab-storage').length
+    server.child.stdin?.write('readings\n')
+    await until(() => linesOf(server.out(), 'lab-storage').length > before, 'the readings')
+    const line = linesOf(server.out(), 'lab-storage').at(-1) as unknown as {
+      storage: { writers?: readonly { domain: string; opened: number; idled: number }[] }
+    }
+    const own = (line.storage.writers ?? []).filter(each => each.domain.startsWith('session/'))
+    return {
+      opened: own.reduce((sum, each) => sum + each.opened, 0),
+      idled: own.reduce((sum, each) => sum + each.idled, 0),
+    }
+  }
+  return { server, open, send, history, slotOf, over, quiet, fill, watch, writersOf }
 }
 
 describe('a session at rest whose worker is full', () => {
@@ -156,33 +221,54 @@ describe('a session at rest whose worker is full', () => {
     'is moved for its next input, and goes on there with everything it had',
     { tags: ['slow'], timeout: 400_000 },
     async () => {
-      const { server, open, send, history, slotOf } = await serving()
+      const { server, open, send, slotOf, over, quiet, fill } = await serving('moves')
       const [moved, first, second] = [await open(), await open(), await open()]
       expect([slotOf(moved), slotOf(first), slotOf(second)]).toEqual([1, 1, 1])
       await send(moved, '第一件')
-      const over = (lines: readonly string[]): number =>
-        lines.filter(line => /run\.terminal: .* ended: completed/u.test(line)).length
-      // The command in the background comes back on its own, with a run of its own.
-      await until(async () => over(await history(moved)) === 2, 'the first round and what followed')
-      for (const each of [first, second]) await send(each, '占住')
-      await until(
-        async () =>
-          (await history(first)).some(line => line.includes('call.bound')) &&
-          (await history(second)).some(line => line.includes('call.bound')),
-        'both others to run on the first worker',
-      )
+      const before = await quiet(moved)
+      await fill([first, second])
       expect([slotOf(first), slotOf(second)]).toEqual([1, 1])
-      const before = await history(moved)
       expect(slotOf(moved)).toBe(1)
 
       await send(moved, '第二件')
       expect(slotOf(moved)).toBe(2)
-      await until(async () => over(await history(moved)) === 3, 'the round on the other worker')
-      const after = await history(moved)
+      const after = await quiet(moved)
       expect(after.slice(0, before.length)).toEqual(before)
-      expect(after.at(-1)).toMatch(/run\.terminal: .* ended: completed/u)
+      expect(over(after)).toBe(over(before) + 1)
       expect([slotOf(first), slotOf(second)]).toEqual([1, 1])
       expect(server.err()).not.toMatch(/epoch_not_current/u)
+      server.child.stdin?.end()
+      expect(await server.ended, server.err().slice(-2000)).toBe(0)
+    },
+  )
+
+  it(
+    'is not let go while somebody watches it, though its writer rests; asked to make room it goes, and is watched again where it went',
+    { tags: ['slow'], timeout: 400_000 },
+    async () => {
+      const { server, open, send, slotOf, over, quiet, fill, watch, writersOf } =
+        await serving('watched')
+      const [watched, first, second] = [await open(), await open(), await open()]
+      const eyes = watch(watched)
+      await send(watched, '第一件')
+      const before = await quiet(watched)
+      // Three times as long as a writer idles.
+      await new Promise(done => setTimeout(done, 95_000))
+      expect(eyes.ends).toEqual([])
+      expect((await writersOf()).idled).toBeGreaterThanOrEqual(1)
+      expect((await writersOf()).opened).toBeLessThanOrEqual(5)
+      expect(eyes.seen.length).toBeGreaterThan(0)
+
+      await fill([first, second])
+      await send(watched, '第二件')
+      expect(slotOf(watched)).toBe(2)
+      await until(() => eyes.ends.length > 0, 'the watching to end on the first worker')
+      expect(eyes.ends).toEqual([{ kind: 'ended', reason: 'unavailable' }])
+      const again = watch(watched)
+      expect(over(await quiet(watched))).toBe(over(before) + 1)
+      await until(() => again.seen.includes('state'), 'the session to be seen on the other worker')
+      expect(again.ends).toEqual([])
+      again.close()
       server.child.stdin?.end()
       expect(await server.ended, server.err().slice(-2000)).toBe(0)
     },

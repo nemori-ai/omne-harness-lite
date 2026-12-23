@@ -571,6 +571,7 @@ export type StandAnswer = (Stood & Readonly<{
 export type StandDomain = (domain: DomainRef, moving?: boolean) => Promise<StandAnswer>;
 export type LetGo = Readonly<{
     may(domain: DomainRef): Promise<boolean>;
+    staysWhenIdle?(domain: DomainRef): boolean;
     gone(domain: DomainRef): void;
 }>;
 export type LetUnitGo = (input: LetGo) => () => void;

@@ -40,6 +40,17 @@ export function openRunOf(ctx: Context): OpenRunOf | undefined {
   return ctx.get(UNIT_OPEN_RUN_KEY, false) as OpenRunOf | undefined
 }
 
+export const UNIT_WATCHING_KEY = 'harness-server.unitWatching'
+
+export type UnitWatching = Readonly<{
+  watched(unit: string): boolean
+  onUnwatched(listener: (unit: string) => void): () => void
+}>
+
+export function unitWatchingOf(ctx: Context): UnitWatching | undefined {
+  return ctx.get(UNIT_WATCHING_KEY, false) as UnitWatching | undefined
+}
+
 /** The gate of a worker: a session never written is refused; else it is this process's once its storage holds it. */
 export function gateOf(storage: SqlStorage): UnitGate {
   const { hold, present, leaveNow } = unitsOf(storage)

@@ -30,6 +30,7 @@ export type HubSettings = Readonly<{
   clock: Clock
   writeLimits: JsonLimits
   beforeOutbound?: OutboundGate
+  onUnwatched?: ((unit: string) => void) | undefined
 }>
 
 export type HubOpen = Readonly<{
@@ -54,6 +55,7 @@ export type HubOpen = Readonly<{
 
 export type ObservationHub = Readonly<{
   open: (input: HubOpen) => Promise<void>
+  watched: (unit: string) => boolean
   endUnit: (unit: string) => void
   endAll: () => Promise<void>
 }>
@@ -148,6 +150,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     limits: { ...settings.limits, cancelRetentionMs: 0 },
     loginCheckIntervalMs: settings.loginCheckIntervalMs,
     clock: settings.clock,
+    ...(settings.onUnwatched === undefined ? {} : { onUnwatched: settings.onUnwatched }),
   })
 
   const drained = async (stream: SseStream, res: ServerResponse): Promise<void> => {
@@ -285,6 +288,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
 
   return {
     open,
+    watched: records.watched,
     endUnit: unit => records.endUnit(unit, 'unavailable'),
     endAll: () => records.endAll('unavailable'),
   }

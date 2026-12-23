@@ -3,7 +3,7 @@ import { WORKER_SLOTS_TOPIC, ownSlots } from '../../slot-budget.ts'
 import { UNIT_GATE_KEY, gateOf } from '../../unit-gate.ts'
 import { SESSION_HOLDERS_KEY, sessionHoldersOf } from '../../session-holders.ts'
 import { bindUnitEvidence, tellingUnheld } from './unit-evidence.ts'
-import { bindUnitLetGo } from './unit-let-go.ts'
+import { bindUnitLetGo, letGoOnceUnwatched } from './unit-let-go.ts'
 import { symbols, type Context } from '@deepseek-ai/cordis'
 import type { SystemActionAuthorization } from '@omne-harness/authorization'
 import { tenantCodec, tenantEquals } from '@omne-harness/legal-identity'
@@ -686,6 +686,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const sessionDomains = new SessionDomainLookupImpl(ctx, directory, owners)
   await bindUnitEvidence(ctx, { storage, slot: config.slot, tenantDomains: directory.lookup })
   bindUnitLetGo(ctx, storage, owners.sessionOf)
+  letGoOnceUnwatched(ctx, storage)
   const reconciler = directoryReconcilerOf(ctx, {
     storage,
     directory,

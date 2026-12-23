@@ -2,7 +2,7 @@
 import type { DomainRef, HoldAnswer, SqlStorage } from '@omne-harness/sql-contract'
 import { describe, expect, it } from 'vitest'
 import type { ServiceStorage } from '../src/service.ts'
-import { unitClaims, type LocalUnits } from '../src/unit-claims.ts'
+import { unitClaims, type LocalUnits, type UnitClaims } from '../src/unit-claims.ts'
 import { tick } from './gate.ts'
 
 const UNIT: DomainRef = {
@@ -12,14 +12,18 @@ const UNIT: DomainRef = {
 
 function holder(
   over: Readonly<{
-    may?: () => Promise<boolean>
+    may?: (claims: UnitClaims) => Promise<boolean>
+    stays?: boolean
     rests?: () => Promise<boolean>
     releases?: boolean
+    /** How often the domain opens before it does not. */
+    opens?: number
   }> = {},
 ) {
   const calls: string[] = []
   let epoch: number | undefined
   let locked = false
+  let opened = 0
   let idled: (domain: string, scope: DomainRef['scope']) => void = () => undefined
   const service = {
     hold: async (): Promise<HoldAnswer> => {
@@ -38,7 +42,13 @@ function holder(
   const local = {
     storage: {} as SqlStorage,
     locked: () => locked,
-    open: async () => ((locked = true), { kind: 'ready' }),
+    open: async () => {
+      calls.push('open')
+      opened += 1
+      if (opened > (over.opens ?? Infinity)) return { kind: 'quarantined' }
+      locked = true
+      return { kind: 'ready' }
+    },
     idle: (listener: typeof idled) => void (idled = listener),
     rest: async () => {
       calls.push('rest')
@@ -51,7 +61,8 @@ function holder(
   const gone: DomainRef[] = []
   const answerable = () =>
     claims.letGo({
-      may: async () => (calls.push('may'), (await over.may?.()) ?? true),
+      may: async () => (calls.push('may'), (await over.may?.(claims)) ?? true),
+      ...(over.stays === undefined ? {} : { staysWhenIdle: () => over.stays === true }),
       gone: domain => void gone.push(domain),
     })
   return {
@@ -96,6 +107,46 @@ describe('a unit asked to leave', () => {
       expect(w.gone).toEqual([])
       expect(w.held()).toBe(true)
     }
+  })
+
+  it('is read to answer whether it may go, also when its writer had idled out: it is opened for that and rests again', async () => {
+    const answers: boolean[] = [false, true]
+    const w = await holding({
+      may: async claims => (await claims.readsHere(UNIT)) && answers.shift() === true,
+    })
+    // A unit that stayed when it idled: held, with its writer gone.
+    w.idle()
+    await tick()
+    expect([w.calls, w.held()]).toEqual([['may', 'rest'], true])
+    w.calls.length = 0
+    expect(await w.claims.leaveNow(UNIT)).toBe(true)
+    expect(w.calls).toEqual(['may', 'open', 'rest', 'release'])
+  })
+
+  it('stays when it had idled out and does not open again to be read', async () => {
+    let asked = 0
+    const w = await holding({
+      may: async claims => (asked += 1) > 1 && claims.readsHere(UNIT),
+      opens: 1,
+    })
+    w.idle()
+    await tick()
+    expect(await w.claims.leaveNow(UNIT)).toBe(false)
+    expect([asked, w.held()]).toEqual([2, true])
+  })
+
+  it('a unit somebody wants kept only rests when it idles, and leaves all the same when it is asked to', async () => {
+    const kept = await holding({ stays: true })
+    kept.idle()
+    await tick()
+    expect([kept.calls, kept.held()]).toEqual([['rest'], true])
+    expect(await kept.claims.leaveNow(UNIT)).toBe(true)
+    expect(kept.held()).toBe(false)
+
+    const free = await holding({ stays: false })
+    free.idle()
+    await tick()
+    expect([free.calls, free.held()]).toEqual([['may', 'rest', 'release'], false])
   })
 
   it('is gone already where this process does not hold it, and nobody is asked', async () => {
@@ -150,6 +201,6 @@ describe('a unit asked to leave', () => {
     gate.resolve(true)
     expect(await asked).toBe(true)
     expect((await again).kind).toBe('opened')
-    expect(w.calls).toEqual(['may', 'rest', 'release', 'claim'])
+    expect(w.calls).toEqual(['may', 'rest', 'release', 'claim', 'open'])
   })
 })
