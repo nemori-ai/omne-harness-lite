@@ -9,6 +9,7 @@ import {
   type ToolLiveExecution,
 } from '@omne-harness/tool-contract/provider'
 import { completedFinalEnvelope as completedFinal } from '@omne-harness/tool-contract/testing'
+import type { LedgerCommitInput } from '@omne-harness/tool'
 import { startHarness, losingCommits, type StartOptions } from './start-values.ts'
 import {
   evidence,
@@ -937,3 +938,87 @@ it.each(['cancelled', 'unavailable'] as const)(
     await f.close()
   },
 )
+
+describe('a call that ran and whose record the store rejects for good', () => {
+  const LIMIT = 6_000
+  const big = 'x'.repeat(LIMIT)
+  type Commit = LedgerCommitInput
+  const over = (input: Commit) => JSON.stringify(input.writes).includes(big)
+  const settling = (input: Commit) =>
+    over(input) ||
+    input.writes.some(write => write.kind === 'put' && write.record.kind === 'result')
+  const rejectionOf = (reason: string) => ({
+    phase: 'settled',
+    terminal: { kind: 'failed', cause: 'result', diagnostic: `ledger-store rejected: ${reason}` },
+    effect: { kind: 'occurred' },
+    execution: { kind: 'ended' },
+    delivery: { kind: 'pending' },
+  })
+
+  async function finished(store: NonNullable<StartOptions['store']>, content: string) {
+    const f = fixture({ store })
+    const run = await f.invoke('first')
+    const final = await f.final(run.call)
+    const result = { ...final.result, content: [text('answer', content)] }
+    await f.h.binding.controls.finish(await f.start(run.call), { ...final, result })
+    await flush()
+    await f.pump()
+    return { f, run, saved: await f.load(run.call) }
+  }
+
+  it('settles as failed with the reason of the store and the effect the tool reported, and is delivered', async () => {
+    const rejected = { count: 0 }
+    const { f, run, saved } = await finished(
+      memory =>
+        losingCommits(
+          memory,
+          input => over(input) && (rejected.count += 1) > 0,
+          'rejected',
+          Number.POSITIVE_INFINITY,
+        ),
+      big,
+    )
+    try {
+      expect(saved.state).toMatchObject(rejectionOf('command_limit'))
+      expect(rejected.count).toBe(1)
+      expect(await f.h.released(run.call)).toBe(true)
+      expect(saved.tasks.map(task => task.kind)).toContain('deliver')
+    } finally {
+      await f.close()
+    }
+  })
+
+  it('settles the same way when only the commit of its result is rejected', async () => {
+    const { f, saved } = await finished(
+      memory => losingCommits(memory, settling, 'rejected'),
+      'done',
+    )
+    try {
+      expect(saved.state).toMatchObject(rejectionOf('command_limit'))
+    } finally {
+      await f.close()
+    }
+  })
+
+  it('recognises the batch it kept without its content when the source sends it again', async () => {
+    const seen = deferred<FactBatch>()
+    const resumed = deferred<void>()
+    const f = fixture({
+      store: memory => losingCommits(memory, over, 'rejected', Number.POSITIVE_INFINITY),
+      pendingFinal: { seen, resume: resumed.promise },
+    })
+    try {
+      const run = await f.invoke('first')
+      const start = await f.start(run.call)
+      const final = await f.final(run.call)
+      const result = { ...final.result, content: [text('answer', big)] }
+      await f.h.binding.controls.finish(start, { ...final, result })
+      const batch = await seen.promise
+      const receipt = ok(await f.h.commands.receiveFacts({ ...run.access, start, batch }))
+      expect(ok(await f.h.commands.receiveFacts({ ...run.access, start, batch }))).toEqual(receipt)
+    } finally {
+      resumed.resolve()
+      await f.close()
+    }
+  })
+})

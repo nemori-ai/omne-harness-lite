@@ -126,6 +126,31 @@ describe('result rendering', () => {
     expect(render(10)).toEqual({ failure: { reason: 'program: too-large' } })
   })
 
+  it('result rendering: the message a program catches is bounded, however long the author wrote it', () => {
+    const rendered = renderToolResult(
+      { count: 3 },
+      {
+        ...ordinaryAuthor(),
+        program: {
+          kind: 'json',
+          adoption: adoption('count'),
+          schema: valueSchema('count', 100),
+          encode: () => succeed(null),
+          failure: () => ({
+            kind: 'failed',
+            effect: 'none',
+            message: `why ${'x'.repeat(1 << 20)}`,
+          }),
+        },
+      },
+      textFactory,
+      defaultResultPolicy,
+    )
+    if (!('ok' in rendered) || rendered.ok.data.kind !== 'none') throw new Error('rendered')
+    expect(rendered.ok.data.failure?.message).toMatch(/^why x+$/u)
+    expect(rendered.ok.data.failure?.message).toHaveLength(8192)
+  })
+
   it('result rendering: structured data of exactly maxBytes fits, one byte more is too large', () => {
     const withData = {
       ...result([text('t', 'done')]),
