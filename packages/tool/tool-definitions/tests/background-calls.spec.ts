@@ -94,6 +94,7 @@ const item = (id: string, extra: Partial<BackgroundCallItem> = {}): BackgroundCa
   status: 'running',
   stop: null,
   lastLine: 'step 3/7',
+  note: null,
   ...extra,
 })
 
@@ -186,7 +187,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
       )
   })
 
-  it('queued, running, unknown and stopping rows list with their states, stops and last lines', async () => {
+  it('queued, running, unknown and stopping rows list with their states, stops, last lines and what their tool says of them', async () => {
     const test = fixture()
     const bound = port({
       list: {
@@ -198,6 +199,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
             status: 'stopping',
             stop: { by: 'user', reason: 'not needed', progress: 'accepted' },
           }),
+          item('b5', { lastLine: null, note: 'It goes the cheap way.' }),
         ],
       },
     })
@@ -208,6 +210,8 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
         'b2  running  build the front end  Shell execute · pnpm build  | step 3/7',
         'b3  unknown  (no intent)  Shell execute · pnpm build',
         'b4  stopping  build the front end  Shell execute · pnpm build  [stop accepted by user: not needed]  | step 3/7',
+        'b5  running  build the front end  Shell execute · pnpm build',
+        '    It goes the cheap way.',
       ].join('\n'),
     )
   })

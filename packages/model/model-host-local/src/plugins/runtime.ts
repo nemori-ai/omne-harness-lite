@@ -152,6 +152,8 @@ export type ResultPushOptions = Readonly<{
   limits: ResultPushLimits
   recovery?: ResultPushRecovery
   lookup?: NonNullable<ModelSendBoundary<unknown>['lookupCost']>
+  /** Tells the upstream it need not keep the finished job of a settled call. */
+  drop?: NonNullable<ModelSendBoundary<unknown>['dropJob']>
   follow?: NonNullable<ModelSendBoundary<unknown>['follow']>
   crossing?(local: ModelCrossingLocal): ModelCrossingBetween
 }>
@@ -165,6 +167,7 @@ export type RuntimeEvent =
   | Readonly<{ kind: 'ack-failed'; failure: ModelFailure['kind']; detail: string }>
   | Readonly<{ kind: 'abandon-failed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'cost-lookup-pending'; reason: string }>
+  | Readonly<{ kind: 'job-kept'; reason: string }>
   | Readonly<{ kind: 'late-products-pending'; reason: string }>
   | Readonly<{ kind: 'late-account-unconfirmed'; failure: ModelFailure['kind'] }>
   | Readonly<{ kind: 'cleanup-pending'; reason: string }>
@@ -928,6 +931,11 @@ export function reportRuntimeEvent(ctx: Context, event: RuntimeEvent): void {
       return
     case 'abandon-failed':
       ctx.logger.warn(`model result push: the abandonment did not complete (${event.failure})`)
+      return
+    case 'job-kept':
+      ctx.logger.warn(
+        `model result push: the upstream still keeps a finished job (${event.reason})`,
+      )
       return
     case 'cost-lookup-pending':
       ctx.logger.warn(`model result push: a cost lookup stays pending (${event.reason})`)

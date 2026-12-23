@@ -5,9 +5,11 @@ import {
   formNamedDecision,
   formNamedGeneration,
   type FixedModelRequest,
+  type LlmModelRequest,
   type NamedCallOrigin,
   type NamedCallRefusal,
 } from '@omne-harness/model-contract'
+import { batchWaitOf } from './course.ts'
 import { MODELS_SOURCE } from './identities.ts'
 import type { ModelsCallSource } from './port.ts'
 import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
@@ -29,17 +31,27 @@ const NEXT: Partial<Record<NamedCallRefusal['code'], string>> = {
 }
 const NOT_A_DECISION = 'ask is not a decision: it takes state and questions; see help decide.'
 
+function batched<F>(
+  request: Outcome<LlmModelRequest, F>,
+  course: string | undefined,
+): Outcome<LlmModelRequest, F> {
+  const waitMs = batchWaitOf(course)
+  return waitMs === null || 'failure' in request
+    ? request
+    : succeed({ ...request.ok, batchFirst: { waitMs } })
+}
+
 function told({ kind, code, text }: NamedCallRefusal): Refusal {
   if (kind === 'unavailable') return unavailable(`${text} ${NOW}`)
   return refused(code === 'not-a-decision' ? NOT_A_DECISION : `${text}${NEXT[code] ?? ''}`)
 }
 
-function formed(source: ModelsCallSource, args: ArgumentsOf<CallCommand>) {
+async function formed(source: ModelsCallSource, args: ArgumentsOf<CallCommand>) {
   const access = { principal: source.principal, tenant: source.tenant }
   const origin = originOf(source)
   switch (args.command) {
     case 'chat':
-      return formNamedChat(source, access, origin, args.params)
+      return batched(await formNamedChat(source, access, origin, args.params), source.course)
     case 'decide':
       return formNamedDecision(source, access, origin, args.params)
     case 'generate':

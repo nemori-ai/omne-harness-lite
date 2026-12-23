@@ -1,0 +1,86 @@
+{
+ "id": "batch-1797937255-gfUJyiKnPtM3zOsf6JwQ",
+ "object": "batch",
+ "endpoint": "/v1/chat/completions",
+ "model": "deepseek/deepseek-v4.1-flash-20261214",
+ "completion_window": "24h",
+ "status": "completed",
+ "created_at": 1797937255,
+ "finalized_at": 1797937288,
+ "provider": "Sail Research",
+ "expires_at": 1798023655,
+ "request_counts": {
+  "total": 1,
+  "completed": 1,
+  "failed": 0
+ },
+ "usage": {
+  "prompt_tokens": 293,
+  "completion_tokens": 24,
+  "total_tokens": 317,
+  "cost": 0.00001825,
+  "is_byok": false
+ },
+ "error": null,
+ "results": [
+  {
+   "id": "resp_01a29d69-56dc-7fe4-afbc-f96bf1d932ee",
+   "custom_id": "one",
+   "response": {
+    "status_code": 200,
+    "request_id": "resp_01a29d69-56dc-7fe4-afbc-f96bf1d932ee",
+    "body": {
+     "model": "deepseek/deepseek-v4.1-flash-1214",
+     "id": "gen-batch-1797937255-08ee94d8fcf5edf705d5",
+     "created": 1797937256,
+     "system_fingerprint": null,
+     "object": "chat.completion",
+     "choices": [
+      {
+       "index": 0,
+       "message": {
+        "role": "assistant",
+        "content": null,
+        "refusal": null,
+        "reasoning": null,
+        "tool_calls": [
+         {
+          "index": 0,
+          "id": "call_resp_01a29d69-56dc-7fe4-afbc-f96bf1d932ee_0",
+          "type": "function",
+          "function": {
+           "name": "read_ticket",
+           "arguments": "{}"
+          }
+         }
+        ]
+       },
+       "finish_reason": "tool_calls",
+       "native_finish_reason": "completed",
+       "logprobs": null
+      }
+     ],
+     "service_tier": "flex",
+     "usage": {
+      "prompt_tokens": 293,
+      "completion_tokens": 24,
+      "total_tokens": 317,
+      "prompt_tokens_details": {
+       "cached_tokens": 0,
+       "cache_write_tokens": 0,
+       "audio_tokens": 0,
+       "video_tokens": 0
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 1,
+       "image_tokens": 0,
+       "audio_tokens": 0
+      }
+     },
+     "provider": "Sail Research"
+    }
+   },
+   "error": null
+  }
+ ]
+}

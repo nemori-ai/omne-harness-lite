@@ -157,6 +157,7 @@ export type {
   LiveMediaVia,
   LiveProfile,
   GenerationMediaModality,
+  GenerationMediaOutput,
   GenerationOutput,
   GenerationParameterDeclaration,
   GenerationParameterName,
@@ -189,6 +190,7 @@ export {
   chatNeedOf,
   isProfileOf,
   meetsNeed,
+  reasoningEffortOf,
   supportedReasoningEfforts,
 } from './profile.ts'
 export {

@@ -73,6 +73,14 @@ export function supportedReasoningEfforts(
 ): readonly ReasoningEffort[] {
   return REASONING_EFFORTS.filter(level => definition.reasoningEfforts?.includes(level) === true)
 }
+export function reasoningEffortOf(
+  chosen: ReasoningEffort | undefined,
+  preferred: ReasoningEffort | undefined,
+): Parameter | undefined {
+  if (chosen !== undefined) return { kind: 'reasoning-effort', value: chosen, scale: 'unified' }
+  if (preferred === undefined) return undefined
+  return { kind: 'reasoning-effort', value: preferred, scale: 'unified', basis: 'preference' }
+}
 export type ProfileCommon = Readonly<{
   suppliers: readonly [ProfileSupplier, ...ProfileSupplier[]]
   fallback: boolean
@@ -87,6 +95,7 @@ export type LlmProfile = Readonly<{
   limits: readonly ModelLimit[]
   parameters: readonly Parameter[]
   reasoningEfforts?: readonly ReasoningEffort[]
+  batch?: true
   representation: Adoption
   meter: Adoption
 }>
@@ -149,8 +158,9 @@ export type GenerationParameterDeclaration = Readonly<{
   required: boolean
   value: GenerationValueRule
 }>
-export type GenerationOutput = 'image' | 'video' | 'voice'
-export const GENERATION_OUTPUTS: readonly GenerationOutput[] = ['image', 'video', 'voice']
+export type GenerationOutput = 'text' | GenerationMediaOutput
+export type GenerationMediaOutput = 'image' | 'video' | 'voice'
+export const GENERATION_OUTPUTS: readonly GenerationOutput[] = ['text', 'image', 'video', 'voice']
 export type GenerationProfile = Readonly<{
   kind: 'generation'
   input: readonly [Modality, ...Modality[]]

@@ -180,6 +180,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.3-astra#representation",
@@ -380,6 +381,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "gpt-6.3-astra#representation",
@@ -545,6 +547,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-astra-pro#representation",
@@ -710,6 +713,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-sol-pro#representation",
@@ -1205,6 +1209,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-sol#representation",
@@ -1370,6 +1375,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-terra#representation",
@@ -1535,6 +1541,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-sol-pro#representation",
@@ -1700,6 +1707,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-terra#representation",
@@ -1865,6 +1873,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-terra-pro#representation",
@@ -2050,6 +2059,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna#representation",
@@ -2215,6 +2225,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna-pro#representation",
@@ -2380,6 +2391,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-astra#representation",
@@ -2545,6 +2557,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-sol#representation",
@@ -2868,6 +2881,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-fable-5.2#representation",
@@ -3026,6 +3040,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-fable-5.1#representation",
@@ -3362,6 +3377,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-opus-5.5#representation",
@@ -3698,6 +3714,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-sonnet-5.5#representation",
@@ -3876,6 +3893,7 @@
       "xhigh",
       "max"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-haiku-5.5#representation",
@@ -7136,6 +7154,7 @@
       "high",
       "xhigh"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-hydrogen#representation",
@@ -7302,6 +7321,7 @@
       "high",
       "xhigh"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-neon#representation",
@@ -7468,6 +7488,7 @@
       "high",
       "xhigh"
     ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-helium#representation",
@@ -10088,6 +10109,56 @@
             "dylan",
             "ryan"
           ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-qwen/transcriptions",
+          "name": "qwen/qwen3-asr-0.6b",
+          "revision": "1",
+          "digest": "4d880fb570cf72651afc3589582af0eaeecae820adbc0f5e43867f0b5ba67bf3"
+        },
+        "provider": "openrouter",
+        "model": "qwen/qwen3-asr-0.6b"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "voice"
+    ],
+    "output": [
+      "text"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "audios",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "1",
+          "maxBytes": "25000000"
+        }
+      },
+      {
+        "name": "language",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "16"
         }
       }
     ]

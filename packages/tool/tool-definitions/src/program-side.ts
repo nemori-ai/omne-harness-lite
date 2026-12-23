@@ -44,6 +44,7 @@ export type Answer = Readonly<{
 
 /** The most one value handed to a program may take as JSON text. */
 export const PROGRAM_DATA_MAX_BYTES = 8 * 1024 * 1024
+const FAILURE_MESSAGE_MAX_BYTES = 8192
 
 const programContract = describedAdoption({
   owner: '@omne-harness/tool-definitions',
@@ -242,7 +243,10 @@ export function commandOperation<A, E>(
     if (failure !== undefined)
       return {
         text: shown,
-        failure: { ...failure, message: bounded(failure.message, maximum) },
+        failure: {
+          ...failure,
+          message: bounded(failure.message, Math.min(maximum, FAILURE_MESSAGE_MAX_BYTES)),
+        },
         ...group,
       }
     const given = side?.kind === 'value' || isProgramCall(execution) ? data : undefined

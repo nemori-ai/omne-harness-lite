@@ -1255,3 +1255,20 @@ describe('the context window the request was prepared with', () => {
     })
   })
 })
+
+describe('a request that goes through the batch interface first', () => {
+  it('keeps how long the batch is waited for, and a request that does not say so is unchanged', () => {
+    const batched = { ...request, batchFirst: { waitMs: '600000' } }
+    expect(judgeModelRequest('llm', batched)).toEqual({ ok: batched })
+    expect(must(judgeModelRequest('llm', request))).not.toHaveProperty('batchFirst')
+  })
+
+  it.each([
+    ['no wait', {}, 'missing'],
+    ['a wait of nothing', { waitMs: '0' }, 'integer'],
+    ['a wait that is no decimal text', { waitMs: 600_000 }, 'integer'],
+    ['another field', { waitMs: '1', price: 'half' }, 'unknown-field'],
+  ])('refuses %s', (_what, batchFirst, reason) => {
+    rejection({ ...request, batchFirst }, reason)
+  })
+})

@@ -139,7 +139,7 @@ describe.each(CONTRACTS)('a wait for %s goes the one path of a wait', (_label, n
     })
     const decision = decideControl(
       snapshot,
-      controlCommand({ kind: 'background', otherwise: 'reject' }, {}),
+      controlCommand({ kind: 'background', otherwise: 'reject', by: 'person' }, {}),
       null,
       mintOf(snapshot),
     )

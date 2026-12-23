@@ -140,7 +140,7 @@ const placeholder: ToolDelivery<ContentBlock> = {
   key: { kind: 'placeholder', producer: 'tool', reference },
   consumer,
   delivery: ok(decodeToolDeliveryId('delivery-2')),
-  source: { kind: 'launched' },
+  source: { kind: 'launched', by: 'request' },
   label: testingCallLabel(fixed.availability.definition, fixed.command),
   evidence: evidence('placeholder'),
 }

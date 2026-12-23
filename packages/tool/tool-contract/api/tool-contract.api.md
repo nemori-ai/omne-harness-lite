@@ -268,6 +268,7 @@
 - `INTENT_MAX_BYTES` · `command-call.d.ts`
 - `IndependentToolScopeInput` · `author-context.d.ts`
 - `Mutation` · `identity.d.ts`
+- `NOTE_MAX_CHARS` · `call-label.d.ts`
 - `NestedAdmission` · `program.d.ts`
 - `NestedAdmissionInput` · `program.d.ts`
 - `OUTPUT_BODY_KEY` · `body-reads.d.ts`
@@ -561,6 +562,7 @@
 - `signBodyPermit` · `body-store.d.ts`
 - `toolAvailabilityOf` · `request-reference.d.ts`
 - `toolAvailabilityReference` · `request-reference.d.ts`
+- `toolBackgroundSource` · `judge-state.d.ts`
 - `toolCallLabel` · `call-label.d.ts`
 - `toolInvokeRequestOf` · `request-reference.d.ts`
 - `toolSourcePrefixProblem` · `entry-source.d.ts`
@@ -1577,8 +1579,10 @@ export type ToolCallLabel = Readonly<{
     tool: string;
     command: string | null;
     preview: string;
+    note?: string;
 }>;
 export declare const PREVIEW_MAX_CHARS = 120;
+export declare const NOTE_MAX_CHARS = 600;
 type CallParts = Pick<CommandCall, 'intent' | 'params'> & Readonly<{
     command: string | null;
 }>;
@@ -2184,6 +2188,7 @@ export type ToolCallFields = Readonly<{
     scope: ResourceScope;
     consumer: ConsumerRef;
     releaseTarget?: string;
+    course?: string;
     batchDecision: DurableEvidence | null;
     mode: 'foreground' | 'background';
     limits: Readonly<{
@@ -2941,7 +2946,7 @@ export declare function judgeHandoff(value: unknown): Outcome<Handoff, Readonly<
 ## 声明文件 `judge-request.d.ts`
 
 ```ts
-import { type Outcome } from '@omne-harness/operation-result';
+import type { Outcome } from '@omne-harness/operation-result';
 import type { FixedToolRequest, ToolInvokeRequest } from './definitions.ts';
 export declare function judgeFixedToolRequest(value: unknown): Outcome<FixedToolRequest, Readonly<{
     field: string;
@@ -2961,7 +2966,10 @@ export declare function judgeToolInvokeRequest(value: unknown): Outcome<ToolInvo
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
+import type { BackgroundSource } from './operations.ts';
 import type { ToolState } from './results.ts';
+import { type Check } from './shape.ts';
+export declare const toolBackgroundSource: Check<BackgroundSource>;
 export declare function judgeToolState(value: unknown): Outcome<ToolState, Readonly<{
     field: string;
     reason: string;
@@ -3019,6 +3027,7 @@ export type ToolControl = Readonly<{
 }> | Readonly<{
     kind: 'background';
     otherwise: 'reject' | 'withdraw' | 'stop';
+    by: 'person' | 'new-input' | 'limit';
 }>;
 export type ControlReceipt = Readonly<{
     operation: ToolOperationId;
@@ -3027,13 +3036,14 @@ export type ControlReceipt = Readonly<{
 }>;
 export type BackgroundSource = Readonly<{
     kind: 'launched';
+    by: 'request' | 'command';
 }> | Readonly<{
     kind: 'control';
     operation: ToolOperationId;
+    by: 'person' | 'new-input';
 }> | Readonly<{
-    kind: 'foreground-limit';
-}> | Readonly<{
-    kind: 'threshold';
+    kind: 'foreground-limit' | 'threshold';
+    afterMs: number;
 }>;
 export type ForegroundReturn = Readonly<{
     kind: 'final';
@@ -3734,7 +3744,7 @@ export { judgeFixedToolRequest, judgeToolCall, judgeToolInvokeRequest } from './
 export { fixToolRequest, fixedRequestReference, namesDefinition, toolAvailabilityOf, toolAvailabilityReference, toolInvokeRequestOf, } from './request-reference.ts';
 export { judgePreparationFact } from './judge-preparation.ts';
 export { judgeConsumerRef, judgeHandoff } from './judge-release.ts';
-export { judgeToolState } from './judge-state.ts';
+export { judgeToolState, toolBackgroundSource } from './judge-state.ts';
 export { commandAddedModalities, commandCutsSlices, evaluateToolAvailability, presentTool, } from './catalog.ts';
 export { TOOL_REFERENCE_MAX_LENGTH, decodeToolInvocationRef, decodeToolOperationRef, readToolInvocationRef, toolStreamCallCodec, } from './reference.ts';
 export { defineCommandTool, defineFunctionTool, defineToolOperation } from './registration.ts';
@@ -3760,7 +3770,7 @@ export type { NestedAdmission, NestedAdmissionInput, PositionExclusion, Position
 export { projectToolBackgroundCalls } from './background-calls-projection.ts';
 export type { ToolBackgroundCallSource, ToolBackgroundCallsSource, } from './background-calls-projection.ts';
 export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, describeCommandArgumentsRejection, encodeCommandCall, INTENT_MAX_BYTES, intentFault, needsIntent, } from './command-call.ts';
-export { PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts';
+export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts';
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';
 export { isProgramCall, markProgramCall } from './program-call.ts';
@@ -5104,6 +5114,8 @@ export declare function identity<T>(decode: (text: unknown) => Outcome<T, Readon
     reason: string;
 }>>): Check<T>;
 export declare function describeRejection(rejection: ShapeRejection): string;
+export declare const nonNegativeSafeInteger: Check<number>;
+export declare const within: (limit: number, check: Check<string>) => Check<string>;
 export {};
 ```
 

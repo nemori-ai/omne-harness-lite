@@ -42,7 +42,7 @@ describe('Models search reads the model list a person reads', () => {
   it('gives each model its provider and the facts of the model list, without the reason of a model turned off', async () => {
     const world = createWorld()
     world.state.profiles = [
-      resolved('llm', 'a/usable', {}, LLM_DEFINITION),
+      resolved('llm', 'a/usable', { defaultReasoningEffort: 'high' }, LLM_DEFINITION),
       resolved('llm', 'a/off', { selectable: false, reasons: ['not-enabled'] }),
       resolved('llm', 'a/keyless', { credential: 'missing' }),
       resolved('decisions', 'a/judge'),
@@ -60,6 +60,8 @@ describe('Models search reads the model list a person reads', () => {
           usable: true,
           enabled: true,
           key: 'available',
+          reasoningEfforts: ['low', 'high'],
+          defaultReasoningEffort: 'high',
         },
         {
           model: 'a/off',
@@ -70,6 +72,7 @@ describe('Models search reads the model list a person reads', () => {
           usable: false,
           enabled: false,
           key: 'available',
+          reasoningEfforts: [],
         },
         {
           model: 'a/keyless',
@@ -80,6 +83,7 @@ describe('Models search reads the model list a person reads', () => {
           usable: true,
           enabled: true,
           key: 'missing',
+          reasoningEfforts: [],
         },
       ],
       supply: { llm: { state: 'ready' } },

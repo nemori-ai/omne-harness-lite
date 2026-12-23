@@ -592,8 +592,8 @@ it('rejects each incomplete dependency without invoking any dependency method', 
     }),
   }
   for (const [name, port] of Object.entries(dependencies)) {
-    // The send boundary may leave out `lookupCost`, `follow`, `cancelJob` and `letGo`.
-    const optional = ['lookupCost', 'follow', 'cancelJob', 'letGo']
+    // The send boundary may leave out `lookupCost`, `follow`, `cancelJob`, `dropJob` and `letGo`.
+    const optional = ['lookupCost', 'follow', 'cancelJob', 'dropJob', 'letGo']
     for (const method of Object.keys(port).filter(
       key => typeof Reflect.get(port, key) === 'function' && !optional.includes(key),
     )) {

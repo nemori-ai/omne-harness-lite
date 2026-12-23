@@ -1158,6 +1158,11 @@
               "pending": false
             },
             {
+              "name": "GenerationMediaOutput",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "GenerationOutput",
               "kind": "type",
               "pending": false
@@ -1185,6 +1190,11 @@
             {
               "name": "GenerationMediaModality",
               "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "reasoningEffortOf",
+              "kind": "value",
               "pending": false
             }
           ]
@@ -1464,6 +1474,11 @@
             },
             {
               "name": "NamedCallEnd",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallProduct",
               "kind": "type",
               "pending": false
             },
@@ -2135,6 +2150,11 @@
             },
             {
               "name": "ContinuedPrefix",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "JobDropAnswer",
               "kind": "type",
               "pending": false
             }
@@ -2942,6 +2962,11 @@
             {
               "name": "ProviderUploads",
               "kind": "type"
+            },
+            {
+              "name": "ProviderBatches",
+              "kind": "type",
+              "pending": false
             }
           ]
         }

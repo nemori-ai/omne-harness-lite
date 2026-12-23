@@ -208,6 +208,7 @@ export type FactEventRecord = Omit<SavedFact<ContentBlock>, 'fact'> &
   Readonly<{
     fact: StoredExecutionFact
     value: ToolCanonicalFingerprint
+    kept?: ToolCanonicalFingerprint
     tenant: TenantId
     call: ToolCallId
     key: string

@@ -48,6 +48,7 @@ describe('officialHolding', () => {
     expect(held.filter(line => !line.endsWith(': none')).sort()).toEqual([
       'Ask: declared',
       'Browser: declared',
+      'Models: declared',
       'Shell: declared',
       'Web: declared',
     ])

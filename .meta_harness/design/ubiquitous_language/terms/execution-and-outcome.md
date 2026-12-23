@@ -152,7 +152,7 @@
   后者[有三个触发源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#66-前台后台-与-等待态是两个维度)：
   **跑到转后台时长或前台上限时自动转 · 用户手动切 · 用户插队时系统顺带触发**
 - **注意 ③**：**哪条路都不绕开声明**——工具没声明允许后台，插队或到了前台上限时它是[被中断](#ul-execution-outcome--执行收场--execution-outcome)，不是被转后台；发起时就要后台，也起不来
-- **注意 ④**：**「后台 × 在等待」这一格只为声明了能在后台等的等待开着**——[等人的应答只在前台等](../../product/tool-execution/design.md#前台和后台是等待与交付方式)；等另一个 agent 的报告声明了能在后台等，发起即在后台的派发调用挂着它。前台暂停在等待上的调用仍不转后台。两个维度仍然正交
+- **注意 ④**：**「后台 × 在等待」这一格只为声明了能在后台等的等待开着**——[等人的应答只在前台等](../../product/tool-execution/design.md#前台和后台是等待与交付方式)；等另一个 agent 的报告、等一次模型调用都声明了能在后台等。发起即在后台的调用能这样等；前台的调用正等着它时也照许可转后台，等待原样留着。等人的前台调用不转后台。两个维度仍然正交
 
 ### UL-call-intent · 调用意图 · Call Intent
 
@@ -175,13 +175,13 @@
 ### UL-foreground-time-limit · 前台上限 · Foreground Time Limit
 
 > **中**：**工具的一项偏好类[设置](capabilities-and-composition.md#ul-setting--设置--setting)：一次执行在前台最多跑多久。**
-> 停在[等待态](#ul-tool-wait-state--工具等待态--tool-wait-state)上的时间不算，转了后台之后也不再算。
+> 停在等人的[等待态](#ul-tool-wait-state--工具等待态--tool-wait-state)上的时间不算；等着声明能在后台等的东西时照常算；转了后台之后不再算。
 > 到了上限，**允许后台的转后台；不允许的被中断**，[占位原因](record-and-context.md#ul-placeholder-reason--占位原因--placeholder-reason)写「前台超时」——**这不是失败**。
 > 定义给默认值，持有它的各层可以改；**不设就没有这一项限制**。
 >
 > **EN**: **A preference setting on a tool: how long one execution may run in the foreground.**
-> Time spent in a wait state does not count, nor does anything after the execution moves to the
-> background. At the limit, **a tool that permits background execution moves there; one that does not
+> Time spent waiting for a person does not count. Time spent waiting for something that is declared to be
+> waitable in the background counts. Nothing after the execution moves to the background counts. At the limit, **a tool that permits background execution moves there; one that does not
 > is interrupted**, with the placeholder reason "foreground timeout" — **which is not a failure**. The
 > definition supplies the default and each holding layer may change it; **left unset, there is no such
 > limit**.
@@ -764,7 +764,7 @@
 > attempt, a rebuilt instance or a recovery does not change it.
 
 - **形态**：属性
-- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 19）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 17）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）
+- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 20）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 17）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）
 - **别混**：不是 [Loop 拓展点](agent-runtime-loop.md#ul-loop-extension-point--loop-拓展点--loop-extension-point)。拓展点是设计时穷举的固定位点；消费位置随每次调用产生，指那次调用的接收处
 - **注意**：[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)要求消费侧保存原身份与处理位置，那个处理位置就是消费位置
 
@@ -854,7 +854,7 @@
 > outcome is unknown still counts as open.
 
 - **形态**：视图
-- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 19）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 15）
+- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 20）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 16）
 - **别混**：不是[运行等待态](interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state)。运行等待态说一次运行此刻停在哪里；未结工作说整个会话还欠着什么，运行终结后仍在执行的后台工具也算
 - **注意**：同一份未结工作供三处判断：运行能否完成、会话是否连续空闲、压缩时哪些历史条目必须留在[保留名单](record-and-context.md#ul-retained-set--保留名单--retained-set)里或覆盖范围之后
 
@@ -1021,7 +1021,7 @@
 > or the session accepts a retry.
 
 - **形态**：过程
-- **出处**：[会话与工作：故障后接续原工作，并保留真实结果与成本](../../product/sessions-and-work/design.md#故障后接续原工作并保留真实结果与成本)（rev 19）；[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
+- **出处**：[会话与工作：故障后接续原工作，并保留真实结果与成本](../../product/sessions-and-work/design.md#故障后接续原工作并保留真实结果与成本)（rev 20）；[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
 - **别混 ①**：**不是[会话冻结](agent-runtime-loop.md#ul-session-freeze--会话冻结--session-freeze)**——冻结不可逆，不再开始新的运行；暂停之后人重试一次就能接着推进
 - **别混 ②**：**不是[目标判定](agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)得出的暂停**——那是 agent 按目标决定先停下；单元暂停由工作进程的倒下引起
 - **别混 ③**：**不是[单元隔离](#ul-unit-isolation--单元隔离--unit-isolation)**——暂停挡推进，不挡读；隔离连读也挡
@@ -1191,9 +1191,10 @@
 > **EN**: Ending the open life of a DRB. After it takes effect, nobody can run an operation through the DRB, and nothing more arrives through it: no changes, no progress, no results. Each recipient (a session or a person) subscribed at that moment gets one release notice, and then all those subscriptions end. The DRB stays as released: its description, configuration and record can still be read and used for derivation, but it never becomes open again. Release deletes nothing, does not change the life of any member, and does not undo external effects that already happened. When an agent starts it, a person must first confirm this one action and its impact; if the impact changes after the confirmation, the release does not take effect.
 
 - **形态**：过程
-- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 3）
+- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 4）
 - **别混 ①**：不是[放行](interaction-and-dispatch.md#ul-release-detail--放行详情--release-detail)，也不是[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)。英文都带 release，含义各不相同。
 - **别混 ②**：不是不用，也不是睡眠或删除。一个会话不用它只结束这个会话的订阅；睡眠保留在用；删除去掉它自己的说明、配置与记录，删除在用的一份时带上释放的后果。
+- **注意**：系统替一个会话放在一起、还没有起名的那一份，没有谁再用时由系统释放，不问人。
 
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
