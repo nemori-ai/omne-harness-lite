@@ -804,6 +804,39 @@ async function installedWorld(extraParticipants: SqlMaterialCatalog['participant
   return { w, sources, prepare, registry, categories, independent, tenantAssets, warnings }
 }
 
+/** Every tool the release brings, in the order of their names: a new one is added here once. */
+const OFFICIAL_TOOLS = [
+  'Agents',
+  'AppView',
+  'Ask',
+  'BkgToolCalls',
+  'Browser',
+  'Calendar',
+  'Canvas',
+  'Code',
+  'Computer',
+  'DRB',
+  'DynamicWorkflow',
+  'Files',
+  'Goal',
+  'Jobs',
+  'Loops',
+  'Models',
+  'Notifications',
+  'OmneExtensionPoints',
+  'OmneExtensions',
+  'Schedules',
+  'Screen',
+  'Sessions',
+  'Shell',
+  'Skills',
+  'SwitchWorkspace',
+  'TodoItems',
+  'Tools',
+  'Usage',
+  'Web',
+]
+
 it('installs the actual Tool release and adopts its original holdings before exposing the tenant backend', async () => {
   const { w, prepare } = await installedWorld()
   const prepared = prepare()
@@ -820,37 +853,9 @@ it('installs the actual Tool release and adopts its original holdings before exp
   })
   expect(catalog).toMatchObject({ kind: 'page', completeness: 'complete' })
   if (catalog.kind !== 'page') throw new Error(JSON.stringify(catalog))
-  expect(catalog.items.map(item => item.declaration.reference.definitionId).sort()).toEqual([
-    'tool.Agents',
-    'tool.AppView',
-    'tool.Ask',
-    'tool.BkgToolCalls',
-    'tool.Browser',
-    'tool.Calendar',
-    'tool.Canvas',
-    'tool.Code',
-    'tool.Computer',
-    'tool.DRB',
-    'tool.DynamicWorkflow',
-    'tool.Files',
-    'tool.Goal',
-    'tool.Jobs',
-    'tool.Loops',
-    'tool.Models',
-    'tool.Notifications',
-    'tool.OmneExtensionPoints',
-    'tool.OmneExtensions',
-    'tool.Schedules',
-    'tool.Screen',
-    'tool.Sessions',
-    'tool.Shell',
-    'tool.Skills',
-    'tool.SwitchWorkspace',
-    'tool.TodoItems',
-    'tool.Tools',
-    'tool.Usage',
-    'tool.Web',
-  ])
+  expect(catalog.items.map(item => item.declaration.reference.definitionId).sort()).toEqual(
+    OFFICIAL_TOOLS.map(name => `tool.${name}`),
+  )
   for (const item of catalog.items)
     expect(
       [item.availability, item.selectedTargets.length],
@@ -870,37 +875,7 @@ it('installs the actual Tool release and adopts its original holdings before exp
     [
       ['independent', 'calendar', 'environment'],
       ['independent', 'session', 'intake'],
-      ...[
-        'Agents',
-        'AppView',
-        'Ask',
-        'BkgToolCalls',
-        'Browser',
-        'Calendar',
-        'Canvas',
-        'Code',
-        'Computer',
-        'DRB',
-        'DynamicWorkflow',
-        'Files',
-        'Goal',
-        'Jobs',
-        'Loops',
-        'Models',
-        'Notifications',
-        'OmneExtensionPoints',
-        'OmneExtensions',
-        'Schedules',
-        'Screen',
-        'Sessions',
-        'Shell',
-        'Skills',
-        'SwitchWorkspace',
-        'TodoItems',
-        'Tools',
-        'Usage',
-        'Web',
-      ].map(name => ['asset', `harness.preinstalled.tool.${name}`]),
+      ...OFFICIAL_TOOLS.map(name => ['asset', `harness.preinstalled.tool.${name}`]),
     ]
       .map(keyText)
       .sort(),
