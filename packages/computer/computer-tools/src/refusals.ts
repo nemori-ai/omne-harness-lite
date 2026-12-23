@@ -50,6 +50,10 @@ function told(refusal: Refusal): string {
       return 'it shows no window now'
     case 'not-on-screen':
       return 'the window cannot be seen now: it is minimized or on another desktop'
+    case 'not-answering':
+      return 'the application does not answer now; its windows are as they were. Wait a little and try again with the same references'
+    case 'passwords-unsure':
+      return 'where the password fields in this window are could not be told in time, so no picture of it is given; read it instead, or try again once it has finished loading'
     case 'closed':
       return 'this window is gone, or not one of this session; open the application again'
     case 'stale':

@@ -94,11 +94,10 @@ run_formatter() {
     fi
     # The scope filter above admits only file types that oxfmt formats; ignorePatterns in the
     # config is a second guard for the same exclusions.
-    # One run with every file fails: Windows limits the command line, and oxfmt overflows its stack
-    # past some 14,500 paths. xargs splits the list into runs that fit and reports a failing run as 123
-    # (GNU) or 1 (BSD); the caller sees 1 either way.
+    # xargs splits the list: all of it exceeds the Windows command line (32767 characters), and somewhere past
+    # 14600 paths oxfmt overflows its own stack. A failing run is 123 to GNU xargs and 1 to the one of BSD.
     local status=0
-    printf '%s\0' "$@" | xargs -0 -n 2000 "$oxfmt" "--$mode" --config "$config" || status=$?
+    printf '%s\0' "$@" | xargs -0 -n 5000 "$oxfmt" "--$mode" --config "$config" || status=$?
     (( status == 123 )) && status=1
     return "$status"
 }

@@ -22,6 +22,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   readSecretReference,
+  releaseRowsOf,
   startsAsSecretReference,
   type ToolReleaseDescriber,
   type ToolReleaseTargeter,
@@ -424,7 +425,13 @@ const describeAct: ToolReleaseDescriber<Arguments> = async input => {
   const named: Naming = ref =>
     where === undefined ? undefined : (where.elements[refs.indexOf(ref)] ?? null)
   return {
-    rows: [siteRow(where?.site), { label: '步骤', value: steps.map(step => stepRow(step, named)) }],
+    rows: [
+      siteRow(where?.site),
+      ...releaseRowsOf(
+        '步骤',
+        steps.map(step => stepRow(step, named)),
+      ),
+    ],
   }
 }
 

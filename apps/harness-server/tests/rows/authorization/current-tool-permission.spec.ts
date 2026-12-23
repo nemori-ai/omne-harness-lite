@@ -280,6 +280,16 @@ it('releases an action of a gate released for the session while the basis of tha
   expect(await check.check(w.input)).toMatchObject({ kind: 'ask' })
 })
 
+const revisionOf = (evaluation: Readonly<Record<string, unknown>>) => {
+  const {
+    target: _target,
+    adoptionRevision: _adopted,
+    targetRevision: _counted,
+    ...rest
+  } = evaluation
+  return digestOf(rest)
+}
+
 describe('at a gate declared targeted', () => {
   const A = 'https://a.test'
   const B = 'https://b.test'
@@ -306,6 +316,19 @@ describe('at a gate declared targeted', () => {
         ...(target === undefined ? {} : { target }),
       },
     ],
+  })
+
+  it('keeps its revision over a start of the server, which counts the adoption and the declaration once more', async () => {
+    const w = world()
+    const check = createCurrentToolPermission(w.ports)
+    const before = await check.check(w.input)
+    Object.assign(w.current.evaluation, { adoptionRevision: '2', targetRevision: '2' })
+    expect(await check.check(w.input)).toMatchObject({
+      release: { grant: { revision: revisionOf(w.current.evaluation) } },
+    })
+    expect(before).toMatchObject({
+      release: { grant: { revision: revisionOf(w.current.evaluation) } },
+    })
   })
 
   it('rests the verdict on the settings, so it has the same revision at every target', async () => {
@@ -385,7 +408,7 @@ describe('the grant a release names', () => {
           layer: 'tenant',
           holder: w.request.scope.tenantId,
           gate: gateOf(w),
-          revision: digestOf(w.current.evaluation),
+          revision: revisionOf(w.current.evaluation),
         },
       },
     })
@@ -396,7 +419,7 @@ describe('the grant a release names', () => {
     const evaluation = withSession(w, { pick: null, allowedSet: null })
     expect(await createCurrentToolPermission(w.ports).check(w.input)).toMatchObject({
       kind: 'allow',
-      release: { by: 'verdict', grant: { layer: 'tenant', revision: digestOf(evaluation) } },
+      release: { by: 'verdict', grant: { layer: 'tenant', revision: revisionOf(evaluation) } },
     })
   })
 
@@ -410,7 +433,7 @@ describe('the grant a release names', () => {
       kind: 'allow',
       release: {
         by: 'verdict',
-        grant: { layer: 'session', holder: 'session-1', revision: digestOf(evaluation) },
+        grant: { layer: 'session', holder: 'session-1', revision: revisionOf(evaluation) },
       },
     })
   })
@@ -431,7 +454,7 @@ describe('the grant a release names', () => {
       },
     })
     const given = decisionEvidence('card-answer', '2', {})
-    const basis = digestOf(w.current.evaluation)
+    const basis = revisionOf(w.current.evaluation)
     const { capabilityId, enforcementKey } = w.request
     w.authorize({
       revision: '2',

@@ -69,6 +69,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     given: listed,
     tenant: { changes: async () => [], denied: async () => [] },
     now: () => '2026-01-01T00:00:00Z',
+    mark: 'm',
   })
   const stored: Uint8Array[] = []
   const given = async <T>(

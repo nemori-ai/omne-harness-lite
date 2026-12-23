@@ -1,5 +1,9 @@
-import { beforeAll, expect, it } from 'vitest'
-import type { SettingDefinitions, SettingsState } from '@omne-harness/settings'
+import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  decideSettingsRebase,
+  type SettingDefinitions,
+  type SettingsState,
+} from '@omne-harness/settings'
 import {
   toolPermissionRelease,
   type ReleasedGate,
@@ -55,15 +59,163 @@ it('keeps every value whose item declaration is word for word the same', () => {
   ])
 })
 
-it('drops the value of an item whose title, commands or values changed, and keeps the others', () => {
-  const previous = declared()
-  const retitled = declared(gate => ({ ...gate, title: `新${gate.title}` }))
-  const recommanded = declared(gate => ({ ...gate, commands: [...gate.commands, 'kill'] }))
-  const revalued = structuredClone(previous)
-  const run = revalued.items.find(item => item.id === 'run')!
-  run.presentation.enumLabels = run.presentation.enumLabels!.filter(label => label.value !== 'auto')
-  for (const next of [retitled, recommanded, revalued])
-    expect(releaseRebaseAssignments(previous, stored, next)).toEqual(runChanged)
+type Picked = 'deny' | 'ask' | 'auto'
+type Rule = {
+  pick: Picked | null
+  allowedSet: null
+  targets?: { target: string; pick: Picked }[]
+}
+const holding = (value: Rule, locked = false): SettingsState => ({
+  revision: 2,
+  sources: [{ id: 'tenant', values: [{ itemId: 'run', value: { kind: 'value', value }, locked }] }],
+})
+const fateOf = (previous: SettingDefinitions, value: Rule, next: SettingDefinitions) =>
+  releaseRebaseAssignments(previous, holding(value), next)[0]!.disposition
+
+describe('what a person decided of a gate', () => {
+  const targeted = (gate: ReleasedGate): ReleasedGate => ({ ...gate, targeted: true })
+  const capped = (gate: ReleasedGate): ReleasedGate => ({ ...gate, ceiling: 'ask' })
+  const mixed: Rule = {
+    pick: 'ask',
+    allowedSet: null,
+    targets: [
+      { target: 'a', pick: 'auto' },
+      { target: 'b', pick: 'deny' },
+    ],
+  }
+  const denied: Rule = { pick: 'deny', allowedSet: null }
+  const allowed: Rule = { pick: 'auto', allowedSet: null }
+
+  it.each<[string, (gate: ReleasedGate) => ReleasedGate]>([
+    ['gains a command', gate => ({ ...gate, commands: [...gate.commands, 'kill'] })],
+    [
+      'has its commands in another order',
+      gate => ({ ...gate, commands: ['kill', ...gate.commands] }),
+    ],
+    ['is called otherwise', gate => ({ ...gate, title: `新${gate.title}` })],
+  ])('stays when the gate %s, for the whole gate and for each target', (_case, change) => {
+    const next = declared(gate => change(targeted(gate)))
+    for (const value of [mixed, denied, allowed])
+      expect(fateOf(declared(targeted), value, next)).toBe('retain')
+  })
+
+  it('stays when the gate begins to ask of targets, or has another default', () => {
+    expect(fateOf(declared(), denied, declared(targeted))).toBe('retain')
+    const later = declared(gate => ({ ...gate, default: 'auto' }))
+    expect(fateOf(declared(), denied, later)).toBe('retain')
+  })
+
+  it('goes where the gate no longer takes it: a refusal stays under a bound that ends a permission', () => {
+    expect(fateOf(declared(), denied, declared(capped))).toBe('retain')
+    expect(fateOf(declared(), allowed, declared(capped))).toBe('discard')
+  })
+
+  it('goes with the gate, and never passes to another one', () => {
+    const renamed = declared(gate => ({ ...gate, id: 'run-again' }))
+    expect(fateOf(declared(), denied, renamed)).toBe('discard')
+  })
+
+  it('is a refusal after every change of a gate that keeps its name, and what is kept is always taken', () => {
+    const either = [false, true]
+    const gates = either.flatMap(more =>
+      either.flatMap(asksTargets =>
+        either.flatMap(bounded =>
+          (['deny', 'ask'] as const).map(byDefault =>
+            declared(base => ({
+              ...base,
+              title: more ? `新${base.title}` : base.title,
+              default: byDefault,
+              commands: more ? [...base.commands, 'kill'] : base.commands,
+              ...(asksTargets ? { targeted: true as const } : {}),
+              ...(bounded ? { ceiling: 'ask' as const } : {}),
+            })),
+          ),
+        ),
+      ),
+    )
+    for (const previous of gates)
+      for (const next of gates)
+        for (const whole of ['deny', 'ask', 'auto'] as const) {
+          const state = holding({ pick: whole, allowedSet: null } satisfies Rule)
+          const assignments = releaseRebaseAssignments(previous, state, next)
+          if (whole === 'deny') expect(assignments[0]!.disposition).toBe('retain')
+          const refOf = ({ providerId, definitionId, version }: SettingDefinitions) => ({
+            providerId,
+            definitionId,
+            version,
+            digest: 'd'.repeat(64),
+          })
+          const [from, to] = [refOf(previous), refOf(next)]
+          expect(
+            decideSettingsRebase({
+              command: {
+                protocol: 'settings-rebase/1',
+                requestId: 'r',
+                operationId: 'o',
+                target: { kind: 'asset', holdingRef: 'h', scopeRef: 's' },
+                from,
+                to,
+                expectedRevision: 2,
+                assignments: [...assignments],
+              },
+              state,
+              previousDefinition: from,
+              nextDefinition: to,
+              definition: next,
+              sourceIds: ['tenant'],
+            }).kind,
+          ).toMatch(/^(changed|no_change)$/u)
+        }
+  })
+})
+
+describe('what was set of an ordinary item', () => {
+  const limited = (change: (item: SettingDefinitions['items'][number]) => object = () => ({})) => {
+    const base = declared()
+    const item = {
+      id: 'waitMs',
+      groupId: base.groups[0]!.id,
+      category: 'preference',
+      presentation: {
+        title: 'Wait',
+        description: 'How long.',
+        impact: 'At the next call.',
+        clear: 'Back to the default.',
+        adoption: 'next-read',
+        unit: 'ms',
+      },
+      valueSchema: { type: 'integer', minimum: 0, maximum: 100 },
+      default: { kind: 'value', value: 5 },
+      merge: 'override',
+      sensitivity: 'ordinary',
+    } as SettingDefinitions['items'][number]
+    return { ...base, items: [{ ...item, ...change(item) }] } as SettingDefinitions
+  }
+  const fate = (next: SettingDefinitions) =>
+    releaseRebaseAssignments(
+      limited(),
+      {
+        revision: 1,
+        sources: [
+          {
+            id: 'tenant',
+            values: [{ itemId: 'waitMs', value: { kind: 'value', value: 7 }, locked: false }],
+          },
+        ],
+      },
+      next,
+    )[0]!.disposition
+
+  it('stays when only its words changed, and goes when what it means did', () => {
+    const worded = (words: object) =>
+      limited(item => ({ presentation: { ...item.presentation, ...words } }))
+    expect(fate(worded({ title: 'Waiting', description: 'For how long.' }))).toBe('retain')
+    expect(fate(worded({ unit: 's' }))).toBe('discard')
+    expect(
+      fate(limited(() => ({ valueSchema: { type: 'integer', minimum: 0, maximum: 50 } }))),
+    ).toBe('discard')
+    expect(fate(limited(() => ({ default: { kind: 'value', value: 6 } })))).toBe('discard')
+  })
 })
 
 it('drops the value of an item the new definition no longer declares', () => {
@@ -82,13 +234,18 @@ const tool = {
 function reconciliation(
   observe: Awaited<ReturnType<ReleaseSettingsMaintenance['observe']>>,
   versions: 'readable' | 'unreadable',
-  rebase: Awaited<ReturnType<ReleaseSettingsMaintenance['rebase']>>,
+  rebase:
+    | ReleaseSettingsMaintenance['rebase']
+    | Awaited<ReturnType<ReleaseSettingsMaintenance['rebase']>>,
 ) {
   const warnings: string[] = []
   const input = {
     tenantRef: 'tenant-a',
     warn: (message: string) => warnings.push(message),
-    releaseSettings: { observe: async () => observe, rebase: async () => rebase },
+    releaseSettings: {
+      observe: async () => observe,
+      rebase: typeof rebase === 'function' ? rebase : async () => rebase,
+    },
     assets: {
       listVersions: async () =>
         versions === 'readable'
@@ -118,6 +275,19 @@ it('warns once, naming the step, whenever a reconciliation could not finish and 
   expect(cases[2]!.warnings[0]).toContain('rebase commit unavailable')
   for (const { warnings } of cases)
     expect(warnings[0]).toContain('the next open of governance tries again')
+})
+
+it('says which decisions were lost to a change, and nothing of what they were', async () => {
+  const next = declared(gate => ({ ...gate, id: 'run-again' }))
+  const lost = reconciliation(changed, 'readable', async (_target, decide) => {
+    decide(changed.stored, next)
+    return { kind: 'rebased', revision: 3 }
+  })
+  await reconcileToolSettings(lost.input, tool)
+  expect(lost.warnings).toHaveLength(1)
+  expect(lost.warnings[0]).toContain('Shell')
+  expect(lost.warnings[0]).toContain('run')
+  expect(lost.warnings[0]).not.toContain('deny')
 })
 
 it('stays quiet when the target is current or the rebase is done', async () => {

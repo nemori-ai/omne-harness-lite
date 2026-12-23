@@ -63,6 +63,7 @@ describe('taking a tab over and locking it', () => {
     })
     await turn()
     expect(stopped).toBe(false)
+    expect(await reaches({ person, tab })).toBe(false)
     go()
     expect(await taking).toEqual({ scope: 'a', notice: `${tab}/1/taken` })
     expect(fake.performed()).toHaveLength(1)
@@ -191,6 +192,16 @@ describe('taking a tab over and locking it', () => {
     expect(await person.lock(tab)).toEqual({ scope: 'a', notice: `${tab}/2/locked` })
   })
 
+  it('tells the agent nothing of a lock on a tab the person has, nor of a person when a tab it has is given back', async () => {
+    const { person, tab, act } = await world()
+    expect(person.giveBack(tab, null)).toEqual({ kind: 'returned', scope: 'a', notice: null })
+    expect(await act([PRESS])).toMatchObject({ value: { events: [] } })
+    const taken = await person.take(tab, null)
+    if (taken === 'not-found' || taken.notice === null) throw new Error('nothing to tell')
+    person.heard(tab, taken.notice, true)
+    expect(await person.lock(tab)).toEqual({ scope: 'a', notice: null })
+  })
+
   it('tells an agent of a tab that came back unless it is known not to have been at work', async () => {
     const { person, tab } = await world()
     const taken = await person.take(tab, null)
@@ -285,6 +296,7 @@ describe('a tab nobody touches', () => {
     await vi.advanceTimersByTimeAsync(MINUTE)
     expect(heard).toEqual([{ tab: w.tab, scope: 'a', token: null, notice: `${w.tab}/1/returned` }])
     expect((await w.seen())?.hold).toEqual({ holder: 'agent', locked: false })
+    expect(await w.act([PRESS])).toMatchObject({ value: { events: [{ kind: 'person-used' }] } })
   })
 
   it('stays while it is locked, and its time starts anew when it is unlocked', async () => {
@@ -322,6 +334,7 @@ describe('a tab nobody touches', () => {
     await vi.advanceTimersByTimeAsync(DEFAULT_BROWSER_POLICY.lapseRetryMs)
     expect(heard).toHaveLength(2)
     expect((await w.seen())?.hold).toEqual({ holder: 'agent', locked: false })
+    expect(await w.act([PRESS])).toMatchObject({ value: { events: [{ kind: 'person-used' }] } })
   })
 
   it('is not taken from a person who locked it while its card was being closed', async () => {
