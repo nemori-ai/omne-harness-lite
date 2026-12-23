@@ -75,9 +75,11 @@ it('preserves missing and unknown Windows prerequisites', async () => {
 })
 
 it('keeps Linux probes and does not compile Windows helpers', async () => {
-  const linux = vi
-    .spyOn(probes, 'createPrerequisiteProbe')
-    .mockReturnValue({ facts: () => 'unknown', ready: async () => ({ kind: 'unknown' }) })
+  const linux = vi.spyOn(probes, 'createPrerequisiteProbe').mockReturnValue({
+    facts: () => 'unknown',
+    ready: async () => ({ kind: 'unknown' }),
+    retire: async () => undefined,
+  })
   const pty = vi.spyOn(probes, 'probeTerminalPrerequisites').mockResolvedValue(['node-pty'])
   const bridge = vi.spyOn(native, 'windowsBridgeExecutable')
   expect(await host('linux').execution.prerequisites()).toEqual([

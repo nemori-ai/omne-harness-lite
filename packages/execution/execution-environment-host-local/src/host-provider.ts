@@ -289,13 +289,13 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
             provider: name,
             capacityPerScope: settings.retainedPerScope,
             pollMs: settings.retainedPollMs,
-            supervision: () => execution.retainedSupervision(),
+            supervision: async () => undefined,
             diagnose: fact =>
               report({ kind: 'retainedMarker', provider: name, generation, ...fact }),
           }),
         )
       : undefined
-  retained?.join(generation)
+  retained?.join(generation, () => execution.retainedSupervision())
   const bindingKinds: readonly BindingKind[] = Object.freeze(['host_machine'])
   const continuity: EnvironmentContinuity = Object.freeze({ kind: 'not_guaranteed' })
   const evidence: Extract<ProviderAcquisitionStatus, { kind: 'acquired' }>['evidence'] = {
@@ -639,6 +639,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     async retire(): Promise<Retirement> {
       retired = true
       retained?.retire(generation)
+      const probes = execution.retire()
       const retainedDrain = internals.retainedTerminals.retire(generation)
       const own = [...internals.records()].filter(
         record => record.generation === generation && record.state !== 'settled',
@@ -651,6 +652,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
       }
       const results = await Promise.all(own.map(record => internals.drain(record, drainBoundMs)))
       const retainedResources = await retainedDrain
+      await probes
       if (results.every(result => result.kind === 'settled') && retainedResources.length === 0) {
         engines.leave()
         return { kind: 'drained' }
