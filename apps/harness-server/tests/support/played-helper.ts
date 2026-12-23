@@ -79,6 +79,7 @@ const PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 <key>CFBundleExecutable</key><string>played</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
+<key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
 </dict></plist>
 `
 
