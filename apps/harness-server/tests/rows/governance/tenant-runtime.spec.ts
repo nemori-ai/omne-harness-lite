@@ -1743,7 +1743,7 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
     cleanup.push(runtime.close)
     expect(warnings).toEqual([
-      `tool installation left the settings of tool Shell in tenant ${w.options.scope.tenantRef} as stored: no version of harness.tool.Shell declares ${canonicalText(stored.definitionRef)}`,
+      `tool installation left the settings of harness.tool.Shell in tenant ${w.options.scope.tenantRef} as stored: no version of harness.tool.Shell declares ${canonicalText(stored.definitionRef)}`,
     ])
     expect(
       await assembly.assets.readHolding({
