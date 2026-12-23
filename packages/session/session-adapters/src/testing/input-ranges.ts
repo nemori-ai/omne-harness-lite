@@ -1,4 +1,4 @@
-import type { DurableEvidence, InputBatchId } from '@omne-harness/agent-contract'
+import type { DurableEvidence, InputBatchId, InputProvenance } from '@omne-harness/agent-contract'
 import { takenRange, type Batch, type Range } from '../journal/inputs.ts'
 import { heldBatch } from './execution-progress.ts'
 import type { MemoryExecution } from './journal.ts'
@@ -75,19 +75,14 @@ export function createInputRanges(
       const taken = heldBatch(execution)
       return taken === null ? 0 : (memo(execution).batches.get(taken.id)?.from ?? 0)
     },
-    /** What a read at this watermark takes: the inputs from its start, at most `most` of them; else which is wrong. */
-    takeRange(
-      execution: MemoryExecution,
-      watermark: DurableEvidence,
-      most: number | undefined,
-    ): Range | 'watermark' | 'most' {
+    /** What a read at this watermark is offered, from its first place on; or which argument it cannot take. */
+    offered(execution: MemoryExecution, watermark: DurableEvidence, most: number | undefined) {
+      if (most !== undefined && (!Number.isSafeInteger(most) || most < 0)) return 'most'
       const range = watermarkRange(execution, watermark.record)
       const record = `${namespace}/${execution.id}/inputs/${range?.from}-${range?.to}`
       if (range === undefined || !sameEvidence(watermark, journalEvidence(record, range.to)))
         return 'watermark'
-      if (most === undefined) return range
-      if (!Number.isSafeInteger(most) || most < 0) return 'most'
-      return { from: range.from, to: Math.min(range.to, range.from + most) }
+      return { from: range.from, inputs: execution.inputs.slice(range.from, range.to) }
     },
     watermarkOf(execution: MemoryExecution): DurableEvidence {
       const range = inputBoundary(execution)
@@ -99,4 +94,23 @@ export function createInputRanges(
       return evidence
     },
   }
+}
+
+type Offered<T> = Readonly<{ input: T; provenance: InputProvenance }>
+
+/** The inputs a step takes: at most `most` that were not taken back, and the places they span. */
+export function keptInputs<T>(
+  { from, inputs }: Readonly<{ from: number; inputs: readonly T[] }>,
+  provenance: readonly (InputProvenance | null)[],
+  most: number | undefined,
+): Readonly<{ taken: readonly Offered<T>[]; range: Range }> {
+  const taken: Offered<T>[] = []
+  const spanning = (places: number) => ({ taken, range: { from, to: from + places } })
+  if (most === 0) return spanning(0)
+  for (const [at, input] of inputs.entries()) {
+    const source = provenance[at] ?? null
+    if (source !== null) taken.push({ input, provenance: source })
+    if (taken.length === most) return spanning(at + 1)
+  }
+  return spanning(inputs.length)
 }

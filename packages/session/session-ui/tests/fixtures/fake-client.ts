@@ -93,6 +93,7 @@ export function createFakeClient(): FakeClient {
     'read-input-fate',
     'read-waiting',
     'read-pending',
+    'take-back-input',
     'read-waiting-calls',
     'list-delivered-files',
     'list-sessions',

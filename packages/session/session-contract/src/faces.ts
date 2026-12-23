@@ -172,6 +172,7 @@ export interface SessionWork<P> {
       }>,
   ): Reply<CommitReceipt>
   withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
+  takeBackInput(input: Mutation<P> & Readonly<{ input: InputId }>): Reply<CommitReceipt>
   readWork(input: SessionAccess<P>): Reply<WorkSnapshot>
   readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>
   readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>

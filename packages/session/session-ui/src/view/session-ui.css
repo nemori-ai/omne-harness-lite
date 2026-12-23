@@ -940,6 +940,26 @@
     margin: 0;
     padding-left: 1.25em;
   }
+  /* The two ways out of the line stand right after the words they are about, and never on a line of their own words. */
+  .omne-waiting-words {
+    margin-right: var(--spacing);
+    overflow-wrap: anywhere;
+  }
+  .omne-waiting-actions {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+  .omne-taken-back,
+  .omne-given-back {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
+  }
+  .omne-given-back {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    white-space: nowrap;
+  }
   /* A failed run's notice stands under its line and is never squeezed by the transcript's scrolling column. */
   .omne-waiting {
     flex-shrink: 0;

@@ -185,6 +185,7 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
         'intake.handed-over',
         'intake.released',
         'intake.routed',
+        'intake.taken-back',
         'message.assistant',
         'run.batch-taken',
         'run.started',

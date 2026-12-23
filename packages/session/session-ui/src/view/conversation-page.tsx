@@ -35,6 +35,7 @@ import {
   type PreviewActions,
   type WebPreviewProps,
 } from './preview.tsx'
+import type { InLine } from '../model/waiting-words.ts'
 import type { ArchivedStanding } from '../model/archive.ts'
 import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
@@ -121,12 +122,8 @@ export type ConversationPageProps = Readonly<{
   /** Verbs on the open session in its `⋯`, such as archiving it; each tells what came of it through `say`. */
   more?: (session: string, say: (text: string) => void) => ReactNode
   /** What the open session still holds, read again at each log position; `inLine` tells whether the input accepted at a position waits in line. */
-  work?: (
-    session: string,
-    revision: string | null,
-    inLine: (position: string) => boolean,
-  ) => ReactNode
-  queue?: (session: string, revision: string | null) => ReactNode
+  work?: (session: string, revision: string | null, inLine: InLine) => ReactNode
+  queue?: (session: string, revision: string | null, inLine: InLine) => ReactNode
   waitingCalls?: WaitingCalls
   archived?: ArchivedStanding
   webPreview?: (props: WebPreviewProps) => ReactNode
@@ -229,12 +226,8 @@ type Parts = Readonly<{
   fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, point: ReadsPoint) => ReactNode
-  work: (
-    session: string,
-    revision: string | null,
-    inLine: (position: string) => boolean,
-  ) => ReactNode
-  queue: (session: string, revision: string | null) => ReactNode
+  work: (session: string, revision: string | null, inLine: InLine) => ReactNode
+  queue: (session: string, revision: string | null, inLine: InLine) => ReactNode
   waitingCalls: WaitingCalls | undefined
   archived: ArchivedStanding | undefined
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
@@ -510,7 +503,11 @@ function OpenSession({
   const shut = useArchived(archived, scope, state.session, driver)
   const [restored, setRestored] = useState(false)
   const preview = useContext(PreviewContext)
-  const lined = useMemo(() => inLine(state.content.entries), [state.content.entries])
+  const running = underWay(state.run)
+  const lined = useMemo(
+    () => inLine(state.content.entries, running),
+    [state.content.entries, running],
+  )
   const { session } = state
   const point = useReadsPoint(state)
   const drawn = useMemo(
@@ -556,7 +553,7 @@ function OpenSession({
                   waiting={state.waiting}
                   driver={driver}
                   dock={dock(state.session)}
-                  queue={queue(state.session, state.revision)}
+                  queue={queue(state.session, state.revision, lined)}
                   failure={cause =>
                     failure({
                       session: state.session,

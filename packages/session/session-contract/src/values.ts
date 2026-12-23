@@ -558,6 +558,7 @@ export type WorkSnapshot = Readonly<{
   deferredInputs?: readonly Readonly<{ input: InputId; run: RunId | null }>[]
   /** Inputs delivered to the model view since the last assistant message. */
   deliveredTail?: readonly InputId[]
+  takenBack?: readonly InputId[]
   liveFrames?: readonly Readonly<{ input: InputId; frame: LiveFrameFact }>[]
   releasedScopes?: readonly Readonly<{ task: SessionOperationId; scope: string }>[]
   contextScopes?: readonly ContextScopeBinding[]

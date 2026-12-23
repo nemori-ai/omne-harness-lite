@@ -23,6 +23,7 @@ import { createSession, queryCreateSession } from './create-session.ts'
 import { retryRun } from './retry-run.ts'
 import { reloadSession } from './reload-session.ts'
 import { compactSession } from './compact-session.ts'
+import { takeBackInput } from './take-back-input.ts'
 import { withdrawInput } from './withdraw-input.ts'
 import { backgroundCall, listBackgroundCalls } from './background-calls.ts'
 import { readModelSelection, selectModel } from './select-model.ts'
@@ -226,6 +227,7 @@ export function createSessionContribution(
       'interrupt-input': (call, body) => interruptInput(sending, call.principal, body),
       'query-send-input': (call, body) => querySendInput(sending, call.principal, body),
       'withdraw-input': (call, body) => withdrawInput(held, call.principal, body),
+      'take-back-input': (call, body) => takeBackInput(held, call.principal, body),
       'read-history': (call, body) => readHistory({ admit, settings }, call.principal, body),
       'read-history-entry': (call, body) =>
         readHistoryEntry({ admit, settings }, call.principal, body),

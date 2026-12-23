@@ -17,6 +17,7 @@ import {
 } from '@omne-harness/shell-contract/cordis'
 import { Fragment, type ReactNode } from 'react'
 import type { WebPreviewProps } from './view/preview.tsx'
+import type { InLine } from './model/waiting-words.ts'
 import { ArchiveStore, archivedStanding } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
@@ -315,13 +316,13 @@ function mainDrawer(
     )
 }
 
-function workOf(held: SessionWorkStore, scope: string | undefined) {
+function workOf(
+  held: SessionWorkStore,
+  scope: string | undefined,
+  attach: ComposerDraftStore['giveBack'],
+) {
   return {
-    work: (
-      session: string,
-      revision: string | null,
-      inLine: (position: string) => boolean,
-    ): ReactNode =>
+    work: (session: string, revision: string | null, inLine: InLine): ReactNode =>
       scope === undefined ? null : (
         <SessionWork
           store={held}
@@ -329,11 +330,19 @@ function workOf(held: SessionWorkStore, scope: string | undefined) {
           session={session}
           revision={revision}
           inLine={inLine}
+          attach={attach}
         />
       ),
-    queue: (session: string, revision: string | null): ReactNode =>
+    queue: (session: string, revision: string | null, inLine: InLine): ReactNode =>
       scope === undefined ? null : (
-        <QueuedInputs store={held} tenant={scope} session={session} revision={revision} />
+        <QueuedInputs
+          store={held}
+          tenant={scope}
+          session={session}
+          revision={revision}
+          inLine={inLine}
+          attach={attach}
+        />
       ),
   }
 }
@@ -654,7 +663,7 @@ const apply = (
                 workspaces={workspaces}
                 scope={scope}
                 {...listed.page}
-                {...workOf(held, scope)}
+                {...workOf(held, scope, drafts.giveBack)}
                 heading={session =>
                   scope === undefined ? null : (
                     <SessionHeading

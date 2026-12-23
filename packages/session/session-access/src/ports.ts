@@ -133,6 +133,7 @@ export type SessionAccessFaces = Readonly<{
     | 'reloadSession'
     | 'compactSession'
     | 'withdrawInput'
+    | 'takeBackInput'
     | 'readWaiting'
     | 'readPending'
     | 'readWaitingCalls'

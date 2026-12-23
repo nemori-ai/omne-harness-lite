@@ -105,6 +105,9 @@ function refusedDelivery(snapshot: WorkSnapshot, named: readonly InputId[]): Dec
     return invalid('value.inputs', 'empty, or an input named twice')
   if (inputsToDeliver(snapshot, named).length !== named.length)
     return rejected({ kind: 'changed', revision: snapshot.revision })
+  // Taken back between the read of the batch and this commit: the step reads its batch again.
+  if (named.some(input => snapshot.takenBack?.includes(input)))
+    return rejected({ kind: 'changed', revision: snapshot.revision })
   const known = new Set([...snapshot.pending, ...(snapshot.taken ?? [])])
   return named.every(input => known.has(input))
     ? null

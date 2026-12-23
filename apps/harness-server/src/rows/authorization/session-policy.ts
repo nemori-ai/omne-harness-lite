@@ -260,6 +260,13 @@ export const SESSION_POLICY = Object.freeze({
     deny(NO_SOURCE),
     deny(NO_SOURCE),
   ),
+  takeBackInput: row(
+    member(
+      'packages/session/SPEC.md「受理与输入」收回还没被读到的话；协议 `take-back-input` 的身份是登录',
+    ),
+    deny(NO_SOURCE),
+    deny(NO_SOURCE),
+  ),
   readInput: row(
     deny(NO_SOURCE),
     member('SS:553，AD:446 AD-14 读输入，DA4 §4.1'),

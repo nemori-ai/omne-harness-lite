@@ -60,6 +60,7 @@ const SESSION_GOLDEN = {
   listTodos: WORK_ONLY,
   interrupt: [M, D, D],
   withdrawInput: [M, D, D],
+  takeBackInput: [M, D, D],
   cancelRun: BOTH,
   stopCall: BOTH,
   retryRun: BOTH,

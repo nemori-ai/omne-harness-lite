@@ -62,6 +62,7 @@ const commandKinds = {
   markTodoComplete: true,
   accept: true,
   withdrawInput: true,
+  takeBackInput: true,
   startRun: true,
   claim: true,
   reload: true,
