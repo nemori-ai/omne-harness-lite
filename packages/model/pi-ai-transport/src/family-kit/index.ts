@@ -20,8 +20,11 @@ export {
 } from './live.ts'
 export {
   defineGenerationFamily,
+  notMeasured,
   officialGenerationProfilesOf,
+  SEED_PARAMETER,
   VIDEO_DEADLINE_MS,
+  wordsParameter,
   type GenerationRecord,
 } from './generation.ts'
 export {

@@ -27,7 +27,8 @@ const RECORD = {
       prompt: { field: 'prompt' },
       images: {
         field: 'input_references',
-        media: { mediaTypes: ['image/png'], framing: 'whole' },
+        media: { mediaTypes: ['image/png'] },
+        framing: 'whole',
       },
     },
   },

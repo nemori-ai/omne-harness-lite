@@ -212,6 +212,70 @@ describe('Models providers and inspect', () => {
     })
   })
 
+  const VOICES = Array.from({ length: 250 }, (_, index) => `voice-${String(index)}`)
+  const speaker = () => {
+    const world = createWorld()
+    const parameters = [
+      { name: 'text', required: true, value: { kind: 'text', maxLength: '100' } },
+      { name: 'voice', required: false, value: { kind: 'choice', values: VOICES } },
+    ]
+    world.state.profiles = [
+      resolved('generation', 'a/speak', {}, { output: ['voice'], parameters }),
+    ]
+    return world
+  }
+
+  it('gives a long list of values by its start and its length, and the rest page by page', async () => {
+    const world = speaker()
+    const inspect = async (params: Record<string, unknown>) =>
+      valueOf(
+        (
+          await run(world.source(), {
+            command: 'inspect',
+            params: { model: 'a/speak', kind: 'generation', ...params },
+          } as never)
+        ).text,
+      )
+    const card = (await inspect({})).models as { parameters: unknown[] }[]
+    expect(card[0]?.parameters[1]).toEqual({
+      name: 'voice',
+      required: false,
+      kind: 'choice',
+      values: VOICES.slice(0, 12),
+      of: 250,
+      rest: 'inspect with values: "voice" and after: "voice-11"',
+    })
+    const read: unknown[] = []
+    for (let after: string | undefined; ;) {
+      const page = await inspect({ values: 'voice', ...(after === undefined ? {} : { after }) })
+      expect(page).toMatchObject({ model: 'a/speak', parameter: 'voice', of: 250 })
+      read.push(...(page.values as unknown[]))
+      if (page.next === undefined) break
+      after = page.next as string
+    }
+    expect(read).toEqual(VOICES)
+    expect(await inspect({ values: 'voice', after: 'voice-3', limit: 2 })).toMatchObject({
+      values: ['voice-4', 'voice-5'],
+      next: 'voice-5',
+    })
+  })
+
+  it('refuses a page of a parameter that has no list, and one after a value it does not have', async () => {
+    const world = speaker()
+    const ask = (params: Record<string, unknown>) =>
+      run(world.source(), {
+        command: 'inspect',
+        params: { model: 'a/speak', ...params },
+      } as never)
+    await expect(ask({ values: 'text' })).rejects.toThrow(
+      'a/speak has no list of values for text; it has one for voice.',
+    )
+    await expect(ask({ values: 'voice', after: 'nobody' })).rejects.toThrow(
+      'voice of a/speak has no value nobody to go on after.',
+    )
+    await expect(ask({ after: 'voice-1' })).rejects.toThrow('after and limit go with values')
+  })
+
   it('says no model has that name when none resolves', async () => {
     const world = createWorld()
     await expect(

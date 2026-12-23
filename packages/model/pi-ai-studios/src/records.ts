@@ -1,4 +1,13 @@
-import { VIDEO_DEADLINE_MS, type GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
+import {
+  VIDEO_DEADLINE_MS,
+  notMeasured,
+  wordsParameter,
+  type GenerationRecord,
+} from '@omne-harness/pi-ai-transport/family-kit'
+import { ASSEMBLYAI_VOICES, STEP_AUDIO_VOICES } from './voices.ts'
+
+const READ = '2026-12-24'
+const SPEECH_LIST = 'https://openrouter.ai/api/v1/audio/speech/models'
 
 export const STUDIOS_VIDEOS_OWNER = '@omne-harness/pi-ai-studios/videos'
 export const STUDIOS_SPEECH_OWNER = '@omne-harness/pi-ai-studios/speech'
@@ -40,7 +49,7 @@ const avatar = (model: string, evidence: string): GenerationRecord => ({
 export const STUDIOS_VIDEOS_RECORDS: readonly GenerationRecord[] = [
   {
     name: 'black-forest-labs/flux-3-1-video',
-    revision: '2',
+    revision: '3',
     route: { provider: 'openrouter', model: 'black-forest-labs/flux-3-1-video' },
     status: 'current',
     generation: {
@@ -48,7 +57,7 @@ export const STUDIOS_VIDEOS_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
+        wordsParameter('prompt', true),
         {
           name: 'durationSeconds',
           required: true,
@@ -73,6 +82,11 @@ export const STUDIOS_VIDEOS_RECORDS: readonly GenerationRecord[] = [
           required: false,
           value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
         },
+        {
+          name: 'images',
+          required: false,
+          value: { kind: 'media', modality: 'image', max: '8', maxBytes: '10485760' },
+        },
       ],
       wire: {
         prompt: { field: 'prompt' },
@@ -84,11 +98,11 @@ export const STUDIOS_VIDEOS_RECORDS: readonly GenerationRecord[] = [
           field: 'frame_images',
           media: { mediaTypes: ['image/jpeg'], frame: 'first_frame' },
         },
+        images: { field: 'input_references', media: { mediaTypes: ['image/jpeg'] } },
       },
     },
     profile: {
-      evidence:
-        'OpenRouter videos interface, measured 2026-12-16 (probes V2, V2b): generate_audio false answers 400 "generate_audio cannot be set to false for this model because it always generates audio", so the record takes no audio switch; prompt, duration 5, resolution 720p, quality low, aspect_ratio 16:9 and a JPEG first_frame as a data address answer 202 and complete with one 1280x704 mp4 of 5.04 seconds with sound that opens on the given image, usage.cost 0.25. The durations 5 to 20, the other resolutions and ratios and quality high are read from the videos model list, not measured.',
+      evidence: `OpenRouter videos interface, measured 2026-12-16 (probes V2, V2b): generate_audio false answers 400 "generate_audio cannot be set to false for this model because it always generates audio", so the record takes no audio switch; prompt, duration 5, resolution 720p, quality low, aspect_ratio 16:9 and a JPEG first_frame as a data address answer 202 and complete with one 1280x704 mp4 of 5.04 seconds with sound that opens on the given image, usage.cost 0.25. The durations 5 to 20, the other resolutions and ratios and quality high are read from the videos model list, not measured. ${notMeasured(READ, "up to 8 reference images as image_url entries of input_references holding data addresses; the ceiling of the prompt is this record's own, for no source states one.", 'https://openrouter.ai/api/v1/videos/models', 'https://openrouter.ai/docs/api_reference/videos.md', 'https://docs.bfl.ml/flux_3_1/flux31_video_overview.md')} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
     },
   },
   avatar(
@@ -105,18 +119,18 @@ const speech = (
   model: string,
   voices: readonly [string, ...string[]],
   required: boolean,
+  maxLength: string,
   evidence: string,
 ): GenerationRecord => ({
   name: model,
-  revision: '1',
+  revision: '2',
   route: { provider: 'openrouter', model },
   status: 'current',
   generation: {
     output: 'voice',
     maxProducts: '1',
     parameters: [
-      // The length is a coarse guard of this record's own, not a measured ceiling of the model.
-      { name: 'text', required: true, value: { kind: 'text', maxLength: '4096' } },
+      wordsParameter('text', true, maxLength),
       { name: 'voice', required: false, value: { kind: 'choice', values: voices } },
     ],
     wire: { text: { field: 'input' }, voice: { field: 'voice' } },
@@ -128,26 +142,28 @@ const speech = (
 export const STUDIOS_SPEECH_RECORDS: readonly GenerationRecord[] = [
   speech(
     'stepfun/stepaudio-3-tts',
-    ['lively-girl', 'elegantgentle-female', 'magnetic-voiced-male', 'soft-spoken-gentleman'],
+    STEP_AUDIO_VOICES,
     true,
-    'OpenRouter speech interface, upstream StepFun, measured 2026-12-16 (probes S5a, S5b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice lively-girl and response_format mp3 it answers 200 in 1.3 seconds with audio/mpeg, mono 24 kHz, 3.1 seconds; total_cost 0.000686. The other voices are read from the speech model list, not measured.',
+    '1000',
+    `OpenRouter speech interface, upstream StepFun, measured 2026-12-16 (probes S5a, S5b): without voice the request answers 400 "An explicit voice is required for this TTS provider."; with voice lively-girl and response_format mp3 it answers 200 in 1.3 seconds with audio/mpeg, mono 24 kHz, 3.1 seconds; total_cost 0.000686. ${notMeasured(READ, 'the 6 other voices and the 1,000 characters of the text.', SPEECH_LIST)}`,
   ),
   speech(
     'assemblyai/assemblyai-tts-1-1',
-    ['aai-audrey', 'aai-carrie', 'aai-peter', 'aai-steven'],
+    ASSEMBLYAI_VOICES,
     false,
-    'OpenRouter speech interface, upstream AssemblyAI, measured 2026-12-16 (probes S6a, S6b): input and response_format mp3 answer 200 in under a second with audio/mpeg, mono 24 kHz, about 3.4 to 4.0 seconds, with and without voice aai-audrey; total_cost 0.000735 each. The other voices are read from the speech model list, not measured.',
+    '5000',
+    `OpenRouter speech interface, upstream AssemblyAI, measured 2026-12-16 (probes S6a, S6b): input and response_format mp3 answer 200 in under a second with audio/mpeg, mono 24 kHz, about 3.4 to 4.0 seconds, with and without voice aai-audrey; total_cost 0.000735 each. ${notMeasured(READ, 'the 40 other voices and the 5,000 characters of the text.', SPEECH_LIST)}`,
   ),
   {
     name: 'fish-audio/s3-pro',
-    revision: '1',
+    revision: '2',
     route: { provider: 'openrouter', model: 'fish-audio/s3-pro' },
     status: 'current',
     generation: {
       output: 'voice',
       maxProducts: '1',
       parameters: [
-        { name: 'text', required: true, value: { kind: 'text', maxLength: '4096' } },
+        wordsParameter('text', true),
         {
           name: 'audios',
           required: false,
@@ -165,7 +181,7 @@ export const STUDIOS_SPEECH_RECORDS: readonly GenerationRecord[] = [
     },
     profile: {
       evidence:
-        'OpenRouter speech interface, upstream Fish Audio, measured 2026-12-16 (probes S7a, P2e, P2f): input and response_format mp3 without voice answer 200 in 0.7 seconds with audio/mpeg of 3.0 seconds, total_cost 0.000735; with one input_audio part holding a 7.9 second MP3 as a data address, with or without a text part holding its transcript, it answers 200 in about a second with 4.6 and 5.1 seconds of audio whose transcription is the input, total_cost 0.00129 each. One part and the 15 MiB are read from the speech guide and the model list, not measured; whether the voice matches the recording is not measured.',
+        "OpenRouter speech interface, upstream Fish Audio, measured 2026-12-16 (probes S7a, P2e, P2f): input and response_format mp3 without voice answer 200 in 0.7 seconds with audio/mpeg of 3.0 seconds, total_cost 0.000735; with one input_audio part holding a 7.9 second MP3 as a data address, with or without a text part holding its transcript, it answers 200 in about a second with 4.6 and 5.1 seconds of audio whose transcription is the input, total_cost 0.00129 each. One part and the 15 MiB are read from the speech guide and the model list, not measured; whether the voice matches the recording is not measured. The ceiling of the text is this record's own: the speech model list, read 2026-12-24, states none.",
     },
   },
 ]

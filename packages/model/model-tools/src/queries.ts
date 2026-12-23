@@ -16,6 +16,7 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ModelsCallSource } from './port.ts'
 import { SEARCHABLE_KINDS, type ArgumentsOf } from './protocol.ts'
+import { parameterLine, valuesPage } from './values.ts'
 
 /** The text a reader gets and the value a program gets; the text is a head line and the JSON of the value. */
 export type Answer = Outcome<
@@ -179,11 +180,7 @@ function factsOf(definition: ModelProfileDefinition) {
         products: definition.output[0],
         maxProducts: definition.maxProducts,
         ...(definition.usageUnit === undefined ? {} : { usageUnit: definition.usageUnit }),
-        parameters: definition.parameters.map(({ name, required, value }) => ({
-          name,
-          required,
-          ...value,
-        })),
+        parameters: definition.parameters.map(parameterLine),
       }
     default:
       return {}
@@ -196,6 +193,7 @@ export async function inspectModel(
 ): Promise<Answer> {
   const profiles = source.profiles()
   if (profiles === undefined) return fail({ reason: UNAVAILABLE })
+  const paged = [params.values, params.after, params.limit].some(each => each !== undefined)
   const kinds = params.kind === undefined ? SEARCHABLE_KINDS : [params.kind]
   const found = []
   for (const kind of kinds) {
@@ -213,6 +211,12 @@ export async function inspectModel(
     if ('failure' in resolution) return refusal(resolution.failure)
     if (resolution.ok.kind !== 'resolved') continue
     const { definition } = resolution.ok.profile
+    if (paged) {
+      const page = valuesPage(params.model, definition, params)
+      return 'failure' in page
+        ? page
+        : succeed({ head: `done Models inspect ${params.model}`, data: page.ok })
+    }
     found.push({
       ...lineOf(resolution.ok),
       usage: KIND_TRAITS[definition.kind as ProfileKind].usage,

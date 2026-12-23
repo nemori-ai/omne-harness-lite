@@ -506,7 +506,8 @@ describe('a generation that gives images', () => {
         ...RECORD.generation.wire,
         images: {
           field: 'input_references',
-          media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'], framing: 'whole' },
+          media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'] },
+          framing: 'whole',
         },
       },
     },

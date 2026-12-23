@@ -1,3 +1,4 @@
+import { generationBody } from '@omne-harness/pi-ai-transport/testing'
 import { expect, it } from 'vitest'
 import * as root from '../src/index.ts'
 import {
@@ -54,4 +55,16 @@ it('asks for the photo and the recording of an avatar, and writes the recording 
     expect(required.map(each => each.name)).toEqual(['images', 'audios'])
     expect(record.generation.wire.audios?.media?.entry).toBe('audio_url')
   }
+})
+
+it('writes the references of a FLUX film as pictures', async () => {
+  const [videos] = createStudiosFamilies()
+  if (videos === undefined) throw new Error('absent')
+  const asked = { prompt: 'image 1 walks', durationSeconds: 5, images: 1 }
+  expect(await generationBody(videos, 'black-forest-labs/flux-3-1-video', asked)).toEqual({
+    model: 'black-forest-labs/flux-3-1-video',
+    prompt: 'image 1 walks',
+    duration: 5,
+    input_references: [{ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } }],
+  })
 })

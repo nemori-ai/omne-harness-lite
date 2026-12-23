@@ -1,0 +1,60 @@
+import type { ModelProfileDefinition } from '@omne-harness/model-contract'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { ArgumentsOf } from './protocol.ts'
+
+type Declared = ModelProfileDefinition<'generation'>['parameters'][number]
+type Page = Pick<ArgumentsOf<'inspect'>['params'], 'values' | 'after' | 'limit'>
+
+/** A list of values longer than this is shown by its start; the rest is asked for page by page. */
+const LONG = 40
+const SHOWN = 12
+const PAGE = 100
+
+/** A parameter as an inspect shows it: its rule whole, but the start alone of a long list of values. */
+export function parameterLine({ name, required, value }: Declared) {
+  if (value.kind !== 'choice' || value.values.length <= LONG) return { name, required, ...value }
+  const values = value.values.slice(0, SHOWN)
+  return {
+    name,
+    required,
+    kind: value.kind,
+    values,
+    of: value.values.length,
+    rest: `inspect with values: "${name}" and after: "${String(values.at(-1))}"`,
+  }
+}
+
+const listsOf = (definition: ModelProfileDefinition) =>
+  definition.kind === 'generation'
+    ? definition.parameters.flatMap(({ name, value }) =>
+        value.kind === 'choice' ? [{ name, values: value.values }] : [],
+      )
+    : []
+
+/** One page of the values a parameter takes, after the last one of the page before. */
+export function valuesPage(
+  model: string,
+  definition: ModelProfileDefinition,
+  { values: asked, after, limit = PAGE }: Page,
+): Outcome<Readonly<Record<string, unknown>>, Readonly<{ reason: string }>> {
+  if (asked === undefined)
+    return fail({ reason: 'after and limit go with values, which names the parameter to list.' })
+  const lists = listsOf(definition)
+  const list = lists.find(({ name }) => name === asked)
+  if (list === undefined) {
+    const has = lists.length === 0 ? 'none' : `one for ${lists.map(each => each.name).join(', ')}`
+    return fail({ reason: `${model} has no list of values for ${asked}; it has ${has}.` })
+  }
+  const from = after === undefined ? 0 : list.values.indexOf(after) + 1
+  if (after !== undefined && from === 0)
+    return fail({ reason: `${asked} of ${model} has no value ${after} to go on after.` })
+  const values = list.values.slice(from, from + limit)
+  const last = values.at(-1)
+  return succeed({
+    model,
+    parameter: asked,
+    of: list.values.length,
+    values,
+    ...(from + limit < list.values.length && last !== undefined ? { next: last } : {}),
+  })
+}

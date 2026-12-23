@@ -51,7 +51,8 @@ const EDITS: GenerationRecord = {
       prompt: { field: 'prompt' },
       images: {
         field: 'input_references',
-        media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'], framing: 'whole' },
+        media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'] },
+        framing: 'whole',
       },
     },
   },

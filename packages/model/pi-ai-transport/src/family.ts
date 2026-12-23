@@ -124,7 +124,6 @@ export type GenerationMediaEntry =
 export type GenerationMediaWire = Readonly<{
   mediaTypes: readonly [string, ...string[]]
   frame?: 'first_frame' | 'last_frame'
-  framing?: 'whole'
   entry?: GenerationMediaEntry
   /** The field holds one medium, not a list of them. */
   single?: true
@@ -138,6 +137,9 @@ export type GenerationWireField = Readonly<{
   numeric?: true
   media?: GenerationMediaWire
   lead?: string
+  within?: readonly [string, ...string[]]
+  sets?: GenerationFixed
+  framing?: 'whole'
 }>
 export type GenerationFixed = Readonly<
   Record<string, string | number | boolean | readonly string[]>
@@ -171,7 +173,11 @@ export function isBindingOf<K extends ModelKind>(
   return PROTOCOLS[binding.endpoint].kind === kind
 }
 export interface PiFamilyContributions<B extends PiFamilyBinding = PiFamilyBinding> {
-  acquire(supplier: Supplier, signal: AbortSignal): Promise<Outcome<B, TransportFailure>>
+  acquire(
+    supplier: Supplier,
+    signal: AbortSignal,
+    by?: 'adoption' | 'name',
+  ): Promise<Outcome<B, TransportFailure>>
 }
 
 export function chatBindingsOf(families: PiFamilyContributions): Readonly<{

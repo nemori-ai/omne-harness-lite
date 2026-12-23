@@ -1,4 +1,11 @@
-import { VIDEO_DEADLINE_MS, type GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
+import {
+  SEED_PARAMETER,
+  VIDEO_DEADLINE_MS,
+  notMeasured,
+  wordsParameter,
+  type GenerationRecord,
+} from '@omne-harness/pi-ai-transport/family-kit'
+import { FAL_READ, falSchema } from './schema.ts'
 
 // Every medium these models take is put in fal's store first; the request names the address it gives.
 type Types = readonly [string, ...string[]]
@@ -14,8 +21,8 @@ const uploaded = (mediaTypes: Types, single?: true) =>
   }) as const
 const media = (modality: 'image' | 'video' | 'voice', max: string, mebibytes: number) =>
   ({ kind: 'media', modality, max, maxBytes: String(mebibytes * 1_048_576) }) as const
-const prompt = (required: boolean) =>
-  ({ name: 'prompt', required, value: { kind: 'text', maxLength: '2000' } }) as const
+const prompt = (required: boolean, maxLength: string) =>
+  wordsParameter('prompt', required, maxLength)
 const seconds = (min: string, max: string, required = true) =>
   ({ name: 'durationSeconds', required, value: { kind: 'integer', min, max } }) as const
 const choice = (name: 'resolution' | 'aspectRatio', values: readonly [string, ...string[]]) =>
@@ -26,13 +33,15 @@ const record = (
   model: string,
   generation: GenerationRecord['generation'],
   evidence: string,
+  /** What the record takes from the public schema of the model without a call of its own. */
+  schema: string,
 ): GenerationRecord => ({
   name: model,
-  revision: generation.deadlineMs === undefined ? '1' : '2',
+  revision: generation.deadlineMs === undefined ? '2' : '3',
   route: { provider: 'fal', model },
   status: 'current',
   generation,
-  profile: { evidence },
+  profile: { evidence: `${evidence} ${notMeasured(FAL_READ, schema, falSchema(model))}` },
 })
 
 const KLING_RESOLUTIONS = ['480p', '1080p'] as const
@@ -75,7 +84,14 @@ const DUBBED = [
   'hi',
 ] as const
 
-const SCHEMA = 'read from the model schema, not measured'
+// The range the schema of Magi 2 states for its seed.
+const MAGI_SEED = {
+  name: 'seed',
+  required: false,
+  value: { kind: 'integer', min: '0', max: '4294967295' },
+} as const
+const SEED_WIRE = { field: 'seed' } as const
+const OWN_SEED = "the range of the seed is this record's own"
 
 export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
   record(
@@ -85,10 +101,10 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        prompt(true),
+        prompt(true, '52000'),
         seconds('3', '45'),
         choice('resolution', KLING_RESOLUTIONS),
-        choice('aspectRatio', ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']),
+        choice('aspectRatio', ['auto', '16:9', '9:16', '1:1', '4:3', '3:4', '21:9']),
       ],
       wire: {
         prompt: { field: 'prompt' },
@@ -98,7 +114,8 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       },
       usage: billed('seconds'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe F1): prompt, duration 3, resolution 480p and aspect_ratio 16:9 complete with one 848x480 mp4 of 3.04 seconds with sound; x-fal-billable-units reads 0.7462 and the price list names the unit seconds. Without a duration the model picks one from the prompt, up to 30 seconds, so the record asks for it. The durations 3 to 45, 1080p and the other ratios are ${SCHEMA}.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe F1): prompt, duration 3, resolution 480p and aspect_ratio 16:9 complete with one 848x480 mp4 of 3.04 seconds with sound; x-fal-billable-units reads 0.7462 and the price list names the unit seconds. Without a duration the model picks one from the prompt, up to 30 seconds, so the record asks for it.`,
+    'the durations 3 to 45, 1080p, the other ratios with auto, and the 52,000 characters of the prompt.',
   ),
   record(
     'kling/v4.5-preview/image-to-video',
@@ -107,7 +124,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        prompt(false),
+        prompt(false, '52000'),
         { name: 'firstFrame', required: true, value: media('image', '1', 10) },
         { name: 'lastFrame', required: false, value: media('image', '1', 10) },
         seconds('3', '45'),
@@ -122,7 +139,8 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       },
       usage: billed('seconds'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe F2): a JPEG uploaded to the fal store first and named as start_image_url and end_image_url, with prompt, duration 3 and resolution 480p, completes with one 848x480 mp4 of 3.04 seconds with sound that opens on the image; x-fal-billable-units reads 0.7462 (seconds). The durations 3 to 45 and 1080p are ${SCHEMA}.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe F2): a JPEG uploaded to the fal store first and named as start_image_url and end_image_url, with prompt, duration 3 and resolution 480p, completes with one 848x480 mp4 of 3.04 seconds with sound that opens on the image; x-fal-billable-units reads 0.7462 (seconds).`,
+    'the durations 3 to 45, 1080p, and the 52,000 characters of the prompt.',
   ),
   record(
     'pixverse/v7/text-to-video',
@@ -131,11 +149,12 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        prompt(true),
+        prompt(true, '20000'),
         seconds('3', '60'),
         choice('resolution', PIXVERSE_RESOLUTIONS),
         choice('aspectRatio', PIXVERSE_RATIOS),
         audio,
+        SEED_PARAMETER,
       ],
       wire: {
         prompt: { field: 'prompt' },
@@ -143,10 +162,12 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
         resolution: PIXVERSE_WIRE,
         aspectRatio: { field: 'aspect_ratio' },
         audio: { field: 'generate_audio_switch' },
+        seed: SEED_WIRE,
       },
       usage: billed('units'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe F3): prompt, duration 3 and resolution 480p complete with one 854x480 mp4 of 3.04 seconds without sound; x-fal-billable-units reads 24 and the price list names the unit units. The durations 3 to 60, the other resolutions, the ratios and generate_audio_switch are ${SCHEMA}.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe F3): prompt, duration 3 and resolution 480p complete with one 854x480 mp4 of 3.04 seconds without sound; x-fal-billable-units reads 24 and the price list names the unit units.`,
+    `the durations 3 to 60, the other resolutions, the ratios, generate_audio_switch, the 20,000 characters of the prompt and the seed; ${OWN_SEED}.`,
   ),
   record(
     'pixverse/v7/image-to-video',
@@ -155,11 +176,12 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        prompt(false),
+        prompt(false, '20000'),
         { name: 'firstFrame', required: true, value: media('image', '1', 10) },
         seconds('3', '60'),
         choice('resolution', PIXVERSE_RESOLUTIONS),
         audio,
+        SEED_PARAMETER,
       ],
       wire: {
         prompt: { field: 'prompt' },
@@ -167,10 +189,12 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
         durationSeconds: { field: 'duration' },
         resolution: PIXVERSE_WIRE,
         audio: { field: 'generate_audio_switch' },
+        seed: SEED_WIRE,
       },
       usage: billed('units'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe F4): a JPEG uploaded to the fal store first and named as image_url, with prompt, duration 3 and resolution 480p, completes with one 854x480 mp4 of 3.04 seconds without sound; x-fal-billable-units reads 24 (units). The image sets the ratio; the durations 3 to 60, the other resolutions and generate_audio_switch are ${SCHEMA}.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe F4): a JPEG uploaded to the fal store first and named as image_url, with prompt, duration 3 and resolution 480p, completes with one 854x480 mp4 of 3.04 seconds without sound; x-fal-billable-units reads 24 (units). The image sets the ratio.`,
+    `the durations 3 to 60, the other resolutions, generate_audio_switch, the 20,000 characters of the prompt and the seed; ${OWN_SEED}.`,
   ),
   record(
     'sand-ai/magi-2/text-to-video',
@@ -178,16 +202,24 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       output: 'video',
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
-      parameters: [prompt(true), seconds('4', '30'), choice('aspectRatio', MAGI_RATIOS), audio],
+      parameters: [
+        prompt(true, '15000'),
+        seconds('4', '30'),
+        choice('aspectRatio', MAGI_RATIOS),
+        audio,
+        MAGI_SEED,
+      ],
       wire: {
         prompt: { field: 'prompt' },
         durationSeconds: { field: 'duration' },
         aspectRatio: { field: 'aspect_ratio' },
         audio: { field: 'generate_audio' },
+        seed: SEED_WIRE,
       },
       usage: billed('seconds'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe F5): prompt, duration 4 and generate_audio false complete with one 1920x1080 mp4 of 4.24 seconds without sound; x-fal-billable-units reads 4 and the price list names the unit seconds. The durations 4 to 30 and the ratios are ${SCHEMA}; sound is on unless asked off.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe F5): prompt, duration 4 and generate_audio false complete with one 1920x1080 mp4 of 4.24 seconds without sound; x-fal-billable-units reads 4 and the price list names the unit seconds. Sound is on unless asked off.`,
+    'the durations 4 to 30, the ratios, the 15,000 characters of the prompt and the seed.',
   ),
   record(
     'sand-ai/magi-2/image-to-video',
@@ -196,12 +228,13 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        prompt(false),
+        prompt(false, '15000'),
         { name: 'firstFrame', required: true, value: media('image', '1', 10) },
         { name: 'lastFrame', required: false, value: media('image', '1', 10) },
         seconds('4', '30'),
         choice('aspectRatio', MAGI_RATIOS),
         audio,
+        MAGI_SEED,
       ],
       wire: {
         prompt: { field: 'prompt' },
@@ -210,10 +243,12 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
         durationSeconds: { field: 'duration' },
         aspectRatio: { field: 'aspect_ratio' },
         audio: { field: 'generate_audio' },
+        seed: SEED_WIRE,
       },
       usage: billed('seconds'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe F6): a JPEG uploaded to the fal store first and named as image_url and end_image_url, with prompt, duration 4 and generate_audio false, completes with one 1920x1080 mp4 of 4.24 seconds without sound; x-fal-billable-units reads 4 (seconds). The durations 4 to 30 and the ratios are ${SCHEMA}.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe F6): a JPEG uploaded to the fal store first and named as image_url and end_image_url, with prompt, duration 4 and generate_audio false, completes with one 1920x1080 mp4 of 4.24 seconds without sound; x-fal-billable-units reads 4 (seconds).`,
+    'the durations 4 to 30, the ratios, the 15,000 characters of the prompt and the seed.',
   ),
   record(
     'sand-ai/magi-2/reference-to-video',
@@ -222,13 +257,14 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        prompt(true),
+        prompt(true, '15000'),
         { name: 'images', required: false, value: media('image', '10', 10) },
         { name: 'videos', required: false, value: media('video', '5', 100) },
         { name: 'audios', required: false, value: media('voice', '5', 15) },
         seconds('4', '30'),
         choice('aspectRatio', MAGI_RATIOS),
         audio,
+        MAGI_SEED,
       ],
       wire: {
         prompt: { field: 'prompt' },
@@ -238,10 +274,12 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
         durationSeconds: { field: 'duration' },
         aspectRatio: { field: 'aspect_ratio' },
         audio: { field: 'generate_audio' },
+        seed: SEED_WIRE,
       },
       usage: billed('seconds'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe P5): one JPEG and one 7.9 second MP3 uploaded to the fal store first and named in reference_image_urls and reference_audio_urls, with prompt, duration 4, aspect_ratio 16:9 and generate_audio true, complete with one 1920x1080 mp4 of 4.24 seconds with sound, the person of the image speaking; x-fal-billable-units reads 4 (seconds). The reference videos, the counts (10 images, 5 videos, 5 sounds of 2 to 30 seconds) and the durations 4 to 30 are ${SCHEMA}; the byte ceilings of videos and sounds are this record's own guard.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe P5): one JPEG and one 7.9 second MP3 uploaded to the fal store first and named in reference_image_urls and reference_audio_urls, with prompt, duration 4, aspect_ratio 16:9 and generate_audio true, complete with one 1920x1080 mp4 of 4.24 seconds with sound, the person of the image speaking; x-fal-billable-units reads 4 (seconds). The byte ceilings of videos and sounds are this record's own guard.`,
+    'the reference videos, the counts (10 images, 5 videos, 5 sounds of 2 to 30 seconds), the durations 4 to 30, the 15,000 characters of the prompt and the seed.',
   ),
   record(
     'alibaba/happy-wan/edit-video',
@@ -251,7 +289,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'videos', required: true, value: media('video', '1', 100) },
-        prompt(true),
+        prompt(true, '25000'),
         choice('resolution', WAN_RESOLUTIONS),
         audio,
       ],
@@ -263,7 +301,8 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       },
       usage: billed('seconds'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe P3): a 7.8 second mp4 uploaded to the fal store first and named as video_url, with a prompt to change its background and resolution 480p, completes with one 854x480 mp4 of 7.71 seconds with sound, the background changed and the speech kept; x-fal-billable-units reads 15.58, the seconds in and out at the listed price per second. 720p, 1080p and the audio switch are ${SCHEMA}; the byte ceiling is this record's own guard.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe P3): a 7.8 second mp4 uploaded to the fal store first and named as video_url, with a prompt to change its background and resolution 480p, completes with one 854x480 mp4 of 7.71 seconds with sound, the background changed and the speech kept; x-fal-billable-units reads 15.58, the seconds in and out at the listed price per second. The byte ceiling is this record's own guard.`,
+    '720p, 1080p, the audio switch and the 25,000 characters of the prompt.',
   ),
   record(
     'alibaba/happy-wan/extend-video',
@@ -273,8 +312,8 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         { name: 'videos', required: true, value: media('video', '1', 100) },
-        prompt(true),
-        seconds('2', '15', false),
+        prompt(true, '25000'),
+        seconds('2', '45', false),
         choice('resolution', WAN_RESOLUTIONS),
         audio,
       ],
@@ -287,7 +326,8 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       },
       usage: billed('seconds'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe F7): a 7.8 second mp4 uploaded to the fal store first and named as video_url, with prompt, duration 2, resolution 480p and audio false, completes with one 854x480 mp4 of 2.04 seconds without sound, only the new segment; x-fal-billable-units reads 9.872, the seconds in and out. Without a duration the model picks one; the schema states no range, so 2 to 15 is this record's own guard, as is the byte ceiling. 720p and 1080p are ${SCHEMA}.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe F7): a 7.8 second mp4 uploaded to the fal store first and named as video_url, with prompt, duration 2, resolution 480p and audio false, completes with one 854x480 mp4 of 2.04 seconds without sound, only the new segment; x-fal-billable-units reads 9.872, the seconds in and out. Without a duration the model picks one. The byte ceiling is this record's own guard.`,
+    'the durations 2 to 45, 720p, 1080p and the 25,000 characters of the prompt.',
   ),
   record(
     'descript/lipsync/v2.5',
@@ -307,6 +347,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       usage: billed('seconds'),
     },
     `fal.ai queue interface, measured 2026-12-16 (probe F10): a 7.8 second mp4 of one speaking face and a 4.6 second MP3 uploaded to the fal store first and named as video_url and audio_url, with sync_mode cut_off, complete with one 1280x720 mp4 of 4.63 seconds with the recording as its sound; x-fal-billable-units reads 4.625 (seconds). cut_off makes the product the shorter of the two; the byte ceilings are this record's own guard under the 2 GiB the schema states.`,
+    'the 2 GiB of each input.',
   ),
   record(
     'bytedance/seed-audio-1.5/video-translation',
@@ -324,7 +365,8 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       },
       usage: billed('minutes'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe P4): a 7.8 second mp4 of English speech uploaded to the fal store first and named as video_url, with target_language zh, completes with a 1280x720 mp4 of 7.92 seconds speaking Chinese, beside an mp3 of the new speech and two SRT subtitles; the record takes the video. x-fal-billable-units reads 0.13 and the price list names the unit minutes. The other languages, the 4 to 360 seconds and the 200 MB are ${SCHEMA}.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe P4): a 7.8 second mp4 of English speech uploaded to the fal store first and named as video_url, with target_language zh, completes with a 1280x720 mp4 of 7.92 seconds speaking Chinese, beside an mp3 of the new speech and two SRT subtitles; the record takes the video. x-fal-billable-units reads 0.13 and the price list names the unit minutes.`,
+    'the other languages, the 4 to 360 seconds and the 200 MB.',
   ),
   record(
     'bytedance/seed-audio-1.5/video-dubbing',
@@ -333,7 +375,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       parameters: [
         { name: 'videos', required: true, value: media('video', '1', 200) },
-        { name: 'prompt', required: true, value: { kind: 'text', maxLength: '4096' } },
+        prompt(true, '10000'),
         { name: 'audios', required: false, value: media('voice', '6', 15) },
       ],
       wire: {
@@ -344,7 +386,8 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       fixed: { output_format: 'mp3' },
       usage: billed('minutes'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe F8): a 7.8 second mp4 uploaded to the fal store first and named as video_url, with a prompt giving its lines and the voice to say them in, completes with one stereo 44.1 kHz mp3 of 7.84 seconds fitted to the video; x-fal-billable-units reads 0.13 and the price list names the unit minutes. The reference sounds (up to 6, 2 to 30 seconds, 15 MB each) and the 200 MB of the video are ${SCHEMA}; the length of the prompt is this record's own guard.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe F8): a 7.8 second mp4 uploaded to the fal store first and named as video_url, with a prompt giving its lines and the voice to say them in, completes with one stereo 44.1 kHz mp3 of 7.84 seconds fitted to the video; x-fal-billable-units reads 0.13 and the price list names the unit minutes.`,
+    'the reference sounds (up to 6, 2 to 30 seconds, 15 MB each), the 200 MB of the video and the 10,000 characters of the prompt.',
   ),
   record(
     'bytedance/seed-audio-1.5/stem-separation',
@@ -356,6 +399,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       fixed: { output_format: 'mp3' },
       usage: billed('minutes'),
     },
-    `fal.ai queue interface, measured 2026-12-16 (probe F9): a 45 second song uploaded to the fal store first and named as audio_url completes with three stereo 44.1 kHz mp3 stems of 45.16 seconds each, the voice, the sound effects and the background music, in that order; x-fal-billable-units reads 2.26, the minutes of the three stems. The 2 to 360 seconds and the 90 MB are ${SCHEMA}.`,
+    `fal.ai queue interface, measured 2026-12-16 (probe F9): a 45 second song uploaded to the fal store first and named as audio_url completes with three stereo 44.1 kHz mp3 stems of 45.16 seconds each, the voice, the sound effects and the background music, in that order; x-fal-billable-units reads 2.26, the minutes of the three stems.`,
+    'the 2 to 360 seconds and the 90 MB.',
   ),
 ]

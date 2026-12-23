@@ -23,6 +23,24 @@ export type GenerationRecord = PiModelRecordHead &
 /** Twice the longest video measured locally (Seedance 2.5, 27 minutes), rounded up to an hour. */
 export const VIDEO_DEADLINE_MS = '3600000'
 
+const UNSTATED_TEXT_LENGTH = '65536'
+
+export const wordsParameter = (
+  name: 'prompt' | 'text' | 'negativePrompt' | 'lyrics',
+  required: boolean,
+  maxLength: string = UNSTATED_TEXT_LENGTH,
+) => ({ name, required, value: { kind: 'text', maxLength } }) as const
+
+/** A seed whose upstream states no range: the integers every one of them is known to hold. */
+export const SEED_PARAMETER = {
+  name: 'seed',
+  required: false,
+  value: { kind: 'integer', min: '0', max: '2147483647' },
+} as const
+
+export const notMeasured = (read: string, what: string, ...sources: readonly string[]): string =>
+  `Not measured, read ${read} at ${sources.join(' and ')}: ${what}`
+
 /** A family of generation records on one interface. A record is data: binding one holds no resource. */
 export function defineGenerationFamily(
   spec: Readonly<{
