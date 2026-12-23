@@ -167,6 +167,7 @@ export {
 } from './session-reply.ts'
 
 export { blobDigest, EXECUTION_BATCH_MAX_FACTS, EXECUTION_FACT_MAX_BYTES } from './codec.ts'
+export { frozenHistoryClaim } from './frozen-history.ts'
 
 export type ExecutionBoundaryRecord = Readonly<{
   execution: string

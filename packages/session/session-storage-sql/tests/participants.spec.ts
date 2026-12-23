@@ -135,6 +135,7 @@ describe('the ./participants entry', () => {
       'executionRecordDiscardFacts',
       'executionRecordFacts',
       'executionRecordSweepFacts',
+      'frozenHistoryClaim',
       'planPublishedCount',
       'preadmissionFacts',
       'publishedCountsOf',

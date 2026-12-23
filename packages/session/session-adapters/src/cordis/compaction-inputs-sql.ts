@@ -14,7 +14,9 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import type { SessionAccessCheck, SessionId } from '@omne-harness/session-contract'
 import {
   decodeExecutionRecordBlobs,
+  blobRows,
   executionRecordBlobFacts,
+  frozenHistoryClaim,
   EXECUTION_RECORD_HANDLERS,
   EXECUTION_RECORD_PROTOCOL,
   READ_PAGE_ROWS,
@@ -24,7 +26,7 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import type {
   DomainRef,
-  JsonValue,
+  FactCommandV2,
   SessionDomainLookup,
   SqlStorage,
   TenantDomainLookup,
@@ -38,6 +40,7 @@ import {
 import { createSessionCompactionInputs } from '../compaction-inputs.ts'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonical } from '../testing/canonical.ts'
+import { blobBatches, DEFAULT_CONTENT_CHUNK_BYTES } from './blocks-ahead.ts'
 import { readOutput } from './journal-read.ts'
 import { resolveSessionDomain } from './journal-state.ts'
 
@@ -73,6 +76,20 @@ const frozenMessagesSchema = z
     rest: z.array(z.string()),
   })
   .strict()
+const frozenSchema = z.object({
+  entries: z.array(z.object({ ref: z.string(), sequence: z.string(), message: digest })),
+  head: z.object({
+    history: z.object({
+      epoch: z.string(),
+      origin: z.string(),
+      upper: z.string(),
+      base: z.unknown(),
+      logOrder: z.array(z.string()),
+      barriers: z.array(z.string()),
+      protected: z.array(z.string()),
+    }),
+  }),
+})
 const hash = (payload: string) => `sha256:${createHash('sha256').update(payload).digest('hex')}`
 const unavailable = (diagnostic: string): Failure => ({
   kind: 'unavailable',
@@ -84,6 +101,9 @@ const invalid = (reason: string): Failure => ({
   field: 'compaction-input',
   reason,
 })
+// A read over a limit of the storage answers the same each time, so it is no dependency to wait for.
+const unread = (reason: string): Failure =>
+  reason === 'read_limit' ? invalid('a read is over a limit of the storage') : unavailable(reason)
 const denied = (): Failure => ({ kind: 'denied', action: 'read-compaction-input' })
 
 type Scope = Readonly<{ tenant: string; session: SessionId; domain: DomainRef }>
@@ -154,7 +174,7 @@ const ownBodies =
       protocol: EXECUTION_RECORD_PROTOCOL,
       input: { tenant: scope.tenant, digests: [...digests] },
     })
-    if (result.kind === 'unread') return fail(unavailable(result.reason))
+    if (result.kind === 'unread') return fail(unread(result.reason))
     const decoded = decodeExecutionRecordBlobs(result.output)
     if (decoded === null) return fail(unavailable('the frozen input bodies do not decode'))
     const missing = decoded.missing.map(digest => [digest, null] as const)
@@ -176,7 +196,7 @@ const historyBodies =
         frozenEpoch,
       },
     })
-    if (result.kind === 'unread') return fail(unavailable(result.reason))
+    if (result.kind === 'unread') return fail(unread(result.reason))
     const decoded = frozenMessagesSchema.safeParse(result.output)
     if (!decoded.success) return fail(unavailable('the frozen messages do not decode'))
     const { messages, rest } = decoded.data
@@ -243,14 +263,10 @@ async function boundSource<P>(
 
 /** Whether what is to be frozen is still the history of the session. */
 async function verified(storage: SqlStorage, scope: Scope, manifest: string): Reply<void> {
-  const history = z
-    .object({
-      entries: z.array(z.unknown()),
-      head: z.object({ history: z.object({ epoch: z.string() }).passthrough() }).passthrough(),
-    })
-    .transform(({ entries, head }) => ({ history: { ...head.history, entries } }))
-    .safeParse(JSON.parse(manifest))
-  if (!history.success) return fail(invalid('invalid input manifest'))
+  const frozen = frozenSchema.safeParse(JSON.parse(manifest))
+  if (!frozen.success) return fail(invalid('invalid input manifest'))
+  const { entries, head } = frozen.data
+  const epoch = sessionEpochOf(head.history.epoch)
   const check = await readOutput(storage, {
     domain: scope.domain,
     handler: SESSION_COMPACTION_INPUT_CHECK_HANDLER,
@@ -258,13 +274,10 @@ async function verified(storage: SqlStorage, scope: Scope, manifest: string): Re
     input: {
       tenant: scope.tenant,
       session: scope.session,
-      history: {
-        ...history.data.history,
-        epoch: sessionEpochOf(history.data.history.epoch),
-      } as JsonValue,
+      ...frozenHistoryClaim({ ...head.history, epoch, entries }),
     },
   })
-  if (check.kind === 'unread') return fail(unavailable(check.reason))
+  if (check.kind === 'unread') return fail(unread(check.reason))
   const checked = z
     .object({
       kind: z.enum(['verified', 'changed', 'invalid', 'unavailable']),
@@ -284,6 +297,40 @@ export function createSqlCompactionInputs<P>(
   options: SessionCompactionInputsOptions<P>,
 ): CompactionInputStore<P> {
   const generations = new Map<string, number>()
+  const store = async (
+    domain: DomainRef,
+    operation: string,
+    command: FactCommandV2,
+  ): Reply<void> => {
+    const { storage, combination } = options
+    let result
+    try {
+      result = await commitJournal({
+        storage,
+        domain,
+        combination,
+        operation,
+        recall: undefined,
+        commands: [command],
+        generations,
+      })
+    } catch {
+      return fail(unavailable('publication outcome is unknown; retain the original input'))
+    }
+    if (result.kind === 'committed') return succeed(undefined)
+    if (result.kind === 'unknown') {
+      const standing = await standingOf(storage, domain, operation, result.attempt, undefined)
+      return standing === 'committed'
+        ? succeed(undefined)
+        : fail(unavailable('publication is not yet established under the original operation'))
+    }
+    if (result.kind === 'refused') return fail(refusalFailure(result))
+    return fail(
+      unavailable(
+        result.kind === 'rolled-back' ? 'input publication rolled back' : result.diagnostic,
+      ),
+    )
+  }
 
   return createSessionCompactionInputs({
     async publish(input) {
@@ -320,53 +367,23 @@ export function createSqlCompactionInputs<P>(
         revision: '1',
         digest: rootDigest,
       }
-      const operation = `compaction-input:${rootDigest}`
-      const commands = [
-        executionRecordBlobFacts({
-          tenant: input.tenant,
-          blobs: [
-            ...input.blobs.filter(body => body.history === undefined),
-            { digest: rootDigest, payload },
-          ].map(body => ({
-            digest: body.digest,
-            payload: body.payload,
-            media: 'application/json',
-          })),
-        }),
-      ]
-      let result
-      try {
-        result = await commitJournal({
-          storage: options.storage,
-          domain: scope.ok.domain,
-          combination: options.combination,
-          operation,
-          recall: undefined,
-          commands,
-          generations,
-        })
-      } catch {
-        return fail(unavailable('publication outcome is unknown; retain the original input'))
-      }
-      if (result.kind === 'committed') return succeed(source)
-      if (result.kind === 'unknown') {
-        const standing = await standingOf(
-          options.storage,
+      const own = input.blobs.filter(body => body.history === undefined)
+      const bodies = [...own, { digest: rootDigest, payload }].map(body => ({
+        digest: body.digest,
+        payload: body.payload,
+        media: 'application/json',
+      }))
+      // The root goes last: until it is stored, nothing names the bodies before it.
+      const rows = bodies.flatMap(body => blobRows(body, DEFAULT_CONTENT_CHUNK_BYTES))
+      for (const [at, batch] of blobBatches(rows, DEFAULT_CONTENT_CHUNK_BYTES).entries()) {
+        const stored = await store(
           scope.ok.domain,
-          operation,
-          result.attempt,
-          undefined,
+          `compaction-input:${rootDigest}:${at}`,
+          executionRecordBlobFacts({ tenant: input.tenant, blobs: batch }),
         )
-        return standing === 'committed'
-          ? succeed(source)
-          : fail(unavailable('publication is not yet established under the original operation'))
+        if ('failure' in stored) return stored
       }
-      if (result.kind === 'refused') return fail(refusalFailure(result))
-      return fail(
-        unavailable(
-          result.kind === 'rolled-back' ? 'input publication rolled back' : result.diagnostic,
-        ),
-      )
+      return succeed(source)
     },
     async open(input) {
       const source = await boundSource(options, input)

@@ -365,7 +365,6 @@ async function foldWithin<P>(
     : { kind: 'over-limit' }
 }
 
-/** The entries a compaction may cover, less the ones it leaves as they are. */
 function coveredEntries<P>(
   context: ExecutionContext<P>,
   retained: readonly RecordEntryRef[] = [],

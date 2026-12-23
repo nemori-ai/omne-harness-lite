@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryEntry } from '@omne-harness/session-contract'
 import { blobDigest, canonicalText } from '../src/codec.ts'
+import { frozenHistoryClaim } from '../src/frozen-history.ts'
 import { modelViewPrefix } from '../src/model-view-identity.ts'
 import checkCompactionInput from '../src/worker/check-compaction-input.ts'
 import { maintainModelView, writeEntries } from '../src/worker/commit-write.ts'
@@ -329,7 +330,7 @@ describe('a frozen input of a forked session is checked against its whole view',
       }
       const check = (value: object) =>
         checkCompactionInput.read(
-          { tenant: 't', session: 'c', history: value } as never,
+          { tenant: 't', session: 'c', ...frozenHistoryClaim(value as never) } as never,
           s.port as never,
         )
       expect(check(history)).toEqual({ kind: 'read', output: { kind: 'verified' } })

@@ -7,6 +7,7 @@ import { maintainModelView } from '../src/worker/commit-write.ts'
 import { readCompactionWindow } from '../src/worker/compaction-window.ts'
 import checkCompactionInput from '../src/worker/check-compaction-input.ts'
 import { blobDigest, canonicalText, encodeValue } from '../src/codec.ts'
+import { frozenHistoryClaim } from '../src/frozen-history.ts'
 import { modelViewPrefix } from '../src/model-view-identity.ts'
 import { storeSharedBlob } from '../src/worker/shared-blobs.ts'
 import { rowsOf } from '../src/worker/support.ts'
@@ -147,13 +148,21 @@ it('native SQLite projection and compaction input proof agree while the old epoc
         message: blobDigest(canonicalText(viewMessages.get(String(row.entry)))),
       })),
     }
-    const input = encodeValue({ tenant: 't', session: 's', history })
+    const input = encodeValue({
+      tenant: 't',
+      session: 's',
+      ...frozenHistoryClaim(history as never),
+    })
     expect(checkCompactionInput.read(input, port)).toEqual({
       kind: 'read',
       output: { kind: 'verified' },
     })
     history.entries[1]!.message = blobDigest(canonicalText(message))
-    const wrong = encodeValue({ tenant: 't', session: 's', history })
+    const wrong = encodeValue({
+      tenant: 't',
+      session: 's',
+      ...frozenHistoryClaim(history as never),
+    })
     expect(checkCompactionInput.read(wrong, port)).toMatchObject({
       kind: 'read',
       output: { kind: 'invalid' },

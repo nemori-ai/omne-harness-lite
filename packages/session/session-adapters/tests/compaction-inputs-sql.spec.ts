@@ -5,6 +5,8 @@ import { sampleCompactionInput } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { judgeMessage, parseRecordEntryRef, projectMessage } from '@omne-harness/message'
 import { operationId } from '@omne-harness/session-contract/testing'
+import type { SqlStorage } from '@omne-harness/sql-contract'
+import { SESSION_COMPACTION_INPUT_CHECK_HANDLER } from '@omne-harness/session-storage-sql/participants'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import {
   createSqlCompactionInputs,
@@ -261,6 +263,147 @@ it('freezes references to existing history and recovers them after the current e
     expect(
       ok(await createSqlCompactionInputs(options(s)).read({ ...s.access, reference: ref })).history,
     ).toEqual(value.history)
+  } finally {
+    await s.close()
+  }
+})
+
+const reading = (s: SqlScene, read: SqlStorage['read']): SqlScene['storage'] =>
+  new Proxy(s.storage, {
+    get(target, key) {
+      if (key === 'read') return read
+      const value: unknown = Reflect.get(target, key)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+
+async function remind(s: SqlScene, times: number) {
+  const sample = sampleCompactionInput().history.entries[0]!.message
+  const message = judgeMessage({ ...sample, role: 'system_reminder' })
+  if (!('ok' in message)) throw new Error('fixture reminder')
+  for (let at = 0; at < times; at += 1) {
+    const snapshot = ok(await s.port.readWork(s.access))
+    ok(
+      await s.port.commit({
+        access: s.access,
+        command: {
+          kind: 'commitDerived',
+          input: {
+            ...s.access,
+            operation: operationId(`reminder-${at}`),
+            expected: snapshot.revision,
+            value: { kind: 'context-reminder', message: message.ok, source: evidence('reminder') },
+          },
+        },
+        guards: [],
+      }),
+    )
+  }
+}
+
+it('asks whether the frozen history is current in one size, however long the history is', async () => {
+  const asked = async (name: string, reminders: number) => {
+    const s = await sqlScene(name)
+    try {
+      await remind(s, reminders)
+      const value = await inputOf(s)
+      const sizes: number[] = []
+      const storage = reading(s, request => {
+        if (request.handler === SESSION_COMPACTION_INPUT_CHECK_HANDLER)
+          sizes.push(JSON.stringify(request.input).length)
+        return s.storage.read(request)
+      })
+      ok(
+        await createSqlCompactionInputs({ ...options(s), storage }).freeze({
+          ...s.access,
+          execution: s.execution,
+          preparation: ok(decodeActionId('prepare')),
+          value,
+        }),
+      )
+      return { entries: value.history.entries.length, sizes }
+    } finally {
+      await s.close()
+    }
+  }
+  const short = await asked('compaction-input-short', 1)
+  const long = await asked('compaction-input-longs', 40)
+  expect(long.entries).toBe(short.entries + 39)
+  expect(long.sizes).toEqual(short.sizes)
+  expect(short.sizes).toHaveLength(1)
+})
+
+it('answers a read over a storage limit as invalid, not as a dependency to wait for', async () => {
+  const s = await sqlScene('compaction-input-limit')
+  try {
+    const value = await inputOf(s)
+    const frozen = async (reason: 'read_limit' | 'overloaded') =>
+      createSqlCompactionInputs({
+        ...options(s),
+        storage: reading(s, async () => ({ kind: 'unavailable', reason }) as never),
+      }).freeze({
+        ...s.access,
+        execution: s.execution,
+        preparation: ok(decodeActionId('prepare')),
+        value,
+      })
+    expect(await frozen('read_limit')).toHaveProperty('failure.kind', 'invalid')
+    expect(await frozen('overloaded')).toHaveProperty('failure.kind', 'unavailable')
+  } finally {
+    await s.close()
+  }
+})
+
+it('stores a frozen input larger than one command may be, and names it only once all of it is stored', async () => {
+  const s = await sqlScene('compaction-input-large')
+  try {
+    const value = await inputOf(s)
+    const [first, ...others] = value.history.entries
+    const shown = (at: number, text: string) => {
+      const judged = judgeMessage({
+        ...first!.message,
+        id: `msg_${String(at).padStart(22, '0')}`,
+        blocks: [{ kind: 'text', id: 'said', text, visibility: { toModel: true, toHuman: true } }],
+      })
+      if (!('ok' in judged)) throw new Error('fixture message')
+      return judged.ok
+    }
+    const large = Array.from({ length: 26 }, (_, at) => shown(at, `${at}`.repeat(20_000)))
+    const small = Array.from({ length: 200 }, (_, at) => shown(at + 40, 'small'))
+    const represented = [...large, ...small, shown(5_000, '"\\'.repeat(60_000))]
+    const history = { ...value.history, entries: [{ ...first!, represented }, ...others] }
+    const operations: string[] = []
+    const bytes: number[] = []
+    const down = { at: 2 }
+    const storage = new Proxy(s.storage, {
+      get(target, key) {
+        const own: unknown = Reflect.get(target, key)
+        if (key === 'commit')
+          return async (request: Parameters<SqlStorage['commit']>[0]) => {
+            if (operations.length === down.at)
+              return { kind: 'rejected_before_accept', reason: 'queue_full' }
+            operations.push(request.identity.operation)
+            bytes.push(Buffer.byteLength(JSON.stringify(request.commands)))
+            return target.commit(request)
+          }
+        return typeof own === 'function' ? own.bind(target) : own
+      },
+    })
+    const inputs = createSqlCompactionInputs({ ...options(s), storage })
+    const request = {
+      ...s.access,
+      execution: s.execution,
+      preparation: ok(decodeActionId('prepare')),
+      value: { ...value, history },
+    }
+    expect(await inputs.freeze(request)).toHaveProperty('failure.kind', 'unavailable')
+    down.at = -1
+    const reference = ok(await inputs.freeze(request))
+    expect(Math.max(...bytes)).toBeLessThan(1_048_576)
+    expect(bytes.slice(2).reduce((sum, each) => sum + each)).toBeGreaterThan(1_048_576)
+    expect(operations.slice(2, 4)).toEqual(operations.slice(0, 2))
+    const cold = createSqlCompactionInputs(options(s))
+    expect(ok(await cold.read({ ...s.access, reference })).history).toEqual(history)
   } finally {
     await s.close()
   }
