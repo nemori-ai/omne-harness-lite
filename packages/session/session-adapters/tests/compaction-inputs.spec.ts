@@ -98,6 +98,20 @@ it('refuses missing or changed content without reconstructing it from current hi
   )
 })
 
+it('hands what one read built to the next read alone, which is asked for its standing all the same', async () => {
+  const f = fixture()
+  const store = createSessionCompactionInputs(f.bytes)
+  const reference = ok(await store.freeze(f.input))
+  const first = ok(await store.read({ ...access, reference }))
+  expect(ok(await store.read({ ...access, reference }))).toBe(first)
+  const bodies = [expect.any(String), expect.any(String)]
+  expect(f.reads).toEqual([null, bodies, null])
+  expect(ok(await store.read({ ...access, reference }))).toEqual(first)
+  expect(f.reads).toEqual([null, bodies, null, null, bodies])
+  f.roots.clear()
+  expect(await store.read({ ...access, reference })).toHaveProperty('failure.kind', 'denied')
+})
+
 it('refuses a manifest that is not the one the reference names', async () => {
   const f = fixture()
   const store = createSessionCompactionInputs(f.bytes)

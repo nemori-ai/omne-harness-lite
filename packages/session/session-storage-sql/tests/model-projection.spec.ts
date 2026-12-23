@@ -8,6 +8,7 @@ import { readCompactionWindow } from '../src/worker/compaction-window.ts'
 import checkCompactionInput from '../src/worker/check-compaction-input.ts'
 import { blobDigest, canonicalText, encodeValue } from '../src/codec.ts'
 import { modelViewPrefix } from '../src/model-view-identity.ts'
+import { storeSharedBlob } from '../src/worker/shared-blobs.ts'
 import { rowsOf } from '../src/worker/support.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
 
@@ -209,6 +210,32 @@ it('tells a reminder sent as an input from one that tells the state of things, i
     )
     const told = [{ owner: DELIVERED_PROVENANCE, key: 'input', blocks: ['said'] }]
     expect(kept.map(row => JSON.parse(String(row.provenance)) as unknown)).toEqual([told, null, []])
+  } finally {
+    db.close()
+  }
+})
+
+it('a frozen message that the store keeps in segments comes back as the text its digest is taken of', () => {
+  const { port, db } = migratedPort()
+  try {
+    const visibility = { toModel: true, toHuman: true }
+    const long = { kind: 'text', id: 'block_long', text: 'a long line\n'.repeat(1000), visibility }
+    const message = { id: 'msg_abcdefghijklmnopqrstuv', role: 'user', blocks: [long] }
+    const payload = canonicalText(message)
+    storeSharedBlob(port, 't', { digest: blobDigest(payload), media: 'application/json', payload })
+    maintainModelView(port, 't', 's', 'epoch:0', [entry('1', 'message.user', { message })])
+    const read = readFrozenMessages.read(
+      encodeValue({
+        tenant: 't',
+        session: 's',
+        entries: ['1'],
+        frozenEpoch: modelViewPrefix('t', 's') + 'epoch:0',
+      }),
+      port,
+    )
+    expect(read).toMatchObject({
+      output: { messages: [{ entry: '1', payload }] },
+    })
   } finally {
     db.close()
   }

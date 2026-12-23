@@ -2,8 +2,16 @@ import { judgeMessage, projectMessage } from '@omne-harness/message'
 import { canonicalText } from '../codec.ts'
 import { modelViewPrefix } from '../model-view-identity.ts'
 import { viewOf } from './fork.ts'
-import { readSharedBlobs } from './shared-blobs.ts'
-import { handler, PAGE_BYTES, PAGE_ROWS, scopeOf, text, type Row } from './support.ts'
+import { readSharedBlob, readSharedBlobs } from './shared-blobs.ts'
+import {
+  handler,
+  PAGE_BYTES,
+  PAGE_ROWS,
+  scopeOf,
+  text,
+  type Executor,
+  type Row,
+} from './support.ts'
 
 const POSITION = /^[1-9][0-9]*$/u
 
@@ -20,6 +28,9 @@ function visibleText(body: string): string | null {
   const projected = 'ok' in judged ? projectMessage(judged.ok, 'toModel') : null
   return projected === null ? null : canonicalText(projected.message)
 }
+
+const wholeText = (port: Executor, tenant: string, digest: string): string | null =>
+  readSharedBlob(port, tenant, digest)?.payload ?? null
 
 // The messages of a view as it stood when an input was frozen, as many as fit one page, each in the canonical text its
 // digest is taken of; one the store no longer holds, or that a model may not see, comes back without a text.
@@ -43,7 +54,7 @@ export default handler('session.frozen-messages', (raw, port) => {
     const message = row === undefined ? '' : text(row['message'])
     return message.startsWith('sha256:') ? [message] : []
   })
-  const shared = readSharedBlobs(port, scope.tenant, named)
+  readSharedBlobs(port, scope.tenant, named)
   const messages: { entry: string; payload: string | null }[] = []
   let bytes = 0
   let index = 0
@@ -51,8 +62,9 @@ export default handler('session.frozen-messages', (raw, port) => {
     const entry = entries[index] as string
     const row = rows.get(entry)
     const stored = row === undefined ? null : text(row['message'])
-    const body = stored?.startsWith('sha256:') === true ? shared.get(stored)?.payload : stored
-    const payload = body === null || body === undefined ? null : visibleText(body)
+    const body =
+      stored?.startsWith('sha256:') === true ? wholeText(port, scope.tenant, stored) : stored
+    const payload = body === null ? null : visibleText(body)
     bytes += payload === null ? 0 : Buffer.byteLength(payload)
     messages.push({ entry, payload })
   }
