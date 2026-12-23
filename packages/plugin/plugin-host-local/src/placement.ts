@@ -2,6 +2,7 @@ import type { ClientLine, FailedLine, PlacedLine, RefusedLine } from '@omne-harn
 import {
   conflictSays,
   memberName,
+  type Aside,
   type Failure,
   type Member,
   type PluginManifest,
@@ -21,11 +22,13 @@ export type ClientTold = Readonly<{
   notCarried?: readonly Spot[]
 }>
 
-/** How the server stands with the version the tenant holds; `state` is null when it has not taken it up yet, `unread` when that cannot be read now. */
+/** How the server stands with the version the tenant holds; `state` is null when it has not taken it up yet, `unread` when that cannot be read now. A loaded one tells the optional points of the generation in effect, the optional members it set aside, and the optional points of a generation of the same version being loaded over it (`next`). */
 export type ServerTold = Readonly<{
   state: 'loading' | 'loaded' | 'failed' | 'waiting' | 'held' | 'unread' | null
   reason: string | null
   present?: readonly string[]
+  aside?: readonly Aside[]
+  next?: readonly string[]
 }>
 
 export type PluginPlacementInput = Readonly<{
@@ -110,6 +113,23 @@ const waitsFor = (point: string): Standing => ({
   says: `waits for point ${point}, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there`,
 })
 
+const LOADING: Standing = { standing: 'not known', says: 'the server is loading it' }
+
+function optionalStanding(server: ServerTold, member: Member): Standing {
+  const set = server.aside?.find(
+    each => each.point === member.point && each.key === member.key && each.id === (member.id ?? ''),
+  )
+  if (set !== undefined)
+    return {
+      standing: 'not in effect',
+      says: `the server could not put this one, and the rest of this plugin is in effect: ${set.reason}`,
+      broke: true,
+    }
+  const now = (server.present ?? []).includes(member.point)
+  if (server.next !== undefined && now !== server.next.includes(member.point)) return LOADING
+  return now ? IN_EFFECT : waitsFor(member.point)
+}
+
 function serverStanding(server: ServerTold | null, member: Member): Standing {
   if (server === null)
     return {
@@ -122,11 +142,9 @@ function serverStanding(server: ServerTold | null, member: Member): Standing {
     case 'unread':
       return { standing: 'not known', says: 'the server cannot be read now' }
     case 'loading':
-      return { standing: 'not known', says: 'the server is loading it' }
+      return LOADING
     case 'loaded':
-      return member.optional === true && !(server.present ?? []).includes(member.point)
-        ? waitsFor(member.point)
-        : IN_EFFECT
+      return member.optional === true ? optionalStanding(server, member) : IN_EFFECT
     case 'failed':
       return {
         standing: 'not in effect',

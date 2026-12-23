@@ -57,6 +57,7 @@ export {
   samePresent,
   stepSide,
   type Absent,
+  type Aside,
   type SideEffect,
   type SideEvent,
   type SideState,
@@ -88,7 +89,7 @@ export {
   type Strikes,
 } from './strikes.ts'
 export { memberName, type Named } from './member-name.ts'
-export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts'
+export { BACK_IN_EFFECT, ITEM_WAITS, PLUGIN_WAITS, conflictSays, rivalIn } from './says.ts'
 export { wantedOf, type Offered, type Wanted } from './wanted.ts'
 export {
   callerBound,

@@ -16,6 +16,7 @@ import {
   optionalFault,
   reasonText,
   type Absent,
+  type Aside,
   type PointRules,
   type Bound,
   type Member,
@@ -298,6 +299,40 @@ async function madeOf(
   }, reasonOf)
 }
 
+async function entriesOf(
+  ports: ServerInstallPorts,
+  step: Ready,
+  member: Member,
+  context: GuestContext,
+  digest: string,
+): Promise<readonly ServerEntry[] | string> {
+  const made = await madeOf(ports, step, context)
+  if (typeof made === 'string') return made
+  let alongside: readonly Alongside[]
+  try {
+    alongside = step.kind === 'item' ? await (step.also ?? []) : []
+  } catch (error) {
+    return reasonOf(error)
+  }
+  return [
+    {
+      point: member.point,
+      key: member.key,
+      id: member.id ?? '',
+      scope: ports.scope,
+      rank: member.rank ?? 0,
+      digest,
+      item: made.item,
+    },
+    ...alongside.map(also => ({
+      ...also,
+      scope: ports.scope,
+      rank: 0,
+      digest: `${digest}#${also.point}`,
+    })),
+  ]
+}
+
 const uniqueOf = (lacks: readonly Absent[]): readonly Absent[] =>
   lacks.filter(
     (lack, index) =>
@@ -325,7 +360,7 @@ function withOwnPoints(ports: ServerInstallPorts, members: readonly Member[]): S
   }
 }
 
-/** Puts what one plugin writes for the server, in the scope of the tenant that holds it: all of its members, or none. */
+/** Puts what one plugin writes for the server, in the scope of the tenant that holds it: all of its required members, or none. */
 export const SERVER_RUNTIME = [
   'A module member is loaded on the server when the plugin it belongs to is loaded, from the directory of',
   'the version this tenant holds, and only once its bytes match the digest the package lists.',
@@ -373,9 +408,18 @@ export function serverInstall(
     })
     const labelOf = (index: number): string =>
       `member ${index + 1} (${members[index]?.point} ${members[index]?.key})`
-    const broken = steps.findIndex(step => step.kind === 'refused')
+    const optionalAt = (index: number): boolean => members[index]?.optional === true
+    const aside: Aside[] = []
+    const setAside = (index: number, reason: string): void => {
+      const member = members[index]
+      if (member !== undefined)
+        aside.push({ point: member.point, key: member.key, id: member.id ?? '', reason })
+    }
+    const broken = steps.findIndex((step, index) => step.kind === 'refused' && !optionalAt(index))
     const refusal = steps[broken]
     if (refusal?.kind === 'refused') return failed(`${labelOf(broken)}: ${refusal.reason}`)
+    for (const [index, step] of steps.entries())
+      if (step.kind === 'refused') setAside(index, step.reason)
     const lacks = [
       ...(needed.kind === 'missing'
         ? needed.names.map(name => ({ kind: 'port' as const, name }))
@@ -393,29 +437,18 @@ export function serverInstall(
       if (!isReady(step)) continue
       const digest = memberDigest(member, files)
       const context = guestContext(ports, member, digest, name, needed.bind, members)
-      const made = await madeOf(ports, step, context)
-      if (typeof made === 'string') return failed(`${label}: ${made}`)
-      entries.push({
-        point: member.point,
-        key: member.key,
-        id: member.id ?? '',
-        scope: ports.scope,
-        rank: member.rank ?? 0,
-        digest,
-        item: made.item,
-      })
-      let alongside: readonly Alongside[]
-      try {
-        alongside = step.kind === 'item' ? await (step.also ?? []) : []
-      } catch (error) {
-        return failed(`${label}: ${reasonOf(error)}`)
+      const placed = await entriesOf(ports, step, member, context, digest)
+      if (typeof placed === 'string') {
+        if (!optionalAt(index)) return failed(`${label}: ${placed}`)
+        setAside(index, placed)
+        continue
       }
-      for (const also of alongside)
-        entries.push({ ...also, scope: ports.scope, rank: 0, digest: `${digest}#${also.point}` })
+      entries.push(...placed)
     }
-    if (entries.length === 0) return { kind: 'installed', remove: () => undefined }
+    const kept = aside.length === 0 ? {} : { aside }
+    if (entries.length === 0) return { kind: 'installed', remove: () => undefined, ...kept }
     try {
-      return { kind: 'installed', remove: await ports.put(entries) }
+      return { kind: 'installed', remove: await ports.put(entries), ...kept }
     } catch (error) {
       return failed(`the registry refused it: ${reasonOf(error)}`)
     }

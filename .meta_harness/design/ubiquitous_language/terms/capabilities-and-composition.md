@@ -576,7 +576,7 @@
 > **中**：**一份定义：它列出若干成员，每个成员是某个[拓展点](architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point)上的一项。**
 > 成员可以是另一类资产，也可以是不单独持有的东西：界面的样子与画法、一份对客户端开放的协议。
 > 装一个 plugin，它的成员一起出现；停用它，全部一起退场。
-> 唯一的例外是标了可选、落在别的 plugin 声明的拓展点上的成员：那个拓展点不在时，只有它不出现。
+> 唯一的例外是标了可选、落在别的 plugin 声明的拓展点上的成员：那个拓展点不在或不收它时，只有它不出现。
 > **内含成员不取得独立的顶层生命周期**——不能单独卸载 plugin 里的某一个成员。
 >
 > **EN**: **A definition that lists members, each one item on an extension point.**
@@ -584,7 +584,7 @@
 > a look or a drawing of the interface, a protocol open to clients.
 > Loading one brings its members up together; disabling it withdraws them all.
 > The one exception is a member marked optional on a point another plugin declares:
-> while that point is absent, only that member is not there.
+> while that point is absent or does not take it, only that member is not there.
 > **Its members have no independent top-level lifecycle** — one cannot unload a
 > single member out of a plugin.
 

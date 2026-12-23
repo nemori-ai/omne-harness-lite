@@ -1,5 +1,5 @@
 // @module-tag slow
-// PL-I47, PL-I49: a member on a point another plugin declares, marked optional, waits alone; the rest of its plugin stays in effect.
+// PL-I47, PL-I49: a member on a point another plugin declares, marked optional, waits or is left out alone; the rest of its plugin stays in effect.
 import type { Registry } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -10,7 +10,7 @@ import {
   type PluginServerService,
 } from '../../../src/rows/plugin-server/service.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { inWorkspace } from '../../self-extension/support.ts'
+import { inWorkspace, points } from '../../self-extension/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
@@ -155,6 +155,82 @@ describe('an optional member on a point another plugin declares, on the release 
         stop()
         expect(missed).toEqual([])
         expect(placedAt(registryOf(tree), TOOLS_POINT, 'life__')).toBe(true)
+      })
+    },
+  )
+
+  it(
+    'the plugin that declares the point does not take the member: only the member is left out, with why, and the rest never leaves',
+    { tags: ['slow'], timeout: 360_000 },
+    async () => {
+      await inWorkspace(async (ask, tree) => {
+        const alice = tenantOf(savedTenant(tree.home))
+        const { assets } = tree.clients
+        const up = (name: string, files: Record<string, string>) =>
+          uploadPlugin(assets, alice, name, files, `up-${name}`)
+        expect((await up('life', { 'plugin.json': LIFE, 'tools.js': TOOLS })).outcome).toBe(
+          'succeeded',
+        )
+        expect(await ask([points('show', { name: TOOLS_POINT })])).not.toContain('\noptional:')
+        await pollUntil(
+          'life to be loaded without board',
+          () => statesOf(tree, alice).get('life'),
+          state => state?.kind === 'loaded',
+        )
+        const missed: string[] = []
+        const stop = tree.scope.on('dynamis-cordis/changed', (registry: Registry) => {
+          if (!placedAt(registry, TOOLS_POINT, 'life__'))
+            missed.push(String(registry.placed.length))
+        })
+        const stricter = {
+          ...rules,
+          item: {
+            kind: 'data',
+            fields: { title: 'string', colour: 'string' },
+            shape: {
+              kind: 'object',
+              fields: { title: { shape: { kind: 'text' } }, colour: { shape: { kind: 'text' } } },
+            },
+          },
+          example: JSON.stringify({
+            point: POINT,
+            key: 'weather',
+            data: { title: 'Weather', colour: 'blue' },
+          }),
+        }
+        const board = manifest('board', {
+          members: [{ point: 'dynamis.points', key: POINT, data: stricter }],
+        })
+        expect((await up('board', { 'plugin.json': board })).outcome).toBe('succeeded')
+        const life = await pollUntil(
+          'life to be loaded with its card set aside',
+          () => statesOf(tree, alice).get('life'),
+          state => state?.kind === 'loaded' && state.present?.length === 1,
+        )
+        expect(life).toMatchObject({
+          kind: 'loaded',
+          present: [POINT],
+          aside: [{ point: POINT, key: 'weather', id: '' }],
+        })
+        stop()
+        expect(missed).toEqual([])
+        expect(placedAt(registryOf(tree), TOOLS_POINT, 'life__')).toBe(true)
+        expect(placedAt(registryOf(tree), POINT, 'weather')).toBe(false)
+        expect(await ask([points('show', { name: POINT })])).toContain(
+          '\noptional: another plugin declares this point.',
+        )
+        const told = await assets['describe-asset']({
+          tenant: alice,
+          category: 'plugin',
+          name: 'life',
+        })
+        if (told.outcome !== 'succeeded') throw new Error(JSON.stringify(told))
+        expect(
+          (told.body.effect?.places ?? []).map(place => [place.point, place.standing]),
+        ).toEqual([
+          [TOOLS_POINT, 'in effect'],
+          [POINT, 'not in effect'],
+        ])
       })
     },
   )

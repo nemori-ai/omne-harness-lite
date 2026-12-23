@@ -365,4 +365,31 @@ describe('one plugin on one side: a generation is a version and the optional poi
       effects: [unloadWith('v1', P)],
     })
   })
+
+  const ASIDE = [{ point: P[0]!, key: 'weather', id: '', reason: 'the point refused the data' }]
+
+  it('a generation that set an optional member aside is loaded, and keeps what it set aside', () => {
+    expect(stepSide(loading('v1', { present: P }), { kind: 'done', aside: ASIDE })).toEqual({
+      state: { ...loadedWith('v1', P), aside: ASIDE },
+      effects: [],
+    })
+  })
+
+  it('a new generation loading over one that set a member aside keeps that, and gives it back if the new one breaks', () => {
+    const before: SideState = { kind: 'loaded', version: 'v1', present: P, aside: ASIDE }
+    const over = stepSide(before, listedWith('v1', []))
+    expect(over.state).toEqual(
+      loading('v1', { present: [], over: 'v1', overPresent: P, overAside: ASIDE }),
+    )
+    expect(
+      step(before, listedWith('v1', []), listedWith('v1', P), { kind: 'broke', reason: 'x' }),
+    ).toEqual({ state: before, effects: [loadWith('v1', [])] })
+  })
+
+  it('a generation that loads after another that set a member aside carries that one as the older', () => {
+    const loadingFirst = loading('v1', { present: P, next: { load: 'v1', present: [] } })
+    expect(stepSide(loadingFirst, { kind: 'done', aside: ASIDE }).state).toEqual(
+      loading('v1', { present: [], over: 'v1', overPresent: P, overAside: ASIDE }),
+    )
+  })
 })

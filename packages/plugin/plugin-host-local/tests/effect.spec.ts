@@ -6,7 +6,12 @@ import {
   type KnownPoint,
   type PluginHeld,
 } from '@omne-harness/plugin-host-local'
-import { readManifest, type PluginManifest } from '@omne-harness/plugin-protocol'
+import {
+  ITEM_WAITS,
+  PLUGIN_WAITS,
+  readManifest,
+  type PluginManifest,
+} from '@omne-harness/plugin-protocol'
 
 function manifest(name: string, client: readonly unknown[], server?: readonly unknown[]) {
   const read = readManifest(
@@ -1062,9 +1067,73 @@ describe('an optional member on a point another plugin declares', () => {
       held: [held('drawing', drawing), held('life', life)],
       points: POINTS,
     })
-    const waits = answer.lines.filter(each => each.point === 'drawing.pieces' && each.of === 'life')
-    expect(waits.map(each => each.says)).toEqual([
-      '→ waits: its point leaves with this plugin; the rest of life stays in effect, and this one is put again once the point is back',
+    const waits = answer.lines.filter(each => each.point === 'drawing.pieces')
+    expect(waits.map(each => [each.of, each.says])).toEqual([['life', ITEM_WAITS]])
+    const required = manifest('life', [], [TOOL, { ...PIECE, optional: undefined }])
+    const all = pluginImpact({
+      name: 'drawing',
+      change: 'remove',
+      manifest: drawing,
+      held: [held('drawing', drawing), held('life', required)],
+      points: POINTS,
+    })
+    expect(
+      all.lines.filter(each => each.point === 'drawing.pieces').map(each => [each.of, each.says]),
+    ).toEqual([['life', PLUGIN_WAITS]])
+  })
+
+  it('the server tree cannot be read: an optional member is not known now, not waiting', () => {
+    const answer = pluginImpact({
+      name: 'life',
+      change: 'publish',
+      manifest: life,
+      held: [],
+      points: POINTS,
+      unknownSides: ['server'],
+    })
+    expect(answer.lines.find(each => each.point === 'drawing.pieces')?.says).toBe(
+      '→ placed when a server loads it; no server is connected now to say whether this point is there. The rest of this plugin does not wait for it',
+    )
+  })
+
+  it('locked on a point there: only that member would not be put', () => {
+    const answer = pluginImpact({
+      name: 'life',
+      change: 'publish',
+      manifest: life,
+      held: [],
+      points: [
+        ...POINTS,
+        { name: 'drawing.pieces', side: 'server', takes: 'data', when: 'running' },
+      ],
+      lockedBy: point => (point === 'drawing.pieces' ? 'the deployment' : undefined),
+    })
+    expect(answer.lines.find(each => each.point === 'drawing.pieces')?.says).toMatch(
+      /This one would not be put; the rest of this plugin would be in effect\.$/u,
+    )
+  })
+
+  it('a member the server set aside is not in effect, with why, and the rest is in effect', () => {
+    const places = pluginPlacement({
+      name: 'life',
+      manifest: life,
+      enabled: true,
+      held: [],
+      clients: [],
+      server: {
+        state: 'loaded',
+        reason: null,
+        present: ['drawing.pieces'],
+        aside: [{ point: 'drawing.pieces', key: 'weather', id: '', reason: 'it misfits' }],
+      },
+    })
+    expect(places.places.map(place => [place.standing, place.says])).toEqual([
+      ['in effect', ''],
+      [
+        'not in effect',
+        'the server could not put this one, and the rest of this plugin is in effect: it misfits',
+      ],
     ])
+    expect(places.advice).not.toBe(null)
   })
 })

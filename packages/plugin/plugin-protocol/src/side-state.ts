@@ -5,6 +5,9 @@ export type Absent = Readonly<{ kind: 'port' | 'point' | 'reference'; name: stri
 export const lacksText = (lacks: readonly Absent[]): string =>
   lacks.map(each => `${each.kind} ${each.name}`).join(', ')
 
+/** An optional member whose point is there that a generation could not put, and why: the rest of that generation is up without it. */
+export type Aside = Readonly<{ point: string; key: string; id: string; reason: string }>
+
 /** One plugin on one side, in a generation: a version and the optional points there (`present`). `over` is the older one still live while the new one loads. */
 export type SideState =
   | Readonly<{ kind: 'unwanted' }>
@@ -15,8 +18,14 @@ export type SideState =
       present?: readonly string[]
       over?: string
       overPresent?: readonly string[]
+      overAside?: readonly Aside[]
     }>
-  | Readonly<{ kind: 'loaded'; version: string; present?: readonly string[] }>
+  | Readonly<{
+      kind: 'loaded'
+      version: string
+      present?: readonly string[]
+      aside?: readonly Aside[]
+    }>
   | Readonly<{ kind: 'failed'; version: string; reason: string; present?: readonly string[] }>
   | Readonly<{
       kind: 'waiting'
@@ -31,7 +40,7 @@ export type SideEvent =
   | Readonly<{ kind: 'unlisted' }>
   | Readonly<{ kind: 'restarted' }>
   | Readonly<{ kind: 'renewed' }>
-  | Readonly<{ kind: 'done' }>
+  | Readonly<{ kind: 'done'; aside?: readonly Aside[] }>
   | Readonly<{ kind: 'broke'; reason: string }>
   | Readonly<{ kind: 'lacking'; lacks: readonly Absent[] }>
   | Readonly<{ kind: 'appeared' }>
@@ -60,6 +69,16 @@ const sameGeneration = (version: string, present: Present, other: string, otherP
   version === other && samePresent(present, otherPresent)
 
 const withPresent = (present: Present) => (present === undefined ? {} : { present })
+const withAside = (aside: readonly Aside[] | undefined) =>
+  aside === undefined || aside.length === 0 ? {} : { aside }
+
+type Over = Readonly<{ version: string; present: Present; aside?: readonly Aside[] }>
+
+const overOf = (state: Extract<SideState, { kind: 'loaded' }>): Over => ({
+  version: state.version,
+  present: state.present,
+  ...withAside(state.aside),
+})
 
 const stay = (state: SideState): SideStep => ({ state, effects: [] })
 const load = (version: string, present: Present): SideEffect => ({
@@ -70,17 +89,23 @@ const load = (version: string, present: Present): SideEffect => ({
 const unloads = (version: string | undefined, present: Present): readonly SideEffect[] =>
   version === undefined ? [] : [{ kind: 'unload', version, ...withPresent(present) }]
 
-function begin(version: string, present: Present, over?: string, overPresent?: Present): SideStep {
+function begin(version: string, present: Present, over?: Over): SideStep {
   const state: Loading = {
     kind: 'loading',
     version,
     next: 'keep',
     ...withPresent(present),
-    ...(over !== undefined && { over }),
-    ...(over !== undefined && overPresent !== undefined && { overPresent }),
+    ...(over !== undefined && { over: over.version }),
+    ...(over?.present !== undefined && { overPresent: over.present }),
+    ...(over?.aside !== undefined && { overAside: over.aside }),
   }
   return { state, effects: [load(version, present)] }
 }
+
+const overIn = (state: Loading): Over | undefined =>
+  state.over === undefined
+    ? undefined
+    : { version: state.over, present: state.overPresent, ...withAside(state.overAside) }
 
 function listed(state: SideState, version: string, present: Present): SideStep {
   if (state.kind === 'unwanted') return begin(version, present)
@@ -95,9 +120,7 @@ function listed(state: SideState, version: string, present: Present): SideStep {
     return stay({ ...rest, ...withPresent(present) })
   }
   if (sameGeneration(version, present, state.version, state.present)) return stay(state)
-  return state.kind === 'loaded'
-    ? begin(version, present, state.version, state.present)
-    : begin(version, present)
+  return state.kind === 'loaded' ? begin(version, present, overOf(state)) : begin(version, present)
 }
 
 function unlisted(state: SideState): SideStep {
@@ -131,12 +154,24 @@ function ended(state: Loading, settled: SideState, up: boolean): SideStep {
     }
   if (state.next === 'keep') return { state: settled, effects: older }
   const { load: version, present } = state.next
+  const over = overIn(state)
   if (!up) {
-    if (state.over !== undefined && sameGeneration(version, present, state.over, state.overPresent))
-      return stay({ kind: 'loaded', version: state.over, ...withPresent(state.overPresent) })
-    return begin(version, present, state.over, state.overPresent)
+    if (over !== undefined && sameGeneration(version, present, over.version, over.present))
+      return stay({
+        kind: 'loaded',
+        version: over.version,
+        ...withPresent(over.present),
+        ...withAside(over.aside),
+      })
+    return begin(version, present, over)
   }
-  const following = begin(version, present, state.version, state.present)
+  const following = begin(
+    version,
+    present,
+    settled.kind === 'loaded'
+      ? overOf(settled)
+      : { version: state.version, present: state.present },
+  )
   return { state: following.state, effects: [...older, ...following.effects] }
 }
 
@@ -178,7 +213,12 @@ export function stepSide(state: SideState, event: SideEvent): SideStep {
     case 'done':
       return landed(
         state,
-        ({ version, present }) => ({ kind: 'loaded', version, ...withPresent(present) }),
+        ({ version, present }) => ({
+          kind: 'loaded',
+          version,
+          ...withPresent(present),
+          ...withAside(event.aside),
+        }),
         true,
       )
     case 'broke':

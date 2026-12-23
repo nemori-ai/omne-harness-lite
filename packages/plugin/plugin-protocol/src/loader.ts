@@ -1,5 +1,12 @@
 import type { Member, PluginKind } from './manifest.ts'
-import { UNWANTED, stepSide, type Absent, type SideEvent, type SideState } from './side-state.ts'
+import {
+  UNWANTED,
+  stepSide,
+  type Absent,
+  type Aside,
+  type SideEvent,
+  type SideState,
+} from './side-state.ts'
 
 /** One plugin as the list has it for this side; `fault` is why it cannot be loaded as listed. */
 export type Listed = Readonly<{
@@ -16,7 +23,7 @@ export type Listed = Readonly<{
 export type Kept = Exclude<SideState, { kind: 'unwanted' }>
 
 export type Outcome =
-  | Readonly<{ kind: 'installed'; remove: () => unknown }>
+  | Readonly<{ kind: 'installed'; remove: () => unknown; aside?: readonly Aside[] }>
   | Readonly<{ kind: 'failed'; reason: string }>
   | Readonly<{ kind: 'waiting'; lacks: readonly Absent[] }>
   | Readonly<{ kind: 'held' }>
@@ -96,7 +103,10 @@ export function createLoader(deps: LoaderDeps): Loader {
     if (stopped) return removing(outcome.kind === 'installed' ? outcome.remove : undefined)
     if (outcome.kind === 'installed') {
       live.set(tagOf(name, version, present), outcome.remove)
-      return move(name, { kind: 'done' })
+      return move(name, {
+        kind: 'done',
+        ...(outcome.aside !== undefined && { aside: outcome.aside }),
+      })
     }
     if (outcome.kind === 'waiting') return move(name, { kind: 'lacking', lacks: outcome.lacks })
     move(

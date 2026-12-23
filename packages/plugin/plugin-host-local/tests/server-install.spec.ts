@@ -866,10 +866,71 @@ describe('a member that is optional, on a point another plugin declares', () => 
     })
   })
 
-  it('there but written wrong: the plugin fails as it would for any member', async () => {
+  it('there but written wrong: only it is set aside, with why, and the rest is installed', async () => {
     const w = withPoints(PIECES)
     const wrong: Member = { ...PIECE, data: { colour: 1 } }
     const outcome = await w.install(wanted(LABEL, wrong), [PIECES])
+    expect(outcome).toMatchObject({
+      kind: 'installed',
+      aside: [{ point: PIECES, key: 'weather', id: '', reason: expect.stringMatching(/colour/u) }],
+    })
+    expect(keysOf(w)).toEqual(['notes.labels urgent'])
+  })
+
+  it('there but locked: only it is set aside, naming the lock', async () => {
+    const w = world({
+      point: name => (name === PIECES ? DATA : POINTS[name]),
+      lockedBy: point => (point === PIECES ? 'the deployment' : undefined),
+    })
+    const outcome = await w.install(wanted(LABEL, PIECE), [PIECES])
+    expect(outcome).toMatchObject({
+      kind: 'installed',
+      aside: [
+        {
+          point: PIECES,
+          key: 'weather',
+          reason: expect.stringMatching(/locked by the deployment/u),
+        },
+      ],
+    })
+    expect(keysOf(w)).toEqual(['notes.labels urgent'])
+  })
+
+  it('there, as code that throws: only it is set aside, and the rest is installed', async () => {
+    const w = world({
+      point: name => (name === PIECES ? CODE : POINTS[name]),
+      load: async () => ({
+        make: () => {
+          throw new Error('no pieces')
+        },
+      }),
+    })
+    const code: Member = {
+      point: PIECES,
+      key: 'weather',
+      module: 'greet.js',
+      export: 'make',
+      optional: true,
+    }
+    const outcome = await w.install(wanted(LABEL, code), [PIECES])
+    expect(outcome).toMatchObject({
+      kind: 'installed',
+      aside: [{ point: PIECES, key: 'weather', reason: expect.stringMatching(/no pieces/u) }],
+    })
+    expect(keysOf(w)).toEqual(['notes.labels urgent'])
+  })
+
+  it('every member put or set aside: nothing is set aside when all fit', async () => {
+    const outcome = await withPoints(PIECES).install(wanted(LABEL, PIECE), [PIECES])
+    expect(outcome.kind === 'installed' && outcome.aside).toBe(undefined)
+  })
+
+  it('a required member written wrong still fails the plugin, whatever the optional ones do', async () => {
+    const w = withPoints(PIECES)
+    const outcome = await w.install(
+      wanted({ ...LABEL, data: { colour: 1 } }, { ...PIECE, data: { colour: 1 } }),
+      [PIECES],
+    )
     expect(outcome.kind).toBe('failed')
     expect(w.placed).toEqual([])
   })

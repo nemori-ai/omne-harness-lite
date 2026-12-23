@@ -1,6 +1,8 @@
 import type { CodeMember, ImpactLine } from '@omne-harness/assets'
 import {
   BACK_IN_EFFECT,
+  ITEM_WAITS,
+  PLUGIN_WAITS,
   judgeMember,
   membersOf,
   reasonText,
@@ -235,15 +237,15 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
   const on = input.points.filter(point => point.side === side)
   const point = on.find(each => each.name === member.point)
   if (point === undefined) {
+    if (input.unknownSides?.includes(side) === true)
+      return one(
+        '+',
+        `→ placed when a ${side} loads it; no ${side} is connected now to say whether this point is there${member.optional === true ? '. The rest of this plugin does not wait for it' : ''}`,
+      )
     if (member.optional === true)
       return one(
         '+',
         `→ waits for point ${member.point}, which another plugin declares: the rest of this plugin does not wait for it; this one is placed once that point is there`,
-      )
-    if (input.unknownSides?.includes(side) === true)
-      return one(
-        '+',
-        `→ placed when a ${side} loads it; no ${side} is connected now to say whether this point is there`,
       )
     const near = nearest(
       member.point,
@@ -274,7 +276,7 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
   if (lock !== undefined)
     return one(
       '!',
-      `→ locked by ${lock}: the deployment holds this key and a tenant's member does not replace it. The plugin would not load.`,
+      `→ locked by ${lock}: the deployment holds this key and a tenant's member does not replace it. ${member.optional === true ? 'This one would not be put; the rest of this plugin would be in effect.' : 'The plugin would not load.'}`,
       'Leave this member out, or give it another key.',
     )
   const [rival] = rivals(input.name, placed, input.held)
@@ -339,9 +341,7 @@ function waitersOn(input: PluginImpactInput, now: readonly Placed[]): readonly I
           line(
             '~',
             placed,
-            placed.member.optional === true
-              ? `→ waits: its point leaves with this plugin; the rest of ${other.name} stays in effect, and this one is put again once the point is back`
-              : '→ waits: its point leaves with this plugin; it is put again once the point is back',
+            placed.member.optional === true ? ITEM_WAITS : PLUGIN_WAITS,
             other.name,
           ),
         ),

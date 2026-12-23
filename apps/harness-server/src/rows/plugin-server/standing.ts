@@ -42,14 +42,22 @@ export function standingAcross(here: States, there: readonly States[]): States {
       )
       if (worse !== undefined) return [name, worse]
       if (kept.present === undefined) return [name, kept]
-      const present = others.reduce(
-        (points, other) =>
-          other?.kind === 'loaded' && other.version === kept.version
-            ? points.filter(point => (other.present ?? []).includes(point))
-            : points,
+      const loaded = others.flatMap(other =>
+        other?.kind === 'loaded' && other.version === kept.version ? [other] : [],
+      )
+      const present = loaded.reduce(
+        (points, other) => points.filter(point => (other.present ?? []).includes(point)),
         kept.present,
       )
-      return [name, { ...kept, present }]
+      const aside = [kept, ...loaded]
+        .flatMap(each => each.aside ?? [])
+        .filter(
+          (one, index, all) =>
+            all.findIndex(
+              other => other.point === one.point && other.key === one.key && other.id === one.id,
+            ) === index,
+        )
+      return [name, { ...kept, present, ...(aside.length > 0 && { aside }) }]
     }),
   )
 }

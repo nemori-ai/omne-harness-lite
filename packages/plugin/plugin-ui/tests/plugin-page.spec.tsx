@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { memberName, type OperatorRowView } from '@omne-harness/plugin-protocol'
+import {
+  ITEM_WAITS,
+  PLUGIN_WAITS,
+  memberName,
+  type OperatorRowView,
+} from '@omne-harness/plugin-protocol'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PluginPage } from '../src/view/plugin-page.tsx'
 import type { KeptAmount, KeptCleared, KeptDataFace } from '../src/view/kept-data.ts'
@@ -983,6 +988,21 @@ describe('two plugins on one key, and one that did not load (UR-0607, UR-0608, U
     ).toBeTruthy()
   })
 
+  it('says an optional member the server set aside in one sentence, that the rest is in effect, the cause under 详情', () => {
+    shown({
+      kind: 'read',
+      asset: {
+        effect: at(
+          'not in effect',
+          'the server could not put this one, and the rest of this plugin is in effect: the point refused the data',
+        ),
+      },
+    })
+    expect(screen.getByText(/服务端没能放上这一项，这个插件别的部分照常生效/u)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '详情' }))
+    expect(screen.getByText('the point refused the data')).toBeTruthy()
+  })
+
   it('removing one of two in conflict lists what it takes back apart from the other that comes back', async () => {
     const effect: PluginEffect = {
       ...at('conflict', 'with plugin notes-page; neither is in effect'),
@@ -1023,6 +1043,39 @@ describe('two plugins on one key, and one that did not load (UR-0607, UR-0608, U
     expect(within(panel).getByRole('list', { name: '别的插件' }).textContent).toBe(
       '插件「notes-page」的「Notes」（一级页面）重新生效',
     )
+  })
+
+  it('removing one that declares a point tells apart another plugin that waits whole from one where only an item waits', async () => {
+    const waiter = (of: string, says: string) => ({
+      mark: '~' as const,
+      of,
+      ...page,
+      id: of,
+      says,
+      title: 'Notes',
+      pointTitle: '一级页面',
+    })
+    const effect: PluginEffect = {
+      ...at('in effect', ''),
+      remove: [waiter('life', ITEM_WAITS), waiter('board', PLUGIN_WAITS)],
+    }
+    pageOver(
+      listOf({ ...named('tool-kit'), detail: { kind: 'read', asset: { effect } } }),
+      'tool-kit',
+    )
+    fireEvent.pointerDown(screen.getByRole('button', { name: '更多' }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '移除整份…' }))
+    const panel = await screen.findByRole('dialog')
+    const lines = within(within(panel).getByRole('list', { name: '别的插件' }))
+      .getAllByRole('listitem')
+      .map(item => item.textContent)
+    expect(lines).toEqual([
+      '插件「life」的「Notes」（一级页面）等着：它的点随这一份一起走，只有这一项等着，插件「life」别的部分照常生效；点回来后再放上',
+      '插件「board」的「Notes」（一级页面）等着：它的点随这一份一起走，插件「board」整份都等着；点回来后再放上',
+    ])
   })
 
   it('when the one shown is removed, goes back to the list with the focus on it', () => {

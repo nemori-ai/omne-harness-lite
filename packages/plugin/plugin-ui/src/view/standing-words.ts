@@ -20,6 +20,10 @@ const SAID: ReadonlyMap<string, string> = new Map([
 const BEGUN: readonly (readonly [string, string])[] = [
   ['the client could not load it', '客户端没能装上它：改好文件再发布一次，或禁用它。'],
   ['the server could not load it', '服务端没能装上它：改好文件再发布一次，或禁用它。'],
+  [
+    'the server could not put this one',
+    '服务端没能放上这一项，这个插件别的部分照常生效：改好这一项再发布一次，或去掉它。',
+  ],
   ['the server waits for ', '服务端在等它缺的东西，有了会自己装上。'],
   [
     'the server stopped loading it',
@@ -27,7 +31,8 @@ const BEGUN: readonly (readonly [string, string])[] = [
   ],
 ]
 
-const CAUSE = /^the (?:client|server) could not load it: (.+)$/su
+const CAUSE =
+  /^the (?:client|server) could not (?:load it|put this one, and the rest of this plugin is in effect): (.+)$/su
 
 const WAITS_FOR = /^waits for point (\S+), which another plugin declares/u
 

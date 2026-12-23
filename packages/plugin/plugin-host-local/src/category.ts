@@ -41,8 +41,9 @@ type Fault = (manifest: PluginManifest) => string | null
 
 export const pluginCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '插件',
-  summary: '一份清单列出若干成员，每个成员是某个拓展点上的一项；装上就一起生效，卸下就一起回来。',
-  when: '你要一次带来好几样东西，而且它们要一起生效、一起撤走时，做这一类。',
+  summary:
+    '一份清单列出若干成员，每个成员是某个拓展点上的一项；装上就一起生效，卸下就一起回来。落在别的插件声明的拓展点上、标了可选的成员例外：那个点不在或不收它时只有它不生效，别的照常。',
+  when: '你要一次带来好几样东西，而且它们要一起生效、一起撤走时，做这一类。借别的插件的拓展点锦上添花的那几项标成可选，那个插件没装时这一份照常可用。',
   trial: '发布之后 OmneExtensions show 这一份：每个成员放在哪、生没生效、出过什么事都写着。',
   creation: '一个目录，根下有 plugin.json；清单里写到的文件与目录放在它旁边。',
   authoring: [
@@ -50,7 +51,7 @@ export const pluginCategoryDisplay: CategoryDisplay = Object.freeze({
     '{"schema":1,"name":"brand-green","summary":"One sentence on what it does.","client":{"members":[{"point":"<point>","key":"<key>","data":{}}]}}',
     'Fill <point>, <key> and the data from OmneExtensionPoints show <point>: it says whether plugins may put there and gives a member to copy.',
     'A manifest has schema (always 1), name (lower-case letters, digits and hyphens), summary, client and server; kind is written by a skin alone (category skin). A field of any other name is refused, named.',
-    'A member names a point and a key and gives exactly one of: data (a JSON value); module with export (a .js file in this directory and the name it exports); directory (a directory in this directory). On a point another plugin declares it may write "optional": true: while that point is absent, only it waits.',
+    'A member names a point and a key and gives exactly one of: data (a JSON value); module with export (a .js file in this directory and the name it exports); directory (a directory in this directory). On a point another plugin declares it may write "optional": true: while that point is absent, only it waits, and if that point does not take it, only it is left out.',
     'Members of the interface go under client, members of the server under server; server.outbound lists the hosts its code may reach and the credentials a person sets for it. OmneExtensionPoints show with the name of a point says what that point takes and gives a member to copy.',
   ].join('\n'),
 })

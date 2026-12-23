@@ -50,6 +50,25 @@ describe('how the server stands with the plugins of a tenant, over every worker'
     )
   })
 
+  it('has an optional member set aside where any worker with the version loaded set it aside, each once', () => {
+    const aside = { point: 'a.pieces', key: 'weather', id: '', reason: 'it misfits' }
+    const loaded = (set: readonly (typeof aside)[]): Kept => ({
+      kind: 'loaded',
+      version: V1,
+      present: ['a.pieces'],
+      ...(set.length > 0 && { aside: set }),
+    })
+    expect(
+      standingAcross(states(['life', loaded([])]), [
+        states(['life', loaded([aside])]),
+        states(['life', loaded([aside])]),
+      ]),
+    ).toEqual(states(['life', loaded([aside])]))
+    expect(standingAcross(states(['life', loaded([])]), [states(['life', loaded([])])])).toEqual(
+      states(['life', loaded([])]),
+    )
+  })
+
   it('asks every other worker and none twice; one that cannot be asked leaves it unread, never in effect', async () => {
     const asked: string[] = []
     const ask = (answers: Readonly<Record<string, Asked<Told>>>) => async (slot: string) => {
