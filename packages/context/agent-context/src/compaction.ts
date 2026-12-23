@@ -24,13 +24,7 @@ import {
   type RequestCandidate,
 } from '@omne-harness/request-context-contract'
 import { canonical, digest } from './records.ts'
-import {
-  carriesOn,
-  followedModel,
-  framedFor,
-  type FollowedModel,
-  type ModelLookup,
-} from './previous-model.ts'
+import { followedModel, framedFor, type FollowedModel, type ModelLookup } from './previous-model.ts'
 import { failureOfAssembly, selectedModel, unavailable } from './translate.ts'
 
 type Prepare<P> = Parameters<RequestPreparation<P>['prepare']>[0]
@@ -153,7 +147,7 @@ async function freezeCompaction<P>(
   })
 }
 
-/** Freezes the compaction a need calls for, for the model before where that is to be had; null: the request goes on as it is. */
+/** Freezes the compaction a need calls for, for the model before where that is to be had. */
 export async function freezeNeeded<P>(
   lookup: ModelLookup<P> | undefined,
   input: Prepare<P>,
@@ -164,7 +158,6 @@ export async function freezeNeeded<P>(
 ) {
   const access = { principal: input.principal, tenant: input.tenant }
   const followed = await followedModel(lookup, access, need, input.history)
-  if (carriesOn(need, followed)) return null
   return freezeCompaction(input, history, framedFor(need, followed), source, store, followed)
 }
 

@@ -1,81 +1,161 @@
 import { describe, expect, it } from 'vitest'
 import {
   compactionVerdictOf,
-  prefixChangeOf,
+  dueBeforeRewrite,
+  rewriteOf,
   type CompactionQuestion,
-  type PrefixChange,
+  type RewriteLine,
 } from '../src/compaction-verdict.ts'
 import type * as M from '@omne-harness/model-contract'
-import { adoptedOf, adoption, assemble, fixture, type Snapshot } from './fixtures.ts'
+import { adoptedOf, adoption, assemble, fixture } from './fixtures.ts'
 import { assemblyOutcome } from '../src/assembly-outcome.ts'
 
-const DUE: PrefixChange = { alive: true, sharePercent: 40 }
 const asked = (over: Partial<CompactionQuestion> = {}): CompactionQuestion => ({
   entered: false,
   overBudget: false,
   requested: false,
-  prefixChange: null,
-  reloadPercent: 40,
+  beforeRewrite: false,
   ...over,
 })
 const compact = (source: string) => ({ kind: 'compact', source })
 const NONE = { kind: 'none' }
 
-// Table C-2 of the design: one preparation judges once whether to compact. The first row that holds decides.
+// One preparation judges once whether to compact. The first row that holds decides.
 describe('whether a preparation compacts, and for which source', () => {
   it('row 1: after it went through a compaction it judges none again; still over the budget, it cannot fit', () => {
     expect(compactionVerdictOf(asked({ entered: true }))).toEqual(NONE)
     expect(compactionVerdictOf(asked({ entered: true, overBudget: true }))).toEqual({
       kind: 'cannot-fit',
     })
-    // A request and a prefix that must change count as consumed by that compaction.
     expect(
-      compactionVerdictOf(asked({ entered: true, requested: true, prefixChange: DUE })),
+      compactionVerdictOf(asked({ entered: true, requested: true, beforeRewrite: true })),
     ).toEqual(NONE)
   })
 
-  it('row 2: over the trigger line or a hard limit it compacts for the budget, whatever else holds', () => {
-    expect(compactionVerdictOf(asked({ overBudget: true }))).toEqual(compact('budget'))
-    expect(
-      compactionVerdictOf(asked({ overBudget: true, requested: true, prefixChange: DUE })),
-    ).toEqual(compact('budget'))
-  })
-
-  it('row 3: a request nothing has consumed compacts as requested, before a prefix that must change is looked at', () => {
-    expect(compactionVerdictOf(asked({ requested: true }))).toEqual(compact('requested'))
-    expect(compactionVerdictOf(asked({ requested: true, prefixChange: DUE }))).toEqual(
-      compact('requested'),
-    )
-  })
-
-  it('row 4: a prefix that must change compacts first while the entry lives and the share is at the line or above', () => {
-    expect(compactionVerdictOf(asked({ prefixChange: DUE }))).toEqual(
-      compact('before-prefix-change'),
-    )
-    expect(
-      compactionVerdictOf(asked({ prefixChange: { alive: true, sharePercent: 85.5 } })),
-    ).toEqual(compact('before-prefix-change'))
-    expect(compactionVerdictOf(asked({ prefixChange: DUE, reloadPercent: 25 }))).toEqual(
-      compact('before-prefix-change'),
-    )
-  })
-
-  it('row 4 does not hold under the line, once the entry expired, where one of the three cannot be told, or with no line configured', () => {
-    const not: Partial<CompactionQuestion>[] = [
-      { prefixChange: { alive: true, sharePercent: 39.9 } },
-      { prefixChange: { alive: false, sharePercent: 90 } },
-      { prefixChange: { alive: null, sharePercent: 90 } },
-      { prefixChange: { alive: true, sharePercent: null } },
-      { prefixChange: DUE, reloadPercent: null },
-      { prefixChange: DUE, reloadPercent: 41 },
-    ]
-    for (const each of not)
-      expect(compactionVerdictOf(asked(each)), JSON.stringify(each)).toEqual(NONE)
-  })
-
-  it('row 5: nothing of the above, no compaction', () => {
+  it('rows 2 to 5: the budget goes before a request held, that before a rewrite, and nothing is none', () => {
+    const all = { overBudget: true, requested: true, beforeRewrite: true }
+    expect(compactionVerdictOf(asked(all))).toEqual(compact('budget'))
+    expect(compactionVerdictOf(asked({ ...all, overBudget: false }))).toEqual(compact('requested'))
+    expect(compactionVerdictOf(asked({ beforeRewrite: true }))).toEqual(compact('before-rewrite'))
     expect(compactionVerdictOf(asked())).toEqual(NONE)
-    expect(compactionVerdictOf(asked({ reloadPercent: null }))).toEqual(NONE)
+  })
+})
+
+const MINUTE = 60_000
+const LINE: RewriteLine = { unusedMinutes: 55, sharePercent: 20 }
+const WHOLE = ['tool-set-changed', 'system-prompt-changed', 'model-changed']
+const KEPT = ['unchanged', 'compaction', 'extension-altered', 'content-withdrawn', 'media-heard']
+const entryOf = (alive: boolean | null, quietMs: number | null) => ({ alive, quietMs })
+
+type Case = Readonly<{
+  reason: string
+  entry: M.ContinuedEntryFacts | undefined
+  tokens: number
+  line: RewriteLine
+}>
+const WINDOW = 1000
+const dueOf = ({ reason, entry, tokens, line }: Case): boolean => {
+  const rewrite = rewriteOf(reason, entry)
+  const size = { tokens: BigInt(tokens), window: BigInt(WINDOW) }
+  return rewrite !== null && dueBeforeRewrite(rewrite, size, line)
+}
+
+describe('whether a request is to be written anew whole, and is large enough to be compacted first', () => {
+  const large = { tokens: 200, line: LINE }
+
+  it('is, where the beginning changes whole, whatever is known of the entry', () => {
+    for (const reason of WHOLE)
+      for (const entry of [
+        undefined,
+        entryOf(true, 0),
+        entryOf(false, null),
+        entryOf(null, null),
+        entryOf(true, 90 * MINUTE),
+      ]) {
+        expect(rewriteOf(reason, entry)).toEqual({ kind: 'changed' })
+        expect(dueOf({ reason, entry, ...large }), reason).toBe(true)
+      }
+  })
+
+  it('is, where the entry was left unused as long as the line says and is not known to live', () => {
+    const quiet = [54 * MINUTE + 59_999, 55 * MINUTE, 600 * MINUTE]
+    for (const reason of KEPT) {
+      const due = (alive: boolean | null) =>
+        quiet.map(quietMs => dueOf({ reason, entry: entryOf(alive, quietMs), ...large }))
+      expect(due(false)).toEqual([false, true, true])
+      expect(due(null)).toEqual([false, true, true])
+      expect(due(true)).toEqual([false, false, false])
+    }
+  })
+
+  it('is not, where nothing tells how long the entry was left, or no call is continued', () => {
+    for (const alive of [true, false, null])
+      expect(dueOf({ reason: 'unchanged', entry: entryOf(alive, null), ...large })).toBe(false)
+    expect(dueOf({ reason: 'unchanged', entry: undefined, ...large })).toBe(false)
+  })
+
+  it('is never for disuse where the line is nought minutes, and still is where the beginning changes', () => {
+    const line = { ...LINE, unusedMinutes: 0 }
+    const entry = entryOf(false, 600 * MINUTE)
+    expect(dueOf({ reason: 'unchanged', entry, tokens: 1000, line })).toBe(false)
+    expect(dueOf({ reason: 'model-changed', entry, tokens: 1000, line })).toBe(true)
+  })
+
+  it('takes a request at the share and none under it, without rounding', () => {
+    const at = (tokens: bigint, window: bigint) =>
+      dueBeforeRewrite({ kind: 'changed' }, { tokens, window }, LINE)
+    expect([at(199n, 1000n), at(200n, 1000n)]).toEqual([false, true])
+    expect([at(209_715n, 1_048_576n), at(209_716n, 1_048_576n)]).toEqual([false, true])
+  })
+
+  it('leaves the tenant unasked for an entry left less than a minute ago', () => {
+    expect(rewriteOf('unchanged', entryOf(false, MINUTE - 1))).toBeNull()
+    expect(rewriteOf('unchanged', entryOf(false, MINUTE))).toEqual({
+      kind: 'unused',
+      quietMs: MINUTE,
+    })
+  })
+})
+
+describe('properties of the rewrite rule over every combination of a grid', () => {
+  const cases: Case[] = []
+  for (const reason of [...WHOLE, ...KEPT])
+    for (const alive of [true, false, null])
+      for (const quietMs of [null, 0, 1, 5, 54, 55, 60, 1440].map(m => m && m * MINUTE))
+        for (const tokens of [0, 149, 150, 199, 200, 201, 1000])
+          for (const unusedMinutes of [0, 1, 5, 55, 60, 1440])
+            for (const sharePercent of [15, 20, 21, 100])
+              cases.push({
+                reason,
+                entry: { alive, quietMs },
+                tokens,
+                line: { unusedMinutes, sharePercent },
+              })
+
+  it('never gives up an entry known to live while the beginning stays', () => {
+    const wrong = cases.filter(
+      each => each.entry?.alive === true && KEPT.includes(each.reason) && dueOf(each),
+    )
+    expect(wrong).toEqual([])
+  })
+
+  it('never compacts under the share', () => {
+    const under = cases.filter(each => each.tokens * 100 < each.line.sharePercent * WINDOW)
+    expect(under.filter(dueOf)).toEqual([])
+    expect(cases.filter(dueOf).length).toBeGreaterThan(1000)
+  })
+
+  it('a longer time or a higher share only ever takes requests away', () => {
+    const grew = cases.filter(each => {
+      const { unusedMinutes, sharePercent } = each.line
+      if (dueOf(each)) return false
+      const longer = { unusedMinutes: unusedMinutes + 7, sharePercent }
+      const higher = { unusedMinutes, sharePercent: Math.min(100, sharePercent + 7) }
+      return (
+        (unusedMinutes > 0 && dueOf({ ...each, line: longer })) || dueOf({ ...each, line: higher })
+      )
+    })
+    expect(grew).toEqual([])
   })
 })
 
@@ -108,7 +188,7 @@ describe('an assembly that is to compact says what for', () => {
     const { verdict, ...candidate } = result.candidate
     const flat = { compactionEntered: true, previous: null, transition: null }
     const entered = { ...flat, identity: { candidate: 'candidate-1' }, beforeModelCall: null }
-    expect(assemblyOutcome(entered as never, candidate, verdict, result.goals, null)).toEqual({
+    expect(assemblyOutcome(entered as never, candidate, verdict, result.goals, false)).toEqual({
       kind: 'cannot-fit',
       reason: 'after-compaction',
       coverage: candidate.coverage,
@@ -127,19 +207,6 @@ describe('an assembly that is to compact says what for', () => {
     expect(result.goals).toEqual([{ metric: 'input-tokens', relation: 'at-most', limit: '800' }])
   })
 
-  it('nothing where the share is not known, also where the line is nought', () => {
-    const unknown = { alive: true, sharePercent: null }
-    for (const reloadPercent of [0, 40])
-      expect(compactionVerdictOf(asked({ prefixChange: unknown, reloadPercent }))).toEqual({
-        kind: 'none',
-      })
-    const nought = { alive: true, sharePercent: 0 }
-    expect(compactionVerdictOf(asked({ prefixChange: nought, reloadPercent: 0 }))).toEqual({
-      kind: 'compact',
-      source: 'before-prefix-change',
-    })
-  })
-
   it('nothing again where the caller says this preparation follows a compaction, or resumes over its transition', async () => {
     const f = fixture()
     const held = { ...f.input, compactionRequested: true as const }
@@ -149,7 +216,7 @@ describe('an assembly that is to compact says what for', () => {
     const flat = { compactionRequested: true, previous: null, transition: null }
     const base = { ...flat, identity: { candidate: 'candidate-1' }, beforeModelCall: null }
     const judged = (over: object) =>
-      assemblyOutcome({ ...base, ...over } as never, candidate, verdict, result.goals, null).kind
+      assemblyOutcome({ ...base, ...over } as never, candidate, verdict, result.goals, false).kind
     expect(judged({})).toBe('needs-compaction')
     expect(judged({ compactionEntered: true })).toBe('candidate-before-extension')
     expect(judged({ transition: {} })).toBe('candidate-before-extension')
@@ -166,7 +233,7 @@ describe('an assembly that is to compact says what for', () => {
     const held = { compactionRequested: true, previous: null, transition: null }
     const flat = { ...held, identity, beforeModelCall: null } as never
     const bare = { ...candidate, preparation: { ...candidate.preparation, rows: [] } }
-    const judged = (of: typeof candidate) => assemblyOutcome(flat, of, verdict, result.goals, null)
+    const judged = (of: typeof candidate) => assemblyOutcome(flat, of, verdict, result.goals, false)
     expect(judged(candidate).kind).toBe('needs-compaction')
     expect(judged(bare).kind).toBe('candidate-before-extension')
   })
@@ -185,51 +252,7 @@ describe('an assembly that is to compact says what for', () => {
   })
 })
 
-describe('what the verdict is asked of a prefix that must change', () => {
-  const LIVE = { alive: true, inputTokens: '500', window: '1000' }
-
-  it('is asked only where the beginning changes whole: the tools, the system prompt or the model', () => {
-    for (const reason of ['tool-set-changed', 'system-prompt-changed', 'model-changed'])
-      expect(prefixChangeOf(reason, LIVE)).toEqual({ alive: true, sharePercent: 50 })
-    for (const reason of [
-      'unchanged',
-      'compaction',
-      'extension-altered',
-      'content-withdrawn',
-      'media-heard',
-    ])
-      expect(prefixChangeOf(reason, LIVE)).toBeNull()
-  })
-
-  it('takes the share as the input of the continued call over its window, and tells none where either is not a count', () => {
-    const share = (inputTokens: string | null, window: string | null) =>
-      prefixChangeOf('model-changed', { alive: true, inputTokens, window })?.sharePercent
-    expect(share('399', '1000')).toBe(39.9)
-    expect(share('0', '1000')).toBe(0)
-    expect(share('1000', '1000')).toBe(100)
-    for (const [used, window] of [
-      [null, '1000'],
-      ['500', null],
-      ['500', '0'],
-      ['five', '1000'],
-      ['500x', '1000'],
-      ['x500', '1000'],
-      ['500', '1e3'],
-      ['500', '1000x'],
-      ['', '1000'],
-    ] as const)
-      expect(share(used, window), `${String(used)} of ${String(window)}`).toBeNull()
-  })
-
-  it('cannot tell whether the entry lives where nothing is known of it', () => {
-    expect(prefixChangeOf('model-changed', undefined)).toEqual({ alive: null, sharePercent: null })
-    expect(
-      prefixChangeOf('model-changed', { alive: null, inputTokens: '500', window: '1000' }),
-    ).toEqual({ alive: null, sharePercent: 50 })
-  })
-})
-
-describe('an assembly whose system prompt changed since the call it continues', () => {
+describe('an assembly whose upstream would write it anew whole', () => {
   const section = (revision: string, template: string) => ({
     kind: 'section' as const,
     name: 'role',
@@ -245,175 +268,165 @@ describe('an assembly whose system prompt changed since the call it continues', 
     digest: `role@${revision}`,
     generation: null,
   })
-  const withLine = (percent: string | null) => {
+  const counting = (tokens: string, limits: 'known' | 'unknown') => {
     const f = fixture()
-    const config = { ...f.policies.compaction.config, reloadPercent: percent }
-    return { ...f, policies: { ...f.policies, compaction: { ...f.policies.compaction, config } } }
-  }
-  // The call before was prepared under the first wording; this request is prepared under the second.
-  async function changed(entry: Snapshot['continuedEntry'], percent: string | null = '40') {
-    const f = withLine(percent)
-    const before = { ...f.input, promptContributions: contributed('1', 'You review code.') }
-    const first = await assemble(before, f.ports, f.policies)
-    if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
-    const after = {
-      ...before,
-      adopted: adoptedOf(first.candidate),
-      promptContributions: contributed('2', 'You review code with care.'),
-      ...(entry === undefined ? {} : { continuedEntry: entry }),
+    let calls = 0
+    // The whole request is measured first, its fixed part second.
+    const measure = async () => {
+      const budget = f.budget((calls += 1) % 2 ? tokens : '1')
+      if (limits === 'known') return { ok: budget }
+      const checks = budget.checks.map(check => ({
+        ...check,
+        constraint: { ...check.constraint, upstream: { kind: 'unknown' as const } },
+      }))
+      return { ok: { ...budget, checks } }
     }
-    return assemble(after, withLine(percent).ports, f.policies)
+    return { ...f.ports, meter: { ...f.ports.meter, measure } }
   }
-
-  // The same change, with the entry as Model tells it of the call the request continues.
-  type Told = M.ContinuedEntryFacts | null | Readonly<{ failure: M.ModelFailure }>
-  type Switched = Readonly<{ model?: string; sent?: false; window?: string; requested?: true }>
-  async function toldByModel(continued: (call: string) => Told, over: Switched = {}) {
-    const f = withLine('40')
+  type Situation = Readonly<{
+    changed?: 'prompt' | 'model'
+    entry?: M.ContinuedEntryFacts | null
+    tokens?: string
+    limits?: 'unknown'
+    line?: RewriteLine | 'none' | 'fails'
+    sent?: false
+    window?: string
+    requested?: true
+    entered?: true
+  }>
+  // The window of the fixture is 1000: 200 of it is at the line.
+  async function next(at: Situation) {
+    const f = fixture()
     const before = { ...f.input, promptContributions: contributed('1', 'You review code.') }
     const first = await assemble(before, f.ports, f.policies)
     if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
-    const made = adoptedOf(first.candidate)
+    const plain = adoptedOf(first.candidate)
+    const { call, committed } = plain
+    const continuation = { ...first.candidate.continuation, call, fixed: committed }
+    const made = { ...plain, continuation }
     const { sent, ...told } = made.coverage.model
     if (sent === undefined) throw new Error('the record tells nothing of its model')
-    const kept =
-      over.sent === false
-        ? told
-        : { ...told, sent: { ...sent, window: over.window ?? sent.window } }
-    const adopted = { ...made, coverage: { ...made.coverage, model: kept } }
+    const model =
+      at.sent === false ? told : { ...told, sent: { ...sent, window: at.window ?? sent.window } }
     const to = before.selection.recipient
-    const after = {
-      ...before,
-      adopted,
-      promptContributions: contributed('2', 'You review code with care.'),
-      ...(over.model === undefined
-        ? {}
-        : { selection: { ...before.selection, recipient: { ...to, model: over.model } } }),
-      ...(over.requested === true ? { compactionRequested: true as const } : {}),
-    }
-    const asked: string[] = []
-    const ports = {
-      ...withLine('40').ports,
-      continued: (call: string) => {
-        asked.push(call)
-        return continued(call)
+    const tenants: unknown[] = []
+    const rewrite = {
+      async lineOf(tenant: unknown) {
+        tenants.push(tenant)
+        if (at.line === 'fails') throw new Error('the settings are down')
+        return at.line === undefined || at.line === 'none' ? LINE : at.line
       },
     }
-    const result = await assemble(after, ports, f.policies)
+    const after = {
+      ...before,
+      adopted: { ...made, coverage: { ...made.coverage, model } },
+      ...(at.changed === 'prompt'
+        ? { promptContributions: contributed('2', 'You review code with care.') }
+        : {}),
+      ...(at.changed === 'model'
+        ? { selection: { ...before.selection, recipient: { ...to, model: 'another-model' } } }
+        : {}),
+      ...(at.requested === true ? { compactionRequested: true as const } : {}),
+      ...(at.entered === true
+        ? { previous: { candidate: before.identity.candidate, enteredCompaction: true } }
+        : {}),
+    }
+    const ports = {
+      ...counting(at.tokens ?? '200', at.limits ?? 'known'),
+      continued: () => at.entry ?? null,
+    }
+    const policies = at.line === 'none' ? f.policies : { ...f.policies, rewrite }
+    const result = await assemble(after, ports, policies)
     const own = String(f.input.selection.profile.definition.context.window.provided)
-    return { result, asked, call: String(adopted?.call.call), own }
+    return { result, tenants, own, call: String(call.call), tenant: before.identity.access.tenant }
   }
+  const FIRST = { kind: 'needs-compaction', calledFor: 'before-rewrite' }
+  const kinds = async (all: readonly Situation[]) =>
+    Promise.all(all.map(async each => (await next(each)).result.kind))
+  const GOES = 'candidate-before-extension'
+  const LEFT = entryOf(false, 60 * MINUTE)
 
-  it('asks Model for the entry of the call it continues, once, and compacts by what Model tells', async () => {
-    const told = await toldByModel(() => ({ alive: true, inputTokens: '400', window: '1000' }))
-    expect(told.result).toMatchObject({
-      kind: 'needs-compaction',
-      calledFor: 'before-prefix-change',
-    })
-    expect(told.asked).toEqual([told.call])
-    const under = await toldByModel(() => ({ alive: true, inputTokens: '399', window: '1000' }))
-    expect(under.result.kind).toBe('candidate-before-extension')
-    const expired = await toldByModel(() => ({ alive: false, inputTokens: '900', window: '1000' }))
-    expect(expired.result.kind).toBe('candidate-before-extension')
+  it('compacts first where the entry it would read was left unused and expired, asking the tenant once', async () => {
+    const { result, tenants, tenant } = await next({ entry: LEFT })
+    expect(result).toMatchObject(FIRST)
+    if (result.kind !== 'needs-compaction') throw new Error(result.kind)
+    expect(result.candidate.coverage.prefixBreak).toBe('unchanged')
+    expect(tenants).toEqual([tenant])
   })
 
-  // The share is taken over a window: that of the model the call went to, as its record tells it where the model changed.
-  const whole = (own: string) => () => ({ alive: true, inputTokens: own, window: null })
-
-  it('takes the window of the model the request is for where Model tells none: the call it continues went to the same model', async () => {
-    const probe = await toldByModel(() => null)
-    const whole = await toldByModel(() => ({ alive: true, inputTokens: probe.own, window: null }))
-    expect(whole.result).toMatchObject({
-      kind: 'needs-compaction',
-      calledFor: 'before-prefix-change',
-    })
-    const little = await toldByModel(() => ({ alive: true, inputTokens: '1', window: null }))
-    expect(little.result.kind).toBe('candidate-before-extension')
-    // The model stayed: the window is this model's own, whether or not the record of the call tells one.
-    const full = () => ({ alive: true, inputTokens: probe.own, window: null })
-    const older = await toldByModel(full, { sent: false })
-    expect(older.result).toMatchObject({ calledFor: 'before-prefix-change' })
+  it('compacts first where the prompt or the model changed, whatever is known of the entry', async () => {
+    for (const changed of ['prompt', 'model'] as const)
+      for (const entry of [null, LEFT, entryOf(true, 0)])
+        expect((await next({ changed, entry })).result).toMatchObject(FIRST)
   })
 
-  it('takes the window the record of the call tells where the model is what changed, and hands on the model it went to', async () => {
-    const probe = await toldByModel(() => null)
-    const switched = await toldByModel(whole(probe.own), { model: 'another-model' })
-    if (switched.result.kind !== 'needs-compaction') throw new Error(switched.result.kind)
-    expect(switched.result.candidate.coverage.prefixBreak).toBe('model-changed')
-    expect(switched.result.calledFor).toBe('before-prefix-change')
-    expect(switched.asked).toEqual([switched.call])
-    expect(switched.result.previousModel).toEqual({
-      call: switched.call,
-      profile: switched.result.candidate.coverage.model.profile,
+  it('compacts first where the limits of the upstream are not known too', async () => {
+    expect((await next({ entry: LEFT, limits: 'unknown' })).result).toMatchObject(FIRST)
+  })
+
+  it('goes on under the share, with the entry alive, too soon, unknown, or told off by the tenant', async () => {
+    const off = { unusedMinutes: 0, sharePercent: 20 }
+    const not: Situation[] = [
+      { entry: LEFT, tokens: '199' },
+      { changed: 'prompt', tokens: '199' },
+      { entry: entryOf(true, 60 * MINUTE) },
+      { entry: entryOf(false, 54 * MINUTE) },
+      { entry: entryOf(false, null) },
+      { entry: null },
+      { entry: LEFT, line: off },
+      { changed: 'prompt', line: { unusedMinutes: 55, sharePercent: 21 } },
+      { entry: LEFT, line: 'none' },
+      { changed: 'model', line: 'none' },
+    ]
+    expect(await kinds(not)).toEqual(not.map(() => GOES))
+  })
+
+  it('goes on where the settings of the tenant throw', async () => {
+    expect(await kinds([{ entry: LEFT, line: 'fails' }])).toEqual([GOES])
+  })
+
+  it('leaves the tenant unasked where nothing is written anew, or something before it decides', async () => {
+    const quiet: Situation[] = [
+      { entry: entryOf(true, 1) },
+      { entry: entryOf(false, 1) },
+      { entry: LEFT, entered: true },
+      { entry: LEFT, tokens: '900' },
+    ]
+    for (const each of quiet) expect((await next(each)).tenants, JSON.stringify(each)).toEqual([])
+  })
+
+  it('hands on the model the call before went to, where the model is what changed and its window is no wider', async () => {
+    const { result, call, own } = await next({ changed: 'model' })
+    if (result.kind !== 'needs-compaction') throw new Error(result.kind)
+    expect(result.candidate.coverage.prefixBreak).toBe('model-changed')
+    expect(result.previousModel).toEqual({
+      call,
+      profile: result.candidate.coverage.model.profile,
       route: 'route',
       parameters: [],
-      window: probe.own,
+      window: own,
     })
-    const under = await toldByModel(() => ({ alive: true, inputTokens: '1', window: null }), {
-      model: 'another-model',
-    })
-    expect(under.result.kind).toBe('candidate-before-extension')
   })
 
-  it('tells no share where the record of the call tells no window: one written before it told them', async () => {
-    const probe = await toldByModel(() => null)
-    const older = await toldByModel(whole(probe.own), { model: 'another-model', sent: false })
-    if (!('candidate' in older.result)) throw new Error(older.result.kind)
-    expect(older.result.candidate.coverage.prefixBreak).toBe('model-changed')
-    expect(older.result.kind).toBe('candidate-before-extension')
-  })
-
-  it('does not go back to a model whose window is above that of the model the request is for', async () => {
-    const probe = await toldByModel(() => null)
-    const wider = String(Number(probe.own) + 1)
-    const smaller = await toldByModel(whole(wider), { model: 'another-model', window: wider })
-    expect(smaller.result.kind).toBe('candidate-before-extension')
-    const equal = await toldByModel(whole(probe.own), { model: 'another-model', window: probe.own })
-    expect(equal.result).toMatchObject({ calledFor: 'before-prefix-change' })
-  })
-
-  it('hands on no model where the model stays, and none where it changed and its record tells none', async () => {
-    const stays = await toldByModel(() => ({ alive: true, inputTokens: '400', window: '1000' }))
-    expect(stays.result.kind).toBe('needs-compaction')
-    expect(stays.result).not.toHaveProperty('previousModel')
-    const asked = { model: 'another-model', sent: false, requested: true } as const
-    const older = await toldByModel(() => null, asked)
-    expect(older.result).toMatchObject({ kind: 'needs-compaction', calledFor: 'requested' })
+  it('compacts for the model itself where the one before had a wider window or its record tells none', async () => {
+    const wider = await next({ changed: 'model', window: '1001' })
+    expect(wider.result).toMatchObject(FIRST)
+    expect(wider.result).not.toHaveProperty('previousModel')
+    const older = await next({ changed: 'model', sent: false })
+    expect(older.result).toMatchObject(FIRST)
     expect(older.result).not.toHaveProperty('previousModel')
-    const known = await toldByModel(() => null, { model: 'another-model', requested: true })
-    expect(known.result).toMatchObject({
-      calledFor: 'requested',
-      previousModel: { route: 'route' },
-    })
+    const stays = await next({ changed: 'prompt' })
+    expect(stays.result).not.toHaveProperty('previousModel')
   })
 
-  it('does not compact where Model answers a failure for that call', async () => {
-    const failure = { kind: 'unavailable', dependency: 'records', diagnostic: 'down' } as const
-    const failed = await toldByModel(() => ({ failure }))
-    expect(failed.result.kind).toBe('candidate-before-extension')
-    expect(failed.asked).toEqual([failed.call])
-  })
-
-  it('does not compact where Model knows nothing of that call or cannot be asked, and does not ask where the beginning stays', async () => {
-    const unknown = await toldByModel(() => null)
-    expect(unknown.result.kind).toBe('candidate-before-extension')
-    const down = await toldByModel(() => {
-      throw new Error('model is down')
-    })
-    expect(down.result.kind).toBe('candidate-before-extension')
-    const f = withLine('40')
-    const first = await assemble(f.input, f.ports, f.policies)
-    if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
-    const asked: string[] = []
-    const ports = { ...withLine('40').ports, continued: (call: string) => (asked.push(call), null) }
-    const same = { ...f.input, adopted: adoptedOf(first.candidate) }
-    expect((await assemble(same, ports, f.policies)).kind).toBe('candidate-before-extension')
-    expect(asked).toEqual([])
+  it('says a request held is what it compacts for, before the rewrite', async () => {
+    const { result } = await next({ entry: LEFT, requested: true })
+    expect(result).toMatchObject({ kind: 'needs-compaction', calledFor: 'requested' })
   })
 
   // The summary request continues the call before: it is given the two layers of that call, where they read.
   async function compactedWith(layers: 'read' | 'unreadable' | 'none', second = '2') {
-    const f = withLine('40')
+    const f = fixture()
     const before = { ...f.input, promptContributions: contributed('1', 'You review code.') }
     const first = await assemble(before, f.ports, f.policies)
     if (first.kind !== 'candidate-before-extension') throw new Error(first.kind)
@@ -430,7 +443,7 @@ describe('an assembly whose system prompt changed since the call it continues', 
       ),
       compactionRequested: true as const,
     }
-    const result = await assemble(after, withLine('40').ports, f.policies)
+    const result = await assemble(after, fixture().ports, f.policies)
     if (result.kind !== 'needs-compaction') throw new Error(result.kind)
     return { result, kept }
   }
@@ -448,24 +461,5 @@ describe('an assembly whose system prompt changed since the call it continues', 
     const same = await compactedWith('read', '1')
     expect(same.result.candidate.coverage.prefixBreak).toBe('unchanged')
     expect(same.result).not.toHaveProperty('continued')
-  })
-
-  it('compacts first while the entry lives and the share is at the line', async () => {
-    const result = await changed({ alive: true, inputTokens: '400', window: '1000' })
-    expect(result).toMatchObject({ kind: 'needs-compaction', calledFor: 'before-prefix-change' })
-    if (result.kind !== 'needs-compaction') throw new Error(result.kind)
-    expect(result.candidate.coverage.prefixBreak).toBe('system-prompt-changed')
-  })
-
-  it('does not, under the line, once the entry expired, where a fact cannot be told, or with no line configured', async () => {
-    const not = [
-      await changed({ alive: true, inputTokens: '399', window: '1000' }),
-      await changed({ alive: false, inputTokens: '900', window: '1000' }),
-      await changed({ alive: null, inputTokens: '900', window: '1000' }),
-      await changed({ alive: true, inputTokens: null, window: '1000' }),
-      await changed(undefined),
-      await changed({ alive: true, inputTokens: '900', window: '1000' }, null),
-    ]
-    expect(not.map(result => result.kind)).toEqual(not.map(() => 'candidate-before-extension'))
   })
 })

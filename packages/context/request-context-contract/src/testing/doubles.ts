@@ -48,14 +48,25 @@ export type PreparationScript = Readonly<{
   acquire?: () => M.ModelFailure | null
   release?: () => Readonly<{ failure?: Extract<M.ModelFailure, { kind: 'unavailable' }> }>
   /** What is known of the entry a call left; absent: nothing of any call reads. */
-  continued?: (
-    call: M.ModelCallId,
-  ) => M.ContinuedEntryFacts | null | Readonly<{ failure: M.ModelFailure }>
+  continued?: (call: M.ModelCallId) => M.ContinuedEntryFacts | null
 }>
 export interface ScriptedPreparationResources<P> extends M.ModelPreparationResources<P> {
   readonly durability: 'none'
   calls(): readonly PreparationCall[]
   outstanding(): number
+}
+/** A measurement of what continues a call tells of the entry that call left, where the script knows it. */
+function telling(script: PreparationScript, lineage?: M.PreparationLineage): M.ModelInputMeter {
+  const call = lineage?.continues
+  const entry = call === undefined ? null : (script.continued?.(call) ?? null)
+  if (entry === null) return script.meter
+  return {
+    ...script.meter,
+    async measure(input) {
+      const measured = await script.meter.measure(input)
+      return 'ok' in measured ? { ok: { ...measured.ok, continued: entry } } : measured
+    },
+  }
 }
 export function createScriptedPreparationResources<P>(
   script: PreparationScript,
@@ -66,10 +77,6 @@ export function createScriptedPreparationResources<P>(
     durability: 'none',
     calls: () => calls,
     outstanding: () => open,
-    continued: async input => {
-      const told = script.continued?.(input.call) ?? null
-      return told !== null && 'failure' in told ? told : { ok: told }
-    },
     async acquire(input) {
       const refused = script.acquire?.() ?? null
       if (refused !== null) return { failure: refused }
@@ -105,7 +112,7 @@ export function createScriptedPreparationResources<P>(
             return plan(value)
           },
         },
-        meter: script.meter,
+        meter: telling(script, input.lineage),
       }))
       const [first, ...rest] = bindings
       if (first === undefined)
@@ -127,7 +134,6 @@ export function createScriptedPreparationResources<P>(
 export const FIXTURE_COMPACTION_POLICY: CompactionPolicy = Object.freeze({
   triggerPercent: null,
   headroomTokens: null,
-  reloadPercent: null,
 } as const)
 export const FIXTURE_REPRESENTATION_CONFIG: RepresentationPolicyConfig = Object.freeze({
   preferences: {

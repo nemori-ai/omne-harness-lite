@@ -462,7 +462,7 @@ it('captures the private channel and installs its materialization and receive re
       expect(config.materialization.execution).toBe(qualifyExecution)
       return {
         send: { send: vi.fn() },
-        preparation: { acquire: vi.fn(), continued: vi.fn() },
+        preparation: { acquire: vi.fn() },
         materialization: reader,
         receive,
         close: async () => {
@@ -492,7 +492,7 @@ async function stageWithReaders(
     options: optionsOf(scene, installers),
     assemble: () => ({
       send: { send: vi.fn() },
-      preparation: { acquire: vi.fn(), continued: vi.fn() },
+      preparation: { acquire: vi.fn() },
       materialization: { prove: vi.fn() },
       receive: { prove: vi.fn() },
       close: async () => {
@@ -622,7 +622,7 @@ describe('the plugin and its dependencies', () => {
       options: optionsOf(scene),
       assemble: () => ({
         send: { send: vi.fn(), follow, cancelJob },
-        preparation: { acquire: vi.fn(), continued: vi.fn() },
+        preparation: { acquire: vi.fn() },
         materialization: { prove: vi.fn() },
         receive: { prove: vi.fn() },
         close: async () => {},

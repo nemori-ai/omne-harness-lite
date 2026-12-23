@@ -30,9 +30,11 @@
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/message": "workspace:*",
     "@omne-harness/model-contract": "workspace:*",
-    "@omne-harness/request-context-contract": "workspace:*"
+    "@omne-harness/request-context-contract": "workspace:*",
+    "@omne-harness/settings": "workspace:*"
   },
   "devDependencies": {
+    "@omne-harness/context-compaction": "workspace:*",
     "@omne-harness/pi-ai-openai": "workspace:*",
     "@omne-harness/pi-ai-transport": "workspace:*",
     "@omne-harness/request-context-cordis-contract": "workspace:*",

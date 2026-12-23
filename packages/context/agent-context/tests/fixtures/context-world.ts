@@ -67,6 +67,7 @@ import {
   type RegistrationResult,
   type RequestCandidate,
   type SourceRead,
+  type RewriteLines,
 } from '@omne-harness/request-context-contract'
 import {
   countingBasis,
@@ -77,7 +78,6 @@ import {
   type AssemblyFixture,
   type MemoryAdoptedSource,
   type MeterScript,
-  type PreparationScript,
 } from '@omne-harness/request-context-contract/testing'
 import type { ContextHolderParts } from '@omne-harness/request-context-cordis-contract'
 import type {} from '@omne-harness/runtime-context-contract'
@@ -165,8 +165,8 @@ export type WorldOptions = Readonly<{
   operations?: (real: AssemblyOperations<string>) => AssemblyOperations<string>
   /** How the route of a model before resolves; without it no route does. */
   models?: NonNullable<AgentRequestsOptions<string>['models']>
-  /** What Model tells of the entry a call left; without it nothing of any call reads. */
-  continued?: PreparationScript['continued']
+  /** From where on a request is compacted before it is written anew; without it none is for that. */
+  rewrite?: RewriteLines
 }>
 
 export type World = Awaited<ReturnType<typeof createWorld>>
@@ -233,13 +233,12 @@ export async function createWorld(options: WorldOptions = {}) {
     policies: {
       compaction: createDefaultCompactionPolicy(),
       representation: createDefaultRepresentationPolicy(),
+      ...(options.rewrite === undefined ? {} : { rewrite: options.rewrite }),
     },
-    preparation: {
-      ...(options.meter === undefined
+    preparation:
+      options.meter === undefined
         ? {}
-        : { meter: createScriptedInputMeter(countingBasis, options.meter) }),
-      ...(options.continued === undefined ? {} : { continued: options.continued }),
-    },
+        : { meter: createScriptedInputMeter(countingBasis, options.meter) },
   })
   const access: Access<string> = { principal: 'ada', tenant }
   const counts = {

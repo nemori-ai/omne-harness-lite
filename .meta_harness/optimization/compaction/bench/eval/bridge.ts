@@ -177,7 +177,6 @@ function loadProfilesMap(
   const policy: CompactionPolicy = {
     triggerPercent: triggerPercentOverride,
     headroomTokens: headroomTokens > 0 ? String(headroomTokens) : null,
-    reloadPercent: '40',
   }
   for (const item of list) {
     const rec = item as Record<string, any>
@@ -682,7 +681,6 @@ class SandboxInstance {
         triggerPercent: this.profile.triggerPercent,
         headroomTokens:
           this.profile.headroomTokens > 0 ? String(this.profile.headroomTokens) : null,
-        reloadPercent: '40',
       },
     })
     return {

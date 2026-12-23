@@ -23,6 +23,11 @@ function amount(check: M.BudgetCheck): bigint {
 function exceeds(c: M.BudgetCheck): boolean {
   return amount(c) > BigInt(c.limit)
 }
+/** The input of the request as it was counted: the most of what its suppliers count. */
+export function inputTokensOf(whole: M.RequestBudget): bigint {
+  const counts = whole.checks.filter(check => check.metric === 'input-tokens').map(amount)
+  return counts.reduce((most, each) => (each > most ? each : most), 0n)
+}
 /** Only the ratio of the window and an explicit headroom decide when to compact. */
 export function triggerOf(context: M.ContextLimits, policy: CompactionPolicy): bigint {
   const percent = decimal(policy.triggerPercent ?? context.compactionTriggerPercent)

@@ -27,6 +27,7 @@ export type { TakenAsItIs } from './native.js'
 export { takesNatively } from './native.js'
 export type { ProjectedMessage, ProjectedHistory, HumanProjection } from './projection.js'
 export { project, projectForHuman, projectMessageForModel } from './projection.js'
+export type { RewriteLine } from './compaction-verdict.js'
 export type { CompactionSettingsValue } from './blocks.js'
 export { compactionSettingsSchema, compactionSettingsBlock } from './blocks.js'
 export type { SystemPromptResult } from './prompt.js'
@@ -102,6 +103,7 @@ export type {
   CompactionPolicyPort,
   RepresentationPolicyConfig,
   RepresentationPolicyPort,
+  RewriteLines,
 } from './ports.js'
 export type { BudgetInput } from './budget.js'
 export { judgeBudget } from './budget.js'

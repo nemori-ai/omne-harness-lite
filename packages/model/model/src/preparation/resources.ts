@@ -7,6 +7,7 @@ import type {
   ModelProfile,
   ModelRequestRules,
   ProfileSupplier,
+  RequestBudget,
   Supplier,
   TransportFailure,
 } from '@omne-harness/model-contract'
@@ -14,8 +15,8 @@ import type { MessageId } from '@omne-harness/message'
 import type { CalibratedInputMeter } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import { sameAdoption } from '../adoption.ts'
-import { chainBasisOf } from '../cache/continued.ts'
-import { callFacts, type CallFacts, type CallFactsReader } from './facts.ts'
+import { entryOf } from '../cache/continued.ts'
+import { callFacts, type CallFacts, type CallFactsReader, type CallFactsView } from './facts.ts'
 import { judgeAnchor, judgeOutputs, stateMessages } from './judge.ts'
 import { parseLineage, type Lineage } from './lineage.ts'
 
@@ -99,10 +100,23 @@ function supplierName(binding: PreparationBinding): string {
   return `${owner}/${name}@${revision}`
 }
 
+/** What the measurement tells of the entry the continued call left; nothing where no record of it reads. */
+function leftBy(
+  call: Lineage['continues'],
+  cited: CallFactsView,
+  now: (() => number) | undefined,
+): Pick<RequestBudget, 'continued'> {
+  const read = call === null ? undefined : cited.get(call)
+  if (call === null || read?.kind !== 'present') return {}
+  const entry = entryOf(call, read.records, now?.())
+  return entry === null ? {} : { continued: entry }
+}
+
 function lineageMeter(
   binding: PreparationBinding,
   lineage: Lineage,
   factsOf: () => CallFacts | null,
+  now: (() => number) | undefined,
 ): ModelInputMeter {
   const meter: ModelInputMeter = {
     basis: binding.meter.basis,
@@ -111,9 +125,11 @@ function lineageMeter(
       if (facts === null) return releasedAnswer()
       const supplier = binding.supplier.adoption
       const { continues, sources } = lineage
+      const cited = await facts.view(continues === null ? [] : [continues])
+      const left = leftBy(continues, cited, now)
       const anchor = judgeAnchor({
         continues,
-        facts: await facts.view(continues === null ? [] : [continues]),
+        facts: cited,
         supplier,
         representation: input.representation,
         messages: input.assembled.messages.map(message => message.id),
@@ -137,13 +153,14 @@ function lineageMeter(
         })
       if (factsOf() === null) return releasedAnswer()
       if (!('ok' in measured)) return measured
-      if (anchor.kind === 'miss') return { ok: { ...measured.ok, calibration: { anchor } } }
+      if (anchor.kind === 'miss')
+        return { ok: { ...measured.ok, calibration: { anchor }, ...left } }
       const reported = measured.ok.calibration?.anchor
       if (reported === undefined)
         throw new TypeError(
           `the CalibratedInputMeter of supplier ${supplierName(binding)} was handed an anchor and reported no anchor verdict`,
         )
-      return { ok: { ...measured.ok, calibration: { anchor: reported } } }
+      return { ok: { ...measured.ok, calibration: { anchor: reported }, ...left } }
     },
   }
   return Object.freeze(meter)
@@ -154,6 +171,7 @@ function leaseOf(
   lineage: Lineage | null,
   facts: CallFacts,
   controller: AbortController,
+  now: (() => number) | undefined,
 ): ModelPreparationLease {
   const [first, ...rest] = acquired
   if (first === undefined) throw new TypeError('a profile names at least one supplier')
@@ -181,7 +199,9 @@ function leaseOf(
     Object.freeze({
       supplier: binding.supplier,
       rules: binding.rules,
-      meter: guarded(lineage === null ? binding.meter : lineageMeter(binding, lineage, factsOf)),
+      meter: guarded(
+        lineage === null ? binding.meter : lineageMeter(binding, lineage, factsOf, now),
+      ),
     })
   const lease: ModelPreparationLease = {
     bindings: [bindingOf(first), ...rest.map(bindingOf)],
@@ -221,19 +241,6 @@ async function bindAll<P>(
   return { ok: undefined }
 }
 
-/** An entry lives from the moment its request was sent for the longest lifetime it was marked with. */
-function aliveAt(
-  now: number | undefined,
-  at: string | null,
-  lifetime: string | null,
-): boolean | null {
-  const sent = at === null ? Number.NaN : Date.parse(at)
-  const seconds = lifetime === null ? Number.NaN : Number(lifetime)
-  if (now === undefined || Number.isNaN(now) || Number.isNaN(sent) || Number.isNaN(seconds))
-    return null
-  return now < sent + seconds * 1000
-}
-
 export function createModelPreparationResources<P>(
   options: ModelPreparationOptions<P>,
 ): ModelPreparationResources<P> {
@@ -260,15 +267,7 @@ export function createModelPreparationResources<P>(
         return bound
       }
       const facts = callFacts(options.commands, access)
-      return { ok: leaseOf(acquired, lineage.ok, facts, controller) }
-    },
-    async continued({ principal, tenant, call }) {
-      const basis = await chainBasisOf(options.commands, { principal, tenant }, call)
-      if (basis.kind !== 'known') return { ok: null }
-      const { total, lifetime, at } = basis.continued
-      return {
-        ok: { alive: aliveAt(options.now?.(), at, lifetime), inputTokens: total, window: null },
-      }
+      return { ok: leaseOf(acquired, lineage.ok, facts, controller, options.now) }
     },
   }
   return Object.freeze(resources)
