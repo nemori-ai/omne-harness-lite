@@ -30,12 +30,12 @@ const TRACK = {
   tool: 'Goal',
   arguments: JSON.stringify({ command: 'track', params: { deliverables: ['CHANGELOG.md'] } }),
 }
-const child = toolCallsByRequest(body =>
-  !body.includes(DRAFT.purpose)
+const child = toolCallsByRequest(asked =>
+  !asked.mentions(DRAFT.purpose)
     ? []
-    : body.includes(TRACK.id)
+    : asked.mentions(TRACK.id)
       ? []
-      : body.includes(WRITE.id)
+      : asked.mentions(WRITE.id)
         ? [TRACK]
         : [WRITE],
 )

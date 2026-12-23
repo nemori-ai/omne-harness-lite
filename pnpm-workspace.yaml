@@ -23,6 +23,7 @@ catalog:
   '@omne-harness/repo-toolchain': 0.0.21
   '@omne-harness/repo-config': 0.0.8
   '@babel/helper-validator-identifier': 8.0.6
+  tldts: 7.6.6
   validate-npm-package-name: 8.0.0
   '@types/validate-npm-package-name': 4.0.2
   '@earendil-works/pi-tui': 1.0.0

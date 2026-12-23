@@ -20,7 +20,7 @@ import { OFFICIAL_SKILLS as BROWSER_SKILLS } from '@omne-harness/browser-tools'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { hostBrowserOffer, type HostedBrowser } from './browser.ts'
 import { rememberedAtOf, rememberedSecrets, type RememberedSecrets } from './remembered-secrets.ts'
-import { keptTenantIdentity } from './tenant-identity.ts'
+import { keptTenantIdentity, type KeptSites } from './tenant-identity.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { cardWaitsOf } from './tool-bindings.ts'
@@ -104,9 +104,11 @@ export function peopleFrom(
 
 export function rememberedFrom(
   of: (tenant: TenantId) => Pick<RememberedSecrets, 'entries' | 'replace' | 'remove'>,
+  keptOf: (tenant: TenantId) => KeptSites,
 ): BrowserRemembered {
   return {
     list: tenant => of(tenant).entries(),
+    sites: tenant => keptOf(tenant).sites(),
     replace: (tenant, site, name, value) => of(tenant).replace(site, name, value),
     remove: (tenant, site, name) => of(tenant).remove(site, name),
   }
@@ -139,23 +141,25 @@ function surroundingsOf(ctx: Context): BrowserSurroundings {
   return surroundingsFrom(cardWaitsOf(ctx) as never)
 }
 
-function noBrowser(ctx: Context): BrowserPeople {
+function identityOf(ctx: Context) {
   const logger = ctx.logger('browser-access')
-  return noBrowserFrom(tenant =>
-    keptTenantIdentity(custodyOf(ctx), tenant, line => logger.info('%s', line)),
-  )
+  return (tenant: TenantId) =>
+    keptTenantIdentity(custodyOf(ctx), tenant, line => logger.info('%s', line))
 }
 
 function peopleOf(ctx: Context): BrowserPeople | undefined {
   return peopleFrom(
     hostBrowserOffer(ctx),
-    () => noBrowser(ctx),
+    () => noBrowserFrom(identityOf(ctx)),
     seat => personBrowser(seat),
   )
 }
 
 function rememberedOf(ctx: Context): BrowserRemembered {
-  return rememberedFrom(tenant => rememberedSecrets(custodyOf(ctx), tenant, rememberedAtOf(ctx)))
+  return rememberedFrom(
+    tenant => rememberedSecrets(custodyOf(ctx), tenant, rememberedAtOf(ctx)),
+    identityOf(ctx),
+  )
 }
 
 function changesOf(ctx: Context): BrowserChanges | undefined {

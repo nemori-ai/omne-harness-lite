@@ -14,10 +14,12 @@ import {
 import { guestEntrySource } from '@omne-harness/tool-host-local'
 import { expect, it } from 'vitest'
 import { sessionWorkIssuerOf } from '../../../src/entry/principals.ts'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { defineRow } from '../../../src/row.ts'
 import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
 import { sessionWorkOf } from '../../../src/rows/tool-runtime/session-work.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
+import { command, plan, plannedModel } from '../../support/planned-model.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
@@ -32,7 +34,6 @@ import {
 } from '../../support/release-tree.ts'
 import { settled } from '../../support/tools-flow.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
-import { planned } from '../drb-resources/mail-tree.ts'
 
 const PLUGIN = 'fix'
 const PREFIX = `${PLUGIN}__`
@@ -147,21 +148,16 @@ async function residentsOf(tree: ReleaseTree, session: string): Promise<readonly
   return work.ok.residents.map(resident => resident.capability)
 }
 
-const declaredIn = (body: string): readonly string[] =>
-  ((JSON.parse(body) as { tools?: { function?: { name?: string } }[] }).tools ?? []).map(
-    tool => tool.function?.name ?? '',
-  )
-
 it(
   'a definition keeps resident an entry its row lists only to the work principal: the session is made, its first run adopts it, the model calls it directly and gets the result; a resident no source claims fails the creation as invalid, the answer names it and the host log says why',
   { tags: ['slow'], timeout: 300_000 },
   async () => {
-    const bodies: string[] = []
+    const requests: Asked[] = []
     const exit = await onReleaseTree(
       {
         script: request => {
-          bodies.push(request.body)
-          return planned(request)
+          requests.push(request.asked)
+          return plannedModel(request)
         },
         permission: PERMISSION,
         addedRows: [ENTRY_ROW],
@@ -193,14 +189,8 @@ it(
         const created = await tree.cli(['create-session', '--definition', 'roomy'])
         expect(created.status, created.stdout + created.stderr).toBe(0)
         const session = String(bodyOf(created)['session'])
-        const call = { tool: TOOL, command: 'run', params: { topic: 'lighting' } }
-        const sent = await tree.cli([
-          'send-input',
-          '--session',
-          session,
-          '--text',
-          `PLAN ${JSON.stringify([call])} END`,
-        ])
+        const call = command(TOOL, 'run', { topic: 'lighting' }, 'test call')
+        const sent = await tree.cli(['send-input', '--session', session, '--text', plan([call])])
         expect(sent.status, sent.stderr).toBe(0)
         // The plugin's invoke gate asks by default: the card names the direct call of the entry.
         const card = await pendingCard(tree, session, 'the direct call of the resident entry')
@@ -214,7 +204,8 @@ it(
         const result = toolResults(ended).at(-1) ?? ''
         expect(result).toContain(`done ${TOOL}`)
         expect(result).toContain('bounce it')
-        expect(declaredIn(bodies.find(body => body.includes('PLAN ')) ?? '{}')).toContain(TOOL)
+        const first = requests.find(asked => asked.mentions('PLAN '))
+        expect(first?.tools.map(tool => tool.name)).toContain(TOOL)
         expect(toolCalls(tree.storageRoot).map(row => row.tool)).toEqual([TOOL])
         expect(await residentsOf(tree, session)).toContain(TOOL)
         const logged = tree.records.map(record => JSON.stringify(record))

@@ -890,6 +890,16 @@
               "pending": false
             },
             {
+              "name": "HostDevice",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "HostPrerequisite",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "EnvironmentAction",
               "kind": "type",
               "pending": false

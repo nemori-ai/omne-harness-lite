@@ -6,8 +6,9 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getCACertificates, setDefaultCACertificates } from 'node:tls'
+import { askedIn, type Asked } from './asked.ts'
 import { upgradeLive, type LiveScript } from './live-socket.ts'
-import { chatRequestOf, interfacePath, pinnedUpstream, renderReply } from './wire.ts'
+import { interfacePath, pinnedUpstream, renderReply } from './wire.ts'
 
 export const GATEWAY_PATH = '/api/v1/chat/completions'
 export const GATEWAY_REFUSAL = JSON.stringify({
@@ -22,16 +23,17 @@ export type GatewayAnswer = Readonly<{
   rest?: Readonly<{ after: Promise<void>; body: string }>
 }>
 
-// A script answers in chat-completions terms whatever interface the request was sent on.
-// `body` is the chat request equal to the one sent, `rawBody` the bytes as sent, `path` the path of the request line.
+// A script answers in chat-completions terms whatever interface the request was sent on, and reads `asked`, not `rawBody`.
 export type GatewayScript = (
   request: Readonly<{
     index: number
     method: string
     origin: string
-    body: string
+    asked: Asked
+    posted: Readonly<Record<string, unknown>> | null
     rawBody: string
     path: string
+    spoken: string
     answeredMs?: number
   }>,
 ) => GatewayAnswer | Promise<GatewayAnswer>
@@ -132,18 +134,19 @@ export async function startModelGateway(
         .then(async () => {
           const rawBody = Buffer.concat(chunks).toString('utf8')
           const spoken = interfacePath(path, rawBody)
-          const body = chatRequestOf(spoken, rawBody)
-          const asked = {
+          const received = {
             index,
             method: request.method ?? 'GET',
             origin: `https://${request.headers.host ?? '127.0.0.1'}`,
-            body,
+            ...askedIn(path, rawBody),
             rawBody,
             path,
+            spoken,
             answeredMs,
           }
-          const to = route(asked)
-          if (to === null) return renderReply(spoken, await answer(asked), pinnedUpstream(rawBody))
+          const to = route(received)
+          if (to === null)
+            return renderReply(spoken, await answer(received), pinnedUpstream(rawBody))
           await passOn(to, request.headers, rawBody, response)
           return null
         })

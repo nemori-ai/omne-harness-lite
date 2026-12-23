@@ -157,6 +157,7 @@ export type {
   LiveMediaVia,
   LiveProfile,
   GenerationMediaModality,
+  GenerationMediaOutput,
   GenerationOutput,
   GenerationParameterDeclaration,
   GenerationParameterName,
@@ -168,10 +169,10 @@ export type {
   ProfileIdentity,
   ProfileReplay,
   ProfileResolution,
-  ReasoningEffortMapping,
   ProfileScope,
   ProfileSupplier,
   ReplayDeclaration,
+  ContinuedEntryFacts,
   RequestBudget,
   TokenLimit,
   UpstreamLimit,
@@ -189,6 +190,7 @@ export {
   chatNeedOf,
   isProfileOf,
   meetsNeed,
+  reasoningEffortOf,
   supportedReasoningEfforts,
 } from './profile.ts'
 export {
@@ -210,7 +212,6 @@ export type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts'
 export type {
   ModelPreparationLease,
   ModelPreparationResources,
-  ContinuedEntryFacts,
   ModelRequestRules,
   PreparationLineage,
 } from './profile-source.ts'

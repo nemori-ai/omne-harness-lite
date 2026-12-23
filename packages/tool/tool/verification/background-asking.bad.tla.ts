@@ -16,7 +16,15 @@ export const positionAnswered = () => {
 }
 
 export const moveToBackground = () => {
-  const facts = { settled, relation, allowed: true, wait: 'none', askingBelow: false } as const
+  const facts = {
+    settled,
+    relation,
+    allowed: true,
+    wait: 'none',
+    suspended: false,
+    keepsWait: false,
+    askingBelow: false,
+  } as const
   if (backgroundVerdict(facts) === 'movable') relation = 'background'
 }
 

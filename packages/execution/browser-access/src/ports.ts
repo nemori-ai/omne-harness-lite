@@ -51,9 +51,16 @@ export interface BrowserPeople {
 export type RememberedEntry = Readonly<{ site: string; name: string; rememberedAt: Instant | null }>
 export type KeptWrite = 'done' | 'not-found' | 'not-written' | 'unconfirmed' | 'denied' | 'invalid'
 
+export type KeptSite = Readonly<{
+  site: string
+  how: 'used' | 'opened' | 'other'
+  usedAt: Instant | null
+}>
+
 /** What the browser remembers for a tenant, kept in the secret custody; a value never comes out. */
 export interface BrowserRemembered {
   list(tenant: TenantId): Promise<readonly RememberedEntry[] | 'unavailable'>
+  sites(tenant: TenantId): Promise<readonly KeptSite[] | 'unavailable'>
   replace(tenant: TenantId, site: string, name: string, value: string): Promise<KeptWrite>
   remove(tenant: TenantId, site: string, name: string): Promise<KeptWrite>
 }

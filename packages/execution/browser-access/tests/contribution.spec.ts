@@ -21,7 +21,7 @@ const frame = {
 const NOT_FOUND = { outcome: 'not-found', body: {} }
 const DONE = { outcome: 'succeeded', body: {} }
 const conflict = (reason: string) => ({ outcome: 'conflict', body: { reason } })
-const KEPT = ['list-remembered', 'replace-remembered', 'delete-remembered'] as const
+const KEPT = ['list-remembered', 'list-sites', 'replace-remembered', 'delete-remembered'] as const
 const ON_BROWSER = NAMES.filter(name => !(KEPT as readonly string[]).includes(name))
 
 describe('the first three steps', () => {
@@ -287,12 +287,32 @@ describe('what the browser remembers for the tenant', () => {
     })
   })
 
+  it('lists the sites of the shared login state with how each came to have one, and never a value', async () => {
+    const w = world()
+    w.state.sites = [
+      { site: 'ads.test', how: 'other', usedAt: null },
+      { site: 'x.test', how: 'used', usedAt: AT },
+    ]
+    expect(await w.call('list-sites', {})).toEqual({
+      outcome: 'succeeded',
+      body: {
+        sites: [
+          { site: 'ads.test', how: 'other' },
+          { site: 'x.test', how: 'used', usedAt: '2026-12-18T00:00:00Z' },
+        ],
+      },
+    })
+    expect(w.state.asked).toEqual([])
+  })
+
   it.each(['unavailable', 'throws'] as const)(
     'answers an unavailable basis when the custody %s',
     async how => {
       const w = world()
       w.state.entries = how
+      w.state.sites = how
       expect(await w.call('list-remembered', {})).toEqual({ outcome: 'basis-unavailable' })
+      expect(await w.call('list-sites', {})).toEqual({ outcome: 'basis-unavailable' })
     },
   )
 

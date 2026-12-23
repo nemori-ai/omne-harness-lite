@@ -1,5 +1,5 @@
 import { decodeScopeRef, type ScopeRef } from '@omne-harness/runtime-context-contract'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import type { Outcome } from '@omne-harness/operation-result'
 import type {
   FixedToolRequest,
   ResourceScope,
@@ -24,15 +24,12 @@ import {
   refine,
   reject,
   variant,
+  within,
   type Check,
   type ShapeRejection,
+  nonNegativeSafeInteger,
 } from './shape.ts'
 import { adoption, consumerRef, durableEvidence, sourceLayer, workspaceId } from './value-shapes.ts'
-
-const nonNegativeSafeInteger: Check<number> = (value, at) => {
-  if (typeof value !== 'number') return reject(at, 'type')
-  return Number.isSafeInteger(value) && value >= 0 ? succeed(value) : reject(at, 'range')
-}
 
 const availability: Check<ToolAvailability> = variant('kind', {
   available: record({
@@ -154,8 +151,12 @@ function requestRule(
 const fileRoots: Check<string | readonly string[]> = (value, at) =>
   Array.isArray(value) ? list(filled)(value, at) : filled(value, at)
 
+/** The upper bound of the course a request source settles, in code points. */
+const COURSE_MAX_CHARS = 2_000
+
 const pinnedFields = {
   releaseTarget: filled,
+  course: within(COURSE_MAX_CHARS, filled),
   directory: record(
     { path: filled, workspace: nullable(record({ id: workspaceId, instance: filled })) },
     { generation: filled, files: record({}, { read: fileRoots, write: fileRoots }) },

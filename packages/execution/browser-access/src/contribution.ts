@@ -112,7 +112,7 @@ function keptOperations(
   { acting, prepare }: Steps,
 ): Pick<
   Contribution['operations'],
-  'list-remembered' | 'replace-remembered' | 'delete-remembered' | 'clear-identity'
+  'list-remembered' | 'list-sites' | 'replace-remembered' | 'delete-remembered' | 'clear-identity'
 > {
   async function keeping(login: LoginIdentity, tenant: TenantId) {
     const issued = await acting(login, tenant)
@@ -132,6 +132,20 @@ function keptOperations(
         body: {
           entries: entries.map(({ site, name, rememberedAt }) =>
             rememberedAt === null ? { site, name } : { site, name, rememberedAt },
+          ),
+        },
+      }
+    },
+    async 'list-sites'(call, body) {
+      const ready = await keeping(call.principal, body.tenant)
+      if ('outcome' in ready) return ready
+      const sites = await ready.remembered.sites(body.tenant).catch(() => 'unavailable' as const)
+      if (sites === 'unavailable') return UNAVAILABLE
+      return {
+        outcome: 'succeeded',
+        body: {
+          sites: sites.map(({ site, how, usedAt }) =>
+            usedAt === null ? { site, how } : { site, how, usedAt },
           ),
         },
       }

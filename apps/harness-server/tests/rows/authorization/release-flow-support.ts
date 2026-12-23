@@ -91,22 +91,11 @@ export function admittedReleases(storageRoot: string): readonly AdmittedRelease[
 
 // Each new user message asks for one call, so one session holds several calls of the same tool.
 const perMessage = (through: 'Shell' | 'Tools') =>
-  toolCallsByRequest(body => {
-    const messages = (JSON.parse(body) as { messages?: { role: string; content: unknown }[] })
-      .messages
-    const last = messages?.at(-1)
-    const label =
-      last?.role === 'user'
-        ? /start: echo ([a-z0-9-]+)/.exec(JSON.stringify(last.content))?.[1]
-        : undefined
-    const batch =
-      last?.role === 'user'
-        ? /start: batch ([a-z0-9-]+)/.exec(JSON.stringify(last.content))?.[1]
-        : undefined
-    const info =
-      last?.role === 'user'
-        ? /start: info ([a-z0-9-]+)/.exec(JSON.stringify(last.content))?.[1]
-        : undefined
+  toolCallsByRequest(asked => {
+    const words = asked.last?.from === 'person' ? asked.last.text : ''
+    const label = /start: echo ([a-z0-9-]+)/.exec(words)?.[1]
+    const batch = /start: batch ([a-z0-9-]+)/.exec(words)?.[1]
+    const info = /start: info ([a-z0-9-]+)/.exec(words)?.[1]
     if (info !== undefined)
       return [
         {

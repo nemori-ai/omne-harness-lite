@@ -1,3 +1,4 @@
+import { succeed } from '@omne-harness/operation-result'
 import { describe, expect, it } from 'vitest'
 import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -127,6 +128,7 @@ describe('the call of a person is made only for a person', () => {
     runtime: () => undefined,
     release: () => ({ kind: 'unavailable' }) as never,
     operatorSettings: () => undefined,
+    tenantSettings: async () => succeed({}),
     arrivals: createPersonArrivals(),
   }
   const calls = createPersonCalls(ports)

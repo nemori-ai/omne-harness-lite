@@ -705,7 +705,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'execution-host': { injects: ['executionEnvironment'] },
   'request-context': {
     provides: ['requestContext'],
-    injects: ['requestContextTrust', 'dynamis'],
+    injects: ['requestContextTrust', 'dynamis', 'tenantIndependentSettings'],
   },
   'agent-context': {
     provides: ['agentRequests'],
@@ -791,7 +791,14 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: ['mediaConverterDefinitions'],
     injects: ['tenantAssets', 'assetCategories'],
   },
-  'media-engine-transcribe': { injects: ['mediaEngines', 'settingsSecretCustody'] },
+  'media-engine-transcribe': {
+    injects: [
+      'mediaEngines',
+      'modelRuntime',
+      'modelGenerationPreparation',
+      'transcriptionPrincipals',
+    ],
+  },
   'media-engine-pdf': { injects: ['mediaEngines'] },
   'workspace-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'tool-access': { injects: ['accessRegistry', 'principalIssuer'] },

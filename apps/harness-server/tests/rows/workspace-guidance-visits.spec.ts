@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { onReleaseTree, toolCallsByRequest } from '../support/release-tree.ts'
 import { command, run, saveGuidanceEvidence, sessionIn } from '../support/workspace-guidance.ts'
 import { noisePng } from './media-access/support.ts'
@@ -26,9 +27,9 @@ it.each(['read', 'write'] as const)(
       writeFileSync(join(inside, 'note'), files[0]!)
       writeFileSync(join(outside, 'note'), files[1]!)
     }
-    const requests: string[] = []
-    const script = toolCallsByRequest(body => {
-      requests.push(body)
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
       if (requests.length !== 1) return []
       return [inside, outside].map((directory, index) => ({
         id: 'reach_' + operation + '_' + String(index),
@@ -55,35 +56,28 @@ it.each(['read', 'write'] as const)(
       ])
       await run(tree, await sessionIn(tree, root))
       expect(requests).toHaveLength(2)
-      expect(requests[0]).toContain('REACH_ROOT_723')
-      expect(requests[0]).not.toContain('REACH_INSIDE_723')
+      expect(requests[0]?.transcript).toContain('REACH_ROOT_723')
+      expect(requests[0]?.transcript).not.toContain('REACH_INSIDE_723')
       const after = requests[1]!
       saveGuidanceEvidence('outside-' + operation + '-guidance.json', { requests })
       if (operation === 'read') {
-        for (const text of files) expect(after).toContain(text)
+        for (const text of files) expect(after.transcript).toContain(text)
       } else {
         expect(readFileSync(join(inside, 'note'), 'utf8')).toBe(files[0])
         expect(readFileSync(join(outside, 'note'), 'utf8')).toBe(files[1])
       }
-      const { messages } = JSON.parse(after) as {
-        messages: { role: string; tool_call_id?: string; content: unknown }[]
-      }
-      const replies = messages.filter(message => message.role === 'tool')
-      expect(replies.map(reply => reply.tool_call_id).sort()).toEqual([
+      const replies = after.by('tool')
+      expect(replies.map(reply => reply.answers).sort()).toEqual([
         'reach_' + operation + '_0',
         'reach_' + operation + '_1',
       ])
-      const reminder = messages.findIndex(message =>
-        JSON.stringify(message.content).includes('REACH_INSIDE_723'),
-      )
+      const reminder = after.said.findIndex(each => each.text.includes('REACH_INSIDE_723'))
       for (const reply of replies) {
-        const { content } = reply
-        const words = Array.isArray(content) ? (content[0] as { text?: unknown }).text : content
-        expect(words).toMatch(/^done /u)
-        expect(messages.indexOf(reply)).toBeLessThan(reminder)
+        expect(reply.text).toMatch(/^done /u)
+        expect(after.said.indexOf(reply)).toBeLessThan(reminder)
       }
-      expect(after).not.toContain('REACH_OUTSIDE_723')
-      expect(after.split('REACH_INSIDE_723')).toHaveLength(2)
+      expect(after.transcript).not.toContain('REACH_OUTSIDE_723')
+      expect(after.transcript.split('REACH_INSIDE_723')).toHaveLength(2)
     })
   },
 )
@@ -108,10 +102,10 @@ it(
       { command: 'copy', params: { path: 'source/note', target: 'target/note' } },
       { command: 'open', params: { path: 'failed/missing' } },
     ]
-    const requests: string[] = []
-    const script = toolCallsByRequest(body => {
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
       const call = calls[requests.length]
-      requests.push(body)
+      requests.push(asked)
       return call
         ? [
             {
@@ -127,10 +121,10 @@ it(
       expect(requests).toHaveLength(5)
       expect(readFileSync(join(root, 'target', 'note'), 'utf8')).toBe('actual copied data')
       const visible = [[], [0], [0, 2], [0, 2, 3, 4], [0, 2, 3, 4]]
-      for (const [index, request] of requests.entries()) {
+      for (const [index, { transcript }] of requests.entries()) {
         for (const [source, marker] of markers.entries())
           expect(
-            request.split(marker).length - 1,
+            transcript.split(marker).length - 1,
             'request ' + String(index) + ' source ' + names[source],
           ).toBe(visible[index]!.includes(source) ? 1 : 0)
       }
@@ -150,18 +144,13 @@ it(
       mkdirSync(join(root, name))
       writeFileSync(join(root, name, 'AGENTS.md'), markers[index]!)
     }
-    const requests: string[] = []
+    const requests: Asked[] = []
     let completedOutput = ''
     let terminal: { id: string; generation: string } | undefined
-    const script = toolCallsByRequest(body => {
-      requests.push(body)
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
       const command = requests.length === 2 ? 'create_session' : 'execute'
-      const messages = (
-        JSON.parse(body) as { messages: { role: string; content: string | { text?: string }[] }[] }
-      ).messages
-      const result = messages.findLast(message => message.role === 'tool')?.content
-      const text =
-        typeof result === 'string' ? result : (result?.map(block => block.text).join('') ?? '')
+      const text = asked.by('tool').at(-1)?.text ?? ''
       if (requests.length === 4) completedOutput = text
       if (requests.length === 3) {
         const reference = text.match(/terminal=(\{[^{}]*\})/u)
@@ -207,10 +196,10 @@ it(
       expect(completedOutput).toContain(join(root, 'printed'))
       expect(requests).toHaveLength(5)
       const visible = [[], [0], [0, 2], [0, 2, 3], [0, 2, 3, 5]]
-      for (const [index, request] of requests.entries())
+      for (const [index, { transcript }] of requests.entries())
         for (const [source, marker] of markers.entries())
           expect(
-            request.split(marker).length - 1,
+            transcript.split(marker).length - 1,
             'request ' + String(index) + ' source ' + names[source],
           ).toBe(visible[index]!.includes(source) ? 1 : 0)
     })

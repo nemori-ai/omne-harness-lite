@@ -68,13 +68,18 @@ export type ReplayDeclaration = Readonly<{
   foreignThinking: ForeignThinking
 }>
 export type ProfileSupplier = Omit<Supplier, 'credential'> & Readonly<{ replay?: ProfileReplay }>
-export type ReasoningEffortMapping = Readonly<
-  Partial<Record<ReasoningEffort, ReasoningEffort | 'max'>>
->
 export function supportedReasoningEfforts(
   definition: Pick<LlmProfile, 'reasoningEfforts'>,
 ): readonly ReasoningEffort[] {
-  return REASONING_EFFORTS.filter(level => definition.reasoningEfforts?.[level] !== undefined)
+  return REASONING_EFFORTS.filter(level => definition.reasoningEfforts?.includes(level) === true)
+}
+export function reasoningEffortOf(
+  chosen: ReasoningEffort | undefined,
+  preferred: ReasoningEffort | undefined,
+): Parameter | undefined {
+  if (chosen !== undefined) return { kind: 'reasoning-effort', value: chosen, scale: 'unified' }
+  if (preferred === undefined) return undefined
+  return { kind: 'reasoning-effort', value: preferred, scale: 'unified', basis: 'preference' }
 }
 export type ProfileCommon = Readonly<{
   suppliers: readonly [ProfileSupplier, ...ProfileSupplier[]]
@@ -89,7 +94,8 @@ export type LlmProfile = Readonly<{
   context: ContextLimits
   limits: readonly ModelLimit[]
   parameters: readonly Parameter[]
-  reasoningEfforts?: ReasoningEffortMapping
+  reasoningEfforts?: readonly ReasoningEffort[]
+  batch?: true
   representation: Adoption
   meter: Adoption
 }>
@@ -152,8 +158,9 @@ export type GenerationParameterDeclaration = Readonly<{
   required: boolean
   value: GenerationValueRule
 }>
-export type GenerationOutput = 'image' | 'video' | 'voice'
-export const GENERATION_OUTPUTS: readonly GenerationOutput[] = ['image', 'video', 'voice']
+export type GenerationOutput = 'text' | GenerationMediaOutput
+export type GenerationMediaOutput = 'image' | 'video' | 'voice'
+export const GENERATION_OUTPUTS: readonly GenerationOutput[] = ['text', 'image', 'video', 'voice']
 export type GenerationProfile = Readonly<{
   kind: 'generation'
   input: readonly [Modality, ...Modality[]]
@@ -346,11 +353,13 @@ export type MeterCalibration = Readonly<{
 export type CalibrationReport = Readonly<{
   anchor: Readonly<{ kind: 'hit' }> | Readonly<{ kind: 'miss'; reason: AnchorMiss }>
 }>
+export type ContinuedEntryFacts = Readonly<{ alive: boolean | null; quietMs: number | null }>
 export type RequestBudget = Readonly<{
   inputDigest: string
   checks: readonly BudgetCheck[]
   counting: readonly [ModelCountingBasis, ...ModelCountingBasis[]]
   calibration?: CalibrationReport
+  continued?: ContinuedEntryFacts
 }> &
   (
     | Readonly<{ kind: 'complete' }>

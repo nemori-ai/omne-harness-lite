@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { Service, type Context } from '@deepseek-ai/cordis'
-import { createContextSourceRegistry } from '@omne-harness/request-context'
+import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import { createContextSourceRegistry, rewriteSettings } from '@omne-harness/request-context'
 import {
   decodeGroupToken,
   type AssemblyOperations,
@@ -38,6 +39,12 @@ import {
 } from './config.ts'
 
 export type { RequestContextProviderOptions } from './config.ts'
+
+/** Request Context brings the settings of what comes before a rewrite; the row that hands it their values loads this. */
+export const requestContextRewriteSettingsPlugin = independentSettingsPlugin(
+  'request-context-rewrite-settings',
+  rewriteSettings,
+)
 
 export const PROMPT_POINT = 'request-context.prompt'
 

@@ -40,12 +40,14 @@ const ENABLED = [
 
 const DECISIONS = ['openai/gpt-6-luna-decisions', 'typesafe/jev-1.13', 'typesafe/jev-1.14']
 
-// One generation model of each kind, the ByteDance Seed ones the owner named (2026-12-05).
+// One generation model of each kind: the ByteDance Seed ones the owner named (2026-12-05), and the one
+// the voice converter of the release asks.
 const GENERATION = [
   'bytedance-seed/seedream-5-5',
   'bytedance/seedance-2.5',
   'bytedance-seed/seed-tts-3-0',
   'bytedance-seed/seed-audio-1-5',
+  'qwen/qwen3-asr-0.6b',
 ]
 
 const INPUT = {

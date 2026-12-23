@@ -27,6 +27,7 @@ const CODING = [
   'Calendar',
   'Canvas',
   'Code',
+  'Computer',
   'DRB',
   'DynamicWorkflow',
   'Files',

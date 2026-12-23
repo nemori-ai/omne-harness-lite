@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { PoolItem } from '@omne-harness/human-intervention'
 import { describe, expect, it } from 'vitest'
@@ -28,10 +29,10 @@ const question = (title: string) => ({
 })
 const ask = (...titles: string[]) =>
   JSON.stringify({ command: 'ask', params: { questions: titles.map(question) } })
-function recordedScript(): Readonly<{ script: GatewayScript; bodies: string[] }> {
-  const bodies: string[] = []
-  const answer = toolCallsThenText(body => [
-    body.includes('start: three')
+function recordedScript(): Readonly<{ script: GatewayScript; requests: Asked[] }> {
+  const requests: Asked[] = []
+  const answer = toolCallsThenText(asked => [
+    asked.mentions('start: three')
       ? {
           id: 'call_three',
           tool: 'Ask',
@@ -40,9 +41,9 @@ function recordedScript(): Readonly<{ script: GatewayScript; bodies: string[] }>
       : { id: 'call_one', tool: 'Ask', arguments: ask('Which port should the dev server use?') },
   ])
   return {
-    bodies,
+    requests,
     script: request => {
-      bodies.push(request.body)
+      requests.push(request.asked)
       return answer(request)
     },
   }
@@ -125,7 +126,7 @@ async function cardsOf(world: ReleaseTree, session: string): Promise<readonly Po
 
 async function outcomeOf(
   world: ReleaseTree,
-  bodies: readonly string[],
+  requests: readonly Asked[],
   session: string,
   input: string,
 ) {
@@ -133,7 +134,7 @@ async function outcomeOf(
   return {
     kinds: entries.map(entry => entry.kind),
     results: toolResults(entries),
-    continued: bodies.filter(body => body.includes(input) && body.includes('"role":"tool"')).length,
+    continued: requests.filter(asked => asked.mentions(input) && asked.answered).length,
   }
 }
 
@@ -144,7 +145,7 @@ describe('a person answers an Ask on the release tree and the call resumes once'
     'an answer from the session entry and one from the pool resume their calls the same way, once each',
     { timeout: 300_000 },
     async () => {
-      const { script, bodies } = recordedScript()
+      const { script, requests } = recordedScript()
       const exit = await onReleaseTree(
         { script, permission: 'bypass-permissions' },
         async world => {
@@ -169,8 +170,8 @@ describe('a person answers an Ask on the release tree and the call resumes once'
             })
             await settled(world, session)
           }
-          const one = await outcomeOf(world, bodies, bySession, 'start: one by session')
-          const other = await outcomeOf(world, bodies, byPool, 'start: one by pool')
+          const one = await outcomeOf(world, requests, bySession, 'start: one by session')
+          const other = await outcomeOf(world, requests, byPool, 'start: one by pool')
           expect(one.results).toEqual([`Q1 ${ONE}: selected "8081 (Recommended)"`])
           expect(one.kinds).toEqual([
             'message.user',
@@ -199,7 +200,7 @@ describe('a person answers an Ask on the release tree and the call resumes once'
     'an option, own words and a skip give the result texts of the spec on question cards',
     { timeout: 300_000 },
     async () => {
-      const { script, bodies } = recordedScript()
+      const { script, requests } = recordedScript()
       const exit = await onReleaseTree(
         { script, permission: 'bypass-permissions' },
         async world => {
@@ -244,7 +245,7 @@ describe('a person answers an Ask on the release tree and the call resumes once'
             await settled(world, session)
           }
           for (const [at, item] of cases.entries()) {
-            const seen = await outcomeOf(world, bodies, sessions[at]!, item.input)
+            const seen = await outcomeOf(world, requests, sessions[at]!, item.input)
             expect(seen.results, item.input).toEqual([item.result])
             expect(seen.continued, item.input).toBe(1)
             expect(seen.kinds.at(-1), item.input).toBe('run.terminal')
@@ -259,7 +260,7 @@ describe('a person answers an Ask on the release tree and the call resumes once'
     'two entries that submit the same card at once: one decision holds, the other is told it, and the call resumes once',
     { timeout: 300_000 },
     async () => {
-      const { script, bodies } = recordedScript()
+      const { script, requests } = recordedScript()
       const exit = await onReleaseTree(
         { script, permission: 'bypass-permissions' },
         async world => {
@@ -281,7 +282,7 @@ describe('a person answers an Ask on the release tree and the call resumes once'
           const option =
             loser.decision.reply.kind === 'selection' ? loser.decision.reply.optionId : ''
           const label = option === 'o1' ? '8081 (Recommended)' : '3000'
-          const seen = await outcomeOf(world, bodies, session, 'start: one raced')
+          const seen = await outcomeOf(world, requests, session, 'start: one raced')
           expect(seen.results).toEqual([`Q1 ${ONE}: selected "${label}"`])
           expect(seen.continued).toBe(1)
           const cards = await cardsOf(world, session)
@@ -300,7 +301,7 @@ describe('a person answers an Ask on the release tree and the call resumes once'
     'the CLI lists the cards of a session, reads one and answers it, and the call resumes',
     { timeout: 300_000 },
     async () => {
-      const { script, bodies } = recordedScript()
+      const { script, requests } = recordedScript()
       const exit = await onReleaseTree(
         { script, permission: 'bypass-permissions' },
         async world => {
@@ -353,7 +354,7 @@ describe('a person answers an Ask on the release tree and the call resumes once'
             'cli-reply-1',
           ])
           expect(JSON.parse(again.stdout).body).toEqual(JSON.parse(answered.stdout).body)
-          const seen = await outcomeOf(world, bodies, session, 'start: one by cli')
+          const seen = await outcomeOf(world, requests, session, 'start: one by cli')
           expect(seen.results).toEqual([`Q1 ${ONE}: the person wrote: "Use 9000"`])
           expect(seen.continued).toBe(1)
         },

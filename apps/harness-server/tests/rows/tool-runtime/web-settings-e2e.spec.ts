@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { randomBytes } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -41,7 +42,7 @@ import {
 import { entriesOf, readHistoryPage, savedClients } from '../../support/protocol-clients.ts'
 import { connectable, until } from '../../support/listening.ts'
 import { releaseDistribution } from '../../support/release-tree.ts'
-import { createToolsRecovery, lastMessageOf } from '../../support/tools-flow.ts'
+import { createToolsRecovery } from '../../support/tools-flow.ts'
 
 const release: unknown = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
@@ -57,10 +58,6 @@ const sentinel = (label: string): string => `exa-${label}-${randomBytes(12).toSt
 const sse = (events: readonly unknown[]): string =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
-const serving = (body: string) => ({
-  model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-})
-
 type Call = Readonly<{ id: string; arguments: string; name?: string }>
 const searchCall = (id: string, query: string): Call => ({
   id,
@@ -71,16 +68,16 @@ const fetchCall = (id: string, url: string): Call => ({
   arguments: JSON.stringify({ command: 'fetch', params: { url } }),
 })
 
-function queuedCalls(queue: Call[], seen: string[]): GatewayScript {
+function queuedCalls(queue: Call[], requests: Asked[]): GatewayScript {
   const recover = createToolsRecovery(40)
-  return ({ body }) => {
-    seen.push(body)
-    const recovery = recover(lastMessageOf(body))
+  return ({ asked }) => {
+    requests.push(asked)
+    const recovery = recover(asked.last)
     const call: Call | undefined =
       recovery === undefined
         ? queue.shift()
         : {
-            id: `read_web_${String(seen.length)}`,
+            id: `read_web_${String(requests.length)}`,
             name: 'Tools',
             arguments: JSON.stringify(recovery),
           }
@@ -91,7 +88,7 @@ function queuedCalls(queue: Call[], seen: string[]): GatewayScript {
         call !== undefined
           ? [
               {
-                ...serving(body),
+                model: asked.model,
                 choices: [
                   {
                     delta: {
@@ -110,7 +107,7 @@ function queuedCalls(queue: Call[], seen: string[]): GatewayScript {
               { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
             ]
           : [
-              { ...serving(body), choices: [{ delta: { content: FINAL } }] },
+              { model: asked.model, choices: [{ delta: { content: FINAL } }] },
               { choices: [{ delta: {}, finish_reason: 'stop' }] },
             ],
       ),
@@ -166,7 +163,7 @@ type Tools = Readonly<{
   exa: ExaStub
   pages: WebPages
   outputs(): string
-  modelRequests(): readonly string[]
+  modelRequests(): readonly Asked[]
   vault(): SecretVault
   vaultPath: string
   base: string
@@ -199,10 +196,10 @@ async function withTree<T>(
   const controller = new AbortController()
   const records: S0Record[] = []
   const stderr: string[] = []
-  const seen: string[] = []
+  const requests: Asked[] = []
   const queue: Call[] = []
   const outputs: string[] = []
-  const gateway = await startModelGateway(queuedCalls(queue, seen))
+  const gateway = await startModelGateway(queuedCalls(queue, requests))
   gateway.trustInProcess()
   const exa = await startExaStub()
   exa.trustInProcess()
@@ -322,7 +319,7 @@ async function withTree<T>(
       exa,
       pages,
       outputs: () => outputs.join('\n'),
-      modelRequests: () => seen,
+      modelRequests: () => requests,
       vault,
       vaultPath,
       base: dir.base,
@@ -868,10 +865,9 @@ it(
           expect(receiver.requests()).toHaveLength(2)
           expect(receiver.requests()[1]?.body).toMatchObject({ q: 'via-code', format: 'json' })
           expect(tools.exa.requests()).toHaveLength(0)
-          const request = JSON.parse(tools.modelRequests()[0] ?? '{}') as {
-            tools?: readonly { function?: { name?: string } }[]
-          }
-          expect(request.tools?.some(tool => tool.function?.name === 'Web')).toBe(false)
+          const [asked] = tools.modelRequests()
+          expect(asked?.tool('Tools')).toBeDefined()
+          expect(asked?.tool('Web')).toBeUndefined()
         },
         { nonresident: ['Web'] },
       )

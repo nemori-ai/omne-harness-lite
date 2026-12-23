@@ -35,8 +35,8 @@ const ASKS_A_PERSON = [
 
 const inForeground = (opening: string, code: string) =>
   likeARealModel(
-    toolCallsByRequest(body =>
-      body.includes(opening) && !body.includes('"role":"tool"')
+    toolCallsByRequest(asked =>
+      asked.mentions(opening) && asked.by('tool').length === 0
         ? [
             {
               id: 'call_foreground_code',

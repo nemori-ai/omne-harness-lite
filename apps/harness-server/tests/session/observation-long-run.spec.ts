@@ -13,10 +13,10 @@ const PARALLEL = 8
 function longTurn(): Readonly<{ script: GatewayScript; requests(): number }> {
   let requests = 0
   let sequence = 0
-  const script: GatewayScript = ({ body }) => {
+  const script: GatewayScript = ({ asked }) => {
     requests += 1
     const serving = {
-      model: (JSON.parse(body) as { model?: string }).model ?? 'm',
+      model: asked.model,
     }
     if (requests > STEPS)
       return {

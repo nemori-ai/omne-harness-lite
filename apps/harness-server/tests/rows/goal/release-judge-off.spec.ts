@@ -17,7 +17,7 @@ it(
   { timeout: 300_000 },
   async () => {
     const judged: AskedDecision[] = []
-    const chat = toolCallsByRequest(body => (body.includes(WRITE.id) ? [] : [WRITE]))
+    const chat = toolCallsByRequest(asked => (asked.mentions(WRITE.id) ? [] : [WRITE]))
     const script = answeringDecisions(chat, () => ({ criterion: 'holds' }), judged)
     const options = {
       script,

@@ -2,10 +2,9 @@ import { z } from 'zod'
 import type { CacheUsage } from './cache.ts'
 import type { ChatFrame } from './chat-frames.ts'
 import type { GatewayAnswer, GatewayScript } from './gateway.ts'
-import { interfacePath } from './wire.ts'
 
 const words = z.array(z.string().min(1)).default([])
-const when = z.strictObject({ has: words, lacks: words })
+const when = z.strictObject({ has: words, lacks: words, effort: z.string().min(1).optional() })
 const call = z.strictObject({
   id: z.string().min(1),
   tool: z.string().min(1),
@@ -75,6 +74,7 @@ const script = z
     follow: follow.optional(),
     judgings: z.array(judging).default([]),
     provider: z.array(when).default([]),
+    transcriptions: z.url().optional(),
     reports: z.string().min(1).optional(),
     usage: z.boolean().default(false),
     cache: z.boolean().default(false),
@@ -101,8 +101,19 @@ export function parseModelScript(text: string): ModelScript {
   throw new Error(`model script: ${z.prettifyError(parsed.error)}`)
 }
 
-const fits = (rule: When, body: string): boolean =>
-  rule.has.every(word => body.includes(word)) && !rule.lacks.some(word => body.includes(word))
+type Arrived = Readonly<Pick<Parameters<GatewayScript>[0], 'asked' | 'posted' | 'rawBody'>>
+
+const wordsOf = ({ asked, posted, rawBody }: Arrived): string =>
+  posted === null ? asked.transcript : rawBody
+
+function fits(rule: When, request: Arrived): boolean {
+  const words = wordsOf(request)
+  return (
+    (rule.effort === undefined || rule.effort === request.asked.effort) &&
+    rule.has.every(word => words.includes(word)) &&
+    !rule.lacks.some(word => words.includes(word))
+  )
+}
 
 const NO_STEP = 'model script: no step fits this request'
 const SURE = 0.97
@@ -180,7 +191,7 @@ function usageFrame(counted: Counted, said: string, found: Answer | undefined): 
   return {
     choices: [],
     usage: {
-      prompt_tokens: cached?.prompt ?? tokens(counted.asked),
+      prompt_tokens: cached?.prompt ?? tokens(counted.sent),
       prompt_tokens_details:
         cached === undefined
           ? NOTHING_CACHED
@@ -197,7 +208,7 @@ function spokenBy(found: Answer | undefined): string | undefined {
   return found.text === undefined ? found.say : generatedText(found.text.seed, found.text.bytes)
 }
 
-type Counted = Readonly<{ asked: string; cached?: CacheUsage | undefined }>
+type Counted = Readonly<{ sent: string; cached?: CacheUsage | undefined }>
 
 function chatAnswer(
   found: Answer | undefined,
@@ -253,29 +264,28 @@ function decisionAnswer(found: Judging | undefined, asked: Decision): GatewayAns
   return { status: 200, contentType: 'application/json', body: JSON.stringify(body) }
 }
 
-function decisionOf(rawBody: string): Decision | null {
-  try {
-    const body = JSON.parse(rawBody) as unknown
-    const asks = typeof body === 'object' && body !== null && 'questions' in body
-    return asks ? (body as Decision) : null
-  } catch {
-    return null
-  }
-}
+const decisionOf = ({ posted }: Arrived): Decision | null =>
+  posted !== null && 'questions' in posted ? (posted as Decision) : null
+
+const isTranscription = ({ posted }: Arrived): boolean => 'input_audio' in (posted ?? {})
 
 export const PROVIDER_ORIGIN = 'https://openrouter.ai'
 const DECISIONS_PATH = '/api/alpha/decisions'
+const TRANSCRIPTIONS_PATH = '/api/v1/audio/transcriptions'
 
-/** Where the provider takes a request the script leaves to it (`provider`: the first rule that fits); null when the script answers it. */
+/** Where a request the script leaves to others goes: a recording to the address of `transcriptions`, any request a rule of `provider` fits to the provider; null when the script answers it. */
 export function providerUrlOf(
   given: ModelScript,
   request: Parameters<GatewayScript>[0],
   origin = PROVIDER_ORIGIN,
 ): string | null {
-  if (!given.provider.some(rule => fits(rule, request.rawBody))) return null
-  const path =
-    decisionOf(request.rawBody) === null
-      ? interfacePath(request.path, request.rawBody)
+  const recording = isTranscription(request)
+  if (recording && given.transcriptions !== undefined) return given.transcriptions
+  if (!given.provider.some(rule => fits(rule, request))) return null
+  const path = recording
+    ? TRANSCRIPTIONS_PATH
+    : decisionOf(request) === null
+      ? request.spoken
       : DECISIONS_PATH
   return `${origin}${path}`
 }
@@ -306,20 +316,19 @@ const inMark = (code: number): boolean =>
   (code >= 97 && code <= 122) ||
   code === 95
 
-function followed(given: Follow, body: string): Fitting | undefined {
+function followed(given: Follow, transcript: string): Fitting | undefined {
   const table = tableOf(given)
-  let at = body.lastIndexOf(given.prefix)
+  let at = transcript.lastIndexOf(given.prefix)
   while (at >= 0) {
     let end = at + given.prefix.length
-    while (end < body.length && inMark(body.charCodeAt(end))) end += 1
-    const found = table.get(body.slice(at, end))
+    while (end < transcript.length && inMark(transcript.charCodeAt(end))) end += 1
+    const found = table.get(transcript.slice(at, end))
     if (found !== undefined) return found
-    at = at === 0 ? -1 : body.lastIndexOf(given.prefix, at - 1)
+    at = at === 0 ? -1 : transcript.lastIndexOf(given.prefix, at - 1)
   }
   return undefined
 }
 
-const CARRIED = '"reasoning.encrypted"'
 const REASONING_REFUSED: GatewayAnswer = {
   status: 400,
   contentType: 'application/json',
@@ -332,12 +341,12 @@ const REASONING_REFUSED: GatewayAnswer = {
   }),
 }
 
-function captured(said: Said, body: string): Said {
+function captured(said: Said, transcript: string): Said {
   if (said.captures === undefined || said.call === undefined) return said
   const values = new Map(
     Object.entries(said.captures).map(([name, source]) => [
       name,
-      [...body.matchAll(new RegExp(source, 'gu'))].at(-1)?.[1],
+      [...transcript.matchAll(new RegExp(source, 'gu'))].at(-1)?.[1],
     ]),
   )
   const fill = (value: unknown): unknown => {
@@ -356,13 +365,15 @@ function captured(said: Said, body: string): Said {
   }
 }
 
-function fitting(given: ModelScript, body: string): Fitting | undefined {
+function fitting(given: ModelScript, request: Arrived): Fitting | undefined {
+  const carries = request.asked.said.some(each => each.carried.length > 0)
   const at = given.steps.findIndex(
-    rule => fits(rule.when, body) && (rule.refuse === undefined || body.includes(CARRIED)),
+    rule => fits(rule.when, request) && (rule.refuse === undefined || carries),
   )
   const rule = given.steps[at]
   if (rule !== undefined) return { index: at, answer: rule }
-  const found = given.follow === undefined ? undefined : followed(given.follow, body)
+  const found =
+    given.follow === undefined ? undefined : followed(given.follow, request.asked.transcript)
   return found === undefined
     ? undefined
     : { index: given.steps.length + found.index, answer: found.answer }
@@ -373,18 +384,18 @@ export function answeredBy(
   request: Parameters<GatewayScript>[0],
   cached?: (delayMs: number) => CacheUsage | undefined,
 ): Readonly<{ step: number | null; answer: GatewayAnswer; delayMs: number }> {
-  const decision = decisionOf(request.rawBody)
+  const decision = decisionOf(request)
   if (decision !== null) {
-    const judged = given.judgings.find(rule => fits(rule.when, request.rawBody))
+    const judged = given.judgings.find(rule => fits(rule.when, request))
     return { step: null, answer: decisionAnswer(judged, decision), delayMs: 0 }
   }
-  const found = fitting(given, request.body)
+  const found = fitting(given, request)
   if (found?.answer.refuse !== undefined)
     return { step: found.index, answer: REASONING_REFUSED, delayMs: 0 }
-  const said = found === undefined ? undefined : captured(found.answer, request.body)
+  const said = found === undefined ? undefined : captured(found.answer, request.asked.transcript)
   const delayMs = said?.delayMs ?? 0
-  const model = (JSON.parse(request.body) as { model?: string }).model ?? 'm'
-  const counted = given.usage ? { asked: request.body, cached: cached?.(delayMs) } : null
+  const { model } = request.asked
+  const counted = given.usage ? { sent: request.rawBody, cached: cached?.(delayMs) } : null
   return {
     step: found?.index ?? null,
     answer: chatAnswer(said, model, counted, given.reports),
@@ -458,23 +469,6 @@ export function withWarmFirstWait<L extends Layer>(layer: L, ms: string): L {
     row,
     ms === '0' ? rest : { ...rest, warmFirst: { waitMs: Number(ms) } },
   )
-}
-
-const CONTEXT_ROW = 'request-context'
-
-export function withReloadShare<L extends Layer>(layer: L, percent: string): L {
-  if (!/^(100|[1-9]?[0-9])$/u.test(percent))
-    throw new Error(`compaction before reload: ${percent} is not a whole percent from 0 to 100`)
-  if (!layer.ops.some(op => op.id === CONTEXT_ROW))
-    throw new Error(`compaction before reload: the operator layer has no ${CONTEXT_ROW} row`)
-  return {
-    ...layer,
-    ops: layer.ops.map(op =>
-      op.id === CONTEXT_ROW
-        ? { ...op, config: { ...op.config, compactionReloadPercent: percent } }
-        : op,
-    ),
-  }
 }
 
 const PROFILES_ROW = 'model-profiles'

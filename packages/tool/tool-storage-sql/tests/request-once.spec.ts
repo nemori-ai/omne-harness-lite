@@ -4,7 +4,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CALL_RECORD_KEY } from '@omne-harness/tool'
-import { decodeToolCallId } from '@omne-harness/tool-contract'
+import { decodeToolCallId, type ToolResultData } from '@omne-harness/tool-contract'
 import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { expect, it } from 'vitest'
 import { domainNameOf, openApp, TENANT_A } from './fixtures/app.ts'
@@ -131,6 +131,42 @@ it(
       ).toEqual({ kind: 'committed' })
       const late = await app.store.readRecord(domain, CALL_RECORD_KEY)
       expect(late).toMatchObject({ kind: 'complete', record: admitted.record })
+    }),
+  60_000,
+)
+
+const programOf = (bytes: number): ToolResultData => ({
+  kind: 'json',
+  contract: { owner: 'fixture', name: 'program', revision: '1', digest: 'sha256:program' },
+  schema: { id: 'program', revision: '1', digest: 'sha256:schema' },
+  value: {
+    kind: 'array',
+    items: Array.from({ length: bytes / 100 }, () => ({
+      kind: 'string' as const,
+      value: randomBytes(45).toString('hex'),
+    })),
+  },
+})
+
+it.each([
+  ['stays in its records', 60_000, 0],
+  ['is stored once, in chunks, whatever one command carries', 3_000_000, 1],
+])(
+  'the program data of a settled result %s and reads back the same',
+  (_name, bytes, kept) =>
+    withApp(async app => {
+      const data = programOf(bytes)
+      const live = await settledOffloaded(app, TENANT_A, 'done', '{}', data)
+      expect(live.value.data).toEqual(data)
+      const texts = app.sqlite.inspect(
+        domainNameOf(TENANT_A),
+        "SELECT body FROM tl_body_manifest WHERE body LIKE '#arguments/program:%'",
+      )
+      expect(texts).toHaveLength(kept)
+      const read = await app.store.read({ kind: 'call', tenant: TENANT_A, call: live.access.call })
+      if (read.kind !== 'complete') throw new Error('ledger read incomplete')
+      const result = read.records.find(record => record.kind === 'result')
+      expect(result?.kind === 'result' && result.result.value.data).toEqual(data)
     }),
   60_000,
 )

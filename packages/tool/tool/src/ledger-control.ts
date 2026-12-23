@@ -1,5 +1,6 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
+  type BackgroundSource,
   decodeToolOperationId,
   type ControlProgress,
   type ControlReceipt,
@@ -32,24 +33,20 @@ import {
 } from './ledger-decider.ts'
 import { askingBelow } from './ledger-marks.ts'
 import { closingWrites } from './ledger-positions.ts'
-import { TIMERS_OFF, type TimerOrigin } from './ledger-timers.ts'
+import { LIMIT_OF, TIMERS_OFF, type TimerOrigin } from './ledger-timers.ts'
 import type { PreparedSynthetic, SyntheticDecision } from './ledger-result-preparation.ts'
 import {
   backgroundCell,
   backgroundPlaceholder,
   backgroundTiming,
+  currentWait,
   type TimingClose,
 } from './ledger-background.ts'
 import { releasedQueue } from './ledger-ending.ts'
 import { deleteTasks, dropSuspensionContent, nextState } from './ledger-start.ts'
 import { giveBack } from './ledger-release-plan.ts'
 import { commonOf, type StateBody } from './ledger-state.ts'
-import {
-  taskKey,
-  type CallRecord,
-  type LedgerWrite,
-  type WaitLedgerRecord,
-} from './ledger-store.ts'
+import { taskKey, type CallRecord, type LedgerWrite } from './ledger-store.ts'
 
 type Command = MutationInput<unknown> & Readonly<{ inputDigest: string }>
 // `origin` names the timer when Tool commits the control itself; a caller's control has none.
@@ -435,7 +432,7 @@ function decideBackground(
   mint: Mint,
 ): SyntheticDecision<ControlReceipt> {
   const source = controlSource(call, command, mint)
-  const cell = backgroundCell(call, askingBelow(snapshot))
+  const cell = backgroundCell(snapshot, call, askingBelow(snapshot))
   switch (cell.kind) {
     case 'ended':
       return recorded(
@@ -480,6 +477,14 @@ function refusedBackground(
   return decideEnd(snapshot, call, command, 'foreground-and-unadmitted', prepared, mint)
 }
 
+function movedBy(call: CallRecord, command: BackgroundCommand): BackgroundSource | null {
+  const { operation, origin, intent } = command
+  if (origin === undefined)
+    return intent.by === 'limit' ? null : { kind: 'control', operation, by: intent.by }
+  const afterMs = call.request.limits[LIMIT_OF[origin]]
+  return afterMs === null ? null : { kind: origin, afterMs }
+}
+
 function moveToBackground(
   call: CallRecord,
   command: BackgroundCommand,
@@ -487,11 +492,11 @@ function moveToBackground(
   source: DurableEvidence,
   mint: Mint,
 ): Decision<ControlReceipt> {
+  const moved = movedBy(call, command)
+  if (moved === null) return reply(invalid('intent', 'by-no-limit-of-the-call'))
   const placeholder = backgroundPlaceholder(
     { call: call.call, operation: command.operation, consumer: call.request.consumer },
-    command.origin === undefined
-      ? { kind: 'control', operation: command.operation }
-      : { kind: command.origin },
+    moved,
     source,
   )
   const control: ControlRecord = {
@@ -548,14 +553,48 @@ export function invalidationOperation(wait: string): ToolOperationId | null {
   return 'ok' in decoded ? decoded.ok : null
 }
 
-function currentWait(snapshot: Snapshot): WaitLedgerRecord | undefined {
-  return [...snapshot.waits.values()].find(wait => wait.record.phase !== 'closed')
-}
-
 function closedTiming(timing: ToolState['timing']): ToolState['timing'] {
   return timing.kind === 'paused' || timing.kind === 'closed'
     ? { kind: 'closed', accumulatedMs: timing.accumulatedMs }
     : timing
+}
+
+export function standingEnd(controls: readonly ControlRecord[]): ControlRecord | undefined {
+  return controls.find(
+    ({ intent, progress }) =>
+      (intent.kind === 'stop' || intent.kind === 'withdraw') && progress.kind !== 'rejected',
+  )
+}
+
+export type StandingEndCommand = Command &
+  Readonly<{ control: ToolOperationId; timing?: TimingClose }>
+
+export function decideStandingEnd(
+  snapshot: Snapshot,
+  command: StandingEndCommand,
+  prepared: PreparedSynthetic | null,
+  mint: Mint,
+): SyntheticDecision<ControlReceipt> {
+  const known = recall(snapshot, command.operation, command.inputDigest, 'control')
+  if ('failure' in known) return reply(known)
+  if (known.ok?.receipt.kind === 'control') return reply(succeed(known.ok.receipt.control))
+  const call = snapshot.call
+  if (call === null) return reply(invalid('call', 'unknown-call'))
+  const standing = standingEnd(call.state.controls)
+  const accepted = snapshot.operations.get(command.control)?.receipt
+  if (standing?.operation !== command.control || accepted?.kind !== 'control')
+    return reply(invalid('control', 'no-standing-end'))
+  const { intent } = standing
+  const { subject } = accepted
+  if (subject === undefined) return reply(invalid('control', 'no-subject'))
+  return decideSuspendedControl(
+    snapshot,
+    call,
+    { ...command, intent, subject },
+    prepared,
+    mint,
+    standing,
+  )
 }
 
 function decideSuspendedControl(
@@ -564,8 +603,10 @@ function decideSuspendedControl(
   command: ControlCommand,
   prepared: PreparedSynthetic | null,
   mint: Mint,
+  standing: ControlRecord | null = null,
 ): SyntheticDecision<ControlReceipt> {
   const { intent } = command
+  const named = standing?.operation ?? command.operation
   if (call.state.phase !== 'suspended' || call.state.execution.kind !== 'suspended')
     return reply(invalid('call', 'not-suspended'))
   const { checkpoint } = call.state.execution
@@ -578,14 +619,7 @@ function decideSuspendedControl(
   if (wait === undefined) return reply(invalid('wait', 'no-current-wait'))
   const invalidation = invalidationOperation(wait.record.intent.wait)
   if (invalidation === null) return reply(invalid('wait', 'no-invalidation-operation'))
-  const terminal = {
-    kind: 'interrupted',
-    cause: {
-      kind: 'control',
-      operation: command.operation,
-      withdrawn: withdrawnBy(intent),
-    },
-  } as const
+  const terminal = interruptedBy({ ...command, operation: named })
   const made = syntheticChannels(
     command,
     { terminal, consumer: call.request.consumer, closedResult: committed.closedResult },
@@ -606,18 +640,12 @@ function decideSuspendedControl(
   if ('failure' in settled) return reply(settled)
   const first = settled.ok
   const { version, delivery } = first.version
-  const source = mintEvidence(
-    'operation',
-    { tenant: call.tenant, call: call.call, operation: command.operation },
-    mint.revision,
-    { intent, start: call.start, subject: command.subject },
-  )
-  const control: ControlRecord = {
-    operation: command.operation,
-    intent,
-    source,
-    progress: { kind: 'already-ended', evidence: committed.exclusion },
-  }
+  const source = controlSource(call, command, mint)
+  const ended = { kind: 'already-ended', evidence: committed.exclusion } as const
+  const control: ControlRecord =
+    standing === null
+      ? { operation: named, intent, source, progress: ended }
+      : { ...standing, progress: controlFinished(standing.progress) ? standing.progress : ended }
   const current = commonOf(call.state)
   const relation =
     call.state.relation === 'background'
@@ -631,14 +659,14 @@ function decideSuspendedControl(
     ...relation,
     terminal,
     effect,
-    timing: closedTiming(current.timing),
+    timing: closedTiming(backgroundTiming(current.timing, command.timing, 'withdrawn')),
     queue: releasedQueue(current.queue, committed.exclusion),
-    controls: [...current.controls, control],
+    controls: [...current.controls.filter(each => each.operation !== named), control],
     delivery,
   }
   const state = nextState(call, body, mint.revision)
   const receipt: ControlReceipt = {
-    operation: command.operation,
+    operation: named,
     state,
     progress: control.progress,
   }
@@ -647,6 +675,7 @@ function decideSuspendedControl(
   const replaced = snapshot.tasks.filter(
     task =>
       task.kind === 'queue' ||
+      task.kind === 'stop' ||
       task.kind === 'suspend' ||
       task.kind === 'prepare' ||
       (task.kind === 'wait-registration' && task.action === 'ensure'),

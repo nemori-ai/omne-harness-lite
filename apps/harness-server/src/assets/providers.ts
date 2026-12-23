@@ -26,6 +26,7 @@ const OPENROUTER_BODY = {
     },
     { protocol: 'videos', url: 'https://openrouter.ai/api/v1/videos', requestEncoding: 'gzip' },
     { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
+    { protocol: 'transcriptions', url: 'https://openrouter.ai/api/v1/audio/transcriptions' },
     {
       protocol: 'completions-media',
       url: 'https://openrouter.ai/api/v1/chat/completions',
@@ -37,6 +38,15 @@ const OPENROUTER_BODY = {
     place: 'openrouter',
     costUnit: 'openrouter-credit',
     generation: { requestHeader: 'x-generation-id', path: '/api/v1/generation' },
+  },
+  batches: {
+    url: 'https://openrouter.ai/api/v1/batches',
+    paths: [
+      { protocol: 'chat-completions', path: '/v1/chat/completions' },
+      { protocol: 'messages', path: '/v1/messages' },
+      { protocol: 'responses', path: '/v1/responses' },
+    ],
+    cancels: true,
   },
   credentials: [
     {
@@ -59,6 +69,13 @@ const OPENAI_BODY = {
     { protocol: 'live-sessions-direct', url: 'https://api.openai.com/v1/live/sessions' },
   ],
   accounting: { place: 'openai', costUnit: 'usd' },
+  batches: {
+    url: 'https://api.openai.com/v1/batches',
+    files: 'https://api.openai.com/v1/files',
+    paths: [{ protocol: 'responses', path: '/v1/responses' }],
+    cancels: true,
+    priceRatio: '0.5',
+  },
   credentials: [
     {
       item: 'apiKey',

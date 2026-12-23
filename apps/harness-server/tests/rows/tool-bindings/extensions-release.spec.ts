@@ -16,12 +16,12 @@ import {
   tenantOf,
 } from '../../support/protocol-clients.ts'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plannedModel,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import {
   onReleaseTree,
   toolCalls,
@@ -67,7 +67,7 @@ describe('OmneExtensions on the release tree', () => {
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
         const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
         const session = String(created.body['session'])
-        const inSession = askerIn(tree)
+        const inSession = planner(tree)
         const ask = (...steps: readonly (readonly PlannedCall[])[]) => inSession(session, ...steps)
 
         const tenant = tenantOf(savedTenant(tree.home))

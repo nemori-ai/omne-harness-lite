@@ -10,12 +10,13 @@ import { z } from 'zod'
 import { callWait, callWaitRequest } from './contract.ts'
 import { requestOf } from './forming.ts'
 import { generated, type Generated } from './generating.ts'
-import { identitiesOf } from './identities.ts'
+import { identitiesOf, modelCallOf } from './identities.ts'
 import { failureText } from './outcome.ts'
-import { modelsOf } from './port.ts'
+import { modelsOf, type ModelsCallSource } from './port.ts'
 import { said, type Said } from './program.ts'
 import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
 import { NOW, refused, unavailable, type Refusal } from './refusals.ts'
+import { wentOf } from './went.ts'
 
 type Segment<R = Said> = Outcome<AuthorSegment<Uint8Array, R>, ToolPrimitiveFailure>
 type CallArgs = ArgumentsOf<'chat' | 'decide'>
@@ -62,13 +63,18 @@ function stateOf(checkpoint: Uint8Array) {
 
 export type WaitAnswer = z.output<typeof answerSchema>
 
-export function unfinished(model: string, answer: WaitAnswer): Refusal | null {
+export function unfinished(
+  model: string,
+  answer: WaitAnswer,
+  went: string | null = null,
+): Refusal | null {
+  const way = went === null ? '' : ` ${went}`
   if (answer.outcome === 'failed')
     return refused(
-      `the call to ${model} failed: ${failureText(answer.fault ?? { cause: 'unknown', diagnostic: '' })}`,
+      `the call to ${model} failed: ${failureText(answer.fault ?? { cause: 'unknown', diagnostic: '' })}${way}`,
     )
   if (answer.outcome === 'interrupted')
-    return refused(`the call to ${model} was stopped before it finished.`)
+    return refused(`the call to ${model} was stopped before it finished.${way}`)
   return null
 }
 
@@ -78,11 +84,13 @@ function ended(
   model: string,
   answer: WaitAnswer,
   byProgram: boolean,
+  went: string | null,
 ): Segment {
-  const stopped = unfinished(model, answer)
+  const stopped = unfinished(model, answer, went)
   if (stopped !== null) return stopped
   const content = answer.content ?? ''
   const cut = {
+    ...(went === null ? {} : { went }),
     ...(answer.truncated
       ? { truncated: 'what it gave is longer than a result carries and was cut' }
       : {}),
@@ -172,6 +180,18 @@ const checkpoint = {
   maxBytes: STATE_MAX_BYTES,
 }
 
+/** How the Model call of this call went, as Model kept it; null when that cannot be read now: the answer does not wait for it. */
+async function wayOf(source: ModelsCallSource | undefined): Promise<string | null> {
+  if (source === undefined) return null
+  const { principal, tenant } = source
+  const { call } = modelCallOf(tenant, source.call)
+  const read = await source
+    .runtime()
+    ?.calls.dispatches({ principal, tenant, call })
+    .catch(() => undefined)
+  return read === undefined || 'failure' in read ? null : wentOf(read.ok)
+}
+
 /** chat and decide run in two segments: they make the Model call and suspend, then take what it gave. */
 export const callExecutor: CheckpointedToolExecutor<CallArgs, Said, null> = {
   checkpoint,
@@ -182,7 +202,9 @@ export const callExecutor: CheckpointedToolExecutor<CallArgs, Said, null> = {
     const { state, answer } = read.ok
     if (state.purpose === 'generate')
       return fail({ kind: 'invalid', reason: 'the kept state is of another command' })
-    return ended(state.purpose, state.model, answer, modelsOf(context)?.byProgram === true)
+    const source = modelsOf(context)
+    const went = await wayOf(source)
+    return ended(state.purpose, state.model, answer, source?.byProgram === true, went)
   },
 }
 

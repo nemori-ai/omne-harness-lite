@@ -10,8 +10,9 @@ import {
 import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
 import { modernPeer, type ModernPeer } from '../mcp/peer.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
-import { drbCall, mailInDrb, planned, sending, setMailGate } from './mail-tree.ts'
+import { mailInDrb, sending, setMailGate } from './mail-tree.ts'
 import { drbsAs } from './person.ts'
+import { command, drbCall, plannedModel } from '../../support/planned-model.ts'
 
 const PERSON = { kind: 'person' } as const
 // What the peer's schema of send_reply is once the thread the member binds is taken out.
@@ -74,7 +75,7 @@ describe('a mail thread of an MCP endpoint as a member of a DRB, on the release 
         mail: true,
       })
       peers.push(peer)
-      const options = { script: planned, permission: 'bypass-permissions' }
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         const { step } = await mailInDrb(tree, peer)
         const shownText = await step(drbCall('show', {}))
@@ -166,22 +167,23 @@ describe('S-DRB04: an operation through the DRB passes the gate of the action it
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const peer = await mailPeer()
-      const options = { script: planned, permission: 'auto_permission' }
+      const options = { script: plannedModel, permission: 'auto_permission' }
       const exitCode = await onReleaseTree(options, async tree => {
         const { session, send, ended } = await mailInDrb(tree, peer)
         await send([sending('mail-1')])
         const through = await pendingCard(tree, session, 'mcp__mail send_reply through DRB')
         await answerCard(tree, through, ['--option', 'deny-once'], 'deny-through')
         await ended()
-        const direct = {
-          tool: 'Tools',
-          command: 'execute',
-          params: {
+        const direct = command(
+          'Tools',
+          'execute',
+          {
             name: 'mcp__mail',
             command: 'send_reply',
             arguments: { thread: 't-42', text: 'Is the size right?' },
           },
-        }
+          'test call',
+        )
         await send([direct])
         const straight = await pendingCard(tree, session, 'mcp__mail send_reply called directly')
         await answerCard(tree, straight, ['--option', 'deny-once'], 'deny-direct')
@@ -216,7 +218,7 @@ describe('S-DRB05: an operation with an effect outside takes a request key', () 
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const peer = await mailPeer()
-      const options = { script: planned, permission: 'bypass-permissions' }
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         const { step } = await mailInDrb(tree, peer)
         const operation = 'thread.send_reply'

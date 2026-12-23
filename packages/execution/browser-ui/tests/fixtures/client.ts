@@ -26,6 +26,12 @@ const remembered = parseInstant('2026-12-18T00:00:00Z')
 if (!remembered.ok) throw new Error('the instant of the fixture')
 export const account = { site: 'site.test', name: 'ada', rememberedAt: remembered.value }
 
+export const sites = [
+  { site: 'ads.test', how: 'other' },
+  { site: 'opened.test', how: 'opened' },
+  { site: 'x.test', how: 'used', usedAt: remembered.value },
+]
+
 type Answer = Readonly<{ outcome: string; body?: unknown }> | Error
 const played = async (answer: Answer) => {
   if (answer instanceof Error) throw answer
@@ -42,6 +48,7 @@ export function fakeClient() {
     'hide-tab': { outcome: 'succeeded', body: {} },
     'return-tab': { outcome: 'succeeded', body: {} },
     'list-remembered': { outcome: 'succeeded', body: { entries: [account] } },
+    'list-sites': { outcome: 'succeeded', body: { sites } },
     'replace-remembered': { outcome: 'succeeded', body: {} },
     'delete-remembered': { outcome: 'succeeded', body: {} },
     'clear-identity': { outcome: 'succeeded', body: {} },
@@ -58,6 +65,7 @@ export function fakeClient() {
     'hide-tab': operation('hide-tab'),
     'return-tab': operation('return-tab'),
     'list-remembered': operation('list-remembered'),
+    'list-sites': operation('list-sites'),
     'replace-remembered': operation('replace-remembered'),
     'delete-remembered': operation('delete-remembered'),
     'clear-identity': operation('clear-identity'),

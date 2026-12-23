@@ -160,13 +160,11 @@ export async function startTranscribeDouble(): Promise<TranscribeDouble> {
   }
 }
 
-export function labDistribution(transcribeUrl: string, drbRetryMs = 1000): Record<string, unknown> {
+export function labDistribution(drbRetryMs: number): Record<string, unknown> {
   const bundled = JSON.parse(readFileSync(distributionPath, 'utf8')) as {
     rows: readonly Readonly<{ id: string; config?: Record<string, unknown> }>[]
   }
   const rows = bundled.rows.map(row => {
-    if (row.id === 'media-engine-transcribe')
-      return { ...row, config: { ...row.config, endpoint: transcribeUrl } }
     if (row.id === 'drb') return { ...row, config: { ...row.config, retryMs: drbRetryMs } }
     return row
   })

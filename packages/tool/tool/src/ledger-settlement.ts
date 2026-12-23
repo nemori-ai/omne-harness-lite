@@ -199,6 +199,8 @@ export function decidePreserveResult<B extends ContentBlock>(
   value: ResultValue,
   clocked: Readonly<{ settledAt: ToolInstant | null; graceMs: number }>,
   mint: Mint,
+  /** The final the ledger holds, when the result kept is another: the store rejects the one held. */
+  held: Final<B> = final,
 ): Decision<ToolState> {
   const { settledAt, graceMs } = clocked
   const orphanDue = settledAt === null ? null : instantAfter(settledAt, graceMs)
@@ -206,7 +208,8 @@ export function decidePreserveResult<B extends ContentBlock>(
   if ('failure' in checked) return reply(checked)
   if (checked.ok.kind === 'recalled') return reply(succeed(checked.ok.state))
   const { call, saved, task, late } = checked.ok
-  if (!matchesFinalValue(saved.value, final)) return reply(invalid('final', 'not-original-final'))
+  if (!matchesFinalValue(saved.kept ?? saved.value, held))
+    return reply(invalid('final', 'not-original-final'))
   const materialized = mintEvidence(
     'result-custody',
     { tenant: call.tenant, call: call.call, operation: command.operation },

@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
-import { interfacePath } from '../../fixtures/gateway-wire.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
@@ -44,11 +43,11 @@ function wav(): Uint8Array {
   return bytes
 }
 
-type Received = Parameters<GatewayScript>[0] & Readonly<{ spoken: string }>
+type Received = Parameters<GatewayScript>[0]
 function recording() {
   const received: Received[] = []
   const script: GatewayScript = request => {
-    received.push({ ...request, spoken: interfacePath(request.path, request.rawBody) })
+    received.push(request)
     return {
       status: 200,
       contentType: 'text/event-stream',
@@ -129,23 +128,15 @@ describe('a voice an input refers to, sent to a model that hears speech (C32)', 
           found => found.some(each => each.kind === 'run.terminal'),
         )
         const sent = Buffer.from(speech).toString('base64')
-        const carrying = received.filter(request => request.rawBody.includes(sent))
+        const carrying = received.filter(request => request.asked.carries(sent))
         expect(carrying).toHaveLength(1)
         const [request] = carrying
         expect(request?.spoken.endsWith('/chat/completions')).toBe(true)
-        const body = JSON.parse(request!.rawBody) as {
-          model: string
-          messages: { content: unknown }[]
-        }
-        expect(body.model).toBe(MODEL)
-        const parts = body.messages.flatMap(each =>
-          Array.isArray(each.content) ? (each.content as unknown[]) : [],
-        )
-        expect(parts).toContainEqual({
-          type: 'input_audio',
-          input_audio: { data: sent, format: 'wav' },
-        })
-        expect(request!.rawBody).not.toContain('一段没有用到的转写')
+        expect(request!.asked.model).toBe(MODEL)
+        expect(request!.asked.media).toEqual([
+          { kind: 'audio', url: `data:audio/wav;base64,${sent}` },
+        ])
+        expect(request!.asked.carries('一段没有用到的转写')).toBe(false)
         expect(entries.find(each => each.kind === 'run.terminal')?.payload).toMatchObject({
           terminal: { outcome: 'completed' },
         })

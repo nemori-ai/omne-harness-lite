@@ -133,6 +133,7 @@ export type DispatchRecord = Readonly<{
   continued?: ContinuedCall
   cache?: CacheAccount
   keepAlive?: true
+  batch?: true
 }>
 export interface ModelCalls<P> {
   admit(input: Admit<P>): Reply<Admission>

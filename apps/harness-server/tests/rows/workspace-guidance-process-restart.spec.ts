@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { startModelGateway } from '../fixtures/model-gateway.ts'
 import {
   processFillerText,
@@ -34,29 +35,11 @@ function evidence(name: string, value: unknown) {
   writeFileSync(join(directory, name), JSON.stringify(value, null, 2) + '\n')
 }
 
-type WireMessage = Readonly<{ role?: string; content?: unknown }>
-
-function messagesOf(body: string): readonly WireMessage[] {
-  return (JSON.parse(body) as { messages?: readonly WireMessage[] }).messages ?? []
-}
-
-function textsOf(content: unknown): readonly string[] {
-  if (typeof content === 'string') return [content]
-  if (!Array.isArray(content)) return []
-  return content.map(part =>
-    typeof part === 'object' && part !== null && 'text' in part && typeof part.text === 'string'
-      ? part.text
-      : '',
-  )
-}
-
-const contentText = (content: unknown): string => textsOf(content).join('\n')
-
-/** The workspace guidance a request carries in its reminders, which the Messages interface writes as user messages, apart from the terms a folded map indexes with coordinates. */
-function guidanceOf(body: string): string {
-  return messagesOf(body)
-    .filter(message => message.role === 'developer' || message.role === 'user')
-    .flatMap(message => textsOf(message.content))
+/** The workspace guidance a request carries in its reminders, apart from the terms a folded map indexes with coordinates. */
+function guidanceOf(asked: Asked): string {
+  return asked
+    .by('person', 'reminder', 'work')
+    .flatMap(each => each.texts)
     .filter(text => !text.includes('[OMNE_WZ_SPINE_V3]'))
     .join('\n')
 }
@@ -72,8 +55,8 @@ async function processRestart(guidance: boolean, compacted = false) {
   const requests: {
     phase: string
     purpose: 'summary' | 'work'
-    body: string
-    rawBody: string
+    asked: Asked
+    requestBytes: number
     path: string
   }[] = []
   const cliRecords: unknown[] = []
@@ -102,16 +85,16 @@ async function processRestart(guidance: boolean, compacted = false) {
     ]
   }
   const gateway = await startModelGateway(request => {
-    const decoded = JSON.parse(request.body) as { messages?: readonly unknown[] }
-    const summary = JSON.stringify(decoded.messages?.at(-1) ?? '').includes(
-      'Summarize the conversation so far for a later request.',
-    )
+    const { asked, path } = request
+    const summary =
+      asked.last?.text.includes('Summarize the conversation so far for a later request.') ?? false
+    const requestBytes = Buffer.byteLength(request.rawBody)
     requests.push({
       phase,
       purpose: summary ? 'summary' : 'work',
-      body: request.body,
-      rawBody: request.rawBody,
-      path: request.path,
+      asked,
+      requestBytes,
+      path,
     })
     if (compacted)
       console.log(
@@ -119,13 +102,13 @@ async function processRestart(guidance: boolean, compacted = false) {
         JSON.stringify({
           phase,
           purpose: summary ? 'summary' : 'work',
-          requestBytes: Buffer.byteLength(request.rawBody),
+          requestBytes,
           request: requests.length,
         }),
       )
     if (summary)
       return processModelReply(
-        request.body,
+        asked,
         [],
         'SUMMARY_OS_936 Continue payment work. The note was committed once.',
       )
@@ -135,7 +118,7 @@ async function processRestart(guidance: boolean, compacted = false) {
       fillerReplies++
       text = processFillerText(fillerReplies)
     }
-    return processModelReply(request.body, calls, text)
+    return processModelReply(asked, calls, text)
   })
   const port = await freePort()
   const operatorPath = join(scratch.base, 'operator.json')
@@ -314,9 +297,7 @@ async function processRestart(guidance: boolean, compacted = false) {
         requests.filter(request => request.phase === 'a' && request.purpose === 'summary'),
       ).toHaveLength(0)
       const work = requests.filter(request => request.phase === 'a' && request.purpose === 'work')
-      const last = messagesOf(work.at(-1)!.body)
-        .map(message => contentText(message.content))
-        .join('\n')
+      const last = work.at(-1)!.asked.transcript
       expect(last).toContain('[OMNE_WZ_SPINE_V3]')
       expect(last).toMatch(/\[OMNE_FOLD_META epoch=1 /)
       expect(last).not.toContain('SUMMARY_OS_936')
@@ -326,12 +307,10 @@ async function processRestart(guidance: boolean, compacted = false) {
       expect(last.split('\n').filter(line => line.includes('FILLER_OS_1_START'))).toEqual([
         expect.stringMatching(/session="[0-9a-f]{64}", after="\d+"/),
       ])
-      expect(Buffer.byteLength(work.at(-1)!.body)).toBeLessThan(
-        Buffer.byteLength(work.at(-2)!.body) / 4,
-      )
+      expect(work.at(-1)!.requestBytes).toBeLessThan(work.at(-2)!.requestBytes / 4)
     }
     if (guidance) {
-      expect(requests.at(-1)?.body).toContain('PAY_OS_ORIGINAL_485')
+      expect(requests.at(-1)?.asked.transcript).toContain('PAY_OS_ORIGINAL_485')
       diskBefore = note()
       expect(diskBefore).toMatchObject({ text: 'once' })
     }
@@ -348,15 +327,15 @@ async function processRestart(guidance: boolean, compacted = false) {
     expect(second.slice(0, first.length)).toEqual(first)
     expect(requests.filter(request => request.phase === 'b')).toHaveLength(guidance ? 2 : 1)
     if (compacted)
-      for (const request of requests.filter(request => request.phase === 'b')) {
-        expect(request.body.split('[OMNE_WZ_SPINE_V3]').length - 1).toBe(1)
-        expect(request.body).toContain('FILLER_OS_7_START')
-        expect(request.body).not.toContain(processFillerText(7))
+      for (const { asked } of requests.filter(request => request.phase === 'b')) {
+        expect(asked.transcript.split('[OMNE_WZ_SPINE_V3]').length - 1).toBe(1)
+        expect(asked.transcript).toContain('FILLER_OS_7_START')
+        expect(asked.transcript).not.toContain(processFillerText(7))
       }
     if (guidance) {
-      for (const request of requests.filter(request => request.phase === 'b'))
+      for (const { asked } of requests.filter(request => request.phase === 'b'))
         for (const marker of ['ROOT_OS_RETAINED_711', 'PAY_OS_ORIGINAL_485', 'PAY_OS_REVISED_862'])
-          expect(guidanceOf(request.body).split(marker).length - 1, marker).toBe(1)
+          expect(guidanceOf(asked).split(marker).length - 1, marker).toBe(1)
       const revised = second.filter(
         entry =>
           entry.kind === 'message.system_reminder' &&
@@ -368,7 +347,7 @@ async function processRestart(guidance: boolean, compacted = false) {
       expect(second.filter(entry => entry.kind === 'message.tool')).toHaveLength(2)
       diskAfter = note()
       expect(diskAfter).toEqual(diskBefore)
-    } else expect(requests.at(-1)?.body).toContain('OS_BEGIN_225')
+    } else expect(requests.at(-1)?.asked.transcript).toContain('OS_BEGIN_225')
     await stop()
     completed = true
   } finally {

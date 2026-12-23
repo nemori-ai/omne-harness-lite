@@ -7,7 +7,7 @@ import { askAgent, brief } from './common.mjs'
 import { journey, sleep } from './lib.mjs'
 
 const SESSION = 'session/v1'
-const EFFORTS = ['low', 'medium', 'high', 'xhigh']
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 
 await journey('lv-a', '甲段：建会话与派发的参数补全', async d => {
   await d.up()
@@ -68,7 +68,7 @@ await journey('lv-a', '甲段：建会话与派发的参数补全', async d => {
     d.step(`型号不支持的一档 ${unsupported}：${brief(refused)}`)
     if (refused?.outcome !== 'invalid' || refused?.body?.model?.reason !== 'unsupported-effort')
       return { result: '走不通', where: 'C101：型号不支持的一档没有被拒' }
-  } else d.step('这个型号四档都支持，不支持的一档这一步没有可验的')
+  } else d.step('这个型号五档都支持，不支持的一档这一步没有可验的')
 
   // C104: the agent of that session spawns a sub agent and names nothing; the child takes what the parent has.
   // The CLI did not create this session, so each command names its tenant.

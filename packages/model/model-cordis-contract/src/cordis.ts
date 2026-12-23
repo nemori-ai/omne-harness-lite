@@ -260,6 +260,7 @@ export abstract class ModelSendBoundaryService<P> extends Service implements Mod
   abstract readonly send: ModelSendBoundary<P>['send']
   declare readonly follow?: NonNullable<ModelSendBoundary<P>['follow']>
   declare readonly cancelJob?: NonNullable<ModelSendBoundary<P>['cancelJob']>
+  declare readonly dropJob?: NonNullable<ModelSendBoundary<P>['dropJob']>
   declare readonly letGo?: NonNullable<ModelSendBoundary<P>['letGo']>
 }
 export const modelSendBoundaryKey = ModelSendBoundaryService.provide
@@ -449,9 +450,6 @@ export abstract class ModelPreparationResourcesService<P>
   abstract acquire(
     ...args: Parameters<ModelPreparationResources<P>['acquire']>
   ): ReturnType<ModelPreparationResources<P>['acquire']>
-  abstract continued(
-    ...args: Parameters<ModelPreparationResources<P>['continued']>
-  ): ReturnType<ModelPreparationResources<P>['continued']>
 }
 export const modelPreparationResourcesKey = ModelPreparationResourcesService.provide
 

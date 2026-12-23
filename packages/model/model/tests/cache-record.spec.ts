@@ -15,9 +15,8 @@ import {
   type TransportTermination,
 } from '@omne-harness/model-contract/provider'
 import { basisFor, chainBasisOf, chainedOf, dispatchFactOf } from '@omne-harness/model/commands'
-import { ownPrefixOf } from '../src/cache/continued.ts'
+import { entryOf, ownPrefixOf } from '../src/cache/continued.ts'
 import { createMemoryModelCommands } from '@omne-harness/model/testing'
-import { createModelPreparationResources } from '../src/preparation/resources.ts'
 import { withCache } from '../src/cache/record.ts'
 import { callId, fixture, instance, op, proof, request, unbox } from './memory-fixture.ts'
 
@@ -565,52 +564,48 @@ describe('what a request carries of the call it continues', () => {
   })
 
   describe('what the entry it left can still give', () => {
-    const unused = () => {
-      throw new Error('not asked in these tests')
-    }
-    const resources = (answer: unknown, now?: () => number) =>
-      createModelPreparationResources({
-        commands: reading(answer),
-        bindings: { acquire: unused } as never,
-        supplierOf: unused as never,
-        maxCitedCalls: 8,
-        ...(now === undefined ? {} : { now }),
-      })
-    const asked = { ...access, call: PREVIOUS }
     const SENT = Date.parse('2026-10-19T00:00:01.000Z')
+    const at = (records: readonly DispatchRecord[], after: number) =>
+      entryOf(PREVIOUS, records, SENT + after)
+    const kept = (after: number, over: object = {}): DispatchRecord =>
+      settled({
+        keepAlive: true,
+        instants: { sent: new Date(SENT + after).toISOString() },
+        ...over,
+      } as never)
 
-    it('lives for the longest lifetime of its marks from the moment its request was sent, and tells the input that call reported', async () => {
-      const at = (after: number) =>
-        resources({ ok: [settled()] }, () => SENT + after).continued(asked)
-      expect(await at(0)).toEqual({ ok: { alive: true, inputTokens: '1000', window: null } })
-      expect(await at(299_999)).toEqual({ ok: { alive: true, inputTokens: '1000', window: null } })
-      expect(await at(300_000)).toEqual({ ok: { alive: false, inputTokens: '1000', window: null } })
+    it('lives for the longest lifetime of its marks from the moment its request was sent, and is quiet from then on', () => {
+      expect(at([settled()], 0)).toEqual({ alive: true, quietMs: 0 })
+      expect(at([settled()], 299_999)).toEqual({ alive: true, quietMs: 299_999 })
+      expect(at([settled()], 300_000)).toEqual({ alive: false, quietMs: 300_000 })
     })
 
-    it('cannot tell whether it lives without a clock, a lifetime or the moment it was sent', async () => {
-      const unknown = { ok: { alive: null, inputTokens: '1000', window: null } }
-      expect(await resources({ ok: [settled()] }).continued(asked)).toEqual(unknown)
-      expect(await resources({ ok: [settled()] }, () => Number.NaN).continued(asked)).toEqual(
-        unknown,
-      )
-      const unsent = settled({ instants: { sent: null } } as never)
-      expect(await resources({ ok: [unsent] }, () => SENT).continued(asked)).toEqual(unknown)
+    it('a keep-alive that read it lets it live from then, and leaves the quiet of the call as it is', () => {
+      const records = [settled(), kept(200_000)]
+      expect(at(records, 499_999)).toEqual({ alive: true, quietMs: 499_999 })
+      expect(at(records, 500_000)).toEqual({ alive: false, quietMs: 500_000 })
+      const lost = [settled(), kept(200_000, { account: null })]
+      expect(at(lost, 499_999)).toEqual({ alive: false, quietMs: 499_999 })
+    })
+
+    it('tells what it can: no clock or no moment tells neither, no lifetime leaves only the quiet', () => {
+      const neither = { alive: null, quietMs: null }
+      expect(entryOf(PREVIOUS, [settled()], undefined)).toEqual(neither)
+      expect(entryOf(PREVIOUS, [settled()], Number.NaN)).toEqual(neither)
+      expect(at([settled({ instants: { sent: null } } as never)], 5)).toEqual(neither)
       const unmarked = {
         ...WIRE,
         prefix: { ...WIRE.prefix, marks: [{ at: 9, digest: 'b'.repeat(64), lifetime: null }] },
       }
       const receipt = { supplier: supplier.adoption, wire: unmarked }
       const implicit = settled({ materialization: { receipt } } as never)
-      expect(await resources({ ok: [implicit] }, () => SENT).continued(asked)).toEqual(unknown)
+      expect(at([implicit], 5)).toEqual({ alive: null, quietMs: 5 })
     })
 
-    it('answers nothing for a call that left no record that reads', async () => {
-      for (const answer of [
-        { ok: [] },
-        { failure: { kind: 'denied', action: 'read' } },
-        new Error('down'),
-      ])
-        expect(await resources(answer, () => SENT).continued(asked)).toEqual({ ok: null })
+    it('answers nothing for a call that left no record that reads', () => {
+      expect(at([], 5)).toBeNull()
+      expect(at([kept(1)], 5)).toBeNull()
+      expect(at([settled({ account: null } as never)], 5)).toBeNull()
     })
   })
 })

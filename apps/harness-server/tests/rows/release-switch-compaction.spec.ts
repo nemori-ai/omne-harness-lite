@@ -10,6 +10,7 @@ import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
 import { ModelProfilesLocalPlugin } from '@omne-harness/model-host-local/cordis'
 import { succeed } from '@omne-harness/operation-result'
 import { expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { defineRow } from '../../src/row.ts'
 import { modelRowsOperatorConfig } from '../r9/support.ts'
 import { setModelSwitches } from '../support/model-switches.ts'
@@ -22,13 +23,17 @@ import {
   type Entry,
 } from '../support/release-tree.ts'
 
-const BEFORE = 'anthropic/claude-haiku-5.5'
-const AFTER = 'anthropic/claude-sonnet-5.6'
+// The windows are 262,144, half a million and a million tokens. The words of the person come to about 110,000:
+// over a fifth of the first two.
+const NARROW = 'moonshotai/kimi-k2.7-code'
+const MIDDLE = 'x-ai/grok-4.7'
+const WIDE = 'anthropic/claude-haiku-5.5'
+const LONG = ' x'.repeat(55_000)
 const SUMMARY = 'switch-summary-marker: what was said before is summed up here.'
 const FIRST = 'first-words-marker'
 
 type Resolve = ModelProfiles<unknown>['resolve']
-const now = { gone: false }
+const now: { gone: string | null } = { gone: null }
 
 /** The official profiles, with the model before taken away while the test says so. */
 class TakingAway extends ModelProfilesLocalPlugin {
@@ -36,9 +41,7 @@ class TakingAway extends ModelProfilesLocalPlugin {
     super(ctx, config)
     const official = this.resolve
     const resolve: Resolve = async input =>
-      input.route === BEFORE && now.gone
-        ? { ok: { kind: 'absent', reason: 'withdrawn' } }
-        : official(input)
+      input.route === now.gone ? { ok: { kind: 'absent', reason: 'withdrawn' } } : official(input)
     Object.assign(this, { resolve })
   }
 }
@@ -109,30 +112,32 @@ const provider = (compactions: CompactionRequest[]) => ({
   executor: rulesExecutor(compactions),
 })
 
-type Sent = Readonly<{ model: string; raw: string }>
+const SERVED_BY: Readonly<Record<string, string>> = {
+  [NARROW]: 'Moonshot AI',
+  [MIDDLE]: 'xAI',
+  [WIDE]: 'Anthropic',
+}
 const outcomes = (entries: readonly Entry[]) =>
   entries
     .filter(entry => entry.kind === 'run.terminal')
     .map(entry => (entry.payload as { terminal: { outcome: string } }).terminal.outcome)
 
-/** A session of two rounds on one model, the model changed, and one round more; any share of the window calls for a compaction first. */
-async function switched(gone: boolean) {
-  const sent: Sent[] = []
+/** A session of two rounds on one model, the model changed, and one round more. */
+async function switched(before: string, after: string, gone = false) {
+  const sent: Asked[] = []
   const compactions: CompactionRequest[] = []
-  now.gone = false
+  now.gone = null
   let history: readonly Entry[] = []
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
       collaboration: 'co-work',
-      model: BEFORE,
+      model: before,
       compactionProvider: provider(compactions),
-      compactionReloadPercent: '0',
       ...TAKING_AWAY,
-      script: ({ body, rawBody }) => {
-        const { model } = JSON.parse(body) as { model: string }
-        sent.push({ model, raw: rawBody })
-        const serving = { model, provider: 'Anthropic' }
+      script: ({ asked }) => {
+        sent.push(asked)
+        const serving = { model: asked.model, provider: SERVED_BY[asked.model] }
         return {
           status: 200,
           contentType: 'text/event-stream',
@@ -147,7 +152,7 @@ async function switched(gone: boolean) {
       },
     },
     async tree => {
-      await setModelSwitches(tree, { [BEFORE]: true, [AFTER]: true })
+      await setModelSwitches(tree, { [before]: true, [after]: true })
       const ends = (count: number) =>
         pollUntil(
           `run ${String(count)} ends`,
@@ -158,41 +163,51 @@ async function switched(gone: boolean) {
         const answer = await tree.cli([...args])
         expect(answer.status, `${answer.stdout}\n${answer.stderr}`).toBe(0)
       }
-      const session = await tree.startSession(FIRST)
+      const session = await tree.startSession(`${FIRST}${LONG}`)
       await ends(1)
-      await cli(['send-input', '--session', session, '--text', 'second words'])
+      await cli(['send-input', '--session', session, '--text', `second words${LONG}`])
       await ends(2)
-      await cli(['select-model', '--session', session, '--model', AFTER])
-      now.gone = gone
+      await cli(['select-model', '--session', session, '--model', after])
+      now.gone = gone ? before : null
       await cli(['send-input', '--session', session, '--text', 'third words'])
       history = await ends(3)
       expect(executionFailures(tree.storageRoot)).toEqual([])
     },
   )
-  now.gone = false
+  now.gone = null
   return { sent, compactions, history }
 }
 
+const suppliersOf = ({ input }: CompactionRequest) =>
+  JSON.stringify(input.target.profile.profile.definition.suppliers)
+
 it('C19: a change of the model compacts first for the model before, and the model after is sent what the compaction left', async () => {
-  const { sent, compactions, history } = await switched(false)
+  const { sent, compactions, history } = await switched(NARROW, MIDDLE)
   expect(outcomes(history)).toEqual(['completed', 'completed', 'completed'])
-  expect(sent.map(each => each.model)).toEqual([BEFORE, BEFORE, AFTER])
+  expect(sent.map(each => each.model)).toEqual([NARROW, NARROW, MIDDLE])
   expect(compactions).toHaveLength(1)
-  const [{ input }] = compactions as [CompactionRequest]
-  expect(JSON.stringify(input.target.profile.profile.definition.suppliers)).toContain(
-    'claude-haiku-5.5',
-  )
-  expect(input.continues).toMatchObject({ change: 'none' })
+  const [compaction] = compactions as [CompactionRequest]
+  expect(suppliersOf(compaction)).toContain('kimi-k2.7-code')
+  expect(compaction.input.continues).toMatchObject({ change: 'none' })
   expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
-  expect(sent[2]?.raw).toContain(SUMMARY)
+  expect(sent[2]?.transcript).toContain(SUMMARY)
 }, 240_000)
 
-it('C19: where the model before is not to be had, nothing is compacted and the model changes as it always did', async () => {
-  const { sent, compactions, history } = await switched(true)
-  expect(outcomes(history)).toEqual(['completed', 'completed', 'completed'])
-  expect(sent.map(each => each.model)).toEqual([BEFORE, BEFORE, AFTER])
-  expect(compactions).toEqual([])
-  expect(history.filter(entry => entry.kind === 'message.compaction')).toEqual([])
-  expect(sent[2]?.raw).not.toContain(SUMMARY)
-  expect(sent[2]?.raw).toContain(FIRST)
-}, 240_000)
+it.each([
+  ['the model before is not to be had', NARROW, MIDDLE, true, 'grok-4.7'],
+  ['the model before had a wider window', WIDE, NARROW, false, 'kimi-k2.7-code'],
+])(
+  'where %s, the compaction is made for the model after',
+  async (_case, before, after, gone, supplier) => {
+    const { sent, compactions, history } = await switched(before, after, gone)
+    expect(outcomes(history)).toEqual(['completed', 'completed', 'completed'])
+    expect(sent.map(each => each.model)).toEqual([before, before, after])
+    expect(compactions).toHaveLength(1)
+    const [compaction] = compactions as [CompactionRequest]
+    expect(suppliersOf(compaction)).toContain(supplier)
+    expect(compaction.input).not.toHaveProperty('continues')
+    expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
+    expect(sent[2]?.transcript).toContain(SUMMARY)
+  },
+  240_000,
+)

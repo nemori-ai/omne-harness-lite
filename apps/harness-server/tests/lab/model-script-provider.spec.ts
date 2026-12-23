@@ -1,6 +1,8 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
+import { askedIn } from '../../src/lab/model-gateway/asked.ts'
+import { interfacePath } from '../../src/lab/model-gateway/wire.ts'
 import { startModelGateway, type GatewayRoute } from '../../src/lab/model-gateway/gateway.ts'
 import {
   parseModelScript,
@@ -14,9 +16,10 @@ const asked = (rawBody: string, path = '/api/v1/chat/completions') => ({
   index: 0,
   method: 'POST',
   origin: 'https://openrouter.ai',
-  body: rawBody,
   rawBody,
   path,
+  spoken: interfacePath(path, rawBody),
+  ...askedIn(path, rawBody),
 })
 const SCRIPT = parseModelScript(
   JSON.stringify({
@@ -31,6 +34,19 @@ describe('the requests a model script leaves to the provider', () => {
     expect(providerUrlOf(SCRIPT, asked(chat('裁决的演练')))).toBeNull()
     const plain = parseModelScript(JSON.stringify({ steps: [] }))
     expect(providerUrlOf(plain, asked(chat('Batch: examine/1/1/')))).toBeNull()
+  })
+
+  it('sends a recording to be put into words where the script says, else to the provider when a rule fits it', () => {
+    const recording = JSON.stringify({ model: 'asr', input_audio: { data: 'UklGRg==' } })
+    const own = 'http://127.0.0.1:9/words'
+    const steps = [{ when: {}, say: '好了。' }]
+    const given = (more: object) => parseModelScript(JSON.stringify({ steps, ...more }))
+    expect(providerUrlOf(given({ transcriptions: own }), asked(recording))).toBe(own)
+    expect(providerUrlOf(given({ transcriptions: own }), asked(chat('input_audio')))).toBeNull()
+    expect(providerUrlOf(given({ provider: [{ has: ['asr'] }] }), asked(recording))).toBe(
+      'https://openrouter.ai/api/v1/audio/transcriptions',
+    )
+    expect(providerUrlOf(given({}), asked(recording))).toBeNull()
   })
 
   it('sends a fitting request where the release would have sent it: by the interface its body speaks', () => {

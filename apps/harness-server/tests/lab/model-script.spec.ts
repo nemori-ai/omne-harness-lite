@@ -1,6 +1,7 @@
-import { requestContextRowConfig, selectionOf } from '../../src/rows/request-context/index.ts'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { askedIn } from '../../src/lab/model-gateway/asked.ts'
+import { interfacePath } from '../../src/lab/model-gateway/wire.ts'
 import { resolveLocations } from '../../src/local/locations.ts'
 import { localOperatorLayer } from '../../src/local/operator-defaults.ts'
 import { captureShellEnvironment } from '../../src/local/settings.ts'
@@ -12,7 +13,6 @@ import {
   scriptedAnswer,
   withCompactionTrigger,
   withKeepAlive,
-  withReloadShare,
   withRequestBytes,
   withWarmFirstWait,
   withModelRoute,
@@ -20,15 +20,17 @@ import {
 } from '../../src/lab/model-gateway/script.ts'
 import { distributionPath } from '../r9/support.ts'
 
+const CHAT = '/api/v1/chat/completions'
 const chat = (...texts: string[]) =>
   JSON.stringify({ model: 'openai/m', messages: texts.map(content => ({ role: 'user', content })) })
 const asked = (body: string) => ({
   index: 0,
   method: 'POST',
   origin: 'https://openrouter.ai',
-  body,
   rawBody: body,
-  path: '/api/v1/chat/completions',
+  path: CHAT,
+  spoken: interfacePath(CHAT, body),
+  ...askedIn(CHAT, body),
 })
 const frames = (body: string): unknown[] =>
   body
@@ -628,48 +630,6 @@ describe('the operator layer with the model route of the lab gateway', () => {
     const { sendStage: _was, ...rest } = sendingOf(local) as Record<string, unknown>
     const { sendStage: _now, ...kept } = sendingOf(routed) as Record<string, unknown>
     expect(kept).toEqual(rest)
-  })
-
-  it('sets the share before a reload on the request-context row, and nothing else of the layer', () => {
-    const rowOf = (layer: typeof local) =>
-      layer.ops.find(op => op.id === 'request-context')?.config as Record<string, unknown>
-    const set = withReloadShare(local, '25')
-    expect(rowOf(local)).not.toHaveProperty('compactionReloadPercent')
-    expect(rowOf(set)).toEqual({ ...rowOf(local), compactionReloadPercent: '25' })
-    const others = (layer: typeof local) => layer.ops.filter(op => op.id !== 'request-context')
-    expect(others(set)).toEqual(others(local))
-    for (const percent of ['101', '2.5', 'half', '', '05', '1000', ' 5', '5 ', '5x', 'x5'])
-      expect(() => withReloadShare(local, percent)).toThrow(
-        `compaction before reload: ${percent} is not a whole percent from 0 to 100`,
-      )
-    for (const percent of ['0', '1', '9', '10', '99', '100'])
-      expect(rowOf(withReloadShare(local, percent))['compactionReloadPercent']).toBe(percent)
-    const bare = { ops: local.ops.filter(op => op.id !== 'request-context') }
-    expect(() => withReloadShare(bare, '25')).toThrow(
-      'the operator layer has no request-context row',
-    )
-  })
-
-  it('the request-context row turns that share into the default strategies with it, and takes no selection beside it', () => {
-    expect(selectionOf({})).toBeUndefined()
-    const given = { compaction: 'x' }
-    expect(selectionOf({ selection: given })).toBe(given)
-    const made = selectionOf({ compactionReloadPercent: '25' }) as {
-      compaction: { implementation: string; config: Record<string, unknown> }
-      representation: { implementation: string }
-    }
-    expect(made.compaction).toEqual({
-      implementation: 'default',
-      config: { triggerPercent: null, headroomTokens: null, reloadPercent: '25' },
-    })
-    expect(made.representation.implementation).toBe('default')
-    expect(() => selectionOf({ selection: given, compactionReloadPercent: '25' })).toThrow(
-      'exclude each other',
-    )
-    const parsed = (value: string) =>
-      requestContextRowConfig.safeParse({ compactionReloadPercent: value }).success
-    expect(['0', '40', '100'].map(parsed)).toEqual([true, true, true])
-    expect(['101', '4.5', '', '040'].map(parsed)).toEqual([false, false, false, false])
   })
 
   it('replaces the margin a chain is kept warm by, and nothing else of the layer', () => {

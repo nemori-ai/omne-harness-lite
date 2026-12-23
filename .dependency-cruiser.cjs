@@ -37,6 +37,42 @@ module.exports = {
       },
     },
     {
+      name: 'nobody-knows-computer',
+      comment:
+        'The computer group is to leave for a repository of its own: outside it, only its row and the lists of what is assembled and released import it. packages/computer/SPEC.md「领域边界」',
+      severity: 'error',
+      from: {
+        path: '^(packages|apps|tools|benchmarks)/',
+        pathNot:
+          '^packages/computer/|^apps/harness-server/(src/rows/(computer/|host-facilities\\.ts$)|src/entry/tool-release-manifest\\.ts$|tests/)',
+      },
+      to: { path: '^packages/computer/' },
+    },
+    {
+      name: 'nobody-reaches-into-the-computer-row',
+      comment:
+        'The row of the computer group only connects ports; the rest of the server knows it by the list of rows alone. packages/computer/SPEC.md「领域边界」',
+      severity: 'error',
+      from: {
+        path: '^apps/harness-server/src/',
+        pathNot: '^apps/harness-server/src/rows/(computer/|(host-devices|tool-companions)\\.ts$)',
+      },
+      to: { path: '^apps/harness-server/src/rows/computer/' },
+    },
+    {
+      name: 'computer-knows-public-contracts-only',
+      comment:
+        'What the computer group may import of this repository: public contracts, and three members still owed (tool-definitions, image, screen). packages/computer/SPEC.md「原则与约束」',
+      severity: 'error',
+      // Its cases run on what the server runs on.
+      from: { path: '^packages/computer/', pathNot: '^packages/computer/[^/]+/tests/' },
+      to: {
+        path: '^(packages|apps|tools)/',
+        pathNot:
+          '^packages/(computer|common)/|^packages/execution/(execution-environment-contract|execution-environment-cordis-contract|image|screen)/|^packages/tool/(tool-contract|tool-definitions)/|^packages/human-intervention/human-intervention-tool/|^packages/context/runtime-context-contract/',
+      },
+    },
+    {
       name: 'only-the-control-port-swaps',
       comment:
         'The swap of an official row is reached through the local control port only: no row and no other part of the server imports it. packages/assembly/SPEC.md「两层与权限」; apps/harness-server/SPEC.md HS-58',

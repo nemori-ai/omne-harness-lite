@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest'
 import { startExaStub } from '../../fixtures/exa-stub.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
-import { createToolsRecovery, lastMessageOf, settled, toolsCall } from '../../support/tools-flow.ts'
+import { createToolsRecovery, settled, toolsCall } from '../../support/tools-flow.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/release-tree.ts'
@@ -48,13 +48,13 @@ it.each(['Web', 'Tools', 'Code'] as const)(
     try {
       let reads = 0
       const recoveryOf = createToolsRecovery(40)
-      const script = toolCallsByRequest(body => {
-        const last = lastMessageOf(body)
+      const script = toolCallsByRequest(asked => {
+        const last = asked.last
         const recovery = recoveryOf(last)
         if (recovery)
           return [toolsCall('read-original-' + String(++reads), recovery.command, recovery.params)]
-        if (last?.role !== 'user') return []
-        const label = /probe-(before|after)/.exec(JSON.stringify(last.content))?.[1]
+        if (last?.from !== 'person') return []
+        const label = /probe-(before|after)/.exec(last.text)?.[1]
         return label
           ? [
               {

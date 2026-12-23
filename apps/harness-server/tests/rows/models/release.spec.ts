@@ -3,7 +3,7 @@
 // finds what a person reads in list-models.
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
-import { askerIn, plannedFollowing } from '../../support/planned-calls.ts'
+import { planner, plannedFollowing } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree } from '../../support/release-tree.ts'
 import { models } from './support.ts'
@@ -59,7 +59,7 @@ describe('the Models tool on the release tree (C1, C2)', () => {
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const said = await askerIn(tree)(
+        const said = await planner(tree)(
           session,
           [models('search', { kind: 'llm' })],
           [models('search', { kind: 'decisions' })],

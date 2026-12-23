@@ -5,12 +5,12 @@ import type { DispatchRecord } from './call-surface.ts'
 /** The diagnostic a call ends with when its upstream job was still running at the deadline. */
 export const JOB_DEADLINE_DIAGNOSTIC = 'job-deadline'
 
-/** `none`: this dispatch has no job that outlived its call. `closed`: nothing is owed any more. */
+/** `none`: no job of this dispatch is followed after its call; a batch given up never is, its question went out again. */
 export type LateProductsState = 'none' | 'following' | 'undelivered' | 'closed'
 
 export function lateProductsOf(record: DispatchRecord): LateProductsState {
-  const { terminal, job, late } = record
-  if (job === undefined || terminal?.kind !== 'failed') return 'none'
+  const { terminal, job, late, batch } = record
+  if (job === undefined || batch === true || terminal?.kind !== 'failed') return 'none'
   if (terminal.fault.diagnostic !== JOB_DEADLINE_DIAGNOSTIC) return 'none'
   if (late === undefined) return 'following'
   return late.products.length > 0 && !late.delivered ? 'undelivered' : 'closed'

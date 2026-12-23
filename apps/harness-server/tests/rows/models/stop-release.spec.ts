@@ -5,6 +5,7 @@
 // held chat is archived instead: the session refuses the result, and Model abandons it.
 import type { TenantId } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
@@ -23,12 +24,9 @@ const HELD = 'models-held-prompt'
 const LATE = 'ended after the call stopped waiting'
 
 // Each new user message `start: models <mark> <model>` runs one program that asks that model one held question.
-const programs = toolCallsByRequest(body => {
-  const last = (
-    JSON.parse(body) as { messages?: { role: string; content: unknown }[] }
-  ).messages?.at(-1)
-  if (last?.role !== 'user') return []
-  const found = /start: models ([a-z]+) (\S+?)["\\]/u.exec(JSON.stringify(last.content))
+const programs = toolCallsByRequest(({ last }) => {
+  if (last?.from !== 'person') return []
+  const found = /start: models ([a-z]+) (\S+)/u.exec(last.text)
   if (found === null) return []
   const [, mark, model] = found
   const code = `return await Models.chat({ model: ${JSON.stringify(model)}, prompt: "${HELD} ${String(mark)}" })`
@@ -43,15 +41,15 @@ const programs = toolCallsByRequest(body => {
 
 /** The programs; a Models chat whose prompt is held waits until the test lets it go. */
 function holding() {
-  const held: string[] = []
+  const held: Asked[] = []
   let release: () => void = () => {}
   const gate = new Promise<void>(resolve => {
     release = resolve
   })
   const script: GatewayScript = async request => {
-    const body = JSON.parse(request.body) as { tools?: unknown[] }
-    if (!request.body.includes(HELD) || (body.tools ?? []).length > 0) return programs(request)
-    held.push(request.body)
+    const { asked } = request
+    if (!asked.mentions(HELD) || asked.tools.length > 0) return programs(request)
+    held.push(asked)
     await gate
     return toolCallsByRequest(() => [])(request)
   }
@@ -69,7 +67,7 @@ async function chatModel(tree: ReleaseTree, tenant: TenantId): Promise<string> {
 }
 
 /** Starts a session whose program holds one chat, and waits until its Model call was sent and Tool waits for it. */
-async function heldChat(tree: ReleaseTree, held: readonly string[], model: string, mark: string) {
+async function heldChat(tree: ReleaseTree, held: readonly Asked[], model: string, mark: string) {
   const before = held.length
   const session = await tree.startSession(`start: models ${mark} ${model}`)
   const row = await pollUntil(
@@ -120,7 +118,7 @@ describe('a Models call stopped or left by its session, on the release tree (C5,
           found => found.custody.kind === 'acknowledged' && found.custody.cleanup === 'released',
         )
         expect(state.phase === 'settled' && state.settlement.termination.kind).toBe('interrupted')
-        expect(held.filter(body => body.includes(`${HELD} stop`))).toHaveLength(1)
+        expect(held.filter(asked => asked.mentions(`${HELD} stop`))).toHaveLength(1)
         const reminders = await pollUntil(
           'the end of the stopped call to reach its session',
           () => lateReminders(tree, stop.session),

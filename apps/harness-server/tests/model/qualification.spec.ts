@@ -17,6 +17,8 @@ import { currentForReader } from '../../src/entry/runtime-context-trust.ts'
 import {
   COMPACTION_COMPONENT,
   COMPACTION_WORK_OWNER,
+  TRANSCRIPTION_COMPONENT,
+  TRANSCRIPTION_WORK_OWNER,
   MODEL_HOST_COMPONENT,
   MODEL_SCAN_OWNER,
   MODEL_WORK_OWNER,
@@ -154,26 +156,32 @@ it('lets the start scan the entry captured read recovery records of its tenant, 
   expect(s.authorize('recovery', scan)).toMatchObject({ failure: { kind: 'unavailable' } })
 })
 
-it('qualifies the independently issued summary worker without granting Model host authority', async () => {
-  const s = scene()
-  const actor = okOf(s.authority.issuer.issueSystem({ component: COMPACTION_COMPONENT }), 'actor')
-  const principal = okOf(
-    s.authority.issuer.issueActingForTenant({
-      actor,
-      tenant: TENANT,
-      work: { owner: COMPACTION_WORK_OWNER, work: 'compaction-task' },
-    }),
-    'summary principal',
-  )
-  await s.qualification.qualify({ principal, tenant: TENANT }, s.alive)
-  for (const action of ['admit', 'inspect', 'content', 'control', 'handoff'] as const)
-    expect(s.authorize(action, principal)).toHaveProperty('ok')
-  expect(s.authorize('send', principal)).toMatchObject({ failure: { kind: 'denied' } })
-  expect(s.authorize('recovery', principal)).toMatchObject({ failure: { kind: 'denied' } })
-  const forged = { ...principal }
-  await s.qualification.qualify({ principal: forged, tenant: TENANT }, s.alive)
-  expect(s.authorize('admit', forged)).toMatchObject({ failure: { kind: 'denied' } })
-})
+it.each([
+  ['summary', COMPACTION_COMPONENT, COMPACTION_WORK_OWNER],
+  ['transcription', TRANSCRIPTION_COMPONENT, TRANSCRIPTION_WORK_OWNER],
+])(
+  'qualifies the independently issued %s worker without granting Model host authority',
+  async (_, component, owner) => {
+    const s = scene()
+    const actor = okOf(s.authority.issuer.issueSystem({ component }), 'actor')
+    const principal = okOf(
+      s.authority.issuer.issueActingForTenant({
+        actor,
+        tenant: TENANT,
+        work: { owner, work: 'one-task' },
+      }),
+      'summary principal',
+    )
+    await s.qualification.qualify({ principal, tenant: TENANT }, s.alive)
+    for (const action of ['admit', 'inspect', 'content', 'control', 'handoff'] as const)
+      expect(s.authorize(action, principal)).toHaveProperty('ok')
+    expect(s.authorize('send', principal)).toMatchObject({ failure: { kind: 'denied' } })
+    expect(s.authorize('recovery', principal)).toMatchObject({ failure: { kind: 'denied' } })
+    const forged = { ...principal }
+    await s.qualification.qualify({ principal: forged, tenant: TENANT }, s.alive)
+    expect(s.authorize('admit', forged)).toMatchObject({ failure: { kind: 'denied' } })
+  },
+)
 
 type PrincipalClassName = 'login' | 'work' | 'host'
 type Table = Readonly<Record<(typeof ALL_ACTIONS)[number], readonly PrincipalClassName[]>>

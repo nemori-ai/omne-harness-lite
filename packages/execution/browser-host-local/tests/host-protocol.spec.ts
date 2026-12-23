@@ -267,7 +267,7 @@ describe('the messages between a backend and its host program', () => {
   it.each([
     ['an unknown event', { event: 'crashed' }],
     ['a ready without a protocol', { event: 'ready' }],
-    ['a trip the host cannot report', { event: 'trip', which: 'pasteboard-changed' }],
+    ['a trip the host cannot report', { event: 'trip', which: 'self-check-failed' }],
     [
       'a page event of an unknown kind',
       { event: 'page', target: 't', happened: { kind: 'printed' } },
@@ -309,6 +309,7 @@ describe('the messages between a backend and its host program', () => {
       { ask: 1, reply: { to: 'seat', visible: -1, unmuted: 0 } },
     ],
     ['an answer without an ask', { reply: { to: 'close' } }],
+    ['a page on its way or not, unsaid', { ask: 1, reply: { to: 'leaving' } }],
     ['a seat reply without the unmuted count', { ask: 1, reply: { to: 'seat', visible: 0 } }],
     ['a page event without a target', { event: 'page', happened: { kind: 'copy-refused' } }],
     [
@@ -343,6 +344,7 @@ describe('the messages between a backend and its host program', () => {
     ['a close', { ask: 1, reply: { to: 'close' } }],
     ['a forget', { ask: 1, reply: { to: 'forget' } }],
     ['a seat reading', { ask: 1, reply: { to: 'seat', visible: 0, unmuted: 2 } }],
+    ['a page on its way', { ask: 1, reply: { to: 'leaving', leaving: true } }],
     ['a hide', { ask: 1, reply: { to: 'hide' } }],
     ['a show that shows', { ask: 1, reply: { to: 'show', shown: true } }],
     ['a show that does not', { ask: 1, reply: { to: 'show', shown: false } }],

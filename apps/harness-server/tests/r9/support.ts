@@ -206,6 +206,11 @@ export function modelRowsOperatorConfig(options: {
         evidence: { ...MODEL_TEST_ADOPTION, name: 'browser-decisions-consumer-evidence' },
         work: { kind: 'exempt' },
       },
+      {
+        consumerOwner: '@omne-harness/media-engine-transcribe',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'transcription-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
     ],
     limits: {
       scanPageCalls: 100,
@@ -380,6 +385,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       SwitchWorkspace: { resultMaxBytes: 65_536 },
       Loops: { resultMaxBytes: 65_536 },
       OmneExtensionPoints: { resultMaxBytes: 131_072 },
+      Computer: { resultMaxBytes: 65_536, captureMaxLongSide: 2048 },
       OmneExtensions: { resultMaxBytes: 131_072 },
       Browser: { resultMaxBytes: 65_536, ...LOCAL_SCREEN_LIMITS },
       Screen: { resultMaxBytes: 65_536, ...LOCAL_SCREEN_LIMITS },

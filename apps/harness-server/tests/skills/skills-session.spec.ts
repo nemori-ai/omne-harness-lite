@@ -1,5 +1,6 @@
 // @module-tag slow
 // Starts the release service three times on one state and drives a scripted model through Skills and Shell.
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -20,26 +21,14 @@ const skills = (command: string, params: object): string => JSON.stringify({ com
 
 type Turn = Readonly<{ user: string; results: readonly string[] }>
 
-function contentText(content: unknown): string {
-  if (typeof content === 'string') return content
-  if (!Array.isArray(content)) return ''
-  return content
-    .map(part =>
-      typeof part === 'object' && part !== null ? (part as { text?: unknown }).text : '',
-    )
-    .filter((text): text is string => typeof text === 'string')
-    .join('')
-}
-
-function turnOf(body: string): Turn {
-  const { messages } = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
-  const last = lastSpelledAt(messages, /write the weekly report|search again/u)
+function turnOf({ said }: Asked): Turn {
+  const last = lastSpelledAt(said, /write the weekly report|search again/u)
   return {
-    user: contentText(messages[last]?.content),
-    results: messages
+    user: said[last]?.text ?? '',
+    results: said
       .slice(last + 1)
-      .filter(message => message.role === 'tool')
-      .map(message => contentText(message.content)),
+      .filter(each => each.from === 'tool')
+      .map(each => each.text),
   }
 }
 
@@ -94,10 +83,9 @@ describe('Skills in a real coding session', () => {
         )
       const exits = await onReleaseTreeRuns(
         {
-          script: toolCallsByRequest(body => {
-            const { tools } = JSON.parse(body) as { tools?: { function: { name: string } }[] }
-            for (const tool of tools ?? []) declared.add(tool.function.name)
-            return step(turnOf(body))
+          script: toolCallsByRequest(asked => {
+            for (const tool of asked.tools) declared.add(tool.name)
+            return step(turnOf(asked))
           }),
           async beforeRun(run, storageRoot) {
             if (run === 0 || tenant === undefined) return

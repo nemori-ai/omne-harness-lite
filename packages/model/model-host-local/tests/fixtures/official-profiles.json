@@ -173,12 +173,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.3-astra#representation",
@@ -372,12 +374,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "gpt-6.3-astra#representation",
@@ -536,11 +540,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-astra-pro#representation",
@@ -699,11 +706,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-sol-pro#representation",
@@ -862,12 +872,13 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-luna#representation",
@@ -1026,11 +1037,13 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6-luna-pro#representation",
@@ -1189,12 +1202,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-sol#representation",
@@ -1353,12 +1368,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.1-terra#representation",
@@ -1517,11 +1534,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-sol-pro#representation",
@@ -1680,12 +1700,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-terra#representation",
@@ -1844,11 +1866,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-terra-pro#representation",
@@ -2027,12 +2052,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna#representation",
@@ -2191,11 +2218,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-5.6-luna-pro#representation",
@@ -2354,12 +2384,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-astra#representation",
@@ -2518,12 +2550,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "openai/gpt-6.2-sol#representation",
@@ -2682,12 +2716,13 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-openai",
       "name": "gpt-6-luna#representation",
@@ -2839,12 +2874,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-fable-5.2#representation",
@@ -2996,12 +3033,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-fable-5.1#representation",
@@ -3173,12 +3212,13 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-opus-5.6#representation",
@@ -3330,12 +3370,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-opus-5.5#representation",
@@ -3507,12 +3549,13 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-sonnet-5.6#representation",
@@ -3664,12 +3707,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-sonnet-5.5#representation",
@@ -3841,12 +3886,14 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-anthropic",
       "name": "anthropic/claude-haiku-5.5#representation",
@@ -3998,11 +4045,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-qwen",
       "name": "qwen/qwen3.8-omni-flash#representation",
@@ -4139,12 +4186,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-kimi",
       "name": "moonshotai/kimi-k3.1-pro#representation",
@@ -4281,12 +4327,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-kimi",
       "name": "moonshotai/kimi-k3#representation",
@@ -4423,7 +4468,7 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {},
+    "reasoningEfforts": [],
     "representation": {
       "owner": "@omne-harness/pi-ai-kimi",
       "name": "moonshotai/kimi-k2.7-code#representation",
@@ -4560,11 +4605,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-deepseek",
       "name": "deepseek/deepseek-v4.1-flash-1214#representation",
@@ -4701,11 +4746,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-deepseek",
       "name": "deepseek/deepseek-v4.1-flash-1017#representation",
@@ -4842,11 +4887,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-deepseek",
       "name": "deepseek/deepseek-v4.1-flash#representation",
@@ -4983,11 +5028,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-deepseek",
       "name": "deepseek/deepseek-v4-flash-vision-exp#representation",
@@ -5081,11 +5126,11 @@
     },
     "limits": [],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-deepseek",
       "name": "deepseek/deepseek-v4-pro-0813#representation",
@@ -5179,11 +5224,11 @@
     },
     "limits": [],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-deepseek",
       "name": "deepseek/deepseek-v4-flash-0731#representation",
@@ -5277,10 +5322,10 @@
     },
     "limits": [],
     "parameters": [],
-    "reasoningEfforts": {
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "high",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-deepseek",
       "name": "deepseek/deepseek-v4-pro#representation",
@@ -5374,10 +5419,10 @@
     },
     "limits": [],
     "parameters": [],
-    "reasoningEfforts": {
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "high",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-deepseek",
       "name": "deepseek/deepseek-v4-flash#representation",
@@ -5471,10 +5516,10 @@
     },
     "limits": [],
     "parameters": [],
-    "reasoningEfforts": {
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "high",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-glm",
       "name": "z-ai/glm-5.2#representation",
@@ -5568,11 +5613,11 @@
     },
     "limits": [],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-glm",
       "name": "z-ai/glm-5.3#representation",
@@ -5685,11 +5730,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-glm",
       "name": "z-ai/glm-5.3-flash#representation",
@@ -5802,11 +5847,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-glm",
       "name": "z-ai/glm-5.3-flashx#representation",
@@ -5919,7 +5964,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {},
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-glm",
       "name": "z-ai/glm-5.3-flashx-legal#representation",
@@ -6013,11 +6062,11 @@
     },
     "limits": [],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "high",
-      "high": "max"
-    },
+    "reasoningEfforts": [
+      "low",
+      "high",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-glm",
       "name": "z-ai/glm-5.3-prime#representation",
@@ -6130,12 +6179,13 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-minimax",
       "name": "minimax/minimax-m4#representation",
@@ -6248,12 +6298,12 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-xiaomi",
       "name": "xiaomi/mimo-v2.6-flash#representation",
@@ -6366,12 +6416,12 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-xiaomi",
       "name": "xiaomi/mimo-v2.6-pro#representation",
@@ -6484,12 +6534,12 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-xiaomi",
       "name": "xiaomi/mimo-v2.6-pro-ultraspeed#representation",
@@ -6602,12 +6652,12 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-xiaomi",
       "name": "xiaomi/mimo-v2.6-flash-mopd#representation",
@@ -6768,11 +6818,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-argon#representation",
@@ -6933,11 +6983,11 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-carbon#representation",
@@ -7098,12 +7148,13 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-hydrogen#representation",
@@ -7264,12 +7315,13 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-4-neon#representation",
@@ -7430,12 +7482,13 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
+    "batch": true,
     "representation": {
       "owner": "@omne-harness/pi-ai-google",
       "name": "google/gemini-helium#representation",
@@ -7548,12 +7601,12 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-xai",
       "name": "x-ai/grok-4.6#representation",
@@ -7666,12 +7719,12 @@
       }
     ],
     "parameters": [],
-    "reasoningEfforts": {
-      "low": "low",
-      "medium": "medium",
-      "high": "high",
-      "xhigh": "xhigh"
-    },
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh"
+    ],
     "representation": {
       "owner": "@omne-harness/pi-ai-xai",
       "name": "x-ai/grok-4.7#representation",
@@ -10056,6 +10109,56 @@
             "dylan",
             "ryan"
           ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "generation",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-qwen/transcriptions",
+          "name": "qwen/qwen3-asr-0.6b",
+          "revision": "1",
+          "digest": "4d880fb570cf72651afc3589582af0eaeecae820adbc0f5e43867f0b5ba67bf3"
+        },
+        "provider": "openrouter",
+        "model": "qwen/qwen3-asr-0.6b"
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "voice"
+    ],
+    "output": [
+      "text"
+    ],
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxProducts": "1",
+    "parameters": [
+      {
+        "name": "audios",
+        "required": true,
+        "value": {
+          "kind": "media",
+          "modality": "voice",
+          "max": "1",
+          "maxBytes": "25000000"
+        }
+      },
+      {
+        "name": "language",
+        "required": false,
+        "value": {
+          "kind": "text",
+          "maxLength": "16"
         }
       }
     ]

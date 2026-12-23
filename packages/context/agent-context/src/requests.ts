@@ -500,8 +500,6 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
       preparationOf(outcome, await operations.assemble(call), async need => {
         const { models, compactionInputs: store } = options
         const frozen = await freezeNeeded(models, input, resolved.value, need, parts.history, store)
-        if (frozen === null)
-          return candidateOf(outcome, need.candidate, input.beforeModelCall !== null)
         if ('failure' in frozen) return { failure: frozen.failure }
         return {
           ok: {

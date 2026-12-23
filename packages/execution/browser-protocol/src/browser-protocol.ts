@@ -46,6 +46,11 @@ const remembered = object({
   name: { rule: string },
   rememberedAt: { rule: instant, optional: true },
 })
+const keptSite = object({
+  site: { rule: string },
+  how: { rule: literal('used', 'opened', 'other') },
+  usedAt: { rule: instant, optional: true },
+})
 const kept = { succeeded: none, 'not-found': none, 'not-committed': none, invalid: none } as const
 
 /** What the person does to the tabs of the browser of their tenant and to what it keeps for them. A tab is named by its
@@ -83,6 +88,12 @@ export const browserProtocol = defineProtocol({
       body: ofTenant,
       outcomes: { succeeded: ruleCodec(object({ entries: { rule: array(remembered) } })) },
     },
+    'list-sites': {
+      ...read,
+      since: 2,
+      body: ofTenant,
+      outcomes: { succeeded: ruleCodec(object({ sites: { rule: array(keptSite) } })) },
+    },
     'replace-remembered': {
       ...commit,
       body: ruleCodec(object({ ...place, value: { rule: text } })),
@@ -105,3 +116,6 @@ export type BrowserProtocol = typeof browserProtocol
 export type BrowserTabView = RuleValue<typeof tabView>
 export type BrowserPicture = RuleValue<typeof picture>
 export type BrowserRememberedView = RuleValue<typeof remembered>
+/** A site the shared login state is kept for. `used`: somebody was on its page when that state changed; `opened`: a page
+ *  of its own was; `other`: neither is known. Whether a login still holds only the site knows. */
+export type BrowserSiteView = RuleValue<typeof keptSite>

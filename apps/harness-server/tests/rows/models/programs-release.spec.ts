@@ -56,23 +56,20 @@ describe('Models from a program, on the release tree (C8)', () => {
     async () => {
       const program = { code: '' }
       const chats: string[] = []
-      const asked: AskedDecision[] = []
+      const decided: AskedDecision[] = []
       let favoured = ''
-      const agent = toolCallsByRequest(body => {
-        const last = (
-          JSON.parse(body) as { messages?: { role: string; content: unknown }[] }
-        ).messages?.at(-1)
-        if (last?.role !== 'user' || !JSON.stringify(last.content).includes('start: c8')) return []
+      const agent = toolCallsByRequest(({ last }) => {
+        if (last?.from !== 'person' || !last.text.includes('start: c8')) return []
         const call = { command: 'execute', intent: 'test call', code: program.code }
         return [{ id: 'call_c8', tool: 'Code', arguments: JSON.stringify(call) }]
       })
       const models: GatewayScript = request => {
-        const body = JSON.parse(request.body) as { model: string; tools?: unknown[] }
-        if (!request.body.includes(QUESTION) || (body.tools ?? []).length > 0) return agent(request)
-        chats.push(body.model)
-        return replyOf(body.model, favoured)
+        const { asked } = request
+        if (!asked.mentions(QUESTION) || asked.tools.length > 0) return agent(request)
+        chats.push(asked.model)
+        return replyOf(asked.model, favoured)
       }
-      const script = answeringDecisions(models, () => ({ criterion: 'holds' }), asked)
+      const script = answeringDecisions(models, () => ({ criterion: 'holds' }), decided)
       const exitCode = await onReleaseTree(
         // Four Models calls of one program hold a share of the tenant each at once.
         { script, permission: 'bypass-permissions', unacknowledgedResults: 8 },
@@ -109,7 +106,7 @@ describe('Models from a program, on the release tree (C8)', () => {
             verdict: { holds: { type: 'noul', noul: 0.01 } },
           })
           expect([...chats].sort()).toEqual([...llms].sort())
-          expect(asked.map(item => item.questions)).toEqual([ASK.questions])
+          expect(decided.map(item => item.questions)).toEqual([ASK.questions])
           expect(result).toMatch(/calls: 4 completed/u)
         },
       )

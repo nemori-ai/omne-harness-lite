@@ -32,8 +32,8 @@ const subscribe = (label: string) =>
     },
   })
 
-const script = toolCallsThenText(body => {
-  const label = /notifications: ([a-z]+)/.exec(body)?.[1]
+const script = toolCallsThenText(asked => {
+  const label = /notifications: ([a-z]+)/.exec(asked.transcript)?.[1]
   return label === undefined
     ? []
     : [{ id: `call_${label}`, tool: 'Notifications', arguments: subscribe(label) }]

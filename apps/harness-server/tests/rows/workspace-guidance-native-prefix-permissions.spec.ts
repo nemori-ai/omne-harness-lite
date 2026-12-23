@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -20,7 +21,7 @@ import {
 } from '../support/workspace-guidance.ts'
 import { setShell } from './authorization/release-flow-support.ts'
 
-type Packet = { path: string; rawBody: string; body: string }
+type Packet = { path: string; rawBody: string; asked: Asked }
 
 function native(packet: Packet) {
   const body = JSON.parse(packet.rawBody) as {
@@ -85,7 +86,7 @@ it.each([
           model,
           permission: 'bypass-permissions',
           script: async request => {
-            packets.push({ path: request.path, rawBody: request.rawBody, body: request.body })
+            packets.push({ path: request.path, rawBody: request.rawBody, asked: request.asked })
             const reply = await replies(request)
             return model === 'deepseek/deepseek-v4.1-flash'
               ? {
@@ -121,9 +122,9 @@ it.each([
               // Each source slice is an exact encoded native JSON item, including protocol-only fields.
               expect(view.items.slice(0, prior.items.length)).toEqual(prior.items)
             }
-            const body = packets[index]!.body
-            expect(body.split('NATIVE_GUIDANCE_A_726')).toHaveLength(2)
-            expect(body.split('NATIVE_GUIDANCE_B_193')).toHaveLength(index === 0 ? 1 : 2)
+            const { transcript } = packets[index]!.asked
+            expect(transcript.split('NATIVE_GUIDANCE_A_726')).toHaveLength(2)
+            expect(transcript.split('NATIVE_GUIDANCE_B_193')).toHaveLength(index === 0 ? 1 : 2)
             const scopes = view.items.filter(item => item.includes('session.workspace-guidance'))
             expect(scopes.at(-1)).toContain([a, b, a, b, a][index])
           }
@@ -174,7 +175,7 @@ it(
           permission: 'auto_permission',
           extraHistoryKinds: ['message.system_reminder'],
           script: async request => {
-            packets.push({ path: request.path, rawBody: request.rawBody, body: request.body })
+            packets.push({ path: request.path, rawBody: request.rawBody, asked: request.asked })
             return replies(request)
           },
         },
@@ -192,7 +193,7 @@ it(
             cards: await tree.cards({ sessionRef: session, states: ['pending'] }),
           }
           expect(packets).toHaveLength(2)
-          expect(packets[0]!.body).toContain(marker)
+          expect(packets[0]!.asked.transcript).toContain(marker)
           expect(packets[0]!.rawBody).toContain(marker)
           expect(
             JSON.stringify(entries.filter(entry => entry.kind === 'message.system_reminder')),

@@ -111,8 +111,8 @@ describe('OmneExtensionPoints on the release tree', () => {
     'an agent reads the two trees as its tenant: the points of the server, the parts a connected client told, what a name takes, and what changed',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const script = toolCallsThenText(body => {
-        const step = Object.keys(STEPS).find(text => body.includes(text))
+      const script = toolCallsThenText(asked => {
+        const step = Object.keys(STEPS).find(text => asked.mentions(text))
         if (step === undefined) return []
         const [command, params] = STEPS[step]!
         const tool = step.startsWith('extensions:') ? 'OmneExtensions' : 'OmneExtensionPoints'

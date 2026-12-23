@@ -31,18 +31,6 @@ const SEGMENT = [
   `- tidy-notes: ${DESCRIPTION}`,
 ].join('\n')
 
-function systemTextOf(body: string): string {
-  const { messages } = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
-  return messages
-    .filter(message => message.role === 'system')
-    .map(({ content }) =>
-      typeof content === 'string'
-        ? content
-        : (content as { text?: string }[]).map(part => part.text ?? '').join(''),
-    )
-    .join('\n')
-}
-
 const publish = (id: string, category: string, name: string) =>
   extensions('publish', { id, category, name, dir: `work/${name}` })
 
@@ -73,7 +61,7 @@ describe('a definition that keeps a published Skill resident, on the release tre
               () => historyOf(tree, session),
               seen => seen.filter(entry => entry.kind === 'run.terminal').length >= wanted,
             )
-          const before = model.systems.length
+          const before = model.requests.length
           const read = plan([
             direct('Skills', { command: 'read', params: { skill: 'tidy-notes' } }),
           ])
@@ -119,9 +107,9 @@ describe('a definition that keeps a published Skill resident, on the release tre
           await say('after it is removed')
           await runs(5)
 
-          const own = model.bodies
+          const own = model.requests
             .slice(before)
-            .map(systemTextOf)
+            .map(asked => asked.system)
             .filter(system => system.includes('MARK-NOTETAKER'))
           expect(own.length).toBeGreaterThanOrEqual(5)
           expect(own.some(system => system.includes('MARK-NEWER'))).toBe(false)

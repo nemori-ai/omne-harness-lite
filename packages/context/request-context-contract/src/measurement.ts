@@ -153,6 +153,7 @@ function mergeReports(reports: readonly M.RequestBudget[]): M.RequestBudget | Fa
     checks: reports.flatMap(r => r.checks),
     counting: [first.counting[0], ...counting.slice(1)] as M.RequestBudget['counting'],
     ...(first.calibration === undefined ? {} : { calibration: first.calibration }),
+    ...(first.continued === undefined ? {} : { continued: first.continued }),
   }
   const references = unique(reports.flatMap(r => (r.kind === 'deferred-media' ? r.references : [])))
   const [head, ...rest] = references

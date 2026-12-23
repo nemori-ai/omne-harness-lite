@@ -17,7 +17,7 @@ import { toolAvailabilityReference } from '@omne-harness/tool-contract/provider'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
 import { callOf, consumerOf, modeOf } from '../../entry/tool-requests.ts'
-import { toolLimitsOf } from '../../entry/tool-limits.ts'
+import { toolLimitsOf, type ToolSettingReads } from '../../entry/tool-limits.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { classify } from '../authorization/principals.ts'
 import { HELD_TOOL_SETTINGS } from '../tool-host/held-tools.ts'
@@ -42,16 +42,16 @@ type Runtime = Readonly<{
   queries: ChildReads
 }>
 
-export type PersonCallPorts = Readonly<{
-  verifier(): PrincipalVerifier | undefined
-  issue(tenant: TenantId): unknown
-  roots: DrbDirectoryTargets<unknown>['roots']
-  catalog(): ToolCatalog<unknown> | undefined
-  runtime(): Runtime | undefined
-  release(): ToolRelease
-  operatorSettings(tool: string): Readonly<Record<string, unknown>> | undefined
-  arrivals: PersonArrivals
-}>
+export type PersonCallPorts = ToolSettingReads &
+  Readonly<{
+    verifier(): PrincipalVerifier | undefined
+    issue(tenant: TenantId): unknown
+    roots: DrbDirectoryTargets<unknown>['roots']
+    catalog(): ToolCatalog<unknown> | undefined
+    runtime(): Runtime | undefined
+    release(): ToolRelease
+    arrivals: PersonArrivals
+  }>
 
 /** The calls of persons whose result came: each waiting access request is woken by its reference. */
 export type PersonArrivals = Readonly<{
@@ -218,7 +218,7 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
     return inspected.ok
   }
 
-  function requestOf(
+  async function requestOf(
     parts: Readonly<{
       tenant: TenantId
       account: string
@@ -228,7 +228,7 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       release: Trusted
       availability: Available
     }>,
-  ): ToolInvokeRequest | CallOutcome {
+  ): Promise<ToolInvokeRequest | CallOutcome> {
     const { tenant, account, target, args, roots, release, availability } = parts
     const { definition } = availability
     const effective = JSON.stringify(
@@ -244,11 +244,12 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
     const scope = decodeScopeRef({ ref: personScopeRefOf(tenant) })
     if ('failure' in scope) return unavailable('the person has no scope of its own')
     const fixedArguments = { original: effective, effective, complete: true } as const
-    const limits = toolLimitsOf(
+    const settled = await toolLimitsOf(
       { availability, command: called.command, arguments: fixedArguments },
-      () => ports.operatorSettings(definition.name),
+      tenant,
+      ports,
     )
-    if ('failure' in limits) return unavailable(limits.failure)
+    if ('failure' in settled) return unavailable(settled.failure)
     const consumer = {
       ...PERSON_CALL_CONSUMER,
       work: account,
@@ -272,7 +273,7 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       consumer,
       batchDecision: null,
       mode: modeOf(definition, effective),
-      limits: { concurrency: null, scopeBudget: null, ...limits.ok },
+      limits: { concurrency: null, scopeBudget: null, ...settled.ok.limits },
     }
     return request
   }

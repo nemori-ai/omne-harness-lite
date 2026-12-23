@@ -70,8 +70,8 @@ const inBackground = (code: string) => ({
 
 const launched = (opening: string, code: string) =>
   likeARealModel(
-    toolCallsByRequest(body =>
-      body.includes(opening) && !body.includes('"role":"tool"') ? [inBackground(code)] : [],
+    toolCallsByRequest(asked =>
+      asked.mentions(opening) && asked.by('tool').length === 0 ? [inBackground(code)] : [],
     ),
     { ownReply: 0 },
   )
@@ -80,8 +80,8 @@ const launched = (opening: string, code: string) =>
 const launchedThenHeld = (opening: string, code: string) => {
   let held = false
   return likeARealModel(
-    toolCallsByRequest(body => {
-      if (body.includes(opening) && !body.includes('"role":"tool"')) return [inBackground(code)]
+    toolCallsByRequest(asked => {
+      if (asked.mentions(opening) && asked.by('tool').length === 0) return [inBackground(code)]
       if (held) return []
       held = true
       return [
@@ -472,13 +472,13 @@ it(
   { timeout: 300_000 },
   async () => {
     const OPENING = 'start: two background programs in one Run'
-    let asked = 0
+    let requests = 0
     const script = likeARealModel(
-      toolCallsByRequest(body => {
-        if (!body.includes(OPENING)) return []
-        asked += 1
-        if (asked === 1) return [{ ...inBackground('return "first-done"'), id: 'call_first' }]
-        return asked === 2 ? [{ ...inBackground(AFTER_THE_RUN), id: 'call_second' }] : []
+      toolCallsByRequest(asked => {
+        if (!asked.mentions(OPENING)) return []
+        requests += 1
+        if (requests === 1) return [{ ...inBackground('return "first-done"'), id: 'call_first' }]
+        return requests === 2 ? [{ ...inBackground(AFTER_THE_RUN), id: 'call_second' }] : []
       }),
       { ownReply: 0 },
     )

@@ -23,16 +23,21 @@ struct Refused: Error {}
   let web: WKWebView
   private let notices: Notices
   private let unseen = UnseenWindow(size: pageSize)
+  /// What the two scripts beside the page call the word that seals it; no page is told.
+  private let sealing = "omne-\(UUID().uuidString)"
   private var seen: NSWindow?
   private var popups: [NSWindow] = []
   private var frames: [String: (view: WKWebView, frame: WKFrameInfo)] = [:]
   private var seeds: [String: [String: String]] = [:]
   private var loading: (id: Int, settle: (Arrival) -> Void)?
   private var loads = 0
+  private var departing: WKNavigation?
   private var reported: String?
   private var watching: NSKeyValueObservation?
 
   var isShown: Bool { seen?.contentView === web }
+  /// Whether the page is on its way to another that has not come yet.
+  var isLeaving: Bool { departing != nil }
   var windows: [NSWindow] { (seen.map { [$0] } ?? []) + popups }
 
   init(identityName: String, identity: Identity, notices: Notices) {
@@ -72,13 +77,14 @@ struct Refused: Error {}
   private func installScripts() {
     let controller = web.configuration.userContentController
     controller.removeAllUserScripts()
-    let state: [String: Any] = ["sealed": !isShown, "seeds": seeds]
+    let state: [String: Any] = ["sealed": !isShown, "sealing": sealing, "seeds": seeds]
     let data = try? JSONSerialization.data(withJSONObject: state)
-    let json = data.flatMap { String(data: $0, encoding: .utf8) } ?? "{\"sealed\":true,\"seeds\":{}}"
+    let json = data.flatMap { String(data: $0, encoding: .utf8) } ?? "undefined"
     let source = "globalThis.__omneStart = \(json);\n\(Scripts.isolated)"
     controller.addUserScript(
       WKUserScript(
-        source: Scripts.page, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
+        source: "globalThis.__omneSealing = \"\(sealing)\";\n\(Scripts.page)",
+        injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
     controller.addUserScript(
       WKUserScript(
         source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: Self.world))
@@ -159,11 +165,13 @@ struct Refused: Error {}
     return answer
   }
 
-  func input(_ fields: [String: Any]) throws -> Bool {
+  func input(_ fields: [String: Any]) async throws -> Bool {
     let point = NSPoint(x: fields["x"] as? Double ?? 0, y: fields["y"] as? Double ?? 0)
     switch fields["act"] as? String {
     case "move": Input.move(web, point)
-    case "click": Input.click(web, point)
+    case "click":
+      Input.click(web, point)
+      await Engine.pressesTaken(web)
     case "text": Input.type(web, fields["text"] as? String ?? "")
     case "key": return Input.press(web, fields["key"] as? String ?? "")
     default: throw Refused()
@@ -404,7 +412,16 @@ extension Tab: WKNavigationDelegate {
     download.delegate = self
   }
 
+  func webView(_ view: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    if view === web { departing = navigation }
+  }
+
+  private func departed(_ navigation: WKNavigation!) {
+    if departing === navigation { departing = nil }
+  }
+
   func webView(_ view: WKWebView, didCommit navigation: WKNavigation!) {
+    departed(navigation)
     if view === web { reportURL() }
   }
 
@@ -416,6 +433,7 @@ extension Tab: WKNavigationDelegate {
   func webView(
     _ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error
   ) {
+    departed(navigation)
     if view === web && (error as NSError).code != NSURLErrorCancelled { settle(.failed) }
   }
 

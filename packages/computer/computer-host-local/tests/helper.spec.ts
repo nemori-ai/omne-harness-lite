@@ -1,0 +1,110 @@
+import { existsSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Helper, HelperFailed, HelperLost, launchBySystem } from '../src/index.ts'
+import { played, type Play } from './support.ts'
+
+const open: Helper[] = []
+const world = (play: Play, as?: Parameters<typeof played>[1]) => {
+  const made = played(play, as)
+  open.push(made.helper)
+  return made
+}
+afterEach(async () => {
+  await Promise.all(open.splice(0).map(helper => helper.close()))
+})
+const echo: Play = ask => ({ answer: ask['word'] })
+
+describe('the helper', () => {
+  it('is started by the first question and by no other, however many come at once', async () => {
+    const { helper, starts } = world(echo)
+    expect(starts).toHaveLength(0)
+    const answers = await Promise.all(['a', 'b', 'c'].map(word => helper.ask('say', { word }, 500)))
+    expect(answers.map(({ answer }) => answer)).toEqual(['a', 'b', 'c'])
+    await helper.ask('say', {}, 500)
+    expect(starts).toHaveLength(1)
+  })
+
+  it('gives each answer to the question it belongs to, in whatever order they come', async () => {
+    let first: number | undefined
+    const { helper } = world(({ ask }) => ((first ??= ask) === ask ? 'silent' : { answer: ask }))
+    const lost = helper.ask('slow', {}, 100).catch((error: unknown) => error)
+    expect((await helper.ask('quick', {}, 500)).answer).toBe(2)
+    expect(await lost).toBeInstanceOf(HelperLost)
+  })
+
+  it('tells a question it could not do from its own going', async () => {
+    const { helper, starts } = world(() => ({ failed: 'unreadable' }))
+    await expect(helper.ask('x', {}, 500)).rejects.toThrow(HelperFailed)
+    await expect(helper.ask('x', {}, 500)).rejects.toThrow(HelperFailed)
+    expect(starts).toHaveLength(1)
+  })
+
+  it.each(['silent', 'gone', 'nonsense'] as const)(
+    'is let go when it is %s, every open question told so, and started anew by the next',
+    async way => {
+      let let_down = true
+      const { helper, starts } = world(ask => (let_down ? way : echo(ask)))
+      const both = [helper.ask('x', {}, 100), helper.ask('y', {}, 5000)]
+      for (const { reason } of (await Promise.allSettled(both)) as PromiseRejectedResult[])
+        expect(reason).toBeInstanceOf(HelperLost)
+      let_down = false
+      expect((await helper.ask('say', { word: 'back' }, 500)).answer).toBe('back')
+      expect(starts).toHaveLength(2)
+    },
+  )
+
+  it('is not believed without the word it was started with, nor when it speaks another version', async () => {
+    for (const as of [{ token: 'guessed' }, { protocol: 99 }]) {
+      const { helper, lines } = world(echo, as)
+      await expect(helper.ask('say', {}, 500)).rejects.toThrow(HelperLost)
+      expect(lines.join()).toContain('is gone')
+    }
+  })
+
+  it('goes once nobody asks it anything for long, never while somebody waits, and comes back when asked', async () => {
+    const { helper, starts } = world(ask => (ask.do === 'slow' ? 'silent' : echo(ask)), {
+      idleMs: 60,
+    })
+    const slow = helper.ask('slow', {}, 200).catch(() => 'let down')
+    await helper.ask('say', {}, 500)
+    await sleep(120)
+    expect(starts[0]!.destroyed).toBe(false)
+    expect(await slow).toBe('let down')
+    await helper.ask('say', {}, 500)
+    await sleep(150)
+    expect(starts.map(each => each.destroyed)).toEqual([true, true])
+    expect((await helper.ask('say', { word: 'again' }, 500)).answer).toBe('again')
+  })
+
+  it('puts neither its secret word nor what it sent into the log', async () => {
+    const { helper, lines } = world(() => 'nonsense')
+    await expect(helper.ask('x', {}, 500)).rejects.toThrow(HelperLost)
+    let word = ''
+    const nowhere = launchBySystem('/nowhere/none.app')
+    const unstarted = new Helper({
+      launch: (socket, token) => ((word = token), nowhere(socket, token)),
+      log: line => void lines.push(line),
+    })
+    await expect(unstarted.ask('x', {}, 500)).rejects.toThrow(HelperLost)
+    expect(lines).toHaveLength(2)
+    expect(lines.join()).toMatch(/cannot be read.*did not start/su)
+    expect(lines.join()).not.toMatch(new RegExp(`Rosebud|${word}`, 'u'))
+  })
+
+  it('leaves no directory behind, whether it came or not', async () => {
+    const places: string[] = []
+    const failing = new Helper({
+      readyMs: 50,
+      async launch(path) {
+        places.push(dirname(path))
+        expect(existsSync(path)).toBe(true)
+        if (places.length === 1) throw new Error('no such app')
+      },
+    })
+    await expect(failing.ask('x', {}, 100)).rejects.toThrow(HelperLost)
+    await expect(failing.ask('x', {}, 100)).rejects.toThrow(HelperLost)
+    expect(places.map(place => existsSync(place))).toEqual([false, false])
+  })
+})

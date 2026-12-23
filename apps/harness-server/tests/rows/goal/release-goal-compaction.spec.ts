@@ -1,5 +1,7 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
+import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { answeringDecisions, type AskedDecision } from '../../support/decisions-script.ts'
 import { onReleaseTree, sse } from '../../support/release-tree.ts'
 import { ASKED, confirmedToTheEnd, proposed, PROPOSE, reminders } from './journey.ts'
@@ -16,9 +18,9 @@ const call = (id: string, name: string, args: string): Delta => ({
  * The scripted agent: it proposes the goal when asked for one; once the goal stands it fills its
  * context with long replies and a call each, until the context was compacted; then it stops.
  */
-function agentScript(main: string[], summaries: string[], compacted: () => boolean) {
-  return ({ body }: { body: string }) => {
-    const serving = { model: (JSON.parse(body) as { model: string }).model }
+function agentScript(main: Asked[], summaries: Asked[], compacted: () => boolean): GatewayScript {
+  return ({ asked }) => {
+    const serving = { model: asked.model }
     const reply = (deltas: readonly Delta[], finish: string) => ({
       status: 200,
       contentType: 'text/event-stream',
@@ -27,14 +29,14 @@ function agentScript(main: string[], summaries: string[], compacted: () => boole
         { choices: [{ delta: {}, finish_reason: finish }] },
       ]),
     })
-    if (body.includes('Summarize the conversation so far for a later request')) {
-      summaries.push(body)
+    if (asked.mentions('Summarize the conversation so far for a later request')) {
+      summaries.push(asked)
       return reply([{ content: 'unexpected model summary' }], 'stop')
     }
-    main.push(body)
+    main.push(asked)
     if (main.length > 30) throw new Error('the long conversation did not trigger compaction')
-    if (compacted() || !body.includes(ASKED)) return reply([{ content: 'done' }], 'stop')
-    if (!body.includes(PROPOSE.id))
+    if (compacted() || !asked.mentions(ASKED)) return reply([{ content: 'done' }], 'stop')
+    if (!asked.mentions(PROPOSE.id))
       return reply([call(PROPOSE.id, PROPOSE.tool, PROPOSE.arguments)], 'tool_calls')
     const step = `call_pad_${String(main.length)}`
     const unknown = JSON.stringify({ command: 'unknown-command', params: {} })
@@ -49,8 +51,8 @@ it(
   'after the context of a session was compacted, the agent is told what its goal is for and what is still open, once, before its next request',
   { timeout: 300_000 },
   async () => {
-    const main: string[] = []
-    const summaries: string[] = []
+    const main: Asked[] = []
+    const summaries: Asked[] = []
     const judged: AskedDecision[] = []
     let compacted = false
     const script = answeringDecisions(
@@ -78,11 +80,11 @@ it(
       expect(told).toHaveLength(1)
       expect(told[0]).toContain('Purpose: 把改动说明写进 CHANGELOG')
       expect(told[0]).toContain('Still open:\n- [A1] 改动说明写进了 CHANGELOG：没读过')
-      const after = main.at(-1) ?? ''
+      const after = main.at(-1)?.transcript ?? ''
       expect(after).toContain('[OMNE_WZ_SPINE_V3]')
       expect(after.split(COMPACTED)).toHaveLength(2)
       expect(after).toContain('Purpose: 把改动说明写进 CHANGELOG')
-      expect(main.slice(0, -1).join('\n')).not.toContain(COMPACTED)
+      expect(main.slice(0, -1).some(asked => asked.mentions(COMPACTED))).toBe(false)
 
       expect(judged).toHaveLength(1)
       expect(await goals.read(agent, session)).toMatchObject({

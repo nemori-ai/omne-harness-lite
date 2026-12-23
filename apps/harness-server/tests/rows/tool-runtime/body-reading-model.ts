@@ -1,3 +1,4 @@
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 
 const object = (value: unknown): Record<string, unknown> => {
@@ -6,31 +7,17 @@ const object = (value: unknown): Record<string, unknown> => {
   return Object.fromEntries(Object.entries(value))
 }
 
-const toolText = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (!Array.isArray(value)) throw new Error('expected tool content')
-  return value
-    .map(part => {
-      const text = object(part)['text']
-      if (typeof text !== 'string') throw new Error('expected text content')
-      return text
-    })
-    .join('\n')
-}
-
 export function bodyReadingModel(shellScript: string, final: string) {
-  const requests: string[] = []
+  const requests: Asked[] = []
   const tools: string[] = []
   const reads: { kind: string; reference: string; after: string | null }[] = []
   const errors: string[] = []
   let ended = false
-  const script: GatewayScript = ({ index, body }) => {
-    requests.push(body)
+  const script: GatewayScript = ({ index, asked }) => {
+    requests.push(asked)
     let call: { name: string; arguments: string } | undefined
-    let model = 'unknown'
+    const { model } = asked
     try {
-      const request = object(JSON.parse(body))
-      if (typeof request['model'] === 'string') model = request['model']
       if (index >= 39) throw new Error('body traversal exceeded 40 model rounds')
       if (index === 0) {
         call = {
@@ -42,11 +29,10 @@ export function bodyReadingModel(shellScript: string, final: string) {
           }),
         }
       } else {
-        const messages = request['messages']
-        if (!Array.isArray(messages)) throw new Error('missing messages')
-        const latest = messages.map(object).findLast(message => message['role'] === 'tool')
+        const latest = asked.by('tool').at(-1)
         if (latest === undefined) throw new Error('missing latest tool message')
-        const text = toolText(latest['content'])
+        if (latest.media.length > 0) throw new Error('expected text content')
+        const { text } = latest
         tools.push(text)
         if (text.includes('Body traversal ended.')) {
           ended = true

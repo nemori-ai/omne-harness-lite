@@ -71,7 +71,7 @@ const ENDINGS = [
   'cannot-fit',
   'handoff-advised',
 ]
-const SOURCES = ['budget', 'requested', 'before-prefix-change']
+const SOURCES = ['budget', 'requested', 'before-rewrite']
 
 /** A compaction of the execution that advances the run ended without being adopted: the session keeps how, for the person. */
 export function decideCompactionEnd(

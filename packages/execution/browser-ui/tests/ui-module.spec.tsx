@@ -76,6 +76,7 @@ it('puts one tab named 浏览器 beside the open session, a page among the utili
   expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within]).sort()).toEqual([
     ['browser.page', 'shell.workspace.page'],
     ['browser.page.login-state', 'browser.page'],
+    ['browser.page.login-state.site', 'browser.page.login-state'],
     ['browser.page.remembered', 'browser.page'],
     ['browser.page.remembered.row', 'browser.page.remembered'],
     ['browser.session-tabs', 'session.side'],
@@ -265,6 +266,34 @@ it('replaces the password of an account with what the person typed, and says whe
   fireEvent.click(view.getByRole('button', { name: '替换' }))
   await settle()
   expect(view.container.textContent).toContain('没有写成，什么也没变')
+})
+
+it('lists the sites with a login state, those the person used first, folds away the ones with no such record, and reads again when told and after a clear', async () => {
+  const { fake, view } = await onPage()
+  const rows = () =>
+    [...view.container.querySelectorAll('[data-omne-part="browser.page.login-state.site"]')].map(
+      row => row.textContent ?? '',
+    )
+  expect(rows().map(text => text.replace(/过.*/u, '过'))).toEqual([
+    'x.test你登录或操作过',
+    'opened.test打开过',
+  ])
+  const rest = view.getByRole('button', { name: '另有 1 个网站留着数据' })
+  expect(rest.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(rest)
+  await settle()
+  expect(rest.getAttribute('aria-expanded')).toBe('true')
+  expect(view.container.textContent).toContain('ads.test')
+  fake.script['list-sites'] = { outcome: 'succeeded', body: { sites: [] } }
+  fake.streams[0]?.push()
+  await settle()
+  expect(rows()).toEqual([])
+  expect(view.container.textContent).toContain('登录过的网站会出现在这里')
+  const before = fake.calls.filter(call => call[0] === 'list-sites').length
+  fireEvent.click(view.getByRole('button', { name: '清除登录状态' }))
+  fireEvent.click(view.getByRole('button', { name: '清除' }))
+  await settle()
+  expect(fake.calls.filter(call => call[0] === 'list-sites').length).toBeGreaterThan(before)
 })
 
 it('clears the shared login state after the impact is shown, and says when it could not', async () => {

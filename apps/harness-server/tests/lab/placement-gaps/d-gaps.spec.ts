@@ -398,8 +398,8 @@ describe('placement gaps group d: media and DRB', () => {
     transcribe = await startTranscribeDouble()
     lab = await startLabDaemon({
       prefix: 'lab-gaps-d',
-      script: SCRIPT,
-      distribution: labDistribution(transcribe.url, 1000),
+      script: { ...SCRIPT, transcriptions: transcribe.url },
+      distribution: labDistribution(1000),
     })
   }, 240_000)
 

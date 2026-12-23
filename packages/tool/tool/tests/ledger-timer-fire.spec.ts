@@ -18,9 +18,18 @@ import {
   withState,
   type CallSnapshot,
   type Record_,
+  snapshotOfCall,
+  suspendedCall,
 } from './resumption-decider-values.ts'
 import { callId, evidence, operationId, principalA, tenantA, tenantB } from './runtime-values.ts'
 import { auditQueues } from './start-values.ts'
+
+const LIMITS = {
+  concurrency: 1,
+  scopeBudget: null,
+  foregroundMs: 90_000,
+  backgroundAfterMs: 60_000,
+}
 
 afterEach(auditQueues)
 
@@ -183,6 +192,7 @@ describe('the decision a timer commits', () => {
       await admittedCallSnapshot(),
       { ...(await admittedCallSnapshot()), call: null },
       withState(await runningCallSnapshot(), { relation: 'background' }),
+      await snapshotOfCall((await suspendedCall()).harness),
     ]) {
       const { decision } = await decisionOf('timer:threshold', snapshot)
       expect(decision).toEqual({
@@ -191,6 +201,16 @@ describe('the decision a timer commits', () => {
         writes: [{ kind: 'unschedule', key: 'timer:threshold' }],
       })
     }
+  })
+
+  it('asks to move a suspended call whose foreground clock still runs', async () => {
+    const snapshot = await snapshotOfCall((await suspendedCall()).harness)
+    const { decision } = await decisionOf(
+      'timer:threshold',
+      withState(snapshot, { timing: RUNNING }),
+    )
+    if (decision.kind !== 'commit') throw new Error(`not a commit: ${decision.kind}`)
+    expect(decision.value?.progress).toMatchObject({ kind: 'rejected' })
   })
 
   it('a threshold asks to move or else reject; the decision keeps its writes and drops the entry last', async () => {
@@ -278,6 +298,7 @@ describe('a foreground limit of a call that may move', () => {
         ...record,
         request: {
           ...request,
+          limits: LIMITS,
           availability: { ...availability, definition: { ...definition, backgroundAllowed: true } },
         },
       }
@@ -299,10 +320,10 @@ describe('a foreground limit of a call that may move', () => {
       call: {
         state: {
           relation: 'background',
-          controls: [{ intent: { kind: 'background', otherwise: 'stop' } }],
+          controls: [{ intent: { kind: 'background', otherwise: 'stop', by: 'limit' } }],
         },
       },
     })
-    expect(task).toMatchObject({ task: { source: { kind: 'foreground-limit' } } })
+    expect(task).toMatchObject({ task: { source: { kind: 'foreground-limit', afterMs: 90_000 } } })
   })
 })

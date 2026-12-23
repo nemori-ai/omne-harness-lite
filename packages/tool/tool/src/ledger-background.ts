@@ -13,7 +13,8 @@ import {
 import { programCallRefusal, type ToolTask } from '@omne-harness/tool-contract/provider'
 import { backgroundVerdict, type BackgroundRefusal } from './background-verdict.ts'
 import { deliveryId, sameFactValue } from './evidence.ts'
-import type { CallRecord } from './ledger-store.ts'
+import type { Snapshot } from './ledger-decider.ts'
+import type { CallRecord, WaitLedgerRecord } from './ledger-store.ts'
 import { type StateBody } from './ledger-state.ts'
 
 export const PLACEHOLDER_DELIVERY = deliveryId(0)
@@ -102,28 +103,39 @@ export function acceptedRelation(
     : 'foreground'
 }
 
-/** A call already in the background may wait only on an ask whose contract declares it may. */
+/** Whether a wait needs nobody in front of the call: the contract of an ask declares it. */
 export function mayWaitInBackground(wait: Pick<WaitIntent, 'kind' | 'schemas'>): boolean {
   return wait.kind === 'ask' && wait.schemas.background === 'waits'
 }
 
-const WAITS = { none: 'none', ask: 'ask' } as const
+/** The wait a suspended call is on, from its registration on: the state names it only once registered. */
+export function currentWait(snapshot: Pick<Snapshot, 'waits'>): WaitLedgerRecord | undefined {
+  return [...snapshot.waits.values()].find(wait => wait.record.phase !== 'closed')
+}
 
-/** TL-87: `askingBelow` says a position of the call waits on a person. */
-export function backgroundCell(call: CallRecord, askingBelow: boolean): BackgroundCell {
+export function backgroundCell(
+  snapshot: Pick<Snapshot, 'waits'>,
+  call: CallRecord,
+  askingBelow: boolean,
+): BackgroundCell {
   const { source: _source, ...body } = call.state
   if (body.phase === 'settled') return { kind: 'ended' }
+  const kept = body.wait.kind === 'none' || body.wait.kind === 'ask' ? body.wait : null
+  const saved = body.phase === 'suspended' ? currentWait(snapshot) : undefined
   const verdict = backgroundVerdict({
     settled: false,
     relation: body.relation,
     allowed: backgroundAllowed(call.request),
-    wait: WAITS[body.wait.kind as keyof typeof WAITS] ?? 'other',
+    wait: kept?.kind ?? 'other',
+    suspended: body.phase === 'suspended',
+    keepsWait: saved !== undefined && mayWaitInBackground(saved.record.intent),
     askingBelow,
   })
   if (verdict === 'ended' || verdict === 'background') return { kind: verdict }
-  return verdict === 'movable'
-    ? { kind: 'movable', body: { ...body, relation: 'background', wait: { kind: 'none' } } }
-    : refused(verdict)
+  if (verdict !== 'movable') return refused(verdict)
+  return body.phase === 'suspended' && kept !== null
+    ? { kind: 'movable', body: { ...body, relation: 'background', wait: kept } }
+    : { kind: 'movable', body: { ...body, relation: 'background', wait: { kind: 'none' } } }
 }
 
 export type TimingClose = Readonly<{ from: ToolTiming; closed: ToolTiming }>

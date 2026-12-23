@@ -21,11 +21,9 @@ const call = (command: string, params: Record<string, unknown>) =>
   JSON.stringify({ command, params })
 
 /** A model that subscribes strongly to the posts of a session, or posts under a name, when the last message asks. */
-const script = toolCallsByRequest(body => {
-  const messages = (JSON.parse(body) as { messages?: readonly { role?: string }[] }).messages ?? []
-  const last = messages.at(-1)
-  if (last?.role !== 'user') return []
-  const said = JSON.stringify(last)
+const script = toolCallsByRequest(asked => {
+  if (asked.last?.from !== 'person') return []
+  const said = asked.last.text
   const watched = /subscribe to ([0-9a-f]{64})/u.exec(said)?.[1]
   if (watched !== undefined)
     return [

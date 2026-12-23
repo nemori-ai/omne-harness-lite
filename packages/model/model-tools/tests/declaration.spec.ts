@@ -49,7 +49,33 @@ describe('the Models declaration', () => {
       definition.commands.flatMap(item =>
         item.background === undefined ? [] : [[item.name, item.background]],
       ),
-    ).toEqual([['generate', { unless: [], start: 'launch' }]])
+    ).toEqual([
+      ['generate', { unless: [], start: 'launch' }],
+      ['chat', { unless: [] }],
+      ['decide', { unless: [] }],
+    ])
+  })
+
+  it('lets a chat and a decide ask for the background, and says how long they wait in front', () => {
+    const { definition } = author()
+    for (const [name, params] of [
+      ['chat', { model: 'm', prompt: 'hi', run_in_background: true }],
+      ['decide', { model: 'm', ask: { state: 's', questions: {} }, run_in_background: true }],
+    ] as const) {
+      const text = JSON.stringify(params)
+      expect(
+        modelsParameterCodec(name).parse({ original: text, effective: text, complete: true }),
+      ).toEqual({ ok: { command: name, params } })
+    }
+    const { settings } = definition.declarations
+    expect(settings?.items.map(item => item.path)).toEqual([
+      ['batchFirst'],
+      ['batchWaitMs'],
+      ['backgroundAfterMs'],
+    ])
+    expect(settings?.defaults).toEqual(
+      json({ batchFirst: false, batchWaitMs: 600_000, backgroundAfterMs: 60_000 }),
+    )
   })
 
   it('renders the result of generate: blocks for the person, the receipt value for a program', () => {

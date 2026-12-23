@@ -36,17 +36,21 @@ import type {
 export type ToolControl =
   | Readonly<{ kind: 'stop' }>
   | Readonly<{ kind: 'withdraw'; reach: 'all' | 'foreground-and-unadmitted' }>
-  | Readonly<{ kind: 'background'; otherwise: 'reject' | 'withdraw' | 'stop' }>
+  | Readonly<{
+      kind: 'background'
+      otherwise: 'reject' | 'withdraw' | 'stop'
+      by: 'person' | 'new-input' | 'limit'
+    }>
 export type ControlReceipt = Readonly<{
   operation: ToolOperationId
   state: ToolState
   progress: ControlProgress
 }>
+/** Why a call is in the background, for whoever reads its placeholder; no decision reads it. */
 export type BackgroundSource =
-  | Readonly<{ kind: 'launched' }>
-  | Readonly<{ kind: 'control'; operation: ToolOperationId }>
-  | Readonly<{ kind: 'foreground-limit' }>
-  | Readonly<{ kind: 'threshold' }>
+  | Readonly<{ kind: 'launched'; by: 'request' | 'command' }>
+  | Readonly<{ kind: 'control'; operation: ToolOperationId; by: 'person' | 'new-input' }>
+  | Readonly<{ kind: 'foreground-limit' | 'threshold'; afterMs: number }>
 export type ForegroundReturn =
   | Readonly<{ kind: 'final'; result: ToolResultVersion }>
   | Readonly<{

@@ -1,5 +1,6 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
 
 const sse = (events: readonly unknown[]) =>
@@ -7,20 +8,17 @@ const sse = (events: readonly unknown[]) =>
 
 const SEALED = 'ENCRYPTED-REASONING-STATE-OF-STEP-ONE'
 
-type Body = Readonly<{ messages: readonly Readonly<Record<string, unknown>>[] }>
-
 it('C11: the reasoning state of a reply comes back in the next request of the release tree', async () => {
-  const bodies: Body[] = []
+  const requests: Asked[] = []
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
       collaboration: 'co-work',
-      script: ({ body }) => {
-        const request = JSON.parse(body) as Body & { model: string }
-        bodies.push(request)
-        const serving = { model: request.model }
+      script: ({ asked }) => {
+        requests.push(asked)
+        const serving = { model: asked.model }
         const events: unknown[] =
-          bodies.length === 1
+          requests.length === 1
             ? [
                 {
                   ...serving,
@@ -84,8 +82,6 @@ it('C11: the reasoning state of a reply comes back in the next request of the re
       )
     },
   )
-  expect(bodies).toHaveLength(2)
-  const [, second] = bodies as [Body, Body]
-  const assistant = second.messages.find(message => message['role'] === 'assistant')
-  expect(JSON.stringify(assistant ?? null)).toContain(SEALED)
+  expect(requests).toHaveLength(2)
+  expect(requests[1]?.said.find(each => each.from === 'assistant')?.carried).toContain(SEALED)
 })

@@ -1,8 +1,9 @@
-import type {
-  ModelProfile,
-  Parameter,
-  ParameterAdoption,
-  ReasoningEffortMapping,
+import {
+  REASONING_EFFORTS,
+  type ModelProfile,
+  type Parameter,
+  type ParameterAdoption,
+  type ReasoningEffort,
 } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
 import {
@@ -44,7 +45,7 @@ function bind(
   record: ChatCompletionsRecord = testRecord(),
   probe: EngineProbe = engineProbe(),
   hooks: VendorHooks = testHooks(probe),
-  bindingEfforts?: ReasoningEffortMapping,
+  bindingEfforts?: readonly ReasoningEffort[],
 ): PiChatBinding {
   return bindChatCompletions({
     bindingEfforts,
@@ -249,41 +250,42 @@ describe('rules.plan: parameters', () => {
     })
   })
 
-  it('retains both the selected effort and its mapped value, and rejects a forged fourth tier', () => {
-    const mapping = { low: 'low', medium: 'high', high: 'max' } as const
-    const bound = bind(record, undefined, undefined, mapping)
-    const profile = profileOf(record)
-    const withEfforts = (reasoningEfforts: ReasoningEffortMapping) => ({
-      ...profile,
-      definition: { ...profile.definition, reasoningEfforts },
-    })
-    const medium = { kind: 'reasoning-effort', scale: 'unified', value: 'medium' } as const
-    expect(
-      adoptionsOf(plan(bound, record, { parameters: [medium] }, withEfforts(mapping))),
-    ).toContainEqual({
-      origin: { kind: 'explicit', requested: medium, source: SOURCE },
-      supplier: adapter,
-      applied: { kind: 'reasoning-effort', value: 'high' },
-    })
-    const xhigh = { kind: 'reasoning-effort', scale: 'unified', value: 'xhigh' } as const
-    for (const native of ['high', 'max', 'xhigh'] as const) {
-      expect(
-        plan(bound, record, { parameters: [xhigh] }, withEfforts({ xhigh: native })),
-      ).toMatchObject({
-        failure: { kind: 'unsupported', field: xhigh.kind },
-      })
-    }
-  })
+  it.each(REASONING_EFFORTS)(
+    'applies %s as itself where it is offered, and refuses it where it is not',
+    effort => {
+      const profile = profileOf(record)
+      const chosen = { kind: 'reasoning-effort', scale: 'unified', value: effort } as const
+      for (let offer = 0; offer < 2 ** REASONING_EFFORTS.length; offer += 1) {
+        const offered = REASONING_EFFORTS.filter((_, at) => (offer >> at) % 2 === 1)
+        const planned = plan(
+          bind(record, undefined, undefined, offered),
+          record,
+          { parameters: [chosen] },
+          { ...profile, definition: { ...profile.definition, reasoningEfforts: offered } },
+        )
+        if (offered.includes(effort))
+          expect(adoptionsOf(planned)).toContainEqual({
+            origin: { kind: 'explicit', requested: chosen, source: SOURCE },
+            supplier: adapter,
+            applied: { kind: 'reasoning-effort', value: effort },
+          })
+        else
+          expect(planned).toEqual({
+            failure: { kind: 'unsupported', field: 'reasoning-effort', adapter },
+          })
+      }
+    },
+  )
 
   it('requires both the profile and the bound model to declare xhigh', () => {
     const xhigh = { kind: 'reasoning-effort', scale: 'unified', value: 'xhigh' } as const
-    const mapping = { xhigh: 'xhigh' } as const
+    const efforts = ['xhigh'] as const
     const profile = profileOf(record)
     const declared = {
       ...profile,
-      definition: { ...profile.definition, reasoningEfforts: mapping },
+      definition: { ...profile.definition, reasoningEfforts: efforts },
     }
-    const bound = bind(record, undefined, undefined, mapping)
+    const bound = bind(record, undefined, undefined, efforts)
     const undeclared = bind(record)
     const request = { parameters: [xhigh] }
     const refusal = { failure: { kind: 'unsupported', field: 'reasoning-effort', adapter } }

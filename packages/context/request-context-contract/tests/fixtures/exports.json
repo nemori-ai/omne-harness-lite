@@ -519,6 +519,16 @@
               "pending": false
             },
             {
+              "name": "RewriteLines",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "RewriteLine",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "BudgetInput",
               "kind": "type",
               "pending": false

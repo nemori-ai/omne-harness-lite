@@ -24,7 +24,7 @@ import {
   type RoundShape,
   type Script,
 } from '../script.ts'
-import { digestsOf, reportsTaken } from '../trajectory.ts'
+import { compactedIn, digestsOf, reportsTaken } from '../trajectory.ts'
 import {
   expectedOf,
   PRICES,
@@ -79,6 +79,8 @@ export type ChainRun = Readonly<{
   events: Readonly<Record<number, Event>>
   /** The requests, counted from 0, from which a resident the session took waits to be declared among the tools. */
   waits?: readonly number[]
+  /** The requests, counted from 0, that are the first after a compaction, as the history of the session tells. */
+  compacted?: readonly number[]
   /** It was dispatched in one step with others that share its tools and its system. */
   together?: true
   /** The requests, counted from 0, the upstream refused a reasoning state: the resend leaves it out, and so does the chain after. */
@@ -120,8 +122,10 @@ type Placed = Readonly<{
   event: Event
   label: string
   continued: Sent | null
+  compacted: boolean
 }>
 
+const COMPACTED = 'a compaction'
 const SUMMARY_LABEL = 'the summary of a compaction'
 const LABELS: Readonly<Record<Event, string>> = {
   first: 'the first of a chain',
@@ -168,6 +172,7 @@ export function madeOf(
   events: Readonly<Record<number, Event>>,
   requests: readonly Pick<Accounted, 'account'>[],
   waits: readonly number[] = [],
+  compacted: readonly number[] = [],
 ): Readonly<Record<number, Event>> {
   const made: Record<number, Event> = {}
   for (const [at, event] of Object.entries(events)) {
@@ -181,7 +186,9 @@ export function madeOf(
     if (change !== null) made[index] = bothOf(made[index], change)
   }
   for (const from of waits) {
-    const at = requests.findIndex((request, index) => index >= from && anew(requests, made, index))
+    const at = requests.findIndex(
+      (request, index) => index >= from && anew(requests, made, compacted, index),
+    )
     if (at >= 0) made[at] = withTools(made[at])
   }
   return made
@@ -197,12 +204,15 @@ const REWRITES_LAYERS: readonly (Event | undefined)[] = [
 const anew = (
   requests: readonly Pick<Accounted, 'account'>[],
   made: Readonly<Record<number, Event>>,
+  compacted: readonly number[],
   index: number,
 ): boolean => {
   if (isSummary(requests[index] as Request)) return false
   const before = requests[index - 1]
   return (
-    (before !== undefined && isSummary(before as Request)) || REWRITES_LAYERS.includes(made[index])
+    compacted.includes(index) ||
+    (before !== undefined && isSummary(before as Request)) ||
+    REWRITES_LAYERS.includes(made[index])
   )
 }
 /** What a request is when the tools changed with whatever else happened before it; the first of a chain reads nothing either way. */
@@ -222,7 +232,8 @@ function placedOf(
   requests: readonly Accounted[],
   continued: Sent | null,
 ): readonly Placed[] {
-  const made = madeOf(chain.events, requests, chain.waits)
+  const compactions = chain.compacted ?? []
+  const made = madeOf(chain.events, requests, chain.waits, compactions)
   // A summary past the lifetime carries no mark of its own: what it left is then what the request before it left.
   const leftBy = (index: number): Sent | null => {
     const before = requests[index]
@@ -232,12 +243,10 @@ function placedOf(
   return requests.map((request, index) => {
     const before = requests[index - 1]
     const from = leftBy(index - 1)
-    const told: Event =
-      from === null
-        ? 'first'
-        : before !== undefined && isSummary(before) && !isSummary(request)
-          ? 'rewritten'
-          : 'extends'
+    const compacted =
+      compactions.includes(index) ||
+      (before !== undefined && isSummary(before) && !isSummary(request))
+    const told: Event = from === null ? 'first' : compacted ? 'rewritten' : 'extends'
     // The first request after a compaction whose entries ran out before it: both hold.
     const event =
       made[index] === 'expired' && told === 'rewritten'
@@ -249,6 +258,7 @@ function placedOf(
       event,
       label: isSummary(request) ? SUMMARY_LABEL : LABELS[event],
       continued: event === 'first' || event === 'warm' ? null : from,
+      compacted,
     }
   })
 }
@@ -469,7 +479,9 @@ function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
   }
   const judged = placed.map(each => requestGates(scenario.name, each, marks))
   const reached = scenario.reaches.map((label): Gate => {
-    const named = placed.filter(each => each.label === label)
+    const named = placed.filter(each =>
+      label === COMPACTED ? each.compacted : each.label === label,
+    )
     const idle = named.filter(each => !lostBy(each))
     const found = named.length - idle.length
     return {
@@ -614,8 +626,6 @@ export type Scenario = Readonly<{
   definition?: string
   /** The most bytes a model request may be in the lab it runs in, where that is not the limit of the release. */
   requestBytes?: string
-  /** The share of its window the call before must have reached for a compaction to come before a prefix that must change, where that is not the default of the release. */
-  reloadShare?: string
   /** The share of the window of the model at which a compaction is due in the lab it runs in, where that is not the one of the suite. */
   trigger?: string
   /** How long a first request waits for another that writes the same beginning, in milliseconds; 0: none waits. Absent: as the release sets it. */
@@ -655,6 +665,19 @@ const HOLD: Call = {
 // the next request comes 88 minutes after the one that left the entry.
 const HELD_SKIPS = ['3485s', '30m'] as const
 const WARMTH_SETTING = ['--independent', 'agent/cache-warmth', 'while-running'] as const
+const REWRITE = ['--independent', 'context/compact-before-rewrite'] as const
+const rewriteSet = (item: string, value: string | null): Command => ({
+  kind: 'command',
+  of: 'tenant',
+  args:
+    value === null
+      ? ['setting', 'unset', ...REWRITE, item]
+      : ['setting', 'set', ...REWRITE, item, '--value', value],
+  makes: null,
+})
+/** The least share a tenant may set: the long histories here are over it, and under the default. */
+const SHARE_REACHED = rewriteSet('share-percent', '15')
+const SHARE_DEFAULT = rewriteSet('share-percent', null)
 const HELD_NAME = 'a tool held past the lifetime'
 const listing = (count: number): Act[] => Array.from({ length: count }, () => round(LISTING))
 const long = (count: number): Act[] =>
@@ -758,9 +781,9 @@ const plain = (count: number): Round[] => Array.from({ length: count }, () => PL
 const SMALL_REQUESTS = '262144'
 // The default compaction keeps 16 of 100 of the window: a history has something to summarize past that. Seven long
 // rounds hold about 20 of 100, which is where a compaction is due in the lab of the suite, so the scenarios with such
-// a history run in a lab of their own, where it is due at 60 and comes before a reload from 10.
+// a history run in a lab of their own, where it is due at 60. What comes before a rewrite is a setting of the tenant.
 const LONG_ROUNDS = 7
-const LONG_HISTORY = { reloadShare: '10', trigger: '60' } as const
+const LONG_HISTORY = { trigger: '60' } as const
 const IMAGE_BYTES = 30_000
 
 const REVIEWER = 'reviewer'
@@ -855,7 +878,7 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   {
     name: 'compaction',
     acts: long(compaction),
-    reaches: [SUMMARY_LABEL],
+    reaches: [COMPACTED],
     reasons: ['compaction'],
   },
   {
@@ -935,7 +958,7 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     name: 'instructions rewritten',
     // A new run adopts the definition as it then is. Today the request after is whatever the history holds
     // written again; once a change of the beginning compacts first (C18 of #2160) and the history is past the
-    // share that calls for it, a summary request comes in between: that scenario comes with that share.
+    // share that calls for it, a compaction comes in between: that scenario comes with that share.
     definition: REVIEWER,
     setup: defined('first', TOOLS, null),
     acts: [...plain(2), ...defined('second', TOOLS, 'system-changed'), ...plain(2)],
@@ -1067,23 +1090,22 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   },
   {
     name: 'reload over a long history',
-    // A change of the beginning compacts first where the call before used the share of its window that calls for
-    // it (C18 and C20 of #2160). A summary request comes in between, under the instructions as they were, and reads
-    // everything; the request after it writes only what the compaction left.
+    // A change of the beginning compacts first where the request is the share of its window that calls for it.
+    // The compaction calls no model; the request after it writes only what the compaction left.
     definition: REVIEWER,
     ...LONG_HISTORY,
-    setup: defined('first', TOOLS, null),
+    setup: [SHARE_REACHED, ...defined('first', TOOLS, null)],
     acts: [...long(LONG_ROUNDS), ...defined('second', TOOLS, null), RELOAD, ...plain(2)],
-    reaches: [SUMMARY_LABEL, LABELS['system-changed']],
+    reaches: [COMPACTED, LABELS['system-changed']],
     reasons: ['compaction'],
   },
   {
     name: 'reload over a long history, under the share',
-    // The same walk where the share before a reload is the default of the release, 40 of 100: these rounds are
+    // The same walk where the share is the default of the release, 20 of 100: these rounds are
     // under it, nothing is compacted first, and the request after the reload writes the whole history again.
     definition: REVIEWER,
     trigger: LONG_HISTORY.trigger,
-    setup: defined('first', TOOLS, null),
+    setup: [SHARE_DEFAULT, ...defined('first', TOOLS, null)],
     acts: [...long(LONG_ROUNDS), ...defined('second', TOOLS, null), RELOAD, ...plain(2)],
     reaches: [LABELS['system-changed']],
     reasons: ['system-prompt'],
@@ -1115,7 +1137,7 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   {
     name: 'manual compaction',
     // A person asks for a compaction while no run goes on (C16 of #2160): a run that only compacts is opened,
-    // its summary request reads everything, and the request of the round after is the first after a compaction.
+    // and the request of the round after is the first after a compaction.
     // The model of the tier takes no request that ends with its own reply, as the history of that run does.
     ...LONG_HISTORY,
     acts: [
@@ -1123,23 +1145,48 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
       { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
       PLAIN,
     ],
-    reaches: [SUMMARY_LABEL],
+    reaches: [COMPACTED],
     reasons: ['compaction'],
   },
   {
     name: 'model switch over a long history',
-    // A change of the model compacts first as a reload does (C19 of #2160). The summary request goes to the model
-    // before and reads everything that model holds; a summary sent to the model after would read nothing, as each
-    // model has a cache of its own. The first request to the model after writes only what the compaction left.
+    // A change of the model compacts first as a reload does: each model has a cache of its own. The first request to
+    // the model after writes only what the compaction left.
     ...LONG_HISTORY,
+    setup: [SHARE_REACHED],
     acts: [
       ...long(LONG_ROUNDS),
       { kind: 'command', args: ['select-model', '--model', OTHER_MODEL], makes: 'first' },
       PLAIN,
       PLAIN,
     ],
-    reaches: [SUMMARY_LABEL],
+    reaches: [COMPACTED],
     reasons: [],
+  },
+  {
+    name: 'left past the lifetime, history long',
+    // The session is left until its entry ran out: the next request would write the whole history again, so the
+    // history is compacted first and that request writes what the compaction left.
+    ...LONG_HISTORY,
+    setup: [SHARE_REACHED],
+    acts: [...long(LONG_ROUNDS), { kind: 'wait', duration: APART, makes: 'expired' }, PLAIN, PLAIN],
+    reaches: [LABELS['expired+rewritten']],
+    reasons: [],
+  },
+  {
+    name: 'left past the lifetime, history long, not compacted',
+    // The same walk for a tenant that switched it off: it is the control of the scenario before it.
+    ...LONG_HISTORY,
+    setup: [SHARE_REACHED, rewriteSet('unused-minutes', '0')],
+    acts: [
+      ...long(LONG_ROUNDS),
+      { kind: 'wait', duration: APART, makes: 'expired' },
+      PLAIN,
+      PLAIN,
+      rewriteSet('unused-minutes', null),
+    ],
+    reaches: [LABELS.expired],
+    reasons: ['expired'],
   },
   {
     name: 'reload past the lifetime',
@@ -1159,7 +1206,7 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
   },
   {
     name: 'manual compaction past the lifetime',
-    // A person asks for a compaction after the entries ran out: the summary request reads nothing.
+    // A person asks for a compaction after the entries ran out: the request after it reads nothing.
     ...LONG_HISTORY,
     acts: [
       ...long(LONG_ROUNDS),
@@ -1168,7 +1215,7 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
       PLAIN,
       PLAIN,
     ],
-    reaches: [SUMMARY_LABEL, LABELS['expired+rewritten']],
+    reaches: [COMPACTED, LABELS['expired+rewritten']],
     reasons: [],
   },
   {
@@ -1267,6 +1314,7 @@ const FULL_ONLY = [
   'reload over a long history, under the share',
   'three dispatched at once',
   'three dispatched at once, none waiting',
+  'left past the lifetime, history long, not compacted',
   'reload past the lifetime',
   'manual compaction past the lifetime',
 ]
@@ -1350,6 +1398,13 @@ export const SAMPLE_SESSIONS = 40
 export const sampleScenarios = (count: number): readonly Scenario[] =>
   Array.from({ length: count }, (_, at) => sampledOf(at + 1, sampled(at + 1), VOCABULARY))
 
+const BEFORE_REWRITE = [
+  'reload over a long history',
+  'reload over a long history, under the share',
+  'model switch over a long history',
+  'left past the lifetime, history long',
+  'left past the lifetime, history long, not compacted',
+]
 const SPACE_PARTS = [1, 2, 3, 4] as const
 const TIERS: Readonly<Record<string, Tier>> = {
   short: {
@@ -1360,6 +1415,11 @@ const TIERS: Readonly<Record<string, Tier>> = {
   // The waits within one round alone: what a change to the keep-alive is tried on.
   warmth: {
     scenarios: scenariosOf(2, 12).filter(scenario => scenario.name.startsWith(HELD_NAME)),
+    model: MODEL,
+  },
+  // The long histories compacted before a rewrite, and their controls: what a change to when to compact is tried on.
+  rewrite: {
+    scenarios: scenariosOf(2, 12).filter(scenario => BEFORE_REWRITE.includes(scenario.name)),
     model: MODEL,
   },
   automatic: {
@@ -1561,6 +1621,7 @@ async function chainOf(
     events: Readonly<Record<number, Event>>
     refusals?: readonly number[]
     waits?: readonly number[]
+    compacted?: readonly number[]
     together?: true
     kept?: ReturnType<Seen['kept']>
     /** Where the session of this chain is not there: what the walk was still waiting for when it gave up. */
@@ -1608,6 +1669,9 @@ async function chainOf(
       : { refusals: given.refusals }),
     ...(given.together === true ? { together: true } : {}),
     ...waits,
+    ...(given.compacted === undefined || given.compacted.length === 0
+      ? {}
+      : { compacted: given.compacted }),
     ...(warm.length === 0 && read.kept.length === 0 ? {} : { kept }),
     ...(warm.length === read.kept.length
       ? {}
@@ -1859,6 +1923,7 @@ async function chainsOf(
   done: Acted,
   children: readonly string[],
   seen: Seen,
+  history: string,
 ): Promise<readonly ChainRun[]> {
   const { script } = walk
   const main = await chainOf(walk, {
@@ -1869,6 +1934,7 @@ async function chainsOf(
     events: done.events,
     refusals: done.refusals,
     waits: done.waits,
+    compacted: compactedIn(history),
     kept: seen.kept(MAIN),
   })
   const sessions = await sessionsOf(
@@ -1928,7 +1994,8 @@ export async function runScenario(
   const children =
     done.dispatched.length === 0 ? [] : await settled(walk, session, done.dispatched.length)
   walkedThrough(walk, seen)
-  const chains = await chainsOf(walk, session, done, children, seen)
+  const history = await client.history(session)
+  const chains = await chainsOf(walk, session, done, children, seen, history)
   return {
     run: {
       name: scenario.name,
@@ -1937,7 +2004,7 @@ export async function runScenario(
       ...(scenario.shared === undefined ? {} : { shared: scenario.shared }),
       ...(scenario.keeps === undefined ? {} : { keeps: scenario.keeps }),
     },
-    history: await client.history(session),
+    history,
   }
 }
 
@@ -1958,7 +2025,6 @@ export const WORKSPACE_FILES: Walk['files'] = {
 
 type LabOf = Readonly<{
   requestBytes: string | undefined
-  reloadShare?: string
   trigger?: string
   warmFirstMs?: string
   scenarios: readonly Scenario[]
@@ -1968,18 +2034,12 @@ type LabOf = Readonly<{
 export function labsOf(scenarios: readonly Scenario[]): readonly LabOf[] {
   const labs = new Map<string, { -readonly [K in keyof LabOf]: LabOf[K] }>()
   for (const scenario of scenarios) {
-    const { requestBytes, reloadShare, trigger, warmFirstMs } = scenario
-    const key = JSON.stringify([
-      requestBytes ?? null,
-      reloadShare ?? null,
-      trigger ?? null,
-      warmFirstMs ?? null,
-    ])
+    const { requestBytes, trigger, warmFirstMs } = scenario
+    const key = JSON.stringify([requestBytes ?? null, trigger ?? null, warmFirstMs ?? null])
     const held = labs.get(key)
     if (held === undefined)
       labs.set(key, {
         requestBytes,
-        ...(reloadShare === undefined ? {} : { reloadShare }),
         ...(trigger === undefined ? {} : { trigger }),
         ...(warmFirstMs === undefined ? {} : { warmFirstMs }),
         scenarios: [scenario],
@@ -2029,7 +2089,6 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
       compactionTrigger: held.trigger ?? TRIGGER,
       ...(model === undefined ? {} : { examinerModel: model }),
       ...(held.requestBytes === undefined ? {} : { requestBytes: held.requestBytes }),
-      ...(held.reloadShare === undefined ? {} : { reloadShare: held.reloadShare }),
       ...(held.warmFirstMs === undefined ? {} : { warmFirstMs: held.warmFirstMs }),
     })
     try {
@@ -2123,7 +2182,6 @@ export const CACHE: Suite = {
           name: scenario.name,
           ...(scenario.definition === undefined ? {} : { definition: scenario.definition }),
           ...(scenario.requestBytes === undefined ? {} : { requestBytes: scenario.requestBytes }),
-          ...(scenario.reloadShare === undefined ? {} : { reloadShare: scenario.reloadShare }),
           ...(scenario.trigger === undefined ? {} : { trigger: scenario.trigger }),
           ...(scenario.warmFirstMs === undefined ? {} : { warmFirstMs: scenario.warmFirstMs }),
           ...(scenario.shared === undefined ? {} : { shared: scenario.shared }),
