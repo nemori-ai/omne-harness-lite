@@ -23,7 +23,13 @@ export const GOOGLE_SONG_RECORDS: readonly GenerationRecord[] = [
         {
           name: 'audios',
           required: false,
-          value: { kind: 'media', modality: 'voice', max: '1', maxBytes: '15728640' },
+          value: {
+            kind: 'media',
+            modality: 'voice',
+            max: '1',
+            maxBytes: '15728640',
+            mediaTypes: ['audio/mpeg', 'audio/wav'],
+          },
         },
         SEED_PARAMETER,
       ],
@@ -32,11 +38,7 @@ export const GOOGLE_SONG_RECORDS: readonly GenerationRecord[] = [
         lyrics: { field: 'content', lead: 'Lyrics:' },
         audios: {
           field: 'content',
-          media: {
-            mediaTypes: ['audio/mpeg', 'audio/wav'],
-            entry: 'sound',
-            formats: { 'audio/mpeg': 'mp3', 'audio/wav': 'wav' },
-          },
+          media: { entry: 'sound', formats: { 'audio/mpeg': 'mp3', 'audio/wav': 'wav' } },
         },
         seed: { field: 'seed' },
       },

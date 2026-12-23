@@ -25,20 +25,32 @@ const avatar = (model: string, evidence: string): GenerationRecord => ({
       {
         name: 'images',
         required: true,
-        value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+        value: {
+          kind: 'media',
+          modality: 'image',
+          max: '1',
+          maxBytes: '10485760',
+          mediaTypes: ['image/jpeg'],
+        },
       },
       {
         name: 'audios',
         required: true,
-        value: { kind: 'media', modality: 'voice', max: '1', maxBytes: '10485760' },
+        value: {
+          kind: 'media',
+          modality: 'voice',
+          max: '1',
+          maxBytes: '10485760',
+          mediaTypes: ['audio/mpeg'],
+        },
       },
       { name: 'resolution', required: false, value: { kind: 'choice', values: ['1080p', '2K'] } },
     ],
     wire: {
-      images: { field: 'input_references', media: { mediaTypes: ['image/jpeg'] } },
+      images: { field: 'input_references', media: { entry: 'image_url' } },
       audios: {
         field: 'input_references',
-        media: { mediaTypes: ['audio/mpeg'], entry: 'audio_url' },
+        media: { entry: 'audio_url' },
       },
       resolution: { field: 'resolution' },
     },
@@ -80,14 +92,27 @@ export const STUDIOS_VIDEOS_RECORDS: readonly GenerationRecord[] = [
         {
           name: 'firstFrame',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '1',
+            maxBytes: '10485760',
+            mediaTypes: ['image/jpeg'],
+          },
         },
         {
           name: 'images',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '8', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '8',
+            maxBytes: '10485760',
+            mediaTypes: ['image/jpeg'],
+          },
         },
       ],
+      rules: [{ kind: 'apart', one: ['firstFrame'], other: ['images'] }],
       wire: {
         prompt: { field: 'prompt' },
         durationSeconds: { field: 'duration' },
@@ -96,13 +121,13 @@ export const STUDIOS_VIDEOS_RECORDS: readonly GenerationRecord[] = [
         aspectRatio: { field: 'aspect_ratio' },
         firstFrame: {
           field: 'frame_images',
-          media: { mediaTypes: ['image/jpeg'], frame: 'first_frame' },
+          media: { entry: 'image_url', frame: 'first_frame' },
         },
-        images: { field: 'input_references', media: { mediaTypes: ['image/jpeg'] } },
+        images: { field: 'input_references', media: { entry: 'image_url' } },
       },
     },
     profile: {
-      evidence: `OpenRouter videos interface, measured 2026-12-16 (probes V2, V2b): generate_audio false answers 400 "generate_audio cannot be set to false for this model because it always generates audio", so the record takes no audio switch; prompt, duration 5, resolution 720p, quality low, aspect_ratio 16:9 and a JPEG first_frame as a data address answer 202 and complete with one 1280x704 mp4 of 5.04 seconds with sound that opens on the given image, usage.cost 0.25. The durations 5 to 20, the other resolutions and ratios and quality high are read from the videos model list, not measured. ${notMeasured(READ, "up to 8 reference images as image_url entries of input_references holding data addresses; the ceiling of the prompt is this record's own, for no source states one.", 'https://openrouter.ai/api/v1/videos/models', 'https://openrouter.ai/docs/api_reference/videos.md', 'https://docs.bfl.ml/flux_3_1/flux31_video_overview.md')} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
+      evidence: `OpenRouter videos interface, measured 2026-12-16 (probes V2, V2b): generate_audio false answers 400 "generate_audio cannot be set to false for this model because it always generates audio", so the record takes no audio switch; prompt, duration 5, resolution 720p, quality low, aspect_ratio 16:9 and a JPEG first_frame as a data address answer 202 and complete with one 1280x704 mp4 of 5.04 seconds with sound that opens on the given image, usage.cost 0.25. The durations 5 to 20, the other resolutions and ratios and quality high are read from the videos model list, not measured. ${notMeasured(READ, "up to 8 reference images as image_url entries of input_references holding data addresses, and that they go with no first frame; the ceiling of the prompt is this record's own, for no source states one.", 'https://openrouter.ai/api/v1/videos/models', 'https://openrouter.ai/docs/api_reference/videos.md', 'https://docs.bfl.ml/flux_3_1/flux31_video_overview.md')} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
     },
   },
   avatar(
@@ -167,14 +192,20 @@ export const STUDIOS_SPEECH_RECORDS: readonly GenerationRecord[] = [
         {
           name: 'audios',
           required: false,
-          value: { kind: 'media', modality: 'voice', max: '1', maxBytes: '15728640' },
+          value: {
+            kind: 'media',
+            modality: 'voice',
+            max: '1',
+            maxBytes: '15728640',
+            mediaTypes: ['audio/mpeg'],
+          },
         },
       ],
       wire: {
         text: { field: 'input' },
         audios: {
           field: 'input_references',
-          media: { mediaTypes: ['audio/mpeg'], entry: 'input_audio' },
+          media: { entry: 'input_audio' },
         },
       },
       fixed: { response_format: 'mp3' },

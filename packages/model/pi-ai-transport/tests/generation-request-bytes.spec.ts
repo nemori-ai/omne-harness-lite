@@ -20,14 +20,20 @@ const RECORD = {
       {
         name: 'images',
         required: false,
-        value: { kind: 'media', modality: 'image', max: '16', maxBytes: '10485760' },
+        value: {
+          kind: 'media',
+          modality: 'image',
+          max: '16',
+          maxBytes: '10485760',
+          mediaTypes: ['image/png'],
+        },
       },
     ],
     wire: {
       prompt: { field: 'prompt' },
       images: {
         field: 'input_references',
-        media: { mediaTypes: ['image/png'] },
+        media: { entry: 'image_url' },
         framing: 'whole',
       },
     },

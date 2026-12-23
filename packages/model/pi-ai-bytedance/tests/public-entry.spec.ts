@@ -62,6 +62,7 @@ it('takes reference recordings for Seed Audio as audio parts of the request, at 
     modality: 'voice',
     max: '3',
     maxBytes: '15728640',
+    mediaTypes: ['audio/mpeg'],
   })
   expect(audio?.generation.wire.audios?.media?.entry).toBe('input_audio')
 })

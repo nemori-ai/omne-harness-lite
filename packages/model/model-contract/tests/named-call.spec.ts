@@ -375,6 +375,22 @@ describe('the request of a generation with a named model', () => {
         text: 'the request to g-1 is not valid at parameters/size: value.',
       }),
     )
+    const problems = [{ text: 'size was given 9; it takes S, M' }, { text: 'prompt is required' }]
+    const listed = fail({ kind: 'invalid', field: 'parameters/size', reason: 'value', problems })
+    expect(
+      await formNamedGeneration(
+        ports(preparing('generations', listed)).ports,
+        access,
+        origin,
+        asked,
+      ),
+    ).toEqual(
+      fail({
+        kind: 'refused',
+        code: 'prepare',
+        text: 'nothing was sent and nothing was charged: g-1 does not take these parameters.\n- size was given 9; it takes S, M.\n- prompt is required.',
+      }),
+    )
   })
 })
 

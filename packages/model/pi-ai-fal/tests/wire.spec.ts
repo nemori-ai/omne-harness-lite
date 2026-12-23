@@ -28,3 +28,55 @@ it('writes what the schema of each model names it', async () => {
     await generationBody(fal, 'fal-ai/kokoro/american-english', { prompt: 'x', voice: 'am_puck' }),
   ).toEqual({ prompt: 'x', voice: 'am_puck' })
 })
+
+const stored = expect.stringMatching(/^omne-upload:/u) as string
+
+it('names the video it works on apart from what the prompt may refer to', async () => {
+  expect(
+    await generationBody(fal, 'alibaba/happy-wan/edit-video', {
+      prompt: 'put the hat of Image 1 on the man of Video 1',
+      sourceVideo: 1,
+      images: 2,
+      videos: 1,
+      audios: 1,
+    }),
+  ).toEqual({
+    prompt: 'put the hat of Image 1 on the man of Video 1',
+    video_url: stored,
+    reference_image_urls: [stored, stored],
+    reference_video_urls: [stored],
+    reference_audio_urls: [stored],
+  })
+  expect(
+    await generationBody(fal, 'alibaba/happy-wan/extend-video', {
+      prompt: 'he walks on',
+      sourceVideo: 1,
+      videos: 1,
+      durationSeconds: 45,
+    }),
+  ).toEqual({
+    prompt: 'he walks on',
+    video_url: stored,
+    reference_video_urls: [stored],
+    duration: 45,
+  })
+})
+
+it.each([
+  ['descript/lipsync/v2.5', { sourceVideo: 1, audios: 1 }, ['audio_url', 'sync_mode', 'video_url']],
+  [
+    'bytedance/seed-audio-1.5/video-translation',
+    { sourceVideo: 1, language: 'zh' },
+    ['target_language', 'video_url'],
+  ],
+  [
+    'bytedance/seed-audio-1.5/video-dubbing',
+    { sourceVideo: 1, prompt: 'x' },
+    ['output_format', 'prompt', 'video_url'],
+  ],
+  ['bytedance/seed-audio-1.5/stem-separation', { sourceAudio: 1 }, ['audio_url', 'output_format']],
+])('puts what %s works on in the one field its schema has for it', async (model, given, fields) => {
+  const body = (await generationBody(fal, model, given)) as Record<string, unknown>
+  expect(Object.keys(body).toSorted()).toEqual(fields)
+  expect(body[fields.find(name => name.endsWith('_url')) ?? '']).toEqual(stored)
+})

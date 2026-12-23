@@ -380,6 +380,12 @@ export async function formNamedGeneration<P>(
   })
   if ('ok' in prepared) return succeed(prepared.ok)
   const { failure } = prepared
+  if ('problems' in failure)
+    return refuse(
+      'refused',
+      'prepare',
+      `nothing was sent and nothing was charged: ${model} does not take these parameters.\n${failure.problems.map(({ text }) => `- ${text}.`).join('\n')}`,
+    )
   return failure.kind === 'invalid' && failure.field === 'model'
     ? refuse('refused', 'cannot-generate', `${model} cannot generate for you: ${failure.reason}.`)
     : unprepared(failure, model)

@@ -10,7 +10,13 @@ import { LIMITS } from './support/test-family.ts'
 
 const MAX_PRODUCT = 3000
 const WORDS = { kind: 'text', maxLength: '2000' } as const
-const SOUND = { kind: 'media', modality: 'voice', max: '1', maxBytes: '1048576' } as const
+const SOUND = {
+  kind: 'media',
+  modality: 'voice',
+  max: '1',
+  maxBytes: '1048576',
+  mediaTypes: ['audio/mpeg'],
+} as const
 
 const record = (generation: Partial<GenerationRecord['generation']>): GenerationRecord => ({
   name: 'vendor/model',
@@ -121,7 +127,7 @@ describe('how a record writes a parameter', () => {
         prompt: { field: 'content' },
         audios: {
           field: 'content',
-          media: { mediaTypes: ['audio/mpeg'], entry: 'sound', formats: { 'audio/mpeg': 'mp3' } },
+          media: { entry: 'sound', formats: { 'audio/mpeg': 'mp3' } },
         },
       },
     })

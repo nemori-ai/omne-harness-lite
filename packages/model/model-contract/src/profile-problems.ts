@@ -1,9 +1,11 @@
 import {
   GENERATION_MEDIA,
   GENERATION_OUTPUTS,
+  GENERATION_SOURCES,
   generationInputOf,
   type ContextLimits,
   type GenerationParameterDeclaration,
+  type GenerationRule,
   type GenerationValueRule,
   type ModelProfileDefinition,
   type TokenLimit,
@@ -74,13 +76,40 @@ function ruleProblem(rule: GenerationValueRule): boolean {
     case 'switch':
       return false
     case 'media':
-      return !POSITIVE.test(rule.max) || !POSITIVE.test(rule.maxBytes)
+      return (
+        !POSITIVE.test(rule.max) || !POSITIVE.test(rule.maxBytes) || rule.mediaTypes.length === 0
+      )
   }
 }
 
 function declarationProblem({ name, value }: GenerationParameterDeclaration): boolean {
   const media = GENERATION_MEDIA[name]
-  return value.kind === 'media' ? media !== value.modality : media !== undefined
+  if (value.kind !== 'media') return media !== undefined
+  return media !== value.modality || (GENERATION_SOURCES.includes(name) && value.max !== '1')
+}
+
+function relationProblem(
+  rule: GenerationRule,
+  parameters: readonly GenerationParameterDeclaration[],
+): boolean {
+  const valueOf = (name: string) => parameters.find(each => each.name === name)?.value
+  const takes = (name: string, value: string) => {
+    const declared = valueOf(name)
+    return declared?.kind === 'choice' && declared.values.includes(value)
+  }
+  switch (rule.kind) {
+    case 'apart':
+      return (
+        [...rule.one, ...rule.other].some(name => valueOf(name) === undefined) ||
+        rule.one.some(name => rule.other.includes(name))
+      )
+    case 'needs':
+      return valueOf(rule.given) === undefined || valueOf(rule.also) === undefined
+    case 'some':
+      return rule.of.some(name => valueOf(name) === undefined)
+    case 'when':
+      return !takes(rule.given, rule.is) || rule.among.some(value => !takes(rule.limits, value))
+  }
 }
 
 function generationProblems(definition: ModelProfileDefinition<'generation'>): readonly string[] {
@@ -101,6 +130,8 @@ function generationProblems(definition: ModelProfileDefinition<'generation'>): r
       problems.push(`parameters.${String(index)}`)
     seen.add(declared.name)
   }
+  for (const [index, rule] of (definition.rules ?? []).entries())
+    if (relationProblem(rule, definition.parameters)) problems.push(`rules.${String(index)}`)
   return problems
 }
 

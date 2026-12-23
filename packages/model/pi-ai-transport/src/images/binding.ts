@@ -105,7 +105,7 @@ function soundOf(wire: GenerationMediaWire, read: PiMaterializedMedia): WireEntr
 }
 
 function entryOf(wire: GenerationMediaWire, location: string): WireEntry {
-  const kind = wire.entry ?? 'image_url'
+  const kind = wire.entry
   if (kind === 'address' || kind === 'sound') return location
   if (kind === 'input_audio') return { type: kind, input_audio: { data: location } }
   return {

@@ -1,0 +1,236 @@
+import { judgeGenerationMedia, type GenerationParameter } from './generation-call.ts'
+import {
+  GENERATION_PARAMETERS,
+  type GenerationParameterDeclaration,
+  type GenerationParameterName,
+  type GenerationProfile,
+  type GenerationRule,
+  type GenerationValueRule,
+} from './profile.ts'
+
+type RuleOf<K extends GenerationValueRule['kind']> = Extract<GenerationValueRule, { kind: K }>
+type Given = Readonly<Record<string, unknown>>
+export type GenerationProfileTerms = Pick<GenerationProfile, 'parameters' | 'rules' | 'maxProducts'>
+
+/** One way a set of parameters is not what the model takes: where, a closed reason, and a sentence for whoever wrote it. */
+export type GenerationProblem = Readonly<{
+  parameter: string
+  reason:
+    | 'unknown-parameter'
+    | 'not-taken'
+    | 'missing'
+    | 'value'
+    | 'over-max-products'
+    | 'too-many'
+    | 'modality'
+    | 'media-type'
+    | 'too-large'
+    | 'relation'
+  text: string
+}>
+
+const MIB = 1_048_576
+const LISTED = 40
+const MEDIA_WORDS = { image: 'picture', video: 'video', voice: 'recording' } as const
+
+const sizeOf = (bytes: string): string => {
+  const size = Number(bytes)
+  return size % MIB === 0 ? `${String(size / MIB)} MiB` : `${bytes} bytes`
+}
+
+const either = (items: readonly string[]): string =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} or ${String(items.at(-1))}`
+
+function mediaTaken({ modality, max, maxBytes, mediaTypes }: RuleOf<'media'>): string {
+  const word = MEDIA_WORDS[modality]
+  const count = max === '1' ? `one ${word}` : `up to ${max} ${word}s`
+  return modality === 'image'
+    ? `${count}, any type`
+    : `${count}, ${either(mediaTypes)}, at most ${sizeOf(maxBytes)}${max === '1' ? '' : ' each'}`
+}
+
+/** What a parameter takes, said in words: the one sentence a card and a refusal both show. */
+export function generationTaken(value: GenerationValueRule): string {
+  switch (value.kind) {
+    case 'text':
+      return `text, up to ${value.maxLength} characters`
+    case 'integer':
+      return `a whole number from ${value.min} to ${value.max}`
+    case 'choice':
+      return value.values.length > LISTED
+        ? `one of ${String(value.values.length)} values`
+        : `one of ${value.values.join(', ')}`
+    case 'switch':
+      return 'true or false'
+    case 'media':
+      return mediaTaken(value)
+  }
+}
+
+/** What a rule between parameters says, in words. */
+export function generationRuleText(rule: GenerationRule): string {
+  switch (rule.kind) {
+    case 'apart':
+      return `${either(rule.one)} cannot be given together with ${either(rule.other)}`
+    case 'needs':
+      return `${rule.given} needs ${rule.also} beside it`
+    case 'some':
+      return `at least one of ${rule.of.join(', ')} is given`
+    case 'when':
+      return `${rule.given} ${rule.is} takes ${rule.limits} ${either(rule.among)} only`
+  }
+}
+
+function broken(rule: GenerationRule, given: Given): GenerationParameterName | null {
+  const has = (name: GenerationParameterName) => Object.hasOwn(given, name)
+  switch (rule.kind) {
+    case 'apart':
+      return rule.one.some(has) ? (rule.other.find(has) ?? null) : null
+    case 'needs':
+      return has(rule.given) && !has(rule.also) ? rule.also : null
+    case 'some':
+      return rule.of.some(has) ? null : (rule.of[0] ?? null)
+    case 'when':
+      return has(rule.limits) &&
+        String(given[rule.given]) === rule.is &&
+        !rule.among.includes(String(given[rule.limits]))
+        ? rule.limits
+        : null
+  }
+}
+
+function textValue(rule: RuleOf<'text'>, given: unknown): string | null {
+  if (typeof given !== 'string' || given.length === 0) return null
+  return BigInt(given.length) <= BigInt(rule.maxLength) ? given : null
+}
+
+function integerValue(rule: RuleOf<'integer'>, given: unknown): string | null {
+  const text = typeof given === 'number' && Number.isSafeInteger(given) ? String(given) : given
+  if (typeof text !== 'string' || !/^(0|-?[1-9][0-9]*)$/u.test(text)) return null
+  const value = BigInt(text)
+  return value >= BigInt(rule.min) && value <= BigInt(rule.max) ? text : null
+}
+
+function plainValue(
+  rule: Exclude<GenerationValueRule, { kind: 'media' }>,
+  given: unknown,
+): string | boolean | null {
+  switch (rule.kind) {
+    case 'text':
+      return textValue(rule, given)
+    case 'integer':
+      return integerValue(rule, given)
+    case 'choice': {
+      const asked = typeof given === 'number' ? String(given) : given
+      return typeof asked === 'string' && rule.values.includes(asked) ? asked : null
+    }
+    case 'switch':
+      return typeof given === 'boolean' ? given : null
+  }
+}
+
+type Judged =
+  | Readonly<{ ok: GenerationParameter['value'] }>
+  | Readonly<{ reason: GenerationProblem['reason'] }>
+
+/** A picture is converted to what the upstream takes; a sound and a video are sent as they are, so they are held to it here. */
+function mediaValue(rule: RuleOf<'media'>, given: unknown): Judged {
+  const media = judgeGenerationMedia(rule, given)
+  if (!('ok' in media)) return { reason: media.failure }
+  if (rule.modality === 'image') return media
+  if (media.ok.some(({ mediaType }) => !rule.mediaTypes.includes(mediaType)))
+    return { reason: 'media-type' }
+  return media.ok.some(({ bytes }) => BigInt(bytes) > BigInt(rule.maxBytes))
+    ? { reason: 'too-large' }
+    : media
+}
+
+function judgedValue(
+  terms: GenerationProfileTerms,
+  declared: GenerationParameterDeclaration,
+  given: unknown,
+): Judged {
+  if (declared.value.kind === 'media') return mediaValue(declared.value, given)
+  const value = plainValue(declared.value, given ?? null)
+  if (value === null) return { reason: 'value' }
+  return declared.name === 'count' && BigInt(String(value)) > BigInt(terms.maxProducts)
+    ? { reason: 'over-max-products' }
+    : { ok: value }
+}
+
+const SHOWN = 60
+
+function shown(given: unknown): string {
+  if (typeof given === 'string')
+    return given.length > SHOWN
+      ? `text of ${String(given.length)} characters`
+      : JSON.stringify(given)
+  if (Array.isArray(given)) return `a list of ${String(given.length)}`
+  if (typeof given === 'object' && given !== null)
+    return 'mediaType' in given ? `one ${String(given.mediaType)}` : 'an object'
+  return String(given)
+}
+
+function problem(
+  parameter: string,
+  reason: GenerationProblem['reason'],
+  text: string,
+): GenerationProblem {
+  return { parameter, reason, text }
+}
+
+function wrongValue(
+  terms: GenerationProfileTerms,
+  { name, value }: GenerationParameterDeclaration,
+  reason: GenerationProblem['reason'],
+  given: unknown,
+): GenerationProblem {
+  const taken =
+    reason === 'over-max-products'
+      ? `at most ${terms.maxProducts} products`
+      : generationTaken(value)
+  return problem(name, reason, `${name} was given ${shown(given)}; it takes ${taken}`)
+}
+
+const inVocabulary = (name: string) => GENERATION_PARAMETERS.some(each => each === name)
+
+function undeclared(terms: GenerationProfileTerms, name: string): GenerationProblem {
+  const takes = terms.parameters.map(each => each.name).join(', ')
+  return inVocabulary(name)
+    ? problem(name, 'not-taken', `this model has no ${name}; it takes ${takes}`)
+    : problem(
+        name,
+        'unknown-parameter',
+        `${name} is no parameter of any model; this one takes ${takes}`,
+      )
+}
+
+/** The parameters a call gives, held to what the model declares: every one that is not as declared is named, all at once. */
+export function judgeGeneration(
+  terms: GenerationProfileTerms,
+  given: Given,
+):
+  | Readonly<{ ok: readonly GenerationParameter[] }>
+  | Readonly<{ problems: readonly [GenerationProblem, ...GenerationProblem[]] }> {
+  const parameters: GenerationParameter[] = []
+  const problems: GenerationProblem[] = []
+  for (const name of Object.keys(given).sort()) {
+    const declared = terms.parameters.find(each => each.name === name)
+    if (declared === undefined) {
+      problems.push(undeclared(terms, name))
+      continue
+    }
+    const judged = judgedValue(terms, declared, given[name])
+    if ('ok' in judged) parameters.push({ name: declared.name, value: judged.ok })
+    else problems.push(wrongValue(terms, declared, judged.reason, given[name]))
+  }
+  for (const { name, required, value } of terms.parameters)
+    if (required && !Object.hasOwn(given, name))
+      problems.push(problem(name, 'missing', `${name} is required: ${generationTaken(value)}`))
+  for (const rule of terms.rules ?? []) {
+    const at = broken(rule, given)
+    if (at !== null) problems.push(problem(at, 'relation', generationRuleText(rule)))
+  }
+  const [first, ...rest] = problems
+  return first === undefined ? { ok: parameters } : { problems: [first, ...rest] }
+}

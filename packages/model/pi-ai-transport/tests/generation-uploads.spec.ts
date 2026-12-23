@@ -32,23 +32,35 @@ const RECORD: GenerationRecord = {
       {
         name: 'videos',
         required: false,
-        value: { kind: 'media', modality: 'video', max: '1', maxBytes: '104857600' },
+        value: {
+          kind: 'media',
+          modality: 'video',
+          max: '1',
+          maxBytes: '104857600',
+          mediaTypes: ['video/mp4'],
+        },
       },
       {
         name: 'audios',
         required: false,
-        value: { kind: 'media', modality: 'voice', max: '2', maxBytes: '104857600' },
+        value: {
+          kind: 'media',
+          modality: 'voice',
+          max: '2',
+          maxBytes: '104857600',
+          mediaTypes: ['audio/mpeg'],
+        },
       },
     ],
     wire: {
       prompt: { field: 'prompt' },
       videos: {
         field: 'video_url',
-        media: { mediaTypes: ['video/mp4'], entry: 'address', single: true, delivery: 'upload' },
+        media: { entry: 'address', single: true, delivery: 'upload' },
       },
       audios: {
         field: 'audio_urls',
-        media: { mediaTypes: ['audio/mpeg'], entry: 'address', delivery: 'upload' },
+        media: { entry: 'address', delivery: 'upload' },
       },
     },
   },

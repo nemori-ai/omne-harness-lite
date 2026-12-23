@@ -19,6 +19,11 @@ const SPEECH_REQUEST = 'https://openrouter.ai/openapi.json (SpeechRequest)'
 const REFERENCE_ADDRESSES = 'https://openrouter.ai/docs/api_reference/videos.md'
 const SEEDANCE_GUIDE = 'https://docs.byteplus.com/en/docs/ModelArk/seedance-2-5-prompt-guide'
 
+const FRAME_RULES = [
+  { kind: 'apart', one: ['firstFrame', 'lastFrame'], other: ['images'] },
+  { kind: 'needs', given: 'lastFrame', also: 'firstFrame' },
+] as const
+
 export const BYTEDANCE_IMAGES_RECORDS: readonly GenerationRecord[] = [
   {
     name: 'bytedance-seed/seedream-5-5',
@@ -65,7 +70,13 @@ export const BYTEDANCE_IMAGES_RECORDS: readonly GenerationRecord[] = [
         {
           name: 'images',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '10', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '10',
+            maxBytes: '10485760',
+            mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+          },
         },
       ],
       wire: {
@@ -74,7 +85,7 @@ export const BYTEDANCE_IMAGES_RECORDS: readonly GenerationRecord[] = [
         resolution: { field: 'resolution' },
         images: {
           field: 'input_references',
-          media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'] },
+          media: { entry: 'image_url' },
         },
       },
       framing: 'whole',
@@ -116,20 +127,39 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
         {
           name: 'firstFrame',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '1',
+            maxBytes: '10485760',
+            mediaTypes: ['image/png', 'image/jpeg'],
+          },
         },
         {
           name: 'lastFrame',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '1',
+            maxBytes: '10485760',
+            mediaTypes: ['image/png', 'image/jpeg'],
+          },
         },
         {
           name: 'images',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '30', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '30',
+            maxBytes: '10485760',
+            mediaTypes: ['image/png', 'image/jpeg'],
+          },
         },
         SEED_PARAMETER,
       ],
+      rules: FRAME_RULES,
       wire: {
         prompt: { field: 'prompt' },
         durationSeconds: { field: 'duration' },
@@ -138,18 +168,18 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
         audio: { field: 'generate_audio' },
         firstFrame: {
           field: 'frame_images',
-          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'first_frame' },
+          media: { entry: 'image_url', frame: 'first_frame' },
         },
         lastFrame: {
           field: 'frame_images',
-          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'last_frame' },
+          media: { entry: 'image_url', frame: 'last_frame' },
         },
-        images: { field: 'input_references', media: { mediaTypes: ['image/png', 'image/jpeg'] } },
+        images: { field: 'input_references', media: { entry: 'image_url' } },
         seed: { field: 'seed' },
       },
     },
     profile: {
-      evidence: `OpenRouter videos interface, measured 2026-12-05 (probes V1, V2): duration 4, resolution 480p and aspect_ratio 16:9, with generate_audio false and true, answer 202 in 2 to 3 seconds with id and polling_url, the body led by blank keep-alive lines; the status goes in_progress then completed in about 100 seconds; the finished answer names one unsigned_urls entry on openrouter.ai and no urls, and usage.cost 0.415481 for each. Measured 2026-12-08 (V1–V3): frame_images with a JPEG first_frame, and with a JPEG first_frame and a PNG last_frame (a 2.4 MB request), answer 202 within 2 and 12 seconds and complete in about 100 seconds at cost 0.41516 each, the video opening on the given image; a broken data address answers 400 at once with no job. WebP frames are not measured, so a WebP is asked of media as PNG or JPEG. ${notMeasured(READ, "the durations 4 to 30, 720p and 1080p, the ratios beside 16:9, up to 30 reference images as image_url entries of input_references holding data addresses, and the seed; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
+      evidence: `OpenRouter videos interface, measured 2026-12-05 (probes V1, V2): duration 4, resolution 480p and aspect_ratio 16:9, with generate_audio false and true, answer 202 in 2 to 3 seconds with id and polling_url, the body led by blank keep-alive lines; the status goes in_progress then completed in about 100 seconds; the finished answer names one unsigned_urls entry on openrouter.ai and no urls, and usage.cost 0.415481 for each. Measured 2026-12-08 (V1–V3): frame_images with a JPEG first_frame, and with a JPEG first_frame and a PNG last_frame (a 2.4 MB request), answer 202 within 2 and 12 seconds and complete in about 100 seconds at cost 0.41516 each, the video opening on the given image; a broken data address answers 400 at once with no job. WebP frames are not measured, so a WebP is asked of media as PNG or JPEG. ${notMeasured(READ, "the durations 4 to 30, 720p and 1080p, the ratios beside 16:9, up to 30 reference images as image_url entries of input_references holding data addresses, the seed, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
     },
   },
   {
@@ -182,20 +212,39 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
         {
           name: 'firstFrame',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '1',
+            maxBytes: '10485760',
+            mediaTypes: ['image/jpeg'],
+          },
         },
         {
           name: 'lastFrame',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '1',
+            maxBytes: '10485760',
+            mediaTypes: ['image/jpeg'],
+          },
         },
         {
           name: 'images',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '10', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '10',
+            maxBytes: '10485760',
+            mediaTypes: ['image/jpeg'],
+          },
         },
         SEED_PARAMETER,
       ],
+      rules: FRAME_RULES,
       wire: {
         prompt: { field: 'prompt' },
         durationSeconds: { field: 'duration' },
@@ -204,18 +253,18 @@ export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
         audio: { field: 'generate_audio' },
         firstFrame: {
           field: 'frame_images',
-          media: { mediaTypes: ['image/jpeg'], frame: 'first_frame' },
+          media: { entry: 'image_url', frame: 'first_frame' },
         },
         lastFrame: {
           field: 'frame_images',
-          media: { mediaTypes: ['image/jpeg'], frame: 'last_frame' },
+          media: { entry: 'image_url', frame: 'last_frame' },
         },
-        images: { field: 'input_references', media: { mediaTypes: ['image/jpeg'] } },
+        images: { field: 'input_references', media: { entry: 'image_url' } },
         seed: { field: 'seed' },
       },
     },
     profile: {
-      evidence: `OpenRouter videos interface, measured 2026-12-16 (probe V1): prompt, duration 4, resolution 480p, aspect_ratio 16:9, generate_audio false and frame_images with one JPEG first_frame as a data address answer 202 with id and polling_url; the job completes in 32 seconds with one unsigned_urls entry, an 854x480 mp4 of 4.04 seconds without sound that opens on the given image, and usage.cost 0.27181. A last frame is written as the measured first frame is, with frame_type last_frame. ${notMeasured(READ, "the durations beside 4, 720p, the ratios beside 16:9, the last frame, up to 10 reference images as image_url entries of input_references holding data addresses, and the seed; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
+      evidence: `OpenRouter videos interface, measured 2026-12-16 (probe V1): prompt, duration 4, resolution 480p, aspect_ratio 16:9, generate_audio false and frame_images with one JPEG first_frame as a data address answer 202 with id and polling_url; the job completes in 32 seconds with one unsigned_urls entry, an 854x480 mp4 of 4.04 seconds without sound that opens on the given image, and usage.cost 0.27181. A last frame is written as the measured first frame is, with frame_type last_frame. ${notMeasured(READ, "the durations beside 4, 720p, the ratios beside 16:9, the last frame, up to 10 reference images as image_url entries of input_references holding data addresses, the seed, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
     },
   },
 ]
@@ -254,30 +303,46 @@ export const BYTEDANCE_SPEECH_RECORDS: readonly GenerationRecord[] = [
         {
           name: 'audios',
           required: false,
-          value: { kind: 'media', modality: 'voice', max: '3', maxBytes: '15728640' },
+          value: {
+            kind: 'media',
+            modality: 'voice',
+            max: '3',
+            maxBytes: '15728640',
+            mediaTypes: ['audio/mpeg'],
+          },
         },
         {
           name: 'images',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '1', maxBytes: '15728640' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '1',
+            maxBytes: '15728640',
+            mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+          },
         },
+      ],
+      rules: [
+        { kind: 'apart', one: ['voice'], other: ['audios', 'images'] },
+        { kind: 'apart', one: ['images'], other: ['audios'] },
       ],
       wire: {
         prompt: { field: 'input' },
         voice: { field: 'voice' },
         audios: {
           field: 'input_references',
-          media: { mediaTypes: ['audio/mpeg'], entry: 'input_audio' },
+          media: { entry: 'input_audio' },
         },
         images: {
           field: 'input_references',
-          media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'] },
+          media: { entry: 'image_url' },
         },
       },
       fixed: { response_format: 'mp3' },
     },
     profile: {
-      evidence: `OpenRouter speech interface, measured 2026-12-05 (probes A1, A2, A3): a prompt for five seconds of piano without response_format answers headerless audio/pcm at 24 kHz stereo; with response_format mp3 it answers 200 in 8 to 15 seconds with audio/mpeg, MPEG-1 Layer III at 44.1 kHz stereo, whose first frame is an Info frame of 193 frames (5.04 seconds); voice Skye reads a sentence. X-Generation-Id names the request and GET /api/v1/generation reports total_cost 0.0125 for five seconds. Measured 2026-12-16 (probe P2g): input_references with one input_audio part holding a 7.9 second MP3 as a data address, and an input asking to read a sentence in that voice, answer 200 in 23 seconds with 5.7 seconds of audio/mpeg; a transcription of it is the sentence asked; total_cost 0.0149. Up to three parts and the 15 MiB each are read from the speech guide and the endpoint list (supports_multiple_audio_references), not measured; whether the voice matches the recording is not measured. ${notMeasured(READ, 'the voices beside Skye, the 10,000 characters of the prompt, and one image_url entry of input_references with a data address, up to 15 MiB.', SPEECH_LIST, SPEECH_REQUEST)} A reference video is left out: the interface takes it only at a public http(s) address.`,
+      evidence: `OpenRouter speech interface, measured 2026-12-05 (probes A1, A2, A3): a prompt for five seconds of piano without response_format answers headerless audio/pcm at 24 kHz stereo; with response_format mp3 it answers 200 in 8 to 15 seconds with audio/mpeg, MPEG-1 Layer III at 44.1 kHz stereo, whose first frame is an Info frame of 193 frames (5.04 seconds); voice Skye reads a sentence. X-Generation-Id names the request and GET /api/v1/generation reports total_cost 0.0125 for five seconds. Measured 2026-12-16 (probe P2g): input_references with one input_audio part holding a 7.9 second MP3 as a data address, and an input asking to read a sentence in that voice, answer 200 in 23 seconds with 5.7 seconds of audio/mpeg; a transcription of it is the sentence asked; total_cost 0.0149. Up to three parts and the 15 MiB each are read from the speech guide and the endpoint list (supports_multiple_audio_references), not measured; whether the voice matches the recording is not measured. ${notMeasured(READ, 'the voices beside Skye, the 10,000 characters of the prompt, and one image_url entry of input_references with a data address, up to 15 MiB; that a voice goes with no reference and a picture with no recording is of the list.', SPEECH_LIST, SPEECH_REQUEST)} A reference video is left out: the interface takes it only at a public http(s) address.`,
     },
   },
 ]

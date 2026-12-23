@@ -1,5 +1,6 @@
 import {
   chatNeedOf,
+  generationRuleText,
   KIND_TRAITS,
   supportedReasoningEfforts,
   type ModelFailure,
@@ -181,6 +182,9 @@ function factsOf(definition: ModelProfileDefinition) {
         maxProducts: definition.maxProducts,
         ...(definition.usageUnit === undefined ? {} : { usageUnit: definition.usageUnit }),
         parameters: definition.parameters.map(parameterLine),
+        ...(definition.rules === undefined
+          ? {}
+          : { rules: definition.rules.map(generationRuleText) }),
       }
     default:
       return {}

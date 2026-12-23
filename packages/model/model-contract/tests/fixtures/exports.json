@@ -350,6 +350,26 @@
               "name": "judgeGenerationMedia",
               "kind": "value",
               "pending": false
+            },
+            {
+              "name": "GENERATION_SOURCES",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "judgeGeneration",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "generationTaken",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "generationRuleText",
+              "kind": "value",
+              "pending": false
             }
           ]
         },
@@ -1169,6 +1189,21 @@
             },
             {
               "name": "GenerationProfile",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationRule",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationProblem",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationProfileTerms",
               "kind": "type",
               "pending": false
             },
@@ -2422,6 +2457,11 @@
               "name": "ModelGenerationPreparation",
               "kind": "type",
               "pending": false
+            },
+            {
+              "name": "GenerationRefusal",
+              "kind": "type",
+              "pending": false
             }
           ]
         }
@@ -2977,7 +3017,9 @@
     {
       "module": "@omne-harness/runtime-context-contract",
       "interface": "ContextBlocks",
-      "members": ["model.output-token-budget"],
+      "members": [
+        "model.output-token-budget"
+      ],
       "pending": false
     }
   ]

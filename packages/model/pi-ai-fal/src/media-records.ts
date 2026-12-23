@@ -12,15 +12,17 @@ type Types = readonly [string, ...string[]]
 const IMAGES: Types = ['image/jpeg', 'image/png', 'image/webp']
 const VIDEOS: Types = ['video/mp4', 'video/quicktime']
 const SOUNDS: Types = ['audio/mpeg', 'audio/wav']
-const uploaded = (mediaTypes: Types, single?: true) =>
-  ({
-    mediaTypes,
-    entry: 'address',
-    delivery: 'upload',
-    ...(single === undefined ? {} : { single }),
-  }) as const
+const TYPES = { image: IMAGES, video: VIDEOS, voice: SOUNDS } as const
+const ONE = { entry: 'address', delivery: 'upload', single: true } as const
+const LIST = { entry: 'address', delivery: 'upload' } as const
 const media = (modality: 'image' | 'video' | 'voice', max: string, mebibytes: number) =>
-  ({ kind: 'media', modality, max, maxBytes: String(mebibytes * 1_048_576) }) as const
+  ({
+    kind: 'media',
+    modality,
+    max,
+    maxBytes: String(mebibytes * 1_048_576),
+    mediaTypes: TYPES[modality],
+  }) as const
 const prompt = (required: boolean, maxLength: string) =>
   wordsParameter('prompt', required, maxLength)
 const seconds = (min: string, max: string, required = true) =>
@@ -125,22 +127,26 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
         prompt(false, '52000'),
-        { name: 'firstFrame', required: true, value: media('image', '1', 10) },
+        { name: 'firstFrame', required: false, value: media('image', '1', 10) },
         { name: 'lastFrame', required: false, value: media('image', '1', 10) },
         seconds('3', '45'),
         choice('resolution', KLING_RESOLUTIONS),
       ],
+      rules: [
+        { kind: 'some', of: ['firstFrame', 'lastFrame'] },
+        { kind: 'needs', given: 'lastFrame', also: 'prompt' },
+      ],
       wire: {
         prompt: { field: 'prompt' },
-        firstFrame: { field: 'start_image_url', media: uploaded(IMAGES, true) },
-        lastFrame: { field: 'end_image_url', media: uploaded(IMAGES, true) },
+        firstFrame: { field: 'start_image_url', media: ONE },
+        lastFrame: { field: 'end_image_url', media: ONE },
         durationSeconds: { field: 'duration' },
         resolution: { field: 'resolution' },
       },
       usage: billed('seconds'),
     },
     `fal.ai queue interface, measured 2026-12-16 (probe F2): a JPEG uploaded to the fal store first and named as start_image_url and end_image_url, with prompt, duration 3 and resolution 480p, completes with one 848x480 mp4 of 3.04 seconds with sound that opens on the image; x-fal-billable-units reads 0.7462 (seconds).`,
-    'the durations 3 to 45, 1080p, and the 52,000 characters of the prompt.',
+    'the durations 3 to 45, 1080p, the 52,000 characters of the prompt, a last frame without a first one, and that it needs a prompt.',
   ),
   record(
     'pixverse/v7/text-to-video',
@@ -185,7 +191,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       ],
       wire: {
         prompt: { field: 'prompt' },
-        firstFrame: { field: 'image_url', media: uploaded(IMAGES, true) },
+        firstFrame: { field: 'image_url', media: ONE },
         durationSeconds: { field: 'duration' },
         resolution: PIXVERSE_WIRE,
         audio: { field: 'generate_audio_switch' },
@@ -238,8 +244,8 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       ],
       wire: {
         prompt: { field: 'prompt' },
-        firstFrame: { field: 'image_url', media: uploaded(IMAGES, true) },
-        lastFrame: { field: 'end_image_url', media: uploaded(IMAGES, true) },
+        firstFrame: { field: 'image_url', media: ONE },
+        lastFrame: { field: 'end_image_url', media: ONE },
         durationSeconds: { field: 'duration' },
         aspectRatio: { field: 'aspect_ratio' },
         audio: { field: 'generate_audio' },
@@ -257,7 +263,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        prompt(true, '15000'),
+        prompt(false, '15000'),
         { name: 'images', required: false, value: media('image', '10', 10) },
         { name: 'videos', required: false, value: media('video', '5', 100) },
         { name: 'audios', required: false, value: media('voice', '5', 15) },
@@ -266,11 +272,12 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
         audio,
         MAGI_SEED,
       ],
+      rules: [{ kind: 'some', of: ['prompt', 'images', 'videos', 'audios'] }],
       wire: {
         prompt: { field: 'prompt' },
-        images: { field: 'reference_image_urls', media: uploaded(IMAGES) },
-        videos: { field: 'reference_video_urls', media: uploaded(VIDEOS) },
-        audios: { field: 'reference_audio_urls', media: uploaded(SOUNDS) },
+        images: { field: 'reference_image_urls', media: LIST },
+        videos: { field: 'reference_video_urls', media: LIST },
+        audios: { field: 'reference_audio_urls', media: LIST },
         durationSeconds: { field: 'duration' },
         aspectRatio: { field: 'aspect_ratio' },
         audio: { field: 'generate_audio' },
@@ -279,7 +286,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       usage: billed('seconds'),
     },
     `fal.ai queue interface, measured 2026-12-16 (probe P5): one JPEG and one 7.9 second MP3 uploaded to the fal store first and named in reference_image_urls and reference_audio_urls, with prompt, duration 4, aspect_ratio 16:9 and generate_audio true, complete with one 1920x1080 mp4 of 4.24 seconds with sound, the person of the image speaking; x-fal-billable-units reads 4 (seconds). The byte ceilings of videos and sounds are this record's own guard.`,
-    'the reference videos, the counts (10 images, 5 videos, 5 sounds of 2 to 30 seconds), the durations 4 to 30, the 15,000 characters of the prompt and the seed.',
+    'the reference videos, the counts (10 images, 5 videos, 5 sounds of 2 to 30 seconds), the durations 4 to 30, the 15,000 characters of the prompt, that a reference may stand without one, and the seed.',
   ),
   record(
     'alibaba/happy-wan/edit-video',
@@ -288,21 +295,27 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        { name: 'videos', required: true, value: media('video', '1', 100) },
+        { name: 'sourceVideo', required: true, value: media('video', '1', 100) },
         prompt(true, '25000'),
+        { name: 'images', required: false, value: media('image', '50', 10) },
+        { name: 'videos', required: false, value: media('video', '9', 100) },
+        { name: 'audios', required: false, value: media('voice', '10', 15) },
         choice('resolution', WAN_RESOLUTIONS),
         audio,
       ],
       wire: {
-        videos: { field: 'video_url', media: uploaded(VIDEOS, true) },
+        sourceVideo: { field: 'video_url', media: ONE },
         prompt: { field: 'prompt' },
+        images: { field: 'reference_image_urls', media: LIST },
+        videos: { field: 'reference_video_urls', media: LIST },
+        audios: { field: 'reference_audio_urls', media: LIST },
         resolution: { field: 'resolution' },
         audio: { field: 'audio' },
       },
       usage: billed('seconds'),
     },
     `fal.ai queue interface, measured 2026-12-16 (probe P3): a 7.8 second mp4 uploaded to the fal store first and named as video_url, with a prompt to change its background and resolution 480p, completes with one 854x480 mp4 of 7.71 seconds with sound, the background changed and the speech kept; x-fal-billable-units reads 15.58, the seconds in and out at the listed price per second. The byte ceiling is this record's own guard.`,
-    '720p, 1080p, the audio switch and the 25,000 characters of the prompt.',
+    'the reference pictures (up to 50), videos (up to 9) and sounds (up to 10), 720p, 1080p, the audio switch and the 25,000 characters of the prompt.',
   ),
   record(
     'alibaba/happy-wan/extend-video',
@@ -311,15 +324,17 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        { name: 'videos', required: true, value: media('video', '1', 100) },
+        { name: 'sourceVideo', required: true, value: media('video', '1', 100) },
         prompt(true, '25000'),
+        { name: 'videos', required: false, value: media('video', '9', 100) },
         seconds('2', '45', false),
         choice('resolution', WAN_RESOLUTIONS),
         audio,
       ],
       wire: {
-        videos: { field: 'video_url', media: uploaded(VIDEOS, true) },
+        sourceVideo: { field: 'video_url', media: ONE },
         prompt: { field: 'prompt' },
+        videos: { field: 'reference_video_urls', media: LIST },
         durationSeconds: { field: 'duration' },
         resolution: { field: 'resolution' },
         audio: { field: 'audio' },
@@ -327,7 +342,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       usage: billed('seconds'),
     },
     `fal.ai queue interface, measured 2026-12-16 (probe F7): a 7.8 second mp4 uploaded to the fal store first and named as video_url, with prompt, duration 2, resolution 480p and audio false, completes with one 854x480 mp4 of 2.04 seconds without sound, only the new segment; x-fal-billable-units reads 9.872, the seconds in and out. Without a duration the model picks one. The byte ceiling is this record's own guard.`,
-    'the durations 2 to 45, 720p, 1080p and the 25,000 characters of the prompt.',
+    'up to 9 reference videos, the durations 2 to 45, 720p, 1080p and the 25,000 characters of the prompt.',
   ),
   record(
     'descript/lipsync/v2.5',
@@ -336,12 +351,12 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        { name: 'videos', required: true, value: media('video', '1', 200) },
+        { name: 'sourceVideo', required: true, value: media('video', '1', 200) },
         { name: 'audios', required: true, value: media('voice', '1', 100) },
       ],
       wire: {
-        videos: { field: 'video_url', media: uploaded(VIDEOS, true) },
-        audios: { field: 'audio_url', media: uploaded(SOUNDS, true) },
+        sourceVideo: { field: 'video_url', media: ONE },
+        audios: { field: 'audio_url', media: ONE },
       },
       fixed: { sync_mode: 'cut_off' },
       usage: billed('seconds'),
@@ -356,11 +371,11 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       deadlineMs: VIDEO_DEADLINE_MS,
       parameters: [
-        { name: 'videos', required: true, value: media('video', '1', 200) },
+        { name: 'sourceVideo', required: true, value: media('video', '1', 200) },
         { name: 'language', required: true, value: { kind: 'choice', values: DUBBED } },
       ],
       wire: {
-        videos: { field: 'video_url', media: uploaded(VIDEOS, true) },
+        sourceVideo: { field: 'video_url', media: ONE },
         language: { field: 'target_language' },
       },
       usage: billed('minutes'),
@@ -374,14 +389,14 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       output: 'voice',
       maxProducts: '1',
       parameters: [
-        { name: 'videos', required: true, value: media('video', '1', 200) },
+        { name: 'sourceVideo', required: true, value: media('video', '1', 200) },
         prompt(true, '10000'),
         { name: 'audios', required: false, value: media('voice', '6', 15) },
       ],
       wire: {
-        videos: { field: 'video_url', media: uploaded(VIDEOS, true) },
+        sourceVideo: { field: 'video_url', media: ONE },
         prompt: { field: 'prompt' },
-        audios: { field: 'audio_urls', media: uploaded(SOUNDS) },
+        audios: { field: 'audio_urls', media: LIST },
       },
       fixed: { output_format: 'mp3' },
       usage: billed('minutes'),
@@ -394,8 +409,8 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
     {
       output: 'voice',
       maxProducts: '3',
-      parameters: [{ name: 'audios', required: true, value: media('voice', '1', 90) }],
-      wire: { audios: { field: 'audio_url', media: uploaded(SOUNDS, true) } },
+      parameters: [{ name: 'sourceAudio', required: true, value: media('voice', '1', 90) }],
+      wire: { sourceAudio: { field: 'audio_url', media: ONE } },
       fixed: { output_format: 'mp3' },
       usage: billed('minutes'),
     },

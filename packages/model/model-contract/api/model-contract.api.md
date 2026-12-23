@@ -67,6 +67,7 @@
 - `GENERATION_OUTPUTS` · `profile.d.ts`
 - `GENERATION_PARAMETERS` · `profile.d.ts`
 - `GENERATION_REPRESENTATION` · `generation-call.d.ts`
+- `GENERATION_SOURCES` · `profile.d.ts`
 - `GenerationMedia` · `generation-call.d.ts`
 - `GenerationMediaModality` · `profile.d.ts`
 - `GenerationMediaOutput` · `profile.d.ts`
@@ -75,9 +76,12 @@
 - `GenerationParameter` · `generation-call.d.ts`
 - `GenerationParameterDeclaration` · `profile.d.ts`
 - `GenerationParameterName` · `profile.d.ts`
+- `GenerationProblem` · `generation-rules.d.ts`
 - `GenerationProfile` · `profile.d.ts`
+- `GenerationProfileTerms` · `generation-rules.d.ts`
 - `GenerationRequest` · `root.d.ts`
 - `GenerationRequestHead` · `root.d.ts`
+- `GenerationRule` · `profile.d.ts`
 - `GenerationValueRule` · `profile.d.ts`
 - `GrowingContent` · `call-surface.d.ts`
 - `GrowingContentKind` · `call-surface.d.ts`
@@ -301,12 +305,15 @@
 - `generationInputOf` · `profile.d.ts`
 - `generationMediaOf` · `generation-call.d.ts`
 - `generationReference` · `generation-call.d.ts`
+- `generationRuleText` · `generation-rules.d.ts`
+- `generationTaken` · `generation-rules.d.ts`
 - `growingContentOf` · `call-surface.d.ts`
 - `isModelKind` · `model-kind.d.ts`
 - `isNativeFileType` · `profile.d.ts`
 - `isProfileOf` · `profile.d.ts`
 - `isReasoningEffort` · `root.d.ts`
 - `judgeDecisionAsk` · `decision-call.d.ts`
+- `judgeGeneration` · `generation-rules.d.ts`
 - `judgeGenerationMedia` · `generation-call.d.ts`
 - `judgeModelDelivery` · `result-delivery-judge.d.ts`
 - `judgeModelParameters` · `profile-codec.d.ts`
@@ -396,6 +403,7 @@
 - `DispatchPlan` · `provider-protocol.d.ts`
 - `ExecutionRef` · `provider-protocol.d.ts`
 - `FixedRequestHead` · `root.d.ts`
+- `GenerationRefusal` · `generation-preparation.d.ts`
 - `IndependentModelFact` · `provider-protocol.d.ts`
 - `JobAnswer` · `provider-protocol.d.ts`
 - `JobCancelAnswer` · `provider-protocol.d.ts`
@@ -1831,15 +1839,50 @@ export declare function judgeGenerationMedia(rule: Extract<GenerationValueRule, 
 ## 声明文件 `generation-preparation.d.ts`
 
 ```ts
-import type { Reply } from './result.ts';
+import type { Outcome } from '@omne-harness/operation-result';
+import type { GenerationProblem } from './generation-rules.ts';
+import type { ModelFailure } from './result.ts';
 import type { Access, Adoption, GenerationModelRequest } from './root.ts';
+export type GenerationRefusal = Extract<ModelFailure, {
+    kind: 'invalid';
+}> & Readonly<{
+    problems: readonly [
+        GenerationProblem,
+        ...GenerationProblem[]
+    ];
+}>;
 export interface ModelGenerationPreparation<P> {
     prepare(input: Access<P> & Readonly<{
         model: string;
         parameters: Readonly<Record<string, unknown>>;
         source: Adoption;
-    }>): Reply<GenerationModelRequest>;
+    }>): Promise<Outcome<GenerationModelRequest, ModelFailure | GenerationRefusal>>;
 }
+```
+
+## 声明文件 `generation-rules.d.ts`
+
+```ts
+import { type GenerationParameter } from './generation-call.ts';
+import { type GenerationProfile, type GenerationRule, type GenerationValueRule } from './profile.ts';
+type Given = Readonly<Record<string, unknown>>;
+export type GenerationProfileTerms = Pick<GenerationProfile, 'parameters' | 'rules' | 'maxProducts'>;
+export type GenerationProblem = Readonly<{
+    parameter: string;
+    reason: 'unknown-parameter' | 'not-taken' | 'missing' | 'value' | 'over-max-products' | 'too-many' | 'modality' | 'media-type' | 'too-large' | 'relation';
+    text: string;
+}>;
+export declare function generationTaken(value: GenerationValueRule): string;
+export declare function generationRuleText(rule: GenerationRule): string;
+export declare function judgeGeneration(terms: GenerationProfileTerms, given: Given): Readonly<{
+    ok: readonly GenerationParameter[];
+}> | Readonly<{
+    problems: readonly [
+        GenerationProblem,
+        ...GenerationProblem[]
+    ];
+}>;
+export {};
 ```
 
 ## 声明文件 `guard-control.d.ts`
@@ -1918,8 +1961,9 @@ export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
-export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, reasoningEffortOf, supportedReasoningEfforts, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export { generationRuleText, generationTaken, judgeGeneration, type GenerationProblem, type GenerationProfileTerms, } from './generation-rules.ts';
+export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, GENERATION_SOURCES, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, reasoningEffortOf, supportedReasoningEfforts, } from './profile.ts';
 export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, BYTES_PER_OUTPUT_TOKEN, outputCapOf, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
 declare module '@omne-harness/runtime-context-contract' {
     interface ContextBlocks {
@@ -2797,11 +2841,14 @@ export declare const GENERATION_PARAMETERS: readonly [
     'firstFrame',
     'lastFrame',
     'videos',
-    'audios'
+    'audios',
+    'sourceVideo',
+    'sourceAudio'
 ];
 export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number];
 export type GenerationMediaModality = Exclude<Modality, 'text'>;
 export declare const GENERATION_MEDIA: Readonly<Partial<Record<GenerationParameterName, GenerationMediaModality>>>;
+export declare const GENERATION_SOURCES: readonly GenerationParameterName[];
 export type GenerationValueRule = Readonly<{
     kind: 'text';
     maxLength: string;
@@ -2822,6 +2869,35 @@ export type GenerationValueRule = Readonly<{
     modality: GenerationMediaModality;
     max: string;
     maxBytes: string;
+    mediaTypes: readonly [
+        string,
+        ...string[]
+    ];
+}>;
+type Names = readonly [
+    GenerationParameterName,
+    ...GenerationParameterName[]
+];
+export type GenerationRule = Readonly<{
+    kind: 'apart';
+    one: Names;
+    other: Names;
+}> | Readonly<{
+    kind: 'needs';
+    given: GenerationParameterName;
+    also: GenerationParameterName;
+}> | Readonly<{
+    kind: 'some';
+    of: Names;
+}> | Readonly<{
+    kind: 'when';
+    given: GenerationParameterName;
+    is: string;
+    limits: GenerationParameterName;
+    among: readonly [
+        string,
+        ...string[]
+    ];
 }>;
 export type GenerationParameterDeclaration = Readonly<{
     name: GenerationParameterName;
@@ -2841,6 +2917,7 @@ export type GenerationProfile = Readonly<{
         GenerationOutput
     ];
     parameters: readonly GenerationParameterDeclaration[];
+    rules?: readonly GenerationRule[];
     maxProducts: string;
     usageUnit?: string;
     deadlineMs?: string;
@@ -3129,6 +3206,7 @@ export type ReplayProjection = Readonly<{
     diagnostics: readonly ReplayDiagnostic[];
     prefix: string;
 }>;
+export {};
 ```
 
 ## 声明文件 `provider-asset.d.ts`
@@ -3858,7 +3936,7 @@ export type { CalibratedInputMeter, MeterCalibration, ModelChoices, ModelProfile
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts';
 export type { ModelDecisionPreparation } from '../decision-preparation.ts';
 export type { ModelLivePreparation } from '../live-preparation.ts';
-export type { ModelGenerationPreparation } from '../generation-preparation.ts';
+export type { GenerationRefusal, ModelGenerationPreparation } from '../generation-preparation.ts';
 export type { ModelBindingFailure, ModelDriveInput, ModelDriver, ModelDriverBinding, ModelDriverHost, ModelHostAuthority, } from '../driver.ts';
 export type { ModelContentAuthority, ModelProfileSnapshot, ModelProfileSource, } from '../profile-source.ts';
 export type { ModelConsumerOwnerDeclaration } from '../consumer-owner.ts';

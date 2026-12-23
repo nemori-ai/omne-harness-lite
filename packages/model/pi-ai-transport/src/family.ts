@@ -122,9 +122,8 @@ export type GenerationMediaEntry =
   | 'sound'
   | 'address'
 export type GenerationMediaWire = Readonly<{
-  mediaTypes: readonly [string, ...string[]]
   frame?: 'first_frame' | 'last_frame'
-  entry?: GenerationMediaEntry
+  entry: GenerationMediaEntry
   /** The field holds one medium, not a list of them. */
   single?: true
   formats?: Readonly<Record<string, string>>

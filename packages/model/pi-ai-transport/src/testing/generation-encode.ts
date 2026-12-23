@@ -170,8 +170,9 @@ function mediumOf(
   media: PiMaterializedMedia[],
   mark = String(bytes),
 ): ContentReference | null {
-  const mediaType = binding.wire[name]?.media?.mediaTypes[0]
-  if (mediaType === undefined) return null
+  const rule = binding.parameters.find(each => each.name === name)?.value
+  if (rule?.kind !== 'media' || binding.wire[name]?.media === undefined) return null
+  const [mediaType] = rule.mediaTypes
   const reference: ContentReference = {
     storage: 'local',
     key: `${name}-${mark}`,

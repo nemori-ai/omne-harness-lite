@@ -62,7 +62,7 @@ function transcription<P>(ports: TranscriptionPorts<P>) {
       access: input.access,
       model: typeof model === 'string' ? model : DEFAULT_MODEL,
       parameters: {
-        audios: [sound],
+        sourceAudio: [sound],
         ...(typeof language === 'string' ? { language } : {}),
       },
       signal: input.signal,

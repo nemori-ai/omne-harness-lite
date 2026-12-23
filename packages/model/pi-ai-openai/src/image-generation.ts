@@ -53,7 +53,13 @@ export const OPENAI_IMAGES_RECORDS: readonly GenerationRecord[] = [
         {
           name: 'images',
           required: false,
-          value: { kind: 'media', modality: 'image', max: '16', maxBytes: '10485760' },
+          value: {
+            kind: 'media',
+            modality: 'image',
+            max: '16',
+            maxBytes: '10485760',
+            mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+          },
         },
       ],
       wire: {
@@ -63,7 +69,7 @@ export const OPENAI_IMAGES_RECORDS: readonly GenerationRecord[] = [
         count: { field: 'n', framing: 'whole' },
         images: {
           field: 'input_references',
-          media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'] },
+          media: { entry: 'image_url' },
           framing: 'whole',
         },
       },

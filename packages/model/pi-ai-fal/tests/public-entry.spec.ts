@@ -32,7 +32,7 @@ it('publishes a current profile per record through the fal provider with a fixed
     ['sand-ai/magi-2/text-to-video', 'video', 'text'],
     ['sand-ai/magi-2/image-to-video', 'video', 'text,image'],
     ['sand-ai/magi-2/reference-to-video', 'video', 'text,image,voice,video'],
-    ['alibaba/happy-wan/edit-video', 'video', 'text,video'],
+    ['alibaba/happy-wan/edit-video', 'video', 'text,image,voice,video'],
     ['alibaba/happy-wan/extend-video', 'video', 'text,video'],
     ['descript/lipsync/v2.5', 'video', 'text,voice,video'],
     ['bytedance/seed-audio-1.5/video-translation', 'video', 'text,video'],

@@ -11,8 +11,9 @@ import type { PiModelRecordHead } from '../src/family-table.ts'
 import { LIMITS, REQUEST } from './support/test-family.ts'
 
 const MODEL = 'lab/remix'
+const TYPES = { image: ['image/png'], voice: ['audio/mpeg'], video: ['video/mp4'] } as const
 const media = (modality: 'image' | 'voice' | 'video', max: string) =>
-  ({ kind: 'media', modality, max, maxBytes: '1048576' }) as const
+  ({ kind: 'media', modality, max, maxBytes: '1048576', mediaTypes: TYPES[modality] }) as const
 const RECORD: PiModelRecordHead & GenerationRecordData = {
   name: MODEL,
   revision: '1',
@@ -30,18 +31,18 @@ const RECORD: PiModelRecordHead & GenerationRecordData = {
     ],
     wire: {
       prompt: { field: 'prompt' },
-      images: { field: 'input_references', media: { mediaTypes: ['image/png'] } },
+      images: { field: 'input_references', media: { entry: 'image_url' } },
       firstFrame: {
         field: 'frame_images',
-        media: { mediaTypes: ['image/png'], frame: 'first_frame' },
+        media: { entry: 'image_url', frame: 'first_frame' },
       },
       videos: {
         field: 'video_url',
-        media: { mediaTypes: ['video/mp4'], entry: 'address', single: true },
+        media: { entry: 'address', single: true },
       },
       audios: {
         field: 'input_references',
-        media: { mediaTypes: ['audio/mpeg'], entry: 'audio_url' },
+        media: { entry: 'audio_url' },
       },
     },
   },
@@ -63,11 +64,11 @@ const SPEECH: PiModelRecordHead & GenerationRecordData = {
       text: { field: 'input' },
       audios: {
         field: 'input_references',
-        media: { mediaTypes: ['audio/mpeg'], entry: 'input_audio' },
+        media: { entry: 'input_audio' },
       },
       videos: {
         field: 'input_references',
-        media: { mediaTypes: ['video/mp4'], entry: 'video_url' },
+        media: { entry: 'video_url' },
       },
     },
   },
@@ -214,11 +215,11 @@ const UPLOADED: PiModelRecordHead & GenerationRecordData = {
       ...RECORD.generation.wire,
       videos: {
         field: 'video_url',
-        media: { mediaTypes: ['video/mp4'], entry: 'address', single: true, delivery: 'upload' },
+        media: { entry: 'address', single: true, delivery: 'upload' },
       },
       audios: {
         field: 'audio_urls',
-        media: { mediaTypes: ['audio/mpeg'], entry: 'address', delivery: 'upload' },
+        media: { entry: 'address', delivery: 'upload' },
       },
     },
   },

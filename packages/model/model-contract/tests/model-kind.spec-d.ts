@@ -17,7 +17,9 @@ import {
   type DecisionsProfile,
   type DecisionsRequest,
   type GenerationModelRequest,
+  type GenerationProblem,
   type GenerationProfile,
+  type GenerationProfileTerms,
   type GenerationRequest,
   type GenerationMediaOutput,
   type GenerationOutput,
@@ -27,6 +29,7 @@ import {
   type GenerationParameterDeclaration,
   type GenerationParameterName,
   type GenerationRequestHead,
+  type GenerationRule,
   type GenerationValueRule,
   type FixedModelRequest,
   type LlmRequest,
@@ -52,6 +55,12 @@ describe('a generation call', () => {
       'text' | 'image' | 'voice' | 'video'
     >()
     expectTypeOf<GenerationRequestHead>().not.toHaveProperty('parameters')
+  })
+
+  it('binds its parameters by rules, and judges a call by what the profile declares of them', () => {
+    expectTypeOf<GenerationRule['kind']>().toEqualTypeOf<'apart' | 'needs' | 'some' | 'when'>()
+    expectTypeOf<GenerationProfile>().toExtend<GenerationProfileTerms>()
+    expectTypeOf<GenerationProblem['parameter']>().toEqualTypeOf<string>()
   })
 
   it('gives a media parameter at least one content reference, never bytes', () => {

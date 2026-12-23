@@ -27,7 +27,13 @@ const REFERENCES = notMeasured(
 const VIDEO_ADDRESSES =
   'Reference videos and sounds are left out here: the interface takes them only at a public https address.'
 
-const frame = { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' } as const
+const frame = {
+  kind: 'media',
+  modality: 'image',
+  max: '1',
+  maxBytes: '10485760',
+  mediaTypes: ['image/jpeg'],
+} as const
 const happyWan = (
   model: string,
   resolutions: readonly [string, ...string[]],
@@ -60,6 +66,7 @@ const happyWan = (
       { name: 'images', required: false, value: { ...frame, max: '50' } },
       SEED_PARAMETER,
     ],
+    rules: [{ kind: 'apart', one: ['firstFrame', 'lastFrame'], other: ['images'] }],
     wire: {
       prompt: { field: 'prompt' },
       durationSeconds: { field: 'duration' },
@@ -68,13 +75,13 @@ const happyWan = (
       audio: { field: 'generate_audio' },
       firstFrame: {
         field: 'frame_images',
-        media: { mediaTypes: ['image/jpeg'], frame: 'first_frame' },
+        media: { entry: 'image_url', frame: 'first_frame' },
       },
       lastFrame: {
         field: 'frame_images',
-        media: { mediaTypes: ['image/jpeg'], frame: 'last_frame' },
+        media: { entry: 'image_url', frame: 'last_frame' },
       },
-      images: { field: 'input_references', media: { mediaTypes: ['image/jpeg'] } },
+      images: { field: 'input_references', media: { entry: 'image_url' } },
       seed: { field: 'seed' },
     },
   },
@@ -154,10 +161,12 @@ const SOUND_FORMATS = {
   'audio/aac': 'aac',
 } as const
 
+const SOUND_TYPES = Object.keys(SOUND_FORMATS) as [string, ...string[]]
+
 export const QWEN_TRANSCRIPTIONS_RECORDS: readonly GenerationRecord[] = [
   {
     name: 'qwen/qwen3-asr-0.6b',
-    revision: '1',
+    revision: '2',
     route: { provider: 'openrouter', model: 'qwen/qwen3-asr-0.6b' },
     status: 'current',
     generation: {
@@ -165,21 +174,22 @@ export const QWEN_TRANSCRIPTIONS_RECORDS: readonly GenerationRecord[] = [
       maxProducts: '1',
       parameters: [
         {
-          name: 'audios',
+          name: 'sourceAudio',
           required: true,
-          value: { kind: 'media', modality: 'voice', max: '1', maxBytes: '25000000' },
+          value: {
+            kind: 'media',
+            modality: 'voice',
+            max: '1',
+            maxBytes: '25000000',
+            mediaTypes: SOUND_TYPES,
+          },
         },
         { name: 'language', required: false, value: { kind: 'text', maxLength: '16' } },
       ],
       wire: {
-        audios: {
+        sourceAudio: {
           field: 'input_audio',
-          media: {
-            mediaTypes: Object.keys(SOUND_FORMATS) as [string, ...string[]],
-            entry: 'sound',
-            single: true,
-            formats: SOUND_FORMATS,
-          },
+          media: { entry: 'sound', single: true, formats: SOUND_FORMATS },
         },
         language: { field: 'language' },
       },

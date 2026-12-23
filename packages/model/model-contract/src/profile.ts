@@ -135,6 +135,8 @@ export const GENERATION_PARAMETERS = [
   'lastFrame',
   'videos',
   'audios',
+  'sourceVideo',
+  'sourceAudio',
 ] as const
 export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number]
 export type GenerationMediaModality = Exclude<Modality, 'text'>
@@ -146,13 +148,34 @@ export const GENERATION_MEDIA: Readonly<
   lastFrame: 'image',
   videos: 'video',
   audios: 'voice',
+  sourceVideo: 'video',
+  sourceAudio: 'voice',
 })
+export const GENERATION_SOURCES: readonly GenerationParameterName[] = ['sourceVideo', 'sourceAudio']
 export type GenerationValueRule =
   | Readonly<{ kind: 'text'; maxLength: string }>
   | Readonly<{ kind: 'integer'; min: string; max: string }>
   | Readonly<{ kind: 'choice'; values: readonly [string, ...string[]] }>
   | Readonly<{ kind: 'switch' }>
-  | Readonly<{ kind: 'media'; modality: GenerationMediaModality; max: string; maxBytes: string }>
+  | Readonly<{
+      kind: 'media'
+      modality: GenerationMediaModality
+      max: string
+      maxBytes: string
+      mediaTypes: readonly [string, ...string[]]
+    }>
+type Names = readonly [GenerationParameterName, ...GenerationParameterName[]]
+export type GenerationRule =
+  | Readonly<{ kind: 'apart'; one: Names; other: Names }>
+  | Readonly<{ kind: 'needs'; given: GenerationParameterName; also: GenerationParameterName }>
+  | Readonly<{ kind: 'some'; of: Names }>
+  | Readonly<{
+      kind: 'when'
+      given: GenerationParameterName
+      is: string
+      limits: GenerationParameterName
+      among: readonly [string, ...string[]]
+    }>
 export type GenerationParameterDeclaration = Readonly<{
   name: GenerationParameterName
   required: boolean
@@ -166,6 +189,7 @@ export type GenerationProfile = Readonly<{
   input: readonly [Modality, ...Modality[]]
   output: readonly [GenerationOutput]
   parameters: readonly GenerationParameterDeclaration[]
+  rules?: readonly GenerationRule[]
   maxProducts: string
   usageUnit?: string
   deadlineMs?: string
