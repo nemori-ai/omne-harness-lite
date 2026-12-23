@@ -72,7 +72,8 @@ const xml = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 /** launchd restarts the supervisor only when it crashed: one that ended on its own did so because `serve`
- * must not start again; the supervisor holds 2-not-again, backoff and the limit. */
+ * must not start again; the supervisor holds 2-not-again, backoff and the limit. A job that names no
+ * `ProcessType` is throttled by the system, and so is the browser it starts, while a person waits for both. */
 export function plistOf(
   deps: Pick<ServiceDeps, 'env' | 'home' | 'node' | 'bin'>,
   given: Readonly<{ installRoot?: string; distribution?: string }>,
@@ -114,6 +115,8 @@ ${pairs}
   </dict>
   <key>WorkingDirectory</key>
   <string>${xml(deps.home)}</string>
+  <key>ProcessType</key>
+  <string>Interactive</string>
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>
