@@ -7,6 +7,15 @@ export const AGENT_HOLD: TabHold = Object.freeze({ holder: 'agent', locked: fals
 export const operable = (hold: TabHold): boolean =>
   hold.holder === 'person' && hold.operating && !hold.locked
 
+/** Each time the tab leaves the agent it counts one more: a turn begun under another count is over for good. */
+export const epochAfter = (epoch: number, from: TabHold, to: TabHold): number =>
+  barredHold(to) && !barredHold(from) ? epoch + 1 : epoch
+
+/** Whether a turn of the agent still has the tab: one that was cut off never goes on, not even once the tab is back. */
+export const inHand = (
+  tab: Readonly<{ hold: TabHold; epoch: number; turnEpoch: number }>,
+): boolean => !barredHold(tab.hold) && tab.turnEpoch === tab.epoch
+
 export type HoldMove = Readonly<{ kind: 'moved'; hold: TabHold }> | Readonly<{ kind: 'conflict' }>
 
 /** The agent gives the tab for a card. A lock stays on: else a hand-off would take it off. */

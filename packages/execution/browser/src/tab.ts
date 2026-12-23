@@ -26,10 +26,6 @@ export type Tab = HeldTab & {
   chain: Promise<unknown>
 }
 
-/** Whether the turn of the agent at work on the tab still has it: a turn that was cut off never goes on, not even once
- * the tab is back. */
-export const inHand = (tab: Tab): boolean => !barredHold(tab.hold) && tab.turnEpoch === tab.epoch
-
 export const capacityOf = (tab: Tab): CapacityTab => ({
   id: tab.id,
   scope: tab.scope,

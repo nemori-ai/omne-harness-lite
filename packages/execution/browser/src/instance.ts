@@ -30,7 +30,7 @@ import {
 } from './backend.ts'
 import { attendedPages, typedOn } from './attended.ts'
 import type { BrowserDecisionOracle } from './decision-oracle.ts'
-import { AGENT_HOLD, givenHold, takenBackHold, takenHold } from './hold.ts'
+import { AGENT_HOLD, givenHold, inHand, takenBackHold, takenHold } from './hold.ts'
 import type {
   BrowserInstance,
   ElementName,
@@ -67,7 +67,8 @@ import {
   refused,
   NO_SECRET,
 } from './instance-answers.ts'
-import { capacityOf, inHand, type Shot, type Tab } from './tab.ts'
+import { NOTHING_OWED } from './word.ts'
+import { capacityOf, type Shot, type Tab } from './tab.ts'
 import { BrowserProcess, quietly } from './process.ts'
 import { cursorIndexOf, originOf, stepOutcomeOf, webAddress } from './outcomes.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
@@ -498,11 +499,10 @@ class TabbedInstance implements BrowserInstance {
       epoch: 0,
       turnEpoch: 0,
       personAt: 0,
-      interrupted: false,
-      owed: null,
+      word: NOTHING_OWED,
       lapse: undefined,
       attended: false,
-      batch: undefined,
+      batches: [],
       watch: new PageWatch(of.page, () => this.touched(tab)),
       known: { url: '', title: '' },
       touched: /* wall-clock: operation-timing -- idle time of a tab */ Date.now(),
@@ -852,8 +852,7 @@ class TabbedInstance implements BrowserInstance {
         this.person.move(each, taken.hold)
         if (taken.hold.holder === 'person') return heldAnswer(taken.hold)
         this.used(each)
-        each.interrupted = false
-        each.owed = null
+        each.word = NOTHING_OWED
       }
       const brief = inHand(each) ? await this.brief(each).catch(unread) : null
       return done(brief ?? this.briefUnread(each))

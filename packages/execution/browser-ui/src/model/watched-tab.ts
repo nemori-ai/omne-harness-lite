@@ -27,6 +27,9 @@ const linkAfter = (end: Readonly<{ kind: string; outcome?: string }>): Link => {
 }
 
 /** One tab a person looks at: what is known of it, its pictures as they come, and what they do to it. */
+/** Whether the person is past what they were last told: more than the pointer drifting over the page. */
+export const goesOn = ({ act }: BrowserInput): boolean => act !== 'move' && act !== 'up'
+
 export class WatchedTab {
   #state: TabSightState = NOTHING_SEEN
   #watching: AbortController | undefined
@@ -90,7 +93,9 @@ export class WatchedTab {
   }
 
   do(input: BrowserInput): void {
-    if (operates(this.#state.hold)) this.#hand.do(input)
+    if (!operates(this.#state.hold)) return
+    if (this.#state.notice !== null && goesOn(input)) this.#set({ ...this.#state, notice: null })
+    this.#hand.do(input)
   }
 
   /** The person's word on what the page asked; without an answer, no. */

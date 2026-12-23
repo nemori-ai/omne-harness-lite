@@ -23,12 +23,13 @@ const test = base.extend<object, { stack: Awaited<ReturnType<typeof startBrowser
   server: [async ({ stack }, provide) => provide(stack.origin), { scope: 'worker' }],
 })
 
-/** Counts the pictures the panel draws and tells the colour of the band at the top of the page at each. */
+/** Counts the pictures of the page the panel draws and tells the colour of the band at the top of the page at each. */
 const WATCH = `(() => {
   const drawn = (globalThis.drawn = { at: [], colour: '' })
   const draw = CanvasRenderingContext2D.prototype.drawImage
   CanvasRenderingContext2D.prototype.drawImage = function (...given) {
     draw.apply(this, given)
+    if (this.canvas.className !== 'browser-picture') return
     drawn.at.push(performance.now())
     if (globalThis.reading) {
       const [r, g] = this.getImageData(Math.round(this.canvas.width / 2), Math.round(this.canvas.width * 0.12), 1, 1).data
@@ -223,7 +224,7 @@ test('接管之后，拼音、粘贴、复制、拖动、日期、选文件、�
   await expect(pageName(page)).toHaveText('name 你好，世界')
   await shot('22-typed')
 
-  await page.mouse.dblclick(...spot(50, 330))
+  await page.mouse.dblclick(...spot(50, 328))
   await page.keyboard.press('Meta+c')
   await expect.poll(() => page.evaluate('globalThis.copied')).toBe('Copyable')
 

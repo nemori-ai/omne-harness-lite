@@ -1,10 +1,13 @@
-import { barredHold, type BrowserTabId, type TabHold } from '@omne-harness/browser-contract'
+import type { BrowserTabId, TabHold } from '@omne-harness/browser-contract'
 import type { DriverPage, ScopeKey, Timers } from './backend.ts'
+import { heardWith, type HeardBatch } from './batches.ts'
 import type { FilePart, FileTaken, PersonBatch, QuestionAnswer } from './live.ts'
 import type { PageWatch } from './page-watch.ts'
 import { webAddress } from './outcomes.ts'
+import { backWord, cutWord, heardWord, NOTHING_OWED, type Word } from './word.ts'
 import {
   AGENT_HOLD,
+  epochAfter,
   givenBackHold,
   lapsing,
   lockedHold,
@@ -37,11 +40,10 @@ export type HeldTab = {
   epoch: number
   returnAfterMs: number | null
   personAt: number
-  interrupted: boolean
-  owed: string | null
+  word: Word
   lapse: (() => void) | undefined
   attended: boolean
-  batch: Readonly<{ by: string; number: number }> | undefined
+  batches: readonly HeardBatch[]
 }
 
 const now = () =>
@@ -78,7 +80,7 @@ export class PersonSide<T extends HeldTab> {
   }
 
   move(tab: T, hold: TabHold): void {
-    if (barredHold(hold) && !barredHold(tab.hold)) tab.epoch += 1
+    tab.epoch = epochAfter(tab.epoch, tab.hold, hold)
     tab.hold = hold
     tab.personAt = now()
     if (tab.attended && !operable(hold)) void this.#attend(tab, false)
@@ -103,9 +105,9 @@ export class PersonSide<T extends HeldTab> {
     const { hold, cut } = takenHold(tab.hold)
     tab.returnAfterMs = returnAfterMs
     this.move(tab, hold)
-    if (cut) this.#owe(tab, 'taken')
+    if (cut) tab.word = cutWord(this.#named(tab, 'taken'))
     await this.#turnToPerson(tab)
-    return { scope: tab.scope, notice: tab.owed }
+    return { scope: tab.scope, notice: tab.word.owed }
   }
 
   async lock(id: BrowserTabId): Promise<Turned | 'not-found'> {
@@ -114,11 +116,11 @@ export class PersonSide<T extends HeldTab> {
     const { hold, cut } = lockedHold(tab.hold)
     this.move(tab, hold)
     if (cut) {
-      this.#owe(tab, 'locked')
+      tab.word = cutWord(this.#named(tab, 'locked'))
       await tab.page.halt()
     }
     await tab.page.still()
-    return { scope: tab.scope, notice: tab.owed }
+    return { scope: tab.scope, notice: tab.word.owed }
   }
 
   async unlock(id: BrowserTabId): Promise<'unlocked' | 'not-found'> {
@@ -137,19 +139,17 @@ export class PersonSide<T extends HeldTab> {
     this.move(tab, back.hold)
     if (back.kind === 'ask') return { kind: 'ask', token: back.token }
     if (back.used) this.#used(tab)
-    if (back.used) this.#settled(tab)
-    return { kind: 'returned', scope: tab.scope, notice: tab.owed }
+    if (back.used) tab.word = backWord(tab.word, this.#named(tab, 'returned'))
+    return { kind: 'returned', scope: tab.scope, notice: tab.word.owed }
   }
 
   heard(id: BrowserTabId, notice: string, interrupted: boolean): void {
     const tab = this.#tabOf(id)
-    if (tab === undefined || tab.owed !== notice) return
-    tab.owed = null
-    if (interrupted) tab.interrupted = true
+    if (tab !== undefined) tab.word = heardWord(tab.word, notice, interrupted)
   }
 
-  #owe(tab: T, what: string): void {
-    tab.owed = `${tab.id}/${String(tab.epoch)}/${what}`
+  #named(tab: T, what: 'taken' | 'locked' | 'returned'): string {
+    return `${tab.id}/${String(tab.epoch)}/${what}`
   }
 
   /** Input of the person. What was sent again because nobody knew whether it arrived is not done twice. */
@@ -157,8 +157,9 @@ export class PersonSide<T extends HeldTab> {
     const tab = this.#operated(id)
     if (typeof tab === 'string') return tab
     if (inputs.some(input => input.act === 'visit' && !webAddress(input.url))) return 'invalid'
-    if (tab.batch?.by === by && number <= tab.batch.number) return 'done'
-    tab.batch = { by, number }
+    const batches = heardWith(tab.batches, { by, number })
+    if (batches === undefined) return 'done'
+    tab.batches = batches
     await tab.page.use(inputs)
     return 'done'
   }
@@ -196,13 +197,6 @@ export class PersonSide<T extends HeldTab> {
     tab.lapse = undefined
   }
 
-  /** The tab is the agent's again: it is told only when it had heard that it was cut off at work. */
-  #settled(tab: T): void {
-    tab.owed = null
-    if (tab.interrupted) this.#owe(tab, 'returned')
-    tab.interrupted = false
-  }
-
   #count(tab: T, atLeastMs = 0): void {
     this.#stopCounting(tab)
     if (tab.returnAfterMs === null || !lapsing(tab.hold)) return
@@ -220,8 +214,8 @@ export class PersonSide<T extends HeldTab> {
     if (token === null) {
       this.move(tab, AGENT_HOLD)
       this.#used(tab)
-      this.#settled(tab)
-      const lapse = { tab: tab.id, scope: tab.scope, token, notice: tab.owed }
+      tab.word = backWord(tab.word, this.#named(tab, 'returned'))
+      const lapse = { tab: tab.id, scope: tab.scope, token, notice: tab.word.owed }
       await this.#onLapse?.(lapse).catch(() => false)
       return
     }
@@ -231,5 +225,6 @@ export class PersonSide<T extends HeldTab> {
     if (!closed) return this.#count(tab, this.#retryMs)
     this.move(tab, AGENT_HOLD)
     this.#used(tab)
+    tab.word = NOTHING_OWED
   }
 }

@@ -46,11 +46,11 @@ document.getElementById('plan').onchange = e => { document.title = 'plan ' + e.t
 
 /** Everything a person does in a page, each in a row of its own and told in the title. */
 const DESK = `<!doctype html><meta charset="utf-8"><title>Desk</title>
-<style>body{margin:0;font:16px system-ui;background:#fffdf7}main>*{position:absolute;left:24px;margin:0}input{font:inherit;width:220px;height:28px;box-sizing:border-box}
-#bar{width:260px;height:28px;background:#cde}#grip{position:absolute;left:0;top:0;width:28px;height:28px;background:#35a}</style>
-<main><input id="name" aria-label="Name" style="top:20px"><input id="when" aria-label="When" type="date" value="2026-12-01" style="top:70px"><input id="file" aria-label="File" type="file" style="top:120px">
-<a id="get" href="/got" style="top:170px">Get the file</a><a id="more" href="/more" target="_blank" style="top:220px">Open more</a>
-<div id="bar" style="top:270px"><div id="grip"></div></div><p id="words" style="top:320px">Copyable</p></main>
+<style>body{margin:0;font:16px system-ui;background:#fffdf7}main{padding:20px 24px}section{height:50px}input{font:inherit;width:220px;height:28px;box-sizing:border-box}
+#bar{position:relative;width:260px;height:28px;background:#cde}#grip{position:absolute;left:0;top:0;width:28px;height:28px;background:#35a}</style>
+<main><section><input id="name" aria-label="Name"></section><section><input id="when" aria-label="When" type="date" value="2026-12-01"></section>
+<section><input id="file" aria-label="File" type="file"></section><section><a id="get" href="/got">Get the file</a></section><section><a id="more" href="/more" target="_blank">Open more</a></section>
+<section><div id="bar"><div id="grip"></div></div></section><section id="words">Copyable</section></main>
 <script>
 const say = t => { document.title = t }, of = id => document.getElementById(id)
 of('name').oninput = e => say('name ' + e.target.value)

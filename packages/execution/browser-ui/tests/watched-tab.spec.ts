@@ -197,10 +197,18 @@ it('hands a file over part by part and then says how many there were, and says n
 it('puts what the person copied on their clipboard, and says what was saved or did not open', async () => {
   const w = watched()
   w.tab.look(ROOM)
-  w.sights[0]?.push({ kind: 'copied', text: '抄下' }, { kind: 'saved', name: 'a.pdf', whole: true })
+  w.sights[0]?.push(
+    hold(),
+    { kind: 'copied', text: '抄下' },
+    { kind: 'saved', name: 'a.pdf', whole: true },
+  )
   await settle()
   expect(w.copied).toEqual(['抄下'])
   expect(w.tab.getState().notice).toEqual({ kind: 'said', text: '已存到下载：a.pdf' })
+  w.tab.do({ act: 'move', at: { x: 1, y: 1 } })
+  expect(w.tab.getState().notice).not.toBeNull()
+  w.tab.do({ act: 'key', key: 'Enter' })
+  expect(w.tab.getState().notice).toBeNull()
   w.sights[0]?.push({ kind: 'saved', name: 'a.pdf', whole: false })
   await settle()
   expect(w.tab.getState().notice).toMatchObject({ kind: 'refused' })

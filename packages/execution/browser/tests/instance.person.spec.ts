@@ -191,10 +191,14 @@ describe('taking a tab over and locking it', () => {
     expect(await person.lock(tab)).toEqual({ scope: 'a', notice: `${tab}/2/locked` })
   })
 
-  it('does not tell an agent of a tab that came back when it was not at work, or never heard it was gone', async () => {
+  it('tells an agent of a tab that came back unless it is known not to have been at work', async () => {
     const { person, tab } = await world()
     const taken = await person.take(tab, null)
-    expect(person.giveBack(tab, null)).toEqual({ kind: 'returned', scope: 'a', notice: null })
+    const back = { kind: 'returned', scope: 'a', notice: `${tab}/1/returned` }
+    expect(person.giveBack(tab, null)).toEqual(back)
+    if (taken === 'not-found' || taken.notice === null) throw new Error('nothing to tell')
+    person.heard(tab, taken.notice, true)
+    expect(person.giveBack(tab, null)).toEqual(back)
     const again = await person.take(tab, null)
     expect(again).not.toEqual(taken)
     if (again === 'not-found' || again.notice === null) throw new Error('nothing to tell')

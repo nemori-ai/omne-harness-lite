@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { sent, turnNotice, type Answer, type Told } from '../model/answers.ts'
 import { operates } from '../model/tab-sight.ts'
 import type { BrowserClient } from '../model/watch.ts'
-import { WatchedTab, type Screen } from '../model/watched-tab.ts'
+import { goesOn, WatchedTab, type Screen } from '../model/watched-tab.ts'
 import { HoldBar, type Turn } from './hold-bar.tsx'
 import { PageBar } from './page-bar.tsx'
 import { PageStage } from './page-stage.tsx'
@@ -124,7 +124,6 @@ export function LiveTab({
         take={button}
         onTurn={which => void turn(which)}
       />
-      {said === null ? null : <ToldLine told={said} />}
       <PageStage
         state={state}
         canvas={canvas}
@@ -138,12 +137,20 @@ export function LiveTab({
             back()
           },
           hand: files => void watched.hand(files),
-          act: input => watched.do(input),
+          act: input => {
+            if (goesOn(input)) setTold(null)
+            watched.do(input)
+          },
           open: onOpen,
           copy,
           paste,
         }}
       />
+      {said === null ? null : (
+        <div className="browser-told">
+          <ToldLine told={said} />
+        </div>
+      )}
     </>
   )
 }

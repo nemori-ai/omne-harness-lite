@@ -195,6 +195,8 @@ describe('the hands of the person in a page', () => {
     expect(live().used).toHaveLength(1)
     expect(await person.use(tab, { ...batch, by: 'other' })).toBe('done')
     expect(live().used).toHaveLength(2)
+    expect(await person.use(tab, batch)).toBe('done')
+    expect(live().used).toHaveLength(2)
     const visit = (to: string) =>
       person.use(tab, { by: 'panel', number: 2, inputs: [{ act: 'visit', url: to }] })
     expect(await visit('file:///etc/passwd')).toBe('invalid')
