@@ -2,7 +2,7 @@ import type {
   Adoption,
   Parameter,
   ParameterAdoption,
-  ReasoningEffortMapping,
+  ReasoningEffort,
   TransportFailure,
 } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -45,7 +45,7 @@ function compareDecimal(left: string, right: string): number {
 export type ParameterContext = Readonly<{
   record: Pick<ChatCompletionsRecord, 'parameters' | 'extensions'>
   adapter: Adoption
-  bindingEfforts?: ReasoningEffortMapping | undefined
+  bindingEfforts?: readonly ReasoningEffort[] | undefined
   outputLimit: string | null
 }>
 
@@ -64,7 +64,7 @@ function effortWire(
   const rule = context.record.parameters['reasoning-effort']
   if (rule.support === 'unsupported') return 'unsupported'
   if (value === 'xhigh')
-    return Object.values(context.bindingEfforts ?? {}).includes(value)
+    return context.bindingEfforts?.includes(value) === true
       ? { field: 'reasoning.effort', value }
       : 'unsupported'
   return rule.wire[value]
@@ -199,7 +199,7 @@ export function extensionParam(
 type PlanParametersInput = ParameterContext &
   Readonly<{
     requested: readonly Parameter[]
-    reasoningEfforts?: ReasoningEffortMapping | undefined
+    reasoningEfforts?: readonly ReasoningEffort[] | undefined
     supplier: Adoption
     source: Adoption
   }>
@@ -210,10 +210,10 @@ function appliedParameter(
 ): Outcome<Unified, TransportFailure> {
   let applied = requested
   if (requested.kind === 'reasoning-effort' && requested.scale === 'unified') {
-    const mapped = input.reasoningEfforts?.[requested.value]
-    if (mapped === undefined || mapped !== input.bindingEfforts?.[requested.value])
+    const { value } = requested
+    if (!input.reasoningEfforts?.includes(value) || !input.bindingEfforts?.includes(value))
       return { failure: unsupported(requested.kind, input.adapter) }
-    applied = { kind: 'reasoning-effort', value: mapped }
+    applied = { kind: 'reasoning-effort', value }
   }
   const failure = judgeParameter(applied, input)
   return failure === null ? { ok: applied } : { failure }

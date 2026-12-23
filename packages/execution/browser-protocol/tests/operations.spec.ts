@@ -11,11 +11,12 @@ const BODIES: Record<keyof typeof operations, Record<string, unknown>> = {
   'return-tab': { tenant, tab: 'a1b2.3.4' },
   'read-tab-picture': { tenant, tab: 'a1b2.3.4' },
   'list-remembered': { tenant },
+  'list-sites': { tenant },
   'replace-remembered': { tenant, site: 'https://site.test', name: 'password', value: 'new one' },
   'delete-remembered': { tenant, site: 'https://site.test', name: 'password' },
   'clear-identity': { tenant },
 }
-const READS = ['list-remembered', 'list-tabs', 'read-tab-picture']
+const READS = ['list-remembered', 'list-sites', 'list-tabs', 'read-tab-picture']
 const COMMITS = [
   'clear-identity',
   'delete-remembered',
@@ -37,7 +38,7 @@ const personTab = {
 }
 
 describe('browser/v1', () => {
-  it('is browser major 1: three reads, six commits, all by login and counted as access, and one observation', () => {
+  it('is browser major 1: four reads, six commits, all by login and counted as access, and one observation', () => {
     expect([browserProtocol.name, browserProtocol.major]).toEqual(['browser', 1])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['observe-browser'])
@@ -59,6 +60,7 @@ describe('browser/v1', () => {
       'hide-tab': ['succeeded', 'not-found'],
       'return-tab': ['succeeded', 'not-found', 'conflict'],
       'list-remembered': ['succeeded'],
+      'list-sites': ['succeeded'],
       'replace-remembered': ['succeeded', 'not-found', 'not-committed', 'invalid'],
       'delete-remembered': ['succeeded', 'not-found', 'not-committed', 'invalid'],
       'clear-identity': ['succeeded'],
@@ -141,6 +143,25 @@ describe('observe-browser', () => {
     expect(readSample(observation.open, { tenant, session }).ok).toBe(false)
     expectRoundTrip(observation.frame, { kind: 'changed' })
     expect(readSample(observation.frame, { kind: 'changed', tab: 'a1b2.3.4' }).ok).toBe(false)
+  })
+})
+
+describe('the sites the shared login state is kept for', () => {
+  it('are named with how each came to have one, and carry no value of it', () => {
+    const listed = operations['list-sites'].outcomes.succeeded
+    expectRoundTrip(listed, {
+      sites: [
+        { site: 'ads.test', how: 'other' },
+        { site: 'news.test', how: 'opened' },
+        { site: 'x.test', how: 'used', usedAt: '2026-12-18T00:00:00.000Z' },
+      ],
+    })
+    for (const wrong of [
+      { site: 'x.test' },
+      { site: 'x.test', how: 'signed-in' },
+      { site: 'x.test', how: 'used', cookies: [] },
+    ])
+      expect(readSample(listed, { sites: [wrong] }).ok).toBe(false)
   })
 })
 

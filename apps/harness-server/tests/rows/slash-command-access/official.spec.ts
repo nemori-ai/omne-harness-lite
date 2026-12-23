@@ -86,9 +86,9 @@ describe('the official skills on the release tree (#1627)', () => {
             () => history(tree.port, tree.home, pointer),
             seen => seen.some(entry => entry.kind === 'run.terminal'),
           )
-          const kept = model.systems.filter(system => system.includes('MARK-POINTER'))
+          const kept = model.requests.filter(asked => asked.system.includes('MARK-POINTER'))
           expect(kept.length).toBeGreaterThan(0)
-          for (const system of kept) expect(system).toContain('- skin-authoring: ')
+          for (const { system } of kept) expect(system).toContain('- skin-authoring: ')
 
           const stood = await ask(
             [write('work/skin-authoring/SKILL.md', STAND_IN_MD)],

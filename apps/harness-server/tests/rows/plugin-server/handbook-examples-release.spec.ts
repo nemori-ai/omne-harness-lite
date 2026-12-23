@@ -8,7 +8,7 @@ import { savedTenant } from '../../r9/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/release-tree.ts'
-import { lastMessageOf, recoveryOf } from '../../support/tools-flow.ts'
+import { recoveryOf } from '../../support/tools-flow.ts'
 import {
   answerCard,
   endedRuns,
@@ -20,25 +20,16 @@ const HANDBOOK = 'extending-the-app'
 const directory = OFFICIAL_SKILLS.find(skill => skill.name === HANDBOOK)?.directory ?? ''
 const example = (name: string) => join(directory, 'examples', name)
 
-function said(body: string): string {
-  const last = lastMessageOf(body)
-  if (last?.role !== 'user') return ''
-  const content = last.content
-  return typeof content === 'string'
-    ? content
-    : (content as { text?: string }[]).map(part => part.text ?? '').join('')
-}
-
 const call = (tool: string, command: string, params: object) => ({
   id: `c_${tool}_${command}_${Date.now()}`,
   tool,
   arguments: JSON.stringify({ command, params }),
 })
 
-const script = toolCallsByRequest(body => {
-  const recovery = recoveryOf(lastMessageOf(body))
+const script = toolCallsByRequest(({ last }) => {
+  const recovery = recoveryOf(last)
   if (recovery !== undefined) return [call('Tools', recovery.command, recovery.params as object)]
-  const [verb, arg = ''] = said(body).split(' ')
+  const [verb, arg = ''] = (last?.from === 'person' ? last.text : '').split(' ')
   if (verb === 'read')
     return [
       call('Tools', 'execute', { name: 'reader__read', command: 'run', arguments: { url: arg } }),

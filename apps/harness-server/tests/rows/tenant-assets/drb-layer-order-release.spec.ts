@@ -11,39 +11,14 @@ import {
   historyOf,
   onReleaseTree,
   pollUntil,
-  toolCallsByRequest,
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { plan, plannedModel, skills } from '../../support/planned-model.ts'
 
-type Call = Readonly<{ tool: 'Skills'; command: string; params: Record<string, unknown> }>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 type Reply = { outcome: string; body: Record<string, unknown> }
 
-const read = (skill: string): Call => ({ tool: 'Skills', command: 'read', params: { skill } })
-const plan = (...steps: readonly (readonly Call[])[]) => `PLAN ${JSON.stringify(steps)} END`
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  const steps = JSON.parse(text) as readonly (readonly Call[])[]
-  const done = messages
-    .slice(at + 1)
-    .filter(message => message.role === 'assistant' && (message.tool_calls?.length ?? 0) > 0).length
-  return (steps[done] ?? []).map((call, index) => ({
-    id: `call_${String(at)}_${String(done)}_${String(index)}`,
-    tool: call.tool,
-    arguments: JSON.stringify({ command: call.command, params: call.params }),
-  }))
-})
+const read = (skill: string) => skills('read', { skill })
 
 async function ok(tree: ReleaseTree, args: readonly string[]): Promise<Reply> {
   const ran = await tree.cli(args)
@@ -77,7 +52,7 @@ function bodyOf(answer: string, name = SKILL): readonly string[] {
   return [from.split(' ')[0] ?? '', body.join('\n')]
 }
 
-const options = { script: planned }
+const options = { script: plannedModel }
 
 describe('the selected-resource layer of a DRB follows the order of its members (S-DRB14)', () => {
   it(

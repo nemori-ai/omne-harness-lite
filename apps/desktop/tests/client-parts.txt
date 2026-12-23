@@ -22,7 +22,8 @@ assets.settings-page.group | 设置的分组 | 带标题的一组设置 | assets
 assets.tabs | 类别栏 | 一列资产的类别，窄时是一条横条 | assets.page | tokens style | 有类别时 | assets-ui
 assets.tabs.tab | 栏里的一行 | 一类资产在栏里的一行 | assets.tabs | tokens style | 有类别时 | assets-ui
 browser.page | 浏览器页 | 浏览器为这个账户记住的账号，和各网站的登录状态 | shell.workspace.page | tokens style | 一直在 | browser-ui
-browser.page.login-state | 登录状态 | 这个账户的会话共用的网站登录状态，清除它 | browser.page | tokens style | 一直在 | browser-ui
+browser.page.login-state | 登录状态 | 这个账户的会话共用的登录状态留着哪些网站，清除它 | browser.page | tokens style | 一直在 | browser-ui
+browser.page.login-state.site | 一个留着登录状态的网站 | 一个网站：名字，与你在上面登录或操作过的时刻 | browser.page.login-state | tokens style | 有网站留着登录状态时 | browser-ui
 browser.page.remembered | 记住的账号 | 每个网站记住的账号：网站、名字、记住的时刻，换密码与删除 | browser.page | tokens style | 一直在 | browser-ui
 browser.page.remembered.row | 一个记住的账号 | 一个网站的账号：网站、名字与时刻，换一个密码、删除 | browser.page.remembered | tokens style | 有记住的账号时 | browser-ui
 browser.session-tabs | 会话的浏览器标签 | 这个会话开着的网页：谁拿着，窗口开没开，打开、收起与还回 | session.side | tokens style | 打开一段会话时 | browser-ui

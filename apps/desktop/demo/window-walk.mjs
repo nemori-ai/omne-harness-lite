@@ -20,12 +20,12 @@ const print = line => process.stdout.write(`${line}\n`)
 
 const sse = events =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
-const answer = ({ body }) => ({
+const answer = ({ asked }) => ({
   status: 200,
   contentType: 'text/event-stream',
   body: sse([
     {
-      model: JSON.parse(body).model ?? 'm',
+      model: asked.model,
       choices: [{ delta: { content: REPLY } }],
     },
     { choices: [{ delta: {}, finish_reason: 'stop' }] },

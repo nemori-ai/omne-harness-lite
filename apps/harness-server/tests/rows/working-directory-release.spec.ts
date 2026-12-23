@@ -4,6 +4,8 @@ import { mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import type { Asked, Said } from '../../src/lab/model-gateway/asked.ts'
+import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -13,42 +15,34 @@ import {
   type ReleaseTree,
 } from '../support/release-tree.ts'
 
-type Body = Readonly<{ messages: readonly Readonly<Record<string, unknown>>[] }>
 type Reply = { outcome: string; body: Record<string, unknown> }
 
 const KEY = 'session.working-directory'
 const SNAPSHOT = 'Runtime context: the current values.'
 const CHANGE = 'Runtime context: these values changed.'
 
-function replying(bodies: Body[]) {
-  return ({ body }: { body: string }) => {
-    const request = JSON.parse(body) as Body & { model: string }
-    bodies.push(request)
-    const serving = { model: request.model }
+function replying(requests: Asked[]): GatewayScript {
+  return ({ asked }) => {
+    requests.push(asked)
     return {
       status: 200,
       contentType: 'text/event-stream',
       body: sse([
-        { ...serving, choices: [{ delta: { content: `reply ${bodies.length}` } }] },
+        { model: asked.model, choices: [{ delta: { content: `reply ${requests.length}` } }] },
         { choices: [{ delta: {}, finish_reason: 'stop' }] },
       ]),
     }
   }
 }
 
-/** The texts of one message: the Messages interface puts the reminders and the person's words in one user message. */
-const textsOf = ({ content }: Readonly<Record<string, unknown>>): readonly string[] =>
-  Array.isArray(content)
-    ? content.map(part => String((part as { text?: unknown }).text))
-    : [String(content)]
-const told = (body: Body, marker: string): string[] =>
-  body.messages
-    .filter(message => message['role'] !== 'system')
-    .flatMap(textsOf)
+const told = (said: readonly Said[], marker: string): string[] =>
+  said
+    .filter(each => each.from !== 'system')
+    .flatMap(each => each.texts)
     .filter(text => text.includes(marker) && text.includes(KEY))
 /** The reminders the request after `earlier` added about the working directory. */
-const added = (earlier: Body, later: Body): string[] =>
-  told({ messages: later.messages.slice(earlier.messages.length) }, CHANGE)
+const added = (earlier: Asked, later: Asked): string[] =>
+  told(later.said.slice(earlier.said.length), CHANGE)
 
 function project(base: string, name: string): string {
   const root = join(base, name)
@@ -92,8 +86,8 @@ describe('the working directory the model is told', () => {
     async () => {
       const base = realpathSync(mkdtempSync(join(tmpdir(), 'working-directory-')))
       const [blogRoot, shopRoot] = [project(base, 'blog'), project(base, 'shop')]
-      const bodies: Body[] = []
-      await onReleaseTree({ script: replying(bodies) }, async tree => {
+      const requests: Asked[] = []
+      await onReleaseTree({ script: replying(requests) }, async tree => {
         const blog = await registered(tree, blogRoot)
         const shop = await registered(tree, shopRoot)
         const created = await ok(tree, ['create-session', '--definition', 'coding', ...blog])
@@ -112,10 +106,17 @@ describe('the working directory the model is told', () => {
         await drive.select(['--none'])
         await drive.step('Sixth.')
       })
-      expect(bodies).toHaveLength(6)
-      const [one, two, three, four, five, six] = bodies as [Body, Body, Body, Body, Body, Body]
+      expect(requests).toHaveLength(6)
+      const [one, two, three, four, five, six] = requests as [
+        Asked,
+        Asked,
+        Asked,
+        Asked,
+        Asked,
+        Asked,
+      ]
 
-      const [first] = told(one, SNAPSHOT)
+      const [first] = told(one.said, SNAPSHOT)
       expect(first).toContain(`"state":"attached"`)
       expect(first).toContain(JSON.stringify(blogRoot))
 
@@ -125,7 +126,7 @@ describe('the working directory the model is told', () => {
       expect(before).toContain(JSON.stringify(shopRoot))
       expect(before).not.toContain(JSON.stringify(blogRoot))
       expect(previous).toContain(JSON.stringify(blogRoot))
-      expect(textsOf(two.messages.at(-1) ?? {}).join('\n')).toContain('Second.')
+      expect(two.said.at(-1)?.text).toContain('Second.')
 
       expect(added(two, three)).toEqual([])
 
@@ -150,9 +151,9 @@ describe('the working directory the model is told', () => {
     'is the server default for a session with no workspace, and is told again after the process is rebuilt',
     { tags: ['slow'], timeout: 360_000 },
     async () => {
-      const bodies: Body[] = []
+      const requests: Asked[] = []
       let session = ''
-      await onReleaseTreeRuns({ script: replying(bodies) }, [
+      await onReleaseTreeRuns({ script: replying(requests) }, [
         async tree => {
           session = await tree.startSession('Before the restart.')
           await pollUntil(
@@ -165,14 +166,14 @@ describe('the working directory the model is told', () => {
           await driver(tree, session, 1).step('After the restart.')
         },
       ])
-      const [before, after] = bodies as [Body, Body]
+      const [before, after] = requests as [Asked, Asked]
       const value = (text: string | undefined) =>
         /"directory":"[^"]+","files":\{\},"state":"default"/u.exec(text ?? '')?.[0]
-      expect(told(before, SNAPSHOT)).toHaveLength(1)
-      expect(value(told(before, SNAPSHOT)[0])).toBeDefined()
-      expect(told(after, SNAPSHOT)).toHaveLength(2)
-      expect(value(told(after, SNAPSHOT)[1])).toBe(value(told(before, SNAPSHOT)[0]))
-      expect(told(after, CHANGE)).toEqual([])
+      expect(told(before.said, SNAPSHOT)).toHaveLength(1)
+      expect(value(told(before.said, SNAPSHOT)[0])).toBeDefined()
+      expect(told(after.said, SNAPSHOT)).toHaveLength(2)
+      expect(value(told(after.said, SNAPSHOT)[1])).toBe(value(told(before.said, SNAPSHOT)[0]))
+      expect(told(after.said, CHANGE)).toEqual([])
     },
   )
 })

@@ -1325,12 +1325,12 @@
 
 ### UL-reasoning-effort · 推理强度 · Reasoning Effort
 
-> **中**：**用户为一次模型请求选的推理深浅，取 low、medium、high、xhigh 四档之一。**
-> 一个型号支持哪几档，写在它的档案里；各家怎样把这一档翻成自己的请求参数，归各家的适配。
+> **中**：**用户为一次模型请求选的推理深浅，取 low、medium、high、xhigh、max 五档之一。**
+> 一个型号支持哪几档，写在它的档案里；选哪一档就发出同名的一档，写进哪个请求参数归各家的适配。
 >
-> **EN**: **How deeply a user wants the model to reason for a request, one of the four levels low,
-> medium, high and xhigh.** The profile of a model states which levels it supports. How each provider
-> turns a level into its own request parameter belongs to the adapter of that provider.
+> **EN**: **How deeply a user wants the model to reason for a request, one of the five levels low,
+> medium, high, xhigh and max.** The profile of a model states which levels it supports. The level sent
+> has the name of the level chosen; which request parameter carries it belongs to the adapter of the provider.
 
 - **形态**：属性（[模型请求参数](#ul-model-request-parameters--模型请求参数--model-request-parameters)里的一项）
 - **出处**：[模型调用：档案、选择与实际调用](../../product/model-invocation/design.md#档案选择与实际调用)（rev 16）

@@ -1,4 +1,8 @@
-import type { ModelProfileDefinition, ReasoningEffortMapping } from '@omne-harness/model-contract'
+import {
+  REASONING_EFFORTS,
+  type ModelProfileDefinition,
+  type ReasoningEffort,
+} from '@omne-harness/model-contract'
 import {
   officialProfilesOf,
   type OfficialProfilesInput,
@@ -7,7 +11,7 @@ import { ANTHROPIC_OWNER } from './owner.ts'
 import type { AnthropicRecord } from './record.ts'
 import { ANTHROPIC_RECORDS } from './records.ts'
 
-export function effortMapping(record: AnthropicRecord): ReasoningEffortMapping {
+export function effortsOf(record: AnthropicRecord): readonly ReasoningEffort[] {
   switch (record.name) {
     case 'anthropic/claude-fable-5.2':
     case 'anthropic/claude-fable-5.1':
@@ -16,14 +20,14 @@ export function effortMapping(record: AnthropicRecord): ReasoningEffortMapping {
     case 'anthropic/claude-sonnet-5.5':
     case 'anthropic/claude-sonnet-5.6':
     case 'anthropic/claude-haiku-5.5':
-      return { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' }
+      return REASONING_EFFORTS
     default:
-      return {}
+      return []
   }
 }
 
 export function officialAnthropicProfiles(
   input: OfficialProfilesInput,
 ): readonly ModelProfileDefinition<'llm'>[] {
-  return officialProfilesOf(ANTHROPIC_OWNER, ANTHROPIC_RECORDS, input, effortMapping)
+  return officialProfilesOf(ANTHROPIC_OWNER, ANTHROPIC_RECORDS, input, effortsOf)
 }

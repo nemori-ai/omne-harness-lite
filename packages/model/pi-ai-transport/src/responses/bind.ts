@@ -5,7 +5,7 @@ import type {
   Adoption,
   LlmModelRequest,
   MediaReaderBinding,
-  ReasoningEffortMapping,
+  ReasoningEffort,
   Supplier,
 } from '@omne-harness/model-contract'
 import type { RouteAccounting } from '../config.ts'
@@ -33,7 +33,7 @@ import {
 import type { ResponsesLimits, ResponsesRecord } from './vocabulary.ts'
 
 export type ResponsesBindingInput = Readonly<{
-  bindingEfforts?: ReasoningEffortMapping | undefined
+  bindingEfforts?: readonly ReasoningEffort[] | undefined
   record: ResponsesRecord
   supplier: Supplier
   meter: FamilyMeter

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { plan, plannedFollowing } from '../../support/planned-calls.ts'
+import { plan, plannedFollowing } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTree, pollUntil, textsOf } from '../../support/release-tree.ts'
 import { digestOf } from '../media-access/support.ts'
@@ -45,13 +45,7 @@ function stream(): string {
 function upstream() {
   const songs: string[] = []
   const script: GatewayScript = request => {
-    let model: unknown
-    try {
-      model = (JSON.parse(request.rawBody) as { model?: unknown }).model
-    } catch {
-      model = undefined
-    }
-    if (model === MODEL) {
+    if (request.asked.model === MODEL) {
       songs.push(request.rawBody)
       return { status: 200, contentType: 'text/event-stream', body: stream() }
     }
@@ -89,9 +83,11 @@ describe('a song with lyrics on the release tree (C5, C7)', () => {
             plan([
               {
                 tool: 'Models',
-                command: 'generate',
-                params: { model: MODEL, parameters: { prompt: PROMPT, lyrics: LYRICS } },
-                intent: 'write the song',
+                arguments: {
+                  command: 'generate',
+                  params: { model: MODEL, parameters: { prompt: PROMPT, lyrics: LYRICS } },
+                  intent: 'write the song',
+                },
               },
             ]),
           ])

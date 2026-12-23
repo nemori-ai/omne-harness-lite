@@ -6,6 +6,7 @@ import {
   type CompactionRequest,
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import {
   executionFailures,
   historyOf,
@@ -65,25 +66,25 @@ const provider = (compactions: CompactionRequest[]) => ({
   executor: rulesExecutor(compactions),
 })
 
-const servingOf = (body: string) => ({
-  model: (JSON.parse(body) as { model: string }).model,
+const servingOf = (asked: Asked) => ({
+  model: asked.model,
 })
-const said = (body: string, text: string) => ({
+const said = (asked: Asked, text: string) => ({
   status: 200,
   contentType: 'text/event-stream',
   body: sse([
-    { ...servingOf(body), choices: [{ delta: { content: text } }] },
+    { ...servingOf(asked), choices: [{ delta: { content: text } }] },
     { choices: [{ delta: {}, finish_reason: 'stop' }] },
   ]),
 })
-const called = (body: string) => {
+const called = (asked: Asked) => {
   const call = { index: 0, id: 'call_shell_1', type: 'function' }
   const tool_calls = [{ ...call, function: { name: 'Shell', arguments: TOOL } }]
   return {
     status: 200,
     contentType: 'text/event-stream',
     body: sse([
-      { ...servingOf(body), choices: [{ delta: { tool_calls } }] },
+      { ...servingOf(asked), choices: [{ delta: { tool_calls } }] },
       { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
     ]),
   }
@@ -97,16 +98,16 @@ const outcomes = (entries: readonly Entry[]) =>
   )
 
 it('typed while no run goes on, /compact compacts at once in a run that sends no request of the main loop', async () => {
-  const requests: string[] = []
+  const requests: Asked[] = []
   const compactions: CompactionRequest[] = []
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
       collaboration: 'co-work',
       compactionProvider: provider(compactions),
-      script: async ({ body }) => {
-        requests.push(body)
-        return said(body, `answer-${requests.length}`)
+      script: async ({ asked }) => {
+        requests.push(asked)
+        return said(asked, `answer-${requests.length}`)
       },
     },
     async world => {
@@ -138,23 +139,23 @@ it('typed while no run goes on, /compact compacts at once in a run that sends no
         seen => outcomes(seen).length === 3,
       )
       expect(requests).toHaveLength(2)
-      expect(requests[1]).toContain(SUMMARY)
+      expect(requests[1]?.transcript).toContain(SUMMARY)
       expect(compactions).toHaveLength(1)
     },
   )
 }, 180_000)
 
 it('typed while no run goes on and followed at once by more words, /compact compacts and the words are answered over the summary', async () => {
-  const requests: string[] = []
+  const requests: Asked[] = []
   const compactions: CompactionRequest[] = []
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
       collaboration: 'co-work',
       compactionProvider: provider(compactions),
-      script: async ({ body }) => {
-        requests.push(body)
-        return said(body, `answer-${requests.length}`)
+      script: async ({ asked }) => {
+        requests.push(asked)
+        return said(asked, `answer-${requests.length}`)
       },
     },
     async world => {
@@ -173,19 +174,19 @@ it('typed while no run goes on and followed at once by more words, /compact comp
         () => historyOf(world, session),
         seen =>
           outcomes(seen).length === kindsOf(seen, 'run.started').length &&
-          requests.some(body => body.includes('words-right-after')),
+          requests.some(asked => asked.mentions('words-right-after')),
       )
       expect(new Set(outcomes(history))).toEqual(new Set(['completed']))
       expect(compactions).toHaveLength(1)
       expect(requests).toHaveLength(2)
-      expect(requests[1]).toContain(SUMMARY)
+      expect(requests[1]?.transcript).toContain(SUMMARY)
       expect(executionFailures(world.storageRoot)).toEqual([])
     },
   )
 }, 180_000)
 
 it('typed while a run goes on, /compact is acted on before the next request of that run, and the words queued keep their order', async () => {
-  const requests: string[] = []
+  const requests: Asked[] = []
   const compactions: CompactionRequest[] = []
   const gate = Promise.withResolvers<void>()
   await onReleaseTree(
@@ -193,12 +194,12 @@ it('typed while a run goes on, /compact is acted on before the next request of t
       permission: 'bypass-permissions',
       collaboration: 'co-work',
       compactionProvider: provider(compactions),
-      script: async ({ body }) => {
-        requests.push(body)
-        if (requests.length > 1) return said(body, `answer-${requests.length}`)
+      script: async ({ asked }) => {
+        requests.push(asked)
+        if (requests.length > 1) return said(asked, `answer-${requests.length}`)
         // The first reply waits until the person has typed, then calls a tool: one more request follows.
         await gate.promise
-        return called(body)
+        return called(asked)
       },
     },
     async world => {
@@ -219,13 +220,13 @@ it('typed while a run goes on, /compact is acted on before the next request of t
         seen =>
           kindsOf(seen, 'message.compaction').length === 1 &&
           outcomes(seen).length === kindsOf(seen, 'run.started').length &&
-          requests.some(body => body.includes('queued-beta')),
+          requests.some(asked => asked.mentions('queued-beta')),
       )
       expect(compactions).toHaveLength(1)
       expect(new Set(outcomes(history))).toEqual(new Set(['completed']))
       // The request after the tool call is the next request of the run: it is sent over the summary.
-      expect(requests[1]).toContain(SUMMARY)
-      const last = requests.at(-1) ?? ''
+      expect(requests[1]?.transcript).toContain(SUMMARY)
+      const last = requests.at(-1)?.transcript ?? ''
       expect(last.indexOf('queued-alpha')).toBeGreaterThan(-1)
       expect(last.indexOf('queued-beta')).toBeGreaterThan(last.indexOf('queued-alpha'))
       const logged = JSON.stringify(kindsOf(history, 'message.user'))

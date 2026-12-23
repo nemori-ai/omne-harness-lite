@@ -47,15 +47,13 @@ function wav(size: number, seed: number): Uint8Array {
   return bytes
 }
 
-type Message = Readonly<{ role: string }>
 const SERVING = { model: MODEL, provider: 'OpenAI' }
 /** A model that opens the takes one after another, one per request, then answers with words. */
 function listening() {
   const received: Parameters<GatewayScript>[0][] = []
   const script: GatewayScript = request => {
     received.push(request)
-    const { messages } = JSON.parse(request.body) as { messages: readonly Message[] }
-    const opened = messages.filter(message => message.role === 'tool').length
+    const opened = request.asked.by('tool').length
     const call = {
       index: 0,
       id: `call_take_${String(opened)}`,
@@ -116,7 +114,7 @@ describe('takes a tool gave back, heard one after another (#2380)', () => {
         expect(executionFailures(tree.storageRoot)).toEqual([])
       })
       expect(exitCode).toBe(0)
-      const carried = received.map(request => base64.map(take => request.rawBody.includes(take)))
+      const carried = received.map(request => base64.map(take => request.asked.carries(take)))
       expect(carried).toEqual([
         [false, false, false],
         [true, false, false],
@@ -124,7 +122,7 @@ describe('takes a tool gave back, heard one after another (#2380)', () => {
         [false, false, true],
       ])
       for (const request of received.slice(2))
-        expect(request.rawBody).toContain('was heard earlier and is left out here')
+        expect(request.asked.transcript).toContain('was heard earlier and is left out here')
       for (const request of received)
         expect(Buffer.byteLength(request.rawBody)).toBeLessThanOrEqual(LIMIT)
       expect(base64.reduce((sum, take) => sum + take.length, 0)).toBeGreaterThan(LIMIT)

@@ -104,6 +104,7 @@ describe('the one service job of this machine’s server', () => {
       /<key>KeepAlive<\/key>\s*<dict>\s*<key>Crashed<\/key>\s*<true\/>\s*<\/dict>/,
     )
     expect(text).not.toContain('SuccessfulExit')
+    expect(text).toMatch(/<key>ProcessType<\/key>\s*<string>Interactive<\/string>/)
     const lint = spawnSync('plutil', ['-lint', plistPath(m.home)], { encoding: 'utf8' })
     if (lint.error === undefined) expect(lint.status, lint.stdout).toBe(0)
     expect(serviceStanding({ ...m.deps })).toMatchObject({

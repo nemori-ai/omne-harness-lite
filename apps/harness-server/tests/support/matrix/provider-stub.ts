@@ -5,12 +5,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  chatRequestOf,
-  interfacePath,
-  pinnedUpstream,
-  streamTranslator,
-} from '../../fixtures/gateway-wire.ts'
+import { askedIn, type Asked } from '../../../src/lab/model-gateway/asked.ts'
+import { interfacePath, pinnedUpstream, streamTranslator } from '../../fixtures/gateway-wire.ts'
 
 export type ReplyStep = Readonly<{
   kind: 'reply'
@@ -153,39 +149,11 @@ function chunksOf(text: string, size: number): string[] {
 
 type RequestFacts = { model: string; afterToolResult: boolean; lastUserText: string }
 
-function chatOf(path: string, raw: string): string {
-  try {
-    return chatRequestOf(path, raw)
-  } catch {
-    return raw
-  }
-}
-
-function factsOf(body: string): RequestFacts {
-  try {
-    const parsed = JSON.parse(body) as {
-      model?: string
-      messages?: { role?: string; content?: unknown }[]
-    }
-    const messages = parsed.messages ?? []
-    const last = messages.at(-1)
-    const users = messages.filter(message => message.role === 'user')
-    const content = users.at(-1)?.content
-    const lastUserText =
-      typeof content === 'string'
-        ? content
-        : Array.isArray(content)
-          ? content
-              .map(part =>
-                typeof part === 'object' && part !== null && 'text' in part
-                  ? String(part.text)
-                  : '',
-              )
-              .join('')
-          : ''
-    return { model: parsed.model ?? 'stub', afterToolResult: last?.role === 'tool', lastUserText }
-  } catch {
-    return { model: 'stub', afterToolResult: false, lastUserText: '' }
+function factsOf(asked: Asked): RequestFacts {
+  return {
+    model: asked.model,
+    afterToolResult: asked.last?.from === 'tool',
+    lastUserText: asked.by('person').at(-1)?.text ?? '',
   }
 }
 
@@ -279,7 +247,7 @@ export async function startProviderStub(): Promise<ProviderStub> {
     request.on('end', () => {
       const raw = Buffer.concat(chunks).toString('utf8')
       const path = interfacePath(request.url ?? '', raw)
-      const facts = factsOf(chatOf(path, raw))
+      const facts = factsOf(askedIn(path, raw).asked)
       arrivals.push({
         index,
         at: Date.now() - started,

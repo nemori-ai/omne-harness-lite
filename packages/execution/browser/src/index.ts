@@ -35,6 +35,7 @@ export {
   type TabWhere,
 } from './instance.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'
+export { keptSites, siteOf, type KeptSite, type SiteUse } from './sites.ts'
 export { QUIET_MS, type TenantIdentityKeep } from './tenant-identity.ts'
 export { type BrowserDecisionOracle } from './decision-oracle.ts'
 export {

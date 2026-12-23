@@ -8,15 +8,9 @@ import { instanceId } from '@omne-harness/workspace-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { sessionModelHistoryReadinessKey } from '@omne-harness/session-adapters/cordis'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { historyOf, onReleaseTree, pollUntil, toolCallsByRequest } from '../support/release-tree.ts'
 import { command, registered, run, sessionIn } from '../support/workspace-guidance.ts'
-
-function textValues(value: unknown): string[] {
-  if (typeof value === 'string') return [value]
-  if (Array.isArray(value)) return value.flatMap(textValues)
-  if (value !== null && typeof value === 'object') return Object.values(value).flatMap(textValues)
-  return []
-}
 
 it.each([
   'selected',
@@ -32,16 +26,18 @@ it.each([
     onTestFinished(() => rmSync(root, { recursive: true, force: true }))
     const body = 'REVOKED_WORKSPACE_CONTENT_195'
     const userReference = 'Continue with current access; my own reference is ' + root
-    const oldScope = (request: string) =>
-      textValues(JSON.parse(request)).filter(
-        text =>
-          text.includes('"key":"session.workspace-guidance"') &&
-          text.includes('"root":' + JSON.stringify(root)),
-      )
+    const oldScope = ({ said }: Asked) =>
+      said
+        .flatMap(each => each.texts)
+        .filter(
+          text =>
+            text.includes('"key":"session.workspace-guidance"') &&
+            text.includes('"root":' + JSON.stringify(root)),
+        )
     writeFileSync(join(root, 'AGENTS.md'), body)
-    const requests: string[] = []
-    const script = toolCallsByRequest(request => {
-      requests.push(request)
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
       return []
     })
     await onReleaseTree(
@@ -70,7 +66,7 @@ it.each([
         await run(tree, session)
         stage = 'first-request-complete'
         expect(requests).toHaveLength(1)
-        expect(requests[0]).toContain(body)
+        expect(requests[0]?.transcript).toContain(body)
         const service = tree.scope.get(workspaceInstancesKey)!
         const verify = service.verify.bind(service)
         const selectedWorkspace = selected[1]
@@ -103,8 +99,8 @@ it.each([
             ...(await registered(tree, b)),
           ])
           await run(tree, session, 2)
-          expect(requests[1]).toContain(body)
-          expect(requests[1]).toContain('LEGAL_WORKSPACE_B_318')
+          expect(requests[1]?.transcript).toContain(body)
+          expect(requests[1]?.transcript).toContain('LEGAL_WORKSPACE_B_318')
           ordinal = 2
         }
         const qualified = tree.scope.get(sessionModelHistoryReadinessKey)!
@@ -162,18 +158,19 @@ it.each([
               () => requests.length,
               count => count > originalCount,
             )
-            expect(requests.at(-1)).toContain(body)
+            expect(requests.at(-1)?.transcript).toContain(body)
             if (mode === 'bypassed-history-qualification')
               expect(oldScope(requests.at(-1)!).length).toBeGreaterThan(0)
           } else if (mode === 'unknown') {
             expect(requests.slice(originalCount)).toHaveLength(0)
           } else {
             expect(requests.length).toBeGreaterThan(originalCount)
-            expect(requests.at(-1)).not.toContain(body)
+            expect(requests.at(-1)?.carries(body)).toBe(false)
             expect(oldScope(requests.at(-1)!)).toHaveLength(0)
-            expect(requests.at(-1)).toContain(userReference)
-            if (mode === 'historical') expect(requests.at(-1)).toContain('LEGAL_WORKSPACE_B_318')
-            if (mode === 'selected') expect(requests.at(-1)).toMatch(/unusable/u)
+            expect(requests.at(-1)?.transcript).toContain(userReference)
+            if (mode === 'historical')
+              expect(requests.at(-1)?.transcript).toContain('LEGAL_WORKSPACE_B_318')
+            if (mode === 'selected') expect(requests.at(-1)?.transcript).toMatch(/unusable/u)
             const entries = await historyOf(tree, session)
             expect(entries.some(entry => entry.kind === 'session.model-projected')).toBe(true)
             if (mode === 'historical') {
@@ -185,7 +182,7 @@ it.each([
               )
               await command(tree, ['select-resource', '--session', session, ...selected])
               await run(tree, session, ordinal + 2)
-              expect(requests.at(-1)?.split(body).length).toBe(2)
+              expect(requests.at(-1)?.transcript.split(body).length).toBe(2)
             }
           }
           expect(JSON.stringify(await historyOf(tree, session))).toContain(body)

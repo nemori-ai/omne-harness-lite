@@ -3,7 +3,7 @@ import { wireLimits } from '../media.ts'
 import type {
   Adoption,
   LlmModelRequest,
-  ReasoningEffortMapping,
+  ReasoningEffort,
   Supplier,
   MediaReaderBinding,
 } from '@omne-harness/model-contract'
@@ -32,7 +32,7 @@ import {
 import type { MessagesLimits, MessagesRecord } from './vocabulary.ts'
 
 export type MessagesBindingInput = Readonly<{
-  bindingEfforts?: ReasoningEffortMapping | undefined
+  bindingEfforts?: readonly ReasoningEffort[] | undefined
   record: MessagesRecord
   supplier: Supplier
   meter: FamilyMeter

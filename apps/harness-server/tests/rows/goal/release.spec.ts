@@ -37,8 +37,8 @@ describe('the goal rows on the release tree', () => {
     async () => {
       await onReleaseTree(
         {
-          script: toolCallsThenText(body =>
-            body.includes('Say hello.') && !body.includes('"role":"tool"') ? [HELP] : [],
+          script: toolCallsThenText(asked =>
+            asked.mentions('Say hello.') && !asked.answered ? [HELP] : [],
           ),
           permission: 'bypass-permissions',
           extraHistoryKinds: ['message.system_reminder'],

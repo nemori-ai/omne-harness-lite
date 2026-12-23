@@ -4,7 +4,7 @@ import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { askerIn, extensions, files, plannedModel } from '../../support/planned-calls.ts'
+import { planner, extensions, files, plannedModel } from '../../support/planned-model.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 
 const LOOP = `---
@@ -80,7 +80,7 @@ describe('loop definitions on the release tree', () => {
         const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
         const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
-        const ask = askerIn(tree)
+        const ask = planner(tree)
         const session = String(created.body['session'])
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })

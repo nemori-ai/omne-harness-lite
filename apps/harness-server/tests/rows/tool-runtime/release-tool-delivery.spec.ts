@@ -1,3 +1,4 @@
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { resultsReleased, watchReleasedResults } from './release-material-observation.ts'
 // @module-tag slow
 import { readFileSync } from 'node:fs'
@@ -34,16 +35,12 @@ const FINAL = 'MARKER-tool-delivery-final'
 const sse = (events: readonly unknown[]): string =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
-const serving = (body: string) => ({
-  model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-})
-
 type Call = Readonly<{ id: string; arguments: string; name?: string }>
 
 const toolsThenText =
-  (calls: readonly Call[], seen: string[] = []): GatewayScript =>
-  ({ index, body }) => {
-    seen.push(body)
+  (calls: readonly Call[], requests: Asked[] = []): GatewayScript =>
+  ({ index, asked }) => {
+    requests.push(asked)
     return {
       status: 200,
       contentType: 'text/event-stream',
@@ -51,7 +48,7 @@ const toolsThenText =
         index === 0
           ? [
               {
-                ...serving(body),
+                model: asked.model,
                 choices: [
                   {
                     delta: {
@@ -68,7 +65,7 @@ const toolsThenText =
               { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
             ]
           : [
-              { ...serving(body), choices: [{ delta: { content: FINAL } }] },
+              { model: asked.model, choices: [{ delta: { content: FINAL } }] },
               { choices: [{ delta: {}, finish_reason: 'stop' }] },
             ],
       ),
@@ -328,7 +325,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
     'W3-A carries return schemas through native declarations, Tools.inspect and command help into model requests',
     { timeout: 240_000 },
     async () => {
-      const seen: string[] = []
+      const requests: Asked[] = []
       const { entries } = await turnOnRelease(
         toolsThenText(
           [
@@ -346,29 +343,20 @@ describe('a Tool result on the release tree reaches the Agent', () => {
               arguments: JSON.stringify({ command: 'help', params: { command: 'add' } }),
             },
           ],
-          seen,
+          requests,
         ),
       )
-      const first = JSON.parse(seen[0] ?? '') as {
-        tools: { function: { name: string; description: string } }[]
-      }
-      const definition = first.tools.find(tool => tool.function.name === 'TodoItems')
-      expect(definition?.function.description).toContain('\nadd {text} - ')
-      expect(definition?.function.description).not.toContain('Returns string (string-output@1)')
-      for (const tool of first.tools)
-        expect(tool.function.description).not.toContain('Program data')
-      expect(definition?.function.description).not.toContain('Return value schema')
-      const second = JSON.parse(seen[1] ?? '') as {
-        messages: { role: string; content: string | { text: string }[] }[]
-      }
-      const replies = second.messages.filter(message => message.role === 'tool')
+      const [first, second] = requests as [Asked, Asked]
+      const definition = first.tool('TodoItems')
+      expect(definition?.description).toContain('\nadd {text} - ')
+      expect(definition?.description).not.toContain('Returns string (string-output@1)')
+      for (const tool of first.tools) expect(tool.description).not.toContain('Program data')
+      expect(definition?.description).not.toContain('Return value schema')
+      const replies = second.by('tool')
       expect(replies).toHaveLength(2)
       for (const reply of replies) {
-        const { content } = reply
-        const words =
-          typeof content === 'string' ? content : content.map(part => part.text).join('')
-        expect(words).toContain('Return value schema string-output@1')
-        expect(words).toContain('{"type":"string"}')
+        expect(reply.text).toContain('Return value schema string-output@1')
+        expect(reply.text).toContain('{"type":"string"}')
       }
       expect(entries.at(-1)?.payload['terminal']).toMatchObject({ outcome: 'completed' })
     },
@@ -478,7 +466,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
     'W3-A presents a bounded preview for a five MiB Shell result on the release tree',
     { timeout: 240_000 },
     async () => {
-      const seen: string[] = []
+      const requests: Asked[] = []
       const script =
         "printf 'W3-BEGIN\\n'; head -c 5242880 /dev/zero | tr '\\000' 'x'; printf '\\nW3-END\\n'"
       const { entries, modelRequests } = await turnOnRelease(
@@ -493,7 +481,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
               }),
             },
           ],
-          seen,
+          requests,
         ),
         8 * 1024 * 1024,
       )
@@ -507,7 +495,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
       expect(preview).toContain('W3-END')
       expect(preview).toContain('read_result')
       expect(Buffer.byteLength(preview, 'utf8')).toBeLessThanOrEqual(65_536)
-      expect(seen[1]).not.toContain('x'.repeat(65_537))
+      expect(requests[1]!.transcript).not.toContain('x'.repeat(65_537))
       expect(modelRequests).toBe(2)
       expect(entries.at(-1)?.payload['terminal']).toMatchObject({ outcome: 'completed' })
     },
@@ -545,7 +533,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
     'a call that names no command reads the tool guide, a wrong parameter reads the command guide, and the other call runs',
     { timeout: 240_000 },
     async () => {
-      const seen: string[] = []
+      const requests: Asked[] = []
       const { entries } = await turnOnRelease(
         toolsThenText(
           [
@@ -556,7 +544,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
             },
             { id: 'call_info', arguments: '{"command":"info","params":{}}' },
           ],
-          seen,
+          requests,
         ),
       )
       expect(entries.map(entry => entry.kind)).toEqual([
@@ -579,8 +567,8 @@ describe('a Tool result on the release tree reaches the Agent', () => {
       )
       expect(resultText(entries[5])).toContain('shell=')
       expect(entries[7]?.payload['terminal']).toMatchObject({ outcome: 'completed' })
-      expect(seen[1]).toContain('there is no command \\"nope\\"')
-      expect(seen[1]).toContain('Usage: Shell {\\"command\\": \\"execute\\"')
+      expect(requests[1]!.transcript).toContain('there is no command "nope"')
+      expect(requests[1]!.transcript).toContain('Usage: Shell {"command": "execute"')
     },
   )
 })

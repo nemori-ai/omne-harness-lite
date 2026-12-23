@@ -23,12 +23,19 @@ import {
   onReleaseTreeRuns,
   pollUntil,
   sqliteFiles,
-  toolCallsByRequest,
   toolResults,
   type AddedRow,
   type ReleaseTree,
+  toolCallsByRequest,
 } from '../../support/release-tree.ts'
 import { DRAFT } from '../goal/journey.ts'
+import {
+  command,
+  drbCall,
+  plan,
+  plannedModel,
+  type PlannedCall,
+} from '../../support/planned-model.ts'
 
 const PUBLICATION: AddedRow = {
   id: 'probe-publication',
@@ -214,28 +221,9 @@ const TREE = {
   rowConfig: { schedule: { dispatch: { intervalMs: 5_000, gapMs: 600_000 } } },
 } as const
 
-type Message = Readonly<{ role: string; content: unknown }>
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-/** A session makes the one call its last input plans, and nothing else. */
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  if (messages.slice(at + 1).some(message => message.role === 'assistant')) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  const { tool, ...call } = JSON.parse(text) as { tool: string }
-  return [{ id: `call_${String(at)}`, tool, arguments: JSON.stringify(call) }]
-})
-
 /** The value one planned call of a session answers: the JSON after the head line of its result. */
-async function answered(tree: ReleaseTree, session: string, runs: number, plan: object) {
-  const text = `PLAN ${JSON.stringify(plan)} END`
+async function answered(tree: ReleaseTree, session: string, runs: number, call: PlannedCall) {
+  const text = plan([call])
   const sent = await tree.cli(['send-input', '--session', session, '--text', text])
   expect(sent.status, sent.stdout + sent.stderr).toBe(0)
   const entries = await pollUntil(
@@ -252,7 +240,7 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
     'a session runs its schedule once now, pauses it, resumes it and reads it through a DRB that holds it, each with the outcome the schedule answers',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const exitCode = await onReleaseTree({ ...TREE, script: planned }, async tree => {
+      const exitCode = await onReleaseTree({ ...TREE, script: plannedModel }, async tree => {
         const opened = await tree.cli(['create-session', '--definition', 'coding'])
         const session = (JSON.parse(opened.stdout) as { body: { session: string } }).body.session
         const { binding: _b, calendarOverlay: _c, ...written } = everyMinute({})
@@ -263,16 +251,17 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
           until: null,
         }
         const definition = { ...written, recurrence: yearly }
-        const create = { tool: 'Schedules', command: 'create', params: { definition } }
+        const create = command('Schedules', 'create', { definition })
         const made = await answered(tree, session, 1, create)
         const schedule = String(made['schedule'])
         const drb = await drbOf(tree).holding(schedule)
         const op = (name: string, runs: number) =>
-          answered(tree, session, runs, {
-            tool: 'DRB',
-            command: 'do',
-            params: { drb, operation: `digest.${name}`, input: {}, request: name },
-          }).then(answer => answer['result'] as Record<string, unknown>)
+          answered(
+            tree,
+            session,
+            runs,
+            drbCall('do', { drb, operation: `digest.${name}`, input: {}, request: name }),
+          ).then(answer => answer['result'] as Record<string, unknown>)
         const ran = await op('run', 2)
         const paused = await op('pause', 3)
         const resumed = await op('resume', 4)

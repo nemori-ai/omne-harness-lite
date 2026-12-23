@@ -17,6 +17,7 @@ import {
   untilQuiet,
   waitingCommand,
 } from './fixtures/release.ts'
+import type { Asked } from '../src/lab/model-gateway/asked.ts'
 
 const OPENING = 'start: S15 the first long command'
 const SECOND = 'S15: start the second long command'
@@ -36,22 +37,22 @@ const bkg = (id: string, command: string, params: object): ScriptedToolCall => (
 
 // One Run holds one tool place, and a call in the background keeps its place (Tool SPEC 排队与名额),
 // so each command starts in its own turn; a third turn lists them and stops the one naming STOPPED.
-function step(body: string): readonly ScriptedToolCall[] {
-  if (body.includes(THIRD)) {
-    if (!body.includes('done BkgToolCalls list')) return [bkg('call_s15_list', 'list', {})]
-    if (body.includes('done BkgToolCalls terminate')) return []
+function step(asked: Asked): readonly ScriptedToolCall[] {
+  if (asked.mentions(THIRD)) {
+    if (!asked.mentions('done BkgToolCalls list')) return [bkg('call_s15_list', 'list', {})]
+    if (asked.mentions('done BkgToolCalls terminate')) return []
     const short = new RegExp(
-      `(b[0-9]+) {2}\\S+ {2}test call {2}Shell execute · [^"\\\\]*${STOPPED}`,
+      `(b[0-9]+) {2}\\S+ {2}test call {2}Shell execute · [^\\n]*${STOPPED}`,
       'u',
     )
-    const id = short.exec(body)?.[1]
+    const id = short.exec(asked.transcript)?.[1]
     return id === undefined ? [] : [bkg('call_s15_stop_it', 'terminate', { id, reason: REASON })]
   }
-  if (body.includes(SECOND))
-    return body.includes('call_s15_keep')
+  if (asked.mentions(SECOND))
+    return asked.mentions('call_s15_keep')
       ? []
       : [{ id: 'call_s15_keep', tool: 'Shell', arguments: waitingCommand(KEPT) }]
-  return body.includes(OPENING) && !body.includes('call_s15_stop')
+  return asked.mentions(OPENING) && !asked.mentions('call_s15_stop')
     ? [{ id: 'call_s15_stop', tool: 'Shell', arguments: waitingCommand(STOPPED) }]
     : []
 }
@@ -60,10 +61,10 @@ it(
   'S15 the agent lists two background commands and stops one; the outcome says the agent stopped it',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const bodies: string[] = []
-    const script = toolCallsByRequest(body => {
-      bodies.push(body)
-      return step(body)
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
+      return step(asked)
     })
     const observed: Record<string, unknown> = {}
     let passed = false
@@ -97,12 +98,12 @@ it(
                   textOf(entry).includes(`The background call ${callIdOf(STOPPED)}`),
               ),
           )
-          const listed = bodies.find(body => body.includes('done BkgToolCalls list')) ?? ''
+          const listed = requests.find(asked => asked.mentions('done BkgToolCalls list'))
           const lines = [STOPPED, KEPT].map(marker =>
             new RegExp(
-              `b[0-9]+ {2}(queued|running) {2}test call {2}Shell execute · [^"\\\\]*${marker}`,
+              `b[0-9]+ {2}(queued|running) {2}test call {2}Shell execute · [^\\n]*${marker}`,
               'u',
-            ).exec(listed),
+            ).exec(listed?.transcript ?? ''),
           )
           observed['listed'] = lines.map(line => line?.[0] ?? null)
           assert.ok(
@@ -111,11 +112,11 @@ it(
           )
           const answered = await until(
             'the answer of terminate to reach the model',
-            () => bodies.find(body => body.includes('done BkgToolCalls terminate')) ?? '',
-            body => body !== '',
+            () => requests.find(asked => asked.mentions('done BkgToolCalls terminate')),
+            found => found !== undefined,
           )
           assert.match(
-            answered,
+            answered?.transcript ?? '',
             /stop requested\. It has not stopped yet/u,
             'the answer is requested',
           )

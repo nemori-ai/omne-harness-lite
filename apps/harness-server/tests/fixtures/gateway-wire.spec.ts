@@ -22,7 +22,9 @@ import { OPENROUTER_ACCOUNTING, replayStream } from '@omne-harness/pi-ai-transpo
 import { request as httpsRequest } from 'node:https'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { chatRequestOf, interfacePath, pinnedUpstream, renderReply } from './gateway-wire.ts'
+import { askedIn } from '../../src/lab/model-gateway/asked.ts'
+import { chatRequestOf } from '../../src/lab/model-gateway/wire-request.ts'
+import { interfacePath, pinnedUpstream, renderReply } from './gateway-wire.ts'
 import { startModelGateway, type GatewayAnswer, type GatewayScript } from './model-gateway.ts'
 
 const RESPONSES = '/api/v1/responses'
@@ -833,8 +835,8 @@ describe('chatRequestOf and interfacePath: what a request says about its interfa
   })
 })
 
-describe('startModelGateway: the script reads chat, the release gets the interface it sent', () => {
-  it('a Responses request on the gateway address: chat body, raw bytes, path, and a Responses reply', async () => {
+describe('startModelGateway: the script reads the conversation, the release gets the interface it sent', () => {
+  it('a Responses request on the gateway address: the conversation, the bytes, path, and a Responses reply', async () => {
     const seen: Parameters<GatewayScript>[0][] = []
     const gateway = await startModelGateway(request => {
       seen.push(request)
@@ -848,9 +850,10 @@ describe('startModelGateway: the script reads chat, the release gets the interfa
           index: 0,
           method: 'POST',
           origin: new URL(gateway.url).origin,
-          body: chatRequestOf(RESPONSES, raw),
+          ...askedIn(RESPONSES, raw),
           rawBody: raw,
           path: '/api/v1/chat/completions',
+          spoken: RESPONSES,
           answeredMs: 0,
         },
       ])

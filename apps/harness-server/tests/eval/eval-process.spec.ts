@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { userTextMessage } from '@omne-harness/session-protocol'
 import { EVAL_GOAL_PROMPT } from '../../src/eval/goal.ts'
 import { EVAL_DROPPED_ROWS } from '../../src/eval/rows.ts'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import {
   startModelGateway,
   type GatewayScript,
@@ -30,7 +31,7 @@ import {
   tenantOf,
   type ProtocolClients,
 } from '../support/protocol-clients.ts'
-import { PROPOSE, stringsIn } from './goal-calls.ts'
+import { PROPOSE } from './goal-calls.ts'
 import { toolCallsThenText, toolUsage } from '../support/release-tree.ts'
 import { registerAndLogin, until, untilRunEnded } from '../rows/session-diagnostics/support.ts'
 
@@ -202,13 +203,13 @@ describe('the eval entry beside the release entry', () => {
     'an agent there sets its goal by proposing one: /goal hands it the prompt of the assembly, no card is put up, the goal stands for nobody, and the check before the end judges it',
     { timeout: 600_000 },
     async () => {
-      const bodies: string[] = []
+      const asks: Asked[] = []
       let release = (): void => {}
       const held = new Promise<void>(resolve => (release = resolve))
       const answer = toolCallsThenText(() => [PROPOSE])
       const world = await open(evalBin, async request => {
-        bodies.push(request.body)
-        if (bodies.length === 2) await held
+        asks.push(request.asked)
+        if (asks.length === 2) await held
         return answer(request)
       })
       const { session } = await createdSession(world)
@@ -220,11 +221,10 @@ describe('the eval entry beside the release entry', () => {
       const ids = { acceptId: 'accept-eval-goal', inputId: 'in-eval-goal' }
       const sent = await clients.session['send-input']({ ...where, ...ids, message })
       expect(sent).toMatchObject({ outcome: 'succeeded' })
-      await until(() => bodies.length >= 2, 'the request after the call of propose', 240_000)
-      const asked = stringsIn(bodies[0] ?? '{}')
-      expect(asked.some(text => text.includes(EVAL_GOAL_PROMPT))).toBe(true)
-      expect(asked.some(text => text.includes('confirm it on a card'))).toBe(false)
-      expect(bodies[1]).toContain('The goal stands as revision 1 and cannot be revised')
+      await until(() => asks.length >= 2, 'the request after the call of propose', 240_000)
+      expect(asks[0]?.carries(EVAL_GOAL_PROMPT)).toBe(true)
+      expect(asks[0]?.carries('confirm it on a card')).toBe(false)
+      expect(asks[1]?.carries('The goal stands as revision 1 and cannot be revised')).toBe(true)
 
       const read = await clients.goal['read-goal'](where)
       expect(read).toMatchObject({ outcome: 'succeeded' })
@@ -236,10 +236,9 @@ describe('the eval entry beside the release entry', () => {
       expect(goal?.history[0]).toMatchObject({ confirmedBy: goal?.history[0]?.operation })
       release()
       await untilRunEnded(world.omne, session, 240_000)
-      const checked = bodies.slice(2).flatMap(stringsIn)
-      expect(checked.some(text => text.includes('the goal of this session is not met yet'))).toBe(
-        true,
-      )
+      expect(
+        asks.slice(2).some(each => each.carries('the goal of this session is not met yet')),
+      ).toBe(true)
       expect(await world.stop()).toBe(0)
     },
   )

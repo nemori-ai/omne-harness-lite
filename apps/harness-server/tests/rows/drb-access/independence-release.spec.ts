@@ -7,10 +7,11 @@ import { drbProtocol } from '@omne-harness/drb-protocol'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
-import { mailInDrb, planned, sending, setMailGate } from '../drb-resources/mail-tree.ts'
+import { mailInDrb, sending, setMailGate } from '../drb-resources/mail-tree.ts'
 import { drbsAs } from '../drb-resources/person.ts'
 import { stranger } from '../media-canvas/support.ts'
 import { modernPeer, type ModernPeer } from '../mcp/peer.ts'
+import { plannedModel } from '../../support/planned-model.ts'
 
 type Name = keyof (typeof drbProtocol)['operations']
 const peers: ModernPeer[] = []
@@ -80,7 +81,7 @@ describe('who may act for a tenant and what an agent is let do are judged apart,
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const peer = await mailPeer()
-      const options = { script: planned, permission: 'bypass-permissions' }
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         await mailInDrb(tree, peer)
         await setMailGate(tree, 'auto')
@@ -109,7 +110,7 @@ describe('who may act for a tenant and what an agent is let do are judged apart,
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const peer = await mailPeer()
-      const options = { script: planned, permission: 'auto_permission' }
+      const options = { script: plannedModel, permission: 'auto_permission' }
       const exitCode = await onReleaseTree(options, async tree => {
         const { session, send, ended } = await mailInDrb(tree, peer)
         const drb = await drbOf(tree)

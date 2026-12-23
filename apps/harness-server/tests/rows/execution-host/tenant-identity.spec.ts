@@ -1,6 +1,7 @@
 import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parseInstant } from '@omne-harness/utc-instant'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserCookie } from '@omne-harness/browser'
 import type {
@@ -124,6 +125,41 @@ describe('the login state a tenant’s sessions share, in the secret custody', (
     expect(log).toEqual([])
   })
 
+  it('tells the sites it keeps something for and when somebody was last on one, opening no value, and forgets them with a clear', async () => {
+    const custody = vault()
+    const at = parseInstant('2026-12-23T00:00:00Z')
+    if (!at.ok) throw new Error('the instant of the case')
+    const kept = keptTenantIdentity(
+      () => custody,
+      alice,
+      () => undefined,
+      () => at.value,
+    )
+    await kept.put('.x.com', [cookie('sid', '.x.com')])
+    await kept.put('ads.test', [cookie('id', 'ads.test')])
+    await kept.putStorage('https://www.news.test', { a: 'b' })
+    await kept.markUsed('x.com')
+    const use = vi.spyOn(custody, 'use')
+    expect(await kept.sites()).toEqual([
+      { site: 'ads.test', how: 'other', usedAt: null },
+      { site: 'news.test', how: 'opened', usedAt: null },
+      { site: 'x.com', how: 'used', usedAt: at.value },
+    ])
+    expect(use).not.toHaveBeenCalled()
+    expect([...((await kept.load()) as Map<string, unknown>).keys()].sort()).toEqual([
+      '.x.com',
+      'ads.test',
+    ])
+    await kept.unmarkUsed('x.com')
+    expect(await kept.sites()).toContainEqual({ site: 'x.com', how: 'other', usedAt: null })
+    await kept.markUsed('x.com')
+    expect(await kept.clear()).toBe('cleared')
+    expect(await kept.sites()).toEqual([])
+    expect(custody.list({ layer: 'tenant', tenant: alice }, null, 10)).toMatchObject({
+      entries: [],
+    })
+  })
+
   it('does not keep a domain whose cookies are larger than one entry, and says so', async () => {
     const log: string[] = []
     const kept = keptTenantIdentity(
@@ -143,6 +179,9 @@ describe('the login state a tenant’s sessions share, in the secret custody', (
     )
     expect(await kept.load()).toBe('unavailable')
     expect(await kept.clear()).toBe('unavailable')
+    expect(await kept.sites()).toBe('unavailable')
+    await expect(kept.markUsed('a.test')).rejects.toThrow()
+    await expect(kept.unmarkUsed('a.test')).rejects.toThrow()
     await expect(kept.put('a.test', [cookie('sid', 'a.test')])).rejects.toThrow()
     await expect(kept.remove('a.test')).rejects.toThrow()
   })

@@ -26,18 +26,6 @@ references:
 You take notes. MARK-NOTETAKER
 `
 
-function systemTextOf(body: string): string {
-  const { messages } = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
-  return messages
-    .filter(message => message.role === 'system')
-    .map(({ content }) =>
-      typeof content === 'string'
-        ? content
-        : (content as { text?: string }[]).map(part => part.text ?? '').join(''),
-    )
-    .join('\n')
-}
-
 const publish = (id: string, category: string, name: string) =>
   extensions('publish', { id, category, name, dir: `work/${name}` })
 
@@ -66,7 +54,9 @@ describe('a resident Skill published after the session began, on the release tre
               seen => seen.filter(entry => entry.kind === 'run.terminal').length >= wanted,
             )
           const own = () =>
-            model.bodies.map(systemTextOf).filter(system => system.includes('MARK-NOTETAKER'))
+            model.requests
+              .map(asked => asked.system)
+              .filter(system => system.includes('MARK-NOTETAKER'))
           await cliOk(tree, ['send-input', '--session', session, '--text', plan()])
           await runs(1)
           const before = own().at(-1) ?? ''

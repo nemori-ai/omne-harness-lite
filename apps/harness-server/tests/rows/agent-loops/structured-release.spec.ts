@@ -2,13 +2,7 @@
 // Starts the release tree: an agent writes a loop whose chat node holds its reply to an output schema and whose
 // code node computes on the value; the next run replies with what the program made of it.
 import { describe, expect, it } from 'vitest'
-import {
-  askerIn,
-  extensions,
-  files,
-  plannedFollowing,
-  type PlannedCall,
-} from '../../support/planned-calls.ts'
+import { planner, extensions, files, plannedFollowing, tools } from '../../support/planned-model.ts'
 import { onReleaseTree, sse, textsOf } from '../../support/release-tree.ts'
 import { settled } from '../dispatch/release-support.ts'
 import { models, usable } from '../models/support.ts'
@@ -57,11 +51,8 @@ const graphOf = (llm: string) =>
     },
   })
 
-const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
-  tool: 'Tools',
-  command: 'execute',
-  params: { name: 'Loops', command, arguments: params },
-})
+const loops = (command: string, params: Record<string, unknown> = {}) =>
+  tools('execute', { name: 'Loops', command, arguments: params })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 
@@ -73,11 +64,10 @@ describe('a chat node that holds its reply to an output schema, on the release t
       const sent: string[] = []
       // The upstream answers the node's request with JSON text, as a provider that holds the reply to the schema does.
       const script: typeof plannedFollowing = request => {
-        const asked = JSON.parse(request.body) as { model?: string; tools?: unknown[] }
-        if (!request.body.includes(PROMPT) || (asked.tools ?? []).length > 0)
-          return plannedFollowing(request)
+        const { asked } = request
+        if (!asked.mentions(PROMPT) || asked.tools.length > 0) return plannedFollowing(request)
         sent.push(request.rawBody)
-        const model = asked.model ?? 'm'
+        const { model } = asked
         const provider = model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI'
         return {
           status: 200,
@@ -95,7 +85,7 @@ describe('a chat node that holds its reply to an output schema, on the release t
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const ask = askerIn(tree)
+        const ask = planner(tree)
         const llm = usable(await ask(session, [models('search', { kind: 'llm' })]))
         const said = await ask(
           session,

@@ -163,7 +163,7 @@ function reasoningParameter(record: Record<string, unknown>, field: string): Che
     return rejected(`${field}/basis`, 'value')
   if (Object.hasOwn(record, 'scale')) return unifiedEffort(record, field)
   const item = record.value
-  return isReasoningEffort(item) || item === 'none' || item === 'max'
+  return isReasoningEffort(item) || item === 'none'
     ? succeed({ kind: 'reasoning-effort', value: item })
     : rejected(`${field}/value`, 'value')
 }

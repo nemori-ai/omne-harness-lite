@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { userMessageId } from '@omne-harness/session-protocol'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
@@ -45,9 +46,9 @@ describe('a prompt command, on the release tree', () => {
     'is published as an asset, listed at the head, expanded after the words with its arguments, and refused when not whole',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const requests: string[] = []
-      const script = toolCallsThenText(body => {
-        requests.push(body)
+      const requests: Asked[] = []
+      const script = toolCallsThenText(asked => {
+        requests.push(asked)
         return []
       })
       const exitCode = await onReleaseTree({ script }, async tree => {
@@ -122,7 +123,7 @@ describe('a prompt command, on the release tree', () => {
         expect(user).toContain(expanded)
         expect(user).toContain('prompt:commit')
         expect(user).not.toContain('skill:review')
-        expect(requests.at(-1)).toContain('为 core 写提交说明')
+        expect(requests.at(-1)?.transcript).toContain('为 core 写提交说明')
 
         for (const [name, text, reason] of [
           ['half', promptFile('name: half', '写点什么'), 'description is missing'],

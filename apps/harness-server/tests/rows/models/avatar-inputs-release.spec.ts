@@ -6,9 +6,10 @@
 import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
+import { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayAnswer, GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { command, plan, plannedFollowing } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -50,15 +51,6 @@ const json = (body: unknown, status = 200): GatewayAnswer => ({
   body: JSON.stringify(body),
 })
 
-function bodyOf(raw: string): Record<string, unknown> {
-  try {
-    const value: unknown = JSON.parse(raw)
-    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
-
 /** The tenant's own voice converter on a scripted engine, so a recording is ready to send. */
 async function transcribedHere(tree: ReleaseTree) {
   const engines = tree.scope.get(mediaEnginesKey)
@@ -83,12 +75,11 @@ async function transcribedHere(tree: ReleaseTree) {
 }
 
 function upstream() {
-  const avatars: string[] = []
-  const chats: string[] = []
+  const avatars: Readonly<Record<string, unknown>>[] = []
   const script: GatewayScript = request => {
-    const body = bodyOf(request.rawBody)
-    if (body['model'] === AVATAR) {
-      avatars.push(request.rawBody)
+    const { asked, posted } = request
+    if (posted?.['model'] === AVATAR) {
+      avatars.push(posted)
       return json({ id: JOB, polling_url: `${request.origin}${POLL}`, status: 'pending' }, 202)
     }
     if (request.path === POLL)
@@ -103,15 +94,15 @@ function upstream() {
         contentType: 'video/mp4',
         body: Buffer.from(VIDEO) as unknown as string,
       }
-    chats.push(request.body)
-    let read = request.body
+    let { said } = asked
     for (const [stand, line] of Object.entries(LINES)) {
-      const named = line.exec(request.body)?.[1]
-      if (named !== undefined) read = read.replaceAll(`\\"${stand}\\"`, named)
+      const named = line.exec(asked.transcript)?.[1]
+      if (named !== undefined)
+        said = said.map(each => ({ ...each, text: each.text.replaceAll(`"${stand}"`, named) }))
     }
-    return plannedFollowing({ ...request, body: read })
+    return plannedFollowing({ ...request, asked: new Asked({ ...asked, said }) })
   }
-  return { script, avatars, chats }
+  return { script, avatars }
 }
 
 describe('a talking video from a photo and a recording of the conversation on the release tree (C7)', () => {
@@ -150,12 +141,8 @@ describe('a talking video from a photo and a recording of the conversation on th
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const call: PlannedCall = {
-          tool: 'Models',
-          command: 'generate',
-          params: { model: AVATAR, parameters: { images: THE_PHOTO, audios: THE_RECORDING } },
-          intent: 'make her say it',
-        }
+        const parameters = { images: THE_PHOTO, audios: THE_RECORDING }
+        const call = command('Models', 'generate', { model: AVATAR, parameters }, 'make her say it')
         const sent = await send(tree, session, 'avatar-inputs-1', [
           words('blk_asked', plan([call])),
           picture('blk_photo', photo),
@@ -173,7 +160,7 @@ describe('a talking video from a photo and a recording of the conversation on th
           found => found.length >= 1,
         )
 
-        expect(up.avatars.map(raw => JSON.parse(raw) as unknown)).toEqual([
+        expect(up.avatars).toEqual([
           {
             model: AVATAR,
             input_references: [

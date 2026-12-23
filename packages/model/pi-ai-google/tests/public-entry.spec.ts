@@ -23,14 +23,14 @@ it('offers xhigh only on the Gemini models whose native levels reach it', () => 
     retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: 'f'.repeat(64) },
     compactionTriggerPercent: '80',
   })
-  const three = { low: 'low', medium: 'medium', high: 'high' }
+  const three = ['low', 'medium', 'high']
   expect(Object.fromEntries(profiles.map(p => [p.suppliers[0].model, p.reasoningEfforts]))).toEqual(
     {
-      'google/gemini-helium': { ...three, xhigh: 'xhigh' },
+      'google/gemini-helium': [...three, 'xhigh'],
       'google/gemini-4-argon': three,
       'google/gemini-4-carbon': three,
-      'google/gemini-4-hydrogen': { ...three, xhigh: 'xhigh' },
-      'google/gemini-4-neon': { ...three, xhigh: 'xhigh' },
+      'google/gemini-4-hydrogen': [...three, 'xhigh'],
+      'google/gemini-4-neon': [...three, 'xhigh'],
     },
   )
 })

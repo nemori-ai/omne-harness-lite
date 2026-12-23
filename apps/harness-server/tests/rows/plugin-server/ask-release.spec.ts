@@ -12,13 +12,7 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import {
-  lastMessageOf,
-  lastResult,
-  recoveryOf,
-  settled,
-  toolsCall,
-} from '../../support/tools-flow.ts'
+import { lastResult, recoveryOf, settled, toolsCall } from '../../support/tools-flow.ts'
 import {
   answerCard,
   endedRuns,
@@ -68,22 +62,16 @@ export function tools() {
 }
 `
 
-type Message = NonNullable<Parameters<typeof recoveryOf>[0]>
-
 // Each user message asks for one call of Tools; a pending answer is read once, and again when the person says so.
-const script = toolCallsByRequest(body => {
-  const last = lastMessageOf(body)
+const script = toolCallsByRequest(asked => {
+  const last = asked.last
   const recovery = recoveryOf(last)
-  const stamp = String(body.length)
+  const stamp = String(asked.said.length)
   if (recovery !== undefined) return [toolsCall(`read_${stamp}`, recovery.command, recovery.params)]
-  if (last?.role !== 'user') return []
-  const said = JSON.stringify(last.content)
+  if (last?.from !== 'person') return []
+  const said = last.text
   if (said.includes('read again')) {
-    const messages = (JSON.parse(body) as { messages?: Message[] }).messages ?? []
-    const next = messages
-      .toReversed()
-      .map(recoveryOf)
-      .find(found => found !== undefined)
+    const next = asked.said.map(recoveryOf).findLast(found => found !== undefined)
     return next === undefined ? [] : [toolsCall(`again_${stamp}`, next.command, next.params)]
   }
   const room = /book room ([a-z]+)/u.exec(said)?.[1]

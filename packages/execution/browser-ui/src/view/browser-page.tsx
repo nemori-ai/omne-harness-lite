@@ -1,4 +1,4 @@
-import type { BrowserRememberedView } from '@omne-harness/browser-protocol'
+import type { BrowserRememberedView, BrowserSiteView } from '@omne-harness/browser-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import {
   Ago,
@@ -20,9 +20,10 @@ import {
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useId, useRef, useState } from 'react'
-import { clearNotice, keptNotice, rememberedRead, sent } from '../model/answers.ts'
+import { clearNotice, keptNotice, rememberedRead, sent, sitesRead } from '../model/answers.ts'
 import type { BrowserClient, BrowserWatch } from '../model/watch.ts'
 import {
+  browserLoginSite,
   browserLoginState,
   browserPage,
   browserRemembered,
@@ -163,8 +164,27 @@ function Account({
   )
 }
 
-function LoginState({ client, tenant }: Reach) {
+function Site({ site, how, usedAt }: BrowserSiteView) {
+  return (
+    <li className="browser-tab-row" {...browserLoginSite.props}>
+      <div className="browser-tab-head">
+        <span className="browser-tab-title">{site}</span>
+      </div>
+      <div className="browser-tab-meta">
+        <span className="browser-tab-site">{how === 'used' ? '你登录或操作过' : '打开过'}</span>
+        {usedAt === undefined ? null : (
+          <Ago at={encodeInstant(usedAt)} className="browser-tab-site" />
+        )}
+      </div>
+    </li>
+  )
+}
+
+function LoginState({ client, tenant, watch }: Reach) {
   const title = useId()
+  const [read, again] = useRead(watch, async () =>
+    sitesRead(await sent(() => client['list-sites']({ tenant }))),
+  )
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [waiting, setWaiting] = useState(false)
@@ -177,6 +197,7 @@ function LoginState({ client, tenant }: Reach) {
     setOpen(false)
     setCleared(answer.outcome === 'succeeded' ? Date.now() : undefined)
     setNotice(clearNotice(answer))
+    again()
   }
   return (
     <section className="browser-page-block" aria-labelledby={title} {...browserLoginState.props}>
@@ -184,8 +205,33 @@ function LoginState({ client, tenant }: Reach) {
         登录状态
       </h3>
       <p className="browser-page-hint">
-        设置里浏览器的「登录状态」选了这个账户共用时，你的各个会话共用一份网站的登录状态。清除之后，各网站都要重新登录。
+        设置里浏览器的「登录状态」选了这个账户共用时，你的各个会话共用一份网站的登录状态。登录还作不作数，由网站自己定。清除之后，各网站都要重新登录。
       </p>
+      <ReadBlock read={read} onRetry={again}>
+        {({ own, others }) => (
+          <>
+            {own.length === 0 ? (
+              <EmptyState
+                icon={ContactIcon}
+                title="你在 agent 的浏览器里登录过的网站会出现在这里"
+              />
+            ) : (
+              <ul className="browser-tab-list">
+                {own.map(site => (
+                  <Site key={site.site} {...site} />
+                ))}
+              </ul>
+            )}
+            {others.length === 0 ? null : (
+              <Disclosure label={`另有 ${String(others.length)} 个网站留着数据`}>
+                <p className="browser-page-hint">
+                  没有你登录或操作过的记录，多半是网页里带来的广告与统计：{others.join('、')}
+                </p>
+              </Disclosure>
+            )}
+          </>
+        )}
+      </ReadBlock>
       <div className="browser-tab-head">
         <Button ref={trigger} variant="outline" onClick={() => setOpen(true)}>
           <DeleteIcon aria-hidden="true" />
