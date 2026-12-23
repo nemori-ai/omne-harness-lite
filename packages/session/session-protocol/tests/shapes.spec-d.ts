@@ -199,7 +199,9 @@ test('the operations are exactly the thirty-seven of session/v1', () => {
     | 'rename-session'
     | 'pin-session'
   >()
-  expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<'observe-session'>()
+  expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<
+    'observe-session' | 'observe-sessions'
+  >()
   expectTypeOf(sessionProtocol.name).toEqualTypeOf<'session'>()
   expectTypeOf(sessionProtocol.major).toEqualTypeOf<1>()
 })
@@ -227,6 +229,7 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
     readonly attendance?: 'attended' | 'unattended' | null
     readonly definition?: string | null
     readonly conversations?: boolean
+    readonly pinnedFirst?: boolean
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'succeeded'>>().toEqualTypeOf<{
     readonly sessions: readonly {
@@ -235,6 +238,8 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
       readonly lastActivityAt: Instant | null
       readonly lifecycle: 'initializing' | 'dormant' | 'active' | 'frozen' | 'archived'
       readonly title: string | null
+      readonly pinned?: boolean
+      readonly backgroundCalls?: number
       readonly relation?: 'main' | 'child' | 'handoff'
       readonly parent?: string | null
       readonly origin?: string | null

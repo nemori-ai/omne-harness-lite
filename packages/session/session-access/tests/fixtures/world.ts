@@ -206,6 +206,9 @@ export type LoopCall = Parameters<LoopTargets['check']>[0]
 export type LoopSelectionScript = LoopSelectionReading | 'throw'
 
 export type World = Readonly<{
+  /** Tells who observes the tenant's list that it changed. */
+  listChanged(tenant: string): void
+  observedLists(): readonly string[]
   session: SessionDouble
   /** What the resource selection port answers from now on. */
   holdSelection(next: SelectionScript): void
@@ -569,7 +572,6 @@ export function createWorld(
   let assembled = assemble(journal ?? store.open())
 
   return {
-    /** Tells who observes the tenant's list that it changed. */
     listChanged: (tenant: string) => listeners.get(tenant)?.changed(),
     observedLists: () => [...listeners.keys()],
     session,
