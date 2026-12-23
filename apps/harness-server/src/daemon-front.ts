@@ -206,7 +206,10 @@ export class Front {
       }
       const placed = this.#table.place(unit, this.#status, this.#busyAt)
       if (placed.kind === 'start' || placed.kind === 'coming')
-        void this.#start(placed.slot).then(() => this.reassign())
+        void this.#start(placed.slot).then(up => {
+          // A refusal is final: the daemon is stopping, or the slot fell and its restart reassigns.
+          if (up) this.reassign()
+        })
       if (placed.kind !== 'sent') continue
       const { assignment } = placed
       this.#orphans.delete(unit)
