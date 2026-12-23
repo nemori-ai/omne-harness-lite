@@ -22,7 +22,7 @@ import {
 } from '../support/release-tree.ts'
 import type { SeenCompaction } from '../support/seen-compaction.ts'
 
-// Its entries live an hour, and its window is a million tokens: the line is at 200,000 of them.
+// Its entries live an hour, and its window is a million tokens: the line is at 200,000 of them, of history alone.
 const MODEL = 'anthropic/claude-haiku-5.5'
 const SUMMARY = 'unused-summary-marker: what was said before is summed up here.'
 const MINUTE = 60_000
@@ -106,6 +106,7 @@ it('a session left unused past the life of its cache is compacted before its nex
   const requests: string[] = []
   const compactions: SeenCompaction[] = []
   let reported = 0
+  let said = ''
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
@@ -129,15 +130,17 @@ it('a session left unused past the life of its cache is compacted before its nex
           total_tokens: reported + 5,
           prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: reported },
         }
+        const content = `answer ${String(requests.length)} ${said}`
+        const parts = content.match(/[^]{1,50000}/gu) ?? []
         return {
           status: 200,
           contentType: 'text/event-stream',
           body: sse([
-            {
+            ...parts.map(part => ({
               model,
               provider: 'Anthropic',
-              choices: [{ delta: { content: `answer ${String(requests.length)}` } }],
-            },
+              choices: [{ delta: { content: part } }],
+            })),
             { choices: [{ delta: {}, finish_reason: 'stop' }], usage },
           ]),
         }
@@ -148,6 +151,7 @@ it('a session left unused past the life of its cache is compacted before its nex
       /** One session of two rounds, the clock moved between them; answers what the second round came to. */
       const round = async (tokens: number, minutes: number, first = 'first words') => {
         reported = tokens
+        said = 'memo '.repeat(tokens)
         const session = await tree.startSession(first)
         const ends = (count: number) =>
           pollUntil(
@@ -156,6 +160,7 @@ it('a session left unused past the life of its cache is compacted before its nex
             seen => outcomes(seen).length >= count,
           )
         await ends(1)
+        said = ''
         wait(minutes * MINUTE)
         const [sent, compacted] = [requests.length, compactions.length]
         const more = await tree.cli(['send-input', '--session', session, '--text', 'back again'])
@@ -175,7 +180,7 @@ it('a session left unused past the life of its cache is compacted before its nex
       const AS_IT_WAS = { asked: 0, marked: 0, over: false }
       expect(await round(210_000, 61)).toEqual(COMPACTED)
       expect(await round(210_000, 56), 'the entry still lives').toEqual(AS_IT_WAS)
-      expect(await round(190_000, 61), 'under the share').toEqual(AS_IT_WAS)
+      expect(await round(120_000, 61), 'under the share').toEqual(AS_IT_WAS)
       const failed = await round(210_000, 61, MADE_TO_FAIL)
       expect(failed, 'a compaction that fails').toEqual({ asked: 1, marked: 0, over: false })
       await setMinutes(tree, 0)
