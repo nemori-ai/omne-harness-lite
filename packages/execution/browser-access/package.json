@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Access plugin of browser/v1: the handlers that reach the browser of a tenant for the person, and their ports",
+  "description": "Access plugin of browser/v2: the handlers that reach the browser of a tenant for the person, and their ports",
   "engines": {
     "node": ">=24"
   },

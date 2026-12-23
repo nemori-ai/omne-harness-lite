@@ -320,7 +320,7 @@ describe('the serve process with the release', () => {
         'access/v1',
         'agent/v1',
         'assets/v1',
-        'browser/v1',
+        'browser/v2',
         'calendar/v1',
         'canvas/v1',
         'drbs/v2',
