@@ -7190,10 +7190,19 @@ importers:
 
   packages/media/media-engine-transcribe:
     dependencies:
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
       '@omne-harness/media-contract':
         specifier: workspace:*
         version: link:../media-contract
+      '@omne-harness/model-contract':
+        specifier: workspace:*
+        version: link:../../model/model-contract
     devDependencies:
+      '@omne-harness/content-block':
+        specifier: workspace:*
+        version: link:../../common/content-block
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6

@@ -128,7 +128,9 @@ describe('making a representation ready, step by step', () => {
     const [{ access, media, parameters }] = calls as [EngineInput]
     expect(access).toEqual({ tenant: T1, principal: 'someone' })
     expect(parameters).toEqual({ language: 'en' })
-    expect({ mediaType: media.mediaType, bytes: media.bytes }).toEqual({
+    expect({ ...media, open: null }).toEqual({
+      open: null,
+      reference: ref,
       mediaType: 'audio/wav',
       bytes: 52,
     })

@@ -119,6 +119,7 @@ export type GenerationMediaEntry =
   | 'video_url'
   | 'audio_url'
   | 'input_audio'
+  | 'sound'
   | 'address'
 export type GenerationMediaWire = Readonly<{
   mediaTypes: readonly [string, ...string[]]
@@ -127,6 +128,7 @@ export type GenerationMediaWire = Readonly<{
   entry?: GenerationMediaEntry
   /** The field holds one medium, not a list of them. */
   single?: true
+  formats?: Readonly<Record<string, string>>
   /** The bytes go to the provider's own store first; the request names the address it gives. */
   delivery?: 'upload'
 }>

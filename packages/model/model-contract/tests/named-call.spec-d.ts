@@ -5,6 +5,7 @@ import type {
   LiveModelRequest,
   LlmModelRequest,
   NamedCallEnd,
+  NamedCallProduct,
   NamedCallOrigin,
   NamedCallPorts,
   NamedCallRefusal,
@@ -55,6 +56,7 @@ it('a named call is asked with what the caller gave: the ports of Model, whose c
 
 it('the end of a named call is one of three, and only a completed one says whether it hit the output limit', () => {
   expectTypeOf<ReturnType<typeof namedCallEnd>>().toEqualTypeOf<NamedCallEnd>()
+  expectTypeOf<Extract<NamedCallProduct, { kind: 'text' }>['text']>().toBeString()
   expectTypeOf<NamedCallEnd['kind']>().toEqualTypeOf<'failed' | 'interrupted' | 'completed'>()
   expectTypeOf<Extract<NamedCallEnd, { kind: 'completed' }>['limit']>().toBeBoolean()
 })

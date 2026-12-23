@@ -3,7 +3,7 @@
 import type { WriteStream } from 'node:fs'
 import type { IncomingHttpHeaders } from 'node:http'
 import { request, type RequestOptions } from 'node:https'
-import type { GenerationOutput, ModelFault } from '@omne-harness/model-contract'
+import type { GenerationMediaOutput, ModelFault } from '@omne-harness/model-contract'
 import type {
   JobAnswer,
   JobCancelAnswer,
@@ -20,7 +20,7 @@ export type JobRoute = Readonly<{
   submission: URL
   authorization: string
   productHosts: readonly string[]
-  output: GenerationOutput
+  output: GenerationMediaOutput
   unitsHeader: string | null
   timeoutMs: number
   maxBodyBytes: number
@@ -178,12 +178,12 @@ function recordOf(bytes: Buffer): Record<string, unknown> | null {
   }
 }
 
-const NAMED: Readonly<Record<GenerationOutput, readonly string[]>> = {
+const NAMED: Readonly<Record<GenerationMediaOutput, readonly string[]>> = {
   image: ['images', 'image'],
   video: ['video'],
   voice: ['audio'],
 }
-const FAMILY: Readonly<Record<GenerationOutput, string>> = {
+const FAMILY: Readonly<Record<GenerationMediaOutput, string>> = {
   image: 'image/',
   video: 'video/',
   voice: 'audio/',
@@ -191,7 +191,10 @@ const FAMILY: Readonly<Record<GenerationOutput, string>> = {
 const ADDRESS_LISTS = ['unsigned_urls', 'urls']
 const RESULT_DEPTH = 4
 
-function listProducts(body: Record<string, unknown>, output: GenerationOutput): readonly Listed[] {
+function listProducts(
+  body: Record<string, unknown>,
+  output: GenerationMediaOutput,
+): readonly Listed[] {
   const found: Listed[] = []
   const of = (mediaType: string | null, named: boolean) =>
     mediaType === null ? named : named || mediaType.startsWith(FAMILY[output])
