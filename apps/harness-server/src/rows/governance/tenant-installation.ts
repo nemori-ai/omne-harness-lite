@@ -235,6 +235,12 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         ? { kind: 'rejected', reason: 'unavailable' }
         : assets.readHolding(input)
     },
+    async readHeldCapability(input) {
+      const assets = await options.tenantAssets()
+      return assets === undefined
+        ? { kind: 'rejected', reason: 'unavailable' }
+        : assets.readHeldCapability(input)
+    },
   }
   const readSettings: TenantSettingsAccess['read'] = async request => {
     await independentTargets.ensure(options.independentSettings())

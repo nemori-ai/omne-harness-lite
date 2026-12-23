@@ -1,4 +1,5 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
+import { capabilityId } from '@omne-harness/assets'
 import { referenceAdmissionCheck } from '@omne-harness/authorization'
 import type { GovernanceScope } from '@omne-harness/governance-contract'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
@@ -159,6 +160,25 @@ export function settingsHoldingOf(host: Pick<TenantGovernanceHost, 'assets'>) {
   }
 }
 
+export function settingsHeldTarget(host: Pick<TenantGovernanceHost, 'assets'>) {
+  return async (
+    tenant: TenantId,
+    asset: TenantSettingsAssetRef,
+  ): Promise<AssetTarget | undefined> => {
+    const capability = capabilityId(asset.category, asset.name)
+    if (!capability.ok) return undefined
+    const tenantRef = tenantCodec.encode(tenant)
+    const assets = tenantRef.ok ? await host.assets(tenantRef.value) : undefined
+    if (assets === undefined) throw new Error('the assets of the tenant are unavailable')
+    const read = await assets.readHeldCapability({ capability: capability.id })
+    if (read.kind === 'absent') return undefined
+    if (read.kind !== 'holding') throw new Error(`the holding cannot be read: ${read.reason}`)
+    return read.holding.state === 'held' && read.selected?.definitionRef != null
+      ? { kind: 'asset', holdingRef: read.holding.holdingRef, scopeRef: read.holding.scopeRef }
+      : undefined
+  }
+}
+
 type Admit = Parameters<typeof createTenantSettings<unknown>>[0]['principals']['admit']
 
 function guardedAdmit(options: TenantSettingsServiceOptions): Admit {
@@ -188,6 +208,7 @@ export function createTenantSettingsFace(
         return settings === undefined ? unavailable : settings.read(request)
       },
       holdingOf: settingsHoldingOf(options.host),
+      heldTarget: settingsHeldTarget(options.host),
     },
     permissions: createTenantSettingsPermissions(options),
     writer: {
@@ -239,6 +260,7 @@ export function provideTenantSettings(ctx: Context, given: TenantSettingsService
     revisions,
     declaredOf(options),
     holdingValuesOf(options),
+    declaredHoldingOf(options),
   )
   const acting = actingAdmit(options.identity, options.active)
   new TenantActingSettingsImpl(
@@ -251,6 +273,7 @@ export function provideTenantSettings(ctx: Context, given: TenantSettingsService
 
 export type AssetSettingsQuery =
   | Readonly<{ tenant: TenantId; category: string }>
+  | Readonly<{ tenant: TenantId; asset: TenantSettingsAssetRef }>
   | Readonly<{ tenant: TenantId; independent: true }>
 
 /** @owner apps/harness-server/src/rows/governance */
@@ -266,6 +289,7 @@ export abstract class TenantAssetSettingsService extends Service {
   abstract readonly revision: (tenant: TenantId) => string | undefined
   abstract readonly declared: (tenant: TenantId) => Promise<readonly DeclaredAsset[] | 'unknown'>
   abstract readonly valuesOf: HoldingValues
+  abstract readonly declaredHolding: DeclaredHolding
 }
 
 /** What the organization and the tenant set for one holding, read for it alone: a call asks for it, so it costs no walk over the rest the tenant holds. Empty when it is not held. */
@@ -274,28 +298,66 @@ export type HoldingValues = (
   holdingRef: string,
 ) => Promise<Readonly<Record<string, unknown>> | 'unknown'>
 
-export function holdingValuesOf(
-  options: Readonly<{
-    host: Pick<TenantGovernanceHost, 'settings'>
-    scope: Pick<GovernanceScope, 'deploymentId'>
-  }>,
-): HoldingValues {
-  return async (tenant, holdingRef) => {
+type HoldingReadOptions = Readonly<{
+  host: Pick<TenantGovernanceHost, 'settings'>
+  scope: Pick<GovernanceScope, 'deploymentId'>
+}>
+
+function holdingViewOf(options: HoldingReadOptions) {
+  return async (tenant: TenantId, holdingRef: string) => {
     const scopeRef = tenantRefOf(tenant)
-    if (scopeRef === undefined) return 'unknown'
+    if (scopeRef === undefined) return 'unknown' as const
+    const settings = await options.host.settings(scopeRef)
+    const basis = await settings?.read({
+      deploymentRef: options.scope.deploymentId,
+      mode: 'management',
+      targets: [{ kind: 'asset', holdingRef, scopeRef }],
+      selectionRef: null,
+    })
+    if (basis === undefined || 'kind' in basis || basis.completeness !== 'complete')
+      return 'unknown' as const
+    return basis.views.find(
+      ({ target }) => target.kind === 'asset' && target.holdingRef === holdingRef,
+    )
+  }
+}
+
+/** The settings declaration of one held asset, read for it alone; undefined when it is not held or declares none. */
+export type DeclaredHolding = (
+  tenant: TenantId,
+  asset: TenantSettingsAssetRef,
+) => Promise<(DeclaredAsset & Readonly<{ holdingRef: string }>) | undefined | 'unknown'>
+
+export function declaredHoldingOf(
+  options: HoldingReadOptions & Readonly<{ host: Pick<TenantGovernanceHost, 'assets'> }>,
+): DeclaredHolding {
+  const heldTarget = settingsHeldTarget(options.host)
+  const viewOf = holdingViewOf(options)
+  return async (tenant, asset) => {
     try {
-      const settings = await options.host.settings(scopeRef)
-      const basis = await settings?.read({
-        deploymentRef: options.scope.deploymentId,
-        mode: 'management',
-        targets: [{ kind: 'asset', holdingRef, scopeRef }],
-        selectionRef: null,
-      })
-      if (basis === undefined || 'kind' in basis || basis.completeness !== 'complete')
-        return 'unknown'
-      const view = basis.views.find(
-        ({ target }) => target.kind === 'asset' && target.holdingRef === holdingRef,
-      )
+      const target = await heldTarget(tenant, asset)
+      if (target === undefined) return undefined
+      const view = await viewOf(tenant, target.holdingRef)
+      if (view === 'unknown') return view
+      if (view === undefined) return undefined
+      const { providerId, definitionId } = view.definition
+      return {
+        ref: { asset: { ...asset }, holding: { providerId, definitionId } },
+        definition: view.definition,
+        holdingRef: target.holdingRef,
+      }
+    } catch {
+      return 'unknown'
+    }
+  }
+}
+
+export function holdingValuesOf(options: HoldingReadOptions): HoldingValues {
+  const viewOf = holdingViewOf(options)
+  return async (tenant, holdingRef) => {
+    try {
+      const view = await viewOf(tenant, holdingRef)
+      if (view === 'unknown') return view
       if (view === undefined) return {}
       const evaluated = evaluateSettings({
         definition: view.definition,
@@ -353,12 +415,14 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
   readonly revision: TenantAssetSettingsService['revision']
   readonly declared: TenantAssetSettingsService['declared']
   readonly valuesOf: HoldingValues
+  readonly declaredHolding: DeclaredHolding
   constructor(
     ctx: Context,
     face: Face,
     revisions: SettingsRevisions,
     declared: TenantAssetSettingsService['declared'],
     valuesOf: HoldingValues,
+    declaredHolding: DeclaredHolding,
   ) {
     super(ctx)
     this.items = async query => {
@@ -366,7 +430,9 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
       const scope =
         'category' in query
           ? { kind: 'asset' as const, category: query.category }
-          : { kind: 'independent' as const }
+          : 'asset' in query
+            ? { kind: 'asset' as const, asset: query.asset }
+            : { kind: 'independent' as const }
       const found: SettingView[] = []
       let after: string | null = null
       do {
@@ -389,5 +455,6 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
     }
     this.declared = declared
     this.valuesOf = valuesOf
+    this.declaredHolding = declaredHolding
   }
 }

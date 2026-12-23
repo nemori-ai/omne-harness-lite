@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { SettingsViewRequest } from '@omne-harness/settings'
-import { holdingValuesOf } from '../../../src/rows/governance/tenant-settings-service.ts'
+import {
+  declaredHoldingOf,
+  holdingValuesOf,
+} from '../../../src/rows/governance/tenant-settings-service.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const TENANT = fixtureTenant('a')
@@ -91,5 +94,58 @@ describe('what is set for one holding', () => {
     ['the read throws', new Error('closed')],
   ])('is not known where %s', async (_case, answer) => {
     expect(await reading(answer).values()).toBe('unknown')
+  })
+})
+
+describe('the settings declaration of one held asset', () => {
+  const asset = { category: 'tool', name: 'Shell' }
+  function declaring(held: 'held' | 'absent' | 'unreadable') {
+    const asked: unknown[] = []
+    const declared = declaredHoldingOf({
+      host: {
+        assets: async () =>
+          ({
+            async readHeldCapability(input: unknown) {
+              asked.push(input)
+              if (held === 'unreadable') return { kind: 'rejected', reason: 'unavailable' }
+              if (held === 'absent') return { kind: 'absent' }
+              return {
+                kind: 'holding',
+                holding: { holdingRef: HOLDING, scopeRef, state: 'held' },
+                selected: { definitionRef: { providerId: 'shell', definitionId: 'settings' } },
+              }
+            },
+          }) as never,
+        settings: async () =>
+          ({
+            async read(request: SettingsViewRequest) {
+              asked.push(request.targets)
+              return heldWith()
+            },
+          }) as never,
+      },
+      scope: { deploymentId: 'deployment' },
+    })
+    return { asked, declared: () => declared(TENANT, asset) }
+  }
+
+  it('finds the holding by its capability and reads that holding alone', async () => {
+    const { asked, declared } = declaring('held')
+    expect(await declared()).toEqual({
+      ref: { asset, holding: { providerId: 'shell', definitionId: 'settings' } },
+      definition,
+      holdingRef: HOLDING,
+    })
+    expect(asked).toEqual([
+      { capability: asset },
+      [{ kind: 'asset', holdingRef: HOLDING, scopeRef }],
+    ])
+  })
+
+  it('is nothing for an asset not held, and not known while the holding cannot be read', async () => {
+    const absent = declaring('absent')
+    expect(await absent.declared()).toBeUndefined()
+    expect(absent.asked).toEqual([{ capability: asset }])
+    expect(await declaring('unreadable').declared()).toBe('unknown')
   })
 })

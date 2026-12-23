@@ -5,6 +5,7 @@ import {
   createTenantSettings,
   decideSettingsChange,
   defineSettings,
+  sameTarget,
   type PermissionItemView,
   type SettingDefinitions,
   type SettingsBasis,
@@ -221,7 +222,8 @@ function world(
   const calls: string[] = []
   const admitted: string[] = []
   const assetTenants = new Set<string>()
-  const holdingReads = { now: 0, most: 0 }
+  const holdingReads = { now: 0, most: 0, total: 0 }
+  const named: (readonly SettingsTarget[])[] = []
   const flags = {
     sources: null as readonly SettingsSourceDescriptor[] | null,
     grants: null as SettingsTargetView['grants'] | null,
@@ -279,6 +281,28 @@ function world(
       ),
     }
   }
+  const held = (): SettingsTargetView[] =>
+    flags.catalog === 'not-held'
+      ? []
+      : flags.catalog === 'duplicate'
+        ? [view(), { ...view(), target: { ...ASSET_TARGET, holdingRef: 'tool.Shell.copy' } }]
+        : [
+            view(),
+            ...Array.from({ length: flags.copies }, (_, index) => ({
+              ...view(),
+              target: { ...ASSET_TARGET, holdingRef: `tool.Shell.copy${index}` },
+            })),
+            ...(options.mixed === true ? [{ ...view(), target: INDEPENDENT_TARGET }] : []),
+            ...(options.secondIndependent === true
+              ? [{ ...view(), target: { ...INDEPENDENT_TARGET, providerId: 'aaa' } }]
+              : []),
+          ]
+  const assetOf = (holdingRef: string) =>
+    /^tool\.Shell\.copy\d+$/.test(holdingRef)
+      ? { category: 'tool', name: holdingRef }
+      : holdingRef === 'tool.Shell.copy'
+        ? flags.copyAsset
+        : { category: 'tool', name: 'Shell' }
   const permissions: TenantSettingsPermissions = {
     kindOf: ({ itemId }) => (itemId === 'invoke' ? 'permission' : 'ordinary'),
     async view({ itemId }): Promise<PermissionItemView | 'unavailable'> {
@@ -349,27 +373,17 @@ function world(
       },
     },
     catalog: {
-      async read(tenant): Promise<SettingsBasis | SettingsFailure> {
+      async read(tenant, request): Promise<SettingsBasis | SettingsFailure> {
         calls.push('catalog.read')
+        named.push(request.targets)
         if (flags.readThrows) throw new Error('the catalog is gone')
         if (tenant !== tenantA) return { kind: 'rejected', reason: 'forbidden' }
         if (flags.catalog === 'unavailable') return { kind: 'rejected', reason: 'unavailable' }
-        const views =
-          flags.catalog === 'not-held'
-            ? []
-            : flags.catalog === 'duplicate'
-              ? [view(), { ...view(), target: { ...ASSET_TARGET, holdingRef: 'tool.Shell.copy' } }]
-              : [
-                  view(),
-                  ...Array.from({ length: flags.copies }, (_, index) => ({
-                    ...view(),
-                    target: { ...ASSET_TARGET, holdingRef: `tool.Shell.copy${index}` },
-                  })),
-                  ...(options.mixed === true ? [{ ...view(), target: INDEPENDENT_TARGET }] : []),
-                  ...(options.secondIndependent === true
-                    ? [{ ...view(), target: { ...INDEPENDENT_TARGET, providerId: 'aaa' } }]
-                    : []),
-                ]
+        const views = held().filter(
+          ({ target: candidate }) =>
+            request.targets.length === 0 ||
+            request.targets.some(named => sameTarget(named, candidate)),
+        )
         return {
           scopeKey: 'tenant-a',
           revision: String(state.revision),
@@ -382,15 +396,23 @@ function world(
         assetTenants.add(String(tenant))
         holdingReads.now += 1
         holdingReads.most = Math.max(holdingReads.most, holdingReads.now)
+        holdingReads.total += 1
         await Promise.resolve()
         holdingReads.now -= 1
         if (flags.assetThrows) throw new Error('the holding cannot be read')
-        const held = candidate.holdingRef
-        return /^tool\.Shell\.copy\d+$/.test(held)
-          ? { category: 'tool', name: held }
-          : held === 'tool.Shell.copy'
-            ? flags.copyAsset
-            : { category: 'tool', name: 'Shell' }
+        return assetOf(candidate.holdingRef)
+      },
+      heldTarget: async (tenant, asset) => {
+        assetTenants.add(String(tenant))
+        holdingReads.total += 1
+        calls.push('catalog.heldTarget')
+        if (flags.assetThrows) throw new Error('the holding cannot be read')
+        const found = held().find(({ target: candidate }) => {
+          if (candidate.kind !== 'asset') return false
+          const owner = assetOf(candidate.holdingRef)
+          return owner?.category === asset.category && owner.name === asset.name
+        })
+        return found?.target.kind === 'asset' ? found.target : undefined
       },
     },
     permissions,
@@ -451,6 +473,7 @@ function world(
     admitted,
     assetTenants,
     holdingReads,
+    named,
     flags,
     writes,
     assign,
@@ -832,10 +855,14 @@ describe('list and describe', () => {
     expect(await w.face.describe(item())).toEqual({ kind: 'not-visible' })
   })
 
-  it('the asset reference matches several holdings: conflict', async () => {
+  it('an asset named without its category matches several holdings: conflict', async () => {
     const w = world()
     w.flags.catalog = 'duplicate'
-    expect(await w.face.describe(item())).toEqual({ kind: 'conflict' })
+    w.flags.copyAsset = { category: 'other', name: 'Shell' }
+    expect(await w.face.describe({ ...item(), owner: { kind: 'asset', name: 'Shell' } })).toEqual({
+      kind: 'conflict',
+    })
+    expect(await w.face.describe(item())).toMatchObject({ kind: 'described' })
   })
 
   it('a source, the right or the storage is unreadable: unavailable, never a partial answer as a complete one', async () => {
@@ -893,6 +920,7 @@ describe('list and describe', () => {
           throw new Error('must not read')
         },
         holdingOf: async () => undefined,
+        heldTarget: async () => undefined,
       },
       permissions: {} as TenantSettingsPermissions,
       writer: {
@@ -1613,6 +1641,40 @@ describe('what the face passes on to its ports', () => {
     ).toMatchObject({ kind: 'listed' })
     expect(await w.face.describe(item())).toMatchObject({ kind: 'described' })
     expect(w.holdingReads.most).toBe(1)
+  })
+
+  it('one item, or the settings of one asset, reads that holding alone, however many the tenant holds', async () => {
+    const w = world()
+    w.flags.copies = 40
+    expect(await w.face.describe(item())).toMatchObject({ kind: 'described' })
+    expect(await w.face.set(pick('auto'))).toMatchObject({ kind: 'written' })
+    expect(
+      await w.face.list({
+        principal: LOGIN_A,
+        tenant: tenantA,
+        scope: { kind: 'asset', asset: { category: 'tool', name: 'Shell' } },
+        after: null,
+        limit: 100,
+      }),
+    ).toMatchObject({ kind: 'listed', next: null })
+    expect(w.holdingReads.total).toBe(3)
+    expect(w.named).toEqual([[ASSET_TARGET], [ASSET_TARGET], [ASSET_TARGET]])
+  })
+
+  it('an asset that is held without settings, or not held, lists empty and describes as not visible', async () => {
+    const w = world()
+    w.flags.catalog = 'not-held'
+    expect(
+      await w.face.list({
+        principal: LOGIN_A,
+        tenant: tenantA,
+        scope: { kind: 'asset', asset: { category: 'tool', name: 'Shell' } },
+        after: null,
+        limit: 100,
+      }),
+    ).toEqual({ kind: 'listed', items: [], next: null, completeness: 'complete' })
+    expect(await w.face.describe(item())).toEqual({ kind: 'not-visible' })
+    expect(w.named).toEqual([])
   })
 
   it('an asset of a view that cannot be read makes the list unavailable, not shorter', async () => {

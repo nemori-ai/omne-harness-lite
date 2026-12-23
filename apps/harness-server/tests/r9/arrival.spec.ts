@@ -186,7 +186,7 @@ describe('R9 release tree, in process: the principal that reaches the Session fa
     expect(leaked(value.secrets.key.join(' '), value.secrets)).toEqual(['key'])
   })
 
-  it('another tenant reaches the face and is denied, whether the session is real or unknown', async () => {
+  it('another tenant is denied at the entry and never reaches the face, whether the session is real or unknown', async () => {
     const { value } = await withTree(async tools => {
       await registerAndLogin(tools, 'alice', CREDENTIAL_A)
       await registerAndLogin(tools, 'bob', CREDENTIAL_B)
@@ -213,13 +213,6 @@ describe('R9 release tree, in process: the principal that reaches the Session fa
     const answered = (name: keyof typeof value.runs) => value.runs[name].result?.['body']
     expect(answered('ownerTenantReal')).toEqual(answered('ownerTenantUnknown'))
     expect(answered('ownTenantReal')).toEqual(answered('ownTenantUnknown'))
-    const arrived = {
-      method: 'work.accept',
-      principalKind: 'acting-for-tenant',
-      actorComponent: 'server-entry',
-      access: 'allowed',
-      outcome: 'denied',
-    }
-    expect(value.arrivals).toEqual([arrived, arrived])
+    expect(value.arrivals).toEqual([])
   })
 })
