@@ -21,10 +21,8 @@ import {
 } from './held-settings-current.ts'
 import {
   createRebaseBackend,
-  observationOf,
   rebaseThrough,
   type Backend,
-  type ReleaseSettingsObservation,
   type ReleaseSettingsRebaseDecision,
   type ReleaseSettingsRebaseResult,
 } from './settings-rebase.ts'
@@ -98,7 +96,6 @@ export function createHeldSettingsPreparation(options: {
       : heldSettingsCurrentMaterial(values, capture, HELD_SETTINGS_CONFIGURATION, commandKind)
   }
 
-  /** What one target holds now: its values, or the ones stored under a declaration it no longer has. */
   async function viewOf(target: SettingsTarget) {
     const values = await valuesOf(captureOf(target))
     return values?.views.length === 1 ? values.views[0] : undefined
@@ -175,9 +172,6 @@ export function createHeldSettingsPreparation(options: {
         await prepared.control.close()
         await maintenance.control.close()
       },
-    },
-    async observe(target: SettingsTarget): Promise<ReleaseSettingsObservation> {
-      return observationOf(await viewOf(target))
     },
     async rebase(
       target: SettingsTarget,

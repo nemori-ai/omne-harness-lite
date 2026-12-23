@@ -1,5 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { HostDevice } from '@omne-harness/execution-environment-contract'
+import type { TenantScreens } from '@omne-harness/execution-environment-host-local'
+
+/** `screens`: this device pictures the screens too, in place of what the system has for it. */
+export type OfferedDevice = Readonly<{ device: HostDevice; screens?: TenantScreens }>
 
 /** Where a device of the host comes from. The host row asks each in turn and knows none of them. */
 export type HostDeviceSource = Readonly<{
@@ -11,5 +15,5 @@ export type HostDeviceSource = Readonly<{
   open(
     ctx: Context,
     input: Readonly<{ settings: unknown; stateDirectory: string }>,
-  ): Promise<HostDevice | undefined>
+  ): Promise<OfferedDevice | undefined>
 }>

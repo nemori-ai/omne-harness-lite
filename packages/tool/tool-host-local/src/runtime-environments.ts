@@ -9,7 +9,7 @@ import {
   createLocalEnvironmentPlanResolver,
 } from './execution-environment.ts'
 import type { ToolEnvironmentValue } from './author-environment.ts'
-import type { Maintenance } from './lost-execution.ts'
+import { createOriginalCleanup, type Maintenance } from './recorded-resources.ts'
 import type { LocalToolRuntimeInput, RuntimeEnvironment } from './runtime-composition.ts'
 
 export function createMaintenanceEnvironment() {
@@ -33,6 +33,7 @@ export function createMaintenanceEnvironment() {
 export function publishRuntimeEnvironment(
   ctx: Context,
   input: LocalToolRuntimeInput,
+  maintenance: () => Maintenance | null,
 ): RuntimeEnvironment {
   const execution = ctx.executionEnvironment
   const plans = createLocalEnvironmentPlanResolver({
@@ -48,7 +49,7 @@ export function publishRuntimeEnvironment(
     naming: input.environment.naming,
     media: () => ctx.get(toolMediaStoreKey),
     ...(input.environment.reader === undefined ? {} : { reader: input.environment.reader }),
-    cleanup: input.environment.cleanup,
+    cleanup: createOriginalCleanup({ settings: input, maintenance }),
     storage: {
       mode: 'production',
       commitAttempts: input.configuration.ledgerCommitAttempts,

@@ -1,12 +1,16 @@
 import { Desktop } from '@omne-harness/computer'
+import { scriptedDesktop, scriptedEyes, type ScriptedDesktop } from '@omne-harness/computer/testing'
 import type { DesktopFacility } from '@omne-harness/computer-contract'
 import type { FacilityRequest } from '@omne-harness/execution-environment-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
+import { ScreenRefused } from '@omne-harness/screen'
+import { screenContractCases } from '@omne-harness/screen/testing'
 import { describe, expect, it } from 'vitest'
 import {
   answerDesktop,
   appDirectoryAt,
   desktopDevice,
+  desktopScreen,
   HelperFailed,
   helperEyes,
   type DesktopHolder,
@@ -14,6 +18,7 @@ import {
 } from '../src/index.ts'
 import { played, type Play, type Played } from './support.ts'
 
+const NOTHING_SAID = { changes: async () => [], denied: async () => [] }
 const TENANT = 'mine' as unknown as TenantId
 const NOTES = {
   key: 'notes',
@@ -44,7 +49,8 @@ function world(play: Play) {
   const desktop = new Desktop({
     eyes,
     owner: async () => 'mine',
-    listed: () => [],
+    given: [],
+    tenant: NOTHING_SAID,
     now: () => '2026-01-01T00:00:00Z',
     policy: { startWaitMs: 50 },
   })
@@ -70,6 +76,21 @@ it('keeps what a scope holds with the tenant it holds it for', async () => {
   expect(new Set(released).size).toBe(2)
 })
 
+it('asks what is kept out for the tenant that asks, holding nothing for it', async () => {
+  const asked: string[] = []
+  const desktop = {
+    keepOut: async (tenant: string) => {
+      asked.push(tenant)
+      return { kind: 'given', value: 'the view' }
+    },
+  } as unknown as Desktop
+  expect(await answerDesktop(desktop, 'mine', { op: 'keep-out' })).toEqual({
+    kind: 'answered',
+    answer: { kind: 'given', value: 'the view' },
+  })
+  expect(asked).toEqual(['mine'])
+})
+
 describe('when the helper goes while it is asked', () => {
   it('says that it does not answer, for what only looks', async () => {
     for (const play of ['apps', 'readiness']) {
@@ -79,7 +100,8 @@ describe('when the helper goes while it is asked', () => {
       const desktop = new Desktop({
         eyes: helperEyes(helper),
         owner: async () => 'mine',
-        listed: () => [],
+        given: [],
+        tenant: NOTHING_SAID,
         now: () => '',
       })
       expect(await answerDesktop(desktop, 'mine', { op: 'apps', scope: 's', input: {} })).toEqual({
@@ -104,6 +126,48 @@ describe('when the helper goes while it is asked', () => {
   })
 })
 
+describe('the screens through whoever holds the desktop', () => {
+  const holding = (change: (desktop: ScriptedDesktop) => void = () => undefined) => {
+    const paper = scriptedDesktop([])
+    change(paper)
+    const desktop = new Desktop({
+      eyes: scriptedEyes(paper),
+      owner: async () => 'mine',
+      given: [],
+      tenant: NOTHING_SAID,
+      now: () => '',
+    })
+    return desktopScreen({ ask: (_, call) => answerDesktop(desktop, 'mine', call) }, TENANT)
+  }
+
+  it.each(screenContractCases)('$name', async ({ run }) => {
+    await run(({ screens, permission }) =>
+      holding(paper => {
+        paper.screens = screens
+        const missing = permission === 'satisfied' ? [] : (['screen-recording'] as const)
+        paper.readiness = { kind: 'ready', missing }
+      }),
+    )
+  })
+
+  it('says how many windows are not in the picture', async () => {
+    const window = { window: 'n1', layer: 25, opacity: 1, shared: true, of: 'nobody' } as const
+    const bounds = { x: 0, y: 0, width: 10, height: 10 }
+    const backend = holding(paper => (paper.around = [{ ...window, bounds }]))
+    expect(await backend.capture({ screen: '1', region: null })).toMatchObject({ leftOut: 1 })
+  })
+
+  it('takes no picture, and says so, while the screen is locked or nobody holds the desktop', async () => {
+    const locked = holding(paper => (paper.readiness = { kind: 'away', because: 'locked' }))
+    const alone = desktopScreen({ ask: async () => ({ kind: 'unavailable' }) }, TENANT)
+    expect(await locked.permission()).toBe('unknown')
+    for (const backend of [locked, alone]) {
+      await expect(backend.list()).rejects.toThrow(ScreenRefused)
+      await expect(backend.capture({ screen: '1', region: null })).rejects.toThrow(ScreenRefused)
+    }
+  })
+})
+
 describe('every operation of the facility', () => {
   it('goes the whole way to the window and back', async () => {
     const window = { id: '7', title: 'Plan', width: 800, height: 600, onScreen: true }
@@ -120,7 +184,8 @@ describe('every operation of the facility', () => {
     const desktop = new Desktop({
       eyes: helperEyes(helper),
       owner: async () => 'mine',
-      listed: () => [],
+      given: [],
+      tenant: NOTHING_SAID,
       now: () => 'now',
     })
     const { device, facility, request, directory } = over({
@@ -156,7 +221,8 @@ describe('every operation of the facility', () => {
     const desktop = new Desktop({
       eyes: helperEyes(helper),
       owner: async () => 'mine',
-      listed: () => [],
+      given: [],
+      tenant: NOTHING_SAID,
       now: () => '',
     })
     const asking = answerDesktop(desktop, 'mine', { op: 'apps', scope: 's', input: {} })

@@ -18,9 +18,11 @@
 
 | 文件 | 加什么 |
 | --- | --- |
-| `apps/harness-server/package.json` | 依赖里加接入插件成员 |
+| `apps/harness-server/package.json` | 依赖里加接入插件成员；协议契约也加，外部行经它拿到契约成员 |
 | `apps/harness-server/src/rows/<行>/index.ts` | 新的一行（`defineRow`） |
 | `apps/harness-server/src/cordis.ts` | 导出这一行 |
+| `apps/harness-server/src/contract-members.json` | 协议契约进了交付线之后跑 `node scripts/contract-members.mjs write` 重写，不手改 |
+| `apps/harness-server/src/release-plugins.ts` | 发行树按名字装载的白名单加这一行；漏了类型检查与快层都不红，服务端起不来 |
 | `apps/harness-server/config/serve.distribution.json` | 发行树加一行：`id`、`plugin`、`config` |
 | `apps/harness-server/config/s0.distribution.json` | 替身发行树加一行，`plugin` 是替身插件 |
 | `apps/harness-server/src/s0/stubs.ts` | 替身表加这一行与它注入的名字 |
@@ -28,7 +30,7 @@
 | `docs/architecture/runtime/application-assembly.md` | 行表加一行；依赖图加它的边；受信名表加一行。`check:aa-rows` 拿这份文档和上一份 JSON 比 |
 | `apps/harness-server/tests/serve.spec.ts` | 行清单加 `<行>:real`；启动摘要里的行数与真实实现数各加一 |
 | `apps/harness-server/tests/rows/<行>/` | 行的声明与配置的快层用例；起真实发行树走新地址的慢层用例 |
-| 别处写死行数的用例 | 在 `apps/harness-server/tests` 里搜 `'s0-double'` 与现在的行数，命中的都加一。现有的有 `tests/serve-process.spec.ts`、`tests/r9/arrival.spec.ts`、`tests/r9/flow.ts` |
+| 别处写死行数的用例 | 在 `apps/harness-server/tests` 里搜 `'s0-double'` 与现在的行数，命中的都加一。现有的有 `tests/rows-manifest.spec.ts`、`tests/serve-process.spec.ts`、`tests/r9/arrival.spec.ts`、`tests/r9/flow.ts` |
 | `apps/harness-server/tests/rows/server-entry/access.spec.ts` | 慢层那条「发行答出的可用性快照」里的协议清单加上新协议 |
 
 最后两行的用例多在慢层，成员的快层与 `check:aa-rows` 都查不出它们。改完点名跑一遍，不等准入来报。

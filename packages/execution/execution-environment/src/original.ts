@@ -40,6 +40,7 @@ const statusKinds = new Set([
   'pending',
   'notAllocated',
   'settled',
+  'unrecorded',
   'conflict',
   'unavailable',
   'unknown',

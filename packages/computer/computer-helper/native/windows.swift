@@ -36,6 +36,9 @@ private func wake(_ app: AXUIElement) -> Bool {
 
 enum Refused: Error { case gone, withheld, notOnScreen }
 
+/// The number of a window is given out again, so it is told with the process that has it.
+func named(_ number: CGWindowID, of pid: pid_t) -> String { "\(pid).\(number)" }
+
 /// A window this helper has told of. The number of the system is given out again once a window is gone; `id` never is.
 final class Window {
   let id: String
@@ -86,6 +89,7 @@ final class WindowBook {
       return [
         "id": window.id, "title": text(element, kAXTitleAttribute) ?? "", "width": Int(size.width),
         "height": Int(size.height), "onScreen": shown.contains(window.number),
+        "number": named(window.number, of: run.pid),
       ]
     }
   }

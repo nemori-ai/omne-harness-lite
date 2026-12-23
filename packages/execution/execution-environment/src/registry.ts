@@ -565,6 +565,7 @@ export function createEnvironmentRegistry<P>(
         return { kind: 'original', status: 'conflict', original: record.original }
       case 'unavailable':
         return { kind: 'queryUnavailable', cause: 'provider' }
+      case 'unrecorded':
       case 'unknown':
         return { kind: 'queryUnknown', cause: 'provider' }
       default: {
@@ -614,40 +615,34 @@ export function createEnvironmentRegistry<P>(
     const adoption = matching ? adoptionOf(matching.state) : null
     const failure = matching ? failed(matching) : undefined
     const answer = (inspection: OriginalInspection): RecoveryInspection => inspection
+    if (failure && (status.kind === 'pending' || status.kind === 'settled'))
+      return answer({
+        kind: 'original',
+        status: 'allocationFailed',
+        original,
+        reason: failure.reason,
+        cleanup: { kind: status.kind },
+      })
     switch (status.kind) {
       case 'acquired':
         return answer({ kind: 'original', status: 'allocated', original, adoption })
       case 'pending':
-        return failure
-          ? answer({
-              kind: 'original',
-              status: 'allocationFailed',
-              original,
-              reason: failure.reason,
-              cleanup: { kind: 'pending' },
-            })
-          : answer({
-              kind: 'original',
-              status: 'pending',
-              original,
-              adoption,
-              phase: status.phase,
-              resources: status.resources,
-            })
+        return answer({
+          kind: 'original',
+          status: 'pending',
+          original,
+          adoption,
+          phase: status.phase,
+          resources: status.resources,
+        })
       case 'notAllocated':
-        return answer({ kind: 'original', status: 'notAllocated', original })
       case 'settled':
-        return failure
-          ? answer({
-              kind: 'original',
-              status: 'allocationFailed',
-              original,
-              reason: failure.reason,
-              cleanup: { kind: 'settled' },
-            })
-          : answer({ kind: 'original', status: 'settled', original })
       case 'conflict':
-        return answer({ kind: 'original', status: 'conflict', original })
+        return answer({ kind: 'original', status: status.kind, original })
+      case 'unrecorded':
+        return local === undefined
+          ? answer({ kind: 'original', status: 'unrecorded', original })
+          : { kind: 'queryUnknown', cause: 'provider' }
       case 'unavailable':
         return { kind: 'queryUnavailable', cause: 'provider' }
       case 'unknown':

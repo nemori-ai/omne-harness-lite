@@ -10,11 +10,12 @@ import type { DesktopEyes, SeenElement } from '@omne-harness/computer'
 import { type Told } from '@omne-harness/computer-testbed'
 import { SUBJECT } from '@omne-harness/computer-testbed/apps'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
-import { afterEach, describe, expect, it } from 'vitest'
+import { screenBackendFor } from '@omne-harness/screen'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Helper, helperEyes, launchBySystem } from '../src/index.ts'
 import { keepsToThePort } from './conformance.ts'
 
-const TRIAL = join(import.meta.dirname, '../../computer-helper/out/trial/OMNE Trial Helper.app')
+const TRIAL = join(import.meta.dirname, '../../computer-helper/dist/trial/OMNE Trial Helper.app')
 const ending: (() => Promise<void>)[] = []
 afterEach(async () => {
   for (const end of ending.splice(0)) await end()
@@ -60,11 +61,8 @@ async function lookOf(eyes: DesktopEyes, run: string) {
   return { ...look, window: windows[0]!.id }
 }
 
-/** The different values of red in one part of a picture, read by a program of the system. */
-function shadesIn(
-  png: Uint8Array,
-  part: Readonly<{ x: number; y: number; width: number; height: number }>,
-): readonly number[] {
+/** A picture as the points of it are told apart, read by a program of the system. */
+function bitmapOf(png: Uint8Array) {
   const place = realpathSync(mkdtempSync(join(tmpdir(), 'omne-picture-')))
   try {
     writeFileSync(join(place, 'a.png'), png)
@@ -78,16 +76,36 @@ function shadesIn(
     ]
     const depth = bitmap.readUInt16LE(28) / 8
     const line = Math.ceil((width * depth) / 4) * 4
-    const shades = new Set<number>()
-    for (let y = Math.ceil(part.y); y < part.y + part.height; y += 1)
-      for (let x = Math.ceil(part.x); x < part.x + part.width; x += 1) {
-        const row = height > 0 ? height - 1 - y : y
-        shades.add(bitmap[start + row * line + x * depth + 2]!)
-      }
-    return [...shades].sort((a, b) => a - b)
+    const redAt = (x: number, y: number) => {
+      const row = height > 0 ? height - 1 - y : y
+      return bitmap[start + row * line + x * depth + 2]!
+    }
+    return { width, height: Math.abs(height), redAt }
   } finally {
     rmSync(place, { recursive: true, force: true })
   }
+}
+
+/** The different values of red in one part of a picture. */
+function shadesIn(
+  png: Uint8Array,
+  part: Readonly<{ x: number; y: number; width: number; height: number }>,
+): readonly number[] {
+  const { redAt } = bitmapOf(png)
+  const shades = new Set<number>()
+  for (let y = Math.ceil(part.y); y < part.y + part.height; y += 1)
+    for (let x = Math.ceil(part.x); x < part.x + part.width; x += 1) shades.add(redAt(x, y))
+  return [...shades].sort((a, b) => a - b)
+}
+
+/** The share of points that are plainly not the same in two pictures of one size. */
+function unlike(one: Uint8Array, other: Uint8Array): number {
+  const [a, b] = [bitmapOf(one), bitmapOf(other)]
+  let different = 0
+  for (let y = 0; y < a.height; y += 1)
+    for (let x = 0; x < a.width; x += 1)
+      if (Math.abs(a.redAt(x, y) - b.redAt(x, y)) > 8) different += 1
+  return different / (a.width * a.height)
 }
 
 describe('the eyes on this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
@@ -207,6 +225,68 @@ it(
     expect(await later.look(window, null)).toEqual({ kind: 'gone' })
   },
 )
+
+describe('the screens of this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
+  /** The place of the test window on its screen, and the picture of that place with some windows named. */
+  async function placeOf(eyes: DesktopEyes, run: string) {
+    const shown = await eyes.shown()
+    const mine = shown.find(each => each.of === 'app' && each.run === run)!
+    const { bounds } = mine
+    const screen = (await eyes.screens()).find(({ origin, pixels, scale }) => {
+      const [x, y] = [bounds.x - origin.x, bounds.y - origin.y]
+      return x >= 0 && y >= 0 && x < pixels.width / scale && y < pixels.height / scale
+    })!
+    const part = {
+      x: Math.round((bounds.x - screen.origin.x) * screen.scale),
+      y: Math.round((bounds.y - screen.origin.y) * screen.scale),
+      width: Math.floor(bounds.width * screen.scale),
+      height: Math.floor(bounds.height * screen.scale),
+    }
+    const picture = async (windows: readonly string[]) => {
+      const frame = await eyes.frame(screen.id, part, windows)
+      if (frame === 'gone') throw new Error(frame)
+      return frame.png
+    }
+    return { shown: shown.map(({ window }) => window), mine: mine.window, screen, part, picture }
+  }
+
+  it('show the window that is named and what is behind one that is not, though it came up only after the others were named', async () => {
+    const { eyes, app, window } = await subject({ show: 'twin' })
+    const { shown, mine, picture } = await placeOf(eyes, app.run!)
+    const others = shown.filter(each => each !== mine)
+    const [all, without] = [await picture(shown), await picture(others)]
+    expect(unlike(all, without)).toBeGreaterThan(0.05)
+    window.signal('USR1')
+    await window.first('again')
+    await vi.waitFor(
+      async () => {
+        const [now] = (await eyes.shown()).filter(each => each.of === 'app' && each.run === app.run)
+        expect(now?.window ?? mine).not.toBe(mine)
+      },
+      { timeout: 3000, interval: 50 },
+    )
+    expect(unlike(await picture(others), without)).toBeLessThan(0.01)
+  })
+
+  it('are pictured as the system itself pictures them, and about as fast', async () => {
+    const { eyes, app } = await subject({ show: 'controls' })
+    const { shown, screen, part, picture } = await placeOf(eyes, app.run!)
+    const library = (await screenBackendFor(process.platform))!
+    const theirs = await library.capture({ screen: screen.id, region: part })
+    if (theirs === 'not-found') throw new Error(theirs)
+    expect(unlike(await picture(shown), theirs.png)).toBeLessThan(0.001)
+    const whole = { x: 0, y: 0, ...screen.pixels }
+    const times: number[] = []
+    for (let round = 0; round < 5; round += 1) {
+      const began = performance.now()
+      await eyes.frame(screen.id, whole, shown)
+      times.push(performance.now() - began)
+    }
+    const fastest = Math.min(...times)
+    process.stdout.write(`a whole screen in ${fastest.toFixed(0)} ms at best of five\n`)
+    expect(fastest).toBeLessThan(500)
+  })
+})
 
 describe('the native helper', { skip: !MAY_USE_THE_SCREEN }, () => {
   it('is started by the system, has no place in the Dock, holds both permissions, and names applications within a second', async () => {

@@ -28,15 +28,25 @@ const socket = connect(given('socket'))
 const say = line => socket.write(JSON.stringify(line) + '\\n')
 socket.on('close', () => process.exit(0))
 socket.on('error', () => process.exit(0))
-say({ event: 'ready', protocol: 1, token: given('token') })
+say({ event: 'ready', protocol: 2, token: given('token') })
 const answers = {
   readiness: () => ({ kind: 'ready', missing: [] }),
   apps: (_, apps) => apps.map(({ facts, run }) => ({ app: facts, run })),
   windows: ({ run }, apps) => {
     const app = apps.find(each => each.run === run)
-    return app ? [{ id: app.facts.key, title: app.facts.name, width: 800, height: 600, onScreen: true }] : 'gone'
+    return app ? [{ id: app.facts.key, title: app.facts.name, width: 800, height: 600, onScreen: true, number: app.facts.key }] : 'gone'
   },
   site: ({ window }, apps) => apps.find(each => each.facts.key === window)?.site ?? null,
+  screens: (_, __, { width, height }) => [
+    { id: 'played', name: 'Played', primary: true, pixels: { width, height }, scale: 1, origin: { x: 0, y: 0 } },
+  ],
+  shown: (_, apps) =>
+    apps
+      .filter(({ run }) => run !== null)
+      .map(({ facts, run }) => ({
+        of: 'app', app: facts, run, window: facts.key, layer: 0, opacity: 1, shared: true,
+        bounds: { x: 0, y: 0, width: 10, height: 10 },
+      })),
   look: ({ window }, apps) => {
     const app = apps.find(each => each.facts.key === window)
     return app ? { kind: 'seen', elements: app.elements ?? [], complete: true, building: false } : 'gone'
@@ -50,12 +60,12 @@ socket.on('data', chunk => {
   for (const line of lines) {
     const ask = JSON.parse(line)
     const { apps, picture } = JSON.parse(readFileSync(desktop, 'utf8'))
-    appendFileSync(log, ask.do + (ask.window ? ' ' + ask.window : '') + '\\n')
-    if (ask.do === 'picture') {
+    appendFileSync(log, [ask.do, ask.window, ...(ask.windows ?? [])].filter(Boolean).join(' ') + '\\n')
+    if (ask.do === 'picture' || ask.do === 'frame') {
       const bytes = Buffer.from(picture.base64, 'base64')
       say({ ask: ask.ask, answer: { width: picture.width, height: picture.height }, bytes: bytes.length })
       socket.write(bytes)
-    } else say({ ask: ask.ask, answer: answers[ask.do](ask, apps) })
+    } else say({ ask: ask.ask, answer: answers[ask.do](ask, apps, picture) })
   }
 })
 `

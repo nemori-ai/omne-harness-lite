@@ -1,7 +1,10 @@
 import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
 import { localDurableFiles, createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { toolPermissionRelease } from '../../../src/entry/tool-permission-release.ts'
-import type { ReleaseToolName } from '../../../src/entry/tool-release-manifest.ts'
+import {
+  ordinarySettingsOf,
+  type ReleaseToolName,
+} from '../../../src/entry/tool-release-manifest.ts'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
   installToolAsset,
@@ -829,6 +832,7 @@ it('installs the actual Tool release and adopts its original holdings before exp
     'tool.Calendar',
     'tool.Canvas',
     'tool.Code',
+    'tool.Computer',
     'tool.DRB',
     'tool.DynamicWorkflow',
     'tool.Files',
@@ -878,6 +882,7 @@ it('installs the actual Tool release and adopts its original holdings before exp
         'Calendar',
         'Canvas',
         'Code',
+        'Computer',
         'DRB',
         'DynamicWorkflow',
         'Files',
@@ -1285,6 +1290,7 @@ function releaseBeforeChange(
       module,
       definition: entry.definition,
       gates,
+      ...ordinarySettingsOf(entry),
     })
     return { ...entry, asset: { ...entry.asset, adoption }, module, gates, governance }
   })
@@ -1454,6 +1460,7 @@ function releaseWithEarlierShellRun(release: TrustedRelease, prefix = '旧'): Tr
       module: entry.module,
       definition: entry.definition,
       gates,
+      ...ordinarySettingsOf(entry),
     })
     return { ...entry, gates, governance }
   })
@@ -2211,6 +2218,11 @@ it('lists the settings of a holding whose category exists only in this test, bes
     ...gates,
     'tool/Ask/rememberedAnswers',
     'tool/Browser/sharedLogin',
+    'tool/Models/backgroundAfterMs',
+    'tool/Models/batchFirst',
+    'tool/Models/batchWaitMs',
+    'tool/Shell/backgroundAfterMs',
+    'tool/Shell/foregroundMs',
     'tool/Web/searchConfiguration',
   ].sort()
   const first = await listed()

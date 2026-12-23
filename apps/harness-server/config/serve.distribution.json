@@ -1524,6 +1524,11 @@
       "config": {}
     },
     {
+      "id": "computer-access",
+      "plugin": "computerAccessRow",
+      "config": {}
+    },
+    {
       "id": "agent-access",
       "plugin": "agentAccessRow",
       "config": {}

@@ -187,7 +187,7 @@ export type OriginalInspection =
     }>
   | Readonly<{
       kind: 'original'
-      status: 'notAllocated' | 'settled' | 'conflict'
+      status: 'notAllocated' | 'settled' | 'unrecorded' | 'conflict'
       original: OriginalAcquisition
     }>
   | Readonly<{
