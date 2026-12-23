@@ -70,6 +70,10 @@ const settingsSchema = z.strictObject({
   externalRows: z.array(externalRowSchema).optional(),
   /** The host program of the agent's browser; absent: the server offers no browser. */
   browserHost: z.string().refine(isAbsolute, 'expected an absolute path').optional(),
+  /** The app of the native helper that sees the desktop of this machine; absent: the server offers none. */
+  computerHelper: z.string().refine(isAbsolute, 'expected an absolute path').optional(),
+  /** The tenant that desktop is for; absent: the only tenant there is. */
+  computerTenant: z.string().min(1).optional(),
   browserProxy: z
     .strictObject({
       server: z.string().trim().min(1),

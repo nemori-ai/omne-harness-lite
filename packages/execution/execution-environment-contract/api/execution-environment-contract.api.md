@@ -78,6 +78,8 @@
 - `HandleGeneration` · `facilities/files.d.ts`
 - `HostBridge` · `facilities/guest-modules.d.ts`
 - `HostDate` · `blocks.d.ts`
+- `HostDevice` · `device.d.ts`
+- `HostPrerequisite` · `device.d.ts`
 - `InstanceIdentity` · `lease.d.ts`
 - `IsolationClaim` · `requirement.d.ts`
 - `IsolationClaims` · `requirement.d.ts`
@@ -398,6 +400,22 @@ export declare const decodeBinding: Decoder<EnvironmentBinding>;
 export declare const decodeContinuity: Decoder<EnvironmentContinuity>;
 export declare const decodeRequirement: Decoder<EnvironmentRequirement>;
 export declare function standardSchema<T>(decode: Decoder<T>): StandardSchemaV1<unknown, T> & StandardTyped<T>;
+```
+
+## 声明文件 `device.d.ts`
+
+```ts
+import type { TenantId } from '@omne-harness/legal-identity';
+import type { EnvironmentFacilities, FacilityDescriptor, FacilityKey } from './facility.ts';
+import type { AcquisitionSettlement, ProviderFacts } from './environment.ts';
+export type HostPrerequisite = ProviderFacts['prerequisites'];
+export type HostDevice = Readonly<{
+    key: FacilityKey;
+    descriptor: FacilityDescriptor<FacilityKey>;
+    facility(tenant: TenantId, scope: string): EnvironmentFacilities[FacilityKey];
+    release(tenant: TenantId, scope: string): Promise<AcquisitionSettlement | undefined>;
+    prerequisites(): Promise<HostPrerequisite>;
+}>;
 ```
 
 ## 声明文件 `environment.d.ts`
@@ -1355,6 +1373,7 @@ export type { Access, AcquisitionRef, OriginRef } from './identity.ts';
 export { bindingKinds, bindingScope } from './binding.ts';
 export type { BindingKind, EnvironmentBinding, EnvironmentContinuity } from './binding.ts';
 export type { EnvironmentRequirement, IsolationClaim, IsolationClaims } from './requirement.ts';
+export type { HostDevice, HostPrerequisite } from './device.ts';
 export { describeFacility } from './facility.ts';
 export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOperation, FacilityReason, FacilityRequest, FacilityResult, } from './facility.ts';
 export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';

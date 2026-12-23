@@ -1,0 +1,179 @@
+import { Desktop, type Exclusion } from '@omne-harness/computer'
+import {
+  appFacts,
+  scriptedDesktop,
+  scriptedEyes,
+  seen,
+  type ScriptedApp,
+} from '@omne-harness/computer/testing'
+import type { Answer, AppDirectory, DesktopFacility } from '@omne-harness/computer-contract'
+import type { FacilityResult } from '@omne-harness/execution-environment-contract'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { readToolRegistration } from '@omne-harness/tool-contract/binding'
+import { segmentContextOf, type ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import { attachReleaseTarget } from '@omne-harness/tool-definitions'
+import { succeed } from '@omne-harness/operation-result'
+import {
+  attachComputerCall,
+  computerToolModule,
+  targetKey,
+  type ComputerAuthorEnvironment,
+} from '../src/index.ts'
+
+const parsed = tenantCodec.parse(
+  JSON.stringify({
+    organization: 'org_0123456789abcdefghjkmnpqrs',
+    account: 'acc_0123456789abcdefghjkmnpqrs',
+  }),
+)
+if (!parsed.ok) throw new Error('invalid fixture tenant')
+export const TENANT = parsed.value
+
+export const notes = (): ScriptedApp => ({
+  facts: appFacts('Notes'),
+  run: 'notes#1',
+  windows: [
+    {
+      id: '7',
+      title: 'Plan',
+      elements: [seen('a', 'heading', 'Plan'), seen('b', 'field', 'City', 'Lisbon')],
+    },
+  ],
+})
+
+export function made() {
+  const author = computerToolModule.createAuthor({
+    kind: 'object',
+    entries: [
+      { key: 'resultMaxBytes', value: { kind: 'number', lexeme: '20000' } },
+      { key: 'captureMaxLongSide', value: { kind: 'number', lexeme: '1200' } },
+    ],
+  })
+  if ('failure' in author) throw new Error(JSON.stringify(author.failure))
+  return author.ok
+}
+
+type Scope = Parameters<typeof attachComputerCall>[0]
+
+export function world(apps: ScriptedApp[] = [notes()]) {
+  const paper = scriptedDesktop(apps)
+  const listed: Exclusion[] = []
+  const desktop = new Desktop({
+    eyes: scriptedEyes(paper),
+    owner: async () => 'mine',
+    listed: () => listed,
+    now: () => '2026-01-01T00:00:00Z',
+  })
+  const stored: Uint8Array[] = []
+  const given = async <T>(
+    answer: Answer<T> | Promise<Answer<T>>,
+  ): Promise<FacilityResult<Answer<T>>> => ({
+    kind: 'done',
+    requestId: 'r',
+    value: await answer,
+  })
+  const facility: { [K in keyof DesktopFacility<unknown>]: (input: never) => unknown } = {
+    apps: () => given(desktop.apps('mine')),
+    open: input => given(desktop.open('mine', 's', input)),
+    find: input => given(desktop.find('mine', 's', input)),
+    read: input => given(desktop.read('mine', 's', input)),
+    shot: input => given(desktop.shot('mine', 's', input)),
+    guide: ({ permissions }: never) => given(desktop.guide('mine', permissions)),
+    done: ({ window }: never) => given(desktop.done('mine', 's', window)),
+  }
+  const environment = {
+    device: () => facility,
+    media: {
+      async put({ bytes }: { bytes: Uint8Array }) {
+        stored.push(bytes)
+        return succeed({
+          ref: {
+            storage: 'media',
+            key: `k${String(stored.length)}`,
+            mediaType: 'image/png',
+            bytes: String(bytes.length),
+            digest: `sha256:${'0'.repeat(64)}`,
+          },
+          facts: { kind: 'image', widthPixels: 2, heightPixels: 1 },
+        })
+      },
+    },
+  } as unknown as ComputerAuthorEnvironment
+  const directory: AppDirectory = {
+    identify: (_tenant, app, window) => desktop.identify('mine', app, window),
+  }
+
+  /** Runs one command as a session would, after its release; `answers` is what the person says to a card. */
+  async function call(
+    command: string,
+    params: Readonly<Record<string, unknown>> = {},
+    { answers, canAsk = true }: Readonly<{ answers?: string; canAsk?: boolean }> = {},
+  ) {
+    const registration = readToolRegistration(made())
+    if (registration?.kind !== 'commands') throw new Error('Expected commands')
+    const operation = registration.operations.find(([name]) => name === command)![1]
+    const text = JSON.stringify(params)
+    const args = operation.author.parameters.parse({
+      original: text,
+      effective: text,
+      complete: true,
+    })
+    if ('failure' in args) throw new Error(JSON.stringify(args.failure))
+    const fresh = createIndependentToolScope({
+      limits: {
+        authorBufferBytes: 65536,
+        authorBufferItems: 100,
+        authorWaitHistoryBytes: 65536,
+        authorWaitHistoryItems: 100,
+      },
+      signal: new AbortController().signal,
+      process: null,
+      waits: null,
+    })
+    if ('failure' in fresh) throw new Error(JSON.stringify(fresh.failure))
+    let scope: ToolExecutionScope = attachComputerCall(fresh.ok as Scope, {
+      personAnswers: async () => (canAsk ? 'can-ask' : 'cannot-ask'),
+    })
+    if (typeof params['app'] === 'string') {
+      const window = typeof params['window'] === 'string' ? params['window'] : null
+      const app = await directory.identify(TENANT, params['app'], window)
+      if (app.kind === 'given') scope = attachReleaseTarget(scope, targetKey(app.value))
+    }
+    if (operation.segments === null) {
+      const answer = await executeTool(args.ok, operation.author.executor, environment, scope)
+      if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
+      return {
+        text: String(
+          typeof answer.ok === 'string' ? answer.ok : Reflect.get(Object(answer.ok), 'text'),
+        ),
+        picture: false,
+        card: null,
+      }
+    }
+    const context = segmentContextOf(scope.context)
+    let segment = await operation.segments.initial(args.ok, environment, context)
+    let card: unknown = null
+    if ('ok' in segment && segment.ok.kind === 'suspended') {
+      card = segment.ok.wait.request
+      if (answers === undefined) return { text: '', picture: false, card }
+      segment = await operation.segments.resume(
+        { checkpoint: segment.ok.state, response: personSays(answers) },
+        environment,
+        context,
+      )
+    }
+    if ('failure' in segment || segment.ok.kind !== 'completed')
+      throw new Error('Expected a result')
+    const { content } = segment.ok.value as { content: readonly { kind: string; text?: string }[] }
+    return {
+      text: content.find(block => block.kind === 'text')!.text!,
+      picture: content.some(block => block.kind === 'image'),
+      card,
+    }
+  }
+  return { paper, desktop, listed, directory, stored, call }
+}
+
+const personSays = (optionId: string) =>
+  ({ kind: 'answer', value: { answers: [{ cardId: 'p1', kind: 'selection', optionId }] } }) as never

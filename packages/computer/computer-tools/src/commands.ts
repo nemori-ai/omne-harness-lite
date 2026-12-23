@@ -1,0 +1,188 @@
+import { APP_CLASSES } from '@omne-harness/computer-contract'
+import type { Command, CommandGates, Field } from '@omne-harness/tool-definitions/authoring'
+
+const text = { type: 'string' }
+const integer = { type: 'integer' }
+const CLOSED = { kind: 'closed' } as const
+const data = (required: readonly string[], properties: object) =>
+  ({ kind: 'data', external: true, schema: { type: 'object', required, properties } }) as const
+const ITEM = {
+  type: 'object',
+  required: ['ref', 'role', 'name', 'value', 'states', 'depth'],
+  properties: {
+    ref: text,
+    role: text,
+    name: text,
+    value: { type: ['string', 'null'] },
+    states: { type: 'array', items: text },
+    depth: integer,
+  },
+}
+
+const APP: Field = {
+  name: 'app',
+  kind: 'string',
+  required: true,
+  description: 'The application: its name, or its app as apps gives it.',
+}
+const KIND: Field = {
+  name: 'kind',
+  kind: 'string',
+  choices: APP_CLASSES,
+  default: 'ordinary',
+  description:
+    'The kind apps gives it. sensitive: it can change this machine or run commands. web: it opens web addresses.',
+}
+const WINDOW: Field = {
+  name: 'window',
+  kind: 'string',
+  required: true,
+  description: 'A window of this session, as open gives it.',
+}
+const SCOPE: Field = {
+  name: 'scope',
+  kind: 'string',
+  description: 'The reference of one element, to stay inside it. Omit for the whole window.',
+}
+
+const LOOKING: readonly Command[] = [
+  {
+    name: 'apps',
+    readOnly: true,
+    summary: 'List applications: running or not, kind, what may be done with each.',
+    program: data(['apps'], {
+      apps: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['app', 'name', 'kind', 'running', 'standing'],
+          properties: {
+            app: text,
+            name: text,
+            kind: text,
+            running: { type: 'boolean' },
+            standing: text,
+          },
+        },
+      },
+    }),
+    fields: [],
+  },
+  {
+    name: 'open',
+    summary: 'Take a window of an application, starting it if needed; returns an outline.',
+    program: CLOSED,
+    fields: [
+      APP,
+      KIND,
+      {
+        ...WINDOW,
+        required: false,
+        description: 'One of several windows, as a refusal lists them.',
+      },
+    ],
+  },
+  {
+    name: 'find',
+    readOnly: true,
+    summary: 'Find elements by words in name or value; returns refs.',
+    program: data(['window', 'items', 'more'], {
+      window: text,
+      items: { type: 'array', items: ITEM },
+      more: integer,
+    }),
+    fields: [
+      APP,
+      KIND,
+      WINDOW,
+      { name: 'query', kind: 'text', required: true, description: 'Words to look for.' },
+      { name: 'role', kind: 'string', description: 'Only elements of this role.' },
+    ],
+  },
+  {
+    name: 'read',
+    readOnly: true,
+    summary: 'Read text or structure of a window or of one element.',
+    program: data(['window', 'content', 'cursor'], {
+      window: text,
+      content: text,
+      cursor: { type: ['string', 'null'] },
+    }),
+    fields: [
+      APP,
+      KIND,
+      WINDOW,
+      {
+        name: 'what',
+        kind: 'string',
+        choices: ['text', 'structure'],
+        default: 'text',
+        description: 'What to read.',
+      },
+      SCOPE,
+      { name: 'cursor', kind: 'string', description: 'Where an earlier read stopped, to go on.' },
+    ],
+  },
+  {
+    name: 'shot',
+    readOnly: true,
+    summary: 'Picture of a window or of one element, enlarged.',
+    program: CLOSED,
+    fields: [APP, KIND, WINDOW, SCOPE],
+  },
+  {
+    name: 'done',
+    summary: 'Let go of a window, or of all of them. They stay open.',
+    program: CLOSED,
+    fields: [{ ...WINDOW, required: false }],
+  },
+]
+
+export const computerCommands: readonly Command[] = [
+  ...LOOKING,
+  {
+    name: 'help',
+    readOnly: true,
+    summary: 'Full usage of one command, or all commands and rules.',
+    program: CLOSED,
+    fields: [
+      {
+        name: 'name',
+        kind: 'string',
+        choices: LOOKING.map(command => command.name),
+        description: 'The command to explain.',
+      },
+    ],
+  },
+]
+
+const byKind = {
+  // The first is the one asked when a call names no kind.
+  gates: ['use', 'careful', 'web'],
+  select: {
+    field: 'kind',
+    cases: [
+      { value: 'sensitive', gate: 'careful' },
+      { value: 'web', gate: 'web' },
+    ],
+    otherwise: 'use',
+  },
+}
+
+export const COMPUTER_GATES: CommandGates = {
+  gates: [
+    { id: 'list', title: '列应用', default: 'auto' },
+    { id: 'careful', title: '用敏感的应用', default: 'ask', targeted: true },
+    { id: 'web', title: '用能打开网址的应用', default: 'ask', targeted: true },
+    { id: 'use', title: '用一个应用', default: 'ask', targeted: true },
+  ],
+  of: {
+    apps: 'list',
+    open: byKind,
+    find: byKind,
+    read: byKind,
+    shot: byKind,
+    done: 'list',
+    help: 'list',
+  },
+}

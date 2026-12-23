@@ -164,6 +164,11 @@
               "tool": "Browser"
             },
             {
+              "id": "computer",
+              "effect": "allow",
+              "tool": "Computer"
+            },
+            {
               "id": "skills",
               "effect": "allow",
               "tool": "Skills"
@@ -558,7 +563,7 @@
               "owner": "harness-server-release",
               "name": "coding",
               "revision": "1",
-              "digest": "sha256:3b3d6f5c075f6a2b13e18743672cc593d896e52d9cc7e2dc08e6766feb77d91e"
+              "digest": "sha256:8485be395b1914b6361f3a0b8d6fa76b48d0a45e46591f58b29b853533547e6a"
             },
             "execution": {
               "owner": "harness-server-release",
@@ -749,6 +754,13 @@
                   "capability": {
                     "category": "tool",
                     "name": "Browser"
+                  },
+                  "resident": true
+                },
+                {
+                  "capability": {
+                    "category": "tool",
+                    "name": "Computer"
                   },
                   "resident": true
                 },

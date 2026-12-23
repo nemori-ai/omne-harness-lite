@@ -1,0 +1,148 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`limitOf > says who can end an absence: another-server 1`] = `
+{
+  "by": "person",
+  "changeable": true,
+}
+`;
+
+exports[`limitOf > says who can end an absence: another-tenant 1`] = `
+{
+  "by": "assembly",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who can end an absence: another-user 1`] = `
+{
+  "by": "person",
+  "changeable": true,
+}
+`;
+
+exports[`limitOf > says who can end an absence: helper 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who can end an absence: locked 1`] = `
+{
+  "by": "person",
+  "changeable": true,
+}
+`;
+
+exports[`limitOf > says who can end an absence: unsupported 1`] = `
+{
+  "by": "system",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'app-withheld' 1`] = `
+{
+  "by": "system",
+  "changeable": true,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'away' 1`] = `
+{
+  "by": "person",
+  "changeable": true,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'closed' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'many-apps' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'many-windows' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'needs-permission' 1`] = `
+{
+  "by": "system",
+  "changeable": true,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'no-such-app' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'no-window' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'not-on-screen' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'not-running-and-not-started' 1`] = `
+{
+  "by": "product",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'off-limits' 1`] = `
+{
+  "by": "product",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'other-class' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'other-site' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'person-here' 1`] = `
+{
+  "by": "person",
+  "changeable": true,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'stale' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;

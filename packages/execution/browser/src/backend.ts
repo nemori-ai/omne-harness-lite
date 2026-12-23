@@ -19,7 +19,7 @@ export type TreeNode = {
   readonly parent: NodeId | null
 }
 
-export type SeatTrip = 'became-active' | 'window-shown' | 'pasteboard-changed' | 'self-check-failed'
+export type SeatTrip = 'became-active' | 'window-shown' | 'self-check-failed'
 
 export type Point = { readonly fx: number; readonly fy: number }
 
