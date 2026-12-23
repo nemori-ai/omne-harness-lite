@@ -1,3 +1,4 @@
+export { BYTEDANCE_GUIDES } from './guides.ts'
 export { createBytedanceFamilies, officialBytedanceProfiles } from './family.ts'
 export {
   BYTEDANCE_IMAGES_OWNER,

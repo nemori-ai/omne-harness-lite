@@ -1,3 +1,4 @@
+export { STUDIOS_GUIDES } from './guides.ts'
 export { createStudiosFamilies, officialStudiosProfiles } from './family.ts'
 export {
   STUDIOS_SPEECH_OWNER,

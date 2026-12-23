@@ -1,4 +1,4 @@
-import type { ModelProfileDefinition } from '@omne-harness/model-contract'
+import { generationTaken, type ModelProfileDefinition } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ArgumentsOf } from './protocol.ts'
 
@@ -10,18 +10,13 @@ const LONG = 40
 const SHOWN = 12
 const PAGE = 100
 
-/** A parameter as an inspect shows it: its rule whole, but the start alone of a long list of values. */
-export function parameterLine({ name, required, value }: Declared) {
-  if (value.kind !== 'choice' || value.values.length <= LONG) return { name, required, ...value }
+/** What an inspect says a parameter takes, in the words a refusal uses, but the start alone of a long list of values. */
+export function parameterTaken({ name, required, value }: Declared): string {
+  const must = required ? 'required, ' : ''
+  if (value.kind !== 'choice') return `${must}${generationTaken(value)}`
+  if (value.values.length <= LONG) return `${must}one of ${value.values.join(', ')}`
   const values = value.values.slice(0, SHOWN)
-  return {
-    name,
-    required,
-    kind: value.kind,
-    values,
-    of: value.values.length,
-    rest: `inspect with values: "${name}" and after: "${String(values.at(-1))}"`,
-  }
+  return `${must}one of ${String(value.values.length)} values: ${values.join(', ')}; for the rest inspect with values: "${name}" and after: "${String(values.at(-1))}"`
 }
 
 const listsOf = (definition: ModelProfileDefinition) =>

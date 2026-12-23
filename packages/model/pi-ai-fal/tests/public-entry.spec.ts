@@ -6,6 +6,7 @@ const retryPolicy = { owner: 'test', name: 'retry', revision: '1', digest: 'f'.r
 
 it('exports the family, its records and its official profiles, and nothing else', () => {
   expect(Object.keys(root).toSorted()).toEqual([
+    'FAL_GUIDES',
     'FAL_OWNER',
     'FAL_RECORDS',
     'createFalFamily',

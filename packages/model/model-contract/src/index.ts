@@ -179,6 +179,17 @@ export type {
   UpstreamLimit,
 } from './profile.ts'
 export {
+  GENERATION_TASKS,
+  generationExample,
+  generationGuideProblems,
+  nearestGenerationExample,
+  type GenerationExample,
+  type GenerationGuide,
+  type GenerationNote,
+  type GenerationTask,
+  type GenerationTaskName,
+} from './generation-guide.ts'
+export {
   generationRuleText,
   generationTaken,
   judgeGeneration,

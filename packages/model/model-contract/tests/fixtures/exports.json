@@ -370,6 +370,51 @@
               "name": "generationRuleText",
               "kind": "value",
               "pending": false
+            },
+            {
+              "name": "GenerationTaskName",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationNote",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationExample",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationTask",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationGuide",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GENERATION_TASKS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "generationExample",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "nearestGenerationExample",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "generationGuideProblems",
+              "kind": "value",
+              "pending": false
             }
           ]
         },

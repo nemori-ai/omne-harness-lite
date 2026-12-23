@@ -13,6 +13,7 @@ const retryPolicy = { owner: 'test', name: 'retry', revision: '1', digest: 'f'.r
 
 it('exports the families, their records and their official profiles, and nothing else', () => {
   expect(Object.keys(root).toSorted()).toEqual([
+    'STUDIOS_GUIDES',
     'STUDIOS_SPEECH_OWNER',
     'STUDIOS_SPEECH_RECORDS',
     'STUDIOS_VIDEOS_OWNER',

@@ -23,6 +23,7 @@ import type { DurableEvidence, Reply } from './result.ts'
 import type { CommitQuery, TransportFailure } from './provider-protocol.ts'
 import type { ModelCountingBasis } from './tokenizer.ts'
 import type { DeclaredChange, FollowUp } from './cache-account.ts'
+import type { GenerationGuide } from './generation-guide.ts'
 
 export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>
 export type ProfileScope =
@@ -283,6 +284,7 @@ export type ProfileResolution<K extends ProfileKind = ProfileKind> =
       shadowed: readonly Adoption[]
       /** The effort the tenant set for this model; the request takes it when the session chose none. */
       defaultReasoningEffort?: ReasoningEffort
+      guide?: GenerationGuide
     }>
   | Readonly<{ kind: 'absent'; reason: 'unknown-name' | 'withdrawn' | 'excluded' }>
 export type ModelChoices<K extends ProfileKind = ProfileKind> = Readonly<{

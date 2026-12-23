@@ -1,8 +1,8 @@
 import {
   chatNeedOf,
-  generationRuleText,
   KIND_TRAITS,
   supportedReasoningEfforts,
+  type GenerationGuide,
   type ModelFailure,
   type ModelNeed,
   type ModelProfileDefinition,
@@ -17,7 +17,8 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ModelsCallSource } from './port.ts'
 import { SEARCHABLE_KINDS, type ArgumentsOf } from './protocol.ts'
-import { parameterLine, valuesPage } from './values.ts'
+import { generationCard } from './card.ts'
+import { valuesPage } from './values.ts'
 
 /** The text a reader gets and the value a program gets; the text is a head line and the JSON of the value. */
 export type Answer = Outcome<
@@ -82,6 +83,9 @@ function lineOf(resolution: Resolved) {
     ...(definition.kind === 'llm'
       ? { reasoningEfforts: supportedReasoningEfforts(definition) }
       : {}),
+    ...(resolution.guide === undefined
+      ? {}
+      : { tasks: resolution.guide.tasks.map(({ task }) => task) }),
     ...(resolution.defaultReasoningEffort === undefined
       ? {}
       : { defaultReasoningEffort: resolution.defaultReasoningEffort }),
@@ -154,7 +158,7 @@ export async function listProviders(source: ModelsCallSource): Promise<Answer> {
 }
 
 /** The facts a choice needs, by kind; never the layer, revision or lock a profile comes from. */
-function factsOf(definition: ModelProfileDefinition) {
+function factsOf(definition: ModelProfileDefinition, guide: GenerationGuide | undefined) {
   switch (definition.kind) {
     case 'llm':
       return {
@@ -177,15 +181,7 @@ function factsOf(definition: ModelProfileDefinition) {
         note: NOT_STARTED,
       }
     case 'generation':
-      return {
-        products: definition.output[0],
-        maxProducts: definition.maxProducts,
-        ...(definition.usageUnit === undefined ? {} : { usageUnit: definition.usageUnit }),
-        parameters: definition.parameters.map(parameterLine),
-        ...(definition.rules === undefined
-          ? {}
-          : { rules: definition.rules.map(generationRuleText) }),
-      }
+      return generationCard(definition, guide)
     default:
       return {}
   }
@@ -224,8 +220,8 @@ export async function inspectModel(
     found.push({
       ...lineOf(resolution.ok),
       usage: KIND_TRAITS[definition.kind as ProfileKind].usage,
-      price: PRICE,
-      ...factsOf(definition),
+      ...(resolution.ok.guide === undefined ? { price: PRICE } : {}),
+      ...factsOf(definition, resolution.ok.guide),
     })
   }
   if (found.length === 0)

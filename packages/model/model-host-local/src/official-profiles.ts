@@ -1,8 +1,10 @@
 import type { ModelProfileDefinition } from '@omne-harness/model-contract'
+import type { GenerationGuides } from '@omne-harness/pi-ai-transport/family-kit'
 import { officialAnthropicProfiles } from '@omne-harness/pi-ai-anthropic'
-import { officialBytedanceProfiles } from '@omne-harness/pi-ai-bytedance'
+import { BYTEDANCE_GUIDES, officialBytedanceProfiles } from '@omne-harness/pi-ai-bytedance'
 import { NO_RESEND_RETRY_POLICY } from '@omne-harness/model'
 import {
+  OPENAI_IMAGE_GUIDES,
   officialOpenAiDecisionsProfiles,
   officialOpenAiImagesProfiles,
   officialOpenAiLiveProfiles,
@@ -10,8 +12,9 @@ import {
   type OfficialProfilesInput,
 } from '@omne-harness/pi-ai-openai'
 import { officialDeepSeekProfiles } from '@omne-harness/pi-ai-deepseek'
-import { officialFalProfiles } from '@omne-harness/pi-ai-fal'
+import { FAL_GUIDES, officialFalProfiles } from '@omne-harness/pi-ai-fal'
 import {
+  GOOGLE_GUIDES,
   officialGoogleProfiles,
   officialGoogleSongProfiles,
   officialGoogleSpeechProfiles,
@@ -22,9 +25,23 @@ import { officialJevProfiles } from '@omne-harness/pi-ai-jev'
 import { officialKimiProfiles } from '@omne-harness/pi-ai-kimi'
 import { officialXiaomiProfiles } from '@omne-harness/pi-ai-xiaomi'
 import { officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
-import { officialQwenGenerationProfiles, officialQwenProfiles } from '@omne-harness/pi-ai-qwen'
-import { officialStudiosProfiles } from '@omne-harness/pi-ai-studios'
+import {
+  QWEN_GUIDES,
+  officialQwenGenerationProfiles,
+  officialQwenProfiles,
+} from '@omne-harness/pi-ai-qwen'
+import { STUDIOS_GUIDES, officialStudiosProfiles } from '@omne-harness/pi-ai-studios'
 import { officialXaiProfiles } from '@omne-harness/pi-ai-xai'
+
+/** How the generation models of every family are used, by route: apart from the profiles, whose bytes are the identity of a request. */
+export const officialGuides: GenerationGuides = Object.freeze({
+  ...OPENAI_IMAGE_GUIDES,
+  ...FAL_GUIDES,
+  ...GOOGLE_GUIDES,
+  ...BYTEDANCE_GUIDES,
+  ...QWEN_GUIDES,
+  ...STUDIOS_GUIDES,
+})
 
 /** The profiles of every family this host installs: in release order; a decision, a live session or a generation asked once. */
 export function officialProfiles(input: OfficialProfilesInput): readonly ModelProfileDefinition[] {

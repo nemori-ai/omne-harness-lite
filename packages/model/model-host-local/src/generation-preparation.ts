@@ -2,8 +2,10 @@ import { NO_RESEND_RETRY_POLICY, type SupplierPort } from '@omne-harness/model'
 import {
   GENERATION_REPRESENTATION,
   judgeGeneration,
+  nearestGenerationExample,
   type ModelFailure,
   type ModelNeed,
+  type ProfileResolution,
 } from '@omne-harness/model-contract'
 import {
   judgeModelRequest,
@@ -41,11 +43,21 @@ const TEXT_PROMPT: ModelNeed<'generation'> = Object.freeze({
   }),
 })
 
-const refusalOf = (problems: GenerationRefusal['problems']): GenerationRefusal => ({
+type Resolved = Extract<ProfileResolution<'generation'>, { kind: 'resolved' }>
+type Given = Readonly<Record<string, unknown>>
+
+const exampleFor = ({ profile, guide }: Resolved, given: Given): Given | undefined =>
+  guide === undefined ? undefined : nearestGenerationExample(profile.definition, guide, given)
+
+const refusalOf = (
+  problems: GenerationRefusal['problems'],
+  example: Given | undefined,
+): GenerationRefusal => ({
   kind: 'invalid',
   field: `parameters/${problems[0].parameter}`,
   reason: problems[0].reason,
   problems,
+  ...(example === undefined ? {} : { example }),
 })
 
 /** Forms a generation request on the `generation` profile its model resolves to; a model turned off answers excluded. */
@@ -71,7 +83,8 @@ export function createGenerationPreparation<P>(
       if (reason !== undefined) return invalid('model', reason)
       const { profile } = resolution
       const judged = judgeGeneration(profile.definition, parameters)
-      if ('problems' in judged) return { failure: refusalOf(judged.problems) }
+      if ('problems' in judged)
+        return { failure: refusalOf(judged.problems, exampleFor(resolution, parameters)) }
       const now = options.now()
       if (now === null || Number.isNaN(Date.parse(now)))
         return {

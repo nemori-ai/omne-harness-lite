@@ -4,6 +4,7 @@ import * as root from '@omne-harness/pi-ai-google'
 
 it('the root entry exports the family factory, the profiles and the records', () => {
   expect(Object.keys(root).toSorted()).toEqual([
+    'GOOGLE_GUIDES',
     'GOOGLE_RECORDS',
     'GOOGLE_SONG_RECORDS',
     'GOOGLE_SPEECH_RECORDS',

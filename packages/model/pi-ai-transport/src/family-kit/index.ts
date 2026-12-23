@@ -37,6 +37,7 @@ export {
   type GatewayFamilySpec,
   type TokenizerLease,
 } from './family.ts'
+export { NO_LENGTH, documented, measured, type GenerationGuides } from './guide.ts'
 export { arr, createGatewayMeter, memberOf, obj, str, type GatewayMeterSpec } from './meter.ts'
 export { O200K_PROXY_TOKENIZER } from './o200k.ts'
 export { officialProfilesOf, type EffortsOf, type OfficialProfilesInput } from './profiles.ts'

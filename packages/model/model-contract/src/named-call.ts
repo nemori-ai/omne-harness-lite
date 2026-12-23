@@ -384,7 +384,7 @@ export async function formNamedGeneration<P>(
     return refuse(
       'refused',
       'prepare',
-      `nothing was sent and nothing was charged: ${model} does not take these parameters.\n${failure.problems.map(({ text }) => `- ${text}.`).join('\n')}`,
+      `nothing was sent and nothing was charged: ${model} does not take these parameters.\n${failure.problems.map(({ text }) => `- ${text}.`).join('\n')}${failure.example === undefined ? '' : `\nan example it takes: ${JSON.stringify(failure.example)}`}`,
     )
   return failure.kind === 'invalid' && failure.field === 'model'
     ? refuse('refused', 'cannot-generate', `${model} cannot generate for you: ${failure.reason}.`)
