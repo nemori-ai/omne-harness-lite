@@ -2,20 +2,23 @@ import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import { describe, expect, it } from 'vitest'
 import { blobDigest } from '../src/codec.ts'
 import { splitContent } from '../src/shared-content.ts'
+import { storeExecutionBlock } from '../src/worker/execution-blocks.ts'
 import {
   clearSharedBlobCache,
   ImmutableBlobCache,
   readSharedBlob,
   readSharedBlobs,
   readSharedRow,
+  storeSharedBlob,
   storeSharedRow,
 } from '../src/worker/shared-blobs.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
 
-function counting(port: ReturnType<typeof migratedPort>['port']) {
+function counting(port: ReturnType<typeof migratedPort>['port'], committed = true) {
   let selects = 0
   const wrapped = {
     ...port,
+    committed,
     execute(sql: string, params: readonly SqlValue[] = []) {
       if (/from sl_blob\b/iu.test(sql)) selects += 1
       return port.execute(sql, params)
@@ -94,6 +97,34 @@ describe('immutable shared blob cache', () => {
     ])
     expect(readSharedRow(port, 'tenant-a', row.digest)).toBeNull()
     expect(readSharedBlob(port, 'tenant-a', row.digest)).toBeNull()
+  })
+
+  it('writes a content again after the write that kept it first rolled back', () => {
+    const { db, port } = migratedPort()
+    const payload = 'said once, kept by a write that failed'
+    const blob = { digest: blobDigest(payload), media: 'text/plain', payload }
+    db.exec('BEGIN')
+    storeSharedBlob(port, 'tenant-a', blob)
+    expect(readSharedBlob(port, 'tenant-a', blob.digest)?.payload).toBe(payload)
+    db.exec('ROLLBACK')
+    storeExecutionBlock(port, 'tenant-a', 'run-1', blob)
+    expect(db.prepare('SELECT count(*) AS kept FROM er_block').get()).toEqual({ kept: 1 })
+    expect(readSharedBlob({ ...port, committed: true }, 'tenant-a', blob.digest)).toBeNull()
+  })
+
+  it('remembers what it read beside an open write for that read alone', () => {
+    const { db, port } = migratedPort()
+    const payload = 'read inside the write'
+    const blob = { digest: blobDigest(payload), media: 'text/plain', payload }
+    db.exec('BEGIN')
+    storeSharedBlob(port, 'tenant-a', blob)
+    const inside = counting(port, false)
+    expect(readSharedBlobs(inside.port, 'tenant-a', [blob.digest]).get(blob.digest)).not.toBeNull()
+    expect(readSharedRow(inside.port, 'tenant-a', blob.digest)).not.toBeNull()
+    expect(inside.selects()).toBe(1)
+    db.exec('ROLLBACK')
+    for (const committed of [true, false])
+      expect(readSharedRow({ ...port, committed }, 'tenant-a', blob.digest)).toBeNull()
   })
 
   it('keeps the same digest isolated across tenants', () => {

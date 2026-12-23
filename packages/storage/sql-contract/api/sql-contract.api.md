@@ -1147,6 +1147,7 @@ export interface MigrationModule {
 }
 export interface ReadPort {
     execute(sql: string, params: readonly SqlValue[]): QueryRows;
+    readonly committed?: boolean;
 }
 export type HandlerOutcome = Readonly<{
     kind: 'read';
