@@ -14,7 +14,7 @@ import type {
   ReleaseSettingsObservation,
   ReleaseSettingsRebaseDecision,
   ReleaseSettingsRebaseResult,
-} from './tenant-settings-write.ts'
+} from './settings-rebase.ts'
 
 export type ReleaseSettingsMaintenance = Readonly<{
   observe(target: AssetTarget): Promise<ReleaseSettingsObservation>
@@ -108,7 +108,7 @@ export async function reconcileToolSettings(
 ): Promise<void> {
   const unfinished = (step: string) =>
     input.warn(
-      `tool installation could not reconcile the settings of tool ${tool.name} in tenant ${input.tenantRef}: ${step} unavailable; the next open of governance tries again`,
+      `tool installation could not reconcile the settings of ${tool.assetRef} in tenant ${input.tenantRef}: ${step} unavailable; the next open of governance tries again`,
     )
   const observed = await input.releaseSettings.observe(tool.target)
   if (observed.kind === 'unknown') return unfinished('settings projection')
@@ -118,7 +118,7 @@ export async function reconcileToolSettings(
   if (previous.kind === 'unknown') return unfinished(`versions of ${tool.assetRef}`)
   if (previous.kind === 'absent') {
     input.warn(
-      `tool installation left the settings of tool ${tool.name} in tenant ${input.tenantRef} as stored: no version of ${tool.assetRef} declares ${canonicalText(definitionRef)}`,
+      `tool installation left the settings of ${tool.assetRef} in tenant ${input.tenantRef} as stored: no version of ${tool.assetRef} declares ${canonicalText(definitionRef)}`,
     )
     return
   }
@@ -134,6 +134,6 @@ export async function reconcileToolSettings(
   if (rebased.kind === 'unavailable') return unfinished(`rebase ${rebased.phase}`)
   if (rebased.kind === 'rebased' && lost.length > 0)
     input.warn(
-      `the settings of tool ${tool.name} in tenant ${input.tenantRef} were moved to its new declaration without what was set of ${lost.join(', ')}: it no longer takes them`,
+      `the settings of ${tool.assetRef} in tenant ${input.tenantRef} were moved to their new declaration without what was set of ${lost.join(', ')}: it takes them no more`,
     )
 }

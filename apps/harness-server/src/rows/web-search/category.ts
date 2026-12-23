@@ -17,7 +17,7 @@ import {
   kimiBasicSearchConfigurationSchema,
   kimiProSearchConfigurationSchema,
 } from '@omne-harness/tool-host-local/web'
-import { officialHolding, officialItem, releaseDocument } from '../../assets/official-holdings.ts'
+import { officialItem, releasedHolding, releaseDocument } from '../../assets/official-holdings.ts'
 
 export const WEB_SEARCH_CATEGORY = 'web-search'
 
@@ -317,8 +317,8 @@ const official = [
 export function releaseSearchConfigurations() {
   return official.map(({ name, configuration }) => {
     const body = releaseDocument(configuration)
-    const version = createHash('sha256').update(writeJsonText(body)).digest('hex')
-    const holding = officialHolding({ contract: webSearchBodyContract(), name, version, body })
+    const contract = webSearchBodyContract()
+    const { version, holding } = releasedHolding(writeJsonText(body), { contract, name, body })
     if (holding.kind !== 'declared')
       throw new Error(`invalid official search settings for ${name}: ${JSON.stringify(holding)}`)
     return { name, body, version, holding }

@@ -12,6 +12,11 @@ export const SESSION_DIRECTORY_MIGRATION = Object.freeze({
   id: '001-directory',
 })
 
+export const DIRECTORY_PINNED_MIGRATION = Object.freeze({
+  owner: SESSION_DIRECTORY,
+  id: '002-directory-pinned',
+})
+
 const text = z.string()
 const nullableText = z.string().nullable()
 
@@ -31,6 +36,8 @@ const DirectoryRow = z.strictObject({
   depth: z.number().int(),
   attendance: text,
   definition: text,
+  pinned_at: nullableText.default(null),
+  background_calls: z.number().int().default(0),
 })
 
 const ArchiveRow = z.strictObject({

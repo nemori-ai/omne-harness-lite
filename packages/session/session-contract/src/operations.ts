@@ -243,6 +243,7 @@ export const INGRESS_FAMILIES = Object.freeze({
   create: 'session-public/1-create',
   mode: 'session-public/1-mode',
   withdraw: 'session-public/1-withdraw',
+  takeBack: 'session-public/1-take-back',
 } as const)
 export type IngressFamily = (typeof INGRESS_FAMILIES)[keyof typeof INGRESS_FAMILIES]
 

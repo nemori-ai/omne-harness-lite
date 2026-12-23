@@ -75,6 +75,7 @@ import {
   sessionOrigin,
 } from './decision-support.ts'
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
+import { decideTakeBack } from './take-back.ts'
 import { judgeSelected } from './judge-selected.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { isTitle } from './title.ts'
@@ -859,6 +860,8 @@ function decideCommand(
       return decideAccept(previous, command, limits, reads)
     case 'withdrawInput':
       return decideWithdrawal(command, reads)
+    case 'takeBackInput':
+      return decideTakeBack(previous, command, reads)
     case 'startRun':
       return decideStartRun(previous, command)
     case 'recordMessage':

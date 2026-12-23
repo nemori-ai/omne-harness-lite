@@ -39,7 +39,9 @@ describe('the materials', () => {
     ])
     const read = materials.readHandlers.find(item => item.handler === 'session.list')
     expect(read?.readTables).toEqual(['sl_session_list'])
-    expect(read?.requiresMigrations).toEqual([{ owner: 'session.directory', id: '001-directory' }])
+    expect(read?.requiresMigrations).toEqual([
+      { owner: 'session.directory', id: '002-directory-pinned' },
+    ])
     expect(read?.maxRowsRead).toBe(1002)
   })
 })
@@ -324,6 +326,7 @@ describe('directory.list', () => {
             relation: { kind: 'main' },
             root: 'session-1',
             depth: 0,
+            backgroundCalls: 0,
             attendance: 'attended',
             definition: 'assistant',
             toReference: null,

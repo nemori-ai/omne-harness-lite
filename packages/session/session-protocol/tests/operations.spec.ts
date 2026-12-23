@@ -9,6 +9,7 @@ const table = {
   'interrupt-input': { identity: 'login', effect: 'commit', limit: 'input' },
   'query-send-input': { identity: 'login', effect: 'read', limit: 'small' },
   'withdraw-input': { identity: 'login', effect: 'commit', limit: 'small' },
+  'take-back-input': { identity: 'login', effect: 'commit', limit: 'small' },
   'read-history': { identity: 'login', effect: 'read', limit: 'small' },
   'read-history-entry': { identity: 'login', effect: 'read', limit: 'small' },
   'read-waiting': { identity: 'login', effect: 'read', limit: 'small' },
@@ -40,6 +41,7 @@ const table = {
   'read-session-defaults': { identity: 'login', effect: 'read', limit: 'small' },
   'read-session-place': { identity: 'login', effect: 'read', limit: 'small' },
   'rename-session': { identity: 'login', effect: 'commit', limit: 'small' },
+  'pin-session': { identity: 'login', effect: 'commit', limit: 'small' },
 } as const
 
 const outcomes = {
@@ -49,6 +51,7 @@ const outcomes = {
   'interrupt-input': ['limited', 'invalid', 'archived', 'frozen', 'conflict', 'unknown'],
   'query-send-input': ['not-committed', 'unknown'],
   'withdraw-input': ['unknown'],
+  'take-back-input': ['archived', 'conflict', 'unknown'],
   'read-history': ['invalid'],
   'read-history-entry': ['not-found', 'invalid'],
   'read-waiting': ['invalid'],
@@ -80,17 +83,21 @@ const outcomes = {
   'read-session-defaults': [],
   'read-session-place': [],
   'rename-session': ['invalid', 'not-found', 'conflict', 'unknown'],
+  'pin-session': ['not-found', 'conflict', 'unknown'],
 } as const
 const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
 const operations = sessionProtocol.operations
 
 describe('session/v1', () => {
-  it('is session major 1 with exactly the thirty-seven operations and one observation', () => {
+  it('is session major 1 with exactly the operations of the table and two observations', () => {
     expect(sessionProtocol.name).toBe('session')
     expect(sessionProtocol.major).toBe(1)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
-    expect(Object.keys(sessionProtocol.observations)).toEqual(['observe-session'])
+    expect(Object.keys(sessionProtocol.observations)).toEqual([
+      'observe-sessions',
+      'observe-session',
+    ])
   })
 
   it.each(Object.entries(table))(
@@ -182,6 +189,25 @@ describe('rename-session', () => {
     expectRoundTrip(answer, { controlId: 'c-1', title: '发布前的检查' })
     expectRoundTrip(answer, { controlId: 'c-1', title: null })
     expect(readSample(answer, { controlId: 'c-1', title: '' }).ok).toBe(false)
+  })
+})
+
+describe('pin-session', () => {
+  it('pins or lets go a session under a control identity; the list puts the pinned first when asked, since minor 23', () => {
+    const operation = operations['pin-session']
+    expect(operation.since).toBe(23)
+    for (const pinned of [true, false]) {
+      expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', pinned })
+      expectRoundTrip(operation.outcomes.succeeded, { controlId: 'c-1', pinned })
+    }
+    expect(readSample(operation.body, { tenant, session, controlId: 'c-1' }).ok).toBe(false)
+    const list = operations['list-sessions'].body
+    expectRoundTrip(list, { tenant, cursor: null, pinnedFirst: true })
+    expectRoundTrip(list, { tenant, cursor: null })
+    const observed = sessionProtocol.observations['observe-sessions']
+    expect(observed.since).toBe(23)
+    expectRoundTrip(observed.open, { tenant })
+    expectRoundTrip(observed.frame, { kind: 'changed' })
   })
 })
 
