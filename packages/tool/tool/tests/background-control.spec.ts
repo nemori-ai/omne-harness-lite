@@ -4,7 +4,7 @@ import type { Decision } from '../src/ledger-decider.ts'
 import { controlIntent } from '../src/control-intent.ts'
 import { decideControl, decideReleasePlaceholder } from '../src/ledger-control.ts'
 import { decideSettleLost } from '../src/ledger-lost.ts'
-import { decideAnswered, decideAsking } from '../src/ledger-marks.ts'
+import { decideAnswered, decideAsking, lastMarkAt } from '../src/ledger-marks.ts'
 import { timerSchedules } from '../src/ledger-timers.ts'
 import { taskKey } from '../src/ledger-store.ts'
 import {
@@ -979,6 +979,35 @@ describe('TL-87 a program with a position that waits on a person', () => {
       expect(timingOf(noClock)).toEqual([])
       const unasked = replied(decideAnswered(snapshot, 2, mintOf(snapshot), resume))
       expect(unasked).toMatchObject({ ok: { ordinal: 2, state: 'handed' } })
+    })
+
+    it('stays stopped for a call that no longer runs in front, and the last mark counts only on a stopped call in front', async () => {
+      const { snapshot, close } = await timed()
+      const now = next(
+        snapshot,
+        committed(decideAsking(snapshot, 1, mintOf(snapshot), close as never)),
+      )
+      expect([lastMarkAt(now, 1), lastMarkAt(now, 2), lastMarkAt(snapshot, 1)]).toEqual([
+        true,
+        false,
+        false,
+      ])
+      const unknown = next(snapshot, committed(decideAsking(snapshot, 1, mintOf(snapshot))))
+      expect(lastMarkAt(unknown, 1)).toBe(false)
+      const stateOf = (record: Record_) => record.state as Record_
+      const gone = [
+        withCall(now, record => ({
+          ...record,
+          state: { ...stateOf(record), relation: 'background' },
+        })),
+        withCall(now, record => ({ ...record, state: { ...stateOf(record), phase: 'settled' } })),
+      ]
+      for (const one of gone) {
+        expect(lastMarkAt(one, 1)).toBe(false)
+        const answered = committed(decideAnswered(one, 1, mintOf(one), resume))
+        expect(timingOf(answered)).toEqual([])
+        expect(timers(answered, 'schedule')).toEqual([])
+      }
     })
 
     it('starts again with an answer that finds the mark already gone, as a position that was released leaves it', async () => {

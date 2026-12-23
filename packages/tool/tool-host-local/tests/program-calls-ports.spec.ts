@@ -635,6 +635,15 @@ describe('TL-88 who the host asks follows the relation of the parent call', () =
     expect(w.log.slice(0, 4)).toEqual(['register', 'admit', 'asking', 'admit'])
   })
 
+  it('TL-87 takes the mark once: an asker that hears again that a person is asked waits and asks with the same mark', async () => {
+    const w = world({
+      admit: answers({ kind: 'asks' }, { kind: 'asks' }, { kind: 'denied', reason: 'no' }),
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.asking)).toEqual([false, true, true])
+    expect(w.log.filter(one => one === 'asking')).toEqual(['asking'])
+  })
+
   it('TL-87 asks the background instead when the mark finds the parent call there: no person is asked', async () => {
     const w = world({
       admit: answers({ kind: 'asks' }, { kind: 'denied', reason: 'nobody' }),

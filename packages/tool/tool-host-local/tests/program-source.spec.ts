@@ -7,6 +7,7 @@ import { callId, operationId } from './coordinator-values.ts'
 import { sourceDomain, sourceKey } from '../src/invocation-forwarding.ts'
 import {
   NOBODY_ANSWERS,
+  personWaitEnded,
   positionDigestOf,
   positionTargetOf,
   programConsumer,
@@ -306,6 +307,26 @@ describe('the consuming position of a program call, read back', () => {
     expect(
       programPositionOf({ ...programConsumer(callId('call-p'), 1), position: '1.5' }),
     ).toBeNull()
+  })
+})
+
+describe('the end of a wait on a person', () => {
+  it('is told to the table of the parent for a program position, and to nobody for another consumer or without a table', async () => {
+    const told: unknown[] = []
+    const children = {
+      answered: async (given: unknown) => {
+        told.push(given)
+        return undefined as never
+      },
+    }
+    const access = { principal: 'p', tenant: 't' }
+    const from = (consumer: unknown) => ({ ...access, request: { consumer } }) as never
+    const position = programConsumer(callId('call-p'), 2)
+    await personWaitEnded(children, from(position))
+    expect(told).toEqual([{ ...access, call: callId('call-p'), ordinal: 2 }])
+    await personWaitEnded(children, from({ ...position, work: '' }))
+    await personWaitEnded(undefined, from(position))
+    expect(told).toHaveLength(1)
   })
 })
 
