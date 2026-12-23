@@ -37,6 +37,7 @@ export type Name = keyof Operations
 export const NAMES = Object.keys(browserProtocol.operations) as Name[]
 export const SAMPLES: Record<Name, Record<string, unknown>> = {
   'list-tabs': { session: SESSION },
+  'read-tab': { tab: 't1' },
   'open-tab': { session: SESSION, url: 'https://site.test/' },
   'close-tab': { tab: 't1' },
   'take-tab': { tab: 't1' },
@@ -186,6 +187,11 @@ export function world() {
               const { scope } = state
               if (typeof scope === 'string') throw new Error('the session cannot be read')
               return scope
+            },
+            async openerOf(_tenant, scope) {
+              if (state.placing === 'throws') throw new Error('the sessions cannot be read')
+              const place = state.places.get(scope)
+              return typeof place === 'object' ? place.session : undefined
             },
             async placesOf(issued, _tenant, session, scopes) {
               state.scoped.push({ principal: issued, session })

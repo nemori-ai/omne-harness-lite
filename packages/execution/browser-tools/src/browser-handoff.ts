@@ -87,6 +87,8 @@ const STATE_MAX_BYTES = 4096
 
 const GIVE_BACK = 'o1'
 const CANNOT = 'o2'
+/** The answers of the card, as whoever gives the tab back answers it. */
+export const HANDED_BACK = Object.freeze({ done: GIVE_BACK, cannot: CANNOT })
 const closedResult =
   'The hand-off was closed before the person answered: nobody came in the time the tenant allows, or it was called off. The next command on the tab takes it back, unless the person has it for themselves or locked it.'
 

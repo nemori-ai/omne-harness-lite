@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from 'react'
-import { rowFor, rowFrom, type EntryFocus, type FocusTarget } from '../model/entry-focus.ts'
+import { rowFor, rowFrom, type EntryFocus, type RowTarget } from '../model/entry-focus.ts'
 
 /** Where a jump to a message is asked for; absent: this tree has nobody who asks. */
 export const EntryFocusContext = createContext<EntryFocus | null>(null)
@@ -16,7 +16,7 @@ const NOTHING = () => null
 
 // A run whose start is not among the entries read has no row: the page stays where it is.
 function rowOf(
-  target: FocusTarget,
+  target: RowTarget,
   rows: readonly string[],
   startOf: (run: string) => string | null,
 ): string | null {
@@ -26,8 +26,24 @@ function rowOf(
 }
 
 // A message is shown in the middle of the page; a run is shown from its start.
-const blockOf = (target: FocusTarget): ScrollLogicalPosition =>
+const blockOf = (target: RowTarget): ScrollLogicalPosition =>
   'entry' in target ? 'center' : 'start'
+
+/** Turns the side area to the tab that was asked for, once the session it is of is the open one. */
+export function useShownSide(
+  session: string | null,
+  present: boolean,
+  reveal: (id: string, keyboard: boolean) => void,
+): void {
+  const focus = useContext(EntryFocusContext)
+  const target = useSyncExternalStore(focus?.subscribe ?? NEVER, focus?.read ?? NOTHING)
+  useEffect(() => {
+    if (focus === null || target === null || !('side' in target)) return
+    if (!present || target.session !== session) return
+    focus.set(null)
+    reveal(target.side, false)
+  }, [focus, target, session, present, reveal])
+}
 
 export type FurtherBack = Readonly<{ further: boolean; load: (() => void) | null }>
 
@@ -47,6 +63,7 @@ export function useShownEntry(
   const { further, load } = back
   useEffect(() => {
     if (focus === null || target === null || target.session !== session || !loaded) return
+    if ('side' in target) return
     const row = rowOf(target, rows, startOf)
     if (row === null && further) {
       load?.()

@@ -331,3 +331,27 @@ describe('a tab nobody touches', () => {
     expect((await w.seen())?.hold).toMatchObject({ holder: 'person', locked: true })
   })
 })
+
+describe('whether the agent is at work in a tab', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  it('holds between two things it does and ends once it rests, each told once', async () => {
+    const { instance, person, tab, seen, act } = await world()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await seen()).toMatchObject({ busy: false })
+    const told: boolean[] = []
+    instance.onChange(() => void seen().then(at => told.push(at?.busy === true)))
+    for (let step = 0; step < 3; step += 1) {
+      await act([PRESS])
+      await vi.advanceTimersByTimeAsync(1_500)
+    }
+    expect(await seen()).toMatchObject({ busy: true })
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await seen()).toMatchObject({ busy: false })
+    expect([told[0], told.at(-1), told.filter(busy => !busy)]).toEqual([true, false, [false]])
+    await act([PRESS])
+    await person.take(tab, null)
+    expect(await seen()).toMatchObject({ busy: false })
+  })
+})

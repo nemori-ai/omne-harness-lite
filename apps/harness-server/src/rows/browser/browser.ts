@@ -7,11 +7,13 @@ import {
   type BrowserDecisionOracle,
   type BrowserInstance,
   type BrowserPolicy,
+  type Lapse,
   type SecretAnswer,
   type SecretResolver,
   type TenantIdentityKeep,
 } from '@omne-harness/browser'
 import {
+  personalAnswer,
   browserBackendFor,
   browserPrerequisites,
   serverRun,
@@ -23,7 +25,6 @@ import type {
   BrowserPrerequisites,
   BrowserSeat,
   HostBrowser,
-  PersonCall,
   SeatAnswer,
   SeatCall,
 } from '@omne-harness/browser-host-local'
@@ -109,32 +110,13 @@ const OPERATIONS: Readonly<
   signInFacts: (instance, scope, input) => instance.signInFacts(scope, input),
 }
 
-async function personal(instance: BrowserInstance, call: PersonCall): Promise<unknown> {
-  switch (call.kind) {
-    case 'tabs': {
-      const listed = await instance.tabs(call.scope, { close: null })
-      return listed.kind === 'done' ? listed.value : []
-    }
-    case 'show':
-      return instance.show(call.tab, call.present)
-    case 'hide':
-      return instance.hide(call.tab)
-    case 'giveBack':
-      return instance.giveBack(call.tab, call.card)
-    case 'picture':
-      return instance.picture(call.tab)
-    case 'clearIdentity':
-      return instance.clearTenantIdentity()
-  }
-}
-
 async function perform(instance: BrowserInstance, call: SeatCall): Promise<unknown> {
   if (call.op === 'release') {
     await instance.release(call.scope)
     return null
   }
   if (call.op === 'where') return (await instance.where(call.tab, call.refs)) ?? null
-  if (call.op === 'person') return personal(instance, call.call)
+  if (call.op === 'person') return personalAnswer(instance, call.call)
   return OPERATIONS[call.op](instance, call.scope, call.input as never)
 }
 
@@ -208,8 +190,14 @@ export type BrowserChanges = Readonly<{
   subscribe(tenant: string, changed: () => void): () => void
 }>
 
+/** What there is to see of a tab where this process holds the browser of its tenant. */
+export type BrowserWatch = (
+  tenant: string,
+  ...input: Parameters<BrowserInstance['watch']>
+) => ReturnType<BrowserInstance['watch']>
+
 export type HostedBrowser =
-  | Readonly<{ seat: BrowserSeat; changes: BrowserChanges; limit: number }>
+  | Readonly<{ seat: BrowserSeat; changes: BrowserChanges; watch: BrowserWatch; limit: number }>
   | 'none'
 
 const seats = new WeakMap<Context, HostedBrowser>()
@@ -326,6 +314,8 @@ export type OfferedBrowser = Readonly<{
   policy?: Partial<BrowserPolicy>
   clock: () => string
   deadlineMs?: number
+  /** Nobody touched a tab of the tenant that a person has; true once the card it was given with is closed. */
+  lapsed?: (tenant: string, lapse: Lapse, heard: (interrupted: boolean) => void) => Promise<boolean>
   decisions?: (tenant: string) => BrowserDecisionOracle | undefined
 }>
 
@@ -350,6 +340,13 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
       ...(decisions === undefined ? {} : { decisions }),
     })
     instance.onChange(() => feed.tell(tenant))
+    const { lapsed } = offered
+    if (lapsed !== undefined)
+      instance.person.onLapse(lapse =>
+        lapsed(tenant, lapse, interrupted => {
+          if (lapse.notice !== null) instance.person.heard(lapse.tab, lapse.notice, interrupted)
+        }),
+      )
     return instance
   }
   ctx.effect(
@@ -382,6 +379,7 @@ export function offerBrowser(ctx: Context, offered: OfferedBrowser): HostBrowser
     }, 'execution-host.browser-seat')
   })
   const seat = browserSeat(() => body, offered.deadlineMs)
-  record(ctx, { seat, changes: feed.changes, limit: policy.tabsPerTenant })
+  const watch: BrowserWatch = (tenant, ...input) => browsers.get(tenant)?.watch(...input)
+  record(ctx, { seat, changes: feed.changes, watch, limit: policy.tabsPerTenant })
   return { seat, prerequisites: offered.parts.prerequisites }
 }

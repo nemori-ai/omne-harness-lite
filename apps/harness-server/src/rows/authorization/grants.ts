@@ -1,7 +1,7 @@
 import type { MaintenanceGrant, MaintenanceGrantSource } from '@omne-harness/authorization'
 import type { SystemPurpose } from './cells.ts'
 
-export const MAINTENANCE_GRANT_REVISION = '13'
+export const MAINTENANCE_GRANT_REVISION = '14'
 
 export const AGENT_HOST_COMPONENT = 'agent-host'
 export const TOOL_RESIDENCY_COMPONENT = 'toolResidencyPrincipal'
@@ -14,6 +14,7 @@ export const NOTIFICATION_COMPONENT = 'notification'
 export const DRB_COMPONENT = 'drb'
 export const MODEL_TOOLS_COMPONENT = 'model-tools'
 export const LIVE_COMPONENT = 'live'
+export const BROWSER_COMPONENT = 'browser'
 export const SESSION_CONTINUITY_HANDOFF_COMPONENT = 'session-continuity-handoff'
 
 export type GrantHolder =
@@ -28,6 +29,7 @@ export type GrantHolder =
   | typeof DRB_COMPONENT
   | typeof MODEL_TOOLS_COMPONENT
   | typeof LIVE_COMPONENT
+  | typeof BROWSER_COMPONENT
   | typeof SESSION_CONTINUITY_HANDOFF_COMPONENT
 
 export type ReleaseGrant = MaintenanceGrant & Readonly<{ purposes: readonly SystemPurpose[] }>
@@ -58,6 +60,7 @@ export const MAINTENANCE_GRANTS: Readonly<Record<GrantHolder, ReleaseGrant>> = O
   [DRB_COMPONENT]: record(DRB_COMPONENT, ['session-directory', 'session-input', 'input-fate']),
   [MODEL_TOOLS_COMPONENT]: record(MODEL_TOOLS_COMPONENT, ['session-input']),
   [LIVE_COMPONENT]: record(LIVE_COMPONENT, ['session-input']),
+  [BROWSER_COMPONENT]: record(BROWSER_COMPONENT, ['session-input', 'session-interrupt']),
   [SESSION_CONTINUITY_HANDOFF_COMPONENT]: record(SESSION_CONTINUITY_HANDOFF_COMPONENT, [
     'session-create',
     'session-input',
@@ -85,6 +88,7 @@ export const ROW_INSTALLED_GRANTS: ReadonlySet<GrantHolder> = new Set([
   DRB_COMPONENT,
   MODEL_TOOLS_COMPONENT,
   LIVE_COMPONENT,
+  BROWSER_COMPONENT,
   SESSION_CONTINUITY_HANDOFF_COMPONENT,
 ])
 

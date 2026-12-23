@@ -199,6 +199,12 @@ export const browserProtocol = defineProtocol({
         succeeded: ruleCodec(object({ tabs: { rule: array(tabView) }, unplaced: { rule: count } })),
       },
     },
+    /** One tab, and the session that opened it: where a card that names the tab leads. */
+    'read-tab': {
+      ...read,
+      body: ofTab,
+      outcomes: { succeeded: ruleCodec(tabView), 'not-found': none },
+    },
     'open-tab': {
       ...commit,
       body: ruleCodec(

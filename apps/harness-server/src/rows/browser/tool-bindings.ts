@@ -1,5 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { BrowserIdentity } from '@omne-harness/browser-contract'
+import type { BrowserChoices } from '@omne-harness/browser-access'
 import { browserTabWhere } from '@omne-harness/browser-host-local'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { encodeToolInvocationRef, readSecretReference } from '@omne-harness/tool-contract'
@@ -12,7 +13,10 @@ import {
   attachBrowserHandoff,
   attachBrowserKeeping,
   attachBrowserReleaseSource,
+  BROWSER_RETURN_AFTER,
+  BROWSER_RETURN_AFTER_DEFAULT,
   BROWSER_SHARED_LOGIN,
+  returnAfterMsOf,
   type BrowserKeepingPort,
   type CardWaits,
 } from '@omne-harness/browser-tools'
@@ -22,7 +26,7 @@ import { hostBrowserSeat } from './browser.ts'
 import { rememberedAtOf, rememberedSecrets, type RememberedSecrets } from './remembered-secrets.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { publishedViewReadsOf } from '../session-ad03/published-view.ts'
-import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
+import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
 import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
 import { answered } from '../tool-bindings/answered.ts'
@@ -34,7 +38,9 @@ export type BrowserKeepingInput = PersonStandingInput &
   Readonly<{ remembered: RememberedSecrets; forms: ReturnType<typeof formSecretOf> }>
 
 /** What a Browser call keeps for sign-ins: remembered for the tenant, taken for the session its scope belongs to. */
-export function browserKeeping(input: BrowserKeepingInput): Omit<BrowserKeepingPort, 'identity'> {
+export function browserKeeping(
+  input: BrowserKeepingInput,
+): Omit<BrowserKeepingPort, 'identity' | 'returnAfterMs'> {
   const oneTime = async (reference: string, origin: string) => {
     const parts = readSecretReference(reference)
     if (parts?.keeper !== FORM_SECRET_KEEPER) return undefined
@@ -59,26 +65,27 @@ export function browserKeeping(input: BrowserKeepingInput): Omit<BrowserKeepingP
   }
 }
 
-// The services of the tree are taken at each call.
-const BROWSER = { category: 'tool', name: 'Browser' } as const
-
-async function identityOf(ctx: Context, call: ReleaseCall): Promise<BrowserIdentity> {
-  const acting = ctx.get(tenantActingSettingsKey, false) ?? undefined
-  if (acting === undefined) return 'session'
-  const views = await acting.list({
-    principal: call.principal,
-    tenant: call.tenant,
-    asset: BROWSER,
-  })
-  const view =
-    typeof views === 'string' ? undefined : views.find(each => each.item === BROWSER_SHARED_LOGIN)
-  const shared =
-    view?.kind === 'ordinary' &&
-    view.effective.value.kind === 'set' &&
-    view.effective.value.value === true
-  return shared ? 'tenant' : 'session'
+/** How the browser is set for the tenant: what it or its organization set, else what the operator did, else as declared;
+ *  undefined while that cannot be read. */
+export async function browserChoicesOf(
+  ctx: Context,
+  tenant: TenantId,
+): Promise<BrowserChoices | undefined> {
+  const reads = toolSettingReadsOf(ctx)
+  const own = await reads.tenantSettings(tenant, 'Browser')
+  const operator = reads.operatorSettings('Browser')
+  if ('failure' in own || operator === undefined) return undefined
+  const set = { ...operator, ...own.ok }
+  const minutes = set[BROWSER_RETURN_AFTER]
+  return {
+    identity: set[BROWSER_SHARED_LOGIN] === true ? 'tenant' : 'session',
+    returnAfterMs: returnAfterMsOf(
+      typeof minutes === 'number' ? minutes : BROWSER_RETURN_AFTER_DEFAULT,
+    ),
+  }
 }
 
+// The services of the tree are taken at each call.
 function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
   const now = () =>
     browserKeeping({
@@ -99,7 +106,17 @@ function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
     remember: (origin, values) =>
       answered(() => now().remember(origin, values), 'not-remembered' as const),
     personAnswers: () => answered(() => now().personAnswers(), 'unavailable' as const),
-    identity: () => answered(() => identityOf(ctx, call), 'session' as const),
+    identity: () =>
+      answered(
+        async (): Promise<BrowserIdentity> =>
+          (await browserChoicesOf(ctx, call.tenant))?.identity ?? 'session',
+        'session' as const,
+      ),
+    returnAfterMs: async () => {
+      const usual = returnAfterMsOf(BROWSER_RETURN_AFTER_DEFAULT)
+      const chosen = await browserChoicesOf(ctx, call.tenant).catch(() => undefined)
+      return chosen === undefined ? usual : chosen.returnAfterMs
+    },
   }
 }
 

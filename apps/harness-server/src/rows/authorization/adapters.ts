@@ -443,6 +443,7 @@ function sessionResource(
 const SESSION_PART_OPERATIONS = {
   'session-create': 'create',
   'session-input': 'accept',
+  'session-interrupt': 'interrupt',
   'input-fate': 'readInputFate',
 } as const
 

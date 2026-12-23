@@ -1,6 +1,6 @@
 {
   "digests": {
-    "1": "sha256:63a91b6d5d5fe26245c99775b834cfd7a3047f7d8a9ce9bda704fbef61b21492"
+    "1": "sha256:ef20f848039193cc89c26f2e2de4980f1cef0b17a122743e904ba0c0526fc5eb"
   },
   "major": 2,
   "name": "browser",
@@ -1342,6 +1342,123 @@
             "kind": "object"
           },
           "unknown": true
+        }
+      },
+      "read-tab": {
+        "body": {
+          "fields": {
+            "tab": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "busy": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              },
+              "hold": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "holder": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "agent"
+                            ]
+                          }
+                        },
+                        "locked": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "holder": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "person"
+                            ]
+                          }
+                        },
+                        "locked": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "operating": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "why": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "card",
+                              "person"
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  ]
+                }
+              },
+              "session": {
+                "rule": {
+                  "kind": "session"
+                }
+              },
+              "tab": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "title": {
+                "rule": {
+                  "kind": "string"
+                }
+              },
+              "url": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          }
         }
       },
       "replace-remembered": {

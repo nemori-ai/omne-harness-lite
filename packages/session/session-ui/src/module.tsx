@@ -150,6 +150,9 @@ export const sessionComposerKey = serviceKey<SessionComposer>('session.composer'
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
+/** Opens a session with its side area at one tab, by the id of the tab. */
+export type SessionSideOpener = Readonly<{ open: (session: string, side: string) => void }>
+export const sessionSideOpenerKey = serviceKey<SessionSideOpener>('session.side-opener')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 
 const SESSION_POINTS = [
@@ -600,6 +603,13 @@ const apply = (
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
   const focus = new EntryFocus()
+  provide(sessionSideOpenerKey, {
+    open(session, side) {
+      const target = conversationTarget(session)
+      shell.navigate(target.page, target.subject)
+      focus.set({ session, side })
+    },
+  })
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)

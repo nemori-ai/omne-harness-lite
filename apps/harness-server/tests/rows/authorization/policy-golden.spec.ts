@@ -58,7 +58,7 @@ const SESSION_GOLDEN = {
   markTodoComplete: WORK_ONLY,
   removeTodo: WORK_ONLY,
   listTodos: WORK_ONLY,
-  interrupt: [M, D, D],
+  interrupt: [M, D, 'matrix session-interrupt'],
   withdrawInput: [M, D, D],
   cancelRun: BOTH,
   stopCall: BOTH,

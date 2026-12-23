@@ -1,7 +1,9 @@
-/** What a person asked to be shown: a message of a session's history, or where a run of it started. */
-export type FocusTarget =
+/** A row of a session's history a person asked to be shown: a message, or where a run of it started. */
+export type RowTarget =
   | Readonly<{ session: string; entry: string }>
   | Readonly<{ session: string; run: string }>
+/** What a person asked to be shown of a session: a row of its history, or a tab of its side area. */
+export type FocusTarget = RowTarget | Readonly<{ session: string; side: string }>
 
 const decimal = (text: string): boolean => /^\d+$/u.test(text)
 

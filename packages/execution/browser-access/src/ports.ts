@@ -47,6 +47,8 @@ export interface SessionScopes {
     session: string,
     scopes: readonly string[],
   ): Promise<ScopePlaces>
+  /** The session of the tenant that opened the tabs of a scope; undefined when that cannot be told. */
+  openerOf(tenant: TenantId, scope: string): Promise<string | undefined>
 }
 
 /** Absent: the tenant has no browser where it is held, so no tab either. */
@@ -107,10 +109,10 @@ export interface AgentNotices {
   ): Promise<NoticeHeard>
 }
 
-/** Answers the card a tab was given with, for the person who gives the tab back; `gone`: it waits no more. */
+/** Answers the card a tab was given with, as the login who gives the tab back; `gone`: it waits no more. */
 export interface HandoffCards {
   answer(
-    login: LoginIdentity,
+    principal: Principal,
     tenant: TenantId,
     token: string,
     did: 'done' | 'cannot',
@@ -135,7 +137,7 @@ export interface BrowserRemembered {
 }
 
 export interface BrowserSettings {
-  of(login: LoginIdentity, tenant: TenantId): Promise<BrowserChoices>
+  of(tenant: TenantId): Promise<BrowserChoices>
 }
 
 /** What there is to see of the browser of a tenant where this process holds it. */

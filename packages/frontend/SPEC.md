@@ -237,7 +237,7 @@ React、Tailwind 4（无配置文件，`@theme inline` 把 Tailwind 的主题名
 | `float` 浮层        | 一列 | `id`、`order`、`render`                                                                                                                                                      | 要在整个应用之上放一样随身的东西的界面模块：会话的随身入口   |
 | `back` 反面         | 一个 | `id`、`render`                                                                                                                                                               | 做应用反面的那一个界面模块：画布的界面模块                   |
 | `say` 说话位        | 一个 | `id`、`targets`、`current`、`subscribe`、`say`、`show`、可选的 `pictures`（不画东西）                                                                                        | 接下人对形说的话的那一个界面模块：会话的界面模块             |
-| `attached` 附着位置 | 一列 | `id`、`order`、`anchor`（位置的名字）、可选的 `label`（宿主排成页签时用的标签）、`render`                                                                                    | 要把自己的界面附着到别人展示的对象上的界面模块，或应用的装配 |
+| `attached` 附着位置 | 一列 | `id`、`order`、`anchor`（位置的名字）、可选的 `label`（宿主排成页签时用的标签）、可选的 `fills`（它铺满给它的地方，自己滚动）、`render`                                                                                    | 要把自己的界面附着到别人展示的对象上的界面模块，或应用的装配 |
 
 每个页面项都给 `icon`：侧栏折成窄条时只剩图标。名字不在图标集里时，外壳画「未知」的字形。`group` 只说这一项排在侧栏的哪一段：`primary` 在上，`utility` 在底部；同一段里的次序仍只由 `order` 与 `id` 定。侧栏折成窄条时，外壳画侧栏区各项的 `rail`，没给 `rail` 的项不画。
 

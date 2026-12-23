@@ -9,6 +9,7 @@ const place = { x: 1, y: 2, width: 30, height: 4 }
 const page = { tenant, tab: 'a1b2.3.4' }
 const BODIES: Record<keyof typeof operations, Record<string, unknown>> = {
   'list-tabs': { tenant, session },
+  'read-tab': page,
   'open-tab': { tenant, session, url: 'https://site.test/' },
   'close-tab': page,
   'take-tab': page,
@@ -24,7 +25,7 @@ const BODIES: Record<keyof typeof operations, Record<string, unknown>> = {
   'delete-remembered': { tenant, site: 'https://site.test', name: 'password' },
   'clear-identity': { tenant },
 }
-const READS = ['list-remembered', 'list-sites', 'list-tabs']
+const READS = ['list-remembered', 'list-sites', 'list-tabs', 'read-tab']
 const LARGE = ['use-tab', 'hand-file', 'answer-tab']
 const FIXED_READ = ['basis-unavailable', 'denied', 'protocol-rejected']
 const FIXED_COMMIT = [...FIXED_READ, 'unknown']
@@ -59,6 +60,7 @@ describe('browser/v2', () => {
     const turned = ['succeeded', 'not-found']
     const named: Record<keyof typeof operations, string[]> = {
       'list-tabs': ['succeeded'],
+      'read-tab': turned,
       'open-tab': ['succeeded', 'conflict', 'invalid'],
       'close-tab': turned,
       'take-tab': turned,

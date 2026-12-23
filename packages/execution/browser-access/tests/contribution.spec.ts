@@ -130,6 +130,48 @@ describe('list-tabs', () => {
   })
 })
 
+describe('read-tab', () => {
+  it('answers the tab and the session that opened it', async () => {
+    const w = world()
+    w.answers('list', reach([cardTab, agentTab]))
+    expect(await w.call('read-tab', SAMPLES['read-tab'])).toEqual({
+      outcome: 'succeeded',
+      body: {
+        tab: 't1',
+        url: 'http://site.test/',
+        title: 'Site',
+        busy: true,
+        session: SESSION,
+        hold: { holder: 'agent', locked: false },
+      },
+    })
+  })
+
+  it.each([
+    [reach([cardTab]), { outcome: 'not-found', body: {} }],
+    [{ kind: 'absent' }, { outcome: 'not-found', body: {} }],
+    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+    [{ kind: 'unknown' }, { outcome: 'basis-unavailable' }],
+    [THROWS, { outcome: 'basis-unavailable' }],
+  ] as const)('answers a browser that answered %o as %o', async (reached, answer) => {
+    const w = world()
+    w.answers('list', reached as never)
+    expect(await w.call('read-tab', SAMPLES['read-tab'])).toEqual(answer)
+  })
+
+  it('does not name a tab whose session it cannot tell', async () => {
+    for (const told of ['throws', 'placed'] as const) {
+      const w = world()
+      w.state.placing = told
+      w.state.places = new Map([['scope-1', 'unknown']])
+      w.answers('list', reach([agentTab]))
+      expect(await w.call('read-tab', SAMPLES['read-tab'])).toEqual({
+        outcome: 'basis-unavailable',
+      })
+    }
+  })
+})
+
 describe('open-tab', () => {
   it('opens in the scope of the session, as the tenant set it, at the address or blank', async () => {
     const w = world()

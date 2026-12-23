@@ -140,7 +140,9 @@
   border-radius: var(--omne-radius-control);
   container-type: scroll-state;
 }
-.omne-prose .omne-code:has(> .omne-code-body > pre[data-whole='true']) > .omne-code-actions::before {
+.omne-prose
+  .omne-code:has(> .omne-code-body > pre[data-whole='true'])
+  > .omne-code-actions::before {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -152,7 +154,9 @@
   transition: opacity var(--omne-motion-feedback) var(--omne-motion-ease);
 }
 @container scroll-state(stuck: top) {
-  .omne-prose .omne-code:has(> .omne-code-body > pre[data-whole='true']) > .omne-code-actions::before {
+  .omne-prose
+    .omne-code:has(> .omne-code-body > pre[data-whole='true'])
+    > .omne-code-actions::before {
     opacity: 1;
   }
 }

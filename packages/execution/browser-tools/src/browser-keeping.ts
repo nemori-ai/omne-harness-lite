@@ -85,6 +85,7 @@ export const browserSettings: ToolSettingsDeclaration = {
           '你接管的一页，或 agent 请你帮忙的一页，这么多分钟没人动，就自动交回给 agent。锁住的一页不会交回。填 0 表示从不自动交回。',
         impact: 'A tab a person takes from now on goes back to the agent after this many minutes.',
         clear: 'A tab nobody touches goes back after thirty minutes again.',
+        unit: '分钟',
         adoption: 'next-read',
       },
     },

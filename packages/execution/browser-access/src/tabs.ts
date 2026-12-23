@@ -3,7 +3,7 @@ import type {
   LoginIdentity,
   Principal,
 } from '@omne-harness/access-cordis-contract'
-import type { Turned } from '@omne-harness/browser'
+import type { SeenTab, Turned } from '@omne-harness/browser'
 import type { BrowserProtocol, BrowserTold } from '@omne-harness/browser-protocol'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type {
@@ -29,6 +29,7 @@ import { answerOf, holdView, inputOf } from './views.ts'
 type Operations = AccessContribution<BrowserProtocol>['operations']
 type OfTab =
   | 'list-tabs'
+  | 'read-tab'
   | 'open-tab'
   | 'close-tab'
   | 'take-tab'
@@ -64,6 +65,15 @@ const conflict = <const R extends string>(reason: R) =>
   ({ outcome: 'conflict', body: { reason } }) as const
 const said = (agent: BrowserTold) => ({ outcome: 'succeeded', body: { agent } }) as const
 
+const tabView = ({ tab, url, title, busy, hold }: SeenTab, session: string) => ({
+  tab,
+  url,
+  title,
+  busy,
+  session,
+  hold: holdView(hold),
+})
+
 export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
   /** The gate is shut by now; whether the agent heard of it is said, and asking again tells it again. */
   async function tell(
@@ -93,23 +103,22 @@ export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
         people: BrowserPeople,
         tenant: TenantId,
         tab: string,
-        login: LoginIdentity,
       ) => Promise<Reach<Turned | 'not-found'>>,
     ): Operations['take-tab'] =>
     async (call, { tenant, tab }) => {
       const ready = await input.prepare(call.principal, tenant)
       if ('outcome' in ready) return ready
-      const reach = await reached(() => turn(ready.people, tenant, tab, call.principal))
+      const reach = await reached(() => turn(ready.people, tenant, tab))
       if (reach.kind !== 'answered') return unreached(reach)
       return reach.value === 'not-found'
         ? NOT_FOUND
         : tell(ready.people, tenant, tab, of, reach.value)
     }
 
-  const choices = async (login: LoginIdentity, tenant: TenantId) => {
+  const choices = async (tenant: TenantId) => {
     const settings = input.settings()
     if (settings === undefined) throw new Error('the settings of the browser are not here')
-    return settings.of(login, tenant)
+    return settings.of(tenant)
   }
 
   return {
@@ -126,13 +135,26 @@ export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
         .catch(() => undefined)
       if (places?.kind === 'denied') return DENIED
       if (places?.kind !== 'placed') return BASIS_UNAVAILABLE
-      const tabs = open.flatMap(({ tab, url, title, busy, scope, hold }) => {
-        const place = places.of.get(scope)
-        if (typeof place !== 'object') return []
-        return [{ tab, url, title, busy, session: place.session, hold: holdView(hold) }]
+      const tabs = open.flatMap(seen => {
+        const place = places.of.get(seen.scope)
+        return typeof place === 'object' ? [tabView(seen, place.session)] : []
       })
       const unplaced = open.filter(({ scope }) => (places.of.get(scope) ?? 'unknown') === 'unknown')
       return { outcome: 'succeeded', body: { tabs, unplaced: unplaced.length } }
+    },
+    async 'read-tab'(call, { tenant, tab }) {
+      const ready = await input.prepare(call.principal, tenant)
+      if ('outcome' in ready) return ready
+      const reach = await reached(() => ready.people.list(tenant))
+      if (reach.kind !== 'answered') return reach.kind === 'absent' ? NOT_FOUND : BASIS_UNAVAILABLE
+      const seen = reach.value.find(each => each.tab === tab)
+      if (seen === undefined) return NOT_FOUND
+      const session = await input
+        .scopes()
+        ?.openerOf(tenant, seen.scope)
+        .catch(() => undefined)
+      if (session === undefined) return BASIS_UNAVAILABLE
+      return { outcome: 'succeeded', body: tabView(seen, session) }
     },
     async 'open-tab'(call, { tenant, session, url }) {
       const ready = await input.prepare(call.principal, tenant)
@@ -144,7 +166,7 @@ export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
       if (scope?.kind === 'denied') return DENIED
       if (scope?.kind === 'ended') return conflict('session-ended')
       if (scope?.kind !== 'scope') return BASIS_UNAVAILABLE
-      const chosen = await choices(call.principal, tenant).catch(() => undefined)
+      const chosen = await choices(tenant).catch(() => undefined)
       if (chosen === undefined) return BASIS_UNAVAILABLE
       const reach = await reached(() =>
         ready.people.open(tenant, scope.scope, { ...chosen, url: url ?? null }),
@@ -156,8 +178,8 @@ export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
       if (opened.reason === 'capacity') return conflict('no-room')
       return opened.reason === 'invalidInput' ? INVALID : BASIS_UNAVAILABLE
     },
-    'take-tab': turning('taken', async (people, tenant, tab, login) => {
-      const { returnAfterMs } = await choices(login, tenant)
+    'take-tab': turning('taken', async (people, tenant, tab) => {
+      const { returnAfterMs } = await choices(tenant)
       return people.take(tenant, tab, returnAfterMs)
     }),
     'lock-tab': turning('locked', (people, tenant, tab) => people.lock(tenant, tab)),
@@ -179,7 +201,7 @@ export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
         const { token } = back
         const card = await reached(async () => ({
           kind: 'answered' as const,
-          value: await input.cards()?.answer(call.principal, tenant, token, did),
+          value: await input.cards()?.answer(ready.principal, tenant, token, did),
         }))
         // The call that gave the tab takes it back with the answer, and its result tells the agent.
         if (card.kind === 'answered' && card.value === 'answered') return said('told')

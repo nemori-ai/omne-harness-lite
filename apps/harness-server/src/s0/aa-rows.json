@@ -848,7 +848,9 @@
       "row": "browser-access",
       "names": [
         "principalIssuer",
+        "browserPrincipal",
         "tenantStanding",
+        "sessionWorkPrincipals",
         "settingsSecretCustody"
       ]
     },

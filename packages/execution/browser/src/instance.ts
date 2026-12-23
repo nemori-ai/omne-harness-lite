@@ -90,6 +90,8 @@ type Tab = HeldTab & {
   serial: number
   shot: Shot | null
   waiting: number
+  /** Calls off the rest that follows the last thing the agent did here; null while it rests. */
+  rests: (() => void) | null
   chain: Promise<unknown>
 }
 
@@ -107,6 +109,8 @@ const capacityOf = (tab: Tab): CapacityTab => ({
 type Shot = Readonly<{ width: number; height: number }>
 type TabUse = 'changes' | 'reads'
 const CANVAS_SHARE = 0.35
+/** Between two things an agent does in a page it thinks; longer than this, it is not at work there. */
+const RESTS_AFTER_MS = 2_000
 
 const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
 const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
@@ -243,6 +247,7 @@ class TabbedInstance implements BrowserInstance {
     work: (tab: Tab) => Promise<InstanceAnswer<T>>,
   ): Promise<InstanceAnswer<T>> {
     tab.waiting += 1
+    this.atWork(tab)
     const turn = tab.chain.then(async (): Promise<InstanceAnswer<T>> => {
       if (this.open_.get(tab.id) !== tab) return rejected('closed')
       tab.turnEpoch = tab.epoch
@@ -258,10 +263,25 @@ class TabbedInstance implements BrowserInstance {
       return await turn
     } finally {
       tab.waiting -= 1
+      if (tab.waiting === 0) this.restsSoon(tab)
       this.touched(tab)
       this.process.considerIdle()
       if (use === 'changes') this.changed()
     }
+  }
+
+  /** The agent does one thing after another: between two of them it still is at work. */
+  private atWork(tab: Tab): void {
+    tab.rests?.()
+    if (tab.rests === null) this.changed()
+    tab.rests = () => undefined
+  }
+
+  private restsSoon(tab: Tab): void {
+    tab.rests = this.timers.after(RESTS_AFTER_MS, () => {
+      tab.rests = null
+      if (this.open_.get(tab.id) === tab) this.changed()
+    })
   }
 
   private changed(): void {
@@ -552,6 +572,7 @@ class TabbedInstance implements BrowserInstance {
       serial: 0,
       shot: null,
       waiting: 0,
+      rests: null,
       chain: Promise.resolve(),
     }
     this.open_.set(of.id, tab)
@@ -587,6 +608,7 @@ class TabbedInstance implements BrowserInstance {
   /** Off the list of tabs, with those who watch it told. */
   private taken(tab: Tab): void {
     this.open_.delete(tab.id)
+    tab.rests?.()
     this.person.drop(tab)
   }
 
@@ -852,7 +874,7 @@ class TabbedInstance implements BrowserInstance {
       [...this.open_.values()].map(async each => {
         const at = await each.page.facts().catch(() => undefined)
         const { id, hold, scope } = each
-        const busy = each.waiting > 0 && !barredHold(hold)
+        const busy = each.rests !== null && !barredHold(hold)
         return at === undefined ? undefined : { tab: id, ...at, hold, scope, busy }
       }),
     )

@@ -90,7 +90,8 @@ const LOGIN_RESULTS: Readonly<
 }
 
 type Identity = ProtocolContract['operations'][string]['identity']
-type Demand = Identity | 'carries-credential'
+/** `opens-login`: it takes a credential and needs no login, so its answer is a login; the login route asks it, no page does. */
+type Demand = Identity | 'opens-login'
 
 const targetOf = (key: ProtocolKey, name: string): string =>
   JSON.stringify([key.name, key.major, name])
@@ -121,7 +122,9 @@ function demandsOf(contracts: readonly ProtocolContract[]): ReadonlyMap<string, 
     for (const [name, operation] of Object.entries(contract.operations))
       demands.set(
         targetOf(contract, name),
-        operation.carriesCredential === true ? 'carries-credential' : operation.identity,
+        operation.carriesCredential === true && operation.identity === 'none'
+          ? 'opens-login'
+          : operation.identity,
       )
     for (const [name, observation] of Object.entries(contract.observations))
       demands.set(targetOf(contract, name), observation.identity)
@@ -151,7 +154,7 @@ export function createForwardingRules(options: RulesOptions): ForwardingRules {
 
   function credentialsOf(target: string, login: CookieLogin | undefined): Credentials | undefined {
     const demand = demands.get(target)
-    if (demand === undefined || demand === 'carries-credential') return undefined
+    if (demand === undefined || demand === 'opens-login') return undefined
     return login === undefined || demand === 'none' ? {} : credentialsFor(login, demand)
   }
 
@@ -170,7 +173,7 @@ export function createForwardingRules(options: RulesOptions): ForwardingRules {
 
     observationCarriesLogin(protocol, observation) {
       const demand = demands.get(targetOf(protocol, observation))
-      return demand !== undefined && demand !== 'none' && demand !== 'carries-credential'
+      return demand !== undefined && demand !== 'none' && demand !== 'opens-login'
     },
 
     async pluginFile(at, login) {
