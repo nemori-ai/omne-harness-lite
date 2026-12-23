@@ -104,7 +104,7 @@
 > **EN**: An identity-bearing, persistent resource aggregate that spans sessions. An Omne Host workspace has one tenant with governance ownership and may authorize other tenants to participate. A tenant that explicitly registers a directory on its node as a workspace is the governance owner of that workspace: the tenant owns the governance that the registration creates, not the contents of the directory. A registered external repository has no Omne governance owner: both its first registrant and later tenants are participants, and registration grants neither external-resource ownership nor additional write permission. It may contain files, code, data, knowledge, and custom assets; it has no fixed goal and is neither a session, agent, local directory, nor execution boundary. A workspace may have multiple addresses and multiple materialized instances. Assets from its instance enter the PF-002 workspace asset layer, while permissions and placement/identity governance cannot be widened from the workspace.
 
 - **形态**：对象
-- **出处**：[PF-020](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md)（rev 22） · [PF-002 工作区资产层](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#工作区)（rev 32） · [工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 9）
+- **出处**：[PF-020](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md)（rev 22） · [PF-002 工作区资产层](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#工作区)（rev 32） · [工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 10）
 - **别混 ①**：地址和实例是它的访问与装载关系，不是另一个工作区；目录只是一个可能的地址/本地承载。
 - **别混 ②**：不是 [DRB](capabilities-and-composition.md#ul-drb--drb--drb)。为一件事把几样资源（其中可以有几个工作区）放在一起的是 DRB；工作区放进 DRB 当成员，不改变它的身份、参与关系与使用资格。
 - **资产层规则**：工作区提供的自定义资产仍遵循 PF-002 的设置覆盖、同标识替换、权限过滤和禁用规则。
@@ -152,7 +152,7 @@
 > **EN**: A reference to one load of a workspace on a deployment node. It has two parts: the workspace instance identifier and the load basis (for example, a Git commit). It occurs together with a `WorkspaceId`: the `WorkspaceId` tells which workspace, and the workspace attachment tells on which instance and from which basis the workspace is loaded. The workspace domain owns the format of both parts.
 
 - **形态**：属性
-- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 9）。补充依据：[#679 裁定](https://github.com/nemori-ai/omne-harness-lite/issues/679#issuecomment-6443061282)（PanQiWei 2026-10-27 裁定：`workspace` 分为身份轴、实例轴与版本轴，实例轴与版本轴合为工作区域拥有的附着值）。当前由 Session 契约的[创建规则](../../../../packages/session/SPEC.md#受理与输入)以 `workspaceAttachment` 字段承载
+- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 10）。补充依据：[#679 裁定](https://github.com/nemori-ai/omne-harness-lite/issues/679#issuecomment-6443061282)（PanQiWei 2026-10-27 裁定：`workspace` 分为身份轴、实例轴与版本轴，实例轴与版本轴合为工作区域拥有的附着值）。当前由 Session 契约的[创建规则](../../../../packages/session/SPEC.md#受理与输入)以 `workspaceAttachment` 字段承载
 - **别混**：与[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)不是一回事：实例是被装载出来的工作入口，工作区附着只是指向某个实例的一次装载的引用。与[附件](execution-and-outcome.md#ul-attachment--附件--attachment)、[执行挂接](agent-runtime-loop.md#ul-execution-attachment--执行挂接--execution-attachment)无关，字段和类型不许简称 `attachment`（同 [C-64](../conflicts.md#c-64执行挂接的候选类型名)）。产品正文（如[J-WS01](../../product/workspaces/design.md#j-ws01-显式接入已有目录或装载已登记资源)「报告附着成功」）、[租户—工作区关系](subjects-and-ownership.md#ul-tenant-workspace-relation--租户工作区关系--tenantworkspace-relation)的参与边界与本卷[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)「不再附着」里的「附着」是动作：把工作区接到会话上，或这一动作的结果。它不是本词，本词是一个引用值。两种用法待收敛，见 [C-72](../conflicts.md#c-72附着动作与工作区附着值)
 
 ### UL-workspace-address · 工作区地址 · Workspace Address
@@ -168,13 +168,13 @@
 
 ### UL-workspace-category · 工作区类别 · Workspace Category
 
-> **中**：描述工作区资源与治理语义的属性，不等于地址提供者类型。当前保留 Omne 原生、外部资源和未来组合三个可扩展类别。
+> **中**：描述工作区资源与治理语义的属性，不等于地址提供者类型。当前有 Omne 原生与外部资源两个类别，可以增加。
 
-> **EN**: An attribute describing a workspace's resource and governance semantics, distinct from its address provider type. Current categories are Omne-native, external-resource, and a future composite category.
+> **EN**: An attribute describing a workspace's resource and governance semantics, distinct from its address provider type. The current categories are Omne-native and external-resource, and more can be added.
 
 - **形态**：属性
 - **出处**：[PF-020 工作区类别](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md)（rev 22）
-- **别混**：GitHub、Obsidian、Office 365 等是地址提供者类型，不直接决定工作区类别。
+- **别混**：GitHub、Obsidian、Office 365 等是地址提供者类型，不直接决定工作区类别。把几样资源组合在一起的是 [DRB](capabilities-and-composition.md#ul-drb--drb--drb)，不是一种类别。
 
 ### UL-workspace-management-type · 工作区管理类型 · Workspace Management Type
 
@@ -183,16 +183,16 @@
 > **EN**: The workspace attribute that tells which kind of physical resource the workspace is. It answers four questions: what the resource is, where it is, which version it has, and whether two materializations are the same resource. Governance rules do not depend on it. The supported types are the filesystem type and the Git type. A registrant may name the type when it registers an existing directory; otherwise the type follows the actual form of the directory. The type does not change during the life of the workspace. It is distinct from workspace category and address provider.
 
 - **形态**：属性
-- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 9）。历史来源：[PF-020 工作区管理类型](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md#工作区管理类型)（rev 22）
+- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 10）。历史来源：[PF-020 工作区管理类型](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md#工作区管理类型)（rev 22）
 
 ### UL-filesystem-workspace · 文件系统型工作区 · Filesystem Workspace
 
-> **中**：管理类型为文件系统的工作区。它在物理上是一个目录范围：把这个目录登记成工作区，只让系统认识它时多了一层逻辑治理，登记、关联、解除和销毁都不移动、不改写、不删除其中的内容。它没有版本可以指，一个工作区同一时刻只有一个实例；换一个目录是换地址，工作区身份不变。
+> **中**：管理类型为文件系统的工作区。它在物理上是一个目录范围：把这个目录登记成工作区，只让系统认识它时多了一层逻辑治理，登记、关联、解除和销毁都不移动、不改写、不删除其中的内容。它没有版本可以指，除[隔离副本](#ul-isolated-copy--隔离副本--isolated-copy)之外，一个工作区同一时刻只有一个实例；换一个目录是换地址，工作区身份不变。
 
-> **EN**: A workspace whose management type is filesystem. Physically it is a directory scope. Registration only adds a layer of logical governance to that directory: registration, association, dissociation, and destruction do not move, change, or delete its contents. It has no version to refer to, and the workspace has one instance at a time. A different directory is a different address of the same workspace identity.
+> **EN**: A workspace whose management type is filesystem. Physically it is a directory scope. Registration only adds a layer of logical governance to that directory: registration, association, dissociation, and destruction do not move, change, or delete its contents. It has no version to refer to, and apart from isolated copies the workspace has one instance at a time. A different directory is a different address of the same workspace identity.
 
 - **形态**：变体（父：[工作区](#ul-workspace--工作区--workspace)）
-- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 9）
+- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 10）
 - **别混**：不是普通目录。同一个目录没有登记时只是普通目录，没有工作区身份，也不加载工作区来源。也不是文件系统隔离：治理管的是工作区这一层，不阻止原本合法的文件访问。
 
 ### UL-git-workspace · Git 工作区 · Git Workspace
@@ -202,8 +202,51 @@
 > **EN**: A workspace whose management type is Git. It extends the filesystem workspace: the directory of an instance is also a Git working copy. Every rule that holds for a filesystem workspace holds for it. In addition, it has commits to refer to, and several working copies of one repository can be explicitly associated as instances of one workspace. It keeps the logical identity and lifecycle of a workspace; repository addresses, branches, and commits do not replace that identity. It is denoted `GitBasedWorkspace`.
 
 - **形态**：变体（父：[文件系统型工作区](#ul-filesystem-workspace--文件系统型工作区--filesystem-workspace)）
-- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 9）。历史来源：[PF-020 Omne Host 的首版范围](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md#omne-host-的首版范围)（rev 22）
-- **别混**：新建一个工作副本不等于多了一个实例。显式关联之后它才是实例。
+- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 10）。历史来源：[PF-020 Omne Host 的首版范围](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md#omne-host-的首版范围)（rev 22）
+- **别混**：新建一个工作副本不等于多了一个实例。显式关联之后它才是实例。[隔离副本](#ul-isolated-copy--隔离副本--isolated-copy)由系统铺出，铺好时就登记成实例。
+
+### UL-content-convention · 内容约定 · Content Convention
+
+> **中**：一个工作区里某个子目录的内容按什么章法组织，用一个公开的名字表示，例如代码、Obsidian 库。工作区的配置声明「哪个子目录是哪种约定」；一个路径归离它最近的上级声明，都没有时归代码。它不授予能力，不改变权限、文件范围和改动的合并。
+>
+> **EN**: The way in which the content of one subdirectory of a workspace is organised, given by a public name, such as code or an Obsidian vault. The configuration of the workspace declares which subdirectory follows which convention. A path belongs to the nearest declared ancestor, and to code when there is none. A convention grants nothing: it does not change permissions, the file scope or how changes are merged.
+
+- **形态**：属性
+- **出处**：[工作区：J-WS10](../../product/workspaces/design.md#j-ws10-说清一个目录按什么约定组织)（rev 10）
+- **别混 ①**：不是[工作区管理类型](#ul-workspace-management-type--工作区管理类型--workspace-management-type)。管理类型说这份资源在物理上是什么，一个工作区一种，一生不变；内容约定说里面的内容怎样组织，一个工作区可以有几种，随时能改。
+- **别混 ②**：不是 [DRB 成员](capabilities-and-composition.md#ul-drb-member--drb-成员--drb-member)的角色。角色说一样东西在一件事里当什么用，跟着那件事；内容约定说这个目录自己是什么，跟着内容。
+
+### UL-isolated-copy · 隔离副本 · Isolated Copy
+
+> **中**：从一个工作区实例某一刻的样子铺出来、给一条工作线单独改的实例。它是[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)的一种，另外记着从哪个实例、哪个[副本检查点](#ul-copy-checkpoint--副本检查点--copy-checkpoint)来。它的关系、授权与核验和源相同。它只隔开文件，不隔开进程、网络与对外的动作。
+>
+> **EN**: An instance laid out from the state of a workspace instance at one moment, for one line of work to change on its own. It is a kind of workspace instance that also records which instance and which copy checkpoint it came from. Its relations, authorization and verification are those of its source. It separates files only, not processes, network access or external effects.
+
+- **形态**：变体（父：[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)）
+- **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的看过再收下)（rev 10）
+- **别混**：不是沙箱。沙箱限制进程能做什么；隔离副本里的命令仍能写到别的目录。
+- **注意**：简称「副本」时限于工作区的正文里。
+
+### UL-copy-checkpoint · 副本检查点 · Copy Checkpoint
+
+> **中**：一份隔离副本或它的源在某一刻整棵目录的不可变样子，含没有提交的与没被版本管理跟踪的文件，不含被忽略的文件。它不进用户的仓库。
+>
+> **EN**: The immutable state of the whole directory of an isolated copy, or of its source, at one moment. It includes uncommitted files and files that version control does not track, and leaves out ignored files. It is not kept in the user's repository.
+
+- **形态**：对象
+- **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的看过再收下)（rev 10）
+- **别混 ①**：不是 Git 提交。它不出现在用户的历史、分支与引用里。
+- **别混 ②**：和工具执行里检查点作者留下的检查点无关：那是一次工具调用暂停时的状态。
+
+### UL-copy-landing · 副本的收下 · Copy Landing
+
+> **中**：把一份隔离副本里没收过的改动合进它的源目录。带着人看到的那一个副本检查点做；源里别处的改动保留；两边改了同一处就不写源，答撞上了。结果是源目录里没有提交的改动。中断之后接着做完。
+>
+> **EN**: Bringing the changes of an isolated copy that have not been landed into the directory of its source. It is done for the copy checkpoint the person saw. Other changes in the source stay. When both sides changed the same place, nothing is written to the source and the answer names the conflicts. The result is uncommitted changes in the source directory. An interrupted landing is carried on to its end.
+
+- **形态**：过程
+- **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的看过再收下)（rev 10）
+- **别混**：不是 Git 合并。它不产生提交，不动分支。
 
 ### UL-workspace-address-provider · 工作区地址提供者 · Workspace Address Provider
 
@@ -363,7 +406,7 @@ specific.
 - **形态**：属性
 - **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 19） ·
   [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 13） ·
-  [工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 9）
+  [工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 10）
 - **别混**：不是全局版本号。每类来源、每个作用域各有自己的计数，彼此不比较大小
 - **注意**：计数变化只说明来源变了，不构成采用。采用仍只在新 Run 开始或显式 reload 时发生
 
@@ -374,7 +417,7 @@ specific.
 > **EN**: One reading of the sources that a workspace records under a key given by the caller: which packages in the two source roots of the selected instance this key adopts, and which version of each. The same key always refers to the same record, and the record does not change. When the reading fails, the record refers to the last reading that succeeded, or is empty when there is none, and it carries the reason. The workspace does not interpret the key. The caller uses it to mean one execution.
 
 - **形态**：对象
-- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 9）
+- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 10）
 - **别混**：不是[采用依据](agent-runtime-loop.md#ul-adoption-basis--采用依据--adoption-basis)。采用依据是一次执行采用了什么的整份记录，本词只是其中工作区来源那一部分的权威记录，由工作区保存。也不是[采用变更计数](#ul-adoption-change-counter--采用变更计数--adoption-change-counter)：计数只说来源变没变，本词说采用的是哪一份。
 
 ### UL-validated-assembly-candidate · 已校验装配候选 · Validated Assembly Candidate

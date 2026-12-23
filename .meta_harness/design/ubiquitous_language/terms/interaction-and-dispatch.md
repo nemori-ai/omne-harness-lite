@@ -1393,6 +1393,26 @@
 
 ---
 
+### UL-file-view · 文件画法 · File View
+
+> **中**：把一个[文件来源](#ul-file-source--文件来源--file-source)画给人看的一种做法，说明自己认得哪些文件名、扩展名或媒体类型，要整份内容还是能分段读，能不能改。官方的与 Plugin 带来的登记在同一处。同一类文件可以有几种，由人选用哪个。
+>
+> **EN**: A way to draw a file source for a person. It states which file names, extensions or media types it recognises, whether it needs the whole content or can read parts, and whether it can edit. Official ones and those that a Plugin brings are registered in the same place. One kind of file can have several, and the person chooses which one to use.
+
+- **形态**：对象
+- **出处**：[文件画法：产品需求描述](../../product/file-views/design.md#产品需求描述)（rev 1）
+- **别混**：不是[可画布渲染](reach-and-availability.md#ul-canvas-renderable--可画布渲染--canvas-renderable)。那说一类东西能摆上纸；文件画法说一个文件怎样打开。
+
+### UL-file-source · 文件来源 · File Source
+
+> **中**：交给文件画法的一份内容：它的名字、大小、版本、怎样读，以及能不能保存。工作区里的文件、交付的版本与附件各是一种来源。画法不知道它来自哪里。
+>
+> **EN**: The content that a file view is given: its name, size and version, how to read it, and whether it can be saved. A file in a workspace, a delivered version and an attachment are each a source. A file view does not know where a source comes from.
+
+- **形态**：视图
+- **出处**：[文件画法：产品需求描述](../../product/file-views/design.md#产品需求描述)（rev 1）
+- **别混**：不是工作区来源。工作区来源是 `.omne` 里的资产与设置材料。
+
 ### UL-canvas · 画布 · Canvas
 
 > **中**：**一个[租户](subjects-and-ownership.md#ul-tenant--租户--tenant)的一张有边的纸，人和 agent 共用。**

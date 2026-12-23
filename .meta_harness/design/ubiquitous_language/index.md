@@ -76,6 +76,10 @@
 | [UL-workspace-attachment](terms/scope-and-resolution.md#ul-workspace-attachment--工作区附着--workspace-attachment) | 工作区附着 | Workspace Attachment | 工作区在某部署节点上一次装载的引用：实例标识与装载依据；**不是附件，不许简称 attachment** |
 | [UL-workspace-address](terms/scope-and-resolution.md#ul-workspace-address--工作区地址--workspace-address) | 工作区地址 | Workspace Address | 找到或访问工作区/实例的本地或远端地址；有提供者类型，不是工作区身份或访问凭据 |
 | [UL-workspace-category](terms/scope-and-resolution.md#ul-workspace-category--工作区类别--workspace-category) | 工作区类别 | Workspace Category | 工作区的资源与治理语义类别，不等于地址提供者 |
+| [UL-content-convention](terms/scope-and-resolution.md#ul-content-convention--内容约定--content-convention) | 内容约定 | Content Convention | 子目录里的内容按什么章法组织的公开名字；最近的上级声明算，缺省是代码；**不授予能力，不改权限** |
+| [UL-isolated-copy](terms/scope-and-resolution.md#ul-isolated-copy--隔离副本--isolated-copy) | 隔离副本 | Isolated Copy | 从某一刻铺出来给一条工作线单独改的工作区实例；**只隔文件，不是沙箱** |
+| [UL-copy-checkpoint](terms/scope-and-resolution.md#ul-copy-checkpoint--副本检查点--copy-checkpoint) | 副本检查点 | Copy Checkpoint | 副本或它的源某一刻整棵目录的不可变样子；**不是 Git 提交，不进用户的仓库** |
+| [UL-copy-landing](terms/scope-and-resolution.md#ul-copy-landing--副本的收下--copy-landing) | 副本的收下 | Copy Landing | 把副本没收过的改动合进源目录；撞上时源不动，中断后接着做完 |
 | [UL-workspace-address-provider](terms/scope-and-resolution.md#ul-workspace-address-provider--工作区地址提供者--workspace-address-provider) | 工作区地址提供者 | Workspace Address Provider | 提供地址的 Omne Host、GitHub、Obsidian、Office 365 等外部系统或宿主类型 |
 | [UL-workspace-management-type](terms/scope-and-resolution.md#ul-workspace-management-type--工作区管理类型--workspace-management-type) | 工作区管理类型 | Workspace Management Type | 工作区在物理上是哪一种资源；已支持文件系统型和 Git 型；治理规则不随它变 |
 | [UL-filesystem-workspace](terms/scope-and-resolution.md#ul-filesystem-workspace--文件系统型工作区--filesystem-workspace) | 文件系统型工作区 | Filesystem Workspace | 物理上是一个目录范围；登记只加逻辑治理，不改内容 |
@@ -529,6 +533,8 @@
 | [UL-observation-frame](terms/interaction-and-dispatch.md#ul-observation-frame--观测框--observation-frame) | 观测框 | Observation Frame | 拿着形按住 ⌘ 时围住光标下那个别的应用窗口的一笔墨；**框的是哪个读的就是哪个，没有框就不读** |
 | [UL-size-tier](terms/interaction-and-dispatch.md#ul-size-tier--字号档--size-tier) | 字号档 | Size Tier | 整个界面一起放大缩小的档位，**恰四档**：小楷、中楷、大楷、老花；不是窗口缩放 |
 | [UL-application-face](terms/interaction-and-dispatch.md#ul-application-face--应用的面--application-face) | 应用的面 | Application Face | 桌面应用登录之后的正面或反面，反面是画布；**翻面只换露着的那一面**；不是交付面 |
+| [UL-file-view](terms/interaction-and-dispatch.md#ul-file-view--文件画法--file-view) | 文件画法 | File View | 把一个文件来源画给人看的一种做法，登记进来；同类文件可以有几种，由人选 |
+| [UL-file-source](terms/interaction-and-dispatch.md#ul-file-source--文件来源--file-source) | 文件来源 | File Source | 交给文件画法的一份内容：名字、版本、怎样读、能不能存；**不说来自哪里** |
 | [UL-canvas](terms/interaction-and-dispatch.md#ul-canvas--画布--canvas) | 画布 | Canvas | 一个租户恰一张的有边的纸，人和 agent 共用；**只记什么摆在哪，不存被摆的对象** |
 | [UL-canvas-item](terms/interaction-and-dispatch.md#ul-canvas-item--画布项--canvas-item) | 画布项 | Canvas Item | 画布上指着别处一个对象、带着摆法的一条记录，一个对象至多一条；**拿走不是删除** |
 | [UL-canvas-arrangement](terms/interaction-and-dispatch.md#ul-canvas-arrangement--摆法--canvas-arrangement) | 摆法 | Canvas Arrangement | 一个画布项在画布上的位置、大小、上下、在哪一叠、锁没锁与最近是谁摆的；**不是落点，不是布局** |
