@@ -152,25 +152,35 @@ describe('the ports the browser-access row hands its plugin', () => {
 
   it('remembers per tenant through the one it is given', async () => {
     const calls: unknown[] = []
-    const remembered = rememberedFrom(t => ({
-      entries: async () => {
-        calls.push(['entries', t])
-        return []
-      },
-      replace: async (site, name, value) => {
-        calls.push(['replace', t, site, name, value])
-        return 'done'
-      },
-      remove: async (site, name) => {
-        calls.push(['remove', t, site, name])
-        return 'not-found'
-      },
-    }))
+    const remembered = rememberedFrom(
+      t => ({
+        entries: async () => {
+          calls.push(['entries', t])
+          return []
+        },
+        replace: async (site, name, value) => {
+          calls.push(['replace', t, site, name, value])
+          return 'done'
+        },
+        remove: async (site, name) => {
+          calls.push(['remove', t, site, name])
+          return 'not-found'
+        },
+      }),
+      t => ({
+        sites: async () => {
+          calls.push(['sites', t])
+          return 'unavailable'
+        },
+      }),
+    )
     expect(await remembered.list(tenant)).toEqual([])
+    expect(await remembered.sites(tenant)).toBe('unavailable')
     expect(await remembered.replace(tenant, 'site', 'name', 'value')).toBe('done')
     expect(await remembered.remove(tenant, 'site', 'name')).toBe('not-found')
     expect(calls).toEqual([
       ['entries', tenant],
+      ['sites', tenant],
       ['replace', tenant, 'site', 'name', 'value'],
       ['remove', tenant, 'site', 'name'],
     ])

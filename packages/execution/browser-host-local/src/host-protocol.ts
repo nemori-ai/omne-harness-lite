@@ -94,7 +94,6 @@ export type PageMeasure = {
 }
 
 export type PageCalm = {
-  /** Its scripts have drawn nothing to read or use yet. */
   readonly blank: boolean
   readonly loading: boolean
   readonly busy: boolean

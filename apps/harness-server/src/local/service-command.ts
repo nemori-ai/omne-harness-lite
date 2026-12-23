@@ -71,9 +71,8 @@ export function logDirOf(deps: Pick<ServiceDeps, 'env' | 'home'>): string {
 const xml = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
-/** launchd restarts the supervisor only when it crashed: one that ended on its own did so because `serve`
- * must not start again; the supervisor holds 2-not-again, backoff and the limit. A job that names no
- * `ProcessType` is throttled by the system, and so is the browser it starts, while a person waits for both. */
+/** launchd restarts the supervisor only when it crashed; the supervisor holds 2-not-again, backoff and the limit.
+ * A job of no named type is throttled, and so is the browser it starts, while a person waits for both. */
 export function plistOf(
   deps: Pick<ServiceDeps, 'env' | 'home' | 'node' | 'bin'>,
   given: Readonly<{ installRoot?: string; distribution?: string }>,

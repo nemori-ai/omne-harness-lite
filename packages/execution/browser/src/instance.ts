@@ -31,6 +31,7 @@ import type {
   Timers,
   TreeNode,
 } from './backend.ts'
+import { attendedPages, typedOn, type Typed } from './attended.ts'
 import type { BrowserDecisionOracle } from './decision-oracle.ts'
 import {
   AGENT_HOLD,
@@ -151,6 +152,8 @@ type Tab = {
   readonly secretly: Set<NodeId>
   /** The origin remembered values were typed into, while every page read since has had a sign-in form. */
   autofilled: string | undefined
+  readonly identity: BrowserIdentity
+  typed: Typed | undefined
   notes: PageEvent[]
   readonly scope: ScopeKey
   readonly page: DriverPage
@@ -228,7 +231,10 @@ class TabbedInstance implements BrowserInstance {
       },
     }
     this.timers = timers
-    this.tenant = new TenantIdentity(options.tenantIdentity, timers)
+    this.tenant = new TenantIdentity(options.tenantIdentity, timers, {
+      attended: () => attendedPages(this.open_.values()),
+      kept: () => this.changed(),
+    })
     this.process = new BrowserProcess({
       backend: options.backend,
       lease: options.lease,
@@ -514,6 +520,7 @@ class TabbedInstance implements BrowserInstance {
     const outcome = await perform(answer.text, true)
     if (outcome.kind === 'refused') return outcome
     tab.secretly.add(node)
+    tab.typed = typedOn(destination)
     if (answer.remembered) tab.autofilled = originOf((await tab.page.facts()).url)
     return outcome
   }
@@ -556,6 +563,8 @@ class TabbedInstance implements BrowserInstance {
       touched: /* wall-clock: operation-timing -- idle time of a tab */ Date.now(),
       secretly: new Set(),
       autofilled: undefined,
+      identity,
+      typed: undefined,
       notes: [],
       scope,
       page,

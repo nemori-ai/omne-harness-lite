@@ -3,7 +3,9 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { browserTestPage } from '@omne-harness/browser-contract/testing'
+import { browserProtocol } from '@omne-harness/browser-protocol'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { revisionOf } from '@omne-harness/public-contract'
 import type { GatewayScript } from '../../src/lab/model-gateway/gateway.ts'
 import { parseModelScript, scriptedAnswer } from '../../src/lab/model-gateway/script.ts'
 import { savedLoginProof, savedTenant } from '../r9/support.ts'
@@ -69,6 +71,7 @@ export async function browserApi(
         'content-type': 'application/json',
         authorization: `Bearer ${savedLoginProof(tree.home)}`,
         'omne-message-id': `m-${operation}-${String(Date.now())}`,
+        'omne-contract-revision': String(revisionOf(browserProtocol)),
       },
       body: JSON.stringify({ tenant: savedTenant(tree.home), ...body }),
     },

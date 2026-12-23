@@ -74,6 +74,7 @@ Commands
   omne hide-browser-tab --tab <tab> [--tenant <tenant>]                                                                   Put the window of a tab away; the tab stays with whoever holds it.
   omne return-browser-tab --tab <tab> [--tenant <tenant>]                                                                 Give a tab back to the agent; refused while the card it was handed over with still waits.
   omne list-browser-accounts [--tenant <tenant>]                                                                          List the accounts the browser remembers for the tenant: the site, the name and when it was remembered, never the password.
+  omne list-browser-sites [--tenant <tenant>]                                                                             List the sites the login state shared by the sessions of the tenant is kept for, and whether somebody was on the site when it changed; never a cookie or any other value.
   omne delete-browser-account --site <site> --name <name> [--tenant <tenant>]                                             Delete an account the browser remembers; the next sign-in on that site asks the person again.
 
   --home <directory>    State directory. Overrides OMNE_HOME.

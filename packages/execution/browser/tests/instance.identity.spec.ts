@@ -223,3 +223,66 @@ describe('clearing and releasing', () => {
     expect(w.fake.cookiesOf('tenant')).toEqual([cookie('t', 'site.test')])
   })
 })
+
+describe('the sites somebody was on when the shared login state changed', () => {
+  const HERE = new URL(FAKE_SITE_ORIGIN).hostname
+  const change = async (w: ReturnType<typeof world>, value: string) => {
+    w.fake.setCookies('tenant', [cookie('sid', HERE, value), cookie('ad', 'ads.test', value)])
+    await settled()
+  }
+  const passed = async (w: ReturnType<typeof world>) => {
+    w.clock.pass(QUIET_MS)
+    await settled()
+  }
+  const shared = async (w: ReturnType<typeof world>) => {
+    const opened = await w.open('a', 'tenant')
+    if (opened.kind !== 'done') throw new Error(JSON.stringify(opened))
+    return opened.value.tab
+  }
+
+  it('are marked when a person has the page, even one given back before the change is kept, and not the other sites that changed', async () => {
+    const w = world()
+    const tab = await shared(w)
+    await change(w, 'by the agent')
+    await passed(w)
+    expect([...w.kept.entries.keys()].sort()).toEqual(['ads.test', HERE])
+    expect([...w.kept.used]).toEqual([])
+    await w.instance.give('a', { tab, token: 'k' })
+    await change(w, 'by the person')
+    await w.instance.takeBack('a', { tab, token: 'k' })
+    await passed(w)
+    expect([...w.kept.used]).toEqual([HERE])
+  })
+
+  it('are not marked by a person on a page of the session’s own login state', async () => {
+    const w = world()
+    await shared(w)
+    const own = await w.open('b', 'session')
+    if (own.kind !== 'done') throw new Error(JSON.stringify(own))
+    await w.instance.give('b', { tab: own.value.tab, token: 'k' })
+    await change(w, 'elsewhere')
+    await passed(w)
+    expect([...w.kept.used]).toEqual([])
+  })
+
+  it('lose their mark once nothing of them is kept, and all of them with a clear; who listens is told what was kept', async () => {
+    const w = world()
+    const tab = await shared(w)
+    let told = 0
+    w.instance.onChange(() => (told += 1))
+    await w.instance.give('a', { tab, token: 'k' })
+    await change(w, 'in')
+    const before = told
+    await passed(w)
+    expect(told).toBeGreaterThan(before)
+    w.fake.setCookies('tenant', [cookie('ad', 'ads.test', 'in')])
+    await settled()
+    await passed(w)
+    expect([...w.kept.used]).toEqual([])
+    await change(w, 'again')
+    await passed(w)
+    expect([...w.kept.used]).toEqual([HERE])
+    await w.instance.clearTenantIdentity()
+    expect([...w.kept.used]).toEqual([])
+  })
+})
