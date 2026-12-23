@@ -217,6 +217,10 @@ function Notice({
   )
 }
 
+/** The first sentence of what a tool says of itself: the row names it, the tool's own page says the rest. */
+const firstSentence = (says: string): string =>
+  /^.*?(?:[.!?](?=\s)|[。！？]|$)/su.exec(says)?.[0] ?? says
+
 const forAgent = (member: PlacedMember): boolean =>
   member.category !== null || (member.gives?.length ?? 0) > 0
 
@@ -689,7 +693,11 @@ function Member({
               >
                 {given.name}
               </Button>
-              {given.says !== '' && <span className="plugin-view-given-says">{given.says}</span>}
+              {given.says !== '' && (
+                <span className="plugin-view-given-says" title={given.says}>
+                  {firstSentence(given.says)}
+                </span>
+              )}
             </li>
           ))}
         </ul>

@@ -196,7 +196,12 @@ describe('the page of one plugin', () => {
 
   it('lists each tool a member gives under what agent uses, and each opens that tool', () => {
     const gives = [
-      { category: 'tool', categoryTitle: '工具', name: 'life__weather', says: '查天气' },
+      {
+        category: 'tool',
+        categoryTitle: '工具',
+        name: 'life__weather',
+        says: '查天气。结果画成卡片。',
+      },
       { category: 'tool', categoryTitle: '工具', name: 'life__route', says: '' },
     ]
     const source = {
@@ -222,7 +227,7 @@ describe('the page of one plugin', () => {
     )
     expect(screen.getByRole('heading', { name: '给 agent 用的' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: '在服务端' })).toBeNull()
-    expect(screen.getByText('查天气')).toBeTruthy()
+    expect(screen.getByText('查天气。').getAttribute('title')).toBe('查天气。结果画成卡片。')
     fireEvent.click(screen.getByRole('button', { name: 'life__weather' }))
     fireEvent.click(screen.getByRole('button', { name: 'life__route' }))
     expect(went).toEqual(['tool/life__weather', 'tool/life__route'])
