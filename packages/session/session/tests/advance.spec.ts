@@ -764,6 +764,44 @@ describe('S1 and C2: a commit that leaves a startable input opens the Run', () =
     expect(invoked).toBe(2)
   })
 
+  it('a Run that began with a new set of residents and reached no drive is invoked at the next trigger', async () => {
+    const h = await service({ policy: { advance: { retryDelaysMs: [1] } } })
+    await h.create()
+    const { adopted } = (await read(h)).definition
+    h.dependencies.evidence.runAdoption = async () => ({
+      ok: {
+        kind: 'adopt' as const,
+        candidate: adopted,
+        residentAdoption: { residents: [], keys: [] },
+      },
+    })
+    const invoke = h.drive.invoke.bind(h.drive)
+    let down = true
+    let invoked = 0
+    h.drive.invoke = input => {
+      invoked += 1
+      return down
+        ? Promise.resolve(fail({ kind: 'unavailable' as const, diagnostic: 'down' }))
+        : invoke(input)
+    }
+    await h.accept('input-1')
+    await vi.waitFor(() => {
+      expect(invoked).toBe(1)
+    })
+    h.clock.controls.advance(1)
+    await vi.waitFor(() => {
+      expect(invoked).toBe(2)
+    })
+    const began = (await read(h)).run
+    if (began.kind !== 'active') throw new Error('no Run began')
+    down = false
+    await h.accept('input-2')
+    await vi.waitFor(async () => {
+      expect((await read(h)).handed).toContain('input-1')
+    })
+    expect((await read(h)).run).toMatchObject({ kind: 'active', run: began.run })
+  })
+
   it('a bounded close whose read revision went stale reads again and still closes the Run (PM-02)', async () => {
     const h = await service()
     await h.create()

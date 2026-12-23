@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { accountCodec, organizationCodec, tenant } from '@omne-harness/legal-identity'
 import {
   declarationProblem,
   type ConverterEngine,
@@ -6,6 +8,7 @@ import {
   type EngineOutput,
   type EngineParameters,
 } from '../engine.ts'
+import { digestText } from '../sniff.ts'
 
 export type EngineSample = Readonly<{
   mediaType: string
@@ -24,7 +27,10 @@ export type EngineConformanceCase = Readonly<{
   run(create: () => Promise<EngineWorld>): Promise<void>
 }>
 
-const ACCESS = { tenant: 'conformance-tenant' as never, principal: null }
+const organization = organizationCodec.parse('org_c0nf0rmance000000000000000')
+const account = accountCodec.parse('acc_c0nf0rmance000000000000000')
+assert.ok(organization.ok && account.ok)
+const ACCESS = { tenant: tenant(organization.value, account.value), principal: null }
 const WAIT_MS = 2_000
 
 function inputOf(sample: EngineSample, signal: AbortSignal) {
@@ -32,6 +38,13 @@ function inputOf(sample: EngineSample, signal: AbortSignal) {
   const input: EngineInput = {
     access: ACCESS,
     media: {
+      reference: {
+        storage: 'conformance',
+        key: 'medium',
+        mediaType: sample.mediaType,
+        bytes: String(handed.byteLength),
+        digest: digestText(createHash('sha256').update(handed).digest('hex')),
+      },
       mediaType: sample.mediaType,
       bytes: handed.byteLength,
       async *open() {

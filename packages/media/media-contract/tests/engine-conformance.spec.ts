@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   declarationProblem,
   engineAccepts,
@@ -20,7 +21,7 @@ const SAMPLES: EngineWorld['samples'] = [
 /** An engine that says how many bytes it was handed; no bytes at all cannot be converted. */
 const counting = () =>
   createScriptedEngine(async input => {
-    if (typeof input.access.tenant !== 'string' || input.signal.aborted)
+    if (!tenantCodec.encode(input.access.tenant).ok || input.signal.aborted)
       return { kind: 'failed', reason: 'error' }
     let bytes = 0
     for await (const part of input.media.open()) bytes += part.byteLength
@@ -174,7 +175,12 @@ describe('the scripted engine', () => {
     })
     expect(engine.declaration).toMatchObject({ name: 'fixture.other', concurrency: 3 })
     const signal = new AbortController().signal
-    const media = { mediaType: 'audio/wav', bytes: 0, open: async function* () {} }
+    const media = {
+      reference: null as never,
+      mediaType: 'audio/wav',
+      bytes: 0,
+      open: async function* () {},
+    }
     const access = { tenant: 'tenant' as never, principal: null }
     expect(await engine.convert({ access, media, parameters: { a: 1 }, signal })).toEqual({
       kind: 'inconvertible',

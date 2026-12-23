@@ -27,7 +27,13 @@ export type LiveEndpoint = 'live-sessions'
 
 export type LiveDirectEndpoint = 'live-sessions-direct'
 
-export type GenerationEndpoint = 'images' | 'queue' | 'videos' | 'speech' | 'completions-media'
+export type GenerationEndpoint =
+  | 'images'
+  | 'queue'
+  | 'videos'
+  | 'speech'
+  | 'transcriptions'
+  | 'completions-media'
 
 export type ProviderEndpoint =
   | EngineEndpoint
@@ -51,6 +57,7 @@ export const PROTOCOLS = {
   queue: { kind: 'generation', framing: 'job' },
   videos: { kind: 'generation', framing: 'job' },
   speech: { kind: 'generation', framing: 'media' },
+  transcriptions: { kind: 'generation', framing: 'whole' },
   'completions-media': { kind: 'generation', framing: 'events' },
 } as const satisfies Readonly<
   Record<ProviderEndpoint, Readonly<{ kind: ModelKind; framing: Framing }>>

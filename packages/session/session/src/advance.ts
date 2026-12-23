@@ -64,10 +64,14 @@ type HandoverFact = Extract<ProducerFact, { kind: 'input-handover' }>
 
 type Holding = boolean | Readonly<{ failure: SessionFailure }>
 
-function grantedNotInvoked(snapshot: WorkSnapshot, known: ReadonlySet<InputId>): ActiveRun | null {
+const FIRST_ATTEMPT = '1'
+
+type GrantedRun = ActiveRun & Readonly<{ advance: AdvanceRef }>
+
+function grantedNotInvoked(snapshot: WorkSnapshot, known: ReadonlySet<InputId>): GrantedRun | null {
   const { run } = snapshot
   if (run.kind !== 'active' || run.advance === null) return null
-  return handedRun(snapshot, known) === null ? run : null
+  return handedRun(snapshot, known) === null ? { ...run, advance: run.advance } : null
 }
 
 function waitingInputs(
@@ -727,6 +731,7 @@ export function createAdvance<P>(
     }
   }
 
+  // The Run began and the log says how: it is read back, never committed again with content that may differ now.
   const replay = async (ref: SessionRef): Promise<void> => {
     const snapshot = await as('coordinator', ref, principal =>
       coordinator.readWork({ principal, ...ref }),
@@ -734,19 +739,27 @@ export function createAdvance<P>(
     if ('failure' in snapshot) return reportFailure(ref, 'replay', null, snapshot)
     const run = grantedNotInvoked(snapshot.ok, known.of(ref, snapshot.ok))
     if (run === null || scheduling.paused(ref)) return
-    const started = await start(ref, run.initial[0], predecessorOf(snapshot.ok, run.run), {
-      candidate: run.adoption,
+    const operation = deriveSessionOperation({
+      kind: 'startRun',
+      session: ref.session,
+      first: run.initial[0],
+      predecessor: predecessorOf(snapshot.ok, run.run),
     })
-    if ('failure' in started) {
-      reportFailure(ref, 'replay', run.run, started)
-      return unknownTo(ref, started, () => replay(ref))
-    }
-    if (run.advance?.attempt !== started.ok.advance.attempt) {
+    const began = await as('coordinator', ref, principal =>
+      coordinator.queryOperation({ principal, ...ref, operation }),
+    )
+    if ('failure' in began) return reportFailure(ref, 'replay', run.run, began)
+    if (began.ok.kind !== 'committed')
+      return report(ref, 'C2', 'replay', run.run, 'start-unread', began.ok)
+    if (run.ordinal !== FIRST_ATTEMPT) {
       known.note(ref, run.run, run.initial)
       recover(ref)
       return report(ref, 'C2', 'replay', run.run, 'attempt-replaced', 'held by a later attempt')
     }
-    return invoke(ref, started.ok, true)
+    const { advance, adoption, initial } = run
+    const { execution } = run.execution
+    const { receipt } = began.ok
+    return invoke(ref, { receipt, advance, adopted: adoption, initial, execution }, true)
   }
 
   const check = async (ref: SessionRef): Promise<void> => {

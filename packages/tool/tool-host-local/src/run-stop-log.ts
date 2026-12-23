@@ -29,7 +29,10 @@ export function createRunStopLog(
         return
       }
       troubles.set(key, now)
-      log.warn(`Tool call ${call} stopped on ${now}; the driver runs it again when it can`)
+      const passing =
+        stop.kind === 'blocked' || (stop.kind === 'failed' && stop.failure.kind === 'unavailable')
+      const next = passing ? 'the driver runs it again when it can' : 'the rescan asks it again'
+      log.warn(`Tool call ${call} stopped on ${now}; ${next}`)
     },
     forget(key) {
       troubles.delete(key)

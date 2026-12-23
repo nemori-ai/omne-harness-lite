@@ -158,8 +158,9 @@ export type GenerationParameterDeclaration = Readonly<{
   required: boolean
   value: GenerationValueRule
 }>
-export type GenerationOutput = 'image' | 'video' | 'voice'
-export const GENERATION_OUTPUTS: readonly GenerationOutput[] = ['image', 'video', 'voice']
+export type GenerationOutput = 'text' | GenerationMediaOutput
+export type GenerationMediaOutput = 'image' | 'video' | 'voice'
+export const GENERATION_OUTPUTS: readonly GenerationOutput[] = ['text', 'image', 'video', 'voice']
 export type GenerationProfile = Readonly<{
   kind: 'generation'
   input: readonly [Modality, ...Modality[]]

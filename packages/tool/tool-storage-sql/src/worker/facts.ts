@@ -35,6 +35,9 @@ export type DefinitionFact = Readonly<{ digest: string; adoption: string }> &
 
 export type ArgumentsFact = Readonly<{ key: string; digest: string; bytes: number; text?: string }>
 
+/** A text over this size is kept in chunks of it, each its own commit. */
+export const ARGUMENTS_CHUNK_BYTES = 128 * 1024
+
 export const argumentsAddressOf = (domain: DomainAddress, key: string): BodyAddress => ({
   tenant: domain.tenant,
   call: domain.kind === 'call' ? domain.name : `#${domain.kind}/${domain.name}`,

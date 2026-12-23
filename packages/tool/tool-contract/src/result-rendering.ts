@@ -67,6 +67,9 @@ function structuredOnly(result: object): string | undefined {
   return undefined
 }
 
+/** What a program catches is one sentence: the record of the call carries it whole. */
+const FAILURE_MESSAGE_MAX = 8192
+
 function programData<B extends ContentBlock>(
   value: unknown,
   program: Ordinary<B>['program'],
@@ -80,7 +83,9 @@ function programData<B extends ContentBlock>(
   if ('failure' in tree) return tree
   if (tree.ok === null) {
     const failure = program.failure?.(value)
-    return succeed(failure === undefined ? { kind: 'none' } : { kind: 'none', failure })
+    if (failure === undefined) return succeed({ kind: 'none' })
+    const message = failure.message.slice(0, FAILURE_MESSAGE_MAX).toWellFormed()
+    return succeed({ kind: 'none', failure: { ...failure, message } })
   }
   if (jsonTextBytes(tree.ok) > program.schema.maxBytes) return failed('program', 'too-large')
   return succeed(
