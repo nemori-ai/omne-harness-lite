@@ -32,6 +32,8 @@ export type Refusal =
   | Readonly<{ why: 'person-here' }>
   | Readonly<{ why: 'no-window' }>
   | Readonly<{ why: 'not-on-screen' }>
+  | Readonly<{ why: 'not-answering' }>
+  | Readonly<{ why: 'passwords-unsure' }>
   | Readonly<{ why: 'closed' }>
   | Readonly<{ why: 'stale' }>
   | Readonly<{ why: 'needs-permission'; missing: readonly [Permission, ...Permission[]] }>
@@ -65,6 +67,8 @@ export function limitOf(refusal: Refusal): Limit {
     case 'other-site':
     case 'no-window':
     case 'not-on-screen':
+    case 'not-answering':
+    case 'passwords-unsure':
     case 'closed':
     case 'stale':
       return { by: 'nobody', changeable: false }

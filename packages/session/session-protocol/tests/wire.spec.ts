@@ -37,6 +37,7 @@ type Name = Exclude<
   | 'read-session-defaults'
   | 'read-session-place'
   | 'rename-session'
+  | 'pin-session'
 >
 type Samples = Readonly<Record<Name, readonly Record<string, unknown>[]>>
 
@@ -61,6 +62,7 @@ const validBodies: Samples = {
   'reload-session': [{ ...target, controlId: 'control' }],
   'compact-session': [{ ...target, controlId: 'control' }],
   'withdraw-input': [{ ...target, acceptId: 'accept-1' }],
+  'take-back-input': [{ ...target, input: 'input-1' }],
   'select-loop': [
     { ...target, controlId: 'control', loop: 'careful' },
     { ...target, controlId: 'control', loop: null },
@@ -109,6 +111,7 @@ const invalidBodies: Samples = {
   'reload-session': [{ ...target, controlId: '' }],
   'compact-session': [{ ...target }, { ...target, controlId: '' }],
   'withdraw-input': [{ ...target }, { ...target, acceptId: '' }],
+  'take-back-input': [{ ...target }, { ...target, input: '' }],
   'select-loop': [
     { ...target, controlId: 'control' },
     { ...target, controlId: 'control', loop: 7 },
@@ -184,6 +187,7 @@ const successBodies: Samples = {
     { kind: 'already', starts: null },
     { kind: 'recalled', starts: null },
   ],
+  'take-back-input': [{ recovered: false }, { recovered: true }],
   'withdraw-input': [
     { kind: 'withdrawn', recovered: false },
     { kind: 'already-accepted', recovered: true },

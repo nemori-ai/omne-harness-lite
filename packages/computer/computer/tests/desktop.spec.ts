@@ -36,6 +36,7 @@ function world(apps: ScriptedApp[] = [notes()], policy: Partial<DesktopPolicy> =
     given,
     tenant: { changes: async () => says.changes, denied: async () => says.denied },
     now: () => '2026-01-01T00:00:00Z',
+    mark: 'm',
     policy,
   })
   const open = (allowed = NOTES, window: string | null = null, scope = 's') =>
@@ -129,7 +130,70 @@ describe('looking at a window', () => {
   })
 })
 
+describe('an application that hangs', () => {
+  it('is said to not answer, whatever is asked of it, and what it had before is still good once it answers', async () => {
+    const { paper, desktop, open } = world()
+    const brief = valueOf(await open())
+    const { window } = brief.window
+    const [element] = brief.outline
+    const app = paper.apps[0]!
+    const looks = () =>
+      Promise.all([
+        open(),
+        open(NOTES, window),
+        desktop.find(TENANT, 's', { allowed: NOTES, window, query: '', role: null }),
+        desktop.read(TENANT, 's', {
+          allowed: NOTES,
+          window,
+          what: 'text',
+          scope: element!.ref,
+          cursor: null,
+        }),
+        desktop.shot(TENANT, 's', { allowed: NOTES, window, scope: null, longSide: 100 }),
+      ])
+    app.hangs = true
+    expect((await looks()).map(whyOf)).toEqual(Array(5).fill('not-answering'))
+    app.hangs = false
+    expect((await looks()).map(whyOf)).toEqual(Array(5).fill('given'))
+  })
+
+  it('gives no picture while where its passwords are cannot be told, and opens without one', async () => {
+    const { paper, desktop, open } = world()
+    const { window } = valueOf(await open()).window
+    paper.apps[0]!.windows[0]!.building = true
+    const shot = await desktop.shot(TENANT, 's', {
+      allowed: NOTES,
+      window,
+      scope: null,
+      longSide: 9,
+    })
+    expect(whyOf(shot)).toBe('passwords-unsure')
+    expect(valueOf(await open())).toMatchObject({ reading: 'building', frame: null })
+  })
+})
+
 describe('what a reference means', () => {
+  it('is never taken for one that a holder before gave, though both had looked at as many windows', async () => {
+    const paper = scriptedDesktop([notes()])
+    const holder = (mark: string) =>
+      new Desktop({
+        ...FREE,
+        eyes: scriptedEyes(paper),
+        owner: async () => TENANT,
+        now: () => '',
+        mark,
+      })
+    const [before, after] = [holder('a'), holder('b')]
+    const openOn = async (desktop: Desktop) =>
+      valueOf(await desktop.open(TENANT, 's', { allowed: NOTES, window: null })).window.window
+    const old = await openOn(before)
+    const now = await openOn(after)
+    const shot = (window: string) =>
+      after.shot(TENANT, 's', { allowed: NOTES, window, scope: null, longSide: 100 })
+    expect(whyOf(await shot(now))).toBe('given')
+    expect(whyOf(await shot(old))).toBe('closed')
+  })
+
   it('is refused for another scope, another application, and after the scope let go', async () => {
     const other = { ...notes(), facts: appFacts('Mail'), run: 'mail#1', windows: [] }
     const { desktop, open } = world([notes(), other])
@@ -516,7 +580,7 @@ describe('whose desktop it is', () => {
     const owner = desktopOwner(undefined, askedOf(['a', 'b']))
     expect(await owner()).toBeUndefined()
     const eyes = scriptedEyes(scriptedDesktop([notes()]))
-    const desktop = new Desktop({ eyes, owner, ...FREE, now: () => '' })
+    const desktop = new Desktop({ eyes, owner, ...FREE, now: () => '', mark: 'm' })
     expect(whyOf(await desktop.apps('a'))).toBe('away')
   })
 })
@@ -572,11 +636,11 @@ describe('the applications', () => {
     const { paper, desktop } = world([{ ...notes(), run: null }])
     const eyes = { ...scriptedEyes(paper), start: async () => 'failed' as const }
     const owner = async () => TENANT
-    const failing = new Desktop({ eyes, owner, ...FREE, now: () => '' })
+    const failing = new Desktop({ eyes, owner, ...FREE, now: () => '', mark: 'm' })
     const input = { allowed: NOTES, window: null }
     expect(whyOf(await failing.open(TENANT, 's', input))).toBe('no-window')
     const going = { ...scriptedEyes(paper), windows: async () => 'gone' as const }
-    const gone = new Desktop({ eyes: going, owner, ...FREE, now: () => '' })
+    const gone = new Desktop({ eyes: going, owner, ...FREE, now: () => '', mark: 'm' })
     expect(whyOf(await gone.open(TENANT, 's', input))).toBe('no-window')
     expect(whyOf(await desktop.open(TENANT, 's', { ...input, window: 'w9' }))).toBe('closed')
   })
@@ -676,12 +740,12 @@ describe('what is told of a window', () => {
 
   it('as structure is one element a line, set in by its depth', async () => {
     expect(await readAs('structure')).toEqual([
-      'heading "Plan" ref=w1:a',
-      '  field "City" ref=w1:b value="Lisbon" focused disabled',
-      'group "" ref=w1:c',
-      'field "" ref=w1:d value="Porto"',
-      'field "Same" ref=w1:e value="Same"',
-      'field "Empty" ref=w1:f value=""',
+      'heading "Plan" ref=wm-1:a',
+      '  field "City" ref=wm-1:b value="Lisbon" focused disabled',
+      'group "" ref=wm-1:c',
+      'field "" ref=wm-1:d value="Porto"',
+      'field "Same" ref=wm-1:e value="Same"',
+      'field "Empty" ref=wm-1:f value=""',
     ])
   })
 

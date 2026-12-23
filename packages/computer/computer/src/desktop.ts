@@ -23,7 +23,7 @@ import {
   type WindowInfo,
   type WindowRef,
 } from '@omne-harness/computer-contract'
-import type { AppRun, DesktopEyes, Look, SeenElement, SeenWindow } from './eyes.ts'
+import type { AppRun, DesktopEyes, Look, PictureKept, SeenElement, SeenWindow } from './eyes.ts'
 import { keepOutView, listFor } from './list.ts'
 import { judgeApp, type Exclusion, type Judged } from './rules.ts'
 import { pictureOfScreen } from './whole-screen.ts'
@@ -58,6 +58,7 @@ export type DesktopOptions = Readonly<{
   /** What the tenant says of it, read anew each time; undefined: it cannot be read, and then nothing is looked at. */
   tenant: TenantSays
   now: () => string
+  mark: string
   policy?: Partial<DesktopPolicy>
 }>
 
@@ -341,6 +342,7 @@ export class Desktop {
   private async chosen(scope: string, run: string, wanted: WindowRef | null) {
     const windows = await this.eyes.windows(run)
     if (windows === 'withheld') return refused({ why: 'app-withheld' })
+    if (windows === 'no-answer') return refused({ why: 'not-answering' })
     if (windows === 'gone' || windows.length === 0) return refused({ why: 'no-window' })
     if (wanted !== null) {
       const held = this.scopes.get(scope)?.get(wanted)
@@ -359,7 +361,7 @@ export class Desktop {
     const [oldest] = mine.keys()
     if (oldest !== undefined && mine.size >= this.policy.windows) this.drop(scope, oldest)
     this.scopes.set(scope, mine)
-    const held: Held = { ref: `w${(this.minted += 1)}`, run, id, look: 0 }
+    const held: Held = { ref: `w${this.options.mark}-${(this.minted += 1)}`, run, id, look: 0 }
     mine.set(held.ref, held)
     return held
   }
@@ -460,9 +462,8 @@ export class Desktop {
     longSide: number,
   ): Promise<Answer<WindowFrame>> {
     const image = await this.eyes.picture(held.id, under, longSide)
-    if (image === 'gone') return refused({ why: under === null ? 'closed' : 'stale' })
-    if (image === 'withheld') return refused({ why: 'app-withheld' })
-    if (image === 'not-on-screen') return refused({ why: 'not-on-screen' })
+    if (typeof image === 'string')
+      return refused({ why: WHY[image] ?? (under === null ? 'closed' : 'stale') })
     return given({ window: held.ref, image, takenAt: this.options.now() })
   }
 
@@ -512,9 +513,16 @@ const infoOf = (ref: WindowRef, { title, width, height }: SeenWindow): WindowInf
   height,
 })
 
+const WHY = {
+  gone: undefined,
+  withheld: 'app-withheld',
+  'not-on-screen': 'not-on-screen',
+  'passwords-unsure': 'passwords-unsure',
+  'no-answer': 'not-answering',
+} as const satisfies Record<PictureKept, Refusal['why'] | undefined>
+
 function lookLost(seen: Look, gone: 'closed' | 'stale' = 'closed') {
-  if (seen.kind === 'gone') return refused({ why: gone })
-  return seen.kind === 'withheld' ? refused({ why: 'app-withheld' }) : undefined
+  return seen.kind === 'seen' ? undefined : refused({ why: WHY[seen.kind] ?? gone })
 }
 
 function readingOf(seen: Seen): Reading {

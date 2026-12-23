@@ -1,6 +1,7 @@
 import type {
   AnswerOf,
   BodyOf,
+  ChangeListener,
   LoginIdentity,
   Principal,
 } from '@omne-harness/access-cordis-contract'
@@ -101,8 +102,12 @@ export type SessionPlace = Readonly<{
   title: string | null
 }>
 
+export interface SessionListChanges {
+  subscribe(tenant: string, listener: ChangeListener): () => void
+}
+
 export interface SessionListing {
-  list(input: ListingInput): ListingAnswer
+  list(input: ListingInput & Readonly<{ pinnedFirst?: true }>): ListingAnswer
   listArchived(input: ListingInput & ArchiveFilters): ListingAnswer
   place(
     input: Readonly<{ principal: Principal; tenant: TenantId; session: SessionId }>,
@@ -133,6 +138,7 @@ export type SessionAccessFaces = Readonly<{
     | 'reloadSession'
     | 'compactSession'
     | 'withdrawInput'
+    | 'takeBackInput'
     | 'readWaiting'
     | 'readPending'
     | 'readWaitingCalls'

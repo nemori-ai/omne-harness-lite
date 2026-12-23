@@ -13,7 +13,8 @@ import {
   type ArchivedItem,
 } from '../src/model/archive.ts'
 import type { SessionWorkspaces } from '../src/model/session-workspaces.ts'
-import { ArchiveAction, ArchivedSessions } from '../src/view/archive.tsx'
+import { ArchivedSessions } from '../src/view/archive.tsx'
+import { HeadingVerbs } from '../src/view/session-verbs.tsx'
 import { iconButton } from './fixtures/icon-button.ts'
 import { stubInView } from './fixtures/in-view.ts'
 
@@ -260,8 +261,10 @@ describe('the archived list (C29)', () => {
       <DropdownMenu open>
         <DropdownMenuTrigger>更多</DropdownMenuTrigger>
         <DropdownMenuContent>
-          <ArchiveAction
-            store={store}
+          <HeadingVerbs
+            stores={{ archive: store, pins: null as never }}
+            pinned={null}
+            rename={undefined}
             workspaces={workspaces}
             tenant={TENANT}
             session="s-1"

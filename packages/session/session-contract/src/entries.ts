@@ -253,6 +253,7 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.resident'; resident: boolean }>
   | Readonly<{ kind: 'session.command-recorded'; name: string; args: string }>
   | Readonly<{ kind: 'intake.withdrawn'; original: SessionOperationId }>
+  | Readonly<{ kind: 'intake.taken-back'; input: InputId }>
   | Readonly<{
       kind: 'intake.acceptance-confirmed'
       original: SessionOperationId
@@ -627,6 +628,7 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.resident',
   'session.command-recorded',
   'intake.withdrawn',
+  'intake.taken-back',
   'intake.acceptance-confirmed',
   'session.adoption-noted',
   'session.compaction-requested',

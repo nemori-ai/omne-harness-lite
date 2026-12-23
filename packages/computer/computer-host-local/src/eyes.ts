@@ -2,17 +2,17 @@ import type {
   AppRun,
   DesktopEyes,
   Look,
+  PictureKept,
   Readiness,
-  SeenWindow,
   ShownWindow,
 } from '@omne-harness/computer'
 import type { DesktopScreen, Permission } from '@omne-harness/computer-contract'
-import { HelperLost, type Helper } from './helper.ts'
+import { HelperLate, HelperLost, type Heard, type Helper } from './helper.ts'
 
 /** Starting an application was asked for and no answer came: whether it started is not known. */
 export class StartUnknown extends Error {}
 
-/** How long each question may take. An answer that comes later is no answer, and the helper is let go. */
+/** How long each question may take. An answer that comes later is no answer. */
 export type HelperWaits = Readonly<{
   briefMs: number
   /** The first list of applications waits for the disk. */
@@ -34,6 +34,12 @@ export const DEFAULT_HELPER_WAITS: HelperWaits = {
 export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_WAITS): DesktopEyes {
   const ask = async <T>(what: string, input: object, waitMs: number) =>
     (await helper.ask(what, input, waitMs)).answer as T
+  /** What is asked of one application waits for that application: an answer that is late says nothing of the helper. */
+  const askApp = (what: string, input: object, waitMs: number): Promise<Heard> =>
+    helper.ask(what, input, waitMs).catch((error: unknown) => {
+      if (error instanceof HelperLate) return { answer: 'no-answer' }
+      throw error
+    })
   return {
     async readiness() {
       try {
@@ -45,20 +51,23 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
     },
     guide: permissions => ask<readonly Permission[]>('guide', { permissions }, waits.guideMs),
     apps: () => ask<readonly AppRun[]>('apps', {}, waits.appsMs),
-    windows: run =>
-      ask<readonly SeenWindow[] | 'gone' | 'withheld'>('windows', { run }, waits.briefMs),
-    site: window => ask<string | null>('site', { window }, waits.lookMs),
+    windows: async run =>
+      (await askApp('windows', { run }, waits.briefMs)).answer as Awaited<
+        ReturnType<DesktopEyes['windows']>
+      >,
+    async site(window) {
+      const { answer } = await askApp('site', { window }, waits.lookMs)
+      return answer === 'no-answer' ? null : (answer as string | null)
+    },
     async look(window, under) {
-      const seen = await ask<Look | 'gone' | 'withheld'>('look', { window, under }, waits.lookMs)
+      const { answer } = await askApp('look', { window, under }, waits.lookMs)
+      const seen = answer as Look | Exclude<Look['kind'], 'seen'>
       return typeof seen === 'string' ? { kind: seen } : seen
     },
     async picture(window, under, longSide) {
-      const { answer, bytes } = await helper.ask(
-        'picture',
-        { window, under, longSide },
-        waits.lookMs,
-      )
-      if (bytes === undefined) return answer as 'gone' | 'withheld' | 'not-on-screen'
+      const asked = { window, under, longSide }
+      const { answer, bytes } = await askApp('picture', asked, waits.lookMs)
+      if (bytes === undefined) return answer as PictureKept
       const { width, height } = answer as Readonly<{ width: number; height: number }>
       return { width, height, mediaType: 'image/png', bytes }
     },

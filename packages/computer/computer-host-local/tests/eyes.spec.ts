@@ -27,6 +27,22 @@ async function asked(play: Played, ask: (eyes: DesktopEyes) => Promise<unknown>)
   }
 }
 
+describe('a question that has no answer in its time', () => {
+  it.each([
+    ['windows', 'no-answer', (eyes: DesktopEyes) => eyes.windows('r')],
+    ['look', { kind: 'no-answer' }, (eyes: DesktopEyes) => eyes.look('w', null)],
+    ['picture', 'no-answer', (eyes: DesktopEyes) => eyes.picture('w', null, 100)],
+    ['site', null, (eyes: DesktopEyes) => eyes.site('w')],
+  ] as const)('says of the application that it does not answer: %s', async (_name, told, ask) => {
+    expect((await asked('silent', ask)).answer).toEqual(told)
+  })
+
+  it('is no word of the application when the helper itself is gone', async () => {
+    const { answer } = await asked('gone', eyes => eyes.windows('r'))
+    expect(answer).toBeInstanceOf(HelperLost)
+  })
+})
+
 describe('each question of the port', () => {
   const list = [{ id: '1' }]
   it.each([

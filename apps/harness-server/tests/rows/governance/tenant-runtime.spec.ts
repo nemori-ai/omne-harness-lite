@@ -59,11 +59,9 @@ import {
   settingsSqlReadHandler,
 } from '@omne-harness/settings-local'
 import type { TargetSnapshot } from '../../../src/rows/governance/target-snapshot.ts'
-import {
-  createTenantSettingsWrite,
-  type ReleaseSettingsRebaseDecision,
-} from '../../../src/rows/governance/tenant-settings-write.ts'
-import { releaseRebaseAssignments } from '../../../src/rows/governance/tool-settings-rebase.ts'
+import { createTenantSettingsWrite } from '../../../src/rows/governance/tenant-settings-write.ts'
+import type { ReleaseSettingsRebaseDecision } from '../../../src/rows/governance/settings-rebase.ts'
+import { reconcileToolSettings } from '../../../src/rows/governance/tool-settings-rebase.ts'
 import {
   capabilityId,
   contractsFor,
@@ -1638,8 +1636,8 @@ async function shellStoredUnderEarlierRun(under: 'earlier' | 'unpublished' = 'ea
 }
 
 describe('an upgrade that changed one gate of an official tool, over values stored under the earlier release (#1433)', () => {
-  it('the release preparation rebases a target whose declaration changed: the unchanged item keeps its value, the changed one returns to its default', async () => {
-    const { w, prepare, target, stored, request, changes } =
+  it('the release preparation moves a target whose declaration changed as it was decided, value by value: one is kept, the other returns to its default', async () => {
+    const { w, prepare, after, target, stored, request, changes } =
       await shellStoredUnderEarlierRun('unpublished')
     const assembly = prepare()
     const runtime = await assembly.open()
@@ -1663,7 +1661,11 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     const decided: unknown[] = []
     const decide: ReleaseSettingsRebaseDecision = (values, definition) => {
       decided.push(values)
-      return releaseRebaseAssignments(stored.definition, values.state, definition)
+      expect(definition).toEqual(after.governance.declaration.settings[0])
+      return [
+        { sourceId: 'tenant', itemId: 'read', disposition: 'retain' },
+        { sourceId: 'tenant', itemId: 'run', disposition: 'discard' },
+      ]
     }
     expect(await write.rebase(target, decide)).toEqual({ kind: 'rebased', revision: 3 })
     expect(decided).toEqual([
@@ -1700,7 +1702,7 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     expect(await write.rebase(target, decide)).toEqual({ kind: 'current' })
   })
 
-  it('opens the tenant governance with the stored values moved to the current release', async () => {
+  it('opens the tenant governance with everything a person had decided still in force under the current release', async () => {
     const { prepare, warnings, after, target, request, changes } =
       await shellStoredUnderEarlierRun()
     const assembly = prepare()
@@ -1715,7 +1717,15 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     )
     expect(read.views[0]?.state).toEqual({
       revision: 3,
-      sources: [{ id: 'tenant', values: [{ itemId: 'read', value: DENY, locked: false }] }],
+      sources: [
+        {
+          id: 'tenant',
+          values: [
+            { itemId: 'read', value: DENY, locked: false },
+            { itemId: 'run', value: DENY, locked: false },
+          ],
+        },
+      ],
     })
     expect(await changes()).toMatchObject({ changes: [{}, {}, { revision: 3, kind: 'rebase' }] })
     expect(await assembly.readSettings(request([]))).toMatchObject({ completeness: 'complete' })
@@ -1737,7 +1747,15 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     if ('kind' in read) throw new Error(JSON.stringify(read))
     expect(read.views[0]?.state).toEqual({
       revision: 3,
-      sources: [{ id: 'tenant', values: [{ itemId: 'read', value: DENY, locked: false }] }],
+      sources: [
+        {
+          id: 'tenant',
+          values: [
+            { itemId: 'read', value: DENY, locked: false },
+            { itemId: 'run', value: DENY, locked: false },
+          ],
+        },
+      ],
     })
     expect(await changes()).toMatchObject({ changes: [{}, {}, { revision: 3, kind: 'rebase' }] })
   })
@@ -1750,7 +1768,7 @@ describe('an upgrade that changed one gate of an official tool, over values stor
     if (runtime.kind !== 'created') throw new Error(JSON.stringify(runtime))
     cleanup.push(runtime.close)
     expect(warnings).toEqual([
-      `tool installation left the settings of tool Shell in tenant ${w.options.scope.tenantRef} as stored: no version of harness.tool.Shell declares ${canonicalText(stored.definitionRef)}`,
+      `tool installation left the settings of harness.tool.Shell in tenant ${w.options.scope.tenantRef} as stored: no version of harness.tool.Shell declares ${canonicalText(stored.definitionRef)}`,
     ])
     expect(
       await assembly.assets.readHolding({
@@ -2417,13 +2435,52 @@ async function heldGadget(beforeHeldCommit?: (world: HeldGadget) => Promise<void
   async function clear(id: string, operation: string) {
     return face.clear({ ...item(id), operation, expectedRevision: await revision(id) })
   }
-  const world = { face, item, publish, change, holding, set, clear, revision }
+  const write = createTenantSettingsWrite({
+    scope: w.options.scope,
+    domain: w.options.domain,
+    storage: base,
+    materials: w.options.materials,
+    identity: w.options.identity,
+    writer: w.principal,
+    release: () => w.release,
+    epoch: async () => runtime.epoch,
+  })
+  cleanup.push(write.close)
+  const settle = (assetRef: string, target: AssetTarget) =>
+    reconcileToolSettings(
+      {
+        releaseSettings: write,
+        assets,
+        tenantRef,
+        warn: message => {
+          throw new Error(message)
+        },
+      },
+      { name: 'one', assetRef, target },
+    )
+  const world = { face, item, publish, change, holding, set, clear, revision, settle }
   await publish('gadget-publish-1', '{"v":1}')
   return world
 }
 type HeldGadget = Awaited<ReturnType<typeof heldGadget>>
 
 describe('the ordinary settings of an asset that no release governs (#1390)', () => {
+  it('a version that declares its settings anew takes over what the tenant stored, and until then no setting of the tenant is read', async () => {
+    const { face, item, publish, holding, set, settle } = await heldGadget()
+    expect(await set('enabled', 'before', true)).toMatchObject({ kind: 'written' })
+    await publish('gadget-publish-2', '{"v":2}')
+    const all = { ...item('enabled'), scope: { kind: 'asset' as const }, after: null, limit: 100 }
+    expect(await face.list(all)).toEqual({ kind: 'unavailable' })
+    const { assetRef, holdingRef, scopeRef } = await holding()
+    const target = { kind: 'asset' as const, holdingRef, scopeRef }
+    await settle(assetRef, target)
+    expect(await face.list(all)).toMatchObject({ kind: 'listed', completeness: 'complete' })
+    expect(await face.describe(item('enabled'))).toMatchObject({
+      item: { effective: { value: { kind: 'set', value: true } } },
+    })
+    await settle(assetRef, target)
+  })
+
   it('lists them with the definition the held version stored, the list complete, the official tools beside them', async () => {
     const world = await heldGadget()
     const { face, item } = world

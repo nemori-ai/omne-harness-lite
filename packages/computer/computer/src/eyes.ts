@@ -62,7 +62,9 @@ export type Look =
       complete: boolean
       building: boolean
     }>
-  | Readonly<{ kind: 'gone' | 'withheld' }>
+  | Readonly<{ kind: 'gone' | 'withheld' | 'no-answer' }>
+
+export type PictureKept = 'gone' | 'withheld' | 'not-on-screen' | 'passwords-unsure' | 'no-answer'
 
 export type Readiness =
   | Readonly<{ kind: 'ready'; missing: readonly Permission[] }>
@@ -73,14 +75,14 @@ export interface DesktopEyes {
   readiness(): Promise<Readiness>
   guide(permissions: readonly Permission[]): Promise<readonly Permission[]>
   apps(): Promise<readonly AppRun[]>
-  windows(run: string): Promise<readonly SeenWindow[] | 'gone' | 'withheld'>
+  windows(run: string): Promise<readonly SeenWindow[] | 'gone' | 'withheld' | 'no-answer'>
   site(window: string): Promise<string | null>
   look(window: string, under: string | null): Promise<Look>
   picture(
     window: string,
     under: string | null,
     longSide: number,
-  ): Promise<WindowFrame['image'] | 'gone' | 'withheld' | 'not-on-screen'>
+  ): Promise<WindowFrame['image'] | PictureKept>
   screens(): Promise<readonly DesktopScreen[]>
   shown(): Promise<readonly ShownWindow[]>
   /** A part of a screen with these windows alone: one that came up since is not in it. */

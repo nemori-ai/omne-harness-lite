@@ -2,6 +2,7 @@ import {
   anyText,
   boolean,
   count,
+  instant,
   json,
   nothing,
   nullable,
@@ -10,8 +11,6 @@ import {
   text,
   literal,
 } from './rules.ts'
-
-const instant = { kind: 'instant' } as const
 
 export const readHistory = {
   kind: 'one-of',

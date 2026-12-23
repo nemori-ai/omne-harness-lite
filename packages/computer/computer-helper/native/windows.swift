@@ -7,18 +7,32 @@ private let windowOf: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindo
   return unsafeBitCast(found, to: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError).self)
 }()
 
-func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-  var value: CFTypeRef?
-  return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+/// How long an application has to answer one question. Set for this process as a whole: set on one element it holds for
+/// that element alone.
+func limitEveryQuestion(seconds: Float = 2) {
+  AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), seconds)
 }
-func text(_ element: AXUIElement, _ name: String) -> String? { attribute(element, name) as? String }
+
+/// Nil when the element has none of it. An application that does not answer is not asked on: each question more would
+/// wait as long again.
+func attribute(_ element: AXUIElement, _ name: String) throws -> CFTypeRef? {
+  var value: CFTypeRef?
+  switch AXUIElementCopyAttributeValue(element, name as CFString, &value) {
+  case .success: return value
+  case .cannotComplete: throw Refused.noAnswer
+  default: return nil
+  }
+}
+func text(_ element: AXUIElement, _ name: String) throws -> String? { try attribute(element, name) as? String }
 
 struct Box {
   let frame: CGRect
-  init?(_ element: AXUIElement) {
-    guard let place = attribute(element, kAXPositionAttribute), let size = attribute(element, kAXSizeAttribute) else {
-      return nil
-    }
+  init?(_ element: AXUIElement) throws {
+    guard let place = try attribute(element, kAXPositionAttribute), let size = try attribute(element, kAXSizeAttribute)
+    else { return nil }
+    self.init(place: place, size: size)
+  }
+  init(place: CFTypeRef, size: CFTypeRef) {
     var (origin, extent) = (CGPoint.zero, CGSize.zero)
     AXValueGetValue(place as! AXValue, .cgPoint, &origin)
     AXValueGetValue(size as! AXValue, .cgSize, &extent)
@@ -29,18 +43,26 @@ struct Box {
 /// An application built on a web engine draws its content without telling of it until something asks: a browser once its
 /// role is asked for, the others once this switch is set, which an application of another kind does not know.
 /// Answers whether it took the switch.
-private func wake(_ app: AXUIElement) -> Bool {
-  _ = attribute(app, kAXRoleAttribute)
+private func wake(_ app: AXUIElement) throws -> Bool {
+  _ = try attribute(app, kAXRoleAttribute)
   return AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue) == .success
 }
 
-enum Refused: Error { case gone, withheld, notOnScreen }
+enum Refused: String, Error {
+  case gone, withheld
+  case notOnScreen = "not-on-screen"
+  /// The application is there and does not answer: nothing is known of its windows, and none is taken to be gone.
+  case noAnswer = "no-answer"
+  /// Where the passwords in a window are is not known to the end, so no picture of it is given.
+  case passwordsUnsure = "passwords-unsure"
+}
 
 /// The number of a window is given out again, so it is told with the process that has it.
 func named(_ number: CGWindowID, of pid: pid_t) -> String { "\(pid).\(number)" }
 
 /// A window this helper has told of. The number of the system is given out again once a window is gone; `id` never is.
-final class Window {
+/// What changes in it is touched only in the lane of its run.
+final class Window: @unchecked Sendable {
   let id: String
   let number: CGWindowID
   let run: Run
@@ -54,7 +76,8 @@ final class Window {
   }
 }
 
-final class WindowBook {
+final class WindowBook: @unchecked Sendable {
+  private let lock = NSLock()
   private var known: [String: Window] = [:]
   private var minted = 0
   /// Told apart from the windows of a helper that ran before this one.
@@ -62,54 +85,84 @@ final class WindowBook {
   /// The runs that show web content, and when each was first asked to tell of it.
   private var webRuns: [String: Double] = [:]
   private let opensWebAddresses: (Run) -> Bool
+  private let lanes: Lanes
 
-  init(opensWebAddresses: @escaping (Run) -> Bool) { self.opensWebAddresses = opensWebAddresses }
+  init(_ lanes: Lanes, opensWebAddresses: @escaping (Run) -> Bool) {
+    (self.lanes, self.opensWebAddresses) = (lanes, opensWebAddresses)
+  }
 
-  func windows(of run: Run) throws -> [[String: Any]] {
-    let app = AXUIElementCreateApplication(run.pid)
-    AXUIElementSetMessagingTimeout(app, 2)
-    if wake(app) || opensWebAddresses(run), webRuns[run.name] == nil {
-      webRuns = webRuns.filter { Run(name: $0.key) != nil }
-      webRuns[run.name] = ProcessInfo.processInfo.systemUptime
+  /// Asks one window in the lane of its run.
+  func ask<T>(_ id: String, _ question: @escaping (Window) throws -> T) async throws -> T {
+    let window = try window(id)
+    return try await lanes.ask(window.run) { [self] in
+      try holds(window)
+      return try question(window)
     }
+  }
+
+  func windows(of run: Run) async throws -> [[String: Any]] {
+    try await lanes.ask(run) { [self] in try listed(run) }
+  }
+
+  private func listed(_ run: Run) throws -> [[String: Any]] {
+    guard AXIsProcessTrusted() else { throw Refused.withheld }
+    let app = AXUIElementCreateApplication(run.pid)
+    if try wake(app) || opensWebAddresses(run) { asks(run) }
     var raw: CFTypeRef?
     let answer = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &raw)
-    if answer == .apiDisabled || answer == .cannotComplete && !AXIsProcessTrusted() { throw Refused.withheld }
+    if answer == .apiDisabled { throw Refused.withheld }
+    if answer == .cannotComplete { throw Refused.noAnswer }
     let all = raw as? [AXUIElement] ?? []
     let shown = Set(onScreen())
-    let now = all.compactMap { element -> (Window, AXUIElement)? in
-      var number: CGWindowID = 0
-      guard windowOf?(element, &number) == .success, number != 0 else { return nil }
-      return (hold(number, run, element), element)
+    let now = try all.compactMap { element -> (Window, AXUIElement)? in
+      try numbered(element).map { (hold($0, run, element), element) }
     }
     let kept = Set(now.map(\.0.id))
-    known = known.filter { $0.value.run.name != run.name || kept.contains($0.key) }
-    return now.map { window, element in
-      let size = Box(element)?.frame.size ?? .zero
+    if answer == .success { lock.withLock { known = known.filter { $0.value.run.name != run.name || kept.contains($0.key) } } }
+    return try now.map { window, element in
+      let size = try Box(element)?.frame.size ?? .zero
       return [
-        "id": window.id, "title": text(element, kAXTitleAttribute) ?? "", "width": Int(size.width),
+        "id": window.id, "title": try text(element, kAXTitleAttribute) ?? "", "width": Int(size.width),
         "height": Int(size.height), "onScreen": shown.contains(window.number),
         "number": named(window.number, of: run.pid),
       ]
     }
   }
 
-  func window(_ id: String) throws -> Window {
-    guard let window = known[id], Run(name: window.run.name) != nil else { throw Refused.gone }
-    var number: CGWindowID = 0
-    guard windowOf?(window.element, &number) == .success, number == window.number else {
-      known[id] = nil
+  private func window(_ id: String) throws -> Window {
+    guard let window = lock.withLock({ known[id] }), Run(name: window.run.name) != nil else { throw Refused.gone }
+    return window
+  }
+
+  private func holds(_ window: Window) throws {
+    guard try numbered(window.element) == window.number else {
+      lock.withLock { known[window.id] = nil }
       throw Refused.gone
     }
-    return window
+  }
+
+  private func numbered(_ element: AXUIElement) throws -> CGWindowID? {
+    var number: CGWindowID = 0
+    let answer = windowOf?(element, &number)
+    if answer == .cannotComplete { throw Refused.noAnswer }
+    return answer == .success && number != 0 ? number : nil
+  }
+
+  private func asks(_ run: Run) {
+    lock.withLock {
+      guard webRuns[run.name] == nil else { return }
+      webRuns = webRuns.filter { Run(name: $0.key) != nil }
+      webRuns[run.name] = ProcessInfo.processInfo.systemUptime
+    }
   }
 
   /// Waits a little for an application that was only just asked for its web content. True while that is still to come:
   /// a window that has none for this long is taken to have none.
-  func stillBuilding(_ window: Window, waitSeconds: Double = 1.5, givesUpAfter: Double = 30) async -> Bool {
-    guard let asked = webRuns[window.run.name] else { return false }
+  func stillBuilding(_ id: String, waitSeconds: Double = 1.5, givesUpAfter: Double = 30) async throws -> Bool {
+    let run = try window(id).run
+    guard let asked = lock.withLock({ webRuns[run.name] }) else { return false }
     let until = ProcessInfo.processInfo.systemUptime + waitSeconds
-    while !webAreas(in: window.element).contains(where: \.told) {
+    while try await !ask(id, { try webAreas(in: $0.element).contains(where: \.told) }) {
       let now = ProcessInfo.processInfo.systemUptime
       if now > asked + givesUpAfter { return false }
       if now > until { return true }
@@ -119,11 +172,13 @@ final class WindowBook {
   }
 
   private func hold(_ number: CGWindowID, _ run: Run, _ element: AXUIElement) -> Window {
-    if let same = known.values.first(where: { $0.number == number && $0.run.name == run.name }) { return same }
-    minted += 1
-    let window = Window(id: "\(era)-\(minted)", number: number, run: run, element: element)
-    known[window.id] = window
-    return window
+    lock.withLock {
+      if let same = known.values.first(where: { $0.number == number && $0.run.name == run.name }) { return same }
+      minted += 1
+      let window = Window(id: "\(era)-\(minted)", number: number, run: run, element: element)
+      known[window.id] = window
+      return window
+    }
   }
 
   private func onScreen() -> [CGWindowID] {

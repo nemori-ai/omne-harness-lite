@@ -57,6 +57,7 @@ const ICONS = [
   'QuoteIcon',
   'ReadingIcon',
   'ResourceIcon',
+  'PinIcon',
   'RetryIcon',
   'SearchIcon',
   'SendIcon',
@@ -194,6 +195,7 @@ const REST = [
   'PaperStatus',
   'PaperSpot',
   'PaperSurface',
+  'PointMenu',
   'Popover',
   'PopoverAnchor',
   'PopoverContent',
@@ -263,6 +265,7 @@ const REST = [
   'freezeTransitions',
   'joinFacts',
   'markSurfaceArrival',
+  'menuPointOf',
   'objectPart',
   'objectView',
   'resolveTheme',
@@ -278,6 +281,7 @@ const REST = [
   'usePaperAt',
   'useSizeFactor',
   'useSettleCue',
+  'WorkMark',
   'watchInkLook',
 ]
 

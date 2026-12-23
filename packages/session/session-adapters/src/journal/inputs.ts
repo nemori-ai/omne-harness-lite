@@ -8,32 +8,28 @@ import { heldBatchOf, type ExecutionView } from './view.ts'
 export type Range = Readonly<{ from: number; to: number }>
 export type Batch = Readonly<{ id: InputBatchId; ordered: readonly InputId[] }>
 
+/** The places a batch covers, which its id names: some of their inputs may have been passed over. */
 export function takenRange(
+  execution: Readonly<{ id: AgentExecutionId; inputs: readonly unknown[] }>,
+  batch: Batch,
+): Range | undefined {
+  const named = batchRangeOf(execution.id, batch.id)
+  return named !== undefined && named.to <= execution.inputs.length ? named : undefined
+}
+
+/** The inputs a batch covers and does not name: Session had taken them back when the step took it. */
+export function passedOver(
   execution: Readonly<{
     id: AgentExecutionId
     inputs: readonly (Readonly<{ id: InputId }> | undefined)[]
   }>,
   batch: Batch,
-): Range | undefined {
-  const [first] = batch.ordered
-  if (first !== undefined) {
-    const from = execution.inputs.findIndex(input => input?.id === first)
-    return from < 0 ? undefined : { from, to: from + batch.ordered.length }
-  }
-  const named = batchRangeOf(execution.id, batch.id)
-  return named !== undefined && named.from === named.to && named.to <= execution.inputs.length
-    ? named
-    : undefined
-}
-
-// The place the batch starts at: of its first input, or the one its id names when it is empty.
-function takenFrom(view: ExecutionView, batch: Batch): number | undefined {
-  const [first] = batch.ordered
-  if (first !== undefined) return view.inputs.find(item => item.input === first)?.place
-  const named = batchRangeOf(view.execution, batch.id)
-  return named !== undefined && named.from === named.to && named.to <= view.accepted
-    ? named.from
-    : undefined
+): readonly InputId[] {
+  const range = takenRange(execution, batch)
+  if (range === undefined) return []
+  return execution.inputs
+    .slice(range.from, range.to)
+    .flatMap(input => (input === undefined || batch.ordered.includes(input.id) ? [] : [input.id]))
 }
 
 export function inputOpen(input: InputId, view: ExecutionView): boolean {
@@ -41,5 +37,5 @@ export function inputOpen(input: InputId, view: ExecutionView): boolean {
   const taken = heldBatchOf(view)
   if (place === undefined || taken === null) return true
   const step = view.steps.find(item => item.batch.id === taken)
-  return step === undefined || place >= (takenFrom(view, step.batch) ?? 0)
+  return step === undefined || place >= (batchRangeOf(view.execution, step.batch.id)?.from ?? 0)
 }
