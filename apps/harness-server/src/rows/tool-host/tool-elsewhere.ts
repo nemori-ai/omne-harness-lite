@@ -1,0 +1,104 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { CategoryElsewhere, ElsewhereEntry } from '@omne-harness/assets'
+import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import type { ToolDefinition } from '@omne-harness/tool-contract'
+import {
+  TOOL_ENTRY_SOURCES_POINT,
+  type ToolMessageContentBlock,
+  type ToolSourceEntry,
+} from '@omne-harness/tool-contract/provider'
+import {
+  toolEntrySourcesKey,
+  type ToolEntrySourcesService,
+} from '@omne-harness/tool-cordis-contract/cordis'
+import { GUEST_TOOL_CATEGORY } from '@omne-harness/tool-host-local'
+import { entrySourceScope } from '../../entry/tool-entry-sources.ts'
+import { registrantOf } from '../../entry/tool-release.ts'
+
+const BODY_LIMITS = {
+  maxBytes: 262_144,
+  maxDepth: 64,
+  maxItems: 4096,
+  maxMembers: 1024,
+  maxStringLength: 65_536,
+  maxNumberLength: 64,
+}
+
+type Given = Readonly<{ entry: ToolSourceEntry; prefix: string }>
+
+/** The tools the code of the plugins of this tenant gives now, each with the prefix of the member that gives it. */
+async function givenOf(ctx: Context, tenantRef: string): Promise<readonly Given[]> {
+  const tenant = tenantCodec.parse(tenantRef)
+  const registrant = registrantOf(ctx)
+  const service = ctx.get(toolEntrySourcesKey, false) as
+    | ToolEntrySourcesService<unknown, ToolMessageContentBlock>
+    | undefined
+  if (!tenant.ok || registrant === undefined || service === undefined) return []
+  const access = { tenant: tenant.value, principal: registrant.principal }
+  const listed = await Promise.all(
+    service.sources(entrySourceScope(access)).map(async source => {
+      const read = await source.list(access).catch(() => undefined)
+      const entries = read === undefined || 'failure' in read ? [] : read.ok.entries
+      return entries.map(entry => ({ entry, prefix: source.prefix }))
+    }),
+  )
+  return listed
+    .flat()
+    .filter(
+      ({ entry }) =>
+        entry.capability.category === GUEST_TOOL_CATEGORY &&
+        entry.availability.kind === 'available',
+    )
+}
+
+/** The tools the code of the plugins of this tenant gives now. */
+export async function pluginToolsOf(
+  ctx: Context,
+  tenantRef: string,
+): Promise<readonly ToolSourceEntry[]> {
+  return (await givenOf(ctx, tenantRef)).map(({ entry }) => entry)
+}
+
+const plain = (value: JsonValue): unknown => JSON.parse(writeJsonText(value))
+
+/** A tool a plugin gives, as the tool category shows one: what it does, what it takes and the gate it is under. */
+function shownOf(definition: ToolDefinition, plugin: string) {
+  const command = definition.kind === 'commands' ? definition.commands[0] : undefined
+  const summary = command?.summary ?? definition.description
+  const parameters =
+    command?.parameters.kind === 'declared' ? plain(command.parameters.value.schema) : null
+  const release = command?.release
+  const gate = release !== undefined && 'gate' in release ? release.gate : null
+  return { summary, gate, body: { name: definition.name, plugin, summary, gate, parameters } }
+}
+
+function entryOf({ entry, prefix }: Given): ElsewhereEntry | undefined {
+  const plugin = entry.capability.name
+  const { summary, gate, body } = shownOf(entry.definition, plugin)
+  const read = readJsonText(JSON.stringify(body), BODY_LIMITS)
+  if (read.kind !== 'ok') return undefined
+  return {
+    name: entry.definition.name,
+    from: `${GUEST_TOOL_CATEGORY}:${plugin}`,
+    via: { point: TOOL_ENTRY_SOURCES_POINT, key: prefix },
+    summary: {
+      title: entry.definition.name,
+      description: summary,
+      facts: [
+        { name: '来自', text: `插件「${plugin}」` },
+        ...(gate === null ? [] : [{ name: '权限', text: gate }]),
+      ],
+    },
+    body: read.value,
+  }
+}
+
+/** The tools of the tool category that no holding keeps: those the plugins of a tenant give. */
+export function pluginToolsElsewhere(ctx: Context): CategoryElsewhere {
+  return {
+    async list(tenantRef) {
+      return (await givenOf(ctx, tenantRef)).flatMap(given => entryOf(given) ?? [])
+    },
+  }
+}

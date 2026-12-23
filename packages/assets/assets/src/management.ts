@@ -276,6 +276,8 @@ export type TenantLayerStore = Readonly<{
         revision: number
         content: AssetContent
         settings: boolean
+        /** Told by what keeps it when no layer has it as a candidate. */
+        standing?: AssetStanding
       }>
     | Readonly<{ kind: 'absent' | 'unavailable' }>
   >
@@ -558,9 +560,16 @@ async function describe<P>(
     const held = await store.held(input.capability)
     if (held.kind === 'absent') return await describeOfficial(store, ports, input.capability)
     if (held.kind !== 'held') return held
-    const layers = await collectCandidates(store.layers, input.capability)
     const { row, revision, content, settings } = held
-    const standing = standingOf(evaluate({ layers, eligible: () => 'yes' }), row)
+    const standing =
+      held.standing ??
+      standingOf(
+        evaluate({
+          layers: await collectCandidates(store.layers, input.capability),
+          eligible: () => 'yes',
+        }),
+        row,
+      )
     return { kind: 'asset', row, revision, content, standing, settings }
   } catch {
     return UNAVAILABLE

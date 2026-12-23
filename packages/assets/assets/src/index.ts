@@ -70,6 +70,7 @@ export {
   type CategoryBrings,
   type CategoryContribution,
   type CategoryDisplay,
+  type CategoryElsewhere,
   type CategoryListing,
   type CategoryPoint,
   type CategoryReading,
@@ -79,6 +80,7 @@ export {
   type CategoryContracts,
   type CategoryView,
   type CreationMode,
+  type ElsewhereEntry,
 } from './category-point.ts'
 export {
   SUMMARY_LIMITS,

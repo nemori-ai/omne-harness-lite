@@ -411,6 +411,39 @@ const linesOf = (read: Awaited<ReturnType<CategoryEffect['impact']['of']>>) =>
       }))
     : null
 
+type Gives = readonly Readonly<{
+  point: string
+  key: string
+  category: string
+  categoryTitle: string
+  name: string
+  says: string
+}>[]
+
+/** What the held asset gives in other categories, from where those categories keep what no holding does. */
+async function givenBy(categories: CategoriesPort, tenant: string, from: string): Promise<Gives> {
+  const listed = await Promise.all(
+    categories.list(tenant).map(async ({ category, display }) => {
+      const elsewhere = categories.elsewhereOf(category, tenant)
+      const items = elsewhere === undefined ? [] : await elsewhere.list(tenant).catch(() => [])
+      return items.flatMap(({ name, from: by, via, summary }) =>
+        by !== from || via === undefined
+          ? []
+          : [
+              {
+                ...via,
+                category,
+                categoryTitle: display.title,
+                name,
+                says: summary?.description ?? '',
+              },
+            ],
+      )
+    }),
+  )
+  return listed.flat()
+}
+
 /** What a category that answers its effect tells of one held asset; nothing when it answers none. */
 async function effectOf(
   categories: CategoriesPort | undefined,
@@ -422,6 +455,7 @@ async function effectOf(
   try {
     const placed = await effect.placement.of({ tenant, capability })
     if (placed.kind !== 'placed') return undefined
+    const given = await givenBy(categories, tenant, `${capability.category}:${capability.name}`)
     const [disable, remove] = await Promise.all(
       (['disable', 'remove'] as const).map(change =>
         effect.impact.of({ tenant, capability, change }),
@@ -435,6 +469,14 @@ async function effectOf(
       places: placed.places.map(
         ({ point, key, id, side, code, standing, says, title, pointTitle }) => {
           const listing = side === 'server' ? listingAt(point) : undefined
+          const gives = given
+            .filter(each => each.point === point && each.key === key)
+            .map(({ category, categoryTitle, name, says: what }) => ({
+              category,
+              categoryTitle,
+              name,
+              says: what,
+            }))
           return {
             point,
             key,
@@ -446,6 +488,7 @@ async function effectOf(
             says,
             ...titlesOf(title, pointTitle),
             ...(code === undefined ? {} : { code }),
+            ...(gives.length === 0 ? {} : { gives }),
           }
         },
       ),

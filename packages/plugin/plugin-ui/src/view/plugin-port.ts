@@ -16,6 +16,13 @@ export type PlacedMember = Readonly<{
   /** What a person sees the member and its point called, when one is written. */
   title?: string
   pointTitle?: string
+  /** What it gives in other categories, such as the tools of a member; each can be opened there. */
+  gives?: readonly Readonly<{
+    category: string
+    categoryTitle: string
+    name: string
+    says: string
+  }>[]
 }>
 
 export type TakenBack = Readonly<{

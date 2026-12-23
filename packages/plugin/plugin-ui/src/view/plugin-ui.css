@@ -104,6 +104,27 @@
     gap: var(--omne-space-inline);
   }
 
+  .plugin-view-gives {
+    display: grid;
+    flex-basis: 100%;
+    gap: var(--omne-space-inline);
+    margin: 0;
+    padding: 0 0 0 var(--omne-space-inline);
+    list-style: none;
+  }
+
+  .plugin-view-given {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--omne-space-inline);
+  }
+
+  .plugin-view-given-says {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+
   .plugin-view-member-trouble {
     flex-basis: 100%;
     color: var(--omne-ink-muted);
