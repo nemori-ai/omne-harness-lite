@@ -15,7 +15,7 @@ type Values = Readonly<Record<string, unknown>>
 /** The values given to the settings a release tool declares, weakest first. */
 export type ToolSettingReads = Readonly<{
   operatorSettings(tool: string): Values | undefined
-  /** What holds in the tenant over the operator's; empty when the tenant and its organization set none. */
+  /** What the tenant and its organization set for the tool, its permissions among them; empty when they set nothing. */
   tenantSettings(tenant: TenantId, tool: string): Promise<Outcome<Values, string>>
 }>
 
@@ -60,12 +60,19 @@ export async function toolLimitsOf(
   }
   if (held.kind !== 'declared')
     return fail(`the settings ${definition.name} declares are ${held.kind}`)
-  const limited = held.definition.items.some(item => LIMIT_ITEMS.includes(item.id))
+  const declared = new Set(held.definition.items.map(item => item.id))
+  const limited = LIMIT_ITEMS.some(item => declared.has(item))
   const own = limited ? await reads.tenantSettings(tenant, definition.name) : succeed({})
   if ('failure' in own) return own
   const evaluated = evaluateSettings({
     definition: held.definition,
-    sources: [sourceOf('operator', given), sourceOf('tenant', own.ok)],
+    sources: [
+      sourceOf('operator', given),
+      sourceOf(
+        'tenant',
+        Object.fromEntries(Object.entries(own.ok).filter(([id]) => declared.has(id))),
+      ),
+    ],
   })
   if (evaluated.kind !== 'complete')
     return fail(`the settings of ${definition.name} answered ${evaluated.kind}`)

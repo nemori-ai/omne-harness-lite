@@ -371,6 +371,12 @@ describe('the trusted Tool request source', () => {
     expect(
       limits(await limitsOf(once, lowered, async () => succeed({ backgroundAfterMs: 5000 }))),
     ).toMatchObject({ foregroundMs: 9000, backgroundAfterMs: 5000 })
+    // The tenant holds its permission for the tool beside its settings: that one sets no limit and spoils none.
+    const permitted = async () => succeed({ run: { choice: 'deny' }, backgroundAfterMs: 5000 })
+    expect(limits(await limitsOf(once, lowered, permitted))).toMatchObject({
+      foregroundMs: 9000,
+      backgroundAfterMs: 5000,
+    })
     expect(
       await limitsOf(once, lowered, async () => fail('the settings of Shell are unavailable')),
     ).toMatchObject({ failure: { kind: 'unavailable' } })
