@@ -7,7 +7,7 @@
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS
-  Protocol,     \* "check-rename" | "link-check-rename" | "exchange"
+  Protocol,     \* "check-rename" | "link-check-rename" | "exchange" | "move-away"
   ByVersion,    \* TRUE: compare the time and size of the file. FALSE: compare its content
   Serial,       \* TRUE: omne's own writers of one path take turns
   Replacing,    \* how many times outside programs may replace the file
@@ -53,12 +53,12 @@ Replace ==
   /\ rep' = rep + 1
   /\ data' = [data EXCEPT ![Free] = next] /\ used' = used \cup {Free}
   /\ tgt' = Free /\ next' = next + 1 /\ outside' = outside \cup {next}
-  /\ covered' = covered \cup {data[tgt]}
+  /\ covered' = covered \cup (IF tgt = None THEN {} ELSE {data[tgt]})
   /\ look' \in {look, look \cup {Free}}
   /\ UNCHANGED <<pc, seen, basis, mine, side, answer, kept, inp, crash>>
 
 WriteInto ==
-  /\ inp < InPlace
+  /\ inp < InPlace /\ tgt # None
   /\ inp' = inp + 1
   /\ data' = [data EXCEPT ![tgt] = next]
   /\ next' = next + 1 /\ outside' = outside \cup {next}
@@ -73,8 +73,7 @@ Start(w) ==
   /\ pc[w] = "idle" /\ Turn(w) /\ Inodes \ used # {}
   /\ mine' = [mine EXCEPT ![w] = Free] /\ used' = used \cup {Free}
   /\ data' = [data EXCEPT ![Free] = next] /\ next' = next + 1
-  /\ pc' = [pc EXCEPT ![w] = IF Protocol = "exchange" THEN "swap"
-                             ELSE IF Protocol = "link-check-rename" THEN "link" ELSE "check"]
+  /\ pc' = [pc EXCEPT ![w] = IF Protocol = "link-check-rename" THEN "link" ELSE "check"]
   /\ UNCHANGED <<tgt, look, seen, basis, side, answer, kept, outside, covered, rep, inp, crash>>
 
 Same(w, i) == IF ByVersion THEN i \in look ELSE data[i] = basis[w]
@@ -90,9 +89,19 @@ Check(w) ==
   /\ pc[w] = "check"
   /\ LET i == IF Protocol = "link-check-rename" THEN side[w] ELSE tgt IN
      IF Same(w, i)
-     THEN /\ pc' = [pc EXCEPT ![w] = "rename"] /\ UNCHANGED answer
+     THEN /\ pc' = [pc EXCEPT ![w] = CASE Protocol = "exchange" -> "swap"
+                                          [] Protocol = "move-away" -> "away"
+                                          [] OTHER -> "rename"]
+          /\ UNCHANGED answer
      ELSE Finish(w, "conflict")
   /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, kept, outside, covered,
+                 rep, inp, crash>>
+
+(* The old file is moved out of the way first: for a moment the path holds nothing. *)
+Away(w) ==
+  /\ pc[w] = "away" /\ tgt # None /\ side' = [side EXCEPT ![w] = tgt] /\ tgt' = None
+  /\ pc' = [pc EXCEPT ![w] = "rename"]
+  /\ UNCHANGED <<data, used, next, look, seen, basis, mine, answer, kept, outside, covered,
                  rep, inp, crash>>
 
 Rename(w) ==
@@ -132,14 +141,14 @@ Crash(w) ==
   /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, outside, covered, rep, inp>>
 
 Next == Replace \/ WriteInto \/ \E w \in Writers :
-          Start(w) \/ Link(w) \/ Check(w) \/ Rename(w) \/ Recheck(w) \/ Swap(w) \/ Judge(w) \/ Crash(w)
+          Start(w) \/ Link(w) \/ Check(w) \/ Away(w) \/ Rename(w) \/ Recheck(w) \/ Swap(w) \/ Judge(w) \/ Crash(w)
 Spec == Init /\ [][Next]_vars
 
 (* ---- properties ---- *)
 Written == outside \cup {data[mine[w]] : w \in {v \in Writers : answer[v] \in {"saved", "saved-kept"}}}
 Settled == \A w \in Writers : ~Busy(w)
 (* What was written is there, or was set aside, or was written over by one who had seen it. *)
-NothingLostSilently == Settled => \A c \in Written : c = data[tgt] \/ c \in kept \/ c \in covered
+NothingLostSilently == Settled => \A c \in Written : (tgt # None /\ c = data[tgt]) \/ c \in kept \/ c \in covered
 (* The path never points at nothing. *)
 AlwaysThere == tgt # None
 =============================================================================

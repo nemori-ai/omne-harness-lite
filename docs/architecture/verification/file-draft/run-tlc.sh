@@ -22,7 +22,7 @@ if [ $# -gt 1 ]; then
   shift
   cfgs=("$@")
 else
-  cfgs=(holds bad-two-saves bad-no-condition bad-drop-on-close bad-follow-over-draft bad-no-ask)
+  cfgs=(holds bad-two-saves bad-no-condition bad-drop-on-close bad-follow-over-draft bad-no-ask bad-keep-unseen)
 fi
 
 : > "$out/summary.txt"

@@ -229,9 +229,9 @@
 
 ### UL-copy-checkpoint · 副本检查点 · Copy Checkpoint
 
-> **中**：一份隔离副本或它的源在某一刻整棵目录的不可变样子，含没有提交的与没被版本管理跟踪的文件，不含被忽略的文件。它不进用户的仓库。
+> **中**：一份隔离副本或它的源在某一刻整棵目录的不可变样子，含没有提交的与没被版本管理跟踪的文件，不含被忽略的文件与实例本地目录 `.omne.local`。它不进用户的仓库。
 >
-> **EN**: The immutable state of the whole directory of an isolated copy, or of its source, at one moment. It includes uncommitted files and files that version control does not track, and leaves out ignored files. It is not kept in the user's repository.
+> **EN**: The immutable state of the whole directory of an isolated copy, or of its source, at one moment. It includes uncommitted files and files that version control does not track, and leaves out ignored files and the instance-local directory `.omne.local`. It is not kept in the user's repository.
 
 - **形态**：对象
 - **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的看过再收下)（rev 10）

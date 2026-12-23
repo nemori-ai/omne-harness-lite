@@ -399,6 +399,8 @@ flowchart LR
 
 ### 读工作区的文件
 
+调用者是一次工具调用时，宿主给口的调用者另带这次调用的引用；代码见不到它，也给不了它。出借方据此找到这次调用钉住的工作区实例，不去问会话此刻选了什么。
+
 口 `workspace-files` 由[工作区](../workspace/SPEC.md)出借，只读，三个方法：`list`、`read`、`find`。一份 Plugin 的代码只读得到此刻由它自己解读的那几个子目录：工作区里有人把那个子目录声明成一种约定，而解读这种约定的恰好是这一份。规则见[工作区的规格](../workspace/docs/specs/contents-and-conventions.md#借给-plugin-的口-workspace-files)。没有写工作区文件的口。
 
 ### 底

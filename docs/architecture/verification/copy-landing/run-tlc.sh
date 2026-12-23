@@ -24,7 +24,7 @@ if [ $# -gt 1 ]; then
   shift
   cfgs=("$@")
 else
-  cfgs=(one-copy person-clash two-copies bad-no-compare bad-no-intent bad-base-from-dir bad-unconfirmed witness-both-landed witness-partly witness-settled-after-clash)
+  cfgs=(one-copy person-clash two-copies going-back going-back-crash bad-no-compare bad-no-intent bad-base-from-dir bad-unconfirmed bad-forget-kept bad-base-stays bad-marks-stay bad-any-landing witness-both-landed witness-partly witness-settled-after-clash witness-half-taken-back witness-landed-again)
 fi
 
 : > "$out/summary.txt"
@@ -41,6 +41,6 @@ for cfg in "${cfgs[@]}"; do
   echo "$cfg rc=$rc expected=$want seconds=$((end-start)) ${violated}" >> "$out/summary.txt"
 done
 rm -rf "$out"/meta-*
-shasum -a 256 "$jar" MC.tla ./*.cfg > "$out/sha256.txt"
+shasum -a 256 "$jar" CopyLanding.tla MC.tla ./*.cfg > "$out/sha256.txt"
 cat "$out/summary.txt"
 exit "$failed"
