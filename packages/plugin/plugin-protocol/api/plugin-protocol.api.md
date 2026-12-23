@@ -8,6 +8,7 @@
 
 - `Absent` · `side-state.d.ts`
 - `Arity` · `judge-member.d.ts`
+- `Aside` · `side-state.d.ts`
 - `BACK_IN_EFFECT` · `says.d.ts`
 - `Bound` · `ports.d.ts`
 - `Caller` · `judge-member.d.ts`
@@ -25,6 +26,7 @@
 - `HandedEntry` · `plugin-protocol.d.ts`
 - `IMAGE_HEAD_BYTES` · `package.d.ts`
 - `IMAGE_SUFFIXES` · `package.d.ts`
+- `ITEM_WAITS` · `says.d.ts`
 - `JsonValue` · `manifest.d.ts`
 - `Judgment` · `judge-member.d.ts`
 - `Kept` · `loader.d.ts`
@@ -48,6 +50,7 @@
 - `Outbound` · `manifest.d.ts`
 - `OutboundCredential` · `manifest.d.ts`
 - `Outcome` · `loader.d.ts`
+- `PLUGIN_WAITS` · `says.d.ts`
 - `PackageFile` · `package.d.ts`
 - `PackageJudgment` · `package.d.ts`
 - `PlacedMember` · `package.d.ts`
@@ -200,12 +203,12 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 export { MANIFEST_FILE, MANIFEST_SCHEMA, hostOf, insidePackage, memberKind, optionalFault, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type CredentialPlace, type OutboundCredential, type PluginKind, type OperatorRow, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, MODULE_HEAD_BYTES, MODULE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, moduleFault, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
 export { pluginProtocol, type PluginProtocol, type ReportedPoint, type ReportedPort, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type OperatorRowView, type ReportedPointContract, } from './plugin-protocol.ts';
-export { UNWANTED, lacksText, samePresent, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
+export { UNWANTED, lacksText, samePresent, stepSide, type Absent, type Aside, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
 export { STRIKES_START, stepStrikes, type StrikeEvent, type StrikeStep, type Strikes, } from './strikes.ts';
 export { memberName, type Named } from './member-name.ts';
-export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts';
+export { BACK_IN_EFFECT, ITEM_WAITS, PLUGIN_WAITS, conflictSays, rivalIn } from './says.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
 export { callerBound, genericItem, itemFault, judgeMember, guestItem, reasonText, wayOf, type Arity, type Caller, type GuestItem, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
 export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortCallGuard, type PortData, type PortFactory, } from './ports.ts';
@@ -315,7 +318,7 @@ export {};
 
 ```ts
 import type { Member, PluginKind } from './manifest.ts';
-import { type Absent, type SideState } from './side-state.ts';
+import { type Absent, type Aside, type SideState } from './side-state.ts';
 export type Listed = Readonly<{
     name: string;
     version: string;
@@ -331,6 +334,7 @@ export type Kept = Exclude<SideState, {
 export type Outcome = Readonly<{
     kind: 'installed';
     remove: () => unknown;
+    aside?: readonly Aside[];
 }> | Readonly<{
     kind: 'failed';
     reason: string;
@@ -1549,6 +1553,8 @@ export declare function bindPorts<Caller>(factories: Readonly<Record<string, () 
 export declare const conflictSays: (rival: string) => string;
 export declare const rivalIn: (says: string) => string | undefined;
 export declare const BACK_IN_EFFECT = "conflict \u2192 in effect";
+export declare const PLUGIN_WAITS = "\u2192 waits: its point leaves with this plugin, so all of that plugin waits; it is all put again once the point is back";
+export declare const ITEM_WAITS = "\u2192 waits: its point leaves with this plugin; only this one waits, the rest of that plugin stays in effect, and this one is put again once the point is back";
 ```
 
 ## 声明文件 `side-state.d.ts`
@@ -1559,6 +1565,12 @@ export type Absent = Readonly<{
     name: string;
 }>;
 export declare const lacksText: (lacks: readonly Absent[]) => string;
+export type Aside = Readonly<{
+    point: string;
+    key: string;
+    id: string;
+    reason: string;
+}>;
 export type SideState = Readonly<{
     kind: 'unwanted';
 }> | Readonly<{
@@ -1571,10 +1583,12 @@ export type SideState = Readonly<{
     present?: readonly string[];
     over?: string;
     overPresent?: readonly string[];
+    overAside?: readonly Aside[];
 }> | Readonly<{
     kind: 'loaded';
     version: string;
     present?: readonly string[];
+    aside?: readonly Aside[];
 }> | Readonly<{
     kind: 'failed';
     version: string;
@@ -1602,6 +1616,7 @@ export type SideEvent = Readonly<{
     kind: 'renewed';
 }> | Readonly<{
     kind: 'done';
+    aside?: readonly Aside[];
 }> | Readonly<{
     kind: 'broke';
     reason: string;

@@ -5,7 +5,6 @@ export type Absent = Readonly<{ kind: 'port' | 'point' | 'reference'; name: stri
 export const lacksText = (lacks: readonly Absent[]): string =>
   lacks.map(each => `${each.kind} ${each.name}`).join(', ')
 
-/** An optional member whose point is there that a generation could not put, and why: the rest of that generation is up without it. */
 export type Aside = Readonly<{ point: string; key: string; id: string; reason: string }>
 
 /** One plugin on one side, in a generation: a version and the optional points there (`present`). `over` is the older one still live while the new one loads. */
