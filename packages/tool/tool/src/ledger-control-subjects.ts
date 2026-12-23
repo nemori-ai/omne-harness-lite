@@ -21,7 +21,8 @@ import type { ToolControlSubjects, ToolLedgerControls } from './construction.ts'
 import { digestOf, mintEvidence, sameFactValue } from './evidence.ts'
 import { decideStandingEnd, rejectControl } from './ledger-control.ts'
 import type { SyntheticDecider } from './ledger-result-preparation.ts'
-import { timerSubject } from './ledger-timers.ts'
+import { timerSubject, type segmentCloser } from './ledger-timers.ts'
+import type { TimingClose } from './ledger-background.ts'
 import { reply, type Decision, type Mint, type Snapshot } from './ledger-decider.ts'
 
 import type { CallRecord, LedgerDomain } from './ledger-store.ts'
@@ -122,10 +123,23 @@ async function controllerVerdict<P>(
   }
 }
 
+/** The clock a control stops, read before its commit: the time it measured goes with the command. */
+export async function closing(
+  { call }: Snapshot,
+  closeSegment: ReturnType<typeof segmentCloser>,
+): Promise<Readonly<{ timing?: TimingClose }>> {
+  const timing = call?.state.timing
+  return timing?.kind === 'running'
+    ? { timing: { from: timing, closed: await closeSegment(timing) } }
+    : {}
+}
+
 export function createLedgerControls<P>(
   dependencies: Readonly<{
     subjects: ToolControlSubjects<P> | undefined
     entry(input: unknown, action: 'write'): Reply<CallInput<P>>
+    read(input: CallInput<P>): Reply<Snapshot>
+    closeSegment: ReturnType<typeof segmentCloser>
     transact: ControlTransaction
     writeEntry(input: unknown): Reply<WriteEntry<P>>
     settle(
@@ -136,15 +150,18 @@ export function createLedgerControls<P>(
     ): Reply<ControlReceipt>
   }>,
 ): ToolLedgerControls<P> {
-  const { subjects, entry, transact, writeEntry, settle } = dependencies
+  const { subjects, entry, read, closeSegment, transact, writeEntry, settle } = dependencies
   return {
     endSuspended: async input => {
       const context = await writeEntry(input)
       if ('failure' in context) return context
       const control = decodeToolOperationId(Reflect.get(input, 'control'))
       if ('failure' in control) return invalid('control', 'type')
+      const before = await read(context.ok)
+      if ('failure' in before) return before
+      const timing = await closing(before.ok, closeSegment)
       const fields = { control: control.ok }
-      const command = { ...context.ok, ...fields, inputDigest: digestOf(fields) }
+      const command = { ...context.ok, ...fields, ...timing, inputDigest: digestOf(fields) }
       return settle(context.ok, 'write', command.inputDigest, (snapshot, mint, prepared) =>
         decideStandingEnd(snapshot, command, prepared, mint),
       )

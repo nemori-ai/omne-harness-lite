@@ -52,7 +52,7 @@ it(
           observed['placeholder'] = textOf(placeholder)
           assert.match(
             textOf(placeholder),
-            /moved to the background after its foreground threshold/u,
+            /moved to the background: it had waited [\d.]+ seconds? in the foreground, the limit set for Shell/u,
             'the placeholder names the threshold as the reason',
           )
           const [reference] = await backgroundCalls(tree, session)

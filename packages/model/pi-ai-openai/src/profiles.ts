@@ -7,6 +7,7 @@ import {
   officialProfilesOf,
   type OfficialProfilesInput,
 } from '@omne-harness/pi-ai-transport/family-kit'
+import { OPENAI_BATCHES } from './batches.ts'
 import { OPENAI_OWNER } from './owner.ts'
 import type { OpenAiRecord } from './record.ts'
 import { OPENAI_RECORDS } from './records.ts'
@@ -38,5 +39,5 @@ export function effortsOf(record: OpenAiRecord): readonly ReasoningEffort[] {
 export function officialOpenAiProfiles(
   input: OfficialProfilesInput,
 ): readonly ModelProfileDefinition<'llm'>[] {
-  return officialProfilesOf(OPENAI_OWNER, OPENAI_RECORDS, input, effortsOf)
+  return officialProfilesOf(OPENAI_OWNER, OPENAI_RECORDS, input, effortsOf, OPENAI_BATCHES)
 }

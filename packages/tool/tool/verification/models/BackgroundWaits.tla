@@ -20,6 +20,7 @@
 (*                                                                         *)
 (* Bad 打开一处故意的缺陷，用来确认不变式确实管得住：                         *)
 (*   "bgAnyWait"      后台执行可以开任何 Ask（不看契约的声明）               *)
+(*   "movesAnyWait"   在等的调用不看契约就转后台                             *)
 (*   "fgOnlyReachesBg" 原 Run 取消也关掉后台在等的调用                      *)
 (*   "waitHoldsSlot"  暂停时不停泊，继续持有名额                             *)
 (*   "stopLost"       执行方答「已经结束」就当停止办完了，暂停的调用照旧等   *)
@@ -70,9 +71,10 @@ Start(c) ==
   /\ slot' = [slot EXCEPT ![c] = TRUE]
   /\ UNCHANGED <<relation, wait, placeholder, finals, cause, stopping>>
 
-\* 转后台（控制、阈值或前台上限）：此刻前台、没有在等。占位交一次。
+\* 转后台（控制、阈值或前台上限）：此刻前台，没有在等，或等的那种能在后台等。占位交一次。
 MoveBackground(c) ==
-  /\ phase[c] \in {"unstarted", "running"}
+  /\ \/ phase[c] \in {"unstarted", "running"}
+     \/ phase[c] = "suspended" /\ (wait[c] = "askBg" \/ Bad = "movesAnyWait")
   /\ relation[c] = "fg"
   /\ relation' = [relation EXCEPT ![c] = "bg"]
   /\ placeholder' = [placeholder EXCEPT ![c] = 1]
@@ -178,4 +180,6 @@ StoppedNeverResumes ==
 SuspendedHoldsNoSlot == \A c \in Calls : phase[c] = "suspended" => ~slot[c]
 SlotsWithinLimit == Cardinality(Holding) <= Limit
 
+(* 在等的调用转后台：等待原样留着，不重开、不收场 *)
+MoveKeepsWait == [][\A c \in Calls : (phase[c] = "suspended" /\ relation[c] = "fg" /\ relation'[c] = "bg") => (wait'[c] = wait[c] /\ phase'[c] = "suspended")]_vars
 =============================================================================

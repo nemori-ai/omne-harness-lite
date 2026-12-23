@@ -167,6 +167,15 @@ describe('a job its deadline outlived', () => {
     }
   })
 
+  it('is not asked after when it was a batch given up: its question went out again as a normal request', async () => {
+    const w = world({
+      record: outlived({ batch: true }),
+      answers: [finished(SEALED, REPORT, COMPLETED)],
+    })
+    expect(await w.step()).toBeNull()
+    expect([w.asked, w.facts, w.delivered]).toEqual([[], [], []])
+  })
+
   it('asks again for a product media could not keep now, and never writes that there is none', async () => {
     const w = world({
       answers: [finished(FAILED('store-media-down')), finished(SEALED, COMPLETED)],

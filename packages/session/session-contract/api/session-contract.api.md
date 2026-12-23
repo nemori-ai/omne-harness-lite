@@ -810,6 +810,7 @@ export type BackgroundCallState = Readonly<{
     phase: 'queued' | 'running' | 'settled';
     stop: 'pending' | 'accepted' | 'stopped' | null;
     lastLine: string | null;
+    note?: string;
 }>;
 export type BackgroundCallStatus = 'queued' | 'running' | 'ended-pending' | 'stopping' | 'unknown';
 export type StopView = Readonly<{
@@ -825,6 +826,7 @@ export type BackgroundCallView = Readonly<{
     status: BackgroundCallStatus;
     stop: StopView | null;
     lastLine: string | null;
+    note?: string;
 }>;
 export declare function shortCallId(ordinal: number): string;
 export declare function backgroundCallView(record: BackgroundCallRecord, state: BackgroundCallState | null): BackgroundCallView;
@@ -4819,8 +4821,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2933714b465a6196124240085a18631d08a55265e8ad54e8f276de964c50ecfa";
-export declare const SESSION_RELEASE_DIGEST = "sha256:2933714b465a6196124240085a18631d08a55265e8ad54e8f276de964c50ecfa";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0f9c4b88dc01f8a7f98bafa70b7cfda3ce5f1d93a13d8872f37854d165452a05";
+export declare const SESSION_RELEASE_DIGEST = "sha256:0f9c4b88dc01f8a7f98bafa70b7cfda3ce5f1d93a13d8872f37854d165452a05";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

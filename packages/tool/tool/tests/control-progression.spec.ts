@@ -103,7 +103,7 @@ describe('durable control progression', () => {
       expect(
         await f.h.commands.control({
           ...input,
-          intent: { kind: 'background', otherwise: 'reject' },
+          intent: { kind: 'background', otherwise: 'reject', by: 'person' },
         }),
       ).toMatchObject({ failure: { kind: 'conflict' } })
       await f.h.runOnce('controlled', abort.signal)

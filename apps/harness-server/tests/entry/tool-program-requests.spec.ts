@@ -17,6 +17,7 @@ const portsOf = (world: World, over: Partial<ProgramRequestPorts> = {}): Program
   catalog: () => world.catalog,
   view: () => world.view,
   operatorSettings: () => ({}),
+  tenantSettings: async () => succeed({}),
   ...over,
 })
 const codeParent = (world: World) => ({ ...world.parent, request: world.request('Code') })
@@ -58,6 +59,22 @@ describe('the trusted source of the request of a program call', () => {
       expect(target.limits.foregroundMs).not.toBe(234)
       const bare = await createProgramTargetRequests(portsOf(world))(parent, read)
       expect('ok' in bare && bare.ok).not.toHaveProperty('directory')
+    }))
+
+  it('keeps the course a target settles for its executor, and says nothing of it: a program reads no receipt', () =>
+    onWorld(async world => {
+      const asked: unknown[] = []
+      const courseOf: ProgramRequestPorts['courseOf'] = async ({ definition }, { tenant }) => {
+        asked.push([definition.name, tenant])
+        return { note: 'It goes slowly.', course: 'slowly' }
+      }
+      const prepare = createProgramTargetRequests({ ...portsOf(world), courseOf })
+      const parent = codeParent(world)
+      const made = await prepare(parent, read)
+      if ('failure' in made) throw new Error(JSON.stringify(made))
+      expect(made.ok.course).toBe('slowly')
+      expect(made.ok.label).not.toHaveProperty('note')
+      expect(asked).toEqual([['Files', parent.tenant]])
     }))
 
   it('TL-51 writes the intent itself where the command needs one, and none where it does not', () =>

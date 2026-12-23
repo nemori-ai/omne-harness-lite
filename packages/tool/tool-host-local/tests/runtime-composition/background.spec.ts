@@ -29,7 +29,7 @@ it('moves a running call to the background: the placeholder comes first, the sam
     await expect.poll(() => world.launches()).toBe(1)
     const moved = await world.api.commands.control({
       ...world.query(reference),
-      intent: { kind: 'background', otherwise: 'reject' },
+      intent: { kind: 'background', otherwise: 'reject', by: 'person' },
     })
     expect(moved).toMatchObject({ kind: 'committed' })
     await expect.poll(() => world.deliveries.map(item => item.kind)).toEqual(['placeholder'])
@@ -73,7 +73,7 @@ it('records a rejected background for a definition that does not permit it, and 
     await expect.poll(() => world.launches()).toBe(1)
     const refused = await world.api.commands.control({
       ...world.query(reference),
-      intent: { kind: 'background', otherwise: 'reject' },
+      intent: { kind: 'background', otherwise: 'reject', by: 'person' },
     })
     expect(refused).toMatchObject({ kind: 'committed' })
     const found = unbox(await world.api.queries.lookup(world.query(reference)))

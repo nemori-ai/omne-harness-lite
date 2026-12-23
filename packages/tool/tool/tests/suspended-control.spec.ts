@@ -40,6 +40,7 @@ import {
   type Record_,
 } from './resumption-decider-values.ts'
 import { callId, evidence, ok, operationId, principalA, tenantA } from './runtime-values.ts'
+import { askContract } from './scope-values.ts'
 import {
   admitCall,
   auditQueues,
@@ -152,9 +153,13 @@ async function expectInvalidatedAndReleased(built: Built, terminal: DurableEvide
 }
 
 /** The race: the stop is accepted while the segment runs, and that segment ends by suspending. */
-async function stoppedThenSuspended(stop: 'sent' | 'not-sent') {
+async function stoppedThenSuspended(
+  stop: 'sent' | 'not-sent',
+  options: Parameters<typeof setup>[0] = {},
+) {
   let sent = false
   const built = setup({
+    ...options,
     commands: base => ({
       ...base,
       suspend: async input => {
@@ -201,6 +206,21 @@ describe('a stop accepted while the segment ran, whose segment then suspended', 
   )
 })
 
+describe('a stop accepted while the segment ran, whose segment then waits on what may go on behind', () => {
+  it('ends the call and closes the foreground clock that kept running, with the time it measured', async () => {
+    const waits = askContract(1_024, 'some-wait', 'waits')
+    const built = await stoppedThenSuspended('sent', {
+      initial: () => Promise.resolve(asking('{"waiting":true}', 'done yet?', waits)),
+    })
+    expect((await recovery(built.harness)).state).toMatchObject({
+      phase: 'settled',
+      terminal: { kind: 'interrupted', cause: { operation: 'stop-c1' } },
+      timing: { kind: 'closed', accumulatedMs: '25' },
+    })
+    expect(built.author.resumed).toEqual([])
+  })
+})
+
 describe('which accepted control still ends a call that suspended', () => {
   const at = evidence('progress', 'test-host')
   const control = (
@@ -220,7 +240,7 @@ describe('which accepted control still ends a call that suspended', () => {
   })
 
   it('a refused stop and a move to the background do not', () => {
-    const background = { kind: 'background', otherwise: 'reject' } as const
+    const background = { kind: 'background', otherwise: 'reject', by: 'person' } as const
     expect(
       standingEnd([
         control(stop, { kind: 'rejected', reason: 'denied', evidence: at }),
@@ -305,7 +325,7 @@ describe('a stop of a call suspended on its wait', () => {
       await harness.commands.control({
         ...ACCESS,
         operation: operationId('background-c1'),
-        intent: { kind: 'background', otherwise: 'reject' },
+        intent: { kind: 'background', otherwise: 'reject', by: 'person' },
       }),
     )
     expect(background.progress.kind).toBe('rejected')
@@ -755,7 +775,7 @@ describe('decideControl: a stop of a call suspended on its wait', () => {
       [
         'running',
         { kind: 'running', accumulatedMs: '3', segment },
-        { kind: 'running', accumulatedMs: '3', segment },
+        { kind: 'unknown', accumulatedMs: '3', segment, diagnostic: 'withdrawn' },
       ],
       [
         'unknown',
@@ -763,7 +783,7 @@ describe('decideControl: a stop of a call suspended on its wait', () => {
         { kind: 'unknown', accumulatedMs: '4', segment, diagnostic: 'clock lost' },
       ],
     ])(
-      'closes a %s timing with its accumulated time; any other timing stays as it was',
+      'ends a %s timing with its accumulated time, unknown when the command does not close a running one',
       async (_name, timing, expected) => {
         const { harness } = await suspendedCall()
         const snapshot = await snapshotOfCall(harness)
@@ -838,7 +858,9 @@ describe('decideControl: a stop of a call suspended on its wait', () => {
     expect(decision.value.state).toMatchObject({
       terminal: { cause: { kind: 'control', withdrawn: true } },
     })
-    const background = committed(decideStop(snapshot, { kind: 'background', otherwise: 'reject' }))
+    const background = committed(
+      decideStop(snapshot, { kind: 'background', otherwise: 'reject', by: 'person' }),
+    )
     expect(background.value.progress.kind).toBe('rejected')
     expect(background.value.state).toMatchObject({ phase: 'suspended', relation: 'foreground' })
   })

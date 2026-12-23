@@ -1,0 +1,1 @@
+{"id": "batch_req_6b2a66abc44481908e86e499a3df87e3", "custom_id": "one", "response": null, "error": {"code": "batch_cancelled", "message": "This request was not executed because the batch was cancelled."}}

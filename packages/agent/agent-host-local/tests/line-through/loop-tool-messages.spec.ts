@@ -60,15 +60,15 @@ const LABEL = 'wait for the build'
 // A placeholder Tool pushes itself for the call it holds, from the source given (Agent SPEC 250).
 describe('the placeholder message of a call moved to the background', () => {
   it.each([
-    [{ kind: 'threshold' }, 'moved to the background after its foreground threshold'],
-    [{ kind: 'foreground-limit' }, 'moved to the background at its foreground time limit'],
-    [{ kind: 'control', operation: 'top_move' }, 'moved to the background on request'],
+    [{ kind: 'threshold', afterMs: 60_000 }, 'it had waited 60 seconds in the foreground'],
+    [{ kind: 'foreground-limit', afterMs: 90_000 }, 'it reached 90 seconds in the foreground'],
+    [{ kind: 'control', operation: 'top_move', by: 'person' }, 'the user moved it there'],
   ] as const)(
     'states the reason of a %j placeholder, says the outcome comes as a system reminder, and shows neither the label nor the call reference',
     async (given, reason) => {
       const source = (
         given.kind === 'control'
-          ? { kind: 'control', operation: ok(decodeToolOperationId(given.operation)) }
+          ? { ...given, operation: ok(decodeToolOperationId(given.operation)) }
           : given
       ) as BackgroundSource
       const gate = Promise.withResolvers<void>()
@@ -102,8 +102,8 @@ describe('the placeholder message of a call moved to the background', () => {
         const call = ok(resolveToolInvocationRef(reference, TENANT)).call
         const [text, ...rest] = toolTexts(await w.modelView()).flat()
         expect(rest).toEqual([])
-        expect(text).toContain(`This call ${reason}.`)
-        expect(text).toContain('system reminder that names it as a background call')
+        expect(text).toContain(`This call moved to the background: ${reason}`)
+        expect(text).toContain('system reminder that names this background call')
         expect(text).not.toContain(call)
         expect(text).not.toContain(LABEL)
         gate.resolve()

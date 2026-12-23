@@ -96,6 +96,17 @@ function lateBoundCostLookup(ctx: Context): NonNullable<ModelSendBoundary<unknow
   }
 }
 
+function lateBoundDrop(ctx: Context): NonNullable<ModelSendBoundary<unknown>['dropJob']> {
+  return (input, signal) => {
+    const service: unknown = ctx.get(modelSendBoundaryKey)
+    const drop =
+      service instanceof ModelSendBoundaryService
+        ? (service as ModelSendBoundary<unknown>).dropJob
+        : undefined
+    return drop?.call(service, input, signal) ?? Promise.resolve('unavailable')
+  }
+}
+
 const runtimeOf = (
   given: Omit<ModelConfiguration, 'keepAlive'> &
     Readonly<{ keepAlive?: ModelConfiguration['keepAlive'] | undefined }>,
@@ -193,6 +204,7 @@ function hostPlugin(
           limits: config.results,
           recovery: startScan(ctx, binding),
           lookup: lateBoundCostLookup(ctx),
+          drop: lateBoundDrop(ctx),
           follow: (job, signal) =>
             send.follow?.(job, signal) ??
             Promise.resolve({ kind: 'unavailable', diagnostic: 'job-follow-unsupported' }),

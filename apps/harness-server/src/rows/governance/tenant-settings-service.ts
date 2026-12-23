@@ -5,6 +5,7 @@ import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/iden
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   createTenantSettings,
+  evaluateSettings,
   type AssetTarget,
   type SettingsChange,
   type WriteOutcome,
@@ -237,6 +238,7 @@ export function provideTenantSettings(ctx: Context, given: TenantSettingsService
     createTenantSettingsFace(options, async () => (options.active() ? 'allowed' : 'unavailable')),
     revisions,
     declaredOf(options),
+    holdingValuesOf(options),
   )
   const acting = actingAdmit(options.identity, options.active)
   new TenantActingSettingsImpl(
@@ -263,6 +265,52 @@ export abstract class TenantAssetSettingsService extends Service {
   /** Moves whenever a setting or secret of the tenant changes, here or in another process. */
   abstract readonly revision: (tenant: TenantId) => string | undefined
   abstract readonly declared: (tenant: TenantId) => Promise<readonly DeclaredAsset[] | 'unknown'>
+  abstract readonly valuesOf: HoldingValues
+}
+
+/** What the organization and the tenant set for one holding, read for it alone: a call asks for it, so it costs no walk over the rest the tenant holds. Empty when it is not held. */
+export type HoldingValues = (
+  tenant: TenantId,
+  holdingRef: string,
+) => Promise<Readonly<Record<string, unknown>> | 'unknown'>
+
+export function holdingValuesOf(
+  options: Readonly<{
+    host: Pick<TenantGovernanceHost, 'settings'>
+    scope: Pick<GovernanceScope, 'deploymentId'>
+  }>,
+): HoldingValues {
+  return async (tenant, holdingRef) => {
+    const scopeRef = tenantRefOf(tenant)
+    if (scopeRef === undefined) return 'unknown'
+    try {
+      const settings = await options.host.settings(scopeRef)
+      const basis = await settings?.read({
+        deploymentRef: options.scope.deploymentId,
+        mode: 'management',
+        targets: [{ kind: 'asset', holdingRef, scopeRef }],
+        selectionRef: null,
+      })
+      if (basis === undefined || 'kind' in basis || basis.completeness !== 'complete')
+        return 'unknown'
+      const view = basis.views.find(
+        ({ target }) => target.kind === 'asset' && target.holdingRef === holdingRef,
+      )
+      if (view === undefined) return {}
+      const evaluated = evaluateSettings({
+        definition: view.definition,
+        sources: view.state.sources,
+      })
+      if (evaluated.kind !== 'complete') return 'unknown'
+      return Object.fromEntries(
+        evaluated.entries.flatMap(({ itemId, source, value }) =>
+          source !== 'default' && value.kind === 'value' ? [[itemId, value.value]] : [],
+        ),
+      )
+    } catch {
+      return 'unknown'
+    }
+  }
 }
 
 function declaredOf(options: TenantSettingsServiceOptions): TenantAssetSettingsService['declared'] {
@@ -304,11 +352,13 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
   readonly items: TenantAssetSettingsService['items']
   readonly revision: TenantAssetSettingsService['revision']
   readonly declared: TenantAssetSettingsService['declared']
+  readonly valuesOf: HoldingValues
   constructor(
     ctx: Context,
     face: Face,
     revisions: SettingsRevisions,
     declared: TenantAssetSettingsService['declared'],
+    valuesOf: HoldingValues,
   ) {
     super(ctx)
     this.items = async query => {
@@ -338,5 +388,6 @@ class TenantAssetSettingsImpl extends TenantAssetSettingsService {
       return tenantRef === undefined ? undefined : revisions.stamp(tenantRef)
     }
     this.declared = declared
+    this.valuesOf = valuesOf
   }
 }

@@ -24,7 +24,7 @@ import { controlProgress } from './control-progress.ts'
 import { decideControl, decideRecordControl } from './ledger-control.ts'
 import { createReleaseCommands } from './ledger-release.ts'
 import { settleLostWith } from './ledger-lost.ts'
-import { controlSubject, createLedgerControls } from './ledger-control-subjects.ts'
+import { closing, controlSubject, createLedgerControls } from './ledger-control-subjects.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
@@ -1432,15 +1432,12 @@ export function createToolLedger<P, B extends ContentBlock>(
         if ('failure' in before) return { answer: before, overtaken: false }
         const subject = await controlSubject(before.ok, context, settlement.controlSubjects)
         if ('failure' in subject) return { answer: subject, overtaken: false }
-        const timing = before.ok.call?.state.timing
         const command = {
           ...context,
           intent: intent.ok,
           subject: subject.ok,
           inputDigest: digestOf(intent.ok),
-          ...(intent.ok.kind !== 'stop' && timing?.kind === 'running'
-            ? { timing: { from: timing, closed: await closeSegment(timing) } }
-            : {}),
+          ...(await closing(before.ok, closeSegment)),
         }
         const judged = before.ok.operations.get(context.operation)?.revision
         let overtaken = false
@@ -1845,6 +1842,8 @@ export function createToolLedger<P, B extends ContentBlock>(
       createLedgerControls<P>({
         subjects: settlement.controlSubjects,
         entry,
+        read: input => read(callDomain(input)),
+        closeSegment,
         transact,
         writeEntry,
         settle: settleSynthetic,
