@@ -63,7 +63,6 @@ export interface ForwardingRules {
   standing(login: CookieLogin): Promise<LoginStanding>
   /** One file of a plugin, read with the login the request carried. */
   pluginFile(at: PluginFileAt, login: CookieLogin): Promise<PluginFileAnswer>
-  /** The page bundles the server supplies, asked with the login the request carried. */
   pageBundles(login: CookieLogin): Promise<PageBundleList>
   /** One file of a page bundle the server supplies. */
   pageBundleFile(at: PageBundleFileAt, login: CookieLogin): Promise<PageBundleFile>

@@ -111,7 +111,6 @@ const KEPT: Readonly<Record<string, NoticeFact>> = {
   'basis-unavailable': { kind: 'unavailable', text: '浏览器记住的东西现在读不到，什么也没变。' },
 }
 
-/** What a replace or a delete of a remembered account says; nothing when it was done, which a read shows. */
 export function keptNotice(answer: Answer): NoticeFact | null {
   if (answer.outcome === 'succeeded') return null
   return KEPT[answer.outcome] ?? NOT_KNOWN

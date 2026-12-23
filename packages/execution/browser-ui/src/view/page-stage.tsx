@@ -30,7 +30,6 @@ const VEILS: Readonly<Partial<Record<Link, string>>> = {
   refused: '你现在看不了这一页',
 }
 
-/** The room of the stage, told once it has settled; undefined while nobody can see it. */
 function useRoom(stage: RefObject<HTMLElement | null>, onRoom: (room?: Room) => void): number {
   const [width, setWidth] = useState(0)
   const told = useRef(onRoom)
@@ -80,7 +79,6 @@ type Hands = Readonly<{
   mine: boolean
   scale: number
   onDo: (input: BrowserInput) => void
-  /** Someone touches a page that is not in their hands. */
   onBarred: () => void
 }>
 

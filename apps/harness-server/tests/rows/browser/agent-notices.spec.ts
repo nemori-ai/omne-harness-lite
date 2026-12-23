@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import type { Principal } from '@omne-harness/access-cordis-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { judgeMessage } from '@omne-harness/message'
 import {

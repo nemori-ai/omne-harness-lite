@@ -36,9 +36,8 @@ type OfTab =
   | 'lock-tab'
   | 'unlock-tab'
   | 'return-tab'
-  | 'use-tab'
-  | 'hand-file'
-  | 'answer-tab'
+
+type OfHand = 'use-tab' | 'hand-file' | 'answer-tab'
 
 export type TabsInput = Readonly<{
   prepare: (
@@ -216,8 +215,14 @@ export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
       if (back.kind !== 'returned') return conflict('card-waits')
       return tell(ready.people, tenant, tab, 'returned', back)
     },
+  }
+}
+
+/** What the person does in a page they have their hands in. */
+export function handOperations({ prepare }: Pick<TabsInput, 'prepare'>): Pick<Operations, OfHand> {
+  return {
     async 'use-tab'(call, { tenant, tab, by, number, inputs }) {
-      const ready = await input.prepare(call.principal, tenant)
+      const ready = await prepare(call.principal, tenant)
       if ('outcome' in ready) return ready
       const batch = { by, number, inputs: inputs.map(inputOf) }
       const reach = await reached(() => ready.people.use(tenant, tab, batch))
@@ -227,7 +232,7 @@ export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
       return reach.value === 'not-found' ? NOT_FOUND : conflict('not-operating')
     },
     async 'hand-file'(call, { tenant, tab, ...part }) {
-      const ready = await input.prepare(call.principal, tenant)
+      const ready = await prepare(call.principal, tenant)
       if ('outcome' in ready) return ready
       const reach = await reached(() => ready.people.handFile(tenant, tab, part))
       if (reach.kind !== 'answered') return unreached(reach)
@@ -236,7 +241,7 @@ export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
       return conflict(reach.value === 'invalid' ? 'not-operating' : reach.value)
     },
     async 'answer-tab'(call, { tenant, tab, ask, answer }) {
-      const ready = await input.prepare(call.principal, tenant)
+      const ready = await prepare(call.principal, tenant)
       if ('outcome' in ready) return ready
       const reach = await reached(() => ready.people.answer(tenant, tab, ask, answerOf(answer)))
       if (reach.kind !== 'answered') return unreached(reach)

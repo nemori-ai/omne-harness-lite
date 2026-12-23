@@ -30,7 +30,7 @@ import type {
   KeptWrite,
   SessionScopes,
 } from './ports.ts'
-import { tabOperations } from './tabs.ts'
+import { handOperations, tabOperations } from './tabs.ts'
 import { sightFrame } from './views.ts'
 
 export type BrowserContributionInput = Readonly<{
@@ -189,6 +189,7 @@ export function createBrowserContribution(input: BrowserContributionInput): Cont
     operations: {
       ...keptOperations(input, { acting, prepare }),
       ...tabOperations({ ...input, prepare }),
+      ...handOperations({ prepare }),
     },
     observations: {
       'observe-tab': watched,

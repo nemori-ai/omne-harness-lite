@@ -3287,10 +3287,22 @@
           "scenario": "placement-diff"
         },
         {
+          "name": "promised",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "seated",
           "kind": "活体",
           "scope": "租户",
           "scenario": "browser-seat"
+        },
+        {
+          "name": "taken",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         },
         {
           "name": "waiting",

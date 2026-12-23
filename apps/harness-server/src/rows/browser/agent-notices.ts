@@ -122,7 +122,6 @@ export function agentNotices(deps: AgentNoticesDeps): AgentNotices {
   return { tell: (tenant, notice) => tell(tenant, notice).catch(() => 'not-told' as const) }
 }
 
-/** The Run a session has, read from its work the way its coordinator reads it. */
 function runOf(ctx: Context): AgentNoticesDeps['running'] {
   const readWork = sessionWorkReaderOf(ctx)
   return async at => {

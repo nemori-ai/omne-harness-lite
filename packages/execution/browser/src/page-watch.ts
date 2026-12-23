@@ -1,10 +1,8 @@
 import type { TabHold } from '@omne-harness/browser-contract'
 import type { AskedQuestion, PageNews, PageSize, PersonPage } from './live.ts'
 
-/** What one who watches a tab is told: its page, and in whose hands it is, in the order it happened. */
 export type TabSight = PageNews | Readonly<{ kind: 'held'; hold: TabHold }>
 
-/** The room somebody watches in: the size the page takes, and how many pixels wide its pictures are at most. */
 export type ViewRoom = Readonly<PageSize & { pixels: number }>
 
 type Lasting = 'held' | 'face' | 'cursor' | 'caret'
@@ -85,7 +83,6 @@ export class PageWatch {
     if (lost.length > 0) this.#look()
   }
 
-  /** What there is to see from now on; it ends with the tab, or when `signal` says so. */
   watch(room: ViewRoom, signal: AbortSignal): AsyncGenerator<TabSight, 'closed'> {
     const viewer = new Viewer(room.pixels)
     for (const sight of this.#last.values()) viewer.tell(sight)

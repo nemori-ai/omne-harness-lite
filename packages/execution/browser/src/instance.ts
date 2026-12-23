@@ -8,22 +8,17 @@ import {
   type BrowserTarget,
   type ElementRef,
   type FillValue,
-  type Matches,
   type OutlineItem,
   type PageBrief,
   type PageEvent,
-  type PageFrame,
-  type ReadPage,
   type SignInFacts,
   type StepOutcome,
   type TabHold,
-  type TabInfo,
 } from '@omne-harness/browser-contract'
 import {
   Stopped,
   type BrowserBackend,
   type BrowserPolicy,
-  type DocumentId,
   type DriverAction,
   type DriverPage,
   type NodeId,
@@ -33,21 +28,18 @@ import {
   type Timers,
   type TreeNode,
 } from './backend.ts'
-import { attendedPages, typedOn, type Typed } from './attended.ts'
+import { attendedPages, typedOn } from './attended.ts'
 import type { BrowserDecisionOracle } from './decision-oracle.ts'
 import { AGENT_HOLD, givenHold, takenBackHold, takenHold } from './hold.ts'
 import type {
   BrowserInstance,
   ElementName,
   InstanceAnswer,
-  InstanceRefusal,
-  SecretAnswer,
-  SecretRefusal,
   SecretResolver,
   TabInput,
 } from './instance-types.ts'
 import { PageWatch, type ViewRoom } from './page-watch.ts'
-import { PersonSide, type HeldTab } from './person-side.ts'
+import { PersonSide } from './person-side.ts'
 import {
   changesBetween,
   itemOf,
@@ -62,7 +54,20 @@ import {
   textChangesBetween,
   type RefFor,
 } from './outline.ts'
-import { idleReclaimable, nextIdleAt, type CapacityTab } from './capacity.ts'
+import { idleReclaimable, nextIdleAt } from './capacity.ts'
+import {
+  done,
+  rejected,
+  UNKNOWN,
+  heldAnswer,
+  USED,
+  unread,
+  stoppedStep,
+  MOVED,
+  refused,
+  NO_SECRET,
+} from './instance-answers.ts'
+import { capacityOf, inHand, type Shot, type Tab } from './tab.ts'
 import { BrowserProcess, quietly } from './process.ts'
 import { cursorIndexOf, originOf, stepOutcomeOf, webAddress } from './outcomes.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
@@ -73,70 +78,10 @@ import {
   type TenantIdentityKeep,
 } from './tenant-identity.ts'
 
-type Tab = HeldTab & {
-  touched: number
-  readonly secretly: Set<NodeId>
-  /** The origin remembered values were typed into, while every page read since has had a sign-in form. */
-  autofilled: string | undefined
-  readonly identity: BrowserIdentity
-  typed: Typed | undefined
-  notes: PageEvent[]
-  readonly page: DriverPage
-  /** Where the agent last knew the page to be. */
-  known: Readonly<{ url: string; title: string }>
-  /** The hold the turn at work began under. */
-  turnEpoch: number
-  document: DocumentId | undefined
-  serial: number
-  shot: Shot | null
-  waiting: number
-  /** Calls off the rest that follows the last thing the agent did here; null while it rests. */
-  rests: (() => void) | null
-  chain: Promise<unknown>
-}
-
-/** Whether the turn of the agent at work on the tab still has it: a turn that was cut off never goes on, not even once
- * the tab is back. */
-const inHand = (tab: Tab): boolean => !barredHold(tab.hold) && tab.turnEpoch === tab.epoch
-
-const capacityOf = (tab: Tab): CapacityTab => ({
-  id: tab.id,
-  scope: tab.scope,
-  kept: barredHold(tab.hold) || tab.watch.watched,
-  touched: tab.touched,
-  waiting: tab.waiting,
-})
-type Shot = Readonly<{ width: number; height: number }>
 type TabUse = 'changes' | 'reads'
 const CANVAS_SHARE = 0.35
 /** Between two things an agent does in a page it thinks; longer than this, it is not at work there. */
 const RESTS_AFTER_MS = 2_000
-
-const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
-const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
-  why === undefined ? { kind: 'rejected', reason } : { kind: 'rejected', reason, why }
-const UNKNOWN: InstanceAnswer<never> = { kind: 'unknown' }
-const heldAnswer = (hold: TabHold) =>
-  rejected('conflict', hold.locked ? 'the person locked the tab' : 'the person has the tab')
-const USED: PageEvent = { kind: 'person-used' }
-const unread = (error: unknown): null => {
-  if (error instanceof Stopped) return null
-  throw error
-}
-const stoppedStep = (error: unknown): StepOutcome => {
-  if (error instanceof Stopped) return refused('stopped')
-  throw error
-}
-const MOVED: StepOutcome = { kind: 'refused', reason: 'moved', candidates: [] }
-const refused = (
-  reason: SecretRefusal | 'no-shot' | 'off-shot' | 'unsuitable' | 'stopped',
-): StepOutcome => ({
-  kind: 'refused',
-  reason,
-  candidates: [],
-})
-
-const NO_SECRET: SecretAnswer = { kind: 'refused', reason: 'no-secret' }
 
 class TabbedInstance implements BrowserInstance {
   private readonly open_ = new Map<BrowserTabId, Tab>()
@@ -239,7 +184,6 @@ class TabbedInstance implements BrowserInstance {
     )
   }
 
-  /** One operation at a time on a tab, in the order they came. */
   private async turn<T>(
     tab: Tab,
     lost: 'closed' | 'unknown',
@@ -270,7 +214,6 @@ class TabbedInstance implements BrowserInstance {
     }
   }
 
-  /** The agent does one thing after another: between two of them it still is at work. */
   private atWork(tab: Tab): void {
     tab.rests?.()
     if (tab.rests === null) this.changed()
@@ -292,7 +235,6 @@ class TabbedInstance implements BrowserInstance {
     return [...tab.notes.splice(0), ...tab.page.drain()]
   }
 
-  /** The person had the page: what it did meanwhile is theirs, and nothing seen before holds. */
   private used(tab: Tab): void {
     this.drain(tab)
     tab.notes.push(USED)
@@ -605,7 +547,6 @@ class TabbedInstance implements BrowserInstance {
     this.scheduleSweep()
   }
 
-  /** Off the list of tabs, with those who watch it told. */
   private taken(tab: Tab): void {
     this.open_.delete(tab.id)
     tab.rests?.()
@@ -1044,7 +985,6 @@ export function createBrowserInstance(options: {
   readonly lease: ProcessLease
   readonly policy: BrowserPolicy
   readonly timers?: Timers
-  /** When a picture was taken, as the deployment's clock reads it. */
   readonly clock: () => string
   readonly incarnation: string
   readonly secrets: SecretResolver

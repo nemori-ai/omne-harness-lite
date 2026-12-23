@@ -146,7 +146,6 @@ export class HostProcess {
     return this.child.exitCode === null && this.child.signalCode === null
   }
 
-  /** One command; undefined when the host is gone before it answers. */
   ask(command: HostCommand): Promise<HostReply | HostRefusal | undefined> {
     if (!this.running) return this.ended.then(() => undefined)
     const ask = this.#ask++

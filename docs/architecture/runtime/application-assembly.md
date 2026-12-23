@@ -794,7 +794,7 @@ flowchart LR
 | `execution-files` | 无 |
 | `execution-command` | 无 |
 | `execution-program` | `entries`（进程自己的／进程／—）；`records`（进程自己的／进程／—）；`roots`（进程自己的／进程／—）；`threads`（进程自己的／进程／—）；`units`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—） |
-| `execution-host` | `REFUSALS`（固定的／进程／—）；`SEATED`（固定的／进程／—）；`TRIPS`（固定的／进程／—）；`asked`（活体／租户／placement-diff）；`browsers`（活体／租户／placement-diff）；`heard`（活体／租户／browser-seat）；`known`（进程自己的／进程／—）；`occupied`（上限／整机／browser-seat）；`offered`（上限／租户／b-gaps）；`pages`（活体／租户／placement-diff）；`seated`（活体／租户／browser-seat）；`waiting`（进程自己的／进程／—） |
+| `execution-host` | `REFUSALS`（固定的／进程／—）；`SEATED`（固定的／进程／—）；`TRIPS`（固定的／进程／—）；`asked`（活体／租户／placement-diff）；`browsers`（活体／租户／placement-diff）；`heard`（活体／租户／browser-seat）；`known`（进程自己的／进程／—）；`occupied`（上限／整机／browser-seat）；`offered`（上限／租户／b-gaps）；`pages`（活体／租户／placement-diff）；`promised`（进程自己的／进程／—）；`seated`（活体／租户／browser-seat）；`taken`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—） |
 | `request-context` | 无 |
 | `agent-context` | 无 |
 | `context-compaction` | `wakes`（进程自己的／进程／—） |

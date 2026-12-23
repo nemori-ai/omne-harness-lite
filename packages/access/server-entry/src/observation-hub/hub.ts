@@ -109,11 +109,13 @@ type Frames = AsyncGenerator<unknown, unknown>
 /** The frames of an observation, and which of them need not wait at the gate; one that cannot say waits. */
 type Accepted = Readonly<{ frames: Frames; paced: boolean; free(frame: unknown): boolean }>
 
-function acceptedOf(
-  frames: Frames,
-  paced: boolean,
-  restsOnNothing?: (frame: never) => boolean,
-): Accepted {
+type Opened = Readonly<{
+  frames: Frames
+  paced?: boolean
+  restsOnNothing?: ((frame: never) => boolean) | undefined
+}>
+
+function acceptedOf({ frames, paced = false, restsOnNothing }: Opened): Accepted {
   return {
     frames,
     paced,
@@ -170,11 +172,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     )
     watch.release()
     if (decided.kind === 'done' && decided.value.outcome === 'succeeded')
-      return acceptedOf(
-        decided.value.frames,
-        decided.value.paced === true,
-        decided.value.restsOnNothing,
-      )
+      return acceptedOf(decided.value)
     if (decided.kind === 'interrupted' && decided.by === 'gone') return undefined
     if (decided.kind === 'threw') note('access.frame-source-fault')
     const outcome = decided.kind === 'done' ? decided.value.outcome : 'basis-unavailable'

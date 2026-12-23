@@ -35,9 +35,7 @@ function fill(seed: Items): void {
   try {
     for (const [key, value] of Object.entries(seed))
       if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
-  } catch {
-    // A frame the site keeps from storage has none to fill.
-  }
+  } catch {}
 }
 
 function storage(): Items {

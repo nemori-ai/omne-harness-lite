@@ -31,7 +31,6 @@ export type InstanceAnswer<T> =
 
 export type TabInput = { readonly tab: BrowserTabId }
 export type Knowing = 'yes' | 'no' | 'unknown'
-/** A tab as the person sees it listed: where it is now, and whether the agent is at work on it. */
 export type SeenTab = Readonly<TabInfo & { scope: ScopeKey; busy: boolean }>
 export type ElementName = Readonly<{ role: string; name: string }>
 export type TabWhere = Readonly<{ site: string; elements: readonly (ElementName | null)[] }>
@@ -78,7 +77,6 @@ export interface BrowserInstance {
     input: TabInput & { readonly token: string; readonly answered: boolean },
   ): Promise<InstanceAnswer<PageBrief>>
   signInFacts(scope: ScopeKey, input: TabInput): Promise<InstanceAnswer<SignInFacts>>
-  /** What the person does to the tabs. */
   readonly person: Omit<PersonSide<HeldTab>, 'move' | 'drop'>
   /** The person opens a tab in a scope and has their hands in it from the start; at no address it is blank. */
   openForPerson(

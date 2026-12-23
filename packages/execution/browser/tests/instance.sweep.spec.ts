@@ -108,8 +108,8 @@ function heldGoBackend(backend: BrowserBackend) {
       return new Proxy(driver, {
         get(target, prop) {
           if (prop === 'open') {
-            return async (identity: ScopeKey, gate: () => boolean) => {
-              const page = await target.open(identity, gate)
+            return async (identity: ScopeKey, passes: () => boolean) => {
+              const page = await target.open(identity, passes)
               return new Proxy(page, {
                 get(pageTarget, pageProp) {
                   if (pageProp === 'go') {
@@ -150,8 +150,8 @@ function heldOpenBackend(backend: BrowserBackend, heldIdentity: ScopeKey) {
       return new Proxy(driver, {
         get(target, prop) {
           if (prop === 'open') {
-            return async (identity: ScopeKey, gate: () => boolean) => {
-              const page = await target.open(identity, gate)
+            return async (identity: ScopeKey, passes: () => boolean) => {
+              const page = await target.open(identity, passes)
               if (identity === heldIdentity) {
                 started()
                 await gate

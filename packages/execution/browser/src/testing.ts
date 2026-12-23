@@ -223,7 +223,6 @@ class FakePage extends FakePersonPage implements DriverPage {
   private check(): void {
     if (this.closed || !this.driver.up) throw new Error('the page is gone')
   }
-  /** What the agent asks passes the gate in the same turn it is sent. */
   private enter(): void {
     this.check()
     if (!this.gate()) throw new Stopped('the gate is shut')
@@ -490,7 +489,6 @@ class FakeDriver implements BrowserDriver {
   onOpened(listener: OpenedListener) {
     this.opened = listener
   }
-  /** A page opens a window, as a real one does when a person clicks in it. */
   openWindow(opener: FakePage): boolean {
     let gate: (() => boolean) | undefined
     const page = new FakePage(opener.identity, this, this.machine, () => gate?.() ?? false)
@@ -568,7 +566,6 @@ async function start(machine: FakeMachine, tell: (which: SeatTrip) => void, sign
   }
 }
 
-/** A browser backend over the test site that never starts a browser, and tells what the instance did. */
 export function createFakeBrowserBackend(): FakeBrowserBackend {
   const machine = new FakeMachine()
   return {

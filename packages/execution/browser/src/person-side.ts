@@ -23,7 +23,6 @@ export type GivenBack =
   | Readonly<{ kind: 'card-waits' }>
   | 'not-found'
 
-/** Nobody touched a tab the person has for the time the tenant set. With a token the card is to be closed: `true` once it is. */
 export type Lapse = Readonly<{ tab: BrowserTabId; token: string | null } & Turned>
 export type OnLapse = (lapse: Lapse) => Promise<boolean>
 
@@ -35,16 +34,12 @@ export type HeldTab = {
   readonly page: Pick<DriverPage, 'still' | 'halt' | 'attend' | 'use' | 'answer' | 'handFile'>
   readonly watch: PageWatch
   hold: TabHold
-  /** How many times the tab went out of the hands of the agent. */
   epoch: number
   returnAfterMs: number | null
   personAt: number
-  /** The person cut off work of the agent that has not been told to go on. */
   interrupted: boolean
-  /** What the agent is still to be told. */
   owed: string | null
   lapse: (() => void) | undefined
-  /** The page asks the person and takes their input. */
   attended: boolean
   batch: Readonly<{ by: string; number: number }> | undefined
 }
@@ -82,7 +77,6 @@ export class PersonSide<T extends HeldTab> {
     this.#onLapse = listener
   }
 
-  /** The one place a hold changes, so the time is counted for every hold that needs it. */
   move(tab: T, hold: TabHold): void {
     if (barredHold(hold) && !barredHold(tab.hold)) tab.epoch += 1
     tab.hold = hold
@@ -93,7 +87,6 @@ export class PersonSide<T extends HeldTab> {
     this.#moved(tab)
   }
 
-  /** The page turns to the person once nothing of the agent is on its way in it, and away from them at once. */
   async #turnToPerson(tab: T): Promise<void> {
     await tab.page.still()
     if (operable(tab.hold) && !tab.attended) await this.#attend(tab, true)
@@ -148,7 +141,6 @@ export class PersonSide<T extends HeldTab> {
     return { kind: 'returned', scope: tab.scope, notice: tab.owed }
   }
 
-  /** The agent heard a notice; one that was at work when it did is told again when the tab comes back. */
   heard(id: BrowserTabId, notice: string, interrupted: boolean): void {
     const tab = this.#tabOf(id)
     if (tab === undefined || tab.owed !== notice) return
@@ -186,7 +178,6 @@ export class PersonSide<T extends HeldTab> {
     return 'done'
   }
 
-  /** The tab the person has their hands in, its time counted anew. */
   #operated(id: BrowserTabId): T | 'not-found' | 'not-operating' {
     const tab = this.#tabOf(id)
     if (tab === undefined) return 'not-found'
@@ -195,7 +186,6 @@ export class PersonSide<T extends HeldTab> {
     return tab
   }
 
-  /** The tab is gone. */
   drop(tab: T): void {
     this.#stopCounting(tab)
     tab.watch.end()

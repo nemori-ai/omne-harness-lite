@@ -55,17 +55,14 @@ const SUITS: Readonly<Record<OnNode['do'], (kind: PageProbe['kind']) => boolean>
   select: kind => kind === 'select' || kind === 'combobox',
 }
 
-/** One page of a host, driven through the script beside it and the input the host gives its view. */
 export class HostPage implements DriverPage {
   readonly #target: string
   readonly #host: HostAsk
   readonly #gone: () => void
   readonly #files: FileRoom
-  /** What the names of the files asked for are, by question. */
   readonly #offered = new Map<number, string>()
   readonly #gate: () => boolean
   readonly #sent = new Set<Promise<unknown>>()
-  /** Whether an input of the action at work was sent. */
   #began = false
   readonly #frames = new FrameBook()
   #events: PageEvent[] = []
@@ -340,7 +337,6 @@ export class HostPage implements DriverPage {
     return found
   }
 
-  /** An element's point as the page sees it: from its own document up through each frame around it. */
   async #probe({ frame, node }: InFrame): Promise<PageProbe | null> {
     const own = await this.#in(frame, 'probe', node)
     if (own === null) return null

@@ -50,7 +50,6 @@ export type SeatCall =
 
 type Open = Parameters<BrowserInstance['openForPerson']>[1]
 
-/** What the person asks of the tabs of their tenant: one tab by its number, or a new one in a scope. */
 export type PersonCall =
   | { readonly kind: 'list' | 'clearIdentity' }
   | { readonly kind: 'open'; readonly scope: string; readonly input: Open }
@@ -273,7 +272,6 @@ export function personBrowser(seat: BrowserSeat) {
 
 export type PersonBrowser = ReturnType<typeof personBrowser>
 
-/** What the holder of a tenant's browser does for a call of the person. */
 export async function personalAnswer(
   instance: BrowserInstance,
   call: PersonCall,

@@ -20,11 +20,11 @@ describe('where the person points', () => {
 
   it('turns the page as far as the wheel turned, in pixels of the page, lines made pixels', () => {
     const turn = (deltaX: number, deltaY: number, deltaMode = 0, scale = 1) => {
-      const { at, act, ...way } = wheeled(
-        { clientX: 100, clientY: 50, ...none, deltaX, deltaY, deltaMode },
-        box,
-        scale,
-      )
+      const {
+        at: _at,
+        act: _act,
+        ...way
+      } = wheeled({ clientX: 100, clientY: 50, ...none, deltaX, deltaY, deltaMode }, box, scale)
       return way
     }
     expect(turn(0, 30)).toEqual({ down: 30 })

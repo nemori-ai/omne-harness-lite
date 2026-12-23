@@ -204,9 +204,11 @@ describe('clearing and releasing', () => {
   it('does not keep again what a clear removed while a change was waiting', async () => {
     const w = world()
     await w.open('a', 'tenant')
+    const others = w.clock.waiting(QUIET_MS)
     w.fake.setCookies('tenant', [cookie('sid', 'site.test')])
+    expect(w.clock.waiting(QUIET_MS)).toBe(others + 1)
     expect(await w.instance.clearTenantIdentity()).toBe('cleared')
-    expect(w.clock.waiting(QUIET_MS)).toBe(0)
+    expect(w.clock.waiting(QUIET_MS)).toBe(others)
     w.clock.pass(QUIET_MS)
     await settled()
     expect(w.kept.entries.size).toBe(0)

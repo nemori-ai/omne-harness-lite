@@ -1,6 +1,5 @@
 import type { Point } from './backend.ts'
 
-/** A page as whoever watches it knows it by; the size is in pixels of the page. */
 export type PageFace = Readonly<{
   url: string
   title: string
@@ -11,7 +10,6 @@ export type PageFace = Readonly<{
   height: number
 }>
 
-/** Where something is in the page, in pixels of the page. */
 export type PagePlace = Readonly<{ x: number; y: number; width: number; height: number }>
 
 /** The next picture of a page being watched. One with a codec stands on its own; any other needs the one before it. */
@@ -23,7 +21,6 @@ export type LivePicture = Readonly<{
   bytes: Uint8Array
 }>
 
-/** What a page asks of the person who has their hands in it, instead of opening a window of the system. */
 export type PageQuestion =
   | Readonly<{ kind: 'alert' | 'confirm' | 'prompt'; message: string; given: string }>
   | Readonly<{ kind: 'leave' }>
@@ -58,13 +55,10 @@ export type QuestionAnswer = Readonly<{
   text?: string
   index?: number
   value?: string
-  /** So many files were handed for it. */
   files?: number
-  /** Keep what is downloaded, where the machine keeps downloads. */
   save?: boolean
 }>
 
-/** One part of a file the person picked for a question; parts come in order from zero. */
 export type FilePart = Readonly<{
   ask: number
   file: number
@@ -76,10 +70,8 @@ export type FileTaken = 'taken' | 'not-in-order' | 'too-large'
 
 export type AskedQuestion = Readonly<{ ask: number; question: PageQuestion }>
 
-/** What whoever watches a page is told, in the order it happened. */
 export type PageNews =
   | Readonly<{ kind: 'face'; face: PageFace }>
-  /** Where the agent put its pointer. */
   | Readonly<{ kind: 'agent'; pressed: boolean } & Point>
   | Readonly<{ kind: 'cursor'; cursor: string }>
   | Readonly<{ kind: 'caret'; place: PagePlace | null }>
@@ -106,7 +98,6 @@ export type PersonInput =
     >
   | Readonly<{ act: 'wheel'; dx: number; dy: number; held?: readonly HeldKey[] } & Point>
   | Readonly<{ act: 'key'; key: string }>
-  /** `compose`: what an input method has not settled on yet. */
   | Readonly<{ act: 'text' | 'compose' | 'paste'; text: string }>
   | Readonly<{ act: 'visit'; url: string }>
   | Readonly<{ act: 'back' | 'forward' | 'reload' | 'stop' }>
@@ -118,14 +109,11 @@ export type PageSize = Readonly<{ width: number; height: number }>
 
 /** The side of a page the person is at. None of it passes the gate of the agent. */
 export interface PersonPage {
-  /** One listener: whoever holds the page hands it on. */
   onNews(listener: (news: PageNews) => void): void
-  /** Pictures at most so many pixels wide; asked again, the next stands on its own. */
   watch(width: number): Promise<void>
   unwatch(): Promise<void>
   /** This picture and those before it were taken; so many at most are under way. */
   seen(picture: number): void
-  /** While attended the page asks the person and takes their input; else neither. */
   attend(attended: boolean): Promise<void>
   use(inputs: readonly PersonInput[]): Promise<void>
   resize(size: PageSize): Promise<void>

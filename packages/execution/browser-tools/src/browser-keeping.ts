@@ -28,7 +28,6 @@ export type BrowserKeepingPort = SiteKeepingPort &
 
 /** The tenant setting that says whether the sessions of the tenant share one login state; a setting cannot carry an enum. */
 export const BROWSER_SHARED_LOGIN = 'sharedLogin'
-/** How long a tab may stay with a person who does nothing in it. */
 export const BROWSER_RETURN_AFTER = 'returnAfterMinutes'
 export const BROWSER_RETURN_AFTER_DEFAULT = 30
 /** The time a setting of so many minutes means: none for zero. */

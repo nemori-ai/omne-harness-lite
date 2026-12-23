@@ -52,12 +52,12 @@ export function seen(state: TabSightState, sight: BrowserSight): TabSightState {
         ...(operates(sight.hold) ? { agent: null } : { asked: null, caret: null }),
       }
     case 'face': {
-      const { kind, ...face } = sight
+      const { kind: _kind, ...face } = sight
       const went = state.face !== null && state.face.url !== face.url
       return { ...state, face, ...(went ? { notice: null } : {}) }
     }
     case 'agent': {
-      const { kind, ...agent } = sight
+      const { kind: _kind, ...agent } = sight
       return { ...state, agent }
     }
     case 'cursor':

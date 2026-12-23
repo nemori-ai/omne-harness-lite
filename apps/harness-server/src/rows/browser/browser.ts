@@ -190,7 +190,6 @@ export type BrowserChanges = Readonly<{
   subscribe(tenant: string, changed: () => void): () => void
 }>
 
-/** What there is to see of a tab where this process holds the browser of its tenant. */
 export type BrowserWatch = (
   tenant: string,
   ...input: Parameters<BrowserInstance['watch']>
@@ -202,7 +201,6 @@ export type HostedBrowser =
 
 const seats = new WeakMap<Context, HostedBrowser>()
 
-/** What the host row of this tree offers of a browser; undefined while the row is not loaded. */
 export const hostBrowserOffer = (ctx: Context): HostedBrowser | undefined => seats.get(ctx.root)
 
 export const hostBrowserSeat = (ctx: Context): BrowserSeat | undefined => {

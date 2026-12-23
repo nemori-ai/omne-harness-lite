@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -6,7 +6,7 @@ import type { HostAsk } from '../src/driver.ts'
 import { FileRoom, plainName } from '../src/file-room.ts'
 import { HostPage } from '../src/page.ts'
 
-const root = mkdtempSync(join(tmpdir(), 'omne-file-room-'))
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'omne-file-room-')))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 const room = () => new FileRoom(join(root, 'picked'), root)
 const part = (at: number, text: string, more = {}) => ({
@@ -87,7 +87,7 @@ describe('files between a person and a page', () => {
     await page.answer(7, { text: 'Ada' })
     await page.answer(8, null)
     const [picked, saved, ...rest] = said as Record<string, unknown>[]
-    expect((picked?.['paths'] as string[]).map(path => basename(path))).toEqual(['note.txt'])
+    expect(picked).toEqual({ paths: [expect.stringMatching(/\/note\.txt$/)] })
     expect(dirname(String(saved?.['path']))).toBe(root)
     expect(rest).toEqual([null, { text: 'Ada' }, null])
   })

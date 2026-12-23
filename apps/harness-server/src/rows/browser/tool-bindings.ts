@@ -85,7 +85,6 @@ export async function browserChoicesOf(
   }
 }
 
-// The services of the tree are taken at each call.
 function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
   const now = () =>
     browserKeeping({

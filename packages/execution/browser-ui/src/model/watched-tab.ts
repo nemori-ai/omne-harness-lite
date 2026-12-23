@@ -10,7 +10,6 @@ import { timeout, type BrowserClient, type Schedule } from './watch.ts'
 export type Room = Readonly<{ width: number; height: number; pixels: number }>
 export type Screen = Readonly<{
   draw: Draw
-  /** The person copied this in the page. */
   copied: (text: string) => void
 }>
 

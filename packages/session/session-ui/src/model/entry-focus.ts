@@ -1,4 +1,3 @@
-/** A row of a session's history a person asked to be shown: a message, or where a run of it started. */
 export type RowTarget =
   | Readonly<{ session: string; entry: string }>
   | Readonly<{ session: string; run: string }>

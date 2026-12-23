@@ -46,7 +46,6 @@ const overText = (target: Element, { clientX, clientY }: MouseEvent): boolean =>
     )
   })
 
-/** `auto` is for whoever draws the pointer to work out, as an engine does. */
 function pointerOver(target: Element, event: MouseEvent): string {
   const { cursor } = getComputedStyle(target)
   // A picture of the page's own is drawn by the page's engine only; the word after it is what stands in for it.
@@ -127,7 +126,6 @@ export function besideThePerson(tell: Tell, sealed: () => boolean) {
     })
   }
 
-  /** Asks the person instead of the control that would open a window of the system; false for any other. */
   function asksFor(control: Element): boolean {
     if (control.matches(':disabled')) return false
     if (isTag(control, 'select')) askOption(control)

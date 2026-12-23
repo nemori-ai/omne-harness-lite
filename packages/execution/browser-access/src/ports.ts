@@ -17,7 +17,6 @@ import type { BrowserIdentity } from '@omne-harness/browser-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Instant } from '@omne-harness/utc-instant'
 
-/** The application decides whether this login acts for the tenant; the plugin cannot read a login. */
 export interface BrowserPrincipals {
   actingFor(
     login: LoginIdentity,
@@ -37,9 +36,7 @@ export type ScopePlaces =
       of: ReadonlyMap<string, Readonly<{ session: string }> | 'elsewhere' | 'unknown'>
     }>
 
-/** Sessions and the scopes they open tabs in, read as the principal; another tenant's session is denied. */
 export interface SessionScopes {
-  /** The scope the tabs a session opens from now on are in. */
   scopeOf(principal: Principal, tenant: TenantId, session: string): Promise<SessionScope>
   placesOf(
     principal: Principal,
@@ -56,10 +53,8 @@ export type Reach<T> =
   | Readonly<{ kind: 'answered'; value: T }>
   | Readonly<{ kind: 'absent' | 'unavailable' | 'unknown' }>
 
-/** How the tenant set the tabs their person opens or takes. */
 export type BrowserChoices = Readonly<{ identity: BrowserIdentity; returnAfterMs: number | null }>
 
-/** The browser of the tenant, reached by asking the holder of its tenant unit; taken at each call. */
 export interface BrowserPeople {
   list(tenant: TenantId): Promise<Reach<readonly SeenTab[]>>
   open(
@@ -128,7 +123,6 @@ export type KeptSite = Readonly<{
   usedAt: Instant | null
 }>
 
-/** What the browser remembers for a tenant, kept in the secret custody; a value never comes out. */
 export interface BrowserRemembered {
   list(tenant: TenantId): Promise<readonly RememberedEntry[] | 'unavailable'>
   sites(tenant: TenantId): Promise<readonly KeptSite[] | 'unavailable'>
@@ -140,9 +134,7 @@ export interface BrowserSettings {
   of(tenant: TenantId): Promise<BrowserChoices>
 }
 
-/** What there is to see of the browser of a tenant where this process holds it. */
 export interface BrowserSights {
-  /** Undefined: no such tab here. */
   watch(
     tenant: TenantId,
     tab: string,

@@ -18,7 +18,6 @@ export type { BrowserCookie, BrowserStorage, BrowserStorageOrigin }
 
 export type HostPageEvent = Exclude<PageEvent, { readonly kind: 'person-used' }>
 
-/** The messages between a browser backend and the host program it starts; both ends read them through these parsers. */
 export const HOST_PROTOCOL = 7
 
 export const HOST_PROTOCOL_KEY = 'OmneHostProtocol'
@@ -116,7 +115,6 @@ export type PageCalm = {
   readonly quietMs: number
 }
 
-/** What the driver asks of the script the host runs beside each page; points are in pixels of the viewport. */
 export type PageScript = {
   document(): string
   tree(): readonly PageTreeNode[]
@@ -154,7 +152,6 @@ export type HostDestination =
 
 export type HostArrival = 'arrived' | 'failed' | 'unknown'
 
-/** The answer of the person as the host takes it: files by where they are. */
 export type HostSaid = Readonly<{
   text?: string
   index?: number
@@ -249,7 +246,6 @@ export type HostEvent =
   | { readonly event: 'cookies'; readonly identity: string }
   | { readonly event: 'storage'; readonly identity: string }
 
-/** Where the agent points is known to the driver, and pictures come on a channel of their own. */
 export type HostNews = Exclude<PageNews, { readonly kind: 'agent' | 'picture' }>
 
 export type HostMessage = HostAnswer | HostEvent
@@ -409,7 +405,6 @@ const truth = (value: unknown): boolean | undefined =>
   typeof value === 'boolean' ? value : undefined
 
 type Whole<T> = { readonly [K in keyof T]: T[K] | undefined }
-/** The fields of a message when every one of them was read. */
 const whole = <T extends object>(fields: Whole<T>): T | undefined =>
   Object.values(fields).includes(undefined) ? undefined : (fields as T)
 

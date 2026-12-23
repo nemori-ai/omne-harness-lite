@@ -47,7 +47,6 @@ const tabView = object({
 
 /** A point of the view, both ways in ten-thousandths of it: the same place at whatever size it is seen. */
 const point = object({ x: { rule: count }, y: { rule: count } })
-/** A place in the page, in its own pixels. */
 const place = object({
   x: { rule: count },
   y: { rule: count },
@@ -121,7 +120,6 @@ const question = oneOf(
     url: { rule: string },
   }),
 )
-/** What the person says to a question; without one, no. `files`: so many were handed; `save`: into the downloads. */
 const answer = object({
   text: { rule: string, optional: true },
   option: { rule: count, optional: true },
@@ -185,8 +183,6 @@ const keptSite = object({
 })
 const kept = { succeeded: none, 'not-found': none, 'not-committed': none, invalid: none } as const
 
-/** What the person sees and does of the browser of their tenant, and what it keeps for them. A tab is named by its number
- *  alone, so a call on one is answered where the browser is; every commit comes to the same state when sent again. */
 export const browserProtocol = defineProtocol({
   name: 'browser',
   major: 2,
@@ -199,7 +195,6 @@ export const browserProtocol = defineProtocol({
         succeeded: ruleCodec(object({ tabs: { rule: array(tabView) }, unplaced: { rule: count } })),
       },
     },
-    /** One tab, and the session that opened it: where a card that names the tab leads. */
     'read-tab': {
       ...read,
       body: ofTab,
@@ -250,7 +245,6 @@ export const browserProtocol = defineProtocol({
         invalid: none,
       },
     },
-    /** One part of a file the person picked for a question of the page; parts come in order from zero. */
     'hand-file': {
       ...commit,
       limit: 'input',
@@ -310,8 +304,6 @@ export const browserProtocol = defineProtocol({
       frame: ruleCodec(object({ kind: { rule: literal('changed') } })),
       ends: [],
     },
-    /** One tab as it is now and from now on: whose hands it is in, its page and its pictures, in the order it happened.
-     *  The page takes the size it is watched at; `pixels` is how wide its pictures are at most. */
     'observe-tab': {
       identity: 'login',
       open: ruleCodec(
@@ -337,6 +329,5 @@ export type BrowserAnswer = RuleValue<typeof answer>
 export type BrowserSight = RuleValue<typeof sight>
 export type BrowserTold = 'told' | 'not-needed' | 'not-told'
 export type BrowserRememberedView = RuleValue<typeof remembered>
-/** A site the shared login state is kept for. `used`: somebody was on its page when that state changed; `opened`: a page
- *  of its own was; `other`: neither is known. Whether a login still holds only the site knows. */
+/** `used`: somebody was on its page when its login state changed; `opened`: a page of its own was; `other`: neither is known. */
 export type BrowserSiteView = RuleValue<typeof keptSite>

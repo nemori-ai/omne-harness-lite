@@ -4,7 +4,6 @@ type Held = Extract<TabHold, { holder: 'person' }>
 
 export const AGENT_HOLD: TabHold = Object.freeze({ holder: 'agent', locked: false })
 
-/** The person may put their hands in the page: they pressed take over and there is no lock. */
 export const operable = (hold: TabHold): boolean =>
   hold.holder === 'person' && hold.operating && !hold.locked
 

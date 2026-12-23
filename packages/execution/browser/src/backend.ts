@@ -40,7 +40,6 @@ export type DriverOutcome =
   | { readonly kind: 'unsuitable' }
   | { readonly kind: 'no-option' }
   | { readonly kind: 'obscured'; readonly by: TreeNode | null }
-  /** The gate shut before any input of it was sent. */
   | { readonly kind: 'stopped' }
   | { readonly kind: 'unknown' }
 
@@ -68,7 +67,6 @@ export type Picture = {
   readonly bytes: Uint8Array
 }
 
-/** A command of the agent the gate did not let out. */
 export class Stopped extends Error {}
 
 /** One tab of the browser process. Every method rejects once the process is gone. What the agent asks passes the gate
@@ -94,15 +92,12 @@ export interface DriverPage extends PersonPage {
   drain(): readonly PageEvent[]
   /** Resolves once every command of the agent sent so far is answered; a page being loaded is not waited for. */
   still(): Promise<void>
-  /** Stops loading. */
   halt(): Promise<void>
   close(): Promise<void>
 }
 
 export interface BrowserDriver {
   readonly ended: Promise<void>
-  /** A tab in the identity of a scope; identities do not see each other's state. `gate` says whether the agent may
-   * use it now. */
   open(identity: ScopeKey, gate: () => boolean): Promise<DriverPage>
   /** A page the person has their hands in opened a window. Whoever answers with its gate holds the page from then on;
    * with none it is closed. */
@@ -117,8 +112,6 @@ export interface BrowserDriver {
   stop(): Promise<void>
 }
 
-/** What one operating system's backend gives. It knows nothing of who owns a tab; it refuses to start
- * once the seat of this machine was touched, and says which way. */
 export interface BrowserBackend {
   start(input: {
     readonly tripped: (which: SeatTrip) => void
@@ -126,7 +119,6 @@ export interface BrowserBackend {
   }): Promise<BrowserDriver | { readonly unavailable: string; readonly tripped?: SeatTrip }>
 }
 
-/** The machine-wide seat of one browser process; its one owner is elsewhere. */
 export interface ProcessLease {
   acquire(): Promise<'held' | 'full' | 'unreachable'>
   release(): Promise<void>
@@ -142,7 +134,6 @@ export type BrowserPolicy = {
   readonly changeBytes: number
   readonly readChars: number
   readonly readCharsMax: number
-  /** How long to wait before a card that could not be closed is tried again. */
   readonly lapseRetryMs: number
 }
 

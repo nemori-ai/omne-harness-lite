@@ -229,7 +229,6 @@ type Interrupt = Committing<
 >
 type StopCall = Committing<Parameters<Work['stopCall']>[0], ReturnType<Work['stopCall']>>
 
-/** A commit made where the session is held; undefined while Session is not there. */
 function heldCommit<I extends Readonly<{ session: string; operation: string }>, R>(
   ctx: Context,
   op: IntakeOp,
@@ -250,7 +249,6 @@ function heldCommit<I extends Readonly<{ session: string; operation: string }>, 
     })
 }
 
-/** An input that comes before the next step of the Run there, made where the session is held. */
 export function interruptOf(ctx: Context): () => Interrupt | undefined {
   const management = managementOf(ctx)
   return () =>
@@ -260,7 +258,6 @@ export function interruptOf(ctx: Context): () => Interrupt | undefined {
     })
 }
 
-/** Stops one call of a session, as its coordinator, made where the session is held. */
 export function stopCallOf(ctx: Context): () => StopCall | undefined {
   const coordinator = coordinatorOf(ctx)
   return () =>

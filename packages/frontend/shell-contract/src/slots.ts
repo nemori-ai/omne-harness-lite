@@ -45,7 +45,6 @@ export type SidebarItem = Readonly<{
   id: string
   order: number
   group?: SidebarGroup
-  /** What the item draws when the sidebar folds to a rail; without it the rail leaves it out. */
   rail?: (props: ScopedProps) => ReactNode
   render: (props: ScopedProps) => ReactNode
 }>
@@ -139,7 +138,6 @@ export type AttachedEntry = Readonly<{
   node: ReactNode
 }>
 
-/** One attached item as its host lays it out. */
 export const attachedEntry = (
   { id, label, fills }: AttachedItem,
   node: ReactNode,

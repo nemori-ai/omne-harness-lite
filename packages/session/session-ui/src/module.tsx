@@ -150,7 +150,6 @@ export const sessionComposerKey = serviceKey<SessionComposer>('session.composer'
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
-/** Opens a session with its side area at one tab, by the id of the tab. */
 export type SessionSideOpener = Readonly<{ open: (session: string, side: string) => void }>
 export const sessionSideOpenerKey = serviceKey<SessionSideOpener>('session.side-opener')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
@@ -553,6 +552,18 @@ const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions
   }
 }
 
+const enterOf = (shell: Given[0]) => (session: string) => {
+  const target = conversationTarget(session)
+  shell.navigate(target.page, target.subject)
+}
+
+const sideOpenerOf = (shell: Given[0], focus: EntryFocus): SessionSideOpener => ({
+  open(session, side) {
+    enterOf(shell)(session)
+    focus.set({ session, side })
+  },
+})
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -592,10 +603,7 @@ const apply = (
   const loopTab: LoopTab = {
     source: loop,
     children: new ChildSessionsStore(client),
-    enter: session => {
-      const target = conversationTarget(session)
-      shell.navigate(target.page, target.subject)
-    },
+    enter: enterOf(shell),
     kinds: new LoopKindsStore(client),
     records: new CallRecordsStore(client),
   }
@@ -603,13 +611,7 @@ const apply = (
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
   const focus = new EntryFocus()
-  provide(sessionSideOpenerKey, {
-    open(session, side) {
-      const target = conversationTarget(session)
-      shell.navigate(target.page, target.subject)
-      focus.set({ session, side })
-    },
-  })
+  provide(sessionSideOpenerKey, sideOpenerOf(shell, focus))
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)

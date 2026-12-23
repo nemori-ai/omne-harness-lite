@@ -112,7 +112,6 @@ export type PageBrief = {
   readonly more: number
   readonly events: readonly PageEvent[]
   readonly challenge: PageChallenge | null
-  /** The person has the tab or locked it: the page was not read. */
   readonly stopped?: true
   readonly viewport?: PageViewport
 }
@@ -123,7 +122,6 @@ export type Matches = {
   readonly more: number
 }
 
-/** One line of a structure read: the fields its text line is rendered from. */
 export type ReadNode = {
   readonly ref: ElementRef | null
   readonly role: string
@@ -138,7 +136,6 @@ export type ReadPage = {
   readonly what: 'text' | 'structure'
   readonly content: string
   readonly cursor: string | null
-  /** The nodes whose lines this part holds; only for a structure read. */
   readonly nodes?: readonly ReadNode[]
 }
 
@@ -183,7 +180,6 @@ export type BrowserDestination =
 
 export type BrowserIdentity = 'session' | 'tenant'
 
-/** What every observation shows in place of the value of a password field. */
 export const PASSWORD_MASK = '[password]'
 
 export interface BrowserFacility<P> {
