@@ -101,7 +101,6 @@ const invalid = (reason: string): Failure => ({
   field: 'compaction-input',
   reason,
 })
-// A read over a limit of the storage answers the same each time, so it is no dependency to wait for.
 const unread = (reason: string): Failure =>
   reason === 'read_limit' ? invalid('a read is over a limit of the storage') : unavailable(reason)
 const denied = (): Failure => ({ kind: 'denied', action: 'read-compaction-input' })
