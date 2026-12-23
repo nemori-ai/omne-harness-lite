@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { watch } from 'node:fs'
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { readdir, realpath } from 'node:fs/promises'
 import { join, sep } from 'node:path'
 import { MANIFEST_FILE, judgePackage, readManifest } from '@omne-harness/plugin-protocol'
 import type {
@@ -33,6 +33,8 @@ const nodeWatch: Watch = (root, onEvent, onError) => {
 type Held = Readonly<{ plugin: SourcePlugin; directory: string }>
 type Scan = ReadonlyMap<string, Held>
 
+/** A file system counts time in steps, of two seconds at the coarsest: two writes within one step leave the same time on the file. */
+const REST_MS = 2_000
 const QUIET_MS = 150
 const MOST_WAIT_MS = 500
 const POLL_MS = 1_000
@@ -50,16 +52,36 @@ const now = (): number =>
 const sha256 = (bytes: Uint8Array | string): string =>
   createHash('sha256').update(bytes).digest('hex')
 
-type Known = Readonly<{ size: bigint; changed: bigint; digest: string; text: string | null }>
+type Known = Readonly<{
+  size: bigint
+  /** What the file system says of the file: a file that says something else has changed. */
+  stamp: string
+  /** The file was at rest when it was digested, so a file that still says the same is still that content. */
+  rested: boolean
+  digest: string
+  text: string | null
+}>
 
-type Reading = Readonly<{ io: FileIo; known: Map<string, Known>; visited: Set<string> }>
+type Reading = Readonly<{
+  io: FileIo
+  known: Map<string, Known>
+  visited: Set<string>
+  restMs: number
+}>
+
+const wallNow = (): number =>
+  /* wall-clock: operation-timing -- compared with the times the file system puts on a file */ Date.now()
 
 async function knownOf(reading: Reading, path: string, keepText: boolean): Promise<Known> {
   reading.visited.add(path)
-  const { size, mtimeNs: changed } = await stat(path, { bigint: true })
+  const at = wallNow()
+  const { size, mtimeNs, ctimeNs, ino } = await reading.io.stamp(path)
+  const stamp = [size, mtimeNs, ctimeNs, ino].join(':')
   const before = reading.known.get(path)
-  if (before !== undefined && before.size === size && before.changed === changed) return before
-  const now = { size, changed, ...(await reading.io.digest(path, keepText)) }
+  if (before?.rested && before.stamp === stamp) return before
+  const touchedAt = Number((mtimeNs > ctimeNs ? mtimeNs : ctimeNs) / 1_000_000n)
+  const rested = touchedAt + reading.restMs < at
+  const now = { size, stamp, rested, ...(await reading.io.digest(path, keepText)) }
   reading.known.set(path, now)
   return now
 }
@@ -135,14 +157,10 @@ const signatureOf = (held: Scan): string =>
 async function unchanged(
   reading: Reading,
   path: string,
-  digest: string,
+  listed: SourceFile,
 ): Promise<bigint | undefined> {
-  const known = reading.known.get(path)
-  if (known === undefined || known.digest !== digest) return undefined
-  const now = await stat(path, { bigint: true }).catch(() => undefined)
-  return now !== undefined && now.size === known.size && now.mtimeNs === known.changed
-    ? known.size
-    : undefined
+  const now = await knownOf(reading, path, listed.path === MANIFEST_FILE).catch(() => undefined)
+  return now?.digest === listed.digest ? now.size : undefined
 }
 
 /** One part of a listed file, read from inside the plugin's directory: only that part is read, whatever the size of the file. */
@@ -160,11 +178,11 @@ async function readHeld(
   const real = await realpath(file).catch(() => undefined)
   if (real === undefined) return ABSENT_PLUGIN
   if (!real.startsWith(inside + sep)) return ABSENT_FILE
-  const size = await unchanged(reading, file, listed.digest)
+  const size = await unchanged(reading, file, listed)
   if (size === undefined) return ABSENT_PLUGIN
   const bytes = Number(size)
   const part = await reading.io.range(real, offset, Math.min(limit, Math.max(0, bytes - offset)))
-  if ((await unchanged(reading, file, listed.digest)) === undefined) return ABSENT_PLUGIN
+  if ((await unchanged(reading, file, listed)) === undefined) return ABSENT_PLUGIN
   const end = Math.min(offset, bytes) + part.byteLength
   return { kind: 'read', part, next: end < bytes ? end : null, bytes }
 }
@@ -183,6 +201,7 @@ export function createDevDirectorySource(
     root: string | undefined
     warn: (line: string) => void
     io?: FileIo
+    restMs?: number
     watch?: Watch
     scanned?: () => Promise<void>
   }>,
@@ -193,6 +212,7 @@ export function createDevDirectorySource(
     io: input.io ?? nodeFileIo,
     known: new Map<string, Known>(),
     visited: new Set<string>(),
+    restMs: input.restMs ?? REST_MS,
   }
   let events = 0
   let scanned = -1
