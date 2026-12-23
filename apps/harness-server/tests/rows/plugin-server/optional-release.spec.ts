@@ -88,6 +88,15 @@ describe('an optional member on a point another plugin declares, on the release 
         const { assets } = tree.clients
         const up = (name: string, files: Record<string, string>) =>
           uploadPlugin(assets, alice, name, files, `up-${name}`)
+        const standings = async () => {
+          const told = await assets['describe-asset']({
+            tenant: alice,
+            category: 'plugin',
+            name: 'life',
+          })
+          if (told.outcome !== 'succeeded') throw new Error(JSON.stringify(told))
+          return (told.body.effect?.places ?? []).map(place => [place.point, place.standing])
+        }
 
         expect((await up('life', { 'plugin.json': LIFE, 'tools.js': TOOLS })).outcome).toBe(
           'succeeded',
@@ -100,6 +109,10 @@ describe('an optional member on a point another plugin declares, on the release 
         expect(alone).toEqual({ kind: 'loaded', version: alone?.version, present: [] })
         expect(placedAt(registryOf(tree), TOOLS_POINT, 'life__')).toBe(true)
         expect(placedAt(registryOf(tree), POINT, 'weather')).toBe(false)
+        expect(await standings()).toEqual([
+          [TOOLS_POINT, 'in effect'],
+          [POINT, 'waiting'],
+        ])
 
         const missed: string[] = []
         const stop = tree.scope.on('dynamis-cordis/changed', (registry: Registry) => {
@@ -114,6 +127,10 @@ describe('an optional member on a point another plugin declares, on the release 
           ([put, life]) => put === true && (life as Kept | undefined)?.kind === 'loaded',
         )
         expect(statesOf(tree, alice).get('life')).toMatchObject({ present: [POINT] })
+        expect(await standings()).toEqual([
+          [TOOLS_POINT, 'in effect'],
+          [POINT, 'in effect'],
+        ])
 
         const holding = board.body.holding
         const enabled = (on: boolean, op: string) =>
@@ -125,6 +142,10 @@ describe('an optional member on a point another plugin declares, on the release 
           state => state?.kind === 'loaded' && state.present?.length === 0,
         )
         expect(placedAt(registryOf(tree), POINT, 'weather')).toBe(false)
+        expect(await standings()).toEqual([
+          [TOOLS_POINT, 'in effect'],
+          [POINT, 'waiting'],
+        ])
         expect((await enabled(true, 'board-on')).outcome).toBe('succeeded')
         await pollUntil(
           'the card of life to be back',

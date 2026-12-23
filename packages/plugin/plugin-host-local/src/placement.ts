@@ -25,6 +25,8 @@ export type ClientTold = Readonly<{
 export type ServerTold = Readonly<{
   state: 'loading' | 'loaded' | 'failed' | 'waiting' | 'held' | 'unread' | null
   reason: string | null
+  /** When it is loaded: the points of its optional members it put, by name. */
+  present?: readonly string[]
 }>
 
 export type PluginPlacementInput = Readonly<{
@@ -104,7 +106,12 @@ function clientStanding(clients: readonly ClientTold[] | null, member: Member): 
   return { standing: 'not known', says: 'no connected client carries this point' }
 }
 
-function serverStanding(server: ServerTold | null): Standing {
+const waitsFor = (point: string): Standing => ({
+  standing: 'waiting',
+  says: `waits for point ${point}, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there`,
+})
+
+function serverStanding(server: ServerTold | null, member: Member): Standing {
   if (server === null)
     return {
       standing: 'not in effect',
@@ -118,7 +125,9 @@ function serverStanding(server: ServerTold | null): Standing {
     case 'loading':
       return { standing: 'not known', says: 'the server is loading it' }
     case 'loaded':
-      return IN_EFFECT
+      return member.optional === true && !(server.present ?? []).includes(member.point)
+        ? waitsFor(member.point)
+        : IN_EFFECT
     case 'failed':
       return {
         standing: 'not in effect',
@@ -140,7 +149,9 @@ function serverStanding(server: ServerTold | null): Standing {
 
 function standingOf(input: PluginPlacementInput, side: SideName, member: Member): Standing {
   if (!input.enabled) return { standing: 'not in effect', says: 'it is disabled' }
-  return side === 'server' ? serverStanding(input.server) : clientStanding(input.clients, member)
+  return side === 'server'
+    ? serverStanding(input.server, member)
+    : clientStanding(input.clients, member)
 }
 
 /** Where a held plugin is placed and whether each place is in effect, from its manifest and what each side told. */

@@ -268,6 +268,31 @@ describe('the page of one plugin', () => {
     expect(screen.getByText('有一处没有生效，原因写在那一样下面。别的照常。')).toBeTruthy()
   })
 
+  it('an optional member that waits for the point of another plugin says so in a quiet word, and the head does not say something is not in effect', () => {
+    shown({
+      kind: 'read',
+      asset: {
+        effect: {
+          ...EFFECT,
+          places: EFFECT.places.map(place => ({
+            ...place,
+            standing: 'waiting',
+            says: 'waits for point generative-ui.pieces, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there',
+          })),
+        },
+      },
+    })
+    const pill = screen.getByText('在等')
+    expect(pill.closest('[data-status-pill]')?.getAttribute('data-tone')).toBe('neutral')
+    expect(
+      screen.getByText(
+        '在等拓展点 generative-ui.pieces：它由别的插件声明，那个插件装上后这一项自己放上；这个插件别的部分照常生效。',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/which another plugin declares/u)).toBeNull()
+    expect(screen.queryByText('有一处没有生效，原因写在那一样下面。别的照常。')).toBeNull()
+  })
+
   it('a reason it has no words for is not shown as it is: only the status word, the server words on hover', () => {
     shown({
       kind: 'read',

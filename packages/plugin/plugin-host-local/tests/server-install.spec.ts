@@ -925,7 +925,7 @@ describe('a member that is optional, on a point another plugin declares', () => 
           expect(outcome.kind).toBe(base.kind)
           const entries = w.placed.flat()
           const kept = entries.filter(entry => !OPTIONAL.includes(entry.point))
-          expect(kept.map(({ item: _, ...rest }) => rest)).toEqual([
+          expect(kept).toEqual([
             {
               point: 'notes.labels',
               key: 'urgent',
@@ -933,6 +933,7 @@ describe('a member that is optional, on a point another plugin declares', () => 
               scope: SCOPE,
               rank: 0,
               digest: memberDigest(LABEL, FILES),
+              item: { colour: 'red' },
             },
           ])
           const put = entries.filter(entry => OPTIONAL.includes(entry.point)).map(e => e.point)

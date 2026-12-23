@@ -235,6 +235,11 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
   const on = input.points.filter(point => point.side === side)
   const point = on.find(each => each.name === member.point)
   if (point === undefined) {
+    if (member.optional === true)
+      return one(
+        '+',
+        `→ waits for point ${member.point}, which another plugin declares: the rest of this plugin does not wait for it; this one is placed once that point is there`,
+      )
     if (input.unknownSides?.includes(side) === true)
       return one(
         '+',
@@ -334,7 +339,9 @@ function waitersOn(input: PluginImpactInput, now: readonly Placed[]): readonly I
           line(
             '~',
             placed,
-            '→ waits: its point leaves with this plugin; it is put again once the point is back',
+            placed.member.optional === true
+              ? `→ waits: its point leaves with this plugin; the rest of ${other.name} stays in effect, and this one is put again once the point is back`
+              : '→ waits: its point leaves with this plugin; it is put again once the point is back',
             other.name,
           ),
         ),

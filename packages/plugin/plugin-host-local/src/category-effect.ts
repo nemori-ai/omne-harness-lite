@@ -81,6 +81,7 @@ function serverTold(
   const kept = states.get(name)
   if (kept === undefined || `sha256:${kept.version}` !== held) return { state: null, reason: null }
   if (kept.kind === 'waiting') return { state: 'waiting', reason: lacksText(kept.lacks) }
+  if (kept.kind === 'loaded') return { state: 'loaded', reason: null, present: kept.present ?? [] }
   return { state: kept.kind, reason: kept.kind === 'failed' ? kept.reason : null }
 }
 

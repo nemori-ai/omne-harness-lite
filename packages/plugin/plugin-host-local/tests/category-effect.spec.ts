@@ -621,6 +621,45 @@ describe('where a held plugin is placed now', () => {
     ])
   })
 
+  it('tells an optional member waiting while the server loaded the rest, from the points the server put', async () => {
+    const read = readManifest(
+      JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 'The tidy plugin.',
+        server: {
+          members: [
+            { point: 'notes.labels', key: 'urgent', data: 1 },
+            { point: 'board.cards', key: 'tidy', data: 1, optional: true },
+          ],
+        },
+      }),
+    )
+    if (read.kind !== 'read') throw new Error(read.reason)
+    const serverSide = { ...listed('tidy', []), manifest: read.manifest }
+    const standings = async (present?: readonly string[]) => {
+      const answer = await world({
+        listed: async () => ({ kind: 'read', plugins: [serverSide] }),
+        clients: () => [],
+        server: () =>
+          new Map([
+            [
+              'tidy',
+              {
+                kind: 'loaded',
+                version: 'a'.repeat(64),
+                ...(present !== undefined && { present }),
+              },
+            ],
+          ]),
+      }).effect.placement.of({ tenant: 'alice', capability: plugin('tidy') })
+      return answer.kind === 'placed' ? answer.places.map(place => place.standing) : answer
+    }
+    expect(await standings([])).toEqual(['in effect', 'waiting'])
+    expect(await standings()).toEqual(['in effect', 'waiting'])
+    expect(await standings(['board.cards'])).toEqual(['in effect', 'in effect'])
+  })
+
   it('tells a place on the server from what the server says of the version the tenant holds', async () => {
     const read = readManifest(
       JSON.stringify({

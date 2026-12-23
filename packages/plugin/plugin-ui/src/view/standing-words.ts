@@ -29,6 +29,8 @@ const BEGUN: readonly (readonly [string, string])[] = [
 
 const CAUSE = /^the (?:client|server) could not load it: (.+)$/su
 
+const WAITS_FOR = /^waits for point (\S+), which another plugin declares/u
+
 const WRITTEN_FOR_PEOPLE = /\p{Script=Han}/u
 
 /** The sentence for a reason: the page's own, one already in Chinese as it came, else null and not shown. */
@@ -36,6 +38,9 @@ export function standingWords(says: string): string | null {
   const rival = rivalIn(says)
   if (rival !== undefined)
     return `和插件「${rival}」放在了同一处，两份都不生效；禁用或移除其中一份，另一份就生效。`
+  const point = WAITS_FOR.exec(says)?.[1]
+  if (point !== undefined)
+    return `在等拓展点 ${point}：它由别的插件声明，那个插件装上后这一项自己放上；这个插件别的部分照常生效。`
   const known = SAID.get(says) ?? BEGUN.find(([start]) => says.startsWith(start))?.[1]
   return known ?? (WRITTEN_FOR_PEOPLE.test(says) ? says : null)
 }

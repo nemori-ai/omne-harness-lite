@@ -231,6 +231,7 @@ const STANDING: Readonly<Record<string, string>> = {
   'not in effect': '没有生效',
   'not known': '还不知道',
   conflict: '撞键',
+  waiting: '在等',
 }
 
 const standingOf = (standing: string): string => STANDING[standing] ?? '还不知道'
@@ -397,7 +398,7 @@ export function PluginReading({
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled =
     row.enabled &&
-    effect?.places.some(place => place.standing !== 'in effect' && place.standing !== 'not known')
+    effect?.places.some(place => !['in effect', 'not known', 'waiting'].includes(place.standing))
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
   const heading = useRef<HTMLHeadingElement>(null)
@@ -654,7 +655,9 @@ function Member({
         <div className="plugin-view-member-trouble" title={unshownWords(member)}>
           {member.standing === 'not known' ? null : (
             <>
-              <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill>{' '}
+              <StatusPill tone={member.standing === 'waiting' ? 'neutral' : 'caution'}>
+                {standingOf(member.standing)}
+              </StatusPill>{' '}
             </>
           )}
           {standingWords(member.says)}
