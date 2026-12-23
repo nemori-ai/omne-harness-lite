@@ -187,7 +187,6 @@ export function tenantScopeIssuerOf(env: EntryEnv) {
   }
 }
 
-/** The principal a recording no session asked for is put into words as; it may ask Model and nothing else. */
 export function transcriptionIssuerOf(env: EntryEnv) {
   const { issuer, transcriptionActor } = principalsOf(env)
   return (tenant: TenantId): ActingForTenantPrincipal | undefined => {
