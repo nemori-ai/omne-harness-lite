@@ -965,6 +965,7 @@ describe('TL-87 a program with a position that waits on a person', () => {
       expect(timingOf(last)).toEqual([{ kind: 'running', accumulatedMs: '1500', segment }])
       expect(timers(last, 'schedule')).toEqual([
         { kind: 'schedule', key: 'timer:threshold', dueAt: '2026-01-01T00:01:08.500Z' },
+        { kind: 'schedule', key: 'timer:foreground-limit', dueAt: '2026-01-01T00:01:38.500Z' },
       ])
     })
 
