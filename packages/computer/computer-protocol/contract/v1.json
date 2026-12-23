@@ -1,6 +1,6 @@
 {
   "digests": {
-    "1": "sha256:57431b81876a602dc07d502a8726e19123e53b0da9c570385b5890509f818dfe"
+    "1": "sha256:4e00ad8020270d2a57d06467edf281c9e4b12a28a0426506b9a0ac97f65e5bd6"
   },
   "major": 1,
   "name": "computer",
@@ -118,12 +118,6 @@
                         }
                       },
                       "name": {
-                        "optional": true,
-                        "rule": {
-                          "kind": "text"
-                        }
-                      },
-                      "words": {
                         "optional": true,
                         "rule": {
                           "kind": "text"

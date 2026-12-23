@@ -1050,6 +1050,9 @@ importers:
       '@omne-harness/computer-host-local':
         specifier: workspace:*
         version: link:../../packages/computer/computer-host-local
+      '@omne-harness/computer-protocol':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer-protocol
       '@omne-harness/computer-tools':
         specifier: workspace:*
         version: link:../../packages/computer/computer-tools
