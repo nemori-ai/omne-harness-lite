@@ -114,6 +114,7 @@ export function prepareTenantGovernanceWithSettings(
     readSettings,
     settings: {
       read: readSettings,
+      valuesOf: write.valuesOf,
       writer: write.writer,
       changes: write.changes,
       secretWritten: write.secretWritten,

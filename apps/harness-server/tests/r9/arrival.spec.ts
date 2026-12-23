@@ -155,7 +155,7 @@ describe('R9 release tree, in process: the principal that reaches the Session fa
     expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
     expect(run.of('startup-result')[0]).toMatchObject({
       accepting: true,
-      implementations: { real: 150, 'contract-double': 1, 's0-double': 1 },
+      implementations: { real: 151, 'contract-double': 1, 's0-double': 1 },
     })
     expect(value.arrivals).toEqual([
       {

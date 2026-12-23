@@ -10,6 +10,7 @@ export const ABSENCES = [
   'another-user',
   'another-server',
   'another-tenant',
+  'list-unread',
   'helper',
   'unsupported',
 ] as const
@@ -50,6 +51,7 @@ const ABSENCE_LIMITS: Readonly<Record<Absence, Limit>> = {
   'another-user': { by: 'person', changeable: true },
   'another-server': { by: 'person', changeable: true },
   'another-tenant': { by: 'assembly', changeable: false },
+  'list-unread': { by: 'nobody', changeable: false },
   helper: { by: 'nobody', changeable: false },
   unsupported: { by: 'system', changeable: false },
 }

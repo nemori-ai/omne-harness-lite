@@ -5,13 +5,14 @@ import { cpSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import type { DesktopScreen } from '@omne-harness/computer-contract'
 import { countKeys, judgeSeat } from '@omne-harness/computer-testbed'
 import { appPath, FORWARD, SUBJECT } from '@omne-harness/computer-testbed/apps'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { Helper, helperEyes, launchBySystem, StartUnknown } from '../src/index.ts'
 
-const TRIAL = join(import.meta.dirname, '../../computer-helper/out/trial/OMNE Trial Helper.app')
+const TRIAL = join(import.meta.dirname, '../../computer-helper/dist/trial/OMNE Trial Helper.app')
 
 it(
   'looking touches nothing of the seat: no key of the person is lost, and none comes late',
@@ -35,6 +36,9 @@ it(
         const shown = typeof windows === 'string' ? undefined : windows[0]
         expect((await eyes.look(shown!.id, null)).kind).toBe('seen')
         expect(typeof (await eyes.picture(shown!.id, null, 1200))).toBe('object')
+        const [{ id, pixels }] = (await eyes.screens()) as [DesktopScreen]
+        const all = (await eyes.shown()).map(each => each.window)
+        expect(await eyes.frame(id, { x: 0, y: 0, ...pixels }, all)).not.toBe('gone')
         over = await Promise.race([typed, Promise.resolve(undefined)])
       }
       const { lines } = await typed
@@ -46,7 +50,9 @@ it(
         to: lines.at(-1)!.t,
       })
       const keys = countKeys(lines, window.lines())
-      process.stdout.write(`${looks} looks and pictures; ${JSON.stringify(keys)}\n`)
+      process.stdout.write(
+        `${looks} looks, pictures of a window and pictures of a screen; ${JSON.stringify(keys)}\n`,
+      )
       expect(looks).toBeGreaterThan(10)
       expect(verdict.disturbances).toEqual([])
       expect(verdict.awake).toBe(true)

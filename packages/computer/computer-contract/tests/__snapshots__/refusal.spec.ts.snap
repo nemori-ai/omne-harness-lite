@@ -28,6 +28,13 @@ exports[`limitOf > says who can end an absence: helper 1`] = `
 }
 `;
 
+exports[`limitOf > says who can end an absence: list-unread 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
 exports[`limitOf > says who can end an absence: locked 1`] = `
 {
   "by": "person",

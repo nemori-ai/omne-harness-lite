@@ -154,12 +154,12 @@ describe('what the person is asked', () => {
     const of = world([notes(), surf])
     expect(await appTarget(input(of, 'Notes'))).toMatchObject({
       kind: 'target',
-      key: '{"app":"key.notes","site":null}',
+      key: 'key.notes',
       rows: [{ label: '应用', value: 'Notes' }],
     })
     expect(await appTarget(input(of, 'Surf'))).toMatchObject({
       kind: 'target',
-      key: '{"app":"key.surf","site":"https://a.example"}',
+      key: 'key.surf https://a.example',
       rows: [
         { label: '应用', value: 'Surf' },
         { label: '网站', value: 'https://a.example' },
@@ -180,7 +180,7 @@ describe('what the person is asked', () => {
     const call = { app: 'Surf', kind: 'web' }
     const [, second] = (await of.call('open', call)).text.match(/w\d+/g)!
     expect(await appTarget(input(of, 'Surf', second))).toMatchObject({
-      key: '{"app":"key.surf","site":"https://b.example"}',
+      key: 'key.surf https://b.example',
     })
     expect((await of.call('open', { ...call, window: second })).text).toContain('Lisbon')
   })

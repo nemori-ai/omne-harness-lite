@@ -1155,6 +1155,7 @@ export type ScreenFrame = {
         readonly bytes: Uint8Array;
     };
     readonly takenAt: string;
+    readonly leftOut?: number;
 };
 export interface ScreenFacility<P> {
     list(request: FacilityRequest<P>): Promise<FacilityResult<readonly ScreenInfo[]>>;

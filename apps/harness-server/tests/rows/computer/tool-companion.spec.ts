@@ -46,7 +46,8 @@ async function world(listed: readonly Exclusion[] = []) {
       void offerDesktop(child, {
         open: () => ({ eyes: scriptedEyes(paper), close: async () => undefined }),
         tenant: tenant.value,
-        listed,
+        given: listed,
+        says: { changes: async () => [], denied: async () => [] },
         clock: () => '',
       }),
   })

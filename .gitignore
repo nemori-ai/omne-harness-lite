@@ -12,7 +12,6 @@ tmp/
 /apps/desktop/out/
 # 浏览器的宿主程序打出的应用（apps/agent-browser 的 pnpm run package）
 /apps/agent-browser/out/
-/packages/computer/computer-helper/out/
 /packages/computer/computer-testbed/out/
 # 桌面应用端到端用例的产物（pnpm run test:e2e）
 /apps/desktop/test-results/
