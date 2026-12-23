@@ -1,7 +1,7 @@
 // What an assembly may put between this runtime and the callers and consumers that live in another process.
 import { expect, it } from 'vitest'
 import type { LocalToolRuntimeInput } from '../../src/runtime-cordis.ts'
-import { accepted, fixture, unbox } from './fixture.ts'
+import { CONVERGES_MS, accepted, fixture, unbox } from './fixture.ts'
 
 type Crossing = NonNullable<LocalToolRuntimeInput['crossing']>
 type Local = Parameters<Crossing>[0]
@@ -110,7 +110,7 @@ it('asks the assembly which receiver a delivery goes to, with its consumer and t
   try {
     const reference = accepted(await made.api.invoke(made.invocation('delivered')))
     await made.settled(reference)
-    await expect.poll(() => made.deliveries.length, { timeout: 1000 }).toBe(1)
+    await expect.poll(() => made.deliveries.length, { timeout: CONVERGES_MS }).toBe(1)
     expect(asked[0]).toEqual(['consumer', true])
     expect(through).toContain('result')
     expect(handed?.receiverOf('consumer')).toBeDefined()
@@ -133,7 +133,7 @@ it('publishes its own operations and receivers as they are when the assembly put
   try {
     const reference = accepted(await made.api.invoke(made.invocation('plain')))
     await made.settled(reference)
-    await expect.poll(() => made.deliveries.length, { timeout: 1000 }).toBe(1)
+    await expect.poll(() => made.deliveries.length, { timeout: CONVERGES_MS }).toBe(1)
     expect(unbox(await made.api.queries.contact(made.query(reference))).kind).toBe('settled')
   } finally {
     await made.close()

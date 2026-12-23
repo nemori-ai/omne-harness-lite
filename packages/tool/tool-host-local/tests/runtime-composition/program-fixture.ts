@@ -60,7 +60,7 @@ import {
 import { authorityFor } from '../binding-values.ts'
 import { catalogSearch, catalogView } from '../catalog-view-fixture.ts'
 import { adoption, evidence, request, tenantA } from '../coordinator-values.ts'
-import { accepted, configuration, unbox } from './fixture.ts'
+import { CONVERGES_MS, accepted, configuration, unbox } from './fixture.ts'
 
 /** What stands in for a program: it drives the capability the way an executor of programs would. */
 export type Script = (tools: ProgramTools, input: string) => Promise<string>
@@ -674,7 +674,7 @@ export async function programWorld(options: ProgramWorldOptions) {
           const found = unbox(await api.queries.lookup(query(reference)))
           return found.kind === 'found' ? found.state.phase : found.kind
         },
-        { timeout: 3000 },
+        { timeout: CONVERGES_MS },
       )
       .toBe('settled')
     const found = unbox(await api.queries.lookup(query(reference)))
@@ -707,7 +707,7 @@ export async function programWorld(options: ProgramWorldOptions) {
     /** The text the stand-in program's call ended with, once its consumer has it. */
     async finished(reference: ToolInvocationRef) {
       await settled(reference)
-      await expect.poll(() => answers.has(reference), { timeout: 3000 }).toBe(true)
+      await expect.poll(() => answers.has(reference), { timeout: CONVERGES_MS }).toBe(true)
       return answers.get(reference) ?? ''
     },
     /** Runs the stand-in program to its end: what it returned and the table it was given. */
