@@ -1,4 +1,5 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
+import { encodeInstant } from '@omne-harness/utc-instant'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import type { Notice } from './session-machine.ts'
 
@@ -13,8 +14,21 @@ export type ListPage = Readonly<{
 
 export type SessionList =
   | Readonly<{ kind: 'unread'; issued: number }>
-  | Readonly<{ kind: 'reading'; issued: number; cursor: null; shown: ListPage | null }>
-  | Readonly<{ kind: 'reading'; issued: number; cursor: string; shown: ListPage }>
+  | Readonly<{
+      kind: 'reading'
+      issued: number
+      cursor: null
+      shown: ListPage | null
+      unasked?: true
+      again?: true
+    }>
+  | Readonly<{
+      kind: 'reading'
+      issued: number
+      cursor: string
+      shown: ListPage
+      again?: true
+    }>
   | Readonly<{ kind: 'read'; issued: number; page: ListPage }>
   | Readonly<{
       kind: 'failed'
@@ -27,6 +41,7 @@ export type SessionList =
 export type ListEvent =
   | Readonly<{ kind: 'list-load' }>
   | Readonly<{ kind: 'list-back' }>
+  | Readonly<{ kind: 'list-changed' }>
   | Readonly<{ kind: 'list-more' }>
   | Readonly<{ kind: 'list-read'; token: number; answer: ListAnswer }>
 
@@ -72,6 +87,17 @@ function readFirst(list: SessionList): ListStep {
   return read({ kind: 'reading', issued: list.issued + 1, cursor: null, shown: shownBy(list) })
 }
 
+function readAgain(list: SessionList): ListStep {
+  const { issued } = list
+  return read({
+    kind: 'reading',
+    issued: issued + 1,
+    cursor: null,
+    shown: shownBy(list),
+    unasked: true,
+  })
+}
+
 function readMore(list: SessionList): ListStep {
   if (list.kind !== 'read' || list.page.next === null) return { list, effects: [] }
   return read({
@@ -97,14 +123,46 @@ export function stepList(list: SessionList, event: ListEvent): ListStep {
     case 'list-load':
       return readFirst(list)
     case 'list-back':
-      return list.kind === 'reading' ? { list, effects: [] } : readFirst(list)
+      return list.kind === 'reading' ? { list, effects: [] } : readAgain(list)
+    case 'list-changed':
+      return list.kind === 'reading'
+        ? { list: { ...list, again: true }, effects: [] }
+        : readAgain(list)
     case 'list-more':
       return readMore(list)
     case 'list-read':
-      return list.kind === 'reading' && list.issued === event.token
-        ? { list: answered(list, event.answer), effects: [] }
-        : { list, effects: [] }
+      if (list.kind !== 'reading' || list.issued !== event.token) return { list, effects: [] }
+      return list.again === true
+        ? readAgain(answered(list, event.answer))
+        : { list: answered(list, event.answer), effects: [] }
   }
+}
+
+const lastAt = ({ lastActivityAt: at }: ListedSession): number =>
+  at === null ? Number.NEGATIVE_INFINITY : Date.parse(encodeInstant(at))
+
+/** A first page read anew over pages already shown: the rows that stand below it stay, and so does where they end. */
+function over(shown: ListPage, page: ListPage): ListPage {
+  const end = page.sessions.at(-1)
+  if (page.next === null || end === undefined || shown.sessions.length <= page.sessions.length)
+    return page
+  const held = new Set(page.sessions.map(item => item.session))
+  const below = shown.sessions.filter(
+    item => !held.has(item.session) && item.pinned !== true && lastAt(item) <= lastAt(end),
+  )
+  return below.length === 0
+    ? page
+    : { ...page, sessions: [...page.sessions, ...below], next: shown.next }
+}
+
+function pageOf(list: Reading, page: ListPage): ListPage {
+  if (list.cursor !== null) return append(list.shown, page)
+  return list.unasked === true && list.shown !== null ? over(list.shown, page) : page
+}
+
+export function workOf(item: ListedSession): 'working' | 'awaitingBackground' | null {
+  if (item.lifecycle === 'active') return 'working'
+  return (item.backgroundCalls ?? 0) > 0 ? 'awaitingBackground' : null
 }
 
 function answered(list: Reading, answer: ListAnswer): SessionList {
@@ -113,7 +171,7 @@ function answered(list: Reading, answer: ListAnswer): SessionList {
       return {
         kind: 'read',
         issued: list.issued,
-        page: list.cursor === null ? answer.body : append(list.shown, answer.body),
+        page: pageOf(list, answer.body),
       }
     case 'denied':
       return {

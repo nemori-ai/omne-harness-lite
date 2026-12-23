@@ -131,7 +131,11 @@ export function receiptOf(value: unknown): CommitReceipt | null {
 }
 
 // The probe finds what the snapshot alone refuses; the writer reads a withdrawal at the commit.
-const PROBE_READS = { compaction: null, ingress: { withdrawn: false, admitted: null } } as const
+const PROBE_READS = {
+  compaction: null,
+  ingress: { withdrawn: false, admitted: null },
+  takeBack: { role: 'user', read: false },
+} as const
 
 export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandHandler<P> {
   const { dependencies, policy, lifecycle, measurer } = input

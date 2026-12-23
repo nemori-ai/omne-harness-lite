@@ -7,22 +7,15 @@ import {
   type StandingReservations,
   type TenantStandingSource,
 } from '@omne-harness/identity'
-import { evaluateSettings } from '@omne-harness/settings'
-import type {
-  ChangeSignal,
-  SettingDefinitions,
-  SettingsDefinitionRef,
-  SettingsRebase,
-  SettingsState,
-  SettingsTarget,
-  TenantSettingsWriter,
+import {
+  evaluateSettings,
+  type ChangeSignal,
+  type SettingsTarget,
+  type TenantSettingsWriter,
 } from '@omne-harness/settings'
 import {
   createIdentityQualifiedSettingsPreparation,
-  createSettingsPreparationBackend,
   secretItemsOf,
-  type SettingsPreparationOptions,
-  type SettingsPreparationService,
 } from '@omne-harness/settings-local/preparation'
 import { assetsPublicationCommand } from '@omne-harness/assets-local'
 import {
@@ -43,6 +36,15 @@ import { INDEPENDENT_SETTINGS_CONFIGURATION } from './independent-settings.ts'
 import { createIndependentSettingsPreparation } from './independent-settings-write.ts'
 import { HELD_SETTINGS_CONFIGURATION } from './held-settings-current.ts'
 import { createHeldSettingsPreparation } from './held-settings-write.ts'
+import {
+  createRebaseBackend,
+  observationOf,
+  rebaseThrough,
+  type Backend,
+  type ReleaseSettingsObservation,
+  type ReleaseSettingsRebaseDecision,
+  type ReleaseSettingsRebaseResult,
+} from './settings-rebase.ts'
 import { secretRevisionCommand } from './secret-revision.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
 import { GOVERNANCE_PROJECTION_READ } from './storage-materials.ts'
@@ -62,7 +64,6 @@ import {
 } from './tenant-settings-current.ts'
 
 type Principal = ActingForTenantPrincipal
-type Backend = SettingsPreparationOptions<Principal>
 type Registration = Readonly<{ combinationVersion: string; manifestDigest: string }>
 
 export type TenantSettingsWriteOptions = Readonly<{
@@ -89,24 +90,6 @@ const failure = (reason: 'forbidden' | 'unavailable' | 'unsupported') =>
   ({ kind: 'rejected', reason }) as const
 
 const unsupported = async () => failure('unsupported')
-
-export type ReleaseSettingsStored = Readonly<{
-  definitionRef: SettingsDefinitionRef
-  state: SettingsState
-}>
-export type ReleaseSettingsRebaseDecision = (
-  stored: ReleaseSettingsStored,
-  definition: SettingDefinitions,
-) => SettingsRebase['assignments'] | undefined
-export type ReleaseSettingsRebaseResult =
-  | Readonly<{ kind: 'current' }>
-  | Readonly<{ kind: 'rebased'; revision: number }>
-  | Readonly<{ kind: 'undecided' }>
-  | Readonly<{ kind: 'unavailable'; phase: 'snapshot' | 'prepare' | 'commit' }>
-export type ReleaseSettingsObservation =
-  | Readonly<{ kind: 'current' }>
-  | Readonly<{ kind: 'changed'; stored: ReleaseSettingsStored }>
-  | Readonly<{ kind: 'unknown' }>
 
 /** What was set for one target, by item. A default nobody set is not among them. */
 export type SetValues = Readonly<Record<string, unknown>> | 'unknown'
@@ -211,18 +194,6 @@ async function viewOf(shared: Shared, target: SettingsTarget): Promise<TargetVie
   return parsed.success && parsed.data.views.length === 1 ? parsed.data.views[0] : undefined
 }
 
-async function observeStored(
-  shared: Shared,
-  target: SettingsTarget,
-): Promise<ReleaseSettingsObservation> {
-  const view = await viewOf(shared, target)
-  if (view === undefined) return { kind: 'unknown' }
-  if (view.presence !== 'unavailable') return { kind: 'current' }
-  return view.reason === 'definition_changed'
-    ? { kind: 'changed', stored: view.stored }
-    : { kind: 'unknown' }
-}
-
 /** The last layer that set an item gives it. */
 export function setValuesIn(stored: Parameters<typeof evaluateSettings>[0]): SetValues {
   const evaluated = evaluateSettings(stored)
@@ -239,39 +210,6 @@ async function valuesOf(shared: Shared, target: SettingsTarget): Promise<SetValu
   if (read === undefined || read.presence === 'unavailable') return 'unknown'
   const { definition, state } = read.view
   return setValuesIn({ definition, sources: state.sources })
-}
-
-async function rebaseThrough(
-  service: SettingsPreparationService<Principal>,
-  writer: Principal,
-  target: SettingsTarget,
-  values: TargetSnapshot['values'] | undefined,
-  decide: ReleaseSettingsRebaseDecision,
-): Promise<ReleaseSettingsRebaseResult> {
-  if (values === undefined) return { kind: 'unavailable', phase: 'snapshot' }
-  if (values.presence !== 'unavailable') return { kind: 'current' }
-  if (values.reason !== 'definition_changed') return { kind: 'unavailable', phase: 'snapshot' }
-  const assignments = decide(values.stored, values.view.definition)
-  if (assignments === undefined) return { kind: 'undecided' }
-  const operationId = randomUUID()
-  const staged = await service.prepareRebase(writer, {
-    protocol: 'settings-rebase/1',
-    requestId: operationId,
-    operationId,
-    target,
-    from: values.stored.definitionRef,
-    to: values.view.definitionRef,
-    expectedRevision: values.stored.state.revision,
-    assignments: [...assignments],
-  })
-  if (staged.kind !== 'prepared') return { kind: 'unavailable', phase: 'prepare' }
-  const committed = await service.commitChange(writer, {
-    requestId: `commit-${operationId}`,
-    preparation: staged.preparation,
-  })
-  return committed.kind === 'committed'
-    ? { kind: 'rebased', revision: committed.revision }
-    : { kind: 'unavailable', phase: 'commit' }
 }
 
 /** Changes to a release tool's targets: its governance declaration and adoption are current facts. */
@@ -353,15 +291,7 @@ function createReleaseSettingsPreparation(shared: Shared) {
     required: [],
     backend,
   })
-  const maintenance = createSettingsPreparationBackend<Principal>({
-    ...backend,
-    plan: (principal, input) =>
-      input.intent.kind === 'rebase' ? plan(principal, input) : unsupported(),
-    standing: {
-      reserve: async () => ({ kind: 'denied' }),
-      settle: async () => ({ kind: 'operation-conflict' }),
-    },
-  })
+  const maintenance = createRebaseBackend(backend)
 
   async function rebase(
     target: SettingsTarget,
@@ -376,13 +306,6 @@ function createReleaseSettingsPreparation(shared: Shared) {
     return rebaseThrough(maintenance.service, options.writer, target, snapshot?.values, decide)
   }
 
-  async function observe(target: SettingsTarget): Promise<ReleaseSettingsObservation> {
-    const entry = entryOf(target)
-    const epoch = await options.epoch()
-    if (entry === undefined || epoch === undefined) return { kind: 'unknown' }
-    return observeStored(shared, target)
-  }
-
   return {
     control: {
       destination: prepared.control.destination,
@@ -392,7 +315,6 @@ function createReleaseSettingsPreparation(shared: Shared) {
         await maintenance.control.close()
       },
     },
-    observe,
     rebase,
     async write(input: Parameters<TenantSettingsWriter['write']>[0]) {
       planned = (await options.epoch()) ?? planned
@@ -462,8 +384,10 @@ export function createTenantSettingsWrite(options: TenantSettingsWriteOptions) {
     valuesOf: (target: SettingsTarget) => valuesOf(shared, target),
     changes,
     secretWritten,
-    observe: release.observe,
-    rebase: release.rebase,
+    observe: async (target: SettingsTarget): Promise<ReleaseSettingsObservation> =>
+      observationOf(await viewOf(shared, target)),
+    rebase: (target: SettingsTarget, decide: ReleaseSettingsRebaseDecision) =>
+      (entryOf(target) === undefined ? held : release).rebase(target, decide),
     destination: {
       seal: (reservation: Parameters<typeof release.control.destination.seal>[0]) =>
         controlOf(reservation.binding.destination).destination.seal(reservation),

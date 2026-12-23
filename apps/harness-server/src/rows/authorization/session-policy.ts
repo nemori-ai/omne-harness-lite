@@ -17,6 +17,7 @@ const LOGIN_DECLARATIONS = [
   'model',
   'loop',
   'title',
+  'pinned',
   'declaration',
   'context-registration',
   'context-step-commit',
@@ -122,7 +123,7 @@ export const SESSION_POLICY = Object.freeze({
   ),
   change: row(
     member(
-      'SS:609「本会话租户」，SS:89，SW:129、253 三个模式，SW:61 模型，packages/session/SPEC.md「模型与环的选择」的选环，同一份规格讲会话目录的那一段里人给会话起的名字。逐权限配值还需具名登录写资格，见会话逐权限配值的直接登录政策。授权表达不在内：它只由人在卡上的答复产生',
+      'SS:609「本会话租户」，SS:89，SW:129、253 三个模式，SW:61 模型，packages/session/SPEC.md「模型与环的选择」的选环，同一份规格讲会话目录的那一段里人给会话起的名字与置顶。逐权限配值还需具名登录写资格，见会话逐权限配值的直接登录政策。授权表达不在内：它只由人在卡上的答复产生',
       { kind: 'declaration', kinds: LOGIN_DECLARATIONS },
     ),
     member(
@@ -263,6 +264,13 @@ export const SESSION_POLICY = Object.freeze({
   withdrawInput: row(
     member(
       'packages/session/SPEC.md「受理与输入」撤回一条输入；协议 `withdraw-input` 的身份是登录',
+    ),
+    deny(NO_SOURCE),
+    deny(NO_SOURCE),
+  ),
+  takeBackInput: row(
+    member(
+      'packages/session/SPEC.md「受理与输入」收回还没被读到的话；协议 `take-back-input` 的身份是登录',
     ),
     deny(NO_SOURCE),
     deny(NO_SOURCE),

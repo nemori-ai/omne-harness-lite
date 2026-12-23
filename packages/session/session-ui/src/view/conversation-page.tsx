@@ -35,6 +35,7 @@ import {
   type PreviewActions,
   type WebPreviewProps,
 } from './preview.tsx'
+import type { InLine } from '../model/waiting-words.ts'
 import type { ArchivedStanding } from '../model/archive.ts'
 import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
@@ -77,6 +78,7 @@ import {
 import { Composer } from './composer.tsx'
 import { HeadingFoldContext, HeadingRevisionContext, useHeadingFold } from './heading-fold.tsx'
 import { SessionMore } from './session-more.tsx'
+import type { SessionVerbsAt } from './session-verbs.tsx'
 import { NativeCall, useCallFace } from './call-places.tsx'
 import { CallFolds, CallFoldsContext } from './call-transcript.tsx'
 import type { SessionCallFace } from '../model/call-face.ts'
@@ -119,14 +121,10 @@ export type ConversationPageProps = Readonly<{
   reply?: Parts['reply']
   heading?: (session: string) => ReactNode
   /** Verbs on the open session in its `⋯`, such as archiving it; each tells what came of it through `say`. */
-  more?: (session: string, say: (text: string) => void) => ReactNode
+  more?: (session: string, at: SessionVerbsAt) => ReactNode
   /** What the open session still holds, read again at each log position; `inLine` tells whether the input accepted at a position waits in line. */
-  work?: (
-    session: string,
-    revision: string | null,
-    inLine: (position: string) => boolean,
-  ) => ReactNode
-  queue?: (session: string, revision: string | null) => ReactNode
+  work?: (session: string, revision: string | null, inLine: InLine) => ReactNode
+  queue?: (session: string, revision: string | null, inLine: InLine) => ReactNode
   waitingCalls?: WaitingCalls
   archived?: ArchivedStanding
   webPreview?: (props: WebPreviewProps) => ReactNode
@@ -229,12 +227,8 @@ type Parts = Readonly<{
   fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, point: ReadsPoint) => ReactNode
-  work: (
-    session: string,
-    revision: string | null,
-    inLine: (position: string) => boolean,
-  ) => ReactNode
-  queue: (session: string, revision: string | null) => ReactNode
+  work: (session: string, revision: string | null, inLine: InLine) => ReactNode
+  queue: (session: string, revision: string | null, inLine: InLine) => ReactNode
   waitingCalls: WaitingCalls | undefined
   archived: ArchivedStanding | undefined
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
@@ -253,7 +247,7 @@ function Page({
   readonly driver: SessionDriver
   readonly side: (session: string, preview?: AttachedEntry, definition?: string) => ReactNode
   readonly heading: (session: string) => ReactNode
-  readonly more: (session: string, say: (text: string) => void) => ReactNode
+  readonly more: (session: string, at: SessionVerbsAt) => ReactNode
 }) {
   const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
   const made = useMade(state)
@@ -307,6 +301,7 @@ function Page({
             key={known}
             session={known}
             verbs={state.kind === 'open' ? more : null}
+            pinned={listed === undefined && place?.parent !== null ? null : listed?.pinned === true}
             folded={open !== null && fold.folded > 0 ? fold.folded : 0}
             choices={heading}
             renaming={rename.renaming}
@@ -511,7 +506,11 @@ function OpenSession({
   const shut = useArchived(archived, scope, state.session, driver)
   const [restored, setRestored] = useState(false)
   const preview = useContext(PreviewContext)
-  const lined = useMemo(() => inLine(state.content.entries), [state.content.entries])
+  const running = underWay(state.run)
+  const lined = useMemo(
+    () => inLine(state.content.entries, running),
+    [state.content.entries, running],
+  )
   const { session } = state
   const point = useReadsPoint(state)
   const drawn = useMemo(
@@ -557,7 +556,7 @@ function OpenSession({
                   waiting={state.waiting}
                   driver={driver}
                   dock={dock(state.session)}
-                  queue={queue(state.session, state.revision)}
+                  queue={queue(state.session, state.revision, lined)}
                   failure={cause =>
                     failure({
                       session: state.session,

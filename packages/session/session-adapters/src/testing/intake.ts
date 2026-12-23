@@ -102,13 +102,7 @@ export function memorySessionReads(held: () => SessionState | null): JournalSess
           said === undefined ? { source: source.name } : { source: source.name, said },
         ]),
       )
-      return provenanceOf(
-        inputs,
-        admitted,
-        state.snapshot.backgroundCalls,
-        live,
-        DERIVED['compaction-request'],
-      )
+      return provenanceOf(inputs, admitted, state.snapshot, live, DERIVED['compaction-request'])
     },
     reach: async question => reachOf(held()?.snapshot ?? null, question, { background, live }),
   }

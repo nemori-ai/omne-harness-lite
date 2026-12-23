@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useModelChoiceAsked, usePermissionChoiceAsked } from '../model/model-choice-ask.ts'
 import { sessionHeaderMore } from '../parts.ts'
+import type { SessionVerbsAt } from './session-verbs.tsx'
 import { FOLD_RANK, HeadingFoldContext, useSaidOnce, type HeadingFold } from './heading-fold.tsx'
 
 const SHOWN_ID = 12
@@ -43,12 +44,14 @@ function useHandBack(button: React.RefObject<HTMLButtonElement | null>, under: b
 export function SessionMore({
   session,
   verbs,
+  pinned,
   folded,
   choices,
   renaming,
 }: {
   readonly session: string
-  readonly verbs: ((session: string, say: (text: string) => void) => ReactNode) | null
+  readonly verbs: ((session: string, at: SessionVerbsAt) => ReactNode) | null
+  readonly pinned: boolean | null
   readonly folded: number
   readonly choices: (session: string) => ReactNode
   readonly renaming?: Renaming | undefined
@@ -125,12 +128,11 @@ export function SessionMore({
           {verbs === null ? null : (
             <>
               <DropdownMenuSeparator />
-              {renaming === undefined ? null : (
-                <DropdownMenuItem onSelect={() => void (handed.current = true)}>
-                  改标题
-                </DropdownMenuItem>
-              )}
-              {verbs(session, say)}
+              {verbs(session, {
+                pinned,
+                say,
+                rename: renaming === undefined ? undefined : () => void (handed.current = true),
+              })}
             </>
           )}
         </DropdownMenuContent>

@@ -176,7 +176,12 @@ export type FactBody =
       priority: 'ordinary' | 'urgent'
       watermark: DurableEvidence
     }>
-  | Readonly<{ kind: 'step.begun'; step: StepId; batch: Pick<InputBatch, 'id' | 'watermark'> }>
+  | Readonly<{
+      kind: 'step.begun'
+      step: StepId
+      batch: Pick<InputBatch, 'id' | 'watermark'>
+      passed?: readonly InputId[]
+    }>
   | Readonly<{
       kind: 'request.adopted'
       step: StepId

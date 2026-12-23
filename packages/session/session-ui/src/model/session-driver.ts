@@ -158,13 +158,13 @@ function snapshotParts(): (frame: ObserveSessionFrame) => ObserveSessionFrame | 
 
 const CALLS: Calls = {
   'list-sessions': ({ token, cursor }, { client, tenant }) =>
-    notSent(() => client['list-sessions']({ tenant, cursor, conversations: true })).then(
-      answer => ({
-        kind: 'list-read',
-        token,
-        answer,
-      }),
-    ),
+    notSent(() =>
+      client['list-sessions']({ tenant, cursor, conversations: true, pinnedFirst: true }),
+    ).then(answer => ({
+      kind: 'list-read',
+      token,
+      answer,
+    })),
   'create-session': ({ createCallId, definition, model, resource }, { client }) =>
     notSent(() =>
       client['create-session']({
@@ -249,7 +249,7 @@ export class SessionDriver {
   readonly #timers = new Set<() => void>()
   readonly #deps: Required<SessionDriverDeps>
   readonly #saying = new Set<() => void>()
-  #back: (() => void) | null = null
+  readonly #soon = new Set<'list-back' | 'list-changed'>()
   #disposed = false
 
   constructor(deps: SessionDriverDeps) {
@@ -276,13 +276,21 @@ export class SessionDriver {
 
   /** The person came back to the window: the first page is read once the burst of focus and visibility settles. */
   cameBack(): void {
-    if (this.#disposed || this.#back !== null) return
+    this.#readSoon('list-back')
+  }
+
+  listChanged(): void {
+    this.#readSoon('list-changed')
+  }
+
+  #readSoon(kind: 'list-back' | 'list-changed'): void {
+    if (this.#disposed || this.#soon.has(kind)) return
+    this.#soon.add(kind)
     const cancel = this.#deps.schedule(() => {
       this.#timers.delete(cancel)
-      this.#back = null
-      this.dispatch({ kind: 'list-back' })
+      this.#soon.delete(kind)
+      this.dispatch({ kind })
     }, BACK_SETTLE_MS)
-    this.#back = cancel
     this.#timers.add(cancel)
   }
 
