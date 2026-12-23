@@ -116,8 +116,10 @@ export function scriptedCompaction(script: (request: SeenCompaction) => Compacti
       return provider.service.admit(input)
     },
     async inspect(input: Parameters<typeof provider.service.inspect>[0]) {
-      driven = driven.then(() => provider.reconcile(input.ref))
-      await driven
+      // What broke off with the process that drove it is not the end of the ones after it.
+      const turn = driven.then(() => provider.reconcile(input.ref))
+      driven = turn.catch(() => undefined)
+      await turn
       return provider.service.inspect(input)
     },
   }
