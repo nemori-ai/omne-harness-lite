@@ -5,13 +5,11 @@ import { expect, it } from 'vitest'
 import { createSqliteStorage } from '@omne-harness/sqlite-provider'
 import {
   compactionSqlCatalog,
-  compactionRequestDigest,
   createCompactionSqlStore,
   createContextCompaction,
 } from '@omne-harness/context-compaction'
 import { succeed } from '@omne-harness/operation-result'
 import { tenantCodec, tenantEquals } from '@omne-harness/legal-identity'
-import { judgeMessage } from '@omne-harness/message'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { access, adoption, operation, ref, request, ok, tenant } from './request-fixture.ts'
 import { sqliteConfig } from './sqlite-config.ts'

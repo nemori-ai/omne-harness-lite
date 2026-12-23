@@ -32,7 +32,7 @@ import {
   userMessage,
   type Entry,
 } from './folded-fixture.ts'
-import { inputOf, readFrozen, frozen } from './frozen-inputs.ts'
+import { inputOf, readFrozen } from './frozen-inputs.ts'
 
 function textOf(message: CompactionMessage): string {
   return message.blocks

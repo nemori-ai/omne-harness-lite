@@ -14,7 +14,7 @@ import {
   type CompactionRecord,
   type CompactionStore,
 } from '@omne-harness/context-compaction'
-import { inputOf, readFrozen } from './frozen-inputs.ts'
+import { readFrozen } from './frozen-inputs.ts'
 
 function memory(): CompactionStore {
   const records = new Map<string, CompactionRecord>()

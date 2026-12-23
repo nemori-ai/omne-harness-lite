@@ -59,10 +59,6 @@ const messageId = checked(value => {
   const parsed = typeof value === 'string' ? parseMessageId(value) : null
   return parsed?.ok ? succeed(parsed.value) : fail('message-id')
 })
-const message = checked(value => {
-  const parsed = judgeMessage(value)
-  return 'ok' in parsed ? parsed : fail(parsed.rejected)
-})
 const summary = checked(value => {
   const parsed = judgeMessage(value)
   return 'ok' in parsed && parsed.ok.role === 'compaction' ? succeed(parsed.ok) : fail('compaction')
