@@ -39,7 +39,7 @@ function working(site: string, last: Map<string, string>) {
     if (round === HELP || round === ALONE)
       return call('call_hand', 'handoff', { tab, reason: 'a check for humans' })
     const waits = Array.from({ length: 6 }, () => ({ do: 'press', key: 'Tab' }))
-    const slow = { tab, steps: [...waits, { do: 'wait', text: 'never there' }] }
+    const slow = { tab, steps: [...waits, { do: 'wait', text: 'never there', timeoutMs: 30_000 }] }
     const first = call('call_act', 'act', slow)
     if (first.length > 0) return first
     if (transcript.includes(BACK)) return call('call_again', 'read', { tab, what: 'text' })
