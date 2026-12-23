@@ -93,6 +93,8 @@ export type ProviderAcquisitionStatus =
     }>
   | Readonly<{ kind: 'notAllocated' }>
   | Readonly<{ kind: 'settled' }>
+  /** Only the process that made the acquisition ever held it, and it is not this one. */
+  | Readonly<{ kind: 'unrecorded' }>
   | Readonly<{ kind: 'conflict' }>
   | Readonly<{ kind: 'unavailable' }>
   | Readonly<{ kind: 'unknown' }>

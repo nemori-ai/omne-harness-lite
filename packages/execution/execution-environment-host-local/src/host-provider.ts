@@ -502,7 +502,8 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     },
     async inspectAcquisition(original): Promise<ProviderAcquisitionStatus> {
       const record = lookup(original)
-      if (record === undefined) return { kind: absent(original) }
+      if (record === undefined)
+        return { kind: absent(original) === 'unknown' ? 'unrecorded' : 'notAllocated' }
       if (record === 'conflict') return { kind: 'conflict' }
       switch (record.state) {
         case 'open':

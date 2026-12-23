@@ -565,6 +565,7 @@ export function createEnvironmentRegistry<P>(
         return { kind: 'original', status: 'conflict', original: record.original }
       case 'unavailable':
         return { kind: 'queryUnavailable', cause: 'provider' }
+      case 'unrecorded':
       case 'unknown':
         return { kind: 'queryUnknown', cause: 'provider' }
       default: {
@@ -646,6 +647,10 @@ export function createEnvironmentRegistry<P>(
               cleanup: { kind: 'settled' },
             })
           : answer({ kind: 'original', status: 'settled', original })
+      case 'unrecorded':
+        return local === undefined
+          ? answer({ kind: 'original', status: 'unrecorded', original })
+          : { kind: 'queryUnknown', cause: 'provider' }
       case 'conflict':
         return answer({ kind: 'original', status: 'conflict', original })
       case 'unavailable':
