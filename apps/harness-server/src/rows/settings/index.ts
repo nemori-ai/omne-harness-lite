@@ -13,7 +13,10 @@ import {
   type SettingsRegistrySnapshot,
 } from '@omne-harness/settings'
 import { targetBoundSearchCustody } from '../web-search/credentials.ts'
-import { releaseSearchConfigurations } from '../web-search/category.ts'
+import {
+  releaseSearchConfigurations,
+  WEB_SEARCH_CATEGORY as WEB_SEARCH,
+} from '../web-search/category.ts'
 import { releaseProviders } from '../../assets/model-providers.ts'
 import { officialHolding, toolAsset, type OfficialHolding } from '../../assets/official-holdings.ts'
 import { readInstant, runTimeOf } from '../../entry/time.ts'
@@ -24,7 +27,7 @@ import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { actingAdmit } from '../governance/acting-settings.ts'
 import { tenantAssetSettingsKey, tenantSettingsKey } from '../governance/tenant-settings-service.ts'
 import { createSecretSettings } from './secret-settings.ts'
-import { tenantSecretItems } from './tenant-secrets.ts'
+import { tenantSecretItems, type TenantSecretsInput } from './tenant-secrets.ts'
 
 /** @owner apps/harness-server/src/rows/settings */
 export abstract class SettingsSecretItemsService extends Service implements SecretSettings {
@@ -204,6 +207,65 @@ export function createReleaseSettingsRegistry(ctx: Context) {
   return Object.freeze({ snapshot, holdings, close: () => table.registry.close() })
 }
 
+/** What the secrets of a tenant are read through; one asset's secrets read that asset alone. */
+export function tenantSecretPorts(
+  ctx: Context,
+): Pick<TenantSecretsInput, 'custodyOf' | 'declared' | 'declaredAsset'> {
+  return {
+    custodyOf: async (tenant, asset) => {
+      if (asset?.category !== undefined && asset.category !== WEB_SEARCH)
+        return ctx.settingsSecretCustody
+      const settings = ctx.get(tenantAssetSettingsKey, false)
+      if (settings === undefined) return undefined
+      if (asset?.category === WEB_SEARCH) {
+        const one = { category: WEB_SEARCH, name: asset.name }
+        const items = await settings.items({ tenant, asset: one })
+        const declared = await settings.declaredHolding(tenant, one)
+        if (items === 'unknown' || declared === 'unknown') return undefined
+        const holdings =
+          declared === undefined
+            ? []
+            : [
+                ...releaseSearchConfigurations()
+                  .filter(item => item.holding.ref.asset.name === asset.name)
+                  .map(item => ({ ref: item.holding.ref, holdingRef: declared.holdingRef })),
+                { ref: declared.ref, holdingRef: declared.holdingRef },
+              ]
+        return targetBoundSearchCustody(ctx.settingsSecretCustody, items, holdings)
+      }
+      const items = await settings.items({ tenant, category: WEB_SEARCH })
+      const declared = await settings.declared(tenant)
+      if (items === 'unknown' || declared === 'unknown') return undefined
+      const encoded = tenantCodec.encode(tenant)
+      const assets = encoded.ok
+        ? await ctx.get(tenantAssetsKey, false)?.open(encoded.value)
+        : undefined
+      if (assets === undefined) return undefined
+      const refs = [
+        ...declared.map(item => item.ref),
+        ...releaseSearchConfigurations().map(item => item.holding.ref),
+      ].filter(ref => ref.asset.category === WEB_SEARCH)
+      const holdings = []
+      for (const ref of refs) {
+        const capability = capabilityId(ref.asset.category, ref.asset.name)
+        if (!capability.ok) continue
+        const held = await assets.readHeldCapability({ capability: capability.id })
+        if (held.kind === 'holding' && held.holding.state === 'held')
+          holdings.push({ ref, holdingRef: held.holding.holdingRef })
+      }
+      return targetBoundSearchCustody(ctx.settingsSecretCustody, items, holdings)
+    },
+    declared: async tenant => {
+      const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(tenant)
+      return declared ?? 'unknown'
+    },
+    declaredAsset: async (tenant, asset) => {
+      const declared = await ctx.get(tenantAssetSettingsKey, false)?.declaredHolding(tenant, asset)
+      return declared ?? 'unknown'
+    },
+  }
+}
+
 const plugin: Plugin.Object = {
   name: 'settings',
   inject: [settingsSecretCustodyKey],
@@ -220,41 +282,7 @@ const plugin: Plugin.Object = {
     const items = tenantSecretItems({
       release: registry,
       custody: ctx.settingsSecretCustody,
-      custodyOf: async tenant => {
-        const items = await ctx
-          .get(tenantAssetSettingsKey, false)
-          ?.items({ tenant, category: 'web-search' })
-        const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(tenant)
-        if (
-          items === undefined ||
-          items === 'unknown' ||
-          declared === undefined ||
-          declared === 'unknown'
-        )
-          return undefined
-        const encoded = tenantCodec.encode(tenant)
-        const assets = encoded.ok
-          ? await ctx.get(tenantAssetsKey, false)?.open(encoded.value)
-          : undefined
-        if (assets === undefined) return undefined
-        const refs = [
-          ...declared.map(item => item.ref),
-          ...releaseSearchConfigurations().map(item => item.holding.ref),
-        ].filter(ref => ref.asset.category === 'web-search')
-        const holdings = []
-        for (const ref of refs) {
-          const capability = capabilityId(ref.asset.category, ref.asset.name)
-          if (!capability.ok) continue
-          const held = await assets.readHeldCapability({ capability: capability.id })
-          if (held.kind === 'holding' && held.holding.state === 'held')
-            holdings.push({ ref, holdingRef: held.holding.holdingRef })
-        }
-        return targetBoundSearchCustody(ctx.settingsSecretCustody, items, holdings)
-      },
-      declared: async tenant => {
-        const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(tenant)
-        return declared ?? 'unknown'
-      },
+      ...tenantSecretPorts(ctx),
     })
     const { verifier, standing } = identityPorts(ctx)
     const admission = referenceAdmissionCheck({ verifier, standing, permits: null })

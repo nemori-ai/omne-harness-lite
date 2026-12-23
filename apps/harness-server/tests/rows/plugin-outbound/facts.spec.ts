@@ -72,6 +72,7 @@ describe('the secret of a credential, as the port reads it', () => {
       release: { snapshot: () => ({ revision: 0, definitions: [] }), holdings: () => [] },
       custody,
       declared: async () => [held],
+      declaredAsset: async () => held,
     })(TENANT, { category: 'plugin', name: 'courier' })
     const secret = parseSecretText('s3cret')
     if (items === 'unavailable' || !secret.ok) throw new Error('the fixture is wrong')
