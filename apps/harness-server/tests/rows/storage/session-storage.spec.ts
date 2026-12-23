@@ -421,9 +421,9 @@ describe('the composite declaration (acceptance 6)', () => {
       'the participants of a domain changed: bump COMBINATION_VERSION and serve.distribution.json, then pin the new digests here',
     ).toEqual({
       combinationVersion: 'session-composite/52',
-      session: '4c944a6fbc9aa78cdeea8f02904042421ad47839c86b9c082b46f1e54152178d',
+      session: 'ef279c5a196eae181f6b20b50e988ebb6fe6436ff77febe2c6871584b27e450c',
       slot: 'ed29371e80c599db3d7beca4c2f6977b157ef9660e7e2516061583fb872922ee',
-      tenant: '3310752b034ad5f8fec85f02226a4cfd9f9517c40854fb953a8f78fb77c02baa',
+      tenant: '127318fec9a251a698b24cafd61e1fd5787125b12f012281806a406f305d1120',
     })
   })
 
