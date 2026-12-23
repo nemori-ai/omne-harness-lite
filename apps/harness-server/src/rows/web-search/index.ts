@@ -14,6 +14,7 @@ import {
   kimiProSearchCodec,
 } from '@omne-harness/tool-host-local/web'
 import { holdingKey } from '../../assets/official-holdings.ts'
+import { releaseToolHolding } from '../../entry/permission-declarations.ts'
 import { defineRow } from '../../row.ts'
 import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
@@ -58,27 +59,21 @@ async function readSearchConfiguration(
   if (!official) return unavailable('official search configuration absent')
   const encoded = tenantCodec.encode(tenant)
   if (!encoded.ok) return unavailable('invalid tenant')
+  const settings = ctx.get(tenantAssetSettingsKey)
+  if (settings === undefined) return unavailable('configuration settings unavailable')
   let selected = selection
   if (selected === undefined) {
-    const settings = await ctx.get(tenantAssetSettingsKey)?.items({ tenant, category: 'tool' })
-    if (settings === undefined || settings === 'unknown')
-      return unavailable('Web selection settings unavailable')
-    const preference = settings.find(
-      item =>
-        item.owner.kind === 'asset' &&
-        item.owner.name === 'Web' &&
-        item.item === 'searchConfiguration',
-    )
-    if (preference === undefined || preference.kind !== 'ordinary')
-      return unavailable('Web selection declaration unavailable')
-    if (preference.effective.value.kind === 'unset')
+    const web = await settings.valuesOf(tenant, releaseToolHolding('Web'))
+    if (web === 'unknown') return unavailable('Web selection settings unavailable')
+    const preference = web['searchConfiguration']
+    if (preference === undefined)
       selected = {
         ...official.holding.ref,
         holdingRef: 'harness.preinstalled.web-search.Exa',
         tenant: encoded.value,
       }
     else {
-      const parsed = searchConfigurationSelectionSchema.safeParse(preference.effective.value.value)
+      const parsed = searchConfigurationSelectionSchema.safeParse(preference)
       if (!parsed.success) return unavailable('invalid Web search selection')
       selected = parsed.data
     }
@@ -116,9 +111,8 @@ async function readSearchConfiguration(
     release !== undefined &&
     (picked.candidate.asset === `harness.${WEB_SEARCH_CATEGORY}.${selected.asset.name}` ||
       picked.candidate.asset === `official/${WEB_SEARCH_CATEGORY}/${selected.asset.name}`)
-  const declared = await ctx.get(tenantAssetSettingsKey)?.declared(tenant)
-  if (declared === undefined || declared === 'unknown')
-    return unavailable('configuration settings unavailable')
+  const declared = isOfficial ? [] : await settings.declared(tenant)
+  if (declared === 'unknown') return unavailable('configuration settings unavailable')
   const declaration = isOfficial
     ? release.holding.ref
     : declared.find(
@@ -134,27 +128,11 @@ async function readSearchConfiguration(
     declaration.holding.definitionId !== selected.holding.definitionId
   )
     return unavailable('selected configuration holding changed')
-  const items = await ctx
-    .get(tenantAssetSettingsKey)
-    ?.items({ tenant, category: WEB_SEARCH_CATEGORY })
-  if (items === undefined || items === 'unknown')
-    return unavailable('configuration settings unreadable')
-  const own = items.filter(
-    item =>
-      item.owner.kind === 'asset' &&
-      item.owner.category === WEB_SEARCH_CATEGORY &&
-      item.owner.name === selected.asset.name,
-  )
-  const overrides = Object.fromEntries(
-    own.flatMap(item =>
-      item.kind === 'ordinary' && item.effective.value.kind === 'set'
-        ? [[item.item, item.effective.value.value]]
-        : [],
-    ),
-  )
+  const overrides = await settings.valuesOf(tenant, selected.holdingRef)
+  if (overrides === 'unknown') return unavailable('configuration settings unreadable')
   const config = webSearchConfigurationSchema.safeParse({ ...parsed.data, ...overrides })
   if (!config.success) return unavailable('invalid configuration settings')
-  const revision = canonicalDigest(own.map(item => ({ item: item.item, revision: item.revision })))
+  const revision = canonicalDigest(overrides)
   return {
     kind: 'configured',
     binding: {
