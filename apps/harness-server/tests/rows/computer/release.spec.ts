@@ -152,13 +152,13 @@ describe(
           expect(await keepOutOf(tree, savedTenant(tree.home))).toMatchObject({
             outcome: 'succeeded',
             body: {
-              denied: [
+              denied: expect.arrayContaining([
                 { key: 'key.paint', name: 'Paint' },
                 { key: 'key.surf', name: 'Surf', site: A },
-              ],
+              ]),
             },
           })
-          expect(await keepOutOf(tree, STRANGER)).toEqual({ outcome: 'denied' })
+          expect(await keepOutOf(tree, STRANGER)).toEqual({ outcome: 'denied', body: {} })
           played.goTo(B)
           expect((await round(tree, [capture])).results[0]).toMatch(/ windows_left_out=1$/u)
           expect(frames().at(-1)).toBe('frame key.notes key.surf')

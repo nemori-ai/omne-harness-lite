@@ -41,6 +41,12 @@ describe('which windows are drawn in a picture of a whole screen', () => {
     ],
     ['a notification while it shows', { ...at, of: 'notices', layer: 21 }, 'never'],
     ['what the person put on the background', { ...at, of: 'notices', layer: -9 }, 'drawn'],
+    ['the messages of others among the windows', { ...at, of: 'notices' }, 'drawn'],
+    [
+      'a window of nobody that asks to be in no picture',
+      { ...at, of: 'nobody', shared: false },
+      'left-out',
+    ],
     ['the background and the menu bar', { ...at, of: 'system', layer: 24 }, 'drawn'],
     ['a program of the system nobody knows', { ...at, of: 'unknown-system' }, 'left-out'],
     ['a plain window of nobody', { ...at, of: 'nobody' }, 'drawn'],
@@ -88,6 +94,10 @@ describe('seenIn', () => {
     const part = { x: 100, y: 0, width: 20, height: 20 }
     expect(seenIn(window(-50, 10), screen, part)).toBe(true)
     expect(seenIn(window(-90, 10), screen, part)).toBe(false)
+    const low = { x: 0, y: 60, width: 20, height: 20 }
+    expect(seenIn(window(-100, 45), screen, low)).toBe(true)
+    expect(seenIn(window(-100, 10), screen, low)).toBe(false)
+    expect(seenIn(window(-100, 55), screen, low)).toBe(false)
   })
 })
 
@@ -98,6 +108,17 @@ describe('the list that holds for a tenant', () => {
     name: fc.constant('x'),
   })
   const given: readonly Exclusion[] = [WEB, { what: { app: 'key.a' }, by: 'assembly', words: null }]
+
+  it('has what the tenant keeps out besides, and nothing that it only let in', () => {
+    fc.assert(
+      fc.property(fc.array(change), changes => {
+        const added = listFor(given, changes).filter(({ by }) => by === 'tenant')
+        expect(added.map(({ what }) => what)).toEqual(
+          changes.filter(each => each.change === 'keep-out').map(({ key }) => ({ app: key })),
+        )
+      }),
+    )
+  })
 
   it('has every entry of the assembly that was not let in, whatever else the tenant did', () => {
     fc.assert(
@@ -127,12 +148,16 @@ describe('taking a picture of a whole screen', () => {
       })),
     }) satisfies ScriptedApp
 
-  function world(apps: ScriptedApp[], denied: readonly Denied[] | 'unread' = []) {
+  function world(
+    apps: ScriptedApp[],
+    denied: readonly Denied[] | 'unread' = [],
+    given: readonly Exclusion[] = [WEB],
+  ) {
     const paper = scriptedDesktop(apps)
     const desktop = new Desktop({
       eyes: scriptedEyes(paper),
       owner: async () => 'mine',
-      given: [WEB],
+      given,
       tenant: {
         changes: async () => [],
         denied: async () => (denied === 'unread' ? undefined : denied),
@@ -155,6 +180,24 @@ describe('taking a picture of a whole screen', () => {
       app('Omne', { ours: true }),
     ])
     expect(await take()).toEqual({ width: 2000, height: 1200, leftOut: 1, drawn: 'nNotes0' })
+  })
+
+  it('leaves out every window of an application denied as a whole, asking for no website', async () => {
+    const surf = app('Surf', { opensWebAddresses: true }, ['https://a.example', ''])
+    const { paper, take } = world([app('Notes'), surf], [{ app: 'key.surf', site: null }])
+    expect(await take()).toMatchObject({ leftOut: 2, drawn: 'nNotes0' })
+    expect(paper.asked).toEqual(['shown', 'frame 1 nNotes0'])
+  })
+
+  it('asks the windows of one run once, and nothing of what is no application', async () => {
+    const A = 'https://a.example'
+    const { paper, take } = world(
+      [app('Surf', { opensWebAddresses: true }, [A, A])],
+      [{ app: 'key.surf', site: A }],
+    )
+    paper.around = [{ ...at, window: 'desk', of: 'system' }]
+    expect(await take()).toMatchObject({ leftOut: 2, drawn: 'desk' })
+    expect(paper.asked.filter(ask => ask.startsWith('site'))).toEqual(['site Surf0', 'site Surf1'])
   })
 
   it('leaves out the windows of a denied website and those that cannot be told, and no other', async () => {
@@ -189,6 +232,54 @@ describe('taking a picture of a whole screen', () => {
     const { paper, take } = world([app('Notes')])
     expect(await take('9')).toEqual({ why: 'closed' })
     expect(paper.asked).toEqual([])
+  })
+
+  it('says a screen is closed that went while its windows were judged', async () => {
+    const { paper, desktop } = world([app('Notes')])
+    const { id: _id, ...screen } = paper.screens[0]!
+    let asked = 0
+    Object.defineProperty(paper, 'screens', {
+      get: () => (asked++ === 0 ? [{ id: '1', ...screen }] : []),
+    })
+    expect(await desktop.screenPicture('mine', { screen: '1', part: null })).toEqual({
+      kind: 'refused',
+      refusal: { why: 'closed' },
+    })
+  })
+
+  it('tells the screens to its own tenant alone, and with the permission for them', async () => {
+    const { paper, desktop } = world([])
+    expect(await desktop.screens('mine')).toEqual({ kind: 'given', value: paper.screens })
+    expect(await desktop.screens('another')).toMatchObject({ refusal: { why: 'away' } })
+    paper.readiness = { kind: 'ready', missing: ['screen-recording'] }
+    expect(await desktop.screens('mine')).toMatchObject({ refusal: { why: 'needs-permission' } })
+  })
+
+  it('tells nobody else what is kept out, and nothing while what was denied cannot be read', async () => {
+    const told = await world([app('Notes')]).desktop.keepOut('another')
+    expect(told).toMatchObject({ kind: 'refused', refusal: { why: 'away' } })
+    expect(await world([app('Notes')], 'unread').desktop.keepOut('mine')).toEqual({
+      kind: 'refused',
+      refusal: { why: 'away', because: 'list-unread' },
+    })
+  })
+
+  it('names an application the assembly gave where it is known, and says which of them run', async () => {
+    const given: Exclusion[] = ['key.notes', 'key.gone'].map(key => ({
+      what: { app: key },
+      by: 'assembly',
+      words: null,
+    }))
+    const { desktop } = world([{ ...app('Notes'), run: null }], [], given)
+    expect(await desktop.keepOut('mine')).toMatchObject({
+      value: {
+        apps: [{ key: 'key.notes', running: false }],
+        given: [
+          { key: 'key.notes', kind: 'app', name: 'Notes' },
+          { key: 'key.gone', kind: 'app', name: null },
+        ],
+      },
+    })
   })
 
   it('tells the person what they can add, what was given and what they denied, by the names they know', async () => {

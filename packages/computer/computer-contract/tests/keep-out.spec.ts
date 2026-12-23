@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { readListChanges, releaseKeyOf, releaseTargetIn } from '@omne-harness/computer-contract'
+import {
+  listedKey,
+  readListChanges,
+  releaseKeyOf,
+  releaseTargetIn,
+} from '@omne-harness/computer-contract'
 
 describe('what a lasting answer covers', () => {
   it.each([
@@ -16,10 +21,16 @@ describe('what a lasting answer covers', () => {
   })
 })
 
+it('an entry of the list is named by the application, or by the kind the person can let in', () => {
+  expect(listedKey({ app: 'com.example.notes' })).toBe('com.example.notes')
+  expect(listedKey({ opens: 'web-addresses' })).toBe('opens:web-addresses')
+})
+
 it('changes are read whole or not at all, so that a value nobody can read is never taken for no change', () => {
   const change = { change: 'keep-out', key: 'a', name: 'A' }
   expect(readListChanges([change])).toEqual([change])
   expect(readListChanges([])).toEqual([])
+  expect(readListChanges([{ ...change, change: 'let-in' }])).toHaveLength(1)
   for (const wrong of [
     undefined,
     null,
@@ -28,6 +39,7 @@ it('changes are read whole or not at all, so that a value nobody can read is nev
     [change, { ...change, change: 'maybe' }],
     [null],
     [{ ...change, key: 1 }],
+    [{ ...change, name: 1 }],
   ])
     expect(readListChanges(wrong)).toBeUndefined()
 })

@@ -69,6 +69,12 @@ describe('read-keep-out', () => {
   it.each<[string, KeepOutSource['keepOut'] | undefined, Login, string]>([
     ['nobody holds a desktop here', undefined, 'acting', 'basis-unavailable'],
     ['the holder does not answer', async () => undefined, 'acting', 'basis-unavailable'],
+    [
+      'the holder refuses for a reason that is not the desktop',
+      async () => ({ kind: 'refused', refusal: { why: 'closed' } }),
+      'acting',
+      'basis-unavailable',
+    ],
     ['asking throws', () => Promise.reject(new Error('gone')), 'acting', 'basis-unavailable'],
     ['the login may not act for the tenant', undefined, 'denied', 'denied'],
     ['the identity cannot tell', undefined, 'basis-unavailable', 'basis-unavailable'],

@@ -76,6 +76,21 @@ it('keeps what a scope holds with the tenant it holds it for', async () => {
   expect(new Set(released).size).toBe(2)
 })
 
+it('asks what is kept out for the tenant that asks, holding nothing for it', async () => {
+  const asked: string[] = []
+  const desktop = {
+    keepOut: async (tenant: string) => {
+      asked.push(tenant)
+      return { kind: 'given', value: 'the view' }
+    },
+  } as unknown as Desktop
+  expect(await answerDesktop(desktop, 'mine', { op: 'keep-out' })).toEqual({
+    kind: 'answered',
+    answer: { kind: 'given', value: 'the view' },
+  })
+  expect(asked).toEqual(['mine'])
+})
+
 describe('when the helper goes while it is asked', () => {
   it('says that it does not answer, for what only looks', async () => {
     for (const play of ['apps', 'readiness']) {

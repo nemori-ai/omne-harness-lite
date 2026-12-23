@@ -317,6 +317,15 @@ describe('who may look', () => {
     expect(whyOf(await open())).toBe('given')
   })
 
+  it('keeps its window when only the class of a call was wrong', async () => {
+    const { desktop, open } = world()
+    const { window } = valueOf(await open()).window
+    const shot = (allowed: Allowed) =>
+      desktop.shot(TENANT, 's', { allowed, window, scope: null, longSide: 1 })
+    expect(whyOf(await shot({ ...NOTES, class: 'sensitive' }))).toBe('other-class')
+    expect(whyOf(await shot(NOTES))).toBe('given')
+  })
+
   it('says the words of the assembly, until the tenant lets it in', async () => {
     const facts = appFacts('Surf', { opensWebAddresses: true })
     const { given, says, open } = world([{ ...notes(), facts }])
