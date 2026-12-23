@@ -130,10 +130,13 @@ it('exports exactly the declared root runtime surface', () => {
     'ownPositionAfter',
     'parseForkPoint',
     'parseInputSourceName',
+    'parsePlace',
     'pendingAcceptances',
     'pendingInputOf',
     'pendingIntakeCount',
     'pendingPageOf',
+    'placeOf',
+    'placeText',
     'prepareEntriesTerms',
     'prepareIntakeTerms',
     'previewOf',
@@ -163,6 +166,7 @@ it('exports exactly the declared root runtime surface', () => {
     'runLoopSelection',
     'runStartBar',
     'runStartInputs',
+    'samePlace',
     'screenInput',
     'selectedResource',
     'sessionInputBytes',
@@ -183,7 +187,6 @@ it('exports exactly the declared root runtime surface', () => {
     'withdrawalOf',
     'withoutCommitted',
     'workspaceGeneration',
-    'workspaceSelection',
   ])
 })
 

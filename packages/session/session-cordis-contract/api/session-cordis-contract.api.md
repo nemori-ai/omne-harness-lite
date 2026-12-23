@@ -328,6 +328,7 @@
 - `SessionPermissionHistory` · 包 `@omne-harness/session-contract`
 - `SessionPermissionWriteQualification` · 包 `@omne-harness/session-contract`
 - `SessionPermissions` · 包 `@omne-harness/session-contract`
+- `SessionPlace` · 包 `@omne-harness/session-contract`
 - `SessionPrefixFact` · 包 `@omne-harness/session-contract`
 - `SessionPrincipalBindingSource` · 包 `@omne-harness/session-contract`
 - `SessionReadAccessOperation` · 包 `@omne-harness/session-contract`
@@ -380,7 +381,6 @@
 - `WaitingCall` · 包 `@omne-harness/session-contract`
 - `WorkSnapshot` · 包 `@omne-harness/session-contract`
 - `WorkspaceAttachment` · 包 `@omne-harness/session-contract`
-- `WorkspaceSelection` · 包 `@omne-harness/session-contract`
 - `admitDerived` · 包 `@omne-harness/session-contract`
 - `admitDerivedOf` · 包 `@omne-harness/session-contract`
 - `admitSource` · 包 `@omne-harness/session-contract`
@@ -487,10 +487,13 @@
 - `ownPositionAfter` · 包 `@omne-harness/session-contract`
 - `parseForkPoint` · 包 `@omne-harness/session-contract`
 - `parseInputSourceName` · 包 `@omne-harness/session-contract`
+- `parsePlace` · 包 `@omne-harness/session-contract`
 - `pendingAcceptances` · 包 `@omne-harness/session-contract`
 - `pendingInputOf` · 包 `@omne-harness/session-contract`
 - `pendingIntakeCount` · 包 `@omne-harness/session-contract`
 - `pendingPageOf` · 包 `@omne-harness/session-contract`
+- `placeOf` · 包 `@omne-harness/session-contract`
+- `placeText` · 包 `@omne-harness/session-contract`
 - `prepareEntriesTerms` · 包 `@omne-harness/session-contract`
 - `prepareIntakeTerms` · 包 `@omne-harness/session-contract`
 - `previewOf` · 包 `@omne-harness/session-contract`
@@ -520,6 +523,7 @@
 - `runLoopSelection` · 包 `@omne-harness/session-contract`
 - `runStartBar` · 包 `@omne-harness/session-contract`
 - `runStartInputs` · 包 `@omne-harness/session-contract`
+- `samePlace` · 包 `@omne-harness/session-contract`
 - `screenInput` · 包 `@omne-harness/session-contract`
 - `selectedResource` · 包 `@omne-harness/session-contract`
 - `sessionInputBytes` · 包 `@omne-harness/session-contract`
@@ -540,7 +544,6 @@
 - `withdrawalOf` · 包 `@omne-harness/session-contract`
 - `withoutCommitted` · 包 `@omne-harness/session-contract`
 - `workspaceGeneration` · 包 `@omne-harness/session-contract`
-- `workspaceSelection` · 包 `@omne-harness/session-contract`
 
 ## 入口 `./cordis` · `cordis.d.ts`
 

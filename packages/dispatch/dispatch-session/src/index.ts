@@ -1,4 +1,4 @@
-export type { Called, CreationOfDispatch, Ordinary, SessionCalls } from './ports.ts'
+export type { Called, CreationOfDispatch, Ordinary, PlaceCheck, SessionCalls } from './ports.ts'
 export { DISPATCH_SOURCES, dispatchInputSources, type DispatchSource } from './sources.ts'
 export { instructionText, messageText, reportText } from './inputs.ts'
 export { SILENT_REPLY } from './reply.ts'

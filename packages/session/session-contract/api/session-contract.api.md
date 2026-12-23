@@ -317,6 +317,7 @@
 - `SessionPermissionHistory` · `permission-history.d.ts`
 - `SessionPermissionWriteQualification` · `permission-values.d.ts`
 - `SessionPermissions` · `permission-values.d.ts`
+- `SessionPlace` · `session-place.d.ts`
 - `SessionPrefixFact` · `history-values.d.ts`
 - `SessionPrincipalBindingSource` · `ports.d.ts`
 - `SessionReadAccessOperation` · `access.d.ts`
@@ -362,7 +363,6 @@
 - `WaitingCall` · `intake-reads.d.ts`
 - `WorkSnapshot` · `values.d.ts`
 - `WorkspaceAttachment` · `values.d.ts`
-- `WorkspaceSelection` · `workspace-selection.d.ts`
 - `admitDerived` · `input-sources.d.ts`
 - `admitDerivedOf` · `input-sources.d.ts`
 - `admitSource` · `input-sources.d.ts`
@@ -469,10 +469,13 @@
 - `ownPositionAfter` · `fork.d.ts`
 - `parseForkPoint` · `fork.d.ts`
 - `parseInputSourceName` · `input-sources.d.ts`
+- `parsePlace` · `session-place.d.ts`
 - `pendingAcceptances` · `intake-reads.d.ts`
 - `pendingInputOf` · `intake-reads.d.ts`
 - `pendingIntakeCount` · `intake.d.ts`
 - `pendingPageOf` · `intake-reads.d.ts`
+- `placeOf` · `session-place.d.ts`
+- `placeText` · `session-place.d.ts`
 - `prepareEntriesTerms` · `input-sources.d.ts`
 - `prepareIntakeTerms` · `input-sources.d.ts`
 - `previewOf` · `intake-reads.d.ts`
@@ -502,6 +505,7 @@
 - `runLoopSelection` · `loop-selection.d.ts`
 - `runStartBar` · `judgments.d.ts`
 - `runStartInputs` · `intake.d.ts`
+- `samePlace` · `session-place.d.ts`
 - `screenInput` · `before-intake.d.ts`
 - `selectedResource` · `workspace-selection.d.ts`
 - `sessionInputBytes` · `intake.d.ts`
@@ -522,7 +526,6 @@
 - `withdrawalOf` · `operations.d.ts`
 - `withoutCommitted` · `committed-bindings.d.ts`
 - `workspaceGeneration` · `workspace-selection.d.ts`
-- `workspaceSelection` · `workspace-selection.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
@@ -3078,7 +3081,8 @@ export { continuesFrom } from './continuity.ts';
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { DEFAULT_TITLE_CHARACTERS, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
-export { workspaceGeneration, selectedResource, workspaceSelection, type SelectedResource, type WorkspaceSelection, } from './workspace-selection.ts';
+export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts';
+export { workspaceGeneration, selectedResource, type SelectedResource, } from './workspace-selection.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
@@ -4821,8 +4825,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0f9c4b88dc01f8a7f98bafa70b7cfda3ce5f1d93a13d8872f37854d165452a05";
-export declare const SESSION_RELEASE_DIGEST = "sha256:0f9c4b88dc01f8a7f98bafa70b7cfda3ce5f1d93a13d8872f37854d165452a05";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:4e839e664f774f7ffa0271be7d91b6c20ad872c6c2cbc593a59c773ee9757fb9";
+export declare const SESSION_RELEASE_DIGEST = "sha256:4e839e664f774f7ffa0271be7d91b6c20ad872c6c2cbc593a59c773ee9757fb9";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -4898,6 +4902,17 @@ type Registered = Extract<SessionEntry, {
 }>;
 export declare function bornRegistrations(snapshot: Pick<WorkSnapshot, 'tenant' | 'session' | 'contextScopes' | 'initialization'>, scope: ContextScopeBinding): Registered[];
 export {};
+```
+
+## 声明文件 `session-place.d.ts`
+
+```ts
+import type { SessionCreation, WorkSnapshot } from './values.ts';
+export type SessionPlace = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb'>;
+export declare function placeOf(origin: Pick<WorkSnapshot, 'creation' | 'changes'>): SessionPlace;
+export declare function samePlace(one: SessionPlace, other: SessionPlace): boolean;
+export declare function placeText(place: SessionPlace): string;
+export declare function parsePlace(text: string): SessionPlace | null;
 ```
 
 ## 声明文件 `session-validation.d.ts`

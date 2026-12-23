@@ -62,6 +62,10 @@ const REFUSALS: Readonly<Record<Refusal, readonly [Kind, string, string?]>> = {
     'invalid',
     'the new session cannot start on that model: {detail}; name another model or effort, or leave them out',
   ],
+  'place-unusable': [
+    'invalid',
+    'the place this session works in cannot be used now, and new sessions work in the same one: {detail}; select a workspace or a DRB that can be used, then dispatch again',
+  ],
   'media-unreadable': [
     'invalid',
     'a medium the message names cannot go with it: {detail}; name media of this tenant that are stored and ready',

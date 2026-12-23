@@ -260,12 +260,11 @@ export {
   foldTitle,
   isTitle,
 } from './title.ts'
+export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts'
 export {
   workspaceGeneration,
   selectedResource,
-  workspaceSelection,
   type SelectedResource,
-  type WorkspaceSelection,
 } from './workspace-selection.ts'
 export {
   handedGraphProblem,

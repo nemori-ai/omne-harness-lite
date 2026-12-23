@@ -153,6 +153,8 @@ export const dispatchSchema = z
     shape: reportShapeSchema.nullable().default(null),
     /** The moment of the dispatcher's conversation a spawn copies, as the owner of the copy names it. */
     context: z.string().min(1).max(400).nullable(),
+    /** Where the dispatcher worked when this was accepted, as Session wrote it: its session works there too. */
+    place: text.nullable().default(null),
     session: sessionRefSchema,
     state: stateSchema,
     report: reportSchema.nullable(),

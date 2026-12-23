@@ -253,10 +253,12 @@ export function evidence(
     answers: Readonly<Partial<Record<CriterionId, Handed>>> | null
     digest?: string
     unread?: readonly CriterionId[]
+    /** Why nothing was handed in, when that is known. */
+    untold?: string
   }>,
 ): EvidenceStep {
   const { state } = record
-  const got = received(record.examination, input.key, input.answers, input.unread)
+  const got = received(record.examination, input.key, input.answers, input)
   if (!got.taken || state.status === 'settled') return { kind: 'dropped' }
   const { written, running, digest } = input
   const current = sameKey(input.key, { revision: state.revision, written })

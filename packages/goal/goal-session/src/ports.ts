@@ -3,6 +3,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type {
   RoutedInput,
   SessionFailure,
+  SessionPlace,
   SessionId,
   SessionOperationId,
   WorkSnapshot,
@@ -35,9 +36,15 @@ export type SessionCalls = Readonly<{
     input: At & Readonly<{ after: string | null; cursor: string | null }>,
   ): Promise<PortRead<HistoryResults>>
 }>
+/** A place as a new session would be made at it now, or why none can be. */
+export type PlaceCheck =
+  | Readonly<{ kind: 'usable'; place: SessionPlace }>
+  | Readonly<{ kind: 'unusable'; detail: string }>
 export type ExaminerCalls = Readonly<{
+  /** Checked as the session of the goal, the one named here. */
+  checkPlace(input: At & Readonly<{ place: SessionPlace }>): Promise<PortRead<PlaceCheck>>
   create(
-    input: At & Readonly<{ operation: SessionOperationId; beside: SessionId }>,
+    input: At & Readonly<{ operation: SessionOperationId; place: SessionPlace }>,
   ): Promise<Called<unknown>>
   cancelRun(input: At & Readonly<{ operation: SessionOperationId; run: string }>): Promise<void>
   archive(input: At & Readonly<{ operation: SessionOperationId }>): Promise<void>

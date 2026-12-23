@@ -22,7 +22,6 @@ import {
   reduce,
   selectedResource,
   workspaceGeneration,
-  workspaceSelection,
   handedGraphProblem,
   createInputSourceRegistry,
   prepareIntakeTerms,
@@ -786,17 +785,19 @@ describe('the workspace a session stands at', () => {
   }
 
   it('is none for a session created without one', () => {
-    expect(workspaceSelection(commit(null, createCommand()))).toBeNull()
+    expect(selectedResource(commit(null, createCommand()))).toBeNull()
   })
 
   it('is what it was created with, then its last change, and none once it is taken away', () => {
     const created = commit(null, createCommand({ workspace: workspace(), workspaceAttachment }))
-    expect(workspaceSelection(created)).toEqual({
+    expect(selectedResource(created)).toEqual({
+      kind: 'workspace',
       workspace: workspace(),
       attachment: workspaceAttachment,
     })
     const moved = commit(created, changeWorkspace(other(), elsewhere))
-    expect(workspaceSelection(moved)).toEqual({ workspace: other(), attachment: elsewhere })
+    const there = { kind: 'workspace', workspace: other(), attachment: elsewhere }
+    expect(selectedResource(moved)).toEqual(there)
     expect(moved.revisions.workspace).toBe('1')
     // A later change of another kind is not a change of the workspace.
     const remodelled = commit(moved, {
@@ -808,9 +809,9 @@ describe('the workspace a session stands at', () => {
       },
     })
     expect(remodelled.changes?.at(-1)?.kind).toBe('model')
-    expect(workspaceSelection(remodelled)).toEqual({ workspace: other(), attachment: elsewhere })
+    expect(selectedResource(remodelled)).toEqual(there)
     const cleared = commit(moved, changeWorkspace(null, null))
-    expect(workspaceSelection(cleared)).toBeNull()
+    expect(selectedResource(cleared)).toBeNull()
     expect(cleared.revisions.workspace).toBe('2')
   })
 
@@ -818,7 +819,6 @@ describe('the workspace a session stands at', () => {
     const drb = { drb: 'drb_1', basis: 'in-use@3' }
     const created = commit(null, createCommand({ drb }))
     expect(selectedResource(created)).toEqual({ kind: 'drb', ...drb })
-    expect(workspaceSelection(created)).toBeNull()
     const attached = commit(created, changeWorkspace(workspace(), workspaceAttachment))
     expect(selectedResource(attached)).toEqual({
       kind: 'workspace',

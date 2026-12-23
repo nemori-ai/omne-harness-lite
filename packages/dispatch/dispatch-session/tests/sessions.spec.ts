@@ -2,19 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { reportInputOf } from '@omne-harness/dispatch'
 import type { SessionRef } from '@omne-harness/dispatch-contract'
 import {
+  forkPointText,
+  placeText,
   sourceRequestIdentities,
   type HistoryPage,
   type InputFate,
   type RunId,
   type SessionFailure,
+  type SessionPlace,
   type WorkSnapshot,
   MAX_SESSION_DEPTH,
   loopGraphDigest,
 } from '@omne-harness/session-contract'
+import { testingWorkspace } from '@omne-harness/session-contract/testing'
 import { DISPATCH_SOURCES } from '../src/index.ts'
 import {
   LEGAL_TENANT,
   MODES,
+  NOWHERE,
   OTHER_TENANT,
   PARENT,
   PEER,
@@ -25,6 +30,7 @@ import {
 } from './world.ts'
 
 const RUN = 'run_1' as RunId
+const POINT = { epoch: 'key/epoch:0', upper: '3', position: '44' }
 const failure = (kind: string): { failure: SessionFailure } =>
   ({ failure: { kind, action: 'x', owner: 'x', diagnostic: 'x', operation: 'x' } }) as never
 const startOf = (id: string) =>
@@ -146,7 +152,7 @@ describe('creating the session of a dispatch', () => {
       operation: identities.create,
       creation: {
         agent: 'helper',
-        workspace: null,
+        place: NOWHERE,
         modes: { ...MODES, permission: 'never' },
         standing: {
           relation: { kind: 'child', parent: PARENT },
@@ -243,35 +249,82 @@ describe('creating the session of a dispatch', () => {
     expect(made('modes')).toEqual([])
   })
 
-  it.each(['delegate', 'handoff'] as const)(
-    'gives the session of a %s the workspace the dispatching session stands at now',
-    async mode => {
+  const PLACES = [
+    ['nothing selected', NOWHERE],
+    [
+      'a workspace',
+      {
+        workspace: testingWorkspace('wsp_00000000000000000000000001'),
+        workspaceAttachment: { instance: 'i1', basis: 'b1' },
+      },
+    ],
+    ['a DRB', { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@1' } }],
+  ] as const satisfies readonly (readonly [string, SessionPlace])[]
+  const MODES_OF_DISPATCH = ['spawn', 'delegate', 'handoff', 'workflow'] as const
+
+  it.each(PLACES.flatMap(([name, place]) => MODES_OF_DISPATCH.map(mode => [mode, name, place])))(
+    'gives the session of a %s the place its dispatch was accepted at, whatever the dispatching session selected since: %s',
+    async (mode, _name, place) => {
       const { sessions, script, made } = world()
-      const attachment = { instance: 'i1', basis: 'b1' }
-      const changed = { kind: 'workspace', value: 'ws_2', workspaceAttachment: attachment }
-      const creation = { workspace: 'ws_1', workspaceAttachment: { instance: 'i0', basis: 'b0' } }
+      const since = { drb: 'drb_since', basis: 'in-use@9' }
+      const changed = { kind: 'workspace', value: null, workspaceAttachment: null, drb: since }
       script.works.set(PARENT, {
         kind: 'read',
-        value: work(PARENT, { creation: creation as never, changes: [changed as never] }),
+        value: work(PARENT, { changes: [changed as never] }),
       })
-      const dispatch = dispatchOf({ mode })
-      await sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' })
-      expect(made('create')).toMatchObject([
-        { creation: { workspace: { workspace: 'ws_2', attachment } } },
-      ])
+      const context = mode === 'spawn' ? forkPointText(POINT) : null
+      const loop = mode === 'workflow' ? { graph: { start: 'end' } } : null
+      const dispatch = dispatchOf({ mode, context, loop, place: placeText(place) } as never)
+      const asked = { session: PEER, dispatch, permission: 'never' }
+      expect(await sessions.create(TENANT, asked)).toEqual({ kind: 'created' })
+      expect((made('create') as [{ creation: { place: unknown } }])[0].creation.place).toEqual(
+        place,
+      )
     },
   )
 
-  it('does not create while the dispatching session cannot be read', async () => {
+  it.each([null, 'not a place', '{"workspace":"not-a-workspace"}'])(
+    'makes no session for a dispatch that does not say where it works: %s',
+    async place => {
+      const { sessions, made } = world()
+      const dispatch = dispatchOf({ place })
+      expect(
+        await sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' }),
+      ).toEqual({ kind: 'failed', detail: 'the dispatch does not say where its session works' })
+      expect(made('create')).toEqual([])
+    },
+  )
+
+  it('says where a session works now, with the evidence its owner gave at the check, or why no session can be made there', async () => {
     const { sessions, script, made } = world()
-    script.works.set(PARENT, { kind: 'unavailable' })
-    const dispatch = dispatchOf()
-    expect(await sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' })).toEqual(
-      {
-        kind: 'unknown',
-      },
-    )
-    expect(made('create')).toEqual([])
+    const at = { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@1' } }
+    script.works.set(PARENT, { kind: 'read', value: work(PARENT, { creation: at as never }) })
+    const now = { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@2' } }
+    script.place = { kind: 'read', value: { kind: 'usable', place: now } }
+    expect(await sessions.placeOf(TENANT, PARENT)).toEqual({
+      kind: 'read',
+      value: { kind: 'usable', place: placeText(now) },
+    })
+    expect(made('checkPlace')).toEqual([{ tenant: LEGAL_TENANT, session: PARENT, place: at }])
+    const unusable = { kind: 'unusable', detail: 'the DRB drb_1: it was released' } as const
+    script.place = { kind: 'read', value: unusable }
+    expect(await sessions.placeOf(TENANT, PARENT)).toEqual({ kind: 'read', value: unusable })
+  })
+
+  it('does not say where a session works while it, or whether the place can be used, cannot be read', async () => {
+    for (const place of [{ kind: 'unavailable' } as const, new Error('down')]) {
+      const { sessions, script } = world()
+      script.place = place
+      expect(await sessions.placeOf(TENANT, PARENT)).toEqual({ kind: 'unavailable' })
+    }
+    for (const read of [{ kind: 'unavailable' }, { kind: 'read', value: null }] as const) {
+      const { sessions, script, made } = world()
+      script.works.set(PARENT, read)
+      expect(await sessions.placeOf(TENANT, PARENT)).toEqual({ kind: 'unavailable' })
+      expect(made('checkPlace')).toEqual([])
+    }
+    const { sessions } = world()
+    expect(await sessions.placeOf(OTHER_TENANT, PARENT)).toEqual({ kind: 'unavailable' })
   })
 
   it.each([
