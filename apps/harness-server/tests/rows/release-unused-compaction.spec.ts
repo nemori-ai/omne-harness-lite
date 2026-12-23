@@ -5,6 +5,7 @@ import {
   type CompactionRequest,
   type CompactionInput,
 } from '@omne-harness/agent-contract'
+import type { ModelClock } from '@omne-harness/model-contract/provider'
 import { modelClockKey } from '@omne-harness/model-cordis-contract/cordis'
 import { succeed } from '@omne-harness/operation-result'
 import { rewriteItems } from '@omne-harness/request-context'
@@ -73,12 +74,18 @@ const outcomes = (entries: readonly Entry[]) =>
     entry => (entry.payload as { terminal: { outcome: string } }).terminal.outcome,
   )
 
-/** Moves the clock Model reads ahead by so much, on top of what it was moved before. */
+/** Moves the clock Model reads and waits by ahead by so much, on top of what it was moved before. */
 function aheadOf(tree: ReleaseTree) {
-  const clock = tree.scope.get(modelClockKey) as unknown as { now: () => string }
-  const own = clock.now
+  const clock = tree.scope.get(modelClockKey) as unknown as Pick<ModelClock, 'now' | 'waitUntil'>
+  const own = { now: clock.now, waitUntil: clock.waitUntil }
   let ahead = 0
-  clock.now = () => new Date(Date.parse(own()) + ahead).toISOString()
+  const moved = (instant: string, by: number) => new Date(Date.parse(instant) + by).toISOString()
+  const ours = {
+    now: () => moved(own.now(), ahead),
+    waitUntil: (instant: string, signal: AbortSignal) =>
+      own.waitUntil(moved(instant, -ahead), signal),
+  }
+  Object.assign(clock, ours)
   return (ms: number) => {
     ahead += ms
   }
