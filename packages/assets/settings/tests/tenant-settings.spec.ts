@@ -221,6 +221,7 @@ function world(
   const calls: string[] = []
   const admitted: string[] = []
   const assetTenants = new Set<string>()
+  const holdingReads = { now: 0, most: 0 }
   const flags = {
     sources: null as readonly SettingsSourceDescriptor[] | null,
     grants: null as SettingsTargetView['grants'] | null,
@@ -379,6 +380,10 @@ function world(
       },
       holdingOf: async (tenant, candidate) => {
         assetTenants.add(String(tenant))
+        holdingReads.now += 1
+        holdingReads.most = Math.max(holdingReads.most, holdingReads.now)
+        await Promise.resolve()
+        holdingReads.now -= 1
         if (flags.assetThrows) throw new Error('the holding cannot be read')
         const held = candidate.holdingRef
         return /^tool\.Shell\.copy\d+$/.test(held)
@@ -440,7 +445,18 @@ function world(
       },
     },
   })
-  return { face, calls, admitted, assetTenants, flags, writes, assign, own, state: () => state }
+  return {
+    face,
+    calls,
+    admitted,
+    assetTenants,
+    holdingReads,
+    flags,
+    writes,
+    assign,
+    own,
+    state: () => state,
+  }
 }
 
 const SHELL = { kind: 'asset', category: 'tool', name: 'Shell' } as const
@@ -1581,6 +1597,22 @@ describe('what the face passes on to its ports', () => {
       }),
     ).toMatchObject({ kind: 'listed' })
     expect([...w.assetTenants]).toEqual([String(tenantA)])
+  })
+
+  it('the holdings of the views are read one at a time, however many the tenant holds', async () => {
+    const w = world()
+    w.flags.copies = 40
+    expect(
+      await w.face.list({
+        principal: LOGIN_A,
+        tenant: tenantA,
+        scope: ASSETS,
+        after: null,
+        limit: 100,
+      }),
+    ).toMatchObject({ kind: 'listed' })
+    expect(await w.face.describe(item())).toMatchObject({ kind: 'described' })
+    expect(w.holdingReads.most).toBe(1)
   })
 
   it('an asset of a view that cannot be read makes the list unavailable, not shorter', async () => {

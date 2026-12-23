@@ -417,15 +417,16 @@ async function ownedViews(
   tenant: TenantId,
   views: readonly SettingsTargetView[],
 ) {
+  const owned: { owner: SettingOwner; view: SettingsTargetView }[] = []
   try {
-    const owners = await Promise.all(views.map(view => ownerOf(catalog, tenant, view.target)))
-    return views.flatMap((view, index) => {
-      const owner = owners[index]
-      return owner === undefined ? [] : [{ owner, view }]
-    })
+    for (const view of views) {
+      const owner = await ownerOf(catalog, tenant, view.target)
+      if (owner !== undefined) owned.push({ owner, view })
+    }
   } catch {
     return undefined
   }
+  return owned
 }
 
 function entriesOf(
