@@ -2,10 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { digestText, type ContentReference, type Uploads } from '@omne-harness/media-contract'
 
-/**
- * Keeps a sound the engine made for as long as a call needs it: committed as an upload nobody holds, which the
- * custody deletes by itself once its staging time is over. Null: the custody did not take it.
- */
+/** Commits a sound the engine made as an upload nobody holds: the custody deletes it once its staging time is over. */
 export async function stageSound(
   uploads: Pick<Uploads, 'begin' | 'append' | 'commit'> | undefined,
   tenant: TenantId,

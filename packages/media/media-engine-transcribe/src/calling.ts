@@ -101,14 +101,12 @@ export function verifyTranscriptionHandoff(given: Handoff): DurableEvidence | nu
   return JSON.stringify(completion) === JSON.stringify(expected) ? expected : null
 }
 
-/** Why Model took no call: a model that cannot be used now may be later, a request that does not hold never will. */
 function refusalOf(failure: ModelFailure): Failed {
   if (failure.kind === 'commit-unknown') return failed('outcome-unknown')
   const ofRequest = failure.kind === 'invalid' || failure.kind === 'unsupported'
   return failed(ofRequest && failure.field !== 'model' ? 'error' : 'unavailable')
 }
 
-/** What a failed call says of the recording: refused, not served now, or gone without word of the outcome. */
 const FAULTS: Readonly<Record<ModelFaultCause, Failed['reason']>> = {
   modality: 'error',
   'input-rejected': 'error',
