@@ -262,6 +262,15 @@ describe('what the workers say of the units they keep', () => {
     }
   })
 
+  it('a unit with pending work whose slot refuses to start is not asked for again', async () => {
+    const w = world({ 2: 'cold' }, { 1: BUSY })
+    w.placing.unheld('pending', 2)
+    w.placing.reassign()
+    w.came.resolve(false)
+    await new Promise(resolve => setImmediate(resolve))
+    expect([w.started, w.adopted]).toEqual([[2], []])
+  })
+
   it('a unit with pending work goes to any worker with room when its home is down or unknown', () => {
     for (const home of [undefined, 3]) {
       const w = world({ 2: 'up', 3: 'down' })
