@@ -531,7 +531,11 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
     }
     const args = { original, effective: input.effectiveArguments, complete: true } as const
     const access = { principal: input.principal, tenant: input.tenant }
-    const settled = await toolLimitsOf({ availability, command, arguments: args }, access, ports)
+    const settled = await toolLimitsOf(
+      { availability, command, arguments: args },
+      input.tenant,
+      ports,
+    )
     if ('failure' in settled) return unavailable(settled.failure)
     const { limits, settings } = settled.ok
     const { definition } = availability

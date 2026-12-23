@@ -220,7 +220,6 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
 
   async function requestOf(
     parts: Readonly<{
-      principal: unknown
       tenant: TenantId
       account: string
       target: Target
@@ -230,7 +229,7 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       availability: Available
     }>,
   ): Promise<ToolInvokeRequest | CallOutcome> {
-    const { principal, tenant, account, target, args, roots, release, availability } = parts
+    const { tenant, account, target, args, roots, release, availability } = parts
     const { definition } = availability
     const effective = JSON.stringify(
       definition.kind === 'function'
@@ -247,7 +246,7 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
     const fixedArguments = { original: effective, effective, complete: true } as const
     const settled = await toolLimitsOf(
       { availability, command: called.command, arguments: fixedArguments },
-      { principal, tenant },
+      tenant,
       ports,
     )
     if ('failure' in settled) return unavailable(settled.failure)
@@ -297,7 +296,7 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       return unavailable('the release or the tool catalog is not there')
     const availability = await availableTarget(catalog, { principal, tenant, target, release })
     if (availability.kind !== 'available') return availability
-    return requestOf({ principal, tenant, account, target, args, roots, release, availability })
+    return requestOf({ tenant, account, target, args, roots, release, availability })
   }
 
   return {

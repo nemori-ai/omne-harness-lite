@@ -12,12 +12,11 @@ export const BACKGROUND_AFTER_ITEM = 'backgroundAfterMs'
 const LIMIT_ITEMS: readonly string[] = [FOREGROUND_ITEM, BACKGROUND_AFTER_ITEM]
 
 type Values = Readonly<Record<string, unknown>>
-type Access = Readonly<{ principal: unknown; tenant: TenantId }>
 /** The values given to the settings a release tool declares, weakest first. */
 export type ToolSettingReads = Readonly<{
   operatorSettings(tool: string): Values | undefined
   /** What holds in the tenant over the operator's; empty when the tenant and its organization set none. */
-  tenantSettings(access: Access, tool: string): Promise<Outcome<Values, string>>
+  tenantSettings(tenant: TenantId, tool: string): Promise<Outcome<Values, string>>
 }>
 
 type Limits = Pick<ToolInvokeRequest['limits'], 'foregroundMs' | 'backgroundAfterMs'>
@@ -46,7 +45,7 @@ const sourceOf = (id: string, given: Values) => ({
 // the background, the foreground limit for any. Unreadable settings admit nothing.
 export async function toolLimitsOf(
   request: Pick<FixedToolRequest, 'availability' | 'command' | 'arguments'>,
-  access: Access,
+  tenant: TenantId,
   reads: ToolSettingReads,
 ): Promise<Outcome<SettledCall, string>> {
   const { definition } = request.availability
@@ -62,7 +61,7 @@ export async function toolLimitsOf(
   if (held.kind !== 'declared')
     return fail(`the settings ${definition.name} declares are ${held.kind}`)
   const limited = held.definition.items.some(item => LIMIT_ITEMS.includes(item.id))
-  const own = limited ? await reads.tenantSettings(access, definition.name) : succeed({})
+  const own = limited ? await reads.tenantSettings(tenant, definition.name) : succeed({})
   if ('failure' in own) return own
   const evaluated = evaluateSettings({
     definition: held.definition,

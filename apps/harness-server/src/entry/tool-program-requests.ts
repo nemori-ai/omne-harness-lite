@@ -59,7 +59,11 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
     const { settings, availability, effective } = resolved.ok
     const args = { original: effective, effective, complete: true } as const
     const { command } = intent
-    const settled = await toolLimitsOf({ availability, command, arguments: args }, parent, ports)
+    const settled = await toolLimitsOf(
+      { availability, command, arguments: args },
+      parent.tenant,
+      ports,
+    )
     if ('failure' in settled) return unavailable(settled.failure)
     const asked = {
       definition: availability.definition,
