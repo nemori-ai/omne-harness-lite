@@ -107,7 +107,8 @@ export function scriptedCompaction(script: (request: SeenCompaction) => Compacti
     authorize: async () => succeed(undefined),
     custody: async () => succeed(undefined),
   })
-  // The release tree drives accepted tasks from a reconciler; here each look at a task drives it once first.
+  // The release tree drives accepted tasks from a reconciler, one at a time; here each look at a task drives it once first.
+  let driven: Promise<unknown> = Promise.resolve()
   const service = {
     ...provider.service,
     admit(input: Parameters<typeof provider.service.admit>[0]) {
@@ -115,7 +116,8 @@ export function scriptedCompaction(script: (request: SeenCompaction) => Compacti
       return provider.service.admit(input)
     },
     async inspect(input: Parameters<typeof provider.service.inspect>[0]) {
-      await provider.reconcile(input.ref)
+      driven = driven.then(() => provider.reconcile(input.ref))
+      await driven
       return provider.service.inspect(input)
     },
   }
