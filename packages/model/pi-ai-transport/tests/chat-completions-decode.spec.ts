@@ -1265,7 +1265,7 @@ describe('account of a response that fails after its finish', () => {
       url: new URL('https://api.test.example/v1/'),
       endMarker: GATEWAY_END_MARKER,
       limits: { maxEventBytes: 65_536, json: TEST_ARGUMENT_LIMITS },
-      received: () => false,
+      letGo: () => undefined,
       progress: { bodyComplete: false },
     })
     const facts: SentFact[] = []

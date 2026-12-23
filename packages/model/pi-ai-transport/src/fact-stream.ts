@@ -212,7 +212,7 @@ async function* decodeSend(
     framing: route.framing,
     ...(input.resources === undefined ? {} : { resources: input.resources }),
     limits,
-    received: () => result.body.received(),
+    letGo: () => result.body.letGo(),
     progress,
   })
   return yield* carried.length === 0 ? decoded : withDrops(decoded, carried)
@@ -295,7 +295,7 @@ export type BodyInput = Readonly<{
   resources?: ExchangeResources
   mediaType?: string | null
   limits: FrameLimits
-  received(): boolean
+  letGo(): void
   progress: Progress
 }>
 
@@ -331,7 +331,6 @@ async function* readBody(
           ),
           { endMarker, json: limits.json },
         )
-  let bodyComplete = true
   try {
     for await (const frame of frames) {
       if (!('ok' in frame)) return { kind: 'frame-failed', reason: frame.failure }
@@ -341,12 +340,8 @@ async function* readBody(
       if (!('ok' in accepted)) return { kind: 'decoder-fault', fault: accepted.failure }
       const fault = yield* passFacts(accepted.ok, held, input.url)
       if (fault !== null) return { kind: 'decoder-fault', fault }
-      if (held.submitted) {
-        bodyComplete = input.received()
-        break
-      }
-      if (frame.ok.kind === 'end-marker') {
-        bodyComplete = input.received()
+      if (held.submitted || frame.ok.kind === 'end-marker') {
+        input.letGo()
         break
       }
     }
@@ -357,7 +352,7 @@ async function* readBody(
     if (error instanceof SseProtocolError) return { kind: 'sse-failed', reason: error.reason }
     throw error
   }
-  progress.bodyComplete = bodyComplete
+  progress.bodyComplete = true
   return null
 }
 

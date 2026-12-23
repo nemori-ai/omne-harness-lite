@@ -296,27 +296,86 @@ describe('the end marker', () => {
     }
   }
 
-  it('ends the stream at the marker with the decoder termination when the response stays open', async () => {
+  const LEFT_MS = 1_000
+  /** Answers with the marker and nothing after it; the response stays open until `then` ends it. */
+  const staysOpen =
+    (then: (res: ServerResponse) => void = () => undefined): RequestHandler =>
+    res => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write(sseBody(TEXT('hi'), STOP), () => then(res))
+    }
+
+  it('ends the stream at the marker with the decoder termination when the response stays open, and cuts the connection a second later', async () => {
+    let answered = 0
     await withTransport(
-      res => {
-        res.writeHead(200, { 'content-type': 'text/event-stream' })
-        res.write(sseBody(TEXT('hi'), STOP))
-      },
+      staysOpen(() => (answered = performance.now())),
       async ({ server, resources, transport }) => {
         const facts = await readAll(
           (await transport.materialize()).start(new AbortController().signal),
         )
+        expect(performance.now() - answered).toBeLessThan(LEFT_MS / 2)
         expect(facts).toEqual([
           RESPONSE,
           { kind: 'block-open', index: '0', mode: 'append', content: 'text' },
           { kind: 'block-delta', index: '0', delta: 'hi' },
           COMPLETED,
         ])
-        expect(resources.inFlight.size).toBe(0)
+        // What is left of the response still has the connection, and so the seat.
+        expect(resources.inFlight.size).toBe(1)
+        expect(await slotFree(resources)).toBe(false)
+        await expect.poll(() => server.closedSockets(), { timeout: LEFT_MS * 3 }).toBe(1)
+        expect(performance.now() - answered).toBeGreaterThan(LEFT_MS * 0.9)
+        await expect.poll(() => resources.inFlight.size).toBe(0)
         expect(await slotFree(resources)).toBe(true)
         expect(server.requests).toHaveLength(1)
       },
     )
+  })
+
+  it('keeps the connection when the end of the response comes a little after the marker', async () => {
+    await withTransport(
+      staysOpen(res => setTimeout(() => res.end(': bye\n\n'), 20)),
+      async ({ server, resources, transport }) => {
+        for (let send = 0; send < 20; send += 1) {
+          const cancel = new AbortController()
+          const materialized = await transport.materialize()
+          expect((await collect(materialized.start(cancel.signal))).at(-1)).toEqual(COMPLETED)
+          // The send is over: neither its cancel nor its close is about the connection any more.
+          cancel.abort()
+          await materialized.close()
+          await expect.poll(() => resources.inFlight.size).toBe(0)
+        }
+        expect(server.requests).toHaveLength(20)
+        expect(server.openedSockets()).toBe(1)
+        expect(server.closedSockets()).toBe(0)
+      },
+      { maxConnections: 4 },
+    )
+  })
+
+  it('cuts the connection at once when more than 64 KiB come after the marker', async () => {
+    const endless = (res: ServerResponse): void => {
+      while (!res.destroyed && res.write(`: ${'x'.repeat(8_190)}`));
+      if (!res.destroyed) res.once('drain', () => endless(res))
+    }
+    await withTransport(staysOpen(endless), async ({ server, transport }) => {
+      const from = performance.now()
+      const sent = (await transport.materialize()).start(new AbortController().signal)
+      expect((await collect(sent)).at(-1)).toEqual(COMPLETED)
+      await expect.poll(() => server.closedSockets()).toBe(1)
+      expect(performance.now() - from).toBeLessThan(LEFT_MS * 0.8)
+    })
+  })
+
+  it('the close of the network does not wait for the rest of a response', async () => {
+    await withTransport(staysOpen(), async ({ resources, transport }) => {
+      await collect((await transport.materialize()).start(new AbortController().signal))
+      expect(resources.inFlight.size).toBe(1)
+      const from = performance.now()
+      await resources.close()
+      expect(resources.inFlight.size).toBe(0)
+      expect(performance.now() - from).toBeLessThan(LEFT_MS / 2)
+    })
   })
 
   it('does not decode events after the marker', async () => {
@@ -331,7 +390,7 @@ describe('the end marker', () => {
           (await transport.materialize()).start(new AbortController().signal),
         )
         expect(facts).toEqual([RESPONSE, COMPLETED])
-        expect(await slotFree(resources)).toBe(true)
+        await expect.poll(() => slotFree(resources), { timeout: LEFT_MS * 3 }).toBe(true)
       },
     )
   })

@@ -47,7 +47,8 @@ export type ResponseHeaders = Readonly<Record<string, string | readonly string[]
 
 export interface ResponseBody {
   claim(): AsyncIterable<Uint8Array> | undefined
-  received(): boolean
+  /** The protocol ended inside the body: the exchange is over for its owner, and what is left is read and dropped, within bounds. */
+  letGo(): void
 }
 
 export type ErrorBody =
@@ -179,9 +180,13 @@ function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null
 }
 
+const LEFT_BYTES = 65_536
+const LEFT_MS = 1_000
+
 type Phase =
   | Readonly<{ kind: 'requesting' }>
   | Readonly<{ kind: 'responding' }>
+  | Readonly<{ kind: 'let-go' }>
   | Readonly<{ kind: 'reading-error'; status: number; headers: ResponseHeaders }>
   | Readonly<{ kind: 'concluding'; outcome: ExchangeResult }>
   | Readonly<{ kind: 'stopping'; responded: boolean }>
@@ -201,11 +206,13 @@ function runExchange(
   const { diagnostics } = resources
   const result = deferred<ExchangeResult>()
   const stopped = deferred<void>()
+  const closed = deferred<void>()
   const open = new Set<OpenHandle>(['request'])
   let phase: Phase = { kind: 'requesting' }
   let response: IncomingMessage | undefined
   let clearConnectTimeout: () => void = noop
-  let stallTimer: NodeJS.Timeout | undefined
+  const stalling = resettable(input.streamStallTimeoutMs, onStall)
+  const leaving = resettable(LEFT_MS, destroyConnection)
   let watchedSocket: Socket | undefined
   const connecting = new AbortController()
   let localEnd: LocalEnd | undefined
@@ -215,7 +222,9 @@ function runExchange(
 
   const handle: HttpExchange = {
     result: result.promise,
-    stop,
+    stop: () => {
+      if (phase.kind !== 'let-go') stop()
+    },
     stopped: stopped.promise,
     requestMaySent: () => requestMaySent,
   }
@@ -237,12 +246,13 @@ function runExchange(
   }
   // The pool hands the socket, the response and the close over on later ticks, never here.
   startConnectTimeout()
-  armStall()
+  stalling.set()
   req.once('socket', onSocket)
   req.once('response', onResponse)
   req.once('close', onRequestClose)
   signal.addEventListener('abort', stop, { once: true })
-  resources.inFlight.add(handle)
+  const inFlight: InFlightExchange = { stop, stopped: closed.promise }
+  resources.inFlight.add(inFlight)
   diagnostics.emit({ kind: 'exchange-started', level: 'info' })
   return handle
 
@@ -274,18 +284,6 @@ function runExchange(
     clearConnectTimeout = clear
   }
 
-  function armStall(): void {
-    if (input.streamStallTimeoutMs === undefined) return
-    clearStall()
-    stallTimer = setTimeout(onStall, input.streamStallTimeoutMs)
-  }
-
-  function clearStall(): void {
-    if (stallTimer === undefined) return
-    clearTimeout(stallTimer)
-    stallTimer = undefined
-  }
-
   function watchBytes(socket: Socket): void {
     if (input.streamStallTimeoutMs === undefined || phase.kind === 'closed') return
     watchedSocket = socket
@@ -298,14 +296,13 @@ function runExchange(
       phase.kind === 'responding' ||
       phase.kind === 'reading-error'
     )
-      armStall()
+      stalling.set()
   }
 
   function onStall(): void {
-    stallTimer = undefined
     if (localEnd !== undefined || response?.complete === true) return
     if (response !== undefined && response.readableLength > 0) {
-      armStall()
+      stalling.set()
       return
     }
     stallIn(phase)
@@ -314,11 +311,14 @@ function runExchange(
   function stallIn(current: Phase): void {
     switch (current.kind) {
       case 'requesting':
-        return stallBeforeResponse()
+        localEnd = 'stall'
+        phase = { kind: 'concluding', outcome: { kind: 'stalled' } }
+        return destroyRequest()
       case 'responding':
-        return stallInBody()
       case 'reading-error':
-        return stallInErrorBody()
+        localEnd = 'stall'
+        return destroyConnection()
+      case 'let-go':
       case 'concluding':
       case 'stopping':
       case 'defective':
@@ -329,22 +329,6 @@ function runExchange(
         return _exhaustive
       }
     }
-  }
-
-  function stallBeforeResponse(): void {
-    localEnd = 'stall'
-    phase = { kind: 'concluding', outcome: { kind: 'stalled' } }
-    destroyRequest()
-  }
-
-  function stallInBody(): void {
-    localEnd = 'stall'
-    destroyConnection()
-  }
-
-  function stallInErrorBody(): void {
-    localEnd = 'stall'
-    destroyConnection()
   }
 
   function onConnectTimeout(): void {
@@ -372,7 +356,12 @@ function runExchange(
     const headers = copyHeaders(res.headers)
     if (status >= 200 && status < 300) {
       phase = { kind: 'responding' }
-      result.resolve({ kind: 'ok', status, headers, body: createBody(res, () => localEnd) })
+      result.resolve({
+        kind: 'ok',
+        status,
+        headers,
+        body: createBody(res, { localEnd: () => localEnd, letGo, leftEarly }),
+      })
       return
     }
     phase = { kind: 'reading-error', status, headers }
@@ -405,6 +394,22 @@ function runExchange(
     finishIfClosed()
   }
 
+  /** A response that already came whole ends by itself, and its owner sees it end. */
+  function letGo(): void {
+    if (phase.kind !== 'responding' || localEnd !== undefined || response?.complete === true) return
+    phase = { kind: 'let-go' }
+    stalling.clear()
+    signal.removeEventListener('abort', stop)
+    leaving.set()
+    stopped.resolve()
+  }
+
+  function leftEarly(stream: IncomingMessage): void {
+    if (localEnd === undefined && (stream.complete || phase.kind === 'let-go'))
+      dropRest(stream, destroyConnection)
+    else stream.destroy()
+  }
+
   function stop(): void {
     if (localEnd === 'stall') return
     switch (phase.kind) {
@@ -418,6 +423,7 @@ function runExchange(
         phase = { kind: 'stopping', responded: phase.outcome.kind === 'http-error' }
         break
       case 'responding':
+      case 'let-go':
         break
       case 'stopping':
       case 'defective':
@@ -429,7 +435,7 @@ function runExchange(
       }
     }
     localEnd ??= 'stop'
-    clearStall()
+    stalling.clear()
     destroyConnection()
   }
 
@@ -456,58 +462,92 @@ function runExchange(
     const final = phase
     phase = { kind: 'closed' }
     clearConnectTimeout()
-    clearStall()
+    stalling.clear()
+    leaving.clear()
     watchedSocket?.removeListener('data', onBytes)
     signal.removeEventListener('abort', stop)
-    resources.inFlight.delete(handle)
+    resources.inFlight.delete(inFlight)
     seat.release()
-    switch (final.kind) {
-      case 'responding':
-        break
-      case 'concluding':
-        result.resolve(final.outcome)
-        break
-      case 'stopping':
-        result.resolve({ kind: 'stopped', responded: final.responded })
-        break
-      case 'defective':
-        result.reject(final.error)
-        break
-      case 'requesting':
-      case 'reading-error':
-        result.reject(new Error(`exchange closed while ${final.kind}`))
-        break
-      default: {
-        const _exhaustive: never = final
-        return _exhaustive
-      }
-    }
+    settle(result, final)
     diagnostics.emit({ kind: 'exchange-stopped', level: 'info' })
     stopped.resolve()
+    closed.resolve()
   }
 }
 
-function createBody(res: IncomingMessage, localEnd: () => LocalEnd | undefined): ResponseBody {
+function settle(
+  result: Pick<ReturnType<typeof deferred<ExchangeResult>>, 'resolve' | 'reject'>,
+  final: Exclude<Phase, Readonly<{ kind: 'closed' }>>,
+): void {
+  switch (final.kind) {
+    case 'responding':
+    case 'let-go':
+      return
+    case 'concluding':
+      return result.resolve(final.outcome)
+    case 'stopping':
+      return result.resolve({ kind: 'stopped', responded: final.responded })
+    case 'defective':
+      return result.reject(final.error)
+    case 'requesting':
+    case 'reading-error':
+      return result.reject(new Error(`exchange closed while ${final.kind}`))
+    default: {
+      const _exhaustive: never = final
+      return _exhaustive
+    }
+  }
+}
+
+function resettable(
+  ms: number | undefined,
+  run: () => void,
+): Readonly<{ set(): void; clear(): void }> {
+  let timer: NodeJS.Timeout | undefined
+  return {
+    set() {
+      clearTimeout(timer)
+      if (ms !== undefined) timer = setTimeout(run, ms)
+    },
+    clear: () => clearTimeout(timer),
+  }
+}
+
+function dropRest(stream: IncomingMessage, cut: () => void): void {
+  let bytes = 0
+  stream.on('data', (chunk: Uint8Array) => {
+    bytes += chunk.byteLength
+    if (bytes > LEFT_BYTES && !stream.complete) cut()
+  })
+}
+
+type BodyOwner = Readonly<{
+  localEnd(): LocalEnd | undefined
+  letGo(): void
+  leftEarly(stream: IncomingMessage): void
+}>
+
+function createBody(res: IncomingMessage, owner: BodyOwner): ResponseBody {
   let unclaimed: IncomingMessage | undefined = res
   return {
     claim() {
       if (unclaimed === undefined) return undefined
       const stream = unclaimed
       unclaimed = undefined
-      return closeSourceOnEarlyEnd(readBytes(stream, localEnd), () => stream.destroy())
+      return closeSourceOnEarlyEnd(readBytes(stream, owner), () => stream.destroy())
     },
-    received: () => res.complete,
+    letGo: () => owner.letGo(),
   }
 }
 
 async function* readBytes(
   stream: IncomingMessage,
-  localEnd: () => LocalEnd | undefined,
+  owner: BodyOwner,
 ): AsyncGenerator<Uint8Array, void, undefined> {
   const source: AsyncIterator<unknown> = stream.iterator({ destroyOnReturn: false })
   try {
     for (;;) {
-      const step = await nextChunk(source, localEnd)
+      const step = await nextChunk(source, () => owner.localEnd())
       if (step.done === true) return
       if (!(step.value instanceof Uint8Array)) throw new Error('response body chunk is not bytes')
       yield step.value
@@ -517,10 +557,7 @@ async function* readBytes(
       stream.destroy()
       throw error
     })
-    if (!stream.destroyed && !stream.readableEnded) {
-      if (stream.complete && localEnd() === undefined) stream.resume()
-      else stream.destroy()
-    }
+    if (!stream.destroyed && !stream.readableEnded) owner.leftEarly(stream)
   }
 }
 

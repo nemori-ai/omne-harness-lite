@@ -10,7 +10,7 @@ const OK: ExchangeResult = {
   kind: 'ok',
   status: 200,
   headers: {},
-  body: { claim: () => undefined, received: () => true },
+  body: { claim: () => undefined, letGo: () => undefined },
 }
 const STOPPED: ExchangeResult = { kind: 'stopped', responded: false }
 
