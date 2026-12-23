@@ -1,4 +1,4 @@
-import type { CategoryView } from '@omne-harness/assets'
+import { capabilityId, type CategoryView } from '@omne-harness/assets'
 import type { AssetsLocal } from '@omne-harness/assets-local'
 import type { GovernanceDefinitionSource } from '@omne-harness/governance-contract'
 import type { GovernanceAdmissionGrant } from '@omne-harness/governance-local'
@@ -137,6 +137,18 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         { releaseSettings, assets, tenantRef, warn: options.warn },
         settings,
       )
+    },
+    async heldAt({ category, name }) {
+      const assets = await options.tenantAssets()
+      const capability = capabilityId(category, name)
+      if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
+      if (!capability.ok) return undefined
+      const read = await assets.readHeldCapability({ capability: capability.id })
+      if (read.kind === 'absent') return undefined
+      if (read.kind !== 'holding') throw new Error(`the holding cannot be read: ${read.reason}`)
+      return read.holding.state === 'held'
+        ? { kind: 'asset', holdingRef: read.holding.holdingRef, scopeRef: read.holding.scopeRef }
+        : undefined
     },
     warn: options.warn,
   })

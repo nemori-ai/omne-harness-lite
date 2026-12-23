@@ -18,6 +18,7 @@ import {
   type createStandaloneSettingsOwner,
 } from '@omne-harness/settings-local'
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
+import type { AssetTarget } from '@omne-harness/settings'
 import { canonicalDigest } from '@omne-harness/tool'
 import { templateNamed, type CategoryGateTemplate } from '../../entry/category-gates.ts'
 import type {
@@ -29,7 +30,7 @@ import {
   governedCategoryCapabilitiesSchema,
   type GovernedCategoryCapability,
 } from './governed-capabilities.ts'
-import type { GovernedCapture } from './governed-capture.ts'
+import { NAMED_TARGETS, type GovernedCapture } from './governed-capture.ts'
 import { readProjection, type ProjectionRead } from './projection-read.ts'
 import {
   adoptMembers,
@@ -56,6 +57,8 @@ export type CategoryCapabilitiesOptions = Readonly<{
   declare(declaration: PermissionDeclaration): () => void
   /** Brings the stored values of one adopted, declared capability onto its current settings definition. */
   settle(settings: GovernedToolSettings): Promise<void>
+  /** The target of the one holding of this capability; undefined when none is held. Throws when it cannot be read. */
+  heldAt?(named: Readonly<{ category: string; name: string }>): Promise<AssetTarget | undefined>
   warn(message: string): void
 }>
 
@@ -80,9 +83,10 @@ const keyOf = (capability: GovernedCategoryCapability) =>
 const whoOf = (options: CategoryCapabilitiesOptions) =>
   access(options.principal, options.principal.tenant)
 
-// What the tenant holds now, as the storage participant derives it in one projection read.
+// What the tenant holds now, as the storage participant derives it in one projection read; with a target, that holding alone.
 async function heldBy(
   options: CategoryCapabilitiesOptions,
+  target?: AssetTarget,
 ): Promise<readonly GovernedCategoryCapability[] | undefined> {
   if (options.read === undefined) return undefined
   const capture = SettingsProjectionBindingSchema.parse({
@@ -95,12 +99,12 @@ async function heldBy(
     request: {
       deploymentRef: options.scope.deploymentId,
       mode: 'management',
-      targets: [],
+      targets: target === undefined ? [] : [target],
       selectionRef: null,
     },
   })
   const read = await readProjection(options.storage, options.domain, options.read, [
-    assetsPublicationCommand(capture, options.capture()),
+    assetsPublicationCommand(capture, target === undefined ? options.capture() : NAMED_TARGETS),
     { participant: GOVERNED_PARTICIPANT, facts: {} },
   ])
   if (read.kind !== 'completed') return undefined
@@ -510,11 +514,33 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     })
   }
 
+  // One capability is judged on its own holding; only a refusal of it needs the whole set it was judged among.
+  async function alone(named: Named): Promise<ReturnType<typeof stateAmong> | undefined> {
+    if (options.heldAt === undefined) return undefined
+    let target: AssetTarget | undefined
+    try {
+      target = await options.heldAt(named)
+    } catch {
+      return undefined
+    }
+    if (target === undefined) return { kind: 'not-held' }
+    const read = await heldBy(options, target)
+    if (read === undefined) return undefined
+    const state = stateAmong(namedBy(templates, read), named, { ...judgement(), on: undefined })
+    const lost = refused.some(each => each.category === named.category && each.name === named.name)
+    return state.kind === 'pending' && lost ? undefined : state
+  }
+
   const stateOf: DeclarationStateRead = async named => {
     if (options.read === undefined) return { kind: 'unsupported' }
-    const read = closed ? undefined : await heldBy(options)
-    if (read === undefined || closed) return { kind: 'unreadable' }
-    const state = stateAmong(namedBy(templates, read), named, judgement())
+    if (closed) return { kind: 'unreadable' }
+    let state = await alone(named)
+    if (state === undefined) {
+      const read = await heldBy(options)
+      if (read === undefined || closed) return { kind: 'unreadable' }
+      state = stateAmong(namedBy(templates, read), named, judgement())
+    }
+    if (closed) return { kind: 'unreadable' }
     if (state.kind !== 'pending') return state
     schedule()
     return { kind: 'pending', settled: wakes.of(named) }
