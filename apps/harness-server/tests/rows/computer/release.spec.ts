@@ -1,8 +1,16 @@
 // @module-tag slow
+import { computerProtocol } from '@omne-harness/computer-protocol'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { revisionOf } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
+import { fixtureTenant } from '../../entry/support.ts'
+import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 import { A, B, desktop, doing, open, round, WEB } from './support.ts'
 
+const stranger = tenantCodec.encode(fixtureTenant('b'))
+if (!stranger.ok) throw new Error('the tenant has no text')
+const STRANGER = stranger.value
 const REFUSED = 'The tool call did not run: the person did not allow it this time.'
 const setList = (tree: ReleaseTree, changes: readonly object[]) =>
   tree.cli([
@@ -14,6 +22,19 @@ const setList = (tree: ReleaseTree, changes: readonly object[]) =>
     '--value',
     JSON.stringify(changes),
   ])
+async function keepOutOf({ port, home }: ReleaseTree, tenant: unknown): Promise<unknown> {
+  const response = await fetch(`http://127.0.0.1:${String(port)}/api/computer/v1/read-keep-out`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${savedLoginProof(home)}`,
+      'omne-message-id': `m-keep-out-${String(Date.now())}`,
+      'omne-contract-revision': String(revisionOf(computerProtocol)),
+    },
+    body: JSON.stringify({ tenant }),
+  })
+  return response.json()
+}
 const slow = { tags: ['slow'], timeout: 480_000 }
 
 describe(
@@ -128,6 +149,16 @@ describe(
           await round(tree, [open('Surf', { kind: 'web' })], 'deny-always')
           expect((await round(tree, [capture])).results[0]).toMatch(/ windows_left_out=2$/u)
           expect(frames().at(-1)).toBe('frame key.notes')
+          expect(await keepOutOf(tree, savedTenant(tree.home))).toMatchObject({
+            outcome: 'succeeded',
+            body: {
+              denied: [
+                { key: 'key.paint', name: 'Paint' },
+                { key: 'key.surf', name: 'Surf', site: A },
+              ],
+            },
+          })
+          expect(await keepOutOf(tree, STRANGER)).toEqual({ outcome: 'denied' })
           played.goTo(B)
           expect((await round(tree, [capture])).results[0]).toMatch(/ windows_left_out=1$/u)
           expect(frames().at(-1)).toBe('frame key.notes key.surf')
