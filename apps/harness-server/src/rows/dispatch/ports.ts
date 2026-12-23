@@ -113,7 +113,7 @@ const UNFIT: Readonly<Record<'unknown-name' | 'disabled', (loop: string) => stri
 
 /** `turns`: the turn of the dispatching session, so the definitions of its workspace are seen too. `loops`: the loop layers of a tenant. */
 export function definitionsOf(
-  catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo' | 'loopStandingOf'> | undefined,
+  catalog: () => Pick<AgentDefinitionCatalog, 'listingOf' | 'loopStandingOf'> | undefined,
   turns?: () => DispatcherTurns | null,
   loops: (tenant: LegalTenant) => Promise<LoopLayers | undefined> = async () => undefined,
   facts: (
@@ -176,9 +176,9 @@ export function definitionsOf(
       if (!legal.ok) return { kind: 'read', value: null }
       const turn = await turnOf(legal.value, dispatcher)
       if (turn === undefined) return UNAVAILABLE
-      const seen = await listing.visibleTo(legal.value, turn ?? undefined)
+      const seen = await listing.listingOf(legal.value, name, turn ?? undefined)
       if (seen === undefined) return UNAVAILABLE
-      return { kind: 'read', value: seen.find(item => item.name === name)?.type ?? null }
+      return { kind: 'read', value: seen?.type ?? null }
     },
   }
 }
