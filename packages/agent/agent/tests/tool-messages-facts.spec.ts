@@ -40,7 +40,10 @@ describe('what the message of a call keeps of how it ended', () => {
     expect(marker(deniedCandidate(execution, action, denial)).outcome).toBe('denied')
     expect(marker(uncheckedCandidate(execution, action)).outcome).toBe('denied')
     expect(marker(answeredCandidate(execution, action, 'no such command')).outcome).toBe('failed')
-    const launched = { kind: 'launched' } as Parameters<typeof placeholderCandidate>[2]
+    const launched: Parameters<typeof placeholderCandidate>[2] = {
+      source: { kind: 'launched', by: 'request' },
+      label: { intent: null, tool: 'Shell', command: null, preview: '' },
+    }
     expect(marker(placeholderCandidate(execution, action, launched)).outcome).toBe('background')
   })
 

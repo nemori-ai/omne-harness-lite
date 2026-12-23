@@ -725,6 +725,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'storage',
       'agentAccessCheck',
       'agentReceivedRecords',
+      'agentCompactionInputs',
       'principalIssuer',
       'modelPreparationResources',
     ],
