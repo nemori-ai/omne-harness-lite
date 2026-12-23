@@ -7,6 +7,8 @@ import type {
   StatefulBlockDescriptor,
 } from '@omne-harness/runtime-context-contract'
 import {
+  contributedBlockDefinitions,
+  contributedBlockDescriptor,
   sessionModesBindings,
   sessionModesDescriptor,
   workspaceGuidanceBindings,
@@ -145,10 +147,15 @@ const ADOPTED: readonly DeclaredContextBlocks[] = [
   },
 ]
 
-export const adoptedContextDefinitions: SessionContextDefinitions =
-  createContextDefinitions(ADOPTED)
+const releaseDefinitions = createContextDefinitions(ADOPTED)
 
-// The blocks a session of this release holds; the journal tells the model the ones it may read.
+/** The definitions of the release, and the one every contributed block is read by, from its key. */
+export const adoptedContextDefinitions: SessionContextDefinitions = Object.freeze({
+  binding: ref => releaseDefinitions.binding(ref) ?? contributedBlockDefinitions.binding(ref),
+  declaration: ref => releaseDefinitions.declaration(ref),
+} satisfies SessionContextDefinitions)
+
+// The blocks a session of this release is born with; the journal tells the model the ones it may read.
 const SESSION_BLOCKS = new Map<string, ReturnType<DescriptorCatalog['get']>>([
   [workspaceGuidanceDescriptor.key, workspaceGuidanceDescriptor],
   [sessionModesDescriptor.key, sessionModesDescriptor],
@@ -158,6 +165,8 @@ const SESSION_BLOCKS = new Map<string, ReturnType<DescriptorCatalog['get']>>([
   [outputTokenBudgetDescriptor.key, outputTokenBudgetDescriptor],
   [executionBrowserBlock.key, executionBrowserBlock],
 ])
-export const sessionContextBlocks: DescriptorCatalog = Object.freeze({
-  get: (key: ContextBlockKey) => SESSION_BLOCKS.get(key),
+export const isReleaseBlock = (key: ContextBlockKey): boolean => SESSION_BLOCKS.has(key)
+/** A block the model reads that is not of the release is a contributed one. */
+export const sessionBlockDescriptors: DescriptorCatalog = Object.freeze({
+  get: (key: ContextBlockKey) => SESSION_BLOCKS.get(key) ?? contributedBlockDescriptor(key),
 })

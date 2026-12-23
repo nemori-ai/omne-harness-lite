@@ -1905,6 +1905,12 @@
           "scenario": "—"
         },
         {
+          "name": "mounted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "pending",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1912,6 +1918,12 @@
         },
         {
           "name": "producers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "refused",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

@@ -1,15 +1,20 @@
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { principalVerifierKey } from '@omne-harness/identity/cordis'
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import {
   runtimeContextKey,
   runtimeContextReaderEligibilityKey,
+  runtimeContextTenantBlocksKey,
   runtimeContextTenantScopeKey,
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import {
+  contributedSeats,
   createSessionContextHolder,
   createSessionContextTranslation,
 } from '@omne-harness/session-adapters/cordis'
 import {
+  SessionContextBlocksService,
+  sessionContextBlocksKey,
   sessionKey,
   sessionReplayFactsKey,
   sessionScopeLookupKey,
@@ -30,14 +35,15 @@ import {
 import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { drbDirectoryTargets } from '../drb-session/targets.ts'
-import { adoptedContextDefinitions } from '../../assembly/context-definitions.ts'
+import { tenantScope } from '../../entry/tenant-scope.ts'
+import { adoptedContextDefinitions, isReleaseBlock } from '../../assembly/context-definitions.ts'
 import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionClosedCommands } from './closed-commands.ts'
-import { goalExaminingScopeBlock } from '../goal/examining-block.ts'
-import { recentToolCallsScopeBlock } from './recent-tool-calls-block.ts'
-import { outputTokenBudgetScopeBlock } from '../model-profiles/output-token-budget-block.ts'
-import { browserLiveScopeBlock } from '../browser/live-block.ts'
+import { goalExaminingSessionBlock } from '../goal/examining-block.ts'
+import { recentToolCallsSessionBlock } from './recent-tool-calls-block.ts'
+import { outputTokenBudgetSessionBlock } from '../model-profiles/output-token-budget-block.ts'
+import { browserLiveSessionBlock } from '../browser/live-block.ts'
 
 const positive = z.number().int().positive()
 export const sessionAd03Config = z.strictObject({
@@ -49,6 +55,7 @@ export const sessionAd03Config = z.strictObject({
 export type SessionAd03Config = z.output<typeof sessionAd03Config>
 
 const INJECTS = [
+  dynamisKey,
   sessionWorkPrincipalsKey,
   sessionModesPrincipalsKey,
   principalVerifierKey,
@@ -65,6 +72,14 @@ const plugin: Plugin.Object = {
   Config: sessionAd03Config,
   async apply(ctx: Context, config: SessionAd03Config) {
     const coordinator = coordinatorPrincipalsOf(ctx)
+    const points = new SessionContextBlocksService(ctx, tenantScope)
+    for (const block of [
+      goalExaminingSessionBlock(ctx),
+      recentToolCallsSessionBlock(ctx),
+      outputTokenBudgetSessionBlock(ctx),
+      browserLiveSessionBlock(ctx),
+    ])
+      points.register(block.born.key, block)
     const modes = new SessionModesInstallation(ctx, {
       coordinator,
       principals: ctx[sessionModesPrincipalsKey],
@@ -73,12 +88,15 @@ const plugin: Plugin.Object = {
         ctx[definitionMappingsKey].modesFor(name),
       ),
       closed: sessionClosedCommands(ctx),
-      blocks: [
-        goalExaminingScopeBlock(ctx, coordinator),
-        recentToolCallsScopeBlock(ctx, coordinator),
-        outputTokenBudgetScopeBlock(ctx, coordinator),
-        browserLiveScopeBlock(ctx, coordinator),
-      ],
+      blocks: {
+        standing: tenant => points.current(tenant),
+        taken: (tenant, key) =>
+          isReleaseBlock(key) ||
+          ctx
+            .get(runtimeContextTenantBlocksKey)
+            ?.current(tenant)
+            .blocks.some(({ declaration }) => declaration.key === key) === true,
+      },
       // The modes producer is mounted before the scope is restored; the working directory is
       // declared by the scope's own registration and comes back with it.
       recoverSession: input => bundle.recoverSession(input),
@@ -105,11 +123,13 @@ const plugin: Plugin.Object = {
       targets: () =>
         reachingTargets(workspaceTargets(ctx), () => ctx.get(workspaceOutsideFilesKey)),
       drbTargets: () => drbDirectoryTargets(ctx),
-      recover: input => bundle.recoverSession(input),
-      before: async ({ tenant, session, snapshot: { residents, contextScopes } }) => {
-        if (residents === undefined) return
+      recover: input => modes.recoverSession(input),
+      settle: async ({ tenant, session, scope, snapshot }) => {
+        const { residents, contextScopes, contextRecords } = snapshot
+        if (residents === undefined) return []
         const scopes = contextScopes === undefined ? {} : { contextScopes }
-        await modes.settle(tenant, session, { residents, ...scopes })
+        const seats = contributedSeats(contextRecords ?? [], scope)
+        return modes.settle(tenant, { session, scope, work: { residents, ...scopes }, seats })
       },
     })
     await ctx.plugin(bundle.holder)
@@ -129,6 +149,7 @@ export const sessionAd03Row = defineRow({
       sessionScopeLookupKey,
       sessionModesInstallationKey,
       sessionWorkingDirectoryKey,
+      sessionContextBlocksKey,
     ],
     injects: INJECTS,
     sameProviderGroup: null,

@@ -35,7 +35,7 @@ describe('the text of a context snapshot reminder', () => {
     ])
     expect(text).toBe(
       [
-        'Runtime context: the current values. They hold from here until a later runtime context reminder changes them.',
+        'Runtime context: the current values. They hold from here until a later runtime context reminder changes them; a block told before and not listed here has no value now.',
         '<block key="a.first" revision="1">',
         '"x"',
         '</block>',
