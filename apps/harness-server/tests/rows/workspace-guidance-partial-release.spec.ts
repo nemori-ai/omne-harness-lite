@@ -126,7 +126,7 @@ it(
     writeFileSync(first, 'original-one')
     writeFileSync(second, 'original-two')
     const fault = nativePartialFault(first, second)
-    const requests: { body: string; rawBody: string; path: string }[] = []
+    const requests: { rawBody: string; path: string }[] = []
     const dialogue = toolCallsByRequest(() =>
       requests.length === 1
         ? [
@@ -161,7 +161,7 @@ it(
           permission: 'bypass-permissions',
           extraHistoryKinds: ['message.system_reminder', 'call.execution-fact'],
           script: request => {
-            requests.push({ body: request.body, rawBody: request.rawBody, path: request.path })
+            requests.push({ rawBody: request.rawBody, path: request.path })
             return dialogue(request)
           },
         },
@@ -192,7 +192,7 @@ it(
           expect(original.published).toEqual([first])
           expect(originalResults[0]).toContain(second) // planned diff is not a publication receipt.
           expect(requests).toHaveLength(2)
-          // rawBody is the actual HTTP request, not the gateway's normalized chat view.
+          // rawBody is the actual HTTP request, not the gateway's reading of the conversation.
           const wire = JSON.parse(requests[1]!.rawBody) as {
             input: { type?: string; call_id?: string; output?: string }[]
           }

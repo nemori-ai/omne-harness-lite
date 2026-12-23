@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import type { LoopExtensionDeclaration, LoopPointPosition } from '@omne-harness/agent-contract'
 import type { BuiltinExtensions } from '@omne-harness/loop-extension-contract'
-import { askerIn, extensions, files, plannedModel } from '../../support/planned-calls.ts'
+import { planner, extensions, files, plannedModel } from '../../support/planned-model.ts'
 import { tenantOf as publishingTenantOf } from '../loop-extension/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
@@ -151,7 +151,7 @@ describe('a program loop on the release tree', () => {
         const session = String(created.body['session'])
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })
-        const published = await askerIn(tree)(
+        const published = await planner(tree)(
           session,
           [write('loops/echo/LOOP.md', LOOP)],
           [write('loops/echo/loop.json', GRAPH)],
@@ -223,7 +223,7 @@ describe('a program loop on the release tree', () => {
         const careful = String(
           (await ok(tree, ['create-session', '--definition', 'coding', ...at])).body['session'],
         )
-        const wrote = await askerIn(tree)(
+        const wrote = await planner(tree)(
           careful,
           [write('loops/careful/LOOP.md', CAREFUL)],
           [write('loops/careful/loop.json', CAREFUL_GRAPH)],
@@ -281,7 +281,7 @@ describe('a program loop on the release tree', () => {
         const session = String(created.body['session'])
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })
-        const asker = askerIn(tree)
+        const asker = planner(tree)
         const published = await asker(
           session,
           [write('loops/talk/LOOP.md', TALK)],
@@ -342,7 +342,7 @@ describe('a program loop on the release tree', () => {
         const session = String(created.body['session'])
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })
-        const published = await askerIn(tree)(
+        const published = await planner(tree)(
           session,
           [write('loops/asker/LOOP.md', ASKER)],
           [write('loops/asker/loop.json', ASKER_GRAPH)],

@@ -1,24 +1,24 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
+import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { historyOf, onReleaseTree, pollUntil, sse } from '../../support/release-tree.ts'
 import { send, words } from '../media-intake/support.ts'
 
 const GLM53 = 'z-ai/glm-5.3'
-type Outbound = Readonly<{ model: string; reasoning?: { effort?: string } }>
 
 it(
   'a session created with a model and an effort sends its first request on that effort; one created without sends no effort',
   { tags: ['slow'], timeout: 240_000 },
   async () => {
-    const outbound: Outbound[] = []
-    const script = (request: { rawBody: string }) => {
-      const body = JSON.parse(request.rawBody) as Outbound
-      outbound.push(body)
+    const outbound: Asked[] = []
+    const script: GatewayScript = ({ asked }) => {
+      outbound.push(asked)
       return {
         status: 200,
         contentType: 'text/event-stream',
         body: sse([
-          { model: body.model, provider: 'Z.AI', choices: [{ delta: { content: 'done' } }] },
+          { model: asked.model, provider: 'Z.AI', choices: [{ delta: { content: 'done' } }] },
           { choices: [{ delta: {}, finish_reason: 'stop' }] },
         ]),
       }
@@ -48,12 +48,12 @@ it(
       const chosen = await create('with-effort', 'low')
       await ask(chosen, 'chosen')
       // GLM 5.3 takes the unified low as low on the wire.
-      expect(outbound.map(body => [body.model, body.reasoning?.effort])).toEqual([[GLM53, 'low']])
+      expect(outbound.map(asked => [asked.model, asked.effort])).toEqual([[GLM53, 'low']])
       const plain = await create('without-effort', undefined)
       await ask(plain, 'plain')
-      expect(outbound.map(body => [body.model, body.reasoning?.effort])).toEqual([
+      expect(outbound.map(asked => [asked.model, asked.effort])).toEqual([
         [GLM53, 'low'],
-        [GLM53, undefined],
+        [GLM53, null],
       ])
     })
     expect(exitCode).toBe(0)

@@ -8,8 +8,10 @@ import {
 import { loginStateCodec } from '@omne-harness/legal-identity'
 import { operationId, sessionId } from '@omne-harness/session-contract/testing'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { SESSION_PERMISSION_OWN_LOGIN_POLICY } from '../../src/rows/authorization/session-permission-write.ts'
 import { loadProductionRelease } from '../../src/entry/tool-release.ts'
+import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -21,33 +23,27 @@ import {
 const sse = (events: readonly unknown[]) =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
-type Body = Readonly<{ messages: readonly Readonly<Record<string, unknown>>[] }>
-
 const SNAPSHOT = 'Runtime context: the current values.'
 const CHANGE = 'Runtime context: these values changed.'
 
-// The gateway answers every request with one short reply and keeps the request bodies.
-function replying(bodies: Body[]) {
-  return ({ body }: { body: string }) => {
-    const request = JSON.parse(body) as Body & { model: string }
-    bodies.push(request)
-    const serving = { model: request.model }
+// The gateway answers every request with one short reply and keeps the requests.
+function replying(requests: Asked[]): GatewayScript {
+  return ({ asked }) => {
+    requests.push(asked)
     return {
       status: 200,
       contentType: 'text/event-stream',
       body: sse([
-        { ...serving, choices: [{ delta: { content: `reply ${bodies.length}` } }] },
+        { model: asked.model, choices: [{ delta: { content: `reply ${requests.length}` } }] },
         { choices: [{ delta: {}, finish_reason: 'stop' }] },
       ]),
     }
   }
 }
 
-const textOf = (message: Readonly<Record<string, unknown>>): string =>
-  typeof message['content'] === 'string' ? message['content'] : JSON.stringify(message['content'])
-const history = (body: Body) => body.messages.filter(message => message['role'] !== 'system')
-const reminders = (body: Body, marker: string) =>
-  history(body).filter(message => textOf(message).includes(marker))
+const history = (asked: Asked) => asked.said.filter(each => each.from !== 'system')
+const reminders = (asked: Asked, marker: string) =>
+  history(asked).filter(each => each.text.includes(marker))
 
 async function runs(tree: ReleaseTree, session: string, count: number) {
   await pollUntil(
@@ -113,9 +109,9 @@ async function denyShell(tree: ReleaseTree, session: string) {
 
 describe('runtime context reaches the model through reminders in the session log', () => {
   it('C4: the first history message of a new session is a snapshot reminder with session.modes, and the log has it', async () => {
-    const bodies: Body[] = []
+    const requests: Asked[] = []
     const extraHistoryKinds = ['message.system_reminder', 'message.delivered']
-    await onReleaseTree({ script: replying(bodies), extraHistoryKinds }, async tree => {
+    await onReleaseTree({ script: replying(requests), extraHistoryKinds }, async tree => {
       const session = await tree.startSession('Say hello.')
       await runs(tree, session, 1)
       const kinds = (await historyOf(tree, session)).map(entry => entry.kind)
@@ -124,17 +120,17 @@ describe('runtime context reaches the model through reminders in the session log
         kinds.indexOf('message.delivered'),
       )
     })
-    const [first] = bodies
+    const [first] = requests
     if (first === undefined) throw new Error('no request')
     const [head, next] = history(first)
-    expect(textOf(head ?? {})).toContain(SNAPSHOT)
-    expect(textOf(head ?? {})).toContain('session.modes')
-    expect(textOf(next ?? {})).toContain('Say hello.')
+    expect(head?.text).toContain(SNAPSHOT)
+    expect(head?.text).toContain('session.modes')
+    expect(next?.text).toContain('Say hello.')
   })
 
   it('C5: a changed mode adds one change reminder before the inputs of the next step; nothing else changes', async () => {
-    const bodies: Body[] = []
-    await onReleaseTree({ script: replying(bodies) }, async tree => {
+    const requests: Asked[] = []
+    await onReleaseTree({ script: replying(requests) }, async tree => {
       const session = await tree.startSession('First.')
       await runs(tree, session, 1)
       await send(tree, session, 'Second.')
@@ -143,30 +139,26 @@ describe('runtime context reaches the model through reminders in the session log
       await send(tree, session, 'Third.')
       await runs(tree, session, 3)
     })
-    expect(bodies).toHaveLength(3)
-    const [one, two, three] = bodies as [Body, Body, Body]
+    expect(requests).toHaveLength(3)
+    const [one, two, three] = requests as [Asked, Asked, Asked]
     expect(reminders(two, CHANGE)).toEqual([])
     expect(reminders(three, CHANGE)).toHaveLength(1)
     for (const [earlier, later] of [
       [one, two],
       [two, three],
     ] as const)
-      expect(JSON.stringify(later.messages.slice(0, earlier.messages.length))).toBe(
-        JSON.stringify(earlier.messages),
-      )
+      expect(later.said.slice(0, earlier.said.length)).toEqual(earlier.said)
     const tail = history(three).slice(history(two).length)
-    expect(textOf(tail.find(message => textOf(message).includes(CHANGE)) ?? {})).toContain(
-      'session.modes',
-    )
-    expect(tail.findIndex(message => textOf(message).includes(CHANGE))).toBeLessThan(
-      tail.findIndex(message => textOf(message).includes('Third.')),
+    expect(tail.find(each => each.text.includes(CHANGE))?.text).toContain('session.modes')
+    expect(tail.findIndex(each => each.text.includes(CHANGE))).toBeLessThan(
+      tail.findIndex(each => each.text.includes('Third.')),
     )
   })
 
   it('C6: after the process is rebuilt, the first request carries a new full snapshot; the earlier history is unchanged', async () => {
-    const bodies: Body[] = []
+    const requests: Asked[] = []
     let session = ''
-    await onReleaseTreeRuns({ script: replying(bodies) }, [
+    await onReleaseTreeRuns({ script: replying(requests) }, [
       async tree => {
         session = await tree.startSession('Before the restart.')
         await runs(tree, session, 1)
@@ -176,12 +168,10 @@ describe('runtime context reaches the model through reminders in the session log
         await runs(tree, session, 2)
       },
     ])
-    expect(bodies).toHaveLength(2)
-    const [before, after] = bodies as [Body, Body]
+    expect(requests).toHaveLength(2)
+    const [before, after] = requests as [Asked, Asked]
     expect(reminders(before, SNAPSHOT)).toHaveLength(1)
     expect(reminders(after, SNAPSHOT)).toHaveLength(2)
-    expect(JSON.stringify(after.messages.slice(0, before.messages.length))).toBe(
-      JSON.stringify(before.messages),
-    )
+    expect(after.said.slice(0, before.said.length)).toEqual(before.said)
   })
 })

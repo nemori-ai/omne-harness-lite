@@ -165,7 +165,7 @@ describe('a resident tool judged again at the start of each run, on the release 
           },
           async tree => {
             const { child } = state
-            state.requests = model.bodies.length
+            state.requests = model.requests.length
             await say(tree, child, plan([direct('wordcount', { text: 'one two' })]))
             const frozen = await pollUntil(
               'the counter session to freeze',
@@ -180,7 +180,7 @@ describe('a resident tool judged again at the start of each run, on the release 
             const later = await history(tree.port, tree.home, child)
             expect(later.filter(item => item.kind === 'session.frozen')).toHaveLength(1)
             expect(later.filter(item => item.kind === 'run.started')).toHaveLength(1)
-            expect(model.bodies.length).toBe(state.requests)
+            expect(model.requests.length).toBe(state.requests)
             const listed = await cliOk(tree, ['list-sessions', '--definition', 'counter'])
             expect(JSON.stringify(listed.body)).toContain('"lifecycle":"frozen"')
           },

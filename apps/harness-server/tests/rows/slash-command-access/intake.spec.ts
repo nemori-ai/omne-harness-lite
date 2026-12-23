@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { userMessageId } from '@omne-harness/session-protocol'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
@@ -63,9 +64,9 @@ describe('a member names a Skill in a sentence, on the release tree', () => {
     'carries each named body in its own block after the words, refuses what is no command, and refuses what changed since it was shown',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const requests: string[] = []
-      const script = toolCallsThenText(body => {
-        requests.push(body)
+      const requests: Asked[] = []
+      const script = toolCallsThenText(asked => {
+        requests.push(asked)
         return []
       })
       const exitCode = await onReleaseTree({ script }, async tree => {
@@ -109,8 +110,8 @@ describe('a member names a Skill in a sentence, on the release tree', () => {
         expect(text(first!)).toContain('帮我用 /review 看一下')
         expect(text(first!)).toContain('MARK-REVIEW')
         expect(text(first!)).toContain('skill:review')
-        expect(requests.at(-1)).toContain('MARK-REVIEW')
-        expect(requests.at(-1)).toContain('named by the person')
+        expect(requests.at(-1)?.transcript).toContain('MARK-REVIEW')
+        expect(requests.at(-1)?.transcript).toContain('named by the person')
         const once = messages(entries).length
         expect(
           await send('帮我用 /review 看一下', { command: null, references: ['skill:review'] }, 1),

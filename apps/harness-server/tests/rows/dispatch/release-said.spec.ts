@@ -6,13 +6,13 @@ import { describe, expect, it } from 'vitest'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plan,
   plannedFollowing,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   onReleaseTree,
@@ -23,7 +23,7 @@ import {
   toolLedger,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { DISPATCHED, answered, registryAs, settledWhen } from './release-support.ts'
+import { DISPATCHED, registryAs, settledWhen } from './release-support.ts'
 
 const OPTIONS = {
   permission: 'bypass-permissions',
@@ -56,15 +56,17 @@ const write = (path: string, text: string) =>
 
 const agents = (command: string, params: Record<string, unknown>): PlannedCall => ({
   tool: 'Agents',
-  command,
-  params,
-  ...(command === 'dispatch' ? { intent: 'dispatch for the test' } : {}),
+  arguments: {
+    command,
+    params,
+    ...(command === 'dispatch' ? { intent: 'dispatch for the test' } : {}),
+  },
 })
 
 /** A dispatched agent first waits, in a Shell call, for a file the test writes; then it reports. */
 function script(): Readonly<{ script: GatewayScript; release: (tree: ReleaseTree) => void }> {
-  const child = toolCallsByRequest(body => {
-    if (!answered(body))
+  const child = toolCallsByRequest(asked => {
+    if (!asked.answered)
       return [
         {
           id: 'c_wait',
@@ -76,7 +78,7 @@ function script(): Readonly<{ script: GatewayScript; release: (tree: ReleaseTree
           }),
         },
       ]
-    if (body.includes('c_report')) return []
+    if (asked.mentions('c_report')) return []
     return [
       {
         id: 'c_report',
@@ -89,7 +91,7 @@ function script(): Readonly<{ script: GatewayScript; release: (tree: ReleaseTree
     writeFileSync(join(dirname(tree.storageRoot), 'workspace', 'go'), '')
   return {
     script: request =>
-      request.body.includes(DISPATCHED) ? child(request) : plannedFollowing(request),
+      request.asked.mentions(DISPATCHED) ? child(request) : plannedFollowing(request),
     release,
   }
 }
@@ -119,7 +121,7 @@ describe('what a message and a report say as data, on the release tree (C2086)',
         const helper = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const published = await askerIn(tree)(
+        const published = await planner(tree)(
           helper,
           [
             write(

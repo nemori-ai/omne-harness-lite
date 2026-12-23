@@ -10,39 +10,12 @@ import {
   historyOf,
   onReleaseTree,
   pollUntil,
-  toolCallsByRequest,
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { drbCall, plan, plannedModel } from '../../support/planned-model.ts'
 
-type Call = Readonly<{ tool: 'DRB'; command: string; params: Record<string, unknown> }>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 type Reply = { outcome: string; body: Record<string, unknown> }
-
-const plan = (calls: readonly Call[]) => `PLAN ${JSON.stringify([calls])} END`
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-// The model makes the calls of the step it is at: one step for each of its earlier turns with calls.
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  const steps = JSON.parse(text) as readonly (readonly Call[])[]
-  const done = messages
-    .slice(at + 1)
-    .filter(message => message.role === 'assistant' && (message.tool_calls?.length ?? 0) > 0).length
-  return (steps[done] ?? []).map((call, index) => ({
-    id: `call_${String(at)}_${String(done)}_${String(index)}`,
-    tool: call.tool,
-    arguments: JSON.stringify({ command: call.command, intent: 'test call', params: call.params }),
-  }))
-})
 
 const KIND = 'test.thing'
 /** A kind for this test only: a member that gives nothing and does nothing. */
@@ -146,7 +119,7 @@ async function sessionOf(tree: ReleaseTree) {
     const before = await historyOf(tree, session)
     const runs = (entries: readonly { kind: string }[]) =>
       entries.filter(entry => entry.kind === 'run.terminal').length
-    const text = plan([{ tool: 'DRB', command, params }])
+    const text = plan([drbCall(command, params)])
     await ok(tree, ['send-input', '--session', session, '--text', text])
     const entries = await pollUntil(
       `a run of ${session} ends`,
@@ -158,7 +131,7 @@ async function sessionOf(tree: ReleaseTree) {
   return { session, step }
 }
 
-const options = { script: planned, permission: 'bypass-permissions' }
+const options = { script: plannedModel, permission: 'bypass-permissions' }
 const used = (session: string) => [SESSION_SIDE, { kind: 'used', consumer: session }]
 const left = (session: string) => [SESSION_SIDE, { kind: 'left', consumer: session }]
 

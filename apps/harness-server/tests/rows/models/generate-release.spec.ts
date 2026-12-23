@@ -4,9 +4,10 @@
 // as a block the model does not see, and the model reads a receipt in the reminder that brings the
 // outcome back. The usage records count its tokens and cost; another tenant cannot read the image.
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { askerIn, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { command, planner, plannedFollowing } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -34,25 +35,17 @@ const STREAM = [
   '',
 ].join('\n\n')
 
-const direct = (command: string, params: Record<string, unknown>, intent?: string) =>
-  ({
-    tool: 'Models',
-    command,
-    params,
-    ...(intent === undefined ? {} : { intent }),
-  }) satisfies PlannedCall
-
 /** The gateway draws for an image request and plans for the rest; it keeps what each side was sent. */
 function drawing() {
-  const images: string[] = []
-  const chats: string[] = []
+  const images: Readonly<Record<string, unknown>>[] = []
+  const chats: Asked[] = []
   const script: GatewayScript = request => {
-    const body = JSON.parse(request.rawBody) as Record<string, unknown>
-    if (typeof body['prompt'] === 'string' && !('messages' in body)) {
-      images.push(request.rawBody)
+    const { posted } = request
+    if (typeof posted?.['prompt'] === 'string') {
+      images.push(posted)
       return { status: 200, contentType: 'text/event-stream', body: STREAM }
     }
-    chats.push(request.body)
+    chats.push(request.asked)
     return plannedFollowing(request)
   }
   return { script, images, chats }
@@ -77,12 +70,15 @@ describe('Models generate on the release tree (C3, C4, C5, C9)', () => {
         )
         const tenant = tenantOf(savedTenant(tree.home))
         await turnOn(tree, tenant)
-        const ask = askerIn(tree)
-        const model = usable(await ask(session, [direct('search', { kind: 'generation' })]))
+        const ask = planner(tree)
+        const found = await ask(session, [command('Models', 'search', { kind: 'generation' })])
+        const model = usable(found)
         expect(model).toBe(IMAGE_MODEL)
 
         const parameters = { prompt: PROMPT, quality: 'low', aspectRatio: '1:1' }
-        await ask(session, [direct('generate', { model, parameters }, 'draw a lighthouse')])
+        await ask(session, [
+          command('Models', 'generate', { model, parameters }, 'draw a lighthouse'),
+        ])
         const reminders = await pollUntil(
           'the outcome of the generate to come back to the session',
           async () =>
@@ -95,7 +91,7 @@ describe('Models generate on the release tree (C3, C4, C5, C9)', () => {
         )
 
         // C3: one request on the images interface, its parameters under their wire names.
-        expect(images.map(raw => JSON.parse(raw) as unknown)).toEqual([
+        expect(images).toEqual([
           { model, prompt: PROMPT, quality: 'low', aspect_ratio: '1:1', stream: true },
         ])
 
@@ -148,11 +144,11 @@ describe('Models generate on the release tree (C3, C4, C5, C9)', () => {
           transcript: null,
           facts: { kind: 'image', widthPixels: 8, heightPixels: 6 },
         })
-        const woken = chats.filter(body => body.includes('done Models generate'))
+        const woken = chats.filter(asked => asked.mentions('done Models generate'))
         expect(woken.length).toBeGreaterThan(0)
-        for (const body of woken) {
-          expect(body).not.toContain('Models.generate.0')
-          expect(body).not.toContain('image_url')
+        for (const asked of woken) {
+          expect(asked.carries('Models.generate.0')).toBe(false)
+          expect(asked.media).toEqual([])
         }
 
         // C3: media keeps the image for this tenant; another tenant reads nothing of it.

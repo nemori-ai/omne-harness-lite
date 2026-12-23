@@ -27,17 +27,15 @@ import { WITH_PROFILES_THAT_TAKE_WORDS_ONLY } from '../session-access/words-only
 const PNG = noisePng(64, 48)
 const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
 
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 type Received = Parameters<GatewayScript>[0]
 
 /** A model that makes the one call its last user message names, then answers with words. */
 function calling() {
   const received: Received[] = []
-  const pick = toolCallsByRequest(body => {
-    const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-    const at = lastSpelledAt(messages, /CALL /u)
-    const asked = /CALL (\w+) ([\w.]+)/u.exec(JSON.stringify(messages[at]?.content ?? ''))
-    const called = messages.slice(at + 1).some(message => (message.tool_calls?.length ?? 0) > 0)
+  const pick = toolCallsByRequest(({ said }) => {
+    const at = lastSpelledAt(said, /CALL /u)
+    const asked = /CALL (\w+) ([\w.]+)/u.exec(said[at]?.text ?? '')
+    const called = said.slice(at + 1).some(each => each.calls.length > 0)
     if (asked === null || called) return []
     const [, command = '', path = ''] = asked
     return [
@@ -178,7 +176,7 @@ describe('Files open on the release tree (C19)', () => {
           ).toMatchObject({
             body: { state: 'held', facts: { kind: 'image', widthPixels: 64, heightPixels: 48 } },
           })
-          const after = received.slice(before).map(request => sentPictures(request.rawBody))
+          const after = received.slice(before).map(request => sentPictures(request.asked))
           expect(after.map(pictures => pictures.length)).toEqual([0, 1])
           await expectSameSize(after[1]![0]!, bytes, [64, 48])
           expect(JSON.stringify(entries)).not.toContain(base64Of(bytes).slice(40, 120))
@@ -217,7 +215,7 @@ describe('Files open on the release tree (C19)', () => {
           )
           expect(picturesOf(entries)).toEqual([])
         }
-        expect(received.filter(request => request.body.includes('image_url'))).toEqual([])
+        expect(received.flatMap(request => request.asked.media)).toEqual([])
         expect(executionFailures(tree.storageRoot)).toEqual([])
       })
       expect(exitCode).toBe(0)
@@ -243,7 +241,7 @@ describe('when the picture cannot be taken, open is unavailable in its place and
         expect(picturesOf(opened.entries)).toEqual([])
         const read = await called(tree, session, 'read note.txt', 2)
         expect(read.results.at(-1)).toContain('a note in words')
-        expect(received.flatMap(request => sentPictures(request.rawBody))).toEqual([])
+        expect(received.flatMap(request => sentPictures(request.asked))).toEqual([])
       })
       expect(exitCode).toBe(0)
     },
@@ -266,7 +264,7 @@ describe('when the picture cannot be taken, open is unavailable in its place and
         ])
         const read = await called(tree, session, 'read note.txt', 2)
         expect(read.results.at(-1)).toContain('a note in words')
-        expect(received.flatMap(request => sentPictures(request.rawBody))).toEqual([])
+        expect(received.flatMap(request => sentPictures(request.asked))).toEqual([])
       })
       expect(exitCode).toBe(0)
     },

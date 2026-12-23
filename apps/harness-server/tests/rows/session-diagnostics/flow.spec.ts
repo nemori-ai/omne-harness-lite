@@ -89,7 +89,7 @@ describe('session diagnostics over real processes: the two smoke failures', () =
     homes.alice = join(scratch.base, 'home-alice')
     homes.bob = join(scratch.base, 'home-bob')
     gateway = await startScenarioGateway(request =>
-      request.body.includes(HELD_TEXT) ? { kind: 'hold' } : answer504,
+      request.asked.mentions(HELD_TEXT) ? { kind: 'hold' } : answer504,
     )
     const operatorPath = join(scratch.base, 'operator.json')
     writeOperator(

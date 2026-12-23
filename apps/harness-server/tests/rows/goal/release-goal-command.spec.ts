@@ -1,5 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { readConfirmOption } from '@omne-harness/goal-contract'
 import { answeringDecisions, type AskedDecision } from '../../support/decisions-script.ts'
 import { historyOf, onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
@@ -27,15 +28,15 @@ const lookAgain = (nth: number) => ({
 })
 
 /** The scripted agent: it proposes the goal when asked for one, writes the change note once the goal stands, reads it again each time it is sent on, then stops. */
-function agentScript(requests: string[]) {
-  return toolCallsByRequest(body => {
-    requests.push(body)
-    if (!body.includes(ASKED)) return []
-    if (!body.includes(PROPOSE.id)) return [PROPOSE]
-    if (!body.includes(WRITE.id)) return [WRITE]
-    const sentOn = body.split(SENT_ON).length - 1
+function agentScript(requests: Asked[]) {
+  return toolCallsByRequest(asked => {
+    requests.push(asked)
+    if (!asked.mentions(ASKED)) return []
+    if (!asked.mentions(PROPOSE.id)) return [PROPOSE]
+    if (!asked.mentions(WRITE.id)) return [WRITE]
+    const sentOn = asked.transcript.split(SENT_ON).length - 1
     const owed = Array.from({ length: sentOn }, (_, nth) => lookAgain(nth + 1))
-    return owed.filter(call => !body.includes(call.id)).slice(0, 1)
+    return owed.filter(call => !asked.mentions(call.id)).slice(0, 1)
   })
 }
 
@@ -49,7 +50,7 @@ describe('/goal on the release tree', () => {
     'the model reads the typed line and the prompt as two blocks, its proposal puts up a card; once the person confirms, the goal stands, the same run is sent on twice while the judge reads it as not met and the agent keeps looking, and ends when it is; a judge model the tenant sets meanwhile is used from the next judging',
     { timeout: 300_000 },
     async () => {
-      const requests: string[] = []
+      const requests: Asked[] = []
       const judged: AskedDecision[] = []
       const during = { firstJudging: async () => {} }
       const script = answeringDecisions(
@@ -98,7 +99,7 @@ describe('/goal on the release tree', () => {
           },
         })
 
-        const asking = requests.find(body => body.includes(ASKED)) ?? ''
+        const asking = requests.find(asked => asked.mentions(ASKED))?.transcript ?? ''
         expect(asking).toContain(TYPED)
         expect(asking).toContain('goal:goal (layer official, version 1), named by the person.')
         expect(asking.indexOf(TYPED)).toBeLessThan(asking.indexOf('named by the person'))
@@ -112,15 +113,19 @@ describe('/goal on the release tree', () => {
         expect(blocks[1]?.origin).toMatchObject({ name: 'goal:goal', layer: 'official' })
 
         expect(requests).toHaveLength(8)
-        expect(requests[2]).toContain('The person confirmed. The goal stands as revision 1.')
+        expect(requests[2]?.transcript).toContain(
+          'The person confirmed. The goal stands as revision 1.',
+        )
         const sentOn = reminders(entries).filter(text => text.includes(SENT_ON))
         expect(sentOn).toHaveLength(2)
         expect(sentOn[0]).toContain(
           'Still open:\n- [A1] 改动说明写进了 CHANGELOG：证据显示没做到（判定）',
         )
         expect(reminders(waiting).filter(text => text.includes(SENT_ON))).toEqual([])
-        expect(requests[3]).not.toContain(SENT_ON)
-        expect(requests.slice(4).map(body => body.split(SENT_ON).length - 1)).toEqual([1, 1, 2, 2])
+        expect(requests[3]?.mentions(SENT_ON)).toBe(false)
+        expect(requests.slice(4).map(asked => asked.transcript.split(SENT_ON).length - 1)).toEqual([
+          1, 1, 2, 2,
+        ])
 
         expect(judged.map(ask => ask.model)).toEqual([
           'openai/gpt-6-luna-decisions',
@@ -155,7 +160,7 @@ describe('/goal on the release tree', () => {
     'a judge that fails is not sent the same call again: it is asked anew twice at most, then the goal pauses and the person is told in the conversation',
     { timeout: 300_000 },
     async () => {
-      const requests: string[] = []
+      const requests: Asked[] = []
       const judged: AskedDecision[] = []
       const script = answeringDecisions(agentScript(requests), () => ({ refused: 500 }), judged)
       await onReleaseTree({ ...OPTIONS, script }, async tree => {
@@ -183,7 +188,7 @@ describe('/goal on the release tree', () => {
         expect(told[0]).toContain('你可以恢复、修订或取消这个目标。')
         expect(reminders(entries).filter(text => text.includes(SENT_ON))).toEqual([])
         expect(requests).toHaveLength(4)
-        expect(requests.join('\n')).not.toContain('目标暂停了')
+        expect(requests.some(asked => asked.carries('目标暂停了'))).toBe(false)
         for (const kind of ['pause', 'resume', 'cancel'] as const)
           expect(await goals.command(agent, { session, command: { kind } })).toEqual({
             kind: 'refused',

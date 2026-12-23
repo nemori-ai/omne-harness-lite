@@ -1,6 +1,7 @@
 import { appFacts, seen } from '@omne-harness/computer/testing'
 import { playedHelper } from '../../support/played-helper.ts'
 import { toolCallsByRequest, toolResults, type ReleaseTree } from '../../support/release-tree.ts'
+import { lastSpelledAt } from '../../support/tools-flow.ts'
 import { answerCard, endedRuns, pendingCard } from '../authorization/release-flow-support.ts'
 import { noisePng } from '../media-access/support.ts'
 
@@ -12,18 +13,10 @@ export const WEB = {
 } as const
 
 /** Each message names the calls of one round, as `DO [{"command":…,"params":…},…]`; they are made in one batch. */
-export const doing = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as {
-    messages: readonly Readonly<{ role: string; content: unknown }>[]
-  }
-  const at = messages.findLastIndex(({ role }) => role === 'user')
-  if (messages.slice(at + 1).some(({ role }) => role === 'tool')) return []
-  const { content } = messages[at]!
-  const text =
-    typeof content === 'string'
-      ? content
-      : (content as { text: string }[]).map(block => block.text).join('')
-  const asked = /DO (\[.*\])/su.exec(text)
+export const doing = toolCallsByRequest(({ said }) => {
+  const at = lastSpelledAt(said, /DO \[/u)
+  if (said.slice(at + 1).some(each => each.from === 'tool')) return []
+  const asked = /DO (\[.*\])/su.exec(said[at]?.text ?? '')
   if (asked === null) return []
   return (JSON.parse(asked[1]!) as { tool?: string }[]).map(
     ({ tool = 'Computer', ...call }, index) => ({

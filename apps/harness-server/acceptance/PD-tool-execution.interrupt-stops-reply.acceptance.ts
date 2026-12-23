@@ -4,6 +4,7 @@ import { it } from 'vitest'
 import type { GatewayScript } from '../tests/fixtures/model-gateway.ts'
 import { onReleaseTree, sse, toolCalls } from '../tests/support/release-tree.ts'
 import { LIMIT_MS, count, history, interrupt, record, textOf, until } from './fixtures/release.ts'
+import type { Asked } from '../src/lab/model-gateway/asked.ts'
 
 const OPENING = 'start: S11 a reply that stops half way'
 const URGENT = 'S11 urgent: change of plan'
@@ -17,11 +18,11 @@ it.skip(
   { timeout: 4 * LIMIT_MS },
   async () => {
     const held = Promise.withResolvers<void>()
-    const bodies: string[] = []
+    const requests: Asked[] = []
     // The first reply sends some words, then holds; the rest would ask for a command.
-    const script: GatewayScript = ({ body }) => {
-      bodies.push(body)
-      if (body.includes(OPENING) && !body.includes(URGENT)) {
+    const script: GatewayScript = ({ asked }) => {
+      requests.push(asked)
+      if (asked.mentions(OPENING) && !asked.mentions(URGENT)) {
         const call = {
           index: 0,
           id: 'call_s11',
@@ -69,7 +70,7 @@ it.skip(
           )
           await until(
             'the reply of the turn to be half way',
-            () => bodies.filter(body => body.includes(OPENING)).length,
+            () => requests.filter(asked => asked.mentions(OPENING)).length,
             value => value >= 1,
           )
           const sent = await interrupt(tree, session, URGENT)
@@ -84,7 +85,7 @@ it.skip(
           held.resolve()
           observed['kinds'] = entries.map(entry => entry.kind)
           assert.ok(
-            bodies.some(body => body.includes(URGENT)),
+            requests.some(asked => asked.mentions(URGENT)),
             'the same turn took the urgent input',
           )
           assert.ok(

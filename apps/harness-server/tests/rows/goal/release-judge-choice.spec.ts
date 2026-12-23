@@ -19,8 +19,8 @@ describe('the decision model a session chose for itself, on the release tree', (
     async () => {
       const judged: AskedDecision[] = []
       const during: (() => Promise<void>)[] = []
-      const chat = toolCallsByRequest(body =>
-        body.includes('A goal was set') && !body.includes(WRITE.id) ? [WRITE] : [],
+      const chat = toolCallsByRequest(asked =>
+        asked.mentions('A goal was set') && !asked.mentions(WRITE.id) ? [WRITE] : [],
       )
       const script = answeringDecisions(
         chat,

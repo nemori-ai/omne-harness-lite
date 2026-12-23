@@ -1,3 +1,4 @@
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { CallContext, DispatchId, SessionRef } from '@omne-harness/dispatch-contract'
 import { tenantIdSchema } from '@omne-harness/dispatch-contract'
 import { dispatchingKey } from '@omne-harness/dispatch-cordis-contract/cordis'
@@ -27,9 +28,8 @@ export const call = (id: string, command: string, params: Record<string, unknown
 
 /** The starting input of a dispatched session carries this sentence; a request with it is the dispatched agent's. */
 export const DISPATCHED = 'Another agent dispatched one piece of work to you'
-export const answered = (body: string) => body.includes('"role":"tool"')
-export const dispatchIn = (text: string) =>
-  /dsp_[0-9a-f]{64}/u.exec(text)?.[0] as DispatchId | undefined
+export const dispatchIn = (asked: Asked) =>
+  /dsp_[0-9a-f]{64}/u.exec(asked.transcript)?.[0] as DispatchId | undefined
 
 /** The history of a session once it has ended this many runs, and the results of its tool calls. */
 export async function settled(tree: ReleaseTree, session: string, runs = 1) {
