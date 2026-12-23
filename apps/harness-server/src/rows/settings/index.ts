@@ -260,8 +260,8 @@ export function tenantSecretPorts(
       return declared ?? 'unknown'
     },
     declaredAsset: async (tenant, asset) => {
-      const declared = await ctx.get(tenantAssetSettingsKey, false)?.declaredHolding(tenant, asset)
-      return declared ?? 'unknown'
+      const settings = ctx.get(tenantAssetSettingsKey, false)
+      return settings === undefined ? 'unknown' : settings.declaredHolding(tenant, asset)
     },
   }
 }

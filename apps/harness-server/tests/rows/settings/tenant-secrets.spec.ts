@@ -75,6 +75,12 @@ describe('the secrets of one asset read that asset alone', () => {
     expect(w.asked).toEqual(['items ["asset"]', 'declaredHolding'])
   })
 
+  it('an asset the tenant does not hold is declared as nothing, not as unknown', async () => {
+    const w = settingsWorld()
+    expect(await w.ports.declaredAsset(TENANT, ENDPOINT)).toBeUndefined()
+    expect(w.asked).toEqual(['declaredHolding'])
+  })
+
   it('a list of every secret still reads what the tenant holds', async () => {
     const w = settingsWorld()
     await w.ports.custodyOf!(TENANT, undefined)
