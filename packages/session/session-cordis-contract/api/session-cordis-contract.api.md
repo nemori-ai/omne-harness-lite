@@ -71,6 +71,7 @@
 - `ControlTarget` · 包 `@omne-harness/session-contract`
 - `DEFAULT_SESSION_INTAKE_LIMITS` · 包 `@omne-harness/session-contract`
 - `DEFAULT_TITLE_CHARACTERS` · 包 `@omne-harness/session-contract`
+- `DELIVERED_PROVENANCE` · 包 `@omne-harness/session-contract`
 - `DecideReads` · 包 `@omne-harness/session-contract`
 - `Decision` · 包 `@omne-harness/session-contract`
 - `DeclarationChange` · 包 `@omne-harness/session-contract`
@@ -491,6 +492,7 @@
 - `pendingInputOf` · 包 `@omne-harness/session-contract`
 - `pendingIntakeCount` · 包 `@omne-harness/session-contract`
 - `pendingPageOf` · 包 `@omne-harness/session-contract`
+- `placedProvenance` · 包 `@omne-harness/session-contract`
 - `prepareEntriesTerms` · 包 `@omne-harness/session-contract`
 - `prepareIntakeTerms` · 包 `@omne-harness/session-contract`
 - `previewOf` · 包 `@omne-harness/session-contract`

@@ -12,6 +12,7 @@
 - `Attachment` · `results.d.ts`
 - `BackgroundSource` · `operations.d.ts`
 - `COMMAND_CALL_MAX_BYTES` · `command-call.d.ts`
+- `CallDescription` · `call-description.d.ts`
 - `CallOutput` · `body-reads.d.ts`
 - `ClockSegment` · `records.d.ts`
 - `CommandCall` · `command-call.d.ts`
@@ -207,6 +208,7 @@
 - `decodeResidentKey` · `resident-key.d.ts`
 - `decodeToolCallId` · `identity.d.ts`
 - `decodeToolOperationId` · `identity.d.ts`
+- `describeCall` · `call-description.d.ts`
 - `describeCommandCallRejection` · `command-call.d.ts`
 - `encodeResidentKey` · `resident-key.d.ts`
 - `encodeToolInvocationRef` · `reference.d.ts`
@@ -1545,6 +1547,17 @@ export interface ToolBodyWrites<P> {
 }
 ```
 
+## 声明文件 `call-description.d.ts`
+
+```ts
+import type { JsonValue } from '@omne-harness/json-text';
+export type CallDescription = Readonly<{
+    tool: string;
+    target: string | null;
+}>;
+export declare function describeCall(name: string, given: JsonValue): CallDescription;
+```
+
 ## 声明文件 `call-directory.d.ts`
 
 ```ts
@@ -2819,6 +2832,7 @@ export { decodeResidentKey, encodeResidentKey, projectResidentReferences, reside
 export type { ResidentHolderPage, ResidentKeyFailure, ResidentReferencesPage, } from './resident-key.ts';
 export { COMMAND_CALL_MAX_BYTES, commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
 export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandShape, CommandTable, IntentFault, } from './command-call.ts';
+export { describeCall, type CallDescription } from './call-description.ts';
 export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
 export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts';
