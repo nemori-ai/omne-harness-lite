@@ -10,13 +10,12 @@ import {
   type Notice,
   type OfferReply,
   type PrepareFailure,
+  type Voice,
 } from './device.ts'
 import type { Levels } from './level.ts'
 
-/** Grace without the server before hanging up alone; making an offer; gathering its candidates; asking again. */
 export const CALL_GRACE_MS = 10_000
 export const OFFER_TIMEOUT_MS = 10_000
-export const ICE_GATHER_MS = 5_000
 export const RETRY_MS = 1_000
 
 export type LiveClient = Pick<ClientOf<LiveProtocol>, 'offer' | 'recognize' | 'leave' | 'observe'>
@@ -25,10 +24,8 @@ export type MicTrack = { enabled: boolean; readonly readyState: string; stop(): 
 export type MicStream = { getTracks(): readonly MicTrack[] }
 export type PeerTrackEvent = Readonly<{ track: unknown; streams: readonly unknown[] }>
 export type Peer = {
-  readonly iceGatheringState: string
   readonly connectionState: string
   readonly localDescription: Readonly<{ sdp: string }> | null
-  addTrack(track: MicTrack, stream: MicStream): unknown
   createDataChannel(label: string): unknown
   createOffer(): Promise<Readonly<{ type: string; sdp?: string }>>
   setLocalDescription(description: Readonly<{ type: string; sdp?: string }>): Promise<void>
@@ -39,11 +36,15 @@ export type Peer = {
 
 export type Meter = Readonly<{ level(): number; close(): void }>
 
-/** What the device takes from the browser: the microphone, a connection, a place to hear the other end, meters. */
+/** The microphone's way out: from `keep` on, what it hears waits on this device; `release` sends that first, then the rest as it comes. */
+export type VoiceLine = Readonly<{ keep(mic: MicStream): void; release(): void; close(): void }>
+
+/** What the device takes from the browser: the microphone, a connection, the voice's way out, a place to hear the other end, meters. */
 export type CallBrowser = Readonly<{
   microphone(): Promise<MicStream>
   peer(): Peer
-  hear(event: PeerTrackEvent): () => void
+  line(peer: Peer, broke: () => void): VoiceLine
+  hear(event: PeerTrackEvent, heard: () => void, broke: () => void): () => void
   meter?(stream: unknown): Meter | null
 }>
 
@@ -60,13 +61,14 @@ export type CallDeviceOptions = Readonly<{
   session: string
   graceMs: number
   request(): string
+  busy(): boolean
 }>
 
 export type DeviceView = Readonly<{
   state: DeviceState
   notice: Notice | null
+  unsent: boolean
   muted: boolean
-  legTaken: boolean
 }>
 
 type Attempt = {
@@ -77,6 +79,7 @@ type Attempt = {
   done: boolean
   mic: MicStream | null
   peer: Peer | null
+  line: VoiceLine | null
   hearing: (() => void) | null
   watch: AbortController | null
   grace: (() => void) | null
@@ -121,7 +124,7 @@ export function replyOf(answer: OfferAnswer | RecognizeAnswer): OfferReply {
 export class CallDevice {
   readonly #options: CallDeviceOptions
   readonly #listeners = new Set<() => void>()
-  #view: DeviceView = { state: IDLE, notice: null, muted: false, legTaken: false }
+  #view: DeviceView = { state: IDLE, notice: null, unsent: false, muted: false }
   #attempt: Attempt | null = null
   #sources: readonly string[] | undefined = undefined
 
@@ -139,13 +142,13 @@ export class CallDevice {
   }
 
   press(sources?: readonly string[]): void {
-    if (this.#view.state.phase === 'idle') this.#set({ notice: null })
+    if (this.#view.state.phase === 'idle') this.#set({ notice: null, unsent: false })
     this.#sources = sources
     this.#dispatch({ kind: 'press-call', request: this.#options.request() })
   }
 
   levels(): Levels {
-    const attempt = this.#view.state.phase === 'in-call' ? this.#attempt : null
+    const attempt = voiceOf(this.#view.state) === 'closed' ? null : this.#attempt
     return {
       remote: attempt?.remote?.level() ?? null,
       local: attempt?.local?.level() ?? null,
@@ -190,7 +193,6 @@ export class CallDevice {
     this.#set({
       state: next.state,
       ...(next.state.phase === 'in-call' ? {} : { muted: false }),
-      ...(next.state.phase === 'idle' || event.kind === 'press-call' ? { legTaken: false } : {}),
     })
     const attempt = this.#attempt
     if (attempt === null) return
@@ -215,6 +217,12 @@ export class CallDevice {
       case 'apply-answer':
         void this.#apply(attempt, effect.answer)
         return
+      case 'keep-voice':
+        this.#keep(attempt)
+        return
+      case 'release-voice':
+        attempt.line?.release()
+        return
       case 'close':
         this.#close(attempt)
         return
@@ -225,13 +233,14 @@ export class CallDevice {
         this.#leave(effect.leg)
         return
       case 'say':
-        this.#set({ notice: effect.notice })
+        this.#set({ notice: effect.notice, unsent: effect.unsent })
         return
     }
   }
 
   #close(attempt: Attempt): void {
     attempt.done = true
+    attempt.line?.close()
     attempt.peer?.close()
     attempt.hearing?.()
     attempt.local?.close()
@@ -248,10 +257,17 @@ export class CallDevice {
     void client.leave({ tenant, session, leg }).catch(() => undefined)
   }
 
+  #keep(attempt: Attempt): void {
+    if (attempt.mic === null) return
+    attempt.line?.keep(attempt.mic)
+    attempt.local = this.#options.browser.meter?.(attempt.mic) ?? null
+  }
+
   async #prepare(attempt: Attempt): Promise<void> {
-    const mic = await this.#microphone(attempt)
-    if (mic === null) return
-    const offer = await offerWithin(this.#peerFor(attempt, mic), this.#options.clock)
+    const offering = offerWithin(this.#peerFor(attempt), this.#options.clock)
+    if ((await this.#microphone(attempt)) === null) return
+    this.#dispatch({ kind: 'mic-open', busy: this.#options.busy() })
+    const offer = await offering
     if (!this.#current(attempt)) return
     this.#dispatch(
       offer === null
@@ -275,22 +291,27 @@ export class CallDevice {
     return null
   }
 
-  #peerFor(attempt: Attempt, mic: MicStream): Peer {
+  #peerFor(attempt: Attempt): Peer {
     const { browser } = this.#options
-    attempt.local = browser.meter?.(mic) ?? null
     const peer = browser.peer()
+    const lost = (): void => {
+      if (this.#current(attempt)) this.#dispatch({ kind: 'media-lost' })
+    }
     attempt.peer = peer
+    attempt.line = browser.line(peer, lost)
     peer.addEventListener('track', (event: PeerTrackEvent) => {
       if (!this.#current(attempt)) return
-      attempt.hearing = browser.hear(event)
+      // Being connected says only that this end is done: what is sent before the other end is, it cannot read.
+      const heard = (): void => {
+        if (this.#current(attempt)) this.#dispatch({ kind: 'media-up' })
+      }
+      attempt.hearing = browser.hear(event, heard, lost)
       attempt.remote?.close()
       attempt.remote = browser.meter?.(event.streams[0] ?? event.track) ?? null
     })
     peer.addEventListener('connectionstatechange', () => {
-      if (peer.connectionState === 'failed' && this.#current(attempt))
-        this.#dispatch({ kind: 'media-lost' })
+      if (peer.connectionState === 'failed') lost()
     })
-    for (const track of mic.getTracks()) peer.addTrack(track, mic)
     peer.createDataChannel('oai-events')
     return peer
   }
@@ -365,7 +386,7 @@ export class CallDevice {
       this.#dispatch({ kind: 'connected', answer: frame.answer, at: this.#options.clock.now() })
     else if (frame.view.state === 'ended')
       this.#dispatch({ kind: 'ended', reason: frame.view.reason })
-    else if (frame.view.state !== 'ready') this.#set({ legTaken: true })
+    else if (frame.view.state !== 'ready') this.#dispatch({ kind: 'taken' })
   }
 
   async #apply(attempt: Attempt, answer: string): Promise<void> {
@@ -391,6 +412,9 @@ export class CallDevice {
   }
 }
 
+export const voiceOf = (state: DeviceState): Voice =>
+  state.phase === 'idle' ? 'closed' : state.voice
+
 const LOST: LegEndBody = { kind: 'runtime-lost' }
 const NOT_GIVEN: OfferReply = { kind: 'refused', notice: { kind: 'unavailable' } }
 
@@ -402,35 +426,25 @@ const fresh = (request: string, sources: readonly string[] | undefined): Attempt
   done: false,
   mic: null,
   peer: null,
+  line: null,
   hearing: null,
   watch: null,
   grace: null,
   retry: null,
 })
 
-/** Makes the offer and waits until its candidates are gathered, or until ICE_GATHER_MS, as the probe did. */
 type WatchStep = Awaited<ReturnType<ReturnType<LiveClient['observe']['leg']>['next']>>
 
 const offerWithin = (peer: Peer, clock: DeviceClock) =>
   new Promise<string | null>(resolve => {
     const cancel = clock.after(OFFER_TIMEOUT_MS, () => resolve(null))
-    void madeOffer(peer, clock).then(
+    void offerBeforeCandidates(peer).then(
       made => (cancel(), resolve(made)),
       () => (cancel(), resolve(null)),
     )
   })
 
-async function madeOffer(peer: Peer, clock: DeviceClock): Promise<string | null> {
-  const offer = await peer.createOffer()
-  await peer.setLocalDescription(offer)
-  if (peer.iceGatheringState !== 'complete')
-    await new Promise<void>(resolve => {
-      const cancel = clock.after(ICE_GATHER_MS, resolve)
-      peer.addEventListener('icegatheringstatechange', () => {
-        if (peer.iceGatheringState !== 'complete') return
-        cancel()
-        resolve()
-      })
-    })
+async function offerBeforeCandidates(peer: Peer): Promise<string | null> {
+  await peer.setLocalDescription(await peer.createOffer())
   return peer.localDescription?.sdp ?? null
 }

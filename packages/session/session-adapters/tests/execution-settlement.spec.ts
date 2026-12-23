@@ -959,6 +959,18 @@ describe('a delivery pushed to the consumption position of a settled execution',
       answer,
     )
     expect(await tools.resolve({ ...asked, reference: tool.pending.reference })).toEqual(answer)
+    // The records it received went with it: a receipt given before is proven by the settlement alone.
+    const received = f.c.ctx.get(agentReceivedCommitsKey) as AgentReceivedCommits<
+      string,
+      ContentBlock
+    >
+    expect(
+      await received.query({
+        ...s.access,
+        execution: s.execution,
+        operation: operationId('received-before-the-settlement') as string as AgentOperationId,
+      }),
+    ).toEqual({ failure: { kind: 'terminal' } })
     const never = ok(decodeAgentExecutionId('never-started'))
     expect(
       await models.resolve({ ...asked, execution: never, reference: model.delivery.key.reference }),

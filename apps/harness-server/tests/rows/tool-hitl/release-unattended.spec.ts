@@ -170,7 +170,11 @@ describe('the commands a session is given do not follow the conditions they decl
             command: 'report',
             reason: 'this session was not dispatched by another agent',
           },
-          { tool: 'Goal', command: 'propose', reason: 'no person attends this session' },
+          {
+            tool: 'Goal',
+            command: 'propose',
+            reason: 'no person attends this session to confirm a goal',
+          },
           {
             tool: 'Browser',
             command: 'handoff',

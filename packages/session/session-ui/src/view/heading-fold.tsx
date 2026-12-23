@@ -20,6 +20,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { REREAD_EVERY_MS, usePaced } from './paced.ts'
 
 /** In the bar a choice reports its element, so its width is known while folded; in the `⋯` it tells `say`. */
 export type HeadingFold =
@@ -74,7 +75,7 @@ export function useHeadingFolded(rank: FoldRank): boolean {
 
 export function useHeadingRead(store: HeadingReader, tenant: string, session: string): boolean {
   const inBar = useHeadingPlace() === 'bar'
-  const at = useContext(HeadingRevisionContext)
+  const at = usePaced(useContext(HeadingRevisionContext), REREAD_EVERY_MS)
   useEffect(() => {
     if (inBar) void store.load(tenant, session)
   }, [store, tenant, session, inBar, at])

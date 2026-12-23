@@ -281,6 +281,23 @@ describe('the official live loop, by the shape of its graph (C205)', () => {
     )
   })
 
+  it('words the member typed that could not be handed over are not taken for handed: the round ends as one nobody took them in', () => {
+    const typed = { id: 'in-2', source: 'session.member', text: 'hello', media: [] }
+    const exits = NODES['pass']?.exits as Record<string, { set?: Record<string, string> }>
+    const after = (exit: string, input: Parameters<typeof at>[0]) =>
+      evaluateLoopExpression(exits[exit]?.set?.['typed'] ?? 'typed', { ...at(input), typed: false })
+    expect(['result', 'failed', 'blocked'].map(exit => after(exit, typed))).toEqual([
+      { ok: false },
+      { ok: true },
+      { ok: true },
+    ])
+    expect(after('failed', entry({ wake: true }))).toEqual({ ok: false })
+    const lost = routes('closing').find(route => route.to === 'fail')
+    expect(
+      evaluateLoopExpression(String(lost?.when), { typed: true, back: 's-1', batch: [] }),
+    ).toEqual({ ok: true })
+  })
+
   it('HeldHandedOnce (AG-67): every way into a message empties what the front kept, and so does the end of the call', () => {
     const into = [
       routes('handover')[0],

@@ -82,7 +82,9 @@ describe('the opening of a live call, on the release tree (AG-65, CX-50)', () =>
       expect(ready.history.filter(turn => turn.role === 'user').map(turn => turn.text)).toContain(
         'Print the marker, then say done.',
       )
-      expect(JSON.stringify(ready.history)).not.toContain('opening-tool-done')
+      // The reminder of the calls made lately names the command; the call and its result are not there.
+      const said = ready.history.filter(turn => !turn.text.startsWith('Runtime context:'))
+      expect(JSON.stringify(said)).not.toContain('opening-tool-done')
       expect(ready.coverage.history.dropped).toBe(0)
     },
   )

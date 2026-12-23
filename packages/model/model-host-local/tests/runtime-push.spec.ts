@@ -569,10 +569,12 @@ function world(
       await ctx.plugin(Commands)
     },
     load(): Fiber {
-      return ctx.plugin(Plugin, {
+      const fiber = ctx.plugin(Plugin, {
         ...SETTINGS,
         delaysMs: input.hostDelaysMs ?? SETTINGS.delaysMs,
       })
+      loaded.push(fiber)
+      return fiber
     },
     register(receiver: ModelResultReceiver<unknown>, owner = CONSUMER): Fiber {
       return ctx.plugin({
@@ -2060,8 +2062,11 @@ it('drives a call that was only admitted when the last process died, once, to it
   expect(unbox(await w.raw.dispatches(w.access('running')))).toHaveLength(1)
 })
 
-afterEach(() => {
+const loaded: { dispose(): unknown }[] = []
+
+afterEach(async () => {
   vi.useRealTimers()
+  await Promise.all(loaded.splice(0).map(fiber => fiber.dispose()))
 })
 
 async function owedAfterRestart(recovery: ResultPushRecovery) {

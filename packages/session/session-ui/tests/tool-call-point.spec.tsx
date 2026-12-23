@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
-import { SESSION_TOOL_CALL, sessionToolCall } from '../src/cordis.ts'
+import { SESSION_TOOL_CALL, sessionToolCall, type PassedOnReader } from '../src/cordis.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import {
   listed,
@@ -148,17 +148,22 @@ it('这一轮结束了还没有结果的调用，画法收到的状态是没有�
   expect(seen.at(-1)).toEqual(['no-result', null])
 })
 
-// As a tool of a plugin answers through Tools execute: its own block, then the status block of Tools.
-const DICE_TEXT = 'done dice__roll\n{"faces":[2,5,6]}'
-const UNNAMED = 'a block that names no id'
+const relayed: PassedOnReader = (name, args) =>
+  name === 'Relay'
+    ? {
+        name: (args as { to: string }).to,
+        arguments: (args as { with: unknown }).with,
+        notItsBlock: block => block === 'relay.own',
+      }
+    : null
 
-it('经 Tools execute 转发的非常驻工具调用，命中目标工具名在 session.tool-call 上的画法，交出解包后的参数与目标自己的结果', async () => {
+it('一次调用转给了别的工具：按目标的名字画，交出给它的参数与它自己的结果；没有它的画法时按转的那一个画', async () => {
   const seen: unknown[] = []
   const fake = createFakeClient()
-  const mounted = await mountModule(fake.client, TENANT)
+  const mounted = await mountModule(fake.client, TENANT, { passedOnCall: relayed })
   ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
   await settle()
-  sessionToolCall.put(mounted.shell, 'dice__roll', ({ subject }) => {
+  sessionToolCall.put(mounted.shell, 'dice', ({ subject }) => {
     seen.push(subject)
     return <div data-testid="dice-card">🎲 {String(subject.result)}</div>
   })
@@ -166,50 +171,30 @@ it('经 Tools execute 转发的非常驻工具调用，命中目标工具名在 
   await settle()
   const entries = [
     messageEntry('1', '1', 'assistant', [
-      toolCallBlock('c_dice', 'Tools', {
-        command: 'execute',
-        params: { name: 'dice__roll', command: null, arguments: { count: 3 } },
-      }),
-      toolCallBlock('c_sub', 'Tools', {
-        command: 'execute',
-        params: { name: 'dice__roll', command: 'roll', arguments: { count: 2 } },
-      }),
-      toolCallBlock('c_search', 'Tools', {
-        command: 'search',
-        params: { query: 'dice' },
-      }),
-      toolCallBlock('c_other', 'OtherTool', {
-        command: 'execute',
-        params: { name: 'dice__roll', command: null, arguments: { count: 9 } },
-      }),
+      toolCallBlock('c_dice', 'Relay', { to: 'dice', with: { count: 3 } }),
+      toolCallBlock('c_undrawn', 'Relay', { to: 'undrawn', with: {} }),
+      toolCallBlock('c_other', 'Other', { to: 'dice', with: {} }),
     ]),
     messageEntry('2', '2', 'tool', [
       { kind: 'tool_result', id: 'act_dice/result', visibility, callId: 'c_dice' },
-      { kind: 'text', id: 'plugin.result', visibility, text: DICE_TEXT },
-      { kind: 'text', visibility, text: UNNAMED },
-      { kind: 'text', id: 'Tools.status', visibility, text: 'reference: tr1.WzEsIl0' },
+      { kind: 'text', id: 'dice.result', visibility, text: 'three sixes' },
+      { kind: 'text', visibility, text: 'a block that names no id' },
+      { kind: 'text', id: 'relay.own', visibility, text: 'passed on' },
     ]),
   ]
   ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(entries, '2') })
   await settle()
-  expect(screen.getAllByTestId('dice-card')[0]?.textContent).toBe(`🎲 ${DICE_TEXT}\n${UNNAMED}`)
-  expect(lines()).toEqual(['Tools', 'OtherTool'])
+  const result = 'three sixes\na block that names no id'
+  expect(screen.getByTestId('dice-card').textContent).toBe(`🎲 ${result}`)
+  expect(lines()).toEqual(['Relay', 'Other'])
   expect(seen).toEqual([
     {
       session: 'ses_a',
       call: null,
-      name: 'dice__roll',
+      name: 'dice',
       arguments: { count: 3 },
       state: 'completed',
-      result: `${DICE_TEXT}\n${UNNAMED}`,
-    },
-    {
-      session: 'ses_a',
-      call: null,
-      name: 'dice__roll',
-      arguments: { command: 'roll', params: { count: 2 } },
-      state: 'no-result',
-      result: null,
+      result,
     },
   ])
 })

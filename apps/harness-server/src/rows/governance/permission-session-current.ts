@@ -3,7 +3,7 @@ import { matchesCapturedInquiry } from './permission-inquiry.ts'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { canonicalText } from '@omne-harness/authorization'
-import { canonicalDigest } from '@omne-harness/tool'
+import { canonicalDigest } from '@omne-harness/tool/digest'
 import type { DomainRef, SessionDomainLookup, SqlStorage } from '@omne-harness/sql-contract'
 import type { AuthorizationConsumer } from '@omne-harness/session-contract'
 import {

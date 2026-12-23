@@ -45,6 +45,7 @@ import {
   type SqlStorage,
   type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
+import { registerKnown } from '@omne-harness/sql-contract/register'
 import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { tenantStandingKey } from '@omne-harness/identity/cordis'
 import type { TenantStandingSource } from '@omne-harness/identity'
@@ -220,7 +221,7 @@ async function openApplication(
     ctx.get(tenantIndependentSettingsKey) as TenantIndependentSettingsService
   const { domain, owner } = place
   const fixed = await combination()
-  const registered = await storage.registerCombination({
+  const registered = await registerKnown(storage, {
     scope: domain.scope,
     transactionDomain: domain.transactionDomain,
     ...fixed,

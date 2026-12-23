@@ -177,6 +177,7 @@ export class Front {
       this.#orphans.add(unit)
       return this.reassign()
     }
+    if (this.#table.of(unit)?.slot === slot) return
     const moved = this.#table.redirect(unit, slot)
     if (moved === undefined) return
     this.#options.write({ kind: 'route', unit, ...moved })

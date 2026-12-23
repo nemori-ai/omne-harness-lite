@@ -147,6 +147,7 @@ export type EndOf<O extends ObservationContract> = O['ends'][number] | 'denied' 
 export type FrameSource<O extends ObservationContract> = (context: ObservationContext<O>, open: OpenOf<O>) => Promise<{
     readonly outcome: 'succeeded';
     readonly frames: AsyncGenerator<FrameOf<O>, EndOf<O>>;
+    readonly restsOnNothing?: (frame: FrameOf<O>) => boolean;
 } | {
     readonly outcome: 'denied' | 'invalid' | 'basis-unavailable';
 }>;

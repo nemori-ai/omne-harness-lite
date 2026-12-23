@@ -1,4 +1,5 @@
-import type { SqlStorage } from '@omne-harness/sql-contract'
+import { type SqlStorage } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import { DOMAIN, PARTICIPANT } from './schema.ts'
 import type { WorkspaceBinding } from './store.ts'
 
@@ -18,13 +19,13 @@ export function createDomainBinding(
 
   async function open(): Promise<WorkspaceBinding | null> {
     const combination = await ports.combination()
-    const registered = await ports.storage.registerCombination({
+    const registered = await registerKnown(ports.storage, {
       ...DOMAIN,
       ...combination,
       participants: [PARTICIPANT],
     })
     if (registered.kind === 'registered') return combination
-    ports.report(`the storage answered ${registered.kind}`)
+    ports.report(`the storage answered ${registrationText(registered)}`)
     return null
   }
 

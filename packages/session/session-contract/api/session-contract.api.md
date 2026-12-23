@@ -4819,8 +4819,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5e4d4ec4481c95f2f8bf8738907eb723874b727f965dbcd43d86571a047b6ef8";
-export declare const SESSION_RELEASE_DIGEST = "sha256:5e4d4ec4481c95f2f8bf8738907eb723874b727f965dbcd43d86571a047b6ef8";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7842224324a160d8a44cd2dec5e833d646ec0b903276db9fdc5c2d7663a33abc";
+export declare const SESSION_RELEASE_DIGEST = "sha256:7842224324a160d8a44cd2dec5e833d646ec0b903276db9fdc5c2d7663a33abc";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

@@ -318,13 +318,15 @@ export class ReaderPool {
 
   /** The write set of the domain is open: only its own connection sees what was answered. */
   private async runThrough(task: Task, writer: WriterClient): Promise<void> {
-    task.phase = 'dispatched'
-    task.startTimer(this.config.readObservationMs, () => task.settle(unavailable('read_timeout')))
+    task.phase = 'assigned'
     let outcome: ReadOutcome
     const unhold = this.domains.hold(task.job.domain)
     try {
       const handler = specOf(task.job.handler)
-      const reply = writer.request<ReaderReply>({ kind: 'read', handler, input: task.job.input })
+      const reply = writer.request<ReaderReply>(
+        { kind: 'read', handler, input: task.job.input },
+        () => this.began(task),
+      )
       outcome = this.outcomeOf(await reply)
     } catch (error) {
       outcome = unavailable(error instanceof WorkerExited ? 'worker_exited' : 'read_failed')
@@ -349,6 +351,13 @@ export class ReaderPool {
     task.leaveQueue?.()
     task.settle(outcome)
     task.finish()
+  }
+
+  /** From here the deadline is that of the read itself; what came before was bounded by the queue time. */
+  private began(task: Task): void {
+    if (task.settled) return
+    task.phase = 'dispatched'
+    task.startTimer(this.config.readObservationMs, () => task.settle(unavailable('read_timeout')))
   }
 
   private queueExpired(task: Task): void {
@@ -562,8 +571,7 @@ export class ReaderPool {
       }
       return
     }
-    task.phase = 'dispatched'
-    task.startTimer(this.config.readObservationMs, () => task.settle(unavailable('read_timeout')))
+    this.began(task)
     const releaseBarrier = this.boundedHold(release)
     const spec = specOf(job.handler)
     this.tokenCounter += 1
