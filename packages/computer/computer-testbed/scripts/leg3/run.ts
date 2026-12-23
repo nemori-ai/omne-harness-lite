@@ -25,6 +25,9 @@ const SECONDS = 6 * 60
 const SECONDS_TO_FINISH = 20
 const SECONDS_TO_CLOSE = 90
 const ROUNDS = 3
+/** How long things take, and when a run was: nothing of the product hangs on it. */
+export const now = (): number =>
+  /* wall-clock: operation-timing -- How long a trial has run. */ Date.now()
 export class Halted extends Error {}
 
 /** What a program has written since it was last asked, after the last line of each kind it wrote before. */
@@ -48,14 +51,14 @@ export class Run {
   readonly stage: Stage
   readonly directory: string
   private readonly journal: string
-  private startedAt = Date.now()
+  private startedAt = now()
   private readonly halted: Promise<never>
   private halt: (error: Halted) => void = () => {}
   private why: string | undefined
 
   constructor(out: string, topic: string) {
     const place = join(out, topic)
-    this.directory = join(place, 'raw', new Date().toISOString().replaceAll(/[:.]/g, '-'))
+    this.directory = join(place, 'raw', new Date(now()).toISOString().replaceAll(/[:.]/g, '-'))
     mkdirSync(this.directory, { recursive: true })
     this.journal = join(place, 'cells.jsonl')
     this.stage = new Stage(this.directory)
@@ -77,7 +80,7 @@ export class Run {
     return this.until(sleep(ms))
   }
   secondsLeft(): number {
-    return SECONDS - (Date.now() - this.startedAt) / 1000
+    return SECONDS - (now() - this.startedAt) / 1000
   }
 
   /** Everything tried so far, in this run and in those before it. */
@@ -118,7 +121,7 @@ export class Run {
       await this.stage.close()
       throw new Halted(String(error))
     })
-    this.startedAt = Date.now()
+    this.startedAt = now()
     process.stdout.write(`the machine is free; its input source is ${String(clear['source'])}\n`)
     void guard.done().then(() => this.stop('nobody watches the real keyboard any more'))
     const watching = setInterval(() => {

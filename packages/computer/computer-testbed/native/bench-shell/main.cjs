@@ -77,6 +77,10 @@ async function obey() {
     work?.moveTop()
     return say('reset', { n: order.n, holds: holds() })
   }
+  if (order.tick !== undefined) {
+    await bench.webContents.executeJavaScript(`tick(${String(order.tick)})`)
+    return say('reset', { n: order.n, holds: holds() })
+  }
   marked = 0
   if (bench.isDestroyed()) await openBench()
   if (order.minimized && !bench.isMinimized()) bench.minimize()

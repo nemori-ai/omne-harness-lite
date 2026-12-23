@@ -14,6 +14,7 @@ import { covered, slider } from './leg3/pointer.ts'
 import { Halted, Run, type Cell, type Topic } from './leg3/run.ts'
 import { keyOf, Scene } from './leg3/scenes.ts'
 import { flash, keys, stop } from './leg3/senses.ts'
+import { stream } from './leg3/stream.ts'
 import { pinyin } from './leg3/words.ts'
 
 const TOPICS: Readonly<Record<string, Topic>> = {
@@ -29,6 +30,7 @@ const TOPICS: Readonly<Record<string, Topic>> = {
   controls,
   shared,
   stop,
+  stream,
 }
 const MORE_LEFT = 75
 

@@ -1,5 +1,6 @@
 // The two pages of the bench: what is acted on, in the places the native window has it, and what the person types in.
 const PLACES = {
+  ticks: [20, 2, 120, 10],
   slider: [20, 16, 200, 24],
   button: [20, 50, 100, 28],
   words: [20, 88, 420, 22],
@@ -23,6 +24,7 @@ const row = n => `<div role=option ${at(`row-${n}`)}>Item ${n}</div>`
 const tab = name => `<button role=tab id="tab-${name}" aria-label="${name}">${name}</button>`
 
 const BENCH = `<body style="margin:0;font:13px system-ui">
+<div ${at('ticks')}>${'<i style="float:left;width:10px;height:10px;background:#fff"></i>'.repeat(12)}</div>
 <input type=range min=0 max=1 step=0.0001 value=0.05 ${at('slider')}><button aria-label=Press ${at('button')}>Press</button>
 <p ${at('words')}>The quick brown fox jumps over the lazy dog</p>
 <div ${at('scroll')}><div id=inner style="overflow:auto;height:100%"><div style="height:3000px"></div></div></div>
@@ -40,6 +42,11 @@ const holds = () => ({ ...own, slider: Number(el('slider').value), scrolled: el(
   'words-selected': String(getSelection()), check: el('check').checked, seen: document.visibilityState,
   radio: el('radio-a').checked ? 'a' : el('radio-b').checked ? 'b' : '' })
 const say = (kind, more) => console.log(JSON.stringify({ kind, ...more }))
+let n = 0, ticking
+const tick = on => { clearInterval(ticking); if (!on) return
+  ticking = setInterval(() => { n = (n + 1) & 4095
+    ;[...el('ticks').children].forEach((one, bit) => { one.style.background = n >> bit & 1 ? '#000' : '#fff' })
+    say('tick', { n }) }, 1000 / 60) }
 const tell = () => say('state', { holds: holds() })
 const back = order => { own = fresh(); el('slider').value = 0.05; el('inner').scrollTop = 0; el('area').value = order.area ?? ''
   el('check').checked = el('radio-a').checked = el('radio-b').checked = false

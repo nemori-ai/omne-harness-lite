@@ -21,6 +21,30 @@ private final class Tile: NSView {
   }
 }
 
+/// Shows how often it changed as a row of squares, a black one for each bit set, so a picture of it tells how old it is.
+final class Ticks: NSView {
+  private var n = 0
+  private var timer: Timer?
+  override func draw(_: NSRect) {
+    for bit in 0..<12 {
+      (n >> bit & 1 == 1 ? NSColor.black : .white).setFill()
+      NSRect(x: Double(bit) * 10, y: 0, width: 10, height: 10).fill()
+    }
+  }
+  func tick(_ on: Bool) {
+    timer?.invalidate()
+    guard on else { return }
+    timer = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        self.n = (self.n + 1) & 0xFFF
+        self.needsDisplay = true
+        log.write("tick", ["n": self.n])
+      }
+    }
+  }
+}
+
 /// Says when an input method took what was typed, instead of the text itself.
 final class Composing: NSTextView {
   override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
@@ -34,6 +58,7 @@ final class Composing: NSTextView {
 {
   let view: NSView = Flat(frame: NSRect(x: 0, y: 0, width: 460, height: 370))
   let field = NSTextField()
+  let ticks = Ticks()
   let area = Composing(frame: NSRect(x: 0, y: 0, width: 200, height: 36))
   private let words = NSTextView(frame: NSRect(x: 0, y: 0, width: 420, height: 22))
   private let slider = NSSlider(value: 0.05, minValue: 0, maxValue: 1, target: nil, action: nil)
@@ -70,6 +95,7 @@ final class Composing: NSTextView {
   @objc private func acted(_ sender: NSControl) { informed[sender.accessibilityIdentifier(), default: 0] += 1 }
 
   private func marks() {
+    add("ticks", ticks, (20, 2, 120, 10))
     acts("slider", slider, (20, 16, 200, 24))
     acts("button", NSButton(title: "Press", target: nil, action: nil), (20, 50, 100, 28))
     add("tile", tile, (130, 50, 90, 28))

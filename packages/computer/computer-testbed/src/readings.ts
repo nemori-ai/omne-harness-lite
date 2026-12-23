@@ -54,7 +54,6 @@ export function hostingRow(acts: readonly Line[]): Row {
   }
 }
 
-/** Where a new window came to lie against that of the person, by every order the witness saw it in. */
 /** Whether a line is of the time of this one try: an earlier round may have had a window or a file of the same name. */
 export const within = ({ from, until }: Row, { t }: Line): boolean =>
   t >= Number(from) && t <= Number(until)

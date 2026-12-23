@@ -109,6 +109,7 @@ private final class Stamped: NSWindow {
     }
     if let how = order["put"] as? String { return put(how) }
     if let flash = order["flash"] as? [String: Double] { return self.flash(flash) }
+    if let on = order["tick"] as? Bool { return bench.ticks.tick(on) }
     marked = 0
     work?.stamps = 0
     acted?.stamps = 0

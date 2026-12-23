@@ -81,6 +81,14 @@ case "look":
     }
     finish()
   }
+case "stream":
+  let squares = Squares(x: number("x", 0), y: number("y", 0))
+  Task {
+    do { try await watchLive(UInt32(number("window", 0)), squares: squares, for: seconds) } catch {
+      log.write("stopped", ["why": "\(error)"])
+    }
+    finish()
+  }
 case "try":
   let what = argument("what") ?? ""
   let target = pid_t(number("target", 0))
