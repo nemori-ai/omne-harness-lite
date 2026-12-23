@@ -66,6 +66,7 @@ if (!other.ok) throw new Error('the other tenant has no text')
 const OTHER = other.value
 const bytes = new TextEncoder().encode('buy milk')
 const medium = {
+  reference: null as never,
   mediaType: 'text/plain',
   bytes: bytes.byteLength,
   async *open() {

@@ -27,7 +27,6 @@ const PDF = new Uint8Array(
 )
 
 describe('the transcription engines of the release (C8)', () => {
-  const key = async () => ({ kind: 'missing' }) as const
   const decoder = {
     ffmpeg: '/usr/bin/ffmpeg',
     ffprobe: '/usr/bin/ffprobe',
@@ -41,7 +40,7 @@ describe('the transcription engines of the release (C8)', () => {
     },
   }
   const names = (raw: unknown) =>
-    transcribeEngines(mediaEngineTranscribeConfig.parse(raw), key).map(
+    transcribeEngines(mediaEngineTranscribeConfig.parse(raw), null as never).map(
       engine => engine.declaration.name,
     )
 
@@ -53,7 +52,15 @@ describe('the transcription engines of the release (C8)', () => {
 
 describe('the rows of the two converter engines', () => {
   it.each([
-    [mediaEngineTranscribeRow, ['s0.mediaEngines', 's0.settingsSecretCustody']],
+    [
+      mediaEngineTranscribeRow,
+      [
+        's0.mediaEngines',
+        's0.modelRuntime',
+        's0.modelGenerationPreparation',
+        's0.transcriptionPrincipals',
+      ],
+    ],
     [mediaEnginePdfRow, ['s0.mediaEngines']],
   ] as const)('declares the manifest of the stub table', (row, injects) => {
     const declared = rowDeclarationOf(row)

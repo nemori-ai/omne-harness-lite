@@ -135,6 +135,7 @@ export function createConversion(deps: MediaDependencies, objects: Objects) {
     const bytes = await objects.whole(row)
     if ('failure' in bytes) return failed('basis-unavailable')
     const media = {
+      reference: objects.committed(row).ref,
       mediaType: row.mediaType,
       bytes: row.bytes,
       async *open() {

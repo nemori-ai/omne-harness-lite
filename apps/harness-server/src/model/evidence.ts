@@ -23,6 +23,10 @@ import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
 import { GOAL_DECISIONS_CONSUMER, verifyDecisionHandoff } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER, verifyModelsHandoff } from '@omne-harness/model-tools'
 import { BROWSER_DECISIONS_CONSUMER, verifyRerankHandoff } from '@omne-harness/browser-decisions'
+import {
+  TRANSCRIPTION_CONSUMER,
+  verifyTranscriptionHandoff,
+} from '@omne-harness/media-engine-transcribe'
 import type { CompactionModelEvidence } from './compaction-evidence.ts'
 
 export type EvidenceSources = Readonly<{
@@ -78,6 +82,15 @@ export function createModelEvidence(
         ? fail<ModelFailure>({
             kind: 'handoff-invalid',
             reason: 'not the proof of this rerank call',
+          })
+        : succeed(proof)
+    }
+    if (given.consumer.owner === TRANSCRIPTION_CONSUMER) {
+      const proof = verifyTranscriptionHandoff(given)
+      return proof === null
+        ? fail<ModelFailure>({
+            kind: 'handoff-invalid',
+            reason: 'not the proof of this transcription call',
           })
         : succeed(proof)
     }

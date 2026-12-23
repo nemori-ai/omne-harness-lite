@@ -172,11 +172,9 @@ function valued(model: string, output: LoopData, said: Said): LoopData {
 }
 
 function made(model: string, parts: readonly ResultPart[]): LoopData {
-  const products = namedCallProducts(parts).map(({ kind, ref, facts }) => ({
-    kind,
-    ref: { ...ref },
-    ...(facts === undefined ? {} : { facts: JSON.parse(JSON.stringify(facts)) as LoopData }),
-  }))
+  const products = namedCallProducts(parts).map(
+    made => JSON.parse(JSON.stringify(made)) as LoopData,
+  )
   return products.length === 0
     ? failed(`${model} finished and made nothing.`)
     : { ok: true, products }

@@ -95,7 +95,7 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
     expect(enabledOf(answer.ok)).toEqual(RELEASE_ENABLED_MODELS)
     expect(answer.ok.enabled.decisions.size).toBe(3)
-    expect(answer.ok.enabled.generation.size).toBe(4)
+    expect(answer.ok.enabled.generation.size).toBe(5)
     expect(answer.ok.enabled.llm.has('openai/gpt-6.2-sol')).toBe(true)
     expect(answer.ok.efforts.size).toBe(0)
   })
