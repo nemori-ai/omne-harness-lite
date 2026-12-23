@@ -1,5 +1,15 @@
 import AppKit
+import ImageIO
 import ScreenCaptureKit
+
+/// Without the filters of the format: they take twice the time of the rest and save nothing on what a screen shows.
+func encoded(_ image: CGImage) -> Data? {
+  let data = NSMutableData()
+  guard let file = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else { return nil }
+  let plain = [kCGImagePropertyPNGDictionary: [kCGImagePropertyPNGCompressionFilter: 8]] as CFDictionary
+  CGImageDestinationAddImage(file, image, plain)
+  return CGImageDestinationFinalize(file) ? data as Data : nil
+}
 
 /// One window's own pixels, its password fields painted over before anything leaves this process.
 func picture(of window: Window, under id: String?, longSide: Double) async throws -> (png: Data, width: Int, height: Int) {
@@ -41,7 +51,7 @@ func picture(of window: Window, under id: String?, longSide: Double) async throw
   canvas.setFillColor(CGColor(gray: 0.2, alpha: 1))
   for box in hidden { canvas.fill(place(box.offsetBy(dx: -frame.minX, dy: -frame.minY).insetBy(dx: -1, dy: -1))) }
   guard let image = canvas.makeImage(),
-    let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+    let png = encoded(image)
   else { throw Refused.gone }
   return (png, width, height)
 }

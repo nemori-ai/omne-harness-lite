@@ -12,7 +12,11 @@ export type Monitor = Readonly<{
   origin: Readonly<{ x: number; y: number }>
 }>
 
-export type Shot = Size & Readonly<{ png: Uint8Array }>
+/** `leftOut`: how many windows of that part are not in it because they must not be seen; absent when nothing looks for such. */
+export type Shot = Size & Readonly<{ png: Uint8Array; leftOut?: number }>
+
+/** No picture was taken, and the backend knows why: a caller may ask again. Any other error leaves it unknown. */
+export class ScreenRefused extends Error {}
 
 /** What every operating system's backend does: the same case maps to the same answer on each. */
 export interface ScreenBackend {
@@ -51,7 +55,6 @@ function monitorProblem(monitor: Monitor): string | null {
   return null
 }
 
-/** What does not hold together in a listing of screens, or null. */
 export function monitorsProblem(monitors: readonly Monitor[]): string | null {
   if (monitors.length === 0) return 'no screen is listed'
   const seen = new Set<string>()

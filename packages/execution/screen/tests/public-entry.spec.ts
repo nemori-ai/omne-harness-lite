@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 it('the root entry exports the backend contract, its shared functions and the choice by system', async () => {
   const root = (await import('@omne-harness/screen')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
+    'ScreenRefused',
     'diagnoseScreen',
     'libraryBackend',
     'macosRequestScreenAccess',
@@ -19,6 +20,7 @@ it('the testing entry exports the window backend contract suite and a stand-in o
   const testing = (await import('@omne-harness/screen/testing')) as Record<string, unknown>
   expect(Object.keys(testing).sort()).toEqual([
     'pngOf',
+    'screenContractCases',
     'windowBackendOfScene',
     'windowContractCases',
   ])

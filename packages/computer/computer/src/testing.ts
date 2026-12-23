@@ -1,4 +1,5 @@
-import type { AppFacts, DesktopEyes, Readiness, SeenElement } from './eyes.ts'
+import type { DesktopScreen } from '@omne-harness/computer-contract'
+import type { AppFacts, DesktopEyes, Readiness, SeenElement, ShownWindow } from './eyes.ts'
 
 export type ScriptedWindow = {
   id: string
@@ -23,6 +24,9 @@ export type ScriptedDesktop = {
   personRests: boolean
   comesForward: boolean
   personGives: boolean
+  screens: readonly DesktopScreen[]
+  /** What is on the screens beside the windows of the applications, such as the background or a box of the system. */
+  around: ShownWindow[]
   readonly asked: string[]
 }
 
@@ -52,6 +56,21 @@ export const seen = (
   depth: 0,
 })
 
+const SCREEN: DesktopScreen = {
+  id: '1',
+  name: 'Paper',
+  primary: true,
+  pixels: { width: 2000, height: 1200 },
+  scale: 2,
+  origin: { x: 0, y: 0 },
+}
+const PLACE = {
+  layer: 0,
+  opacity: 1,
+  shared: true,
+  bounds: { x: 0, y: 0, width: 800, height: 600 },
+} as const
+
 export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
   return {
     readiness: { kind: 'ready', missing: [] },
@@ -59,6 +78,8 @@ export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
     personRests: true,
     comesForward: false,
     personGives: true,
+    screens: [SCREEN],
+    around: [],
     asked: [],
   }
 }
@@ -100,6 +121,7 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
         width: 800,
         height: 600,
         onScreen,
+        number: `n${id}`,
       }))
     },
     async site(id) {
@@ -126,6 +148,25 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
         mediaType: 'image/png',
         bytes: new Uint8Array([1]),
       }
+    },
+    screens: async () => desktop.screens,
+    async shown() {
+      note('shown')
+      const theirs = desktop.apps.flatMap(({ facts, run, windows }) =>
+        run === null
+          ? []
+          : windows
+              .filter(({ onScreen = true }) => onScreen)
+              .map(
+                ({ id }) => ({ of: 'app', app: facts, run, window: `n${id}`, ...PLACE }) as const,
+              ),
+      )
+      return [...desktop.around, ...theirs]
+    },
+    async frame(screen, { width, height }, windows) {
+      note(`frame ${screen} ${windows.join(' ')}`.trim())
+      if (!desktop.screens.some(({ id }) => id === screen)) return 'gone'
+      return { png: new TextEncoder().encode(windows.join(' ')), width, height }
     },
     async start(key) {
       note(`start ${key}`)

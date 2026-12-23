@@ -1,9 +1,9 @@
-import type { AppClass, AppStanding } from '@omne-harness/computer-contract'
+import type { AppClass, AppStanding, ListedWhat } from '@omne-harness/computer-contract'
 import type { AppFacts } from './eyes.ts'
 
 /** An application, or a kind of application, that the assembly or the tenant keeps the agent from. */
 export type Exclusion = Readonly<{
-  what: Readonly<{ app: string }> | Readonly<{ opens: 'web-addresses' }>
+  what: ListedWhat
   by: 'assembly' | 'tenant'
   /** What the agent is told, such as what to use instead. */
   words: string | null

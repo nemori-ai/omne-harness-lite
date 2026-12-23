@@ -1,4 +1,4 @@
-export { monitorsProblem, regionWithin, selfCheck } from './backend.ts'
+export { monitorsProblem, regionWithin, ScreenRefused, selfCheck } from './backend.ts'
 export type {
   Monitor,
   Region,

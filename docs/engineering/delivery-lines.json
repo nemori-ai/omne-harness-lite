@@ -49,6 +49,7 @@
         "packages/execution/browser-contract",
         "packages/execution/execution-environment-cordis-contract",
         "packages/execution/browser-protocol",
+        "packages/computer/computer-protocol",
         "packages/human-intervention/human-intervention-tool"
       ]
     },

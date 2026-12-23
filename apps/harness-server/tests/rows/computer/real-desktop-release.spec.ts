@@ -14,7 +14,7 @@ import { again, doing, open, round } from './support.ts'
 
 const HELPER = join(
   import.meta.dirname,
-  '../../../../../packages/computer/computer-helper/out/trial/OMNE Trial Helper.app',
+  '../../../../../packages/computer/computer-helper/dist/trial/OMNE Trial Helper.app',
 )
 const SECRET = 'hunter-7f3a91c2'
 
