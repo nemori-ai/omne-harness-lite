@@ -223,18 +223,18 @@ it('stops at the tripwire, says which one, and does not start again', async () =
 
 it('learns of a tripwire touched elsewhere when it starts, and stays down', async () => {
   const { fake, instance } = world()
-  fake.trip('pasteboard-changed')
+  fake.trip('became-active')
   const first = await instance.open('a', {
     tab: null,
     destination: { url: `${FAKE_SITE_ORIGIN}/form` },
   })
   expect(first).toMatchObject({ kind: 'rejected', reason: 'unavailable' })
-  expect(first.kind === 'rejected' && first.why?.includes('pasteboard-changed')).toBe(true)
+  expect(first.kind === 'rejected' && first.why?.includes('became-active')).toBe(true)
   const second = await instance.open('a', {
     tab: null,
     destination: { url: `${FAKE_SITE_ORIGIN}/form` },
   })
-  expect(second.kind === 'rejected' && second.why?.includes('pasteboard-changed')).toBe(true)
+  expect(second.kind === 'rejected' && second.why?.includes('became-active')).toBe(true)
   expect(fake.observe()).toMatchObject({ live: 0, leaseHeld: 0 })
 })
 

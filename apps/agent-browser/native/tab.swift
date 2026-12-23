@@ -23,6 +23,8 @@ struct Refused: Error {}
   let web: WKWebView
   private let notices: Notices
   private let unseen = UnseenWindow(size: pageSize)
+  /// What the two scripts beside the page call the word that seals it; no page is told.
+  private let sealing = "omne-\(UUID().uuidString)"
   private var seen: NSWindow?
   private var popups: [NSWindow] = []
   private var frames: [String: (view: WKWebView, frame: WKFrameInfo)] = [:]
@@ -72,13 +74,14 @@ struct Refused: Error {}
   private func installScripts() {
     let controller = web.configuration.userContentController
     controller.removeAllUserScripts()
-    let state: [String: Any] = ["sealed": !isShown, "seeds": seeds]
+    let state: [String: Any] = ["sealed": !isShown, "sealing": sealing, "seeds": seeds]
     let data = try? JSONSerialization.data(withJSONObject: state)
-    let json = data.flatMap { String(data: $0, encoding: .utf8) } ?? "{\"sealed\":true,\"seeds\":{}}"
+    let json = data.flatMap { String(data: $0, encoding: .utf8) } ?? "undefined"
     let source = "globalThis.__omneStart = \(json);\n\(Scripts.isolated)"
     controller.addUserScript(
       WKUserScript(
-        source: Scripts.page, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
+        source: "globalThis.__omneSealing = \"\(sealing)\";\n\(Scripts.page)",
+        injectionTime: .atDocumentStart, forMainFrameOnly: false, in: .page))
     controller.addUserScript(
       WKUserScript(
         source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: Self.world))

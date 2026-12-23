@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdtempSync,
@@ -12,6 +12,7 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
@@ -178,6 +179,24 @@ export function readSeat(owners: readonly number[]): SeatReading {
     }),
   ) as SeatReading
 }
+
+const PLAIN = `ObjC.import('AppKit'); const p = $.NSPasteboard.generalPasteboard;
+const plain = (ObjC.deepUnwrap(p.types) || []).every(t => t === 'public.utf8-plain-text' || t === 'NSStringPboardType');`
+
+/** Whether the pasteboard holds nothing but plain text, the only kind a case may touch. */
+export const pasteboardIsPlainText = (): boolean =>
+  execFileSync('osascript', ['-l', 'JavaScript', '-e', `${PLAIN} plain`], {
+    encoding: 'utf8',
+  }).trim() === 'true'
+
+/** The person copies what they have already copied: the count moves and what is held stays the same, never leaving that process. */
+export const copyAgain = (): Promise<unknown> =>
+  promisify(execFile)('osascript', [
+    '-l',
+    'JavaScript',
+    '-e',
+    `${PLAIN} if (plain) { const held = p.stringForType($.NSPasteboardTypeString); p.clearContents; if (!held.isNil()) p.setStringForType(held, $.NSPasteboardTypeString) }; 0`,
+  ])
 
 export function appType(pid: number): string | undefined {
   const list = execFileSync('lsappinfo', ['list'], { encoding: 'utf8' })

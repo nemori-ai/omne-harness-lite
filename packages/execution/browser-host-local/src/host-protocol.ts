@@ -12,7 +12,7 @@ export type { BrowserCookie, BrowserStorage, BrowserStorageOrigin }
 export type HostPageEvent = Exclude<PageEvent, { readonly kind: 'person-used' }>
 
 /** The messages between a browser backend and the host program it starts; both ends read them through these parsers. */
-export const HOST_PROTOCOL = 4
+export const HOST_PROTOCOL = 5
 
 export const HOST_PROTOCOL_KEY = 'OmneHostProtocol'
 

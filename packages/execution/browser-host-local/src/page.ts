@@ -13,9 +13,6 @@ import type { HostAsk } from './driver.ts'
 import type { HostDestination, HostInput, PageProbe, PageScript } from './host-protocol.ts'
 import { FrameBook, type InFrame } from './frame-book.ts'
 
-/** Wraps every action of a page: the backend checks the seat around it. */
-export type AroundAction = <T>(work: () => Promise<T>) => Promise<T>
-
 const APPEARS_POLL_MS = 100
 const REACH_TRIES = 3
 const REACH_GAP_MS = 50
@@ -45,16 +42,14 @@ const SUITS: Readonly<Record<OnNode['do'], (kind: PageProbe['kind']) => boolean>
 export class HostPage implements DriverPage {
   readonly #target: string
   readonly #ask: HostAsk
-  readonly #around: AroundAction
   readonly #gone: () => void
   readonly #hidden: (() => void)[] = []
   readonly #frames = new FrameBook()
   #events: PageEvent[] = []
 
-  constructor(target: string, ask: HostAsk, around: AroundAction, gone: () => void) {
+  constructor(target: string, ask: HostAsk, gone: () => void) {
     this.#target = target
     this.#ask = ask
-    this.#around = around
     this.#gone = gone
   }
 
@@ -157,7 +152,7 @@ export class HostPage implements DriverPage {
   }
 
   perform(action: DriverAction): Promise<DriverOutcome> {
-    return this.#around(() => this.#perform(action).catch(() => ({ kind: 'unknown' })))
+    return this.#perform(action).catch(() => ({ kind: 'unknown' }))
   }
 
   async #perform(action: DriverAction): Promise<DriverOutcome> {

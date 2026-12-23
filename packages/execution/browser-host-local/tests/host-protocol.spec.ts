@@ -267,7 +267,7 @@ describe('the messages between a backend and its host program', () => {
   it.each([
     ['an unknown event', { event: 'crashed' }],
     ['a ready without a protocol', { event: 'ready' }],
-    ['a trip the host cannot report', { event: 'trip', which: 'pasteboard-changed' }],
+    ['a trip the host cannot report', { event: 'trip', which: 'self-check-failed' }],
     [
       'a page event of an unknown kind',
       { event: 'page', target: 't', happened: { kind: 'printed' } },

@@ -5,10 +5,14 @@ import { introduce } from './frames.ts'
 import { elementOf, nodeOf } from './nodes.ts'
 import * as read from './read.ts'
 import { treeOf } from './tree.ts'
-import { BUSY_EVENT, COOKIE_EVENT, HELD_EVENT, SEALED_EVENT } from './words.ts'
+import { askedBy, BUSY_EVENT, COOKIE_EVENT, HELD_EVENT } from './words.ts'
 
 type Items = Readonly<Record<string, string>>
-type Start = { readonly sealed: boolean; readonly seeds: Readonly<Record<string, Items>> }
+type Start = {
+  readonly sealed: boolean
+  readonly sealing: string
+  readonly seeds: Readonly<Record<string, Items>>
+}
 type Globals = {
   __omneStart?: Start
   __omne?: unknown
@@ -20,7 +24,7 @@ const globals = globalThis as unknown as Globals
 const tell = (body: Readonly<Record<string, unknown>>) =>
   globals.webkit.messageHandlers.omne.postMessage(body)
 
-const start = globals.__omneStart ?? { sealed: true, seeds: {} }
+const start = globals.__omneStart ?? { sealed: true, sealing: '', seeds: {} }
 delete globals.__omneStart
 let sealed = start.sealed
 const name = crypto.getRandomValues(new Uint32Array(4)).join('-')
@@ -45,12 +49,13 @@ function storage(): Items {
 
 function seal(next: boolean): void {
   sealed = next
-  document.dispatchEvent(new CustomEvent(SEALED_EVENT, { detail: sealed }))
+  document.dispatchEvent(new CustomEvent(start.sealing, { detail: sealed }))
 }
 
 const seed = web ? start.seeds[location.origin] : undefined
 if (seed !== undefined) fill(seed)
-if (!sealed) seal(false)
+document.addEventListener(askedBy(start.sealing), () => seal(sealed))
+seal(sealed)
 tell({ kind: 'hello', document: name })
 introduce(name)
 document.addEventListener('DOMContentLoaded', () => tell({ kind: 'ready' }))
