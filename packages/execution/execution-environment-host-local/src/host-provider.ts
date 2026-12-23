@@ -398,8 +398,8 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     }
   }
 
-  const absent = (original: OriginalAcquisition): 'notAllocated' | 'unknown' =>
-    internals.knowsGeneration(original.placement.provider.generation) ? 'notAllocated' : 'unknown'
+  const absent = <T extends string>(original: OriginalAcquisition, or: T): T | 'notAllocated' =>
+    internals.knowsGeneration(original.placement.provider.generation) ? 'notAllocated' : or
 
   const lookup = (original: OriginalAcquisition): DomainRecord | 'conflict' | undefined => {
     if (original.placement.quotaDomain !== domain.quotaDomain) return undefined
@@ -502,8 +502,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     },
     async inspectAcquisition(original): Promise<ProviderAcquisitionStatus> {
       const record = lookup(original)
-      if (record === undefined)
-        return { kind: absent(original) === 'unknown' ? 'unrecorded' : 'notAllocated' }
+      if (record === undefined) return { kind: absent(original, 'unrecorded') }
       if (record === 'conflict') return { kind: 'conflict' }
       switch (record.state) {
         case 'open':
@@ -539,7 +538,8 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
       const record = lookup(original)
       if (record === 'conflict') return { kind: 'conflict' }
       const browser = await device.released(original)
-      const local = record === undefined ? { kind: absent(original) } : await drain(record)
+      const local =
+        record === undefined ? { kind: absent(original, 'unknown') } : await drain(record)
       return local.kind === 'settled' || local.kind === 'notAllocated' ? (browser ?? local) : local
     },
     async listRecoveryResources(scope) {

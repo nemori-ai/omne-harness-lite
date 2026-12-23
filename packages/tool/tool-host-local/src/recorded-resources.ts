@@ -72,10 +72,7 @@ export type OriginalCleanup = (
 
 const pending = (diagnostic: string): Settlement => ({ kind: 'pending', diagnostic })
 
-/**
- * Settles an acquisition this process holds no lease of. The provider says whether it still knows it; one only its own
- * process ever held is settled once that process is proven gone and every resource it recorded has stopped.
- */
+/** Settles an acquisition this process holds no lease of; an unrecorded one also needs proof its process is gone. */
 export function createOriginalCleanup(
   input: MaintenanceInput & Readonly<{ settings: Readonly<{ lostContact?: LostContact }> }>,
 ): OriginalCleanup {
