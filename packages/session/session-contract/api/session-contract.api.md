@@ -518,7 +518,6 @@
 - `summarizeModelProvenance` · `model-provenance.d.ts`
 - `takeBackFacts` · `take-back.d.ts`
 - `takeBackOf` · `take-back.d.ts`
-- `takeBackReads` · `take-back.d.ts`
 - `uninterpretedCalls` · `uninterpreted-calls.d.ts`
 - `waitingCalls` · `intake-reads.d.ts`
 - `wakingInputs` · `intake.d.ts`
@@ -1631,7 +1630,7 @@ export declare function decideTodos(snapshot: WorkSnapshot, command: Extract<Ses
 
 ```ts
 import type { SessionOperationId } from './identity.ts';
-import type { CommitReceipt, InputWithdrawal } from './faces.ts';
+import type { CommitReceipt, HistoryEntry, InputWithdrawal } from './faces.ts';
 import type { Decision, DecideReads, IngressFacts } from './judgments.ts';
 import type { SessionCommand } from './ports.ts';
 export type IngressLookup = Readonly<{
@@ -1653,7 +1652,7 @@ type KeptOperation = Readonly<{
         receipt: CommitReceipt;
     }>;
 }>;
-export declare function ingressReads(command: SessionCommand, operations: ReadonlyMap<SessionOperationId, KeptOperation> | undefined): Pick<DecideReads, 'ingress'>;
+export declare function ingressReads(command: SessionCommand, operations: ReadonlyMap<SessionOperationId, KeptOperation> | undefined, log: readonly HistoryEntry[] | undefined): Pick<DecideReads, 'ingress' | 'takeBack'>;
 export declare function ingressGate(command: SessionCommand, reads: DecideReads): Decision | null;
 export declare function withdrawalAnswer(found: Pick<IngressFacts, 'admitted'>, receipt: CommitReceipt): InputWithdrawal;
 export declare function decideWithdrawal(command: Withdrawal, reads: DecideReads): Decision;
@@ -3083,7 +3082,7 @@ export { sessionModesBlock } from './block.ts';
 export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, runStartBar, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type IngressFacts, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
 export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
-export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, takeBackReads, type TakeBackFacts, } from './take-back.ts';
+export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { continuesFrom } from './continuity.ts';
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts';
@@ -4835,8 +4834,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:07953fa43790a9835cc8d33347e902b0f269ce8e02bfaa7ddd9bf559fa293875";
-export declare const SESSION_RELEASE_DIGEST = "sha256:07953fa43790a9835cc8d33347e902b0f269ce8e02bfaa7ddd9bf559fa293875";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:f42bd6ed2db31a35a134cbbc15f3ea310f93d3e4a57e210ddcdf6043a13419f9";
+export declare const SESSION_RELEASE_DIGEST = "sha256:f42bd6ed2db31a35a134cbbc15f3ea310f93d3e4a57e210ddcdf6043a13419f9";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

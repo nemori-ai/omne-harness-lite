@@ -536,7 +536,6 @@
 - `summarizeModelProvenance` · 包 `@omne-harness/session-contract`
 - `takeBackFacts` · 包 `@omne-harness/session-contract`
 - `takeBackOf` · 包 `@omne-harness/session-contract`
-- `takeBackReads` · 包 `@omne-harness/session-contract`
 - `uninterpretedCalls` · 包 `@omne-harness/session-contract`
 - `waitingCalls` · 包 `@omne-harness/session-contract`
 - `wakingInputs` · 包 `@omne-harness/session-contract`
