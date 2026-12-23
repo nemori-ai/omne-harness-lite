@@ -17,6 +17,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './controls/dropdown-menu.tsx'
+export { menuPointOf, PointMenu, type MenuPoint } from './controls/point-menu.tsx'
 export { Field, fieldHintId, Section } from './controls/field.tsx'
 export { Input } from './controls/input.tsx'
 export { Label } from './controls/label.tsx'
@@ -94,6 +95,7 @@ export {
   type NoticeFact,
 } from './patterns/inline-notice.tsx'
 export { LoadingIndicator, LoadingState, useLoopPause } from './patterns/loading-state.tsx'
+export { WorkMark, type WorkKind } from './patterns/work-mark.tsx'
 export { type BlockRead, ReadBlock } from './patterns/read-block.tsx'
 export {
   DirectorySearch,

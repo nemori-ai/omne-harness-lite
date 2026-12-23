@@ -86,7 +86,12 @@ function values(
 describe('the current facts of an asset target that no release governs', () => {
   it('come from the holding: the stored definition, its reference, the revisions, the sources and the grants', () => {
     const bound = capture()
-    const material = heldSettingsCurrentMaterial(values(bound), bound, HELD_SETTINGS_CONFIGURATION)
+    const material = heldSettingsCurrentMaterial(
+      values(bound),
+      bound,
+      HELD_SETTINGS_CONFIGURATION,
+      'change',
+    )
     expect(material).toMatchObject({
       basis: {
         target: TARGET,
@@ -116,11 +121,16 @@ describe('the current facts of an asset target that no release governs', () => {
 
   it('change their declaration revision when the stored definition reference changes', () => {
     const bound = capture()
-    const first = heldSettingsCurrentMaterial(values(bound), bound, HELD_SETTINGS_CONFIGURATION)
+    const first = heldSettingsCurrentMaterial(
+      values(bound),
+      bound,
+      HELD_SETTINGS_CONFIGURATION,
+      'change',
+    )
     const other = values(bound, [
       { view: view({ definitionRef: { ...definitionRef, version: 'v2' } }), presence: 'present' },
     ])
-    const second = heldSettingsCurrentMaterial(other, bound, HELD_SETTINGS_CONFIGURATION)
+    const second = heldSettingsCurrentMaterial(other, bound, HELD_SETTINGS_CONFIGURATION, 'change')
     expect(second?.basis.declaration.revision).not.toBe(first?.basis.declaration.revision)
   })
 
@@ -128,11 +138,17 @@ describe('the current facts of an asset target that no release governs', () => {
     const other = { ...TARGET, holdingRef: 'held-2' }
     const bound = capture()
     const boundOther = capture([other])
-    const first = heldSettingsCurrentMaterial(values(bound), bound, HELD_SETTINGS_CONFIGURATION)
+    const first = heldSettingsCurrentMaterial(
+      values(bound),
+      bound,
+      HELD_SETTINGS_CONFIGURATION,
+      'change',
+    )
     const second = heldSettingsCurrentMaterial(
       values(boundOther, [{ view: view({ target: other }), presence: 'present' }]),
       boundOther,
       HELD_SETTINGS_CONFIGURATION,
+      'change',
     )
     expect(first?.basis.declaration.subjectRef).toBeDefined()
     expect(second?.basis.declaration.subjectRef).not.toBe(first?.basis.declaration.subjectRef)
@@ -228,7 +244,7 @@ describe('the current facts of an asset target that no release governs', () => {
   ])('are absent for %s', (_case, make) => {
     const [projection, bound] = make()
     expect(
-      heldSettingsCurrentMaterial(projection, bound, HELD_SETTINGS_CONFIGURATION),
+      heldSettingsCurrentMaterial(projection, bound, HELD_SETTINGS_CONFIGURATION, 'change'),
     ).toBeUndefined()
   })
 

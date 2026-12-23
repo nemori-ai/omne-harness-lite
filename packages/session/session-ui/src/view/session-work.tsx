@@ -1,9 +1,10 @@
 import { Disclosure } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { refused } from '../model/notices.ts'
-import type { QueuedInput, SessionWorkStore } from '../model/session-work.ts'
+import type { SessionWorkStore } from '../model/session-work.ts'
 import { sessionQueue } from '../parts.ts'
 import { REREAD_EVERY_MS, usePaced } from './paced.ts'
+import { TakenBackNote, WaitingWords, type LineOf } from './waiting-list.tsx'
 
 const because = (outcome: string): string =>
   outcome === 'unavailable' ? '连不上服务。' : refused(outcome, '').text
@@ -26,66 +27,59 @@ const heading = (count: number, more: boolean): string =>
 
 const SHOWN = 2
 
-type WorkProps = Readonly<{
-  store: SessionWorkStore
-  tenant: string
-  session: string
-  /** The log position last seen; each new one reads again. */
-  revision: string | null
-}>
-
-function Inputs({ items }: { readonly items: readonly QueuedInput[] }) {
-  return (
-    <ul className="omne-session-work-list">
-      {items.map(input => (
-        <li key={input.input}>{input.preview}</li>
-      ))}
-    </ul>
-  )
-}
+type WorkProps = LineOf &
+  Readonly<{
+    /** The log position last seen; each new one reads again. */
+    revision: string | null
+  }>
 
 /** The words a person sent while a run was underway that no run took yet: the first ones written out, the rest behind a fold. */
-export function SessionWork({
-  store,
-  tenant,
-  session,
-  revision,
-  inLine,
-}: WorkProps & { readonly inLine: (position: string) => boolean }) {
-  const pending = useSessionWork(store, tenant, session, revision).pending
+export function SessionWork({ revision, ...line }: WorkProps) {
+  const { pending, note } = useSessionWork(line.store, line.tenant, line.session, revision)
   const items =
     pending.kind === 'read'
-      ? pending.items.filter(input => input.role === 'user' && inLine(input.position))
+      ? pending.items.filter(
+          input => input.role === 'user' && line.inLine(input.position) !== undefined,
+        )
       : []
-  if (pending.kind === 'unread' || (pending.kind === 'read' && items.length === 0)) return null
+  const nothing = pending.kind === 'unread' || (pending.kind === 'read' && items.length === 0)
+  if (nothing && note === null) return null
   return (
     <section className="omne-session-work" aria-label="排着的话" {...sessionQueue.props}>
-      {pending.kind === 'unreadable' ? (
+      {nothing ? null : pending.kind === 'unreadable' ? (
         <p className="omne-session-work-line">还排着哪些话现在读不到：{because(pending.outcome)}</p>
       ) : (
         <>
-          <p className="omne-session-work-line">{heading(items.length, pending.more)}</p>
-          <Inputs items={items.slice(0, SHOWN)} />
+          <p className="omne-session-work-line">
+            {heading(items.length, pending.kind === 'read' && pending.more)}
+          </p>
+          <WaitingWords items={items.slice(0, SHOWN)} line={line} />
           {items.length <= SHOWN ? null : (
             <Disclosure label={`另外 ${items.length - SHOWN} 句`} triggerClassName="text-xs">
-              <Inputs items={items.slice(SHOWN)} />
+              <WaitingWords items={items.slice(SHOWN)} line={line} />
             </Disclosure>
           )}
         </>
       )}
+      <TakenBackNote line={line} />
     </section>
   )
 }
 
 /** The same inputs as a bare list, for a place that says how many there are itself: a failed run's notice. */
-export function QueuedInputs({ store, tenant, session, revision }: WorkProps) {
-  const pending = useSessionWork(store, tenant, session, revision).pending
+export function QueuedInputs({ revision, ...line }: WorkProps) {
+  const { pending } = useSessionWork(line.store, line.tenant, line.session, revision)
   switch (pending.kind) {
     case 'unread':
       return null
     case 'unreadable':
       return <p className="omne-waiting-note">是哪几条现在读不到：{because(pending.outcome)}</p>
     case 'read':
-      return <Inputs items={pending.items} />
+      return (
+        <>
+          <WaitingWords items={pending.items} line={line} />
+          <TakenBackNote line={line} />
+        </>
+      )
   }
 }

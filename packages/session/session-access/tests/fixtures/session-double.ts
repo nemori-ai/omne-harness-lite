@@ -40,6 +40,7 @@ type FaceMethod =
   | 'reloadSession'
   | 'compactSession'
   | 'withdrawInput'
+  | 'takeBackInput'
   | 'change'
   | 'recordCommand'
   | 'history.begin'
@@ -297,6 +298,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
     | 'reloadSession'
     | 'compactSession'
     | 'withdrawInput'
+    | 'takeBackInput'
     | 'readWaiting'
     | 'readPending'
     | 'readWaitingCalls'
@@ -412,6 +414,13 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
         return succeed({ kind: 'already-accepted', receipt: outcome.ok, admitted })
       withdrawn.add(message).add(command)
       return succeed({ kind: 'withdrawn', receipt: outcome.ok })
+    },
+    async takeBackInput(input) {
+      record('takeBackInput', input, { input: input.input })
+      if (accessDenied(input)) return fail({ kind: 'denied', action: 'takeBackInput' })
+      if (existing(input) === undefined) return fail({ kind: 'denied', action: 'takeBackInput' })
+      if (forcedFailure !== undefined) return fail(forcedFailure)
+      return commit('takeBackInput', input.operation, { input: input.input })
     },
     async accept(input) {
       record('accept', input, input.value)

@@ -22,6 +22,7 @@ export type FakeClient = Readonly<{
   client: Client
   calls: Call[]
   observations: FakeObservation[]
+  listChanged: () => void
   next(operation: Operation): Promise<Call>
 }>
 
@@ -93,6 +94,7 @@ export function createFakeClient(): FakeClient {
     'read-input-fate',
     'read-waiting',
     'read-pending',
+    'take-back-input',
     'read-waiting-calls',
     'list-delivered-files',
     'list-sessions',
@@ -112,17 +114,31 @@ export function createFakeClient(): FakeClient {
     'select-resource',
     'read-session-place',
     'rename-session',
+    'pin-session',
   ]
   const client = Object.fromEntries(names.map(name => [name, operation(name)])) as Record<
     string,
     unknown
   >
-  client['observe'] = { 'observe-session': observe }
+  const listFrames: (() => void)[] = []
+  async function* observeSessions(_open: unknown, { signal }: { signal: AbortSignal }) {
+    while (!signal.aborted) {
+      await new Promise<void>(resolve => {
+        listFrames.push(resolve)
+        signal.addEventListener('abort', () => resolve())
+      })
+      if (!signal.aborted) yield { kind: 'changed' as const }
+    }
+    return { kind: 'aborted' as const }
+  }
+  client['observe'] = { 'observe-session': observe, 'observe-sessions': observeSessions }
 
   return {
     client: client as Client,
     calls,
     observations,
+    /** The server says that the list of the tenant changed. */
+    listChanged: () => listFrames.splice(0).forEach(tell => tell()),
     next(name) {
       const made = calls.find(call => call.operation === name && !taken.has(call))
       if (made !== undefined) {

@@ -49,18 +49,23 @@ export function titleOf(entries: Iterable<HistoryEntry>): string | null {
   return null
 }
 
-// The last name these entries give: text, null when they clear it, undefined when they say nothing.
-export function namedIn(entries: Iterable<HistoryEntry>): string | null | undefined {
-  let named: string | null | undefined
+type Declared = Readonly<{ kind?: unknown; value?: unknown }>
+
+function lastDeclared(entries: Iterable<HistoryEntry>, kind: string): Declared | undefined {
+  let last: Declared | undefined
   for (const entry of entries) {
     if (entry.kind !== 'session.declaration-adopted') continue
-    const { declaration } = plainOf(entry.payload) as {
-      declaration?: { kind?: unknown; value?: unknown }
-    }
-    if (declaration?.kind !== 'title') continue
-    named = typeof declaration.value === 'string' ? declaration.value : null
+    const { declaration } = plainOf(entry.payload) as { declaration?: Declared }
+    if (declaration?.kind === kind) last = declaration
   }
-  return named
+  return last
+}
+
+// The last name these entries give: text, null when they clear it, undefined when they say nothing.
+export function namedIn(entries: Iterable<HistoryEntry>): string | null | undefined {
+  const last = lastDeclared(entries, 'title')
+  if (last === undefined) return undefined
+  return typeof last.value === 'string' ? last.value : null
 }
 
 const nullable = (cell: unknown): string | null =>
@@ -143,7 +148,12 @@ function carriedExpectation(state: unknown): Carried {
   }
 }
 
-type Listed = Pick<WorkSnapshot, 'lifecycle'> & Partial<Pick<WorkSnapshot, 'definition'>> & Standing
+type Listed = Pick<WorkSnapshot, 'lifecycle' | 'backgroundCalls'> &
+  Partial<Pick<WorkSnapshot, 'definition'>> &
+  Standing
+
+const openCalls = ({ backgroundCalls = [] }: Listed): number =>
+  backgroundCalls.filter(call => call.settled === undefined).length
 
 type CachedRow = ReturnType<typeof oneRow>
 
@@ -174,6 +184,12 @@ function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEnt
   }
 }
 
+function pinnedOf(row: CachedRow, entries: readonly HistoryEntry[], at: string | null) {
+  const last = lastDeclared(entries, 'pinned')
+  if (last === undefined) return nullable(row?.['pinned_at'] ?? null)
+  return last.value === true ? (at ?? '') : null
+}
+
 /** The commit time lands here; the tenant's directory row follows as a projection, in its own commit. */
 export function planSessionDirectory(
   port: Executor,
@@ -199,16 +215,17 @@ export function planSessionDirectory(
   ])
   const row = oneRow(
     port,
-    'SELECT created_at, last_activity_at, title, named_title, definition, state, seq FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
+    'SELECT created_at, last_activity_at, title, named_title, definition, pinned_at, state, seq FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
     [tenant, session],
   )
   // A projection that arrives with an older seq must not undo what a newer one wrote (E1).
   if (row !== undefined && Number(row['seq']) >= Number(seq)) return []
   const { created, lastActivityAt } = timesOf(row, batch)
   const { title, named, definition } = labelsOf(row, snapshot, entries)
+  const pinned = pinnedOf(row, entries, at)
   port.execute(
-    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, named_title, definition, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [tenant, session, created, lastActivityAt, title, named, definition, seq],
+    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, named_title, definition, pinned_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [tenant, session, created, lastActivityAt, title, named, definition, pinned, seq],
   )
   const standing = standingColumns(session, snapshot, definition)
   const [relationKind, parent, origin, root, depth, attendance] = standing
@@ -230,6 +247,8 @@ export function planSessionDirectory(
       depth: Number(depth),
       attendance: String(attendance),
       definition,
+      pinned_at: pinned,
+      background_calls: openCalls(snapshot),
     },
   }
   const archive = archiveOps({ tenant, session }, { previous, snapshot, at }, entries)
