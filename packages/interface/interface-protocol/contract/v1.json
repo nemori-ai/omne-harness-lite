@@ -3,11 +3,12 @@
     "1": "sha256:ca249f94bc7c658cf1c9152f7f2501f3bd4721f5281696eeebe1f8a93e3bdddd",
     "2": "sha256:fa9c2f6b3072da10433d6dbb7c4361bbf98be78eb4296656141b4b2c4f69f0ea",
     "3": "sha256:c4c162ce9c88fa08fcad2ca2eb86bd2429c818ca7b21270220d3bc02774b4c84",
-    "4": "sha256:03d92a7d872bb8a7a34e52166d08e82b50ac438432a57b573743a55aee63bbfe"
+    "4": "sha256:03d92a7d872bb8a7a34e52166d08e82b50ac438432a57b573743a55aee63bbfe",
+    "5": "sha256:dbf39547a538f4be27cbb76ba57f91b63c815e06b97a9226851620b113d15804"
   },
   "major": 1,
   "name": "interface",
-  "revision": 4,
+  "revision": 5,
   "rules": {
     "observations": {
       "observe-now": {
@@ -183,6 +184,13 @@
                   "rules": [
                     {
                       "fields": {
+                        "control": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "text"
+                          },
+                          "since": 5
+                        },
                         "do": {
                           "rule": {
                             "kind": "literal",
@@ -207,6 +215,13 @@
                     },
                     {
                       "fields": {
+                        "control": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "text"
+                          },
+                          "since": 5
+                        },
                         "do": {
                           "rule": {
                             "kind": "literal",
@@ -236,6 +251,13 @@
                     },
                     {
                       "fields": {
+                        "control": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "text"
+                          },
+                          "since": 5
+                        },
                         "do": {
                           "rule": {
                             "kind": "literal",
@@ -365,6 +387,111 @@
                         "optional": true,
                         "rule": {
                           "fields": {
+                            "framed": {
+                              "optional": true,
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "answered": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "controls": {
+                                      "rule": {
+                                        "item": {
+                                          "fields": {
+                                            "box": {
+                                              "rule": {
+                                                "fields": {
+                                                  "h": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "w": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "x": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "y": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              }
+                                            },
+                                            "name": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            },
+                                            "role": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            },
+                                            "value": {
+                                              "rule": {
+                                                "kind": "string"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "faults": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "text"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "label": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "more": {
+                                      "rule": {
+                                        "kind": "count"
+                                      }
+                                    },
+                                    "text": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "within": {
+                                      "rule": {
+                                        "kind": "one-of",
+                                        "rules": [
+                                          {
+                                            "kind": "count"
+                                          },
+                                          {
+                                            "kind": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
+                              },
+                              "since": 5
+                            },
                             "height": {
                               "rule": {
                                 "kind": "count"
@@ -642,6 +769,111 @@
                       "structure": {
                         "rule": {
                           "fields": {
+                            "framed": {
+                              "optional": true,
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "answered": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "controls": {
+                                      "rule": {
+                                        "item": {
+                                          "fields": {
+                                            "box": {
+                                              "rule": {
+                                                "fields": {
+                                                  "h": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "w": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "x": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "y": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              }
+                                            },
+                                            "name": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            },
+                                            "role": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            },
+                                            "value": {
+                                              "rule": {
+                                                "kind": "string"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "faults": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "text"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "label": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "more": {
+                                      "rule": {
+                                        "kind": "count"
+                                      }
+                                    },
+                                    "text": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "within": {
+                                      "rule": {
+                                        "kind": "one-of",
+                                        "rules": [
+                                          {
+                                            "kind": "count"
+                                          },
+                                          {
+                                            "kind": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
+                              },
+                              "since": 5
+                            },
                             "height": {
                               "rule": {
                                 "kind": "count"
@@ -798,6 +1030,111 @@
                         "optional": true,
                         "rule": {
                           "fields": {
+                            "framed": {
+                              "optional": true,
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "answered": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "controls": {
+                                      "rule": {
+                                        "item": {
+                                          "fields": {
+                                            "box": {
+                                              "rule": {
+                                                "fields": {
+                                                  "h": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "w": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "x": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  },
+                                                  "y": {
+                                                    "rule": {
+                                                      "kind": "count"
+                                                    }
+                                                  }
+                                                },
+                                                "kind": "object"
+                                              }
+                                            },
+                                            "name": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            },
+                                            "role": {
+                                              "rule": {
+                                                "kind": "text"
+                                              }
+                                            },
+                                            "value": {
+                                              "rule": {
+                                                "kind": "string"
+                                              }
+                                            }
+                                          },
+                                          "kind": "object"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "faults": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "text"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "label": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "more": {
+                                      "rule": {
+                                        "kind": "count"
+                                      }
+                                    },
+                                    "text": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "within": {
+                                      "rule": {
+                                        "kind": "one-of",
+                                        "rules": [
+                                          {
+                                            "kind": "count"
+                                          },
+                                          {
+                                            "kind": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
+                              },
+                              "since": 5
+                            },
                             "height": {
                               "rule": {
                                 "kind": "count"

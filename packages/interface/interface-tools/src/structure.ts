@@ -1,4 +1,4 @@
-import type { Structure, Until } from '@omne-harness/interface-protocol'
+import type { FramedSeen, Structure, Until } from '@omne-harness/interface-protocol'
 
 const MOST_LINES = 120
 
@@ -20,9 +20,25 @@ export function waitedLine(until: Until | undefined, met: boolean): string[] {
       ]
 }
 
-/** A structure as lines: the window and the page, what is open on top, then each part under its parent; at most 120 lines. */
+/** A page drawn inside a part, by what it said itself: its text, its controls and why its script failed. */
+function framedLines(framed: FramedSeen, indent: string): string[] {
+  const { label, answered, text, controls, more, faults } = framed
+  const titled = label === '' ? '' : ` ${JSON.stringify(label)}`
+  const drawn = answered ? JSON.stringify(text) : 'it did not answer, so what it shows is not known'
+  return [
+    `${indent}page drawn inside${titled}   ${drawn}`,
+    ...faults.map(fault => `${indent}  its script failed: ${fault}`),
+    ...controls.map(({ name, role, value, box: { x, y, w, h } }) => {
+      const now = value === '' ? '' : ` = ${JSON.stringify(value)}`
+      return `${indent}  control ${JSON.stringify(name)} ${role}${now}   ${String(x)},${String(y)} ${String(w)}x${String(h)}`
+    }),
+    ...(more === 0 ? [] : [`${indent}  … ${String(more)} more controls`]),
+  ]
+}
+
+/** A structure as lines: the window and the page, what is open on top, then each part under its parent, with the pages drawn inside it; at most 120 lines. */
 export function structureLines(structure: Structure, part: string | undefined): string[] {
-  const { width, height, page, parts, layers, more } = structure
+  const { width, height, page, parts, layers, more, framed = [] } = structure
   if (part !== undefined && parts.length === 0)
     return [
       `there is no part ${JSON.stringify(part)} drawn now. OmneExtensionPoints tree lists the parts.`,
@@ -32,19 +48,29 @@ export function structureLines(structure: Structure, part: string | undefined): 
     layer =>
       `  ${layer.role}${layer.label === '' ? '' : ` ${JSON.stringify(layer.label)}`}   ${JSON.stringify(layer.text)}`,
   )
-  const drawn = parts.map((each, index) => {
+  const drawn = parts.flatMap((each, index) => {
     const { x, y, w, h } = each.box
     const indent = '  '.repeat(depthOf(structure, index) + 1)
     const hidden = each.visible ? '' : '   hidden'
     const text = each.text === '' ? '' : `   ${JSON.stringify(each.text)}`
-    return `${indent}${each.part}   ${String(x)},${String(y)} ${String(w)}x${String(h)}${hidden}${text}`
+    return [
+      `${indent}${each.part}   ${String(x)},${String(y)} ${String(w)}x${String(h)}${hidden}${text}`,
+      ...framed.filter(at => at.within === index).flatMap(at => framedLines(at, `${indent}  `)),
+    ]
   })
-  const lines = [head, ...(open.length === 0 ? [] : ['open on top:', ...open]), 'parts:', ...drawn]
+  const elsewhere = framed.filter(at => at.within === null).flatMap(at => framedLines(at, '  '))
+  const lines = [
+    head,
+    ...(open.length === 0 ? [] : ['open on top:', ...open]),
+    'parts:',
+    ...drawn,
+    ...elsewhere,
+  ]
   if (lines.length <= MOST_LINES && more === 0) return lines
   const kept = lines.slice(0, MOST_LINES - 1)
   const left = lines.length - kept.length + more
   return [
     ...kept,
-    `… ${String(left)} more parts: give part=<name> to read one part and what is in it`,
+    `… ${String(left)} more lines: give part=<name> to read one part and what is in it`,
   ]
 }

@@ -6,7 +6,9 @@
 
 ## 入口 `.` · `index.d.ts`
 
+- `ControlSeen` · `interface-protocol.d.ts`
 - `DEFAULT_MODE` · `mode.d.ts`
+- `FramedSeen` · `interface-protocol.d.ts`
 - `INSPECTION_REASONS` · `interface-protocol.d.ts`
 - `InspectionAsked` · `interface-protocol.d.ts`
 - `InspectionMode` · `interface-protocol.d.ts`
@@ -34,7 +36,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { INSPECTION_REASONS, PART_ROLES, SIZE_TIERS, THEMES, TRYOUT_REASONS, TRYOUT_STEP_LIMIT, interfaceProtocol, type InspectionAsked, type InspectionMode, type InspectionNow, type InspectionReason, type PageThere, type InspectionResult, type InterfaceProtocol, type LayerSeen, type PartSeen, type SeenResult, type Structure, type TryoutReason, type TryoutStep, type Until, } from './interface-protocol.ts';
+export { INSPECTION_REASONS, PART_ROLES, SIZE_TIERS, THEMES, TRYOUT_REASONS, TRYOUT_STEP_LIMIT, interfaceProtocol, type ControlSeen, type FramedSeen, type InspectionAsked, type InspectionMode, type InspectionNow, type InspectionReason, type PageThere, type InspectionResult, type InterfaceProtocol, type LayerSeen, type PartSeen, type SeenResult, type Structure, type TryoutReason, type TryoutStep, type Until, } from './interface-protocol.ts';
 export { DEFAULT_MODE, MODE_BOUNDS, modeOf } from './mode.ts';
 ```
 
@@ -231,6 +233,151 @@ declare const layerSeen: {
         };
     };
 };
+declare const controlSeen: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly name: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly role: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly value: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly box: {
+            rule: {
+                readonly kind: 'object';
+                readonly fields: {
+                    readonly x: {
+                        rule: {
+                            readonly kind: 'count';
+                        };
+                    };
+                    readonly y: {
+                        rule: {
+                            readonly kind: 'count';
+                        };
+                    };
+                    readonly w: {
+                        rule: {
+                            readonly kind: 'count';
+                        };
+                    };
+                    readonly h: {
+                        rule: {
+                            readonly kind: 'count';
+                        };
+                    };
+                };
+            };
+        };
+    };
+};
+declare const framedSeen: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly within: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'count';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly label: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly answered: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+        readonly text: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly controls: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly name: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly role: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly value: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly box: {
+                            rule: {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly x: {
+                                        rule: {
+                                            readonly kind: 'count';
+                                        };
+                                    };
+                                    readonly y: {
+                                        rule: {
+                                            readonly kind: 'count';
+                                        };
+                                    };
+                                    readonly w: {
+                                        rule: {
+                                            readonly kind: 'count';
+                                        };
+                                    };
+                                    readonly h: {
+                                        rule: {
+                                            readonly kind: 'count';
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        readonly more: {
+            rule: {
+                readonly kind: 'count';
+            };
+        };
+        readonly faults: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'text';
+                };
+            };
+        };
+    };
+};
 declare const structure: {
     readonly kind: 'object';
     readonly fields: {
@@ -359,6 +506,111 @@ declare const structure: {
                 readonly kind: 'count';
             };
         };
+        readonly framed: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly within: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'count';
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                        readonly label: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly answered: {
+                            rule: {
+                                readonly kind: 'boolean';
+                            };
+                        };
+                        readonly text: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly controls: {
+                            rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'object';
+                                    readonly fields: {
+                                        readonly name: {
+                                            rule: {
+                                                readonly kind: 'text';
+                                            };
+                                        };
+                                        readonly role: {
+                                            rule: {
+                                                readonly kind: 'text';
+                                            };
+                                        };
+                                        readonly value: {
+                                            rule: {
+                                                readonly kind: 'string';
+                                            };
+                                        };
+                                        readonly box: {
+                                            rule: {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly x: {
+                                                        rule: {
+                                                            readonly kind: 'count';
+                                                        };
+                                                    };
+                                                    readonly y: {
+                                                        rule: {
+                                                            readonly kind: 'count';
+                                                        };
+                                                    };
+                                                    readonly w: {
+                                                        rule: {
+                                                            readonly kind: 'count';
+                                                        };
+                                                    };
+                                                    readonly h: {
+                                                        rule: {
+                                                            readonly kind: 'count';
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                        readonly more: {
+                            rule: {
+                                readonly kind: 'count';
+                            };
+                        };
+                        readonly faults: {
+                            rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 5;
+        };
     };
 };
 declare const until: {
@@ -399,6 +651,13 @@ declare const tryoutStep: {
                     };
                     readonly optional: true;
                 };
+                readonly control: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
+                };
                 readonly do: {
                     rule: {
                         readonly kind: 'literal';
@@ -422,6 +681,13 @@ declare const tryoutStep: {
                         readonly kind: 'positive-integer';
                     };
                     readonly optional: true;
+                };
+                readonly control: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
                 };
                 readonly do: {
                     rule: {
@@ -451,6 +717,13 @@ declare const tryoutStep: {
                         readonly kind: 'positive-integer';
                     };
                     readonly optional: true;
+                };
+                readonly control: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
                 };
                 readonly do: {
                     rule: {
@@ -615,6 +888,13 @@ declare const asked: {
                                     };
                                     readonly optional: true;
                                 };
+                                readonly control: {
+                                    readonly rule: {
+                                        readonly kind: 'text';
+                                    };
+                                    readonly optional: true;
+                                    readonly since: 5;
+                                };
                                 readonly do: {
                                     rule: {
                                         readonly kind: 'literal';
@@ -638,6 +918,13 @@ declare const asked: {
                                         readonly kind: 'positive-integer';
                                     };
                                     readonly optional: true;
+                                };
+                                readonly control: {
+                                    readonly rule: {
+                                        readonly kind: 'text';
+                                    };
+                                    readonly optional: true;
+                                    readonly since: 5;
                                 };
                                 readonly do: {
                                     rule: {
@@ -667,6 +954,13 @@ declare const asked: {
                                         readonly kind: 'positive-integer';
                                     };
                                     readonly optional: true;
+                                };
+                                readonly control: {
+                                    readonly rule: {
+                                        readonly kind: 'text';
+                                    };
+                                    readonly optional: true;
+                                    readonly since: 5;
                                 };
                                 readonly do: {
                                     rule: {
@@ -915,6 +1209,111 @@ declare const result: {
                                     readonly kind: 'count';
                                 };
                             };
+                            readonly framed: {
+                                readonly rule: {
+                                    readonly kind: 'array';
+                                    readonly item: {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly within: {
+                                                rule: {
+                                                    readonly kind: 'one-of';
+                                                    readonly rules: readonly [
+                                                        {
+                                                            readonly kind: 'count';
+                                                        },
+                                                        {
+                                                            readonly kind: 'null';
+                                                        }
+                                                    ];
+                                                };
+                                            };
+                                            readonly label: {
+                                                rule: {
+                                                    readonly kind: 'string';
+                                                };
+                                            };
+                                            readonly answered: {
+                                                rule: {
+                                                    readonly kind: 'boolean';
+                                                };
+                                            };
+                                            readonly text: {
+                                                rule: {
+                                                    readonly kind: 'string';
+                                                };
+                                            };
+                                            readonly controls: {
+                                                rule: {
+                                                    readonly kind: 'array';
+                                                    readonly item: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly name: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                            readonly role: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                            readonly value: {
+                                                                rule: {
+                                                                    readonly kind: 'string';
+                                                                };
+                                                            };
+                                                            readonly box: {
+                                                                rule: {
+                                                                    readonly kind: 'object';
+                                                                    readonly fields: {
+                                                                        readonly x: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                        readonly y: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                        readonly w: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                        readonly h: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                            readonly more: {
+                                                rule: {
+                                                    readonly kind: 'count';
+                                                };
+                                            };
+                                            readonly faults: {
+                                                rule: {
+                                                    readonly kind: 'array';
+                                                    readonly item: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    };
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
                         };
                     };
                     readonly optional: true;
@@ -1142,6 +1541,111 @@ declare const seen: {
                                     readonly kind: 'count';
                                 };
                             };
+                            readonly framed: {
+                                readonly rule: {
+                                    readonly kind: 'array';
+                                    readonly item: {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly within: {
+                                                rule: {
+                                                    readonly kind: 'one-of';
+                                                    readonly rules: readonly [
+                                                        {
+                                                            readonly kind: 'count';
+                                                        },
+                                                        {
+                                                            readonly kind: 'null';
+                                                        }
+                                                    ];
+                                                };
+                                            };
+                                            readonly label: {
+                                                rule: {
+                                                    readonly kind: 'string';
+                                                };
+                                            };
+                                            readonly answered: {
+                                                rule: {
+                                                    readonly kind: 'boolean';
+                                                };
+                                            };
+                                            readonly text: {
+                                                rule: {
+                                                    readonly kind: 'string';
+                                                };
+                                            };
+                                            readonly controls: {
+                                                rule: {
+                                                    readonly kind: 'array';
+                                                    readonly item: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly name: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                            readonly role: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                            readonly value: {
+                                                                rule: {
+                                                                    readonly kind: 'string';
+                                                                };
+                                                            };
+                                                            readonly box: {
+                                                                rule: {
+                                                                    readonly kind: 'object';
+                                                                    readonly fields: {
+                                                                        readonly x: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                        readonly y: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                        readonly w: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                        readonly h: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                            readonly more: {
+                                                rule: {
+                                                    readonly kind: 'count';
+                                                };
+                                            };
+                                            readonly faults: {
+                                                rule: {
+                                                    readonly kind: 'array';
+                                                    readonly item: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    };
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
                         };
                     };
                 };
@@ -1302,6 +1806,111 @@ declare const seen: {
                                     readonly kind: 'count';
                                 };
                             };
+                            readonly framed: {
+                                readonly rule: {
+                                    readonly kind: 'array';
+                                    readonly item: {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly within: {
+                                                rule: {
+                                                    readonly kind: 'one-of';
+                                                    readonly rules: readonly [
+                                                        {
+                                                            readonly kind: 'count';
+                                                        },
+                                                        {
+                                                            readonly kind: 'null';
+                                                        }
+                                                    ];
+                                                };
+                                            };
+                                            readonly label: {
+                                                rule: {
+                                                    readonly kind: 'string';
+                                                };
+                                            };
+                                            readonly answered: {
+                                                rule: {
+                                                    readonly kind: 'boolean';
+                                                };
+                                            };
+                                            readonly text: {
+                                                rule: {
+                                                    readonly kind: 'string';
+                                                };
+                                            };
+                                            readonly controls: {
+                                                rule: {
+                                                    readonly kind: 'array';
+                                                    readonly item: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly name: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                            readonly role: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                            readonly value: {
+                                                                rule: {
+                                                                    readonly kind: 'string';
+                                                                };
+                                                            };
+                                                            readonly box: {
+                                                                rule: {
+                                                                    readonly kind: 'object';
+                                                                    readonly fields: {
+                                                                        readonly x: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                        readonly y: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                        readonly w: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                        readonly h: {
+                                                                            rule: {
+                                                                                readonly kind: 'count';
+                                                                            };
+                                                                        };
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                            readonly more: {
+                                                rule: {
+                                                    readonly kind: 'count';
+                                                };
+                                            };
+                                            readonly faults: {
+                                                rule: {
+                                                    readonly kind: 'array';
+                                                    readonly item: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    };
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
                         };
                     };
                     readonly optional: true;
@@ -1408,6 +2017,25 @@ export declare const interfaceProtocol: {
                     readonly height: number;
                     readonly kind: "image";
                     readonly structure?: {
+                        readonly framed?: readonly {
+                            readonly answered: boolean;
+                            readonly controls: readonly {
+                                readonly box: {
+                                    readonly h: number;
+                                    readonly w: number;
+                                    readonly x: number;
+                                    readonly y: number;
+                                };
+                                readonly name: string;
+                                readonly role: string;
+                                readonly value: string;
+                            }[];
+                            readonly faults: readonly string[];
+                            readonly label: string;
+                            readonly more: number;
+                            readonly text: string;
+                            readonly within: number | null;
+                        }[];
                         readonly height: number;
                         readonly layers: readonly {
                             readonly label: string;
@@ -1467,6 +2095,25 @@ export declare const interfaceProtocol: {
                     readonly height: number;
                     readonly kind: "image";
                     readonly structure?: {
+                        readonly framed?: readonly {
+                            readonly answered: boolean;
+                            readonly controls: readonly {
+                                readonly box: {
+                                    readonly h: number;
+                                    readonly w: number;
+                                    readonly x: number;
+                                    readonly y: number;
+                                };
+                                readonly name: string;
+                                readonly role: string;
+                                readonly value: string;
+                            }[];
+                            readonly faults: readonly string[];
+                            readonly label: string;
+                            readonly more: number;
+                            readonly text: string;
+                            readonly within: number | null;
+                        }[];
                         readonly height: number;
                         readonly layers: readonly {
                             readonly label: string;
@@ -1503,6 +2150,25 @@ export declare const interfaceProtocol: {
                 } | {
                     readonly kind: "structure";
                     readonly structure: {
+                        readonly framed?: readonly {
+                            readonly answered: boolean;
+                            readonly controls: readonly {
+                                readonly box: {
+                                    readonly h: number;
+                                    readonly w: number;
+                                    readonly x: number;
+                                    readonly y: number;
+                                };
+                                readonly name: string;
+                                readonly role: string;
+                                readonly value: string;
+                            }[];
+                            readonly faults: readonly string[];
+                            readonly label: string;
+                            readonly more: number;
+                            readonly text: string;
+                            readonly within: number | null;
+                        }[];
                         readonly height: number;
                         readonly layers: readonly {
                             readonly label: string;
@@ -1556,15 +2222,18 @@ export declare const interfaceProtocol: {
                 readonly part?: string;
                 readonly request: string;
                 readonly steps?: readonly ({
+                    readonly control?: string;
                     readonly do: "click";
                     readonly nth?: number;
                     readonly part: string;
                 } | {
+                    readonly control?: string;
                     readonly do: "type";
                     readonly nth?: number;
                     readonly part: string;
                     readonly text: string;
                 } | {
+                    readonly control?: string;
                     readonly do: "key";
                     readonly key: string;
                     readonly nth?: number;
@@ -1612,6 +2281,8 @@ export type SeenResult = RuleValue<typeof seen>;
 export type Structure = RuleValue<typeof structure>;
 export type PartSeen = RuleValue<typeof partSeen>;
 export type LayerSeen = RuleValue<typeof layerSeen>;
+export type FramedSeen = RuleValue<typeof framedSeen>;
+export type ControlSeen = RuleValue<typeof controlSeen>;
 export type Until = RuleValue<typeof until>;
 export type TryoutStep = RuleValue<typeof tryoutStep>;
 export type TryoutReason = (typeof TRYOUT_REASONS)[number];

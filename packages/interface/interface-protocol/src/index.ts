@@ -6,6 +6,8 @@ export {
   TRYOUT_REASONS,
   TRYOUT_STEP_LIMIT,
   interfaceProtocol,
+  type ControlSeen,
+  type FramedSeen,
   type InspectionAsked,
   type InspectionMode,
   type InspectionNow,

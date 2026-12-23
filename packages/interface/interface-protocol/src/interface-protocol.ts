@@ -25,6 +25,7 @@ const boundedArray = <const R extends Rule>(item: R, max: number) =>
 const later = <const R extends Rule>(rule: R) => ({ rule, optional: true, since: 2 }) as const
 const since3 = <const R extends Rule>(rule: R) => ({ rule, optional: true, since: 3 }) as const
 const since4 = <const R extends Rule>(rule: R) => ({ rule, optional: true, since: 4 }) as const
+const since5 = <const R extends Rule>(rule: R) => ({ rule, optional: true, since: 5 }) as const
 
 export const THEMES = ['light', 'dark'] as const
 export const SIZE_TIERS = ['small', 'medium', 'large', 'reading'] as const
@@ -52,18 +53,17 @@ const mode = object({
 })
 export const PART_ROLES = ['dialog', 'alertdialog', 'alert', 'status', 'menu'] as const
 
+const box = object({
+  x: { rule: count },
+  y: { rule: count },
+  w: { rule: count },
+  h: { rule: count },
+})
 /** One part drawn now: its name, its visible text, its box in whole CSS pixels in the window, and its parent in the list. */
 const partSeen = object({
   part: { rule: text },
   text: { rule: string },
-  box: {
-    rule: object({
-      x: { rule: count },
-      y: { rule: count },
-      w: { rule: count },
-      h: { rule: count },
-    }),
-  },
+  box: { rule: box },
   visible: { rule: boolean },
   within: { rule: oneOf(count, nothing) },
 })
@@ -72,6 +72,23 @@ const layerSeen = object({
   label: { rule: string },
   text: { rule: string },
 })
+/** A control of an isolated page, as that page told it: a step names it by its name. */
+const controlSeen = object({
+  name: { rule: text },
+  role: { rule: text },
+  value: { rule: string },
+  box: { rule: box },
+})
+/** An isolated page drawn in a part, whose place in the list `within` gives. What is in it is what it said itself. */
+const framedSeen = object({
+  within: { rule: oneOf(count, nothing) },
+  label: { rule: string },
+  answered: { rule: boolean },
+  text: { rule: string },
+  controls: { rule: array(controlSeen) },
+  more: { rule: count },
+  faults: { rule: array(text) },
+})
 const structure = object({
   page: { rule: oneOf(text, nothing) },
   width: { rule: count },
@@ -79,10 +96,15 @@ const structure = object({
   parts: { rule: array(partSeen) },
   layers: { rule: array(layerSeen) },
   more: { rule: count },
+  framed: since5(array(framedSeen)),
 })
 /** What to wait for before answering: a part drawn, with this text in it when one is given, for at most so many seconds. */
 const until = object({ part: { rule: text }, text: optional(text), seconds: { rule: positive } })
-const stepTarget = { part: { rule: text }, nth: optional(positive) } as const
+const stepTarget = {
+  part: { rule: text },
+  nth: optional(positive),
+  control: since5(text),
+} as const
 const tryoutStep = oneOf(
   object({ do: kind('click'), ...stepTarget }),
   object({ do: kind('type'), ...stepTarget, text: { rule: string } }),
@@ -184,6 +206,8 @@ export type SeenResult = RuleValue<typeof seen>
 export type Structure = RuleValue<typeof structure>
 export type PartSeen = RuleValue<typeof partSeen>
 export type LayerSeen = RuleValue<typeof layerSeen>
+export type FramedSeen = RuleValue<typeof framedSeen>
+export type ControlSeen = RuleValue<typeof controlSeen>
 export type Until = RuleValue<typeof until>
 export type TryoutStep = RuleValue<typeof tryoutStep>
 export type TryoutReason = (typeof TRYOUT_REASONS)[number]

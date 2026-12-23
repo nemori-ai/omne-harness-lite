@@ -6,6 +6,7 @@ it('the root entry exports the answering of requests and the tryout runner, with
     'answerNow',
     'answerRequests',
     'measure',
+    'measureFramed',
     'tryout',
     'waitFor',
   ])

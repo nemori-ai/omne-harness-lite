@@ -47,7 +47,7 @@ const GUIDE = [
   'A page is named by its id, never by its title: OmneExtensionPoints show shell.pages lists the ids, a page a plugin brings among them, and a look at an id no page has answers no-page with every page there is. subject opens a page on one thing, as that page reads it, such as the id of a session. Not giving a mode is the light theme, the standard text size, the built-in look, 1280 by 800.',
   'The line after the picture names the page and the mode. When the app cannot draw it, the line says why: no-page, no-skin, bad-mode, not-settled (the page did not finish drawing in time) or unsupported.',
   'AppView inspect reads what the person sees right now, in the window they use: each part drawn with its text and its box, and any dialog, alert or menu open on top. AppView shot is a picture of that window now; with part, of that part only. Neither changes the page, the focus or what the person typed.',
-  'AppView act tries out UI drawn by a plugin this tenant holds, on the same offscreen page: up to 20 steps (click, type, key), each naming a data-omne-part. The code in that part runs for real, while the window the person uses does not move. If any step lands on built-in or restyled UI, the whole tryout is refused with reason=not-yours and zero steps run; if a part is not drawn, it answers reason=not-drawn and lists the drawn parts; if a handler throws, the thrown message is reported; if the outcome is unavailable after sending, do not repeat act blindly—look first.',
+  'AppView act tries out UI drawn by a plugin this tenant holds, on the same offscreen page: up to 20 steps (click, type, key), each naming a data-omne-part. The code in that part runs for real, while the window the person uses does not move. A part may hold a page of its own, such as something a tool drew in the conversation: look and inspect list it under the part with its text, its controls and any failure of its script, and a step works one of those controls when it names it in control (type sets a slider or a field). Such a page can take a moment to answer; wait_for waits for parts, not for what is in such a page. If any step lands on built-in or restyled UI, the whole tryout is refused with reason=not-yours and zero steps run; if a part is not drawn, it answers reason=not-drawn and lists the drawn parts; if a handler throws, or no control has the name given, the picture still comes with a line saying so; if the outcome is unavailable after sending, do not repeat act blindly—look first.',
   'Every command takes part, to keep to one part and what is in it, and wait_for (with wait_text and wait, in seconds), to wait until a part is drawn before answering; when it does not come in time, the answer says so and shows what was drawn then.',
 ].join('\n\n')
 
@@ -136,7 +136,7 @@ function imageReadLines(
   asked: LookAsked,
   image: Extract<Looked, { kind: 'image' }>['image'],
 ): readonly string[] {
-  const thrown = image.threw === undefined ? [] : [`handler threw: ${image.threw}`]
+  const thrown = image.threw === undefined ? [] : [`while the steps ran: ${image.threw}`]
   const { structure } = image
   if (structure === undefined) return thrown
   const met = structure.parts.some(each => each.part === asked.until?.part)
@@ -459,9 +459,9 @@ export const appViewToolModule: ToolImplementationModule<null, ToolMessageConten
   executor: describedAdoption({
     owner: '@omne-harness/interface-tools',
     name: APP_VIEW,
-    revision: '4',
+    revision: '5',
     changes:
-      'Three read-only commands (look, inspect, shot) and act for interface tryout inside parts drawn by plugins this tenant holds; pictures are kept as products of the call.',
+      'Three read-only commands (look, inspect, shot) and act for interface tryout inside parts drawn by plugins this tenant holds, and on the controls of a page drawn inside such a part; pictures are kept as products of the call.',
   }),
   createAuthor: createAppViewAuthor,
 }

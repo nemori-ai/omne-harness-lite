@@ -227,6 +227,40 @@ describe('AppView inspect and shot: what the person sees now', () => {
     ])
   })
 
+  it('a page drawn in a part is listed under it with its text, its controls and why its script failed', async () => {
+    const box = { x: 12, y: 30, w: 200, h: 20 }
+    const framed = [
+      {
+        within: 1,
+        label: '月供',
+        answered: true,
+        text: '每月 500',
+        controls: [
+          { name: '月份', role: 'slider', value: '24', box },
+          { name: '重算', role: 'button', value: '', box },
+        ],
+        more: 2,
+        faults: ['Error: no such series'],
+      },
+      { within: null, label: '', answered: false, text: '', controls: [], more: 0, faults: [] },
+    ]
+    const { result } = await call({}, { kind: 'client-absent' }, 'inspect', {
+      kind: 'seen',
+      structure: { ...STRUCTURE, layers: [], framed },
+      met: true,
+    })
+    expect(textOf(result)[0]!.split('\n').slice(3)).toEqual([
+      '  weather.page   0,0 1280x800   "天气 晴"',
+      '    weather.card   10,20 300x100   hidden   "晴"',
+      '      page drawn inside "月供"   "每月 500"',
+      '        its script failed: Error: no such series',
+      '        control "月份" slider = "24"   12,30 200x20',
+      '        control "重算" button   12,30 200x20',
+      '        … 2 more controls',
+      '  page drawn inside   it did not answer, so what it shows is not known',
+    ])
+  })
+
   it('inspect prints at most 120 lines and says how many more parts there are', async () => {
     const parts = Array.from({ length: 300 }, (_, at) => ({
       part: `p.${String(at)}`,
@@ -243,7 +277,7 @@ describe('AppView inspect and shot: what the person sees now', () => {
     const lines = textOf(result)[0]!.split('\n')
     expect(lines).toHaveLength(121)
     expect(lines.at(-1)).toBe(
-      '… 223 more parts: give part=<name> to read one part and what is in it',
+      '… 223 more lines: give part=<name> to read one part and what is in it',
     )
   })
 
@@ -330,7 +364,7 @@ describe('AppView act: interface tryout (C209, IV-8, IV-9)', () => {
     expect(kept).toEqual(['image/png'])
     const lines = textOf(result)[0]!.split('\n')
     expect(lines[0]).toContain('done AppView act page="reading"')
-    expect(lines[1]).toBe('handler threw: Error: save blew up')
+    expect(lines[1]).toBe('while the steps ran: Error: save blew up')
   })
 
   it('3. refuses with reason=not-yours when a step targets built-in or restyled UI', async () => {

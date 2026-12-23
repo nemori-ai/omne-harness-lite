@@ -52,7 +52,14 @@ function inPutAway(element: Element, scope: Element): boolean {
 }
 
 /** What is drawn now, read only: each part with its text and box, and each dialog, alert or menu open on top. */
-export function measure(root: Document, options: MeasureOptions = {}): Structure {
+export const measure = (root: Document, options: MeasureOptions = {}): Structure =>
+  measured(root, options).structure
+
+/** The structure, the element it was read in, and the element of each part in it, in the same order. */
+export function measured(
+  root: Document,
+  options: MeasureOptions,
+): Readonly<{ structure: Structure; scope: Element | null; listed: readonly Element[] }> {
   const view = root.defaultView
   const width = whole(view?.innerWidth ?? 0)
   const height = whole(view?.innerHeight ?? 0)
@@ -85,13 +92,11 @@ export function measure(root: Document, options: MeasureOptions = {}): Structure
       text: textOf(element),
     }))
     .filter(layer => layer.text !== '' || layer.label !== '')
+  const more = found.length - listed.length
   return {
-    page: options.page ?? null,
-    width,
-    height,
-    parts,
-    layers,
-    more: found.length - listed.length,
+    structure: { page: options.page ?? null, width, height, parts, layers, more },
+    scope,
+    listed,
   }
 }
 

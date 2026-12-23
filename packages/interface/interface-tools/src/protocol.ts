@@ -20,9 +20,9 @@ import { z } from 'zod'
 export const appViewAdoption = describedAdoption({
   owner: '@omne-harness/interface-tools',
   name: 'app-view-protocol',
-  revision: '4',
+  revision: '5',
   changes:
-    'Four commands: look at a page in a mode offscreen; inspect or shot what the person sees now; act inside a part drawn by a plugin this tenant holds, on an offscreen page.',
+    'Four commands: look at a page in a mode offscreen; inspect or shot what the person sees now; act inside a part drawn by a plugin this tenant holds, on an offscreen page. A page drawn inside a part is read with its controls, and a step may name one of them.',
 })
 const vocabulary = describedAdoption({
   owner: '@omne-harness/interface-tools',
@@ -108,6 +108,13 @@ const stepTarget = {
     .min(1)
     .optional()
     .describe('1-based index when several drawn parts share this name; 1 by default.'),
+  control: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'A control of a page drawn inside this part, named as look and inspect list it. Leave it out for the part itself. For a slider, type the new value.',
+    ),
 }
 
 const stepShape = z.discriminatedUnion('do', [

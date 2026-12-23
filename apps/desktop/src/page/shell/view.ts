@@ -87,7 +87,7 @@ export type ViewTryoutOutcome =
 
 export type ViewReading = Readonly<{
   waitFor(until: NonNullable<ViewAsked['until']>, signal: AbortSignal): Promise<boolean>
-  drawn(part: string | undefined, page: string): unknown
+  drawn(part: string | undefined, page: string, signal: AbortSignal): unknown
   act?(
     steps: readonly ViewStep[],
     options: Readonly<{
@@ -155,7 +155,8 @@ async function told(
       if (outcome.threw !== undefined) root.setAttribute(VIEW_THREW, outcome.threw)
     }
     if (view.until !== undefined) await reading.waitFor(view.until, signal)
-    root.setAttribute(VIEW_STRUCTURE, JSON.stringify(reading.drawn(view.part, view.page)))
+    const drawn = await reading.drawn(view.part, view.page, signal)
+    root.setAttribute(VIEW_STRUCTURE, JSON.stringify(drawn))
   }
   root.setAttribute(VIEW_MARK, 'ready')
 }

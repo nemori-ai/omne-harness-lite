@@ -18,10 +18,13 @@ export const VIEW_STEP_LIMIT = 20
 
 export type ViewLook = Readonly<{ kind: 'built-in' }> | Readonly<{ kind: 'skin'; name: string }>
 export type ViewUntil = Readonly<{ part: string; text?: string; seconds: number }>
-export type ViewStep =
-  | Readonly<{ do: 'click'; part: string; nth?: number }>
-  | Readonly<{ do: 'type'; part: string; nth?: number; text: string }>
-  | Readonly<{ do: 'key'; part: string; nth?: number; key: string }>
+type ViewTarget = Readonly<{ part: string; nth?: number; control?: string }>
+export type ViewStep = ViewTarget &
+  (
+    | Readonly<{ do: 'click' }>
+    | Readonly<{ do: 'type'; text: string }>
+    | Readonly<{ do: 'key'; key: string }>
+  )
 export type ViewPage = Readonly<{ id: string; title: string }>
 export type ViewTryoutReason = 'not-yours' | 'not-drawn'
 export type ViewAsked = Readonly<{
@@ -75,10 +78,14 @@ function untilOf(value: unknown): ViewUntil | undefined | 'bad' {
 
 function stepOf(value: unknown): ViewStep | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { do: kind, part, nth, text: typed, key } = value as Record<string, unknown>
-  if (!text(part)) return undefined
+  const { do: kind, part, nth, control, text: typed, key } = value as Record<string, unknown>
+  if (!text(part) || (control !== undefined && !text(control))) return undefined
   if (nth !== undefined && (!Number.isInteger(nth) || (nth as number) < 1)) return undefined
-  const target = { part, ...(nth === undefined ? {} : { nth: nth as number }) }
+  const target = {
+    part,
+    ...(nth === undefined ? {} : { nth: nth as number }),
+    ...(control === undefined ? {} : { control }),
+  }
   if (kind === 'click') return { do: 'click', ...target }
   if (kind === 'type' && typeof typed === 'string' && typed.length <= TEXT_LIMIT * 4)
     return { do: 'type', ...target, text: typed }

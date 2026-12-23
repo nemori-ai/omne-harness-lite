@@ -119,4 +119,19 @@ describe('interface/v1', () => {
     )
     expect(tooMany.ok).toBe(false)
   })
+
+  it('revision 5 names a control of a page drawn in a part, and tells what such a page holds', () => {
+    const { frame } = interfaceProtocol.observations['observe-requests']
+    const asked = {
+      request: 'r-3',
+      page: 'conversation',
+      mode: DEFAULT_MODE,
+      steps: [{ do: 'type' as const, part: 'session.turn', control: '月份', text: '24' }],
+    }
+    const written = frame.write(asked, LIMITS)
+    expect(written.ok && frame.read(written.value, LIMITS)).toEqual({ ok: true, value: asked })
+    expect(frame.write({ ...asked, steps: [{ ...asked.steps[0]!, control: '' }] }, LIMITS).ok).toBe(
+      false,
+    )
+  })
 })
