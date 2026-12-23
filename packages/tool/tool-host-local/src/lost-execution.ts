@@ -1,8 +1,4 @@
-import type {
-  ExecutionEnvironment,
-  ManagedResource,
-  RecoveryAccess,
-} from '@omne-harness/execution-environment-contract'
+import type { RecoveryAccess } from '@omne-harness/execution-environment-contract'
 import { settleLostExecution, type ToolLedgerStore } from '@omne-harness/tool'
 import type { DurableEvidence } from '@omne-harness/tool-contract'
 import type {
@@ -12,14 +8,7 @@ import type {
   ToolRecovery,
 } from '@omne-harness/tool-contract/provider'
 import { startedElsewhere, type LostContact } from './call-liveness.ts'
-import { succeed } from '@omne-harness/operation-result'
-import {
-  createEnvironmentStateStore,
-  environmentFailure,
-  type EnvironmentState,
-} from './environment-state.ts'
-
-export type Maintenance = Pick<ExecutionEnvironment<unknown>, 'recoverResources'>
+import { createRecordedStop, type Maintenance } from './recorded-resources.ts'
 
 export type LostExecutionsInput = Readonly<{
   settings: Readonly<{
@@ -35,48 +24,14 @@ export type LostExecutionsInput = Readonly<{
 
 type Step = Parameters<ToolDriver<unknown>['run']>[0]
 
-const STOPPABLE: ReadonlySet<string> = new Set(['active', 'unconfirmed'])
-
-function confirmedStops(state: EnvironmentState, keys: ReadonlySet<string>): EnvironmentState {
-  const confirm = <T extends Readonly<{ resource: ManagedResource; stop: string }>>(item: T): T =>
-    keys.has(item.resource.key) && STOPPABLE.has(item.stop) ? { ...item, stop: 'confirmed' } : item
-  return {
-    ...state,
-    resources: state.resources.map(confirm),
-    reservations: state.reservations.map(confirm),
-  }
-}
-
 export function createLostExecutions(
   { settings, dependencies, maintenance }: LostExecutionsInput,
   later: (step: Step) => void,
 ) {
-  const stopped = async (step: Step, recovery: ToolRecovery): Promise<boolean> => {
-    const state = createEnvironmentStateStore({ store: settings.store })
-    for (const preparation of recovery.preparations) {
-      const address = { tenant: step.tenant, call: step.call, operation: preparation.operation }
-      const read = await state.read(address)
-      if ('failure' in read) return false
-      if (read.ok === null) continue
-      const owned: ManagedResource[] = [...read.ok.resources, ...read.ok.reservations]
-        .filter(fact => STOPPABLE.has(fact.stop))
-        .map(fact => fact.resource)
-      if (owned.length === 0) continue
-      const environment = maintenance()
-      if (environment === null || settings.recoveryAccess === undefined) return false
-      const { scope } = read.ok.original
-      const answer = await environment.recoverResources(scope, settings.recoveryAccess, owned)
-      if (answer.kind !== 'recovered' || answer.stopped.length !== owned.length) return false
-      const keys = new Set(owned.map(resource => resource.key))
-      const written = await state
-        .update(address, current =>
-          current === null
-            ? environmentFailure('original acquisition is missing')
-            : succeed(confirmedStops(current, keys)),
-        )
-        .catch(() => null)
-      if (written === null || 'failure' in written) return false
-    }
+  const stop = createRecordedStop({ settings, maintenance })
+  const stopped = async ({ tenant, call }: Step, recovery: ToolRecovery): Promise<boolean> => {
+    for (const { operation } of recovery.preparations)
+      if (!(await stop({ tenant, call, operation }))) return false
     return true
   }
 

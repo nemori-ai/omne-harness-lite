@@ -509,10 +509,6 @@ export async function fixture(
     environment: {
       adoption: adoption('runtime-environment'),
       naming: { name: async () => succeed({ token: 'frozen-object' }) },
-      cleanup: {
-        settle: async () =>
-          succeed({ kind: 'pending', diagnostic: 'Frozen provider has no cold cleanup.' }),
-      },
       plan: {
         requirement: async () => succeed(placement.requirement),
         binding: async value =>

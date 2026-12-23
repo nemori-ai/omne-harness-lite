@@ -684,7 +684,7 @@ describe('the environment plan hands processes to acquire', () => {
         },
       },
       naming: { name: async () => succeed({ token: 'authorized' }) },
-      cleanup: { settle: async () => succeed({ kind: 'pending', diagnostic: 'fixture' }) },
+      cleanup: async () => ({ kind: 'pending', diagnostic: 'fixture' }),
     })
     const prepare = {
       tenant: tenantA,

@@ -506,6 +506,8 @@ export type ProviderAcquisitionStatus = Readonly<{
 }> | Readonly<{
     kind: 'settled';
 }> | Readonly<{
+    kind: 'unrecorded';
+}> | Readonly<{
     kind: 'conflict';
 }> | Readonly<{
     kind: 'unavailable';
@@ -1596,7 +1598,7 @@ export type OriginalInspection = Readonly<{
     resources: readonly ManagedResource[];
 }> | Readonly<{
     kind: 'original';
-    status: 'notAllocated' | 'settled' | 'conflict';
+    status: 'notAllocated' | 'settled' | 'unrecorded' | 'conflict';
     original: OriginalAcquisition;
 }> | Readonly<{
     kind: 'original';

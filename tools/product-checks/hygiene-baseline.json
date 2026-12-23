@@ -70,7 +70,7 @@
       "packages/agent/agent-contract/src/testing-received-conformance.ts": 1055,
       "packages/agent/agent/src/testing/journal.ts": 1677,
       "packages/execution/execution-environment-contract/src/testing/environment-conformance.ts": 1055,
-      "packages/execution/execution-environment/src/registry.ts": 1019,
+      "packages/execution/execution-environment/src/registry.ts": 1014,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1005,
@@ -298,7 +298,7 @@
       },
       "packages/execution/execution-environment/src/registry.ts": {
         "count": 1,
-        "longest": 786
+        "longest": 781
       },
       "packages/human-intervention/human-intervention-local/src/application.ts": {
         "count": 1,
@@ -582,7 +582,7 @@
       },
       "packages/tool/tool-host-local/src/execution-environment.ts": {
         "count": 1,
-        "longest": 342
+        "longest": 340
       },
       "packages/tool/tool-host-local/src/executor-binding.ts": {
         "count": 2,
