@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { onReleaseTreeRuns, toolCallsByRequest } from '../support/release-tree.ts'
 import { run, sessionIn } from '../support/workspace-guidance.ts'
 
@@ -16,10 +17,10 @@ it(
     mkdirSync(pay)
     writeFileSync(join(root, 'AGENTS.md'), 'ROOT_RETAINED_711')
     writeFileSync(join(pay, 'AGENTS.md'), 'PAY_ORIGINAL_485')
-    const requests: string[] = []
+    const requests: Asked[] = []
     let session = ''
-    const script = toolCallsByRequest(body => {
-      requests.push(body)
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
       return requests.length === 1
         ? [
             {
@@ -41,14 +42,14 @@ it(
           session = await sessionIn(tree, root)
           await run(tree, session)
           expect(requests).toHaveLength(2)
-          expect(requests[1]).toContain('PAY_ORIGINAL_485')
+          expect(requests[1]?.transcript).toContain('PAY_ORIGINAL_485')
         },
         async tree => {
           writeFileSync(join(pay, 'AGENTS.md'), 'PAY_REVISED_862')
           const entries = await run(tree, session, 2)
           expect(requests).toHaveLength(3)
           for (const marker of ['ROOT_RETAINED_711', 'PAY_ORIGINAL_485', 'PAY_REVISED_862'])
-            expect(requests[2]!.split(marker).length - 1, marker).toBe(1)
+            expect(requests[2]!.transcript.split(marker).length - 1, marker).toBe(1)
           const reminders = entries.filter(e => e.kind === 'message.system_reminder')
           const revised = reminders.filter(e => JSON.stringify(e).includes('PAY_REVISED_862'))
           expect(revised).toHaveLength(1)

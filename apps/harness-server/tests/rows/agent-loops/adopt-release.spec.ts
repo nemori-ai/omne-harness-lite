@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
-import { askerIn, extensions, files, plannedModel } from '../../support/planned-calls.ts'
+import { planner, extensions, files, plannedModel } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -96,7 +96,7 @@ describe('the loop a Run adopts on the release tree', () => {
             (await ok(tree, ['create-session', '--definition', definition, ...at])).body['session'],
           )
         const helper = await create('coding')
-        const published = await askerIn(tree)(
+        const published = await planner(tree)(
           helper,
           [write('loops/plain/LOOP.md', loopMd('plain', 'Says the input back.'))],
           [write('loops/plain/loop.json', PLAIN)],

@@ -131,6 +131,7 @@ describe('command catalog', () => {
       'hide-browser-tab',
       'return-browser-tab',
       'list-browser-accounts',
+      'list-browser-sites',
       'delete-browser-account',
     ])
   })

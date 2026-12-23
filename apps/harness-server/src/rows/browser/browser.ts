@@ -302,6 +302,8 @@ const UNKEPT: TenantIdentityKeep = {
   loadStorage: async () => 'unavailable',
   putStorage: () => Promise.reject(new Error('the tenant cannot be read')),
   removeStorage: () => Promise.reject(new Error('the tenant cannot be read')),
+  markUsed: () => Promise.reject(new Error('the tenant cannot be read')),
+  unmarkUsed: () => Promise.reject(new Error('the tenant cannot be read')),
   clear: async () => 'unavailable',
   lost: () => undefined,
 }
@@ -314,6 +316,7 @@ function identityOf(ctx: Context, tenant: string): TenantIdentityKeep {
     () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
     decoded.value,
     line => logger.info('%s', line),
+    rememberedAtOf(ctx),
   )
 }
 

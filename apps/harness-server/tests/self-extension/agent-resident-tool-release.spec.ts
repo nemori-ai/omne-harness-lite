@@ -28,21 +28,6 @@ description: Tidies notes into decisions and actions. MARK-TIDY
 List the decisions, then the actions.
 `
 
-const systemOf = (body: string): string =>
-  (JSON.parse(body) as { messages: { role: string; content: unknown }[] }).messages
-    .filter(message => message.role === 'system')
-    .map(({ content }) =>
-      typeof content === 'string'
-        ? content
-        : (content as { text?: string }[]).map(part => part.text ?? '').join(''),
-    )
-    .join('\n')
-
-const toolNamesOf = (body: string): string[] =>
-  ((JSON.parse(body) as { tools?: { function?: { name?: string } }[] }).tools ?? []).map(
-    tool => tool.function?.name ?? '',
-  )
-
 const publish = (id: string, category: string, name: string) =>
   extensions('publish', { id, category, name, dir: `work/${name}` })
 
@@ -93,11 +78,12 @@ describe('a definition that keeps a published tool resident, on the release tree
           expect(results).toMatch(/^3$/mu)
 
           // Every request of the counter declares exactly its two resident tools, from the first one on.
-          const own = model.bodies.filter((_, at) => model.systems[at]?.includes('MARK-COUNTER'))
+          const own = model.requests.filter(asked => asked.system.includes('MARK-COUNTER'))
           expect(own.length).toBeGreaterThan(0)
-          for (const body of own) expect(toolNamesOf(body)).toEqual(['Files', 'wordcount'])
-          for (const body of own)
-            expect(systemOf(body)).toContain(
+          for (const asked of own)
+            expect(asked.tools.map(tool => tool.name)).toEqual(['Files', 'wordcount'])
+          for (const asked of own)
+            expect(asked.system).toContain(
               '- tidy-notes: Tidies notes into decisions and actions. MARK-TIDY',
             )
 
@@ -123,7 +109,7 @@ describe('a definition that keeps a published tool resident, on the release tree
           expect(
             await ask([extensions('disable', { id: 'op-3', category: 'tool', name: 'wordcount' })]),
           ).toContain('done OmneExtensions disable')
-          const before = model.bodies.length
+          const before = model.requests.length
           const owner = tenantCodec.encode(tenant)
           if (!owner.ok) throw new Error('the tenant of the tree has no text')
           const text = plan([direct('wordcount', { text: 'one two' })])
@@ -142,11 +128,12 @@ describe('a definition that keeps a published tool resident, on the release tree
             seen => seen.filter(entry => entry.kind === 'run.terminal').length >= 2,
           )
           const again = toolResults(second).slice(toolResults(entries).length).join('\n')
-          const later = model.bodies
+          const later = model.requests
             .slice(before)
-            .filter((_, at) => model.systems[before + at]?.includes('MARK-COUNTER'))
+            .filter(asked => asked.system.includes('MARK-COUNTER'))
           expect(later.length).toBeGreaterThan(0)
-          for (const body of later) expect(toolNamesOf(body)).toEqual(['Files', 'wordcount'])
+          for (const asked of later)
+            expect(asked.tools.map(tool => tool.name)).toEqual(['Files', 'wordcount'])
           expect(again).toContain('wordcount is not available now')
           expect(again).not.toMatch(/^2$/mu)
         },

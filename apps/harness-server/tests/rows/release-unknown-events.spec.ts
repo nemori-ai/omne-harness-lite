@@ -102,10 +102,7 @@ it.each(CASES)(
         collaboration: 'co-work',
         model: item.model,
         script: () => ({ status: 500, contentType: 'application/json', body: '{}' }),
-        route: asked =>
-          (JSON.parse(asked.body) as { model?: string }).model === item.model
-            ? `${origin}${asked.path}`
-            : null,
+        route: asked => (asked.asked.model === item.model ? `${origin}${asked.path}` : null),
       },
       async tree => {
         roots = tree.storageRoot

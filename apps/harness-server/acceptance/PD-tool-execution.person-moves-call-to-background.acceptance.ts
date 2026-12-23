@@ -29,8 +29,8 @@ it(
   'S6 a person moves a running foreground command to the background; it is listed, not restarted',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const script = toolCallsThenText(body =>
-      body.includes(OPENING)
+    const script = toolCallsThenText(asked =>
+      asked.mentions(OPENING)
         ? [{ id: 'call_s6', tool: 'Shell', arguments: foregroundCommand('go-s6') }]
         : [],
     )

@@ -2,6 +2,7 @@
 import { agentProtocol } from '@omne-harness/agent-protocol'
 import { createClient } from '@omne-harness/sdk/core'
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { savedTenant } from '../../r9/support.ts'
 import {
   originOf,
@@ -48,11 +49,11 @@ describe('an active goal in an attended session on the release tree', () => {
     'replaces the loop with its unattended graph, closes Ask while keeping human input and panel controls open, includes progress summary on continue, and restores attended loop once paused',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
-      const bodies: string[] = []
-      const script = toolCallsByRequest(body => {
-        bodies.push(body)
-        if (!body.includes('call_ask_during_goal')) return [ASK_CALL]
-        if (body.includes('human follow-up note') && !body.includes('call_finish_cmd')) {
+      const requests: Asked[] = []
+      const script = toolCallsByRequest(asked => {
+        requests.push(asked)
+        if (!asked.mentions('call_ask_during_goal')) return [ASK_CALL]
+        if (asked.mentions('human follow-up note') && !asked.mentions('call_finish_cmd')) {
           return [
             {
               id: 'call_finish_cmd',
@@ -108,7 +109,7 @@ describe('an active goal in an attended session on the release tree', () => {
           expect(resultsSoFar[0]).toContain(
             'Ask: the command "ask" is not available here: an active goal drives without asking the person',
           )
-          expect(blockIn(bodies[0], 'goal.examining')).toEqual({
+          expect(blockIn(requests[0], 'goal.examining')).toEqual({
             examining: false,
             closed: [
               {

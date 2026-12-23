@@ -5,14 +5,9 @@ import { onReleaseTree, toolCallsByRequest, type ReleaseTree } from '../../suppo
 import { endedRuns } from './release-flow-support.ts'
 
 // One user message asks for that many Shell calls in one reply.
-const many = toolCallsByRequest(body => {
-  const messages = (JSON.parse(body) as { messages?: { role: string; content: unknown }[] })
-    .messages
-  const last = messages?.at(-1)
-  const size =
-    last?.role === 'user'
-      ? /start: many ([0-9]+)/.exec(JSON.stringify(last.content))?.[1]
-      : undefined
+const many = toolCallsByRequest(asked => {
+  const words = asked.last?.from === 'person' ? asked.last.text : ''
+  const size = /start: many ([0-9]+)/.exec(words)?.[1]
   return Array.from({ length: Number(size ?? 0) }, (_, index) => ({
     id: `call_${String(size)}_${String(index)}`,
     tool: 'Shell',

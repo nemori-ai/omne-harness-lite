@@ -35,6 +35,7 @@ const answers: Readonly<Record<string, Answer>> = {
     body: { entries: [{ site: 'site.test', name: 'ada' }] },
   },
   'delete-remembered': { outcome: 'not-found', body: {} },
+  'list-sites': { outcome: 'succeeded', body: { sites: [{ site: 'x.test', how: 'opened' }] } },
 }
 
 async function serve() {
@@ -56,6 +57,7 @@ const BROWSER = [
   'return-tab',
   'list-remembered',
   'delete-remembered',
+  'list-sites',
 ]
 const browsed = (service: FakeService) =>
   service.seen
@@ -97,6 +99,19 @@ describe('omne list-browser-tabs, show-browser-tab, hide-browser-tab and return-
     for (const argv of [['show-browser-tab'], ['list-browser-tabs', '--tab', 't1']])
       expect((await cli(argv)).code).toBe(2)
     expect(browsed(service)).toEqual([])
+  })
+})
+
+describe('omne list-browser-sites', () => {
+  it('lists the sites the shared login state of the tenant is kept for', async () => {
+    const service = await serve()
+    const listed = await cli(['list-browser-sites'])
+    expect(listed.code).toBe(0)
+    expect(JSON.parse(listed.stdout)).toMatchObject({
+      outcome: 'succeeded',
+      body: { sites: [{ site: 'x.test', how: 'opened' }] },
+    })
+    expect(browsed(service)).toEqual([['list-sites', { tenant: tenantText }]])
   })
 })
 

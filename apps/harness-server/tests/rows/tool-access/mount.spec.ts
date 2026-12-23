@@ -70,8 +70,8 @@ describe('tool-access and session-call-control rows', () => {
     'a one-shot Shell command runs in the background; tool/v1 reads it by reference and refuses every other reference alike',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
-      const script = toolCallsThenText(body =>
-        body.includes('start: background wait')
+      const script = toolCallsThenText(asked =>
+        asked.mentions('start: background wait')
           ? [{ id: 'call_bg', tool: 'Shell', arguments: WAIT }]
           : [],
       )
@@ -168,8 +168,8 @@ describe('tool-access and session-call-control rows', () => {
           run_in_background: true,
         },
       })
-      const script = toolCallsThenText(body =>
-        body.includes('start: count')
+      const script = toolCallsThenText(asked =>
+        asked.mentions('start: count')
           ? [{ id: 'call_count', tool: 'Shell', arguments: COUNT }]
           : [],
       )

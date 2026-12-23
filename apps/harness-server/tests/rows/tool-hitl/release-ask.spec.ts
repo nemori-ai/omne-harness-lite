@@ -218,11 +218,10 @@ describe('Ask has no gate', () => {
         intent: 'run the build',
         params: { script: 'echo built' },
       })
-      const script = toolCallsByRequest(body => {
-        const last = (JSON.parse(body) as { messages?: { role: string }[] }).messages?.at(-1)
-        if (last?.role === 'user' && body.includes(MAY_I))
+      const script = toolCallsByRequest(asked => {
+        if (asked.last?.from === 'person' && asked.mentions(MAY_I))
           return [{ id: 'call_may_i', tool: 'Ask', arguments: mayI }]
-        if (last?.role === 'tool' && !body.includes('call_run'))
+        if (asked.last?.from === 'tool' && !asked.mentions('call_run'))
           return [{ id: 'call_run', tool: 'Shell', arguments: run }]
         return []
       })

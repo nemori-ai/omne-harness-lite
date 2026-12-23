@@ -17,11 +17,6 @@ const skills = (name: string, params: Record<string, unknown>) =>
 const shell = (script: string) =>
   direct('Shell', { command: 'execute', intent: 'run the script of the Skill', params: { script } })
 
-function skillsDeclaration(body: string): string {
-  const { tools } = JSON.parse(body) as { tools?: { function: { name: string } }[] }
-  return JSON.stringify(tools?.find(tool => tool.function.name === 'Skills'))
-}
-
 describe('the meta skill and a Skill an agent writes, in one coding session on the release tree', () => {
   it(
     'keeps skill-authoring resident from the first request; the agent reads it, writes and publishes a Skill, finds and reads it, and runs its script, with the same Skills declaration throughout',
@@ -77,9 +72,11 @@ describe('the meta skill and a Skill an agent writes, in one coding session on t
         },
         { script: model.script },
       )
-      expect(model.systems[0]).toContain('- skill-authoring: ')
-      expect(new Set(model.systems).size).toBe(1)
-      expect(new Set(model.bodies.map(skillsDeclaration)).size).toBe(1)
+      expect(model.requests[0]?.system).toContain('- skill-authoring: ')
+      expect(new Set(model.requests.map(asked => asked.system)).size).toBe(1)
+      expect(new Set(model.requests.map(asked => JSON.stringify(asked.tool('Skills')))).size).toBe(
+        1,
+      )
     },
   )
 })

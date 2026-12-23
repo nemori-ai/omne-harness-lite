@@ -18,18 +18,19 @@ import {
   until,
   untilQuiet,
 } from './fixtures/release.ts'
+import type { Asked } from '../src/lab/model-gateway/asked.ts'
 
 const OPENING = 'start: S16 a command that keeps writing'
 const SECOND = 'S16: read its output'
 const THIRD = 'S16: read what is new'
 const SCRIPT =
   'echo first-s16; while [ ! -f more-s16 ]; do sleep 0.1; done; echo second-s16; while [ ! -f end-s16 ]; do sleep 0.1; done; echo s16-done'
-const READ = /done BkgToolCalls output\\nb1 (\w+)\\n(.*?)\\nnext: ([0-9]+) \((open|sealed)/gu
+const READ = /done BkgToolCalls output\nb1 (\w+)\n(.*?)\nnext: ([0-9]+) \((open|sealed)/gsu
 
 type Entry = Awaited<ReturnType<typeof history>>[number]
 const count = (entries: readonly Entry[], kind: string) =>
   entries.filter(entry => entry.kind === kind).length
-const reads = (body: string) => [...body.matchAll(READ)]
+const reads = (asked: Asked) => [...asked.transcript.matchAll(READ)]
 const output = (id: string, params: object): ScriptedToolCall => ({
   id,
   tool: 'BkgToolCalls',
@@ -38,17 +39,17 @@ const output = (id: string, params: object): ScriptedToolCall => ({
 
 // One Run holds one tool place and the command keeps its place in the first turn, so each read is
 // a turn of its own; the second read passes the position the first one gave.
-function step(body: string): readonly ScriptedToolCall[] {
-  const done = reads(body)
-  if (body.includes(THIRD)) {
+function step(asked: Asked): readonly ScriptedToolCall[] {
+  const done = reads(asked)
+  if (asked.mentions(THIRD)) {
     const next = done[0]?.[3]
     return done.length === 1 && next !== undefined
       ? [output('call_s16_read_2', { id: 'b1', after: next })]
       : []
   }
-  if (body.includes(SECOND))
+  if (asked.mentions(SECOND))
     return done.length === 0 ? [output('call_s16_read_1', { id: 'b1' })] : []
-  if (!body.includes(OPENING) || body.includes('call_s16_run')) return []
+  if (!asked.mentions(OPENING) || asked.mentions('call_s16_run')) return []
   const execute = {
     command: 'execute',
     intent: 'write lines slowly',
@@ -61,10 +62,10 @@ it(
   'S16 the agent reads a running command twice; the second read, from the given position, is new only',
   { timeout: 4 * LIMIT_MS },
   async () => {
-    const bodies: string[] = []
-    const script = toolCallsByRequest(body => {
-      bodies.push(body)
-      return step(body)
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
+      return step(asked)
     })
     const observed: Record<string, unknown> = {}
     let passed = false
@@ -96,7 +97,7 @@ it(
           await turn(SECOND, 1)
           const first = await until(
             'the first read to reach the model',
-            () => bodies.map(reads).find(found => found.length === 1)?.[0],
+            () => requests.map(reads).find(found => found.length === 1)?.[0],
             found => found !== undefined,
           )
           observed['first'] = first?.[0]
@@ -117,7 +118,7 @@ it(
           await turn(THIRD, 2)
           const second = await until(
             'the second read to reach the model',
-            () => bodies.map(reads).find(found => found.length === 2)?.[1],
+            () => requests.map(reads).find(found => found.length === 2)?.[1],
             found => found !== undefined,
           )
           observed['second'] = second?.[0]

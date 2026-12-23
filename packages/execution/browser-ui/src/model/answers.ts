@@ -1,9 +1,11 @@
 import type {
   BrowserPicture,
   BrowserRememberedView,
+  BrowserSiteView,
   BrowserTabView,
 } from '@omne-harness/browser-protocol'
 import type { BlockRead, NoticeFact } from '@omne-harness/ui-kit'
+import { encodeInstant } from '@omne-harness/utc-instant'
 
 type Answer = Readonly<{ outcome: string; body?: unknown }>
 type Unsent = Readonly<{ outcome: 'unsent' }>
@@ -37,6 +39,29 @@ export function rememberedRead(answer: Answer): BlockRead<readonly BrowserRememb
   return {
     kind: 'read',
     value: (answer.body as { entries: readonly BrowserRememberedView[] }).entries,
+  }
+}
+
+export type KeptSites = Readonly<{
+  /** Sites with a page of their own: those somebody was on first, the latest first of all. */
+  own: readonly BrowserSiteView[]
+  /** Sites with neither on record. */
+  others: readonly string[]
+}>
+
+export function sitesRead(answer: Answer): BlockRead<KeptSites> {
+  if (answer.outcome !== 'succeeded') return unread(answer)
+  const { sites } = answer.body as { sites: readonly BrowserSiteView[] }
+  const at = ({ how, usedAt }: BrowserSiteView) =>
+    how === 'used' ? `1${usedAt === undefined ? '' : encodeInstant(usedAt)}` : '0'
+  return {
+    kind: 'read',
+    value: {
+      own: sites
+        .filter(each => each.how !== 'other')
+        .toSorted((a, b) => at(b).localeCompare(at(a)) || a.site.localeCompare(b.site)),
+      others: sites.filter(each => each.how === 'other').map(each => each.site),
+    },
   }
 }
 

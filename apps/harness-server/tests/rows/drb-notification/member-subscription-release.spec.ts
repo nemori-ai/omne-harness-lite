@@ -11,7 +11,8 @@ import {
 import { sendAsSource } from '../../../src/rows/notification/source-send.ts'
 import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
 import { drbsAs } from '../drb-resources/person.ts'
-import { askerOf, drbCall, heard, planned, sessionOf } from './tree.ts'
+import { askerOf, heard, sessionOf } from './tree.ts'
+import { drbCall, plannedModel } from '../../support/planned-model.ts'
 
 const READ_ONLY = 'test.read-only'
 /** A kind whose members can only be read again. */
@@ -77,7 +78,7 @@ describe('following a DRB and its members, on the release tree', () => {
     'writes one member for the session that names it and the whole for the others, keeps only the DRB itself asleep, and nothing of a member reaches anyone after release',
     { tags: ['slow'], timeout: 600_000 },
     async () => {
-      const options = { script: planned, permission: 'bypass-permissions' }
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         putResourceKind(tree.scope, READ_ONLY, readOnlyKind)
         const services = tree.scope.get(drbKey) as DrbServices
@@ -194,7 +195,7 @@ describe('following a DRB and its members, on the release tree', () => {
     'the person follows one member through drbs/v2 and ends it: the subscription stands in Notification for the owner, and the view lists the follow from revision 4 on',
     { tags: ['slow'], timeout: 600_000 },
     async () => {
-      const options = { script: planned, permission: 'bypass-permissions' }
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
         const made = await drbsAs(tree)('create', {
           title: 'poster',

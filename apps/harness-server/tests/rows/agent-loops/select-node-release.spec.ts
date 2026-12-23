@@ -4,12 +4,12 @@
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plannedFollowing,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, textsOf, type ReleaseTree } from '../../support/release-tree.ts'
 import { settled } from '../dispatch/release-support.ts'
@@ -45,8 +45,7 @@ const selecting = (loop: string) =>
 
 const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
   tool: 'Tools',
-  command: 'execute',
-  params: { name: 'Loops', command, arguments: params },
+  arguments: { command: 'execute', params: { name: 'Loops', command, arguments: params } },
 })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
@@ -88,7 +87,7 @@ describe('the select_loop node on the release tree (C107)', () => {
             }
           ).body.loop
         const session = await created(tree)
-        const said = await askerIn(tree)(
+        const said = await planner(tree)(
           session,
           [write('loops/terse/LOOP.md', front('terse', 'Answers with one fixed line.'))],
           [write('loops/terse/loop.json', TERSE)],
@@ -114,7 +113,7 @@ describe('the select_loop node on the release tree (C107)', () => {
         expect(await lastReply(tree, session, 3)).toEqual(['the terse loop took it'])
 
         const other = await created(tree)
-        const used = await askerIn(tree)(other, [loops('use', { name: 'clearing' })])
+        const used = await planner(tree)(other, [loops('use', { name: 'clearing' })])
         expect(used).toContain('done Loops use loop=clearing changed=true')
         expect(await selection(other)).toBe('clearing')
         expect(await lastReply(tree, other, 2)).toEqual(['selected: cleared'])

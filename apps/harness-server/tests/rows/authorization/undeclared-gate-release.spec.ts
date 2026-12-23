@@ -16,7 +16,8 @@ import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, type AddedRow, type ReleaseTree } from '../../support/release-tree.ts'
 import { settled } from '../../support/tools-flow.ts'
-import { planned, plannedSession } from '../drb-resources/mail-tree.ts'
+import { plannedSession } from '../drb-resources/mail-tree.ts'
+import { command, plannedModel } from '../../support/planned-model.ts'
 
 const PLUGIN = 'ghost'
 const PREFIX = `${PLUGIN}__`
@@ -95,7 +96,7 @@ it(
   async () => {
     const exit = await onReleaseTree(
       {
-        script: planned,
+        script: plannedModel,
         permission: 'auto_permission',
         addedRows: [UNDECLARED_ROW],
         // The answer to the refused batch is asked of the model while the result that made the
@@ -116,11 +117,12 @@ it(
           items => items.includes('invoke'),
         )
         const { step } = await plannedSession(tree)
-        const call = {
-          tool: 'Tools',
-          command: 'execute',
-          params: { name: `${PREFIX}lookup`, command: 'run', arguments: { topic: 'lighting' } },
-        }
+        const call = command(
+          'Tools',
+          'execute',
+          { name: `${PREFIX}lookup`, command: 'run', arguments: { topic: 'lighting' } },
+          'test call',
+        )
         let bound: NodeJS.Timeout | undefined
         const ended = await Promise.race([
           step(call),
@@ -152,7 +154,7 @@ it(
   async () => {
     const exit = await onReleaseTree(
       {
-        script: planned,
+        script: plannedModel,
         permission: 'auto_permission',
         addedRows: [UNDECLARED_ROW],
         unacknowledgedResults: 2,
@@ -161,11 +163,12 @@ it(
         // Nothing is uploaded: no declaration names the plugin, and governance reads that the tenant holds none.
         expect(await itemsOf(tree)).toEqual([])
         const { step } = await plannedSession(tree)
-        const call = {
-          tool: 'Tools',
-          command: 'execute',
-          params: { name: `${PREFIX}lookup`, command: 'run', arguments: { topic: 'lighting' } },
-        }
+        const call = command(
+          'Tools',
+          'execute',
+          { name: `${PREFIX}lookup`, command: 'run', arguments: { topic: 'lighting' } },
+          'test call',
+        )
         let bound: NodeJS.Timeout | undefined
         const ended = await Promise.race([
           step(call),

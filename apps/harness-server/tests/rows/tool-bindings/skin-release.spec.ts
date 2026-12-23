@@ -9,13 +9,13 @@ import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { until } from '../../support/listening.ts'
 import {
-  askerIn,
+  planner,
   extensionPoints,
   extensions,
   files,
   plannedModel,
   skills,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import {
   originOf,
   protocolTransport,
@@ -84,7 +84,7 @@ describe('a skin with an image, made by an agent on the release tree', () => {
         const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
         const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
-        const inSession = askerIn(tree)
+        const inSession = planner(tree)
         const ask = inSession.bind(null, String(created.body['session']))
         const tenant = tenantOf(savedTenant(tree.home))
         const plugins = createClient(

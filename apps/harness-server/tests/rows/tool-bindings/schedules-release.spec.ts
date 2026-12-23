@@ -50,8 +50,8 @@ const forward = (label: string) =>
     params: { name: 'Schedules', command: 'create', arguments: { definition: definition(label) } },
   })
 
-const script = toolCallsThenText(body => {
-  const label = /schedules: ([a-z]+)/.exec(body)?.[1]
+const script = toolCallsThenText(asked => {
+  const label = /schedules: ([a-z]+)/.exec(asked.transcript)?.[1]
   if (label === undefined) return []
   return label === 'forwarded'
     ? [{ id: `call_${label}`, tool: 'Tools', arguments: forward(label) }]

@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { describe, expect, it } from 'vitest'
 import { CANVAS_POLICY, savedLoginProof, savedTenant } from '../../r9/support.ts'
 import {
@@ -65,7 +66,7 @@ describe('the Canvas tool on the release tree', () => {
               ? { pile: 'p1', items: [locked] }
               : { items: [locked] },
         )
-      const scripted = (body: string) => {
+      const scripted = (heard: Asked) => {
         const calls = [
           [
             'canvas: place',
@@ -86,13 +87,13 @@ describe('the Canvas tool on the release tree', () => {
           ...LOCKED_CALLS.map(([id, command]) => ['canvas: locked', id, lockedCall(command)]),
         ] as const
         return calls
-          .filter(([asked, id]) => body.includes(asked) && !body.includes(id))
+          .filter(([asked, id]) => heard.mentions(asked) && !heard.mentions(id))
           .map(([, id, args]) => ({ id, tool: 'Canvas', arguments: args }))
       }
       let declared = false
-      const script = toolCallsByRequest(body => {
-        declared ||= body.includes('"name":"Canvas"')
-        return scripted(body)
+      const script = toolCallsByRequest(asked => {
+        declared ||= asked.tool('Canvas') !== undefined
+        return scripted(asked)
       })
       const exitCode = await onReleaseTree({ script }, async tree => {
         const session = await tree.startSession('canvas: place')

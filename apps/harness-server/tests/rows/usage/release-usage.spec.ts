@@ -10,6 +10,7 @@ import { usageKey, type UsageService } from '@omne-harness/usage-cordis-contract
 import { toolAccountsKey } from '@omne-harness/tool-cordis-contract/cordis'
 import type { ToolAccounts } from '@omne-harness/tool-contract/provider'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { sessionWorkIssuerOf } from '../../../src/entry/principals.ts'
 import { savedTenant } from '../../r9/support.ts'
 import {
@@ -73,8 +74,8 @@ describe('usage over the release tree', () => {
     'counts the main and the tool calls of a compacted session with no summary call (C20)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const main: string[] = []
-      const summaries: string[] = []
+      const main: Asked[] = []
+      const summaries: Asked[] = []
       let compacted = false
       let tools = 0
       // One result may be unacknowledged while the next turn asks for the model.
@@ -84,11 +85,10 @@ describe('usage over the release tree', () => {
           collaboration: 'co-work',
           compactionTriggerPercent: '20',
           unacknowledgedResults: 8,
-          script: ({ body }) => {
-            const request = JSON.parse(body) as { model: string }
-            const serving = { model: request.model }
-            if (body.includes('Summarize the conversation so far for a later request')) {
-              summaries.push(body)
+          script: ({ asked }) => {
+            const serving = { model: asked.model }
+            if (asked.mentions('Summarize the conversation so far for a later request')) {
+              summaries.push(asked)
               return {
                 status: 200,
                 contentType: 'text/event-stream',
@@ -98,7 +98,7 @@ describe('usage over the release tree', () => {
                 ]),
               }
             }
-            main.push(body)
+            main.push(asked)
             if (main.length > 25)
               throw new Error('the long conversation did not trigger compaction')
             const continuing = !compacted

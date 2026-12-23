@@ -16,8 +16,8 @@ describe('the Calendar tool on the release tree', () => {
     "answers an agent's date question on the user's calendar, names its basis, and refuses a chosen calendar",
     { tags: ['slow'], timeout: 240_000 },
     async () => {
-      const script = toolCallsThenText(body => {
-        if (body.includes('calendar: make-up day'))
+      const script = toolCallsThenText(asked => {
+        if (asked.mentions('calendar: make-up day'))
           return [
             {
               id: 'call_day',
@@ -25,7 +25,7 @@ describe('the Calendar tool on the release tree', () => {
               arguments: question('day', { date: '2026-10-10' }),
             },
           ]
-        if (body.includes('calendar: chosen'))
+        if (asked.mentions('calendar: chosen'))
           return [
             {
               id: 'call_chosen',
