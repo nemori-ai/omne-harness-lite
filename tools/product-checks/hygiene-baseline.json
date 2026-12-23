@@ -78,7 +78,7 @@
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1142,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
-      "packages/session/session-adapters/src/testing/journal.ts": 1991,
+      "packages/session/session-adapters/src/testing/journal.ts": 1990,
       "packages/session/session-adapters/src/testing/session.ts": 1098,
       "packages/session/session-contract/src/testing-transactions.ts": 2347,
       "packages/tool/tool-contract/src/testing-executor-binding.ts": 1022,
@@ -466,7 +466,7 @@
       },
       "packages/session/session-adapters/src/testing/journal.ts": {
         "count": 2,
-        "longest": 1408
+        "longest": 1407
       },
       "packages/session/session-adapters/src/testing/root.ts": {
         "count": 1,

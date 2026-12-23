@@ -909,7 +909,6 @@ export const sessionProtocol = defineProtocol({
       countsAsAccess: true,
       since: 20,
     },
-    /** `input` as `read-pending` names it. Conflict: an agent read the words, or they wait no more. */
     'take-back-input': {
       identity: 'login',
       effect: 'commit',
