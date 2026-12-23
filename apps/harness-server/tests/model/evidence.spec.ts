@@ -14,6 +14,10 @@ import { createDefaultRetryPolicy } from '@omne-harness/model'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
 import { MODELS_CONSUMER, callCompletion } from '@omne-harness/model-tools'
 import { BROWSER_DECISIONS_CONSUMER, rerankCompletion } from '@omne-harness/browser-decisions'
+import {
+  transcriptionCompletion,
+  TRANSCRIPTION_CONSUMER,
+} from '@omne-harness/media-engine-transcribe'
 
 function must<T>(outcome: { ok: T } | { failure: unknown }): T {
   if ('ok' in outcome) return outcome.ok
@@ -149,17 +153,23 @@ it('accepts the ACK of a Models call only with the proof its receiver gives, and
   expect(asked).toEqual([])
 })
 
-it('accepts the ACK of a browser rerank only with the proof of that call, and never asks the Agent adapter', async () => {
-  const asked: AgentCustodyQuestion<unknown>[] = []
-  const ack = ackOf(BROWSER_DECISIONS_CONSUMER)
-  const proof = rerankCompletion(ack.call, ack.result)
-  const processed = { ...ack, evidence: { kind: 'processed', completion: proof } } as const
-  expect(await evidenceWith(asked).handoff(processed)).toEqual({ ok: proof })
-  expect(await evidenceWith(asked).handoff(ack)).toEqual({
-    failure: { kind: 'handoff-invalid', reason: 'not the proof of this rerank call' },
-  })
-  expect(asked).toEqual([])
-})
+it.each([
+  ['rerank', BROWSER_DECISIONS_CONSUMER, rerankCompletion],
+  ['transcription', TRANSCRIPTION_CONSUMER, transcriptionCompletion],
+])(
+  'accepts the ACK of a %s only with the proof of that call, and never asks the Agent adapter',
+  async (what, consumer, completionOf) => {
+    const asked: AgentCustodyQuestion<unknown>[] = []
+    const ack = ackOf(consumer)
+    const proof = completionOf(ack.call, ack.result)
+    const processed = { ...ack, evidence: { kind: 'processed', completion: proof } } as const
+    expect(await evidenceWith(asked).handoff(processed)).toEqual({ ok: proof })
+    expect(await evidenceWith(asked).handoff(ack)).toEqual({
+      failure: { kind: 'handoff-invalid', reason: `not the proof of this ${what} call` },
+    })
+    expect(asked).toEqual([])
+  },
+)
 
 it('answers unavailable for the ACK of another owner and does not ask the Agent adapter', async () => {
   const asked: AgentCustodyQuestion<unknown>[] = []

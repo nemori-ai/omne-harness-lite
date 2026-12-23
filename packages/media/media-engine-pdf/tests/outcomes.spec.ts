@@ -7,6 +7,7 @@ function inputOf(bytes: Uint8Array, signal = new AbortController().signal): Engi
   return {
     access: { tenant: 'tenant' as never, principal: null },
     media: {
+      reference: null as never,
       mediaType: 'application/pdf',
       bytes: bytes.byteLength,
       async *open() {

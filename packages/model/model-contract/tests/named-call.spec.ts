@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   chatNeedOf,
-  decisionAnswersBlock,
   formNamedChat,
   formNamedDecision,
   formNamedGeneration,
@@ -591,14 +590,14 @@ describe('how a named call ended and what it gave', () => {
     expect(namedCallReply([])).toBe('')
   })
 
-  it('reads the products of a generation: each block that carries a reference, with its kind and its facts', () => {
+  it('reads the products of a generation in their order: a medium by its reference and facts, words as they are', () => {
     const ref = reference('image/png')
     const made = { kind: 'image', ref, facts: { width: 8 } }
     const parts = [
       { kind: 'sealed', block: made, trims: [] },
-      { kind: 'sealed', block: decisionAnswersBlock({}), trims: [] },
+      { kind: 'sealed', block: { id: 'w', kind: 'text', text: 'said' }, trims: [] },
       { kind: 'partial', content: 'text', value: 'x', trims: [] },
     ]
-    expect(namedCallProducts(parts as never)).toEqual([made])
+    expect(namedCallProducts(parts as never)).toEqual([made, { kind: 'text', text: 'said' }])
   })
 })

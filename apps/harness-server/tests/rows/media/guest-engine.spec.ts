@@ -21,7 +21,12 @@ const context = {
     return { ports: {}, close: () => opened.push('closed') }
   },
 }
-const medium = { mediaType: 'text/plain', bytes: 1, open: async function* () {} }
+const medium = {
+  reference: null as never,
+  mediaType: 'text/plain',
+  bytes: 1,
+  open: async function* () {},
+}
 
 describe('the form of media.engines', () => {
   it('holds the engine: the code gets the medium and the ports, never who converts; withdrawn, it lends no more', async () => {
@@ -54,6 +59,7 @@ describe('the form of media.engines', () => {
     expect(opened).toEqual(['who converts', 'closed'])
     const midRead = new AbortController()
     const abortingMedium = {
+      reference: null as never,
       mediaType: 'text/plain',
       bytes: 1,
       open: async function* () {

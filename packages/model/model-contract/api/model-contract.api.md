@@ -69,6 +69,7 @@
 - `GENERATION_REPRESENTATION` · `generation-call.d.ts`
 - `GenerationMedia` · `generation-call.d.ts`
 - `GenerationMediaModality` · `profile.d.ts`
+- `GenerationMediaOutput` · `profile.d.ts`
 - `GenerationModelRequest` · `root.d.ts`
 - `GenerationOutput` · `profile.d.ts`
 - `GenerationParameter` · `generation-call.d.ts`
@@ -191,6 +192,7 @@
 - `NamedCallEnd` · `named-call.d.ts`
 - `NamedCallOrigin` · `named-call.d.ts`
 - `NamedCallPorts` · `named-call.d.ts`
+- `NamedCallProduct` · `named-call.d.ts`
 - `NamedCallRefusal` · `named-call.d.ts`
 - `NamedChat` · `named-call.d.ts`
 - `NamedDecision` · `named-call.d.ts`
@@ -1916,7 +1918,7 @@ export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, reasoningEffortOf, supportedReasoningEfforts, } from './profile.ts';
 export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, BYTES_PER_OUTPUT_TOKEN, outputCapOf, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
 declare module '@omne-harness/runtime-context-contract' {
@@ -2394,7 +2396,7 @@ export interface ModelStreamReferences<P> {
 ## 声明文件 `named-call.d.ts`
 
 ```ts
-import { type ContentReference } from '@omne-harness/content-block';
+import { type ContentBlock, type ContentReference } from '@omne-harness/content-block';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ResultPart } from './call-surface.ts';
 import type { ModelDecisionPreparation } from './decision-preparation.ts';
@@ -2461,17 +2463,19 @@ export type NamedCallEnd = Readonly<{
 }>;
 export declare function namedCallEnd(termination: Termination): NamedCallEnd;
 export declare function namedCallReply(parts: readonly ResultPart[]): string;
-export declare function namedCallProducts(parts: readonly ResultPart[]): {
-    kind: "file" | "image" | "voice";
-    ref: Readonly<{
-        storage: string;
-        key: string;
-        mediaType: string;
-        bytes: string;
-        digest: string;
-    }>;
-    facts: import("@omne-harness/content-block").MediaFacts | undefined;
-}[];
+export type NamedCallProduct = Readonly<{
+    kind: 'text';
+    text: string;
+}> | Readonly<{
+    kind: Referring['kind'];
+    ref: ContentReference;
+    facts: Referring['facts'];
+}>;
+type Referring = Extract<ContentBlock, {
+    ref: ContentReference;
+}>;
+export declare function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[];
+export {};
 ```
 
 ## 声明文件 `output-schema.d.ts`
@@ -2824,7 +2828,8 @@ export type GenerationParameterDeclaration = Readonly<{
     required: boolean;
     value: GenerationValueRule;
 }>;
-export type GenerationOutput = 'image' | 'video' | 'voice';
+export type GenerationOutput = 'text' | GenerationMediaOutput;
+export type GenerationMediaOutput = 'image' | 'video' | 'voice';
 export declare const GENERATION_OUTPUTS: readonly GenerationOutput[];
 export type GenerationProfile = Readonly<{
     kind: 'generation';
@@ -3258,7 +3263,7 @@ import type { ContinuedCall, WirePrefix, WireRecord } from './cache-account.ts';
 import type { AbandonInput, AbandonReceipt, AccountClosure, AckInput, AckReceipt, Admission, CallState, ControlState, CustodyState, DurableEvidence, ModelFailure, ModelBlock, ModelFault, Lookup, Reply, Settlement, Termination } from './result.ts';
 import type { ConnectRetryReason, DispatchRecord, GrowingContent, LiveRoute, ModelHandle, ModelRuntime, ReadState, ReadStart, Snapshot } from './call-surface.ts';
 import type { CallAccount } from '@omne-harness/call-account';
-import type { GenerationOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts';
+import type { GenerationMediaOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts';
 export type TransportFailure = Extract<ModelFailure, {
     kind: 'denied' | 'invalid' | 'unsupported' | 'unavailable';
 }>;
@@ -3413,7 +3418,7 @@ export type TransportFact = (Readonly<{
 export type ProductFact = Readonly<{
     kind: 'product';
     index: string;
-    output: GenerationOutput;
+    output: GenerationMediaOutput;
     mediaType: string | null;
     bytes: AsyncIterable<Uint8Array>;
 }>;

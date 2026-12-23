@@ -157,6 +157,7 @@ export type {
   LiveMediaVia,
   LiveProfile,
   GenerationMediaModality,
+  GenerationMediaOutput,
   GenerationOutput,
   GenerationParameterDeclaration,
   GenerationParameterName,

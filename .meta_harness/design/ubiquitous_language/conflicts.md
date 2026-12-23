@@ -675,3 +675,11 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 - **差别**：同一种东西（大内容切成的一片，全部到齐的那次提交才被引用）在 Model 规格里叫「块」「正文块」，Session 与 Tool 也要用它。裸写「块」不作数（[UL-content-block](terms/record-and-context.md#ul-content-block--内容块--content-block) 的别混），「正文块」读起来也像一种内容块。
 - **处置**：正式名定为[正文分片](terms/record-and-context.md#ul-body-chunk--正文分片--body-chunk)，「正文块」进弃用。Model 规格的回改由 Model 规格的拥有者做。
 - **状态**：词条已定；Model 规格回改之后闭合。
+
+### C-101：「点名」这个动词与点名这个词
+
+- **类型**：同名不同义。
+- **原文**：[Slash Command J-SC02](../product/slash-commands/design.md#j-sc02-在输入框里找到能点名的东西)（rev 5）用动词「点名」说敲 `/名字`，本词表的入口项与派发、设备口几条也用它说「写出名字指定」。[UL-mention](terms/interaction-and-dispatch.md#ul-mention--点名--mention) 把名词「点名」定为输入框里用 `@` 指给 agent 的一处标记。
+- **差别**：一个是普通动词，指任何一样东西都行；一个是一处带身份、版本与行范围的标记，只给指针。
+- **处置**：只有一种分法不产生歧义：名词「点名」与「一枚点名」只指 `@` 的标记；动词照常用，不作术语；敲 `/名字` 的那一处叫[斜杠引用](terms/interaction-and-dispatch.md#ul-slash-reference--斜杠引用--slash-reference)或命令。各处正文不用为此回改。只有一处要改：[Agent 规格](../../../packages/agent/SPEC.md)与 [Session 规格](../../../packages/session/SPEC.md)里的「等点名来源的 `take`」意思是「等写明的那几个来源」，和[点名来源](terms/interaction-and-dispatch.md#ul-mention-source--点名来源--mention-source)字面相同，改写成「等指定来源」。
+- **状态**：已闭合。

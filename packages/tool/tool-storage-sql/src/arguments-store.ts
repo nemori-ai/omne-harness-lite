@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
-import type { ArgumentsRef, ArgumentsText } from './ledger-wire.ts'
+import type { ArgumentsRef, ArgumentsText } from './kept-text.ts'
 import type { SqlToolStorageOptions } from './options.ts'
 import { requestOf, type TenantDomain } from './tenant.ts'
 import {
+  ARGUMENTS_CHUNK_BYTES,
   argumentsAddressOf,
   type ArgumentsFact,
   type BodyAddress,
@@ -12,7 +13,6 @@ import {
 import { BODY_READ_HANDLER, PROTOCOL } from './worker/schema.ts'
 import { isObject } from './worker/support.ts'
 
-export const ARGUMENTS_CHUNK_BYTES = 128 * 1024
 export const ARGUMENTS_READ_CHUNKS = 16
 
 type Staged =
@@ -60,9 +60,15 @@ export async function stageArguments(
   at: TenantDomain,
   domain: DomainAddress,
   texts: readonly ArgumentsText[],
+  attempt = 1,
 ): Promise<Staged> {
   const facts: ArgumentsFact[] = []
-  for (const { key, digest, bytes, text } of texts) {
+  for (const { key, digest, bytes, text, program } of texts) {
+    // The call holds it from its final; the store answers when it does not, and the next attempt brings it.
+    if (program === 'again' && attempt === 1) {
+      facts.push({ key, digest, bytes })
+      continue
+    }
     if (bytes <= ARGUMENTS_CHUNK_BYTES) {
       facts.push({ key, digest, bytes, text })
       continue
@@ -85,8 +91,9 @@ export async function discardArguments(
   domain: DomainAddress,
   texts: readonly ArgumentsText[],
 ): Promise<void> {
-  for (const { key, bytes } of texts)
-    if (bytes > ARGUMENTS_CHUNK_BYTES)
+  // Program data stays: another record of the call may name it, and the call goes with all its texts.
+  for (const { key, bytes, program } of texts)
+    if (bytes > ARGUMENTS_CHUNK_BYTES && program === undefined)
       await send(options, at, { ...argumentsAddressOf(domain, key), intent: 'body-delete' })
 }
 

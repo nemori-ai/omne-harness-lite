@@ -19,6 +19,7 @@ import {
   type GenerationModelRequest,
   type GenerationProfile,
   type GenerationRequest,
+  type GenerationMediaOutput,
   type GenerationOutput,
   type GenerationMedia,
   type GenerationMediaModality,
@@ -41,7 +42,8 @@ describe('a generation call', () => {
     expectTypeOf<GenerationParameter['name']>().toEqualTypeOf<GenerationParameterName>()
     expectTypeOf<GenerationParameterDeclaration['value']>().toEqualTypeOf<GenerationValueRule>()
     expectTypeOf<GenerationProfile['output']>().toEqualTypeOf<readonly [GenerationOutput]>()
-    expectTypeOf<GenerationOutput>().toEqualTypeOf<'image' | 'video' | 'voice'>()
+    expectTypeOf<GenerationMediaOutput>().toEqualTypeOf<'image' | 'video' | 'voice'>()
+    expectTypeOf<GenerationOutput>().toEqualTypeOf<'text' | GenerationMediaOutput>()
     expectTypeOf<GenerationMediaModality>().toEqualTypeOf<'image' | 'voice' | 'video'>()
     expectTypeOf<
       Extract<GenerationValueRule, { kind: 'media' }>['modality']

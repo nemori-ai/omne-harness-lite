@@ -438,7 +438,7 @@
     {
       "row": "media-engine-transcribe",
       "names": [
-        "settingsSecretCustody"
+        "transcriptionPrincipals"
       ]
     },
     {

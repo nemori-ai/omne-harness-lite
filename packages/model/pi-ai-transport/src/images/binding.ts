@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { ContentReference } from '@omne-harness/content-block'
 import { writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import type {
+  GenerationMediaOutput,
   GenerationParameter,
   ModelFault,
   Supplier,
@@ -25,6 +26,7 @@ import { recordAdoption, type PiModelRecordHead } from '../family-table.ts'
 import { inHand } from '../product-files.ts'
 import type { PiRequestSend } from '../send.ts'
 import type { GenerationRecordData } from './record.ts'
+import { transcriptDecoderOf } from './transcript.ts'
 
 const ACCOUNT_EVENT = 'usage'
 const COMPLETED = 'image_generation.completed'
@@ -36,6 +38,8 @@ export function bindGeneration(
   endpoint: GenerationEndpoint,
 ): PiGenerationBinding {
   const { output, parameters, wire, fixed, usage, framing } = record.generation
+  if ((output === 'text') !== (endpoint === 'transcriptions'))
+    throw new TypeError(`${record.name} cannot make ${output} on the ${endpoint} interface`)
   return Object.freeze({
     supplier,
     adoption: recordAdoption(owner, record),
@@ -83,9 +87,21 @@ export function answeredWhole(
   )
 }
 
+export function mediaOutputOf({
+  output,
+}: Pick<PiGenerationBinding, 'output'>): GenerationMediaOutput {
+  if (output === 'text') throw new TypeError('a binding that makes words has no media product')
+  return output
+}
+
+function soundOf(wire: GenerationMediaWire, read: PiMaterializedMedia): WireEntry {
+  const data = Buffer.from(read.bytes).toString('base64')
+  return { data, format: wire.formats?.[read.mime] ?? read.mime }
+}
+
 function entryOf(wire: GenerationMediaWire, location: string): WireEntry {
   const kind = wire.entry ?? 'image_url'
-  if (kind === 'address') return location
+  if (kind === 'address' || kind === 'sound') return location
   if (kind === 'input_audio') return { type: kind, input_audio: { data: location } }
   return {
     type: kind,
@@ -107,6 +123,10 @@ function entriesOf(
   for (const reference of references) {
     const read = media.get(referenceKey(reference))
     if (read === undefined) return { failure: MEDIA_NOT_READ }
+    if (wire.entry === 'sound') {
+      entries.push(soundOf(wire, read))
+      continue
+    }
     const location =
       wire.delivery === 'upload'
         ? uploadToken(reference)
@@ -245,7 +265,7 @@ function decoderOf(
     const index = String(products)
     products += 1
     const bytes = inHand(new Uint8Array(Buffer.from(data, 'base64')))
-    return { kind: 'product', index, output: binding.output, mediaType, bytes }
+    return { kind: 'product', index, output: mediaOutputOf(binding), mediaType, bytes }
   }
   return {
     accept(frame) {
@@ -316,7 +336,7 @@ function soundDecoderOf(
           {
             kind: 'product',
             index: '0',
-            output: binding.output,
+            output: mediaOutputOf(binding),
             mediaType: null,
             bytes: song,
           },
@@ -404,7 +424,7 @@ function mediaDecoderOf(
           {
             kind: 'product',
             index: '0',
-            output: binding.output,
+            output: mediaOutputOf(binding),
             mediaType,
             bytes: files.read(0),
           },
@@ -451,6 +471,7 @@ export function generationCodec(
     ...(uploads === null ? {} : { uploads: { media: uploads, deadlineMs } }),
     createDecoder: accounting => {
       const framing = PROTOCOLS[binding.endpoint].framing
+      if (binding.endpoint === 'transcriptions') return transcriptDecoderOf(accounting)
       if (binding.endpoint === 'completions-media')
         return soundDecoderOf(binding, accounting, limits.maxProductBytes)
       if (framing === 'media') return mediaDecoderOf(binding, accounting)
