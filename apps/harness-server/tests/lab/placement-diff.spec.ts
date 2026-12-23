@@ -473,8 +473,10 @@ describe('what a client sees of the agent using its browser, whichever workers h
       expect(JSON.stringify(together.browsed)).toContain('Your profile was saved.')
       expect(JSON.stringify(together.browsed)).toContain('[image image/png]')
       expect(together.person).toMatchObject({
-        tabs: [{ holder: 'agent' }],
-        hidden: 'succeeded',
+        tabs: [{ hold: { holder: 'agent', locked: false } }],
+        locked: 'succeeded',
+        unlocked: 'succeeded',
+        taken: 'succeeded',
         returned: 'succeeded',
       })
       expect(seen.apart).toEqual(seen.together)
