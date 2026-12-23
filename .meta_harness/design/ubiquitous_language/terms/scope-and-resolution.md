@@ -39,7 +39,7 @@
 > A selected resource is **not an identity**, so it is not in the table above.
 
 - **形态**：属性
-- **出处**：[PF-001 §6.1 层次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)（rev 26） · [PF-002 §5.8 三条层序](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)（rev 32） · [资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 13）
+- **出处**：[PF-001 §6.1 层次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)（rev 26） · [PF-002 §5.8 三条层序](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)（rev 32） · [资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 14）
 - **别混 ①**：**账号不在这四层里**——它的[求值是恒等的](#ul-scope-evaluation--作用域求值--scope-evaluation)，不占一格
 - **别混 ②**：[上级组织](subjects-and-ownership.md#ul-parent-organization--上级组织--parent-organization)**不进这四层**——否则层数会随隶属链变化，且把「隶属」悄悄变成「被管辖」
 - **别混 ③**：**裸写「层」不作数。**系统里到处是层
@@ -130,7 +130,7 @@
 > **EN**: The most specific position in asset and settings evaluation. The session's selected resource fills it. When the selected resource is a workspace, it holds that workspace's shared and local sources. When it is a DRB, it holds the candidates that the DRB's members give in member order, and the earlier candidate wins for one capability identity. With no selected resource the position does not apply. It never widens permissions, use qualification or constraints from outer layers.
 
 - **形态**：位置
-- **出处**：[资产与规则：会话选了一份 DRB](../../product/assets-and-rules/design.md#会话选了一份-drb)（rev 13）
+- **出处**：[资产与规则：会话选了一份 DRB](../../product/assets-and-rules/design.md#会话选了一份-drb)（rev 14）
 - **别混**：不是[来源层](#ul-source-layer--来源层--source-layer)。来源层说一份资产由哪一层持有；DRB 不持有资产，它带进这一格的资产保留原来的来源层。
 - **注意**：所选资源是工作区时，说「工作区层」仍对；泛指求值里最具体的那一格时，用所选资源层。
 
@@ -408,7 +408,7 @@ specific.
 
 - **形态**：属性
 - **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 20） ·
-  [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 13） ·
+  [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 14） ·
   [工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
 - **别混**：不是全局版本号。每类来源、每个作用域各有自己的计数，彼此不比较大小
 - **注意**：计数变化只说明来源变了，不构成采用。采用仍只在新 Run 开始或显式 reload 时发生

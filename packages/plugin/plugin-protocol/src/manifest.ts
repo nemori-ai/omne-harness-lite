@@ -1,3 +1,5 @@
+import { optionalFault } from './optional.ts'
+
 export type JsonValue =
   | null
   | boolean
@@ -16,6 +18,7 @@ export type MemberPlace = Readonly<{
   id?: string
   rank?: number
   title?: string
+  optional?: true
 }>
 export type DataMember = MemberPlace & Readonly<{ data: JsonValue }>
 export type DirectoryMember = MemberPlace & Readonly<{ directory: string }>
@@ -96,7 +99,7 @@ export function memberKind(member: Member): (typeof WAYS)[number] {
 class Refused extends Error {}
 
 function placeOf(fields: Fields, at: string): MemberPlace {
-  const { point, key, id, rank, title } = fields
+  const { point, key, id, rank, title, optional } = fields
   if (typeof point !== 'string' || point.trim() === '') throw new Refused(`${at} names no point`)
   if (typeof key !== 'string') throw new Refused(`${at} has no key`)
   if (id !== undefined && typeof id !== 'string')
@@ -105,12 +108,15 @@ function placeOf(fields: Fields, at: string): MemberPlace {
     throw new Refused(`${at} has a rank that is not a number`)
   if (title !== undefined && (typeof title !== 'string' || title.trim() === ''))
     throw new Refused(`${at} has a title that is not text`)
+  if (optional !== undefined && optional !== true)
+    throw new Refused(`${at} has an optional that is not true`)
   return {
     point,
     key,
     ...(id !== undefined && { id }),
     ...(rank !== undefined && { rank }),
     ...(title !== undefined && { title }),
+    ...(optional === true && { optional: true as const }),
   }
 }
 
@@ -325,13 +331,23 @@ function manifestOf(value: unknown): PluginManifest {
       `the manifest is of schema ${String(schema)}; this reader knows schema ${MANIFEST_SCHEMA}`,
     )
   const kind = kindOf(value['kind'])
-  return {
-    schema: MANIFEST_SCHEMA,
-    name: nameOf(value['name']),
-    summary: summaryOf(value['summary']),
-    ...(kind !== undefined && { kind }),
+  const name = nameOf(value['name'])
+  const summary = summaryOf(value['summary'])
+  const sides = {
     ...(client !== undefined && { client: sideOf(client, 'client') }),
     ...(server !== undefined && { server: sideOf(server, 'server') }),
+  }
+  for (const side of ['client', 'server'] as const)
+    sides[side]?.members.forEach((member, index) => {
+      const fault = optionalFault(name, member, side, `${side}.members[${index}]`)
+      if (fault !== undefined) throw new Refused(fault)
+    })
+  return {
+    schema: MANIFEST_SCHEMA,
+    name,
+    summary,
+    ...(kind !== undefined && { kind }),
+    ...sides,
     ...(value['operator'] !== undefined && { operator: operatorOf(value['operator']) }),
   }
 }

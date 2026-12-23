@@ -95,6 +95,7 @@
 - `genericItem` · `judge-member.d.ts`
 - `guestItem` · `judge-member.d.ts`
 - `heldOf` · `floor.d.ts`
+- `hostOf` · `optional.d.ts`
 - `imageFault` · `package.d.ts`
 - `insidePackage` · `manifest.d.ts`
 - `isBoundPorts` · `ports.d.ts`
@@ -107,6 +108,7 @@
 - `memberName` · `member-name.d.ts`
 - `membersOf` · `package.d.ts`
 - `moduleFault` · `package.d.ts`
+- `optionalFault` · `optional.d.ts`
 - `pluginOfFiber` · `floor.d.ts`
 - `pluginProtocol` · `plugin-protocol.d.ts`
 - `portMisfit` · `failure.d.ts`
@@ -202,6 +204,7 @@ export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type 
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
 export { STRIKES_START, stepStrikes, type StrikeEvent, type StrikeStep, type Strikes, } from './strikes.ts';
 export { memberName, type Named } from './member-name.ts';
+export { hostOf, optionalFault } from './optional.ts';
 export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
 export { callerBound, genericItem, itemFault, judgeMember, guestItem, reasonText, wayOf, type Arity, type Caller, type GuestItem, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
@@ -370,6 +373,7 @@ export type MemberPlace = Readonly<{
     id?: string;
     rank?: number;
     title?: string;
+    optional?: true;
 }>;
 export type DataMember = MemberPlace & Readonly<{
     data: JsonValue;
@@ -457,6 +461,14 @@ export type Named = Readonly<{
     id?: string | null;
 }>;
 export declare function memberName(member: Named): string;
+```
+
+## 声明文件 `optional.d.ts`
+
+```ts
+import type { Member, SideName } from './manifest.ts';
+export declare const hostOf: (point: string) => string;
+export declare function optionalFault(name: string, member: Member, side: SideName, at: string, official?: (host: string) => boolean): string | undefined;
 ```
 
 ## 声明文件 `package.d.ts`

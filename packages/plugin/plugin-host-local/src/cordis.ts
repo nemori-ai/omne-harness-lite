@@ -14,6 +14,8 @@ import { skinCategoryDisplay, skinSkinsPoint } from './skin-category.ts'
 export type PluginCategoryOptions = Readonly<{
   /** What the application adds to the contract of the category plugin: the gates a plugin's tools are asked by. */
   gated?: (contract: BodyContract, categories: CategoryView) => BodyContract
+  /** Which hosts of points are the application's, asked when a package is judged: an optional member may not be on one. */
+  official?: (ctx: Context) => (host: string) => boolean
 }>
 
 /** Registers the two categories of the assets that are Plugin's: plugin, and skin, which is a plugin narrowed. With ports each also tells what a change of one of its own does. */
@@ -31,7 +33,10 @@ export function pluginCategory(
       const effect = ports === undefined ? {} : { effect: pluginEffect(ports(ctx)) }
       categories.contribute(
         {
-          contract: (options.gated ?? (contract => contract))(pluginBodyContract(view), view),
+          contract: (options.gated ?? (contract => contract))(
+            pluginBodyContract(view, options.official?.(ctx)),
+            view,
+          ),
           display: pluginCategoryDisplay,
           ...effect,
         },
