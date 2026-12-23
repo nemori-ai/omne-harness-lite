@@ -41,6 +41,7 @@ describe('the provider bodies of the release', () => {
           requestEncoding: 'gzip',
         },
         { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
+        { protocol: 'transcriptions', url: 'https://openrouter.ai/api/v1/audio/transcriptions' },
         {
           protocol: 'completions-media',
           url: 'https://openrouter.ai/api/v1/chat/completions',

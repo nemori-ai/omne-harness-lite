@@ -33,6 +33,19 @@ describe('the requests a model script leaves to the provider', () => {
     expect(providerUrlOf(plain, asked(chat('Batch: examine/1/1/')))).toBeNull()
   })
 
+  it('sends a recording to be put into words where the script says, else to the provider when a rule fits it', () => {
+    const recording = JSON.stringify({ model: 'asr', input_audio: { data: 'UklGRg==' } })
+    const own = 'http://127.0.0.1:9/words'
+    const steps = [{ when: {}, say: '好了。' }]
+    const given = (more: object) => parseModelScript(JSON.stringify({ steps, ...more }))
+    expect(providerUrlOf(given({ transcriptions: own }), asked(recording))).toBe(own)
+    expect(providerUrlOf(given({ transcriptions: own }), asked(chat('input_audio')))).toBeNull()
+    expect(providerUrlOf(given({ provider: [{ has: ['asr'] }] }), asked(recording))).toBe(
+      'https://openrouter.ai/api/v1/audio/transcriptions',
+    )
+    expect(providerUrlOf(given({}), asked(recording))).toBeNull()
+  })
+
   it('sends a fitting request where the release would have sent it: by the interface its body speaks', () => {
     const brief = 'Batch: examine/1/1/'
     expect(providerUrlOf(SCRIPT, asked(chat(brief)))).toBe(

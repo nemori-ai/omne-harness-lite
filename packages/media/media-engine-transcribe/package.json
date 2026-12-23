@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The converter engine voice.transcribe: speech to text through the transcription endpoint of OpenRouter, with the key the assembly gives",
+  "description": "The converter engines voice.transcribe and video.transcribe: speech to text through one generation call of Model, the work of the session that asks",
   "engines": {
     "node": ">=24"
   },
@@ -25,9 +25,12 @@
     "test:slow": "vitest run --mode slow --typecheck.enabled=false"
   },
   "dependencies": {
-    "@omne-harness/media-contract": "workspace:*"
+    "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/media-contract": "workspace:*",
+    "@omne-harness/model-contract": "workspace:*"
   },
   "devDependencies": {
+    "@omne-harness/content-block": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

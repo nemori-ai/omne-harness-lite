@@ -63,7 +63,7 @@
 | `media-tool-store` | `@omne-harness/media-adapters` 的 `./cordis` 插件 `MediaToolStorePlugin`：媒体对 Tool「存产出」端口的适配。工具的一次调用交来媒体类型与字节时，用 `media` 的保管一步存入并持有，持有方是这次调用，租户是这次调用的；工具交来一个已有的内容引用时，为这次调用加持它；引用不属于这个租户、不存在或在删除中，答同一个拒绝。媒体拒绝、不可用或结果不知道各照实答。媒体每次存时现取。这一行不在时，结果带非文字模态的命令在原位不可用（原因 `products-unstorable`），别的命令照常 | `toolMediaStore` | `media` | 无 | 无 |
 | `web-search` | 应用成员的行：贡献搜索配置资产类别 `web-search` 与官方 Exa、SearXNG 定义，在租户作用域解析所选持有、设置、秘密引用与 Dynamis 引擎代际 | `webSearchConfigurations`、`webSearchEngines` | `tenantAssets`、`assetCategories`、`dynamis`、`tenantAssetSettings` | 无 | 无 |
 | `media-converters` | 应用成员的行：向资产登记类别 `converter`（`@omne-harness/media-adapters` 的 `./cordis` 插件 `converterCategoryPlugin`，数据型、可新建），并提供转换件定义的端口：按资产的 `collectCandidates` 与 `evaluate` 对具体媒体类型的名字、再对模态的名字求值，层是发行版自带的官方层（只有 `converter` 这一类，语音与 PDF 两份，不进资产页的列出）与这个租户的本机资产；胜出的那一份读不到正文或判不过，答依据不可用，不退到别的层。租户的资产每次调用现取 | `mediaConverterDefinitions` | `tenantAssets`、`assetCategories` | 无 | 无 |
-| `media-engine-transcribe` | 应用成员的行：向 `mediaEngines` 登记 `@omne-harness/media-engine-transcribe` 的引擎 `voice.transcribe`（语音转文字，经 OpenRouter 的转写接口，数据去向远端）；装配了视频解码器时另登记 `video.transcribe`（取出视频的声音，再走同一个转写接口）。密钥是这次转换的租户在 OpenRouter 这个发行供应商上配的凭据，没配就用部署的，每次转换现取（`src/assets/provider-keys.ts`）；行卸载时登记撤回 | 无公开服务 | `mediaEngines`、`settingsSecretCustody` | 无 | `endpoint`：转写接口的地址，缺省 OpenRouter |
+| `media-engine-transcribe` | 应用成员的行：向 `mediaEngines` 登记 `@omne-harness/media-engine-transcribe` 的引擎 `voice.transcribe`（语音转文字，数据去向 OpenRouter）；装配了视频解码器时另登记 `video.transcribe`（取出视频的声音，再走同一种调用）。一次转换是 Model 的一次生成调用，产出是文字：经 `modelGenerationPreparation` 形成请求，经 `modelRuntime` 受理、等收场、读文字、确认，凭据与费用都归 Model；发问的是一个会话的工作时，调用以那个会话的工作主体发出、费用算在那个会话名下；别的发问（人在发送前先备好一段录音）以本行自己的代租户工作主体发出，只算在租户名下，因为登录不能直接发模型调用；行卸载时登记撤回 | 无公开服务 | `mediaEngines`、`modelRuntime`、`modelGenerationPreparation`、`principalIssuer`（受信） | `media`（取出来的声音经它的上传面暂存；每次转换现取） | `video`：视频解码器的位置，缺省不装 |
 | `media-engine-pdf` | 应用成员的行：向 `mediaEngines` 登记 `@omne-harness/media-engine-pdf` 的引擎 `pdf.extract-text`（本机用 `unpdf` 提文字层，部首区的字按 Unicode 换成统一表意字）；行卸载时登记撤回 | 无公开服务 | `mediaEngines` | 无 | 无 |
 | `workspace` | 应用成员的工作区组合：`@omne-harness/workspace-local` 的 `./cordis` 插件 `createWorkspaceLocalPlugin`，一个提供者服务全部租户；管理类型放在点 `workspace.types` 上，开，按发问的租户读。工作区的事实不属于任何一个租户，存在系统作用域的事务域 `system.workspace` 里，隔离靠仓储的每个入口按租户过滤；第一次用到时在那里登记工作区的存储组合，摘要从存储目录现算。本应用在这一行接上工作区留的端口：成员资格与动作准入用身份域适配（操作与目标由工作区命名，拥有者 `@omne-harness/workspace`）；身份域的服务不在时答依据不可用。来源面读两个来源根用文件系统成员的读文件端口，版本的摘要取资产的算法（由适配成员 `@omne-harness/workspace-asset-source` 交来）。行体向登记面 `workspace.types` 贡献文件系统型与拓展它的 Git 型 | `workspaceGovernance`、`workspaceInstances`、`workspaceCatalog`、`workspaceSources`、`workspaceTypes` | `storage`、`dynamis` | `principalVerifier`、`tenantStanding`（受信；每次调用现取）；`composition`，行体承载，停止时撤下提供者，不删事实 | 节点名 `node`：由运维层给，发行层不写数值；缺失或为空时这一行不启动 |
 | `usage` | 用量的查询服务与来源登记表：`@omne-harness/usage-cordis-contract` 的 `UsageSourcesService`（来源放在点 `usage.sources` 上，关）与 `@omne-harness/usage` 的 `./cordis` 插件 `createUsagePlugin`。上限由本行显式给出：向来源每页至多 200 笔，一次查询至多读 2000 页、至多 1000 个时间桶。去掉这一行，核心照常，用量的查询不在，工具 `Usage` 不可用（它的能力 `usage.read` 对应这一行的查询服务） | `usage`、`usageSources` | `dynamis` | `usageSessionScope`（范围是会话时按查询现取；缺席时答依据不可用，依据是会话范围） | 无 |
@@ -321,7 +321,8 @@ flowchart LR
   asset-categories -->|assetCategories| media-converters
   media-converters -. mediaConverterDefinitions .-> media
   media -->|mediaEngines| media-engine-transcribe
-  secret-custody -->|settingsSecretCustody| media-engine-transcribe
+  model-host -->|modelRuntime| media-engine-transcribe
+  model-request-preparation -->|modelGenerationPreparation| media-engine-transcribe
   media -->|mediaEngines| media-engine-pdf
   session-before-intake -->|sessionBeforeIntake| media-intake
   session-before-intake -. sessionBeforeIntake .-> session-provider
@@ -539,7 +540,7 @@ flowchart LR
 | 会话权限写入后端 | `sessionPermissionBackend` | 由 governance 行提供；session-storage 在提交权限配值时按调用读取。后端给出 Session 提交的依据计划，不授予写权限。 |
 | 当前 Tool 权限依据 | `currentToolPermission` | governance 行提供，authorization 按调用读取；原 Session 工作主体及租户资格核验先于租户懒安装。只读当前依据，不发执行许可。 |
 | 治理装配权威 | `governanceDirectoryPrincipals`、`governanceInstallationPrincipals`、`standingReservations`、`standingDestinationResolver` | 目录与安装主体的独立窄签发能力归入口，只给 governance；保留端口归 identity；结算 resolver 归 governance，identity 按调用读取 |
-| 秘密保管 | `settingsSecretCustody` | `secret-custody` 行；`settings` 行 `inject`，`tool-bindings` 行按调用读取（Web 附着；Browser 登录时列出与记住账号），`tool-records` 行按调用读取（表单卡的加密值），`browser-access` 行按调用读取（浏览器记住的账号与共用的登录状态），`execution-host` 行按调用读取（把记住的账号经秘密引用填进页面；租户共用的登录状态的存、取与清除），`media-engine-transcribe` 行 `inject`（转写的密钥） |
+| 秘密保管 | `settingsSecretCustody` | `secret-custody` 行；`settings` 行 `inject`，`tool-bindings` 行按调用读取（Web 附着；Browser 登录时列出与记住账号），`tool-records` 行按调用读取（表单卡的加密值），`browser-access` 行按调用读取（浏览器记住的账号与共用的登录状态），`execution-host` 行按调用读取（把记住的账号经秘密引用填进页面；租户共用的登录状态的存、取与清除） |
 | 秘密设置项 | `settingsSecretItems` | `settings` 行；`assets-access` 行按调用读取，与 `tenantSettings` 并成 `assets/v1` 的设置端口；`tool-bindings` 行按调用读取，只用它的 `presence`：为租户行事的主体问一个秘密项配了没有，只答状态（`OmneExtensions` 的 `settings`） |
 | 租户层设置读写面 | `tenantSettings` | `governance` 行；不受信，`assets-access` 行按调用读取 |
 | 为租户行事的主体用的设置面 | `tenantActingSettings` | `governance` 行；不受信，`tool-bindings` 行按调用读取（`OmneExtensions` 的 `settings` 与 `configure`） |
@@ -559,7 +560,7 @@ flowchart LR
 <a id="settings-secret-custody"></a>`settingsSecretCustody` 是本应用自己定义的第二个服务键，服务定义在 `apps/harness-server/src/rows/secret-custody/index.ts`：
 
 - 拥有者是 `secret-custody` 行，它是唯一的提供者。形状是 Settings 的 `SecretCustodyManagement & SecretCustodyUse`：按（范围、目标、用途）绑定、解绑、查看、列出与取用。读面不返回值；使用面只经本键进入受信消费方（I-6）。
-- `settings` 行 `inject` 它，在它之上建秘密项入口；`tool-bindings` 行按调用读它，Web 的受信发送端按本次绑定的租户、配置持有、用途和目的地使用秘密。装配规则归[发行的设置与 Web 凭据](../../../apps/harness-server/SPEC.md#设置秘密与-web-凭据)。`model-credential` 行 `inject` 它，Model 凭据端口经读面判读每一层、经使用面取选定层的秘密。`media-engine-transcribe` 行 `inject` 它，每次转写经使用面先取这次转换的租户在 OpenRouter 上的凭据，没配再取部署的；只取 OpenRouter 这一个发行供应商的那一项，不经读面，不列出。
+- `settings` 行 `inject` 它，在它之上建秘密项入口；`tool-bindings` 行按调用读它，Web 的受信发送端按本次绑定的租户、配置持有、用途和目的地使用秘密。装配规则归[发行的设置与 Web 凭据](../../../apps/harness-server/SPEC.md#设置秘密与-web-凭据)。`model-credential` 行 `inject` 它，Model 凭据端口经读面判读每一层、经使用面取选定层的秘密。
 - 不放进 settings 或 settings-local：两个包都没有 Cordis 入口，提供者和消费者都是本应用的行。本应用以外的成员需要这个键时，按 [IC-4](../cordis-integration-conventions.md#ic-4) 移到届时拥有它的成员的 `./cordis`，键名与形状不变。
 
 <a id="settings-secret-items"></a>`settingsSecretItems` 是本应用自己定义的第三个服务键，服务定义在 `apps/harness-server/src/rows/settings/index.ts`：
@@ -619,7 +620,7 @@ flowchart LR
 | `session-handoff` | `storage`、`tenantDomainLookup`、`sessionWorkPrincipals` |
 | `session-conditions` | `storage`、`tenantDomainLookup`、`definitionMappings` |
 | `model-credential` | `settingsSecretCustody` |
-| `media-engine-transcribe` | `settingsSecretCustody` |
+| `media-engine-transcribe` | `principalIssuer` |
 | `secret-custody` | `settingsSecretCustody` |
 | `settings` | `settingsSecretCustody`、`settingsSecretItems`、`principalVerifier`、`tenantStanding` |
 | `model-host` | `tenantDomainScannerPrincipal`、`principalVerifier`、`principalIssuer` |

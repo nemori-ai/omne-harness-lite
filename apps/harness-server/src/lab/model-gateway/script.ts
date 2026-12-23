@@ -75,6 +75,7 @@ const script = z
     follow: follow.optional(),
     judgings: z.array(judging).default([]),
     provider: z.array(when).default([]),
+    transcriptions: z.url().optional(),
     reports: z.string().min(1).optional(),
     usage: z.boolean().default(false),
     cache: z.boolean().default(false),
@@ -253,28 +254,38 @@ function decisionAnswer(found: Judging | undefined, asked: Decision): GatewayAns
   return { status: 200, contentType: 'application/json', body: JSON.stringify(body) }
 }
 
-function decisionOf(rawBody: string): Decision | null {
+function recordOf(rawBody: string): object | null {
   try {
     const body = JSON.parse(rawBody) as unknown
-    const asks = typeof body === 'object' && body !== null && 'questions' in body
-    return asks ? (body as Decision) : null
+    return typeof body === 'object' ? body : null
   } catch {
     return null
   }
 }
 
+function decisionOf(rawBody: string): Decision | null {
+  const body = recordOf(rawBody)
+  return body !== null && 'questions' in body ? (body as Decision) : null
+}
+
+const isTranscription = (rawBody: string): boolean => 'input_audio' in (recordOf(rawBody) ?? {})
+
 export const PROVIDER_ORIGIN = 'https://openrouter.ai'
 const DECISIONS_PATH = '/api/alpha/decisions'
+const TRANSCRIPTIONS_PATH = '/api/v1/audio/transcriptions'
 
-/** Where the provider takes a request the script leaves to it (`provider`: the first rule that fits); null when the script answers it. */
+/** Where a request the script leaves to others goes: a recording to the address of `transcriptions`, any request a rule of `provider` fits to the provider; null when the script answers it. */
 export function providerUrlOf(
   given: ModelScript,
   request: Parameters<GatewayScript>[0],
   origin = PROVIDER_ORIGIN,
 ): string | null {
+  const recording = isTranscription(request.rawBody)
+  if (recording && given.transcriptions !== undefined) return given.transcriptions
   if (!given.provider.some(rule => fits(rule, request.rawBody))) return null
-  const path =
-    decisionOf(request.rawBody) === null
+  const path = recording
+    ? TRANSCRIPTIONS_PATH
+    : decisionOf(request.rawBody) === null
       ? interfacePath(request.path, request.rawBody)
       : DECISIONS_PATH
   return `${origin}${path}`

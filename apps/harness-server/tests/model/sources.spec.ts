@@ -39,6 +39,7 @@ const GENERATION_ROUTES = [
   'qwen/qwen-audio-3.1-tts-plus',
   'qwen/qwen-audio-3.1-tts-next',
   'qwen/qwen3-tts-1.7b',
+  'qwen/qwen3-asr-0.6b',
   'black-forest-labs/flux-3-1-video',
   'heygen/heygen-avatar-6',
   'heygen/heygen-avatar-6-turbo',
