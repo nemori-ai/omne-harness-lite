@@ -95,7 +95,7 @@
 - `genericItem` · `judge-member.d.ts`
 - `guestItem` · `judge-member.d.ts`
 - `heldOf` · `floor.d.ts`
-- `hostOf` · `optional.d.ts`
+- `hostOf` · `manifest.d.ts`
 - `imageFault` · `package.d.ts`
 - `insidePackage` · `manifest.d.ts`
 - `isBoundPorts` · `ports.d.ts`
@@ -108,7 +108,7 @@
 - `memberName` · `member-name.d.ts`
 - `membersOf` · `package.d.ts`
 - `moduleFault` · `package.d.ts`
-- `optionalFault` · `optional.d.ts`
+- `optionalFault` · `manifest.d.ts`
 - `pluginOfFiber` · `floor.d.ts`
 - `pluginProtocol` · `plugin-protocol.d.ts`
 - `portMisfit` · `failure.d.ts`
@@ -117,6 +117,7 @@
 - `recentFailures` · `failure.d.ts`
 - `reportingTo` · `failure.d.ts`
 - `rivalIn` · `says.d.ts`
+- `samePresent` · `side-state.d.ts`
 - `standingOf` · `floor.d.ts`
 - `stepSide` · `side-state.d.ts`
 - `stepStrikes` · `strikes.d.ts`
@@ -196,15 +197,14 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { MANIFEST_FILE, MANIFEST_SCHEMA, insidePackage, memberKind, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type CredentialPlace, type OutboundCredential, type PluginKind, type OperatorRow, type PluginManifest, type Side, type SideName, } from './manifest.ts';
+export { MANIFEST_FILE, MANIFEST_SCHEMA, hostOf, insidePackage, memberKind, optionalFault, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type CredentialPlace, type OutboundCredential, type PluginKind, type OperatorRow, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, MODULE_HEAD_BYTES, MODULE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, moduleFault, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
 export { pluginProtocol, type PluginProtocol, type ReportedPoint, type ReportedPort, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type OperatorRowView, type ReportedPointContract, } from './plugin-protocol.ts';
-export { UNWANTED, lacksText, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
+export { UNWANTED, lacksText, samePresent, stepSide, type Absent, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
 export { STRIKES_START, stepStrikes, type StrikeEvent, type StrikeStep, type Strikes, } from './strikes.ts';
 export { memberName, type Named } from './member-name.ts';
-export { hostOf, optionalFault } from './optional.ts';
 export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
 export { callerBound, genericItem, itemFault, judgeMember, guestItem, reasonText, wayOf, type Arity, type Caller, type GuestItem, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
@@ -323,6 +323,7 @@ export type Listed = Readonly<{
     members: readonly Member[];
     needs?: readonly string[];
     fault?: string;
+    present?: readonly string[];
 }>;
 export type Kept = Exclude<SideState, {
     kind: 'unwanted';
@@ -446,6 +447,8 @@ declare const WAYS: readonly [
 ];
 export declare function insidePackage(path: string): boolean;
 export declare function memberKind(member: Member): (typeof WAYS)[number];
+export declare const hostOf: (point: string) => string;
+export declare function optionalFault(name: string, member: Member, side: SideName, at: string, official?: (host: string) => boolean): string | undefined;
 export declare function readManifest(text: string): ManifestRead;
 export {};
 ```
@@ -461,14 +464,6 @@ export type Named = Readonly<{
     id?: string | null;
 }>;
 export declare function memberName(member: Named): string;
-```
-
-## 声明文件 `optional.d.ts`
-
-```ts
-import type { Member, SideName } from './manifest.ts';
-export declare const hostOf: (point: string) => string;
-export declare function optionalFault(name: string, member: Member, side: SideName, at: string, official?: (host: string) => boolean): string | undefined;
 ```
 
 ## 声明文件 `package.d.ts`
@@ -1571,19 +1566,25 @@ export type SideState = Readonly<{
     version: string;
     next: 'keep' | 'unload' | Readonly<{
         load: string;
+        present?: readonly string[];
     }>;
+    present?: readonly string[];
     over?: string;
+    overPresent?: readonly string[];
 }> | Readonly<{
     kind: 'loaded';
     version: string;
+    present?: readonly string[];
 }> | Readonly<{
     kind: 'failed';
     version: string;
     reason: string;
+    present?: readonly string[];
 }> | Readonly<{
     kind: 'waiting';
     version: string;
     lacks: readonly Absent[];
+    present?: readonly string[];
 }> | Readonly<{
     kind: 'held';
     version: string;
@@ -1592,6 +1593,7 @@ export type SideState = Readonly<{
 export type SideEvent = Readonly<{
     kind: 'listed';
     version: string;
+    present?: readonly string[];
 }> | Readonly<{
     kind: 'unlisted';
 }> | Readonly<{
@@ -1621,16 +1623,21 @@ export type SideEvent = Readonly<{
 export type SideEffect = Readonly<{
     kind: 'load';
     version: string;
+    present?: readonly string[];
 }> | Readonly<{
     kind: 'unload';
     version: string;
+    present?: readonly string[];
 }>;
 export type SideStep = Readonly<{
     state: SideState;
     effects: readonly SideEffect[];
 }>;
+type Present = readonly string[] | undefined;
 export declare const UNWANTED: SideState;
+export declare function samePresent(one: Present, other: Present): boolean;
 export declare function stepSide(state: SideState, event: SideEvent): SideStep;
+export {};
 ```
 
 ## 声明文件 `strikes.d.ts`

@@ -1,8 +1,10 @@
 export {
   MANIFEST_FILE,
   MANIFEST_SCHEMA,
+  hostOf,
   insidePackage,
   memberKind,
+  optionalFault,
   readManifest,
   type DataMember,
   type DirectoryMember,
@@ -52,6 +54,7 @@ export {
 export {
   UNWANTED,
   lacksText,
+  samePresent,
   stepSide,
   type Absent,
   type SideEffect,
@@ -85,7 +88,6 @@ export {
   type Strikes,
 } from './strikes.ts'
 export { memberName, type Named } from './member-name.ts'
-export { hostOf, optionalFault } from './optional.ts'
 export { BACK_IN_EFFECT, conflictSays, rivalIn } from './says.ts'
 export { wantedOf, type Offered, type Wanted } from './wanted.ts'
 export {

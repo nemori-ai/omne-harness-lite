@@ -9,6 +9,8 @@ export type Listed = Readonly<{
   members: readonly Member[]
   needs?: readonly string[]
   fault?: string
+  /** The points of its optional members that are there now, by name: with the version, the generation to load. */
+  present?: readonly string[]
 }>
 
 /** A state the loader keeps for a plugin: one it does not want it keeps nothing for. */
@@ -65,7 +67,8 @@ export function createLoader(deps: LoaderDeps): Loader {
     sides.set(name, { kind: 'held', version, ...(reason !== undefined && { reason }) })
   }
 
-  const tagOf = (name: string, version: string): string => `${name}\n${version}`
+  const tagOf = (name: string, version: string, present: readonly string[] = []): string =>
+    `${name}\n${version}\n${present.join('\n')}`
 
   function track(job: Promise<void>): void {
     const tracked = job.catch(() => undefined).finally(() => work.delete(tracked))
@@ -79,16 +82,21 @@ export function createLoader(deps: LoaderDeps): Loader {
         .then(() => undefined),
     )
 
-  function unload(name: string, version: string): void {
-    const tag = tagOf(name, version)
+  function unload(name: string, version: string, present?: readonly string[]): void {
+    const tag = tagOf(name, version, present)
     removing(live.get(tag))
     live.delete(tag)
   }
 
-  function land(name: string, version: string, outcome: Outcome): void {
+  function land(
+    name: string,
+    version: string,
+    present: readonly string[] | undefined,
+    outcome: Outcome,
+  ): void {
     if (stopped) return removing(outcome.kind === 'installed' ? outcome.remove : undefined)
     if (outcome.kind === 'installed') {
-      live.set(tagOf(name, version), outcome.remove)
+      live.set(tagOf(name, version, present), outcome.remove)
       return move(name, { kind: 'done' })
     }
     if (outcome.kind === 'waiting') return move(name, { kind: 'lacking', lacks: outcome.lacks })
@@ -105,11 +113,17 @@ export function createLoader(deps: LoaderDeps): Loader {
     return listed
   }
 
-  function begin(name: string, version: string): void {
+  /** The generation to load is the one the effect names: the list has its version last, with the points that were there then. */
+  function generationOf(name: string, present: readonly string[] | undefined): Listed {
+    const { present: _, ...listed } = listedNow(name)
+    return present === undefined ? listed : { ...listed, present }
+  }
+
+  function begin(name: string, version: string, present: readonly string[] | undefined): void {
     track(
-      attempt(() => deps.install(listedNow(name)))
+      attempt(() => deps.install(generationOf(name, present)))
         .catch((error: unknown): Outcome => ({ kind: 'failed', reason: reasonOf(error) }))
-        .then(outcome => land(name, version, outcome)),
+        .then(outcome => land(name, version, present, outcome)),
     )
   }
 
@@ -119,8 +133,8 @@ export function createLoader(deps: LoaderDeps): Loader {
     if (step.state.kind === 'unwanted') sides.delete(name)
     else sides.set(name, step.state)
     for (const effect of step.effects) {
-      if (effect.kind === 'load') begin(name, effect.version)
-      else unload(name, effect.version)
+      if (effect.kind === 'load') begin(name, effect.version, effect.present)
+      else unload(name, effect.version, effect.present)
     }
     if (step.state !== before) for (const listener of listeners) listener()
   }
@@ -133,7 +147,8 @@ export function createLoader(deps: LoaderDeps): Loader {
     converge(list) {
       if (stopped) return
       latest = new Map(list.map(each => [each.name, each]))
-      for (const each of list) move(each.name, { kind: 'listed', version: each.version })
+      for (const { name, version, present } of list)
+        move(name, { kind: 'listed', version, ...(present !== undefined && { present }) })
       for (const name of sides.keys()) if (!latest.has(name)) move(name, { kind: 'unlisted' })
     },
     states: () => new Map(sides),
