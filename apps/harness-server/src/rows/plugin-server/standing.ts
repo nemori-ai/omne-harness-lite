@@ -30,10 +30,7 @@ function toldOf(answer: unknown): Told | undefined {
   return states.every(isEntry) ? { states } : undefined
 }
 
-/**
- * A version is in effect only where every worker has it in effect: a worker that stopped it or could not load it tells why.
- * An optional point is there only where every worker that has the version loaded put its member.
- */
+/** A version is in effect only where every worker has it in effect: a worker that stopped it or could not load it tells why. */
 export function standingAcross(here: States, there: readonly States[]): States {
   return new Map(
     Array.from(here, ([name, kept]): [string, Kept] => {

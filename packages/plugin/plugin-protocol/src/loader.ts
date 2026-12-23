@@ -9,7 +9,6 @@ export type Listed = Readonly<{
   members: readonly Member[]
   needs?: readonly string[]
   fault?: string
-  /** The points of its optional members that are there now, by name: with the version, the generation to load. */
   present?: readonly string[]
 }>
 
@@ -113,7 +112,6 @@ export function createLoader(deps: LoaderDeps): Loader {
     return listed
   }
 
-  /** The generation to load is the one the effect names: the list has its version last, with the points that were there then. */
   function generationOf(name: string, present: readonly string[] | undefined): Listed {
     const { present: _, ...listed } = listedNow(name)
     return present === undefined ? listed : { ...listed, present }

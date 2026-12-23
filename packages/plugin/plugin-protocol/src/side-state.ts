@@ -5,10 +5,7 @@ export type Absent = Readonly<{ kind: 'port' | 'point' | 'reference'; name: stri
 export const lacksText = (lacks: readonly Absent[]): string =>
   lacks.map(each => `${each.kind} ${each.name}`).join(', ')
 
-/**
- * One plugin on one side. A generation is a version and `present`, the points of its optional members that are there, by name;
- * none written is none there. `over` and `overPresent` are the older generation still live while the new one loads.
- */
+/** One plugin on one side, in a generation: a version and the optional points there (`present`). `over` is the older one still live while the new one loads. */
 export type SideState =
   | Readonly<{ kind: 'unwanted' }>
   | Readonly<{
@@ -53,7 +50,6 @@ type Present = readonly string[] | undefined
 
 export const UNWANTED: SideState = Object.freeze({ kind: 'unwanted' })
 
-/** Two sets of points that are there, the same: none written is none there. */
 export function samePresent(one: Present, other: Present): boolean {
   const a = one ?? []
   const b = other ?? []

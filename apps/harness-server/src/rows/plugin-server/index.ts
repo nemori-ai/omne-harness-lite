@@ -269,7 +269,6 @@ type Installing = Readonly<{
   refs: Map<string, ReadonlyMap<string, HeldRef>>
   membersOf: Map<string, readonly Member[]>
   serving: Map<string, Fiber>
-  /** A generation gave the code of its version back: when it was the last, the failed calls counted for that version go too. */
   released: (tenant: string, wanted: Wanted, release: () => Promise<boolean>) => Promise<void>
 }>
 

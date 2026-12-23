@@ -25,7 +25,6 @@ export type ClientTold = Readonly<{
 export type ServerTold = Readonly<{
   state: 'loading' | 'loaded' | 'failed' | 'waiting' | 'held' | 'unread' | null
   reason: string | null
-  /** When it is loaded: the points of its optional members it put, by name. */
   present?: readonly string[]
 }>
 

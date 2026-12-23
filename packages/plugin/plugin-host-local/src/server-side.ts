@@ -14,7 +14,7 @@ import {
 
 export type ServerSidePorts = Readonly<{
   floor: FloorPort
-  /** Loads one generation of one plugin of one tenant: the outcome takes it back when it is loaded. */
+  /** Loads one plugin of one tenant: the outcome takes it back when it is loaded. */
   install(tenant: string, wanted: Wanted, present?: readonly string[]): Promise<Outcome>
   present?(tenant: string, lacks: readonly Absent[]): boolean
   gone?(tenant: string, points: readonly Absent[]): readonly Absent[]
@@ -26,10 +26,7 @@ export type ServerSide = Readonly<{
   /** How each plugin of a tenant stands; undefined for a tenant nothing was ever asked of. */
   states(tenant: string): ReadonlyMap<string, Kept> | undefined
   tenants(): readonly string[]
-  /**
-   * The registry changed: a plugin whose optional points that are there changed is loaded in a new generation;
-   * a waiting plugin whose lacks are all there is loaded again; a loaded one whose required point is no longer declared (not unread) waits.
-   */
+  /** The registry changed: a waiting plugin whose lacks are all there is loaded again; a loaded one whose point is no longer declared (not unread) waits. */
   recheck(): void
   halt(tenant: string, name: string, version: string, reason: string): void
   watch(listener: (tenant: string) => void): () => void
@@ -66,7 +63,6 @@ export function createServerSide(ports: ServerSidePorts): ServerSide {
   const listeners = new Set<(tenant: string) => void>()
   let stopped = false
 
-  /** The points of the optional members of one plugin that are there now; undefined for one with no optional member. */
   function presentOf(tenant: string, wanted: Wanted): Present {
     const optional = wanted.members.filter(member => member.optional === true)
     if (optional.length === 0) return undefined
@@ -111,7 +107,6 @@ export function createServerSide(ports: ServerSidePorts): ServerSide {
     return tenant
   }
 
-  /** Hands the list of one tenant to its loader, each plugin with the optional points that are there now. */
   function listTo(name: string, tenant: Tenant): void {
     tenant.loader.converge(
       [...tenant.latest.values()].map(({ name: plugin, version, members }) => {

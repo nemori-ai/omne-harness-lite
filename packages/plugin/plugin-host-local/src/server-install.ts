@@ -77,7 +77,6 @@ export type ServerInstallPorts = Readonly<{
   /** Puts the entries as this plugin; the answer takes them back. It rejects when the registry refuses them. */
   put(entries: readonly ServerEntry[]): Promise<() => unknown>
   lockedBy?(point: string, key: string, id: string): string | undefined
-  /** Whether a host of points is the application's: an optional member may not be on one of its points. */
   official?(host: string): boolean
   within?<T>(run: () => T): T
   told?(failure: Failure): void
@@ -355,10 +354,6 @@ function optionalRefusal(
   return undefined
 }
 
-/**
- * Puts one plugin. `present` names the points of its optional members that are there for this generation:
- * an optional member on another point is put aside; with no `present`, one whose point is there now is put.
- */
 export function serverInstall(
   ports: ServerInstallPorts,
 ): (wanted: Wanted, present?: readonly string[]) => Promise<Outcome> {

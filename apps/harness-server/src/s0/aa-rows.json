@@ -4063,6 +4063,12 @@
           "scenario": "plugin-client-members"
         },
         {
+          "name": "holds",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "—"
+        },
+        {
           "name": "membersOf",
           "kind": "进程自己的",
           "scope": "进程",

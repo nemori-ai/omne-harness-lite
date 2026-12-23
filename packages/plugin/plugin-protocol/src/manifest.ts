@@ -96,10 +96,8 @@ export function memberKind(member: Member): (typeof WAYS)[number] {
 
 const OPTIONAL_FOR = 'optional is for a point another plugin declares'
 
-/** The host of a point: its name before the first dot. */
 export const hostOf = (point: string): string => point.split('.')[0] ?? point
 
-/** Why a member of the plugin `name` may not be optional where it is; undefined when it may, or when it is not optional. */
 export function optionalFault(
   name: string,
   member: Member,
