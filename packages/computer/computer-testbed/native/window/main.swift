@@ -2,9 +2,14 @@
 import AppKit
 
 final class TellingApplication: NSApplication {
+  private var keys = 0
+  private let stallEvery = Int(number("stall-every", 0))
   override func sendEvent(_ event: NSEvent) {
+    defer { if event.type == .keyDown { log.write("handled") } }
     if event.type == .keyDown {
       log.write("key", ["chars": event.characters ?? "", "window": event.windowNumber])
+      keys += 1
+      if stallEvery > 0 && keys % stallEvery == 0 { usleep(UInt32(number("stall-ms", 120)) * 1000) }
     } else if [.scrollWheel, .mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp].contains(event.type) {
       log.write(
         "came",
@@ -113,8 +118,12 @@ final class TellingApplication: NSApplication {
   }
 }
 
+leaveIfOver()
 let app = TellingApplication.shared
-let owner = MainActor.assumeIsolated { Owner() }
+let owner: NSApplicationDelegate = MainActor.assumeIsolated {
+  if argument("trial") == nil { return Owner() as NSApplicationDelegate }
+  return BenchOwner()
+}
 app.delegate = owner
 app.setActivationPolicy(.regular)
 app.run()

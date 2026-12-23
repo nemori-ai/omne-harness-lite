@@ -72,14 +72,23 @@ const unchanged = (part: SeatPart, field: (line: Line) => string): Judge => {
   }
 }
 
-/** The windows whose place in front of others is new: those that came above the person's, and those that overtook another. */
-function orderJudge(person: number): Judge {
+function inputMethods(lines: readonly Line[]): ReadonlySet<number> {
+  const named = lines.filter(line => line.kind === 'application')
+  const methods = named.filter(
+    line =>
+      /(?:^|\.)inputmethod\./i.test(String(line['bundle'] ?? '')) ||
+      String(line['path'] ?? '').includes('/Input Methods/'),
+  )
+  return new Set(methods.map(line => Number(line['pid'])))
+}
+
+/** Whose place in front of others is new. The candidates an input method shows over what is typed are the person's own. */
+function orderJudge(person: number, methods: ReadonlySet<number>): Judge {
   let before: readonly Window[] | undefined
   return line => {
-    const now = (line['windows'] as readonly (readonly [number, number])[]).map(([id, pid]) => ({
-      id,
-      pid,
-    }))
+    const now = (line['windows'] as readonly (readonly [number, number])[])
+      .filter(([, pid]) => !methods.has(pid))
+      .map(([id, pid]) => ({ id, pid }))
     const was = before
     before = now
     if (was === undefined) return undefined
@@ -118,9 +127,9 @@ function intruder(
   return now.slice(0, Math.max(mine, 0)).find(window => !known.has(window.id))
 }
 
-function judges(person: number): Readonly<Record<string, Judge>> {
+function judges(person: number, lines: readonly Line[]): Readonly<Record<string, Judge>> {
   return {
-    windows: orderJudge(person),
+    windows: orderJudge(person, inputMethods(lines)),
     front: holder('front', person),
     keyboard: holder('keyboard', person),
     'input-source': unchanged('input-source', line => String(line['id'])),
@@ -133,19 +142,44 @@ function claimedBy(claims: readonly Claim[], part: SeatPart, t: number): string 
   return claims.find(claim => claim.part === part && claim.from <= t && t <= claim.to)?.name ?? null
 }
 
+function silences(lines: readonly Line[], from: number, to: number) {
+  const moments = new Map<string, number[]>()
+  for (const line of lines) {
+    if (line.kind !== 'awake') continue
+    const thread = String(line['of'] ?? '')
+    if (!moments.has(thread)) moments.set(thread, [from])
+    if (line.t > from && line.t < to) moments.get(thread)!.push(line.t)
+  }
+  if (moments.size === 0) moments.set('', [from])
+  return [...moments].map(([thread, starts]) => ({
+    thread,
+    stretches: starts.map((start, at) => ({ from: start, to: starts[at + 1] ?? to })),
+  }))
+}
+
 function blindStretches({ lines, from, to, longestGapMs = 100 }: Watched) {
-  const awake = lines.filter(line => line.kind === 'awake' && line.t >= from && line.t <= to)
-  const moments = [from, ...awake.map(line => line.t), to]
-  return moments
-    .slice(1)
-    .map((until, at) => ({ from: moments[at]!, to: until }))
+  return silences(lines, from, to)
+    .flatMap(({ stretches }) => stretches)
     .filter(stretch => stretch.to - stretch.from > longestGapMs * NS_PER_MS)
 }
 
-/** What the witness saw happen to the seat between two moments. Its first word on each part is how the person had it. */
+export function longestNaps(
+  lines: readonly Line[],
+  from: number,
+  to: number,
+): Readonly<Record<string, number>> {
+  return Object.fromEntries(
+    silences(lines, from, to).map(({ thread, stretches }) => [
+      thread,
+      Math.max(...stretches.map(stretch => stretch.to - stretch.from)) / NS_PER_MS,
+    ]),
+  )
+}
+
+/** Its first word on each part of the seat is how the person had it. */
 export function judgeSeat(watched: Watched): Verdict {
   const { lines, person, from, to, claims = [] } = watched
-  const judging = judges(person)
+  const judging = judges(person, lines)
   const disturbances: Disturbance[] = []
   const heard = new Set<SeatPart>()
   for (const line of lines) {
