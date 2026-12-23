@@ -572,6 +572,23 @@ describe('消息里一块非文字内容', () => {
     expect(screen.getByRole('dialog').querySelector('img[hidden]')).not.toBeNull()
   })
 
+  it('原件超过预览预算时大图层写明大小与上限，不去读原件；缩略图照画', async () => {
+    const media = fakeMedia(4)
+    stored(media)
+    const { shell } = await mounted(media)
+    const huge = { ...picture, ref: { ...ref, bytes: String(65 * 1024 * 1024) } }
+    render(<>{drawn(shell, huge)}</>)
+    await settle()
+    fireEvent.load(screen.getByRole('img', { name: '图片 64×48' }))
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: '看大图：图片 64×48' }))
+    await settle()
+    expect(document.querySelector('.omne-picture-lost')?.textContent).toContain(
+      '这个文件有 65.0 MB，超过预览的上限 64.0 MB，可以用「取回」保存原件。',
+    )
+    expect(reads(media).every(body => 'target' in body)).toBe(true)
+  })
+
   it('图片旁有「取回」：读原件，以「附件」加扩展名交给宿主存下', async () => {
     const media = fakeMedia(4)
     stored(media)
@@ -775,6 +792,25 @@ describe('消息里一块非文字内容', () => {
     expect(
       screen.getByText('这个文件有 1.0 GB，超过预览的上限 64.0 MB，可以用「取回」保存原件。'),
     ).not.toBeNull()
+    expect(reads(media)).toEqual([])
+  })
+
+  it('交付的录音是一行「音频」，下面没有播放器', async () => {
+    const media = fakeMedia(4)
+    const { shell } = await mounted(media)
+    const recording = {
+      ...picture,
+      kind: 'file',
+      id: 'blk_wav',
+      name: '会议.wav',
+      ref: { ...ref, key: 'key-wav', mediaType: 'audio/wav', bytes: '3' },
+      facts: { kind: 'file' },
+    }
+    render(<>{drawn(shell, recording)}</>)
+    await settle()
+    expect(screen.getByText('会议.wav · 音频 · 3 B')).not.toBeNull()
+    expect(document.querySelector('audio, video')).toBeNull()
+    expect(screen.queryByRole('button', { name: '播放' })).toBeNull()
     expect(reads(media)).toEqual([])
   })
 

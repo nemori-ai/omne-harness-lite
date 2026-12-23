@@ -156,6 +156,19 @@ it('keeps A/B file pages, deduplicates reopen, unmounts inactive websites and cl
   expect(screen.queryByRole('tablist')).toBeNull()
 })
 
+it('hides the file that is not in front without taking it down: its page is the same one when it returns', () => {
+  render(<Harness session="kept" />)
+  fireEvent.click(screen.getByText('打开 A'))
+  const page = screen.getByText('A page 1')
+  const pane = page.closest<HTMLElement>('[role="tabpanel"]')!
+  fireEvent.click(screen.getByText('打开 B'))
+  expect(pane.hidden).toBe(true)
+  expect(pane.contains(page) && page.isConnected).toBe(true)
+  fireEvent.click(screen.getByRole('tab', { name: 'A.pdf' }))
+  expect(pane.hidden).toBe(false)
+  expect(screen.getByText('A page 1')).toBe(page)
+})
+
 it('opens from an empty tab set through the discoverable picker and returns to the last webpage URL', () => {
   render(<Harness session="entry" />)
   expect(screen.queryByRole('tablist')).toBeNull()

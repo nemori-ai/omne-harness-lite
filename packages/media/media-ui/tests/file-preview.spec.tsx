@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FilePreview } from '../src/view/preview/file-preview.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
+import { NO_PREVIEW } from '../src/view/preview/fallback-preview.tsx'
+import { HtmlPreview, RUN_LIMIT } from '../src/view/preview/html-preview.tsx'
 import { mountReadingCopy } from '../src/view/preview/reading-copy.ts'
 import { fakeMedia, TENANT } from './fixtures/fake-media.ts'
 
@@ -48,6 +50,26 @@ describe('会话文件阅读副本', () => {
       ['https://example.org/a'],
     ])
   })
+  it('点脚注跳到当前文件里的那一处；没有那一处、写坏了的锚点都不动，也不当成网址打开', () => {
+    const copy = readingCopy(
+      encode(
+        '<p><a href="#%E6%B3%A8%201">上标</a><a href="#none">空</a><a href="#%E0%A4%A">坏</a></p><p id="注 1">脚注</p>',
+      ),
+      'text/html',
+    )
+    const article = document.createElement('article')
+    const openWeb = vi.fn()
+    const unmount = mountReadingCopy(article, copy, openWeb)
+    const scrolled = vi.fn()
+    article.querySelector<HTMLElement>('[data-report-anchor="注 1"]')!.scrollIntoView = scrolled
+    const links = [...article.querySelectorAll('a')]
+    for (const link of links) fireEvent.click(link)
+    expect(scrolled.mock.calls).toEqual([[{ block: 'start' }]])
+    expect(openWeb).not.toHaveBeenCalled()
+    unmount()
+    fireEvent.click(links[0]!)
+    expect(scrolled).toHaveBeenCalledTimes(1)
+  })
   it('HTML 的 <title> 不进正文', () => {
     const copy = readingCopy(
       encode('<html><head><title>页面</title></head><body><h1>发布说明</h1></body></html>'),
@@ -85,6 +107,73 @@ describe('会话文件阅读副本', () => {
       await screen.findByText('这个文件有 12 B，超过预览的上限 4 B，可以用「取回」保存原件。'),
     ).not.toBeNull()
     expect(service.calls.filter(call => call.operation === 'read-media-page')).toEqual([])
+  })
+
+  it('读到的媒体类型或字节数与所选版本不同时不画内容，说明版本不符', async () => {
+    for (const [held, said] of [
+      [
+        { mediaType: 'text/html', bytes: encode('正文') },
+        { mediaType: 'text/plain', bytes: '6' },
+      ],
+      [
+        { mediaType: 'text/plain', bytes: encode('正文') },
+        { mediaType: 'text/plain', bytes: '7' },
+      ],
+    ] as const) {
+      const service = fakeMedia(64)
+      service.stored.set('v1', held)
+      render(
+        <FilePreview
+          client={service.client}
+          tenant={TENANT}
+          medium={{ storage: 'memory', key: 'v1', digest: 'sha256:v1', ...said }}
+          name="a.txt"
+        />,
+      )
+      expect(await screen.findByText('读取的文件与所选版本不符。')).not.toBeNull()
+      expect(screen.queryByText('正文')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('读到一半关掉预览：余下的页照旧读完，读到的不再画', async () => {
+    const service = fakeMedia(2)
+    const bytes = encode('abcdef')
+    service.stored.set('v1', { mediaType: 'text/plain', bytes })
+    let release: () => void = () => undefined
+    const held = new Promise<void>(resolve => (release = resolve))
+    service.once('read-media-page', async () => {
+      await held
+      return {
+        outcome: 'succeeded',
+        body: { part: bytes.subarray(0, 2), next: 2, mediaType: 'text/plain', bytes: 6 },
+      }
+    })
+    const view = render(
+      <FilePreview
+        client={service.client}
+        tenant={TENANT}
+        medium={{
+          mediaType: 'text/plain',
+          storage: 'memory',
+          key: 'v1',
+          digest: 'sha256:v1',
+          bytes: '6',
+        }}
+        name="a.txt"
+      />,
+    )
+    await waitFor(() => expect(service.calls).toHaveLength(1))
+    view.unmount()
+    release()
+    await waitFor(() => expect(service.calls.map(call => call.body['offset'])).toEqual([0, 2, 4]))
+    expect(document.body.textContent).toBe('')
+  })
+
+  it('交付的录音还没有播放器：读出来不是文字，点名「取回」', async () => {
+    await shown('会议.wav', 'audio/wav', new Uint8Array([82, 73, 70, 70, 0, 255]))
+    expect((await screen.findByText(/「取回」/)).textContent).toBe(NO_PREVIEW)
+    expect(document.querySelector('audio')).toBeNull()
   })
 
   it('读出来不是文字的格式点名「取回」；太大的不去读就这样说', async () => {
@@ -180,6 +269,49 @@ describe('会话文件阅读副本', () => {
     expect(screen.queryByRole('button', { name: '阅读模式' })).toBeNull()
   })
 
+  it('宿主答没有导出时，照宿主给的原因写在预览里', async () => {
+    const print = vi.fn().mockResolvedValue({ kind: 'failed', reason: 'HTML limit: 8 MiB' })
+    await shown('a.md', 'text/markdown', encode('# 报告'), { print })
+    fireEvent.click(await screen.findByRole('button', { name: '导出 PDF' }))
+    expect((await screen.findByText('HTML limit: 8 MiB')).getAttribute('role')).toBe('status')
+  })
+
+  it('HTML 超过 8 MiB 或不是 UTF-8 时不运行，也没有运行与阅读的切换', async () => {
+    const runDocument = vi.fn(() => <output>运行中</output>)
+    const props = {
+      bytes: encode(`<h1>长页</h1>${' '.repeat(RUN_LIMIT)}`),
+      mediaType: 'text/html',
+      name: '长页.html',
+      identity: 'long',
+      delivered: true,
+      runDocument,
+    }
+    const view = render(<HtmlPreview {...props} />)
+    expect(screen.getByRole('heading', { name: '长页' })).not.toBeNull()
+    view.rerender(<HtmlPreview {...props} bytes={new Uint8Array([60, 112, 62, 255])} />)
+    expect(screen.getByText('文件无法解码。')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: '阅读模式' })).toBeNull()
+    expect(runDocument).not.toHaveBeenCalled()
+    view.rerender(<HtmlPreview {...props} bytes={encode('<h1>短页</h1>'.padEnd(20))} />)
+    expect(screen.getByText('运行中')).not.toBeNull()
+  })
+
+  it('HTML 在阅读档导出 PDF：交给宿主的是画出来的副本，不带脚本；运行时没有导出', async () => {
+    const print = vi.fn().mockResolvedValue({ kind: 'cancelled' })
+    await shown('看板.html', 'text/html', encode('<h1>看板</h1><script>x()</script>'), {
+      print,
+      delivered: true,
+      runDocument: () => <output>运行中</output>,
+    })
+    await screen.findByText('运行中')
+    expect(screen.queryByRole('button', { name: '导出 PDF' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '阅读模式' }))
+    fireEvent.click(await screen.findByRole('button', { name: '导出 PDF' }))
+    await waitFor(() =>
+      expect(print.mock.calls).toEqual([[{ displayName: '看板.html', html: '<h1>看板</h1>' }]]),
+    )
+  })
+
   it('代码进代码阅读器，带着按名字认的语言；探测成纯文本的代码文件与纯文字也进，纯文字不着色、没有导出 PDF；mermaid 画成图', async () => {
     const languageOfArticle = async (name: string, type: string, text: string) => {
       await shown(name, type, encode(text))
@@ -240,6 +372,36 @@ describe('会话文件阅读副本', () => {
     fireEvent.click(wrap)
     expect(wrap.getAttribute('aria-pressed')).toBe('false')
     expect(document.querySelector('.cm-lineWrapping')).toBeNull()
+  })
+
+  it('⌘F 打开查找，找得到的几处标出来，Esc 收起；多行的一段能折起再展开', async () => {
+    await shown('a.json', 'application/json', encode('{"名字":"omne","别名":"omne"}'))
+    const content = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('.cm-content')
+      expect(found).not.toBeNull()
+      return found!
+    })
+    fireEvent.keyDown(content, { key: 'f', code: 'KeyF', ctrlKey: true })
+    const field = await waitFor(() => {
+      const found = document.querySelector<HTMLInputElement>('.cm-search input[name="search"]')
+      expect(found).not.toBeNull()
+      return found!
+    })
+    expect(field.placeholder).toBe('查找')
+    fireEvent.change(field, { target: { value: 'omne' } })
+    fireEvent.keyUp(field, { key: 'e' })
+    await waitFor(() => expect(document.querySelectorAll('.cm-searchMatch')).toHaveLength(2))
+    fireEvent.keyDown(field, { key: 'Escape' })
+    await waitFor(() => expect(document.querySelector('.cm-search')).toBeNull())
+    fireEvent.keyDown(content, { key: 'Home', code: 'Home', ctrlKey: true })
+    const fold = { key: '{', code: 'BracketLeft', keyCode: 219, ctrlKey: true, shiftKey: true }
+    await waitFor(() => {
+      fireEvent.keyDown(content, fold)
+      expect(document.querySelector('.cm-foldPlaceholder')).not.toBeNull()
+    })
+    expect(content.textContent).not.toContain('名字')
+    fireEvent.click(document.querySelector('.cm-foldPlaceholder')!)
+    expect(content.textContent).toContain('名字')
   })
 
   it('JSON 排成两格缩进；不是 JSON 的照原样', async () => {

@@ -56,6 +56,24 @@ describe('预览器的表', () => {
     expect(idOf('text/plain', 10, 'a.md')).toBe('markdown')
   })
 
+  it('名字只补认图片、Markdown 与图表：没有类型的网页、表格、JSON、PDF、Office 与录像照旧归兜底，存成纯文本的照旧当文字', () => {
+    const names = [
+      'a.html',
+      'a.csv',
+      'a.json',
+      'a.pdf',
+      'a.docx',
+      'a.xlsx',
+      'a.mp4',
+      'a.yaml',
+      '.md',
+    ]
+    expect(names.map(name => idOf('application/octet-stream', 10, name))).toEqual(
+      names.map(() => 'fallback'),
+    )
+    expect(names.map(name => idOf('text/plain', 10, name))).toEqual(names.map(() => 'text'))
+  })
+
   it('表里没有的类型归兜底，只在不超过上限时；超过的没有预览器，也就不去读', () => {
     expect(idOf('application/x-yaml', FALLBACK_LIMIT)).toBe('fallback')
     expect(idOf('application/octet-stream', 1)).toBe('fallback')
