@@ -36,7 +36,8 @@ export function projectionReadHandler(
   }))
   const extension = import.meta.url.endsWith('.ts') ? 'ts' : 'js'
   const file = new URL(`./projection-read-handler.${extension}`, import.meta.url)
-  const protocol = `harness-projection-read/1/${canonicalDigest(loaded).slice(7)}`
+  const code = members.map(({ participant, codeDigest }) => ({ participant, codeDigest }))
+  const protocol = `harness-projection-read/2/${canonicalDigest(code).slice(7)}`
   const url = new URL(file)
   url.searchParams.set('handler', name)
   url.searchParams.set('protocol', protocol)

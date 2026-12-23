@@ -5,7 +5,6 @@ import type { HostFilesRuntime } from './host-files.ts'
 import { loadReleaseEntryObjects, loadStorageEntryObjects } from './entry/lazy.ts'
 import type { ScreenChoice } from './rows/execution-host/index.ts'
 import { createTelemetryBinding } from './rows/telemetry/index.ts'
-import { installToolResultDisclosure } from './model/tool-result-disclosure.ts'
 import { RELEASE_ALLOWLIST } from './release-plugins.ts'
 import { recordLineWriter, lineWriter, type S0Record, type TextSink } from './record-writer.ts'
 import { wayOf, type SwapWay } from '@omne-harness/assembly'
@@ -731,7 +730,7 @@ async function runServeWithHostFiles(
     implementations,
   })
 
-  const assembled = assembledTree(
+  const assembled = await assembledTree(
     options,
     profile,
     options.manifests ?? profile.stubManifests,
@@ -742,7 +741,7 @@ async function runServeWithHostFiles(
     stderr(`${SERVE_PREFIX}: ${assembled.code}: ${assembled.message}`)
     return result(2)
   }
-  const { tree, rows, disclosure } = assembled
+  const { tree, rows, prepareRoot } = assembled
   const manifests = options.manifests ?? profile.stubManifests
   const refused = await lockState(tree.rows)
   if (refused !== null) {
@@ -764,7 +763,7 @@ async function runServeWithHostFiles(
   const expected = expectedPhases(rows)
   const root = rootOf(options)
   root.logger.exporter(telemetry.bridge.exporter)
-  installToolResultDisclosure(root, disclosure)
+  prepareRoot(root)
   let loaded: readonly LoadedRow[] = []
   let mounted: readonly LoadedRow[] = []
   let shutdownReport: ReturnType<typeof runShutdown> | undefined

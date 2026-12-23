@@ -1,5 +1,6 @@
 import { closeSync, fsyncSync, mkdirSync, openSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, resolve } from 'node:path'
+import { writeMarker } from '../../state-layout-marker.ts'
 import { DOMAIN_RULE } from './config.ts'
 import { DIRECTORY_FILE_FORMAT, fsyncDirectory, readDirectoryFile } from './directory.ts'
 
@@ -29,6 +30,7 @@ export function initializeTenantDirectory(location: TenantDirectoryLocation): vo
     } finally {
       closeSync(fd)
     }
+    writeMarker(location.storageRoot, 'done')
     fsyncDirectory(location.storageRoot)
     fsyncDirectory(dirname(location.storageRoot))
   } catch {

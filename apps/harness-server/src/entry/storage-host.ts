@@ -21,7 +21,6 @@ import {
   storageSyncKey,
 } from '@omne-harness/sql-contract/cordis'
 import { S0_ASSEMBLY_LIFECYCLE_KEY } from '../row.ts'
-import { productionStorageCatalog } from '../rows/storage/production-catalog.ts'
 import { monotonicClock } from '../shutdown.ts'
 import type { AssemblyLifecycle, EntryObjectModule, RowId, StopResult } from '../types.ts'
 
@@ -237,8 +236,11 @@ type Hosts = StorageHostAdapter[]
 const HOSTS = Symbol('storage hosts of this assembly')
 const noHosts = (): Hosts => []
 
+const computedCatalog = async (): Promise<SqlMaterialCatalog> =>
+  (await import('../rows/storage/production-catalog.ts')).productionStorageCatalog()
+
 export function storageHostModule(options: StorageHostOptions = {}): EntryObjectModule {
-  const build = options.catalog ?? productionStorageCatalog
+  const build = options.catalog ?? computedCatalog
   return {
     name: storageHostKey,
     implementation: 'real',
