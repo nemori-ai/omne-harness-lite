@@ -31,12 +31,12 @@ async function listOnce(tree: ReleaseTree): Promise<Listed> {
   return { status: ran.status, outcome: printed.outcome, models: printed.body?.models ?? [] }
 }
 
-// A protocol is mounted a moment after its row starts; a client waits for it as it does for any.
+// A protocol is mounted a moment after its row starts, and what it reads may come up later still: a client waits for both as it does for any.
 const listModels = (tree: ReleaseTree): Promise<Listed> =>
   pollUntil(
-    'model/v1 to be mounted',
+    'model/v1 to be mounted and its basis available',
     () => listOnce(tree),
-    listed => listed.outcome !== undefined,
+    listed => listed.outcome !== undefined && listed.outcome !== 'basis-unavailable',
   )
 
 describe('the release tree and the list of models (C20, C21, C22)', () => {
