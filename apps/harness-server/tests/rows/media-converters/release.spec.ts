@@ -66,7 +66,7 @@ const tenantId = (text: string): TenantId => {
 const [VOICE, PDF] = releaseConverters()
 const chat = toolCallsThenText(() => [])
 const spoken: GatewayScript = request =>
-  'input_audio' in (JSON.parse(request.rawBody) as object)
+  'input_audio' in (request.posted ?? {})
     ? {
         status: 200,
         contentType: 'application/json',

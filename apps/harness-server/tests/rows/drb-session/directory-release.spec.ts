@@ -11,45 +11,15 @@ import {
   historyOf,
   onReleaseTree,
   pollUntil,
-  toolCallsByRequest,
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { files, plan, plannedModel, type PlannedCall } from '../../support/planned-model.ts'
 
-type Call = Readonly<{ tool: 'Files'; command: string; params: Record<string, unknown> }>
-type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
 type Reply = { outcome: string; body: Record<string, unknown> }
 
-const write = (path: string, text = 'written'): Call => ({
-  tool: 'Files',
-  command: 'write',
-  params: { path, text, mode: 'create' },
-})
-const readFile = (path: string): Call => ({ tool: 'Files', command: 'read', params: { path } })
-const plan = (...steps: readonly (readonly Call[])[]) => `PLAN ${JSON.stringify(steps)} END`
-const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
-// The model makes the calls of the step it is at: one step for each of its earlier turns with calls.
-const planned = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  const found = at < 0 ? null : /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1]
-  if (found === null || found === undefined) return []
-  const text =
-    typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-  const steps = JSON.parse(text) as readonly (readonly Call[])[]
-  const done = messages
-    .slice(at + 1)
-    .filter(message => message.role === 'assistant' && (message.tool_calls?.length ?? 0) > 0).length
-  return (steps[done] ?? []).map((call, index) => ({
-    id: `call_${String(at)}_${String(done)}_${String(index)}`,
-    tool: call.tool,
-    arguments: JSON.stringify({ command: call.command, intent: 'test call', params: call.params }),
-  }))
-})
+const write = (path: string, text = 'written') => files('write', { path, text, mode: 'create' })
+const readFile = (path: string) => files('read', { path })
 
 /** A kind for this test only: a member is a directory on this machine, and gives it as its root. */
 const directoryKind: ResourceKind = {
@@ -131,7 +101,7 @@ const inEntry = (text: string) => JSON.stringify(text).slice(1, -1)
 const read = (path: string) => readFileSync(path, 'utf8').trim()
 
 const options = {
-  script: planned,
+  script: plannedModel,
   permission: 'bypass-permissions',
   extraHistoryKinds: ['message.system_reminder'],
 }
@@ -153,7 +123,7 @@ async function inDrb(tree: ReleaseTree, first: string, second: string) {
   const session = String(created.body['session'])
   await ok(tree, ['select-resource', '--session', session, '--drb', id])
   let runs = 0
-  const step = async (...calls: readonly Call[]) => {
+  const step = async (...calls: readonly PlannedCall[]) => {
     await ok(tree, ['send-input', '--session', session, '--text', plan(calls)])
     runs += 1
     const entries = await pollUntil(

@@ -4,6 +4,7 @@ import {
   type BrowserPeople,
   type BrowserRemembered,
   type KeptWrite,
+  type KeptSite,
   type RememberedEntry,
   type Knowing,
   type Reach,
@@ -38,6 +39,7 @@ export const SAMPLES: Record<Name, Record<string, unknown>> = {
   'return-tab': { tab: 't1' },
   'read-tab-picture': { tab: 't1' },
   'list-remembered': {},
+  'list-sites': {},
   'replace-remembered': { site: 'https://site.test', name: 'password', value: 'new' },
   'delete-remembered': { site: 'https://site.test', name: 'password' },
   'clear-identity': {},
@@ -92,6 +94,7 @@ export function world() {
     feed: true,
     kept: true,
     entries: [] as readonly RememberedEntry[] | 'unavailable' | 'throws',
+    sites: [] as readonly KeptSite[] | 'unavailable' | 'throws',
     writes: [] as (KeptWrite | 'throws')[],
     written: [] as unknown[][],
   }
@@ -129,6 +132,10 @@ export function world() {
     async list() {
       if (state.entries === 'throws') throw new Error('the custody broke')
       return state.entries
+    },
+    async sites() {
+      if (state.sites === 'throws') throw new Error('the custody broke')
+      return state.sites
     },
     replace: (...args) => writeNext(args),
     remove: (...args) => writeNext(args),

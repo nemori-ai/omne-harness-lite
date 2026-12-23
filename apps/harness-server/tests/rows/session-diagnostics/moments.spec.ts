@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -37,14 +38,14 @@ const STALL_READ_TIMEOUT_MS = 30_000
 const sse = (events: readonly unknown[]): string =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
-const answerText = (body: string): GatewayReply => ({
+const answerText = (asked: Asked): GatewayReply => ({
   kind: 'answer',
   status: 200,
   contentType: 'text/event-stream',
   headers: { 'x-generation-id': REQUEST_ID },
   body: sse([
     {
-      model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
+      model: asked.model,
       choices: [{ delta: { content: 'done' } }],
     },
     { choices: [{ delta: {}, finish_reason: 'stop' }] },
@@ -54,11 +55,11 @@ const answerText = (body: string): GatewayReply => ({
 const frames = (events: readonly unknown[]): string =>
   events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
 
-const stallAfterFirstPart = (body: string): ScenarioAnswer => ({
+const stallAfterFirstPart = (asked: Asked): ScenarioAnswer => ({
   kind: 'stall',
   body: frames([
     {
-      model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
+      model: asked.model,
       choices: [{ delta: { content: 'a first part' } }],
     },
   ]),
@@ -101,12 +102,12 @@ describe('the moments and the connect retries of a dispatch, read over real proc
     const port = await freePort()
     gateway = await startScenarioGateway(request => {
       if (request.method === 'GET') return lookupMissed
-      if (request.body.includes(RETRIED_TEXT) && retriedIndex === -1) {
+      if (request.asked.mentions(RETRIED_TEXT) && retriedIndex === -1) {
         retriedIndex = request.index
         return answer504
       }
-      if (request.body.includes(STALLED_TEXT)) return stallAfterFirstPart(request.body)
-      return answerText(request.body)
+      if (request.asked.mentions(STALLED_TEXT)) return stallAfterFirstPart(request.asked)
+      return answerText(request.asked)
     })
     const operatorPath = join(scratch.base, 'operator.json')
     writeOperator(

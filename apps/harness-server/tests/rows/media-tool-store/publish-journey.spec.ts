@@ -37,14 +37,6 @@ const toPlain = (tree: Tree): unknown =>
           ? null
           : tree.value
 
-const stringsOf = (value: unknown): string[] =>
-  typeof value === 'string'
-    ? [value]
-    : Array.isArray(value)
-      ? value.flatMap(stringsOf)
-      : typeof value === 'object' && value !== null
-        ? Object.values(value).flatMap(stringsOf)
-        : []
 function publishedBlocks(value: unknown): ReferenceContentBlock[] {
   if (Array.isArray(value)) return value.flatMap(publishedBlocks)
   if (typeof value !== 'object' || value === null) return []
@@ -53,13 +45,10 @@ function publishedBlocks(value: unknown): ReferenceContentBlock[] {
   return [...own, ...Object.values(value).flatMap(publishedBlocks)]
 }
 function model(): GatewayScript {
-  const tools = toolCallsByRequest(body => {
-    const request = JSON.parse(body) as { messages: { role: string; content: unknown }[] }
-    const lastUser = lastSpelledAt(request.messages, /PUBLISH /u)
-    if (request.messages.slice(lastUser + 1).some(message => message.role === 'tool')) return []
-    const path = /PUBLISH (report\.(?:md|html)|clip\.mp4)/u.exec(
-      stringsOf(request.messages[lastUser]?.content).join(' '),
-    )?.[1]
+  const tools = toolCallsByRequest(({ said }) => {
+    const lastUser = lastSpelledAt(said, /PUBLISH /u)
+    if (said.slice(lastUser + 1).some(each => each.from === 'tool')) return []
+    const path = /PUBLISH (report\.(?:md|html)|clip\.mp4)/u.exec(said[lastUser]?.text ?? '')?.[1]
     return path === undefined
       ? []
       : [
@@ -75,21 +64,18 @@ function model(): GatewayScript {
         ]
   })
   return request => {
-    const body = JSON.parse(request.body) as {
-      model: string
-      messages: { role: string; content: unknown }[]
-    }
-    const lastUser = lastSpelledAt(body.messages, /PUBLISH /u)
-    const result = body.messages.slice(lastUser + 1).findLast(message => message.role === 'tool')
+    const { model, said } = request.asked
+    const lastUser = lastSpelledAt(said, /PUBLISH /u)
+    const result = said.slice(lastUser + 1).findLast(each => each.from === 'tool')
     if (result === undefined) return tools(request)
-    const text = stringsOf(result.content).join('\n')
+    const { text } = result
     const link = /\[[^\]]+\]\(#omne-file\/[^)]+\)/u.exec(text)?.[0]
     return {
       status: 200,
       contentType: 'text/event-stream',
       body: sse([
         {
-          model: body.model,
+          model,
           choices: [{ delta: { content: link ?? `Publication failed: ${text}` } }],
         },
         { choices: [{ delta: {}, finish_reason: 'stop' }] },

@@ -18,7 +18,8 @@ import {
   pollUntil,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { askerOf, drbCall, heard, planned, runsOf, sessionOf, stepOf } from './tree.ts'
+import { askerOf, heard, runsOf, sessionOf, stepOf } from './tree.ts'
+import { drbCall, plannedModel } from '../../support/planned-model.ts'
 
 const KIND = 'test.directory'
 /** A kind for this test only: a member is a directory on this machine with one operation, write. */
@@ -95,7 +96,7 @@ async function subscribedAndUsing(
   return { a: a.session, b: b.session, id, services }
 }
 
-const options = { script: planned, permission: 'bypass-permissions' }
+const options = { script: plannedModel, permission: 'bypass-permissions' }
 /** A session as a title names it: the head of a long reference. */
 const shortOf = (session: string) => (session.length > 12 ? `${session.slice(0, 8)}…` : session)
 const operationOf = (id: DrbId, session: string, seq: number) => [

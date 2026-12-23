@@ -1,5 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { TEST_DEPLOYMENT_KEY, TEST_OPENAI_DEPLOYMENT_KEY, bodyOf } from '../../r9/support.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
@@ -15,22 +16,20 @@ import {
 const DIRECT = 'gpt-6-luna'
 const VIA_OPENROUTER = 'openai/gpt-6.2-sol'
 
-type Received = Readonly<{ model: string; rawBody: string }>
 function recording() {
-  const received: Received[] = []
-  const script: GatewayScript = request => {
-    const { model } = JSON.parse(request.body) as { model: string }
-    received.push({ model, rawBody: request.rawBody })
+  const requests: Asked[] = []
+  const script: GatewayScript = ({ asked }) => {
+    requests.push(asked)
     return {
       status: 200,
       contentType: 'text/event-stream',
       body: sse([
-        { model, provider: 'OpenAI', choices: [{ delta: { content: 'ok' } }] },
+        { model: asked.model, provider: 'OpenAI', choices: [{ delta: { content: 'ok' } }] },
         { choices: [{ delta: {}, finish_reason: 'stop' }] },
       ]),
     }
   }
-  return { received, script }
+  return { requests, script }
 }
 
 async function turn(tree: ReleaseTree, session: string, text: string, runs: number) {
@@ -48,7 +47,7 @@ describe('the key of a provider goes only to that provider (C9, I-5)', () => {
     'a turn at OpenAI carries the OpenAI key and a turn at OpenRouter the OpenRouter key, never the other',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
-      const { received, script } = recording()
+      const { requests, script } = recording()
       const exitCode = await onReleaseTree({ script, model: VIA_OPENROUTER }, async tree => {
         // The release starts the direct models off; the tenant turns the chat one on.
         await setModelSwitches(tree, { [DIRECT]: true }, 'llm', 'openai')
@@ -71,14 +70,14 @@ describe('the key of a provider goes only to that provider (C9, I-5)', () => {
         ])
         expect(selected.status, selected.stderr).toBe(0)
         await turn(tree, session, 'second', 2)
-        expect(received.map(request => request.model)).toEqual([DIRECT, VIA_OPENROUTER])
+        expect(requests.map(asked => asked.model)).toEqual([DIRECT, VIA_OPENROUTER])
         expect(tree.modelAuthorizations()).toEqual([
           `Bearer ${TEST_OPENAI_DEPLOYMENT_KEY}`,
           `Bearer ${TEST_DEPLOYMENT_KEY}`,
         ])
-        for (const request of received) {
-          expect(request.rawBody).not.toContain(TEST_DEPLOYMENT_KEY)
-          expect(request.rawBody).not.toContain(TEST_OPENAI_DEPLOYMENT_KEY)
+        for (const asked of requests) {
+          expect(asked.carries(TEST_DEPLOYMENT_KEY)).toBe(false)
+          expect(asked.carries(TEST_OPENAI_DEPLOYMENT_KEY)).toBe(false)
         }
       })
       expect(exitCode).toBe(0)

@@ -6,16 +6,18 @@
 import { LEG_INPUT_TEXT, legHandshake, NO_LIVE_MODEL } from '@omne-harness/live-adapters'
 import type { LegView } from '@omne-harness/live-contract'
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { UPSTREAM_ANSWER } from '../../support/live-upstream.ts'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plannedFollowing,
+  tools,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import { historyOf, onReleaseTree, textsOf, type ReleaseTree } from '../../support/release-tree.ts'
 import {
   createSession,
@@ -89,9 +91,9 @@ describe('a leg on the release tree (C303)', () => {
     'gives its offer to the call the loop live opens, the answer to its login only, ends with the call, and the loop goes back; the next typed round reads the call input the person never saw',
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
-      const bodies: string[] = []
+      const requests: Asked[] = []
       const recording: GatewayScript = async request => {
-        bodies.push(request.body)
+        requests.push(request.asked)
         return textOnly(request)
       }
       await withUpstream(
@@ -139,7 +141,7 @@ describe('a leg on the release tree (C303)', () => {
               visibility: { toHuman: false, toModel: true },
             }),
           ])
-          const before = bodies.length
+          const before = requests.length
           const sent = await tree.cli([
             'send-input',
             '--session',
@@ -148,12 +150,12 @@ describe('a leg on the release tree (C303)', () => {
             'what was that',
           ])
           expect(sent.status, sent.stderr).toBe(0)
-          const asked = await within(
+          const typed = await within(
             'the typed round asks the model',
-            () => bodies.slice(before),
-            seen => seen.some(body => body.includes('what was that')),
+            () => requests.slice(before).find(asked => asked.mentions('what was that')),
+            asked => asked !== undefined,
           )
-          expect(asked.find(body => body.includes('what was that'))).toContain(LEG_INPUT_TEXT)
+          expect(typed?.transcript).toContain(LEG_INPUT_TEXT)
         },
       )
     },
@@ -313,12 +315,12 @@ describe('a leg on the release tree (C303)', () => {
           const loop = `---\nname: calling\nsummary: Opens a direct call.\n---\n`
           const write = (path: string, text: string): PlannedCall =>
             files('write', { path, text, mode: 'create', parents: true })
-          const use: PlannedCall = {
-            tool: 'Tools',
-            command: 'execute',
-            params: { name: 'Loops', command: 'use', arguments: { name: 'calling' } },
-          }
-          const answered = await askerIn(tree)(
+          const use = tools('execute', {
+            name: 'Loops',
+            command: 'use',
+            arguments: { name: 'calling' },
+          })
+          const answered = await planner(tree)(
             session,
             [write('loops/calling/LOOP.md', loop)],
             [write('loops/calling/loop.json', graph)],

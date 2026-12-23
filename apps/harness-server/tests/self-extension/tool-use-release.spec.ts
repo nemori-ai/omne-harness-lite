@@ -37,11 +37,6 @@ const CODING_RESIDENTS = (
   .map(reference => reference.capability.name)
   .toSorted()
 
-const toolNamesOf = (body: string): string[] =>
-  ((JSON.parse(body) as { tools?: { function?: { name?: string } }[] }).tools ?? []).map(
-    tool => tool.function?.name ?? '',
-  )
-
 describe('a tool a tenant published, used in the run that published it, on the release tree', () => {
   it(
     'is found and executed with Tools at once, without entering the tools of the run; another tenant does not find it',
@@ -75,10 +70,12 @@ describe('a tool a tenant published, used in the run that published it, on the r
           expect(said).toMatch(/^4$/mu)
 
           // What the run offers the model directly did not change when the tool was published.
-          const offered = model.bodies.map(body => toolNamesOf(body).join(','))
+          const offered = model.requests.map(asked => asked.tools.map(tool => tool.name).join(','))
           expect(new Set(offered).size).toBe(1)
           expect(offered[0]).not.toContain('wordcount')
-          expect(toolNamesOf(model.bodies[0] ?? '{}').toSorted()).toEqual(CODING_RESIDENTS)
+          expect(model.requests[0]?.tools.map(tool => tool.name).toSorted()).toEqual(
+            CODING_RESIDENTS,
+          )
 
           // What may start: the version this tenant holds now, for this tenant, also as a record gives it back.
           const { tenant } = tree.registrar()

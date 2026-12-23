@@ -31,9 +31,9 @@ it(
     let requests = 0
     // The first reply starts the command in the background; the second is held half way, so the
     // turn is still running when the person cancels it; later replies are plain text.
-    const script: GatewayScript = ({ body }) => {
+    const script: GatewayScript = ({ asked }) => {
       requests += 1
-      if (body.includes(OPENING) && !body.includes('"role":"tool"')) {
+      if (asked.mentions(OPENING) && !asked.answered) {
         const call = {
           index: 0,
           id: 'call_s13',

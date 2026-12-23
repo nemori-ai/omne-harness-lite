@@ -5,7 +5,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
 import { identitiesOf, type CallPurpose } from '@omne-harness/model-tools'
 import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
-import type { PlannedCall } from '../../support/planned-calls.ts'
+import type { PlannedCall } from '../../support/planned-model.ts'
 import { toolLedger, type ReleaseTree } from '../../support/release-tree.ts'
 
 // Models is resident in the coding definition: the agent calls it directly, never through Tools.
@@ -13,7 +13,10 @@ export const models = (
   command: string,
   params: Record<string, unknown> = {},
   intent?: string,
-): PlannedCall => ({ tool: 'Models', command, params, ...(intent === undefined ? {} : { intent }) })
+): PlannedCall => ({
+  tool: 'Models',
+  arguments: { command, params, ...(intent === undefined ? {} : { intent }) },
+})
 
 /** The JSON of each answer of one Models command in what the agent was given. */
 export function answersOf(said: string, command: string): Record<string, unknown>[] {

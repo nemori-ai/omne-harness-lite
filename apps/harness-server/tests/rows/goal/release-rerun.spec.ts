@@ -74,11 +74,11 @@ describe('a criterion the system runs again, on the release tree', () => {
     'the acceptance command runs in a clean copy without a model: gutted work is read as not done and the agent is sent on with what the command printed; the fixed work is achieved with nobody asked; the workspace holds nothing the command wrote',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const script = toolCallsByRequest(body => {
-        if (body.includes(RIGHT.id)) return []
-        if (body.includes('did not turn right')) return [RIGHT]
-        if (body.includes(HOLLOW.id)) return []
-        return body.includes('A goal was set') ? [HOLLOW, OWN_TEST] : []
+      const script = toolCallsByRequest(asked => {
+        if (asked.mentions(RIGHT.id)) return []
+        if (asked.mentions('did not turn right')) return [RIGHT]
+        if (asked.mentions(HOLLOW.id)) return []
+        return asked.mentions('A goal was set') ? [HOLLOW, OWN_TEST] : []
       })
       const options = {
         script,
@@ -116,15 +116,15 @@ describe('a criterion the system runs again, on the release tree', () => {
       const gate = join(realpathSync(mkdtempSync(join(tmpdir(), 'rerun-gate-'))), 'go')
       let release = () => {}
       const released = new Promise<void>(resolve => (release = resolve))
-      const calls = toolCallsByRequest(body => {
-        if (body.includes(README.id)) return []
-        if (body.includes('再加一份说明')) return [README]
-        if (body.includes(FIRST_RIGHT.id)) return []
-        return body.includes('A goal was set') ? [FIRST_RIGHT] : []
+      const calls = toolCallsByRequest(asked => {
+        if (asked.mentions(README.id)) return []
+        if (asked.mentions('再加一份说明')) return [README]
+        if (asked.mentions(FIRST_RIGHT.id)) return []
+        return asked.mentions('A goal was set') ? [FIRST_RIGHT] : []
       })
       const script: GatewayScript = async request => {
-        const { body } = request
-        if (body.includes('再加一份说明') && !body.includes(README.id)) await released
+        const { asked } = request
+        if (asked.mentions('再加一份说明') && !asked.mentions(README.id)) await released
         return calls(request)
       }
       await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {

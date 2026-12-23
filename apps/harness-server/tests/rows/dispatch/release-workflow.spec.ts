@@ -2,7 +2,7 @@
 // Starts the release tree: an agent runs a graph as a workflow, in a session of its own.
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
-import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { plan, plannedFollowing, type PlannedCall } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree } from '../../support/release-tree.ts'
 import { outcomesOf, registryAs, settledWhen } from './release-support.ts'
@@ -63,9 +63,7 @@ const WRONG = {
 
 const run = (graph: object, input: string): PlannedCall => ({
   tool: 'DynamicWorkflow',
-  command: 'run',
-  intent: 'run the workflow',
-  params: { graph, input },
+  arguments: { command: 'run', intent: 'run the workflow', params: { graph, input } },
 })
 
 type Tree = Parameters<Parameters<typeof onReleaseTree>[1]>[0]

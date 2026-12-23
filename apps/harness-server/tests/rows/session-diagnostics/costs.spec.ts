@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -37,9 +38,8 @@ const MISS_ID = 'gen-COSTS-MISS-0002'
 
 const sse = (events: readonly unknown[]): string =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
-const modelOf = (body: string) => (JSON.parse(body) as { model?: string }).model ?? 'unknown'
-const firstFrame = (body: string, text: string) =>
-  `data: ${JSON.stringify({ model: modelOf(body), choices: [{ delta: { content: text } }] })}\n\n`
+const firstFrame = (asked: Asked, text: string) =>
+  `data: ${JSON.stringify({ model: asked.model, choices: [{ delta: { content: text } }] })}\n\n`
 
 const retried = new Set<string>()
 
@@ -79,7 +79,7 @@ function dispatchFacts(
 }
 
 function answerOf(
-  request: Readonly<{ body: string; method: string; path: string }>,
+  request: Readonly<{ asked: Asked; method: string; path: string }>,
 ): ScenarioAnswer {
   if (request.method === 'GET') {
     const asked = new URL(request.path, 'https://127.0.0.1').searchParams.get('id')
@@ -97,21 +97,21 @@ function answerOf(
       body: '{"error":{"message":"Generation not found","code":404}}',
     }
   }
-  if (request.body.includes('COSTS-RETRY') && !retried.has(request.body)) {
-    retried.add(request.body)
+  if (request.asked.mentions('COSTS-RETRY') && !retried.has(request.asked.transcript)) {
+    retried.add(request.asked.transcript)
     return answer504
   }
-  if (request.body.includes('COSTS-LATE'))
+  if (request.asked.mentions('COSTS-LATE'))
     return {
       kind: 'break',
       headers: { 'x-generation-id': LATE_ID },
-      body: firstFrame(request.body, 'half'),
+      body: firstFrame(request.asked, 'half'),
     }
-  if (request.body.includes('COSTS-MISS'))
+  if (request.asked.mentions('COSTS-MISS'))
     return {
       kind: 'break',
       headers: { 'x-generation-id': MISS_ID },
-      body: firstFrame(request.body, 'half'),
+      body: firstFrame(request.asked, 'half'),
     }
   return {
     kind: 'answer',
@@ -119,7 +119,7 @@ function answerOf(
     contentType: 'text/event-stream',
     body: sse([
       {
-        model: modelOf(request.body),
+        model: request.asked.model,
         choices: [{ delta: { content: 'done' } }],
       },
       {

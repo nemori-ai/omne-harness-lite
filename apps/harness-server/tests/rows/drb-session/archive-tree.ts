@@ -21,6 +21,8 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { DRAFT, WRITE } from '../goal/journey.ts'
+import type { GatewayScript } from '../../fixtures/model-gateway.ts'
+import { command, plan, plannedModel } from '../../support/planned-model.ts'
 
 /** A member that only keeps: the directory `成品库` of a workspace instance registered for this test. */
 export async function products(tree: ReleaseTree, root: string) {
@@ -108,26 +110,12 @@ export async function scheduled(
   return String(succeeded(await tree.cli([...create, ...more]))['schedule'])
 }
 
-export type Message = Readonly<{ role: string; content: unknown; tool_calls?: readonly unknown[] }>
-export const textOf = (message: Message): string =>
-  typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-
 /** The master session makes the one call its last input plans; a Job session does the work of DRAFT. */
-export const script = toolCallsByRequest(body => {
-  const { messages } = JSON.parse(body) as { messages: readonly Message[] }
-  const at = messages.findLastIndex(
-    message => message.role === 'user' && /PLAN /u.test(textOf(message)),
-  )
-  if (at >= 0) {
-    if (messages.slice(at + 1).some(message => message.role === 'assistant')) return []
-    const found = /PLAN (.*) END/su.exec(textOf(messages[at]!))?.[1] ?? '{}'
-    const text =
-      typeof messages[at]!.content === 'string' ? found : (JSON.parse(`"${found}"`) as string)
-    const { tool, ...call } = JSON.parse(text) as { tool: string }
-    return [{ id: `call_${String(at)}`, tool, arguments: JSON.stringify(call) }]
-  }
-  if (!body.includes(DRAFT.purpose) || body.includes(TRACK.id)) return []
-  return body.includes(WRITE.id) ? [TRACK] : [WRITE]
+export const script: GatewayScript = request =>
+  request.asked.mentions('PLAN ') ? plannedModel(request) : working(request)
+const working = toolCallsByRequest(asked => {
+  if (!asked.mentions(DRAFT.purpose) || asked.mentions(TRACK.id)) return []
+  return asked.mentions(WRITE.id) ? [TRACK] : [WRITE]
 })
 
 /** A schedule an agent makes through the tool `Schedules` in a session of its own. */
@@ -135,14 +123,8 @@ export async function scheduledByAgent(tree: ReleaseTree, label: string, drb: st
   const opened = await tree.cli(['create-session', '--definition', 'coding'])
   const session = String(succeeded(opened)['session'])
   const { binding: _b, calendarOverlay: _c, ...definition } = archiving(label, drb, jobs)
-  const create = { tool: 'Schedules', command: 'create', params: { definition } }
-  const sent = await tree.cli([
-    'send-input',
-    '--session',
-    session,
-    '--text',
-    `PLAN ${JSON.stringify(create)} END`,
-  ])
+  const create = command('Schedules', 'create', { definition })
+  const sent = await tree.cli(['send-input', '--session', session, '--text', plan([create])])
   expect(sent.status, sent.stdout + sent.stderr).toBe(0)
   const entries = await pollUntil(
     `the agent of ${session} to make the schedule`,

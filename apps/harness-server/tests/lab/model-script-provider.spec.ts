@@ -1,6 +1,8 @@
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
+import { askedIn } from '../../src/lab/model-gateway/asked.ts'
+import { interfacePath } from '../../src/lab/model-gateway/wire.ts'
 import { startModelGateway, type GatewayRoute } from '../../src/lab/model-gateway/gateway.ts'
 import {
   parseModelScript,
@@ -14,9 +16,10 @@ const asked = (rawBody: string, path = '/api/v1/chat/completions') => ({
   index: 0,
   method: 'POST',
   origin: 'https://openrouter.ai',
-  body: rawBody,
   rawBody,
   path,
+  spoken: interfacePath(path, rawBody),
+  ...askedIn(path, rawBody),
 })
 const SCRIPT = parseModelScript(
   JSON.stringify({

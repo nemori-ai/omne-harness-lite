@@ -5,10 +5,11 @@ import type { DrbServices } from '@omne-harness/drb-contract'
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { onReleaseTreeRuns, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
-import { drbCall, planned, sessionOf } from '../drb-notification/tree.ts'
+import { sessionOf } from '../drb-notification/tree.ts'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import { modernPeer, type ModernPeer } from '../mcp/peer.ts'
 import { drbsAs } from './person.ts'
+import { drbCall, plannedModel } from '../../support/planned-model.ts'
 
 const peers: ModernPeer[] = []
 afterEach(async () => {
@@ -58,7 +59,7 @@ describe('an MCP endpoint in a DRB says how fresh its answer is, on the release 
       })
       peers.push(peer)
       const facts = { drb: '', listedAfter: '', listedBefore: '' }
-      const options = { script: planned, permission: 'bypass-permissions' }
+      const options = { script: plannedModel, permission: 'bypass-permissions' }
       const exitCodes = await onReleaseTreeRuns(options, [
         async tree => {
           const data = '{"name":"mail","transport":"streamable-http","auth":"none"}'

@@ -44,6 +44,11 @@ const ASKED: Readonly<Record<string, Asked>> = {
     options: [],
     body: (_, tenant) => ({ tenant }),
   },
+  'list-browser-sites': {
+    operation: 'list-sites',
+    options: [],
+    body: (_, tenant) => ({ tenant }),
+  },
   'delete-browser-account': {
     operation: 'delete-remembered',
     options: ['--site', '--name'],
@@ -116,6 +121,11 @@ export const browserCommands: readonly CommandSpec[] = [
     'list-browser-accounts',
     '[--tenant <tenant>]',
     'List the accounts the browser remembers for the tenant: the site, the name and when it was remembered, never the password.',
+  ),
+  command(
+    'list-browser-sites',
+    '[--tenant <tenant>]',
+    'List the sites the login state shared by the sessions of the tenant is kept for, and whether somebody was on the site when it changed; never a cookie or any other value.',
   ),
   command(
     'delete-browser-account',

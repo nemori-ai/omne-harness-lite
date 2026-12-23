@@ -14,6 +14,7 @@ import {
   type ModelGateway,
   startModelGateway,
 } from '../../harness-server/tests/fixtures/model-gateway.ts'
+import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
 import {
   freePort,
   newScratch,
@@ -188,14 +189,8 @@ const VIDEO_ARGUMENTS = JSON.stringify({
 })
 
 /** Whether a request names the video model: the videos interface is addressed as routed, the body names the model. */
-function namesVideo(request: Parameters<GatewayScript>[0]): boolean {
-  try {
-    const sent: unknown = JSON.parse(request.rawBody)
-    return typeof sent === 'object' && sent !== null && Reflect.get(sent, 'model') === VIDEO_MODEL
-  } catch {
-    return false
-  }
-}
+const namesVideo = (request: Parameters<GatewayScript>[0]): boolean =>
+  request.posted?.['model'] === VIDEO_MODEL
 
 /** The videos interface a video turn is answered on: one submission, one completed job, its video. */
 function videoInterface(request: Parameters<GatewayScript>[0]): GatewayAnswer | null {
@@ -262,12 +257,7 @@ const MUSIC_ARGUMENTS = JSON.stringify({
 /** The speech and music interfaces a turn is answered on, as the routes send them. */
 function audioInterface(request: Parameters<GatewayScript>[0]): GatewayAnswer | null {
   if (request.method === 'POST' && request.path === '/api/v1/chat/completions') {
-    let sent: Record<string, unknown> | null = null
-    try {
-      const parsed: unknown = JSON.parse(request.rawBody)
-      if (typeof parsed === 'object' && parsed !== null) sent = parsed as Record<string, unknown>
-    } catch {}
-    if (sent !== null && typeof sent['input'] === 'string')
+    if (typeof request.posted?.['input'] === 'string')
       return {
         status: 200,
         contentType: 'audio/wav',
@@ -322,11 +312,11 @@ function audioInterface(request: Parameters<GatewayScript>[0]): GatewayAnswer | 
 
 let firstModel: string | undefined
 
-function failureOf(body: string, model: string) {
-  const marked = Object.entries(UPSTREAM_FAILURES).find(([marker]) => body.includes(marker))
+function failureOf(asked: Asked) {
+  const marked = Object.entries(UPSTREAM_FAILURES).find(([marker]) => asked.mentions(marker))
   if (marked === undefined) return undefined
-  firstModel ??= model
-  if (model !== firstModel) return undefined
+  firstModel ??= asked.model
+  if (asked.model !== firstModel) return undefined
   const [, status] = marked
   return {
     status,
@@ -351,13 +341,13 @@ async function startStack(
   let server: ServerHandle | undefined
   try {
     gateway = await startModelGateway(async request => {
-      const { body } = request
+      const { asked } = request
       const answered = videoInterface(request) ?? audioInterface(request)
       if (answered !== null) return answered
-      const model = JSON.parse(body).model ?? 'm'
-      const failing = failureOf(body, model)
+      const { model } = asked
+      const failing = failureOf(asked)
       if (failing !== undefined) return failing
-      if (body.includes(AUDIO_MARKER) && !body.includes(SPEECH_CALL_ID)) {
+      if (asked.mentions(AUDIO_MARKER) && !asked.mentions(SPEECH_CALL_ID)) {
         const call = {
           index: 0,
           id: SPEECH_CALL_ID,
@@ -376,7 +366,7 @@ async function startStack(
             .join(''),
         }
       }
-      if (body.includes(MUSIC_MARKER) && !body.includes(MUSIC_CALL_ID)) {
+      if (asked.mentions(MUSIC_MARKER) && !asked.mentions(MUSIC_CALL_ID)) {
         const call = {
           index: 0,
           id: MUSIC_CALL_ID,
@@ -395,7 +385,7 @@ async function startStack(
             .join(''),
         }
       }
-      if (body.includes(VIDEO_MARKER) && !body.includes(VIDEO_CALL_ID)) {
+      if (asked.mentions(VIDEO_MARKER) && !asked.mentions(VIDEO_CALL_ID)) {
         const call = {
           index: 0,
           id: VIDEO_CALL_ID,
@@ -414,18 +404,13 @@ async function startStack(
             .join(''),
         }
       }
-      const showMatch = /show-extension:([a-z0-9-]+)/u.exec(body)
+      const showMatch = /show-extension:([a-z0-9-]+)/u.exec(asked.transcript)
       if (showMatch !== null) {
         const pluginName = showMatch[1]!
         const callId = `call_show_ext_${pluginName}`
-        const parsed = JSON.parse(body) as {
-          messages?: { role?: string; tool_call_id?: string; content?: unknown }[]
-        }
-        const toolMsg = (parsed.messages ?? []).find(
-          m => m.role === 'tool' && m.tool_call_id === callId,
-        )
+        const shown = asked.answerTo(callId)
         const events =
-          toolMsg === undefined
+          shown === undefined
             ? [
                 {
                   model,
@@ -457,12 +442,7 @@ async function startStack(
                   model,
                   choices: [
                     {
-                      delta: {
-                        content:
-                          typeof toolMsg.content === 'string'
-                            ? toolMsg.content
-                            : JSON.stringify(toolMsg.content),
-                      },
+                      delta: { content: shown },
                     },
                   ],
                 },
@@ -477,14 +457,14 @@ async function startStack(
             .join(''),
         }
       }
-      if (body.includes(HOLD_MARKER))
+      if (asked.mentions(HOLD_MARKER))
         return {
           status: 200,
           contentType: 'text/event-stream',
           body: `data: ${JSON.stringify({ model, choices: [{ delta: { content: '' } }] })}\n\n`,
           rest: { after: new Promise<void>(() => undefined), body: '' },
         }
-      const asks = body.includes(ASK_MARKER) && body.includes('"Ask"')
+      const asks = asked.mentions(ASK_MARKER) && asked.tool('Ask') !== undefined
       if (asks) await new Promise(done => setTimeout(done, ASK_PAUSE_MS))
       const call = {
         index: 0,
@@ -504,11 +484,11 @@ async function startStack(
                 {
                   delta: {
                     content:
-                      body.includes(VIDEO_MARKER) && body.includes(VIDEO_CALL_ID)
+                      asked.mentions(VIDEO_MARKER) && asked.mentions(VIDEO_CALL_ID)
                         ? VIDEO_DONE
-                        : body.includes(AUDIO_MARKER) && body.includes(SPEECH_CALL_ID)
+                        : asked.mentions(AUDIO_MARKER) && asked.mentions(SPEECH_CALL_ID)
                           ? AUDIO_DONE
-                          : body.includes(MUSIC_MARKER) && body.includes(MUSIC_CALL_ID)
+                          : asked.mentions(MUSIC_MARKER) && asked.mentions(MUSIC_CALL_ID)
                             ? MUSIC_DONE
                             : REPLY,
                   },

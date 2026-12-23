@@ -446,6 +446,8 @@ system
           browser-ui#1  [effective]
         browser.page.login-state
           browser-ui#1  [effective]
+        browser.page.login-state.site
+          browser-ui#1  [effective]
         browser.page.remembered
           browser-ui#1  [effective]
         browser.page.remembered.row

@@ -41,9 +41,9 @@ function upstream(words: Readonly<Record<number, string>>) {
   const asked: Asked[] = []
   const chat = toolCallsThenText(() => [])
   const script: GatewayScript = request => {
-    const body = JSON.parse(request.rawBody) as Partial<Asked>
-    if (body.input_audio === undefined) return chat(request)
-    asked.push(body as Asked)
+    if (request.posted === null || !('input_audio' in request.posted)) return chat(request)
+    const body = request.posted as Asked
+    asked.push(body)
     const text = words[Buffer.from(body.input_audio.data, 'base64')[44] ?? -1]
     const contentType = 'application/json'
     if (text === undefined)
