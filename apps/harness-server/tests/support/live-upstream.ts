@@ -80,7 +80,7 @@ function questionsOf(body: unknown, type: string): readonly string[] {
 
 /** By default the answer is a fixed text; a real browser needs one made from its offer. */
 export async function startLiveUpstream(
-  answerOf: (offer: string) => string = () => UPSTREAM_ANSWER,
+  answerOf: (offer: string) => string | Promise<string> = () => UPSTREAM_ANSWER,
 ): Promise<LiveUpstreamDouble> {
   const directory = realpathSync(mkdtempSync(join(tmpdir(), 'harness-live-upstream-')))
   const { keyPath, certPath } = certificate(directory, 'live upstream double')
@@ -134,9 +134,12 @@ export async function startLiveUpstream(
       const id = `live_double_${String(sessions.size + 1)}`
       const body = parsed as { transport?: { sdp?: string } }
       sessions.set(id, { body })
-      response.writeHead(201, { 'content-type': 'application/json' })
-      const sdp = answerOf(body.transport?.sdp ?? '')
-      response.end(JSON.stringify({ session: { id }, transport: { sdp } }))
+      const answered = async () => {
+        const sdp = await answerOf(body.transport?.sdp ?? '')
+        response.writeHead(201, { 'content-type': 'application/json' })
+        response.end(JSON.stringify({ session: { id }, transport: { sdp } }))
+      }
+      answered().catch(() => response.writeHead(500).end())
     })
   })
   server.on('upgrade', (request, socket) =>

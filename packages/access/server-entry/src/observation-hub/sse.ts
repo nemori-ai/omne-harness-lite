@@ -5,7 +5,10 @@ import type { Clock } from '../settle/settle.ts'
 const HEARTBEAT = ': heartbeat\n\n'
 const END = Symbol('end')
 const HEADERS = Symbol('headers')
-type Chunk = Readonly<{ text: string; frameBytes: number }> | typeof END | typeof HEADERS
+type Chunk =
+  | Readonly<{ text: string; frameBytes: number; free: boolean }>
+  | typeof END
+  | typeof HEADERS
 const encoder = new TextEncoder()
 
 export class SseStream {
@@ -73,9 +76,10 @@ export class SseStream {
     this.#enqueue(HEADERS)
   }
 
-  event(text: string): void {
+  /** `free`: it does not wait at the gate; what was given before it still goes first. */
+  event(text: string, free = false): void {
     if (!this.#opened) throw new TypeError('server-entry: SSE event before the first event')
-    this.#event(text)
+    this.#event(text, free)
   }
 
   end(): void {
@@ -89,9 +93,9 @@ export class SseStream {
     else this.#closeListeners.push(listener)
   }
 
-  #event(text: string): void {
+  #event(text: string, free = false): void {
     const chunk = `data: ${text}\n\n`
-    this.#enqueue({ text: chunk, frameBytes: encoder.encode(chunk).byteLength })
+    this.#enqueue({ text: chunk, frameBytes: encoder.encode(chunk).byteLength, free })
   }
 
   #enqueue(chunk: Chunk): void {
@@ -107,7 +111,8 @@ export class SseStream {
     if (next === undefined) return
     this.#clearHeartbeat()
     this.#writing = true
-    void this.#pass().then(
+    const pass = next !== END && next !== HEADERS && next.free ? OPEN_GATE : this.#pass
+    void pass().then(
       () => this.#write(next),
       () => this.#res.destroy(),
     )
@@ -140,7 +145,7 @@ export class SseStream {
     if (this.#queue.length > 0 || this.#ending) return
     this.#cancelHeartbeat = this.#clock.schedule(this.#heartbeatMs, () => {
       this.#cancelHeartbeat = undefined
-      this.#enqueue({ text: HEARTBEAT, frameBytes: 0 })
+      this.#enqueue({ text: HEARTBEAT, frameBytes: 0, free: false })
     })
   }
 

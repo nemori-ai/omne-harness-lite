@@ -1,6 +1,6 @@
 import { ask, type Contract, type Registry, type Scope, type Scopes } from '@omne-harness/dynamis'
 import type { ReactNode } from 'react'
-import { drawingContract, pointContract } from './placement.ts'
+import { drawingContract, pointContract, type DrawingField } from './placement.ts'
 import type { AttachedItem, AttachedLayout } from './slots.ts'
 
 export type PointCodec<S> = Readonly<{
@@ -130,6 +130,10 @@ export type RenderDrawer = Readonly<{
   ) => ReactNode
 }>
 
+export type DrawingReader = Readonly<{
+  drawingItem: (point: string, key: string) => DrawingItem | undefined
+}>
+
 export type RenderPointSink<S> = Readonly<{
   name: string
   put: (
@@ -154,6 +158,7 @@ export type RenderPoint<S> = RenderPointSink<S> &
   Readonly<{
     keysFrom: string | null
     keys: (server: PublicKeys | undefined) => PointKeys
+    item: (shell: DrawingReader, key: string) => DrawingItem | undefined
     draw: (
       shell: RenderDrawer,
       key: string,
@@ -163,7 +168,7 @@ export type RenderPoint<S> = RenderPointSink<S> &
     ) => ReactNode
   }>
 
-/** `subject` is one sentence on what a drawing is given as its subject; `example` is one member to copy, with its file. */
+/** `subject` is one sentence on what a drawing is given as its subject; `example` is one member to copy, with its file; `carries` is what else a drawing may say to the host. */
 export type RenderPointDeclaration = Readonly<{
   name: string
   key: string
@@ -173,6 +178,7 @@ export type RenderPointDeclaration = Readonly<{
   subject?: string
   example?: string
   scopes?: Scopes
+  carries?: Readonly<Record<string, DrawingField>>
 }>
 
 function keysOf(from: string | null, server: PublicKeys | undefined): PointKeys {
@@ -191,12 +197,14 @@ export function defineRenderPoint<S>(declaration: RenderPointDeclaration): Rende
     keys: server => keysOf(keysFrom, server),
     ...declared(drawingContract({ name, ...words })),
     put: (shell, key, render, scope, source) => shell.putDrawing(name, key, render, scope, source),
+    item: (shell, key) => shell.drawingItem(name, key),
     draw: (shell, key, subject, generic, frame) =>
       shell.drawnAt(name, key, subject, generic, frame),
   }
 }
 
-export type DrawingItem = Readonly<{ render: KeyRender; source?: DrawingSource }>
+export type DrawingItem = Readonly<{ render: KeyRender; source?: DrawingSource }> &
+  Readonly<Record<string, unknown>>
 
 export type StandingDrawing = Readonly<{
   item: DrawingItem

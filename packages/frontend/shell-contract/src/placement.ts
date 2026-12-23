@@ -4,6 +4,7 @@ import {
   deployment,
   list,
   type Contract,
+  type DeclaredShape,
   type Entry,
   type Instance,
   type Placed,
@@ -536,6 +537,9 @@ export function pointContract(
   }
 }
 
+/** One thing a drawing on a point may say besides how it draws; the host of the point reads it. */
+export type DrawingField = Readonly<{ shape: DeclaredShape; says: string }>
+
 export type DrawingWords = Readonly<{
   name: string
   key: string
@@ -544,7 +548,13 @@ export type DrawingWords = Readonly<{
   subject?: string
   example?: string
   scopes?: Scopes
+  carries?: Readonly<Record<string, DrawingField>>
 }>
+
+const carried = (fields: Readonly<Record<string, DrawingField>>) =>
+  Object.fromEntries(
+    Object.entries(fields).map(([name, field]) => [name, { ...field, optional: true as const }]),
+  )
 
 const drawingExample = (name: string): string =>
   copied(`{"point":"${name}","key":"<key>","module":"drawn.js","export":"drawn"}`, 'drawn.js', [
@@ -553,14 +563,18 @@ const drawingExample = (name: string): string =>
   ])
 
 export function drawingContract(words: DrawingWords): Contract {
-  const { subject, example, ...said } = words
+  const { subject, example, carries = {}, ...said } = words
   const told = subject === undefined ? 'the subject the host shows' : `the subject (${subject})`
   return {
     ...SHARED,
     ...said,
     example: example ?? drawingExample(words.name),
     arity: 'keyed-one',
-    item: { kind: 'pure', fields: { render: 'function' }, shape: DRAWING_SHAPE },
+    item: {
+      kind: 'pure',
+      fields: { render: 'function' },
+      shape: { ...DRAWING_SHAPE, fields: { ...DRAWING_SHAPE.fields, ...carried(carries) } },
+    },
     trial: `Publish it on a key of ${words.name}, then open the page: yours is drawn where the host would draw.`,
     gives: `the scope of the tenant, ${told}, and generic, the drawing the host uses when nothing is put`,
     resolve: 'most-specific',

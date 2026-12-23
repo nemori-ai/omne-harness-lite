@@ -28,10 +28,12 @@ const HAS_LIMIT = /\blimit\b/i
 
 class HandlerPort implements ReadPort {
   missingLimit = false
+  readonly committed: boolean
   private readonly gateway: SqlGateway
 
-  constructor(gateway: SqlGateway) {
+  constructor(gateway: SqlGateway, committed: boolean) {
     this.gateway = gateway
+    this.committed = committed
   }
 
   execute(
@@ -119,7 +121,7 @@ export async function runRead(
         policy: readPolicy(spec.readTables),
         ...(state.tally === null ? {} : { counted: { tally: state.tally, owner: spec.handler } }),
       })
-      const port = new HandlerPort(gateway)
+      const port = new HandlerPort(gateway, !nested)
       let outcome: unknown
       let threw = false
       try {

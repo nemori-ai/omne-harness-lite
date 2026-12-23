@@ -321,7 +321,12 @@ const side: Shape = {
                 fields: {
                   name: { shape: text },
                   title: { shape: text },
-                  header: { shape: text },
+                  header: {
+                    shape: text,
+                    optional: true,
+                    says: 'this or query: where the value goes',
+                  },
+                  query: { shape: text, optional: true, says: 'a parameter of the address' },
                   format: { shape: text },
                 },
               },
@@ -423,13 +428,16 @@ type SettingItem = SettingDefinitions['items'][number]
 const OUTBOUND_SETTINGS = 'plugin.outbound'
 const CREDENTIALS_GROUP = 'credentials'
 
-const credentialItem = ({ name, title, header }: OutboundCredential): SettingItem => ({
-  id: name,
+const placeOf = (credential: OutboundCredential): string =>
+  'header' in credential ? `请求头 ${credential.header}` : `网址参数 ${credential.query}`
+
+const credentialItem = (credential: OutboundCredential): SettingItem => ({
+  id: credential.name,
   groupId: CREDENTIALS_GROUP,
   category: 'placement-identity',
   presentation: {
-    title,
-    description: `这份 plugin 向外发请求时带的凭据，放进请求头 ${header}。`,
+    title: credential.title,
+    description: `这份 plugin 向外发请求时带的凭据，放进${placeOf(credential)}。`,
     impact: '下一次请求带上新值；没有设时带这份凭据的请求被拒。',
     clear: '这一层不再提供这份凭据。',
     adoption: 'next-read',
@@ -444,7 +452,7 @@ const OUTBOUND_GROUP = (name: string) => ({
   id: CREDENTIALS_GROUP,
   parentId: null,
   title: '凭据',
-  description: `plugin ${name} 向外发请求时由宿主放进请求头的凭据。`,
+  description: `plugin ${name} 向外发请求时由宿主放进请求的凭据。`,
   order: 0,
 })
 

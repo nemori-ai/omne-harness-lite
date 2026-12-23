@@ -28,6 +28,7 @@ export type Part =
       result: ToolResultView | null
       ended: boolean
       reference?: string
+      writing?: string
     }>
   | Readonly<{ kind: 'tool-result'; key: string; callId: string; result: ToolResultView }>
   | Readonly<{
@@ -43,6 +44,7 @@ export type Item =
   | Readonly<{
       kind: 'message'
       key: string
+      row?: string
       role: 'user' | 'assistant' | 'tool'
       parts: readonly Part[]
       live: boolean
@@ -68,6 +70,8 @@ type PartFrom = (block: Block, key: string, kind: string, message: string | null
 
 /** Where a block that is not words stands: its message, its own id, and the block as read. */
 export type BlockSource = Readonly<{ message: string; block: string; content: Plain }>
+
+const replyRow = (anchor: string): string => `reply:${anchor}`
 
 const media: PartFrom = (block, key, kind, message) => {
   const id = textOf(block['id'])
@@ -203,7 +207,7 @@ function messageOf(entry: HistoryEntry): MessageRead | null {
   }
 }
 
-function liveParts(blocks: readonly LiveBlock[], prefix = 'live'): Part[] {
+function liveParts(blocks: readonly LiveBlock[], prefix: string): Part[] {
   return blocks.flatMap((block): Part[] => {
     const key = `${prefix}:${block.index}`
     if (block.kind === 'sealed') {
@@ -227,6 +231,7 @@ function liveParts(blocks: readonly LiveBlock[], prefix = 'live'): Part[] {
             state: 'generating',
             result: null,
             ended: false,
+            ...(block.tool === undefined ? {} : { writing: block.tool }),
           },
         ]
       case 'voice':
@@ -265,6 +270,7 @@ type Walk = {
   readonly takenReminders: Set<string>
   readonly heads: ReadonlyMap<string, CallHead>
   readonly headed: Set<string>
+  readonly replies: Content['replies']
   runOpen: boolean
 }
 
@@ -280,7 +286,7 @@ function settleClosed(entries: readonly HistoryEntry[], closed: readonly Closed[
     if (cancelled.has(revision)) result.outcome = 'cancelled'
 }
 
-function walkOf(entries: readonly HistoryEntry[]): Walk {
+function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): Walk {
   const walk: Walk = {
     results: new Map(),
     calls: new Map(),
@@ -297,6 +303,7 @@ function walkOf(entries: readonly HistoryEntry[]): Walk {
     takenReminders: new Set(),
     heads: callHeads(entries),
     headed: new Set(),
+    replies,
     runOpen: false,
   }
   const closed: Closed[] = []
@@ -412,10 +419,13 @@ const unknownItem: ItemFrom = (_walk, entry) => ({
 
 function chatOf(walk: Walk, message: MessageRead, key: string, role: 'user' | 'assistant'): Item {
   const id = message.id
-  const prefix = role === 'user' && id !== null ? sentKey(id) : key
+  const anchor = role === 'assistant' ? walk.replies[key] : undefined
+  const row = anchor === undefined ? undefined : replyRow(anchor)
+  const prefix = role === 'user' && id !== null ? sentKey(id) : (row ?? key)
   return {
     kind: 'message',
     key,
+    ...(row === undefined ? {} : { row }),
     role,
     parts: withResults(walk, messageParts(message, prefix)),
     live: false,
@@ -584,15 +594,18 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
 ])
 
-function keptItem(walk: Walk, kept: Kept): Item {
+function keptItem(walk: Walk, kept: Kept): Extract<Item, { kind: 'message' }> {
   return {
     kind: 'message',
     key: `kept:${kept.anchor}`,
+    row: replyRow(kept.anchor),
     role: 'assistant',
-    parts: withResults(walk, liveParts(kept.blocks, `kept:${kept.anchor}`)),
+    parts: withResults(walk, liveParts(kept.blocks, replyRow(kept.anchor))),
     live: false,
   }
 }
+
+const ended = (part: Part): Part => (part.kind === 'tool-call' ? { ...part, ended: true } : part)
 
 const timed = (item: Item, { at }: HistoryEntry): Item =>
   item.kind === 'message' && at !== undefined ? { ...item, time: at } : item
@@ -600,19 +613,24 @@ const timed = (item: Item, { at }: HistoryEntry): Item =>
 function walked(
   entries: readonly HistoryEntry[],
   kept: readonly Kept[] = [],
+  replies: Content['replies'] = {},
 ): Readonly<{ walk: Walk; items: Item[] }> {
-  const walk = walkOf(entries)
+  const walk = walkOf(entries, replies)
   const items: Item[] = []
   let left = kept
   for (const entry of entries) {
     if (entry.kind === 'run.terminal') {
       const before = left.filter(each => compareDecimal(each.anchor, entry.revision) < 0)
       left = left.filter(each => !before.includes(each))
-      items.push(...before.map(each => keptItem(walk, each)))
+      for (const each of before) {
+        const item = keptItem(walk, each)
+        items.push({ ...item, parts: item.parts.map(ended) })
+      }
     }
     const item = (ENTRY_ITEM.get(entry.kind) ?? unknownItem)(walk, entry)
     if (item !== null) items.push(timed(item, entry))
   }
+  items.push(...left.map(each => keptItem(walk, each)))
   return { walk, items: [...joinCalls(items)] }
 }
 
@@ -626,13 +644,14 @@ export function inLine(entries: readonly HistoryEntry[]): (position: string) => 
 }
 
 export function conversationItems(content: Content, runActive: boolean): readonly Item[] {
-  const { walk, items } = walked(content.entries, content.kept)
+  const { walk, items } = walked(content.entries, content.kept, content.replies)
   if (content.live !== null)
     items.push({
       kind: 'message',
       key: 'live',
+      row: replyRow(content.live.anchor),
       role: 'assistant',
-      parts: withResults(walk, liveParts(content.live.blocks)),
+      parts: withResults(walk, liveParts(content.live.blocks, replyRow(content.live.anchor))),
       live: true,
     })
   return items.map(item => endCalls(item, walk.endedCalls, runActive))

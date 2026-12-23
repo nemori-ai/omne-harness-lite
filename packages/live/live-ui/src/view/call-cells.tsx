@@ -14,7 +14,7 @@ import {
 } from '@omne-harness/ui-kit'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { LiveCellProps, LivePlace } from '../face.ts'
-import type { CallDevice, DeviceView } from '../model/connection.ts'
+import { voiceOf, type CallDevice, type DeviceView } from '../model/connection.ts'
 import {
   callWord,
   hear,
@@ -72,9 +72,9 @@ function useTick(active: boolean): void {
   }, [active])
 }
 
-/** The two sides' voices while the call is on and only then: the word they make, and how far the mark reaches. */
+/** The two sides' voices from the moment this one is heard: the word they make, and how far the mark reaches. */
 function useVoices(device: CallDevice | undefined, view: DeviceView | null, now: () => number) {
-  const on = view?.state.phase === 'in-call'
+  const on = view !== null && voiceOf(view.state) !== 'closed'
   const [voices, setVoices] = useState(UNHEARD)
   useEffect(() => {
     setVoices(UNHEARD)
@@ -97,8 +97,8 @@ function useBoardRead(board: SourceBoard | null, phase: string | undefined): voi
   }, [board, moment])
 }
 
-const busyOf = (view: DeviceView, run: RunControl): boolean =>
-  view.state.phase !== 'in-call' && view.state.phase !== 'idle' && !view.legTaken && run.running()
+const queuedOf = ({ state }: DeviceView, run: RunControl): boolean =>
+  state.phase !== 'idle' && state.voice === 'closed' && run.running()
 
 const STRETCH = [2.2, 4, 3] as const
 
@@ -148,17 +148,21 @@ export function callCells(world: CellWorld) {
     if (device === undefined || view === null) return null
     const { state } = view
     if (state.phase === 'idle') {
-      const said = view.notice === null ? null : noticeText(view.notice, world.graceMs)
+      const said = view.notice === null ? null : noticeText(view.notice, world.graceMs, view.unsent)
       return said === null ? null : <InlineNotice tone={said.tone}>{said.text}</InlineNotice>
     }
-    if (state.phase !== 'in-call')
+    if (state.phase !== 'in-call') {
+      const heard = state.voice === 'kept'
+      const waiting = queuedOf(view, world.run) ? '这一轮结束后接通' : '接通中'
       return (
         <span className="omne-live-status" data-at={at} {...liveCallStatus.props}>
-          <span className="omne-live-word">
-            {busyOf(view, world.run) ? '这一轮结束后接通' : '接通中'}
+          {heard ? <Line metered={voices.metered} reach={voices.reach} /> : null}
+          <span className="omne-live-word" role="status">
+            {heard ? '请说，正在接通' : waiting}
           </span>
         </span>
       )
+    }
     return (
       <span className="omne-live-status" data-at={at} {...liveCallStatus.props}>
         <span className="sr-only" role="status">
@@ -179,7 +183,7 @@ export function callCells(world: CellWorld) {
     const device = world.device(place)
     const view = useView(device)
     useTick(view !== null && view.state.phase !== 'idle')
-    if (device === undefined || view === null || !busyOf(view, world.run)) return null
+    if (device === undefined || view === null || !queuedOf(view, world.run)) return null
     return (
       <span className="omne-live-waits" data-at={at} {...liveCallBusy.props}>
         <Button variant="outline" size="compact" onClick={() => world.run.stop()}>
@@ -213,7 +217,7 @@ export function callCells(world: CellWorld) {
     const view = useView(device)
     useTick(view !== null && view.state.phase !== 'idle')
     if (device === undefined || view === null || view.state.phase === 'idle') return null
-    if (busyOf(view, world.run)) return null
+    if (queuedOf(view, world.run)) return null
     return (
       <IconButton
         label="挂断"

@@ -1,3 +1,4 @@
+import { ISOLATED_SCHEME } from '../shared/isolated-page.ts'
 import { DOCUMENT_SCHEME } from '../shared/preview-bridge.ts'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
@@ -38,6 +39,10 @@ export function registerAppScheme(): void {
     {
       scheme: DOCUMENT_SCHEME,
       privileges: { standard: true, secure: true, supportFetchAPI: true },
+    },
+    {
+      scheme: ISOLATED_SCHEME,
+      privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
     },
   ])
 }

@@ -13,6 +13,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./digest": {
+      "source": "./src/digest.ts",
+      "types": "./dist/digest.d.ts",
+      "import": "./dist/digest.js"
+    },
     "./testing": {
       "source": "./src/testing.ts",
       "types": "./dist/testing.d.ts",

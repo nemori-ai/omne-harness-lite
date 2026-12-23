@@ -2,7 +2,7 @@ import { parentPort, workerData } from 'node:worker_threads'
 import { openDomain, registerBatchInDomain, rollbackQuietly, type WorkerState } from './domain.ts'
 import { ModuleCache } from './modules.ts'
 import { runQuery } from './execute.ts'
-import { runRead } from './read-port.ts'
+import { runLoad, runRead } from './read-port.ts'
 import { WalMaintainer } from './wal.ts'
 import { GroupRunner, isCommitJob, type Queued } from './group.ts'
 import type {
@@ -83,6 +83,13 @@ const post = (id: number, reply: unknown): void => {
   } satisfies WorkerEnvelope)
 }
 
+const tellReadBegan = (id: number): void =>
+  port.postMessage({
+    event: 'read-began',
+    generation: env.generation,
+    id,
+  } satisfies WorkerEvent)
+
 const tellWriteSet = (): void => {
   const writeSet = writeSetNote()
   if (writeSet === undefined) return
@@ -156,7 +163,12 @@ function closeAndExit(): never {
 }
 
 /** A read of the domain on the write connection: it sees the open write set and leaves it open. */
-async function readThrough(request: Extract<WorkerRequest, { kind: 'read' }>): Promise<unknown> {
+async function readThrough(
+  id: number,
+  request: Extract<WorkerRequest, { kind: 'read' }>,
+): Promise<unknown> {
+  await runLoad({ db: state.db, modules: state.modules, tally }, request.handler)
+  tellReadBegan(id)
   const { fatal, ...reply } = await runRead(
     { db: state.db, modules: state.modules, tally },
     request.handler,
@@ -173,7 +185,7 @@ async function readThrough(request: Extract<WorkerRequest, { kind: 'read' }>): P
 
 async function handle(item: Queued): Promise<unknown> {
   const { request } = item
-  if (request.kind === 'read') return readThrough(request)
+  if (request.kind === 'read') return readThrough(item.id, request)
   const settled = settleWriteSet()
   if (request.kind === 'settle') return settled
   switch (request.kind) {

@@ -389,11 +389,7 @@ describe('the storage service', () => {
       epoch: 1,
       owner: 'worker-2',
     })
-    expect(await first.open('tenant-a/domain-a', 'worker-2')).toEqual({
-      kind: 'held',
-      epoch: 1,
-      owner: 'worker-2',
-    })
+    expect(await first.open('tenant-a/domain-a', 'worker-2')).toEqual({ kind: 'opened', epoch: 1 })
   })
 
   it('gives the next epoch once the holder released the domain', async () => {

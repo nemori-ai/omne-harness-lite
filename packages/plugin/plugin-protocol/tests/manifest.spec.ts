@@ -240,6 +240,7 @@ it('a rank too large to be a number is refused', () => {
 describe('what the server side of a manifest says it reaches out to', () => {
   const TOKEN = { name: 'token', title: 'API token', header: 'Authorization', format: 'Bearer {}' }
   const KEY = { name: 'api.key', title: 'Key', header: 'x-api-key', format: '{}' }
+  const MAP = { name: 'map', title: 'Map key', query: 'key', format: '{}' }
   const withOutbound = (outbound: unknown): unknown => ({
     ...GREEN,
     server: { ...GREEN.server, outbound },
@@ -264,6 +265,26 @@ describe('what the server side of a manifest says it reaches out to', () => {
       { hosts: ['127.0.0.1:1', 'localhost:65535', 'a-b.c9.io'], credentials: [TOKEN, KEY] },
       read({ hosts: ['127.0.0.1:1', 'localhost:65535', 'a-b.c9.io'], credentials: [TOKEN, KEY] }),
     ],
+    [
+      'a credential that goes into a parameter of the address',
+      { hosts: ['x.io'], credentials: [MAP] },
+      read({ hosts: ['x.io'], credentials: [MAP] }),
+    ],
+    [
+      'a credential that goes into both a header and a parameter',
+      credential({ query: 'key' }),
+      refused('server.outbound.credentials[0] does not say one of header and query'),
+    ],
+    [
+      'a credential that does not say where it goes',
+      credential({ header: undefined }),
+      refused('server.outbound.credentials[0] does not say one of header and query'),
+    ],
+    ...['', 'a key', 'key=1&x', 7].map((query): readonly [string, unknown, unknown] => [
+      `the parameter ${JSON.stringify(query)}`,
+      credential({ header: undefined, query }),
+      refused('server.outbound.credentials[0].query is not the name of a parameter of an address'),
+    ]),
     [
       'an empty list of credentials',
       { hosts: ['x.io'], credentials: [] },

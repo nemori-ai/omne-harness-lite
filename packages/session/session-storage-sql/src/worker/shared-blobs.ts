@@ -17,7 +17,7 @@ const BATCH_DIGESTS = 128
 
 type CachedBlob = Readonly<{ content: StoredContent; approxBytes: number }>
 
-/** A bounded cache of the rows `sl_blob` keeps once committed: content addressed, immutable and never pending. */
+/** A bounded cache of rows of `sl_blob`: content addressed, immutable and never pending. */
 export class ImmutableBlobCache {
   readonly #entries = new Map<string, CachedBlob>()
   readonly #maxBytes: number
@@ -82,13 +82,23 @@ export class ImmutableBlobCache {
 }
 
 const sharedCache = new ImmutableBlobCache()
+const NOT_KEPT = new ImmutableBlobCache(0, 0)
+const withinOneRead = new WeakMap<Executor, ImmutableBlobCache>()
+
+/** A write that rolls back takes its rows with it: what a read sees beside an open write is remembered for that read alone, and a write asks the store each time. */
+function cacheOf(port: Executor): ImmutableBlobCache {
+  if (port.committed === undefined) return NOT_KEPT
+  if (port.committed) return sharedCache
+  const held = withinOneRead.get(port) ?? new ImmutableBlobCache()
+  withinOneRead.set(port, held)
+  return held
+}
 
 export function clearSharedBlobCache(): void {
   sharedCache.clear()
 }
 
 export function heldShared(port: Executor, tenant: string, digest: string): boolean {
-  if (sharedCache.get(tenant, digest) !== undefined) return true
   const row = oneRow(port, 'SELECT pending FROM sl_blob WHERE tenant = ? AND digest = ? LIMIT 1', [
     tenant,
     digest,
@@ -123,7 +133,6 @@ export function storeSharedRow(
       ahead,
     ],
   )
-  if (ahead === null) sharedCache.put(tenant, row.digest, row)
 }
 
 export function storeSharedBlob(
@@ -150,7 +159,7 @@ export function readSharedRow(
   tenant: string,
   digest: string,
 ): StoredContent | null {
-  const cached = sharedCache.get(tenant, digest)
+  const cached = cacheOf(port).get(tenant, digest)
   if (cached !== undefined) return cached
   const row = oneRow(
     port,
@@ -159,7 +168,7 @@ export function readSharedRow(
   )
   if (row === undefined) return null
   const stored = storedOf(digest, row)
-  if (Number(row['pending']) === 0) sharedCache.put(tenant, digest, stored)
+  if (Number(row['pending']) === 0) cacheOf(port).put(tenant, digest, stored)
   return stored
 }
 
@@ -180,7 +189,7 @@ function batchRows(
   for (const row of rows) {
     const digest = text(row['digest'])
     const stored = storedOf(digest, row)
-    sharedCache.put(tenant, digest, stored)
+    cacheOf(port).put(tenant, digest, stored)
     found.set(digest, stored)
   }
   return found
@@ -198,7 +207,7 @@ export function readSharedBlobs(
   const add = (digest: string): void => {
     if (seen.has(digest)) return
     seen.add(digest)
-    const hit = sharedCache.get(tenant, digest)
+    const hit = cacheOf(port).get(tenant, digest)
     if (hit === undefined) {
       pending.push(digest)
       return
@@ -272,7 +281,6 @@ export function claimSharedContents(
       'UPDATE sl_blob SET pending = 0, generation = NULL WHERE tenant = ? AND digest = ? AND pending = 1',
       [tenant, digest],
     )
-    sharedCache.put(tenant, digest, row)
     dropOwnCopies(port, tenant, digest)
     for (const child of childrenOf(row)) claim(child.digest)
   }

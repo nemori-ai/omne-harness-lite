@@ -42,6 +42,7 @@ export declare const scheduleProtocol: {
                             readonly local: string;
                             readonly version: string | null;
                         } | null;
+                        readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                         readonly revision: number;
                         readonly schedule: string;
                         readonly standing: "blocked" | "ready" | "terminallyInvalidated";
@@ -111,6 +112,7 @@ export declare const scheduleProtocol: {
                         readonly version: string | null;
                     } | null;
                     readonly reasons?: readonly string[];
+                    readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                     readonly revision: number;
                     readonly schedule: string;
                     readonly standing: "blocked" | "ready" | "terminallyInvalidated";
@@ -275,6 +277,7 @@ export declare const scheduleProtocol: {
                         readonly version: string | null;
                     } | null;
                     readonly reasons?: readonly string[];
+                    readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                     readonly revision: number;
                     readonly schedule: string;
                     readonly standing: "blocked" | "ready" | "terminallyInvalidated";
@@ -350,6 +353,7 @@ export declare const scheduleProtocol: {
                         readonly version: string | null;
                     } | null;
                     readonly reasons?: readonly string[];
+                    readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                     readonly revision: number;
                     readonly schedule: string;
                     readonly standing: "blocked" | "ready" | "terminallyInvalidated";
@@ -414,6 +418,7 @@ export declare const scheduleProtocol: {
                         readonly version: string | null;
                     } | null;
                     readonly reasons?: readonly string[];
+                    readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                     readonly revision: number;
                     readonly schedule: string;
                     readonly standing: "blocked" | "ready" | "terminallyInvalidated";
@@ -503,6 +508,7 @@ export declare const scheduleProtocol: {
                         readonly version: string | null;
                     } | null;
                     readonly reasons?: readonly string[];
+                    readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                     readonly revision: number;
                     readonly schedule: string;
                     readonly standing: "blocked" | "ready" | "terminallyInvalidated";
@@ -581,6 +587,7 @@ export declare const scheduleProtocol: {
                         readonly version: string | null;
                     } | null;
                     readonly reasons?: readonly string[];
+                    readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                     readonly revision: number;
                     readonly schedule: string;
                     readonly standing: "blocked" | "ready" | "terminallyInvalidated";
@@ -654,6 +661,7 @@ export declare const scheduleProtocol: {
                         readonly version: string | null;
                     } | null;
                     readonly reasons?: readonly string[];
+                    readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                     readonly revision: number;
                     readonly schedule: string;
                     readonly standing: "blocked" | "ready" | "terminallyInvalidated";
@@ -1310,6 +1318,7 @@ export declare const scheduleProtocol: {
                         readonly version: string | null;
                     } | null;
                     readonly reasons?: readonly string[];
+                    readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                     readonly revision: number;
                     readonly schedule: string;
                     readonly standing: "blocked" | "ready" | "terminallyInvalidated";
@@ -1388,6 +1397,7 @@ export declare const scheduleProtocol: {
                         readonly version: string | null;
                     } | null;
                     readonly reasons?: readonly string[];
+                    readonly recurrence?: import("@omne-harness/json-text").JsonValue;
                     readonly revision: number;
                     readonly schedule: string;
                     readonly standing: "blocked" | "ready" | "terminallyInvalidated";
