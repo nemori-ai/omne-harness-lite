@@ -111,15 +111,14 @@ async function readSearchConfiguration(
     release !== undefined &&
     (picked.candidate.asset === `harness.${WEB_SEARCH_CATEGORY}.${selected.asset.name}` ||
       picked.candidate.asset === `official/${WEB_SEARCH_CATEGORY}/${selected.asset.name}`)
-  const declared = isOfficial ? [] : await settings.declared(tenant)
+  const declared = isOfficial
+    ? undefined
+    : await settings.declaredHolding(tenant, {
+        category: WEB_SEARCH_CATEGORY,
+        name: selected.asset.name,
+      })
   if (declared === 'unknown') return unavailable('configuration settings unavailable')
-  const declaration = isOfficial
-    ? release.holding.ref
-    : declared.find(
-        item =>
-          item.ref.asset.category === WEB_SEARCH_CATEGORY &&
-          item.ref.asset.name === selected.asset.name,
-      )?.ref
+  const declaration = isOfficial ? release.holding.ref : declared?.ref
   if (
     !declaration ||
     declaration.asset.category !== selected.asset.category ||
