@@ -1,4 +1,3 @@
-/* As tall as the line of words it stands in: a row that starts or stops moving keeps its height. */
 .omne-work {
   display: flex;
   align-items: center;
@@ -19,7 +18,6 @@
 .omne-work[data-work='working'] .omne-work-ink {
   color: var(--omne-ink-primary);
 }
-/* Waiting is slower than working, and nothing is written: the drop only wets and dries. */
 .omne-work[data-work='awaitingBackground'] .omne-loading-wet {
   animation-duration: calc(var(--omne-motion-activity) * 2);
 }

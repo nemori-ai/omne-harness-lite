@@ -23,7 +23,7 @@
 | `--omne-motion-glyph-stagger` | 160ms | 无 |
 | `--omne-motion-sketch-stagger` | 60ms | 无 |
 | `--omne-motion-ordinal` | 0 | 无（它不是时长：一项在序列里的位置，乘一个笔距） |
-| `--omne-motion-activity` | 1.5s | 活动标记一圈：三滴墨轮流写，相隔三分之一（L2） |
+| `--omne-motion-activity` | 1.5s | 活动标记一圈：三滴墨轮流写，相隔三分之一（L2）。会话列表的 `WorkMark`：在处理时一笔字写一圈；等后台时一滴墨湿了又干用两圈，比在处理时慢，也不写 |
 | `--omne-motion-shimmer` | 1.4s | 无 |
 | `--omne-motion-ease-loop` | linear | 一切循环：循环匀速，从不缓动 |
 | `--omne-motion-spirit-flow` | 2.6s | 无 |

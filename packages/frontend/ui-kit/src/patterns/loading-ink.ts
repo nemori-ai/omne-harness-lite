@@ -31,7 +31,6 @@ export const COUNTED_DROPS: readonly Drop[] = [
   drop([20.4, 20.4], 1.2, 2.4),
 ]
 
-/** The agent at work: one line of writing, long enough to be seen written. */
 export const WRITING: Drop = {
   stroke: brush(
     [
@@ -45,5 +44,4 @@ export const WRITING: Drop = {
   reach: HAND.width * 1.5 + 1,
 }
 
-/** Work left with others: one drop that stays where it fell. */
 export const RESTING: Drop = drop([12, 12], 4.4, 3)
