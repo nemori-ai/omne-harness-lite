@@ -22,7 +22,6 @@ createRoot(document.getElementById('root')!).render(
     entries={[]}
     openedThrough="0"
     readThrough="0"
-    renderFile={() => null}
     webPreview={props => <DesktopWebPreview {...props} />}
   >
     {entry => (

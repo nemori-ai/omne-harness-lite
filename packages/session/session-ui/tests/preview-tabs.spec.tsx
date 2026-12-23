@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
 import { useContext, useState } from 'react'
 import {
   EMPTY_PREVIEWS,
@@ -8,14 +8,16 @@ import {
   openPreview,
   previewKey,
   navigatePreview,
+  type PreviewTarget,
 } from '../src/model/preview-tabs.ts'
-import type { PreviewTarget } from '../src/model/file-preview.ts'
+import { PreviewDoor } from '../src/model/preview-files.ts'
 import { OpenPreview } from '../src/view/open-preview.tsx'
 import { fileNote } from '../src/model/file-preview.ts'
 import { PreviewBoundary, PreviewContext } from '../src/view/preview.tsx'
 import { entryOf } from '../src/model/content.ts'
 import { toPlain } from '../src/model/plain.ts'
 import { messageEntry } from './fixtures/frames.ts'
+import { blockOf, blockSources, testSource } from './fixtures/preview-files.ts'
 import { userMessage } from '@omne-harness/session-protocol'
 import type { BlockSource } from '../src/model/conversation.ts'
 
@@ -68,17 +70,12 @@ const entries = ['A', 'B'].map((name, index) => {
 it('deduplicates a delivered version across receipts while separating source and revised content', () => {
   const file = (message: string, storage: string, digest: string): PreviewTarget => ({
     kind: 'file',
-    file: {
-      name: 'report.pdf',
-      digest,
-      source: {
-        message,
-        block: 'file',
-        content: {
-          ref: { storage, key: 'report', digest },
-        },
-      },
-    },
+    file: blockSources.of({
+      tenant: 'tenant',
+      content: { id: message, name: 'report.pdf', ref: { storage, key: 'report', digest } },
+      delivered: true,
+      openBeside: async () => ({ kind: 'opened' }),
+    })!,
   })
   let state = openPreview(EMPTY_PREVIEWS, file('message-a', 'media', 'sha256:one'))
   state = openPreview(state, file('message-b', 'media', 'sha256:one'))
@@ -114,7 +111,8 @@ function Harness({ session }: { session: string }) {
       entries={entries}
       openedThrough="1"
       readThrough="1"
-      renderFile={source => <File name={source.block} />}
+      sources={blockSources}
+      viewer={{ draw: ({ source }) => <File name={blockOf(source)} /> }}
       webPreview={({ url, onNavigate }) => (
         <div data-testid="web">
           {url}
@@ -245,7 +243,7 @@ it('keeps a web tab without a way back unless a file preview opened it', () => {
   expect(state.tabs[2]?.from).toBe(file)
 })
 
-it('a file the person attached is titled by the drawer of file blocks, the reader the bubble uses, not by a name the block does not carry', async () => {
+it('a file the person attached is titled by the name its source knows, as it learns it, not by a name the block does not carry', async () => {
   const ref = {
     storage: 'media',
     key: 'k-report',
@@ -269,7 +267,7 @@ it('a file the person attached is titled by the drawer of file blocks, the reade
   const blocks = (payload as { message: { id: string; blocks: { id: string }[] } }).message
   const file = blocks.blocks[1]!
   const source: BlockSource = { message: blocks.id, block: file.id, content: file }
-  const uploaded: Readonly<Record<string, string>> = { 'k-report': 'report.docx' }
+  const attachedFile = testSource('k-report', '附件.document')
   function Open() {
     const preview = useContext(PreviewContext)
     return <button onClick={() => preview?.openFile(source)}>预览文件</button>
@@ -281,11 +279,8 @@ it('a file the person attached is titled by the drawer of file blocks, the reade
       entries={[attached]}
       openedThrough="0"
       readThrough="0"
-      renderFile={() => null}
-      renderTitle={(drawn, fallback) => {
-        const content = drawn.content as { ref: { key: string } }
-        return uploaded[content.ref.key] ?? fallback
-      }}
+      sources={{ of: () => ({ source: attachedFile }) }}
+      viewer={{ draw: () => null }}
     >
       {entry => (
         <>
@@ -296,6 +291,118 @@ it('a file the person attached is titled by the drawer of file blocks, the reade
     </PreviewBoundary>,
   )
   fireEvent.click(screen.getByText('预览文件'))
+  expect(screen.getByRole('tab').textContent).toBe('附件.document')
+  act(() => attachedFile.rename('report.docx'))
   expect(screen.getByRole('tab').textContent).toBe('report.docx')
   expect(screen.getByRole('button', { name: '关闭 report.docx' })).toBeTruthy()
+})
+
+it('takes in a file from any other module while a session is open: one tab for one identity, named with where it is from while another has its name', () => {
+  const door = new PreviewDoor()
+  expect(door.open({ source: testSource('early', 'index.ts') })).toBe('no-session')
+  const drawn = vi.fn()
+  const Page = ({ session }: { session: string | null }) => (
+    <PreviewBoundary
+      scope="tenant"
+      session={session}
+      entries={[]}
+      openedThrough="0"
+      readThrough="0"
+      viewer={{ draw: file => (drawn(file), (<p>{file.source.identity}</p>)) }}
+      door={door}
+    >
+      {entry => entry?.node}
+    </PreviewBoundary>
+  )
+  const view = render(<Page session="one" />)
+  const open = (...of: Parameters<typeof testSource>) => {
+    const source = testSource(...of)
+    act(() => expect(door.open({ source, actions: '取回' })).toBe('opened'))
+    return source
+  }
+  const titles = () => screen.getAllByRole('tab').map(tab => tab.textContent)
+  const first = open('shop/src', 'index.ts', 'src/index.ts')
+  expect(titles()).toEqual(['index.ts'])
+  expect(drawn).toHaveBeenLastCalledWith(
+    expect.objectContaining({ source: first, actions: '取回', openWeb: expect.any(Function) }),
+  )
+  const second = open('shop/docs', 'index.ts', 'docs/index.ts')
+  expect(titles()).toEqual(['index.ts src/index.ts', 'index.ts docs/index.ts'])
+  open('shop/src', 'index.ts', 'src/index.ts')
+  expect(titles()).toHaveLength(2)
+  expect(screen.getAllByRole('tab')[0]?.getAttribute('aria-selected')).toBe('true')
+  act(() => second.rename('main.ts'))
+  expect(titles()).toEqual(['index.ts', 'main.ts'])
+  view.rerender(<Page session={null} />)
+  expect(door.open({ source: first })).toBe('no-session')
+  view.unmount()
+  expect(door.open({ source: first })).toBe('no-session')
+})
+
+it('a link in a file goes on from its tab: another file beside it, or the web with a way back', async () => {
+  const sources = { of: vi.fn(blockSources.of) }
+  render(
+    <PreviewBoundary
+      scope="tenant"
+      session="links"
+      entries={entries}
+      openedThrough="1"
+      readThrough="1"
+      sources={sources}
+      viewer={{
+        draw: ({ source, openWeb }) => (
+          <button onClick={() => openWeb('https://example.org/')}>
+            {blockOf(source)} 里的网页
+          </button>
+        ),
+      }}
+      webPreview={({ url }) => <p data-testid="web">{url}</p>}
+    >
+      {entry => (
+        <>
+          <Actions />
+          {entry?.node}
+        </>
+      )}
+    </PreviewBoundary>,
+  )
+  fireEvent.click(screen.getByText('打开 A'))
+  const { openBeside } = sources.of.mock.results[0]!.value!.source
+  let answer: unknown
+  await act(async () => (answer = await openBeside!('B.pdf')))
+  expect(answer).toEqual({ kind: 'opened' })
+  expect(screen.getByRole('tab', { name: 'B.pdf' }).getAttribute('aria-selected')).toBe('true')
+  await act(async () => (answer = await openBeside!('mailto:a@example.org')))
+  expect(answer).toEqual({ kind: 'missing', reason: '这个链接没有指到一个文件。' })
+  fireEvent.click(screen.getByText('A 里的网页'))
+  expect(screen.getByTestId('web').textContent).toBe('https://example.org/')
+  fireEvent.click(screen.getByRole('button', { name: '回到 A.pdf' }))
+  expect(screen.getByText('A 里的网页')).toBeTruthy()
+})
+
+it('says so when nobody makes a source of the file, and when nobody draws one', () => {
+  const Page = ({ made }: { made: boolean }) => (
+    <PreviewBoundary
+      scope="tenant"
+      session="bare"
+      entries={entries}
+      openedThrough="1"
+      readThrough="1"
+      {...(made ? { sources: blockSources } : {})}
+    >
+      {entry => (
+        <>
+          <Actions />
+          {entry?.node}
+        </>
+      )}
+    </PreviewBoundary>
+  )
+  const view = render(<Page made={false} />)
+  fireEvent.click(screen.getByText('打开 A'))
+  expect(screen.getByRole('status').textContent).toBe('此文件没有可用的预览。')
+  view.rerender(<Page made />)
+  fireEvent.click(screen.getByText('打开 A'))
+  expect(screen.getByRole('tab', { selected: true }).textContent).toBe('A.pdf')
+  expect(screen.getByText('这里打不开文件预览。')).toBeTruthy()
 })

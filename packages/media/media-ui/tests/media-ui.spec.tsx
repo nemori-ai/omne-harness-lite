@@ -32,20 +32,12 @@ const block = defineRenderPoint<MediaBlockSubject>({
   key: 'the kind of the block',
   summary: 'How a block of a message that is not text is drawn, by its kind.',
 })
-const fileName = defineRenderPoint<
-  Pick<MediaBlockSubject, 'session' | 'message' | 'block' | 'content'>
->({
-  title: 'test',
-  name: 'session.file-name',
-  key: 'the kind of the block',
-  summary: 'The name a person knows a file by.',
-})
 const kindOf = (content: unknown): string => (content as { kind: string }).kind
 
 /** The host of these points is not on this tree: the case stands in for it and declares them. */
 async function startShell() {
   const started = await startBare()
-  for (const point of [attachments, block, fileName]) point.declare(started.shell)
+  for (const point of [attachments, block]) point.declare(started.shell)
   return started
 }
 const all = (entries: readonly { id: string; node: React.ReactNode }[]) =>
@@ -82,7 +74,6 @@ async function mounted(media: FakeMedia, microphone?: Microphone, screenSource?:
     createMediaUiModule({
       composerAttachments: attachments,
       block,
-      fileName,
       drafts: draftsKey,
       ...(microphone === undefined ? {} : { microphone }),
       ...(screenSource === undefined ? {} : { screen: screenSource }),
@@ -1024,30 +1015,6 @@ describe('消息里一块非文字内容', () => {
     expect([...new Uint8Array(await blobs[0]!.arrayBuffer())]).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
     ])
-  })
-
-  it('只要名字时，文件块只写人认得它的那个名字：块上没有就取上传时的名字，与文件行同一个读法', async () => {
-    const media = fakeMedia(4)
-    media.once('describe-media', () => ({
-      outcome: 'succeeded',
-      body: { state: 'held', name: 'report.docx', preprocess: { kind: 'not-needed' } },
-    }))
-    const { shell } = await mounted(media)
-    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    const content = { ...file, ref: { ...ref, mediaType: docx } }
-    const { container } = render(
-      <span>
-        {fileName.draw(
-          shell,
-          'file',
-          { session: 'ses_a', message: 'msg_1', block: 'blk_file', content },
-          () => '会话读到的名字',
-        )}
-      </span>,
-    )
-    await settle()
-    expect(container.textContent).toBe('report.docx')
-    expect(container.firstElementChild?.children).toHaveLength(0)
   })
 
   it('文件行写人认得的类型，原样的媒体类型收进提示', async () => {

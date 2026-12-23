@@ -34,6 +34,8 @@ system
           desktop-session-titles#1  [effective]
         drb.choices
           drb-ui#1  [effective]
+        file-view.viewer
+          file-view-ui#1  [effective]
         human-intervention.release-detail
           human-intervention-ui#1  [effective]
         human-intervention.sessions-waiting
@@ -42,6 +44,8 @@ system
           identity-ui#1  [effective]
         live.call-face
           live-ui#1  [effective]
+        media.file-sources
+          media-ui#1  [effective]
         media.picture-intake
           media-ui#1  [effective]
         model.choices
@@ -76,11 +80,11 @@ system
           session-ui#1  [effective]
         session.dock
           session-ui#1  [effective]
-        session.file-name
-          session-ui#1  [effective]
         session.model-choice
           session-ui#1  [effective]
         session.picker
+          session-ui#1  [effective]
+        session.preview
           session-ui#1  [effective]
         session.run-failure
           session-ui#1  [effective]
@@ -231,6 +235,9 @@ system
     drb
       drb.choices  [one, closed: grants-itself]
         drb-ui#1  [effective]
+    file-view
+      file-view.viewer  [one, closed: grants-itself]
+        file-view-ui#1  [effective]
     human-intervention
       human-intervention.release-detail  [keyed-one, closed: speaks-as-system]
         browser-tab
@@ -246,6 +253,8 @@ system
       live.call-face  [one, closed: grants-itself]
         live-ui#1  [effective]
     media
+      media.file-sources  [one, closed: grants-itself]
+        media-ui#1  [effective]
       media.picture-intake  [one, closed: grants-itself]
         media-ui#1  [effective]
     model
@@ -314,12 +323,11 @@ system
       session.dock  [list, v1.2]
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
-      session.file-name  [keyed-one]
-        file
-          media-ui#1  [effective]
       session.model-choice  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.picker  [one, closed: grants-itself]
+        session-ui#1  [effective]
+      session.preview  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.run-failure  [list, v1.2]
         model-credential  [effective, model-ui#1]

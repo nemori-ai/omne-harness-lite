@@ -119,7 +119,7 @@ catalog:
   '@ai-markdown/core': 3.8.0
   '@ai-markdown/react': 3.8.0
   shiki: 3.23.0
-  # media-ui：文件预览里只读的代码查看器。行号、查找、折叠与着色；语言由 language-data 按文件名认、按需加载。
+  # file-view-ui：文件预览里只读的代码查看器。行号、查找、折叠与着色；语言由 language-data 按文件名认、按需加载。
   '@codemirror/state': 6.7.6
   '@codemirror/view': 6.44.2
   '@codemirror/language': 6.13.1

@@ -38,6 +38,12 @@ import {
 } from '@omne-harness/canvas-ui/cordis'
 import { createDrbUiModule, drbChoicesKey, drbTarget } from '@omne-harness/drb-ui/cordis'
 import '@omne-harness/drb-ui/drb-ui.css'
+import '@omne-harness/file-view-ui/file-view-ui.css'
+import {
+  createFileViewUiModule,
+  fileViewerKey,
+  type FileViewUiOptions,
+} from '@omne-harness/file-view-ui/cordis'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
@@ -58,7 +64,11 @@ import {
 import '@omne-harness/live-ui/live-ui.css'
 import { createMcpUiModule, MCP_CATEGORY } from '@omne-harness/mcp-ui/cordis'
 import '@omne-harness/mcp-ui/mcp-ui.css'
-import { createMediaUiModule, mediaPictureIntakeKey } from '@omne-harness/media-ui/cordis'
+import {
+  createMediaUiModule,
+  mediaFileSourcesKey,
+  mediaPictureIntakeKey,
+} from '@omne-harness/media-ui/cordis'
 import '@omne-harness/media-ui/media-ui.css'
 import '@omne-harness/model-ui/model-ui.css'
 import {
@@ -90,7 +100,6 @@ import {
   conversationTarget,
   createSessionUiModule,
   sessionBlockRender,
-  sessionFileName,
   sessionCallDetail,
   sessionToolCall,
   sessionComposerAttachments,
@@ -146,12 +155,20 @@ export const USAGE_REFRESH_MS = 60_000
 
 type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
-function printAndSave() {
-  const bridge = typeof window === 'undefined' ? undefined : window.omneDesktop
+const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
+
+function fileViewHost(): FileViewUiOptions {
+  const { printPreview, webPreview } = bridge() ?? {}
   return {
-    ...(bridge?.printPreview ? { printDocument: bridge.printPreview } : {}),
-    ...(bridge?.save ? { saveFile: bridgeSaveFile(bridge.save) } : {}),
+    pdfData: PDF_DATA,
+    ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
+    ...(printPreview ? { printDocument: printPreview } : {}),
   }
+}
+
+function saving() {
+  const save = bridge()?.save
+  return save ? { saveFile: bridgeSaveFile(save) } : {}
 }
 export function sessionTitlesOf(client: SessionLister): SessionTitles {
   return {
@@ -298,6 +315,8 @@ function pageModules(
     identityUiModule,
     createSessionUiModule({
       webPreview: props => <DesktopWebPreview {...props} />,
+      fileSources: mediaFileSourcesKey,
+      fileViewer: fileViewerKey,
       modelChoices: modelChoicesKey,
       workspaceChoices: workspaceChoicesKey,
       definitionChoices: agentDefinitionChoicesKey,
@@ -379,16 +398,12 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
+    createFileViewUiModule(fileViewHost()),
     createMediaUiModule({
       screen: hostScreen(),
-      pdfData: PDF_DATA,
-      ...(typeof window === 'undefined' || !window.omneDesktop?.webPreview
-        ? {}
-        : { runDocument: props => <DesktopDocumentRun {...props} /> }),
-      ...printAndSave(),
+      ...saving(),
       composerAttachments: sessionComposerAttachments,
       block: sessionBlockRender,
-      fileName: sessionFileName,
       drafts: sessionComposerIntakeKey,
       holding: assetsHolding,
       assets: assetGovernanceKey,

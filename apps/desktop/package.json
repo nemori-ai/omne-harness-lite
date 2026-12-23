@@ -51,6 +51,7 @@
     "@omne-harness/drb-ui": "workspace:*",
     "@omne-harness/dynamis": "workspace:*",
     "@omne-harness/dynamis-cordis": "workspace:*",
+    "@omne-harness/file-view-ui": "workspace:*",
     "@omne-harness/goal-protocol": "workspace:*",
     "@omne-harness/goal-ui": "workspace:*",
     "@omne-harness/human-intervention-protocol": "workspace:*",

@@ -57,6 +57,7 @@ import {
   type Item,
 } from '../model/conversation.ts'
 import { dayStarts } from '../model/days.ts'
+import type { FileSources, FileViewer, PreviewDoor } from '../model/preview-files.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import type { SessionNames } from '../model/session-names.ts'
 import type { SessionPlaces } from '../model/session-place.ts'
@@ -114,7 +115,7 @@ export type ConversationPageProps = Readonly<{
   attachments?: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
   block?: Parts['block']
-  fileName?: Parts['fileName']
+  preview?: Parts['preview']
   toolCall?: Parts['toolCall']
   reply?: Parts['reply']
   heading?: (session: string) => ReactNode
@@ -146,7 +147,7 @@ export function ConversationPage({
   attachments = () => null,
   assistant,
   block = (_session, _kind, _source, fallback) => fallback,
-  fileName = (_session, _source, fallback) => fallback,
+  preview = {},
   toolCall = (_session, _part, generic) => generic(),
   reply = () => null,
   heading = () => null,
@@ -189,7 +190,7 @@ export function ConversationPage({
           attachments={attachments}
           assistant={assistant}
           block={block}
-          fileName={fileName}
+          preview={preview}
           toolCall={toolCall}
           reply={reply}
           heading={heading}
@@ -224,9 +225,9 @@ type Parts = Readonly<{
     source: BlockSource,
     fallback: ReactNode,
     point: ReadsPoint,
-    preview?: Pick<SessionBlockSubject, 'preview' | 'delivered' | 'openPreview' | 'openWeb'>,
+    preview?: Pick<SessionBlockSubject, 'openPreview'>,
   ) => ReactNode
-  fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
+  preview: PreviewSupply
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, point: ReadsPoint) => ReactNode
   work: (
@@ -240,6 +241,18 @@ type Parts = Readonly<{
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
   main: (state: Open, driver: SessionDriver, conversation: ReactNode) => ReactNode
 }>
+
+export type PreviewSupply = Readonly<{
+  sources?: Reader<FileSources>
+  viewer?: Reader<FileViewer>
+  door?: PreviewDoor
+}>
+
+const NOTHING: Reader<never> = { get: () => undefined, subscribe: () => () => undefined }
+
+function useGiven<T>(reader: Reader<T> = NOTHING): T | undefined {
+  return useSyncExternalStore(reader.subscribe, reader.get)
+}
 
 const NO_ENTRIES: readonly HistoryEntry[] = []
 
@@ -269,8 +282,9 @@ function Page({
   )
   const fold = useHeadingFold(frame.header, title)
   const drawer = useContext(PartDrawContext)
+  const sources = useGiven(parts.preview.sources)
+  const viewer = useGiven(parts.preview.viewer)
   const outOfTouch = useBackInTouch(driver)
-  const point = useReadsPoint(state)
   const history = useOpenHistory(state)
   if (state.kind === 'none')
     return (
@@ -325,18 +339,9 @@ function Page({
         entries={
           state.kind === 'open' || state.kind === 'unavailable' ? state.content.entries : NO_ENTRIES
         }
-        renderFile={(source, openWeb, delivered) =>
-          known === null
-            ? null
-            : parts.block(known, 'file', source, <p>此文件没有可用的预览。</p>, point, {
-                preview: true,
-                ...(delivered ? { delivered } : {}),
-                openWeb,
-              })
-        }
-        renderTitle={(source, fallback) =>
-          known === null ? fallback : parts.fileName(known, source, fallback)
-        }
+        sources={sources}
+        viewer={viewer}
+        door={parts.preview.door}
         {...(parts.webPreview === undefined ? {} : { webPreview: parts.webPreview })}
         listFiles={known === null ? undefined : () => driver.deliveredFiles(known)}
       >
@@ -464,14 +469,7 @@ function Body({
 }
 
 const previewOf = (preview: PreviewActions | null, source: BlockSource) =>
-  preview === null
-    ? undefined
-    : {
-        openPreview: () => preview.openFile(source),
-        openWeb: (url: string) => {
-          preview.openLink(url)
-        },
-      }
+  preview === null ? undefined : { openPreview: () => preview.openFile(source) }
 
 function OpenNotices({ state }: { readonly state: Open }) {
   return (
