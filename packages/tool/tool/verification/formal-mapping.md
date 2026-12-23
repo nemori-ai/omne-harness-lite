@@ -168,7 +168,7 @@
 
 ## ProgramBackground
 
-模型 [ProgramBackground.tla](models/program-background/ProgramBackground.tla)。它在 `ProgramChildren` 上加了父调用自己的前后台关系，是 2 个位置的有界实例；`ProgramChildren` 是父调用一直在前台的 3 个位置的实例，原样保留。初态里父调用在前台与在后台都取，所以发起即后台与执行中转后台是同一个变量的两个初值。它另建模位置在等人：准入在等人答复，或子调用暂停在等人的等待上。它假设子调用最终收场，后台的回答者的依赖最终可用；人可能永远不答，所以前台不承诺每个位置都有结论。不建模名额、结果的内容与回答者之间的消息丢失。「问」与「在位置表提交结论」在模型里是一步。
+模型 [ProgramBackground.tla](models/program-background/ProgramBackground.tla)。它在 `ProgramChildren` 上加了父调用自己的前后台关系，是 2 个位置的有界实例；`ProgramChildren` 是父调用一直在前台的 3 个位置的实例，原样保留。初态里父调用在前台与在后台都取，所以发起即后台与执行中转后台是同一个变量的两个初值。它另建模位置在等人：准入在等人答复，或子调用暂停在等人的等待上。它还建模发问方发问时带的关系，与发起父调用的那一方还在不在：发问方被告知之后才改口，所以它带的关系可能落后；父调用转了后台，发起它的那一方就可以结束。它假设子调用最终收场，后台的回答者的依赖最终可用；人可能永远不答，所以前台不承诺每个位置都有结论。不建模名额、结果的内容与回答者之间的消息丢失。「问」与「在位置表提交结论」在模型里是一步。
 
 | 性质 | 守的规则 |
 | --- | --- |
@@ -178,6 +178,8 @@
 | `WithdrawOnlyForeground` | 撤回前台与未受理只关得掉当时还在前台的父调用 |
 | `BackgroundJudges` | 父调用在后台时，每个已登记的位置一定有结论或被排除（`FairSpec`） |
 | `BackgroundEnds` | 正文返回了的后台父调用一定收场（`FairSpec`） |
+| `SaidFollowsRelation` | 发问方带「后台」发问时，父调用确实在后台 |
+| `ForegroundHasItsStep` | 父调用还在前台时，发起它的那一方一定还在 |
 | `ProgramChildren` 的九条 | 加了关系之后原样成立 |
 
 | 配置 | 种类 | 预期 |
@@ -185,6 +187,7 @@
 | `ProgramBackground-positive.cfg` | 正控 | 全部不变式成立 |
 | `ProgramBackground-progress.cfg` | 正控 | `ClosedSettles`、`BackgroundJudges`、`BackgroundEnds` 成立（`FairSpec`） |
 | `ProgramBackground-foreground-waits.cfg` | 负控 | 违反 `ForegroundJudges`：前台有一张没人答的卡时位置没有结论，所以进展只对后台承诺 |
+| `ProgramBackground-no-answer-after-run.cfg` | 负控 | 违反 `BackgroundJudges`：只有发起父调用的那一方能告知改问时，它结束之后发问方一直带着「前台」，位置没有结论 |
 | `ProgramBackground-transfer-while-asking.cfg` | 负控 | 违反 `BackgroundAsksNoOne`（有位置在等人时也转后台） |
 | `ProgramBackground-ask-in-background.cfg` | 负控 | 违反 `BackgroundAsksNoOne`（后台的准入也等人） |
 | `ProgramBackground-child-asks-in-background.cfg` | 负控 | 违反 `BackgroundAsksNoOne`（后台的父调用名下子调用还能开等人的等待） |
