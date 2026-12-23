@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { DurableEvidence, ToolWaitId } from '@omne-harness/tool-contract'
+import type { ControlRecord, DurableEvidence, ToolWaitId } from '@omne-harness/tool-contract'
 import type { DecisionValue } from '@omne-harness/tool-contract'
 import { mintEvidence } from '../src/evidence.ts'
-import { invalidationOperation } from '../src/ledger-control.ts'
+import { invalidationOperation, standingEnd } from '../src/ledger-control.ts'
 import { CHECKPOINT_STATE_KEY, taskKey, WAIT_REQUEST_KEY } from '../src/ledger-store.ts'
 import {
   asking,
@@ -40,6 +40,7 @@ import {
   type Record_,
 } from './resumption-decider-values.ts'
 import { callId, evidence, ok, operationId, principalA, tenantA } from './runtime-values.ts'
+import { askContract } from './scope-values.ts'
 import {
   admitCall,
   auditQueues,
@@ -150,6 +151,104 @@ async function expectInvalidatedAndReleased(built: Built, terminal: DurableEvide
   expect(await harness.queue()).toEqual([])
   expect(await harness.released('c1')).toBe(true)
 }
+
+/** The race: the stop is accepted while the segment runs, and that segment ends by suspending. */
+async function stoppedThenSuspended(
+  stop: 'sent' | 'not-sent',
+  options: Parameters<typeof setup>[0] = {},
+) {
+  let sent = false
+  const built = setup({
+    ...options,
+    commands: base => ({
+      ...base,
+      suspend: async input => {
+        if (sent) return base.suspend(input)
+        sent = true
+        const { state } = ok(await base.control(STOP))
+        expect(state.phase).toBe('running')
+        return base.suspend(stop === 'sent' ? input : { ...input, expected: state.revision })
+      },
+    }),
+  })
+  await admitCall(built.harness, 'c1')
+  await built.harness.drive('c1')
+  await settle(built.harness)
+  return built
+}
+
+describe('a stop accepted while the segment ran, whose segment then suspended', () => {
+  it.each(['sent', 'not-sent'] as const)(
+    'ends the call instead of waiting, the stop %s to the segment: one final, the wait closed, the place freed',
+    async stop => {
+      const built = await stoppedThenSuspended(stop)
+      expect(built.checkpoint.stops).toHaveLength(stop === 'sent' ? 1 : 0)
+      const read = await recovery(built.harness)
+      expect(read.state).toMatchObject({
+        phase: 'settled',
+        terminal: {
+          kind: 'interrupted',
+          cause: { kind: 'control', operation: 'stop-c1', withdrawn: false },
+        },
+      })
+      expect(read.waits).toMatchObject([{ phase: 'closed', cause: 'cancelled' }])
+      expect(read.controls).toMatchObject([
+        { operation: 'stop-c1', progress: { kind: 'already-ended' } },
+      ])
+      expect(read.tasks.map(task => task.kind)).not.toContain('stop')
+      expect(built.author.resumed).toEqual([])
+      expect(built.bridge.invalidated).toMatchObject([
+        { operation: `${FIRST}/invalidate`, wait: FIRST },
+      ])
+      expect(await built.harness.queue()).toEqual([])
+      expect(await built.harness.released('c1')).toBe(true)
+    },
+  )
+})
+
+describe('a stop accepted while the segment ran, whose segment then waits on what may go on behind', () => {
+  it('ends the call and closes the foreground clock that kept running, with the time it measured', async () => {
+    const waits = askContract(1_024, 'some-wait', 'waits')
+    const built = await stoppedThenSuspended('sent', {
+      initial: () => Promise.resolve(asking('{"waiting":true}', 'done yet?', waits)),
+    })
+    expect((await recovery(built.harness)).state).toMatchObject({
+      phase: 'settled',
+      terminal: { kind: 'interrupted', cause: { operation: 'stop-c1' } },
+      timing: { kind: 'closed', accumulatedMs: '25' },
+    })
+    expect(built.author.resumed).toEqual([])
+  })
+})
+
+describe('which accepted control still ends a call that suspended', () => {
+  const at = evidence('progress', 'test-host')
+  const control = (
+    intent: ControlRecord['intent'],
+    progress: ControlRecord['progress'],
+  ): ControlRecord => ({ operation: operationId('end-c1'), intent, source: at, progress })
+  const stop = { kind: 'stop' } as const
+  const all = { kind: 'withdraw', reach: 'all' } as const
+
+  it.each([
+    ['a stop sent to nobody yet', control(stop, { kind: 'pending', diagnostic: 'x' })],
+    ['a stop the segment accepted', control(stop, { kind: 'accepted', evidence: at })],
+    ['a stop answered already ended', control(stop, { kind: 'already-ended', evidence: at })],
+    ['a withdrawal of everything', control(all, { kind: 'already-ended', evidence: at })],
+  ])('%s does', (_name, each) => {
+    expect(standingEnd([each])).toBe(each)
+  })
+
+  it('a refused stop and a move to the background do not', () => {
+    const background = { kind: 'background', otherwise: 'reject', by: 'person' } as const
+    expect(
+      standingEnd([
+        control(stop, { kind: 'rejected', reason: 'denied', evidence: at }),
+        control(background, { kind: 'relation-changed', evidence: at }),
+      ]),
+    ).toBeUndefined()
+  })
+})
 
 describe('a stop of a call suspended on its wait', () => {
   it('settles the call parked on its open wait, invalidates the registration once and frees the queue place', async () => {

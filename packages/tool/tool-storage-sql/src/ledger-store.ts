@@ -54,6 +54,7 @@ import {
   unavailable,
   writesOf,
 } from './ledger-wire.ts'
+import { keptProgramData, programKey, withProgramData } from './program-data.ts'
 import type { SqlToolLedgerStoreOptions, SqlToolStorageOptions } from './options.ts'
 import { requestOf, resolveTenant, tenantText, type TenantDomain } from './tenant.ts'
 import { usageReadOver } from './usage-store.ts'
@@ -114,7 +115,7 @@ function recordsOf(rows: readonly StoredRecord[]): LedgerRecord[] | null {
   return records
 }
 
-async function rowsWithArguments(
+async function rowsWithTexts(
   options: SqlToolStorageOptions,
   at: TenantDomain,
   domain: LedgerDomain,
@@ -123,7 +124,15 @@ async function rowsWithArguments(
   if (!Array.isArray(rows)) return rows
   const address = addressOf(at.tenant, domain)
   const out: JsonValue[] = []
-  for (const row of rows) {
+  for (const given of rows) {
+    let row = given
+    const program = isObject(row) ? keptProgramData(row['record'] ?? null) : null
+    if (isObject(row) && program !== null) {
+      const place = argumentsAddressOf(address, programKey(program.digest))
+      const read = await readArguments(options, at, place, program)
+      if ('diagnostic' in read) return { diagnostic: read.diagnostic }
+      row = { ...row, record: withProgramData(row['record'] ?? null, read.text) }
+    }
     const stored = isObject(row) ? storedArgumentsOf(row['fixed']) : null
     if (!isObject(row) || stored === null || typeof row['key'] !== 'string') {
       out.push(row)
@@ -156,7 +165,7 @@ async function readStored(
   const revisionText = isObject(output) ? (output['revision'] ?? null) : undefined
   const definitions = isObject(output) ? storedDefinitionsOf(output['definitions']) : null
   const rows = isObject(output)
-    ? await rowsWithArguments(options, resolved.at, domain, output['records'])
+    ? await rowsWithTexts(options, resolved.at, domain, output['records'])
     : undefined
   if (isObject(rows) && 'diagnostic' in rows)
     return unavailable(`ledger read: ${String(rows['diagnostic'])}`)
@@ -231,7 +240,13 @@ function ledgerCommitOver(options: SqlToolStorageOptions, memory: DefinitionMemo
       }
       const address = addressOf(resolved.at.tenant, input.domain)
       for (let attempt = 1; ; attempt += 1) {
-        const texts = await stageArguments(options, resolved.at, address, prepared.arguments)
+        const texts = await stageArguments(
+          options,
+          resolved.at,
+          address,
+          prepared.arguments,
+          attempt,
+        )
         if (texts.kind === 'failed')
           return { kind: 'failed', commit: unavailable(texts.diagnostic) }
         const staged = await stageDefinitions(

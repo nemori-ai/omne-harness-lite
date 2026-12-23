@@ -276,6 +276,10 @@ export function checkFactBatch(
     (!sameFactValue(stream.start, start) || !sameFactValue(stream.source, batch.source))
   )
     return invalid('batch.source', 'source-conflict')
+  // Asked first: what the ledger kept of a batch the store rejected differs from the batch sent again.
+  const recalled = recallBatch(snapshot, batch, value)
+  if ('failure' in recalled) return recalled
+  if (recalled.ok !== null) return succeed(recalled.ok)
   let final:
     | StoredExecutionFact
     | Extract<FactBatch['events'][number]['fact'], { kind: 'final' }>
@@ -291,9 +295,6 @@ export function checkFactBatch(
       return invalid('batch.events.fact', 'final-conflict')
     final = event.fact
   }
-  const recalled = recallBatch(snapshot, batch, value)
-  if ('failure' in recalled) return recalled
-  if (recalled.ok !== null) return succeed(recalled.ok)
   if (batch.after !== (stream?.cursor ?? null))
     return fail({ kind: 'invalid-cursor', reason: 'non-contiguous-fact-batch' })
   const used = [...snapshot.batches.values()].some(

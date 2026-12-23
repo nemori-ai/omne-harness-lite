@@ -558,14 +558,54 @@ function closedTiming(timing: ToolState['timing']): ToolState['timing'] {
     : timing
 }
 
+export function standingEnd(controls: readonly ControlRecord[]): ControlRecord | undefined {
+  return controls.find(
+    ({ intent, progress }) =>
+      (intent.kind === 'stop' || intent.kind === 'withdraw') && progress.kind !== 'rejected',
+  )
+}
+
+export type StandingEndCommand = Command &
+  Readonly<{ control: ToolOperationId; timing?: TimingClose }>
+
+export function decideStandingEnd(
+  snapshot: Snapshot,
+  command: StandingEndCommand,
+  prepared: PreparedSynthetic | null,
+  mint: Mint,
+): SyntheticDecision<ControlReceipt> {
+  const known = recall(snapshot, command.operation, command.inputDigest, 'control')
+  if ('failure' in known) return reply(known)
+  if (known.ok?.receipt.kind === 'control') return reply(succeed(known.ok.receipt.control))
+  const call = snapshot.call
+  if (call === null) return reply(invalid('call', 'unknown-call'))
+  const standing = standingEnd(call.state.controls)
+  const accepted = snapshot.operations.get(command.control)?.receipt
+  if (standing?.operation !== command.control || accepted?.kind !== 'control')
+    return reply(invalid('control', 'no-standing-end'))
+  const { intent } = standing
+  const { subject } = accepted
+  if (subject === undefined) return reply(invalid('control', 'no-subject'))
+  return decideSuspendedControl(
+    snapshot,
+    call,
+    { ...command, intent, subject },
+    prepared,
+    mint,
+    standing,
+  )
+}
+
 function decideSuspendedControl(
   snapshot: Snapshot,
   call: CallRecord,
   command: ControlCommand,
   prepared: PreparedSynthetic | null,
   mint: Mint,
+  standing: ControlRecord | null = null,
 ): SyntheticDecision<ControlReceipt> {
   const { intent } = command
+  const named = standing?.operation ?? command.operation
   if (call.state.phase !== 'suspended' || call.state.execution.kind !== 'suspended')
     return reply(invalid('call', 'not-suspended'))
   const { checkpoint } = call.state.execution
@@ -578,7 +618,7 @@ function decideSuspendedControl(
   if (wait === undefined) return reply(invalid('wait', 'no-current-wait'))
   const invalidation = invalidationOperation(wait.record.intent.wait)
   if (invalidation === null) return reply(invalid('wait', 'no-invalidation-operation'))
-  const terminal = interruptedBy(command)
+  const terminal = interruptedBy({ ...command, operation: named })
   const made = syntheticChannels(
     command,
     { terminal, consumer: call.request.consumer, closedResult: committed.closedResult },
@@ -599,18 +639,12 @@ function decideSuspendedControl(
   if ('failure' in settled) return reply(settled)
   const first = settled.ok
   const { version, delivery } = first.version
-  const source = mintEvidence(
-    'operation',
-    { tenant: call.tenant, call: call.call, operation: command.operation },
-    mint.revision,
-    { intent, start: call.start, subject: command.subject },
-  )
-  const control: ControlRecord = {
-    operation: command.operation,
-    intent,
-    source,
-    progress: { kind: 'already-ended', evidence: committed.exclusion },
-  }
+  const source = controlSource(call, command, mint)
+  const ended = { kind: 'already-ended', evidence: committed.exclusion } as const
+  const control: ControlRecord =
+    standing === null
+      ? { operation: named, intent, source, progress: ended }
+      : { ...standing, progress: controlFinished(standing.progress) ? standing.progress : ended }
   const current = commonOf(call.state)
   const relation =
     call.state.relation === 'background'
@@ -626,12 +660,12 @@ function decideSuspendedControl(
     effect,
     timing: closedTiming(backgroundTiming(current.timing, command.timing, 'withdrawn')),
     queue: releasedQueue(current.queue, committed.exclusion),
-    controls: [...current.controls, control],
+    controls: [...current.controls.filter(each => each.operation !== named), control],
     delivery,
   }
   const state = nextState(call, body, mint.revision)
   const receipt: ControlReceipt = {
-    operation: command.operation,
+    operation: named,
     state,
     progress: control.progress,
   }
@@ -640,6 +674,7 @@ function decideSuspendedControl(
   const replaced = snapshot.tasks.filter(
     task =>
       task.kind === 'queue' ||
+      task.kind === 'stop' ||
       task.kind === 'suspend' ||
       task.kind === 'prepare' ||
       (task.kind === 'wait-registration' && task.action === 'ensure'),

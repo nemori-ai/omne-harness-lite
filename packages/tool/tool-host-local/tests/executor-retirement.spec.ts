@@ -482,6 +482,35 @@ it('logs where a run stopped once per reason, and once more when the call goes o
   }
 })
 
+it('leaves a call whose step was refused for good to the rescan: the poll does not run it again', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    let reads = 0
+    const w = await world({
+      recoveryFault: () => {
+        reads += 1
+        return reads === 2
+          ? fail({ kind: 'invalid' as const, field: 'storage', reason: 'command_limit' })
+          : undefined
+      },
+    })
+    expect(w.executor.remember(w.f.access)).toBe(true)
+    await w.controlled.run(w.step)
+    expect(w.executor.diagnostics().progress).toEqual(['failed/invalid'])
+    vi.advanceTimersByTime(RETRY_MS * 20)
+    expect(w.controlled.scheduled).toEqual([])
+    expect(linesOf(w, 'Tool call')).toEqual([
+      [
+        'warn',
+        `Tool call ${w.f.access.call} stopped on failed: invalid field="storage" reason="command_limit"; the rescan asks it again`,
+      ],
+    ])
+    await w.executor.close()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('backs a scan that cannot read off by 1, 5 and 30 seconds, and logs the first failure and each one at the cap', async () => {
   vi.useFakeTimers({ toFake: [...TIMERS] })
   try {
