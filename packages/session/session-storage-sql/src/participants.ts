@@ -65,7 +65,6 @@ export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
 export const SESSION_EXECUTION_SESSION_HANDLER = 'session.execution-session'
 export const SESSION_EXECUTION_RUN_END_HANDLER = 'session.execution-run-end'
-export const SESSION_ENTRY_MESSAGE_HANDLER = 'session.entry-message'
 export const SESSION_FROZEN_MESSAGES_HANDLER = 'session.frozen-messages'
 /** The most entries or digests one read of a page names. */
 export const READ_PAGE_ROWS = 200

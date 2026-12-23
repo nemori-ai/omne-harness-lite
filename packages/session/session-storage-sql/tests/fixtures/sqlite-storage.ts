@@ -6,7 +6,6 @@ import callLeftPositionMigration from '../../src/worker/call-left-position-migra
 import forkMigration from '../../src/worker/fork-migration.ts'
 import modelViewShapeMigration from '../../src/worker/model-view-shape-migration.ts'
 import compactionIndexMigration from '../../src/worker/compaction-index-migration.ts'
-import readEntryMessage from '../../src/worker/read-entry-message.ts'
 import readFrozenMessages from '../../src/worker/read-frozen-messages.ts'
 import readCompactionContext from '../../src/worker/read-compaction-context.ts'
 import readCurrentScope from '../../src/worker/read-current-scope.ts'
@@ -117,7 +116,6 @@ import statePartMigration from '../../src/worker/state-part-migration.ts'
 const HANDLERS: readonly ReadHandlerModule[] = [
   checkCompactionInput,
   readCompactionContext,
-  readEntryMessage,
   readFrozenMessages,
   readPermissionMode,
   readPermissionCurrent,
