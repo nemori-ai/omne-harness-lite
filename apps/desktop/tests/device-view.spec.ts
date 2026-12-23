@@ -148,6 +148,26 @@ describe('POST /device/view', () => {
     }
   })
 
+  it('counts what the request itself asked to wait on top of the time to draw', async () => {
+    const drawnAfter = (seconds: number, asked: ViewAsked) => {
+      let at = 0
+      const marks = [...Array.from({ length: seconds }, () => null), 'ready']
+      const { route } = routeWith([{ mounts: true, marks }], {
+        deadlineMs: 15_000,
+        pollMs: 1_000,
+        now: () => at,
+        sleep: async ms => {
+          at += ms
+        },
+      })
+      return answerOf(route(post(asked)))
+    }
+    const until = { part: 'notes.page', seconds: 20 }
+    expect(await drawnAfter(34, { ...ASKED, until })).toMatchObject({ width: '400' })
+    expect(await drawnAfter(36, { ...ASKED, until })).toEqual({ reason: 'not-settled' })
+    expect(await drawnAfter(16, ASKED)).toEqual({ reason: 'not-settled' })
+  })
+
   it('answers unsupported where no window can be opened', async () => {
     const { route } = routeWith([])
     expect(await answerOf(route(post(ASKED)))).toEqual({ reason: 'unsupported' })

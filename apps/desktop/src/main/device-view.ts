@@ -48,6 +48,7 @@ export type Looked =
     }>
 
 const POLL_MS = 100
+const STEP_MS = 1_500
 const attrScript = (attr: string) =>
   `document.documentElement.getAttribute(${JSON.stringify(attr)})`
 const MARKED = attrScript(VIEW_MARK)
@@ -95,7 +96,8 @@ const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 /** Opens a window for one request, waits for the page to say it is drawn, takes the picture and closes the window. */
 export async function lookOnce(deps: DeviceViewDeps, asked: ViewAsked): Promise<Looked> {
   const { deadlineMs, pollMs = POLL_MS, now = Date.now, sleep = pause } = deps
-  const limitMs = asked.steps === undefined ? deadlineMs : deadlineMs + asked.steps.length * 1_500
+  const askedMs = (asked.until?.seconds ?? 0) * 1_000 + (asked.steps?.length ?? 0) * STEP_MS
+  const limitMs = deadlineMs + askedMs
   const window = deps.open(asked.width, asked.height)
   if (window === undefined) return cannot('unsupported')
   try {

@@ -234,6 +234,7 @@ test('看界面的窗口打得开一个会话：对话页的 subject 就是会�
   })
   if (!('png' in looked) || looked.structure === undefined) throw new Error(JSON.stringify(looked))
   expect(looked.structure.page).toBe('conversation')
+  expect(JSON.stringify(looked.structure.parts)).toContain(said)
 })
 
 test('看界面的窗口看得到这个租户装的 Plugin 带来的页', async ({ launchApp, server }) => {
