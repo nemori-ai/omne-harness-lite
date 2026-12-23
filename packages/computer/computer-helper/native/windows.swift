@@ -86,6 +86,7 @@ final class WindowBook {
       return [
         "id": window.id, "title": text(element, kAXTitleAttribute) ?? "", "width": Int(size.width),
         "height": Int(size.height), "onScreen": shown.contains(window.number),
+        "number": named(window.number, of: run.pid),
       ]
     }
   }

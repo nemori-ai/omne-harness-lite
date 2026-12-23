@@ -1,10 +1,11 @@
-import type { Allowed, Answer, Refusal } from '@omne-harness/computer-contract'
+import type { Allowed, Answer, Denied, ListChange, Refusal } from '@omne-harness/computer-contract'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { Desktop, desktopOwner, type DesktopPolicy, type Exclusion } from '../src/index.ts'
 import { appFacts, scriptedDesktop, scriptedEyes, seen, type ScriptedApp } from '../src/testing.ts'
 
 const TENANT = 'mine'
+const FREE = { given: [], tenant: { changes: async () => [], denied: async () => [] } }
 const NOTES: Allowed = { app: 'Notes', class: 'ordinary', site: null }
 const notes = (): ScriptedApp => ({
   facts: appFacts('Notes'),
@@ -24,17 +25,22 @@ const notes = (): ScriptedApp => ({
 
 function world(apps: ScriptedApp[] = [notes()], policy: Partial<DesktopPolicy> = {}) {
   const paper = scriptedDesktop(apps)
-  const listed: Exclusion[] = []
+  const given: Exclusion[] = []
+  const says: { changes?: ListChange[] | undefined; denied?: Denied[] | undefined } = {
+    changes: [],
+    denied: [],
+  }
   const desktop = new Desktop({
     eyes: scriptedEyes(paper),
     owner: async () => TENANT,
-    listed: () => listed,
+    given,
+    tenant: { changes: async () => says.changes, denied: async () => says.denied },
     now: () => '2026-01-01T00:00:00Z',
     policy,
   })
   const open = (allowed = NOTES, window: string | null = null, scope = 's') =>
     desktop.open(TENANT, scope, { allowed, window })
-  return { paper, desktop, listed, open }
+  return { paper, desktop, given, says, open }
 }
 const valueOf = <T>(answer: Answer<T>): T => {
   if (answer.kind === 'refused') throw new Error(JSON.stringify(answer.refusal))
@@ -288,20 +294,52 @@ describe('who may look', () => {
     expect(paper.asked).toEqual([])
   })
 
-  it('obeys a list from the next call on, with the words that came with it', async () => {
-    const { desktop, listed, open } = world()
+  const keepOut = (name: string): ListChange => ({
+    change: 'keep-out',
+    key: `key.${name.toLowerCase()}`,
+    name,
+  })
+  const letIn: ListChange = { change: 'let-in', key: 'opens:web-addresses', name: 'web' }
+
+  it('obeys what the tenant adds from the next call on, lets go of its window, and takes it up again', async () => {
+    const { desktop, says, open } = world()
     const { window } = valueOf(await open()).window
-    listed.push({ what: { app: 'key.notes' }, by: 'tenant', words: 'Not this one.' })
-    const answer = await desktop.shot(TENANT, 's', {
-      allowed: NOTES,
-      window,
-      scope: null,
-      longSide: 1,
-    })
-    expect(answer).toEqual({
+    const shot = () =>
+      desktop.shot(TENANT, 's', { allowed: NOTES, window, scope: null, longSide: 1 })
+    says.changes = [keepOut('Notes')]
+    expect(await shot()).toEqual({
       kind: 'refused',
-      refusal: { why: 'off-limits', by: 'tenant', words: 'Not this one.' },
+      refusal: { why: 'off-limits', by: 'tenant', words: null },
     })
+    expect(valueOf(await desktop.apps(TENANT))[0]!.standing).toBe('off-limits')
+    says.changes = []
+    expect(whyOf(await shot())).toBe('closed')
+    expect(whyOf(await open())).toBe('given')
+  })
+
+  it('says the words of the assembly, until the tenant lets it in', async () => {
+    const facts = appFacts('Surf', { opensWebAddresses: true })
+    const { given, says, open } = world([{ ...notes(), facts }])
+    given.push({ what: { opens: 'web-addresses' }, by: 'assembly', words: 'Use the other one.' })
+    const surf: Allowed = { app: 'Surf', class: 'web', site: null }
+    expect(await open(surf)).toMatchObject({
+      refusal: { why: 'off-limits', by: 'assembly', words: 'Use the other one.' },
+    })
+    says.changes = [letIn]
+    expect(whyOf(await open(surf))).toBe('given')
+  })
+
+  it('looks at nothing while the list cannot be read', async () => {
+    const { paper, desktop, says, open } = world()
+    says.changes = undefined
+    const unread = { kind: 'refused', refusal: { why: 'away', because: 'list-unread' } }
+    expect([
+      await open(),
+      await desktop.apps(TENANT),
+      await desktop.identify(TENANT, 'Notes'),
+      await desktop.screenPicture(TENANT, { screen: '1', part: null }),
+    ]).toEqual([unread, unread, unread, unread])
+    expect(paper.asked).toEqual([])
   })
 
   it('never tells the title of a window in the list of applications', async () => {
@@ -469,7 +507,7 @@ describe('whose desktop it is', () => {
     const owner = desktopOwner(undefined, askedOf(['a', 'b']))
     expect(await owner()).toBeUndefined()
     const eyes = scriptedEyes(scriptedDesktop([notes()]))
-    const desktop = new Desktop({ eyes, owner, listed: () => [], now: () => '' })
+    const desktop = new Desktop({ eyes, owner, ...FREE, now: () => '' })
     expect(whyOf(await desktop.apps('a'))).toBe('away')
   })
 })
@@ -506,8 +544,8 @@ describe('the applications', () => {
   })
 
   it('are off limits one by one when they are listed one by one', async () => {
-    const { desktop, listed } = world([notes(), { ...notes(), facts: appFacts('Idle') }])
-    listed.push({ what: { app: 'key.idle' }, by: 'assembly', words: 'no' })
+    const { desktop, given } = world([notes(), { ...notes(), facts: appFacts('Idle') }])
+    given.push({ what: { app: 'key.idle' }, by: 'assembly', words: 'no' })
     expect(whyOf(await desktop.identify(TENANT, 'Idle'))).toBe('off-limits')
     expect(whyOf(await desktop.identify(TENANT, 'Notes'))).toBe('given')
   })
@@ -525,11 +563,11 @@ describe('the applications', () => {
     const { paper, desktop } = world([{ ...notes(), run: null }])
     const eyes = { ...scriptedEyes(paper), start: async () => 'failed' as const }
     const owner = async () => TENANT
-    const failing = new Desktop({ eyes, owner, listed: () => [], now: () => '' })
+    const failing = new Desktop({ eyes, owner, ...FREE, now: () => '' })
     const input = { allowed: NOTES, window: null }
     expect(whyOf(await failing.open(TENANT, 's', input))).toBe('no-window')
     const going = { ...scriptedEyes(paper), windows: async () => 'gone' as const }
-    const gone = new Desktop({ eyes: going, owner, listed: () => [], now: () => '' })
+    const gone = new Desktop({ eyes: going, owner, ...FREE, now: () => '' })
     expect(whyOf(await gone.open(TENANT, 's', input))).toBe('no-window')
     expect(whyOf(await desktop.open(TENANT, 's', { ...input, window: 'w9' }))).toBe('closed')
   })

@@ -1,6 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
-import { onReleaseTree } from '../../support/release-tree.ts'
+import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 import { A, B, desktop, doing, open, round, WEB } from './support.ts'
 
 const REFUSED = 'The tool call did not run: the person did not allow it this time.'
@@ -77,6 +77,53 @@ describe(
           expect(results[4]).toMatch(/^done /u)
           expect(await tree.cards({ sessionRef: session })).toEqual([])
           expect(played.asked().filter(ask => /^(look|picture|site)/u.test(ask))).toEqual([])
+        })
+        expect(exitCode).toBe(0)
+      },
+    )
+
+    it(
+      'leaves out of a picture of the screen what the person keeps to themselves, from the next action on: what they put on the list, and what they never allow',
+      slow,
+      async () => {
+        const played = desktop()
+        const options = {
+          script: doing,
+          permission: 'auto_permission',
+          hostDevices: { computer: { helper: played.app } },
+        }
+        const capture = { tool: 'Screen', command: 'capture', params: {} }
+        const frames = () => played.asked().filter(ask => ask.startsWith('frame'))
+        const setList = (tree: ReleaseTree, changes: readonly object[]) =>
+          tree.cli([
+            'setting',
+            'set',
+            '--independent',
+            'computer/keep-out',
+            'changes',
+            '--value',
+            JSON.stringify(changes),
+          ])
+        const exitCode = await onReleaseTree(options, async tree => {
+          const whole = await round(tree, [capture], 'allow-always')
+          expect(whole.results[0]).toMatch(/^done Screen capture .* taken_at=\S+$/u)
+          expect(frames().at(-1)).toBe('frame key.notes key.paint key.surf')
+
+          const change = { change: 'keep-out', key: 'key.notes', name: 'Notes' }
+          expect((await setList(tree, [change])).status).toBe(0)
+          const kept = await round(tree, [open('Notes'), capture])
+          expect(kept.results[0]).toMatch(/^rejected reason=off-limits limited-by="a setting"/u)
+          expect(kept.results[1]).toMatch(/ windows_left_out=1$/u)
+          expect(frames().at(-1)).toBe('frame key.paint key.surf')
+
+          expect((await setList(tree, [])).status).toBe(0)
+          await round(tree, [open('Paint')], 'deny-always')
+          await round(tree, [open('Surf', { kind: 'web' })], 'deny-always')
+          expect((await round(tree, [capture])).results[0]).toMatch(/ windows_left_out=2$/u)
+          expect(frames().at(-1)).toBe('frame key.notes')
+          played.goTo(B)
+          expect((await round(tree, [capture])).results[0]).toMatch(/ windows_left_out=1$/u)
+          expect(frames().at(-1)).toBe('frame key.notes key.surf')
         })
         expect(exitCode).toBe(0)
       },

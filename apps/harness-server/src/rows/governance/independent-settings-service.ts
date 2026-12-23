@@ -9,6 +9,7 @@ import type {
 } from '@omne-harness/settings'
 import { independentDefinitionRef, independentTarget } from './independent-settings.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
+import type { StoredValues } from './tenant-settings-write.ts'
 
 export type IndependentBinding = Readonly<{
   request: SettingsViewRequest
@@ -35,6 +36,11 @@ export abstract class TenantIndependentSettingsService extends Service {
     tenantRef: string,
     request: SettingsViewRequest,
   ) => Promise<SettingsBasis | SettingsFailure | undefined>
+  /** Every value of one definition as it is now, by a read that commits nothing. */
+  abstract readonly values: (
+    tenantRef: string,
+    definition: SettingDefinitions,
+  ) => Promise<StoredValues>
 }
 export const tenantIndependentSettingsKey = TenantIndependentSettingsService.provide
 
@@ -47,6 +53,7 @@ declare module '@deepseek-ai/cordis' {
 class TenantIndependentSettingsImpl extends TenantIndependentSettingsService {
   readonly bindingOf: TenantIndependentSettingsService['bindingOf']
   readonly read: TenantIndependentSettingsService['read']
+  readonly values: TenantIndependentSettingsService['values']
   constructor(
     ctx: Context,
     options: Readonly<{ host: Pick<TenantGovernanceHost, 'settings'>; deploymentRef: string }>,
@@ -67,6 +74,10 @@ class TenantIndependentSettingsImpl extends TenantIndependentSettingsService {
     }
     this.read = async (tenantRef, request) =>
       (await options.host.settings(tenantRef))?.read(request)
+    this.values = async (tenantRef, definition) => {
+      const settings = await options.host.settings(tenantRef)
+      return settings?.values(independentTarget(definition, tenantRef)) ?? 'unknown'
+    }
   }
 }
 

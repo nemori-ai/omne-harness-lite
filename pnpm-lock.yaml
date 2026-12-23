@@ -3647,6 +3647,9 @@ importers:
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
+      '@omne-harness/screen':
+        specifier: workspace:*
+        version: link:../../execution/screen
     devDependencies:
       '@omne-harness/computer-testbed':
         specifier: workspace:*

@@ -1,5 +1,12 @@
-import type { AppRun, DesktopEyes, Look, Readiness, SeenWindow } from '@omne-harness/computer'
-import type { Permission } from '@omne-harness/computer-contract'
+import type {
+  AppRun,
+  DesktopEyes,
+  Look,
+  Readiness,
+  SeenWindow,
+  ShownWindow,
+} from '@omne-harness/computer'
+import type { DesktopScreen, Permission } from '@omne-harness/computer-contract'
 import { HelperLost, type Helper } from './helper.ts'
 
 /** Starting an application was asked for and no answer came: whether it started is not known. */
@@ -54,6 +61,14 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       if (bytes === undefined) return answer as 'gone' | 'withheld' | 'not-on-screen'
       const { width, height } = answer as Readonly<{ width: number; height: number }>
       return { width, height, mediaType: 'image/png', bytes }
+    },
+    screens: () => ask<readonly DesktopScreen[]>('screens', {}, waits.briefMs),
+    shown: () => ask<readonly ShownWindow[]>('shown', {}, waits.appsMs),
+    async frame(screen, part, windows) {
+      const { answer, bytes } = await helper.ask('frame', { screen, part, windows }, waits.lookMs)
+      if (bytes === undefined) return answer as 'gone'
+      const { width, height } = answer as Readonly<{ width: number; height: number }>
+      return { width, height, png: bytes }
     },
     async start(app, waitMs) {
       try {

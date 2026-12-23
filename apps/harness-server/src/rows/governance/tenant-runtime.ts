@@ -31,6 +31,7 @@ import {
   type GovernanceLocalOptions,
   type GovernanceProviderClose,
 } from '@omne-harness/governance-local'
+import type { StoredValues } from './tenant-settings-write.ts'
 import type { SessionPermissionSettingsResolver } from './session-permission-settings.ts'
 import { governanceStorageCombinations } from './storage-combinations.ts'
 import { createGovernanceAdoptionProjection } from './adoption-current.ts'
@@ -69,7 +70,6 @@ function reference(registration: Combinations['metadata']) {
   }
 }
 
-/** The coordinator holds the version and digest only; the participant list stays with the registration. */
 const manifestOf = (registration: Combinations['metadata']) => {
   const { combinationVersion, manifestDigest } = reference(registration)
   return { combinationVersion, manifestDigest }
@@ -318,6 +318,8 @@ async function open(
 
 export type TenantSettingsAccess = Readonly<{
   read(request: SettingsViewRequest): Promise<SettingsBasis | SettingsFailure>
+  /** Reads and never commits; `unknown` when the stored values cannot be told, or are of another declaration. */
+  values(target: SettingsTarget): Promise<StoredValues>
   writer: TenantSettingsWriter
   /** One signal after each committed change of a tenant setting. */
   changes: ChangeSignal<SettingsTarget>

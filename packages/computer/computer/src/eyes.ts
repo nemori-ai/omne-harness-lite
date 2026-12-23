@@ -1,6 +1,12 @@
-import type { Absence, AppKey, Permission, WindowFrame } from '@omne-harness/computer-contract'
+import type {
+  Absence,
+  AppKey,
+  DesktopScreen,
+  Permission,
+  ScreenPart,
+  WindowFrame,
+} from '@omne-harness/computer-contract'
 
-/** Parts of the system itself that are treated by what they are, whatever they declare. */
 export type SystemPart = 'settings' | 'automation' | 'secrets' | 'authorization'
 
 export type AppFacts = Readonly<{
@@ -14,7 +20,6 @@ export type AppFacts = Readonly<{
   ours: boolean
 }>
 
-/** One run of an application: started again, it is another. */
 export type AppRun = Readonly<{ app: AppFacts; run: string | null }>
 
 export type SeenWindow = Readonly<{
@@ -24,7 +29,22 @@ export type SeenWindow = Readonly<{
   width: number
   height: number
   onScreen: boolean
+  number: string
 }>
+
+/** Whose a window on the screen is. `system`: the screen itself, such as its background; `notices`: the messages of other
+ * applications; `unknown-system`: a program that shows itself only now and then; `nobody`: a program without an app. */
+type Owner =
+  | Readonly<{ of: 'app'; app: AppFacts; run: string | null }>
+  | Readonly<{ of: 'system' | 'notices' | 'unknown-system' | 'nobody' }>
+export type ShownWindow = Owner &
+  Readonly<{
+    window: string
+    layer: number
+    opacity: number
+    shared: boolean
+    bounds: ScreenPart
+  }>
 
 export type SeenElement = Readonly<{
   id: string
@@ -54,7 +74,6 @@ export interface DesktopEyes {
   guide(permissions: readonly Permission[]): Promise<readonly Permission[]>
   apps(): Promise<readonly AppRun[]>
   windows(run: string): Promise<readonly SeenWindow[] | 'gone' | 'withheld'>
-  /** Where the page in it comes from, and nothing else of the window; null when it cannot be told. */
   site(window: string): Promise<string | null>
   look(window: string, under: string | null): Promise<Look>
   picture(
@@ -62,6 +81,14 @@ export interface DesktopEyes {
     under: string | null,
     longSide: number,
   ): Promise<WindowFrame['image'] | 'gone' | 'withheld' | 'not-on-screen'>
+  screens(): Promise<readonly DesktopScreen[]>
+  shown(): Promise<readonly ShownWindow[]>
+  /** A part of a screen with these windows alone: one that came up since is not in it. */
+  frame(
+    screen: string,
+    part: ScreenPart,
+    windows: readonly string[],
+  ): Promise<Readonly<{ png: Uint8Array; width: number; height: number }> | 'gone'>
   /** Starts it once the person's hands rest, and sends it back when it comes forward. */
   start(
     app: AppKey,

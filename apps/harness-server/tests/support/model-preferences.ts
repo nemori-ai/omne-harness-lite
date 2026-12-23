@@ -82,6 +82,7 @@ export const everyModelSwitchedOnRow = defineRow({
         readonly items = async () => views as never
         readonly revision = () => '0'
         readonly declared = async () => 'unknown' as const
+        readonly values = async () => 'unknown' as const
       }
       new EveryModelSwitchedOn(ctx)
     },

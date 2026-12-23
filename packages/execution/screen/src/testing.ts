@@ -1,6 +1,8 @@
 import { declared, type Region, type ScreenPermission } from './backend.ts'
 import { listable, type ScreenWindow, type WindowBackend, type WindowCapture } from './windows.ts'
 
+export { screenContractCases, type ScreenContractCase, type ScreenScene } from './screen-cases.ts'
+
 export type SceneWindow = Readonly<{
   id: string
   pid: number

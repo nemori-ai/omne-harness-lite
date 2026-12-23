@@ -183,7 +183,7 @@ describe('Screen lists the screens of the machine', () => {
     const { script, screens } = world()
     script.list = id => ({ kind: 'rejected', requestId: id, reason: 'notAuthorized' })
     expect(await screens()).toMatch(
-      /^rejected reason=notAuthorized the system has not permitted reading the screen\. On macOS the permission is Screen Recording \(System Settings > Privacy & Security > Screen Recording\), held by the application that started this server/u,
+      /^rejected reason=notAuthorized the system has not permitted reading the screen\. On macOS the permission is Screen Recording \(System Settings > Privacy & Security > Screen Recording\), held by omne, or by the application that started this server/u,
     )
     script.list = id => ({ kind: 'unknown', requestId: id })
     expect(await screens()).toBe('unknown request="fixture"')
@@ -267,6 +267,20 @@ describe('Screen capture hands one frame to the store of products', () => {
     expect(textOf(await capture({ region: { x: 60, y: 0, width: 16, height: 12 } }))).toBe(
       'rejected reason=invalidInput region=60,0,16x12 is not inside the screen; screens gives the pixels of each screen',
     )
+  })
+
+  it('windows left out: the line ends with how many, and says nothing of them when there are none', async () => {
+    const { capture, script } = world()
+    const lineWith = async (leftOut: number) => {
+      script.capture = async id => ({
+        kind: 'done',
+        requestId: id,
+        value: { ...(await frameOf(LEFT)), leftOut },
+      })
+      return textOf(await capture())
+    }
+    expect(await lineWith(2)).toMatch(new RegExp(`taken_at=${TAKEN} windows_left_out=2$`, 'u'))
+    expect(await lineWith(0)).toMatch(new RegExp(`taken_at=${TAKEN}$`, 'u'))
   })
 
   it('the named screen', async () => {
