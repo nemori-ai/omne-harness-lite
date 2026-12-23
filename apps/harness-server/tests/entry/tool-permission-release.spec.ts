@@ -130,7 +130,7 @@ it('makes the settings Web, Ask, Browser, Shell and Models declare the tenant ow
   })
   expect(Object.fromEntries(ordinary)).toEqual({
     Ask: ['rememberedAnswers'],
-    Browser: ['sharedLogin'],
+    Browser: ['sharedLogin', 'returnAfterMinutes'],
     Models: ['batchFirst', 'batchWaitMs', 'backgroundAfterMs'],
     Shell: ['backgroundAfterMs', 'foregroundMs'],
     Web: ['searchConfiguration'],

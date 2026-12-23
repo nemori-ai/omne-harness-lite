@@ -288,7 +288,7 @@ Browser 在一份[浏览器身份](../../ubiquitous_language/terms/grounding-and
 - [接管](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-take-over--接管--take-over)。agent 手上那一下做完就停，标签归人，人在画面里操作，做完交还。
 - [熔断](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-breaker--熔断--breaker)。agent 手上那一下做完就停，标签上[标签锁](../../ubiquitous_language/terms/grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock)，谁也动不了，直到人解锁或接管。
 
-两件事都会打断 agent 正在等的那一步，并以系统的身份告诉它发生了什么。这一轮工作没有被取消，别的页面照常。被打断的那一串操作如实写明做到第几步，说不准的那一步写未知，不重做。人交还时，若接管打断过一轮，系统再告诉 agent 一次，让它接着做；agent 本来就闲着时不惊动它。
+两件事都会打断 agent 正在等的那一步，并以系统的身份告诉它发生了什么。这一轮工作没有被取消，别的页面照常。被打断的那一串操作如实写明做到第几步，说不准的那一步写未知，不重做。人交还时，若接管打断过一轮，系统再告诉 agent 一次，让它接着做；接管的消息送没送到说不准时也告诉它。agent 本来就闲着时不惊动它。
 
 人拿着标签而要离开时，可以把它锁住：锁着的标签谁也动不了，也不会被收回。没有锁、而一段时间没有人在上面操作时，标签自动回到 agent。这段时间是租户的设置，缺省 30 分钟，可以设成从不。从标签归人、或人最后一次在画面里操作算起。
 
