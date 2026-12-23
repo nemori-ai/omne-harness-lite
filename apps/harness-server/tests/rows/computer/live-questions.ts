@@ -11,6 +11,7 @@ import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { costOf } from '../../live-matrix/cache-cells.ts'
 import { startServer, until } from '../../live-matrix/server.ts'
 import { createProtocolDriver, type ProtocolDriver } from '../../support/matrix/protocol-driver.ts'
+import { plainOf } from '../../support/protocol-clients.ts'
 import { textsOf } from '../../support/texts.ts'
 
 const computer = join(import.meta.dirname, '../../../../../packages/computer')
@@ -82,6 +83,8 @@ async function asked(driver: ProtocolDriver, { id, ask, answer }: Question) {
       () => driver.readHistory(session),
       read => read.entries.some(entry => entry.kind === 'run.terminal'),
     )
+    const kept = entries.map(({ kind, payload }) => ({ kind, payload: plainOf(payload) }))
+    writeFileSync(join(out, `${id}.json`), JSON.stringify(kept, null, 2))
     const typed = await typing.done()
     await sleep(300)
     const lines = witness.lines()
@@ -92,8 +95,7 @@ async function asked(driver: ProtocolDriver, { id, ask, answer }: Question) {
       from,
       to: lines.at(-1)!.t,
     })
-    writeFileSync(join(out, `${id}.json`), JSON.stringify(entries, null, 2))
-    const said = entries.findLast(({ kind }) => kind === 'message.assistant')
+    const said = kept.findLast(({ kind }) => kind === 'message.assistant')
     const words = textsOf(said?.payload).join('\n')
     const wanted = answer === null ? null : [answer].flat()
     const plain = words.replace(/(?<=\d)[,\s](?=\d{3})/gu, '')
