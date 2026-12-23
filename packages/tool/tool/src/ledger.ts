@@ -24,7 +24,7 @@ import { controlProgress } from './control-progress.ts'
 import { decideControl, decideRecordControl } from './ledger-control.ts'
 import { createReleaseCommands } from './ledger-release.ts'
 import { settleLostWith } from './ledger-lost.ts'
-import { controlSubject, createLedgerControls } from './ledger-control-subjects.ts'
+import { closing, controlSubject, createLedgerControls } from './ledger-control-subjects.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
@@ -96,6 +96,8 @@ import {
 } from './facts-boundary.ts'
 import { checkFactAcknowledgement, decideFactAcknowledgement } from './ledger-fact-ack.ts'
 import { checkFactBatch, decideReceiveFacts, readSavedFact } from './ledger-facts.ts'
+import { receiveOrKeep } from './ledger-kept-facts.ts'
+import { settleWithFinal } from './ledger-preserve.ts'
 import { digestOf, fixedDigest, nextRevision, sameFactValue } from './evidence.ts'
 import {
   decideAdmit,
@@ -135,7 +137,7 @@ import {
   decideRecordFactsTask,
 } from './ledger-environment-release.ts'
 import { settledResultValue } from './ledger-release-plan.ts'
-import { checkSettlement, decidePreserveResult } from './ledger-settlement.ts'
+import { checkSettlement } from './ledger-settlement.ts'
 import { excluded, excludedSince, exclusionRecord } from './ledger-exclusion.ts'
 import type { ToolLedgerAction, ToolLedgerGuards } from './ledger-guards.ts'
 import { createLedgerContent, fixResultInput } from './ledger-content.ts'
@@ -1135,38 +1137,23 @@ export function createToolLedger<P, B extends ContentBlock>(
         ? authoredBodyOf(before.ok, final.result.original.source)
         : succeed(null)
     if ('failure' in authored) return authored
-    const channels = { value: final.result, body: authored.ok?.prepared ?? null }
     const allowed = await access(context.ok, 'write')
     if ('failure' in allowed) return allowed
-    const settled = await transact(
-      callDomain(context.ok),
-      command.operation,
-      async (snapshot, mint) => {
-        const current = checkSettlement(snapshot, command)
-        if ('failure' in current) return { kind: 'reply', outcome: current }
-        if (current.ok.kind === 'recalled')
-          return { kind: 'reply', outcome: succeed(current.ok.state) }
-        return activateResultDecision(
-          channels,
-          settlement.bodies?.clock,
-          async (committed, settledAt) => {
-            const qualified = await access(context.ok, 'write')
-            return 'failure' in qualified
-              ? { kind: 'reply', outcome: qualified }
-              : decidePreserveResult(
-                  snapshot,
-                  command,
-                  final,
-                  committed,
-                  { settledAt, graceMs: configuration.offloading.orphanGraceMs },
-                  mint,
-                )
-          },
-        )
-      },
-      commitUnknown(command.operation),
-      before.ok.revision,
-    )
+    const held = { final, body: authored.ok?.prepared ?? null }
+    const settled = await settleWithFinal(command, held, {
+      clock: settlement.bodies?.clock,
+      graceMs: configuration.offloading.orphanGraceMs,
+      text,
+      qualify: () => access(context.ok, 'write'),
+      transact: decide =>
+        transact(
+          callDomain(context.ok),
+          command.operation,
+          decide,
+          commitUnknown(command.operation),
+          before.ok.revision,
+        ),
+    })
     if ('failure' in settled) return settled
     return releaseQueue(context.ok, record.ok, settled.ok)
   }
@@ -1445,15 +1432,12 @@ export function createToolLedger<P, B extends ContentBlock>(
         if ('failure' in before) return { answer: before, overtaken: false }
         const subject = await controlSubject(before.ok, context, settlement.controlSubjects)
         if ('failure' in subject) return { answer: subject, overtaken: false }
-        const timing = before.ok.call?.state.timing
         const command = {
           ...context,
           intent: intent.ok,
           subject: subject.ok,
           inputDigest: digestOf(intent.ok),
-          ...(timing?.kind === 'running'
-            ? { timing: { from: timing, closed: await closeSegment(timing) } }
-            : {}),
+          ...(await closing(before.ok, closeSegment)),
         }
         const judged = before.ok.operations.get(context.operation)?.revision
         let overtaken = false
@@ -1537,12 +1521,17 @@ export function createToolLedger<P, B extends ContentBlock>(
       if ('failure' in prepared) return prepared
       const disclosure = await access(checked.ok, 'write')
       if ('failure' in disclosure) return disclosure
-      return transact(
-        callDomain(checked.ok),
-        null,
-        (snapshot, mint) =>
-          decideReceiveFacts(snapshot, fixed.ok.start, prepared.ok, mint, toolLedgerAdoption),
-        unavailable('ledger-store', 'fact custody outcome is unknown; resubmit the original batch'),
+      return receiveOrKeep(prepared.ok, text, batch =>
+        transact(
+          callDomain(checked.ok),
+          null,
+          (snapshot, mint) =>
+            decideReceiveFacts(snapshot, fixed.ok.start, batch, mint, toolLedgerAdoption),
+          unavailable(
+            'ledger-store',
+            'fact custody outcome is unknown; resubmit the original batch',
+          ),
+        ),
       )
     },
     recordFactAcknowledgement: async input => {
@@ -1850,7 +1839,15 @@ export function createToolLedger<P, B extends ContentBlock>(
     }).sweep,
     finalPlanner,
     controls: Object.freeze(
-      createLedgerControls<P>({ subjects: settlement.controlSubjects, entry, transact }),
+      createLedgerControls<P>({
+        subjects: settlement.controlSubjects,
+        entry,
+        read: input => read(callDomain(input)),
+        closeSegment,
+        transact,
+        writeEntry,
+        settle: settleSynthetic,
+      }),
     ),
     commands: Object.freeze(commands),
     reads: Object.freeze(reads),

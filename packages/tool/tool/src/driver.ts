@@ -811,23 +811,9 @@ export function createToolDriver<P, B extends ContentBlock, E>(
         ? [{ key: 'queue', run: () => repairRelease(step, recovery, cancelled) }]
         : [],
     (step, recovery) =>
-      recovery.tasks.flatMap(task =>
-        ((task.kind === 'stop' && recovery.state.execution.kind !== 'starting') ||
-          task.kind === 'release') &&
-        task.state !== 'blocked'
-          ? [
-              {
-                key: `${task.kind}:${task.operation}`,
-                run: async () =>
-                  after(
-                    task.kind === 'stop'
-                      ? await controls.stop(step, recovery, task)
-                      : await controls.release(step, task),
-                  ),
-              },
-            ]
-          : [],
-      ),
+      controls
+        .duties({ ...executionOf(step), principal: step.principal }, recovery)
+        .map(({ key, run }) => ({ key, run: async () => after(await run()) })),
     (step, recovery) =>
       resumptions.continued(recovery).map(wait => ({
         key: `close:${wait.intent.wait}`,

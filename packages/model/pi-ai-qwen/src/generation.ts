@@ -9,6 +9,7 @@ import {
 
 export const QWEN_VIDEOS_OWNER = '@omne-harness/pi-ai-qwen/videos'
 export const QWEN_SPEECH_OWNER = '@omne-harness/pi-ai-qwen/speech'
+export const QWEN_TRANSCRIPTIONS_OWNER = '@omne-harness/pi-ai-qwen/transcriptions'
 
 const frame = { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' } as const
 const happyWan = (model: string, evidence: string): GenerationRecord => ({
@@ -115,6 +116,54 @@ export const QWEN_SPEECH_RECORDS: readonly GenerationRecord[] = [
   ),
 ]
 
+const SOUND_FORMATS = {
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/mpeg': 'mp3',
+  'audio/flac': 'flac',
+  'audio/ogg': 'ogg',
+  'audio/webm': 'webm',
+  'audio/mp4': 'm4a',
+  'audio/aac': 'aac',
+} as const
+
+export const QWEN_TRANSCRIPTIONS_RECORDS: readonly GenerationRecord[] = [
+  {
+    name: 'qwen/qwen3-asr-0.6b',
+    revision: '1',
+    route: { provider: 'openrouter', model: 'qwen/qwen3-asr-0.6b' },
+    status: 'current',
+    generation: {
+      output: 'text',
+      maxProducts: '1',
+      parameters: [
+        {
+          name: 'audios',
+          required: true,
+          value: { kind: 'media', modality: 'voice', max: '1', maxBytes: '25000000' },
+        },
+        { name: 'language', required: false, value: { kind: 'text', maxLength: '16' } },
+      ],
+      wire: {
+        audios: {
+          field: 'input_audio',
+          media: {
+            mediaTypes: Object.keys(SOUND_FORMATS) as [string, ...string[]],
+            entry: 'sound',
+            single: true,
+            formats: SOUND_FORMATS,
+          },
+        },
+        language: { field: 'language' },
+      },
+    },
+    profile: {
+      evidence:
+        'OpenRouter transcription interface, not measured by a call of its own. Its documentation and OpenAPI description, read 2026-12-23, give the endpoint, the body (model, input_audio with raw base64 and a format, language), the answer (text, usage with seconds, tokens and cost) and the limit of 25 MB; the model list read the same day gives the price per second of sound. The converter engine of the release sent this body to this model before Model did.',
+    },
+  },
+]
+
 /** The generation families of Alibaba on the openrouter provider, one per interface. */
 export function createQwenGenerationFamilies(): readonly PiFamily<PiGenerationBinding>[] {
   return [
@@ -128,15 +177,21 @@ export function createQwenGenerationFamilies(): readonly PiFamily<PiGenerationBi
       endpoint: 'speech',
       records: QWEN_SPEECH_RECORDS,
     }),
+    defineGenerationFamily({
+      owner: QWEN_TRANSCRIPTIONS_OWNER,
+      endpoint: 'transcriptions',
+      records: QWEN_TRANSCRIPTIONS_RECORDS,
+    }),
   ]
 }
 
-/** The official generation profiles of the Alibaba video and speech models. */
+/** The official generation profiles of the Alibaba video, speech and transcription models. */
 export function officialQwenGenerationProfiles(
   input: Readonly<{ retryPolicy: Adoption }>,
 ): readonly ModelProfileDefinition<'generation'>[] {
   return [
     ...officialGenerationProfilesOf(QWEN_VIDEOS_OWNER, QWEN_VIDEOS_RECORDS, input),
     ...officialGenerationProfilesOf(QWEN_SPEECH_OWNER, QWEN_SPEECH_RECORDS, input),
+    ...officialGenerationProfilesOf(QWEN_TRANSCRIPTIONS_OWNER, QWEN_TRANSCRIPTIONS_RECORDS, input),
   ]
 }

@@ -64,7 +64,7 @@ export const browserDeviceSource = (source: BrowserSource): HostDeviceSource => 
       offerNoBrowser(ctx)
       return undefined
     }
-    return browserDevice(
+    const device = browserDevice(
       offerBrowser(ctx, {
         parts,
         processes: config.processes,
@@ -74,5 +74,6 @@ export const browserDeviceSource = (source: BrowserSource): HostDeviceSource => 
         lapsed: lapsedOf(ctx),
       }),
     )
+    return { device }
   },
 })

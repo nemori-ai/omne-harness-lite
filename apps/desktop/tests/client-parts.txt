@@ -48,6 +48,9 @@ canvas.pile | 一叠 | 叠成一叠的几页：能挪、打开、改名、散开
 canvas.status | 状态栏 | 纸下沿的一条窄栏：查找、磁吸开关、远近的读数，与看着的那一样是什么、谁摆的、什么时候 | canvas.view | tokens style | 读到画布之后 | canvas-ui
 canvas.turn | 「翻到正面」的记号 | 反面一角的记号，按它翻到正面 | canvas.view | tokens style | 登录之后 | canvas-ui
 canvas.view | 画布 | 反面上的画布：纸面、它上面的提示，与下沿的状态栏 | shell.app | tokens style | 登录之后 | canvas-ui
+computer.keep-out | 不许碰的应用 | 设置里那张名单：哪些应用 agent 不看也不用，加一个，放开装配给的 | assets.setting.control | tokens style | 这台机器上装了看桌面的助手时 | computer-ui
+computer.keep-out.denied | 始终禁止过的 | 人在放行卡上选了「始终禁止」的应用与网站，去哪里撤回 | computer.keep-out | tokens style | 有选过「始终禁止」的应用时 | computer-ui
+computer.keep-out.row | 名单上的一个应用 | 一个应用：名字、谁加的，移出或放开 | computer.keep-out | tokens style | 一直在 | computer-ui
 drb.hand | 交给会话 | 选一个会话，让它用这份 DRB | drb.reading | tokens style | 打开一份在用的之后 | drb-ui
 drb.list | DRB 列表 | 在用的或已释放的 DRB，按词找 | drb.page | tokens style | 一直在 | drb-ui
 drb.list.row | 一份 DRB | 列表里的一行 | drb.list | tokens style | 有 DRB 时 | drb-ui

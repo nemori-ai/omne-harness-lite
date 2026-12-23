@@ -527,13 +527,13 @@ it('adds what the other workers say they hold to the quota of the tenant and of 
   expect((await provider.acquire(inputFor(provider, 'a2'))).kind).toBe('acquired')
 })
 
-it('answers unknown, never notAllocated, for a generation the domain never issued, and conflict for another description', async () => {
+it('answers unrecorded, never notAllocated, for a generation the domain never issued, settles it on no word of its own, and answers conflict for another description', async () => {
   const before = createHostFilesProvider({ domain: createHostFilesDomain() })
   const input = inputFor(before, 'from-another-process')
   await leaseOf(before, input)
   const domain: HostFilesDomain = createHostFilesDomain()
   const after = createHostFilesProvider({ domain })
-  expect(await after.inspectAcquisition(originalOf(input))).toEqual({ kind: 'unknown' })
+  expect(await after.inspectAcquisition(originalOf(input))).toEqual({ kind: 'unrecorded' })
   expect(await after.settleAcquisition(originalOf(input))).toEqual({ kind: 'unknown' })
   const own = inputFor(after, 'own')
   expect(await after.inspectAcquisition(originalOf(own))).toEqual({ kind: 'notAllocated' })

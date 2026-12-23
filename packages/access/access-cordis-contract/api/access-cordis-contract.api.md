@@ -148,6 +148,7 @@ export type FrameSource<O extends ObservationContract> = (context: ObservationCo
     readonly outcome: 'succeeded';
     readonly frames: AsyncGenerator<FrameOf<O>, EndOf<O>>;
     readonly restsOnNothing?: (frame: FrameOf<O>) => boolean;
+    readonly paced?: true;
 } | {
     readonly outcome: 'denied' | 'invalid' | 'basis-unavailable';
 }>;

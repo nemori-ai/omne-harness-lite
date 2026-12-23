@@ -1,6 +1,7 @@
 // What a walk through the live browser stands on: a real server that starts the packaged browser host, a scripted
 // model that works in a page of a site of its own, and that site.
 import { execFileSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -43,10 +44,42 @@ document.getElementById('name').oninput = e => { document.title = 'typed ' + e.t
 document.getElementById('plan').onchange = e => { document.title = 'plan ' + e.target.value }
 </script>`
 
+/** Everything a person does in a page, each in a row of its own and told in the title. */
+const DESK = `<!doctype html><meta charset="utf-8"><title>Desk</title>
+<style>body{margin:0;font:16px system-ui;background:#fffdf7}main>*{position:absolute;left:24px;margin:0}input{font:inherit;width:220px;height:28px;box-sizing:border-box}
+#bar{width:260px;height:28px;background:#cde}#grip{position:absolute;left:0;top:0;width:28px;height:28px;background:#35a}</style>
+<main><input id="name" aria-label="Name" style="top:20px"><input id="when" aria-label="When" type="date" value="2026-12-01" style="top:70px"><input id="file" aria-label="File" type="file" style="top:120px">
+<a id="get" href="/got" style="top:170px">Get the file</a><a id="more" href="/more" target="_blank" style="top:220px">Open more</a>
+<div id="bar" style="top:270px"><div id="grip"></div></div><p id="words" style="top:320px">Copyable</p></main>
+<script>
+const say = t => { document.title = t }, of = id => document.getElementById(id)
+of('name').oninput = e => say('name ' + e.target.value)
+of('when').onchange = e => say('when ' + e.target.value)
+of('file').onchange = async e => say('file ' + e.target.files[0].name + ' ' + await e.target.files[0].text())
+let from = null
+of('grip').onpointerdown = e => { from = e.clientX; e.target.setPointerCapture(e.pointerId) }
+of('grip').onpointermove = e => { if (from !== null) e.target.style.left = Math.max(0, Math.min(232, e.clientX - from)) + 'px' }
+of('grip').onpointerup = e => { from = null; say('dragged ' + (parseInt(e.target.style.left) > 100 ? 'far' : 'near')) }
+</script>`
+
+export const GOT = { name: `omne-walk-${randomUUID()}.txt`, text: 'what the page gave' }
+
 async function serveSite() {
-  const server = createServer((_request, response) => {
+  const server = createServer((request, response) => {
+    if (request.url === '/got') {
+      response.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-disposition': `attachment; filename="${GOT.name}"`,
+      })
+      response.end(GOT.text)
+      return
+    }
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-    response.end(PLAY)
+    if (request.url !== '/more' && request.url !== '/desk') {
+      response.end(PLAY)
+      return
+    }
+    response.end(request.url === '/desk' ? DESK : DESK.replace('<title>Desk', '<title>More'))
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as AddressInfo
@@ -124,6 +157,7 @@ export async function startBrowserStack() {
   return {
     origin: `http://127.0.0.1:${String(server.port)}`,
     site: site.origin,
+    pid: server.pid,
     async stop() {
       await server.stop().catch(() => undefined)
       await gateway.close().catch(() => undefined)

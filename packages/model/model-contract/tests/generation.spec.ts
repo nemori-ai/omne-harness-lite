@@ -42,8 +42,9 @@ const IMAGES = {
 } as const
 
 describe('a generation profile', () => {
-  it('passes the checks as declared, with or without a parameter that takes images', () => {
+  it('passes the checks as declared, whether it makes a medium or words, with or without a parameter that takes images', () => {
     expect(profileProblems(IMAGE)).toEqual([])
+    expect(profileProblems({ ...IMAGE, output: ['text'] })).toEqual([])
     expect(
       profileProblems({
         ...IMAGE,
@@ -55,7 +56,7 @@ describe('a generation profile', () => {
 
   it.each([
     ['two outputs', { output: ['image', 'voice'] }, ['output']],
-    ['a text output', { output: ['text'] }, ['output']],
+    ['an output that is no modality', { output: ['file'] }, ['output']],
     ['no text input', { input: ['image'] }, ['input']],
     ['no products', { maxProducts: '0' }, ['maxProducts']],
     ['no upstream span', { deadlineMs: '0' }, ['deadlineMs']],

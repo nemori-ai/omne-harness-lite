@@ -2,7 +2,7 @@
 // command that sends a key, a click or a move.
 import AppKit
 
-private let protocolVersion = 1
+private let protocolVersion = 2
 private enum Exit: Int32 {
   case disconnected = 0
   case arguments = 64
@@ -10,10 +10,23 @@ private enum Exit: Int32 {
   func now() -> Never { _exit(rawValue) }
 }
 
+private func rectangle(_ told: Any?) -> CGRect? {
+  guard let sides = told as? [String: Double], let x = sides["x"], let y = sides["y"], let width = sides["width"],
+    let height = sides["height"]
+  else { return nil }
+  return CGRect(x: x, y: y, width: width, height: height)
+}
+
 private func argument(_ name: String) -> String? {
   let all = CommandLine.arguments
   guard let at = all.firstIndex(of: "--" + name), at + 1 < all.count else { return nil }
   return all[at + 1]
+}
+
+/// What was read apart from the main thread: nobody else has it once it is handed over.
+private struct Sent: @unchecked Sendable {
+  let told: [[String: Any]]
+  init(_ told: [[String: Any]]) { self.told = told }
 }
 
 @MainActor final class Helper {
@@ -74,6 +87,12 @@ private func argument(_ name: String) -> String? {
     case "picture":
       let side = ask["longSide"] as? Double ?? 1568
       let taken = try await picture(of: windows.window(word("window")), under: under, longSide: side)
+      return (["width": taken.width, "height": taken.height], taken.png)
+    case "screens": return (screens(), nil)
+    case "shown": return (await Task.detached { [apps] in Sent(shown(apps)) }.value.told, nil)
+    case "frame":
+      guard let part = rectangle(ask["part"]) else { throw Refused.gone }
+      let taken = try await frame(of: word("screen"), part: part, only: ask["windows"] as? [String] ?? [])
       return (["width": taken.width, "height": taken.height], taken.png)
     case "start":
       guard let app = apps.facts(key: word("app")) else { throw StartRefused.failed }

@@ -8,6 +8,7 @@ import type {
   ToolCallId,
   ToolCatalog,
   ToolState,
+  ControlReceipt,
   ControlRecord,
   ToolOperationId,
   ToolPublishedSchema,
@@ -174,4 +175,8 @@ export type ToolLedgerControls<P> = Readonly<{
         source: DurableEvidence
       }>,
   ): Reply<ControlRecord>
+  /** Ends a suspended call by a control it accepted while its segment still ran. */
+  endSuspended(
+    input: WriteContext & Readonly<{ principal: P; control: ToolOperationId }>,
+  ): Reply<ControlReceipt>
 }>

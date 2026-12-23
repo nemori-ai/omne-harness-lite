@@ -7,6 +7,7 @@ import {
   type StandingReservations,
   type TenantStandingSource,
 } from '@omne-harness/identity'
+import { evaluateSettings } from '@omne-harness/settings'
 import type {
   ChangeSignal,
   SettingDefinitions,
@@ -27,6 +28,7 @@ import { assetsPublicationCommand } from '@omne-harness/assets-local'
 import {
   SettingsValueProjectionSchema,
   settingsValueProjectionCommand,
+  type SettingsValueProjection,
   standaloneSettingsPublicationCommand,
 } from '@omne-harness/settings-local'
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
@@ -106,6 +108,9 @@ export type ReleaseSettingsObservation =
   | Readonly<{ kind: 'changed'; stored: ReleaseSettingsStored }>
   | Readonly<{ kind: 'unknown' }>
 
+/** What was set for one target, by item. A default nobody set is not among them. */
+export type SetValues = Readonly<Record<string, unknown>> | 'unknown'
+
 type Prepared = ReturnType<typeof createIdentityQualifiedSettingsPreparation>
 
 /** Runs one change through a preparation: recall, the caller's last check, prepare, commit. */
@@ -179,30 +184,61 @@ async function snapshotOf(
   return parsed.success ? parsed.data : undefined
 }
 
-async function observeStored(
-  shared: Shared,
-  epoch: string,
-  entry: PermissionDeclaration,
-  target: SettingsTarget,
-): Promise<ReleaseSettingsObservation> {
+type TargetView = SettingsValueProjection['views'][number]
+
+/** One target as it is stored, by a read alone: a read of the settings catalog commits five times. */
+async function viewOf(shared: Shared, target: SettingsTarget): Promise<TargetView | undefined> {
   const handler = shared.options.materials.readHandlers.find(
     item => item.handler === GOVERNANCE_PROJECTION_READ,
   )
-  if (handler === undefined) return { kind: 'unknown' }
-  const capture = targetCapture(snapshotBinding(shared, epoch, entry, target))
-  const read = await readProjection(shared.options.storage, shared.domain, handler, [
+  if (handler === undefined) return undefined
+  const { scope, domain, writerRef } = shared
+  const capture = targetCapture({
+    scope,
+    mode: 'management',
+    principalRef: writerRef,
+    captureId: randomUUID(),
+    transactionDomain: domain.transactionDomain,
+    target,
+  })
+  const read = await readProjection(shared.options.storage, domain, handler, [
     assetsPublicationCommand(capture, NAMED_TARGETS),
     standaloneSettingsPublicationCommand(capture),
     settingsValueProjectionCommand(capture),
   ])
-  if (read.kind !== 'completed') return { kind: 'unknown' }
+  if (read.kind !== 'completed') return undefined
   const parsed = SettingsValueProjectionSchema.safeParse(read.response)
-  const view = parsed.success && parsed.data.views.length === 1 ? parsed.data.views[0] : undefined
+  return parsed.success && parsed.data.views.length === 1 ? parsed.data.views[0] : undefined
+}
+
+async function observeStored(
+  shared: Shared,
+  target: SettingsTarget,
+): Promise<ReleaseSettingsObservation> {
+  const view = await viewOf(shared, target)
   if (view === undefined) return { kind: 'unknown' }
   if (view.presence !== 'unavailable') return { kind: 'current' }
   return view.reason === 'definition_changed'
     ? { kind: 'changed', stored: view.stored }
     : { kind: 'unknown' }
+}
+
+/** The last layer that set an item gives it. */
+export function setValuesIn(stored: Parameters<typeof evaluateSettings>[0]): SetValues {
+  const evaluated = evaluateSettings(stored)
+  if (evaluated.kind !== 'complete') return 'unknown'
+  return Object.fromEntries(
+    evaluated.entries.flatMap(({ itemId, source, value }) =>
+      source !== 'default' && value.kind === 'value' ? [[itemId, value.value]] : [],
+    ),
+  )
+}
+
+async function valuesOf(shared: Shared, target: SettingsTarget): Promise<SetValues> {
+  const read = await viewOf(shared, target)
+  if (read === undefined || read.presence === 'unavailable') return 'unknown'
+  const { definition, state } = read.view
+  return setValuesIn({ definition, sources: state.sources })
 }
 
 async function rebaseThrough(
@@ -344,7 +380,7 @@ function createReleaseSettingsPreparation(shared: Shared) {
     const entry = entryOf(target)
     const epoch = await options.epoch()
     if (entry === undefined || epoch === undefined) return { kind: 'unknown' }
-    return observeStored(shared, epoch, entry, target)
+    return observeStored(shared, target)
   }
 
   return {
@@ -423,6 +459,7 @@ export function createTenantSettingsWrite(options: TenantSettingsWriteOptions) {
   }
   return {
     writer,
+    valuesOf: (target: SettingsTarget) => valuesOf(shared, target),
     changes,
     secretWritten,
     observe: release.observe,

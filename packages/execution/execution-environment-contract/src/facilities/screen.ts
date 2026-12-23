@@ -9,7 +9,6 @@ import {
 export type ScreenId = string
 export type ScreenPoint = { readonly x: number; readonly y: number }
 export type ScreenSize = { readonly width: number; readonly height: number }
-/** A rectangle of one screen, in its physical pixels. */
 export type ScreenRegion = ScreenPoint & ScreenSize
 
 export type ScreenInfo = {
@@ -28,6 +27,8 @@ export type ScreenFrame = {
   readonly region: ScreenRegion
   readonly image: ScreenSize & { readonly mediaType: 'image/png'; readonly bytes: Uint8Array }
   readonly takenAt: string
+  /** How many windows of that region are not in the image because they must not be; absent when nothing looks for such. */
+  readonly leftOut?: number
 }
 
 export interface ScreenFacility<P> {

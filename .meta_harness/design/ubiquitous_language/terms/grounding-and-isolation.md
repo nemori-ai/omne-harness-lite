@@ -457,7 +457,7 @@
 > **EN**: The directory that file and command tools of one session use by default during the current step. Before each step, the system derives it from the session's selection at that time and from the verification of the selected instance. It does not change during the step. When the session has attached a workspace and the selected instance is available, it is the root directory of the instance. When the session has not attached a workspace, it is the default directory of the deployment. When the session has attached a workspace but the instance is unavailable or the tenant no longer has the participation right, there is no directory, and an action that depends on it fails explicitly. After the session changes its workspace, the directory changes from the next step, and actions already issued stay in the earlier directory.
 
 - **形态**：视图
-- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 9）
+- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
 - **别混**：不是[落点](#ul-placement--落点--placement)。落点回答一次执行落在哪个环境，本词回答这个会话的工具默认在哪个目录。知道目录不构成许可。也不是留着的终端当前所在的目录：那个目录随终端里的命令变。
 
 ### UL-files-scope · 文件范围 · Files Scope
@@ -467,7 +467,7 @@
 > **EN**: Where the file requests of one tool call may read and where they may write: one root for reading and one root for writing. A side with no root is not limited. Before each step, the system derives it together with the session working directory, and it does not change during the step. When a call is accepted, the system pins the value of that step to the call. It does not change afterwards. In a session with an attached workspace, the system computes it from the range of the selected instance and from the level that the user set for files outside the workspace. In a session without a workspace, it limits neither reading nor writing.
 
 - **形态**：属性
-- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 9）
+- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
 - **别混**：不是[会话工作目录](#ul-session-working-directory--会话工作目录--session-working-directory)。会话工作目录回答工具默认在哪个目录干活，本词回答文件请求能碰到哪里；一个会话可以在工作区里干活而被许可读别处。也不是隔离：文件工具的请求由围栏照它执行，命令只在启动之前照它核明着写出的路径，程序运行时自己去读写的地方它管不到。
 
 ### UL-session-base · 会话据点 · Session Base
@@ -740,9 +740,9 @@
 
 ### UL-application-exclusion-list · 应用禁用名单 · Application Exclusion List
 
-> **中**：图形界面设施不许看也不许动的应用的名单。每一项点名一个应用或一类应用，带给出它的一方与一句给 agent 看的话：为什么不许用，改用什么。项由装配这个系统的一方或租户给出；装配给的项，租户能放开。
+> **中**：图形界面设施不许看也不许动的应用的名单。每一项点名一个应用或一类应用，带给出它的一方。项由装配这个系统的一方或租户给出。装配给的项可以另带一句给 agent 看的话：为什么不许用，改用什么；租户能放开它。
 >
-> **EN**: The list of applications that the graphical-interface facility may neither look at nor act on. Each entry names one application or one kind of application, says who gave it, and carries one sentence for the agent: why it may not be used and what to use instead. Entries come from the party that assembles the system or from the tenant. The tenant can lift an entry that the assembling party gave.
+> **EN**: The list of applications that the graphical-interface facility may neither look at nor act on. Each entry names one application or one kind of application and says who gave it. Entries come from the party that assembles the system or from the tenant. An entry of the assembling party can also carry one sentence for the agent: why it may not be used and what to use instead. The tenant can lift such an entry.
 
 - **形态**：属性
 - **出处**：[执行环境：图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 9）

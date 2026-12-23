@@ -323,6 +323,7 @@ describe('the serve process with the release', () => {
         'browser/v2',
         'calendar/v1',
         'canvas/v1',
+        'computer/v1',
         'drbs/v2',
         'goal/v1',
         'human-intervention/v3',

@@ -6,38 +6,28 @@
 
 ## 入口 `.` · `index.d.ts`
 
-- `BrowserPicture` · `browser-protocol.d.ts`
+- `BrowserAnswer` · `browser-protocol.d.ts`
+- `BrowserHoldView` · `browser-protocol.d.ts`
+- `BrowserInput` · `browser-protocol.d.ts`
 - `BrowserProtocol` · `browser-protocol.d.ts`
+- `BrowserQuestion` · `browser-protocol.d.ts`
 - `BrowserRememberedView` · `browser-protocol.d.ts`
+- `BrowserSight` · `browser-protocol.d.ts`
 - `BrowserSiteView` · `browser-protocol.d.ts`
 - `BrowserTabView` · `browser-protocol.d.ts`
+- `BrowserTold` · `browser-protocol.d.ts`
 - `browserProtocol` · `browser-protocol.d.ts`
 
 ## 声明文件 `browser-protocol.d.ts`
 
 ```ts
 import { type RuleValue } from '@omne-harness/public-contract';
-declare const tabView: {
+declare const hold: {
     readonly kind: 'one-of';
     readonly rules: readonly [
         {
             readonly kind: 'object';
             readonly fields: {
-                readonly tab: {
-                    readonly rule: {
-                        readonly kind: 'text';
-                    };
-                };
-                readonly url: {
-                    readonly rule: {
-                        readonly kind: 'string';
-                    };
-                };
-                readonly title: {
-                    readonly rule: {
-                        readonly kind: 'string';
-                    };
-                };
                 readonly holder: {
                     rule: {
                         readonly kind: 'literal';
@@ -46,26 +36,16 @@ declare const tabView: {
                         ];
                     };
                 };
+                readonly locked: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
             };
         },
         {
             readonly kind: 'object';
             readonly fields: {
-                readonly tab: {
-                    readonly rule: {
-                        readonly kind: 'text';
-                    };
-                };
-                readonly url: {
-                    readonly rule: {
-                        readonly kind: 'string';
-                    };
-                };
-                readonly title: {
-                    readonly rule: {
-                        readonly kind: 'string';
-                    };
-                };
                 readonly holder: {
                     rule: {
                         readonly kind: 'literal';
@@ -74,13 +54,14 @@ declare const tabView: {
                         ];
                     };
                 };
-                readonly window: {
+                readonly locked: {
                     rule: {
-                        readonly kind: 'literal';
-                        readonly values: readonly [
-                            "hidden",
-                            "shown"
-                        ];
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly operating: {
+                    rule: {
+                        readonly kind: 'boolean';
                     };
                 };
                 readonly why: {
@@ -96,30 +77,1305 @@ declare const tabView: {
         }
     ];
 };
-declare const picture: {
+declare const tabView: {
     readonly kind: 'object';
     readonly fields: {
-        readonly bytes: {
+        readonly tab: {
             rule: {
-                readonly kind: 'bytes';
+                readonly kind: 'text';
             };
         };
-        readonly width: {
+        readonly url: {
             rule: {
-                readonly kind: 'positive-integer';
+                readonly kind: 'string';
             };
         };
-        readonly height: {
+        readonly title: {
             rule: {
-                readonly kind: 'positive-integer';
+                readonly kind: 'string';
             };
         };
-        readonly takenAt: {
+        readonly session: {
             rule: {
-                readonly kind: 'instant';
+                readonly kind: 'session';
+            };
+        };
+        readonly busy: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+        readonly hold: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly holder: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "agent"
+                                    ];
+                                };
+                            };
+                            readonly locked: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly holder: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "person"
+                                    ];
+                                };
+                            };
+                            readonly locked: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                            readonly operating: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                            readonly why: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "card",
+                                        "person"
+                                    ];
+                                };
+                            };
+                        };
+                    }
+                ];
             };
         };
     };
+};
+declare const input: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "move"
+                        ];
+                    };
+                };
+                readonly at: {
+                    rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly held: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'literal';
+                            readonly values: readonly [
+                                "Shift",
+                                "Control",
+                                "Alt",
+                                "Meta"
+                            ];
+                        };
+                    };
+                    readonly optional: true;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "down",
+                            "up"
+                        ];
+                    };
+                };
+                readonly at: {
+                    rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly button: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "left",
+                            "right"
+                        ];
+                    };
+                };
+                readonly clicks: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+                readonly held: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'literal';
+                            readonly values: readonly [
+                                "Shift",
+                                "Control",
+                                "Alt",
+                                "Meta"
+                            ];
+                        };
+                    };
+                    readonly optional: true;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "wheel"
+                        ];
+                    };
+                };
+                readonly at: {
+                    rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly up: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                    readonly optional: true;
+                };
+                readonly down: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                    readonly optional: true;
+                };
+                readonly left: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                    readonly optional: true;
+                };
+                readonly right: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                    readonly optional: true;
+                };
+                readonly held: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'literal';
+                            readonly values: readonly [
+                                "Shift",
+                                "Control",
+                                "Alt",
+                                "Meta"
+                            ];
+                        };
+                    };
+                    readonly optional: true;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "key"
+                        ];
+                    };
+                };
+                readonly key: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "text",
+                            "compose",
+                            "paste"
+                        ];
+                    };
+                };
+                readonly text: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "visit"
+                        ];
+                    };
+                };
+                readonly url: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "back",
+                            "forward",
+                            "reload",
+                            "stop"
+                        ];
+                    };
+                };
+            };
+        }
+    ];
+};
+declare const question: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "alert",
+                            "confirm",
+                            "prompt"
+                        ];
+                    };
+                };
+                readonly message: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly given: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "leave"
+                        ];
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "option"
+                        ];
+                    };
+                };
+                readonly place: {
+                    rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly width: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly height: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly options: {
+                    rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly label: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                                readonly disabled: {
+                                    rule: {
+                                        readonly kind: 'boolean';
+                                    };
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly chosen: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                    readonly optional: true;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "value"
+                        ];
+                    };
+                };
+                readonly place: {
+                    rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly width: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly height: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly type: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly value: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly min: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly max: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly step: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "menu"
+                        ];
+                    };
+                };
+                readonly place: {
+                    rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly width: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly height: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly text: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly edits: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly link: {
+                    readonly rule: {
+                        readonly kind: 'string';
+                    };
+                    readonly optional: true;
+                };
+                readonly image: {
+                    readonly rule: {
+                        readonly kind: 'string';
+                    };
+                    readonly optional: true;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "files"
+                        ];
+                    };
+                };
+                readonly several: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly directories: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "download"
+                        ];
+                    };
+                };
+                readonly name: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly bytes: {
+                    rule: {
+                        readonly kind: 'count';
+                    };
+                };
+                readonly url: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+            };
+        }
+    ];
+};
+declare const answer: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly text: {
+            readonly rule: {
+                readonly kind: 'string';
+            };
+            readonly optional: true;
+        };
+        readonly option: {
+            readonly rule: {
+                readonly kind: 'count';
+            };
+            readonly optional: true;
+        };
+        readonly value: {
+            readonly rule: {
+                readonly kind: 'string';
+            };
+            readonly optional: true;
+        };
+        readonly files: {
+            readonly rule: {
+                readonly kind: 'positive-integer';
+            };
+            readonly optional: true;
+        };
+        readonly save: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+        };
+    };
+};
+declare const sight: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "held"
+                        ];
+                    };
+                };
+                readonly hold: {
+                    rule: {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly holder: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "agent"
+                                            ];
+                                        };
+                                    };
+                                    readonly locked: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly holder: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "person"
+                                            ];
+                                        };
+                                    };
+                                    readonly locked: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                    readonly operating: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                    readonly why: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "card",
+                                                "person"
+                                            ];
+                                        };
+                                    };
+                                };
+                            }
+                        ];
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "face"
+                        ];
+                    };
+                };
+                readonly url: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly title: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly loading: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly back: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly forward: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly width: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+                readonly height: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "agent"
+                        ];
+                    };
+                };
+                readonly at: {
+                    rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly pressed: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "cursor"
+                        ];
+                    };
+                };
+                readonly cursor: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "caret"
+                        ];
+                    };
+                };
+                readonly place: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly width: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly height: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "asked"
+                        ];
+                    };
+                };
+                readonly ask: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+                readonly question: {
+                    rule: {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "alert",
+                                                "confirm",
+                                                "prompt"
+                                            ];
+                                        };
+                                    };
+                                    readonly message: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly given: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "leave"
+                                            ];
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "option"
+                                            ];
+                                        };
+                                    };
+                                    readonly place: {
+                                        rule: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly x: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly y: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly width: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly height: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    };
+                                    readonly options: {
+                                        rule: {
+                                            readonly kind: 'array';
+                                            readonly item: {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly label: {
+                                                        rule: {
+                                                            readonly kind: 'string';
+                                                        };
+                                                    };
+                                                    readonly disabled: {
+                                                        rule: {
+                                                            readonly kind: 'boolean';
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    };
+                                    readonly chosen: {
+                                        readonly rule: {
+                                            readonly kind: 'count';
+                                        };
+                                        readonly optional: true;
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "value"
+                                            ];
+                                        };
+                                    };
+                                    readonly place: {
+                                        rule: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly x: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly y: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly width: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly height: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    };
+                                    readonly type: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly value: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly min: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly max: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly step: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "menu"
+                                            ];
+                                        };
+                                    };
+                                    readonly place: {
+                                        rule: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly x: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly y: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly width: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly height: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    };
+                                    readonly text: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly edits: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                    readonly link: {
+                                        readonly rule: {
+                                            readonly kind: 'string';
+                                        };
+                                        readonly optional: true;
+                                    };
+                                    readonly image: {
+                                        readonly rule: {
+                                            readonly kind: 'string';
+                                        };
+                                        readonly optional: true;
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "files"
+                                            ];
+                                        };
+                                    };
+                                    readonly several: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                    readonly directories: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "download"
+                                            ];
+                                        };
+                                    };
+                                    readonly name: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly bytes: {
+                                        rule: {
+                                            readonly kind: 'count';
+                                        };
+                                    };
+                                    readonly url: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                };
+                            }
+                        ];
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "settled"
+                        ];
+                    };
+                };
+                readonly ask: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "copied"
+                        ];
+                    };
+                };
+                readonly text: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "saved"
+                        ];
+                    };
+                };
+                readonly name: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly whole: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "failed"
+                        ];
+                    };
+                };
+                readonly why: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "picture"
+                        ];
+                    };
+                };
+                readonly number: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+                readonly codec: {
+                    readonly rule: {
+                        readonly kind: 'string';
+                    };
+                    readonly optional: true;
+                };
+                readonly width: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+                readonly height: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+                readonly bytes: {
+                    rule: {
+                        readonly kind: 'bytes';
+                    };
+                };
+            };
+        }
+    ];
 };
 declare const remembered: {
     readonly kind: 'object';
@@ -173,19 +1429,23 @@ export declare const browserProtocol: {
         readonly 'list-tabs': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
-                    readonly tabs: readonly ({
-                        readonly holder: "agent";
+                    readonly tabs: readonly {
+                        readonly busy: boolean;
+                        readonly hold: {
+                            readonly holder: "agent";
+                            readonly locked: boolean;
+                        } | {
+                            readonly holder: "person";
+                            readonly locked: boolean;
+                            readonly operating: boolean;
+                            readonly why: "card" | "person";
+                        };
+                        readonly session: string;
                         readonly tab: string;
                         readonly title: string;
                         readonly url: string;
-                    } | {
-                        readonly holder: "person";
-                        readonly tab: string;
-                        readonly title: string;
-                        readonly url: string;
-                        readonly why: "card" | "person";
-                        readonly window: "hidden" | "shown";
-                    })[];
+                    }[];
+                    readonly unplaced: number;
                 }>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
@@ -200,13 +1460,68 @@ export declare const browserProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
-        readonly 'show-tab': {
+        readonly 'read-tab': {
             readonly outcomes: {
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
-                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
-                readonly conflict: import("@omne-harness/public-contract").Codec<{
-                    readonly reason: "failed" | "not-present";
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly busy: boolean;
+                    readonly hold: {
+                        readonly holder: "agent";
+                        readonly locked: boolean;
+                    } | {
+                        readonly holder: "person";
+                        readonly locked: boolean;
+                        readonly operating: boolean;
+                        readonly why: "card" | "person";
+                    };
+                    readonly session: string;
+                    readonly tab: string;
+                    readonly title: string;
+                    readonly url: string;
                 }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tab: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'open-tab': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly tab: string;
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "no-room" | "session-ended";
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly url?: string;
+            }>;
+        };
+        readonly 'close-tab': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly agent: "not-needed" | "not-told" | "told";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
                 readonly "protocol-rejected": true;
@@ -221,7 +1536,47 @@ export declare const browserProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
-        readonly 'hide-tab': {
+        readonly 'take-tab': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly agent: "not-needed" | "not-told" | "told";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tab: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'lock-tab': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly agent: "not-needed" | "not-told" | "told";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tab: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'unlock-tab': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
@@ -241,7 +1596,9 @@ export declare const browserProtocol: {
         };
         readonly 'return-tab': {
             readonly outcomes: {
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly agent: "not-needed" | "not-told" | "told";
+                }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{
                     readonly reason: "card-waits";
@@ -256,43 +1613,128 @@ export declare const browserProtocol: {
             readonly countsAsAccess: true;
             readonly effect: 'commit';
             readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly did: "cannot" | "done";
                 readonly tab: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
-        readonly 'read-tab-picture': {
+        readonly 'use-tab': {
             readonly outcomes: {
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{
-                    readonly picture: {
-                        readonly bytes: Uint8Array<ArrayBufferLike>;
-                        readonly height: number;
-                        readonly takenAt: import("@omne-harness/utc-instant").Instant;
-                        readonly width: number;
-                    };
-                    readonly tab: {
-                        readonly holder: "agent";
-                        readonly tab: string;
-                        readonly title: string;
-                        readonly url: string;
-                    } | {
-                        readonly holder: "person";
-                        readonly tab: string;
-                        readonly title: string;
-                        readonly url: string;
-                        readonly why: "card" | "person";
-                        readonly window: "hidden" | "shown";
-                    };
-                }>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "not-operating";
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
                 readonly "protocol-rejected": true;
+                readonly unknown: true;
             };
             readonly identity: 'login';
-            readonly effect: 'read';
-            readonly limit: 'small';
             readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly limit: "input";
+            readonly carriesCredential: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly by: string;
+                readonly inputs: readonly ({
+                    readonly act: "move";
+                    readonly at: {
+                        readonly x: number;
+                        readonly y: number;
+                    };
+                    readonly held?: readonly ("Alt" | "Control" | "Meta" | "Shift")[];
+                } | {
+                    readonly act: "down" | "up";
+                    readonly at: {
+                        readonly x: number;
+                        readonly y: number;
+                    };
+                    readonly button: "left" | "right";
+                    readonly clicks: number;
+                    readonly held?: readonly ("Alt" | "Control" | "Meta" | "Shift")[];
+                } | {
+                    readonly act: "wheel";
+                    readonly at: {
+                        readonly x: number;
+                        readonly y: number;
+                    };
+                    readonly down?: number;
+                    readonly held?: readonly ("Alt" | "Control" | "Meta" | "Shift")[];
+                    readonly left?: number;
+                    readonly right?: number;
+                    readonly up?: number;
+                } | {
+                    readonly act: "key";
+                    readonly key: string;
+                } | {
+                    readonly act: "compose" | "paste" | "text";
+                    readonly text: string;
+                } | {
+                    readonly act: "visit";
+                    readonly url: string;
+                } | {
+                    readonly act: "back" | "forward" | "reload" | "stop";
+                })[];
+                readonly number: number;
+                readonly tab: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'hand-file': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "not-in-order" | "not-operating" | "too-large";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly limit: "input";
+            readonly carriesCredential: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly ask: number;
+                readonly bytes: Uint8Array<ArrayBufferLike>;
+                readonly file: number;
+                readonly name: string;
+                readonly part: number;
+                readonly tab: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'answer-tab': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "not-operating";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly limit: "input";
+            readonly carriesCredential: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly answer?: {
+                    readonly files?: number;
+                    readonly option?: number;
+                    readonly save?: boolean;
+                    readonly text?: string;
+                    readonly value?: string;
+                };
+                readonly ask: number;
                 readonly tab: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
@@ -335,7 +1777,6 @@ export declare const browserProtocol: {
             readonly effect: 'read';
             readonly limit: 'small';
             readonly countsAsAccess: true;
-            readonly since: 2;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
@@ -355,6 +1796,7 @@ export declare const browserProtocol: {
             readonly limit: 'small';
             readonly countsAsAccess: true;
             readonly effect: 'commit';
+            readonly carriesCredential: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly name: string;
                 readonly site: string;
@@ -401,7 +1843,7 @@ export declare const browserProtocol: {
         };
     };
     readonly name: "browser";
-    readonly major: 1;
+    readonly major: 2;
     readonly observations: {
         readonly 'observe-browser': {
             readonly identity: "login";
@@ -414,11 +1856,145 @@ export declare const browserProtocol: {
             readonly ends: readonly [
             ];
         };
+        readonly 'observe-tab': {
+            readonly identity: "login";
+            readonly open: import("@omne-harness/public-contract").Codec<{
+                readonly height: number;
+                readonly pixels: number;
+                readonly tab: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly width: number;
+            }>;
+            readonly frame: import("@omne-harness/public-contract").Codec<{
+                readonly hold: {
+                    readonly holder: "agent";
+                    readonly locked: boolean;
+                } | {
+                    readonly holder: "person";
+                    readonly locked: boolean;
+                    readonly operating: boolean;
+                    readonly why: "card" | "person";
+                };
+                readonly kind: "held";
+            } | {
+                readonly back: boolean;
+                readonly forward: boolean;
+                readonly height: number;
+                readonly kind: "face";
+                readonly loading: boolean;
+                readonly title: string;
+                readonly url: string;
+                readonly width: number;
+            } | {
+                readonly at: {
+                    readonly x: number;
+                    readonly y: number;
+                };
+                readonly kind: "agent";
+                readonly pressed: boolean;
+            } | {
+                readonly cursor: string;
+                readonly kind: "cursor";
+            } | {
+                readonly kind: "caret";
+                readonly place?: {
+                    readonly height: number;
+                    readonly width: number;
+                    readonly x: number;
+                    readonly y: number;
+                };
+            } | {
+                readonly ask: number;
+                readonly kind: "asked";
+                readonly question: {
+                    readonly given: string;
+                    readonly kind: "alert" | "confirm" | "prompt";
+                    readonly message: string;
+                } | {
+                    readonly kind: "leave";
+                } | {
+                    readonly chosen?: number;
+                    readonly kind: "option";
+                    readonly options: readonly {
+                        readonly disabled: boolean;
+                        readonly label: string;
+                    }[];
+                    readonly place: {
+                        readonly height: number;
+                        readonly width: number;
+                        readonly x: number;
+                        readonly y: number;
+                    };
+                } | {
+                    readonly kind: "value";
+                    readonly max: string;
+                    readonly min: string;
+                    readonly place: {
+                        readonly height: number;
+                        readonly width: number;
+                        readonly x: number;
+                        readonly y: number;
+                    };
+                    readonly step: string;
+                    readonly type: string;
+                    readonly value: string;
+                } | {
+                    readonly edits: boolean;
+                    readonly image?: string;
+                    readonly kind: "menu";
+                    readonly link?: string;
+                    readonly place: {
+                        readonly height: number;
+                        readonly width: number;
+                        readonly x: number;
+                        readonly y: number;
+                    };
+                    readonly text: string;
+                } | {
+                    readonly directories: boolean;
+                    readonly kind: "files";
+                    readonly several: boolean;
+                } | {
+                    readonly bytes: number;
+                    readonly kind: "download";
+                    readonly name: string;
+                    readonly url: string;
+                };
+            } | {
+                readonly ask: number;
+                readonly kind: "settled";
+            } | {
+                readonly kind: "copied";
+                readonly text: string;
+            } | {
+                readonly kind: "saved";
+                readonly name: string;
+                readonly whole: boolean;
+            } | {
+                readonly kind: "failed";
+                readonly why: string;
+            } | {
+                readonly bytes: Uint8Array<ArrayBufferLike>;
+                readonly codec?: string;
+                readonly height: number;
+                readonly kind: "picture";
+                readonly number: number;
+                readonly width: number;
+            }>;
+            readonly ends: readonly [
+                "closed"
+            ];
+        };
     };
 };
 export type BrowserProtocol = typeof browserProtocol;
+export type BrowserHoldView = RuleValue<typeof hold>;
 export type BrowserTabView = RuleValue<typeof tabView>;
-export type BrowserPicture = RuleValue<typeof picture>;
+export type BrowserInput = RuleValue<typeof input>;
+export type BrowserQuestion = RuleValue<typeof question>;
+export type BrowserAnswer = RuleValue<typeof answer>;
+export type BrowserSight = RuleValue<typeof sight>;
+export type BrowserTold = 'told' | 'not-needed' | 'not-told';
 export type BrowserRememberedView = RuleValue<typeof remembered>;
 export type BrowserSiteView = RuleValue<typeof keptSite>;
 export {};
@@ -427,5 +2003,5 @@ export {};
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { browserProtocol, type BrowserPicture, type BrowserProtocol, type BrowserRememberedView, type BrowserSiteView, type BrowserTabView, } from './browser-protocol.ts';
+export { browserProtocol, type BrowserAnswer, type BrowserHoldView, type BrowserInput, type BrowserProtocol, type BrowserQuestion, type BrowserRememberedView, type BrowserSight, type BrowserSiteView, type BrowserTabView, type BrowserTold, } from './browser-protocol.ts';
 ```

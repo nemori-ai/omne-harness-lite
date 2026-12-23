@@ -1,5 +1,5 @@
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { InconvertibleReason } from './values.ts'
+import type { ContentReference, InconvertibleReason } from './values.ts'
 
 /** Where the bytes of a medium go when an engine converts it. */
 export type EngineEgress =
@@ -25,7 +25,13 @@ export type EngineAccess<P = unknown> = Readonly<{ tenant: TenantId; principal: 
 
 export type EngineInput<P = unknown> = Readonly<{
   access: EngineAccess<P>
-  media: Readonly<{ mediaType: string; bytes: number; open(): AsyncIterable<Uint8Array> }>
+  media: Readonly<{
+    /** Which medium it is, for an engine that hands it on by its reference instead of reading it. */
+    reference: ContentReference
+    mediaType: string
+    bytes: number
+    open(): AsyncIterable<Uint8Array>
+  }>
   parameters: EngineParameters
   signal: AbortSignal
 }>

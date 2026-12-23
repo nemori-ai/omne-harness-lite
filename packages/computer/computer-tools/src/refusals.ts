@@ -19,6 +19,8 @@ const ABSENT: Readonly<Record<Absence, string>> = {
   'another-server': 'another server of this login user already uses the desktop',
   'another-tenant':
     'the desktop of this machine is not given to this tenant; whoever runs this server sets whose it is',
+  'list-unread':
+    'the list of applications you must keep out of cannot be read now; nothing is looked at without it',
   helper: 'the program that looks at the desktop does not answer',
   unsupported: 'this system is not supported yet',
 }

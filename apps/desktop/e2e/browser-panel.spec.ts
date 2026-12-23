@@ -1,7 +1,8 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { Page } from '@playwright/test'
-import { BROWSE, browsable, quietly, startBrowserStack } from './browser-stack.ts'
+import type { ElectronApplication, Page, TestInfo } from '@playwright/test'
+import { BROWSE, browsable, GOT, quietly, startBrowserStack } from './browser-stack.ts'
 import { signUp } from './desk.ts'
 import { expect, test as base } from './desktop.ts'
 import { clientsOf } from './live-stack.ts'
@@ -41,24 +42,26 @@ const stage = (page: Page) => page.locator('.browser-stage')
 const canvas = (page: Page) => page.locator('.browser-picture')
 const pageName = (page: Page) => page.locator('.browser-tab[data-active=true] .browser-tab-name')
 
-test('人在会话旁边看 agent 用浏览器：没接管时怎样碰都没用；接管之后点、滚、打字、选项与确认框都在面板里办完，再交还', async ({
-  launchApp,
-  stack,
-}, info) => {
-  test.skip(!browsable, 'the browser host is packaged on macOS only')
-  test.setTimeout(240_000)
+/** The app, signed in, and where its shots go. */
+async function entered(
+  launchApp: () => Promise<{ app: ElectronApplication; page: Page }>,
+  info: TestInfo,
+) {
   const hush = quietly()
   const { app, page } = await launchApp()
   await hush(app)
   const shots = SHOTS ?? info.outputPath('shots')
   mkdirSync(shots, { recursive: true })
-  const shot = (name: string) => page.screenshot({ path: join(shots, `${name}.png`) })
   await signUp(page)
-  await page.evaluate(WATCH)
+  const shot = (name: string) => page.screenshot({ path: join(shots, `${name}.png`) })
+  return { app, page, shot }
+}
+
+/** Sends the agent into the page and has the panel beside the conversation show it. What it may do is not looked at here. */
+async function beginBrowsing(app: ElectronApplication, page: Page, origin: string): Promise<void> {
   await page.getByRole('button', { name: '新建会话' }).click()
   await expect(page.getByRole('textbox', { name: '输入消息' })).toBeEnabled({ timeout: 30_000 })
-  // The agent works by itself here: what it may do is not what this walk looks at.
-  const { clients, tenant } = await clientsOf(app, stack.origin)
+  const { clients, tenant } = await clientsOf(app, origin)
   const listed = await clients.session['list-sessions']({ tenant, cursor: null, limit: 5 })
   const session = listed.outcome === 'succeeded' ? listed.body.sessions[0]?.session : undefined
   if (session === undefined) throw new Error('no session')
@@ -75,6 +78,17 @@ test('人在会话旁边看 agent 用浏览器：没接管时怎样碰都没用�
   await page.getByRole('button', { name: 'Agent', exact: true }).click()
   await page.getByRole('button', { name: '浏览器', exact: true }).last().click()
   await expect(stage(page)).toHaveAttribute('data-link', 'live', { timeout: 60_000 })
+}
+
+test('人在会话旁边看 agent 用浏览器：没接管时怎样碰都没用；接管之后点、滚、打字、选项与确认框都在面板里办完，再交还', async ({
+  launchApp,
+  stack,
+}, info) => {
+  test.skip(!browsable, 'the browser host is packaged on macOS only')
+  test.setTimeout(240_000)
+  const { app, page, shot } = await entered(launchApp, info)
+  await page.evaluate(WATCH)
+  await beginBrowsing(app, page, stack.origin)
   await expect(pageName(page)).toHaveText('Play')
   await expect(page.locator('.browser-hold')).toContainText('agent 正在操作')
   await shot('1-watching')
@@ -165,4 +179,97 @@ test('人在会话旁边看 agent 用浏览器：没接管时怎样碰都没用�
   await expect(stage(page)).toHaveAttribute('data-tone', 'watching')
   await shot('7-given-back')
   expect(presses.every(ms => ms > 0)).toBe(true)
+})
+
+test('接管之后，拼音、粘贴、复制、拖动、日期、选文件、下载、右键与新窗口都在面板里办完', async ({
+  launchApp,
+  stack,
+}, info) => {
+  test.skip(!browsable, 'the browser host is packaged on macOS only')
+  test.setTimeout(240_000)
+  const { app, page, shot } = await entered(launchApp, info)
+  // What is copied is told here: the clipboard of whoever runs the walk stays theirs.
+  await page.evaluate(`navigator.clipboard.writeText = async text => { globalThis.copied = text }`)
+  await beginBrowsing(app, page, stack.origin)
+  await page.getByRole('button', { name: '接管' }).click()
+  await expect(stage(page)).toHaveAttribute('data-tone', 'mine')
+  await page.getByRole('textbox', { name: '网址' }).fill(`${stack.site}/desk`)
+  await page.getByRole('textbox', { name: '网址' }).press('Enter')
+  await expect(pageName(page)).toHaveText('Desk')
+  const box = (await canvas(page).boundingBox())!
+  const scale =
+    box.width /
+    (await page.evaluate<number>(`document.querySelector('.browser-stage').clientWidth`))
+  const spot = (x: number, y: number) => [box.x + x * scale, box.y + y * scale] as const
+  const at = (x: number, y: number) => page.mouse.click(...spot(x, y))
+
+  await at(60, 34)
+  const typing = await page.context().newCDPSession(page)
+  for (const text of ['n', 'ni', 'nihao'])
+    await typing.send('Input.imeSetComposition', {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    })
+  await expect(pageName(page)).toHaveText('name nihao')
+  await shot('21-composing')
+  await typing.send('Input.insertText', { text: '你好' })
+  await expect(pageName(page)).toHaveText('name 你好')
+  await page.evaluate(`(() => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', '，世界')
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  })()`)
+  await expect(pageName(page)).toHaveText('name 你好，世界')
+  await shot('22-typed')
+
+  await page.mouse.dblclick(...spot(50, 330))
+  await page.keyboard.press('Meta+c')
+  await expect.poll(() => page.evaluate('globalThis.copied')).toBe('Copyable')
+
+  await page.mouse.move(...spot(38, 284))
+  await page.mouse.down()
+  await page.mouse.move(...spot(120, 284), { steps: 5 })
+  await page.mouse.move(...spot(220, 284), { steps: 5 })
+  await page.mouse.up()
+  await expect(pageName(page)).toHaveText('dragged far')
+  await shot('23-dragged')
+
+  await at(60, 84)
+  await page.getByLabel('要填的值').fill('2027-01-15')
+  await shot('24-date')
+  await page.getByRole('button', { name: '确定' }).click()
+  await expect(pageName(page)).toHaveText('when 2027-01-15')
+
+  await at(60, 134)
+  await expect(page.getByRole('alertdialog')).toContainText('选文件')
+  await shot('25-file')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: '选文件' }).click()
+  await (
+    await chooser
+  ).setFiles({ name: '便条.txt', mimeType: 'text/plain', buffer: Buffer.from('from me') })
+  await expect(pageName(page)).toHaveText('file 便条.txt from me')
+
+  const saved = join(homedir(), 'Downloads', GOT.name)
+  try {
+    await at(60, 180)
+    await expect(page.getByRole('alertdialog')).toContainText(GOT.name)
+    await shot('26-download')
+    await page.getByRole('button', { name: '存到下载' }).click()
+    await expect.poll(() => existsSync(saved) && readFileSync(saved, 'utf8')).toBe(GOT.text)
+  } finally {
+    rmSync(saved, { force: true })
+  }
+
+  await page.mouse.click(...spot(60, 230), { button: 'right' })
+  await expect(page.getByRole('menu')).toBeVisible()
+  await shot('27-menu')
+  await page.getByRole('button', { name: '复制链接' }).click()
+  await expect.poll(() => page.evaluate('globalThis.copied')).toBe(`${stack.site}/more`)
+
+  await at(60, 230)
+  await expect(page.locator('.browser-tab')).toHaveCount(2)
+  await expect(pageName(page)).toHaveText('More')
+  await shot('28-new-window')
 })

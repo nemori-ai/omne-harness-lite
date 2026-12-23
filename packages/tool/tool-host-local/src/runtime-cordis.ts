@@ -196,7 +196,7 @@ export function createLocalToolRuntimePlugins(given: LocalToolRuntimeInput) {
       name: 'local-tool-environments',
       inject: { executionEnvironment: { caller: 'integrator' as const } },
       apply(ctx: Context) {
-        const current = publishRuntimeEnvironment(ctx, input)
+        const current = publishRuntimeEnvironment(ctx, input, maintenance.current)
         environment = current
         ctx.effect(() => () => {
           if (environment === current) environment = null

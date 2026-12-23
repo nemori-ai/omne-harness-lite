@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PageQuestion, QuestionAnswer } from '@omne-harness/browser'
+import type { PageQuestion } from '@omne-harness/browser'
+import type { HostSaid } from '@omne-harness/browser-host-local/host-protocol'
 import { HostTab, LaunchedHost, packagedHost } from './support/host.ts'
 import { frontPid, pasteboardCount, windowsOf } from './support/seat.ts'
 import { type Site, serveIdp, serveSite } from './support/site.ts'
@@ -66,7 +67,7 @@ async function asked<K extends PageQuestion['kind']>(kind: K) {
   }, inFive)
   return {
     question: last.question as Extract<PageQuestion, { kind: K }>,
-    answer: (answer: QuestionAnswer | null) =>
+    answer: (answer: HostSaid | null) =>
       host.ask({ do: 'answer', target: tab.target, to: last.ask, answer }),
   }
 }

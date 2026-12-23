@@ -188,6 +188,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'page-bundle-access': { injects: ['accessRegistry'] },
   'canvas-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'browser-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'computer-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'agent-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'drb-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'live-access': { injects: ['accessRegistry', 'principalIssuer'] },
@@ -791,7 +792,14 @@ const TABLE: Readonly<Record<string, Entry>> = {
     provides: ['mediaConverterDefinitions'],
     injects: ['tenantAssets', 'assetCategories'],
   },
-  'media-engine-transcribe': { injects: ['mediaEngines', 'settingsSecretCustody'] },
+  'media-engine-transcribe': {
+    injects: [
+      'mediaEngines',
+      'modelRuntime',
+      'modelGenerationPreparation',
+      'transcriptionPrincipals',
+    ],
+  },
   'media-engine-pdf': { injects: ['mediaEngines'] },
   'workspace-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'tool-access': { injects: ['accessRegistry', 'principalIssuer'] },
