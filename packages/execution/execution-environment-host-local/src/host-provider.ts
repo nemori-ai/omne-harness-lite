@@ -538,8 +538,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
       const record = lookup(original)
       if (record === 'conflict') return { kind: 'conflict' }
       const browser = await device.released(original)
-      const local =
-        record === undefined ? { kind: absent(original, 'unknown') } : await drain(record)
+      const local = record ? await drain(record) : { kind: absent(original, 'unknown') }
       return local.kind === 'settled' || local.kind === 'notAllocated' ? (browser ?? local) : local
     },
     async listRecoveryResources(scope) {
