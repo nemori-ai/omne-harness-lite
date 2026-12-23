@@ -14,10 +14,7 @@ import {
 } from '@omne-harness/settings'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import type { CategoryGateTemplate } from '../../entry/category-gates.ts'
-import {
-  governedDeclarations,
-  type PermissionDeclaration,
-} from '../../entry/permission-declarations.ts'
+import { type PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { searchConfigurationSelectionSchema } from '../web-search/category.ts'
 import type { DeclaredAsset } from '../settings/tenant-secrets.ts'
