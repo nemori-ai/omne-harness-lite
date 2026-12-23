@@ -240,4 +240,11 @@ describe('the conversation of a model request', () => {
     expect(read.asked.said).toEqual([])
     expect(askedIn(CHAT, 'not json').posted).toBeNull()
   })
+
+  it('takes a text to be spoken for no conversation, though its member has the name of one', () => {
+    const spoken = { model: 'v', input: 'a pond at dusk', voice: 'Kore' }
+    const read = askedIn(CHAT, JSON.stringify(spoken))
+    expect(read.posted).toEqual(spoken)
+    expect(read.asked.said).toEqual([])
+  })
 })
