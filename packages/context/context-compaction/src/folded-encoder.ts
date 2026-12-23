@@ -194,15 +194,20 @@ export function freshOrdinals(
   return result
 }
 
+/** The nearest ancestors a baton names; the ones before them are reached through these. */
+const CHAIN_SHOWN = 8
+
 export function batonHeaderOf(request: FoldEncodeRequest, archive: string | null): string {
   if (request.kind !== 'baton') return ''
-  const chain = [
+  const known = [
     ...(request.input.history.originChain ?? []),
     ...(archive === null ? [] : [archive]),
   ]
+  const chain = [...new Set(known)]
+  const shown = [...(chain.length > CHAIN_SHOWN ? ['...'] : []), ...chain.slice(-CHAIN_SHOWN)]
   return [
     '[OMNE_CONTINUITY_BATON_V1]',
-    `[Kernel Session Handoff Baton | archive=\`${archive ?? 'none'}\` | origin_chain=\`${chain.length > 0 ? chain.join(' -> ') : 'none'}\` | reason=\`${request.diagnostic ?? 'degradation-sensor'}\`]`,
+    `[Kernel Session Handoff Baton | archive=\`${archive ?? 'none'}\` | origin_chain=\`${chain.length > 0 ? shown.join(' -> ') : 'none'}\` | reason=\`${request.diagnostic ?? 'degradation-sensor'}\`]`,
     'All ancestor session logs remain immutable and searchable/readable verbatim in this tenant via `Sessions`; use the map coordinates below (`session` and `after`) to read any ancestor session around a position.',
   ].join('\n')
 }
@@ -270,10 +275,12 @@ export function writeFold(material: FoldMaterial, budgetTokens: number): FoldTex
   const afterMap = Math.max(120, room - mapBudget)
   const ledgerBudget =
     genre === 'dialogue' ? Math.floor(afterMap * 0.62) : Math.floor(afterMap * 0.36)
-  const spineBudget = Math.max(120, afterMap - ledgerBudget)
   const ledgerText = buildUserLedger(material.ledger, ledgerBudget)
-  const spineText = buildSpine(material.spine, spineBudget, configuration.receiptMaxShare)
   const mapText = buildMap(material.map, mapBudget)
+  // What the ledger and the map leave of their parts goes to the spine.
+  const taken = estimateTokens(ledgerText) + estimateTokens(mapText)
+  const spineBudget = Math.max(120, room - taken)
+  const spineText = buildSpine(material.spine, spineBudget, configuration.receiptMaxShare)
   const said =
     countOf(ledgerText, LEDGER_ITEM_RE) +
     countOf(spineText, SPINE_LINE_RE) +

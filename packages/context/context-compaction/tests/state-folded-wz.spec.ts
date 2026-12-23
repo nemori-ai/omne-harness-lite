@@ -11,10 +11,7 @@ import {
   type RecordEntryRef,
 } from '@omne-harness/message'
 import type { AssembledModelInput } from '@omne-harness/model-contract'
-import {
-  DEFAULT_COMPACTION_CONFIGURATION,
-  type StateFoldedWzConfiguration,
-} from '../src/default-configuration.ts'
+import { DEFAULT_COMPACTION_CONFIGURATION } from '../src/default-configuration.ts'
 import { assembledFor, inputTokens, measureDefaultInput } from '../src/default-measurement.ts'
 import { foldEntriesOf } from '../src/folded-entries.ts'
 import { encodeFoldedState } from '../src/folded-encoder.ts'
@@ -306,6 +303,14 @@ describe('state-folded-wz encoding', () => {
         ),
       )
     }
+    for (let index = 0; index < 80; index += 1)
+      entries.push(
+        entry(
+          `rec_find_${index}x`,
+          10_000 + index,
+          assistantMessage(`Finding ${index}: decided to keep limit_${index}=on after the check.`),
+        ),
+      )
     const visible: VisibleHistoryEntry[] = entries.map(item => ({
       ref: item.ref,
       sequence: item.sequence,
@@ -318,26 +323,27 @@ describe('state-folded-wz encoding', () => {
       entries.map(item => item.ref),
     )
     const budget = 2000
-    const encode = (kind: 'compaction' | 'baton', configuration: StateFoldedWzConfiguration) =>
+    const encode = (kind: 'compaction' | 'baton', entriesOf = summarized) =>
       encodeFoldedState({
         input,
-        summarized,
+        summarized: entriesOf,
         kind,
         genre: 'trajectory',
-        configuration,
+        configuration: DEFAULT_COMPACTION_CONFIGURATION,
         budgetTokens: budget,
         meta: { epoch: 1, inv: 100, mut: 0, dup: 0 },
       })
-    const compacted = encode('compaction', DEFAULT_COMPACTION_CONFIGURATION)
+    const compacted = encode('compaction')
     const receipts = spineReceiptTokens(compacted)
     expect(receipts).toBeGreaterThan(0)
     expect(receipts).toBeLessThanOrEqual(0.14 * budget + 2)
-    const generous = encode('compaction', {
-      ...DEFAULT_COMPACTION_CONFIGURATION,
-      receiptMaxShare: 1,
-    })
-    expect(spineReceiptTokens(generous)).toBeGreaterThan(receipts)
-    const baton = encode('baton', DEFAULT_COMPACTION_CONFIGURATION)
+    // With no findings to tell, the receipts take the room the findings leave.
+    const bare = encode(
+      'compaction',
+      summarized.filter(item => !item.ref.startsWith('rec_find_')),
+    )
+    expect(spineReceiptTokens(bare)).toBeGreaterThan(receipts)
+    const baton = encode('baton')
     expect(baton).toContain('[OMNE_CONTINUITY_BATON_V1]')
     expect(spineReceiptTokens(baton)).toBeLessThanOrEqual(0.14 * budget + 2)
   })
@@ -664,7 +670,7 @@ describe('state-folded-wz adaptive handoff', () => {
         ),
       )
       const { request, outcome } = await compactRound(state, {
-        window: 1_000_000,
+        window: 262_144,
         canHandoff: true,
         inflation: 1.17,
       })
@@ -686,7 +692,7 @@ describe('state-folded-wz adaptive handoff', () => {
           assembledFor(request.input, [message], true),
           'unfinished',
         )
-        expect(Number(inputTokens(ok(measured)))).toBeLessThanOrEqual(Math.floor(1_000_000 * 0.138))
+        expect(Number(inputTokens(ok(measured)))).toBeLessThanOrEqual(Math.floor(262_144 * 0.138))
         break
       }
       expect(outcome.outcome).toMatchObject({ kind: 'completed' })

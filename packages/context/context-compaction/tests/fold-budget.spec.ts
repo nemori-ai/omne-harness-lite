@@ -145,4 +145,33 @@ describe('what the fold has room for', () => {
       { numRuns: 25 },
     )
   })
+
+  it('gives receipts what findings leave: a session of bare calls fills its room too', async () => {
+    const window = 200_000
+    const entries = Array.from({ length: 900 }, (_, step) => {
+      const callId = `bare-${step}`
+      const call = { callId, name: 'edit_file', arguments: { file_path: `/repo/src/p-${step}.ts` } }
+      return [
+        entry(`ba_${step}`, step * 2 + 1, assistantMessage('', [call])),
+        entry(`bt_${step}`, step * 2 + 2, toolMessage(callId, `exit code: 0\nline ${step}\n`)),
+      ]
+    }).flat()
+    const { text, history } = await folded({ entries, window })
+    expect(history).toBeGreaterThan(ceilingOf(window) * 0.8)
+    expect(actions(text)).toBeGreaterThan(150)
+  })
+
+  it('keeps protected messages that take more than the part of the kept ones', async () => {
+    const window = 200_000
+    const held = Array.from({ length: 6 }, (_, index) =>
+      entry(`held_${index}`, 80_000 + index, userMessage('held words '.repeat(700))),
+    )
+    const { view, history } = await folded({
+      entries: [...session(30), ...held],
+      window,
+      protected: held.map(item => item.ref),
+    })
+    expect(view.match(/held words held words/gu)?.length).toBeGreaterThanOrEqual(6)
+    expect(history).toBeLessThanOrEqual(ceilingOf(window))
+  })
 })

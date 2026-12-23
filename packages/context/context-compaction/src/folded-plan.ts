@@ -404,12 +404,21 @@ export async function shrinkToBudget(
   return measuredTokens
 }
 
-/** Plans within the tokens the history may take after the compaction; what is kept takes its configured part of them. */
+export type PlanRoom = Readonly<{
+  /** The tokens the kept messages and the folded text may take together. */
+  available: number
+  /** How much of its configured part the kept messages take, from 1 down. */
+  kept: number
+}>
+/** Protected messages stay even where they take more than the part of the kept ones, up to this much of the room. */
+const PROTECTED_MOST = 0.85
+
+/** Plans what stays as it is within the room; protected messages come first. */
 export async function planFoldedCompaction(
   input: CompactionInput,
   measure: (messages: readonly Message[]) => CompactionReply<bigint>,
   configuration: StateFoldedWzConfiguration,
-  available: number,
+  { available, kept: share }: PlanRoom,
 ): Promise<Awaited<CompactionReply<FoldedPlan | CannotFit>>> {
   const history = input.history
   const refs = coverablePrefix(history)
@@ -426,12 +435,17 @@ export async function planFoldedCompaction(
     genre === 'dialogue'
       ? configuration.dialogueRetainPercent
       : configuration.trajectoryRetainPercent
-  const targetBudget = Math.max(
-    0,
-    Math.floor((available * retainPercent) / configuration.postCompactionMaxPercent),
+  const forcedTokens = await measureForced(
+    units,
+    input,
+    measure,
+    Math.max(0, Math.floor(available * PROTECTED_MOST)),
   )
-  const forcedTokens = await measureForced(units, input, measure, targetBudget)
   if (typeof forcedTokens !== 'bigint') return forcedTokens
+  const targetBudget = Math.max(
+    Number(forcedTokens),
+    Math.floor((available * share * retainPercent) / configuration.postCompactionMaxPercent),
+  )
   const kept = selectByDensity(units, targetBudget, genre)
   const measuredTokens = await shrinkToBudget(units, input, measure, kept, targetBudget)
   if (typeof measuredTokens !== 'bigint') return measuredTokens

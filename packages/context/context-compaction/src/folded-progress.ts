@@ -1,17 +1,22 @@
 import { flattenText } from './folded-text.ts'
 import type { StateFoldedWzConfiguration } from './default-configuration.ts'
-import type { FoldEntry } from './folded-entries.ts'
+import type { FoldEntry, FoldGenre } from './folded-entries.ts'
 import { evaluateOnlineHandoffSensor, type OnlineHandoffSensorReading } from './handoff-sensor.ts'
 
 export type FoldMeta = Readonly<{ epoch: number; inv: number; mut: number; dup: number }>
 
 export function sensorReadingOf(args: {
+  genre: FoldGenre
   progress: FoldMeta
   windowTokens: number
   configuration: StateFoldedWzConfiguration
 }): OnlineHandoffSensorReading {
-  const { progress, windowTokens, configuration } = args
-  const estimatedRetain = Math.floor((windowTokens * configuration.trajectoryRetainPercent) / 100)
+  const { genre, progress, windowTokens, configuration } = args
+  const retainPercent =
+    genre === 'dialogue'
+      ? configuration.dialogueRetainPercent
+      : configuration.trajectoryRetainPercent
+  const estimatedRetain = Math.floor((windowTokens * retainPercent) / 100)
   const hotCapacity = Math.max(
     1,
     Math.floor((windowTokens * configuration.postCompactionMaxPercent) / 100) - estimatedRetain,
@@ -24,8 +29,6 @@ export function sensorReadingOf(args: {
     evictedHighPriorityTokens: Math.max(0, invariantTokens - hotCapacity),
     totalHighPriorityTokens: Math.max(1, invariantTokens),
     duplicateSymbolVersionsMax: Math.max(1, Math.round(progress.dup * 0.25)),
-    recentFailedOrEmptyLookups: 0,
-    recentTotalLookups: 0,
     epsilon: configuration.handoffDistortionThreshold,
   })
 }

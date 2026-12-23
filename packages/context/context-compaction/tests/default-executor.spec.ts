@@ -315,6 +315,10 @@ describe('state-folded-wz default executor', () => {
     expect(baton.text).toContain('Never touch /etc/hosts and keep sk-alpha intact.')
     expect(baton.text).toContain('session="ses_0"')
     expect(baton.text).toContain('after="new_user_1"')
+    // What follows a compaction in the view is read from where that compaction ends, not from its own place in the log.
+    expect(baton.text).toContain(`after="${origin}"`)
+    expect(baton.text).not.toContain('after="cmp_prev"')
+    expect(baton.text).toContain('[OMNE_FOLD_META epoch=0 inv=0 mut=0 dup=0]')
     expect(baton.diagnostic).toContain('hot-state-saturation')
     const message = judgeMessage({
       id: request.input.outputMessageId,

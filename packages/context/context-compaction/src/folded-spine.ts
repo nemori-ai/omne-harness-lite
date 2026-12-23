@@ -228,7 +228,9 @@ export function buildSpine(
   if (items.length === 0) return ''
   const headerTokens = estimateTokens(SPINE_HEADER) + 24
   const avail = Math.max(160, budgetTokens - headerTokens)
-  const receiptCap = Math.floor(avail * receiptMaxShare)
+  // Receipts keep to their share while there are findings to tell; what findings leave is theirs.
+  const findings = items.reduce((sum, item) => sum + (item.kind === 'receipt' ? 0 : item.tokens), 0)
+  const receiptCap = Math.max(Math.floor(avail * receiptMaxShare), avail - findings)
   const ordered = limitSpineReceipts(
     [...items].sort((left, right) => left.ordinal - right.ordinal),
     avail,

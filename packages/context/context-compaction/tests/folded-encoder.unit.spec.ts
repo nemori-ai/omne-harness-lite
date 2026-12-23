@@ -249,6 +249,20 @@ describe('folded encoder helpers', () => {
       'archive=`ses_only` | origin_chain=`ses_only` | reason=`degradation-sensor`',
     )
   })
+
+  it('names each ancestor once and only the nearest eight of a long chain', () => {
+    const originChain = ['ses_0', 'ses_0', ...Array.from({ length: 12 }, (_, at) => `ses_${at}`)]
+    const { input } = makeInput({
+      entries: [entry('ref_b_03', 1, userMessage('hello'))],
+      originChain,
+    })
+    const header = batonHeaderOf(
+      { kind: 'baton', input } as unknown as FoldEncodeRequest,
+      'ses_cur',
+    )
+    const nearest = [5, 6, 7, 8, 9, 10, 11].map(at => `ses_${at}`).join(' -> ')
+    expect(header).toContain(`origin_chain=\`... -> ${nearest} -> ses_cur\``)
+  })
 })
 
 describe('prior artifact line anchors', () => {

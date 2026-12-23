@@ -182,14 +182,14 @@ async function execute<P>(
         return 'failure' in measured ? measured : succeed(BigInt(measured.ok))
       },
       configuration,
-      available * kept,
+      { available, kept },
     )
     if ('failure' in planned) return settledOr(planned)
     if (planned.ok.kind !== 'planned') return succeed(terminal(planned.ok))
     const plan = planned.ok
     const prepared = prepareFold(context, plan)
     const progress = foldProgressOf(prepared.summarized, windowTokens)
-    const reading = handoffAdvice(history, progress, windowTokens, configuration)
+    const reading = handoffAdvice(history, plan.genre, progress, windowTokens, configuration)
     if (reading !== null) return handoff(context, prepared, reading, progress)
     const folded = await foldWithin(context, prepared, progress, {
       limit: available + standing.ok,
@@ -261,13 +261,14 @@ function foldProgressOf(summarized: readonly FoldEntry[], windowTokens: number):
 /** The sensor reading that advises a handoff, or null; only a compacted history free to hand off is read. */
 export function handoffAdvice(
   history: CompactionRequest['input']['history'],
+  genre: FoldedPlan['genre'],
   progress: FoldMeta,
   windowTokens: number,
   configuration: StateFoldedWzConfiguration,
 ): OnlineHandoffSensorReading | null {
   if (history.canHandoff !== true || history.base.kind !== 'previous') return null
   if (history.protected.length > 0 || history.barriers.length > 0) return null
-  const reading = sensorReadingOf({ progress, windowTokens, configuration })
+  const reading = sensorReadingOf({ genre, progress, windowTokens, configuration })
   return reading.verdict === 'handoff-advised' ? reading : null
 }
 
@@ -303,8 +304,8 @@ function foldedMessageOf<P>(
   return 'rejected' in checked ? invalidOutput(`judgeCompaction: ${checked.rejected}`) : message
 }
 
-/** Under this part of its limit a history that left material out is written once more, with more room. */
-const FILLED = 0.9
+/** A text that left material out and takes less than this part of its room is written once more, with more of it. */
+const FILLED = 0.85
 const LEAST_ROOM = 120
 
 type FoldRoom = Readonly<{
@@ -343,7 +344,7 @@ async function foldWithin<P>(
     const over = counted.ok > limit
     if (over && written !== null) break
     if (!over) {
-      const enough = whole || written !== null || counted.ok >= limit * FILLED
+      const enough = whole || written !== null || taken >= room * FILLED
       written = { message, messages }
       if (enough) break
     }
@@ -421,12 +422,8 @@ export function handoffDiagnosticOf(
   return `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},k=${progress.epoch})`
 }
 
-const batonMetaOf = (batonTokens: number): FoldMeta => ({
-  epoch: 0,
-  inv: Math.min(9000, Math.floor(batonTokens * 0.35)),
-  mut: Math.min(6000, Math.floor(batonTokens * 0.25)),
-  dup: 0,
-})
+/** A successor counts its own compactions: what a person asked for goes on in the ledger of the baton, not in the counters. */
+const FRESH_META: FoldMeta = { epoch: 0, inv: 0, mut: 0, dup: 0 }
 
 function batonEntriesOf<P>(context: ExecutionContext<P>): readonly FoldEntry[] {
   const { history } = context.request.input
@@ -438,26 +435,23 @@ function batonEntriesOf<P>(context: ExecutionContext<P>): readonly FoldEntry[] {
   return foldEntriesOf(visible, history.logOrder)
 }
 
-/** The baton text within a budget: drafted once to learn its size, then encoded with the meta of that size. */
 function batonTextOf<P>(
   context: ExecutionContext<P>,
   entries: readonly FoldEntry[],
   genre: FoldedPlan['genre'],
-  budget: number,
+  budgetTokens: number,
   diagnostic: string,
 ): string {
-  const encode = (meta: FoldMeta) =>
-    encodeFoldedState({
-      input: context.request.input,
-      summarized: entries,
-      kind: 'baton',
-      genre,
-      configuration: context.configuration,
-      budgetTokens: budget,
-      meta,
-      diagnostic,
-    })
-  return encode(batonMetaOf(estimateTokens(encode({ epoch: 0, inv: 0, mut: 0, dup: 0 }))))
+  return encodeFoldedState({
+    input: context.request.input,
+    summarized: entries,
+    kind: 'baton',
+    genre,
+    configuration: context.configuration,
+    budgetTokens,
+    meta: FRESH_META,
+    diagnostic,
+  })
 }
 
 const ancestorOf = (archive: string | null): readonly string[] =>

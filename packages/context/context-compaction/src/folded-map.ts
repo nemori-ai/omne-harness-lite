@@ -216,7 +216,7 @@ function episodeItem(
   terms: EpisodeTerms | undefined,
   df: ReadonlyMap<string, number>,
   nEps: number,
-  input: CompactionInput,
+  before: (entry: FoldEntry) => RecordEntryRef | undefined,
   archive: string | null,
 ): MapItem | null {
   const first = chunk[0]
@@ -224,8 +224,7 @@ function episodeItem(
   if (first === undefined || last === undefined) return null
   const anchors = anchorTermsOf(terms?.tf ?? new Map(), df, nEps)
   const notes = episodeNotes(chunk)
-  const prevRef = first.entry.index > 0 ? input.history.logOrder[first.entry.index - 1] : undefined
-  const loc = mapLocation(archive, prevRef)
+  const loc = mapLocation(archive, before(first.entry))
   const line = formatMapLine(first, last, anchors, notes, loc)
   return {
     start: first.ordinal,
@@ -235,10 +234,19 @@ function episodeItem(
   }
 }
 
+/** The position in the log to read an entry from: the one before it in the view, or where the compaction before it ends. */
+function readsFrom(input: CompactionInput, summarized: readonly FoldEntry[]) {
+  const ends = new Map(summarized.map(entry => [entry.ref, entry.coveredTo] as const))
+  return (entry: FoldEntry): RecordEntryRef | undefined => {
+    const previous = entry.index > 0 ? input.history.logOrder[entry.index - 1] : undefined
+    return previous === undefined ? undefined : (ends.get(previous) ?? previous)
+  }
+}
+
 function addMapEpisodes(
   map: Map<number, MapItem>,
   fresh: readonly { entry: FoldEntry; ordinal: number }[],
-  input: CompactionInput,
+  before: (entry: FoldEntry) => RecordEntryRef | undefined,
   archive: string | null,
 ): void {
   if (fresh.length === 0) return
@@ -249,7 +257,7 @@ function addMapEpisodes(
   const df = documentFrequencies(terms)
   const nEps = Math.max(1, chunks.length)
   for (const [index, chunk] of chunks.entries()) {
-    const item = episodeItem(chunk, terms[index], df, nEps, input, archive)
+    const item = episodeItem(chunk, terms[index], df, nEps, before, archive)
     if (item !== null) map.set(item.start, item)
   }
 }
@@ -323,7 +331,7 @@ export function collectMap(
 ): MapItem[] {
   const fresh = freshMapEntries(summarized, ordinals, supersededOf(summarized, ordinals))
   const map = new Map<number, MapItem>(priorMap)
-  addMapEpisodes(map, fresh, input, archive)
+  addMapEpisodes(map, fresh, readsFrom(input, summarized), archive)
   return [...map.values()].sort((left, right) => left.start - right.start)
 }
 

@@ -22,6 +22,8 @@ export type FoldEntry = Readonly<{
   resultCallId: string | null
   group: string | null
   tokens: number
+  /** The last entry a compaction covers. */
+  coveredTo?: RecordEntryRef
 }>
 
 const VISIBLE = { toModel: true } as const
@@ -107,6 +109,7 @@ export function foldEntryOf(entry: VisibleHistoryEntry, index: number): FoldEntr
     resultCallId: resultCallIdOfMessage(message),
     group: groupOfMessage(message),
     tokens,
+    ...(message.role === 'compaction' ? { coveredTo: message.covers.to } : {}),
   }
 }
 
