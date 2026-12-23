@@ -1,12 +1,15 @@
 // The fixed questions about real applications, asked of a real model: it costs money and shows windows on this screen,
-// so no test layer runs it. The applications are open with the files of the questions before it starts.
-//   OPENROUTER_API_KEY=<key> OMNE_TESTBED_SCREEN=1 node tests/rows/computer/live-questions.ts <directory> <dollars> <model> [question]...
+// so no test layer runs it. OMNE_PROPS is a program: `open <question>` puts the application of a question on the
+// screen, with its file, and `close <question>` takes away what that opened.
+//   OPENROUTER_API_KEY=<key> OMNE_TESTBED_SCREEN=1 OMNE_PROPS=<program> node tests/rows/computer/live-questions.ts <directory> <dollars> <model> [question]...
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { countKeys, judgeSeat } from '@omne-harness/computer-testbed'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
-import { keyUsage, startServer, until } from '../../live-matrix/server.ts'
+import { costOf } from '../../live-matrix/cache-cells.ts'
+import { startServer, until } from '../../live-matrix/server.ts'
 import { createProtocolDriver, type ProtocolDriver } from '../../support/matrix/protocol-driver.ts'
 import { textsOf } from '../../support/texts.ts'
 
@@ -16,15 +19,19 @@ type Question = Readonly<{ id: string; ask: string; answer: string | readonly st
 
 const [directory, dollars, model, ...only] = process.argv.slice(2)
 const key = process.env['OPENROUTER_API_KEY']
+const props = process.env['OMNE_PROPS']
 const budget = Number(dollars)
 if (
   !MAY_USE_THE_SCREEN ||
   key === undefined ||
   directory === undefined ||
   !(budget > 0) ||
-  model === undefined
+  model === undefined ||
+  props === undefined
 )
-  throw new Error('needs the screen, a key, a directory, how many dollars it may spend and a model')
+  throw new Error(
+    'needs the screen, a key, a directory, how many dollars it may spend, a model and the props',
+  )
 const out = resolve(directory)
 mkdirSync(out, { recursive: true })
 const bank = readFileSync(join(computer, 'computer-testbed/tasks/questions.json'), 'utf8')
@@ -32,16 +39,35 @@ const questions = (JSON.parse(bank) as Question[]).filter(
   ({ id }) => only.length === 0 || only.includes(id),
 )
 
-const spent = async () => {
-  const usage = await keyUsage(key)
-  if (usage === null) throw new Error('what was spent cannot be read')
-  return usage
+const instant = (at: number) => new Date(at).toISOString().replace(/\.\d{3}Z$/u, 'Z')
+const began = instant(Date.now() - 1_000)
+/** By the accounts of this server: others spend with the same key. */
+const costs = async (driver: ProtocolDriver, session: string) => {
+  const read = () => driver.usageRecords(session, { from: began, to: instant(Date.now() + 1_000) })
+  const known = await until(
+    'what the answer cost',
+    read,
+    ({ entries }) => entries.length > 0 && costOf(entries) !== null,
+    60_000,
+  )
+  return costOf(known.entries)!
+}
+
+/** Somebody may be at this machine: their hands have rested for a while before a window takes the keyboard. */
+const handsRest = async () => {
+  const idle = () => {
+    const told = execFileSync('ioreg', ['-c', 'IOHIDSystem', '-r', '-d', '1'], { encoding: 'utf8' })
+    return Number(/"HIDIdleTime" = (\d+)/u.exec(told)?.[1] ?? 0) / 1e9
+  }
+  while (idle() < 20) await sleep(1_000)
 }
 
 /** What the agent says, and by which calls it came to it, while the person types in a window of their own. */
 async function asked(driver: ProtocolDriver, { id, ask, answer }: Question) {
+  await handsRest()
   const stage = new Stage()
   try {
+    execFileSync(props!, ['open', id], { stdio: 'inherit' })
     const { pid, window } = await stage.person()
     const witness = stage.hand('witness', { seconds: 280 })
     const from = (await witness.first('keyboard')).t
@@ -74,17 +100,19 @@ async function asked(driver: ProtocolDriver, { id, ask, answer }: Question) {
     return {
       id,
       words,
+      dollars: await costs(driver, session),
       right: wanted?.every(each => plain.includes(each)) ?? 'read it',
       seat: { awake, disturbances, keys: countKeys(typed, window.lines()) },
     }
   } finally {
     await stage.close()
+    execFileSync(props!, ['close', id], { stdio: 'inherit' })
   }
 }
 
-const before = await spent()
 const server = await startServer(key, out, { settings: { computerHelper: HELPER } })
 const found: unknown[] = []
+let [spent, dearest] = [0, 0]
 try {
   const driver = createProtocolDriver(server.origin)
   await until('a registration', driver.register, outcome => outcome === 'succeeded')
@@ -94,18 +122,17 @@ try {
     outcome => outcome === 'succeeded',
   )
   for (const question of questions) {
-    if ((await spent()) - before > budget * 0.8) throw new Error('the money is nearly spent')
-    const one = await asked(driver, question).catch((error: unknown) => ({
-      id: question.id,
-      failed: String(error),
-    }))
+    if (spent + dearest > budget) throw new Error('the next answer may cost more than is left')
+    const one = await asked(driver, question)
+    spent += one.dollars
+    dearest = Math.max(dearest, one.dollars)
     found.push(one)
     console.log(JSON.stringify(one))
   }
   driver.close()
 } finally {
   await server.stop()
-  const report = { model, spent: (await spent()) - before, found }
+  const report = { model, spent, found }
   writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 2))
-  console.log(`spent ${String(report.spent)}`)
+  console.log(`spent ${String(spent)}`)
 }
