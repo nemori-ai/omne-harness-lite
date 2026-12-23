@@ -27,11 +27,12 @@ struct Look {
     var role: CFTypeRef?
     let answer = AXUIElementCopyAttributeValue(start, kAXRoleAttribute as CFString, &role)
     if answer == .apiDisabled { throw Refused.withheld }
+    if answer == .cannotComplete { throw Refused.noAnswer }
     guard answer == .success else { throw Refused.gone }
     let until = ProcessInfo.processInfo.systemUptime + limits.milliseconds / 1000
     var names = NameBook(window)
     if id == nil { names.forgetOld() }
-    let frame = Self.frame(of: window.element)
+    let frame = try Self.frame(of: window.element)
     var waiting: [(AXUIElement, Int)] = [(start, 0)]
     var room = limits.text
     while let (element, depth) = waiting.popLast() {
@@ -40,7 +41,14 @@ struct Look {
         break
       }
       if frame.contains(where: { CFEqual($0, element) }) { continue }
-      guard var seen = Self.read(element, rows: element == start ? limits.elements : limits.rows) else { continue }
+      let read: Seen?
+      do { read = try Self.read(element, rows: element == start ? limits.elements : limits.rows) } catch {
+        // What it told before it stopped answering is told on; when that is nothing, nothing is known.
+        if elements.isEmpty { throw error }
+        complete = false
+        break
+      }
+      guard var seen = read else { continue }
       if seen.shortened { complete = false }
       if let value = seen.value, value.utf8.count > room {
         seen.value = String(value.prefix(room / 4))
@@ -73,23 +81,16 @@ struct Look {
   }
 
   /// The buttons and the title every window has: they say nothing of what is in it.
-  private static func frame(of window: AXUIElement) -> [AXUIElement] {
-    [
+  private static func frame(of window: AXUIElement) throws -> [AXUIElement] {
+    try [
       kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute,
       kAXTitleUIElementAttribute,
-    ].compactMap { attribute(window, $0).map { $0 as! AXUIElement } }
+    ].compactMap { try attribute(window, $0).map { $0 as! AXUIElement } }
   }
 
-  private static func read(_ element: AXUIElement, rows most: Int) -> Seen? {
-    var raw: CFArray?
-    guard AXUIElementCopyMultipleAttributeValues(element, wanted as CFArray, [], &raw) == .success,
-      let values = raw as? [AnyObject], values.count == wanted.count
-    else { return nil }
-    func given(_ at: Int) -> AnyObject? {
-      let one = values[at]
-      if CFGetTypeID(one) == AXValueGetTypeID(), AXValueGetType(one as! AXValue) == .axError { return nil }
-      return one is NSNull ? nil : one
-    }
+  private static func read(_ element: AXUIElement, rows most: Int) throws -> Seen? {
+    guard let values = try attributes(element, wanted) else { return nil }
+    func given(_ at: Int) -> AnyObject? { values[at] }
     guard let role = given(0) as? String else { return nil }
     let secret = given(1) as? String == (kAXSecureTextFieldSubrole as String)
     let title = [given(2), given(3), given(9)].compactMap { $0 as? String }.first { !$0.isEmpty } ?? ""
@@ -127,6 +128,24 @@ struct Look {
   }
 }
 
+/// Many at once: one question to the application in place of one for each. Nil for an element that went meanwhile, or
+/// that tells nothing of itself.
+func attributes(_ element: AXUIElement, _ names: [String]) throws -> [AnyObject?]? {
+  var raw: CFArray?
+  let answer = AXUIElementCopyMultipleAttributeValues(element, names as CFArray, [], &raw)
+  if answer == .cannotComplete { throw Refused.noAnswer }
+  guard answer == .success, let values = raw as? [AnyObject], values.count == names.count else { return nil }
+  return try values.map { one in
+    guard CFGetTypeID(one) == AXValueGetTypeID(), AXValueGetType(one as! AXValue) == .axError else {
+      return one is NSNull ? nil : one
+    }
+    var error = AXError.success
+    AXValueGetValue(one as! AXValue, .axError, &error)
+    if error == .cannotComplete { throw Refused.noAnswer }
+    return nil
+  }
+}
+
 struct WebArea {
   let element: AXUIElement
   /// Whether it has begun to tell of its content.
@@ -134,14 +153,14 @@ struct WebArea {
 }
 
 /// The web pages a window shows, not those inside other pages.
-func webAreas(in window: AXUIElement) -> [WebArea] {
+func webAreas(in window: AXUIElement) throws -> [WebArea] {
   var waiting = [window]
   var found: [WebArea] = []
   var left = 2000
   while let element = waiting.popLast(), left > 0 {
     left -= 1
-    let children = attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
-    if text(element, kAXRoleAttribute) == "AXWebArea" {
+    let children = try attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+    if try text(element, kAXRoleAttribute) == "AXWebArea" {
       found.append(WebArea(element: element, told: !children.isEmpty))
     } else {
       waiting += children
@@ -152,10 +171,10 @@ func webAreas(in window: AXUIElement) -> [WebArea] {
 
 /// Where the page in a window comes from: of several pages, the largest. A page that is not from a website is told by how
 /// it is addressed.
-func site(of window: AXUIElement) -> String? {
-  func size(_ area: WebArea) -> CGFloat { Box(area.element).map { $0.frame.width * $0.frame.height } ?? 0 }
-  let page = webAreas(in: window).max { size($0) < size($1) }?.element
-  guard let address = page.flatMap({ attribute($0, kAXURLAttribute) as? URL }), let scheme = address.scheme else { return nil }
+func siteShown(in window: AXUIElement) throws -> String? {
+  func size(_ area: WebArea) throws -> CGFloat { try Box(area.element).map { $0.frame.width * $0.frame.height } ?? 0 }
+  let page = try webAreas(in: window).max { try size($0) < size($1) }?.element
+  guard let address = try page.flatMap({ try attribute($0, kAXURLAttribute) as? URL }), let scheme = address.scheme else { return nil }
   guard let host = address.host, !host.isEmpty else { return "\(scheme):" }
   return "\(scheme)://\(host)\(address.port.map { ":\($0)" } ?? "")"
 }
@@ -182,18 +201,30 @@ private struct NameBook {
   func keep() { window.elements = now }
 }
 
-/// Where in a window its password fields are: a picture of it is given with these painted over.
-func secretPlaces(in window: Window) throws -> [CGRect] {
-  guard attribute(window.element, kAXRoleAttribute) != nil else { throw Refused.withheld }
+/// Where in a window its password fields are: a picture of it is given with these painted over. Of a table only the rows
+/// that show are gone through, for the picture has no others. Throws rather than tell only some of them.
+func secretPlaces(in window: Window, milliseconds: Double = 4000) throws -> [CGRect] {
+  guard try attribute(window.element, kAXRoleAttribute) != nil else { throw Refused.withheld }
+  let wanted = [
+    kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute, kAXVisibleRowsAttribute,
+    kAXHeaderAttribute,
+  ]
+  let until = ProcessInfo.processInfo.systemUptime + milliseconds / 1000
   var waiting = [window.element]
   var places: [CGRect] = []
-  var left = 6000
-  while let element = waiting.popLast(), left > 0 {
-    left -= 1
-    if text(element, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String, let box = Box(element) {
-      places.append(box.frame)
+  while let element = waiting.popLast() {
+    guard ProcessInfo.processInfo.systemUptime < until else { throw Refused.passwordsUnsure }
+    guard let told = try attributes(element, wanted) else { continue }
+    if told[0] as? String == kAXSecureTextFieldSubrole as String {
+      guard let place = told[1], let size = told[2] else { throw Refused.passwordsUnsure }
+      places.append(Box(place: place, size: size).frame)
     }
-    waiting += attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+    if let rows = told[4] as? [AXUIElement], !rows.isEmpty {
+      waiting += rows
+      if let header = told[5] { waiting.append(header as! AXUIElement) }
+    } else {
+      waiting += told[3] as? [AXUIElement] ?? []
+    }
   }
   return places
 }

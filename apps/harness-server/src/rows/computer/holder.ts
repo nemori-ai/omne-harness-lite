@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   Desktop,
@@ -84,6 +85,7 @@ function holdHere(
       given: offered.given,
       tenant: offered.says,
       now: offered.clock,
+      mark: randomBytes(3).toString('hex'),
     })
     return { desktop, close }
   }

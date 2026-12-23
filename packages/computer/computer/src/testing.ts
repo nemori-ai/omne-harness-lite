@@ -15,6 +15,7 @@ export type ScriptedApp = {
   run: string | null
   windows: ScriptedWindow[]
   withheld?: boolean
+  hangs?: boolean
 }
 
 /** A desktop on paper: tests move its applications and windows about, and see what was asked of it. */
@@ -115,6 +116,7 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       const app = desktop.apps.find(each => each.run === run)
       if (app === undefined) return 'gone'
       if (app.withheld === true) return 'withheld'
+      if (app.hangs === true) return 'no-answer'
       return app.windows.map(({ id, title, onScreen = true }) => ({
         id,
         title,
@@ -126,11 +128,13 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
     },
     async site(id) {
       note(`site ${id}`)
-      return holding(id)?.window.site ?? null
+      const found = holding(id)
+      return found?.app.hangs === true ? null : (found?.window.site ?? null)
     },
     async look(id, element) {
       note(`look ${id}`)
       const found = holding(id)
+      if (found?.app.hangs === true) return { kind: 'no-answer' }
       const elements = found && under(found.window, element)
       if (found === undefined || elements === undefined) return { kind: 'gone' }
       const { complete = true, building = false } = found.window
@@ -141,7 +145,9 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       const found = holding(id)
       if (found === undefined || under(found.window, element) === undefined) return 'gone'
       if (found.app.withheld === true) return 'withheld'
+      if (found.app.hangs === true) return 'no-answer'
       if (found.window.onScreen === false) return 'not-on-screen'
+      if (found.window.building === true) return 'passwords-unsure'
       return {
         width: longSide,
         height: longSide / 2,

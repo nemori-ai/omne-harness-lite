@@ -52,6 +52,7 @@ function world(play: Play) {
     given: [],
     tenant: NOTHING_SAID,
     now: () => '2026-01-01T00:00:00Z',
+    mark: 'm',
     policy: { startWaitMs: 50 },
   })
   const holder: DesktopHolder = { ask: (_tenant, call) => answerDesktop(desktop, 'mine', call) }
@@ -103,6 +104,7 @@ describe('when the helper goes while it is asked', () => {
         given: [],
         tenant: NOTHING_SAID,
         now: () => '',
+        mark: 'm',
       })
       expect(await answerDesktop(desktop, 'mine', { op: 'apps', scope: 's', input: {} })).toEqual({
         kind: 'answered',
@@ -136,6 +138,7 @@ describe('the screens through whoever holds the desktop', () => {
       given: [],
       tenant: NOTHING_SAID,
       now: () => '',
+      mark: 'm',
     })
     return desktopScreen({ ask: (_, call) => answerDesktop(desktop, 'mine', call) }, TENANT)
   }
@@ -187,6 +190,7 @@ describe('every operation of the facility', () => {
       given: [],
       tenant: NOTHING_SAID,
       now: () => 'now',
+      mark: 'm',
     })
     const { device, facility, request, directory } = over({
       ask: (_tenant, call) => answerDesktop(desktop, 'mine', call),
@@ -194,7 +198,7 @@ describe('every operation of the facility', () => {
     const valueOf = async (result: Promise<unknown>) =>
       Reflect.get(Object(Reflect.get(Object(await result), 'value')), 'value') as unknown
     const input = { ...request, allowed }
-    const at = { ...input, window: 'w1' }
+    const at = { ...input, window: 'wm-1' }
     expect(await valueOf(facility.apps(request))).toMatchObject([{ name: 'Notes', running: true }])
     expect(await valueOf(facility.open({ ...input, window: null }))).toMatchObject({ app: 'Notes' })
     expect(await valueOf(facility.find({ ...at, query: 'city', role: null }))).toMatchObject({
@@ -224,6 +228,7 @@ describe('every operation of the facility', () => {
       given: [],
       tenant: NOTHING_SAID,
       now: () => '',
+      mark: 'm',
     })
     const asking = answerDesktop(desktop, 'mine', { op: 'apps', scope: 's', input: {} })
     await expect(asking).rejects.toThrow(HelperFailed)
@@ -249,10 +254,10 @@ describe('the desktop as a device', () => {
     const answer = { kind: 'given', value: [] } as const
     const { facility, request, asked } = answering({ kind: 'answered', answer })
     expect(await facility.apps(request)).toEqual({ kind: 'done', requestId: 'r', value: answer })
-    await facility.done({ ...request, window: 'w1' })
+    await facility.done({ ...request, window: 'wm-1' })
     expect(asked).toEqual([
       { tenant: 'mine', call: { op: 'apps', scope: 's', input: {} } },
-      { tenant: 'mine', call: { op: 'done', scope: 's', input: { window: 'w1' } } },
+      { tenant: 'mine', call: { op: 'done', scope: 's', input: { window: 'wm-1' } } },
     ])
   })
 

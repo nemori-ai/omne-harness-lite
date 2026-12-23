@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Helper, HelperFailed, HelperLost, launchBySystem } from '../src/index.ts'
+import { Helper, HelperFailed, HelperLate, HelperLost, launchBySystem } from '../src/index.ts'
 import { played, type Play } from './support.ts'
 
 const open: Helper[] = []
@@ -31,7 +31,7 @@ describe('the helper', () => {
     const { helper } = world(({ ask }) => ((first ??= ask) === ask ? 'silent' : { answer: ask }))
     const lost = helper.ask('slow', {}, 100).catch((error: unknown) => error)
     expect((await helper.ask('quick', {}, 500)).answer).toBe(2)
-    expect(await lost).toBeInstanceOf(HelperLost)
+    expect(await lost).toBeInstanceOf(HelperLate)
   })
 
   it('tells a question it could not do from its own going', async () => {
@@ -41,7 +41,20 @@ describe('the helper', () => {
     expect(starts).toHaveLength(1)
   })
 
-  it.each(['silent', 'gone', 'nonsense'] as const)(
+  it('lets one question go that had no answer in its time, and neither the others nor the helper with it', async () => {
+    const { helper, starts, lines } = world(ask => (ask.do === 'hang' ? 'silent' : echo(ask)))
+    const slow = helper.ask('hang', {}, 40)
+    const other = helper.ask('hang', {}, 400).catch((error: unknown) => error)
+    await expect(slow).rejects.toThrow(HelperLate)
+    expect((await helper.ask('say', { word: 'still' }, 500)).answer).toBe('still')
+    await sleep(200)
+    expect((await helper.ask('say', { word: 'here' }, 500)).answer).toBe('here')
+    expect(await other).toBeInstanceOf(HelperLate)
+    expect(starts).toHaveLength(1)
+    expect(lines).toEqual([])
+  })
+
+  it.each(['deaf', 'gone', 'nonsense'] as const)(
     'is let go when it is %s, every open question told so, and started anew by the next',
     async way => {
       let let_down = true
@@ -74,7 +87,7 @@ describe('the helper', () => {
     expect(await slow).toBe('let down')
     await helper.ask('say', {}, 500)
     await sleep(150)
-    expect(starts.map(each => each.destroyed)).toEqual([true, true])
+    expect(starts.map(each => each.destroyed)).toEqual([true])
     expect((await helper.ask('say', { word: 'again' }, 500)).answer).toBe('again')
   })
 
