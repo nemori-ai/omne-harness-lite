@@ -927,6 +927,52 @@ describe('acquire: reads, limits and all-or-nothing bindings', () => {
     await lease.release()
   })
 
+  it('tells of the entry the continued call left, on a hit and on a miss, from the one read of that call', async () => {
+    const reads: Reads = []
+    const sent = '2026-12-07T10:00:00.000Z'
+    const plain = recordOf({ messages: ids(requestWith(two)) })
+    const mark = { blocks: 1, digest: 'a'.repeat(64) }
+    const marks = [{ at: 2, digest: 'b'.repeat(64), lifetime: '60' }]
+    const prefix = {
+      blocks: 2,
+      whole: 'b'.repeat(64),
+      tools: mark,
+      system: mark,
+      marks,
+      bytes: '9',
+    }
+    const wire = { prefix, relation: { kind: 'first', why: 'declared' } }
+    const { materialization } = plain
+    const record = {
+      ...plain,
+      instants: { sent },
+      materialization: { ...materialization, receipt: { ...materialization?.receipt, wire } },
+    } as unknown as DispatchRecord
+    const left = { alive: false, quietMs: 90_000 }
+    const measuredOf = async (messages: readonly unknown[], lineage: PreparationLineage) => {
+      const lease = await acquire(
+        {
+          commands: stubStore(new Map([[X, { ok: [record] }]]), reads),
+          bindings: stubFamily().bindings,
+          now: () => Date.parse(sent) + 90_000,
+        },
+        f.admit,
+        lineage,
+      )
+      const measured = await measureWith(lease, requestWith(messages))
+      await lease.release()
+      if (!('ok' in measured)) throw new Error(JSON.stringify(measured))
+      return measured.ok
+    }
+    const hit = await measuredOf(three, { continues: X })
+    expect(hit).toMatchObject({ calibration: { anchor: { kind: 'hit' } }, continued: left })
+    const miss = await measuredOf([user('u9')], { continues: X })
+    expect(miss).toMatchObject({ calibration: { anchor: { kind: 'miss' } }, continued: left })
+    expect(reads).toHaveLength(2)
+    expect(await measuredOf(three, {})).not.toHaveProperty('continued')
+    expect(reads).toHaveLength(2)
+  })
+
   it('refuses more distinct calls than the configured limit, a doubled message and a bad identity', async () => {
     const family = stubFamily()
     const resources = createModelPreparationResources<Principal>({

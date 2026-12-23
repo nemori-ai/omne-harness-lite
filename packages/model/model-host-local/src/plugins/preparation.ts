@@ -184,7 +184,6 @@ export type ModelRequestPreparationPluginClass = {
 type Reads = Pick<ModelCommands<unknown>, 'dispatches'>
 type Live = { current: ModelPreparationResources<unknown> | null; reads?: Reads | null }
 type Acquire = ModelPreparationResources<unknown>['acquire']
-type Continued = ModelPreparationResources<unknown>['continued']
 
 class ModelPreparationResourcesLocal extends ModelPreparationResourcesService<unknown> {
   private readonly leases: ModelPreparationResources<unknown>
@@ -196,10 +195,6 @@ class ModelPreparationResourcesLocal extends ModelPreparationResourcesService<un
 
   acquire(...args: Parameters<Acquire>): ReturnType<Acquire> {
     return this.leases.acquire(...args)
-  }
-
-  continued(...args: Parameters<Continued>): ReturnType<Continued> {
-    return this.leases.continued(...args)
   }
 }
 
@@ -274,10 +269,6 @@ function gate(live: Live): ModelPreparationResources<unknown> {
     async acquire(input) {
       const resources = live.current
       return resources === null ? { failure: PLUGIN_GONE } : resources.acquire(input)
-    },
-    async continued(input) {
-      const resources = live.current
-      return resources === null ? { failure: PLUGIN_GONE } : resources.continued(input)
     },
   }
 }

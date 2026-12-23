@@ -1,4 +1,5 @@
-import type { AssemblyInput, AssemblyResult, PreparedInputKey } from './values.js'
+import type * as M from '@omne-harness/model-contract'
+import type { AssemblyInput, AssemblyResult, FitVerdict, PreparedInputKey } from './values.js'
 import type { HistoryRow } from './ports.js'
 import type { OperationContext } from './operation-context.js'
 import { validateInput } from './input-validation.js'
@@ -8,11 +9,10 @@ import { layersOf, assembledInput } from './assembly-layers.js'
 import { representLayers } from './assembly-representation.js'
 import { measureLayers } from './assembly-budget.js'
 import { assemblyCoverage } from './assembly-coverage.js'
-import { assemblyOutcome } from './assembly-outcome.js'
-import { previousModelOf } from './previous-model.js'
-import { CHANGES_WHOLE, type ContinuedEntry } from './compaction-verdict.js'
+import { assemblyOutcome, entered } from './assembly-outcome.js'
+import { dueBeforeRewrite, rewriteOf } from './compaction-verdict.js'
 import { continuationFacts, messageTexts } from './model-input.js'
-import { triggerOf } from './budget.js'
+import { inputTokensOf, triggerOf } from './budget.js'
 export async function assembleInputs<P>(
   input: AssemblyInput<P>,
   key: PreparedInputKey,
@@ -58,7 +58,7 @@ export async function assembleInputs<P>(
   if (measured.kind !== 'measured') return measured
   const coverage = assemblyCoverage(input, stable, represented, measured.whole)
   return assemblyOutcome(
-    await withEntry(input, context, coverage.prefixBreak),
+    input,
     {
       preparation: { key: stable.key, rows: stable.rows, view: stable.view },
       candidate: input.identity.candidate,
@@ -90,35 +90,24 @@ export async function assembleInputs<P>(
         ),
       },
     ],
-    reloadLine(context.policies.compaction.config.reloadPercent),
+    await beforeRewrite(input, context, measured, coverage.prefixBreak),
   )
 }
 
-async function withEntry<P>(
+/** Whether this tenant has the request compacted because its upstream would write it anew whole; the tenant is asked last, where nothing before it settled the matter. */
+async function beforeRewrite<P>(
   input: AssemblyInput<P>,
   context: OperationContext<P>,
-  reason: string,
-): Promise<AssemblyInput<P>> {
-  const entry = input.continuedEntry ?? (await continuedEntryOf(input, context, reason))
-  return entry === undefined ? input : { ...input, continuedEntry: entry }
+  measured: Readonly<{ whole: M.RequestBudget; verdict: FitVerdict }>,
+  prefixBreak: string,
+): Promise<boolean> {
+  const { rewrite: lines } = context.policies
+  const settled = measured.verdict.kind !== 'fits' && measured.verdict.kind !== 'limit-unknown'
+  if (lines === undefined || settled || entered(input)) return false
+  const rewrite = rewriteOf(prefixBreak, measured.whole.continued)
+  if (rewrite === null) return false
+  const window = BigInt(input.selection.profile.definition.context.window.provided)
+  const size = { tokens: inputTokensOf(measured.whole), window }
+  const line = await lines.lineOf(context.access.tenant).catch(() => null)
+  return line !== null && dueBeforeRewrite(rewrite, size, line)
 }
-
-/** What Model knows of the entry the continued call left, asked only where the beginning changes whole; unreadable is no entry. */
-async function continuedEntryOf<P>(
-  input: AssemblyInput<P>,
-  context: OperationContext<P>,
-  reason: string,
-): Promise<ContinuedEntry | undefined> {
-  if (!CHANGES_WHOLE.includes(reason) || input.adopted === null) return undefined
-  const asked = { ...context.access, call: input.adopted.call.call }
-  const read = await context.sources.preparation.continued(asked).catch(() => null)
-  if (read === null || 'failure' in read || read.ok === null) return undefined
-  // The window is that of the call it continues: this model's own, or the one its record tells where the model changed.
-  const own = String(input.selection.profile.definition.context.window.provided)
-  const before = reason === 'model-changed' ? (previousModelOf(input)?.window ?? null) : own
-  const window = read.ok.window ?? before
-  return { alive: read.ok.alive, inputTokens: read.ok.inputTokens, window }
-}
-
-const reloadLine = (percent: string | null): number | null =>
-  percent === null ? null : Number(percent)

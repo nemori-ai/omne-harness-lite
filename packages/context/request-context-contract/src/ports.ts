@@ -1,7 +1,9 @@
 import type * as M from '@omne-harness/model-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { CompactionContext, RecordEntryRef } from '@omne-harness/message'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Access, Adoption } from './refs.js'
+import type { RewriteLine } from './compaction-verdict.js'
 import type { OpeningRequest, OpeningView } from './opening.js'
 import type {
   AssemblyCall,
@@ -61,8 +63,6 @@ export interface HistorySource<P> {
 export type CompactionPolicy = Readonly<{
   triggerPercent: string | null
   headroomTokens: string | null
-  /** The share of its window the call before must have reached for a compaction to come before a prefix that must change; null: none is configured. */
-  reloadPercent: string | null
 }>
 export interface CompactionPolicyPort {
   readonly identity: Adoption
@@ -85,9 +85,16 @@ export interface RepresentationPolicyPort {
   ): RepresentationOption | 'none'
 }
 
+/** Answers each time with the line the tenant has now; one that cannot be read is answered with the declared default. */
+export interface RewriteLines {
+  lineOf(tenant: TenantId): Promise<RewriteLine>
+}
+
 export type AssemblyPolicies = Readonly<{
   compaction: CompactionPolicyPort
   representation: RepresentationPolicyPort
+  /** Absent: no request is compacted for being written anew; so it is where compacting itself costs a model call. */
+  rewrite?: RewriteLines
 }>
 export interface AssemblyOperations<P> {
   assemble(call: AssemblyCall<P>): Promise<AssemblyResult>

@@ -105,7 +105,7 @@ describe('modelPreparationResources key', () => {
     >()
     expectTypeOf<
       Exclude<keyof ModelPreparationResourcesService<unknown>, keyof Service>
-    >().toEqualTypeOf<'acquire' | 'continued'>()
+    >().toEqualTypeOf<'acquire'>()
     expectTypeOf<Context['modelPreparationResources']>().toEqualTypeOf<
       ModelPreparationResourcesService<unknown>
     >()

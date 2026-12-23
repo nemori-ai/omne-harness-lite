@@ -57,6 +57,16 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 'Asia/Shanghai' }, source: 'default' },
         ],
         [
+          'context/compact-before-rewrite/share-percent',
+          '整段重写之前先压缩',
+          { value: { kind: 'set', value: 20 }, source: 'default' },
+        ],
+        [
+          'context/compact-before-rewrite/unused-minutes',
+          '整段重写之前先压缩',
+          { value: { kind: 'set', value: 55 }, source: 'default' },
+        ],
+        [
           'goal/judge/examination-minutes',
           '目标的查验',
           { value: { kind: 'set', value: '10' }, source: 'default' },

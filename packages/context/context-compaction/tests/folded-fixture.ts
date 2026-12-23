@@ -366,7 +366,6 @@ export function createMeter(input: CompactionInput, options: MeterOptions = {}) 
   }
   let measurements = 0
   const resources: ModelPreparationResources<string> = {
-    continued: async () => ({ ok: null }),
     acquire: async () =>
       succeed({
         release: async () => ({}),

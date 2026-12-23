@@ -323,6 +323,42 @@ describe('the gates of the cache suite', () => {
     expect(failing(run({ compaction: twice }))).toEqual([])
   })
 
+  it('take the request the history says a compaction came before as the first after it, with whatever else happened before it', () => {
+    const requests = (third: Request) => [request(1000, 0), request(5000, 1000), third]
+    const walked = (
+      third: Request,
+      events: Readonly<Record<number, Event>> = {},
+      compacted: readonly number[] = [2],
+    ): CacheRun => ({
+      ...run(),
+      scenarios: [
+        {
+          name: 'long',
+          chains: [{ ...main(requests(third), events), compacted }],
+          reaches: ['a compaction'],
+        },
+      ],
+    })
+    const REACHED = 'the scenario long reached a compaction'
+    const placed = (given: CacheRun) => readGates(given, 'long').at(-1)
+    const rewritten = walked(request(900, 200, { lost: { declared: 700 } }))
+    expect(placed(rewritten)).toBe('cache read, long, request 3 (the first after a compaction)')
+    expect(failing(rewritten)).toEqual([])
+    expect(gateOf(rewritten, REACHED)?.detail).toBe('1 of its 3 requests')
+    const expired = walked(request(900, 0, { lost: { declared: 700, expired: 200 } }), {
+      2: 'expired',
+    })
+    expect(placed(expired)).toBe(
+      'cache read, long, request 3 (past the lifetime, and the first after a compaction)',
+    )
+    expect(failing(expired)).toEqual([])
+    const switched = walked(request(900, 0), { 2: 'first' })
+    expect(placed(switched)).toBe('cache read, long, request 3 (the first of a chain)')
+    expect(failing(switched)).toEqual([])
+    const never = walked(request(5400, 5000), {}, [])
+    expect(failing(never)).toEqual([`${REACHED}: blocked`])
+  })
+
   it('place the first request of a dispatched session after the request of the main chain it continues', () => {
     expect(readGates(run(), 'fork')).toEqual([
       'cache read, fork, request 1 (the first of a chain)',
@@ -1044,6 +1080,20 @@ describe('the cache suite', () => {
     const delegated = (word: string) =>
       `{"tool":"Agents","arguments":{"command":"dispatch","intent":"hand one piece of work to another agent","params":{"mode":"delegate","agent":"reviewer","model":"anthropic/claude-haiku-5.5","instruction":"Reply with the single word ${word}."}}}`
     // The definition a tenant holds, as a file and the command that makes it the one in force.
+    const rewrite = (item: string, value: string | null) => ({
+      kind: 'command',
+      of: 'tenant',
+      args: [
+        'setting',
+        value === null ? 'unset' : 'set',
+        '--independent',
+        'context/compact-before-rewrite',
+        item,
+        ...(value === null ? [] : ['--value', value]),
+      ],
+      makes: null,
+    })
+    const share = (value: string | null) => rewrite('share-percent', value)
     const defined = (mark: string, tools: readonly string[], makes: string | null) => [
       {
         kind: 'files',
@@ -1079,7 +1129,7 @@ describe('the cache suite', () => {
       {
         name: 'compaction',
         acts: Array.from({ length: 12 }, () => round([], 100_000)),
-        reaches: ['the summary of a compaction'],
+        reaches: ['a compaction'],
         reasons: ['compaction'],
       },
       {
@@ -1312,9 +1362,8 @@ describe('the cache suite', () => {
       {
         name: 'reload over a long history',
         definition: 'reviewer',
-        reloadShare: '10',
         trigger: '60',
-        setup: defined('first', ['Files', 'Tools'], null),
+        setup: [share('15'), ...defined('first', ['Files', 'Tools'], null)],
         acts: [
           ...Array.from({ length: 7 }, () => round([], 100_000)),
           ...defined('second', ['Files', 'Tools'], null),
@@ -1322,14 +1371,14 @@ describe('the cache suite', () => {
           round([]),
           round([]),
         ],
-        reaches: ['the summary of a compaction', 'the system prompt changed'],
+        reaches: ['a compaction', 'the system prompt changed'],
         reasons: ['compaction'],
       },
       {
         name: 'reload over a long history, under the share',
         definition: 'reviewer',
         trigger: '60',
-        setup: defined('first', ['Files', 'Tools'], null),
+        setup: [share(null), ...defined('first', ['Files', 'Tools'], null)],
         acts: [
           ...Array.from({ length: 7 }, () => round([], 100_000)),
           ...defined('second', ['Files', 'Tools'], null),
@@ -1368,20 +1417,19 @@ describe('the cache suite', () => {
       })),
       {
         name: 'manual compaction',
-        reloadShare: '10',
         trigger: '60',
         acts: [
           ...Array.from({ length: 7 }, () => round([], 100_000)),
           { kind: 'command', args: ['send-input', '--text', '/compact'], makes: null },
           round([]),
         ],
-        reaches: ['the summary of a compaction'],
+        reaches: ['a compaction'],
         reasons: ['compaction'],
       },
       {
         name: 'model switch over a long history',
-        reloadShare: '10',
         trigger: '60',
+        setup: [share('15')],
         acts: [
           ...Array.from({ length: 7 }, () => round([], 100_000)),
           {
@@ -1392,8 +1440,35 @@ describe('the cache suite', () => {
           round([]),
           round([]),
         ],
-        reaches: ['the summary of a compaction'],
+        reaches: ['a compaction'],
         reasons: [],
+      },
+      {
+        name: 'left past the lifetime, history long',
+        trigger: '60',
+        setup: [share('15')],
+        acts: [
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          { kind: 'wait', duration: '2h', makes: 'expired' },
+          round([]),
+          round([]),
+        ],
+        reaches: ['past the lifetime, and the first after a compaction'],
+        reasons: [],
+      },
+      {
+        name: 'left past the lifetime, history long, not compacted',
+        trigger: '60',
+        setup: [share('15'), rewrite('unused-minutes', '0')],
+        acts: [
+          ...Array.from({ length: 7 }, () => round([], 100_000)),
+          { kind: 'wait', duration: '2h', makes: 'expired' },
+          round([]),
+          round([]),
+          rewrite('unused-minutes', null),
+        ],
+        reaches: ['past the lifetime'],
+        reasons: ['expired'],
       },
       {
         name: 'reload past the lifetime',
@@ -1413,7 +1488,6 @@ describe('the cache suite', () => {
       },
       {
         name: 'manual compaction past the lifetime',
-        reloadShare: '10',
         trigger: '60',
         acts: [
           ...Array.from({ length: 7 }, () => round([], 100_000)),
@@ -1422,10 +1496,7 @@ describe('the cache suite', () => {
           round([]),
           round([]),
         ],
-        reaches: [
-          'the summary of a compaction',
-          'past the lifetime, and the first after a compaction',
-        ],
+        reaches: ['a compaction', 'past the lifetime, and the first after a compaction'],
         reasons: [],
       },
       {
@@ -1441,6 +1512,7 @@ describe('the cache suite', () => {
       'reload over a long history, under the share',
       'three dispatched at once',
       'three dispatched at once, none waiting',
+      'left past the lifetime, history long, not compacted',
       'reload past the lifetime',
       'manual compaction past the lifetime',
     ]
@@ -1472,6 +1544,7 @@ describe('the cache suite', () => {
       'short',
       'full',
       'warmth',
+      'rewrite',
       'automatic',
       'space',
       'space-1',
@@ -1481,6 +1554,14 @@ describe('the cache suite', () => {
       'space-automatic',
       'pilot',
       'sample',
+    ])
+    const walked = (CACHE.plan('rewrite').workload as { scenarios: Scenario[] }).scenarios
+    expect(walked.map(scenario => scenario.name)).toEqual([
+      'reload over a long history',
+      'reload over a long history, under the share',
+      'model switch over a long history',
+      'left past the lifetime, history long',
+      'left past the lifetime, history long, not compacted',
     ])
     // The four parts are the whole, each scenario in one of them.
     const namesOf = (tier: string): string[] =>
@@ -1698,33 +1779,32 @@ describe('the labs a run of the cache suite starts', () => {
     expect(labsOf([])).toEqual([])
   })
 
-  it('are one more for each share before a reload and each trigger a scenario names: such a scenario does not run beside those of the default', () => {
-    const [a, b, c] = [scenario('a'), scenario('b'), scenario('c')]
-    const shared = { ...b!, reloadShare: '5' }
+  it('are one more for each trigger a scenario names: such a scenario does not run beside those of the default', () => {
+    const [a, c] = [scenario('a'), scenario('c')]
     const due = { ...c!, trigger: '60' }
-    expect(labsOf([a!, shared, due])).toEqual([
+    expect(labsOf([a!, due])).toEqual([
       { requestBytes: undefined, scenarios: [a] },
-      { requestBytes: undefined, reloadShare: '5', scenarios: [shared] },
       { requestBytes: undefined, trigger: '60', scenarios: [due] },
     ])
     // The scenarios with a long history ask the same of their lab, and run in one.
     const full = (CACHE.plan('full').workload as { scenarios: Scenario[] }).scenarios
     expect(
       labsOf(full)
-        .filter(lab => lab.reloadShare !== undefined || lab.trigger !== undefined)
-        .map(lab => [lab.reloadShare, lab.trigger, lab.scenarios.map(each => each.name)]),
+        .filter(lab => lab.trigger !== undefined)
+        .map(lab => [lab.trigger, lab.scenarios.map(each => each.name)]),
     ).toEqual([
       [
-        '10',
         '60',
         [
           'reload over a long history',
+          'reload over a long history, under the share',
           'manual compaction',
           'model switch over a long history',
+          'left past the lifetime, history long',
+          'left past the lifetime, history long, not compacted',
           'manual compaction past the lifetime',
         ],
       ],
-      [undefined, '60', ['reload over a long history, under the share']],
     ])
   })
 
@@ -1800,6 +1880,7 @@ describe('the labs a run of the cache suite starts', () => {
     expect(madeOf({ 2: 'first' }, [main, main, summary, main, summary, main], [1])).toEqual({
       3: 'first',
     })
+    expect(madeOf({}, [main, main, main, main], [1], [3])).toEqual({ 3: 'tools-changed' })
     // It shows once: a later compaction rewrites the history only.
     expect(madeOf({}, [main, summary, main, summary, main], [0])).toEqual({ 2: 'tools-changed' })
     // A reload that changes nothing of what is there keeps the layers: the change waits on.
@@ -1808,11 +1889,16 @@ describe('the labs a run of the cache suite starts', () => {
 
   it('are three for the short tier: the scenario that leaves an image out and the one with a long history run alone', () => {
     const short = (CACHE.plan('short').workload as { scenarios: Scenario[] }).scenarios
-    const alone = ['image left out', 'manual compaction', 'model switch over a long history']
+    const long = [
+      'manual compaction',
+      'model switch over a long history',
+      'left past the lifetime, history long',
+    ]
+    const alone = ['image left out', ...long]
     expect(labsOf(short).map(lab => lab.scenarios.map(each => each.name))).toEqual([
       short.map(each => each.name).filter(name => !alone.includes(name)),
       ['image left out'],
-      ['manual compaction', 'model switch over a long history'],
+      long,
     ])
   })
 })
