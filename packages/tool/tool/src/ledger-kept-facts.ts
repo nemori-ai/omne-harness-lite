@@ -8,7 +8,7 @@ import { LEDGER_REJECTED_DIAGNOSTIC } from './ledger-start.ts'
 
 type Failed = Extract<ToolTerminal, { kind: 'failed' }>
 type StoredEvent = StoredFactBatch['events'][number]
-type Text<B extends ContentBlock> = (
+export type FailureText<B extends ContentBlock> = (
   terminal: Failed,
 ) => Outcome<ToolRenderedResult<B>, ToolFailure>
 
@@ -21,7 +21,7 @@ export function rejectedReason(failure: ToolFailure): string | null {
 export function rejectedFinal<B extends ContentBlock>(
   effect: ToolPlannedFinal['effect'],
   reason: string,
-  text: Text<B>,
+  text: FailureText<B>,
 ): Outcome<ToolFinalEnvelope<B>, ToolFailure> {
   const diagnostic = `${LEDGER_REJECTED_DIAGNOSTIC}${reason}`
   const terminal = { kind: 'failed', cause: 'result', diagnostic } as const
@@ -34,7 +34,7 @@ export function rejectedFinal<B extends ContentBlock>(
 function keptEvent(
   event: StoredEvent,
   reason: string,
-  text: Text<ContentBlock>,
+  text: FailureText<ContentBlock>,
 ): Outcome<StoredEvent, ToolFailure> {
   const { fact } = event
   if (fact.kind === 'process') return succeed({ ...event, fact: { ...fact, blocks: [] } })
@@ -51,10 +51,10 @@ function keptEvent(
 }
 
 /** A batch the store rejects for good, without the content that made it so. Its identities stay those the source sent, so the source is recognised when it sends the batch again. */
-export function keptBatch(
+function keptBatch(
   batch: StoredFactBatch,
   reason: string,
-  text: Text<ContentBlock>,
+  text: FailureText<ContentBlock>,
 ): Outcome<StoredFactBatch, ToolFailure> {
   const events: StoredEvent[] = []
   for (const event of batch.events) {
@@ -63,4 +63,17 @@ export function keptBatch(
     events.push(kept.ok)
   }
   return succeed({ ...batch, events })
+}
+
+/** Receives a batch, and once the store rejected it for good, what the ledger keeps of it. */
+export async function receiveOrKeep<T>(
+  batch: StoredFactBatch,
+  text: FailureText<ContentBlock>,
+  receive: (batch: StoredFactBatch) => Promise<Outcome<T, ToolFailure>>,
+): Promise<Outcome<T, ToolFailure>> {
+  const received = await receive(batch)
+  const reason = 'failure' in received ? rejectedReason(received.failure) : null
+  if (reason === null) return received
+  const kept = keptBatch(batch, reason, text)
+  return 'failure' in kept ? kept : receive(kept.ok)
 }

@@ -15,13 +15,13 @@ import {
 } from './ledger-result-preparation.ts'
 import { authoredBodyOf, readResultValue } from './ledger-result-material.ts'
 import type { ResultRecord } from './ledger-store.ts'
-import { factValues, type StoredFactBatch } from './fact-values.ts'
+import { factValues } from './fact-values.ts'
 import { adoptFinalFact, restoreSavedFact } from './ledger-final-fact.ts'
 import { createLedgerFinalPlanner } from './ledger-final-planning.ts'
 import { matchEnvironmentAdoption } from './environment-adoption.ts'
 import { controlIntent } from './control-intent.ts'
 import { controlProgress } from './control-progress.ts'
-import { decideControl, decideRecordControl, decideStandingEnd } from './ledger-control.ts'
+import { decideControl, decideRecordControl } from './ledger-control.ts'
 import { createReleaseCommands } from './ledger-release.ts'
 import { settleLostWith } from './ledger-lost.ts'
 import { controlSubject, createLedgerControls } from './ledger-control-subjects.ts'
@@ -96,7 +96,8 @@ import {
 } from './facts-boundary.ts'
 import { checkFactAcknowledgement, decideFactAcknowledgement } from './ledger-fact-ack.ts'
 import { checkFactBatch, decideReceiveFacts, readSavedFact } from './ledger-facts.ts'
-import { keptBatch, rejectedFinal, rejectedReason } from './ledger-kept-facts.ts'
+import { receiveOrKeep } from './ledger-kept-facts.ts'
+import { settleWithFinal } from './ledger-preserve.ts'
 import { digestOf, fixedDigest, nextRevision, sameFactValue } from './evidence.ts'
 import {
   decideAdmit,
@@ -136,7 +137,7 @@ import {
   decideRecordFactsTask,
 } from './ledger-environment-release.ts'
 import { settledResultValue } from './ledger-release-plan.ts'
-import { checkSettlement, decidePreserveResult } from './ledger-settlement.ts'
+import { checkSettlement } from './ledger-settlement.ts'
 import { excluded, excludedSince, exclusionRecord } from './ledger-exclusion.ts'
 import type { ToolLedgerAction, ToolLedgerGuards } from './ledger-guards.ts'
 import { createLedgerContent, fixResultInput } from './ledger-content.ts'
@@ -1038,19 +1039,6 @@ export function createToolLedger<P, B extends ContentBlock>(
     return releaseQueue(context.ok, record.ok, settled.ok)
   }
 
-  const endSuspended: ToolLedgerControls<P>['endSuspended'] = async input => {
-    const context = await writeEntry(input)
-    if ('failure' in context) return context
-    const control = decodeToolOperationId(Reflect.get(input, 'control'))
-    if ('failure' in control) return invalid('control', 'type')
-    const fields = { control: control.ok }
-    const { principal } = context.ok
-    const command = { principal, ...writeCommand(context.ok, fields), ...fields }
-    return settleSynthetic(context.ok, 'write', command.inputDigest, (snapshot, mint, prepared) =>
-      decideStandingEnd(snapshot, command, prepared, mint),
-    )
-  }
-
   const beginSegment = async (
     context: WriteEntry<P>,
     since: Snapshot['revision'],
@@ -1149,47 +1137,23 @@ export function createToolLedger<P, B extends ContentBlock>(
         ? authoredBodyOf(before.ok, final.result.original.source)
         : succeed(null)
     if ('failure' in authored) return authored
-    const channels = { value: final.result, body: authored.ok?.prepared ?? null }
     const allowed = await access(context.ok, 'write')
     if ('failure' in allowed) return allowed
-    const preserve = (kept: typeof final, held: typeof channels) =>
-      transact(
-        callDomain(context.ok),
-        command.operation,
-        async (snapshot, mint) => {
-          const current = checkSettlement(snapshot, command)
-          if ('failure' in current) return { kind: 'reply', outcome: current }
-          if (current.ok.kind === 'recalled')
-            return { kind: 'reply', outcome: succeed(current.ok.state) }
-          return activateResultDecision(
-            held,
-            settlement.bodies?.clock,
-            async (committed, settledAt) => {
-              const qualified = await access(context.ok, 'write')
-              return 'failure' in qualified
-                ? { kind: 'reply', outcome: qualified }
-                : decidePreserveResult(
-                    snapshot,
-                    command,
-                    kept,
-                    committed,
-                    { settledAt, graceMs: configuration.offloading.orphanGraceMs },
-                    mint,
-                    final,
-                  )
-            },
-          )
-        },
-        commitUnknown(command.operation),
-        before.ok.revision,
-      )
-    let settled = await preserve(final, channels)
-    const reason = 'failure' in settled ? rejectedReason(settled.failure) : null
-    if (reason !== null) {
-      const kept = rejectedFinal(final.effect, reason, text)
-      if ('failure' in kept) return kept
-      settled = await preserve(kept.ok, { value: kept.ok.result, body: null })
-    }
+    const held = { final, body: authored.ok?.prepared ?? null }
+    const settled = await settleWithFinal(command, held, {
+      clock: settlement.bodies?.clock,
+      graceMs: configuration.offloading.orphanGraceMs,
+      text,
+      qualify: () => access(context.ok, 'write'),
+      transact: decide =>
+        transact(
+          callDomain(context.ok),
+          command.operation,
+          decide,
+          commitUnknown(command.operation),
+          before.ok.revision,
+        ),
+    })
     if ('failure' in settled) return settled
     return releaseQueue(context.ok, record.ok, settled.ok)
   }
@@ -1560,7 +1524,7 @@ export function createToolLedger<P, B extends ContentBlock>(
       if ('failure' in prepared) return prepared
       const disclosure = await access(checked.ok, 'write')
       if ('failure' in disclosure) return disclosure
-      const receive = (batch: StoredFactBatch) =>
+      return receiveOrKeep(prepared.ok, text, batch =>
         transact(
           callDomain(checked.ok),
           null,
@@ -1570,12 +1534,8 @@ export function createToolLedger<P, B extends ContentBlock>(
             'ledger-store',
             'fact custody outcome is unknown; resubmit the original batch',
           ),
-        )
-      const received = await receive(prepared.ok)
-      const reason = 'failure' in received ? rejectedReason(received.failure) : null
-      if (reason === null) return received
-      const kept = keptBatch(prepared.ok, reason, text)
-      return 'failure' in kept ? kept : receive(kept.ok)
+        ),
+      )
     },
     recordFactAcknowledgement: async input => {
       const fixed = fixFactAcknowledgement(input)
@@ -1881,10 +1841,15 @@ export function createToolLedger<P, B extends ContentBlock>(
       },
     }).sweep,
     finalPlanner,
-    controls: Object.freeze({
-      ...createLedgerControls<P>({ subjects: settlement.controlSubjects, entry, transact }),
-      endSuspended,
-    }),
+    controls: Object.freeze(
+      createLedgerControls<P>({
+        subjects: settlement.controlSubjects,
+        entry,
+        transact,
+        writeEntry,
+        settle: settleSynthetic,
+      }),
+    ),
     commands: Object.freeze(commands),
     reads: Object.freeze(reads),
     admissions: Object.freeze(admissions),

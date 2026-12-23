@@ -56,6 +56,10 @@ const PROGRAMS: Readonly<Record<string, string>> = {
   memory:
     'const all = []\nwhile (true) all.push(new Array(100000).fill("x".repeat(64) + all.length))',
   output: 'return "x".repeat(200000)',
+  large: [
+    'const made = await Shell.execute({ script: "cat large.txt" })',
+    'return { characters: made.stdout.length, ends: made.stdout.slice(-9).trim() }',
+  ].join('\n'),
 }
 
 // Each new user message asks for one call: a program by its label, or one direct read of a file.
@@ -190,6 +194,23 @@ it('a program reads two files through Files and gives back only what it chose', 
       const calls = toolCalls(tree.storageRoot)
       expect(calls.filter(row => row.tool === 'Code')).toHaveLength(1)
       expect(calls.filter(row => row.tool === 'Files')).toHaveLength(2)
+    },
+  )
+  expect(exit).toBe(0)
+})
+
+it('TL-92 a program reads a value larger than one storage command carries, and the call ends at once', async () => {
+  const exit = await onReleaseTree(
+    { script: codeScript, permission: 'bypass-permissions' },
+    async tree => {
+      // Quotes and line ends double when the value is written as JSON inside a record.
+      const line = `${'"\\'.repeat(40)}\n`
+      const text = `${line.repeat(Math.ceil(900_000 / line.length))}the end\n`
+      seed(tree, { 'large.txt': text })
+      const { result } = await ran(tree, 'large')
+      expect(result).toContain('done Code execute')
+      expect(result).toContain(`"characters":${String(text.length)}`)
+      expect(result).toContain('"ends":"the end"')
     },
   )
   expect(exit).toBe(0)

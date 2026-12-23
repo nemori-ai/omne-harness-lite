@@ -557,7 +557,6 @@ function closedTiming(timing: ToolState['timing']): ToolState['timing'] {
     : timing
 }
 
-/** A stop or a full withdrawal the call accepted and nothing refused: it ends the call wherever its segment stops. */
 export function standingEnd(controls: readonly ControlRecord[]): ControlRecord | undefined {
   return controls.find(
     ({ intent, progress }) =>
@@ -567,7 +566,6 @@ export function standingEnd(controls: readonly ControlRecord[]): ControlRecord |
 
 export type StandingEndCommand = Command & Readonly<{ control: ToolOperationId }>
 
-/** TL-91: the segment suspended after an end was accepted; the call ends now, in the name of that control. */
 export function decideStandingEnd(
   snapshot: Snapshot,
   command: StandingEndCommand,
@@ -681,7 +679,6 @@ function decideSuspendedControl(
   const replaced = snapshot.tasks.filter(
     task =>
       task.kind === 'queue' ||
-      // The segment the stop was sent to has ended by suspending.
       task.kind === 'stop' ||
       task.kind === 'suspend' ||
       task.kind === 'prepare' ||

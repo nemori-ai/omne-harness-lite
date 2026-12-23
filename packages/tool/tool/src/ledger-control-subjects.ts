@@ -1,12 +1,14 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   decodeToolOperationId,
+  type ControlReceipt,
   type ControlRecord,
   type DurableEvidence,
   type Reply,
   type ToolFailure,
   type ToolOperationId,
 } from '@omne-harness/tool-contract'
+import type { WriteContext } from '@omne-harness/tool-contract/provider'
 import {
   denied,
   invalid,
@@ -16,8 +18,9 @@ import {
 } from './boundary.ts'
 import { fixCleanupFields } from './cleanup-boundary.ts'
 import type { ToolControlSubjects, ToolLedgerControls } from './construction.ts'
-import { mintEvidence, sameFactValue } from './evidence.ts'
-import { rejectControl } from './ledger-control.ts'
+import { digestOf, mintEvidence, sameFactValue } from './evidence.ts'
+import { decideStandingEnd, rejectControl } from './ledger-control.ts'
+import type { SyntheticDecider } from './ledger-result-preparation.ts'
 import { timerSubject } from './ledger-timers.ts'
 import { reply, type Decision, type Mint, type Snapshot } from './ledger-decider.ts'
 
@@ -54,6 +57,8 @@ export async function controlSubject<P>(
     return unavailable('original controller provider failed')
   }
 }
+
+type WriteEntry<P> = MutationInput<P> & WriteContext
 
 type ControlTransaction = (
   domain: LedgerDomain,
@@ -122,10 +127,28 @@ export function createLedgerControls<P>(
     subjects: ToolControlSubjects<P> | undefined
     entry(input: unknown, action: 'write'): Reply<CallInput<P>>
     transact: ControlTransaction
+    writeEntry(input: unknown): Reply<WriteEntry<P>>
+    settle(
+      context: WriteEntry<P>,
+      action: 'write',
+      inputDigest: string,
+      decide: SyntheticDecider<ControlReceipt>,
+    ): Reply<ControlReceipt>
   }>,
-): Pick<ToolLedgerControls<P>, 'prepareDispatch'> {
-  const { subjects, entry, transact } = dependencies
+): ToolLedgerControls<P> {
+  const { subjects, entry, transact, writeEntry, settle } = dependencies
   return {
+    endSuspended: async input => {
+      const context = await writeEntry(input)
+      if ('failure' in context) return context
+      const control = decodeToolOperationId(Reflect.get(input, 'control'))
+      if ('failure' in control) return invalid('control', 'type')
+      const fields = { control: control.ok }
+      const command = { ...context.ok, ...fields, inputDigest: digestOf(fields) }
+      return settle(context.ok, 'write', command.inputDigest, (snapshot, mint, prepared) =>
+        decideStandingEnd(snapshot, command, prepared, mint),
+      )
+    },
     prepareDispatch: async input => {
       const fixed = fixCleanupFields(input, ['control', 'source'])
       if ('failure' in fixed) return fixed

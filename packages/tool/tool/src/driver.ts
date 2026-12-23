@@ -35,7 +35,6 @@ import { createPreparedEnvironments } from './driver-environment.ts'
 import { preserveSavedFinal } from './driver-settlement.ts'
 import { createResumptionDriver } from './driver-resumption.ts'
 import { createSuspensionDriver } from './driver-suspension.ts'
-import { standingEnd } from './ledger-control.ts'
 import { isExcludedFailure } from './ledger-exclusion.ts'
 import { resumePreparationOperation } from './ledger-resumption.ts'
 import { awaitsFinal } from './ledger-ending.ts'
@@ -806,40 +805,15 @@ export function createToolDriver<P, B extends ContentBlock, E>(
   ) => readonly Duty[]
 
   const duties: readonly DutyRule[] = [
-    (step, recovery) => {
-      const standing =
-        recovery.state.phase === 'suspended' ? standingEnd(recovery.controls) : undefined
-      if (standing === undefined) return []
-      const { principal } = step
-      const { admission: operation, state } = recovery
-      const context = { ...executionOf(step), principal, operation, expected: state.revision }
-      const run = async () => after(await controls.endSuspended(context, standing))
-      return [{ key: `end:${standing.operation}`, run }]
-    },
     (step, recovery) => programDuty(dependencies.children, step, recovery),
     (step, recovery, cancelled) =>
       recovery.state.phase === 'settled' && owesQueue(recovery)
         ? [{ key: 'queue', run: () => repairRelease(step, recovery, cancelled) }]
         : [],
     (step, recovery) =>
-      recovery.tasks.flatMap(task =>
-        ((task.kind === 'stop' &&
-          !['starting', 'suspended'].includes(recovery.state.execution.kind)) ||
-          task.kind === 'release') &&
-        task.state !== 'blocked'
-          ? [
-              {
-                key: `${task.kind}:${task.operation}`,
-                run: async () =>
-                  after(
-                    task.kind === 'stop'
-                      ? await controls.stop(step, recovery, task)
-                      : await controls.release(step, task),
-                  ),
-              },
-            ]
-          : [],
-      ),
+      controls
+        .duties({ ...executionOf(step), principal: step.principal }, recovery)
+        .map(({ key, run }) => ({ key, run: async () => after(await run()) })),
     (step, recovery) =>
       resumptions.continued(recovery).map(wait => ({
         key: `close:${wait.intent.wait}`,

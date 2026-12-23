@@ -151,8 +151,6 @@ async function expectInvalidatedAndReleased(built: Built, terminal: DurableEvide
   expect(await harness.released('c1')).toBe(true)
 }
 
-type Commands = Parameters<NonNullable<StartOptions['commands']>>[0]
-
 /** The race: the stop is accepted while the segment runs, and that segment ends by suspending. */
 async function stoppedThenSuspended(stop: 'sent' | 'not-sent') {
   let sent = false
