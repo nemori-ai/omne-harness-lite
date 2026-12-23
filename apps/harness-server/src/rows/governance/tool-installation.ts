@@ -324,7 +324,6 @@ async function provisionSourceBatch(
   )
 }
 
-/** The release assets of other categories that the tenant holds: one it removed has no settings to keep. */
 async function heldSettingsOf(input: Options): Promise<GovernedToolSettings[]> {
   const items = [...(input.extraAssetItems ?? []), ...(input.optionalAssetItems ?? [])]
   const found = await Promise.all(

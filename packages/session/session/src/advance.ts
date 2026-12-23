@@ -184,6 +184,23 @@ function predecessorOf(snapshot: WorkSnapshot, run: RunId): RunId | null {
   return at > 0 ? (executions[at - 1]?.run ?? null) : null
 }
 
+/** The start that began this Run: the log says how it began, so it is read back, never committed again. */
+const startOf = (snapshot: WorkSnapshot, run: ActiveRun): SessionOperationId =>
+  deriveSessionOperation({
+    kind: 'startRun',
+    session: snapshot.session,
+    first: run.initial[0],
+    predecessor: predecessorOf(snapshot, run.run),
+  })
+
+const startedAs = (run: GrantedRun, receipt: StartedRun['receipt']): StartedRun => ({
+  receipt,
+  advance: run.advance,
+  adopted: run.adoption,
+  initial: run.initial,
+  execution: run.execution.execution,
+})
+
 async function invokeOnce(
   port: AgentDrivePort,
   target: Parameters<AgentDrivePort['invoke']>[0],
@@ -315,7 +332,7 @@ function runStarts<P>(
     first: InputId,
     failure: SessionFailure,
   ) => refused(ref, await wait(ref, work, first, waitingFor(failure)))
-  return { start, begin, noteWait }
+  return { begin, noteWait }
 }
 
 const NOT_STARTED: SessionFailure = Object.freeze({
@@ -692,7 +709,7 @@ export function createAdvance<P>(
     unknownTo(ref, answer, () => freeze(ref, verdict))
   }
 
-  const { start, begin, noteWait } = runStarts(dependencies, coordinator, as, (ref, answer) =>
+  const { begin, noteWait } = runStarts(dependencies, coordinator, as, (ref, answer) =>
     reportFailure(ref, 'startRun', null, answer),
   )
 
@@ -731,7 +748,6 @@ export function createAdvance<P>(
     }
   }
 
-  // The Run began and the log says how: it is read back, never committed again with content that may differ now.
   const replay = async (ref: SessionRef): Promise<void> => {
     const snapshot = await as('coordinator', ref, principal =>
       coordinator.readWork({ principal, ...ref }),
@@ -739,12 +755,7 @@ export function createAdvance<P>(
     if ('failure' in snapshot) return reportFailure(ref, 'replay', null, snapshot)
     const run = grantedNotInvoked(snapshot.ok, known.of(ref, snapshot.ok))
     if (run === null || scheduling.paused(ref)) return
-    const operation = deriveSessionOperation({
-      kind: 'startRun',
-      session: ref.session,
-      first: run.initial[0],
-      predecessor: predecessorOf(snapshot.ok, run.run),
-    })
+    const operation = startOf(snapshot.ok, run)
     const began = await as('coordinator', ref, principal =>
       coordinator.queryOperation({ principal, ...ref, operation }),
     )
@@ -756,10 +767,7 @@ export function createAdvance<P>(
       recover(ref)
       return report(ref, 'C2', 'replay', run.run, 'attempt-replaced', 'held by a later attempt')
     }
-    const { advance, adoption, initial } = run
-    const { execution } = run.execution
-    const { receipt } = began.ok
-    return invoke(ref, { receipt, advance, adopted: adoption, initial, execution }, true)
+    return invoke(ref, startedAs(run, began.ok.receipt), true)
   }
 
   const check = async (ref: SessionRef): Promise<void> => {
