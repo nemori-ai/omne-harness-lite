@@ -1,4 +1,4 @@
-import readEntryMessage from '../src/worker/read-entry-message.ts'
+import readFrozenMessages from '../src/worker/read-frozen-messages.ts'
 import { expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
 import { DELIVERED_PROVENANCE, type HistoryEntry } from '@omne-harness/session-contract'
@@ -90,23 +90,29 @@ it('native SQLite projection and compaction input proof agree while the old epoc
     expect(JSON.stringify(rows.map(row => row.message))).not.toContain('withdrawn A')
     expect(JSON.stringify(rows.map(row => row.message))).toContain('legal B')
     const frozen = (epoch: string) =>
-      readEntryMessage.read(
+      readFrozenMessages.read(
         encodeValue({
           tenant: 't',
           session: 's',
-          entry: '2',
-          epoch: null,
+          entries: ['2', '9'],
           frozenEpoch: modelViewPrefix('t', 's') + epoch,
         }),
         port,
       )
     expect(frozen(next!)).toMatchObject({
       kind: 'read',
-      output: { kind: 'message', message: { blocks: [b] } },
+      output: {
+        kind: 'messages',
+        messages: [
+          { entry: '2', payload: canonicalText({ ...message, blocks: [b] }) },
+          { entry: '9', payload: null },
+        ],
+        rest: [],
+      },
     })
     expect(frozen(oldEpoch)).toMatchObject({
       kind: 'read',
-      output: { kind: 'message', message: { blocks: [a, b] } },
+      output: { messages: [{ entry: '2', payload: canonicalText(message) }, { payload: null }] },
     })
     const old = port.execute('SELECT message FROM sl_model_view WHERE epoch = ? ORDER BY seq', [
       oldEpoch,

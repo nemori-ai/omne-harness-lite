@@ -4,6 +4,7 @@ import {
   coverablePrefix,
   decodeCompactionOutcome,
   type CompactionRequest,
+  type CompactionInput,
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
 import {
@@ -14,6 +15,7 @@ import {
   sse,
   type Entry,
 } from '../support/release-tree.ts'
+import type { SeenCompaction } from '../support/seen-compaction.ts'
 
 const SUMMARY = 'compact-request-summary-marker: what was said before is summed up here.'
 const TOOL = JSON.stringify({
@@ -23,9 +25,10 @@ const TOOL = JSON.stringify({
 })
 
 // A rules provider that sums up everything it may cover and keeps the protected entries and the person's words there.
-function rulesExecutor(compactions: CompactionRequest[]) {
+function rulesExecutor(compactions: SeenCompaction[]) {
   return () => ({
-    async advance(request: CompactionRequest, generation: unknown) {
+    async advance(named: CompactionRequest, input: CompactionInput, generation: unknown) {
+      const request = { ...named, input }
       compactions.push(request)
       const history = request.input.history
       const coverable = coverablePrefix(history)
@@ -56,7 +59,7 @@ function rulesExecutor(compactions: CompactionRequest[]) {
   })
 }
 
-const provider = (compactions: CompactionRequest[]) => ({
+const provider = (compactions: SeenCompaction[]) => ({
   binding: {
     authority: 'release/rules',
     adoption: { owner: 'release-test', name: 'rules', revision: '1', digest: 'rules/1' },
@@ -98,7 +101,7 @@ const outcomes = (entries: readonly Entry[]) =>
 
 it('typed while no run goes on, /compact compacts at once in a run that sends no request of the main loop', async () => {
   const requests: string[] = []
-  const compactions: CompactionRequest[] = []
+  const compactions: SeenCompaction[] = []
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
@@ -146,7 +149,7 @@ it('typed while no run goes on, /compact compacts at once in a run that sends no
 
 it('typed while no run goes on and followed at once by more words, /compact compacts and the words are answered over the summary', async () => {
   const requests: string[] = []
-  const compactions: CompactionRequest[] = []
+  const compactions: SeenCompaction[] = []
   await onReleaseTree(
     {
       permission: 'bypass-permissions',
@@ -186,7 +189,7 @@ it('typed while no run goes on and followed at once by more words, /compact comp
 
 it('typed while a run goes on, /compact is acted on before the next request of that run, and the words queued keep their order', async () => {
   const requests: string[] = []
-  const compactions: CompactionRequest[] = []
+  const compactions: SeenCompaction[] = []
   const gate = Promise.withResolvers<void>()
   await onReleaseTree(
     {

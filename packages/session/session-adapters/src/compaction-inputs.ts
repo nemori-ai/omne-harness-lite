@@ -1,20 +1,23 @@
 import { createHash } from 'node:crypto'
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import { z } from 'zod'
 import type {
   Access,
   ActionId,
   AgentExecutionId,
+  CompactionInput,
   CompactionInputStore,
   DurableEvidence,
-  Reply,
   Failure,
+  Reply,
+  VisibleHistoryEntry,
 } from '@omne-harness/agent-contract'
 import {
-  compactionInputText,
-  decodeCompactionInput,
-  encodeCompactionInput,
+  compactionHeadValue,
+  decodeCompactionEntry,
+  decodeCompactionHead,
 } from '@omne-harness/agent-contract'
-import { parseMessageId } from '@omne-harness/message'
+import { judgeMessage, parseMessageId, type Message } from '@omne-harness/message'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonical } from './testing/canonical.ts'
@@ -37,7 +40,8 @@ export interface CompactionInputBytes<P> {
   open(input: Access<P> & Readonly<{ source: DurableEvidence }>): Reply<
     Readonly<{
       manifest: string
-      read(digest: string): Reply<string>
+      /** The bodies of these digests, each checked against its own; one that is gone answers `reclaimed`. */
+      bodies(digests: readonly string[]): Reply<ReadonlyMap<string, string>>
     }>
   >
 }
@@ -46,46 +50,78 @@ const hash = (text: string) => `sha256:${createHash('sha256').update(text).diges
 const schema = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: 'compaction-input',
-  revision: '1',
-  digest: hash('compaction-input/1'),
+  revision: '2',
+  digest: hash('compaction-input/2'),
 })
 const invalid = (field: string, reason: string): Failure => ({ kind: 'invalid', field, reason })
 const digest = z.string().regex(/^sha256:[a-f0-9]{64}$/)
+/** The manifest names the frame and every message by digest; what is left of the input it holds as it is. */
 const manifestSchema = z
   .object({
-    outputMessageId: z.string(),
     frame: digest,
-    target: z.unknown(),
-    continues: z.unknown().optional(),
-    history: z
-      .object({
-        source: z.unknown(),
-        origin: z.string(),
-        upper: z.string(),
-        epoch: z.string(),
-        base: z.unknown(),
-        logOrder: z.array(z.string()),
-        barriers: z.array(z.string()),
-        protected: z.array(z.string()),
-        archive: z.string().optional(),
-        originChain: z.array(z.string()).optional(),
-        canHandoff: z.boolean().optional(),
-        entries: z.array(
-          z
-            .object({
-              ref: z.string(),
-              sequence: z.string(),
-              message: digest,
-              sourceCall: z.string().optional(),
-              delivered: z.literal(true).optional(),
-              represented: z.array(digest),
-            })
-            .strict(),
-        ),
-      })
-      .strict(),
+    entries: z.array(z.object({ message: digest, represented: z.array(digest) }).passthrough()),
+    head: z.object({}).passthrough(),
   })
   .strict()
+
+/** A long history is worked through in stretches this long, so that the other sessions of the process go on between them. */
+const STRETCH_MS = 20
+
+function stretches(): () => Promise<void> {
+  let since = performance.now()
+  return async () => {
+    if (performance.now() - since < STRETCH_MS) return
+    await nextTurn()
+    since = performance.now()
+  }
+}
+
+/** Whether two trees say the same; what they share is not walked. */
+function same(left: unknown, right: unknown): boolean {
+  if (left === right) return true
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null)
+    return false
+  if (Array.isArray(left) !== Array.isArray(right)) return false
+  const keys = Object.keys(left)
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      key =>
+        Object.hasOwn(right, key) &&
+        same((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key]),
+    )
+  )
+}
+
+type Frozen = Omit<CompactionInput, 'outputMessageId'>
+
+/** Each body once under its digest, and the manifest that names them. */
+async function manifestOf(value: CompactionInput) {
+  const head = compactionHeadValue({ ...value, frame: { system: [], tools: [] } })
+  if ('failure' in head) return fail(invalid('input', head.failure.field))
+  const pause = stretches()
+  const blobs = new Map<string, CompactionInputBlob>()
+  const retain = (body: unknown, history?: CompactionInputBlob['history']) => {
+    const payload = canonical(body)
+    const digest = hash(payload)
+    if (blobs.get(digest)?.history === undefined)
+      blobs.set(digest, { digest, payload, ...(history === undefined ? {} : { history }) })
+    return digest
+  }
+  const { epoch } = value.history
+  const entries: unknown[] = []
+  for (const { message, represented, ...entry } of value.history.entries) {
+    const named = retain(message, { entry: entry.ref, epoch })
+    entries.push({
+      ...entry,
+      message: named,
+      represented: represented.map(shown => (same(shown, message) ? named : retain(shown))),
+    })
+    await pause()
+  }
+  const manifest = retain({ frame: retain(value.frame), entries, head: head.ok })
+  return succeed({ manifest, blobs: [...blobs.values()] })
+}
 
 export function createSessionCompactionInputs<P>(
   bytes: CompactionInputBytes<P>,
@@ -94,100 +130,75 @@ export function createSessionCompactionInputs<P>(
     async freeze(input) {
       const tenant = tenantCodec.encode(input.tenant)
       if (!tenant.ok) return fail({ kind: 'denied', action: 'freeze-compaction-input' })
+      const value: Frozen = input.value
       const allocated = createHash('sha256')
-        .update(
-          canonical([tenant.value, input.execution, input.preparation, input.value.history.source]),
-        )
+        .update(canonical([tenant.value, input.execution, input.preparation, value.history.source]))
         .digest('base64url')
         .slice(0, 22)
       const id = parseMessageId(`msg_${allocated}`)
       if (!id.ok) return fail(invalid('outputMessageId', 'allocation failed'))
-      const value = { ...input.value, outputMessageId: id.value }
-      const encoded = encodeCompactionInput(value)
-      if ('failure' in encoded) return fail(invalid('input', encoded.failure.field))
-      const checked = decodeCompactionInput(encoded.ok)
-      if ('failure' in checked) return fail(invalid('input', checked.failure.field))
-      const wire = z.object({ target: z.unknown() }).passthrough().parse(JSON.parse(encoded.ok))
-      const blobs = new Map<string, CompactionInputBlob>()
-      const retain = (value: unknown, history?: CompactionInputBlob['history']) => {
-        const payload = canonical(value)
-        const digest = hash(payload)
-        const held = blobs.get(digest)
-        if (held?.history === undefined)
-          blobs.set(digest, { digest, payload, ...(history === undefined ? {} : { history }) })
-        return digest
-      }
-      const manifest = retain({
-        ...wire,
-        frame: retain(checked.ok.frame),
-        history: {
-          ...checked.ok.history,
-          entries: checked.ok.history.entries.map(entry => ({
-            ...entry,
-            message: retain(entry.message, { entry: entry.ref, epoch: checked.ok.history.epoch }),
-            represented: entry.represented.map(value => retain(value)),
-          })),
-        },
-      })
-      const published = await bytes.publish({ ...input, manifest, blobs: [...blobs.values()] })
+      const made = await manifestOf({ ...value, outputMessageId: id.value })
+      if ('failure' in made) return made
+      const published = await bytes.publish({ ...input, ...made.ok })
       return 'failure' in published
         ? published
-        : succeed({ source: published.ok, schema, digest: hash(compactionInputText(checked.ok)) })
+        : succeed({ source: published.ok, schema, digest: made.ok.manifest })
     },
-    async read(input) {
-      const reference = input.reference
+    async read({ reference, ...input }) {
       if (canonical(reference.schema) !== canonical(schema))
         return fail(invalid('schema', 'unknown frozen input schema'))
       const opened = await bytes.open({ ...input, source: reference.source })
       if ('failure' in opened) return opened
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(opened.ok.manifest)
-      } catch {
-        return fail(invalid('manifest', 'invalid JSON'))
-      }
-      const manifest = manifestSchema.safeParse(parsed)
+      if (hash(opened.ok.manifest) !== reference.digest)
+        return fail(invalid('input', 'frozen input digest mismatch'))
+      const manifest = manifestSchema.safeParse(parsed(opened.ok.manifest))
       if (!manifest.success) return fail(invalid('manifest', 'invalid reference manifest'))
-      const cache = new Map<string, unknown>()
-      const read = async (digest: string): Reply<unknown> => {
-        if (cache.has(digest)) return succeed(cache.get(digest))
-        const body = await opened.ok.read(digest)
-        if ('failure' in body) return body
-        if (hash(body.ok) !== digest) return fail(invalid('body', 'content digest mismatch'))
-        let value: unknown
-        try {
-          value = JSON.parse(body.ok)
-        } catch {
-          return fail(invalid('body', 'invalid JSON'))
-        }
-        cache.set(digest, value)
-        return succeed(value)
-      }
-      const frame = await read(manifest.data.frame)
-      if ('failure' in frame) return frame
-      const entries: unknown[] = []
-      for (const entry of manifest.data.history.entries) {
-        const message = await read(entry.message)
-        if ('failure' in message) return message
-        const represented: unknown[] = []
-        for (const digest of entry.represented) {
-          const value = await read(digest)
-          if ('failure' in value) return value
-          represented.push(value.ok)
-        }
-        entries.push({ ...entry, message: message.ok, represented })
-      }
-      const decoded = decodeCompactionInput(
-        JSON.stringify({
-          ...manifest.data,
-          frame: frame.ok,
-          history: { ...manifest.data.history, entries },
-        }),
-      )
-      if ('failure' in decoded) return fail(invalid('input', decoded.failure.field))
-      return hash(compactionInputText(decoded.ok)) === reference.digest
-        ? succeed(decoded.ok)
-        : fail(invalid('input', 'frozen input digest mismatch'))
+      const { frame, entries, head } = manifest.data
+      const named = entries.flatMap(entry => [entry.message, ...entry.represented])
+      const bodies = await opened.ok.bodies([...new Set([frame, ...named])])
+      return 'failure' in bodies ? bodies : inputOf(head, frame, entries, bodies.ok)
     },
   }
+}
+
+function parsed(text: string | undefined): unknown {
+  try {
+    return text === undefined ? undefined : (JSON.parse(text) as unknown)
+  } catch {
+    return undefined
+  }
+}
+
+type EntryManifest = z.infer<typeof manifestSchema>['entries'][number]
+
+async function inputOf(
+  head: unknown,
+  frame: string,
+  entries: readonly EntryManifest[],
+  bodies: ReadonlyMap<string, string>,
+): Reply<CompactionInput> {
+  const read = decodeCompactionHead({ ...(head as object), frame: parsed(bodies.get(frame)) })
+  if ('failure' in read) return fail(invalid('input', read.failure.field))
+  const pause = stretches()
+  const messages = new Map<string, Message>()
+  const messageOf = (digest: string): Message | null => {
+    const known = messages.get(digest)
+    if (known !== undefined) return known
+    const judged = judgeMessage(parsed(bodies.get(digest)))
+    if ('rejected' in judged) return null
+    messages.set(digest, judged.ok)
+    return judged.ok
+  }
+  const history: VisibleHistoryEntry[] = []
+  for (const { message, represented, ...said } of entries) {
+    const own = messageOf(message)
+    const shown = represented.map(messageOf)
+    if (own === null || shown.some(each => each === null))
+      return fail(invalid('input', 'a message of the frozen input does not decode'))
+    const entry = decodeCompactionEntry(said, own, shown as readonly Message[])
+    if ('failure' in entry) return fail(invalid('input', entry.failure.field))
+    history.push(entry.ok)
+    await pause()
+  }
+  return succeed({ ...read.ok, history: { ...read.ok.history, entries: history } })
 }

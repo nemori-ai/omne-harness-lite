@@ -1,10 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
-import {
-  decodeActionId,
-  decodeAgentExecutionId,
-  compactionInputText,
-} from '@omne-harness/agent-contract'
+import { decodeActionId, decodeAgentExecutionId } from '@omne-harness/agent-contract'
 import { sampleCompactionInput } from '@omne-harness/agent-contract/testing'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
@@ -29,7 +25,7 @@ const digest = (text: string) => `sha256:${createHash('sha256').update(text).dig
 function fixture() {
   const blobs = new Map<string, string>()
   const roots = new Map<string, string>()
-  const reads: (string | null)[] = []
+  const reads: (readonly string[] | null)[] = []
   const bytes: CompactionInputBytes<string> = {
     publish: async input => {
       for (const blob of input.blobs) {
@@ -49,12 +45,15 @@ function fixture() {
         return fail({ kind: 'unavailable', owner: 'bytes', diagnostic: 'missing' })
       return succeed({
         manifest,
-        read: async digest => {
-          reads.push(digest)
-          const text = blobs.get(digest)
-          return text === undefined
-            ? fail({ kind: 'unavailable' as const, owner: 'bytes', diagnostic: 'missing' })
-            : succeed(text)
+        async bodies(digests) {
+          reads.push([...digests])
+          const found = new Map<string, string>()
+          for (const digest of digests) {
+            const text = blobs.get(digest)
+            if (text === undefined) return fail({ kind: 'reclaimed' as const })
+            found.set(digest, text)
+          }
+          return succeed(found)
         },
       })
     },
@@ -74,8 +73,11 @@ it('stores a reference manifest and unique message bodies, then reads through a 
   expect(read.history).toEqual(f.input.value.history)
   expect(read.frame).toEqual(f.input.value.frame)
   expect(read.target).toEqual(f.input.value.target)
-  expect(digest(compactionInputText(read))).toBe(ref.digest)
-  expect(f.reads).toHaveLength(3)
+  expect(digest(manifest ?? '')).toBe(ref.digest)
+  // The manifest, then every body at once: a longer history takes no more reads.
+  expect(f.reads).toEqual([null, [expect.any(String), expect.any(String)]])
+  // A message shown to the model as the log holds it is kept, judged and handed on once.
+  expect(read.history.entries[0]?.represented[0]).toBe(read.history.entries[0]?.message)
   const same = ok(await createSessionCompactionInputs(f.bytes).freeze(f.input))
   expect(same).toEqual(ref)
   expect(f.blobs.size).toBe(3)
@@ -92,8 +94,54 @@ it('refuses missing or changed content without reconstructing it from current hi
   f.blobs.delete(body)
   expect(await store.read({ ...access, reference: ref })).toHaveProperty(
     'failure.kind',
-    'unavailable',
+    'reclaimed',
   )
+})
+
+it('refuses a manifest that is not the one the reference names', async () => {
+  const f = fixture()
+  const store = createSessionCompactionInputs(f.bytes)
+  const ref = ok(await store.freeze(f.input))
+  const other = { ...ref, digest: `sha256:${'0'.repeat(64)}` }
+  expect(await store.read({ ...access, reference: other })).toHaveProperty(
+    'failure.kind',
+    'invalid',
+  )
+})
+
+it('keeps a message shown otherwise than the log holds it beside the original', async () => {
+  const f = fixture()
+  const entry = f.input.value.history.entries[0]!
+  const shown = { ...entry.message, blocks: entry.message.blocks.slice(0, 1) }
+  const cut = { ...shown, blocks: shown.blocks.map(block => ({ ...block, id: 'cut' })) }
+  const history = {
+    ...f.input.value.history,
+    entries: [{ ...entry, represented: [cut] as unknown as typeof entry.represented }],
+  }
+  const store = createSessionCompactionInputs(f.bytes)
+  const ref = ok(await store.freeze({ ...f.input, value: { ...f.input.value, history } }))
+  const read = ok(await store.read({ ...access, reference: ref }))
+  expect(read.history).toEqual(history)
+})
+
+it('gives way to the other work of the process while it goes through a long history', async () => {
+  const f = fixture()
+  const entry = f.input.value.history.entries[0]!
+  const entries = Array.from({ length: 3000 }, (_, at) => {
+    const block = { ...entry.message.blocks[0]!, text: `${String(at)} ${'words '.repeat(600)}` }
+    const message = { ...entry.message, blocks: [block] } as unknown as typeof entry.message
+    return { ...entry, sequence: String(at + 1), message, represented: [message] }
+  }) as unknown as typeof f.input.value.history.entries
+  const history = { ...f.input.value.history, entries }
+  let turns = 0
+  const beat = setInterval(() => (turns += 1), 1)
+  const store = createSessionCompactionInputs(f.bytes)
+  const ref = ok(await store.freeze({ ...f.input, value: { ...f.input.value, history } }))
+  const frozen = turns
+  expect(frozen).toBeGreaterThan(0)
+  ok(await store.read({ ...access, reference: ref }))
+  clearInterval(beat)
+  expect(turns).toBeGreaterThan(frozen)
 })
 
 it('preserves the model-call source needed to measure retained history after a restart', async () => {

@@ -13,6 +13,7 @@ import {
 } from './folded-ledger.ts'
 import { MAP_HEADER, buildMap, collectMap, type MapItem } from './folded-map.ts'
 import { scoreAssistantSignal } from './folded-receipts.ts'
+import { atOnce } from './stretches.ts'
 import { SPINE_HEADER, buildSpine, collectSpine, type SpineItem } from './folded-spine.ts'
 
 export type FoldEncodeKind = 'compaction' | 'baton'
@@ -226,7 +227,10 @@ export type FoldText = Readonly<{
   whole: boolean
 }>
 
-export function gatherFold(request: Omit<FoldEncodeRequest, 'budgetTokens'>): FoldMaterial {
+/** Gathers what a fold can say; it stops after each piece, so that a caller can give way between them. */
+export function* gatherFold(
+  request: Omit<FoldEncodeRequest, 'budgetTokens'>,
+): Generator<void, FoldMaterial> {
   const { input, summarized, genre, meta } = request
   const archive = input.history.archive ?? null
   const prior = parsePriorArtifacts(summarized)
@@ -234,12 +238,11 @@ export function gatherFold(request: Omit<FoldEncodeRequest, 'budgetTokens'>): Fo
     summarized.filter(entry => !isPriorFolded(entry)),
     prior.carriedMax,
   )
-  return {
-    request,
-    ledger: collectLedger(prior.ledger, summarized, archive, genre, ordinals),
-    spine: collectSpine(input, prior.spine, summarized, ordinals, meta.epoch),
-    map: collectMap(input, summarized, prior.map, archive, ordinals),
-  }
+  const ledger = collectLedger(prior.ledger, summarized, archive, genre, ordinals)
+  yield
+  const spine = yield* collectSpine(input, prior.spine, summarized, ordinals, meta.epoch)
+  const map = yield* collectMap(input, summarized, prior.map, archive, ordinals)
+  return { request, ledger, spine, map }
 }
 
 const LEDGER_ITEM_RE = /^e\d+: /u
@@ -294,5 +297,5 @@ export function writeFold(material: FoldMaterial, budgetTokens: number): FoldTex
 }
 
 export function encodeFoldedState({ budgetTokens, ...request }: FoldEncodeRequest): string {
-  return writeFold(gatherFold(request), budgetTokens).text
+  return writeFold(atOnce(gatherFold(request)), budgetTokens).text
 }

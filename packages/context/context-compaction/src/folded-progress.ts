@@ -99,10 +99,9 @@ function isSpoken(raw: string): boolean {
 
 /** The hot tokens one entry adds: what a person said, and an assistant's milestone. */
 function hotTokensOf(entry: FoldEntry): Readonly<{ user: number; mut: number }> {
-  const raw = flattenText(entry.text)
   if (entry.role === 'user')
-    return { user: isSpoken(raw) ? Math.min(450, entry.tokens) : 0, mut: 0 }
-  if (entry.role === 'assistant' && raw.length > 0 && isMilestone(entry))
+    return { user: isSpoken(flattenText(entry.text)) ? Math.min(450, entry.tokens) : 0, mut: 0 }
+  if (entry.role === 'assistant' && entry.text.trim().length > 0 && isMilestone(entry))
     return { user: 0, mut: Math.min(180, entry.tokens) }
   return { user: 0, mut: 0 }
 }

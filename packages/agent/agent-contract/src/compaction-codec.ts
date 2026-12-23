@@ -2,7 +2,12 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { judgeJsonValue } from '@omne-harness/json-text'
-import { judgeMessage, parseMessageId, parseRecordEntryRef } from '@omne-harness/message'
+import {
+  judgeMessage,
+  parseMessageId,
+  parseRecordEntryRef,
+  type Message,
+} from '@omne-harness/message'
 import {
   DECLARED_CHANGES,
   OVER_LIMIT_METRICS,
@@ -21,6 +26,7 @@ import {
   type CompactionRequest,
   type CompactionTaskRef,
   type CompactionTaskState,
+  type VisibleHistoryEntry,
 } from './compaction.ts'
 import type { NeededCompaction } from './loop-record.ts'
 import {
@@ -94,28 +100,33 @@ function withHistoryMetadata<T extends HistoryMetadata>(
     ...(canHandoff === undefined ? {} : { canHandoff }),
   }
 }
+const entryHead = z.strictObject({
+  ref: entryRef,
+  sequence: integer,
+  sourceCall: checked(decodeModelCallId).optional(),
+  delivered: z.literal(true).optional(),
+})
+type EntryHead = z.infer<typeof entryHead>
+const entryOf = (
+  { ref, sequence, sourceCall, delivered }: EntryHead,
+  message: Message,
+  represented: readonly Message[],
+): VisibleHistoryEntry => ({
+  ref,
+  sequence,
+  message,
+  represented,
+  ...(sourceCall === undefined ? {} : { sourceCall }),
+  ...(delivered === undefined ? {} : { delivered }),
+})
 const historyObject = z.strictObject({
   source: evidence,
   origin: entryRef,
   upper: entryRef,
   epoch: text,
   base,
-  entries: z.array(
-    z
-      .strictObject({
-        ref: entryRef,
-        sequence: integer,
-        message,
-        sourceCall: checked(decodeModelCallId).optional(),
-        delivered: z.literal(true).optional(),
-        represented: z.array(message),
-      })
-      .transform(({ sourceCall, delivered, ...entry }) => ({
-        ...entry,
-        ...(sourceCall === undefined ? {} : { sourceCall }),
-        ...(delivered === undefined ? {} : { delivered }),
-      })),
-  ),
+  // The entries are kept, and read, by themselves.
+  entries: z.array(z.never()),
   logOrder: z.array(entryRef),
   barriers: z.array(entryRef),
   protected: z.array(entryRef),
@@ -162,12 +173,13 @@ const input = z
       .optional(),
   })
   .transform(({ continues, ...rest }) => (continues === undefined ? rest : { ...rest, continues }))
+const inputReference = z.strictObject({ source: evidence, schema: adopted, digest: text })
 const request = z.strictObject({
   ref: taskRef,
   provider: adopted,
   consumer,
   preparation: checked(decodeActionId),
-  input,
+  input: inputReference,
 })
 const resultIdentity = z.strictObject({ version: text, evidence, digest: text })
 const operation = checked(decodeCompactionOperationId)
@@ -250,7 +262,7 @@ const neededCompaction = z.strictObject({
     alterations: z.array(evidence),
     beforeModelCall: z.array(checked(decodePassageId)).nullable(),
   }),
-  input: z.strictObject({ source: evidence, schema: adopted, digest: text }),
+  input: inputReference,
 })
 
 function freeze<T>(value: T): T {
@@ -267,6 +279,9 @@ function decode<T>(schema: z.ZodType<T>, text: string): Outcome<T, StructureFail
   } catch {
     return fail({ field: '', reason: 'type' })
   }
+  return judged(schema, value)
+}
+function judged<T>(schema: z.ZodType<T>, value: unknown): Outcome<T, StructureFailure> {
   const parsed = schema.safeParse(value)
   return parsed.success
     ? succeed(freeze(parsed.data))
@@ -293,22 +308,28 @@ export function encodeCompactionRequest(
 ): Outcome<string, StructureFailure> {
   const ref = refValue(request.ref)
   if ('failure' in ref) return ref
-  const input = inputValue(request.input)
-  return 'failure' in input
-    ? input
-    : succeed(JSON.stringify({ ...request, ref: ref.ok, input: input.ok }))
+  return succeed(JSON.stringify({ ...request, ref: ref.ok }))
 }
 export function decodeCompactionRequest(
   text: string,
 ): Outcome<CompactionRequest, StructureFailure> {
   return decode(request, text)
 }
-export function encodeCompactionInput(input: CompactionInput): Outcome<string, StructureFailure> {
-  const value = inputValue(input)
-  return 'failure' in value ? value : succeed(JSON.stringify(value.ok))
+/** An input apart from the entries of its history: whoever keeps one keeps the entries by themselves and reads them one at a time. */
+export function compactionHeadValue(input: CompactionInput): Outcome<unknown, StructureFailure> {
+  return inputValue({ ...input, history: { ...input.history, entries: [] } })
 }
-export function decodeCompactionInput(text: string): Outcome<CompactionInput, StructureFailure> {
-  return decode(input, text)
+export function decodeCompactionHead(value: unknown): Outcome<CompactionInput, StructureFailure> {
+  return judged(input, value)
+}
+/** One entry of a history: what is said of it, and its messages, judged already. */
+export function decodeCompactionEntry(
+  head: unknown,
+  message: Message,
+  represented: readonly Message[],
+): Outcome<VisibleHistoryEntry, StructureFailure> {
+  const read = judged(entryHead, head)
+  return 'failure' in read ? read : succeed(freeze(entryOf(read.ok, message, represented)))
 }
 export function encodeCompactionTaskState(
   state: CompactionTaskState,

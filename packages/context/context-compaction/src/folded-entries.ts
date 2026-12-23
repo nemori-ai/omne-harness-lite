@@ -107,7 +107,18 @@ export function isPriorFolded(entry: FoldEntry): boolean {
   )
 }
 
+// An entry of a frozen input does not change, and several steps of one compaction read each: it is folded once.
+const folded = new WeakMap<VisibleHistoryEntry, FoldEntry>()
+
 export function foldEntryOf(entry: VisibleHistoryEntry, index: number): FoldEntry {
+  const known = folded.get(entry)
+  if (known?.index === index) return known
+  const made = madeOf(entry, index)
+  folded.set(entry, made)
+  return made
+}
+
+function madeOf(entry: VisibleHistoryEntry, index: number): FoldEntry {
   const message = entry.message
   const text = textOfMessage(message)
   const calls = callsOfMessage(message)

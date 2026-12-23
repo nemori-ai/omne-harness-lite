@@ -4,6 +4,7 @@ import {
   coverablePrefix,
   decodeCompactionOutcome,
   type CompactionRequest,
+  type CompactionInput,
 } from '@omne-harness/agent-contract'
 import type { ModelProfiles } from '@omne-harness/model-contract/provider'
 import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
@@ -21,6 +22,7 @@ import {
   sse,
   type Entry,
 } from '../support/release-tree.ts'
+import type { SeenCompaction } from '../support/seen-compaction.ts'
 
 // The windows are 262,144, half a million and a million tokens. The words of the person come to about 110,000:
 // over a fifth of the first two.
@@ -63,9 +65,10 @@ const TAKING_AWAY = {
 }
 
 // A rules provider that sums up everything up to the upper bound and keeps the words of the person.
-function rulesExecutor(compactions: CompactionRequest[]) {
+function rulesExecutor(compactions: SeenCompaction[]) {
   return () => ({
-    async advance(request: CompactionRequest, generation: unknown) {
+    async advance(named: CompactionRequest, input: CompactionInput, generation: unknown) {
+      const request = { ...named, input }
       compactions.push(request)
       const history = request.input.history
       const coverable = coverablePrefix(history)
@@ -102,7 +105,7 @@ function rulesExecutor(compactions: CompactionRequest[]) {
   })
 }
 
-const provider = (compactions: CompactionRequest[]) => ({
+const provider = (compactions: SeenCompaction[]) => ({
   binding: {
     authority: 'release/rules',
     adoption: { owner: 'release-test', name: 'rules', revision: '1', digest: 'rules/1' },
@@ -125,7 +128,7 @@ const outcomes = (entries: readonly Entry[]) =>
 /** A session of two rounds on one model, the model changed, and one round more. */
 async function switched(before: string, after: string, gone = false) {
   const sent: Sent[] = []
-  const compactions: CompactionRequest[] = []
+  const compactions: SeenCompaction[] = []
   now.gone = null
   let history: readonly Entry[] = []
   await onReleaseTree(
@@ -179,7 +182,7 @@ async function switched(before: string, after: string, gone = false) {
   return { sent, compactions, history }
 }
 
-const suppliersOf = ({ input }: CompactionRequest) =>
+const suppliersOf = ({ input }: SeenCompaction) =>
   JSON.stringify(input.target.profile.profile.definition.suppliers)
 
 it('C19: a change of the model compacts first for the model before, and the model after is sent what the compaction left', async () => {
@@ -187,7 +190,7 @@ it('C19: a change of the model compacts first for the model before, and the mode
   expect(outcomes(history)).toEqual(['completed', 'completed', 'completed'])
   expect(sent.map(each => each.model)).toEqual([NARROW, NARROW, MIDDLE])
   expect(compactions).toHaveLength(1)
-  const [compaction] = compactions as [CompactionRequest]
+  const [compaction] = compactions as [SeenCompaction]
   expect(suppliersOf(compaction)).toContain('kimi-k2.7-code')
   expect(compaction.input.continues).toMatchObject({ change: 'none' })
   expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
@@ -204,7 +207,7 @@ it.each([
     expect(outcomes(history)).toEqual(['completed', 'completed', 'completed'])
     expect(sent.map(each => each.model)).toEqual([before, before, after])
     expect(compactions).toHaveLength(1)
-    const [compaction] = compactions as [CompactionRequest]
+    const [compaction] = compactions as [SeenCompaction]
     expect(suppliersOf(compaction)).toContain(supplier)
     expect(compaction.input).not.toHaveProperty('continues')
     expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)

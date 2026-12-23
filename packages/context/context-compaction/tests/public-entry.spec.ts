@@ -14,6 +14,7 @@ import {
   type CompactionRecord,
   type CompactionStore,
 } from '@omne-harness/context-compaction'
+import { inputOf, readFrozen } from './frozen-inputs.ts'
 
 function memory(): CompactionStore {
   const records = new Map<string, CompactionRecord>()
@@ -42,6 +43,7 @@ function fixture(options: Partial<CompactionProviderOptions<string>> = {}) {
     authority: ref.authority,
     adoption,
     store,
+    input: readFrozen,
     authorize: async () => succeed(undefined),
     custody: async () => {
       checks += 1
@@ -98,17 +100,16 @@ describe('durable compaction task boundary', () => {
     expect(restored).toEqual(input)
     expect(tenantEquals(restored.ref.tenant, tenant)).toBe(true)
     expect(compactionRequestDigest(restored)).toBe(input.ref.requestDigest)
-    expect(Object.isFrozen(restored.input.history.entries)).toBe(true)
+    expect(Object.isFrozen(restored.input)).toBe(true)
   })
 
   it('rejects corrupted persisted requests instead of casting JSON into a request', () => {
     const encoded = ok(encodeCompactionRequest(request()))
     expect(
-      decodeCompactionRequest(encoded.replace('"selectable":true', '"selectable":false')),
+      decodeCompactionRequest(encoded.replace('"schema":{', '"schema":{"extra":1,')),
     ).toHaveProperty('failure')
-    expect(
-      decodeCompactionRequest(encoded.replace('"role":"user"', '"role":"invented"')),
-    ).toHaveProperty('failure')
+    const whole = { ...(JSON.parse(encoded) as object), input: { history: [] } }
+    expect(decodeCompactionRequest(JSON.stringify(whole))).toHaveProperty('failure')
     expect(decodeCompactionRequest('{')).toHaveProperty('failure')
   })
 
@@ -135,10 +136,11 @@ describe('durable compaction task boundary', () => {
     const f = fixture()
     const input = request()
     const pending = f.service.admit({ ...access, request: input })
-    Reflect.set(input.input.history.entries[0]!, 'sequence', '99')
+    const named = input.input.digest
+    Reflect.set(input.input, 'digest', 'changed')
     ok(await pending)
     const stored = ok(await f.store.read(input.ref))
-    expect(stored?.request?.input.history.entries[0]?.sequence).toBe('7')
+    expect(stored?.request?.input.digest).toBe(named)
   })
 
   it('keeps an early cancellation when the original admission arrives late', async () => {

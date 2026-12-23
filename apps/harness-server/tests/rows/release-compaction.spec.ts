@@ -14,9 +14,11 @@ import {
   coverablePrefix,
   decodeCompactionOutcome,
   type CompactionRequest,
+  type CompactionInput,
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { executionFailures, historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
+import type { SeenCompaction } from '../support/seen-compaction.ts'
 
 const SUMMARY = 'release-summary-marker: prior investigation completed; finish the original task.'
 const LARGE_HISTORY = 'memo '.repeat(12_000)
@@ -43,7 +45,7 @@ type ServiceFailure = { operation: string; failure: unknown; commit?: unknown }
 
 type CompactionRun = Readonly<{
   requests: readonly string[]
-  compactions: readonly CompactionRequest[]
+  compactions: readonly SeenCompaction[]
   delivered: readonly unknown[]
   history: Awaited<ReturnType<typeof historyOf>>
   diagnostics: string
@@ -51,9 +53,10 @@ type CompactionRun = Readonly<{
 
 // A rules provider that summarizes everything up to the upper bound and keeps protected entries
 // and user messages. It stands in for the default provider at assembly.
-function rulesExecutor(compactions: CompactionRequest[], delivered: unknown[]) {
+function rulesExecutor(compactions: SeenCompaction[], delivered: unknown[]) {
   return () => ({
-    async advance(request: CompactionRequest, generation: unknown) {
+    async advance(named: CompactionRequest, input: CompactionInput, generation: unknown) {
+      const request = { ...named, input }
       compactions.push(request)
       const history = request.input.history
       const coverable = coverablePrefix(history)
@@ -158,7 +161,7 @@ async function compactionRun(
   tool = TOOL,
 ): Promise<CompactionRun> {
   const requests: string[] = []
-  const compactions: CompactionRequest[] = []
+  const compactions: SeenCompaction[] = []
   const delivered: unknown[] = []
   let outcome: CompactionRun | undefined
   await onReleaseTree(

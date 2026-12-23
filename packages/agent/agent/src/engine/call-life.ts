@@ -237,7 +237,9 @@ export class CallLife<P, B extends ContentBlock> {
   async quiet(read: LoopRecordRead | null): Promise<boolean> {
     const { host } = this
     if (read === null || host.dependency || host.controlsOwed) return false
-    let asked = 0
+    const compacting = await host.compacts.holds()
+    if (compacting === false) return false
+    let asked = compacting === true ? 1 : 0
     for (const { action, pending } of read.effects) {
       if (pending.kind === 'model') {
         const held = await host.models.holds(pending)

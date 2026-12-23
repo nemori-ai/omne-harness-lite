@@ -3,6 +3,7 @@ import {
   coverablePrefix,
   decodeCompactionOutcome,
   type CompactionRequest,
+  type CompactionInput,
 } from '@omne-harness/agent-contract'
 import { modelClockKey } from '@omne-harness/model-cordis-contract/cordis'
 import { succeed } from '@omne-harness/operation-result'
@@ -19,6 +20,7 @@ import {
   type Entry,
   type ReleaseTree,
 } from '../support/release-tree.ts'
+import type { SeenCompaction } from '../support/seen-compaction.ts'
 
 // Its entries live an hour, and its window is a million tokens: the line is at 200,000 of them.
 const MODEL = 'anthropic/claude-haiku-5.5'
@@ -27,9 +29,10 @@ const MINUTE = 60_000
 const MADE_TO_FAIL = 'made-to-fail'
 
 /** Sums up everything it may cover; a history that holds the word for it fails. */
-function executor(compactions: CompactionRequest[]) {
+function executor(compactions: SeenCompaction[]) {
   return () => ({
-    async advance(request: CompactionRequest, generation: unknown) {
+    async advance(named: CompactionRequest, input: CompactionInput, generation: unknown) {
+      const request = { ...named, input }
       compactions.push(request)
       const { history, outputMessageId } = request.input
       const failed = {
@@ -101,7 +104,7 @@ async function setMinutes(tree: ReleaseTree, value: number) {
 
 it('a session left unused past the life of its cache is compacted before its next request, and otherwise goes on as it was', async () => {
   const requests: string[] = []
-  const compactions: CompactionRequest[] = []
+  const compactions: SeenCompaction[] = []
   let reported = 0
   await onReleaseTree(
     {

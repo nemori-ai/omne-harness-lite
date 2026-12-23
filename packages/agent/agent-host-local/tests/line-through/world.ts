@@ -19,6 +19,7 @@ import {
   testAdoption,
 } from '@omne-harness/agent/testing'
 import {
+  type CompactionInputReader,
   decodeAgentExecutionId,
   type AgentExecutionId,
   type AgentJournal,
@@ -38,6 +39,7 @@ import {
   AgentAccessCheckService,
   AgentAdoptionsService,
   AgentClockService,
+  agentCompactionInputsKey,
   ContextCompactionService,
   CurrentConditionsService,
   DecisionCardsService,
@@ -354,6 +356,7 @@ const UNSCRIPTED = {
   failure: { kind: 'unavailable', dependency: 'line-compaction', diagnostic: 'not scripted' },
 } as const
 const UNSCRIPTED_COMPACTION = {
+  settled: () => new Promise<void>(() => undefined),
   admit: async () => UNSCRIPTED,
   inspect: async () => UNSCRIPTED,
   cancel: async () => UNSCRIPTED,
@@ -1138,6 +1141,10 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
       'Compaction',
     ),
   )
+  const compaction = options.compaction as
+    | Readonly<{ readsFrom?(inputs: () => CompactionInputReader<unknown>): void }>
+    | undefined
+  compaction?.readsFrom?.(() => ctx.get(agentCompactionInputsKey) as CompactionInputReader<unknown>)
 
   ctx.provide('agentHostPrincipal', 'agent-host-maintainer')
   await mount(options.hostPlugin ?? agentHostPlugin, {

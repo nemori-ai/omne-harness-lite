@@ -420,13 +420,13 @@ function addSupersededSpine(
   }
 }
 
-export function collectSpine(
+export function* collectSpine(
   input: CompactionInput,
   priorSpine: ReadonlyMap<number, SpineItem>,
   summarized: readonly FoldEntry[],
   ordinals: ReadonlyMap<RecordEntryRef, number>,
   epoch: number,
-): SpineItem[] {
+): Generator<void, SpineItem[]> {
   const superseded = supersededOf(summarized, ordinals)
   const resultByCallId = collectResultTexts(input, superseded)
   const state: SpineCollect = { spine: new Map(priorSpine), roNames: [], roStart: null }
@@ -447,6 +447,7 @@ export function collectSpine(
       continue
     }
     flushReadOnlyRun(state, ordinals)
+    yield
     appendAssistantSpine(state, entry, ordinal, rawTxt, resultByCallId, epoch)
   }
   flushReadOnlyRun(state, ordinals)

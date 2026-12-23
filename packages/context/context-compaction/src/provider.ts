@@ -4,6 +4,7 @@ import type {
   Adoption,
   CompactionFailure,
   CompactionHandoff,
+  CompactionInput,
   CompactionOperationId,
   CompactionOutcome,
   CompactionReply,
@@ -13,6 +14,8 @@ import type {
   CompactionTaskState,
   ContextCompaction,
   DurableEvidence,
+  Failure,
+  Reply,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
@@ -64,6 +67,7 @@ export interface CompactionExecutor {
   readonly initialState?: string
   advance(
     request: CompactionRequest,
+    input: CompactionInput,
     generation: DurableEvidence,
   ): CompactionReply<CompactionExecution>
   cancel(request: CompactionRequest): CompactionReply<'pending' | 'settled' | 'unknown'>
@@ -74,6 +78,8 @@ export type CompactionProviderOptions<P> = Readonly<{
   adoption: Adoption
   store: CompactionStore
   executor: CompactionExecutor
+  /** The frozen input a task names, read from its holder with the provider's own standing. */
+  input(request: CompactionRequest): Reply<CompactionInput>
   authorize(
     input: Access<P> &
       Readonly<{
@@ -95,6 +101,8 @@ export type CompactionProviderOptions<P> = Readonly<{
 export type CompactionProvider<P> = Readonly<{
   service: ContextCompaction<P>
   reconcile(ref: CompactionTaskRef): CompactionReply<CompactionTaskState>
+  /** Has everyone who waits for a task look at it again: another process may have ended it. */
+  look(): void
   withdraw(): void
 }>
 
@@ -102,6 +110,19 @@ export function createContextCompaction<P>(
   options: CompactionProviderOptions<P>,
 ): CompactionProvider<P> {
   let accepting = true
+  const waiting = new Map<string, Set<() => void>>()
+  const keyOf = (ref: CompactionTaskRef) => canonical([ref.tenant, ref.task])
+
+  function tell(ref: CompactionTaskRef): void {
+    const waiters = waiting.get(keyOf(ref))
+    waiting.delete(keyOf(ref))
+    for (const wake of waiters ?? []) wake()
+  }
+  function tellAll(): void {
+    const all = [...waiting.values()]
+    waiting.clear()
+    for (const waiters of all) for (const wake of waiters) wake()
+  }
 
   async function authorize(
     input: Access<P>,
@@ -126,6 +147,20 @@ export function createContextCompaction<P>(
   }
 
   const service: ContextCompaction<P> = {
+    async settled(input) {
+      const allowed = await authorize(input, 'inspect', input.ref)
+      if ('failure' in allowed) return
+      // The waiter stands before the state is read, so an end between the two is not missed.
+      const told = new Promise<void>(resolve => {
+        const key = keyOf(input.ref)
+        const waiters = waiting.get(key) ?? new Set()
+        waiting.set(key, waiters.add(resolve))
+      })
+      const found = await read(input.ref)
+      const pending = 'ok' in found && found.ok?.state.phase === 'pending'
+      if (accepting && pending) return told
+      tell(input.ref)
+    },
     async inspect(input) {
       const allowed = await authorize(input, 'inspect', input.ref)
       if ('failure' in allowed) return allowed
@@ -156,7 +191,11 @@ export function createContextCompaction<P>(
     async cancel(input) {
       const allowed = await authorize(input, 'cancel', input.ref)
       if ('failure' in allowed) return allowed
-      return options.store.change(input.ref, record => cancelledRecord(input, record))
+      const cancelled = await options.store.change(input.ref, record =>
+        cancelledRecord(input, record),
+      )
+      tell(input.ref)
+      return cancelled
     },
     async acknowledge(input) {
       const copied = decodeCompactionHandoff(JSON.stringify(input.handoff))
@@ -200,19 +239,37 @@ export function createContextCompaction<P>(
                 ? answer
                 : succeed({ phase: 'physical' as const, physical: answer.ok }),
             )
-        : await options.executor.advance(record.request, compactionGeneration(record.request.ref))
+        : await advanced(request)
     if ('failure' in execution) return execution
     const update = execution.ok
-    return options.store.change(ref, latest =>
-      reconciledRecord(ref, record, request, update, latest),
+    const changed = await options.store.change(ref, latest =>
+      reconciledRecord(ref, record, update, latest),
     )
+    // A commit nobody can tell the end of may have ended the task all the same.
+    if ('failure' in changed || changed.ok.phase !== 'pending') tell(ref)
+    return changed
+  }
+
+  async function advanced(request: CompactionRequest): CompactionReply<CompactionExecution> {
+    const input = await options.input(request)
+    if ('failure' in input) return unreadInput(input.failure)
+    const advance = await options.executor.advance(
+      request,
+      input.ok,
+      compactionGeneration(request.ref),
+    )
+    if ('failure' in advance || advance.ok.phase !== 'terminal') return advance
+    const outcome = validatedOutcome(request, input.ok.outputMessageId, advance.ok.outcome)
+    return succeed({ ...advance.ok, outcome })
   }
 
   return {
     service,
     reconcile,
+    look: tellAll,
     withdraw() {
       accepting = false
+      tellAll()
     },
   }
 }
@@ -319,7 +376,6 @@ function handedOffRecord(
 function reconciledRecord(
   ref: CompactionTaskRef,
   record: CompactionRecord,
-  request: CompactionRequest,
   update:
     | CompactionExecution
     | Readonly<{ phase: 'physical'; physical: 'pending' | 'settled' | 'unknown' }>,
@@ -345,12 +401,7 @@ function reconciledRecord(
           knowledge: update.knowledge,
           physical: update.physical,
         }
-      : terminal(
-          ref,
-          next(latest.state.revision),
-          validatedOutcome(request, update.outcome),
-          update.physical,
-        )
+      : terminal(ref, next(latest.state.revision), update.outcome, update.physical)
   return succeed({ record: { ...latest, state }, value: state })
 }
 
@@ -385,15 +436,39 @@ function terminal(
   }
 }
 
+/** What a task ends with where its input cannot be read: what is gone or was never a frozen input stays so; the rest may pass. */
+function unreadInput(failure: Failure): Awaited<CompactionReply<CompactionExecution>> {
+  const diagnostic = canonical(failure)
+  switch (failure.kind) {
+    case 'reclaimed':
+    case 'invalid':
+      return lost('source-lost', diagnostic)
+    case 'denied':
+      return lost('execution-failed', diagnostic)
+    default:
+      return fail({ kind: 'unavailable', dependency: 'compaction-input', diagnostic })
+  }
+}
+
+const lost = (reason: 'source-lost' | 'execution-failed', diagnostic: string) =>
+  succeed({
+    phase: 'terminal' as const,
+    outcome: { kind: 'failed' as const, reason, diagnostic },
+    physical: 'settled' as const,
+  })
+
+type Finished = Exclude<CompactionOutcome, { kind: 'cancelled' }>
+
 function validatedOutcome(
   request: CompactionRequest,
-  outcome: CompactionOutcome,
-): CompactionOutcome {
+  outputMessageId: CompactionInput['outputMessageId'],
+  outcome: Finished,
+): Finished {
   if (outcome.kind !== 'completed') return outcome
   const message = judgeMessage(outcome.message)
   return 'ok' in message &&
     message.ok.role === 'compaction' &&
-    message.ok.id === request.input.outputMessageId &&
+    message.ok.id === outputMessageId &&
     canonical(message.ok.derivation) === canonical(compactionGeneration(request.ref))
     ? { kind: 'completed', message: message.ok }
     : {

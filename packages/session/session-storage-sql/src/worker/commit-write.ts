@@ -210,7 +210,8 @@ export function maintainModelView(
       message,
       last.digest,
       (plainOf(entry.payload) as { provenance?: ModelViewRow['provenance'] }).provenance ??
-        placedProvenance(entry.kind, message),
+        // A judged entry wrote this message; the view keeps it in a looser shape.
+        placedProvenance(entry.kind, message as unknown as Message),
     )
   }
   return current

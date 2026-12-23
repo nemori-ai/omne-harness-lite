@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { compactionInputText, type CompactionInput } from '@omne-harness/agent-contract'
+import type { CompactionInput } from '@omne-harness/agent-contract'
 import {
   sampleCompactionInput,
   sampleCompactionAdoption,
@@ -10,6 +10,6 @@ export function compactionInputRef(input: CompactionInput) {
   return {
     source: evidence('frozen-input'),
     schema: sampleCompactionAdoption,
-    digest: `sha256:${createHash('sha256').update(compactionInputText(input)).digest('hex')}`,
+    digest: `sha256:${createHash('sha256').update(JSON.stringify(input)).digest('hex')}`,
   }
 }

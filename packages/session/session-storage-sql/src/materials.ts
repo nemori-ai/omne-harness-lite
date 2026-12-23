@@ -260,6 +260,14 @@ export const HANDLERS: readonly Handler[] = [
     maxRowsRead: 16,
   },
   {
+    handler: 'session.frozen-messages',
+    file: 'read-frozen-messages',
+    tables: ['sl_journal', 'sl_model_view', MODEL_PROVENANCE_TABLE, 'sl_blob', ...FORK_TABLES],
+    migrations: [...factMigrations, COMPACTION_INDEX_MIGRATION, FORK_MIGRATION],
+    // A page of entries, looked up in each segment of a forked view, and the parts of their bodies.
+    maxRowsRead: 20_000,
+  },
+  {
     handler: 'session.permission-mode',
     file: 'read-permission-mode',
     tables: ['sl_permission_head', 'sl_journal', 'sl_entry'],

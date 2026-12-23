@@ -31,6 +31,7 @@ import { createDefaultCompactionExecutor } from '../src/default-executor.ts'
 import type { StateFoldedWzConfiguration } from '../src/default-configuration.ts'
 import { compactionRequestDigest } from '../src/evidence.ts'
 import { plainJson } from '../src/folded-entries.ts'
+import { frozen, inputOf, readFrozen } from './frozen-inputs.ts'
 
 export function ok<T>(value: Outcome<T, unknown>): T {
   if ('failure' in value) throw new Error(JSON.stringify(value.failure))
@@ -284,7 +285,7 @@ export function makeInput(options: InputOptions): {
       purpose: 'compaction',
     },
     preparation: ok(decodeActionId('preparation-1')),
-    input: resolved,
+    input: frozen(resolved),
   }
   const request: CompactionRequest = {
     ...candidate,
@@ -483,7 +484,7 @@ export async function runCompaction(
     },
     pending: async () => succeed({ refs: [], next: null }),
   }
-  const meter = createMeter(request.input, {
+  const meter = createMeter(inputOf(request), {
     ...(options.inflation === undefined ? {} : { inflation: options.inflation }),
     ...(options.meterFailure === undefined ? {} : { failure: options.meterFailure }),
     ...(options.onMeasure === undefined ? {} : { onMeasure: options.onMeasure }),
@@ -499,6 +500,7 @@ export async function runCompaction(
     adoption: request.provider,
     store,
     executor,
+    input: readFrozen,
     authorize: async () => succeed(undefined),
     custody: async () => succeed(undefined),
   })

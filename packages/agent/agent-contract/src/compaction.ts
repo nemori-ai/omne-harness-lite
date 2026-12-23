@@ -126,7 +126,8 @@ export type CompactionRequest = Readonly<{
   provider: Adoption
   consumer: ConsumerRef
   preparation: ActionId
-  input: CompactionInput
+  /** The frozen input stays with its holder: a task names it and never carries a copy of the history. */
+  input: CompactionInputRef
 }>
 
 function canonical(value: unknown): string {
@@ -151,10 +152,6 @@ export function compactionRequestText(
     preparation: request.preparation,
     input: request.input,
   })
-}
-
-export function compactionInputText(input: CompactionInput): string {
-  return canonical(input)
 }
 
 /** What a compaction of this history may cover, in log order: the log before the first work barrier, never ending
@@ -255,6 +252,9 @@ export type CompactionHandoff = Readonly<{ consumer: ConsumerRef }> &
   )
 
 export interface ContextCompaction<P> {
+  /** Resolves when the task may have left its pending phase: a hint to look at it, never a result. One that is lost
+   *  costs only time, since whoever waits still looks again on its own. */
+  settled(input: Access<P> & Readonly<{ ref: CompactionTaskRef }>): Promise<void>
   admit(
     input: Access<P> & Readonly<{ request: CompactionRequest }>,
   ): CompactionReply<CompactionTaskState>

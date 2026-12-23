@@ -12,7 +12,9 @@ export function placedProvenance(
 ): readonly ModelProvenance[] | undefined {
   if (message.role !== 'system_reminder') return []
   if (kind !== 'message.delivered') return undefined
-  const blocks = message.blocks.map(block => String(block.id))
+  const blocks = (message.blocks as readonly Readonly<{ id: unknown }>[]).map(({ id }) =>
+    String(id),
+  )
   return [{ owner: DELIVERED_PROVENANCE, key: 'input', blocks }]
 }
 

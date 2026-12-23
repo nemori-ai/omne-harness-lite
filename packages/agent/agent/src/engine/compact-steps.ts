@@ -6,6 +6,7 @@ import {
   type CompactionResultIdentity,
   type CompactionSource,
   type CompactionState,
+  type CompactionTaskRef,
   type Failure,
   type LoopCompaction,
   type LoopFailureCause,
@@ -37,6 +38,9 @@ type Compact = AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 
 
 export class CompactSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
+  /** The task this drive waits for, and the one whose end it asked to be told of. */
+  private awaited: CompactionTaskRef | null = null
+  private told: string | null = null
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -63,9 +67,7 @@ export class CompactSteps<P, B extends ContentBlock> {
       })
     }
     // The input is frozen and the task named before the call goes out: its result is received under that task.
-    const state = await this.state(needed)
-    if ('failure' in state) return this.host.unless(state.failure)
-    const { task, consumption, consumer } = state.ok
+    const { task, consumption, consumer } = this.state(needed)
     return this.host.commit(read, call, 'issue', {
       append: [
         { kind: 'issued', call, target },
@@ -76,18 +78,31 @@ export class CompactSteps<P, B extends ContentBlock> {
 
   async settle(read: LoopRecordRead, view: LoopRecordView, call: number): Promise<Step> {
     const compaction = compactionOf(view, call)
-    const state = await this.state(compaction)
-    if ('failure' in state) return this.host.unless(state.failure)
+    const task = this.state(compaction)
     const { deps } = this.host
+    this.awaited = null
+    // The message of a transition already judged is on its way into the history: it is not judged again.
+    const open = read.handoff?.source
+    if (open?.kind === 'context-transition' && open.transition.task.task === task.task.task) {
+      const { transition } = open
+      return this.adopt(
+        read,
+        call,
+        transition,
+        transition.message,
+        compaction.preparation.calledFor,
+      )
+    }
     const received = await receiveCompaction(deps, {
       ...this.host.at(),
-      state: state.ok,
+      state: task,
       preparation: compaction.preparation.id,
     })
     if ('failure' in received) return this.host.unless(received.failure)
-    if (received.ok.kind === 'pending') return 'idle'
-    if (received.ok.kind === 'away') return this.away(compaction, state.ok, received.ok.failure)
-    const task = state.ok
+    if (received.ok.kind === 'pending') return this.awaits(task)
+    if (received.ok.kind === 'away') return this.away(compaction, task, received.ok.failure)
+    // Taking the result over moved the record: what follows is judged against what it says now.
+    if (received.ok.fresh) return 'progress'
     const consumed = { result: produced(task, received.ok.result), consumption: task.consumption }
     const { outcome } = received.ok
     const { calledFor } = compaction.preparation
@@ -123,19 +138,38 @@ export class CompactSteps<P, B extends ContentBlock> {
   /** Cancels the task in flight and keeps its result: the call is then handed over. */
   async cancel(view: LoopRecordView, call: number): Promise<Step | null> {
     const compaction = compactionOf(view, call)
-    const state = await this.state(compaction)
-    if ('failure' in state) return this.host.unless(state.failure)
+    const state = this.state(compaction)
     const cancelled = await cancelCompaction(this.host.deps, {
       ...this.host.at(),
-      state: state.ok,
+      state,
       preparation: compaction.preparation.id,
-      completion: agentEvidence(this.recordOf(call), state.ok.consumption),
+      completion: agentEvidence(this.recordOf(call), state.consumption),
     })
     return 'failure' in cancelled ? this.host.unless(cancelled.failure) : null
   }
 
-  private state(compaction: LoopCompaction) {
-    return beginCompaction(this.host.deps.compactionInputs, {
+  /** Waits for the service to say that the task may have ended; the check of a quiet wait stands behind it. */
+  private awaits({ task }: CompactionState): Step {
+    const ref = { ...task, tenant: this.host.access.tenant }
+    this.awaited = ref
+    if (this.told !== task.task) {
+      this.told = task.task
+      const wake = this.host.deps.compaction.settled({ ...this.host.access, ref })
+      this.host.wakesOn(wake.finally(() => (this.told = null)))
+    }
+    return 'idle'
+  }
+
+  /** Whether the service still works on the task this drive waits for; null where it waits for none. */
+  async holds(): Promise<boolean | null> {
+    const ref = this.awaited
+    if (ref === null) return null
+    const found = await this.host.deps.compaction.inspect({ ...this.host.access, ref })
+    return 'ok' in found && found.ok.kind === 'found' && found.ok.state.phase === 'pending'
+  }
+
+  private state(compaction: LoopCompaction): CompactionState {
+    return beginCompaction({
       ...this.host.access,
       preparation: compaction.preparation,
       provider: this.host.compactionProvider,

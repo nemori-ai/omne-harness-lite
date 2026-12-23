@@ -32,6 +32,7 @@ import {
   userMessage,
   type Entry,
 } from './folded-fixture.ts'
+import { inputOf, readFrozen, frozen } from './frozen-inputs.ts'
 
 function textOf(message: CompactionMessage): string {
   return message.blocks
@@ -41,7 +42,7 @@ function textOf(message: CompactionMessage): string {
 }
 
 function contextOf(request: CompactionRequest): CompactionContext {
-  const history = request.input.history
+  const history = inputOf(request).history
   const byRef = new Map(history.entries.map(item => [item.ref, item.message] as const))
   const ordered = history.logOrder.map(ref => ({ ref, message: byRef.get(ref) ?? null }))
   const coveredCount = coverablePrefix(history).length
@@ -59,7 +60,7 @@ async function measuredFinal(
   message: CompactionMessage,
   inflation = 1,
 ): Promise<number> {
-  const input = request.input
+  const input = inputOf(request)
   const byRef = new Map(input.history.entries.map(item => [item.ref, item.represented] as const))
   const messages = [
     ...message.retained.flatMap(ref => byRef.get(ref) ?? []),
@@ -248,7 +249,7 @@ describe('state-folded-wz default executor', () => {
     const text = textOf(result.outcome.message)
     const retainedText = result.outcome.message.retained
       .flatMap(
-        ref => request.input.history.entries.find(item => item.ref === ref)?.represented ?? [],
+        ref => inputOf(request).history.entries.find(item => item.ref === ref)?.represented ?? [],
       )
       .flatMap(message =>
         message.blocks
@@ -321,7 +322,7 @@ describe('state-folded-wz default executor', () => {
     expect(baton.text).toContain('[OMNE_FOLD_META epoch=0 inv=0 mut=0 dup=0]')
     expect(baton.diagnostic).toContain('hot-state-saturation')
     const message = judgeMessage({
-      id: request.input.outputMessageId,
+      id: inputOf(request).outputMessageId,
       role: 'user',
       blocks: [
         {
@@ -333,12 +334,12 @@ describe('state-folded-wz default executor', () => {
       ],
     })
     if ('rejected' in message) throw new Error(message.rejected)
-    const meter = createMeter(request.input, { inflation: 1.17 })
+    const meter = createMeter(inputOf(request), { inflation: 1.17 })
     const measured = await measureDefaultInput(
       meter.resources,
       access,
-      request.input,
-      assembledFor(request.input, [message.ok], true),
+      inputOf(request),
+      assembledFor(inputOf(request), [message.ok], true),
       'unfinished',
     )
     expect(Number(inputTokens(ok(measured)))).toBeLessThanOrEqual(Math.floor(200_000 * 0.138))
@@ -491,7 +492,7 @@ describe('state-folded-wz default executor', () => {
       },
       pending: async () => succeed({ refs: [], next: null }),
     }
-    const meter = createMeter(request.input)
+    const meter = createMeter(inputOf(request))
     const executor = createDefaultCompactionExecutor({
       store,
       resources: meter.resources,
@@ -502,6 +503,7 @@ describe('state-folded-wz default executor', () => {
       adoption: request.provider,
       store,
       executor,
+      input: readFrozen,
       authorize: async () => succeed(undefined),
       custody: async () => succeed(undefined),
     })
@@ -529,7 +531,7 @@ describe('state-folded-wz default executor', () => {
           postCompactionMaxPercent: 16,
         } as StateFoldedWzConfiguration,
         store,
-        resources: createMeter(request.input).resources,
+        resources: createMeter(inputOf(request)).resources,
         access: async () => succeed(access),
       }),
     ).toThrow(TypeError)
