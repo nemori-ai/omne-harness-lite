@@ -1,7 +1,16 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { decodeToolOperationId, type ToolFailure } from '@omne-harness/tool-contract'
-import type { CallAccess, ToolRecovery, ToolTask } from '@omne-harness/tool-contract/provider'
+import {
+  decodeToolOperationId,
+  type ControlRecord,
+  type ToolFailure,
+} from '@omne-harness/tool-contract'
+import type {
+  CallAccess,
+  ToolRecovery,
+  ToolTask,
+  WriteContext,
+} from '@omne-harness/tool-contract/provider'
 import type { ToolDependencies } from './construction.ts'
 import { digestOf, sameFactValue } from './evidence.ts'
 
@@ -27,7 +36,32 @@ export function createControlDriver<P, B extends ContentBlock, E>({
   environments,
   controls,
 }: Pick<ToolDependencies<P, B, E>, 'commands' | 'bindings' | 'environments' | 'controls'>) {
+  /** The segment ended by suspending, so nothing is left to stop: an end that still stands ends the call itself. */
+  const endSuspended = async (
+    context: WriteContext & Readonly<{ principal: P }>,
+    standing: ControlRecord,
+  ): Promise<Outcome<void, ToolFailure>> => {
+    if (controls === undefined) return unavailable('control-subjects')
+    if (standing.progress.kind === 'pending') {
+      const { principal, tenant, call } = context
+      const { operation: control, source } = standing
+      const qualified = await controls.prepareDispatch({ principal, tenant, call, control, source })
+      if ('failure' in qualified) return qualified
+      if (controlFinished(qualified.ok.progress)) return succeed(undefined)
+    }
+    const operation = decodeToolOperationId(`${standing.operation}/suspended`)
+    if ('failure' in operation)
+      return fail({ kind: 'invalid', field: 'operation', reason: operation.failure.reason })
+    const ended = await controls.endSuspended({
+      ...context,
+      operation: operation.ok,
+      control: standing.operation,
+    })
+    return 'failure' in ended ? ended : succeed(undefined)
+  }
+
   return {
+    endSuspended,
     stop: async (
       access: CallAccess<P>,
       recovery: ToolRecovery,

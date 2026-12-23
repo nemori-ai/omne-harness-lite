@@ -123,7 +123,7 @@ export function createLedgerControls<P>(
     entry(input: unknown, action: 'write'): Reply<CallInput<P>>
     transact: ControlTransaction
   }>,
-): ToolLedgerControls<P> {
+): Pick<ToolLedgerControls<P>, 'prepareDispatch'> {
   const { subjects, entry, transact } = dependencies
   return {
     prepareDispatch: async input => {

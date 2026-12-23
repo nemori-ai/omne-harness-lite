@@ -15,13 +15,13 @@ import {
 } from './ledger-result-preparation.ts'
 import { authoredBodyOf, readResultValue } from './ledger-result-material.ts'
 import type { ResultRecord } from './ledger-store.ts'
-import { factValues } from './fact-values.ts'
+import { factValues, type StoredFactBatch } from './fact-values.ts'
 import { adoptFinalFact, restoreSavedFact } from './ledger-final-fact.ts'
 import { createLedgerFinalPlanner } from './ledger-final-planning.ts'
 import { matchEnvironmentAdoption } from './environment-adoption.ts'
 import { controlIntent } from './control-intent.ts'
 import { controlProgress } from './control-progress.ts'
-import { decideControl, decideRecordControl } from './ledger-control.ts'
+import { decideControl, decideRecordControl, decideStandingEnd } from './ledger-control.ts'
 import { createReleaseCommands } from './ledger-release.ts'
 import { settleLostWith } from './ledger-lost.ts'
 import { controlSubject, createLedgerControls } from './ledger-control-subjects.ts'
@@ -1037,6 +1037,19 @@ export function createToolLedger<P, B extends ContentBlock>(
     return releaseQueue(context.ok, record.ok, settled.ok)
   }
 
+  const endSuspended: ToolLedgerControls<P>['endSuspended'] = async input => {
+    const context = await writeEntry(input)
+    if ('failure' in context) return context
+    const control = decodeToolOperationId(Reflect.get(input, 'control'))
+    if ('failure' in control) return invalid('control', 'type')
+    const fields = { control: control.ok }
+    const { principal } = context.ok
+    const command = { principal, ...writeCommand(context.ok, fields), ...fields }
+    return settleSynthetic(context.ok, 'write', command.inputDigest, (snapshot, mint, prepared) =>
+      decideStandingEnd(snapshot, command, prepared, mint),
+    )
+  }
+
   const beginSegment = async (
     context: WriteEntry<P>,
     since: Snapshot['revision'],
@@ -1849,9 +1862,10 @@ export function createToolLedger<P, B extends ContentBlock>(
       },
     }).sweep,
     finalPlanner,
-    controls: Object.freeze(
-      createLedgerControls<P>({ subjects: settlement.controlSubjects, entry, transact }),
-    ),
+    controls: Object.freeze({
+      ...createLedgerControls<P>({ subjects: settlement.controlSubjects, entry, transact }),
+      endSuspended,
+    }),
     commands: Object.freeze(commands),
     reads: Object.freeze(reads),
     admissions: Object.freeze(admissions),
