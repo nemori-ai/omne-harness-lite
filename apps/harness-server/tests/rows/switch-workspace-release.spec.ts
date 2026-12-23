@@ -149,7 +149,7 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
         const instances = await instancesOf(tree, at.workspace)
         expect(instances.map(instance => instance.address).sort()).toEqual([blog, feature])
 
-        // Back to the first instance by its directory, then out of the workspace: nothing is associated again.
+        // Back to the first instance by its directory, then all of them taken away: nothing is associated again.
         const back = await ran(
           tree,
           session,
@@ -167,7 +167,10 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
           'done SwitchWorkspace directory=none associated=no',
         )
         expect(read(join(blog, 'back.txt'))).toBe('b')
-        expect(read(join(dirname(tree.storageRoot), 'workspace', 'nowhere.txt'))).toBe('n')
+        // With no workspace attached any more, no file is within reach, the default directory neither.
+        const fallback = join(dirname(tree.storageRoot), 'workspace', 'nowhere.txt')
+        expect(existsSync(fallback)).toBe(false)
+        expect(back.answers.at(-1)).toContain('no workspace is attached')
         expect(await instancesOf(tree, at.workspace)).toHaveLength(2)
       })
       expect(exitCode).toBe(0)
