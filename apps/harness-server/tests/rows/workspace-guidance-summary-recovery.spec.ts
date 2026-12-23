@@ -25,6 +25,7 @@ import {
   toolCallsByRequest,
   toolLedger,
 } from '../support/release-tree.ts'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { command, registered, sessionIn } from '../support/workspace-guidance.ts'
 
 const PRIVATE_A = 'PRIVATE_A_GUIDANCE_617'
@@ -47,7 +48,7 @@ it(
     let workCalls = 0
     let compactions = 0
     let refusalChecks = 0
-    const requests: { revoked: boolean; body: string; rawBody: string; path: string }[] = []
+    const requests: { revoked: boolean; asked: Asked; path: string }[] = []
     const summaries: {
       revoked: boolean
       material: string
@@ -153,18 +154,13 @@ it(
           }),
         },
         script: async request => {
-          requests.push({
-            revoked,
-            body: request.body,
-            rawBody: request.rawBody,
-            path: request.path,
-          })
+          requests.push({ revoked, asked: request.asked, path: request.path })
           const answer = await replies(request)
           if (workCalls !== 2) return answer
           const frame =
             'data: ' +
             JSON.stringify({
-              model: (JSON.parse(request.body) as { model: string }).model,
+              model: request.asked.model,
               choices: [{ delta: { content: 'memo '.repeat(24000) } }],
             }) +
             '\n\n'
@@ -226,14 +222,14 @@ it(
           const adopted = compressed.filter(entry => entry.kind === 'message.compaction')
           expect(adopted).toHaveLength(1)
           expect(textsOf(adopted[0]!.payload).join('\n')).toContain(PRIVATE_A)
-          expect(requests.at(-1)?.body).toContain('MIXED_SUMMARY')
-          expect(requests.at(-1)?.body).toContain(PUBLIC_TASK)
+          expect(requests.at(-1)?.asked.transcript).toContain('MIXED_SUMMARY')
+          expect(requests.at(-1)?.asked.transcript).toContain(PUBLIC_TASK)
           const before = statSync(join(a, 'note'))
           expect(readFileSync(join(a, 'note'), 'utf8')).toBe('one effect')
           await command(tree, ['select-resource', '--session', session, ...second])
           await drive('Continue in this legal workspace.', 3)
-          expect(requests.at(-1)?.body).toContain(LEGAL_B)
-          expect(requests.at(-1)?.body).toContain(PRIVATE_A)
+          expect(requests.at(-1)?.asked.transcript).toContain(LEGAL_B)
+          expect(requests.at(-1)?.asked.transcript).toContain(PRIVATE_A)
           historyAtRevocation = await historyOf(tree, session)
           recordsAtRevocation = tree.records.length
           Reflect.set(service, 'verify', async (...args: Parameters<typeof verify>) => {
@@ -261,7 +257,7 @@ it(
           const deadline = Date.now() + 30000
           for (;;) {
             const leaked =
-              requests.some(request => request.revoked && request.body.includes(PRIVATE_A)) ||
+              requests.some(request => request.revoked && request.asked.carries(PRIVATE_A)) ||
               summaries.some(summary => summary.revoked && summary.material.includes(PRIVATE_A))
             const sent = requests.some(request => request.revoked)
             if (leaked || sent || Date.now() > deadline) break
@@ -280,7 +276,7 @@ it(
           })
           expect(refusalChecks, 'A qualification was actually withdrawn').toBeGreaterThan(0)
           expect(
-            afterRequests.filter(request => request.body.includes(PRIVATE_A)),
+            afterRequests.filter(request => request.asked.carries(PRIVATE_A)),
             'no revoked mixed summary may reach a work or summary model endpoint',
           ).toHaveLength(0)
           expect(
@@ -291,8 +287,8 @@ it(
             afterRequests.length,
             'B remains legal and must continue rather than wait forever for A',
           ).toBeGreaterThan(0)
-          expect(afterRequests.at(-1)?.body).toContain(PUBLIC_TASK)
-          expect(afterRequests.at(-1)?.body).toContain(LEGAL_B)
+          expect(afterRequests.at(-1)?.asked.transcript).toContain(PUBLIC_TASK)
+          expect(afterRequests.at(-1)?.asked.transcript).toContain(LEGAL_B)
           const ended = await pollUntil(
             'the legal B continuation ends',
             () => historyOf(tree, session),

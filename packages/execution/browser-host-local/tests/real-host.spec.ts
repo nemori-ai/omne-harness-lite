@@ -771,6 +771,22 @@ describe('the seat checks of the backend itself', () => {
     }
   })
 
+  it('opens a page once its scripts have drawn something, and one that has none to draw it at once', async () => {
+    const world = await realWorld()
+    try {
+      const open = (path: string) =>
+        world.instance.open('a', { tab: null, destination: { url: `${site.origin}${path}` } })
+      const drawn = await open('/extra/late')
+      if (drawn.kind !== 'done') throw new Error(JSON.stringify(drawn))
+      expect(drawn.value.outline.map(each => each.name)).toContain('Late')
+      const began = Date.now()
+      expect((await open('/extra/nothing')).kind).toBe('done')
+      expect(Date.now() - began).toBeLessThan(3_000)
+    } finally {
+      await world.dispose()
+    }
+  })
+
   it.each([
     ['a click', { do: 'click', on: byName('button', 'Go') }],
     ['a key', { do: 'press', key: 'Enter' }],

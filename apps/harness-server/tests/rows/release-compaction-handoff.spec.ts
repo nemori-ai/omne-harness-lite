@@ -1,5 +1,7 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
+import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import { savedTenant } from '../r9/support.ts'
 import { readHistoryPage, sessionRef, tenantOf } from '../support/protocol-clients.ts'
 import {
@@ -90,15 +92,14 @@ it(
   { tags: ['slow'], timeout: 600_000 },
   async () => {
     const state = {
-      main: [] as string[],
-      summaries: [] as string[],
+      main: [] as Asked[],
+      summaries: [] as Asked[],
       draining: false,
     }
-    const script = ({ body }: { body: string }) => {
-      const request = JSON.parse(body) as { model: string }
-      const serving = { model: request.model, provider: 'Moonshot AI' }
-      if (body.includes('Summarize the conversation so far')) {
-        state.summaries.push(body)
+    const script: GatewayScript = ({ asked }) => {
+      const serving = { model: asked.model, provider: 'Moonshot AI' }
+      if (asked.mentions('Summarize the conversation so far')) {
+        state.summaries.push(asked)
         return {
           status: 200,
           contentType: 'text/event-stream',
@@ -108,7 +109,7 @@ it(
           ]),
         }
       }
-      state.main.push(body)
+      state.main.push(asked)
       if (state.draining)
         return {
           status: 200,

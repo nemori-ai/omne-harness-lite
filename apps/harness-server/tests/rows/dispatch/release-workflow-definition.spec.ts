@@ -6,13 +6,13 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Dispatch } from '@omne-harness/dispatch-contract'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plan,
   plannedFollowing,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -123,9 +123,7 @@ const BROKEN = {
 
 const run = (params: Record<string, unknown>): PlannedCall => ({
   tool: 'DynamicWorkflow',
-  command: 'run',
-  intent: 'run the workflow',
-  params,
+  arguments: { command: 'run', intent: 'run the workflow', params },
 })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
@@ -155,7 +153,7 @@ describe('workflow definitions on the release tree (C309)', () => {
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
         const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
         const parent = String(created.body['session'])
-        const ask = askerIn(tree)
+        const ask = planner(tree)
         const registry = await registryAs(tree, parent)
         const send = async (call: PlannedCall) => {
           const sent = await tree.cli(['send-input', '--session', parent, '--text', plan([call])])
@@ -245,9 +243,7 @@ describe('workflow definitions on the release tree (C309)', () => {
         const stopped = (await registry.made()).at(-1) as Dispatch
         await send({
           tool: 'DynamicWorkflow',
-          command: 'stop',
-          intent: 'stop it',
-          params: { dispatch: stopped.id },
+          arguments: { command: 'stop', intent: 'stop it', params: { dispatch: stopped.id } },
         })
         const confirmed = await pollUntil(
           'the stop of the outer workflow to be confirmed',

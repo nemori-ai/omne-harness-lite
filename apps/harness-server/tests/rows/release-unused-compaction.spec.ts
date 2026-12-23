@@ -9,6 +9,7 @@ import { modelClockKey } from '@omne-harness/model-cordis-contract/cordis'
 import { succeed } from '@omne-harness/operation-result'
 import { rewriteItems } from '@omne-harness/request-context'
 import { expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { faceOf } from '../governance/tenant-settings-support.ts'
 import { loginAccess } from '../model/public-stream-support.ts'
 import {
@@ -103,7 +104,7 @@ async function setMinutes(tree: ReleaseTree, value: number) {
 }
 
 it('a session left unused past the life of its cache is compacted before its next request, and otherwise goes on as it was', async () => {
-  const requests: string[] = []
+  const requests: Asked[] = []
   const compactions: SeenCompaction[] = []
   let reported = 0
   let said = ''
@@ -120,9 +121,9 @@ it('a session left unused past the life of its cache is compacted before its nex
         inject: [],
         executor: executor(compactions),
       },
-      script: ({ body, rawBody }) => {
-        requests.push(rawBody)
-        const { model } = JSON.parse(body) as { model: string }
+      script: ({ asked }) => {
+        requests.push(asked)
+        const { model } = asked
         // What the entry holds is counted by what was read and written: without both the size is only estimated.
         const usage = {
           prompt_tokens: reported,
@@ -168,12 +169,12 @@ it('a session left unused past the life of its cache is compacted before its nex
         const history = await ends(2)
         expect(outcomes(history)).toEqual(['completed', 'completed'])
         expect(requests).toHaveLength(sent + 1)
-        const last = requests.at(-1) ?? ''
-        expect(last).toContain('back again')
+        const last = requests.at(-1)
+        expect(last?.transcript).toContain('back again')
         return {
           asked: compactions.length - compacted,
           marked: kindsOf(history, 'message.compaction').length,
-          over: last.includes(SUMMARY) && !last.includes(first),
+          over: last?.mentions(SUMMARY) === true && !last.mentions(first),
         }
       }
       const COMPACTED = { asked: 1, marked: 1, over: true }

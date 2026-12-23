@@ -1,4 +1,5 @@
 // @module-tag slow
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -7,7 +8,6 @@ import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/
 import { StorageService, storageHostKey, storageKey } from '@omne-harness/sql-contract/cordis'
 import { createSqliteStorage, type SqliteStorageConfig } from '@omne-harness/sqlite-provider'
 import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import * as cordis from '../../../src/cordis.ts'
 import { defineRow } from '../../../src/row.ts'
 import { entryObjects } from '../../../src/entry/index.ts'
@@ -118,21 +118,17 @@ const sse = (events: readonly unknown[]): string =>
 
 `
 
-const serving = (body: string) => ({
-  model: (JSON.parse(body) as { model?: string }).model ?? 'unknown',
-})
-
 const TOOL = 'Shell'
 const CALL = '{"command":"info","params":{}}'
 
-const toolThenText: GatewayScript = ({ index, body }) => ({
+const toolThenText: GatewayScript = ({ index, asked }) => ({
   status: 200,
   contentType: 'text/event-stream',
   body: sse(
     index % 2 === 0
       ? [
           {
-            ...serving(body),
+            model: asked.model,
             choices: [
               {
                 delta: {
@@ -151,7 +147,7 @@ const toolThenText: GatewayScript = ({ index, body }) => ({
           { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
         ]
       : [
-          { ...serving(body), choices: [{ delta: { content: 'done' } }] },
+          { model: asked.model, choices: [{ delta: { content: 'done' } }] },
           { choices: [{ delta: {}, finish_reason: 'stop' }] },
         ],
   ),
@@ -168,14 +164,9 @@ async function toolRound(
   const commits: Commit[] = []
   const permissionTrace: PermissionObservation[] = []
   const management = permissionManagement()
-  const modelRequests: Array<Array<{ role: string; content?: unknown }>> = []
+  const requests: Asked[] = []
   const gateway = await startModelGateway(request => {
-    const parsed = z
-      .object({
-        messages: z.array(z.object({ role: z.string(), content: z.unknown().optional() })),
-      })
-      .parse(JSON.parse(request.body))
-    modelRequests.push(parsed.messages)
+    requests.push(request.asked)
     return toolThenText(request)
   })
   gateway.trustInProcess()
@@ -253,13 +244,9 @@ async function toolRound(
     if (!commits.some(commit => commit.answer.includes('command_limit'))) {
       await until(
         () =>
-          modelRequests
-            .flat()
-            .some(
-              message =>
-                message.role === 'tool' &&
-                JSON.stringify(message.content)?.includes('done placement'),
-            ),
+          requests.some(asked =>
+            asked.by('tool').some(each => each.text.includes('done placement')),
+          ),
         'the real Shell info result reaching the next Model request',
         60_000,
       )
@@ -285,7 +272,7 @@ async function toolRound(
       controller.abort('test: cold restart')
       expect((await finished).exitCode).toBe(0)
       const commitOffset = commits.length
-      const requestOffset = modelRequests.length
+      const requestOffset = requests.length
       controller = new AbortController()
       finished = launch()
       await until(() => connectable('127.0.0.1', port), 'the remounted tree to listen', 20_000)
@@ -299,13 +286,8 @@ async function toolRound(
       expect(second.status, second.stderr).toBe(0)
       await until(
         () =>
-          modelRequests.length >= requestOffset + 2 &&
-          JSON.stringify(
-            modelRequests
-              .at(-1)
-              ?.filter(message => message.role === 'tool')
-              .at(-1)?.content,
-          )?.includes('done placement') === true,
+          requests.length >= requestOffset + 2 &&
+          requests.at(-1)?.by('tool').at(-1)?.text.includes('done placement') === true,
         'a new real Tool result after cold restart',
         60_000,
       )
@@ -319,7 +301,7 @@ async function toolRound(
       const changed = await management.denyShell(session, { loginIdentifier: 'dana', credential })
       expect(changed, JSON.stringify(changed)).toHaveProperty('ok')
       const traceOffset = permissionTrace.length
-      const requestOffset = modelRequests.length
+      const requestOffset = requests.length
       const invokes = permissionTrace.filter(value => value.stage === 'tool-invoke').length
       expect(invokes).toBeGreaterThan(0)
       const second = await cli(['send-input', '--session', session, '--text', 'try Shell again'])
@@ -344,14 +326,14 @@ async function toolRound(
       })
       await until(
         () =>
-          modelRequests.length >= requestOffset + 2 &&
-          JSON.stringify(
-            modelRequests
-              .at(-1)
-              ?.filter(message => message.role === 'tool')
-              .at(-1)?.content,
-          )?.includes('The tool call was denied by a rule or a prohibition and did not run.') ===
-            true,
+          requests.length >= requestOffset + 2 &&
+          requests
+            .at(-1)
+            ?.by('tool')
+            .at(-1)
+            ?.text.includes(
+              'The tool call was denied by a rule or a prohibition and did not run.',
+            ) === true,
         'the permission denial reaching the next Model request',
         60_000,
       )

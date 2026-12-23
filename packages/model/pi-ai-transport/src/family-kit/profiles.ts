@@ -2,7 +2,7 @@ import type {
   Adoption,
   ModelLimit,
   ModelProfileDefinition,
-  ReasoningEffortMapping,
+  ReasoningEffort,
   TokenLimit,
   UpstreamLimit,
 } from '@omne-harness/model-contract'
@@ -15,7 +15,8 @@ export type OfficialProfilesInput = Readonly<{
   compactionTriggerPercent: string
 }>
 
-export type EffortMappingOf<R extends GatewayRecord> = (record: R) => ReasoningEffortMapping
+/** The efforts the supplier lists for a model: what a user can choose, sent under the same name. */
+export type EffortsOf<R extends GatewayRecord> = (record: R) => readonly ReasoningEffort[]
 
 const PERCENT = /^(100|[1-9][0-9]?)$/
 
@@ -41,7 +42,7 @@ function profileOf<R extends GatewayRecord>(
   owner: string,
   record: R,
   input: OfficialProfilesInput,
-  effortMapping: EffortMappingOf<R>,
+  effortsOf: EffortsOf<R>,
 ): ModelProfileDefinition<'llm'> {
   const supplier = recordAdoption(owner, record)
   const { context } = record.profile
@@ -79,7 +80,7 @@ function profileOf<R extends GatewayRecord>(
     },
     limits,
     parameters: [],
-    reasoningEfforts: effortMapping(record),
+    reasoningEfforts: effortsOf(record),
     representation: componentAdoption(owner, record, 'representation'),
     meter: componentAdoption(owner, record, 'meter'),
     retryPolicy: input.retryPolicy,
@@ -91,7 +92,7 @@ export function officialProfilesOf<R extends GatewayRecord>(
   owner: string,
   records: readonly R[],
   input: OfficialProfilesInput,
-  effortMapping: EffortMappingOf<R>,
+  effortsOf: EffortsOf<R>,
 ): readonly ModelProfileDefinition<'llm'>[] {
   if (
     typeof input.compactionTriggerPercent !== 'string' ||
@@ -100,5 +101,5 @@ export function officialProfilesOf<R extends GatewayRecord>(
     throw new RangeError('compactionTriggerPercent must be a decimal integer from 1 to 100')
   return records
     .filter(record => record.status === 'current')
-    .map(record => profileOf(owner, record, input, effortMapping))
+    .map(record => profileOf(owner, record, input, effortsOf))
 }

@@ -151,7 +151,9 @@ it('what the rule takes, the shape takes too', () => {
     const value = valueFor(rule)
     const written = readJsonText(JSON.stringify(value) ?? 'null', LIMITS)
     if (written.kind !== 'ok') continue
-    const read = codecOf(rule).read(written.value, LIMITS, 1)
+    // A literal stands alone here, where a value of a later revision has nothing to be left out of.
+    const alone = rule.kind === 'literal' ? { kind: rule.kind, values: rule.values } : rule
+    const read = codecOf(alone).read(written.value, LIMITS, 1)
     if (!read.ok) continue
     checked += 1
     expect(

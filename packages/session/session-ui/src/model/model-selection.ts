@@ -20,6 +20,7 @@ export const EFFORT_WORD: Readonly<Record<ReasoningEffort, string>> = {
   medium: '中',
   high: '高',
   xhigh: '极高',
+  max: '最高',
 }
 export type ModelChoice = Readonly<{
   route: string

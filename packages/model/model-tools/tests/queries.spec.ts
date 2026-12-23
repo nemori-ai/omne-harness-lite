@@ -18,7 +18,7 @@ const LLM_DEFINITION = {
   },
   limits: [{ metric: 'image-bytes', provided: '5242880' }],
   parameters: [{ kind: 'temperature', value: 1 }],
-  reasoningEfforts: { low: 'low', high: 'high' },
+  reasoningEfforts: ['low', 'high'],
 }
 
 function run(source: ModelsCallSource | undefined, args: ModelsArguments) {

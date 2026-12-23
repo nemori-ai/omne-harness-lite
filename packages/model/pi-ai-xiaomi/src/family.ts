@@ -10,7 +10,7 @@ import {
 import type { TiktokenExecutor, TiktokenResources } from '@omne-harness/tokenizer-tiktoken'
 import { createXiaomiMeter } from './meter.ts'
 import { XIAOMI_OWNER } from './owner.ts'
-import { effortMapping } from './profiles.ts'
+import { effortsOf } from './profiles.ts'
 import { XIAOMI_RECORDS } from './records.ts'
 
 export type XiaomiFamilyConfig = GatewayFamilyConfig &
@@ -28,7 +28,7 @@ export function createXiaomiFamily(config: XiaomiFamilyConfig): PiFamily<PiChatB
         throw new RangeError(`record ${record.name} has no image-bytes limit`)
       return bindChatCompletions({
         record,
-        bindingEfforts: effortMapping(),
+        bindingEfforts: effortsOf(),
         supplier,
         hooks: chatTextHooks(XIAOMI_OWNER, record),
         meter: createXiaomiMeter(record, tokenizer, config.margin),

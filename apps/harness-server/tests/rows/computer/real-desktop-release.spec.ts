@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { SUBJECT } from '@omne-harness/computer-testbed/apps'
 import { expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { historyOf, onReleaseTree } from '../../support/release-tree.ts'
 import { filesUnder, storedTexts } from '../../support/stored-texts.ts'
@@ -23,9 +24,9 @@ it(
   async () => {
     const stage = new Stage()
     await stage.subject({ show: 'controls', seconds: 300 })
-    const sent: string[] = []
+    const sent: Asked[] = []
     const script: GatewayScript = request => {
-      sent.push(request.body)
+      sent.push(request.asked)
       return doing(request)
     }
     const options = {
@@ -52,7 +53,6 @@ it(
 
         const places = {
           history: JSON.stringify(await historyOf(tree, session)),
-          'requests of the model': sent.join('\n'),
           'tables of the server': storedTexts(tree.storageRoot).join('\n'),
           telemetry: JSON.stringify(tree.records),
           output: tree.serverOutput().join('\n'),
@@ -60,8 +60,10 @@ it(
             .map(file => readFileSync(file, 'latin1'))
             .join('\n'),
         }
-        const holding = (words: string) =>
-          Object.entries(places).flatMap(([name, text]) => (text.includes(words) ? [name] : []))
+        const holding = (words: string) => [
+          ...Object.entries(places).flatMap(([name, text]) => (text.includes(words) ? [name] : [])),
+          ...(sent.some(asked => asked.carries(words)) ? ['requests of the model'] : []),
+        ]
         // The words beside the password are there, so that a search which finds nothing means something.
         expect(holding('Orange harbour')).toEqual(
           expect.arrayContaining(['history', 'requests of the model', 'tables of the server']),

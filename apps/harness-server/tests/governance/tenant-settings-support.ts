@@ -16,8 +16,8 @@ export function faceOf(tree: ReleaseTree): TenantSettings<unknown> {
   return face
 }
 
-export const shellScript = toolCallsThenText(body => {
-  const label = /start: echo ([a-z0-9-]+)/.exec(body)?.[1]
+export const shellScript = toolCallsThenText(asked => {
+  const label = /start: echo ([a-z0-9-]+)/.exec(asked.transcript)?.[1]
   return label === undefined
     ? []
     : [

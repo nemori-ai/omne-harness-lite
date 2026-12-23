@@ -1,5 +1,6 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { answeringDecisions, type AskedDecision } from '../../support/decisions-script.ts'
 import {
   historyOf,
@@ -20,11 +21,11 @@ it(
   'a session that drives itself and has no goal is judged by the input that opened its round: it is sent on while that does not look done, and no goal appears in the session',
   { timeout: 300_000 },
   async () => {
-    const requests: string[] = []
+    const requests: Asked[] = []
     const judged: AskedDecision[] = []
-    const chat = toolCallsByRequest(body => {
-      requests.push(body)
-      return body.includes(WRITE.id) ? [] : [WRITE]
+    const chat = toolCallsByRequest(asked => {
+      requests.push(asked)
+      return asked.mentions(WRITE.id) ? [] : [WRITE]
     })
     const script = answeringDecisions(
       chat,
@@ -60,8 +61,8 @@ it(
       expect(sentOn).toHaveLength(1)
       expect(sentOn[0]).toContain('- [A1] 这段输入要的事做完了：证据显示没做到（判定）')
       expect(reminders(entries).join('\n')).not.toContain('the goal of this session')
-      expect(requests[1]).not.toContain(SENT_ON)
-      expect(requests[2]?.split(SENT_ON)).toHaveLength(2)
+      expect(requests[1]?.mentions(SENT_ON)).toBe(false)
+      expect(requests[2]?.transcript.split(SENT_ON)).toHaveLength(2)
 
       const { agent, goals } = await goalsOf(tree, session)
       expect(await goals.read(agent, session)).toEqual({

@@ -16,6 +16,7 @@ import { FrameBook, type InFrame } from './frame-book.ts'
 const APPEARS_POLL_MS = 100
 const LOOK_MS = 20
 const MOVING_MS = 1_500
+const BLANK_MS = 10_000
 const REACH_TRIES = 3
 const REACH_GAP_MS = 50
 const HOVER_MS = 60
@@ -81,7 +82,7 @@ export class HostPage implements DriverPage {
   }
 
   /** Waits until a document has been quiet for a while from now on, at most so long. A page on its way to another, or
-   * still read in, is given a little more. No question is left open in a page meanwhile: one that leaves answers none. */
+   * still read in, is given a little more, and one with nothing drawn yet the most. No question is left open in a page meanwhile: one that leaves answers none. */
   async #settle(frame: string | null, capMs: number, quietMs: number): Promise<void> {
     const now = () =>
       /* wall-clock: operation-timing -- How long to wait for a page to be quiet. */ performance.now()
@@ -92,9 +93,10 @@ export class HostPage implements DriverPage {
         this.#ask({ do: 'leaving', target: this.#target }),
       ])
       if (calm === undefined && frame !== null) return
-      const moving = leaving || calm === undefined || calm.loading
+      const blank = calm?.blank === true
+      const moving = leaving || calm === undefined || calm.loading || blank
       const spent = now() - began
-      if (spent >= (moving ? Math.max(capMs, MOVING_MS) : capMs)) return
+      if (spent >= (blank ? BLANK_MS : moving ? Math.max(capMs, MOVING_MS) : capMs)) return
       if (!moving && !calm.busy && Math.min(calm.quietMs, spent) >= quietMs) return
       await pause(LOOK_MS)
     }

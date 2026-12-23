@@ -3,6 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import type { Asked, Said } from '../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import {
   historyOf,
@@ -30,22 +31,9 @@ const noReply = {
   body: sse([{ ...serving, ...stop }]),
 }
 
-type Asked = Readonly<{ role: string; text: string }>
-
-/** The messages of a model request, each as its role and its whole content as text. */
-function messagesOf(body: string): Asked[] {
-  const parsed = JSON.parse(body) as { messages?: { role?: string; content?: unknown }[] }
-  return (parsed.messages ?? []).map(message => ({
-    role: String(message.role),
-    text: JSON.stringify(message.content ?? null),
-  }))
-}
-
 /** What a request brings after the last reply of the model: the news it asks about. */
-function newsOf(body: string): Asked[] {
-  const messages = messagesOf(body)
-  return messages.slice(messages.findLastIndex(message => message.role === 'assistant') + 1)
-}
+const newsOf = ({ said }: Asked): readonly Said[] =>
+  said.slice(said.findLastIndex(each => each.from === 'assistant') + 1)
 
 const count = (entries: readonly Entry[], kind: string) =>
   entries.filter(entry => entry.kind === kind).length
@@ -75,12 +63,12 @@ describe('an input reaches the model with the step that takes it', () => {
     const OPENING = 'start: a question with a slow answer'
     const FOLLOW = 'follow-up: one more thing'
     const held = Promise.withResolvers<void>()
-    const asked = { ownReply: 0 }
-    const requests: string[] = []
-    const script: GatewayScript = likeARealModel(({ body }) => {
-      requests.push(body)
+    const counted = { ownReply: 0 }
+    const requests: Asked[] = []
+    const script: GatewayScript = likeARealModel(({ asked }) => {
+      requests.push(asked)
       // The first reply sends some words, then holds until the follow-up is in.
-      if (!body.includes(FOLLOW))
+      if (!asked.mentions(FOLLOW))
         return {
           status: 200,
           contentType: 'text/event-stream',
@@ -88,7 +76,7 @@ describe('an input reaches the model with the step that takes it', () => {
           rest: { after: held.promise, body: sse([words('answer'), stop]) },
         }
       return reply('second answer')
-    }, asked)
+    }, counted)
     const exitCode = await onReleaseTree(
       { script, permission: 'bypass-permissions' },
       async tree => {
@@ -104,15 +92,14 @@ describe('an input reaches the model with the step that takes it', () => {
 
         expect(outcomes(entries)).toEqual(['completed'])
         expect(count(entries, 'run.started')).toBe(1)
-        expect(asked.ownReply).toBe(0)
+        expect(counted.ownReply).toBe(0)
         expect(requests).toHaveLength(2)
-        expect(requests[0]).not.toContain(FOLLOW)
-        const news = newsOf(requests[1] ?? '')
-        expect(news.map(message => message.role)).toEqual(['user'])
+        const [first, second] = requests as [Asked, Asked]
+        expect(first.transcript).not.toContain(FOLLOW)
+        const news = newsOf(second)
+        expect(news.map(each => each.from)).toEqual(['person'])
         expect(news[0]?.text).toContain(FOLLOW)
-        expect(messagesOf(requests[1] ?? '').some(message => message.role === 'assistant')).toBe(
-          true,
-        )
+        expect(second.said.some(each => each.from === 'assistant')).toBe(true)
       },
     )
     expect(exitCode).toBe(0)
@@ -131,10 +118,10 @@ describe('an input reaches the model with the step that takes it', () => {
           run_in_background: true,
         },
       })
-    const asked = { ownReply: 0 }
-    const requests: string[] = []
-    const base = toolCallsByRequest(body =>
-      body.includes(OPENING) && !body.includes('"role":"tool"')
+    const counted = { ownReply: 0 }
+    const requests: Asked[] = []
+    const base = toolCallsByRequest(asked =>
+      asked.mentions(OPENING) && !asked.answered
         ? [
             { id: 'call_stop', tool: 'Shell', arguments: command('never-delivery') },
             { id: 'call_keep', tool: 'Shell', arguments: command('go-delivery') },
@@ -143,12 +130,12 @@ describe('an input reaches the model with the step that takes it', () => {
     )
     // The model has no reply for the reminder of the stop until a person writes again.
     const script: GatewayScript = likeARealModel(request => {
-      requests.push(request.body)
-      return newsOf(request.body).some(message => message.text.includes(STOPPED)) &&
-        !request.body.includes(FOLLOW)
+      const { asked } = request
+      requests.push(asked)
+      return newsOf(asked).some(each => each.text.includes(STOPPED)) && !asked.mentions(FOLLOW)
         ? noReply
         : base(request)
-    }, asked)
+    }, counted)
     const exitCode = await onReleaseTree(
       { script, permission: 'bypass-permissions', extraHistoryKinds: ['message.system_reminder'] },
       async tree => {
@@ -194,10 +181,8 @@ describe('an input reaches the model with the step that takes it', () => {
         const entries = await ended(tree, session, 3)
         expect(outcomes(entries)).toEqual(['completed', 'failed', 'completed'])
         expect(count(entries, 'run.started')).toBe(3)
-        expect(asked.ownReply).toBe(0)
-        const last = messagesOf(requests.at(-1) ?? '')
-          .map(message => message.text)
-          .join('\n')
+        expect(counted.ownReply).toBe(0)
+        const last = requests.at(-1)?.transcript ?? ''
         expect(last).toContain(STOPPED)
         expect(last.indexOf(STOPPED)).toBeLessThan(last.indexOf(FOLLOW))
       },

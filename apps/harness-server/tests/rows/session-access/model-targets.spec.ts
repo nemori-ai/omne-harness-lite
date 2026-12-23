@@ -32,7 +32,7 @@ const source = {
 }
 const profile = {
   adoption,
-  definition: { reasoningEfforts: { low: 'low', high: 'high' } },
+  definition: { reasoningEfforts: ['low', 'high'] },
 } as unknown as ModelProfile<'llm'>
 
 function resolved(

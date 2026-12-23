@@ -39,7 +39,7 @@ describe('officialQwenProfiles', () => {
           { metric: 'voice-duration-ms', provided: '300000', upstream: unknown },
         ],
         parameters: [],
-        reasoningEfforts: { low: 'low', medium: 'medium', xhigh: 'xhigh' },
+        reasoningEfforts: ['low', 'medium', 'xhigh'],
         representation: componentAdoption(QWEN_OWNER, RECORD, 'representation'),
         meter: componentAdoption(QWEN_OWNER, RECORD, 'meter'),
         retryPolicy: RETRY,

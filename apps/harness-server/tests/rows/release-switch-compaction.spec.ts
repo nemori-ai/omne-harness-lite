@@ -11,6 +11,7 @@ import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
 import { ModelProfilesLocalPlugin } from '@omne-harness/model-host-local/cordis'
 import { succeed } from '@omne-harness/operation-result'
 import { expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { defineRow } from '../../src/row.ts'
 import { modelRowsOperatorConfig } from '../r9/support.ts'
 import { setModelSwitches } from '../support/model-switches.ts'
@@ -119,7 +120,6 @@ const SERVED_BY: Readonly<Record<string, string>> = {
   [MIDDLE]: 'xAI',
   [WIDE]: 'Anthropic',
 }
-type Sent = Readonly<{ model: string; raw: string }>
 const outcomes = (entries: readonly Entry[]) =>
   entries
     .filter(entry => entry.kind === 'run.terminal')
@@ -127,7 +127,7 @@ const outcomes = (entries: readonly Entry[]) =>
 
 /** A session of two rounds on one model, the model changed, and one round more. */
 async function switched(before: string, after: string, gone = false) {
-  const sent: Sent[] = []
+  const sent: Asked[] = []
   const compactions: SeenCompaction[] = []
   now.gone = null
   let history: readonly Entry[] = []
@@ -138,10 +138,9 @@ async function switched(before: string, after: string, gone = false) {
       model: before,
       compactionProvider: provider(compactions),
       ...TAKING_AWAY,
-      script: ({ body, rawBody }) => {
-        const { model } = JSON.parse(body) as { model: string }
-        sent.push({ model, raw: rawBody })
-        const serving = { model, provider: SERVED_BY[model] }
+      script: ({ asked }) => {
+        sent.push(asked)
+        const serving = { model: asked.model, provider: SERVED_BY[asked.model] }
         return {
           status: 200,
           contentType: 'text/event-stream',
@@ -194,7 +193,7 @@ it('C19: a change of the model compacts first for the model before, and the mode
   expect(suppliersOf(compaction)).toContain('kimi-k2.7-code')
   expect(compaction.input.continues).toMatchObject({ change: 'none' })
   expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
-  expect(sent[2]?.raw).toContain(SUMMARY)
+  expect(sent[2]?.transcript).toContain(SUMMARY)
 }, 240_000)
 
 it.each([
@@ -211,7 +210,7 @@ it.each([
     expect(suppliersOf(compaction)).toContain(supplier)
     expect(compaction.input).not.toHaveProperty('continues')
     expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
-    expect(sent[2]?.raw).toContain(SUMMARY)
+    expect(sent[2]?.transcript).toContain(SUMMARY)
   },
   240_000,
 )

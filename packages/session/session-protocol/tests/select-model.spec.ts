@@ -23,7 +23,7 @@ describe('select-model', () => {
 
   it('names the target route under a control identity', () => {
     expectRoundTrip(select.body, { tenant, session, controlId: 'control', model })
-    for (const reasoningEffort of ['low', 'medium', 'high', 'xhigh'])
+    for (const reasoningEffort of ['low', 'medium', 'high', 'xhigh', 'max'])
       expectRoundTrip(select.body, {
         tenant,
         session,
@@ -32,7 +32,7 @@ describe('select-model', () => {
         reasoningEffort,
       })
     for (const sample of [
-      { tenant, session, controlId: 'control', model, reasoningEffort: 'max' },
+      { tenant, session, controlId: 'control', model, reasoningEffort: 'ultra' },
       { tenant, session, controlId: 'control', model: '' },
       { tenant, session, controlId: '', model },
       { tenant, session, model },

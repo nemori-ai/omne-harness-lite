@@ -14,6 +14,7 @@ import { expect, it, onTestFinished } from 'vitest'
 import { sessionModelHistoryReadinessKey } from '@omne-harness/session-adapters/cordis'
 import { coverablePrefix, decodeCompactionOutcome } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { historyOf, onReleaseTree, pollUntil, toolCallsByRequest } from '../support/release-tree.ts'
 
 import { command, registered, sessionIn, run } from '../support/workspace-guidance.ts'
@@ -30,38 +31,32 @@ it(
     writeFileSync(join(base, 'AGENTS.md'), 'OUTSIDE_GUIDANCE_856')
     writeFileSync(join(child, 'AGENTS.md'), 'CHILD_GUIDANCE_629')
     writeFileSync(join(root, 'AGENTS.md'), 'ROOT_GUIDANCE_471')
-    const captured: { role: string; content: unknown }[][] = []
+    const requests: Asked[] = []
     await onReleaseTree(
       {
-        script: toolCallsByRequest(body => {
-          captured.push(
-            (JSON.parse(body) as { messages: { role: string; content: unknown }[] }).messages,
-          )
+        script: toolCallsByRequest(asked => {
+          requests.push(asked)
           return []
         }),
         extraHistoryKinds: ['message.system_reminder'],
       },
       async tree => {
         const entries = await run(tree, await sessionIn(tree, root))
-        expect(captured).toHaveLength(1)
-        const messages = captured[0]!
-        expect(JSON.stringify(messages.filter(m => m.role === 'system'))).not.toContain(
-          'ROOT_GUIDANCE_471',
-        )
-        const guidance = messages.filter(m =>
-          JSON.stringify(m.content).includes('ROOT_GUIDANCE_471'),
-        )
+        expect(requests).toHaveLength(1)
+        const asked = requests[0]!
+        expect(asked.system).not.toContain('ROOT_GUIDANCE_471')
+        const guidance = asked.said.filter(each => each.text.includes('ROOT_GUIDANCE_471'))
         expect(guidance).toHaveLength(1)
-        expect(JSON.stringify(guidance)).toContain('AGENTS.md')
-        expect(JSON.stringify(messages)).not.toMatch(/OUTSIDE_GUIDANCE_856|CHILD_GUIDANCE_629/u)
+        expect(guidance[0]?.text).toContain('AGENTS.md')
+        expect(asked.transcript).not.toMatch(/OUTSIDE_GUIDANCE_856|CHILD_GUIDANCE_629/u)
         expect(
           JSON.stringify(entries.filter(entry => entry.kind === 'message.system_reminder')),
         ).toContain('ROOT_GUIDANCE_471')
         const empty = join(base, 'empty')
         mkdirSync(empty)
         await run(tree, await sessionIn(tree, empty))
-        expect(captured).toHaveLength(2)
-        expect(JSON.stringify(captured[1])).not.toMatch(
+        expect(requests).toHaveLength(2)
+        expect(requests[1]?.transcript).not.toMatch(
           /ROOT_GUIDANCE_471|OUTSIDE_GUIDANCE_856|CHILD_GUIDANCE_629/u,
         )
       },
@@ -79,9 +74,9 @@ it(
     mkdirSync(leaf, { recursive: true })
     writeFileSync(join(root, 'src', 'AGENTS.md'), 'PARENT_GUIDANCE_107')
     writeFileSync(join(leaf, 'AGENTS.md'), 'LEAF_GUIDANCE_313')
-    const requests: string[] = []
-    const script = toolCallsByRequest(body => {
-      requests.push(body)
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
       return requests.length === 1
         ? [
             {
@@ -102,9 +97,9 @@ it(
         const entries = await run(tree, await sessionIn(tree, root))
         expect(readFileSync(join(leaf, 'note.txt'), 'utf8')).toBe('one write')
         expect(requests).toHaveLength(2)
-        expect(requests[0]).not.toMatch(/PARENT_GUIDANCE_107|LEAF_GUIDANCE_313/u)
-        expect(requests[1]).toContain('PARENT_GUIDANCE_107')
-        expect(requests[1]).toContain('LEAF_GUIDANCE_313')
+        expect(requests[0]?.transcript).not.toMatch(/PARENT_GUIDANCE_107|LEAF_GUIDANCE_313/u)
+        expect(requests[1]?.transcript).toContain('PARENT_GUIDANCE_107')
+        expect(requests[1]?.transcript).toContain('LEAF_GUIDANCE_313')
         const result = entries.findIndex(entry => entry.kind === 'message.tool')
         const guidance = entries.findIndex(
           entry =>
@@ -135,9 +130,9 @@ it(
       )
     const alternatePay = existsSync(join(root, 'src', 'PAY')) ? 'PAY' : 'pay'
     const batches = [['docs', 'pay'], ['next'], ['pay', 'docs'], [alternatePay]]
-    const requests: string[] = []
-    const script = toolCallsByRequest(body => {
-      requests.push(body)
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
       const step = requests.length
       if (step === 3) writeFileSync(join(root, 'src', 'pay', 'AGENTS.md'), 'GUIDE_pay_v2')
       const leaves = batches[step - 1] ?? []
@@ -154,12 +149,12 @@ it(
     await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
       await run(tree, await sessionIn(tree, root))
       expect(requests).toHaveLength(batches.length + 1)
-      for (const [index, request] of requests.entries()) {
-        expect(request.split('ROOT_55917')).toHaveLength(2)
-        expect(request.split('SHARED_62585')).toHaveLength(index >= 1 ? 2 : 1)
-        expect(request.split('GUIDE_SHARED_BYTES_672')).toHaveLength(index >= 1 ? 3 : 1)
-        expect(request.split('GUIDE_next')).toHaveLength(index >= 2 ? 2 : 1)
-        expect(request.split('GUIDE_pay_v2')).toHaveLength(index >= 3 ? 2 : 1)
+      for (const [index, { transcript }] of requests.entries()) {
+        expect(transcript.split('ROOT_55917')).toHaveLength(2)
+        expect(transcript.split('SHARED_62585')).toHaveLength(index >= 1 ? 2 : 1)
+        expect(transcript.split('GUIDE_SHARED_BYTES_672')).toHaveLength(index >= 1 ? 3 : 1)
+        expect(transcript.split('GUIDE_next')).toHaveLength(index >= 2 ? 2 : 1)
+        expect(transcript.split('GUIDE_pay_v2')).toHaveLength(index >= 3 ? 2 : 1)
       }
       for (const [step, leaves] of batches.entries())
         for (const leaf of leaves)
@@ -185,10 +180,9 @@ it(
       mkdirSync(root)
       writeFileSync(join(root, 'AGENTS.md'), text)
     }
-    type WireMessage = { role: string; content: unknown }
-    const requests: WireMessage[][] = []
-    const script = toolCallsByRequest(body => {
-      requests.push((JSON.parse(body) as { messages: WireMessage[] }).messages)
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
       const target = requests.length === 3 ? b : requests.length === 4 ? a : null
       return target === null
         ? []
@@ -213,19 +207,15 @@ it(
         await run(tree, session, ordinal)
       }
       expect(requests).toHaveLength(5)
-      for (const [index, request] of requests.entries()) {
-        const body = JSON.stringify(request)
-        expect(body.split('GUIDE_A_911')).toHaveLength(2)
-        expect(body.split('GUIDE_B_884')).toHaveLength(index === 0 ? 1 : 2)
+      for (const [index, { said, transcript }] of requests.entries()) {
+        expect(transcript.split('GUIDE_A_911')).toHaveLength(2)
+        expect(transcript.split('GUIDE_B_884')).toHaveLength(index === 0 ? 1 : 2)
         if (index > 0) {
-          const prior = requests[index - 1]!
-          expect(request.slice(0, prior.length)).toEqual(prior)
+          const prior = requests[index - 1]!.said
+          expect(said.slice(0, prior.length)).toEqual(prior)
         }
-        const manifests = request.filter(m =>
-          JSON.stringify(m).includes('session.workspace-guidance'),
-        )
-        const latest = JSON.stringify(manifests.at(-1))
-        expect(latest).toContain([a, b, a, b, a][index])
+        const latest = said.findLast(each => each.text.includes('session.workspace-guidance'))
+        expect(latest?.text).toContain([a, b, a, b, a][index])
       }
     })
   },
@@ -243,9 +233,9 @@ it(
     mkdirSync(leaf, { recursive: true })
     mkdirSync(b)
     writeFileSync(join(leaf, 'AGENTS.md'), 'STALE_BODY_410')
-    const requests: string[] = []
-    const script = toolCallsByRequest(body => {
-      requests.push(body)
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
       return requests.length === 1
         ? [
             {
@@ -293,7 +283,7 @@ it(
         )
         expect(readFileSync(join(leaf, 'completed'), 'utf8')).toBe('completed')
         expect(requests).toHaveLength(2)
-        expect(requests[1]).not.toContain('STALE_BODY_410')
+        expect(requests[1]?.transcript).not.toContain('STALE_BODY_410')
         const evidence = entries.filter(
           e => e.kind === 'call.execution-fact' && JSON.stringify(e.payload).includes(leaf),
         )
@@ -317,9 +307,9 @@ it.each(['root', 'all', 'none', 'unreadable'] as const)(
       ['src/docs', 'DOCS'],
     ] as const)
       writeFileSync(join(root, directory, 'AGENTS.md'), 'BODY_379_' + marker)
-    const requests: string[] = []
-    const calls = toolCallsByRequest(body => {
-      requests.push(body)
+    const requests: Asked[] = []
+    const calls = toolCallsByRequest(asked => {
+      requests.push(asked)
       const leaves = requests.length === 1 ? ['pay', 'docs'] : requests.length === 2 ? ['pay'] : []
       return leaves.map(leaf => ({
         id: 'call_' + requests.length + '_' + leaf,
@@ -410,7 +400,7 @@ it.each(['root', 'all', 'none', 'unreadable'] as const)(
           const frame =
             'data: ' +
             JSON.stringify({
-              model: (JSON.parse(input.body) as { model: string }).model,
+              model: input.asked.model,
               choices: [{ delta: { content: 'memo '.repeat(1_000) } }],
             }) +
             '\n\n'
@@ -466,8 +456,8 @@ it.each(['root', 'all', 'none', 'unreadable'] as const)(
         expect(compactions).toBe(1)
         expect(requests).toHaveLength(3)
         expect(entries.filter(e => e.kind === 'run.started')).toHaveLength(1)
-        expect(requests[1]).toContain('BODY_379_DOCS')
-        const after = requests[2]!
+        expect(requests[1]?.transcript).toContain('BODY_379_DOCS')
+        const after = requests[2]!.transcript
         expect(after).toContain('SUMMARY_5891')
         if (retained !== 'all') expect(after).not.toContain('BODY_379_DOCS')
         for (const marker of ['ROOT', 'PARENT', 'PAY'])

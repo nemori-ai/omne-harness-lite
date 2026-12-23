@@ -1,5 +1,6 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
@@ -21,18 +22,17 @@ it(
   async () => {
     const glm52 = 'z-ai/glm-5.2'
     const glm53 = 'z-ai/glm-5.3'
-    const outbound: Array<{ model: string; reasoning?: { effort?: string } }> = []
+    const outbound: Asked[] = []
     const exitCode = await onReleaseTree(
       {
         model: glm52,
-        script: request => {
-          const body = JSON.parse(request.rawBody)
-          outbound.push(body)
+        script: ({ asked }) => {
+          outbound.push(asked)
           return {
             status: 200,
             contentType: 'text/event-stream',
             body: sse([
-              { model: body.model, provider: 'Z.AI', choices: [{ delta: { content: 'done' } }] },
+              { model: asked.model, provider: 'Z.AI', choices: [{ delta: { content: 'done' } }] },
               { choices: [{ delta: {}, finish_reason: 'stop' }] },
             ]),
           }
@@ -49,7 +49,7 @@ it(
         const selections = [
           [glm52, 'high'],
           [glm52, 'xhigh'],
-          [glm53, 'medium'],
+          [glm53, 'max'],
         ] as const
         for (const [index, [model, reasoningEffort]] of selections.entries()) {
           const change = await client['select-model']({
@@ -85,12 +85,12 @@ it(
         })
         expect(await client['read-model-selection'](target)).toMatchObject({
           outcome: 'succeeded',
-          body: { model: glm53, reasoningEffort: 'medium' },
+          body: { model: glm53, reasoningEffort: 'max' },
         })
-        expect(outbound.map(body => [body.model, body.reasoning?.effort])).toEqual([
+        expect(outbound.map(asked => [asked.model, asked.effort])).toEqual([
           [glm52, 'high'],
           [glm52, 'xhigh'],
-          [glm53, 'high'],
+          [glm53, 'max'],
         ])
       },
     )
@@ -103,16 +103,15 @@ it(
   { tags: ['slow'], timeout: 240_000 },
   async () => {
     const glm53 = 'z-ai/glm-5.3'
-    const outbound: Array<{ model: string; reasoning?: { effort?: string } }> = []
+    const outbound: Asked[] = []
     // The request head lives with its call: it is read while the gateway holds the call open.
     let storageRoot: string | undefined
     const recorded: unknown[] = []
     const exitCode = await onReleaseTree(
       {
         model: glm53,
-        script: request => {
-          const body = JSON.parse(request.rawBody)
-          outbound.push(body)
+        script: ({ asked }) => {
+          outbound.push(asked)
           for (const head of storageRoot === undefined ? [] : storedModelRequests(storageRoot))
             recorded.push(
               (head['parameters'] as { kind: string }[]).find(
@@ -123,7 +122,7 @@ it(
             status: 200,
             contentType: 'text/event-stream',
             body: sse([
-              { model: body.model, provider: 'Z.AI', choices: [{ delta: { content: 'done' } }] },
+              { model: asked.model, provider: 'Z.AI', choices: [{ delta: { content: 'done' } }] },
               { choices: [{ delta: {}, finish_reason: 'stop' }] },
             ]),
           }
@@ -154,20 +153,19 @@ it(
           ...target,
           controlId: 'chosen',
           model: glm53,
-          reasoningEffort: 'medium',
+          reasoningEffort: 'max',
         })
         expect(chosen).toMatchObject({ outcome: 'succeeded' })
         await ask(2)
-        // GLM 5.3 takes the unified low, medium and high as low, high and max on the wire.
-        expect(outbound.map(body => [body.model, body.reasoning?.effort])).toEqual([
-          [glm53, 'max'],
-          [glm53, 'low'],
+        expect(outbound.map(asked => [asked.model, asked.effort])).toEqual([
           [glm53, 'high'],
+          [glm53, 'low'],
+          [glm53, 'max'],
         ])
         expect(recorded).toEqual([
           { kind: 'reasoning-effort', value: 'high', scale: 'unified', basis: 'preference' },
           { kind: 'reasoning-effort', value: 'low', scale: 'unified', basis: 'preference' },
-          { kind: 'reasoning-effort', value: 'medium', scale: 'unified' },
+          { kind: 'reasoning-effort', value: 'max', scale: 'unified' },
         ])
       },
     )

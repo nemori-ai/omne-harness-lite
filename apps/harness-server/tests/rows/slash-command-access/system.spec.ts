@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { userMessageId } from '@omne-harness/session-protocol'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { savedTenant } from '../../r9/support.ts'
@@ -22,9 +23,9 @@ describe('a system command, on the release tree', () => {
     'does the operation of the session protocol it names, under its own access, and leaves the command in the session',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const requests: string[] = []
-      const script = toolCallsThenText(body => {
-        requests.push(body)
+      const requests: Asked[] = []
+      const script = toolCallsThenText(asked => {
+        requests.push(asked)
         return []
       })
       const options = { script, extraHistoryKinds: ['session.command-recorded'] }

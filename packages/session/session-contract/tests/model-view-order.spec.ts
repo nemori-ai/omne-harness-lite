@@ -4,7 +4,7 @@ import { encodeEntry } from '../src/entries.ts'
 import { materializeModelView } from '../src/model-view.ts'
 import { evidence } from '../src/testing.ts'
 import { DELIVERED_PROVENANCE } from '../src/model-provenance.ts'
-import type { EntryId, ExecutionId, InputId, SessionRevision } from '../src/identity.ts'
+import type { EntryId, InputId, SessionRevision } from '../src/identity.ts'
 import type { HistoryEntry } from '../src/faces.ts'
 
 const message = (value: unknown): Message => {
@@ -85,7 +85,13 @@ it('tells a reminder that was delivered as an input from one that tells the stat
         source: evidence('1'),
         admission: evidence('1'),
         consumption: null,
-        participation: { execution: 'execution-1' as ExecutionId, joint: 'delivered' },
+        participation: {
+          execution: 'execution-1',
+          operation: 'delivery-1',
+          joint: 'delivered',
+          written: '1',
+          handover: evidence('1'),
+        },
       },
       { owner: 'agent', via: 'agent-participant', source: evidence('1') },
     ),

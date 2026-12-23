@@ -1,3 +1,4 @@
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { interfaceProtocol } from '@omne-harness/interface-protocol'
 import { createClient } from '@omne-harness/sdk/core'
 import { describe, expect, it } from 'vitest'
@@ -9,22 +10,17 @@ import {
   tenantOf,
 } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/release-tree.ts'
-import { lastMessageOf } from '../../support/tools-flow.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 
 const PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 const ONE_PIXEL = Uint8Array.from(atob(PNG_BASE64), each => each.charCodeAt(0))
 
-const asksToLook = (body: string): boolean => {
-  const last = lastMessageOf(body)
-  return last?.role === 'user' && JSON.stringify(last.content).includes('look')
-}
-
-const bodies: string[] = []
-const script = toolCallsByRequest(body => {
-  bodies.push(body)
-  return asksToLook(body)
+const requests: Asked[] = []
+const script = toolCallsByRequest(asked => {
+  requests.push(asked)
+  const { last } = asked
+  return last?.from === 'person' && last.text.includes('look')
     ? [
         {
           id: `c_look_${String(Date.now())}`,
@@ -82,10 +78,8 @@ describe('AppView on the release tree (C18, IV-2)', () => {
         )
         expect(asked).toEqual(['notes dark'])
         // The Messages interface puts the picture in the tool result, beside the words of it.
-        const shown = lastMessageOf(bodies.at(-1) ?? '{"messages":[]}')?.content
-        const parts = (Array.isArray(shown) ? shown : []) as readonly { type?: string }[]
-        expect(parts.filter(part => part.type === 'image_url')).toEqual([
-          { type: 'image_url', image_url: { url: `data:image/png;base64,${PNG_BASE64}` } },
+        expect(requests.at(-1)?.last?.media).toEqual([
+          { kind: 'image', url: `data:image/png;base64,${PNG_BASE64}` },
         ])
         stop.abort()
         await serving

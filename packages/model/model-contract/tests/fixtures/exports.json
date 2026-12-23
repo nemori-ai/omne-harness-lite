@@ -958,11 +958,6 @@
               "pending": false
             },
             {
-              "name": "ReasoningEffortMapping",
-              "kind": "type",
-              "pending": false
-            },
-            {
               "name": "supportedReasoningEfforts",
               "kind": "value",
               "pending": false

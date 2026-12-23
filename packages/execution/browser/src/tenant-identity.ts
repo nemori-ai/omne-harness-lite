@@ -15,6 +15,7 @@ import {
   type IdentityState,
 } from './identity-epoch.ts'
 import { quietly } from './process.ts'
+import { siteOf } from './sites.ts'
 import { storageKeyOf } from './storage.ts'
 
 /** The browser's name for the tenant's identity; a session's is `session:<scope>`, so the two never meet. */
@@ -31,6 +32,8 @@ export interface TenantIdentityKeep {
   loadStorage(): Promise<ReadonlyMap<string, BrowserStorage> | 'unavailable'>
   putStorage(origin: string, items: BrowserStorage): Promise<void>
   removeStorage(origin: string): Promise<void>
+  markUsed(site: string): Promise<void>
+  unmarkUsed(site: string): Promise<void>
   clear(): Promise<'cleared' | 'unavailable'>
   /** The changes since the last export were not kept. */
   lost(reason: string): void
@@ -48,6 +51,19 @@ function byDomain(cookies: readonly BrowserCookie[]): Map<string, BrowserCookie[
   return grouped
 }
 
+export type IdentityWatch = Readonly<{
+  attended(): Promise<readonly string[]>
+  kept(): void
+}>
+type KeptPart<V> = Readonly<{
+  kept: Map<string, string>
+  keyOf: (value: V) => string
+  put: (name: string, value: V) => Promise<void>
+  remove: (name: string) => Promise<void>
+  current: () => boolean
+}>
+const UNWATCHED: IdentityWatch = { attended: async () => [], kept: () => undefined }
+
 /** The tenant's identity in one browser process; which result still counts is `stepIdentity`'s. */
 export class TenantIdentity {
   #state: IdentityState<BrowserDriver> = identityStart()
@@ -56,12 +72,16 @@ export class TenantIdentity {
   #keptStorage = new Map<string, string>()
   #quiet: (() => void) | undefined
   #order: Promise<unknown> = Promise.resolve()
+  #attendedSinceExport = new Set<string>()
+  #noting: Promise<unknown> = Promise.resolve()
   readonly #keep: TenantIdentityKeep
   readonly #timers: Timers
+  readonly #watch: IdentityWatch
 
-  constructor(keep: TenantIdentityKeep, timers: Timers) {
+  constructor(keep: TenantIdentityKeep, timers: Timers, watch: IdentityWatch = UNWATCHED) {
     this.#keep = keep
     this.#timers = timers
+    this.#watch = watch
   }
 
   #apply(event: IdentityEvent<BrowserDriver>): IdentityEffect<BrowserDriver> {
@@ -139,11 +159,37 @@ export class TenantIdentity {
 
   #changed(driver: BrowserDriver): void {
     if (this.#apply({ kind: 'changed', driver }).do !== 'quiet') return
+    const seen = this.#watch.attended().then(pages => {
+      for (const page of pages) this.#attendedSinceExport.add(siteOf(page))
+    })
+    this.#noting = quietly(Promise.all([this.#noting, quietly(seen)]))
     this.#quiet?.()
     this.#quiet = this.#timers.after(QUIET_MS, () => {
       this.#quiet = undefined
       void this.keep()
     })
+  }
+
+  /** An entry counts as kept once its site is marked too. */
+  async #sync<V>(now: ReadonlyMap<string, V>, part: KeptPart<V>) {
+    const gone: string[] = []
+    let put = 0
+    for (const [name, value] of now) {
+      if (!part.current()) break
+      const key = part.keyOf(value)
+      if (part.kept.get(name) === key) continue
+      await part.put(name, value)
+      if (this.#attendedSinceExport.has(siteOf(name))) await this.#keep.markUsed(siteOf(name))
+      if (part.current()) part.kept.set(name, key)
+      put += 1
+    }
+    for (const name of [...part.kept.keys()].filter(each => !now.has(each))) {
+      if (!part.current()) break
+      await part.remove(name)
+      if (part.current()) part.kept.delete(name)
+      gone.push(name)
+    }
+    return { put, gone }
   }
 
   keep(): Promise<void> {
@@ -152,37 +198,32 @@ export class TenantIdentity {
       const effect = this.#apply({ kind: 'keep' })
       if (effect.do !== 'export') return
       const { epoch, driver } = effect
+      const current = () => this.#current(epoch, driver)
+      const keep = this.#keep
       try {
-        const now = byDomain(await driver.export(TENANT_IDENTITY))
-        if (!this.#current(epoch, driver)) return
-        for (const [domain, cookies] of now) {
-          const key = keyOf(cookies)
-          if (this.#kept.get(domain) === key) continue
-          await this.#keep.put(domain, cookies)
-          if (!this.#current(epoch, driver)) return
-          this.#kept.set(domain, key)
-        }
-        for (const domain of [...this.#kept.keys()].filter(each => !now.has(each))) {
-          await this.#keep.remove(domain)
-          if (!this.#current(epoch, driver)) return
-          this.#kept.delete(domain)
-        }
-        const origins = new Map(
-          (await driver.exportStorage(TENANT_IDENTITY)).map(each => [each.origin, each.items]),
-        )
-        if (!this.#current(epoch, driver)) return
-        for (const [origin, items] of origins) {
-          const key = storageKeyOf(items)
-          if (this.#keptStorage.get(origin) === key) continue
-          await this.#keep.putStorage(origin, items)
-          if (!this.#current(epoch, driver)) return
-          this.#keptStorage.set(origin, key)
-        }
-        for (const origin of [...this.#keptStorage.keys()].filter(each => !origins.has(each))) {
-          await this.#keep.removeStorage(origin)
-          if (!this.#current(epoch, driver)) return
-          this.#keptStorage.delete(origin)
-        }
+        await this.#noting
+        const cookies = await this.#sync(byDomain(await driver.export(TENANT_IDENTITY)), {
+          kept: this.#kept,
+          keyOf,
+          put: (domain, now) => keep.put(domain, now),
+          remove: domain => keep.remove(domain),
+          current,
+        })
+        if (!current()) return
+        const exported = await driver.exportStorage(TENANT_IDENTITY)
+        const stored = await this.#sync(new Map(exported.map(each => [each.origin, each.items])), {
+          kept: this.#keptStorage,
+          keyOf: storageKeyOf,
+          put: (origin, now) => keep.putStorage(origin, now),
+          remove: origin => keep.removeStorage(origin),
+          current,
+        })
+        if (!current()) return
+        const still = new Set([...this.#kept.keys(), ...this.#keptStorage.keys()].map(siteOf))
+        for (const site of new Set([...cookies.gone, ...stored.gone].map(siteOf)))
+          if (!still.has(site)) await keep.unmarkUsed(site)
+        this.#attendedSinceExport.clear()
+        if ([cookies, stored].some(each => each.put + each.gone.length > 0)) this.#watch.kept()
       } catch (error) {
         this.#apply({ kind: 'keep-failed', epoch, driver })
         this.#keep.lost(error instanceof Error ? error.message : String(error))
@@ -192,12 +233,14 @@ export class TenantIdentity {
 
   ended(): void {
     this.#hush()
+    this.#attendedSinceExport.clear()
     this.#apply({ kind: 'ended' })
   }
 
   /** Every kept entry of the tenant goes, and so does the identity in a running browser. */
   clear(): Promise<'cleared' | 'unavailable'> {
     this.#hush()
+    this.#attendedSinceExport.clear()
     this.#apply({ kind: 'clear' })
     const epoch = this.#state.epoch
     return this.#next(async () => {
@@ -209,6 +252,7 @@ export class TenantIdentity {
         this.#kept = new Map()
         this.#keptStorage = new Map()
       }
+      this.#watch.kept()
       return cleared
     })
   }

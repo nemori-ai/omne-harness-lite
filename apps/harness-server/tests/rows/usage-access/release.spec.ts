@@ -1,5 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
+import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
 import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
 
@@ -15,8 +16,8 @@ const UPSTREAMS: Readonly<Record<string, string>> = {
 }
 
 /** A model that answers with text and says what the request took: 1000 new, 500 read from the cache. */
-const answerWithUsage = ({ body }: { body: string }) => {
-  const model = (JSON.parse(body) as { model?: string }).model ?? 'm'
+const answerWithUsage: GatewayScript = ({ asked }) => {
+  const { model } = asked
   const serving = { model, provider: UPSTREAMS[model] ?? 'OpenAI' }
   return {
     status: 200,

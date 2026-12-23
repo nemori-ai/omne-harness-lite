@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ElectronApplication } from '@playwright/test'
+import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
 import {
   startModelGateway,
   type GatewayAnswer,
@@ -60,11 +61,11 @@ export type Stack = Readonly<{
 
 /** A real server whose openai live calls go to the upstream double, the gateway for everything else. */
 export async function startLiveStack(
-  scripted: (body: string) => GatewayAnswer,
+  scripted: (asked: Asked) => GatewayAnswer,
   answerOf: (offer: string) => string | Promise<string>,
 ): Promise<Stack> {
   const scratch = newScratch('desktop-live-')
-  const gateway = await startModelGateway(async request => scripted(request.body))
+  const gateway = await startModelGateway(async request => scripted(request.asked))
   const upstream = await startLiveUpstream(answerOf)
   const bundle = join(scratch.base, 'trusted.pem')
   writeFileSync(

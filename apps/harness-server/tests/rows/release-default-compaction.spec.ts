@@ -1,5 +1,6 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
 import type { HistoryEntry } from '../support/protocol-clients.ts'
 import { observeCompactionFailures } from '../support/compaction-observation.ts'
@@ -21,8 +22,8 @@ it(
   'runs the default folded provider with no summary model call and resumes the same Run after its compaction',
   { timeout: 240_000 },
   async () => {
-    const main: string[] = []
-    const summaries: string[] = []
+    const main: Asked[] = []
+    const summaries: Asked[] = []
     let compacted = false
     // One result may be unacknowledged while the next turn asks for the model.
     await onReleaseTree(
@@ -31,11 +32,10 @@ it(
         collaboration: 'co-work',
         compactionTriggerPercent: '20',
         unacknowledgedResults: 8,
-        script: ({ body }) => {
-          const request = JSON.parse(body) as { model: string }
-          const serving = { model: request.model }
-          if (body.includes('Summarize the conversation so far for a later request')) {
-            summaries.push(body)
+        script: ({ asked }) => {
+          const serving = { model: asked.model }
+          if (asked.mentions('Summarize the conversation so far for a later request')) {
+            summaries.push(asked)
             return {
               status: 200,
               contentType: 'text/event-stream',
@@ -45,7 +45,7 @@ it(
               ]),
             }
           }
-          main.push(body)
+          main.push(asked)
           if (main.length > 25) throw new Error('the long conversation did not trigger compaction')
           const continuing = !compacted
           const content = continuing
@@ -133,11 +133,10 @@ it(
         const acts = summary.split('\n').filter(line => / ACT\]: .*unknown-command/u.test(line))
         expect(acts.length, 'what the agent did').toBeGreaterThan(0)
         expect(acts.join('\n'), 'a refused call is not told as done').not.toMatch(/-> ok/)
-        expect(Buffer.byteLength(main.at(-1) ?? '')).toBeLessThan(
-          Buffer.byteLength(main.at(-2) ?? ''),
-        )
-        expect(main.at(-1)).toContain(JSON.stringify(summary).slice(1, -1))
-        expect(main.at(-1)).not.toContain(FIRST)
+        const [before, after] = main.slice(-2).map(asked => asked.transcript) as [string, string]
+        expect(Buffer.byteLength(after)).toBeLessThan(Buffer.byteLength(before))
+        expect(after).toContain(summary)
+        expect(after).not.toContain(FIRST)
         expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
         expect(history.filter(entry => entry.kind === 'run.started')).toHaveLength(1)
         expect(history.filter(entry => entry.kind === 'run.terminal')).toHaveLength(1)

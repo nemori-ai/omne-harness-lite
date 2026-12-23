@@ -154,6 +154,14 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 报出：这样的字段没有登记；登记缺 `holds`、`taken`、`returned`、`whenFull`、`guard` 中的一项；`taken`、`returned`、`guard` 里没有写成 `` `<路径>#<文件里的原文>` `` 的位置，或点名的文件不在扫描到的执行模块里、文件里没有那段原文；`guard` 点名的不是用例文件；字段由别的名字算出，而 `derivedFrom` 空着或没提到那些名字；登记的字段已不存在，而登记没写卡号；`card` 不是 `#<卡号>`，或写了卡号没写 `onClose`；同一个字段登记两次；登记文件或发行配置读不出。写了 `notHeld` 的登记只核理由不空。
 - 不覆盖：名字不像占用上限的占用上限；成员代码里没有进发行配置的常数；点名的位置是不是每条路径都归还、点名的用例是不是真的占满又归还，由那条用例自己证明；带卡号的登记在字段删掉之后照样放过，规则不读卡的状态，卡关闭时按 `onClose` 处理那条登记。
 
+### 用例只有一处读模型请求的地方
+
+`model-request-read-once` 登记在 `REPOSITORY_RULES`，守[实验装配](../../apps/harness-server/docs/specs/lab.md)里测试网关「读一次」的承诺：用例问网关给的对话，不自己拆报文，所以换缺省模型、换接口都不改用例的结论。
+
+- 扫描 `apps/harness-server/tests/`、`apps/harness-server/acceptance/`、`apps/desktop/` 的 `e2e/`、`demo/`、`tests/` 与 `benchmarks/`。
+- 报出：代码里出现 `rawBody` 或 `chatRequestOf` 而没有登记的文件；登记了而不再用它们的文件。名单与每份的理由在 `src/rules/model-request-read-once.baseline.ts`，只减不增。
+- 不覆盖：注释与字符串里的名字；不经测试网关、自己起服务器收字节的用例；网关自己。登记的理由成不成立由评审判。
+
 ### 验收的覆盖声明
 
 `lint:rules` 找出 `acceptanceLock` 配置的成员根下每个 `acceptance/**/*.acceptance.ts`（不进 `node_modules`、`dist`），以规则 `acceptance-covers` 报出：

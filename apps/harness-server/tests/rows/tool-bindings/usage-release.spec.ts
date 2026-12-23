@@ -1,7 +1,7 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
-import { askerIn, plannedFollowing, type PlannedCall } from '../../support/planned-calls.ts'
+import { planner, plannedFollowing, type PlannedCall } from '../../support/planned-model.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -18,8 +18,7 @@ async function run(tree: ReleaseTree, ...argv: string[]): Promise<Printed> {
 /** Usage is not resident in the coding definition: a call of it goes through Tools. */
 const usage = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
   tool: 'Tools',
-  command: 'execute',
-  params: { name: 'Usage', command, arguments: params },
+  arguments: { command: 'execute', params: { name: 'Usage', command, arguments: params } },
 })
 
 /** The planned model, which also says what each request took: 1000 new, 500 read from the cache. */
@@ -107,7 +106,7 @@ describe('the Usage tool on the release tree', () => {
         expect(created).toMatchObject({ status: 0, outcome: 'succeeded' })
         const reader = String(created.body.session)
         const missing = `${target.slice(0, -1)}${target.endsWith('a') ? 'b' : 'a'}`
-        const results = await askerIn(tree)(
+        const results = await planner(tree)(
           reader,
           [usage('query')],
           [usage('query', { session: target })],

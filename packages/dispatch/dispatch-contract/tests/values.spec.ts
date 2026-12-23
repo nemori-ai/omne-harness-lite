@@ -179,9 +179,9 @@ describe('what is asked of the registry', () => {
   it('takes a model and an effort of the four; only a spawn may leave its definition out (C104)', () => {
     const named = { ...ask, model: 'gpt-x', effort: 'xhigh' }
     expect(takes(dispatchRequestSchema, named)).toBe(true)
-    for (const effort of ['low', 'medium', 'high', 'xhigh'])
+    for (const effort of ['low', 'medium', 'high', 'xhigh', 'max'])
       expect(takes(dispatchRequestSchema, { ...ask, effort })).toBe(true)
-    expect(takes(dispatchRequestSchema, { ...ask, effort: 'max' })).toBe(false)
+    expect(takes(dispatchRequestSchema, { ...ask, effort: 'ultra' })).toBe(false)
     expect(takes(dispatchRequestSchema, { ...ask, model: '' })).toBe(false)
     const { agent: _agent, ...nameless } = ask
     expect(takes(dispatchRequestSchema, nameless)).toBe(true)
@@ -194,9 +194,9 @@ describe('what is asked of the registry', () => {
     const basis = { owner: 'o', record: 'r', revision: '1', digest: 'd' }
     const model = { name: 'gpt-x', reasoningEffort: 'low', basis }
     expect(dispatchSchema.parse({ ...RECORD, model }).model).toEqual(model)
-    expect(takes(dispatchSchema, { ...RECORD, model: { ...model, reasoningEffort: 'max' } })).toBe(
-      false,
-    )
+    expect(
+      takes(dispatchSchema, { ...RECORD, model: { ...model, reasoningEffort: 'ultra' } }),
+    ).toBe(false)
   })
 
   it('takes a message with media named by their content references, up to eight (C105)', () => {

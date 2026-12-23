@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
-import { interfacePath } from '../../fixtures/gateway-wire.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
@@ -24,12 +23,12 @@ const LONG = 'The report says the passphrase is BLUE GIRAFFE 4172. '.repeat(400)
 const NATIVE = [{ id: 'file-parser', pdf: { engine: 'native' } }]
 const base64 = Buffer.from(PDF).toString('base64')
 
-type Received = Parameters<GatewayScript>[0] & Readonly<{ spoken: string }>
+type Received = Parameters<GatewayScript>[0]
 function recording() {
   const received: Received[] = []
   const script: GatewayScript = request => {
-    received.push({ ...request, spoken: interfacePath(request.path, request.rawBody) })
-    const { model } = JSON.parse(request.body) as { model: string }
+    received.push(request)
+    const { model } = request.asked
     const provider = model.startsWith('anthropic/') ? 'Anthropic' : 'OpenAI'
     return {
       status: 200,
@@ -90,13 +89,13 @@ describe('a PDF an input refers to, sent to a model that reads it natively (C33)
           body: { preprocess: { kind: 'done' } },
         })
         const entries = await asked(tree, session, ref)
-        const carrying = received.filter(request => request.rawBody.includes(base64))
+        const carrying = received.filter(request => request.asked.carries(base64))
         expect(carrying).toHaveLength(1)
         const [request] = carrying
         expect(request?.spoken.endsWith(spoken)).toBe(true)
-        const raw = JSON.parse(request!.rawBody) as { model: string; plugins?: unknown }
-        expect(raw.model).toBe(model)
-        expect(raw.plugins).toEqual(NATIVE)
+        expect(request!.asked.model).toBe(model)
+        const { plugins } = JSON.parse(request!.rawBody) as { plugins?: unknown }
+        expect(plugins).toEqual(NATIVE)
         expect(request!.rawBody).toContain(`"type":"${part}"`)
         expect(terminalOf(entries)).toMatchObject({ terminal: { outcome: 'completed' } })
         expect(executionFailures(tree.storageRoot)).toEqual([])
@@ -150,14 +149,12 @@ describe('the same model judged as reading words only (C34)', () => {
           body: { preprocess: { kind: 'done' } },
         })
         const entries = await asked(tree, session, ref)
-        const asking = received.filter(request =>
-          request.rawBody.includes('what is the passphrase?'),
-        )
+        const asking = received.filter(request => request.asked.mentions('what is the passphrase?'))
         expect(asking).toHaveLength(1)
         const [request] = asking
-        expect(request!.rawBody).toContain(LONG.slice(0, 200))
-        expect(request!.rawBody).not.toContain(base64)
-        expect(request!.rawBody).not.toContain('input_file')
+        expect(request!.asked.transcript).toContain(LONG.slice(0, 200))
+        expect(request!.asked.carries(base64)).toBe(false)
+        expect(request!.asked.media).toEqual([])
         expect(request!.rawBody).not.toContain('file-parser')
         expect(terminalOf(entries)).toMatchObject({ terminal: { outcome: 'completed' } })
         expect(executionFailures(tree.storageRoot)).toEqual([])

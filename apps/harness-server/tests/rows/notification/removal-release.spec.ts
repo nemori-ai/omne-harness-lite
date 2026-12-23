@@ -19,8 +19,8 @@ describe('the release tree without the two notification rows', () => {
     'starts, lets a session talk and call its other tools, and does not mount the notification protocol',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const script = toolCallsThenText(body =>
-        body.includes('note it')
+      const script = toolCallsThenText(asked =>
+        asked.mentions('note it')
           ? [
               {
                 id: 'call_todo',

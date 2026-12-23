@@ -168,7 +168,6 @@ export type {
   ProfileIdentity,
   ProfileReplay,
   ProfileResolution,
-  ReasoningEffortMapping,
   ProfileScope,
   ProfileSupplier,
   ReplayDeclaration,

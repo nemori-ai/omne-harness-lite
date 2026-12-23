@@ -16,7 +16,8 @@ import {
   type PluginServerService,
 } from '../../../src/rows/plugin-server/service.ts'
 import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
-import { planned, plannedSession, type Call } from '../drb-resources/mail-tree.ts'
+import { plannedSession } from '../drb-resources/mail-tree.ts'
+import { command, type PlannedCall, plannedModel } from '../../support/planned-model.ts'
 
 const DECLARED = {
   point: 'governance.permission-declarations',
@@ -156,7 +157,7 @@ describe('the tools of one plugin under gates of their own, on the release tree'
     { tags: ['slow'], timeout: 600_000 },
     async () => {
       const exit = await onReleaseTree(
-        { script: planned, permission: 'auto_permission' },
+        { script: plannedModel, permission: 'auto_permission' },
         async tree => {
           const tenant = await published(tree, 'up-office-1', [DECLARED, SOURCE])
           await settled(
@@ -182,11 +183,13 @@ describe('the tools of one plugin under gates of their own, on the release tree'
             })
             expect(written, `${item} ${value}`).toMatchObject({ outcome: 'succeeded' })
           }
-          const run = (tool: string, input: object): Call => ({
-            tool: 'Tools',
-            command: 'execute',
-            params: { name: `office__${tool}`, command: 'run', arguments: input },
-          })
+          const run = (tool: string, input: object): PlannedCall =>
+            command(
+              'Tools',
+              'execute',
+              { name: `office__${tool}`, command: 'run', arguments: input },
+              'test call',
+            )
           await pick('invoke', 'auto')
           const { session, send, ended, step } = await plannedSession(tree)
 

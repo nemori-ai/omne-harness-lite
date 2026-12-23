@@ -82,11 +82,9 @@ function tenantIn(tree: ReleaseTree) {
 }
 
 /** A model that posts under a name, subscribes strongly to the posts of a session, or holds its turn until a file is there. */
-const script = toolCallsByRequest(body => {
-  const messages = (JSON.parse(body) as { messages?: readonly { role?: string }[] }).messages ?? []
-  const last = messages.at(-1)
-  const said = JSON.stringify(last ?? '')
-  if (last?.role === 'tool') return []
+const script = toolCallsByRequest(asked => {
+  if (asked.last === undefined || asked.last.from === 'tool') return []
+  const said = asked.last.text
   const subscribed = /subscribe to ([0-9a-f]{64})/u.exec(said)?.[1]
   if (subscribed !== undefined)
     return [

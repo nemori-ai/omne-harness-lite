@@ -6,13 +6,13 @@ import { releaseProviders } from '../../../src/assets/model-providers.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
 import {
-  askerIn,
+  planner,
   extensions,
   files,
   plan,
   plannedFollowing,
   type PlannedCall,
-} from '../../support/planned-calls.ts'
+} from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree } from '../../support/release-tree.ts'
 import { outcomesOf, registryAs, settledWhen } from './release-support.ts'
@@ -73,9 +73,11 @@ const published = (name: keyof typeof LOOPS): readonly (readonly PlannedCall[])[
 
 const delegate = (loop: string): PlannedCall => ({
   tool: 'Agents',
-  command: 'dispatch',
-  intent: `dispatch on ${loop}`,
-  params: { mode: 'delegate', agent: 'assistant', instruction: 'Do the work.', loop },
+  arguments: {
+    command: 'dispatch',
+    intent: `dispatch on ${loop}`,
+    params: { mode: 'delegate', agent: 'assistant', instruction: 'Do the work.', loop },
+  },
 })
 
 describe('a dispatch that names a loop, on the release tree', () => {
@@ -89,7 +91,7 @@ describe('a dispatch that names a loop, on the release tree', () => {
         const parent = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
         )
-        const said = await askerIn(tree)(
+        const said = await planner(tree)(
           parent,
           ...published('terse'),
           ...published('reads'),

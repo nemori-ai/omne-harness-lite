@@ -64,8 +64,8 @@ async function answered(
   }
 }
 
-const toolsScript = toolCallsThenText(body => {
-  const label = /start: tools ([a-z0-9-]+)/.exec(body)?.[1]
+const toolsScript = toolCallsThenText(asked => {
+  const label = /start: tools ([a-z0-9-]+)/.exec(asked.transcript)?.[1]
   return label === undefined
     ? []
     : [

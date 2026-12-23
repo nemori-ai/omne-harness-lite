@@ -66,7 +66,7 @@ describe('officialAnthropicProfiles', () => {
             : []),
         ],
         parameters: [],
-        reasoningEfforts: { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh' },
+        reasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max'],
         representation: componentAdoption(ANTHROPIC_OWNER, record, 'representation'),
         meter: componentAdoption(ANTHROPIC_OWNER, record, 'meter'),
         retryPolicy: RETRY,
