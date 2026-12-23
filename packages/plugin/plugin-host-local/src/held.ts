@@ -1,5 +1,6 @@
 import {
   MAX_ASSET_PAGE,
+  capabilityId,
   collectCandidates,
   evaluate,
   listAssets,
@@ -123,6 +124,23 @@ async function chosen(
   return evaluation.kind === 'winner' ? evaluation.candidate : 'none'
 }
 
+async function heldOne(
+  ports: HeldPluginPorts,
+  tenant: string,
+  sources: readonly AssetLayerSource[],
+  capability: CapabilityId,
+): Promise<HeldPlugin | 'none' | 'unavailable'> {
+  const candidate = await chosen(sources, capability)
+  if (candidate === 'unavailable' || candidate === 'none') return candidate
+  const held = { asset: candidate.asset, version: candidate.version }
+  const body = await ports.body(tenant, held)
+  if (body === undefined) return 'unavailable'
+  const written = writtenIn(body)
+  const version = DIGEST.exec(candidate.version)?.[1]
+  if (written === undefined || version === undefined) return 'none'
+  return { name: capability.name, version, ...written, held }
+}
+
 /** The plugins one tenant is to load, from what it holds as plugins and as skins: for each name the version the evaluation chooses in its category. A name held in both is given twice, and whoever loads leaves out a name given twice. */
 export async function heldPlugins(ports: HeldPluginPorts, tenant: string): Promise<HeldPlugins> {
   const sources = ports.sources(tenant)
@@ -131,19 +149,36 @@ export async function heldPlugins(ports: HeldPluginPorts, tenant: string): Promi
   if (names === undefined) return UNAVAILABLE
   const plugins: HeldPlugin[] = []
   for (const capability of names) {
-    const { name } = capability
-    const candidate = await chosen(sources, capability)
-    if (candidate === 'unavailable') return UNAVAILABLE
-    if (candidate === 'none') continue
-    const held = { asset: candidate.asset, version: candidate.version }
-    const body = await ports.body(tenant, held)
-    if (body === undefined) return UNAVAILABLE
-    const written = writtenIn(body)
-    const version = DIGEST.exec(candidate.version)?.[1]
-    if (written === undefined || version === undefined) continue
-    plugins.push({ name, version, ...written, held })
+    const one = await heldOne(ports, tenant, sources, capability)
+    if (one === 'unavailable') return UNAVAILABLE
+    if (one !== 'none') plugins.push(one)
   }
   return { kind: 'read', plugins: plugins.sort((left, right) => (left.name < right.name ? -1 : 1)) }
+}
+
+export type HeldPluginRead =
+  | Readonly<{ kind: 'held'; plugin: HeldPlugin }>
+  | Readonly<{ kind: 'not-held' }>
+  | Readonly<{ kind: 'unavailable' }>
+
+/** The one plugin of this name that `heldPlugins` would give, read for that name alone: not held when no category or both give it. */
+export async function heldPlugin(
+  ports: HeldPluginPorts,
+  tenant: string,
+  name: string,
+): Promise<HeldPluginRead> {
+  const sources = ports.sources(tenant)
+  if (sources === undefined) return UNAVAILABLE
+  const found: HeldPlugin[] = []
+  for (const category of LOADED_CATEGORIES) {
+    const capability = capabilityId(category, name)
+    if (!capability.ok) return { kind: 'not-held' }
+    const one = await heldOne(ports, tenant, sources, capability.id)
+    if (one === 'unavailable') return UNAVAILABLE
+    if (one !== 'none') found.push(one)
+  }
+  const [plugin, ...more] = found
+  return plugin === undefined || more.length > 0 ? { kind: 'not-held' } : { kind: 'held', plugin }
 }
 
 export type ListedPlugin = Readonly<{

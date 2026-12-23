@@ -24,6 +24,7 @@ it('the root entry exports the two categories, each with its contract and its po
     'exemplarsContract',
     'guestEntry',
     'guestFormsContract',
+    'heldPlugin',
     'heldPlugins',
     'hosted',
     'listedPlugins',

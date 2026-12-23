@@ -38,6 +38,18 @@ export function placedGovernance(ref: EndpointRef): EndpointGovernance | undefin
   }
 }
 
+/** Where a settings item of a plugin the tenant holds is kept: its settings are the plugin category's, under its name. */
+export function pluginItemKey(tenant: TenantId, plugin: string, item: string): SecretBindingKey {
+  return holdingKey(
+    { layer: 'tenant', tenant },
+    {
+      providerId: GUEST_TOOL_GATES.ownerId,
+      definitionId: categoryCapabilityId(PLUGIN_CATEGORY, plugin),
+    },
+    item,
+  )
+}
+
 /** Where a secret item of an endpoint a plugin put is kept: under the settings of the plugin the tenant holds. */
 export function placedSecretKey(
   tenant: TenantId,
@@ -46,12 +58,5 @@ export function placedSecretKey(
 ): SecretBindingKey | undefined {
   const placed = placedOf(holding)
   if (placed === undefined) return undefined
-  return holdingKey(
-    { layer: 'tenant', tenant },
-    {
-      providerId: GUEST_TOOL_GATES.ownerId,
-      definitionId: categoryCapabilityId(PLUGIN_CATEGORY, placed.plugin),
-    },
-    memberItemId(MCP_CATEGORY, placed.key, item),
-  )
+  return pluginItemKey(tenant, placed.plugin, memberItemId(MCP_CATEGORY, placed.key, item))
 }
