@@ -306,7 +306,6 @@ const optionsOf = (
     stepReadings?: boolean
     compactionTrigger?: string
     requestBytes?: string
-    reloadShare?: string
     warmFirstMs?: string
     examinerModel?: string
   }>,
@@ -316,7 +315,6 @@ const optionsOf = (
     ? []
     : ['--compaction-trigger', input.compactionTrigger]),
   ...(input.requestBytes === undefined ? [] : ['--request-bytes', input.requestBytes]),
-  ...(input.reloadShare === undefined ? [] : ['--compaction-before-reload', input.reloadShare]),
   ...(input.warmFirstMs === undefined ? [] : ['--warm-first-wait', input.warmFirstMs]),
   ...(input.examinerModel === undefined ? [] : ['--examiner-model', input.examinerModel]),
 ]
@@ -338,8 +336,6 @@ export async function startLab(
     script: object
     files?: Readonly<Record<string, number>>
     compactionTrigger?: string
-    /** The share of its window the call before must have reached for a compaction to come before a prefix that must change. */
-    reloadShare?: string
     /** The most bytes a model request may be, in place of the limit of the release. */
     requestBytes?: string
     /** How long a first request waits for another that writes the same beginning, in place of what the release sets; 0: none waits. */

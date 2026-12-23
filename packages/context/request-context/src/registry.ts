@@ -71,7 +71,6 @@ const opening =
 function preparationOf<P>(item: Generation<P>): M.ModelPreparationResources<P> {
   const inner = item.sources.preparation
   return {
-    continued: input => inner.continued(input),
     async acquire(input) {
       const acquired = await inner.acquire(input)
       if ('failure' in acquired) return acquired

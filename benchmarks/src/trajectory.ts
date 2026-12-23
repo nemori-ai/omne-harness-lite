@@ -300,6 +300,18 @@ export function compactionsIn(history: string): number {
   return count
 }
 
+/** The requests of a session, counted from 0, before each of which its history was compacted: every request answered leaves one message.assistant entry. */
+export function compactedIn(history: string): readonly number[] {
+  const compacted = new Set<number>()
+  let answered = 0
+  for (const line of history.split('\n')) {
+    const kind = ENTRY.exec(line)?.[1]
+    if (kind === 'message.assistant') answered += 1
+    if (kind === 'message.compaction') compacted.add(answered)
+  }
+  return [...compacted]
+}
+
 export function digestsOf(
   history: string,
 ): Readonly<{ digests: string[]; kinds: Record<string, number> }> {

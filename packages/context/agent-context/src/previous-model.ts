@@ -51,12 +51,6 @@ export async function followedModel<P>(
   }
 }
 
-/** A compaction called for only by the change of the model is not worth it on the model the change goes to. */
-export const carriesOn = (need: Need, followed: FollowedModel | null): boolean =>
-  followed === null &&
-  need.candidate.coverage.prefixBreak === 'model-changed' &&
-  need.calledFor === 'before-prefix-change'
-
 /** Without the model before, the summary request is the candidate's own: the layers of the call before are not its frame. */
 export function framedFor(need: Need, followed: FollowedModel | null): Need {
   if (followed !== null || need.candidate.coverage.prefixBreak !== 'model-changed') return need

@@ -4819,8 +4819,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7842224324a160d8a44cd2dec5e833d646ec0b903276db9fdc5c2d7663a33abc";
-export declare const SESSION_RELEASE_DIGEST = "sha256:7842224324a160d8a44cd2dec5e833d646ec0b903276db9fdc5c2d7663a33abc";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2933714b465a6196124240085a18631d08a55265e8ad54e8f276de964c50ecfa";
+export declare const SESSION_RELEASE_DIGEST = "sha256:2933714b465a6196124240085a18631d08a55265e8ad54e8f276de964c50ecfa";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6051,7 +6051,7 @@ export type HandoffBaton = Readonly<{
     diagnostic: string;
 }>;
 export type CompactionEnded = Readonly<{
-    calledFor: 'budget' | 'requested' | 'before-prefix-change';
+    calledFor: 'budget' | 'requested' | 'before-rewrite';
     reason: string;
 }> & (Readonly<{
     ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';

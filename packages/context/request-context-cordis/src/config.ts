@@ -14,6 +14,7 @@ import {
   type Decoder,
   type RepresentationPolicyConfig,
   type RepresentationPolicyPort,
+  type RewriteLines,
   type ScopeRef,
 } from '@omne-harness/request-context-contract'
 import type { RequestContextPolicySelection } from '@omne-harness/request-context-cordis-contract/cordis'
@@ -23,6 +24,8 @@ export type RequestContextProviderOptions = Readonly<{
   selection?: RequestContextPolicySelection
   /** The text of the tenant a scope is in, by its chain; undefined: the deployment's alone are read. */
   tenantOf?: (scope: ScopeRef) => string | undefined
+  /** From where on a tenant has a request compacted before it is written anew whole; absent: never for that. */
+  rewrite?: RewriteLines
 }>
 
 export const DEFAULT_STRATEGY = 'default'
@@ -89,6 +92,7 @@ export function selectPolicies(options: RequestContextProviderOptions): Assembly
       throw new TypeError('policies must hold a compaction and a representation strategy')
     return policies
   }
+  const { rewrite } = options
   const wanted = selection === undefined ? INITIAL_SELECTION : selection
   if (!isRecord(wanted)) throw new TypeError('selection must be an object')
   closed(wanted, ['compaction', 'representation'], 'selection')
@@ -105,6 +109,7 @@ export function selectPolicies(options: RequestContextProviderOptions): Assembly
       representationPolicyConfigSchema,
       'selection.representation',
     ),
+    ...(rewrite === undefined ? {} : { rewrite }),
   }
 }
 

@@ -1,8 +1,8 @@
-import { CHANGES_WHOLE, compactionVerdictOf, prefixChangeOf } from './compaction-verdict.js'
+import { CHANGES_WHOLE, compactionVerdictOf } from './compaction-verdict.js'
 import { previousModelOf } from './previous-model.js'
 import type { AssemblyInput, AssemblyResult, RequestCandidate, FitVerdict } from './values.js'
 /** This preparation went through a compaction already: the caller says so, the one before did, or it resumes over one. */
-const entered = (input: AssemblyInput<unknown>): boolean =>
+export const entered = (input: AssemblyInput<unknown>): boolean =>
   input.compactionEntered === true ||
   (input.previous?.candidate === input.identity.candidate && input.previous.enteredCompaction) ||
   input.transition !== null
@@ -24,7 +24,7 @@ export function assemblyOutcome(
   candidate: Omit<RequestCandidate, 'verdict'>,
   verdict: FitVerdict,
   goals: Extract<AssemblyResult, { kind: 'needs-compaction' }>['goals'],
-  reloadPercent: number | null,
+  beforeRewrite: boolean,
 ): AssemblyResult {
   const { coverage } = candidate
   if (verdict.kind === 'fixed-part-over-limit')
@@ -39,8 +39,7 @@ export function assemblyOutcome(
     entered: entered(input),
     overBudget: verdict.kind === 'needs-compaction',
     requested: input.compactionRequested === true && candidate.preparation.rows.length > 0,
-    prefixChange: prefixChangeOf(coverage.prefixBreak, input.continuedEntry),
-    reloadPercent,
+    beforeRewrite,
   })
   if (judged.kind === 'cannot-fit')
     return {

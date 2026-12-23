@@ -673,7 +673,7 @@ export declare function judgeNeededCompaction(value: unknown): Outcome<NeededCom
 ## 声明文件 `compaction-ending.d.ts`
 
 ```ts
-export type CompactionSource = 'budget' | 'requested' | 'before-prefix-change';
+export type CompactionSource = 'budget' | 'requested' | 'before-rewrite';
 export type CompactionEnding = 'adopted' | 'handoff-advised' | 'nothing-to-compact' | 'failed' | 'cancelled' | 'unavailable' | 'unknown' | 'adoption-refused';
 export type CompactionDisposition = Readonly<{
     next: 'prepare-again' | 'go-on' | 'end-cannot-fit' | 'end-compaction-failed' | 'as-controlled' | 'retry' | 'cancel-then-go-on' | 'recall' | 'record-refusal' | 'record-refusal-then-go-on' | 'end-handed-off';

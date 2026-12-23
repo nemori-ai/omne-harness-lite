@@ -26,7 +26,14 @@ import {
   UNSWEPT_READS,
   type Axis,
 } from '../src/suites/scale.ts'
-import { compactionsIn, digestsOf, stepsOf, type Step, type Trajectory } from '../src/trajectory.ts'
+import {
+  compactedIn,
+  compactionsIn,
+  digestsOf,
+  stepsOf,
+  type Step,
+  type Trajectory,
+} from '../src/trajectory.ts'
 
 const step = (round: number, at: number, over: Partial<Step> = {}): Step => ({
   round,
@@ -770,6 +777,18 @@ describe('what a run leaves at the edge of the measurement', () => {
     expect(compactionsIn(`${compacted}\n#90 message.compaction: [compaction message]`)).toBe(2)
   })
 
+  it('tells which request came first after each compaction, by the requests answered before it', () => {
+    const compaction = '#80 message.compaction: [compaction message]'
+    const next = '#90 message.assistant: finished mk-round-0002'
+    expect(compactedIn(history)).toEqual([])
+    expect(compactedIn([compaction, history].join('\n'))).toEqual([0])
+    expect(compactedIn([history, compaction, next].join('\n'))).toEqual([2])
+    // Two in a row come before one request.
+    expect(compactedIn([history, compaction, compaction, next, compaction].join('\n'))).toEqual([
+      2, 3,
+    ])
+  })
+
   it('moves when the work differs: another call, another input', () => {
     const { digests } = digestsOf(history)
     expect(
@@ -806,6 +825,7 @@ describe('the suites', () => {
               'short',
               'full',
               'warmth',
+              'rewrite',
               'automatic',
               'space',
               'space-1',
