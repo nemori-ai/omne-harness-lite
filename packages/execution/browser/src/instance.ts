@@ -17,13 +17,11 @@ import {
 } from '@omne-harness/browser-contract'
 import {
   Stopped,
-  type BrowserBackend,
   type BrowserPolicy,
   type DriverAction,
   type DriverPage,
   type NodeId,
   type Point,
-  type ProcessLease,
   type ScopeKey,
   type Timers,
   type TreeNode,
@@ -35,6 +33,7 @@ import type {
   BrowserInstance,
   ElementName,
   InstanceAnswer,
+  InstanceOptions,
   SecretResolver,
   TabInput,
 } from './instance-types.ts'
@@ -72,12 +71,7 @@ import { capacityOf, type Shot, type Tab } from './tab.ts'
 import { BrowserProcess, quietly } from './process.ts'
 import { cursorIndexOf, originOf, stepOutcomeOf, webAddress } from './outcomes.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
-import {
-  sessionIdentity,
-  TENANT_IDENTITY,
-  TenantIdentity,
-  type TenantIdentityKeep,
-} from './tenant-identity.ts'
+import { sessionIdentity, TENANT_IDENTITY, TenantIdentity } from './tenant-identity.ts'
 
 type TabUse = 'changes' | 'reads'
 const CANVAS_SHARE = 0.35
@@ -102,7 +96,7 @@ class TabbedInstance implements BrowserInstance {
   private idleAt: number | undefined
   private opened = 0
 
-  constructor(options: Parameters<typeof createBrowserInstance>[0]) {
+  constructor(options: InstanceOptions) {
     this.policy = options.policy
     this.clock = options.clock
     this.incarnation = options.incarnation
@@ -449,12 +443,7 @@ class TabbedInstance implements BrowserInstance {
     return outcome
   }
 
-  private async placeFor(
-    scope: ScopeKey,
-    identity: BrowserIdentity,
-    hold: TabHold,
-    returnAfterMs: number | null,
-  ): Promise<Tab | InstanceAnswer<never>> {
+  private async roomFor(scope: ScopeKey, identity: BrowserIdentity) {
     const up = await this.process.ensureUp()
     if (typeof up === 'string') return this.refusalFor(scope) ?? rejected(up)
     if (identity === 'tenant' && (await this.tenant.ready(up.driver)) === 'unavailable')
@@ -466,9 +455,22 @@ class TabbedInstance implements BrowserInstance {
     if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant) await this.reclaimIdle()
     if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)
       return rejected('capacity')
+    // Taken in the same breath as the room was found: another open waits for neither.
     this.opened += 1
     const id = tabIdOf(this.incarnation, up.generation, this.opened)
     this.pending.set(id, scope)
+    return { up, id }
+  }
+
+  private async placeFor(
+    scope: ScopeKey,
+    identity: BrowserIdentity,
+    hold: TabHold,
+    returnAfterMs: number | null,
+  ): Promise<Tab | InstanceAnswer<never>> {
+    const room = await this.roomFor(scope, identity)
+    if (!('up' in room)) return room
+    const { up, id } = room
     this.process.considerIdle()
     up.driver.onOpened((opener, page) => this.adoptOpened(opener, page))
     const named = identity === 'tenant' ? TENANT_IDENTITY : sessionIdentity(scope)
@@ -477,13 +479,13 @@ class TabbedInstance implements BrowserInstance {
     const page = await up.driver.open(named, gate).catch(() => undefined)
     this.pending.delete(id)
     const late =
-      page === undefined || this.process.current() !== up
+      this.process.current() !== up
         ? rejected('closed', 'the browser process ended')
         : this.refusalFor(scope)
     if (page === undefined || late !== undefined) {
       if (page !== undefined) void quietly(page.close())
       this.process.considerIdle()
-      return late ?? rejected('closed')
+      return late ?? rejected('closed', 'the browser process ended')
     }
     made = this.keepTab({ id, scope, identity, page, returnAfterMs }, hold)
     return made
@@ -979,16 +981,6 @@ class TabbedInstance implements BrowserInstance {
   }
 }
 
-export function createBrowserInstance(options: {
-  readonly backend: BrowserBackend
-  readonly lease: ProcessLease
-  readonly policy: BrowserPolicy
-  readonly timers?: Timers
-  readonly clock: () => string
-  readonly incarnation: string
-  readonly secrets: SecretResolver
-  readonly tenantIdentity: TenantIdentityKeep
-  readonly decisions?: BrowserDecisionOracle | undefined
-}): BrowserInstance {
+export function createBrowserInstance(options: InstanceOptions): BrowserInstance {
   return new TabbedInstance(options)
 }

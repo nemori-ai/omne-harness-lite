@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BrowserStep } from '@omne-harness/browser-contract'
-import { createBrowserInstance, DEFAULT_BROWSER_POLICY, type Lapse } from '@omne-harness/browser'
+import {
+  createBrowserInstance,
+  DEFAULT_BROWSER_POLICY,
+  type BrowserBackend,
+  type Lapse,
+} from '@omne-harness/browser'
 import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
@@ -11,11 +16,39 @@ import {
 const MINUTE = 60_000
 const PRESS: BrowserStep = { do: 'press', key: 'Tab' }
 
-async function world(path = '/form') {
+/** The backend, telling when a page has come to where it was sent. */
+const telling = (backend: BrowserBackend, arrived: () => Promise<unknown>): BrowserBackend => ({
+  async start(input) {
+    const driver = await backend.start(input)
+    if ('unavailable' in driver) return driver
+    const open: typeof driver.open = async (identity, passes) => {
+      const page = await driver.open(identity, passes)
+      const go: typeof page.go = async destination => {
+        const went = await page.go(destination)
+        await arrived()
+        return went
+      }
+      return new Proxy(page, {
+        get: (target, name) => {
+          const value: unknown = name === 'go' ? go : Reflect.get(target, name, target)
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      })
+    }
+    return new Proxy(driver, {
+      get: (target, name) => {
+        const value: unknown = name === 'open' ? open : Reflect.get(target, name, target)
+        return typeof value === 'function' ? value.bind(target) : value
+      },
+    })
+  },
+})
+
+async function world(path = '/form', arrived: () => Promise<unknown> = async () => undefined) {
   const fake = createFakeBrowserBackend()
   const instance = createBrowserInstance({
     tenantIdentity: NO_TENANT_IDENTITY,
-    backend: fake.backend,
+    backend: telling(fake.backend, arrived),
     lease: fake.lease,
     policy: DEFAULT_BROWSER_POLICY,
     clock: () => '2026-12-23T00:00:00.000Z',
@@ -190,6 +223,14 @@ describe('taking a tab over and locking it', () => {
     person.heard(tab, back.notice, false)
     expect(person.giveBack(tab, null)).toEqual({ ...back, notice: null })
     expect(await person.lock(tab)).toEqual({ scope: 'a', notice: `${tab}/2/locked` })
+  })
+
+  it('says a page the agent went to was not read when the person takes it the moment it is there', async () => {
+    let arrived: () => Promise<unknown> = async () => undefined
+    const { instance, person, tab } = await world('/form', () => arrived())
+    arrived = () => person.take(tab, null)
+    const going = instance.open('a', { tab, destination: { url: `${FAKE_SITE_ORIGIN}/form` } })
+    expect(await going).toMatchObject({ kind: 'done', value: { tab, outline: [], stopped: true } })
   })
 
   it('tells the agent nothing of a lock on a tab the person has, nor of a person when a tab it has is given back', async () => {

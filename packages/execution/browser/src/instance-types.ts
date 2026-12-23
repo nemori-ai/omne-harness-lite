@@ -12,9 +12,11 @@ import type {
   SignInFacts,
   TabInfo,
 } from '@omne-harness/browser-contract'
-import type { ScopeKey } from './backend.ts'
+import type { BrowserBackend, BrowserPolicy, ProcessLease, ScopeKey, Timers } from './backend.ts'
+import type { BrowserDecisionOracle } from './decision-oracle.ts'
 import type { TabSight, ViewRoom } from './page-watch.ts'
 import type { HeldTab, PersonSide, Turned } from './person-side.ts'
+import type { TenantIdentityKeep } from './tenant-identity.ts'
 
 export type InstanceRefusal =
   | 'notFound'
@@ -115,3 +117,15 @@ export type SecretResolver = (input: {
   readonly reference: string
   readonly destination: string
 }) => Promise<SecretAnswer>
+
+export type InstanceOptions = Readonly<{
+  backend: BrowserBackend
+  lease: ProcessLease
+  policy: BrowserPolicy
+  timers?: Timers
+  clock: () => string
+  incarnation: string
+  secrets: SecretResolver
+  tenantIdentity: TenantIdentityKeep
+  decisions?: BrowserDecisionOracle | undefined
+}>

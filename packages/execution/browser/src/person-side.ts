@@ -211,20 +211,28 @@ export class PersonSide<T extends HeldTab> {
     if (this.#tabOf(tab.id) !== tab || tab.returnAfterMs === null || !lapsing(tab.hold)) return
     if (now() - tab.personAt < tab.returnAfterMs) return this.#count(tab)
     const { token } = tab.hold
-    if (token === null) {
-      this.move(tab, AGENT_HOLD)
-      this.#used(tab)
-      tab.word = backWord(tab.word, this.#named(tab, 'returned'))
-      const lapse = { tab: tab.id, scope: tab.scope, token, notice: tab.word.owed }
-      await this.#onLapse?.(lapse).catch(() => false)
-      return
-    }
-    const lapse = { tab: tab.id, scope: tab.scope, token, notice: null }
-    const closed = (await this.#onLapse?.(lapse).catch(() => false)) ?? false
+    if (token !== null) return this.#cardLapsed(tab, token)
+    this.#backTo(tab, backWord(tab.word, this.#named(tab, 'returned')))
+    await this.#toldOfLapse(tab, token)
+  }
+
+  /** The card is closed first; while it cannot be, the tab stays with the person. */
+  async #cardLapsed(tab: T, token: string): Promise<void> {
+    const closed = await this.#toldOfLapse(tab, token)
     if (!lapsing(tab.hold) || tab.hold.token !== token) return
-    if (!closed) return this.#count(tab, this.#retryMs)
+    if (closed) this.#backTo(tab, NOTHING_OWED)
+    else this.#count(tab, this.#retryMs)
+  }
+
+  #backTo(tab: T, word: Word): void {
     this.move(tab, AGENT_HOLD)
     this.#used(tab)
-    tab.word = NOTHING_OWED
+    tab.word = word
+  }
+
+  async #toldOfLapse(tab: T, token: string | null): Promise<boolean> {
+    const notice = token === null ? tab.word.owed : null
+    const told = this.#onLapse?.({ tab: tab.id, scope: tab.scope, token, notice })
+    return (await told?.catch(() => false)) ?? false
   }
 }
