@@ -50,6 +50,6 @@ flowchart LR
 1. 人点开一个文件。带来它的界面模块造一个来源，交给外壳。
 2. 外壳从名字与媒体类型得出键，取此刻的候选，按记住的选择与缺省的规则定一个；没有候选就兜底。
 3. 画法读来源。来源说可能变了，没有草稿就重读，有草稿就停在撞上，等人选。
-4. 人保存。草稿的状态机带着打开时内容的摘要交给来源；答复决定下一个状态，没有答复就先读再判断。
+4. 人保存。草稿的状态机带着打开时内容的摘要交给来源；答复决定下一个状态，没有答复就先问那一次怎样了。
 
-保存这一步的保证由两边合起来成立：来源的拥有者答应「内容不是原来那份就不写」，文件画法答应「一次只存一个，说不准就先读」。两个模型各守一半，见[写一个文件](../../architecture/verification/content-swap/formal-mapping.md)与[一份草稿](../../architecture/verification/file-draft/formal-mapping.md)。精确规则见[包组规格](../../../packages/file-view/SPEC.md)。
+保存这一步的保证由两边合起来成立：来源的拥有者答应「内容不是原来那份就不写」，文件画法答应「一次只存一个，说不准就先问」。两个模型各守一半，见[写一个文件](../../architecture/verification/content-swap/formal-mapping.md)与[一份草稿](../../architecture/verification/file-draft/formal-mapping.md)。精确规则见[包组规格](../../../packages/file-view/SPEC.md)。

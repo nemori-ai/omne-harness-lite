@@ -18,6 +18,7 @@ CONSTANTS
   FoldKept,     \* TRUE: what a write had to set aside is merged in again
   BaseGoesBack, \* TRUE: going back, or taking a landing back, takes the base back too
   MarksToo,     \* TRUE: taking a landing back takes back the base of the checkpoints made since
+  WholeSum,     \* TRUE: what a landing brought is added up over every time it was asked for again
   OnlyTheTop,   \* TRUE: a landing is taken back only while nothing else has moved the base since
   GoBack,       \* TRUE: checkpoints, going back and taking a landing back are in play
   Races,        \* how many times a person may write in the instant omne writes the same file
@@ -33,6 +34,7 @@ VARIABLES
   state,        \* each copy: "open", "discarded"
   made,         \* edits made so far
   op,           \* the landing (or taking back) under way, or Idle
+  paused,       \* a landing that stopped half way while taking it back has written nothing yet
   told,         \* per copy, the unlanded ids the person was shown last
   answers,      \* what was answered: <<copy, answer>>
   landed,       \* own ids on record as landed and not taken back
@@ -42,14 +44,14 @@ VARIABLES
   safe,         \* ids in a checkpoint made before going back
   races, crash
 
-vars == <<src, dir, base, mark, count, last, state, made, op, told, answers, landed, undone, kept,
+vars == <<src, dir, base, mark, count, last, state, made, op, paused, told, answers, landed, undone, kept,
           dropped, safe, races, crash>>
 Empty == [p \in Paths |-> {}]
 Idle == [copy |-> "none", kind |-> "none", step |-> "idle", b |-> Empty, head |-> Empty,
          start |-> Empty, back |-> Empty, from |-> Empty, expect |-> Empty, scanned |-> {},
-         into |-> Empty, left |-> {}, aside |-> Empty, try |-> 0, durable |-> FALSE, n |-> 0]
+         into |-> Empty, left |-> {}, aside |-> Empty, try |-> 0, durable |-> FALSE, n |-> 0, sum |-> Empty, mine |-> {}]
 NoMark == [on |-> FALSE, dir |-> Empty, base |-> Empty, n |-> 0]
-NoLast == [on |-> FALSE, b |-> Empty, head |-> Empty, base |-> Empty, n |-> 0]
+NoLast == [on |-> FALSE, b |-> Empty, head |-> Empty, base |-> Empty, n |-> 0, mine |-> {}]
 Ids(t) == UNION {t[p] : p \in Paths}
 Own(c) == {e.id : e \in {f \in Edits : f.by = c}}
 
@@ -57,7 +59,7 @@ Init ==
   /\ src = Empty /\ dir = [c \in Copies |-> Empty] /\ base = [c \in Copies |-> Empty]
   /\ mark = [c \in Copies |-> NoMark] /\ last = [c \in Copies |-> NoLast]
   /\ count = [c \in Copies |-> 0]
-  /\ state = [c \in Copies |-> "open"] /\ made = {} /\ op = Idle
+  /\ state = [c \in Copies |-> "open"] /\ made = {} /\ op = Idle /\ paused = Idle
   /\ told = [c \in Copies |-> {}] /\ answers = {} /\ landed = {} /\ undone = {} /\ kept = {}
   /\ dropped = {} /\ safe = {} /\ races = 0 /\ crash = 0
 
@@ -73,23 +75,28 @@ Edit(e) ==
      THEN /\ src' = [src EXCEPT ![e.path] = @ \cup {e.id}] /\ UNCHANGED dir
      ELSE /\ state[e.by] = "open"
           /\ dir' = [dir EXCEPT ![e.by][e.path] = @ \cup {e.id}] /\ UNCHANGED src
-  /\ UNCHANGED <<base, mark, count, last, state, op, told, answers, landed, undone, kept, dropped, safe, races, crash>>
+  /\ UNCHANGED <<base, mark, count, last, state, op, paused, told, answers, landed, undone, kept, dropped, safe, races, crash>>
 
 (* ---- landing, and taking a landing back: the same steps with three other versions ---- *)
-Started(c, kind, b, head, back, aside, durable, n) ==
+Started(c, kind, b, head, back, aside, durable, n, mine) ==
   [Idle EXCEPT !.copy = c, !.kind = kind, !.step = "scan", !.b = b, !.head = head,
-               !.back = back, !.aside = aside, !.try = 1, !.durable = durable, !.n = n]
+               !.back = back, !.aside = aside, !.try = 1, !.durable = durable, !.n = n, !.mine = mine]
 Begin(c) ==
   /\ op = Idle /\ state[c] = "open" /\ Unlanded(c) # {} /\ count[c] < MaxLand
-  /\ op' = Started(c, "land", base[c], dir[c], base[c], Empty, FALSE, count[c] + 1)
-  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, told, answers, landed, undone, kept, dropped, safe, races, crash>>
-Landing(o) == [p \in Paths |-> Merge3(o.b[p], o.start[p], o.head[p])]
+  /\ op' = Started(c, "land", base[c], dir[c], base[c], Empty, FALSE, count[c] + 1, {})
+  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, paused, told, answers, landed, undone, kept, dropped, safe, races, crash>>
+(* What the landing brought, on top of the source as it was before: not the source as it is when  *)
+(* the landing ends, which may hold what a person wrote meanwhile.                                *)
+Brought(o) == IF WholeSum THEN o.sum ELSE [p \in Paths |-> Merge3(o.b[p], o.start[p], o.head[p])]
 TakeBack(c) ==
   /\ GoBack /\ state[c] = "open"
   /\ \/ /\ op = Idle /\ last[c].on
-        /\ op' = Started(c, "undo", last[c].b, last[c].head, last[c].base, Empty, FALSE, last[c].n)
+        /\ op' = Started(c, "undo", last[c].b, last[c].head, last[c].base, Empty, FALSE, last[c].n, last[c].mine)
+        /\ UNCHANGED paused
      \/ /\ op.copy = c /\ op.step = "stuck" /\ op.kind = "land"
-        /\ op' = Started(c, "undo", Landing(op), op.start, op.back, op.aside, TRUE, op.n)
+        /\ op' = Started(c, "undo", Brought(op), op.start, op.back, op.aside, TRUE, op.n,
+                         (Own(c) \cap Ids(src)) \ landed)
+        /\ paused' = op
   /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, told, answers, landed, undone, kept, dropped, safe, races, crash>>
 
 (* The source is read file by file; a person may write between two of them. *)
@@ -97,18 +104,22 @@ Scan(p) ==
   /\ op.step = "scan" /\ p \notin op.scanned
   /\ op' = [op EXCEPT !.expect[p] = src[p], !.from[p] = src[p] \cup op.aside[p],
                       !.scanned = @ \cup {p}]
-  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, told, answers, landed, undone, kept, dropped, safe, races, crash>>
+  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, paused, told, answers, landed, undone, kept, dropped, safe, races, crash>>
 
 Merge ==
   /\ op.step = "scan" /\ op.scanned = Paths
   /\ LET into == [p \in Paths |-> Merge3(op.b[p], op.from[p], op.head[p])] IN
      IF \E p \in Paths : ClashOn(op.b[p], op.from[p], op.head[p])
      THEN /\ answers' = answers \cup {<<op.copy, IF op.durable THEN "partly" ELSE "conflicts">>}
-          /\ op' = IF op.durable THEN [op EXCEPT !.step = "stuck"] ELSE Idle
+          /\ op' = IF paused # Idle THEN paused
+                   ELSE IF op.durable THEN [op EXCEPT !.step = "stuck"] ELSE Idle
+          /\ paused' = Idle
      ELSE /\ op' = [op EXCEPT !.step = "write", !.durable = Intent \/ @, !.into = into,
                               !.start = IF ~op.durable /\ op.try = 1 THEN op.from ELSE @,
+                              !.sum = [p \in Paths |-> Merge3(op.b[p],
+                                         IF ~op.durable /\ op.try = 1 THEN op.from[p] ELSE @[p], op.head[p])],
                               !.left = {p \in Paths : into[p] # op.expect[p]}]
-          /\ UNCHANGED answers
+          /\ paused' = Idle /\ UNCHANGED answers
   /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, told, landed, undone, kept, dropped, safe, races, crash>>
 
 Write(p) ==
@@ -117,7 +128,7 @@ Write(p) ==
      THEN /\ src' = [src EXCEPT ![p] = op.into[p]]
           /\ op' = [op EXCEPT !.left = @ \ {p}, !.aside[p] = {}]
      ELSE UNCHANGED src /\ op' = [op EXCEPT !.left = @ \ {p}]
-  /\ UNCHANGED <<dir, base, mark, count, last, state, made, told, answers, landed, undone, kept, dropped, safe, races, crash>>
+  /\ UNCHANGED <<dir, base, mark, count, last, state, made, paused, told, answers, landed, undone, kept, dropped, safe, races, crash>>
 
 (* A person writes between the last look and the change of name: omne's content is there, the     *)
 (* person's was found afterwards and set aside (see ContentSwap).                                 *)
@@ -127,7 +138,7 @@ WriteOver(p, e) ==
   /\ races' = races + 1 /\ made' = made \cup {e.id} /\ kept' = kept \cup {e.id}
   /\ src' = [src EXCEPT ![p] = op.into[p]]
   /\ op' = [op EXCEPT !.left = @ \ {p}, !.aside[p] = IF FoldKept THEN {e.id} ELSE {}]
-  /\ UNCHANGED <<dir, base, mark, count, last, state, told, answers, landed, undone, dropped, safe, crash>>
+  /\ UNCHANGED <<dir, base, mark, count, last, state, paused, told, answers, landed, undone, dropped, safe, crash>>
 
 (* All written: look again. A file someone changed meanwhile sends the work back to reading. *)
 Reached(p) == Merge3(op.b[p], src[p], op.head[p]) = src[p] /\ op.aside[p] = {}
@@ -140,8 +151,9 @@ Close ==
      THEN /\ op' = Idle /\ count' = [count EXCEPT ![c] = IF op.n > @ THEN op.n ELSE @]
           /\ IF op.kind = "land"
              THEN /\ base' = [base EXCEPT ![c] = IF BaseFrom = "head" THEN op.head ELSE dir[c]]
-                  /\ last' = [last EXCEPT ![c] = [on |-> TRUE, b |-> Landing(op), head |-> op.start,
-                                                  base |-> op.back, n |-> op.n]]
+                  /\ last' = [last EXCEPT ![c] = [on |-> TRUE, b |-> Brought(op), head |-> op.start,
+                                                  base |-> op.back, n |-> op.n,
+                                                  mine |-> mine \ landed]]
                   /\ UNCHANGED mark
                   /\ landed' = landed \cup mine /\ undone' = undone \ Ids(op.head)
                   /\ answers' = answers \cup {<<c, "landed">>}
@@ -156,7 +168,7 @@ Close ==
              THEN op' = [op EXCEPT !.step = "scan", !.scanned = {}, !.try = @ + 1] /\ UNCHANGED answers
              ELSE op' = [op EXCEPT !.step = "stuck"]
                   /\ answers' = answers \cup {<<c, "partly">>}
-  /\ UNCHANGED <<src, dir, state, made, told, kept, dropped, safe, races, crash>>
+  /\ UNCHANGED <<src, dir, state, made, paused, told, kept, dropped, safe, races, crash>>
 
 (* A person or the agent asks again for work that stopped half way. *)
 Again ==
@@ -164,12 +176,12 @@ Again ==
   /\ op' = [op EXCEPT !.step = "scan", !.scanned = {}, !.try = @ + 1,
                       !.b = IF op.kind = "land" THEN base[op.copy] ELSE @,
                       !.head = IF op.kind = "land" THEN dir[op.copy] ELSE @]
-  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, told, answers, landed, undone, kept, dropped, safe, races, crash>>
+  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, paused, told, answers, landed, undone, kept, dropped, safe, races, crash>>
 
 Crash ==
   /\ op.step \in {"scan", "write"} /\ crash < MaxCrash /\ crash' = crash + 1
   /\ op' = IF op.durable THEN [op EXCEPT !.step = "scan", !.scanned = {}] ELSE Idle
-  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, told, answers, landed, undone, kept, dropped, safe, races>>
+  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, paused, told, answers, landed, undone, kept, dropped, safe, races>>
 
 (* The agent brings the source into its copy and settles what clashes there. *)
 TakeIn(c) ==
@@ -178,32 +190,32 @@ TakeIn(c) ==
      /\ dir' = [dir EXCEPT ![c] = [p \in Paths |-> Merge3(base[c][p], @[p], now[p])]]
      /\ base' = [base EXCEPT ![c] = now]
   /\ base' # base /\ last' = IF OnlyTheTop THEN [last EXCEPT ![c] = NoLast] ELSE last
-  /\ UNCHANGED <<src, mark, count, state, made, op, told, answers, landed, undone, kept, dropped, safe, races, crash>>
+  /\ UNCHANGED <<src, mark, count, state, made, op, paused, told, answers, landed, undone, kept, dropped, safe, races, crash>>
 
 (* ---- checkpoints ---- *)
 Checkpoint(c) ==
   /\ GoBack /\ state[c] = "open" /\ ~mark[c].on
   /\ mark' = [mark EXCEPT ![c] = [on |-> TRUE, dir |-> dir[c], base |-> base[c],
                                    n |-> IF op.copy = c /\ op.kind = "land" /\ op.durable THEN op.n ELSE count[c]]]
-  /\ UNCHANGED <<src, dir, base, count, last, state, made, op, told, answers, landed, undone, kept, dropped, safe, races, crash>>
+  /\ UNCHANGED <<src, dir, base, count, last, state, made, op, paused, told, answers, landed, undone, kept, dropped, safe, races, crash>>
 Return(c) ==
   /\ mark[c].on /\ state[c] = "open" /\ op.copy # c
   /\ dir' = [dir EXCEPT ![c] = mark[c].dir] /\ dir' # dir
   /\ base' = IF BaseGoesBack THEN [base EXCEPT ![c] = mark[c].base] ELSE base
   /\ safe' = safe \cup Ids(dir[c])
   /\ last' = IF OnlyTheTop THEN [last EXCEPT ![c] = NoLast] ELSE last
-  /\ UNCHANGED <<src, mark, count, state, made, op, told, answers, landed, undone, kept, dropped, races, crash>>
+  /\ UNCHANGED <<src, mark, count, state, made, op, paused, told, answers, landed, undone, kept, dropped, races, crash>>
 
 (* ---- discarding ---- *)
 Show(c) ==
   /\ state[c] = "open" /\ told[c] # Unlanded(c) /\ told' = [told EXCEPT ![c] = Unlanded(c)]
-  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, op, answers, landed, undone, kept, dropped, safe, races, crash>>
+  /\ UNCHANGED <<src, dir, base, mark, count, last, state, made, op, paused, answers, landed, undone, kept, dropped, safe, races, crash>>
 Discard(c) ==
   /\ state[c] = "open" /\ op.copy # c
   /\ Confirmed => told[c] = Unlanded(c)
   /\ told[c] # {}
   /\ state' = [state EXCEPT ![c] = "discarded"] /\ dropped' = dropped \cup told[c]
-  /\ UNCHANGED <<src, dir, base, mark, count, last, made, op, told, answers, landed, undone, kept, safe, races, crash>>
+  /\ UNCHANGED <<src, dir, base, mark, count, last, made, op, paused, told, answers, landed, undone, kept, safe, races, crash>>
 
 Next ==
   \/ \E e \in Edits : Edit(e)
@@ -218,6 +230,9 @@ Spec == Init /\ [][Next]_vars
 SourceKeeps ==
   [][\A p \in Paths : src[p] \ src'[p] \subseteq
        (IF op.kind = "undo" THEN op.b[p] \ op.head[p] ELSE {})]_vars
+(* Taking a landing back takes back all that it brought. *)
+TakingBackIsWhole ==
+  [][(op.kind = "undo" /\ op.step = "write" /\ op'.step = "idle") => op.mine \cap Ids(src') = {}]_vars
 (* What a copy counts as landed is in the source, unless someone took it back; what was taken     *)
 (* back of a copy's own counts as not landed again.                                               *)
 LandedIsThere ==

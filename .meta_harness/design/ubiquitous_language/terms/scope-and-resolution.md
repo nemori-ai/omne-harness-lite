@@ -218,9 +218,9 @@
 
 ### UL-isolated-copy · 隔离副本 · Isolated Copy
 
-> **中**：从一个工作区实例某一刻的样子铺出来、给一条工作线单独改的实例。它是[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)的一种，另外记着从哪个实例、哪个[副本检查点](#ul-copy-checkpoint--副本检查点--copy-checkpoint)来。它的关系、授权与核验和源相同。它只隔开文件，不隔开进程、网络与对外的动作。
+> **中**：从一个工作区实例某一刻的样子铺出来、给一条工作线单独改的实例。它是[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)的一种，另外记着从哪个实例、哪个[副本检查点](#ul-copy-checkpoint--副本检查点--copy-checkpoint)来。它的关系与核验和源相同，另外只给建它的租户、治理所有者与工作区超管用。它只隔开文件，不隔开进程、网络与对外的动作。
 >
-> **EN**: An instance laid out from the state of a workspace instance at one moment, for one line of work to change on its own. It is a kind of workspace instance that also records which instance and which copy checkpoint it came from. Its relations, authorization and verification are those of its source. It separates files only, not processes, network access or external effects.
+> **EN**: An instance laid out from the state of a workspace instance at one moment, for one line of work to change on its own. It is a kind of workspace instance that also records which instance and which copy checkpoint it came from. Its relations and verification are those of its source; only the tenant it was made for, the governance owner and workspace super administrators can use it. It separates files only, not processes, network access or external effects.
 
 - **形态**：变体（父：[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)）
 - **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的看过再收下)（rev 10）
