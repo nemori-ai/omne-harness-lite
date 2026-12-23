@@ -691,13 +691,28 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   OmneExtensions: { resultMaxBytes: 131_072 },
   OmneExtensionPoints: { resultMaxBytes: 131_072 },
   Browser: { resultMaxBytes: 65_536, ...LOCAL_SCREEN_LIMITS },
+  Computer: {
+    resultMaxBytes: 65_536,
+    captureMaxLongSide: LOCAL_SCREEN_LIMITS.captureMaxLongSide,
+  },
   Screen: { resultMaxBytes: 65_536, ...LOCAL_SCREEN_LIMITS },
   Code: { resultMaxBytes: LOCAL_TOOL_RESULT_BYTES, ...LOCAL_PROGRAM_LIMITS },
 })
 
+/** With a browser of its own the agent has no business in the browsers of the person. */
+const WEB_ELSEWHERE = {
+  what: { opens: 'web-addresses' },
+  words: 'Web pages are read with the Browser tool here.',
+} as const
+
 const executionHost = (
   stateDirectory: string,
-  { browserHost, browserProxy }: Pick<ServerSettings, 'browserHost' | 'browserProxy'>,
+  {
+    browserHost,
+    browserProxy,
+    computerHelper,
+    computerTenant,
+  }: Pick<ServerSettings, 'browserHost' | 'browserProxy' | 'computerHelper' | 'computerTenant'>,
 ) => ({
   stateDirectory,
   ...(browserHost === undefined
@@ -706,6 +721,15 @@ const executionHost = (
         browser: {
           executable: browserHost,
           ...(browserProxy === undefined ? {} : { proxy: browserProxy }),
+        },
+      }),
+  ...(computerHelper === undefined
+    ? {}
+    : {
+        computer: {
+          helper: computerHelper,
+          ...(computerTenant === undefined ? {} : { tenant: computerTenant }),
+          exclusions: browserHost === undefined ? [] : [WEB_ELSEWHERE],
         },
       }),
 })

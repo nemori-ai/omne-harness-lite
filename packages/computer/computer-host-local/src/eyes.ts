@@ -1,0 +1,67 @@
+import type { AppRun, DesktopEyes, Look, Readiness, SeenWindow } from '@omne-harness/computer'
+import type { Permission } from '@omne-harness/computer-contract'
+import { HelperLost, type Helper } from './helper.ts'
+
+/** Starting an application was asked for and no answer came: whether it started is not known. */
+export class StartUnknown extends Error {}
+
+/** How long each question may take. An answer that comes later is no answer, and the helper is let go. */
+export type HelperWaits = Readonly<{
+  briefMs: number
+  /** The first list of applications waits for the disk. */
+  appsMs: number
+  /** Over the helper's own limit for reading a window, and for an application that is slow to tell of itself. */
+  lookMs: number
+  guideMs: number
+  startMs: number
+}>
+export const DEFAULT_HELPER_WAITS: HelperWaits = {
+  briefMs: 10_000,
+  appsMs: 30_000,
+  lookMs: 20_000,
+  guideMs: 150_000,
+  startMs: 30_000,
+}
+
+/** The desktop of this machine as the helper tells it; its answers have the form of this port already. */
+export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_WAITS): DesktopEyes {
+  const ask = async <T>(what: string, input: object, waitMs: number) =>
+    (await helper.ask(what, input, waitMs)).answer as T
+  return {
+    async readiness() {
+      try {
+        return await ask<Readiness>('readiness', {}, waits.briefMs)
+      } catch (error) {
+        if (error instanceof HelperLost) return { kind: 'away', because: 'helper' }
+        throw error
+      }
+    },
+    guide: permissions => ask<readonly Permission[]>('guide', { permissions }, waits.guideMs),
+    apps: () => ask<readonly AppRun[]>('apps', {}, waits.appsMs),
+    windows: run =>
+      ask<readonly SeenWindow[] | 'gone' | 'withheld'>('windows', { run }, waits.briefMs),
+    site: window => ask<string | null>('site', { window }, waits.lookMs),
+    async look(window, under) {
+      const seen = await ask<Look | 'gone' | 'withheld'>('look', { window, under }, waits.lookMs)
+      return typeof seen === 'string' ? { kind: seen } : seen
+    },
+    async picture(window, under, longSide) {
+      const { answer, bytes } = await helper.ask(
+        'picture',
+        { window, under, longSide },
+        waits.lookMs,
+      )
+      if (bytes === undefined) return answer as 'gone' | 'withheld' | 'not-on-screen'
+      const { width, height } = answer as Readonly<{ width: number; height: number }>
+      return { width, height, mediaType: 'image/png', bytes }
+    },
+    async start(app, waitMs) {
+      try {
+        return await ask('start', { app, waitMs }, waitMs + waits.startMs)
+      } catch (error) {
+        if (error instanceof HelperLost) throw new StartUnknown(error.message)
+        throw error
+      }
+    },
+  }
+}

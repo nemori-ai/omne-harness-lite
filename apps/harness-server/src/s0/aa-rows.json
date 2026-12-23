@@ -505,7 +505,8 @@
     {
       "row": "execution-host",
       "names": [
-        "settingsSecretCustody"
+        "settingsSecretCustody",
+        "tenantDomainScannerPrincipal"
       ]
     },
     {
@@ -3288,6 +3289,12 @@
           "kind": "活体",
           "scope": "租户",
           "scenario": "browser-seat"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         }
       ]
     },

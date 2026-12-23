@@ -25,17 +25,22 @@ describe('the rows the entry binds', () => {
     expect(Object.isFrozen(merged)).toBe(true)
   })
 
-  it('are the four host rows, each a declared row of its own name', async () => {
-    const none: ContactEvidence = { agent: () => null, call: () => null, tool: () => null }
-    const rows = await loadEntryHostRows(none)
-    expect(Object.isFrozen(rows)).toBe(true)
-    expect(
-      Object.entries(rows).map(([name, plugin]) => [name, rowDeclarationOf(plugin)?.row]),
-    ).toEqual([
-      ['agentHostRow', 'agent-host'],
-      ['modelHostRow', 'model-host'],
-      ['modelRecordsRow', 'model-records'],
-      ['toolRecordsRow', 'tool-records'],
-    ])
-  })
+  // The body loads the source of the four rows, which takes over the limit of the layer when nothing has loaded it yet.
+  it(
+    'are the four host rows, each a declared row of its own name',
+    { timeout: 60_000 },
+    async () => {
+      const none: ContactEvidence = { agent: () => null, call: () => null, tool: () => null }
+      const rows = await loadEntryHostRows(none)
+      expect(Object.isFrozen(rows)).toBe(true)
+      expect(
+        Object.entries(rows).map(([name, plugin]) => [name, rowDeclarationOf(plugin)?.row]),
+      ).toEqual([
+        ['agentHostRow', 'agent-host'],
+        ['modelHostRow', 'model-host'],
+        ['modelRecordsRow', 'model-records'],
+        ['toolRecordsRow', 'tool-records'],
+      ])
+    },
+  )
 })

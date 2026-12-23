@@ -72,6 +72,8 @@ export type ServerOptions = Readonly<{
   compactionTriggerPercent?: string
   /** How a chain is kept warm, in place of the release's: a walk cannot wait a whole lifetime for one keep-alive. */
   keepAlive?: Readonly<{ marginMs?: number; most?: number }>
+  /** What the person who set the server up would write into its settings afterwards. */
+  settings?: Readonly<Record<string, unknown>>
 }>
 
 export async function startServer(
@@ -104,6 +106,11 @@ export async function startServer(
     },
   )
   if (setup.status !== 0) throw new Error(`setup failed with ${String(setup.status)}`)
+  if (options.settings !== undefined) {
+    const file = join(home, 'config', 'server.json')
+    const written = JSON.parse(readFileSync(file, 'utf8')) as object
+    writeFileSync(file, JSON.stringify({ ...written, ...options.settings }))
+  }
   const log = join(out, 'serve.log')
   // NODE_OPTIONS propagates the capture preload into the worker process the daemon spawns.
   const distribution = join(out, 'distribution.json')

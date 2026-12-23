@@ -56,6 +56,10 @@ const PROBES = [
       imageMaxDecodedBytes: 1,
       imageConcurrency: 1,
     },
+    Computer: {
+      resultMaxBytes: 1,
+      captureMaxLongSide: 1,
+    },
     Screen: {
       resultMaxBytes: 1,
       captureMaxLongSide: 1,
@@ -127,6 +131,10 @@ const PROBES = [
       imageMaxHeight: 4096,
       imageMaxDecodedBytes: 67108864,
       imageConcurrency: 4,
+    },
+    Computer: {
+      resultMaxBytes: 65536,
+      captureMaxLongSide: 2048,
     },
     Screen: {
       resultMaxBytes: 65536,

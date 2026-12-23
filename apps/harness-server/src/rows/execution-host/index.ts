@@ -3,22 +3,16 @@ import {
   createHostFilesPlugin,
   hostScreen,
 } from '@omne-harness/execution-environment-host-local/cordis'
-import { screenDevice, type HostDevice } from '@omne-harness/execution-environment-host-local'
-import { browserDevice } from '@omne-harness/browser-host-local'
+import { screenDevice } from '@omne-harness/execution-environment-host-local'
+import type { HostDevice } from '@omne-harness/execution-environment-contract'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import { ConfigError } from '../../config-schema.ts'
-import { instantTextOf } from '../../entry/time.ts'
 import type { HostFilesRuntime } from '../../host-files.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
-import {
-  offerBrowser,
-  offerNoBrowser,
-  systemBrowser,
-  type BrowserSource,
-} from '../browser/browser.ts'
-import { browserDecisionsFor } from '../browser/browser-decisions.ts'
+import { hostDeviceSources } from '../host-devices.ts'
 import { parseExecutionHostRowConfig } from './config.ts'
+import type { HostDeviceSource } from './device-source.ts'
 import { recordHostOffers } from './offers.ts'
 
 export const hostFactoryBindings: Readonly<Record<string, string>> = {
@@ -27,12 +21,12 @@ export const hostFactoryBindings: Readonly<Record<string, string>> = {
 
 export type ScreenChoice = Readonly<{ screen: () => ReturnType<typeof hostScreen> }>
 
-export type HostSources = ScreenChoice & Readonly<{ browser: BrowserSource }>
+export type HostSources = ScreenChoice & Readonly<{ devices: readonly HostDeviceSource[] }>
 
-/** The screen and browser backends of the system this process runs on; `front` is the server's front door. */
+/** The screen backend and the devices of the system this process runs on; `front` is the server's front door. */
 export const systemSources = (front: number): HostSources => ({
   screen: () => hostScreen(),
-  browser: systemBrowser(front),
+  devices: hostDeviceSources(front),
 })
 
 /** A tenant's quota holds for the whole tenant: each worker counts its own and adds what the others hold. */
@@ -56,50 +50,36 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
   const factory = createHostFilesPlugin(runtime.domain)
   function parseConfig(value: unknown) {
     const parsed = parseExecutionHostRowConfig(value)
-    const { maintainIntervalMs, screen, browser, ...memberInput } = parsed
+    const { maintainIntervalMs, screen, ...rest } = parsed
+    const devices: Readonly<Record<string, unknown>> = Object.fromEntries(
+      sources.devices.map(({ name, parse }) => [name, parse(parsed[name])]),
+    )
+    const memberInput = Object.fromEntries(
+      Object.entries(rest).filter(([name]) => !(name in devices)),
+    )
     const member = factory.Config['~standard'].validate(memberInput)
     if ('issues' in member)
       throw new ConfigError('invalid-config', 'invalid execution-host configuration')
     return {
       maintainIntervalMs,
       screen,
-      browser,
+      devices,
       stateDirectory: parsed.stateDirectory,
       member: member.value,
     }
   }
-  async function browserOf(ctx: Context, config: ReturnType<typeof parseConfig>) {
-    const logger = ctx.logger('execution-host')
-    if (config.browser === undefined) {
-      logger.info('the browser facility is not offered: no host program is configured')
-      offerNoBrowser(ctx)
-      return {}
+  async function devicesOf(ctx: Context, config: ReturnType<typeof parseConfig>) {
+    const offered = config.screen ? await sources.screen() : null
+    if (offered?.kind === 'absent')
+      ctx.logger('execution-host').info('the screen facility is not offered: %s', offered.reason)
+    const devices: HostDevice[] = []
+    if (offered?.kind === 'offered') devices.push(screenDevice(offered.backend))
+    for (const source of sources.devices) {
+      const settings = config.devices[source.name]
+      const device = await source.open(ctx, { settings, stateDirectory: config.stateDirectory })
+      if (device !== undefined) devices.push(device)
     }
-    const clock = () => instantTextOf(ctx, 'execution-host')
-    const parts = await sources.browser({
-      executable: config.browser.executable,
-      stateDirectory: config.stateDirectory,
-      ...(config.browser.proxy === undefined ? {} : { proxy: config.browser.proxy }),
-      clock,
-      log: line => logger.info('%s', line),
-    })
-    if (parts === undefined) {
-      logger.info('the browser facility is not offered')
-      offerNoBrowser(ctx)
-      return {}
-    }
-    return {
-      browser: offerBrowser(ctx, {
-        parts,
-        processes: config.browser.processes,
-        policy: {
-          tabsPerTenant: config.browser.tabsPerTenant,
-          readCharsMax: config.browser.readCharsMax,
-        },
-        clock,
-        decisions: browserDecisionsFor(ctx),
-      }),
-    }
+    return devices
   }
   const plugin = defineRow({
     row: 'execution-host',
@@ -112,16 +92,7 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
       inject: factory.inject,
       async apply(ctx: Context, value: unknown) {
         const config = parseConfig(value)
-        const offered = config.screen ? await sources.screen() : null
-        if (offered?.kind === 'absent')
-          ctx
-            .logger('execution-host')
-            .info('the screen facility is not offered: %s', offered.reason)
-        const devices: HostDevice[] = []
-        if (offered?.kind === 'offered') devices.push(screenDevice(offered.backend))
-        const browser = await browserOf(ctx, config)
-        if ('browser' in browser && browser.browser !== undefined)
-          devices.push(browserDevice(browser.browser))
+        const devices = await devicesOf(ctx, config)
         factory.apply(ctx, config.member, { devices })
         recordHostOffers(ctx, [
           'files',

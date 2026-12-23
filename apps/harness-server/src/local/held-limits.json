@@ -477,8 +477,8 @@
       "guard": "`packages/execution/video/tests/read.spec.ts#runs no more reads at once than %i, and a read that ends gives its place to one that waits`；取消排队中的读取由 `packages/execution/video/tests/read.spec.ts#a read cancelled while it waits for a place answers cancelled at once, starts nothing, and leaves the place to the next` 守"
     },
     {
-      "file": "apps/harness-server/src/rows/execution-host/config.ts",
-      "field": "executionHostRowConfig.browser.processes",
+      "file": "apps/harness-server/src/rows/browser/device.ts",
+      "field": "browserDeviceConfig.processes",
       "holds": "整台机器上同时跑的浏览器进程席位，记在系统单元的持有者那里",
       "taken": "起浏览器前 `apps/harness-server/src/rows/browser/browser-processes.ts#occupied.set(seat, tenant)`",
       "returned": "浏览器停时让座 `apps/harness-server/src/rows/browser/browser-processes.ts#occupied.delete(seating.seat)`；让座丢了或工作进程死了，下一次满时核对还在不在跑，不在的收回",
@@ -583,8 +583,8 @@
       "guard": "`packages/interface/interface-access/tests/ledger.spec.ts#a tenant has at most so many requests on their way; the next is answered unavailable`"
     },
     {
-      "file": "apps/harness-server/src/rows/execution-host/config.ts",
-      "field": "executionHostRowConfig.browser.tabsPerTenant",
+      "file": "apps/harness-server/src/rows/browser/device.ts",
+      "field": "browserDeviceConfig.tabsPerTenant",
       "holds": "一个租户浏览器同时开着的标签：从新标签被受理到标签关闭或浏览器进程结束占一个",
       "taken": "开新标签前 `packages/execution/browser/src/instance.ts#if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)`",
       "returned": "关闭标签 `packages/execution/browser/src/instance.ts#this.open_.delete(tab.id)`；闲置超过 `tabIdleMs` 的 agent 标签由 `reclaimIdle` 关闭并归还；作用域释放时 `release` 关闭本作用域的标签；浏览器进程结束或实例停止时 `packages/execution/browser/src/instance.ts#this.open_.clear()`；进程退出时随进程清空",
