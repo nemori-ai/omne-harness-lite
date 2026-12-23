@@ -43,7 +43,11 @@ function commitOf(domain: LedgerDomain, ...records: LedgerRecord[]): LedgerCommi
   }
 }
 
-function refusing(a: App, reason: CommitRejectReason): SqlStorage {
+function refusing(
+  a: App,
+  reason: CommitRejectReason,
+  diagnostic: string | null = null,
+): SqlStorage {
   return {
     ...a.options.storage,
     commit: request =>
@@ -51,7 +55,7 @@ function refusing(a: App, reason: CommitRejectReason): SqlStorage {
         kind: 'rejected_before_accept',
         identity: request.identity,
         reason,
-        diagnostic: null,
+        diagnostic,
       } as CommitResultV2),
   }
 }
@@ -91,6 +95,17 @@ describe('a ledger commit rejected before acceptance', () => {
     expect(await store.commit(commitOf(callDomain, host('a')))).toEqual({
       kind: 'rejected',
       reason,
+    })
+  })
+
+  it('carries the words of the storage, which name the limit and what was measured', async () => {
+    const a = await app()
+    const said = 'command_limit: maxCommandBytes 1048607 > 1048576 (participant tool)'
+    const storage = refusing(a, 'command_limit', said)
+    const store = createSqlToolLedgerStore({ ...a.options, storage })
+    expect(await store.commit(commitOf(callDomain, host('a')))).toEqual({
+      kind: 'rejected',
+      reason: said,
     })
   })
 

@@ -15,6 +15,8 @@ export type StoredFactBatch = Omit<FactBatch, 'events'> &
       event: string
       fact: StoredExecutionFact
       value: ToolCanonicalFingerprint
+      /** The final the ledger kept in place of the one sent, which the store rejects. */
+      kept?: ToolCanonicalFingerprint
       request: string | null
     }>[]
   }>

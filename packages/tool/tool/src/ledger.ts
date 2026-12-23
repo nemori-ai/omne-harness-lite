@@ -96,6 +96,7 @@ import {
 } from './facts-boundary.ts'
 import { checkFactAcknowledgement, decideFactAcknowledgement } from './ledger-fact-ack.ts'
 import { checkFactBatch, decideReceiveFacts, readSavedFact } from './ledger-facts.ts'
+import { keptBatch, rejectedFinal, rejectedReason } from './ledger-kept-facts.ts'
 import { digestOf, fixedDigest, nextRevision, sameFactValue } from './evidence.ts'
 import {
   decideAdmit,
@@ -1151,35 +1152,44 @@ export function createToolLedger<P, B extends ContentBlock>(
     const channels = { value: final.result, body: authored.ok?.prepared ?? null }
     const allowed = await access(context.ok, 'write')
     if ('failure' in allowed) return allowed
-    const settled = await transact(
-      callDomain(context.ok),
-      command.operation,
-      async (snapshot, mint) => {
-        const current = checkSettlement(snapshot, command)
-        if ('failure' in current) return { kind: 'reply', outcome: current }
-        if (current.ok.kind === 'recalled')
-          return { kind: 'reply', outcome: succeed(current.ok.state) }
-        return activateResultDecision(
-          channels,
-          settlement.bodies?.clock,
-          async (committed, settledAt) => {
-            const qualified = await access(context.ok, 'write')
-            return 'failure' in qualified
-              ? { kind: 'reply', outcome: qualified }
-              : decidePreserveResult(
-                  snapshot,
-                  command,
-                  final,
-                  committed,
-                  { settledAt, graceMs: configuration.offloading.orphanGraceMs },
-                  mint,
-                )
-          },
-        )
-      },
-      commitUnknown(command.operation),
-      before.ok.revision,
-    )
+    const preserve = (kept: typeof final, held: typeof channels) =>
+      transact(
+        callDomain(context.ok),
+        command.operation,
+        async (snapshot, mint) => {
+          const current = checkSettlement(snapshot, command)
+          if ('failure' in current) return { kind: 'reply', outcome: current }
+          if (current.ok.kind === 'recalled')
+            return { kind: 'reply', outcome: succeed(current.ok.state) }
+          return activateResultDecision(
+            held,
+            settlement.bodies?.clock,
+            async (committed, settledAt) => {
+              const qualified = await access(context.ok, 'write')
+              return 'failure' in qualified
+                ? { kind: 'reply', outcome: qualified }
+                : decidePreserveResult(
+                    snapshot,
+                    command,
+                    kept,
+                    committed,
+                    { settledAt, graceMs: configuration.offloading.orphanGraceMs },
+                    mint,
+                    final,
+                  )
+            },
+          )
+        },
+        commitUnknown(command.operation),
+        before.ok.revision,
+      )
+    let settled = await preserve(final, channels)
+    const reason = 'failure' in settled ? rejectedReason(settled.failure) : null
+    if (reason !== null) {
+      const kept = rejectedFinal(final.effect, reason, text)
+      if ('failure' in kept) return kept
+      settled = await preserve(kept.ok, { value: kept.ok.result, body: null })
+    }
     if ('failure' in settled) return settled
     return releaseQueue(context.ok, record.ok, settled.ok)
   }
@@ -1550,13 +1560,22 @@ export function createToolLedger<P, B extends ContentBlock>(
       if ('failure' in prepared) return prepared
       const disclosure = await access(checked.ok, 'write')
       if ('failure' in disclosure) return disclosure
-      return transact(
-        callDomain(checked.ok),
-        null,
-        (snapshot, mint) =>
-          decideReceiveFacts(snapshot, fixed.ok.start, prepared.ok, mint, toolLedgerAdoption),
-        unavailable('ledger-store', 'fact custody outcome is unknown; resubmit the original batch'),
-      )
+      const receive = (batch: StoredFactBatch) =>
+        transact(
+          callDomain(checked.ok),
+          null,
+          (snapshot, mint) =>
+            decideReceiveFacts(snapshot, fixed.ok.start, batch, mint, toolLedgerAdoption),
+          unavailable(
+            'ledger-store',
+            'fact custody outcome is unknown; resubmit the original batch',
+          ),
+        )
+      const received = await receive(prepared.ok)
+      const reason = 'failure' in received ? rejectedReason(received.failure) : null
+      if (reason === null) return received
+      const kept = keptBatch(prepared.ok, reason, text)
+      return 'failure' in kept ? kept : receive(kept.ok)
     },
     recordFactAcknowledgement: async input => {
       const fixed = fixFactAcknowledgement(input)
