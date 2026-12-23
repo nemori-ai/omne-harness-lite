@@ -5,6 +5,8 @@ import * as root from '@omne-harness/identity-sql'
 import * as cordis from '@omne-harness/identity-sql/cordis'
 import { identityCatalog } from './fixtures/storage.ts'
 
+const schemaEntry = await import('../dist/worker/schema.js')
+
 it('exports the factory, the materials, the names and the configuration helpers from the root', () => {
   expect(Object.keys(root).sort()).toEqual(
     [
@@ -99,12 +101,12 @@ it('describes one participant, four migrations and five snapshot read handlers',
     expect(item.moduleUrl.startsWith('file:')).toBe(true)
 })
 
-it('keeps the published migration 001 byte for byte', async () => {
+it('keeps the published migration 001 byte for byte', () => {
   const materials = root.identitySqlMaterials()
   expect(materials.migrations[0]?.checksum).toBe(
     '611479127bce6725a4934f7e5fdd477db845e061d23683044ad0ff7943a9c1b7',
   )
-  const schema = (await import('../dist/worker/schema.js')) as Readonly<Record<string, unknown>>
+  const schema = schemaEntry as Readonly<Record<string, unknown>>
   const text = JSON.stringify({
     tables: schema['IDENTITY_TABLES'],
     statements: schema['SCHEMA_STATEMENTS'],

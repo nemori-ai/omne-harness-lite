@@ -2,6 +2,9 @@ import { fileURLToPath } from 'node:url'
 import ts from '@typescript/typescript6'
 import { expect, it } from 'vitest'
 
+const rootEntry = await import('@omne-harness/model-contract')
+const providerEntry = await import('@omne-harness/model-contract/provider')
+
 const packageDirectory = fileURLToPath(new URL('..', import.meta.url))
 
 function exportedNames(declaration: string): string[] {
@@ -17,8 +20,8 @@ function exportedNames(declaration: string): string[] {
     .sort()
 }
 
-it('the root entry exports exactly the runtime values of the consumer face', async () => {
-  const root = (await import('@omne-harness/model-contract')) as Record<string, unknown>
+it('the root entry exports exactly the runtime values of the consumer face', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
       'KIND_TRAITS',
@@ -123,11 +126,8 @@ it('the root entry exports exactly the runtime values of the consumer face', asy
   )
 })
 
-it('the provider entry exports exactly the runtime values of the provider protocol, and none of the root', async () => {
-  const provider = (await import('@omne-harness/model-contract/provider')) as Record<
-    string,
-    unknown
-  >
+it('the provider entry exports exactly the runtime values of the provider protocol, and none of the root', () => {
+  const provider = providerEntry as Record<string, unknown>
   expect(Object.keys(provider).sort()).toEqual(
     [
       'MODEL_INPUT_LIMITS',
@@ -156,7 +156,7 @@ it('the provider entry exports exactly the runtime values of the provider protoc
       'witnessed',
     ].sort(),
   )
-  const root = (await import('@omne-harness/model-contract')) as Record<string, unknown>
+  const root = rootEntry as Record<string, unknown>
   for (const name of Object.keys(provider)) expect(Object.keys(root)).not.toContain(name)
 })
 
@@ -170,13 +170,13 @@ it('exports every name, type or value, from exactly one of the root and provider
   expect(root.filter(name => provider.includes(name))).toEqual([])
 })
 
-it('keeps the testing and conformance names off the provider entry', async () => {
+it('keeps the testing and conformance names off the provider entry', () => {
   const provider = exportedNames('provider/index.d.ts')
   const testing = exportedNames('testing/index.d.ts')
   const conformance = exportedNames('conformance/index.d.ts')
   expect(provider.filter(name => testing.includes(name))).toEqual([])
   expect(provider.filter(name => conformance.includes(name))).toEqual([])
-  const runtime = await import('@omne-harness/model-contract/provider')
+  const runtime = providerEntry
   expect(Object.keys(runtime)).not.toContain('createScriptedModelProvider')
   expect(Object.keys(runtime)).not.toContain('checkModelProviderConformance')
 })

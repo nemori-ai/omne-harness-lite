@@ -3,7 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { ShellAssemblyError } from '@omne-harness/shell-contract'
 import { encodeInstant, type Instant } from '@omne-harness/utc-instant'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { usageProtocol } from '@omne-harness/usage-protocol'
 import {
@@ -21,10 +21,27 @@ import { startShell } from './fixtures/reference-shell.tsx'
 beforeAll(stubCharts, 60_000)
 afterEach(cleanup)
 
+/** Until the page has not changed for three turns of the event loop: counted in turns, never in milliseconds, so a busy machine only makes it slower. */
 const settle = () =>
   act(async () => {
-    for (let round = 0; round < 5; round += 1) await Promise.resolve()
-    await new Promise(resolve => setTimeout(resolve, 20))
+    let quiet = 0
+    const changes = new MutationObserver(() => {
+      quiet = 0
+    })
+    changes.observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+    })
+    try {
+      for (let turn = 0; quiet < 3 && turn < 500; turn += 1) {
+        quiet += 1
+        await new Promise(resolve => setTimeout(resolve, 0))
+      }
+    } finally {
+      changes.disconnect()
+    }
   })
 
 async function page(
@@ -529,6 +546,8 @@ describe('the details of editing (C28)', () => {
   })
 
   it('reads again for another range, and at the interval the assembly gives while the page is visible', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    onTestFinished(() => void vi.useRealTimers())
     const { fake } = await page({ refreshMs: 200 })
     const ranges = () =>
       new Set(fake.calls.map(call => encodeInstant((call.body['range'] as { from: Instant }).from)))
@@ -546,9 +565,7 @@ describe('the details of editing (C28)', () => {
       '90 天',
     ])
     const before = fake.calls.length
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 450))
-    })
+    act(() => void vi.advanceTimersByTime(450))
     await settle()
     expect(fake.calls.length).toBeGreaterThan(before)
   })
@@ -633,13 +650,14 @@ describe('what the panel leaves alone', () => {
 
   it('reads at the interval only while the page is visible, and stops when the panel is gone', async () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    onTestFinished(() => void vi.useRealTimers())
     let fake: Awaited<ReturnType<typeof page>>['fake']
     try {
       fake = (await page({ refreshMs: 30 })).fake
       const before = fake.calls.length
-      await act(async () => {
-        await new Promise(resolve => setTimeout(resolve, 100))
-      })
+      act(() => void vi.advanceTimersByTime(100))
+      await settle()
       expect(fake.calls.length).toBe(before)
     } finally {
       Reflect.deleteProperty(document, 'visibilityState')
@@ -649,9 +667,8 @@ describe('what the panel leaves alone', () => {
     expect(cleared).toHaveBeenCalled()
     cleared.mockRestore()
     const after = fake.calls.length
-    await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 100))
-    })
+    act(() => void vi.advanceTimersByTime(100))
+    await settle()
     expect(fake.calls.length).toBe(after)
   })
 })

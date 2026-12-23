@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports the answering of requests and the tryout runner, without Cordis', async () => {
-  const root = (await import('@omne-harness/interface-ui')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/interface-ui')
+
+it('the root entry exports the answering of requests and the tryout runner, without Cordis', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'answerNow',
     'answerRequests',

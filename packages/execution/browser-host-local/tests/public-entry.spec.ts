@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest'
 
+const hostProtocolEntry = await import('@omne-harness/browser-host-local/host-protocol')
+const rootEntry = await import('@omne-harness/browser-host-local')
+
 const PROTOCOL = [
   'HOST_DATA_SWITCH',
   'HOST_EXIT',
@@ -11,16 +14,13 @@ const PROTOCOL = [
   'readPageEvent',
 ]
 
-it('the host protocol entry exports the messages between a backend and its host program', async () => {
-  const protocol = (await import('@omne-harness/browser-host-local/host-protocol')) as Record<
-    string,
-    unknown
-  >
+it('the host protocol entry exports the messages between a backend and its host program', () => {
+  const protocol = hostProtocolEntry as Record<string, unknown>
   expect(Object.keys(protocol).sort()).toEqual(PROTOCOL)
 })
 
-it('the root entry exports the host protocol, the platform table and the seat mark', async () => {
-  const root = (await import('@omne-harness/browser-host-local')) as Record<string, unknown>
+it('the root entry exports the host protocol, the platform table and the seat mark', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
       ...PROTOCOL.filter(name => name !== 'eachMessage'),

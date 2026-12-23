@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 
-it('exports the contribution of schedule/v3', async () => {
-  const root = (await import('@omne-harness/schedule-access')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/schedule-access')
+
+it('exports the contribution of schedule/v3', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual(['createScheduleContribution'])
 })

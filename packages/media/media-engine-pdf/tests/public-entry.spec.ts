@@ -4,6 +4,8 @@ import { declarationProblem, engineAccepts, type EngineInput } from '@omne-harne
 import { engineConformanceCases, type EngineSample } from '@omne-harness/media-contract/testing'
 import { createPdfTextEngine } from '@omne-harness/media-engine-pdf'
 
+const rootEntry = await import('@omne-harness/media-engine-pdf')
+
 const sample = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)))
 const ACCESS = { tenant: 'tenant' as never, principal: null }
@@ -38,8 +40,8 @@ const SAMPLES: EngineSample[] = [
 ]
 
 describe('the engine pdf.extract-text', () => {
-  it('exports only the engine factory', async () => {
-    const root = (await import('@omne-harness/media-engine-pdf')) as Record<string, unknown>
+  it('exports only the engine factory', () => {
+    const root = rootEntry as Record<string, unknown>
     expect(Object.keys(root)).toEqual(['createPdfTextEngine'])
   })
 

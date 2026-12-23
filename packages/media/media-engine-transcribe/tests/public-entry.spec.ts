@@ -5,6 +5,8 @@ import { declarationProblem, engineAccepts, type EngineInput } from '@omne-harne
 import { engineConformanceCases } from '@omne-harness/media-contract/testing'
 import { createTranscribeEngine, type TranscribeKey } from '@omne-harness/media-engine-transcribe'
 
+const rootEntry = await import('@omne-harness/media-engine-transcribe')
+
 type Seen = Readonly<{
   path: string
   authorization: string | undefined
@@ -79,8 +81,8 @@ function inputOf(
 }
 
 describe('the engine voice.transcribe', () => {
-  it('exports the two factories only', async () => {
-    const root = (await import('@omne-harness/media-engine-transcribe')) as Record<string, unknown>
+  it('exports the two factories only', () => {
+    const root = rootEntry as Record<string, unknown>
     expect(Object.keys(root).sort()).toEqual([
       'createTranscribeEngine',
       'createVideoTranscribeEngine',
@@ -194,7 +196,7 @@ describe('the engine voice.transcribe', () => {
     ['ECONNRESET', 'outcome-unknown'],
     [undefined, 'outcome-unknown'],
   ] as const)('answers a send that fails with %s as %s', async (code, reason) => {
-    const failing = (async () => {
+    const failing = (() => {
       throw new TypeError('fetch failed', code === undefined ? undefined : { cause: { code } })
     }) as typeof fetch
     const engine = createTranscribeEngine({

@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the public entry gives the conversion, the outcome mapping and the entry source', async () => {
-  const root = (await import('@omne-harness/mcp-bridge')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/mcp-bridge')
+
+it('the public entry gives the conversion, the outcome mapping and the entry source', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'MAX_FORM_FIELDS',
     'MCP_ENDPOINT_GATE',
