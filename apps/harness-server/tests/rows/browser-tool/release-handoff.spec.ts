@@ -6,8 +6,6 @@ import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/re
 import { answerCard, endedRuns, pendingCard } from '../authorization/release-flow-support.ts'
 
 const HANDOFF = 'hand the check to the person'
-// Showing the tab puts a window on the screen: only in the one run the person was told of.
-const shown = process.env['OMNE_BROWSER_FLASH'] === '1'
 const tabIn = (asked: Asked) =>
   /tab=([0-9a-z]+[.][0-9]+[.][0-9]+)/u.exec(asked.transcript)?.[1] ?? ''
 
@@ -50,9 +48,7 @@ describe('Browser handoff on the release tree', () => {
                 {
                   url: `${site.origin}/check`,
                   title: 'Check',
-                  holder: 'person',
-                  window: 'hidden',
-                  why: 'card',
+                  hold: { holder: 'person', locked: false, operating: false, why: 'card' },
                 },
               ],
             },
@@ -74,11 +70,6 @@ describe('Browser handoff on the release tree', () => {
               { id: 'o2', label: '做不了' },
             ],
           })
-          if (shown)
-            for (const operation of ['show-tab', 'hide-tab'])
-              expect(await browserApi(tree, operation, { tab }), operation).toMatchObject({
-                outcome: 'succeeded',
-              })
           await answerCard(tree, card, ['--option', 'o1'], 'reply-handoff')
           const [opened = '', handed = '', read = ''] = toolResults(
             await endedRuns(tree, session, 1),
@@ -91,7 +82,7 @@ describe('Browser handoff on the release tree', () => {
           expect(handed).toContain('- a person had this page; read it again before acting on it')
           expect(read).toMatch(/Check\s+Continue/u)
           expect(await browserApi(tree, 'list-tabs', { session })).toMatchObject({
-            body: { tabs: [{ tab, holder: 'agent' }] },
+            body: { tabs: [{ tab, hold: { holder: 'agent', locked: false } }] },
           })
         })
         expect(exitCode).toBe(0)

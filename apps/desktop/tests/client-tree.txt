@@ -88,6 +88,8 @@ system
           session-ui#1  [effective]
         session.side
           session-ui#1  [effective]
+        session.side-opener
+          session-ui#1  [effective]
         session.status
           session-ui#1  [effective]
         session.tool-call
@@ -183,8 +185,8 @@ system
           served:agent/v1#1  [effective]
         assets/v1
           served:assets/v1#1  [effective]
-        browser/v1
-          served:browser/v1#1  [effective]
+        browser/v2
+          served:browser/v2#1  [effective]
         calendar/v1
           served:calendar/v1#1  [effective]
         canvas/v1
@@ -333,6 +335,8 @@ system
         goal  [effective, goal-ui#1]
         browser  [effective, browser-ui#1]
         usage  [effective, usage-ui#1]
+      session.side-opener  [one, closed: grants-itself]
+        session-ui#1  [effective]
       session.status  [list, v1.2]
         usage.occupancy  [effective, usage-ui#1]
         schedule.job-provenance  [effective, schedule-ui#1]
@@ -456,7 +460,17 @@ system
           browser-ui#1  [effective]
         browser.page.remembered.row
           browser-ui#1  [effective]
-        browser.session-tabs
+        browser.session
+          browser-ui#1  [effective]
+        browser.session.address
+          browser-ui#1  [effective]
+        browser.session.hold
+          browser-ui#1  [effective]
+        browser.session.question
+          browser-ui#1  [effective]
+        browser.session.stage
+          browser-ui#1  [effective]
+        browser.session.tab
           browser-ui#1  [effective]
         browser.tab-card
           browser-ui#1  [effective]

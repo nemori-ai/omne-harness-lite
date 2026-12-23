@@ -1,16 +1,30 @@
-import type {
-  DocumentId,
-  DriverAction,
-  DriverOutcome,
-  DriverPage,
-  NodeId,
-  Picture,
-  Point,
-  TreeNode,
+import {
+  Stopped,
+  type DocumentId,
+  type DriverAction,
+  type DriverOutcome,
+  type DriverPage,
+  type FilePart,
+  type FileTaken,
+  type NodeId,
+  type PageNews,
+  type PageSize,
+  type PersonInput,
+  type Picture,
+  type Point,
+  type QuestionAnswer,
+  type TreeNode,
 } from '@omne-harness/browser'
 import type { PageChallenge, PageEvent } from '@omne-harness/browser-contract'
 import type { HostAsk } from './driver.ts'
-import type { HostDestination, HostInput, PageProbe, PageScript } from './host-protocol.ts'
+import type {
+  HostDestination,
+  HostInput,
+  HostSaid,
+  PageProbe,
+  PageScript,
+} from './host-protocol.ts'
+import type { FileRoom } from './file-room.ts'
 import { FrameBook, type InFrame } from './frame-book.ts'
 
 const APPEARS_POLL_MS = 100
@@ -41,18 +55,31 @@ const SUITS: Readonly<Record<OnNode['do'], (kind: PageProbe['kind']) => boolean>
   select: kind => kind === 'select' || kind === 'combobox',
 }
 
-/** One page of a host, driven through the script beside it and the input the host gives its view. */
 export class HostPage implements DriverPage {
   readonly #target: string
-  readonly #ask: HostAsk
+  readonly #host: HostAsk
   readonly #gone: () => void
-  readonly #hidden: (() => void)[] = []
+  readonly #files: FileRoom
+  readonly #offered = new Map<number, string>()
+  readonly #gate: () => boolean
+  readonly #sent = new Set<Promise<unknown>>()
+  #began = false
   readonly #frames = new FrameBook()
   #events: PageEvent[] = []
+  #news: ((news: PageNews) => void) | undefined
+  #size: PageSize | undefined
 
-  constructor(target: string, ask: HostAsk, gone: () => void) {
+  constructor(
+    target: string,
+    ask: HostAsk,
+    files: FileRoom,
+    gate: () => boolean,
+    gone: () => void,
+  ) {
+    this.#files = files
     this.#target = target
-    this.#ask = ask
+    this.#host = ask
+    this.#gate = gate
     this.#gone = gone
   }
 
@@ -60,8 +87,82 @@ export class HostPage implements DriverPage {
     this.#events.push(happened)
   }
 
-  hiddenByPerson(): void {
-    for (const listener of this.#hidden) listener()
+  told(news: PageNews): void {
+    if (news.kind === 'face') this.#size = news.face
+    if (news.kind === 'asked' && news.question.kind === 'download')
+      this.#offered.set(news.ask, news.question.name)
+    if (news.kind === 'settled') this.#offered.delete(news.ask)
+    this.#news?.(news)
+  }
+
+  onNews(listener: (news: PageNews) => void): void {
+    this.#news = listener
+  }
+
+  async watch(width: number): Promise<void> {
+    await this.#host({ do: 'watch', target: this.#target, width })
+  }
+
+  async unwatch(): Promise<void> {
+    await this.#host({ do: 'watch', target: this.#target, width: null })
+  }
+
+  seen(number: number): void {
+    void this.#host({ do: 'seen', target: this.#target, number }).catch(() => undefined)
+  }
+
+  async attend(attended: boolean): Promise<void> {
+    await this.#host({ do: 'attend', target: this.#target, attended })
+  }
+
+  async use(inputs: readonly PersonInput[]): Promise<void> {
+    await this.#host({ do: 'use', target: this.#target, inputs })
+  }
+
+  async resize(size: PageSize): Promise<void> {
+    await this.#host({ do: 'resize', target: this.#target, ...size })
+  }
+
+  handFile(part: FilePart): Promise<FileTaken> {
+    return this.#files.take(this.#target, part)
+  }
+
+  async answer(to: number, answer: QuestionAnswer | null): Promise<void> {
+    const said = answer === null ? null : await this.#said(to, answer)
+    await this.#host({ do: 'answer', target: this.#target, to, answer: said })
+  }
+
+  async #said(to: number, { files, save, ...plain }: QuestionAnswer): Promise<HostSaid | null> {
+    if (files !== undefined) return { ...plain, paths: this.#files.picked(this.#target, to, files) }
+    const name = this.#offered.get(to)
+    if (name === undefined) return plain
+    const path = save === true ? await this.#files.placeFor(name) : undefined
+    return path === undefined ? null : { ...plain, path }
+  }
+
+  /** The one place a command of the agent leaves: the gate is asked in the same turn it is written. */
+  #ask: HostAsk = command => {
+    if (!this.#gate()) return Promise.reject(new Stopped('the gate is shut'))
+    return this.#send(command)
+  }
+
+  #send: HostAsk = command => {
+    const answer = this.#host(command)
+    if (command.do !== 'load') {
+      const sent: Promise<unknown> = answer
+        .catch(() => undefined)
+        .then(() => void this.#sent.delete(sent))
+      this.#sent.add(sent)
+    }
+    return answer
+  }
+
+  async still(): Promise<void> {
+    while (this.#sent.size > 0) await Promise.all(this.#sent)
+  }
+
+  async halt(): Promise<void> {
+    await this.#send({ do: 'halt', target: this.#target })
   }
 
   async #in<M extends keyof PageScript>(
@@ -78,7 +179,16 @@ export class HostPage implements DriverPage {
   }
 
   async #input(input: HostInput): Promise<boolean> {
-    return (await this.#ask({ do: 'input', target: this.#target, ...input })).known
+    const known = this.#ask({ do: 'input', target: this.#target, ...input })
+    if (this.#gate()) {
+      this.#began = true
+      if ('x' in input && this.#size !== undefined) {
+        const { width, height } = this.#size
+        const pressed = input.act === 'click'
+        this.told({ kind: 'agent', pressed, fx: input.x / width, fy: input.y / height })
+      }
+    }
+    return (await known).known
   }
 
   /** Waits until a document has been quiet for a while from now on, at most so long. A page on its way to another, or
@@ -87,7 +197,7 @@ export class HostPage implements DriverPage {
     const now = () =>
       /* wall-clock: operation-timing -- How long to wait for a page to be quiet. */ performance.now()
     const began = now()
-    for (;;) {
+    while (this.#gate()) {
       const [calm, { leaving }] = await Promise.all([
         this.#in(frame, 'calm').catch(() => undefined),
         this.#ask({ do: 'leaving', target: this.#target }),
@@ -112,8 +222,9 @@ export class HostPage implements DriverPage {
     return outcome
   }
 
-  facts(): Promise<{ readonly url: string; readonly title: string }> {
-    return this.#page('facts')
+  async facts() {
+    const { url, title } = await this.#send({ do: 'facts', target: this.#target })
+    return { url, title }
   }
 
   async #documents<T>(
@@ -171,12 +282,15 @@ export class HostPage implements DriverPage {
   }
 
   perform(action: DriverAction): Promise<DriverOutcome> {
+    this.#began = false
     return this.#perform(action)
       .then(async outcome => {
         if (outcome.kind === 'done') await this.#settleAfter(action).catch(() => undefined)
         return outcome
       })
-      .catch(() => ({ kind: 'unknown' }))
+      .catch(error =>
+        error instanceof Stopped && !this.#began ? { kind: 'stopped' } : { kind: 'unknown' },
+      )
   }
 
   async #perform(action: DriverAction): Promise<DriverOutcome> {
@@ -223,7 +337,6 @@ export class HostPage implements DriverPage {
     return found
   }
 
-  /** An element's point as the page sees it: from its own document up through each frame around it. */
   async #probe({ frame, node }: InFrame): Promise<PageProbe | null> {
     const own = await this.#in(frame, 'probe', node)
     if (own === null) return null
@@ -293,8 +406,14 @@ export class HostPage implements DriverPage {
     if (!(await this.#in(frame, 'take', node))) return { kind: 'obscured', by: null }
     if (action.text === '') await this.#in(frame, 'empty')
     else await this.#input({ act: 'text', text: action.text })
-    await this.#in(frame, 'typed', node, action.secret)
+    await this.#marked(frame, node, action.secret)
     return DONE
+  }
+
+  /** What was typed is marked whatever the gate says now, so a secret never shows. */
+  async #marked(frame: string | null, node: number, secret: boolean): Promise<void> {
+    const args = [node, secret] as const
+    await this.#send({ do: 'ask', target: this.#target, frame, method: 'typed', args })
   }
 
   async #select(
@@ -316,6 +435,7 @@ export class HostPage implements DriverPage {
       /* wall-clock: operation-timing -- How long to look for a text. */ performance.now()
     const until = now() + withinMs
     for (;;) {
+      if (!this.#gate()) throw new Stopped('the gate is shut')
       // A page on its way to another cannot be asked just now; the next look asks the one that came.
       if (await this.#says(wanted).catch(() => false)) return true
       if (now() >= until) return false
@@ -414,20 +534,8 @@ export class HostPage implements DriverPage {
     return events
   }
 
-  async show(): Promise<boolean> {
-    return (await this.#ask({ do: 'show', target: this.#target })).shown
-  }
-
-  async hide(): Promise<void> {
-    await this.#ask({ do: 'hide', target: this.#target })
-  }
-
-  onHidden(listener: () => void): void {
-    this.#hidden.push(listener)
-  }
-
   async close(): Promise<void> {
     this.#gone()
-    await this.#ask({ do: 'close', target: this.#target })
+    await this.#send({ do: 'close', target: this.#target })
   }
 }

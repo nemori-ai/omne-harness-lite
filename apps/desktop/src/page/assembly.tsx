@@ -107,6 +107,7 @@ import {
   sessionRunsEndedKey,
   sessionRunFailure,
   sessionSide,
+  sessionSideOpenerKey,
   sessionStatus,
 } from '@omne-harness/session-ui/cordis'
 import '@omne-harness/session-ui/session-ui.css'
@@ -333,7 +334,7 @@ function pageModules(
       inboxSections,
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-    createBrowserUiModule({ releaseDetail, sessionSide }),
+    createBrowserUiModule({ releaseDetail, sessionSide, sideOpener: sessionSideOpenerKey }),
     createComputerUiModule({ settingControl: assetsControl }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
     createNotificationUiModule({

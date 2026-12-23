@@ -772,13 +772,24 @@
 
 ### UL-tab-holder · 标签归属 · Tab Holder
 
-> **中**：一个[浏览器标签](#ul-browser-tab--浏览器标签--browser-tab)此刻归谁：agent，或人。任一时刻只归其中之一。归人期间，agent 对这个标签的每个操作都被拒绝；标签的窗口只在归人时显示。
+> **中**：一个[浏览器标签](#ul-browser-tab--浏览器标签--browser-tab)此刻归谁：agent，或人。任一时刻只归其中之一。归人期间，agent 对这个标签的每个操作都被拒绝，读取也一样。
 >
-> **EN**: Who holds one browser tab at this moment: the agent or the person. It is held by exactly one of them at any time. While the person holds it, every operation of the agent on that tab is refused. The tab's window is shown only while the person holds it.
+> **EN**: Who holds one browser tab at this moment: the agent or the person. It is held by exactly one of them at any time. While the person holds it, every operation of the agent on that tab is refused, reading included.
 
 - **形态**：属性
 - **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 9）
 - **别混**：不是标签属于哪个作用域。那一条从创建起不变；归属会来回翻
-- **注意**：因为卡片归人的标签，在卡片不再等人之后不会自己翻回去；agent 下一次用到它时收回，人也可以自己还回去
+- **注意 ①**：因为卡片归人的标签，在卡片不再等人之后不会自己翻回去；没有锁时 agent 下一次用到它就收回，人也可以自己还回去
+- **注意 ②**：归人不等于人能动手：人还要按过[接管](interaction-and-dispatch.md#ul-take-over--接管--take-over)，并且没有[标签锁](#ul-tab-lock--标签锁--tab-lock)
+
+### UL-tab-lock · 标签锁 · Tab Lock
+
+> **中**：人加在一个[浏览器标签](#ul-browser-tab--浏览器标签--browser-tab)上的一把锁。锁着时 agent 和人都不能操作这个标签，它也不会被收回。只有人能上锁、能解锁。标签归 agent 时上锁就是[熔断](interaction-and-dispatch.md#ul-breaker--熔断--breaker)；归人时上锁，是人离开之前让它停在原处。
+>
+> **EN**: A lock the person puts on one browser tab. While it is on, neither the agent nor the person can operate the tab, and the tab is not taken back. Only the person puts it on and takes it off. Locking a tab the agent holds is the breaker. Locking a tab the person holds keeps it as it is while they are away.
+
+- **形态**：属性
+- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 9）
+- **别混**：不是[标签归属](#ul-tab-holder--标签归属--tab-holder)：归属说归谁，锁说此刻谁都不能动。也不是并发控制里的锁
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

@@ -52,6 +52,7 @@ export const STATE_LABELS = {
   refused: '被拒',
   withAgent: 'agent 在用',
   withYou: '在你手里',
+  locked: '已锁住',
 } as const
 
 export type StateLabel = keyof typeof STATE_LABELS
@@ -108,4 +109,5 @@ export const STATE_FACT: Record<StateLabel, Fact> = {
   refused: 'released',
   withAgent: 'in-progress',
   withYou: 'accepted',
+  locked: 'accepted',
 }

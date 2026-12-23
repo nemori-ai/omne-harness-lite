@@ -5,6 +5,9 @@ import WebKit
 enum Limits {
   static let url = 2048
   static let message = 500
+  static let title = 500
+  static let name = 200
+  static let copied = 1_000_000
   static let cookies = 3300
   static let cookieText = 4096
   static let cookieAttribute = 1024
