@@ -1,0 +1,217 @@
+import type { ActStep, Proof, StepRefusal, StepReport } from '@omne-harness/computer-contract'
+import {
+  batchOf,
+  stepBatch,
+  type BatchEvent,
+  type Cut,
+  type Ending,
+  type Outcome,
+  type StepNeed,
+} from './batch.ts'
+import { difference, proofOf, type Difference, type Sight } from './changes.ts'
+import { HandsLost, type DesktopHands, type HandAnswer, type HandRefusal } from './hands.ts'
+import type { Timers } from './timers.ts'
+import { wayOf, type Way } from './ways.ts'
+
+export type ActingPolicy = Readonly<{
+  turnMs: number
+  batchMs: number
+  recordMs: number
+  /** How long an application is given to do something of its own accord before nothing of the kind is seen. */
+  settleMs: number
+}>
+export const DEFAULT_ACTING_POLICY: ActingPolicy = {
+  turnMs: 15_000,
+  batchMs: 90_000,
+  recordMs: 5_000,
+  settleMs: 600,
+}
+
+export type Order = Readonly<{
+  scope: string
+  run: string
+  window: string
+  id: string
+  steps: readonly ActStep[]
+  /** The element of each step by the name the eyes gave it; null for one without, undefined for none of this window. */
+  at: readonly (string | null | undefined)[]
+  look: () => Promise<Sight | 'gone' | 'unread'>
+}>
+
+export type Acted = Readonly<{
+  kind: 'acted'
+  steps: readonly StepReport[]
+  stopped: Ending
+  seen: Difference | null
+  /** The window is stopped by a question of its application, and takes nothing else until that is answered. */
+  dialog: boolean
+}>
+const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
+  fill: { onUnseen: true, unseenIsFine: true },
+  click: { onUnseen: false, unseenIsFine: false },
+  press: { onUnseen: false, unseenIsFine: false },
+}
+const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted'>, StepRefusal>> = {
+  gone: 'closed',
+  stale: 'stale',
+  'no-such-key': 'no-such-key',
+  'person-using': 'person-using',
+  'not-the-key-window': 'no-quiet-way',
+  withheld: 'closed',
+  'no-answer': 'not-answering',
+}
+const LOOK_EVERY_MS = 100
+
+export type Under = {
+  readonly scope: string
+  readonly name: string
+  cut: (why: Cut) => void
+}
+type Tools = Readonly<{ hands: DesktopHands; timers: Timers; policy: ActingPolicy }>
+
+export class Run implements Under {
+  readonly scope: string
+  readonly name: string
+  lost = false
+  isCut = false
+  private readonly order: Order
+  private readonly tools: Tools
+  private state
+  private readonly reports: StepReport[] = []
+  private halting: Promise<void> | undefined
+  private onCut: () => void = () => {}
+  private sight: Sight | undefined
+  private first: Sight | undefined
+  private restless: ReadonlySet<string> = new Set()
+
+  constructor(order: Order, name: string, tools: Tools) {
+    this.order = order
+    this.scope = order.scope
+    this.name = name
+    this.tools = tools
+    this.state = batchOf(order.steps.map(step => NEEDS[step.do]))
+  }
+
+  cutsWaiting(then: () => void): void {
+    this.onCut = then
+  }
+  cut(why: Cut): void {
+    this.isCut = true
+    this.onCut()
+    if (this.apply({ kind: 'cut', why }).some(effect => effect.do === 'halt'))
+      this.halting = this.tools.hands.halt(this.name).catch(() => undefined)
+  }
+  private apply(event: BatchEvent) {
+    const { state, effects } = stepBatch(this.state, event)
+    this.state = state
+    return effects
+  }
+
+  async all(): Promise<Acted> {
+    const cancel = this.tools.timers.after(this.tools.policy.batchMs, () => this.cut('overdue'))
+    try {
+      await this.settle()
+      const stopped = await this.steps()
+      await this.halting
+      const after = await this.order.look()
+      if (typeof after === 'object') this.sight = after
+      const seen =
+        this.first === undefined || typeof after === 'string' ? null : difference(this.first, after)
+      const dialog = after !== 'gone' && this.sight?.elements.some(({ role }) => role === 'sheet')
+      return { kind: 'acted', steps: this.told(), stopped, seen, dialog: dialog === true }
+    } finally {
+      cancel()
+    }
+  }
+  /** Looks twice: what changes in between changes by itself, like a clock, and is no answer to anything we do. */
+  private async settle(): Promise<void> {
+    const once = await this.order.look()
+    await this.pause(LOOK_EVERY_MS)
+    const again = await this.order.look()
+    if (typeof again === 'string') return
+    this.first = this.sight = again
+    if (typeof once === 'string') return
+    const { changed, appeared } = difference(once, again)
+    this.restless = new Set([...changed, ...appeared].map(({ id }) => id))
+  }
+  private pause(ms: number): Promise<void> {
+    return new Promise(done => void this.tools.timers.after(ms, done))
+  }
+  private told(): readonly StepReport[] {
+    return this.order.steps.map((_, at) => this.reports[at] ?? { end: 'not-done' })
+  }
+
+  private async steps(): Promise<Ending> {
+    let effects = this.state.over ? [] : this.apply({ kind: 'begin' })
+    if (this.state.over && effects.length === 0) return this.state.cut
+    for (;;) {
+      const end = effects.find(effect => effect.do === 'end')
+      if (end !== undefined) return end.why
+      const ask = effects.find(effect => effect.do === 'ask')
+      if (ask === undefined) return this.state.cut
+      const report = await this.step(ask.step)
+      this.reports[ask.step] = report
+      if (report.end === 'not-done') return this.state.cut
+      effects = this.apply({
+        kind: 'answered',
+        step: ask.step,
+        outcome: report.end satisfies Outcome,
+      })
+    }
+  }
+
+  private async step(number: number): Promise<StepReport> {
+    const before = this.sight
+    if (before === undefined) return { end: 'refused', why: 'closed' }
+    const at = this.order.at[number]
+    if (at === undefined) return { end: 'refused', why: 'stale' }
+    const way = wayOf(this.order.steps[number]!, at, before.elements)
+    if (typeof way === 'string') return { end: 'refused', why: way }
+    let answer: HandAnswer
+    try {
+      const { id: window } = this.order
+      answer = await this.tools.hands.act({ window, batch: this.name, number, step: way.step })
+    } catch (error) {
+      if (!(error instanceof HandsLost)) throw error
+      this.lost = error.gone
+      // One that only did not answer in time may still do it: it is stopped before anybody else has the window.
+      if (!error.gone) await this.tools.hands.halt(this.name).catch(() => void (this.lost = true))
+      return { end: 'unknown' }
+    }
+    if (answer.kind === 'broken-off') return { end: 'unknown' }
+    if (answer.kind === 'refused')
+      return answer.why === 'halted'
+        ? { end: 'not-done' }
+        : { end: 'refused', why: REFUSED[answer.why] }
+    const proof = answer.kept ? 'typed' : await this.proof(before, way)
+    if (answer.kept) {
+      const after = await this.order.look()
+      if (typeof after === 'object') this.sight = after
+    }
+    return proof === null ? { end: 'sent' } : { end: 'done', proof }
+  }
+
+  /** Looks until the application did something by itself, or had time enough to. */
+  private async proof(before: Sight, way: Way): Promise<Proof | null> {
+    const until = this.tools.timers.now() + this.tools.policy.settleMs
+    for (;;) {
+      await this.pause(LOOK_EVERY_MS)
+      const after = await this.order.look()
+      if (after === 'gone') return 'window'
+      if (after === 'unread') {
+        if (this.tools.timers.now() >= until) return null
+        continue
+      }
+      this.sight = after
+      const seen = difference(before, after)
+      const steady = (one: Readonly<{ id: string }>) => !this.restless.has(one.id)
+      const own = {
+        ...seen,
+        changed: seen.changed.filter(steady),
+        appeared: seen.appeared.filter(steady),
+      }
+      const proof = proofOf(own, way.at, way.wrote)
+      if (proof !== null || this.tools.timers.now() >= until) return proof
+    }
+  }
+}

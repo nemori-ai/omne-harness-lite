@@ -1,4 +1,8 @@
 import type { DesktopScreen } from '@omne-harness/computer-contract'
+import type { DesktopHands, HandAnswer, HandStep } from './hands.ts'
+import { HandsLost } from './hands.ts'
+import type { HoldAccount } from './holds.ts'
+import type { Timers } from './timers.ts'
 import type { AppFacts, DesktopEyes, Readiness, SeenElement, ShownWindow } from './eyes.ts'
 
 export type ScriptedWindow = {
@@ -184,3 +188,78 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
     },
   }
 }
+
+/** Hands on paper: what a step does to the desktop is what the test says, else a field takes what is written into it. */
+export type ScriptedHands = DesktopHands &
+  Readonly<{ did: HandStep[]; halted: string[] }> & {
+    next: ((step: HandStep) => HandAnswer | 'lost' | 'late' | Promise<HandAnswer>) | undefined
+  }
+export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
+  const write = ({ element, text, where }: Extract<HandStep, { do: 'type' }>, id: string) => {
+    for (const { windows } of desktop.apps)
+      for (const window of windows.filter(one => one.id === id))
+        window.elements = window.elements.map(one =>
+          one.id === element
+            ? { ...one, value: where === 'all' ? text : `${one.value ?? ''}${text}` }
+            : one,
+        )
+  }
+  const hands: ScriptedHands = {
+    did: [],
+    halted: [],
+    next: undefined,
+    async act({ window, step }) {
+      hands.did.push(step)
+      const answer = await hands.next?.(step)
+      if (answer === 'lost' || answer === 'late') throw new HandsLost(answer === 'lost')
+      if (answer !== undefined) return answer
+      if (step.do !== 'type') return { kind: 'sent', kept: false }
+      write(step, window)
+      return { kind: 'sent', kept: step.finish !== 'stay' }
+    },
+    async halt(batch) {
+      hands.halted.push(batch)
+    },
+  }
+  return hands
+}
+
+export function memoryAccount(
+  rows: Record<string, string> = {},
+): HoldAccount & { rows: typeof rows } {
+  return {
+    rows,
+    read: async () => ({ ...rows }),
+    async write(window, owner) {
+      if (owner === null) delete rows[window]
+      else rows[window] = owner
+      return true
+    },
+  }
+}
+
+/** Time that passes only as fast as the work asks for it, so nothing in a test waits. */
+export function quickTimers(): Timers {
+  let now = 0
+  return {
+    now: () => now,
+    after(ms, then) {
+      let on = true
+      // What is waited for long is a limit, and no test reaches one unless it says so.
+      if (ms <= 1000)
+        setImmediate(() => {
+          if (!on) return
+          now += ms
+          then()
+        })
+      return () => void (on = false)
+    },
+  }
+}
+
+/** What a desktop needs to act, for a test that is about something else or wants the parts by themselves. */
+export const scriptedActing = (desktop: ScriptedDesktop) => ({
+  hands: scriptedHands(desktop),
+  account: memoryAccount(),
+  timers: quickTimers(),
+})

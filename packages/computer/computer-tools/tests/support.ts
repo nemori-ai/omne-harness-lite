@@ -1,6 +1,7 @@
 import { Desktop, type Exclusion } from '@omne-harness/computer'
 import {
   appFacts,
+  scriptedActing,
   scriptedDesktop,
   scriptedEyes,
   seen,
@@ -62,9 +63,11 @@ type Scope = Parameters<typeof attachComputerCall>[0]
 
 export function world(apps: ScriptedApp[] = [notes()]) {
   const paper = scriptedDesktop(apps)
+  const acting = scriptedActing(paper)
   const listed: Exclusion[] = []
   const desktop = new Desktop({
     eyes: scriptedEyes(paper),
+    ...acting,
     owner: async () => 'mine',
     given: listed,
     tenant: { changes: async () => [], denied: async () => [] },
@@ -85,6 +88,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     find: input => given(desktop.find('mine', 's', input)),
     read: input => given(desktop.read('mine', 's', input)),
     shot: input => given(desktop.shot('mine', 's', input)),
+    act: input => given(desktop.act('mine', 's', input)),
     guide: ({ permissions }: never) => given(desktop.guide('mine', permissions)),
     done: ({ window }: never) => given(desktop.done('mine', 's', window)),
   }
@@ -108,6 +112,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
   } as unknown as ComputerAuthorEnvironment
   const directory: AppDirectory = {
     identify: (_tenant, app, window) => desktop.identify('mine', app, window),
+    names: (_tenant, window, elements) => desktop.names('mine', window, elements),
   }
 
   /** Runs one command as a session would, after its release; `answers` is what the person says to a card. */
@@ -153,6 +158,8 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     if (operation.segments === null) {
       const answer = await executeTool(args.ok, operation.author.executor, environment, scope)
       if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
+      if (typeof answer.ok === 'object' && answer.ok !== null && 'content' in answer.ok)
+        return { ...shownIn(answer.ok), card: null }
       return {
         text: String(
           typeof answer.ok === 'string' ? answer.ok : Reflect.get(Object(answer.ok), 'text'),
@@ -175,14 +182,17 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     }
     if ('failure' in segment || segment.ok.kind !== 'completed')
       throw new Error('Expected a result')
-    const { content } = segment.ok.value as { content: readonly { kind: string; text?: string }[] }
-    return {
-      text: content.find(block => block.kind === 'text')!.text!,
-      picture: content.some(block => block.kind === 'image'),
-      card,
-    }
+    return { ...shownIn(segment.ok.value), card }
   }
-  return { paper, desktop, listed, directory, stored, call }
+  return { paper, hands: acting.hands, desktop, listed, directory, stored, call }
+}
+
+function shownIn(result: unknown) {
+  const { content } = result as { content: readonly { kind: string; text?: string }[] }
+  return {
+    text: content.find(block => block.kind === 'text')!.text!,
+    picture: content.some(block => block.kind === 'image'),
+  }
 }
 
 const personSays = (optionId: string) =>

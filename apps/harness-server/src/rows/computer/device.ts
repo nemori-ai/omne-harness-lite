@@ -4,7 +4,7 @@ import {
   desktopDevice,
   desktopPrerequisites,
   desktopScreen,
-  openDesktopEyes,
+  openDesktop,
 } from '@omne-harness/computer-host-local'
 import { z } from 'zod'
 import { ConfigError } from '../../config-schema.ts'
@@ -12,6 +12,7 @@ import { instantTextOf } from '../../entry/time.ts'
 import type { HostDeviceSource } from '../execution-host/device-source.ts'
 import { offerDesktop } from './holder.ts'
 import { keepOutDefinition, tenantSaysOf } from './tenant-says.ts'
+import { windowAccountsOf } from './window-account.ts'
 
 const exclusion = z.strictObject({
   what: z.union([
@@ -52,7 +53,8 @@ export const computerDeviceSource: HostDeviceSource = {
     }
     const log = (line: string) => logger.info('%s', line)
     const holder = offerDesktop(ctx, {
-      open: () => openDesktopEyes({ app: config.helper, log }),
+      open: () => openDesktop({ app: config.helper, log }),
+      account: windowAccountsOf(ctx),
       tenant: config.tenant,
       given: config.exclusions.map(each => ({ ...each, by: 'assembly' })),
       says: tenantSaysOf(ctx),

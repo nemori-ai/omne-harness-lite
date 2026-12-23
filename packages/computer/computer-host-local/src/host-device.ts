@@ -4,6 +4,7 @@ import {
   type Answer,
   type AppDirectory,
   type DesktopFacility,
+  type ElementRef,
   type ScreenPart,
   type WindowRef,
 } from '@omne-harness/computer-contract'
@@ -28,6 +29,7 @@ export type DesktopCall =
   | { [O in Operation]: Readonly<{ op: O; scope: string; input: Input<O> }> }[Operation]
   | Readonly<{ op: 'release'; scope: string }>
   | Readonly<{ op: 'identify'; app: string; window: WindowRef | null }>
+  | Readonly<{ op: 'names'; window: WindowRef; elements: readonly ElementRef[] }>
   | Readonly<{ op: 'screens' | 'keep-out' }>
   | Readonly<{
       op: 'screen-picture'
@@ -69,6 +71,8 @@ async function perform(
   switch (call.op) {
     case 'identify':
       return desktop.identify(tenant, call.app, call.window)
+    case 'names':
+      return desktop.names(tenant, call.window, call.elements)
     case 'screens':
       return desktop.screens(tenant)
     case 'screen-picture':
@@ -91,6 +95,8 @@ async function perform(
       return desktop.read(tenant, scope, call.input)
     case 'shot':
       return desktop.shot(tenant, scope, call.input)
+    case 'act':
+      return desktop.act(tenant, scope, call.input)
     case 'guide':
       return desktop.guide(tenant, call.input.permissions)
     case 'done':
@@ -119,6 +125,7 @@ function facilityOf(
     find: over('find'),
     read: over('read'),
     shot: over('shot'),
+    act: over('act'),
     guide: over('guide'),
     done: over('done'),
   }
@@ -143,12 +150,12 @@ export function desktopDevice(
 }
 
 export function appDirectoryAt(holder: DesktopHolder): AppDirectory {
+  const told = async <T>(tenant: TenantId, call: DesktopCall): Promise<Answer<T>> => {
+    const reply = await holder.ask(tenant, call)
+    return reply.kind === 'answered' ? (reply.answer as Answer<T>) : NO_HELPER
+  }
   return {
-    async identify(tenant, app, window) {
-      const reply = await holder.ask(tenant, { op: 'identify', app, window })
-      return reply.kind === 'answered'
-        ? (reply.answer as Awaited<ReturnType<AppDirectory['identify']>>)
-        : NO_HELPER
-    },
+    identify: (tenant, app, window) => told(tenant, { op: 'identify', app, window }),
+    names: (tenant, window, elements) => told(tenant, { op: 'names', window, elements }),
   }
 }

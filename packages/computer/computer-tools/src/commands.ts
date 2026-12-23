@@ -1,5 +1,6 @@
 import { APP_CLASSES } from '@omne-harness/computer-contract'
 import type { Command, CommandGates, Field } from '@omne-harness/tool-definitions/authoring'
+import { STEP_SCHEMA } from './steps.ts'
 
 const text = { type: 'string' }
 const integer = { type: 'integer' }
@@ -45,7 +46,7 @@ const SCOPE: Field = {
   description: 'The reference of one element, to stay inside it. Omit for the whole window.',
 }
 
-const LOOKING: readonly Command[] = [
+const USED: readonly Command[] = [
   {
     name: 'apps',
     readOnly: true,
@@ -131,6 +132,26 @@ const LOOKING: readonly Command[] = [
     fields: [APP, KIND, WINDOW, SCOPE],
   },
   {
+    name: 'act',
+    summary:
+      'Run 1-20 steps: {do:"click",on,times?,held?}, {do:"fill",on,text,where?,finish?}, {do:"press",key:"cmd+s"}; on is a ref. Tells what each did and what changed.',
+    program: CLOSED,
+    fields: [
+      APP,
+      KIND,
+      WINDOW,
+      {
+        name: 'steps',
+        kind: 'steps',
+        step: STEP_SCHEMA,
+        required: true,
+        description:
+          'Done in order; the first that fails stops the rest. click: on, times 2 for a double click, held a list of cmd, shift, option, control. fill: on, text, where "all" (the default, over what is there) or "end" (after it), finish "leave" (the default, so that the application takes it over), "enter" or "stay". press: key, with what is held before it.',
+      },
+      { name: 'look', kind: 'boolean', description: 'true: a picture of the window afterwards.' },
+    ],
+  },
+  {
     name: 'done',
     summary: 'Let go of a window, or of all of them. They stay open.',
     program: CLOSED,
@@ -139,7 +160,7 @@ const LOOKING: readonly Command[] = [
 ]
 
 export const computerCommands: readonly Command[] = [
-  ...LOOKING,
+  ...USED,
   {
     name: 'help',
     readOnly: true,
@@ -149,7 +170,7 @@ export const computerCommands: readonly Command[] = [
       {
         name: 'name',
         kind: 'string',
-        choices: LOOKING.map(command => command.name),
+        choices: USED.map(command => command.name),
         description: 'The command to explain.',
       },
     ],
@@ -182,6 +203,7 @@ export const COMPUTER_GATES: CommandGates = {
     find: byKind,
     read: byKind,
     shot: byKind,
+    act: byKind,
     done: 'list',
     help: 'list',
   },

@@ -20,6 +20,12 @@ const EVERY: { readonly [W in Refusal['why']]: Extract<Refusal, { why: W }> } = 
   stale: { why: 'stale' },
   'needs-permission': { why: 'needs-permission', missing: ['accessibility'] },
   'app-withheld': { why: 'app-withheld' },
+  held: { why: 'held' },
+  'too-many-windows': { why: 'too-many-windows' },
+  busy: { why: 'busy', with: 'others' },
+  'look-first': { why: 'look-first' },
+  'look-only': { why: 'look-only' },
+  'cut-off': { why: 'cut-off' },
   away: { why: 'away', because: 'locked' },
 }
 

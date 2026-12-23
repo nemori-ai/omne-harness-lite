@@ -33,6 +33,30 @@ const TAB_FIELD: Field = {
   description: 'A tab of this session, as open or tabs gives it.',
 }
 
+const STEP_SCHEMA = {
+  type: 'object',
+  required: ['do'],
+  properties: {
+    do: {
+      type: 'string',
+      enum: ['click', 'hover', 'fill', 'select', 'press', 'wait', 'scroll'],
+    },
+    on: {
+      type: 'object',
+      properties: {
+        ref: { type: 'string' },
+        role: { type: 'string' },
+        name: { type: 'string' },
+        x: { type: 'integer', minimum: 0 },
+        y: { type: 'integer', minimum: 0 },
+      },
+    },
+    text: { type: 'string' },
+    option: { type: 'string' },
+    key: { type: 'string' },
+    direction: { type: 'string', enum: ['up', 'down', 'top', 'bottom'] },
+  },
+}
 const browserData = (required: readonly string[], properties: object): Data => ({
   kind: 'data',
   external: true,
@@ -202,6 +226,7 @@ export const browserCommands: readonly Command[] = withHelp([
       {
         name: 'steps',
         kind: 'steps',
+        step: STEP_SCHEMA,
         required: true,
         description:
           'A list of steps: {do:"click"|"hover",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key}, {do:"wait",text} or {do:"scroll",direction:"up"|"down"|"top"|"bottom",on?}; on is {ref}, {role,name}, or {x,y} (pixel of last whole-page shot, first step only).',

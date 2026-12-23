@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { fixtureTenant } from '../../entry/support.ts'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
-import { A, B, desktop, doing, open, round, WEB } from './support.ts'
+import { A, again, B, desktop, doing, open, round, WEB } from './support.ts'
 
 const stranger = tenantCodec.encode(fixtureTenant('b'))
 if (!stranger.ok) throw new Error('the tenant has no text')
@@ -145,8 +145,10 @@ describe(
           expect(frames().at(-1)).toBe('frame key.paint key.surf')
 
           expect((await setList(tree, [])).status).toBe(0)
-          await round(tree, [open('Paint')], 'deny-always')
-          await round(tree, [open('Surf', { kind: 'web' })], 'deny-always')
+          const paint = await round(tree, [open('Paint')], 'deny-always')
+          const surf = await round(tree, [open('Surf', { kind: 'web' })], 'deny-always')
+          for (const { results } of [paint, surf])
+            expect(results[0]).toContain('the person prohibited this capability')
           expect((await round(tree, [capture])).results[0]).toMatch(/ windows_left_out=2$/u)
           expect(frames().at(-1)).toBe('frame key.notes')
           expect(await keepOutOf(tree, savedTenant(tree.home))).toMatchObject({
@@ -162,6 +164,62 @@ describe(
           played.goTo(B)
           expect((await round(tree, [capture])).results[0]).toMatch(/ windows_left_out=1$/u)
           expect(frames().at(-1)).toBe('frame key.notes key.surf')
+        })
+        expect(exitCode).toBe(0)
+      },
+    )
+
+    it(
+      'does the steps the person saw on the card, tells what came of each, and keeps the window for the session that acted',
+      slow,
+      async () => {
+        const played = desktop()
+        const options = {
+          script: doing,
+          permission: 'auto_permission',
+          hostDevices: { computer: { helper: played.app } },
+        }
+        const act = (window: string) => ({
+          command: 'act',
+          params: {
+            app: 'Notes',
+            window,
+            steps: [
+              { do: 'fill', on: `${window}:a`, text: 'Porto' },
+              { do: 'click', on: `${window}:c` },
+            ],
+          },
+        })
+        const windowIn = (result: string | undefined) => /window=(w\S+)/u.exec(result ?? '')![1]!
+        const exitCode = await onReleaseTree(options, async tree => {
+          const { session, results } = await round(tree, [open('Notes')], 'allow-once')
+          const window = windowIn(results[0])
+          const wrong = await again(tree, session, [
+            { command: 'act', params: { app: 'Notes', window, steps: [{ do: 'fly' }] } },
+          ])
+          expect(wrong[1]).toContain('step 1: do is one of click, fill, press')
+          const did = await again(tree, session, [act(window)], {
+            rounds: 3,
+            reply(card) {
+              expect(card).toMatchObject({ kind: 'release', detail: { state: 'given' } })
+              const shown = JSON.stringify(card)
+              expect(shown).toContain('在 text field \\"City\\" 里填 \\"Porto\\"')
+              expect(shown).toContain('点 button \\"Save\\"')
+              return 'allow-always'
+            },
+          })
+          expect(did[2]).toMatch(
+            /^done Computer act window=\S+ steps=2\nstep 1 done.*\nstep 2 done/u,
+          )
+          expect(did[2]).toContain('Saved')
+          expect(played.asked().filter(ask => ask.startsWith('act'))).toEqual([
+            'act key.notes type',
+            'act key.notes click',
+          ])
+
+          const other = await round(tree, [open('Notes')])
+          const theirs = await again(tree, other.session, [act(windowIn(other.results[0]))])
+          expect(theirs[1]).toMatch(/^rejected reason=held /u)
         })
         expect(exitCode).toBe(0)
       },

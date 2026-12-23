@@ -4,7 +4,6 @@ import type { WindowInfo } from './windows.ts'
 export const PERMISSIONS = ['accessibility', 'screen-recording'] as const
 export type Permission = (typeof PERMISSIONS)[number]
 
-/** Why nobody can use this desktop now. */
 export const ABSENCES = [
   'locked',
   'another-user',
@@ -16,7 +15,6 @@ export const ABSENCES = [
 ] as const
 export type Absence = (typeof ABSENCES)[number]
 
-/** Who keeps the agent from it. */
 export const LIMITERS = ['product', 'assembly', 'tenant', 'system', 'person', 'nobody'] as const
 export type Limiter = (typeof LIMITERS)[number]
 
@@ -39,6 +37,15 @@ export type Refusal =
   | Readonly<{ why: 'needs-permission'; missing: readonly [Permission, ...Permission[]] }>
   /** The system gave the permission for some applications, and this is not one of them. */
   | Readonly<{ why: 'app-withheld' }>
+  | Readonly<{ why: 'held' }>
+  | Readonly<{ why: 'too-many-windows' }>
+  /** `others`: they have its turn; `dialog`: it waits for an answer to a question another session brought up; `keys`: nobody
+   * knows whether one is still down; `record`: whose the window is could not be written down. */
+  | Readonly<{ why: 'busy'; with: 'others' | 'dialog' | 'keys' | 'record' }>
+  /** What became of the last steps in this window is not known, or it was out of sight since. */
+  | Readonly<{ why: 'look-first' }>
+  | Readonly<{ why: 'look-only' }>
+  | Readonly<{ why: 'cut-off' }>
   | Readonly<{ why: 'away'; because: Absence }>
 
 export type Answer<T> =
@@ -71,7 +78,15 @@ export function limitOf(refusal: Refusal): Limit {
     case 'passwords-unsure':
     case 'closed':
     case 'stale':
+    case 'held':
+    case 'too-many-windows':
+    case 'busy':
+    case 'look-first':
       return { by: 'nobody', changeable: false }
+    case 'look-only':
+      return { by: 'product', changeable: false }
+    case 'cut-off':
+      return { by: 'person', changeable: true }
     case 'person-here':
       return { by: 'person', changeable: true }
     case 'off-limits':

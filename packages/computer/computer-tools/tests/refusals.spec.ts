@@ -84,6 +84,42 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
     { why: 'app-withheld' },
     'reason=app-withheld limited-by="the system" can-change=yes S: the system keeps this application from omne; the person can add it in System Settings, under Privacy & Security',
   ],
+  held: [
+    { why: 'held' },
+    'reason=held S: another session is at work in this window; it can be looked at, and used again once that session lets go of it. Take another window, or do something else first',
+  ],
+  'too-many-windows': [
+    { why: 'too-many-windows' },
+    'reason=too-many-windows S: this session has as many windows as it may; let go of one with done',
+  ],
+  busy: [
+    { why: 'busy', with: 'others' },
+    'reason=busy S: other sessions are using this application and their turn did not end in time; nothing was done. Try again later',
+  ],
+  'busy with a question': [
+    { why: 'busy', with: 'dialog' },
+    'reason=busy S: the application waits for an answer to a question that another session brought up; only that session can answer it',
+  ],
+  'busy with keys': [
+    { why: 'busy', with: 'keys' },
+    'reason=busy S: whether a key is still held down in this application is not known; nothing is sent to it until that is certain',
+  ],
+  'busy with the record': [
+    { why: 'busy', with: 'record' },
+    'reason=busy S: that this window is in use could not be written down, so nothing was done; try again in a little while',
+  ],
+  'look-first': [
+    { why: 'look-first' },
+    'reason=look-first S: what became of the last steps in this window is not known, or it was out of sight since; look at it with find or read, then go on from what is there. Do not do those steps again unseen',
+  ],
+  'look-only': [
+    { why: 'look-only' },
+    'reason=look-only limited-by="a rule of the product" can-change=no S: this application can be looked at and not used; tell the person what is to be done there',
+  ],
+  'cut-off': [
+    { why: 'cut-off' },
+    'reason=cut-off limited-by="the person at the machine" can-change=yes S: it was stopped before it began; nothing was done',
+  ],
   'away locked': [
     away('locked'),
     'reason=away limited-by="the person at the machine" can-change=yes S: the screen is locked',

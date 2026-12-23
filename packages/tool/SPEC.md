@@ -11,7 +11,7 @@ Tool 回答一件事：一次工具调用怎样被受理、执行、等待、控
 | `tool`                 | 一次调用怎样一步步推进：独立执行、账本、推进协程、正文管线与清扫。不依赖 Cordis，离开这套系统也能单独用、单独测    |
 | `tool-host-local`      | 在一台机器上把账本、启动排序域、时钟、绑定登记表、目录、作者装载与邻域端口接起来，并给出 Cordis 插件               |
 | `tool-storage-sql`     | 在 SQL 存储契约上兑现耐久的记录仓、正文存储与到期索引；另交一个只读的守卫 `tool.wait-open`：别的领域的一笔提交可以核对某次调用的某个等待还开着；再交一个读 `readToolCallGoing`：别的领域可以问某次调用还在不在，记录不在了算已结束 |
-| `tool-definitions`     | 发行自带的几个通用工具作者（Tools、Files、Shell、Screen、TodoItems、Ask、Web、Skills、BkgToolCalls、Code）：参数、操作映射与结果文本；工具一类的资产全貌。另出 `./authoring` 子路径给别的工具成员：`createAuthor`、协议与字段工具、图片结果、`contextPort`、`releaseTargetOf`、文本工具，以及站点记忆端口 `SiteKeepingPort`（Ask 用它记住站点表单的答复；浏览器工具在自己的成员里扩展它） |
+| `tool-definitions`     | 发行自带的几个通用工具作者（Tools、Files、Shell、Screen、TodoItems、Ask、Web、Skills、BkgToolCalls、Code）：参数、操作映射与结果文本；工具一类的资产全貌。另出 `./authoring` 子路径给别的工具成员：`createAuthor`、协议与字段工具（一份步骤清单里一步长什么样，由工具写在自己的字段上）、图片结果、`contextPort`、`releaseTargetOf`、文本工具，以及站点记忆端口 `SiteKeepingPort`（Ask 用它记住站点表单的答复；浏览器工具在自己的成员里扩展它） |
 | `tool-protocol`        | 一个登录的人按调用引用读一次调用时，有哪些操作与观察：协议契约 `tool/v1`，纯数据                                   |
 | `tool-access`          | `tool/v1` 的接入插件：把三个读口接到 `ToolRuntime` 的查询、内容与观察上                                            |
 | `tool-ui`              | 界面模块：一次调用写到哪了，放在装配指定的位置上给人看 |

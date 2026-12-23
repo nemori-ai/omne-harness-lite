@@ -1,4 +1,6 @@
 import {
+  type ActReport,
+  type ActStep,
   type Allowed,
   type Answer,
   type AppIdentity,
@@ -21,11 +23,18 @@ import {
   type WindowBrief,
   type WindowFrame,
   type WindowInfo,
+  type WindowNames,
   type WindowRef,
 } from '@omne-harness/computer-contract'
+import { Acting, type NotActed } from './acting.ts'
+import type { Difference, Sight } from './changes.ts'
 import type { AppRun, DesktopEyes, Look, PictureKept, SeenElement, SeenWindow } from './eyes.ts'
+import type { DesktopHands } from './hands.ts'
+import { Holds, type HoldAccount } from './holds.ts'
 import { keepOutView, listFor } from './list.ts'
 import { judgeApp, type Exclusion, type Judged } from './rules.ts'
+import { DEFAULT_ACTING_POLICY, type ActingPolicy } from './run.ts'
+import { systemTimers, type Timers } from './timers.ts'
 import { pictureOfScreen } from './whole-screen.ts'
 
 export type DesktopPolicy = Readonly<{
@@ -35,6 +44,8 @@ export type DesktopPolicy = Readonly<{
   readChars: number
   frameLongSide: number
   windows: number
+  changes: number
+  acting: ActingPolicy
 }>
 
 export const DEFAULT_DESKTOP_POLICY: DesktopPolicy = {
@@ -44,6 +55,8 @@ export const DEFAULT_DESKTOP_POLICY: DesktopPolicy = {
   readChars: 12_000,
   frameLongSide: 1568,
   windows: 16,
+  changes: 30,
+  acting: DEFAULT_ACTING_POLICY,
 }
 
 export type TenantSays = Readonly<{
@@ -53,6 +66,9 @@ export type TenantSays = Readonly<{
 
 export type DesktopOptions = Readonly<{
   eyes: DesktopEyes
+  hands: DesktopHands
+  account: HoldAccount
+  timers?: Timers
   owner: () => Promise<string | undefined>
   given: readonly Exclusion[]
   /** What the tenant says of it, read anew each time; undefined: it cannot be read, and then nothing is looked at. */
@@ -66,6 +82,7 @@ type Held = {
   readonly ref: WindowRef
   readonly run: string
   readonly id: string
+  readonly key: string
   look: number
 }
 type Seen = Extract<Look, { kind: 'seen' }>
@@ -88,12 +105,17 @@ export class Desktop {
     WindowRef,
     Readonly<{ text: string; what: string; look: number; reading: Reading }>
   >()
+  private readonly holds: Holds
+  private readonly acting: Acting
   private minted = 0
 
   constructor(options: DesktopOptions) {
     this.options = options
     this.eyes = options.eyes
     this.policy = { ...DEFAULT_DESKTOP_POLICY, ...options.policy }
+    const { hands, account, timers = systemTimers } = options
+    this.holds = new Holds(account, timers)
+    this.acting = new Acting({ hands, holds: this.holds, timers, policy: this.policy.acting })
   }
 
   async identify(
@@ -111,6 +133,27 @@ export class Desktop {
       site: await this.siteAhead(known, window),
       running: run.run !== null,
     })
+  }
+
+  async names(
+    tenant: string,
+    window: WindowRef,
+    elements: readonly ElementRef[],
+  ): Promise<Answer<WindowNames>> {
+    const away = await this.away(tenant, ['accessibility'])
+    if (away !== undefined) return away
+    const held = this.heldByAny(window)
+    const seen = held && (await this.sight(held))
+    if (held === undefined || seen === undefined || seen === 'gone')
+      return refused({ why: 'closed' })
+    if (seen === 'unread') return refused({ why: 'not-answering' })
+    const told = elements.map(ref => {
+      const id = this.elementOf(held, ref)
+      const found = seen.elements.find(each => each.id === id)
+      return found === undefined ? null : { role: found.role, name: found.name }
+    })
+    const { title = '' } = seen.windows.find(({ id }) => id === held.id) ?? {}
+    return given({ title, elements: told })
   }
 
   async apps(tenant: string): Promise<Answer<readonly AppInfo[]>> {
@@ -145,7 +188,7 @@ export class Desktop {
     const seen = await this.eyes.look(window.id, null)
     const lost = lookLost(seen) ?? (await this.elsewhere(allowed, window.id, input.allowed))
     if (lost !== undefined) return lost
-    const held = this.hold(scope, started.run, window.id)
+    const held = this.hold(scope, started.run, window)
     return this.brief(allowed, held, window, seen as Seen, started.launch, tenant)
   }
 
@@ -211,6 +254,66 @@ export class Desktop {
     return (await this.elsewhere(place.known, place.held.id, input.allowed)) ?? frame
   }
 
+  async act(
+    tenant: string,
+    scope: string,
+    input: Readonly<{
+      allowed: Allowed
+      window: WindowRef
+      steps: readonly ActStep[]
+      look: boolean
+    }>,
+  ): Promise<Answer<ActReport>> {
+    const place = await this.place(tenant, scope, input, ['accessibility'])
+    if ('kind' in place) return place
+    const { known, held } = place
+    if (known.judged.standing === 'look-only') return refused({ why: 'look-only' })
+    const elsewhere = await this.elsewhere(known, held.id, input.allowed)
+    if (elsewhere !== undefined) return elsewhere
+    const acted = await this.acting.act(
+      {
+        scope,
+        run: held.run,
+        window: held.key,
+        id: held.id,
+        steps: input.steps,
+        at: input.steps.map(step => (step.do === 'press' ? null : this.elementOf(held, step.on))),
+        look: () => this.sight(held),
+      },
+      held.look > 0,
+    )
+    if (acted.kind === 'not-acted') return refused(NOT_ACTED[acted.why])
+    const frame = input.look ? await this.frame(held, null, this.policy.frameLongSide) : undefined
+    return given({
+      window: held.ref,
+      steps: acted.steps,
+      stopped: acted.stopped,
+      change: acted.seen === null ? null : this.change(scope, held, acted.seen),
+      frame: frame?.kind === 'given' ? frame.value : null,
+    })
+  }
+
+  private async sight({ id, run }: Held): Promise<Sight | 'gone' | 'unread'> {
+    const [seen, windows] = [await this.eyes.look(id, null), await this.eyes.windows(run)]
+    if (seen.kind === 'gone' || windows === 'gone') return 'gone'
+    return seen.kind === 'seen' && typeof windows !== 'string'
+      ? { elements: seen.elements, windows }
+      : 'unread'
+  }
+
+  private change(scope: string, held: Held, seen: Difference) {
+    const [appeared, changed] = [named(held, seen.appeared), named(held, seen.changed)]
+    const told = changed.slice(0, this.policy.changes)
+    const shown = appeared.filter(worthTelling).slice(0, this.policy.changes - told.length)
+    return {
+      appeared: shown,
+      changed: told,
+      gone: seen.gone,
+      more: appeared.length + changed.length - shown.length - told.length,
+      windows: seen.windows.map(window => infoOf(this.hold(scope, held.run, window).ref, window)),
+    }
+  }
+
   async guide(
     tenant: string,
     permissions: readonly Permission[],
@@ -258,11 +361,17 @@ export class Desktop {
     if (foreign !== undefined) return foreign
     const mine = this.scopes.get(scope)
     const going = [...(mine?.keys() ?? [])].filter(ref => window === null || ref === window)
-    for (const ref of going) this.drop(scope, ref)
+    for (const ref of going) {
+      const { key } = mine!.get(ref)!
+      this.holds.apply({ kind: 'let-go', scope, window: key })
+      this.drop(scope, ref)
+    }
     return given({ released: going.length })
   }
 
   release(scope: string): void {
+    this.acting.cut(scope, 'closed')
+    this.holds.apply({ kind: 'leave', scope })
     for (const ref of this.scopes.get(scope)?.keys() ?? []) this.drop(scope, ref)
   }
 
@@ -284,6 +393,8 @@ export class Desktop {
     if (foreign !== undefined) return foreign
     const ready = await this.eyes.readiness()
     if (ready.kind === 'away') return refused({ why: 'away', because: ready.because })
+    // Only one helper of this login user has the desktop, so none of before can be at it still.
+    this.holds.apply({ kind: 'orphan-gone' })
     const [first, ...rest] = ready.missing.filter(permission => needs.includes(permission))
     return first === undefined
       ? undefined
@@ -303,7 +414,6 @@ export class Desktop {
     return (await this.eyes.apps()).map(run => ({ run, judged: judgeApp(run.app, listed) }))
   }
 
-  /** By its key, else by its name; a name two applications have is nobody's. */
   private async named(tenant: string, app: string) {
     const all = await this.known(tenant)
     if ('kind' in all) return all
@@ -350,18 +460,24 @@ export class Desktop {
     }
     const [only, ...others] = windows
     if (others.length === 0) return only!
-    const infos = windows.map(window => infoOf(this.hold(scope, run, window.id).ref, window))
+    const infos = windows.map(window => infoOf(this.hold(scope, run, window).ref, window))
     return refused({ why: 'many-windows', windows: infos })
   }
 
-  private hold(scope: string, run: string, id: string): Held {
+  private hold(scope: string, run: string, { id, number }: SeenWindow): Held {
     const mine = this.scopes.get(scope) ?? new Map<WindowRef, Held>()
     const known = [...mine.values()].find(held => held.run === run && held.id === id)
     if (known !== undefined) return known
-    const [oldest] = mine.keys()
-    if (oldest !== undefined && mine.size >= this.policy.windows) this.drop(scope, oldest)
+    const idle = [...mine.values()].find(({ key }) => this.holds.may(key, scope) === 'closed')
+    if (idle !== undefined && mine.size >= this.policy.windows) this.drop(scope, idle.ref)
     this.scopes.set(scope, mine)
-    const held: Held = { ref: `w${this.options.mark}-${(this.minted += 1)}`, run, id, look: 0 }
+    const held: Held = {
+      ref: `w${this.options.mark}-${(this.minted += 1)}`,
+      run,
+      id,
+      key: `${run}|${number}`,
+      look: 0,
+    }
     mine.set(held.ref, held)
     return held
   }
@@ -402,10 +518,14 @@ export class Desktop {
     return { held: place.held, seen: seen as Seen, items: this.items(place.held, seen as Seen) }
   }
 
+  private heldByAny(window: WindowRef): Held | undefined {
+    return [...this.scopes.values()].map(mine => mine.get(window)).find(Boolean)
+  }
+
   private async siteAhead({ run, judged }: Known, wanted: WindowRef | null) {
     if (judged.class !== 'web' || run.run === null) return null
     if (wanted !== null) {
-      const held = [...this.scopes.values()].map(mine => mine.get(wanted)).find(Boolean)
+      const held = this.heldByAny(wanted)
       return held?.run === run.run ? this.eyes.site(held.id) : null
     }
     const windows = await this.eyes.windows(run.run)
@@ -421,7 +541,8 @@ export class Desktop {
 
   private items(held: Held, seen: Seen): readonly ElementInfo[] {
     held.look += 1
-    return seen.elements.map(({ id, ...rest }) => ({ ref: `${held.ref}:${id}`, ...rest }))
+    this.holds.apply({ kind: 'looked', window: held.key })
+    return named(held, seen.elements)
   }
 
   private elementOf(held: Held, ref: ElementRef | null): string | null | undefined {
@@ -512,6 +633,22 @@ const infoOf = (ref: WindowRef, { title, width, height }: SeenWindow): WindowInf
   width,
   height,
 })
+
+const named = (held: Held, elements: readonly SeenElement[]): readonly ElementInfo[] =>
+  elements.map(({ id, ...rest }) => ({ ref: `${held.ref}:${id}`, ...rest }))
+
+const NOT_ACTED: Readonly<Record<NotActed['why'], Refusal>> = {
+  held: { why: 'held' },
+  full: { why: 'too-many-windows' },
+  'look-first': { why: 'look-first' },
+  closed: { why: 'closed' },
+  gone: { why: 'closed' },
+  halted: { why: 'cut-off' },
+  busy: { why: 'busy', with: 'others' },
+  dialog: { why: 'busy', with: 'dialog' },
+  unclear: { why: 'busy', with: 'keys' },
+  'no-record': { why: 'busy', with: 'record' },
+}
 
 const WHY = {
   gone: undefined,

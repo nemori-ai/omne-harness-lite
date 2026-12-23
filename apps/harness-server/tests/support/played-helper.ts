@@ -16,19 +16,21 @@ export type PlayedApp = Readonly<{
   run: string | null
   site?: string
   elements?: readonly object[]
+  /** What this application makes of a click on one of its elements: the elements it has then, by the element. */
+  clicked?: Readonly<Record<string, readonly object[]>>
 }>
 
 /** Speaks for the native helper: answers from a file the test rewrites, and writes down what it was asked. */
 const SPEAKER = `
 const { connect } = require('node:net')
-const { appendFileSync, readFileSync } = require('node:fs')
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs')
 const [desktop, log, ...args] = process.argv.slice(2)
 const given = name => args[args.indexOf('--' + name) + 1]
 const socket = connect(given('socket'))
 const say = line => socket.write(JSON.stringify(line) + '\\n')
 socket.on('close', () => process.exit(0))
 socket.on('error', () => process.exit(0))
-say({ event: 'ready', protocol: 3, token: given('token') })
+say({ event: 'ready', protocol: 4, token: given('token') })
 const answers = {
   readiness: () => ({ kind: 'ready', missing: [] }),
   apps: (_, apps) => apps.map(({ facts, run }) => ({ app: facts, run })),
@@ -52,6 +54,16 @@ const answers = {
     const app = apps.find(each => each.facts.key === window)
     return app ? { kind: 'seen', elements: app.elements ?? [], complete: true, building: false } : 'gone'
   },
+  halt: () => null,
+  act: ({ window, step }, apps, picture) => {
+    const app = apps.find(each => each.facts.key === window)
+    if (!app) return { kind: 'refused', why: 'gone' }
+    if (step.do === 'click') app.elements = app.clicked?.[step.element] ?? app.elements
+    if (step.do === 'type')
+      app.elements = app.elements.map(one => (one.id === step.element ? { ...one, value: step.text } : one))
+    writeFileSync(desktop, JSON.stringify({ apps, picture }))
+    return { kind: 'sent', kept: step.do === 'type' && step.finish !== 'stay' }
+  },
 }
 let heard = ''
 socket.on('data', chunk => {
@@ -61,7 +73,7 @@ socket.on('data', chunk => {
   for (const line of lines) {
     const ask = JSON.parse(line)
     const { apps, picture } = JSON.parse(readFileSync(desktop, 'utf8'))
-    appendFileSync(log, [ask.do, ask.window, ...(ask.windows ?? [])].filter(Boolean).join(' ') + '\\n')
+    appendFileSync(log, [ask.do, ask.window, ask.step?.do, ...(ask.windows ?? [])].filter(Boolean).join(' ') + '\\n')
     if (ask.do === 'picture' || ask.do === 'frame') {
       const bytes = Buffer.from(picture.base64, 'base64')
       say({ ask: ask.ask, answer: { width: picture.width, height: picture.height }, bytes: bytes.length })

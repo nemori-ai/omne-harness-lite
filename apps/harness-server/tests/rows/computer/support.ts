@@ -43,7 +43,11 @@ export const desktop = () => {
       elements: [
         seen('a', 'text field', 'City', 'Lisbon'),
         seen('b', 'password field', 'Password', '[password]'),
+        seen('c', 'button', 'Save'),
       ],
+      clicked: {
+        c: [seen('a', 'text field', 'City', 'Porto'), seen('d', 'static text', '', 'Saved')],
+      },
     },
     { facts: appFacts('Paint'), run: 'paint#1' },
     surf(site),
@@ -69,8 +73,17 @@ export async function round(
 }
 
 /** Another round in the same session, where its windows are still held; every result of the session so far. */
-export async function again(tree: ReleaseTree, session: string, calls: readonly object[]) {
+export async function again(
+  tree: ReleaseTree,
+  session: string,
+  calls: readonly object[],
+  { rounds = 2, reply }: Readonly<{ rounds?: number; reply?: (card: unknown) => string }> = {},
+) {
   const sent = await tree.cli(['send-input', '--session', session, '--text', say(...calls)])
   if (sent.status !== 0) throw new Error(sent.stderr)
-  return toolResults(await endedRuns(tree, session, 2))
+  if (reply !== undefined) {
+    const card = await pendingCard(tree, session, 'the card of the call')
+    await answerCard(tree, card, ['--option', reply(card.question)], `reply-${session}-${rounds}`)
+  }
+  return toolResults(await endedRuns(tree, session, rounds))
 }

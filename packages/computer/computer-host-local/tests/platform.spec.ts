@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { desktopPrerequisites, openDesktopEyes, type Machine } from '../src/index.ts'
+import { desktopPrerequisites, openDesktop, type Machine } from '../src/index.ts'
 
 const MAC: Machine = { platform: 'darwin', release: '25.5.0' }
 const OTHERS: readonly Machine[] = [
@@ -10,7 +10,7 @@ const OTHERS: readonly Machine[] = [
 
 describe('a machine without eyes for its system', () => {
   it.each(OTHERS)('says that it is not supported, on $platform $release', async machine => {
-    const { eyes, close } = openDesktopEyes({ app: '/' }, machine)
+    const { eyes, close } = openDesktop({ app: '/' }, machine)
     expect(await eyes.readiness()).toEqual({ kind: 'away', because: 'unsupported' })
     await close()
     expect(await desktopPrerequisites('/', machine)).toBe('unsatisfied')
@@ -20,7 +20,7 @@ describe('a machine without eyes for its system', () => {
     expect(await desktopPrerequisites('/', MAC)).toBe('satisfied')
     expect(await desktopPrerequisites('/', { ...MAC, release: '23.0.0' })).toBe('satisfied')
     expect(await desktopPrerequisites('/no/such.app', MAC)).toBe('unsatisfied')
-    const { eyes, close } = openDesktopEyes({ app: '/no/such.app' }, MAC)
+    const { eyes, close } = openDesktop({ app: '/no/such.app' }, MAC)
     expect(await eyes.readiness()).toEqual({ kind: 'away', because: 'helper' })
     await close()
   })

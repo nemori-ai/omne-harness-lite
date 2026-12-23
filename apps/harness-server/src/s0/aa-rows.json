@@ -506,6 +506,7 @@
     {
       "row": "execution-host",
       "names": [
+        "storage",
         "settingsSecretCustody",
         "tenantDomainScannerPrincipal"
       ]

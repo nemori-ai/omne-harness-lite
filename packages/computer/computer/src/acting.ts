@@ -1,0 +1,123 @@
+import { stepTurn, TURN_START, type NoTurn, type TurnEvent, type TurnState } from './app-turn.ts'
+import type { Cut } from './batch.ts'
+import type { DesktopHands } from './hands.ts'
+import type { Holds } from './holds.ts'
+import { Run, type Acted, type ActingPolicy, type Order, type Under } from './run.ts'
+import type { Timers } from './timers.ts'
+
+export type NotActed = Readonly<{
+  kind: 'not-acted'
+  why: 'held' | 'full' | 'look-first' | 'closed' | 'no-record' | 'halted' | NoTurn
+}>
+
+const no = (why: NotActed['why']): NotActed => ({ kind: 'not-acted', why })
+
+/** Carries out batches of steps: whose window, whose turn, one step after the other, and what came of each. */
+export class Acting {
+  private readonly hands: DesktopHands
+  private readonly holds: Holds
+  private readonly timers: Timers
+  private readonly policy: ActingPolicy
+  private readonly turns = new Map<string, TurnState>()
+  private readonly waiting = new Map<number, (why: NoTurn | 'start') => void>()
+  private readonly under = new Map<number, Under>()
+  private batches = 0
+
+  constructor(
+    deps: Readonly<{ hands: DesktopHands; holds: Holds; timers: Timers; policy: ActingPolicy }>,
+  ) {
+    this.hands = deps.hands
+    this.holds = deps.holds
+    this.timers = deps.timers
+    this.policy = deps.policy
+  }
+
+  /** Ends what a scope has under way or waiting, between two keys. */
+  cut(scope: string, why: Cut): void {
+    for (const one of this.under.values()) if (one.scope === scope) one.cut(why)
+  }
+
+  async act(order: Order, seenBefore: boolean): Promise<Acted | NotActed> {
+    const taken = await this.take(order, seenBefore)
+    if (taken !== undefined) return taken
+    this.batches += 1
+    const batch = this.batches
+    const run = new Run(order, `b${String(batch)}`, {
+      hands: this.hands,
+      timers: this.timers,
+      policy: this.policy,
+    })
+    this.under.set(batch, run)
+    try {
+      const turn = await this.turn(order, batch, run)
+      if (turn !== undefined) return no(turn)
+      // While it waited the window may have been let go of, or another come to know it less well.
+      const may = this.holds.may(order.window, order.scope)
+      if (may !== 'yes' || run.isCut) {
+        this.turned(order.run, { kind: 'over', batch, dialog: false, keysTaken: true })
+        return no(run.isCut ? 'halted' : may === 'yes' || may === 'not-kept' ? 'no-record' : may)
+      }
+      return await this.carryOut(order, batch, run)
+    } finally {
+      this.under.delete(batch)
+    }
+  }
+
+  private async carryOut(order: Order, batch: number, run: Run): Promise<Acted> {
+    const { window } = order
+    this.holds.apply({ kind: 'begun', window })
+    const acted = await run.all()
+    const how = run.lost
+      ? 'lost'
+      : acted.steps.some(({ end }) => end === 'unknown')
+        ? 'unsure'
+        : 'sure'
+    this.holds.apply({ kind: 'ended', window, how, now: this.timers.now() })
+    const { dialog } = acted
+    this.turned(order.run, { kind: 'over', batch, dialog, keysTaken: how === 'sure' })
+    // The hands said that nothing more comes: `halt` was answered, or the program itself is gone.
+    if (how !== 'sure') this.turned(order.run, { kind: 'up' })
+    return acted
+  }
+
+  private async take(order: Order, seenBefore: boolean): Promise<NotActed | undefined> {
+    const { window, scope } = order
+    if (!(await this.holds.ready())) return no('no-record')
+    const before = this.holds.may(window, scope)
+    if (before === 'held') return no('held')
+    if (before === 'closed') {
+      const effects = this.holds.apply({ kind: 'open', window, scope, now: this.timers.now() })
+      const refused = effects.find(effect => effect.do === 'refuse')
+      if (refused !== undefined) return no(refused.why === 'unread' ? 'no-record' : refused.why)
+      if (seenBefore) this.holds.apply({ kind: 'looked', window })
+    }
+    if (this.holds.may(window, scope) === 'look-first') return no('look-first')
+    return (await this.holds.kept(window, scope, this.policy.recordMs))
+      ? undefined
+      : no('no-record')
+  }
+
+  private async turn(order: Order, batch: number, run: Run): Promise<NoTurn | undefined> {
+    const { scope } = order
+    const heldUp = [...this.turns].some(
+      ([app, { dialog }]) => app !== order.run && dialog === scope,
+    )
+    const answer = new Promise<NoTurn | 'start'>(resolve => this.waiting.set(batch, resolve))
+    const cancel = this.timers.after(this.policy.turnMs, () =>
+      this.turned(order.run, { kind: 'waited-long', batch }),
+    )
+    run.cutsWaiting(() => this.turned(order.run, { kind: 'waited-long', batch }))
+    this.turned(order.run, { kind: 'come', turn: { batch, scope }, heldUp })
+    const why = await answer
+    cancel()
+    this.waiting.delete(batch)
+    return why === 'start' ? undefined : why
+  }
+  private turned(app: string, event: TurnEvent): void {
+    const { state, effects } = stepTurn(this.turns.get(app) ?? TURN_START, event)
+    if (state.at === 'free' && state.dialog === null) this.turns.delete(app)
+    else this.turns.set(app, state)
+    for (const effect of effects)
+      this.waiting.get(effect.batch)?.(effect.do === 'start' ? 'start' : effect.why)
+  }
+}

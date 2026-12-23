@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs'
 import { release } from 'node:os'
-import type { DesktopEyes } from '@omne-harness/computer'
+import type { DesktopEyes, DesktopHands } from '@omne-harness/computer'
 import type { HostPrerequisite } from '@omne-harness/execution-environment-contract'
 import { helperEyes } from './eyes.ts'
+import { helperHands } from './hands.ts'
 import { Helper, launchBySystem } from './helper.ts'
 
 /** The first Darwin of macOS 14, the oldest system the helper runs on. */
@@ -19,13 +20,19 @@ const noEyes: Pick<DesktopEyes, 'readiness'> = {
   readiness: async () => ({ kind: 'away', because: 'unsupported' }),
 }
 
-export function openDesktopEyes(
+const noHands: DesktopHands = {
+  act: async () => ({ kind: 'refused', why: 'withheld' }),
+  halt: async () => undefined,
+}
+
+export function openDesktop(
   { app, log }: Readonly<{ app: string; log?: (line: string) => void }>,
   machine: Machine = HERE,
-): Readonly<{ eyes: DesktopEyes; close: () => Promise<void> }> {
-  if (!supported(machine)) return { eyes: noEyes as DesktopEyes, close: async () => undefined }
+): Readonly<{ eyes: DesktopEyes; hands: DesktopHands; close: () => Promise<void> }> {
+  if (!supported(machine))
+    return { eyes: noEyes as DesktopEyes, hands: noHands, close: async () => undefined }
   const helper = new Helper({ launch: launchBySystem(app), ...(log === undefined ? {} : { log }) })
-  return { eyes: helperEyes(helper), close: () => helper.close() }
+  return { eyes: helperEyes(helper), hands: helperHands(helper), close: () => helper.close() }
 }
 
 export const desktopPrerequisites = async (

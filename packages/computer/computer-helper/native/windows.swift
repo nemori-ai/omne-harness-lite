@@ -7,6 +7,12 @@ private let windowOf: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindo
   return unsafeBitCast(found, to: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError).self)
 }()
 
+/// The number the system gave this window; nil for one that has none, or does not say.
+func numberOf(_ window: AXUIElement) -> CGWindowID? {
+  var number: CGWindowID = 0
+  return windowOf?(window, &number) == .success && number != 0 ? number : nil
+}
+
 /// How long an application has to answer one question. Set for this process as a whole: set on one element it holds for
 /// that element alone.
 func limitEveryQuestion(seconds: Float = 2) {

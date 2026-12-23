@@ -25,6 +25,16 @@ const ABSENT: Readonly<Record<Absence, string>> = {
   unsupported: 'this system is not supported yet',
 }
 
+const BUSY: Readonly<Record<Extract<Refusal, { why: 'busy' }>['with'], string>> = {
+  others:
+    'other sessions are using this application and their turn did not end in time; nothing was done. Try again later',
+  dialog:
+    'the application waits for an answer to a question that another session brought up; only that session can answer it',
+  keys: 'whether a key is still held down in this application is not known; nothing is sent to it until that is certain',
+  record:
+    'that this window is in use could not be written down, so nothing was done; try again in a little while',
+}
+
 const appLine = ({ name, key, class: kind }: AppIdentity) =>
   `- app=${quote(key)} name=${quote(name)} kind=${kind}`
 
@@ -62,6 +72,18 @@ function told(refusal: Refusal): string {
       return `the system has not given omne ${refusal.missing.map(each => PERMISSION_WORDS[each]).join(' and ')} yet`
     case 'app-withheld':
       return 'the system keeps this application from omne; the person can add it in System Settings, under Privacy & Security'
+    case 'held':
+      return 'another session is at work in this window; it can be looked at, and used again once that session lets go of it. Take another window, or do something else first'
+    case 'too-many-windows':
+      return 'this session has as many windows as it may; let go of one with done'
+    case 'busy':
+      return BUSY[refusal.with]
+    case 'look-first':
+      return 'what became of the last steps in this window is not known, or it was out of sight since; look at it with find or read, then go on from what is there. Do not do those steps again unseen'
+    case 'look-only':
+      return 'this application can be looked at and not used; tell the person what is to be done there'
+    case 'cut-off':
+      return 'it was stopped before it began; nothing was done'
     case 'away':
       return ABSENT[refusal.because]
   }

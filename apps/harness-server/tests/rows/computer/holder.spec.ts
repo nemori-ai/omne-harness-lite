@@ -1,12 +1,19 @@
 import { Context } from '@deepseek-ai/cordis'
 import {
   appFacts,
+  memoryAccount,
   scriptedDesktop,
   scriptedEyes,
+  scriptedHands,
   seen,
   type ScriptedApp,
 } from '@omne-harness/computer/testing'
-import type { Answer, DesktopFacility, ListChange } from '@omne-harness/computer-contract'
+import type {
+  ActReport,
+  Answer,
+  DesktopFacility,
+  ListChange,
+} from '@omne-harness/computer-contract'
 import {
   appDirectoryAt,
   desktopDevice,
@@ -34,7 +41,7 @@ const ALLOWED = { app: 'Notes', class: 'ordinary', site: null } as const
 const notes = (): ScriptedApp => ({
   facts: appFacts('Notes'),
   run: 'notes#1',
-  windows: [{ id: '7', title: 'Plan', elements: [seen('a', 'field', 'City', 'Lisbon')] }],
+  windows: [{ id: '7', title: 'Plan', elements: [seen('a', 'text field', 'City', 'Lisbon')] }],
 })
 
 const SCANNER = { kind: 'system', component: 'scanner' }
@@ -49,6 +56,8 @@ type Named = Readonly<{ tenant?: string; registered?: readonly string[]; deadlin
 /** Workers over one ledger of who holds the system unit; each would open eyes of its own on the same desktop. */
 async function workers(count: number, { tenant, registered = [], deadlineMs = 500 }: Named) {
   const paper = scriptedDesktop([notes()])
+  const hands = scriptedHands(paper)
+  const rows: Record<string, string> = {}
   const said = new Map<string, readonly ListChange[] | undefined>()
   let system: number | undefined
   const all = Array.from({ length: count }, () => ({
@@ -114,11 +123,13 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
             worker.eyes += 1
             return {
               eyes: scriptedEyes(paper),
+              hands,
               async close() {
                 worker.eyes -= 1
               },
             }
           },
+          account: () => memoryAccount(rows),
           tenant,
           given: [],
           says: { changes: async tenant => said.get(tenant) ?? [], denied: async () => [] },
@@ -136,6 +147,8 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
   return {
     all,
     paper,
+    hands,
+    rows,
     said,
     facility,
     async kill(at: number) {
@@ -185,6 +198,31 @@ describe('the desktop of a machine', () => {
     expect(valueOf(await facility(other).open({ ...input, window: null }))).toMatchObject({
       app: 'Notes',
     })
+  })
+
+  it('keeps a window for the session that acted in it when another worker comes to hold the desktop', async () => {
+    const { all, facility, hands, rows, kill } = await workers(2, { tenant: textOf(MINE) })
+    const input = { ...request, allowed: ALLOWED }
+    const act = async (at: number, scope: string) => {
+      const opened = await facility(at, MINE, scope).open({ ...input, window: null })
+      const { window } = valueOf<{ window: { window: string } }>(opened).window
+      const step = {
+        do: 'fill',
+        on: `${window}:a`,
+        text: scope,
+        where: 'all',
+        finish: 'leave',
+      } as const
+      return facility(at, MINE, scope).act({ ...input, window, steps: [step], look: false })
+    }
+    expect(valueOf<ActReport>(await act(0, 's')).steps).toEqual([{ end: 'done', proof: 'typed' }])
+    expect(Object.keys(rows)).toEqual(['notes#1|n7'])
+    const holding = all.findIndex(({ eyes }) => eyes === 1)
+    await kill(holding)
+    const other = 1 - holding
+    expect(await act(other, 'another')).toMatchObject({ value: { refusal: { why: 'held' } } })
+    expect(valueOf<ActReport>(await act(other, 's')).stopped).toBeNull()
+    expect(hands.did).toHaveLength(2)
   })
 
   it('lets go of the one desktop as soon as another worker may have it, asked or not', async () => {
@@ -240,6 +278,7 @@ describe('the desktop of a machine', () => {
         await theirs.find({ ...input, query: '', role: null }),
         await theirs.read({ ...input, what: 'text', scope: null, cursor: null }),
         await theirs.shot({ ...input, scope: null, longSide: 100 }),
+        await theirs.act({ ...input, steps: [], look: false }),
         await theirs.guide({ ...request, permissions: ['accessibility'] }),
         await theirs.done({ ...request, window: null }),
       ]

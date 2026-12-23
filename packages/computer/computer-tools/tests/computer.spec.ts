@@ -88,7 +88,7 @@ describe('what is answered before anybody is asked', () => {
     expect(await before(of, 'open', { app: 'Notes', kind: 'sensitive' })).toBeNull()
   })
 
-  it.each(['open', 'find', 'read', 'shot'])(
+  it.each(['open', 'find', 'read', 'shot', 'act'])(
     'says to %s of a listed application what the list says, word for word',
     async command => {
       const of = world()

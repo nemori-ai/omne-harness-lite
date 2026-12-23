@@ -1,8 +1,8 @@
-// The one program of this product that touches the applications of the person. It answers whoever started it, and has no
-// command that sends a key, a click or a move.
+// The one program of this product that touches the applications of the person. It answers whoever started it, and what it
+// sends goes to one application alone: it has no command that moves the pointer or takes the front.
 import AppKit
 
-private let protocolVersion = 3
+private let protocolVersion = 4
 private enum Exit: Int32 {
   case disconnected = 0
   case arguments = 64
@@ -36,10 +36,11 @@ private struct Unknown: Error {}
   private let lock = DesktopLock()
   private let apps = AppBook()
   private let lanes = Lanes()
+  private let stops: Stops
   private let windows: WindowBook
 
-  init(_ channel: Channel) {
-    self.channel = channel
+  init(_ channel: Channel, _ stops: Stops) {
+    (self.channel, self.stops) = (channel, stops)
     windows = WindowBook(lanes) { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }
     // Read once ahead of being asked: the first reading waits for the disk, the later ones do not.
     Task.detached { [apps] in _ = apps.all() }
@@ -56,6 +57,10 @@ private struct Unknown: Error {}
         channel.send(told, bytes: bytes)
       } catch let refused as Refused {
         channel.send(["ask": id, "answer": refused.rawValue])
+      } catch let unable as Unable {
+        channel.send(["ask": id, "answer": ["kind": "refused", "why": unable.rawValue]])
+      } catch is BrokenOff {
+        channel.send(["ask": id, "answer": ["kind": "broken-off"]])
       } catch let refused as StartRefused {
         channel.send(["ask": id, "answer": refused.rawValue])
       } catch is Unknown {
@@ -96,6 +101,7 @@ private struct Unknown: Error {}
         return try await windows.ask(id) { try Places(in: $0, of: under) }
       }
       return (["width": taken.width, "height": taken.height], taken.png)
+    case "act": return (try await act(ask), nil)
     case "screens": return (screens(), nil)
     case "shown": return (await Task.detached { [apps] in Sent(shown(apps)) }.value.told, nil)
     case "frame":
@@ -107,6 +113,22 @@ private struct Unknown: Error {}
       let started = try await start(app, lanes, waitMs: ask["waitMs"] as? Double ?? 0)
       return (["run": started.run.name, "cameForward": started.cameForward], nil)
     default: throw Unknown()
+    }
+  }
+
+  private func act(_ ask: [String: Any]) async throws -> [String: Any] {
+    guard AXIsProcessTrusted(), Aim.works, let batch = ask["batch"] as? String, let step = ask["step"] as? [String: Any]
+    else { throw Refused.withheld }
+    let told = Sent([step])
+    do {
+      return try await windows.ask(ask["window"] as? String ?? "") { [stops] window in
+        guard stops.begins(batch) else { throw Unable.halted }
+        defer { stops.ends(batch) }
+        var hand = Hand(window, batch: batch, stops: stops)
+        return ["kind": "sent", "kept": try hand.take(told.told[0])]
+      }
+    } catch let refused as Refused {
+      return ["kind": "refused", "why": refused.rawValue]
     }
   }
 
@@ -122,9 +144,26 @@ guard let channel = Channel(path: path) else { Exit.noChannel.now() }
 limitEveryQuestion()
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let helper = MainActor.assumeIsolated { Helper(channel) }
+let stops = Stops()
+let helper = MainActor.assumeIsolated { Helper(channel, stops) }
+
+/// Taken on the thread that listens: a stop waits for no answer of an application, and for nothing the main thread does.
+@Sendable private func halted(_ line: Data) -> Bool {
+  guard let ask = try? JSONSerialization.jsonObject(with: line) as? [String: Any], ask["do"] as? String == "halt",
+    let id = ask["ask"] as? Int, let batch = ask["batch"] as? String
+  else { return false }
+  stops.halt(batch)
+  DispatchQueue.global(qos: .userInteractive).async {
+    stops.rests(batch)
+    channel.send(["ask": id, "answer": NSNull()])
+  }
+  return true
+}
 channel.listen(
-  { line in DispatchQueue.main.async { MainActor.assumeIsolated { helper.heard(line) } } },
+  { line in
+    guard !halted(line) else { return }
+    DispatchQueue.main.async { MainActor.assumeIsolated { helper.heard(line) } }
+  },
   closed: { Exit.disconnected.now() })
 channel.send(["event": "ready", "protocol": protocolVersion, "token": token])
 app.run()

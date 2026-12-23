@@ -3,7 +3,13 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { Desktop, listFor, type AppFacts, type Exclusion, type ShownWindow } from '../src/index.ts'
 import { placeOf, seenIn } from '../src/pictured.ts'
-import { appFacts, scriptedDesktop, scriptedEyes, type ScriptedApp } from '../src/testing.ts'
+import {
+  appFacts,
+  scriptedActing,
+  scriptedDesktop,
+  scriptedEyes,
+  type ScriptedApp,
+} from '../src/testing.ts'
 
 const WEB: Exclusion = { what: { opens: 'web-addresses' }, by: 'assembly', words: 'Another way.' }
 const MINE: Exclusion = { what: { app: 'key.app' }, by: 'tenant', words: null }
@@ -156,6 +162,7 @@ describe('taking a picture of a whole screen', () => {
     const paper = scriptedDesktop(apps)
     const desktop = new Desktop({
       eyes: scriptedEyes(paper),
+      ...scriptedActing(paper),
       owner: async () => 'mine',
       given,
       tenant: {

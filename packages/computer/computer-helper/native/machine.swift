@@ -2,7 +2,8 @@ import AppKit
 import ApplicationServices
 import ScreenCaptureKit
 
-/// Held by one helper of a login user at a time, whichever server started it; it goes when the process goes.
+/// Held by one helper of a login user at a time, whichever server started it; it goes when the process goes. The one built
+/// for trials has its own, and so stands in nobody's way.
 final class DesktopLock {
   private var descriptor: Int32 = -1
 
@@ -11,7 +12,8 @@ final class DesktopLock {
     let home = FileManager.default.homeDirectoryForCurrentUser
     let place = home.appendingPathComponent("Library/Application Support/omne-computer", isDirectory: true)
     try? FileManager.default.createDirectory(at: place, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    let opened = open(place.appendingPathComponent("desktop.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+    let name = Bundle.main.bundleIdentifier == "ai.nemori.trial.helper" ? "trial.lock" : "desktop.lock"
+    let opened = open(place.appendingPathComponent(name).path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
     guard opened >= 0 else { return false }
     guard flock(opened, LOCK_EX | LOCK_NB) == 0 else {
       close(opened)

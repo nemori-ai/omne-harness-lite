@@ -4,7 +4,9 @@ import {
   Desktop,
   desktopOwner,
   type DesktopEyes,
+  type DesktopHands,
   type Exclusion,
+  type HoldAccount,
   type TenantSays,
 } from '@omne-harness/computer'
 import {
@@ -36,8 +38,9 @@ export const DESKTOP_ASK_MS = 200_000
 type Asking = Readonly<{ tenant: string; call: DesktopCall }>
 
 export type OfferedDesktop = Readonly<{
-  /** Opens the eyes of this machine; `close` shuts them. Only the holder does. */
-  open(): Readonly<{ eyes: DesktopEyes; close: () => Promise<void> }>
+  /** Opens the eyes and the hands of this machine; `close` ends both. Only the holder does. */
+  open(): Readonly<{ eyes: DesktopEyes; hands: DesktopHands; close: () => Promise<void> }>
+  account(): HoldAccount
   tenant: string | undefined
   /** What the assembly keeps the agent from, and what the tenant says of it. */
   given: readonly Exclusion[]
@@ -78,9 +81,11 @@ function holdHere(
     held = undefined
   }
   const take = () => {
-    const { eyes, close } = offered.open()
+    const { eyes, hands, close } = offered.open()
     const desktop = new Desktop({
       eyes,
+      hands,
+      account: offered.account(),
       owner: desktopOwner(offered.tenant, tenants),
       given: offered.given,
       tenant: offered.says,

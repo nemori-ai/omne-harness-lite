@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The one program that touches the applications of the person: it looks, and has no way to send a key or a click",
+  "description": "The one program that touches the applications of the person: it looks, and sends keys and clicks to one of them at a time",
   "engines": {
     "node": ">=24"
   },

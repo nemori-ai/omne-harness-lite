@@ -2,10 +2,21 @@ import type { Allowed, Answer, Denied, ListChange, Refusal } from '@omne-harness
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { Desktop, desktopOwner, type DesktopPolicy, type Exclusion } from '../src/index.ts'
-import { appFacts, scriptedDesktop, scriptedEyes, seen, type ScriptedApp } from '../src/testing.ts'
+import {
+  appFacts,
+  scriptedActing,
+  scriptedDesktop,
+  scriptedEyes,
+  seen,
+  type ScriptedApp,
+} from '../src/testing.ts'
 
 const TENANT = 'mine'
-const FREE = { given: [], tenant: { changes: async () => [], denied: async () => [] } }
+const FREE = {
+  ...scriptedActing(scriptedDesktop([])),
+  given: [],
+  tenant: { changes: async () => [], denied: async () => [] },
+}
 const NOTES: Allowed = { app: 'Notes', class: 'ordinary', site: null }
 const notes = (): ScriptedApp => ({
   facts: appFacts('Notes'),
@@ -30,8 +41,10 @@ function world(apps: ScriptedApp[] = [notes()], policy: Partial<DesktopPolicy> =
     changes: [],
     denied: [],
   }
+  const acting = scriptedActing(paper)
   const desktop = new Desktop({
     eyes: scriptedEyes(paper),
+    ...acting,
     owner: async () => TENANT,
     given,
     tenant: { changes: async () => says.changes, denied: async () => says.denied },
@@ -41,7 +54,7 @@ function world(apps: ScriptedApp[] = [notes()], policy: Partial<DesktopPolicy> =
   })
   const open = (allowed = NOTES, window: string | null = null, scope = 's') =>
     desktop.open(TENANT, scope, { allowed, window })
-  return { paper, desktop, given, says, open }
+  return { paper, desktop, given, says, open, ...acting }
 }
 const valueOf = <T>(answer: Answer<T>): T => {
   if (answer.kind === 'refused') throw new Error(JSON.stringify(answer.refusal))

@@ -1,5 +1,10 @@
 import { Desktop } from '@omne-harness/computer'
-import { scriptedDesktop, scriptedEyes, type ScriptedDesktop } from '@omne-harness/computer/testing'
+import {
+  scriptedActing,
+  scriptedDesktop,
+  scriptedEyes,
+  type ScriptedDesktop,
+} from '@omne-harness/computer/testing'
 import type { DesktopFacility } from '@omne-harness/computer-contract'
 import type { FacilityRequest } from '@omne-harness/execution-environment-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -47,6 +52,7 @@ function world(play: Play) {
     startMs: 50,
   })
   const desktop = new Desktop({
+    ...scriptedActing(scriptedDesktop([])),
     eyes,
     owner: async () => 'mine',
     given: [],
@@ -99,6 +105,7 @@ describe('when the helper goes while it is asked', () => {
         ask.do === play ? 'gone' : { answer: { kind: 'ready', missing: [] } },
       )
       const desktop = new Desktop({
+        ...scriptedActing(scriptedDesktop([])),
         eyes: helperEyes(helper),
         owner: async () => 'mine',
         given: [],
@@ -133,7 +140,9 @@ describe('the screens through whoever holds the desktop', () => {
     const paper = scriptedDesktop([])
     change(paper)
     const desktop = new Desktop({
+      ...scriptedActing(scriptedDesktop([])),
       eyes: scriptedEyes(paper),
+      ...scriptedActing(paper),
       owner: async () => 'mine',
       given: [],
       tenant: NOTHING_SAID,
@@ -185,6 +194,7 @@ describe('every operation of the facility', () => {
     }
     const { helper } = played(ask => answers[ask.do]!)
     const desktop = new Desktop({
+      ...scriptedActing(scriptedDesktop([])),
       eyes: helperEyes(helper),
       owner: async () => 'mine',
       given: [],
@@ -223,6 +233,7 @@ describe('every operation of the facility', () => {
   it('throws what is neither a helper gone nor a start in doubt: that is a fault and no answer', async () => {
     const { helper } = played(() => ({ failed: 'failed' }))
     const desktop = new Desktop({
+      ...scriptedActing(scriptedDesktop([])),
       eyes: helperEyes(helper),
       owner: async () => 'mine',
       given: [],

@@ -633,7 +633,7 @@ flowchart LR
 | `tool-records` | `storage`、`tenantDomainLookup`、`tenantDomainScannerPrincipal`、`settingsSecretCustody`、`principalVerifier`、`principalIssuer` |
 | `tool-body-sweep` | `storage`、`tenantDomainLookup`、`tenantDomainScannerPrincipal` |
 | `tool-bindings` | `principalVerifier`、`settingsSecretCustody`、`settingsSecretItems` |
-| `execution-host` | `settingsSecretCustody`、`tenantDomainScannerPrincipal` |
+| `execution-host` | `storage`、`settingsSecretCustody`、`tenantDomainScannerPrincipal` |
 | `mcp-storage-sql` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration` |
 | `plugin-storage` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration` |
 | `mcp`                        | `settingsSecretCustody`、`settingsSecretItems`、`tenantDomainScannerPrincipal`                                                                                                                                                                                                                                                                                        |

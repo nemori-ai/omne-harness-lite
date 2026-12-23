@@ -1,5 +1,5 @@
 /** The version both ends must name; `computer-helper` sends its own with `ready`. */
-export const PROTOCOL = 3
+export const PROTOCOL = 4
 
 export type HelperMessage =
   | Readonly<{ event: 'ready'; protocol: number; token: string }>
