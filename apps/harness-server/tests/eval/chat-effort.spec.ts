@@ -17,7 +17,7 @@ function recording() {
   return { requests, seen }
 }
 
-const inputOf = (efforts: Record<string, string> | undefined, parameters: readonly unknown[]) =>
+const inputOf = (efforts: readonly string[] | undefined, parameters: readonly unknown[]) =>
   ({
     profile: { definition: { reasoningEfforts: efforts } },
     assembled: { parameters, messages: [] },
@@ -32,7 +32,7 @@ describe('the effort of a Models chat', () => {
 
   it('is asked for next to the parameters of the call', async () => {
     const { requests, seen } = recording()
-    await withEffort(requests, 'high')?.prepare(inputOf({ high: 'high' }, [CAP]))
+    await withEffort(requests, 'high')?.prepare(inputOf(['high'], [CAP]))
     expect(seen[0]?.assembled.parameters).toEqual([
       CAP,
       { kind: 'reasoning-effort', scale: 'unified', value: 'high' },
@@ -42,11 +42,7 @@ describe('the effort of a Models chat', () => {
   it('stays as given where the call names one or the model does not take it', async () => {
     const { requests, seen } = recording()
     const named = [{ kind: 'reasoning-effort', scale: 'unified', value: 'low' }]
-    const inputs = [
-      inputOf({ high: 'high' }, named),
-      inputOf(undefined, []),
-      inputOf({ low: 'low' }, []),
-    ]
+    const inputs = [inputOf(['high'], named), inputOf(undefined, []), inputOf(['low'], [])]
     for (const input of inputs) await withEffort(requests, 'high')?.prepare(input)
     expect(seen).toEqual(inputs)
   })
