@@ -591,6 +591,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['session.frozen', frozenItem],
   ['session.handed-off', handedOffItem],
   ['session.adoption-noted', adoptionNoteItem],
+  ['session.workspace-changed', () => null],
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
 ])
 

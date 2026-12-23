@@ -501,12 +501,14 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'run.call-recorded',
       'intake.routed',
       'session.handed-off',
+      'session.workspace-changed',
       'message.compaction',
     ])
     expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
     expect(LOCAL_HISTORY_KINDS).not.toContain('run.call-recorded')
     expect(LOCAL_HISTORY_KINDS).not.toContain('intake.routed')
     expect(LOCAL_HISTORY_KINDS).not.toContain('session.handed-off')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('session.workspace-changed')
     expect(LOCAL_HISTORY_KINDS).not.toContain('message.compaction')
   })
 
