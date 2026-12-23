@@ -70,7 +70,6 @@ export type LocalToolRuntimeInput = Readonly<{
     adoption: LocalExecutionEnvironmentInput<unknown>['adoption']
     plan: Omit<LocalEnvironmentPlanInput<unknown>, 'execution' | 'access'>
     naming: LocalExecutionEnvironmentInput<unknown>['naming']
-    cleanup: LocalExecutionEnvironmentInput<unknown>['cleanup']
     reader?: LocalExecutionEnvironmentInput<unknown>['reader']
   }>
   capacity: number

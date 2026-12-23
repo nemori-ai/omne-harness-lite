@@ -9,6 +9,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { blobOf, type Blob } from '../journal/decide.ts'
+import { passedOver } from '../journal/inputs.ts'
 import { refOf, type FactBody, type ProducerCall } from '../journal/facts.ts'
 import { controlStageOf } from './journal-controls.ts'
 import { copy, invalid, sameValue } from './journal-handoff-checks.ts'
@@ -84,7 +85,7 @@ export const handledFact = (
 
 /** The facts of the events a commit brings; a judged reply publishes its message itself. */
 export function eventFacts(
-  execution: Pick<MemoryExecution, 'controls'>,
+  execution: Pick<MemoryExecution, 'controls' | 'id' | 'inputs'>,
   events: readonly AgentEventBody[],
   at: Readonly<{
     step: StepId
@@ -97,7 +98,10 @@ export function eventFacts(
   const blobs: Blob[] = []
   const { step } = at
   for (const body of events) {
-    if (body.kind === 'input-taken') facts.push(stepBegun(at.taken(body.batch), body.batch))
+    if (body.kind === 'input-taken') {
+      const { batch } = body
+      facts.push(stepBegun(at.taken(batch), batch, passedOver(execution, batch)))
+    }
     if (body.kind === 'waiting') {
       blobs.push(blobOf(body.waits))
       facts.push({ kind: 'wait.entered', step, waits: refOf(body.waits) })

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { ReasoningEffort } from '@omne-harness/model-contract'
 import type { ModelRequestPreparation } from '@omne-harness/model-contract/provider'
 import { EVAL_CHAT_EFFORT } from '../../src/eval/model-tools.ts'
 import { withEffort } from '../../src/rows/tool-bindings/models.ts'
@@ -17,7 +18,7 @@ function recording() {
   return { requests, seen }
 }
 
-const inputOf = (efforts: readonly string[] | undefined, parameters: readonly unknown[]) =>
+const inputOf = (efforts: readonly ReasoningEffort[] | undefined, parameters: readonly unknown[]) =>
   ({
     profile: { definition: { reasoningEfforts: efforts } },
     assembled: { parameters, messages: [] },

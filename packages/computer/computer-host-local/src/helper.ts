@@ -5,10 +5,13 @@ import { createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { LINE_START, stepLine, type LineEffect, type LineEvent } from './line-state.ts'
 import { HelperReader, PROTOCOL, type HelperMessage } from './wire.ts'
 
-/** The helper went, or never came, or did not answer in time. What it was asked last may have been done or not. */
+/** The helper went, or never came. What it was asked last may have been done or not. */
 export class HelperLost extends Error {}
+/** This one question had no answer in its time; the helper and the other questions go on. */
+export class HelperLate extends HelperLost {}
 export class HelperFailed extends Error {}
 
 export type Heard = Readonly<{ answer: unknown; bytes?: Uint8Array }>
@@ -33,54 +36,104 @@ export type HelperOptions = Readonly<{
   launch: HelperLaunch
   readyMs?: number
   idleMs?: number
+  probeMs?: number
   log?: (line: string) => void
 }>
 
-type Waiting = Readonly<{ give: (heard: Heard) => void; fail: (error: Error) => void }>
+const PROBE = 'ping'
+const DEFAULT_PROBE_MS = 5_000
+const SILENT = 'it does not answer at all'
+
+type Waiting = Readonly<{
+  what: string
+  timer: NodeJS.Timeout
+  give: (heard: Heard) => void
+  fail: (error: Error) => void
+}>
+type LineOptions = Pick<HelperOptions, 'probeMs' | 'log'>
 
 class Line {
   private readonly socket: Socket
+  private readonly options: LineOptions
   private readonly waiting = new Map<number, Waiting>()
-  private asked = 0
-  gone = false
+  private state = LINE_START
 
-  constructor(socket: Socket) {
+  constructor(socket: Socket, options: LineOptions) {
     this.socket = socket
-  }
-
-  heard(message: HelperMessage): void {
-    if ('event' in message) return
-    const waiting = this.waiting.get(message.ask)
-    this.waiting.delete(message.ask)
-    if ('failed' in message) waiting?.fail(new HelperFailed(message.failed))
-    else waiting?.give(message)
+    this.options = options
   }
 
   ask(what: string, input: object, waitMs: number): Promise<Heard> {
-    const ask = (this.asked += 1)
-    return new Promise((resolve, reject) => {
-      const late = setTimeout(() => this.end(`${what} had no answer in ${waitMs} ms`), waitMs)
-      const settled =
-        <T>(settle: (value: T) => void) =>
-        (value: T) => {
-          clearTimeout(late)
-          settle(value)
-        }
-      this.waiting.set(ask, { give: settled(resolve), fail: settled(reject) })
-      if (this.gone) this.end('it is gone')
-      else this.socket.write(`${JSON.stringify({ ...input, ask, do: what })}\n`)
+    return new Promise((give, fail) => {
+      const ask = this.state.asked + 1
+      this.waiting.set(ask, { what, give, fail, timer: this.clock(ask, waitMs) })
+      this.step({ kind: 'ask' })
+      if (!this.gone) this.say(ask, what, input)
     })
   }
 
+  heard(message: Exclude<HelperMessage, Readonly<{ event: unknown }>>): void {
+    const waiting = this.settled(message.ask)
+    const wanted = this.step({ kind: 'heard', ask: message.ask }).some(each => each.do === 'answer')
+    if (!wanted || waiting === undefined) return
+    if ('failed' in message) waiting.fail(new HelperFailed(message.failed))
+    else waiting.give(message)
+  }
+
   get busy(): boolean {
-    return this.waiting.size > 0
+    return this.state.open.length > 0
+  }
+  get gone(): boolean {
+    return this.state.gone
   }
 
   end(because: string): void {
-    this.gone = true
+    this.step({ kind: 'end' }, because)
+  }
+
+  private clock(ask: number, waitMs: number): NodeJS.Timeout {
+    return setTimeout(() => this.step({ kind: 'late', ask }), waitMs)
+  }
+
+  private say(ask: number, what: string, input: object): void {
+    this.socket.write(`${JSON.stringify({ ...input, ask, do: what })}\n`)
+  }
+
+  private settled(ask: number): Waiting | undefined {
+    const waiting = this.waiting.get(ask)
+    clearTimeout(waiting?.timer)
+    this.waiting.delete(ask)
+    return waiting
+  }
+
+  private step(event: LineEvent, because = SILENT): readonly LineEffect[] {
+    const { state, effects } = stepLine(this.state, event)
+    this.state = state
+    for (const effect of effects) {
+      if (effect.do === 'late') {
+        const late = this.settled(effect.ask)
+        late?.fail(new HelperLate(`${late.what} had no answer in its time`))
+      }
+      if (effect.do === 'probe') this.probe(effect.ask)
+      if (effect.do === 'cut') this.cut(effect.lost, because)
+    }
+    return effects
+  }
+
+  private probe(ask: number): void {
+    const [give, fail] = [() => undefined, () => undefined]
+    const timer = setTimeout(() => {
+      this.options.log?.(`the computer helper is gone: ${SILENT}`)
+      this.step({ kind: 'late', ask })
+    }, this.options.probeMs ?? DEFAULT_PROBE_MS)
+    this.waiting.set(ask, { what: PROBE, give, fail, timer })
+    this.say(ask, PROBE, {})
+  }
+
+  private cut(lost: readonly number[], because: string): void {
     this.socket.destroy()
-    for (const waiting of this.waiting.values()) waiting.fail(new HelperLost(because))
-    this.waiting.clear()
+    for (const ask of lost) this.settled(ask)?.fail(new HelperLost(because))
+    for (const ask of this.waiting.keys()) this.settled(ask)
   }
 }
 
@@ -152,7 +205,7 @@ export class Helper {
     return new Promise((resolve, reject) => {
       const late = setTimeout(() => reject(new HelperLost('it did not come')), readyMs)
       server.on('connection', socket => {
-        const line = new Line(socket)
+        const line = new Line(socket, this.options)
         const end = (because: string) => {
           if (!line.gone) log?.(`the computer helper is gone: ${because}`)
           line.end(because)

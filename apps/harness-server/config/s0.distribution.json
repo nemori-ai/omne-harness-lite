@@ -716,6 +716,11 @@
       "config": {}
     },
     {
+      "id": "computer-access",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "agent-access",
       "plugin": "stubPlugin",
       "config": {}

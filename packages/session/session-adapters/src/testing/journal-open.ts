@@ -6,6 +6,7 @@ import type {
   DurableEvidence,
   Failure,
   InputBatch,
+  InputId,
   InvokeRuntimeContext,
   LoopJournalOpen,
   OriginalInputAcceptance,
@@ -78,10 +79,15 @@ export const openedBlobs = (originals: Originals): Blob[] => [
   ...originals.map(({ outcome }) => blobOf(outcome)),
 ]
 
-export const stepBegun = (step: StepId, { id, watermark }: InputBatch): FactBody => ({
+export const stepBegun = (
+  step: StepId,
+  { id, watermark }: InputBatch,
+  passed: readonly InputId[] = [],
+): FactBody => ({
   kind: 'step.begun',
   step,
   batch: { id, watermark: copy(watermark) },
+  ...(passed.length === 0 ? {} : { passed }),
 })
 
 export function inputHandoff(

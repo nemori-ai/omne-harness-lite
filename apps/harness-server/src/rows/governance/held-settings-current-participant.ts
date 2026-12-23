@@ -33,7 +33,12 @@ export default {
     const values = SettingsValueProjectionSchema.parse(
       port.requireFact(settingsValueProjectionFact),
     )
-    const material = heldSettingsCurrentMaterial(values, request.capture, configuration)
+    const material = heldSettingsCurrentMaterial(
+      values,
+      request.capture,
+      configuration,
+      request.binding.commandKind,
+    )
     if (phase === 'ready') {
       if (material === undefined)
         return { kind: 'unsupported', basis: { reason: 'held-settings-current' } }

@@ -1,3 +1,4 @@
+import { createChangeObservation } from '@omne-harness/access-cordis-contract'
 import type {
   AccessContribution,
   EndOf,
@@ -23,6 +24,7 @@ import { createSession, queryCreateSession } from './create-session.ts'
 import { retryRun } from './retry-run.ts'
 import { reloadSession } from './reload-session.ts'
 import { compactSession } from './compact-session.ts'
+import { takeBackInput } from './take-back-input.ts'
 import { withdrawInput } from './withdraw-input.ts'
 import { backgroundCall, listBackgroundCalls } from './background-calls.ts'
 import { readModelSelection, selectModel } from './select-model.ts'
@@ -43,11 +45,13 @@ import type {
   RunFailureCauses,
   SessionAccessFaces,
   SessionAccessSettings,
+  SessionListChanges,
   SessionListing,
   SessionPermissionModes,
   TargetTenantPrincipals,
 } from './ports.ts'
 import { changePermissionMode, readPermissionMode } from './permission-mode.ts'
+import { pinSession } from './pin-session.ts'
 import { renameSession } from './rename-session.ts'
 import { readCallRecord } from './read-call-record.ts'
 import { readHistoryEntry } from './read-history-entry.ts'
@@ -73,12 +77,14 @@ export type SessionContributionInput = Readonly<{
   loopSelections: () => LoopSelections | undefined
   keptValues: () => KeptValues | undefined
   permissionModes: () => SessionPermissionModes | undefined
+  listChanges: () => SessionListChanges | undefined
   principals: TargetTenantPrincipals
   facts: PrincipalFacts
   settings: SessionAccessSettings
   requests: Pick<RequestDrain, 'enqueue' | 'isQueued'>
 }>
 
+type ObserveSessions = SessionProtocol['observations']['observe-sessions']
 type ObserveSession = SessionProtocol['observations']['observe-session']
 
 type TenantPrincipal = Readonly<{ principal: Principal; tenantText: string }>
@@ -226,6 +232,7 @@ export function createSessionContribution(
       'interrupt-input': (call, body) => interruptInput(sending, call.principal, body),
       'query-send-input': (call, body) => querySendInput(sending, call.principal, body),
       'withdraw-input': (call, body) => withdrawInput(held, call.principal, body),
+      'take-back-input': (call, body) => takeBackInput(held, call.principal, body),
       'read-history': (call, body) => readHistory({ admit, settings }, call.principal, body),
       'read-history-entry': (call, body) =>
         readHistoryEntry({ admit, settings }, call.principal, body),
@@ -242,6 +249,7 @@ export function createSessionContribution(
       'read-resource-selection': (call, body) => readResourceSelection(held, call.principal, body),
       'select-loop': (call, body) => selectLoop(held, call.principal, body),
       'rename-session': (call, body) => renameSession(held, call.principal, body),
+      'pin-session': (call, body) => pinSession(held, call.principal, body),
       'read-loop-selection': (call, body) => readLoopSelection(held, call.principal, body),
       'retry-run': (call, body) => retryRun(held, call.principal, body),
       'reload-session': (call, body) => reloadSession(held, call.principal, body),
@@ -255,6 +263,15 @@ export function createSessionContribution(
       'change-permission-mode': (call, body) => changePermissionMode(held, call.principal, body),
     },
     observations: {
+      'observe-sessions': createChangeObservation<ObserveSessions>({
+        async admits(login, open) {
+          const issued = await principalFor(login, open.tenant)
+          return 'outcome' in issued ? issued.outcome : 'admitted'
+        },
+        subscribe: (open, listener) =>
+          input.listChanges()?.subscribe(tenantTextOf(open.tenant), listener),
+        frame: { kind: 'changed' },
+      }),
       'observe-session': async (context, open) => {
         const admitted = await target(context.principal, open.tenant, open.session)
         if ('outcome' in admitted) return admitted

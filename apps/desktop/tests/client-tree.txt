@@ -146,6 +146,8 @@ system
         plugin  [effective, plugin-ui.view#1]
         skin  [effective, plugin-ui.view#1]
       assets.control  [keyed-one]
+        array
+          computer-ui#1  [effective]
         object
           web-settings-ui#1  [effective]
       assets.create-form  [keyed-list, v1.2]
@@ -187,6 +189,8 @@ system
           served:calendar/v1#1  [effective]
         canvas/v1
           served:canvas/v1#1  [effective]
+        computer/v1
+          served:computer/v1#1  [effective]
         drbs/v2
           served:drbs/v2#1  [effective]
         goal/v1
@@ -486,6 +490,12 @@ system
           canvas-ui#1  [effective]
         canvas.view
           canvas-ui#1  [effective]
+        computer.keep-out
+          computer-ui#1  [effective]
+        computer.keep-out.denied
+          computer-ui#1  [effective]
+        computer.keep-out.row
+          computer-ui#1  [effective]
         drb.hand
           drb-ui#1  [effective]
         drb.list

@@ -51,6 +51,7 @@ const heldNow = () => ({
 function assets(
   events: string[],
   options: Readonly<{
+    removed?: readonly string[]
     listed?: () => Promise<unknown>
     install?: (input: {
       operationId: string
@@ -79,6 +80,10 @@ function assets(
         })),
       }
     },
+    readHolding: async ({ holdingRef }: { holdingRef: string }) => ({
+      kind: 'holding',
+      holding: { holdingRef, state: options.removed?.includes(holdingRef) ? 'removed' : 'held' },
+    }),
   } as unknown as Input['assets']
 }
 
@@ -151,6 +156,7 @@ function input(
   contributions: ReturnType<typeof service>,
   events: string[] = [],
   options: Readonly<{
+    removed?: readonly string[]
     listed?: () => Promise<unknown>
     install?: (input: {
       operationId: string
@@ -509,4 +515,25 @@ it('told to stop while the registration is in flight, it lets it finish and take
   expect(contributions.contribute).toHaveBeenCalledTimes(1)
   expect(given.releaseSettings.rebase).not.toHaveBeenCalled()
   expect(contributions.adopt).not.toHaveBeenCalled()
+})
+
+it('looks after the settings of every other release asset the tenant holds, and not of one it removed', async () => {
+  const given = input(
+    service(async command => registered(command)),
+    [],
+    { removed: ['gone'] },
+  )
+  const asset = (name: string) => {
+    const item = toolAssetItem(entries[0]!, TENANT)
+    return { ...item, assetRef: `harness.${name}`, holding: { ...item.holding, holdingRef: name } }
+  }
+  await installToolGovernance({
+    ...given,
+    extraAssetItems: [asset('search')],
+    optionalAssetItems: [asset('provider'), asset('gone')],
+  })
+  const observed = vi.mocked(given.releaseSettings.observe).mock.calls
+  const asked = observed.flatMap(([target]) => ('holdingRef' in target ? [target.holdingRef] : []))
+  expect(asked).toEqual(expect.arrayContaining(['search', 'provider']))
+  expect(asked).not.toContain('gone')
 })

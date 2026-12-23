@@ -44,7 +44,7 @@ module.exports = {
       from: {
         path: '^(packages|apps|tools|benchmarks)/',
         pathNot:
-          '^packages/computer/|^apps/harness-server/(src/rows/(computer/|host-facilities\\.ts$)|src/entry/tool-release-manifest\\.ts$|tests/)',
+          '^packages/computer/|^apps/harness-server/(src/rows/(computer/|host-facilities\\.ts$)|src/entry/tool-release-manifest\\.ts$|tests/)|^apps/desktop/src/(page/assembly\\.tsx|shared/protocols\\.ts)$',
       },
       to: { path: '^packages/computer/' },
     },
@@ -55,7 +55,8 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^apps/harness-server/src/',
-        pathNot: '^apps/harness-server/src/rows/(computer/|(host-devices|tool-companions)\\.ts$)',
+        pathNot:
+          '^apps/harness-server/src/((cordis|release-plugins)\\.ts$|rows/(computer/|(host-devices|tool-companions)\\.ts$))',
       },
       to: { path: '^apps/harness-server/src/rows/computer/' },
     },
@@ -69,7 +70,7 @@ module.exports = {
       to: {
         path: '^(packages|apps|tools)/',
         pathNot:
-          '^packages/(computer|common)/|^packages/execution/(execution-environment-contract|execution-environment-cordis-contract|image|screen)/|^packages/tool/(tool-contract|tool-definitions)/|^packages/human-intervention/human-intervention-tool/|^packages/context/runtime-context-contract/',
+          '^packages/(computer|common)/|^packages/execution/(execution-environment-contract|execution-environment-cordis-contract|image|screen)/|^packages/tool/(tool-contract|tool-definitions)/|^packages/human-intervention/human-intervention-tool/|^packages/access/(public-contract|access-cordis-contract|sdk)/|^packages/frontend/(shell-contract|ui-kit)/|^packages/context/runtime-context-contract/',
       },
     },
     {
