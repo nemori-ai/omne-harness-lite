@@ -48,6 +48,7 @@ const DETAILS_THREW = { kind: 'unavailable', reason: 'threw' } as const
 const UNREAD = {
   kind: 'unavailable',
   reason: 'the definition of the call could not be read now',
+  later: true,
 } as const
 
 type Labeled = Readonly<{

@@ -252,7 +252,10 @@ async function landingOf(
     definition: performed.definition,
     effectiveArguments: performed.effectiveArguments,
   })
-  if (reading.kind === 'unavailable') return undecidable(reading.reason)
+  if (reading.kind === 'unavailable')
+    return reading.later === true
+      ? unavailable(`the release target could not be read now: ${reading.reason}`)
+      : undecidable(reading.reason)
   return reading.kind === 'target' ? { key: reading.key, rows: reading.rows } : undefined
 }
 

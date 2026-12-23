@@ -642,6 +642,28 @@ describe('where a call lands, read through the one opening every command has', (
     }
   })
 
+  it('waits for a target that could not be read in time, and judges the call once it is', async () => {
+    let late = true
+    const warned: string[] = []
+    const w = await world({
+      rules: rules('Web'),
+      target: async () =>
+        late ? { kind: 'unavailable', reason: 'timeout', later: true } : { kind: 'none' },
+      warn: line => warned.push(line),
+    })
+    try {
+      expect(await w.admit('Web', search)).toEqual({
+        kind: 'unavailable',
+        diagnostic: 'the release target could not be read now: timeout',
+      })
+      expect(warned).toEqual([])
+      late = false
+      expect(await w.admit('Web', search)).toMatchObject({ kind: 'allow' })
+    } finally {
+      await w.forward.close()
+    }
+  })
+
   it('reads no target for a command not declared to land on one', async () => {
     let asked = 0
     const w = await world({

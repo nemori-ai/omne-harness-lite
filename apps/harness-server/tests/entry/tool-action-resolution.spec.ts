@@ -488,8 +488,10 @@ describe('the label a person reads on a release card', () => {
       const other = { ...adoptionOf(world, 'Web'), digest: 'not-the-judged-one' }
       expect(
         await target(JSON.stringify({ command: 'search', params: { query: 'q' } }), other),
-      ).toMatchObject({
+      ).toEqual({
         kind: 'unavailable',
+        reason: 'the definition of the call could not be read now',
+        later: true,
       })
       expect(asked).toEqual(['search'])
     } finally {

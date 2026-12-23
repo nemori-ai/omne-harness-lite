@@ -130,7 +130,9 @@ const reading: ToolReleaseTargeter<Args> = async ({ arguments: args }) =>
     ? { kind: 'target', ...SITE }
     : args.title === 'down'
       ? { kind: 'unavailable', reason: 'the site cannot be read now' }
-      : { kind: 'none' }
+      : args.title === 'busy'
+        ? { kind: 'unavailable', reason: 'the site is busy', later: true }
+        : { kind: 'none' }
 
 describe('Tool asks the implementer where one call lands, and only reads', () => {
   it('lands a command not declared to land on a target on none, and asks nothing', async () => {
@@ -151,6 +153,11 @@ describe('Tool asks the implementer where one call lands, and only reads', () =>
       kind: 'unavailable',
       reason: 'the site cannot be read now',
     })
+    expect(await target('act', { title: 'busy' })).toEqual({
+      kind: 'unavailable',
+      reason: 'the site is busy',
+      later: true,
+    })
   })
 
   it('lands a call whose arguments its command cannot read on none', async () => {
@@ -163,17 +170,18 @@ describe('Tool asks the implementer where one call lands, and only reads', () =>
     ['no rows', { kind: 'target', key: SITE.key, rows: [] }, 'rows'],
     ['a field it does not know', { kind: 'none', site: 'x' }, 'unknown-field'],
     ['a kind it does not know', { kind: 'maybe' }, 'kind'],
+    ['a later that is not true', { kind: 'unavailable', reason: 'x', later: false }, 'later'],
   ] as const)('cannot read a target given with %s', async (_name, given, reason) => {
     const target = await targetsOf(async () => given as never)
     expect(await target('act', { title: 'here' })).toEqual({ kind: 'unavailable', reason })
   })
 
-  it('cannot read a target past its time, when the function throws, or with no registry', async () => {
+  it('says a target it cannot read past its time or with no registry may be read later, and one whose function throws may not', async () => {
     expect(
       await (
         await targetsOf(() => new Promise(() => {}), { timeoutMs: 20 })
       )('act', { title: 'here' }),
-    ).toEqual({ kind: 'unavailable', reason: 'timeout' })
+    ).toEqual({ kind: 'unavailable', reason: 'timeout', later: true })
     const threw = await targetsOf(async () => {
       throw new Error('boom')
     })
@@ -181,6 +189,7 @@ describe('Tool asks the implementer where one call lands, and only reads', () =>
     expect(await (await targetsOf(reading, { absent: true }))('act', { title: 'here' })).toEqual({
       kind: 'unavailable',
       reason: 'no-registry',
+      later: true,
     })
   })
 

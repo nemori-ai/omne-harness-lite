@@ -4380,6 +4380,7 @@ export type ReleaseTargetReading = (Readonly<{
 }> | Readonly<{
     kind: 'unavailable';
     reason: string;
+    later?: true;
 }>;
 export type ToolReleaseTargeter<A> = (input: Readonly<{
     principal: unknown;

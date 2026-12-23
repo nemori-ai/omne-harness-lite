@@ -22,11 +22,12 @@ export type ReleaseDetail = Readonly<{
 
 export type ReleaseTarget = Readonly<{ key: string; rows: readonly [ReleaseRow, ...ReleaseRow[]] }>
 
-/** `none`: the call lands on no target, and is judged as any other. `unavailable`: it cannot be judged now. */
+/** `none`: the call lands on no target, and is judged as any other. `unavailable` with `later`: the same call may be
+ *  read when it is asked again; without it, asking again gives the same. */
 export type ReleaseTargetReading =
   | (Readonly<{ kind: 'target' }> & ReleaseTarget)
   | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'unavailable'; reason: string }>
+  | Readonly<{ kind: 'unavailable'; reason: string; later?: true }>
 
 export type ToolReleaseTargeter<A> = (
   input: Readonly<{ principal: unknown; tenant: TenantId; arguments: A; signal: AbortSignal }>,
@@ -167,9 +168,11 @@ export function judgeReleaseTarget(
   if (kind === 'none')
     return Object.keys(rest).length === 0 ? succeed({ kind }) : fail('unknown-field')
   if (kind === 'unavailable') {
-    const { reason, ...more } = rest
+    const { reason, later, ...more } = rest
     if (Object.keys(more).length > 0) return fail('unknown-field')
-    return fits(reason, policy.maxText) ? succeed({ kind, reason }) : fail('reason')
+    if (later !== undefined && later !== true) return fail('later')
+    if (!fits(reason, policy.maxText)) return fail('reason')
+    return succeed({ kind, reason, ...(later === true ? { later } : {}) })
   }
   if (kind !== 'target') return fail('kind')
   const { key, rows, ...more } = rest
