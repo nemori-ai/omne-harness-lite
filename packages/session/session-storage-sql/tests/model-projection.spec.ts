@@ -1,7 +1,7 @@
 import readEntryMessage from '../src/worker/read-entry-message.ts'
 import { expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
-import type { HistoryEntry } from '@omne-harness/session-contract'
+import { DELIVERED_PROVENANCE, type HistoryEntry } from '@omne-harness/session-contract'
 import { evidence } from '@omne-harness/session-contract/testing'
 import { maintainModelView } from '../src/worker/commit-write.ts'
 import { readCompactionWindow } from '../src/worker/compaction-window.ts'
@@ -171,6 +171,38 @@ it('native SQLite projection and compaction input proof agree while the old epoc
     expect(JSON.parse(String(inherited[0]?.provenance))).toEqual([
       { owner: 'author', key: 'B', blocks: ['summary'] },
     ])
+  } finally {
+    db.close()
+  }
+})
+
+it('tells a reminder sent as an input from one that tells the state of things, in the store as in the reference view', () => {
+  const { port, db } = migratedPort()
+  try {
+    const said = (id: string, role: string) => ({
+      id,
+      role,
+      blocks: [
+        { kind: 'text', id: 'said', text: role, visibility: { toModel: true, toHuman: true } },
+      ],
+    })
+    const log = [
+      entry('1', 'message.delivered', {
+        message: said('msg_aaaaaaaaaaaaaaaaaaaaaa', 'system_reminder'),
+      }),
+      entry('2', 'message.system_reminder', {
+        message: said('msg_bbbbbbbbbbbbbbbbbbbbbb', 'system_reminder'),
+      }),
+      entry('3', 'message.delivered', { message: said('msg_cccccccccccccccccccccc', 'user') }),
+    ]
+    maintainModelView(port, 't', 's', 'epoch:0', log)
+    const kept = rowsOf(
+      port,
+      'SELECT entry, provenance FROM sl_model_provenance WHERE tenant = ? AND session = ? ORDER BY entry',
+      ['t', 's'],
+    )
+    const told = [{ owner: DELIVERED_PROVENANCE, key: 'input', blocks: ['said'] }]
+    expect(kept.map(row => JSON.parse(String(row.provenance)) as unknown)).toEqual([told, null, []])
   } finally {
     db.close()
   }

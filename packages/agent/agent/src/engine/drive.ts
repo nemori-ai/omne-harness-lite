@@ -46,7 +46,7 @@ import { agentEvidence } from '../identities.ts'
 import { loserWithdrawal } from '../call-interrupts.ts'
 import { controlOperation } from '../control.ts'
 import { actsOf } from './model-call.ts'
-import { toolResultCandidate } from '../tool-messages.ts'
+import { factsOf, toolResultCandidate } from '../tool-messages.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { allowedRequest, releaseLoopCall } from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
@@ -810,9 +810,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     const candidate = toolResultCandidate(this.execution, act.ok, {
       content: delivery.value.content,
       terminal: delivery.terminal,
-      ...(delivery.value.ephemeralGroup === undefined
-        ? {}
-        : { group: delivery.value.ephemeralGroup }),
+      ...factsOf(delivery.value),
     })
     const { id } = act.ok
     const place = { id: `${id}/after_action`, action: id, position: 'after_action' } as const

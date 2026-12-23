@@ -6,6 +6,7 @@ import {
   isAcceptedInputRecord,
   projectModelMessage,
   projectModelProvenance,
+  placedProvenance,
   summarizeModelProvenance,
   type ModelViewRow,
   type CommitReceipt,
@@ -209,7 +210,7 @@ export function maintainModelView(
       message,
       last.digest,
       (plainOf(entry.payload) as { provenance?: ModelViewRow['provenance'] }).provenance ??
-        (message.role === 'system_reminder' ? undefined : []),
+        placedProvenance(entry.kind, message),
     )
   }
   return current

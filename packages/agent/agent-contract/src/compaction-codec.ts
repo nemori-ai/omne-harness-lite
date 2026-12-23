@@ -107,11 +107,14 @@ const historyObject = z.strictObject({
         sequence: integer,
         message,
         sourceCall: checked(decodeModelCallId).optional(),
+        delivered: z.literal(true).optional(),
         represented: z.array(message),
       })
-      .transform(({ sourceCall, ...entry }) =>
-        sourceCall === undefined ? entry : { ...entry, sourceCall },
-      ),
+      .transform(({ sourceCall, delivered, ...entry }) => ({
+        ...entry,
+        ...(sourceCall === undefined ? {} : { sourceCall }),
+        ...(delivered === undefined ? {} : { delivered }),
+      })),
   ),
   logOrder: z.array(entryRef),
   barriers: z.array(entryRef),

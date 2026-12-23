@@ -525,19 +525,22 @@ describe('encodeFoldedState', () => {
         },
       },
     }
-    const mapTokens = (kind: 'compaction' | 'baton') => {
+    const mapTokens = (kind: 'compaction' | 'baton', budgetTokens: number) => {
       const text = encodeFoldedState({
         input: wide,
         summarized,
         kind,
         genre: 'dialogue',
         configuration: DEFAULT_COMPACTION_CONFIGURATION,
-        budgetTokens: 6000,
+        budgetTokens,
         meta,
       })
       const at = text.indexOf('## Whole-Timeline Stratified')
       return estimateTokens(text.slice(at))
     }
-    expect(mapTokens('baton')).toBeGreaterThan(mapTokens('compaction'))
+    // An episode is taken whole or not at all, so one budget alone can round both to the same.
+    const total = (kind: 'compaction' | 'baton') =>
+      [5000, 5500, 6000, 6500, 7000].reduce((sum, budget) => sum + mapTokens(kind, budget), 0)
+    expect(total('baton')).toBeGreaterThan(total('compaction'))
   })
 })

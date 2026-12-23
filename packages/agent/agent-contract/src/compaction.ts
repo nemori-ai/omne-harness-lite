@@ -41,6 +41,8 @@ export type VisibleHistoryEntry = Readonly<{
   sequence: string
   message: Message
   sourceCall?: M.ModelCallId
+  /** A reminder that was sent to the agent as an input, unlike what tells it of the state of things. */
+  delivered?: true
   represented: readonly M.AssembledModelInput['messages'][number][]
 }>
 

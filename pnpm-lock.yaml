@@ -3827,6 +3827,9 @@ importers:
       '@omne-harness/sql-contract':
         specifier: workspace:*
         version: link:../../storage/sql-contract
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
     devDependencies:
       '@omne-harness/sqlite-provider':
         specifier: workspace:*

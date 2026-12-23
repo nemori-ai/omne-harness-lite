@@ -1,8 +1,14 @@
 import type { VisibleHistoryEntry } from '@omne-harness/agent-contract'
-import type { Message, RecordEntryRef, ToolCallPart } from '@omne-harness/message'
+import type { Message, RecordEntryRef, ToolCallPart, ToolResultPart } from '@omne-harness/message'
+import { describeCall, type CallDescription } from '@omne-harness/tool-contract'
 import { estimateTokens } from './folded-text.ts'
 
-export type FoldCall = Readonly<{ callId: string; name: string; arguments: string }>
+export type FoldCall = Readonly<{
+  callId: string
+  name: string
+  arguments: string
+  said: CallDescription
+}>
 export type FoldRole =
   | 'user'
   | 'assistant'
@@ -21,6 +27,11 @@ export type FoldEntry = Readonly<{
   calls: readonly FoldCall[]
   resultCallId: string | null
   group: string | null
+  /** How the call of a result ended where it did not complete, and whether it only read, as they were written down. */
+  outcome?: NonNullable<ToolResultPart['outcome']>
+  readOnly?: true
+  /** A reminder someone or something sent to the agent as an input. */
+  delivered?: true
   tokens: number
   /** The last entry a compaction covers. */
   coveredTo?: RecordEntryRef
@@ -31,9 +42,11 @@ const VISIBLE = { toModel: true } as const
 function modelTextBlocks(message: Message): string[] {
   const texts: string[] = []
   for (const block of message.blocks) {
-    if (block.kind !== 'text') continue
-    if (block.visibility.toModel !== VISIBLE.toModel) continue
-    texts.push(block.text)
+    if (!('visibility' in block) || block.visibility.toModel !== VISIBLE.toModel) continue
+    if (block.kind === 'text') texts.push(block.text)
+    // What was said aloud is what was said.
+    else if (block.kind === 'voice' && 'ref' in block && block.transcript !== null)
+      texts.push(block.transcript)
   }
   return texts
 }
@@ -67,28 +80,30 @@ export function callsOfMessage(message: Message): FoldCall[] {
   for (const block of message.blocks) {
     if (block.kind !== 'tool_call') continue
     const args = JSON.stringify(plainJson(block.arguments))
-    calls.push({ callId: block.callId, name: block.name, arguments: args })
+    const said = describeCall(block.name, block.arguments)
+    calls.push({ callId: block.callId, name: block.name, arguments: args, said })
   }
   return calls
 }
 
-export function resultCallIdOfMessage(message: Message): string | null {
+function resultOf(message: Message): ToolResultPart | null {
   if (message.role !== 'tool') return null
   const first = message.blocks[0]
-  return first.kind === 'tool_result' ? first.callId : null
+  return first.kind === 'tool_result' ? first : null
 }
 
-export function groupOfMessage(message: Message): string | null {
-  if (message.role !== 'tool') return null
-  const first = message.blocks[0]
-  return first.kind === 'tool_result' && first.group !== undefined ? first.group : null
-}
+export const resultCallIdOfMessage = (message: Message): string | null =>
+  resultOf(message)?.callId ?? null
 
+export const groupOfMessage = (message: Message): string | null => resultOf(message)?.group ?? null
+
+const BATON_MARKER = '[OMNE_CONTINUITY_BATON_V1]'
+
+/** A fold made before: a compaction, or the baton a session was handed. A message that quotes one is not one. */
 export function isPriorFolded(entry: FoldEntry): boolean {
   return (
     entry.role === 'compaction' ||
-    entry.text.includes('[OMNE_CONTINUITY_BATON_V1]') ||
-    entry.text.includes('[OMNE_WZ_SPINE_V3]')
+    (entry.role === 'system_reminder' && entry.text.startsWith(BATON_MARKER))
   )
 }
 
@@ -98,6 +113,7 @@ export function foldEntryOf(entry: VisibleHistoryEntry, index: number): FoldEntr
   const calls = callsOfMessage(message)
   const callText = calls.map(call => `${call.name} ${call.arguments}`).join(' ')
   const role = message.role as FoldRole
+  const result = resultOf(message)
   const tokens = estimateTokens(`${text}${callText.length > 0 ? ` ${callText}` : ''}`)
   return {
     ref: entry.ref,
@@ -106,8 +122,11 @@ export function foldEntryOf(entry: VisibleHistoryEntry, index: number): FoldEntr
     role,
     text,
     calls,
-    resultCallId: resultCallIdOfMessage(message),
-    group: groupOfMessage(message),
+    resultCallId: result?.callId ?? null,
+    group: result?.group ?? null,
+    ...(result?.outcome === undefined ? {} : { outcome: result.outcome }),
+    ...(result?.readOnly === undefined ? {} : { readOnly: result.readOnly }),
+    ...(entry.delivered === undefined ? {} : { delivered: entry.delivered }),
     tokens,
     ...(message.role === 'compaction' ? { coveredTo: message.covers.to } : {}),
   }

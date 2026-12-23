@@ -1,6 +1,6 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
-import { supersededOf, type FoldEntry, type FoldRole } from './folded-entries.ts'
+import { isPriorFolded, supersededOf, type FoldEntry, type FoldRole } from './folded-entries.ts'
 import {
   CJK_SEG_RE,
   UNICODE_SCRIPT_RE,
@@ -11,7 +11,6 @@ import {
   normalizeTerm,
   upperCount,
 } from './folded-text.ts'
-import { isPriorFoldEntry } from './folded-progress.ts'
 import { hasNonAscii, matches, type FoldCall } from './folded-receipts.ts'
 import { decileIndexOf } from './folded-spine.ts'
 
@@ -107,11 +106,15 @@ function freshMapEntries(
   ordinals: ReadonlyMap<RecordEntryRef, number>,
   superseded: ReadonlyMap<RecordEntryRef, number>,
 ): { entry: FoldEntry; ordinal: number }[] {
-  return summarized
-    .filter(entry => !isPriorFoldEntry(entry))
-    .filter(entry => !superseded.has(entry.ref))
-    .filter(entry => entry.text.trim().length > 0 || entry.calls.length > 0)
-    .map(entry => ({ entry, ordinal: ordinals.get(entry.ref) ?? entry.index }))
+  return (
+    summarized
+      .filter(entry => !isPriorFolded(entry))
+      .filter(entry => !superseded.has(entry.ref))
+      // What tells the agent of the state of things is told whole again after a compaction.
+      .filter(entry => entry.role !== 'system_reminder' || entry.delivered === true)
+      .filter(entry => entry.text.trim().length > 0 || entry.calls.length > 0)
+      .map(entry => ({ entry, ordinal: ordinals.get(entry.ref) ?? entry.index }))
+  )
 }
 
 function chunkEntries(

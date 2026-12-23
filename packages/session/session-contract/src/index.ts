@@ -562,6 +562,8 @@ export {
 export { projectModelMessage } from './model-projection.ts'
 
 export {
+  DELIVERED_PROVENANCE,
+  placedProvenance,
   summarizeModelProvenance,
   projectModelProvenance,
   UNKNOWN_MODEL_PROVENANCE,

@@ -1,11 +1,10 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
-import { foldEntriesOf, supersededOf, type FoldEntry } from './folded-entries.ts'
+import { foldEntriesOf, isPriorFolded, supersededOf, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens, flattenText } from './folded-text.ts'
-import { isPriorFoldEntry } from './folded-progress.ts'
 import {
   READ_ONLY_TOOLS,
-  extractCallTarget,
+  callText,
   extractToolOutcomeMicro,
   quotaAmount,
   scoreAssistantSignal,
@@ -250,8 +249,9 @@ type SpineCollect = {
   roStart: FoldEntry | null
 }
 
-function isReadOnlyRun(calls: readonly FoldCall[]): boolean {
-  return calls.length > 0 && calls.every(call => READ_ONLY_TOOLS.has(call.name.toLowerCase()))
+/** Whether a call only read: as its result was written down, else by the names other harnesses give such tools. */
+function isReadOnly(call: FoldCall, results: ReadonlyMap<string, FoldResult>): boolean {
+  return results.get(call.callId)?.readOnly === true || READ_ONLY_TOOLS.has(call.name.toLowerCase())
 }
 
 function flushReadOnlyRun(
@@ -275,11 +275,16 @@ function flushReadOnlyRun(
 }
 
 function pushReadOnlyNames(state: SpineCollect, calls: readonly FoldCall[]): void {
-  for (const call of calls.slice(0, 2))
-    state.roNames.push(extractCallTarget(call.name, call.arguments))
+  for (const call of calls.slice(0, 2)) state.roNames.push(callText(call))
 }
 
-type FoldResult = Readonly<{ text: string; grouped: boolean; supersededBy: number | null }>
+type FoldResult = Readonly<{
+  text: string
+  grouped: boolean
+  supersededBy: number | null
+  outcome?: FoldEntry['outcome']
+  readOnly: boolean
+}>
 
 function receiptEntries(
   calls: readonly FoldCall[],
@@ -288,16 +293,17 @@ function receiptEntries(
 ): string[] {
   const receipts: string[] = []
   for (const call of calls.slice(0, 4)) {
-    const readOnly = READ_ONLY_TOOLS.has(call.name.toLowerCase())
-    if (readOnly && rawTxt.length > 0) continue
-    const target = extractCallTarget(call.name, call.arguments)
     const result = resultByCallId.get(call.callId)
+    // Beside words a read is left out unless it came to nothing.
+    if (isReadOnly(call, resultByCallId) && rawTxt.length > 0 && result?.outcome === undefined)
+      continue
+    const target = callText(call)
     if (result === undefined) receipts.push(target)
     else if (result.supersededBy !== null)
       receipts.push(`${target}->superseded-by=e${result.supersededBy}`)
     else
       receipts.push(
-        `${target}->${extractToolOutcomeMicro(result.text, { urlAnchors: result.grouped })}`,
+        `${target}->${extractToolOutcomeMicro(result.text, { urlAnchors: result.grouped, outcome: result.outcome })}`,
       )
   }
   return receipts
@@ -307,7 +313,7 @@ function mutatingCallTag(calls: readonly FoldCall[]): string {
   if (calls.length === 0) return ''
   return ` [->${calls
     .slice(0, 4)
-    .map(call => call.name)
+    .map(call => call.said.tool)
     .join(', ')}]`
 }
 
@@ -375,6 +381,8 @@ function collectResultTexts(
       text: entry.text,
       grouped: entry.group !== null,
       supersededBy: by ?? null,
+      outcome: entry.outcome,
+      readOnly: entry.readOnly === true,
     })
   }
   return resultByCallId
@@ -400,7 +408,7 @@ function addSupersededSpine(
     if (latest === undefined) continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
     const name = (entry.resultCallId === null ? undefined : names.get(entry.resultCallId)) ?? 'tool'
-    const micro = extractToolOutcomeMicro(entry.text, { urlAnchors: true })
+    const micro = extractToolOutcomeMicro(entry.text, { urlAnchors: true, outcome: entry.outcome })
     const line = `[e${ordinal} ACT ${name} superseded-by=e${latest} ${micro}]`
     state.spine.set(ordinal, {
       ordinal,
@@ -424,13 +432,16 @@ export function collectSpine(
   const state: SpineCollect = { spine: new Map(priorSpine), roNames: [], roStart: null }
   addSupersededSpine(state, summarized, superseded, ordinals)
   const freshOrdered = summarized
-    .filter(entry => !isPriorFoldEntry(entry))
+    .filter(entry => !isPriorFolded(entry))
     .sort((left, right) => left.index - right.index)
   for (const entry of freshOrdered) {
     if (entry.role !== 'assistant') continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
     const rawTxt = entry.text.trim()
-    if (rawTxt.length === 0 && isReadOnlyRun(entry.calls)) {
+    const reads =
+      entry.calls.length > 0 && entry.calls.every(call => isReadOnly(call, resultByCallId))
+    const missed = entry.calls.some(call => resultByCallId.get(call.callId)?.outcome !== undefined)
+    if (rawTxt.length === 0 && reads && !missed) {
       if (state.roStart === null) state.roStart = entry
       pushReadOnlyNames(state, entry.calls)
       continue

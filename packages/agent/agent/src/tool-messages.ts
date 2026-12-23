@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto'
 import type { Action, AgentExecutionId, DenialCategory } from '@omne-harness/agent-contract'
 import type { BlockId, ContentBlock } from '@omne-harness/content-block'
-import type { BackgroundSource, ToolTerminal } from '@omne-harness/tool-contract'
+import type {
+  BackgroundSource,
+  ToolRenderedResult,
+  ToolTerminal,
+} from '@omne-harness/tool-contract'
+import type { ToolResultOutcome } from '@omne-harness/message'
 import type { Message } from './identities.ts'
 
 const PLACEHOLDER_REASONS: Readonly<Record<BackgroundSource['kind'], string>> = {
@@ -39,15 +44,20 @@ function toolMessage(
   execution: AgentExecutionId,
   action: Action,
   body: readonly MessageBlock[],
+  facts: Readonly<{ outcome?: ToolResultOutcome; group?: string }> = {},
   ending: readonly MessageBlock[] = [],
-  group?: string,
 ): Message {
+  const { judgment } = action
   const marker = {
     kind: 'tool_result' as const,
     id: `${action.id}/result` as BlockId,
     visibility: VISIBLE,
     callId: action.original.callId,
-    ...(group === undefined ? {} : { group }),
+    ...facts,
+    // A release marks the calls that only read, and those alone, as free to run beside others.
+    ...(judgment.kind === 'allowed' && judgment.concurrent === true
+      ? { readOnly: true as const }
+      : {}),
   }
   return {
     id: toolMessageId(execution, action),
@@ -78,6 +88,16 @@ function endingOf(action: Action, terminal: ToolTerminal): readonly MessageBlock
   return [{ kind: 'text', id: `${action.id}/${name}` as BlockId, visibility: VISIBLE, text }]
 }
 
+/** What the message of a result keeps of the result besides its text. */
+export function factsOf(
+  value: Pick<ToolRenderedResult<ContentBlock>, 'data' | 'ephemeralGroup'>,
+): Readonly<{ group?: string; refused?: boolean }> {
+  return {
+    ...(value.ephemeralGroup === undefined ? {} : { group: value.ephemeralGroup }),
+    ...(value.data.kind === 'none' && value.data.failure !== undefined ? { refused: true } : {}),
+  }
+}
+
 export function toolResultCandidate(
   execution: AgentExecutionId,
   action: Action,
@@ -85,10 +105,23 @@ export function toolResultCandidate(
     content: readonly ContentBlock[]
     terminal: ToolTerminal
     group?: string
+    /** The tool completed the call by answering that it could not do it. */
+    refused?: boolean
   }>,
 ): Message {
   const body = delivery.content.filter((block): block is MessageBlock => block.kind !== 'thinking')
-  return toolMessage(execution, action, body, endingOf(action, delivery.terminal), delivery.group)
+  const { terminal, group, refused } = delivery
+  const outcome: ToolResultOutcome | undefined =
+    terminal.kind === 'interrupted'
+      ? 'stopped'
+      : terminal.kind !== 'completed' || refused === true
+        ? 'failed'
+        : undefined
+  const facts = {
+    ...(outcome === undefined ? {} : { outcome }),
+    ...(group === undefined ? {} : { group }),
+  } as const
+  return toolMessage(execution, action, body, facts, endingOf(action, terminal))
 }
 
 export function placeholderCandidate(
@@ -96,27 +129,37 @@ export function placeholderCandidate(
   action: Action,
   source: BackgroundSource,
 ): Message {
-  return toolMessage(execution, action, [
-    {
-      kind: 'text',
-      id: `${action.id}/placeholder` as BlockId,
-      visibility: VISIBLE,
-      text:
-        `This call ${PLACEHOLDER_REASONS[source.kind]}. It is still running, and this message is not its result. ` +
-        'Its outcome will arrive later as a system reminder that names it as a background call. Do not call it again to get the outcome.',
-    },
-  ])
+  return toolMessage(
+    execution,
+    action,
+    [
+      {
+        kind: 'text',
+        id: `${action.id}/placeholder` as BlockId,
+        visibility: VISIBLE,
+        text:
+          `This call ${PLACEHOLDER_REASONS[source.kind]}. It is still running, and this message is not its result. ` +
+          'Its outcome will arrive later as a system reminder that names it as a background call. Do not call it again to get the outcome.',
+      },
+    ],
+    { outcome: 'background' },
+  )
 }
 
 export function uncheckedCandidate(execution: AgentExecutionId, action: Action): Message {
-  return toolMessage(execution, action, [
-    {
-      kind: 'text',
-      id: `${action.id}/denied` as BlockId,
-      visibility: VISIBLE,
-      text: 'The tool call did not run: its permission could not be decided in this deployment. No rule and no person refused it. Making the same call again will not change this.',
-    },
-  ])
+  return toolMessage(
+    execution,
+    action,
+    [
+      {
+        kind: 'text',
+        id: `${action.id}/denied` as BlockId,
+        visibility: VISIBLE,
+        text: 'The tool call did not run: its permission could not be decided in this deployment. No rule and no person refused it. Making the same call again will not change this.',
+      },
+    ],
+    { outcome: 'denied' },
+  )
 }
 
 const DENIALS: Readonly<Record<DenialCategory, string>> = {
@@ -147,15 +190,20 @@ export function deniedCandidate(
           },
         ]
       : []
-  return toolMessage(execution, action, [
-    {
-      kind: 'text',
-      id: `${action.id}/denied` as BlockId,
-      visibility: VISIBLE,
-      text: DENIALS[denial.category],
-    },
-    ...words,
-  ])
+  return toolMessage(
+    execution,
+    action,
+    [
+      {
+        kind: 'text',
+        id: `${action.id}/denied` as BlockId,
+        visibility: VISIBLE,
+        text: DENIALS[denial.category],
+      },
+      ...words,
+    ],
+    { outcome: 'denied' },
+  )
 }
 
 export function answeredCandidate(
@@ -163,7 +211,10 @@ export function answeredCandidate(
   action: Action,
   text: string,
 ): Message {
-  return toolMessage(execution, action, [
-    { kind: 'text', id: `${action.id}/answer` as BlockId, visibility: VISIBLE, text },
-  ])
+  return toolMessage(
+    execution,
+    action,
+    [{ kind: 'text', id: `${action.id}/answer` as BlockId, visibility: VISIBLE, text }],
+    { outcome: 'failed' },
+  )
 }

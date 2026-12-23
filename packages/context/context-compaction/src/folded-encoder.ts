@@ -1,9 +1,9 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
 import type { StateFoldedWzConfiguration } from './default-configuration.ts'
-import type { FoldEntry } from './folded-entries.ts'
+import { isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens } from './folded-text.ts'
-import { isPriorFoldEntry, type FoldMeta } from './folded-progress.ts'
+import type { FoldMeta } from './folded-progress.ts'
 import {
   LEDGER_HEADER,
   LEDGER_LINE_RE,
@@ -53,7 +53,7 @@ export function syntaxCard(archive: string | null): string {
 
 const EPISTEMIC_RULES = [
   'Epistemic & Attribution Rules for Session Recall:',
-  '- User-Stated vs Assistant-Suggested: lines under the User-Turn Ledger are what the USER stated, chose, or did; assistant replies often list extra options or examples the user never adopted. Count or attribute only what the user stated or confirmed.',
+  '- User-Stated vs Assistant-Suggested: lines under the User-Turn Ledger are what the USER stated, chose, or did; assistant replies often list extra options or examples the user never adopted. Count or attribute only what the user stated or confirmed. A ledger line that opens with "[sent by the system]" is an input nobody typed: work handed to this session, a report, or how a background call ended.',
   '- State Updates vs Self-Contradictions: when a mutable metric, schedule, or target evolved over time, report the latest state; HOWEVER, if the user made two mutually incompatible claims about past history, explicitly report BOTH conflicting statements.',
   '- Whole-Timeline Macro Progression: when asked how a topic, project, or focus evolved in order, synthesize macro-stages spanning the ENTIRE timeline from the earliest entries through the latest retained tail.',
   '- No Hallucination: if a requested detail or premise was never stated in the session (even after `Sessions` search/read), answer "unknown".',
@@ -153,7 +153,7 @@ export function parsePriorArtifacts(summarized: readonly FoldEntry[]): PriorArti
   }
   let blocks = 0
   for (const entry of summarized) {
-    if (!isPriorFoldEntry(entry)) continue
+    if (!isPriorFolded(entry)) continue
     blocks += 1
     state.archive = null
     for (const line of entry.text.split(/\r?\n/u)) applyPriorLine(state, line)
@@ -231,7 +231,7 @@ export function gatherFold(request: Omit<FoldEncodeRequest, 'budgetTokens'>): Fo
   const archive = input.history.archive ?? null
   const prior = parsePriorArtifacts(summarized)
   const ordinals = freshOrdinals(
-    summarized.filter(entry => !isPriorFoldEntry(entry)),
+    summarized.filter(entry => !isPriorFolded(entry)),
     prior.carriedMax,
   )
   return {

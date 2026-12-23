@@ -77,6 +77,7 @@ const manifestSchema = z
               sequence: z.string(),
               message: digest,
               sourceCall: z.string().optional(),
+              delivered: z.literal(true).optional(),
               represented: z.array(digest),
             })
             .strict(),

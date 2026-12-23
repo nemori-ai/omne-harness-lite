@@ -1,5 +1,20 @@
+import type { Message } from '@omne-harness/message'
 import type { ModelProvenance } from './values.ts'
 export const UNKNOWN_MODEL_PROVENANCE = '@omne-harness/session-contract/unknown-model-provenance'
+
+/** A reminder that came as an input: someone sent it to this session, unlike what the harness tells of the state of things. */
+export const DELIVERED_PROVENANCE = '@omne-harness/session-contract/delivered-input'
+
+/** What a message placed by an entry of this kind is known to come from; undefined where nothing tells. */
+export function placedProvenance(
+  kind: string,
+  message: Pick<Message, 'role' | 'blocks'>,
+): readonly ModelProvenance[] | undefined {
+  if (message.role !== 'system_reminder') return []
+  if (kind !== 'message.delivered') return undefined
+  const blocks = message.blocks.map(block => String(block.id))
+  return [{ owner: DELIVERED_PROVENANCE, key: 'input', blocks }]
+}
 
 /** A mixed summary inherits every input source; no textual guessing can separate its authors. */
 export function summarizeModelProvenance(

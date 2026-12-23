@@ -1,7 +1,6 @@
 import type { RecordEntryRef } from '@omne-harness/message'
-import type { FoldEntry } from './folded-entries.ts'
+import { isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens, flattenText } from './folded-text.ts'
-import { isPriorFoldEntry } from './folded-progress.ts'
 
 export type LedgerItem = { ordinal: number; archive: string | null; text: string }
 
@@ -43,6 +42,9 @@ function isSkipUserText(text: string): boolean {
   if (text.length === 0 || text === '[Request interrupted by user]') return true
   return SKIP_LEDGER_PREFIXES.some(prefix => text.startsWith(prefix))
 }
+
+/** Opens what reached the agent as an input without a person saying it: work handed to it, a report, how a background call ended. */
+export const SENT_MARK = '[sent by the system]'
 
 export const LEDGER_HEADER =
   '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)'
@@ -199,12 +201,22 @@ export function collectLedger(
   ordinals: ReadonlyMap<RecordEntryRef, number>,
 ): LedgerItem[] {
   const ledger = new Map<number, LedgerItem>(priorLedger)
+  // An input that comes again word for word, as a standing reminder does, is told where it came last.
+  const sent = new Map<string, number>()
   for (const entry of summarized) {
-    if (isPriorFoldEntry(entry) || entry.role !== 'user') continue
+    if (isPriorFolded(entry) || (entry.role !== 'user' && entry.delivered !== true)) continue
     const raw = flattenText(entry.text)
     if (isSkipUserText(raw)) continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
-    ledger.set(ordinal, { ordinal, archive, text: clipUserText(raw, genre) })
+    const said = clipUserText(raw, genre)
+    if (entry.role === 'user') {
+      ledger.set(ordinal, { ordinal, archive, text: said })
+      continue
+    }
+    const before = sent.get(raw)
+    if (before !== undefined) ledger.delete(before)
+    sent.set(raw, ordinal)
+    ledger.set(ordinal, { ordinal, archive, text: `${SENT_MARK} ${said}` })
   }
   return [...ledger.values()].sort((left, right) => left.ordinal - right.ordinal)
 }
