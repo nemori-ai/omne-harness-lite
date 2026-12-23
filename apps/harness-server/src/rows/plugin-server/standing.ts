@@ -30,18 +30,29 @@ function toldOf(answer: unknown): Told | undefined {
   return states.every(isEntry) ? { states } : undefined
 }
 
-/** A version is in effect only where every worker has it in effect: a worker that stopped it or could not load it tells why. */
+/**
+ * A version is in effect only where every worker has it in effect: a worker that stopped it or could not load it tells why.
+ * An optional point is there only where every worker that has the version loaded put its member.
+ */
 export function standingAcross(here: States, there: readonly States[]): States {
   return new Map(
     Array.from(here, ([name, kept]): [string, Kept] => {
       if (kept.kind !== 'loaded') return [name, kept]
-      const worse = there
-        .map(states => states.get(name))
-        .find(
-          other =>
-            other?.version === kept.version && (other.kind === 'held' || other.kind === 'failed'),
-        )
-      return [name, worse ?? kept]
+      const others = there.map(states => states.get(name))
+      const worse = others.find(
+        other =>
+          other?.version === kept.version && (other.kind === 'held' || other.kind === 'failed'),
+      )
+      if (worse !== undefined) return [name, worse]
+      if (kept.present === undefined) return [name, kept]
+      const present = others.reduce(
+        (points, other) =>
+          other?.kind === 'loaded' && other.version === kept.version
+            ? points.filter(point => (other.present ?? []).includes(point))
+            : points,
+        kept.present,
+      )
+      return [name, { ...kept, present }]
     }),
   )
 }

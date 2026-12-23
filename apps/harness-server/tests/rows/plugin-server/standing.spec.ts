@@ -32,6 +32,24 @@ describe('how the server stands with the plugins of a tenant, over every worker'
     ).toEqual(here)
   })
 
+  it('has an optional point there only where every worker with the version loaded put its member', () => {
+    const with_ = (present: readonly string[], version = V1): Kept => ({
+      kind: 'loaded',
+      version,
+      present,
+    })
+    expect(
+      standingAcross(states(['life', with_(['a.pieces', 'b.cards'])]), [
+        states(['life', with_(['b.cards'])]),
+        states(['life', with_([], V2)]),
+        states(['life', { kind: 'loading', version: V1, next: 'keep' }]),
+      ]),
+    ).toEqual(states(['life', with_(['b.cards'])]))
+    expect(standingAcross(states(['life', with_(['a.pieces'])]), [states()])).toEqual(
+      states(['life', with_(['a.pieces'])]),
+    )
+  })
+
   it('asks every other worker and none twice; one that cannot be asked leaves it unread, never in effect', async () => {
     const asked: string[] = []
     const ask = (answers: Readonly<Record<string, Asked<Told>>>) => async (slot: string) => {

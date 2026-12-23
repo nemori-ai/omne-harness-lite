@@ -13,6 +13,7 @@ import {
   judgeMember,
   MANIFEST_FILE,
   memberDigest,
+  optionalFault,
   reasonText,
   type Absent,
   type PointRules,
@@ -76,6 +77,8 @@ export type ServerInstallPorts = Readonly<{
   /** Puts the entries as this plugin; the answer takes them back. It rejects when the registry refuses them. */
   put(entries: readonly ServerEntry[]): Promise<() => unknown>
   lockedBy?(point: string, key: string, id: string): string | undefined
+  /** Whether a host of points is the application's: an optional member may not be on one of its points. */
+  official?(host: string): boolean
   within?<T>(run: () => T): T
   told?(failure: Failure): void
   now?(): string
@@ -102,6 +105,9 @@ type Step =
   | Readonly<{ kind: 'formed'; data: unknown; form: GuestForm; rules: PointRules }>
   | Readonly<{ kind: 'absent'; absent: Absent }>
   | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'aside' }>
+
+const ASIDE: Step = Object.freeze({ kind: 'aside' })
 
 const refused = (reason: string): Step => ({ kind: 'refused', reason })
 
@@ -273,7 +279,7 @@ async function madeBy(
 
 type Ready = Extract<Step, { kind: 'item' | 'formed' | 'code' }>
 const isReady = (step: Step | undefined): step is Ready =>
-  step !== undefined && step.kind !== 'absent' && step.kind !== 'refused'
+  step !== undefined && step.kind !== 'absent' && step.kind !== 'refused' && step.kind !== 'aside'
 
 async function madeOf(
   ports: ServerInstallPorts,
@@ -333,15 +339,41 @@ export const SERVER_RUNTIME = [
   'and the plugin is told; what it already put stays put until it is unloaded as a whole.',
 ].join(' ')
 
-export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Promise<Outcome> {
-  return async ({ name, members, needs, files }) => {
+function optionalRefusal(
+  ports: ServerInstallPorts,
+  name: string,
+  members: readonly Member[],
+): string | undefined {
+  const official = ports.official === undefined ? undefined : ports.official.bind(ports)
+  for (const [index, member] of members.entries()) {
+    const at = `server.members[${index}]`
+    if (member.optional === true && member.point === CATALOG)
+      return `${at} (${member.point}, ${member.key}): optional is for a point another plugin declares; this member declares a point`
+    const fault = optionalFault(name, member, 'server', at, official)
+    if (fault !== undefined) return fault
+  }
+  return undefined
+}
+
+/**
+ * Puts one plugin. `present` names the points of its optional members that are there for this generation:
+ * an optional member on another point is put aside; with no `present`, one whose point is there now is put.
+ */
+export function serverInstall(
+  ports: ServerInstallPorts,
+): (wanted: Wanted, present?: readonly string[]) => Promise<Outcome> {
+  return async ({ name, members, needs, files }, present) => {
+    const optional = optionalRefusal(ports, name, members)
+    if (optional !== undefined) return failed(optional)
     const needed = ports.needs(needs)
     const places = members.map(member => `${member.point}\n${member.key}`)
     const mine = withOwnPoints(ports, members)
     const steps = members.map((member, index): Step => {
       const twice = places.indexOf(places[index] ?? '') !== index
-      const lock = ports.lockedBy?.(member.point, member.key, member.id ?? '')
       if (twice) return refused('another member of this plugin is at the same place')
+      if (member.optional === true && present !== undefined && !present.includes(member.point))
+        return ASIDE
+      const lock = ports.lockedBy?.(member.point, member.key, member.id ?? '')
       return lock === undefined ? stepOf(mine, member, index, files) : lockedStep(lock)
     })
     const labelOf = (index: number): string =>
@@ -353,7 +385,9 @@ export function serverInstall(ports: ServerInstallPorts): (wanted: Wanted) => Pr
       ...(needed.kind === 'missing'
         ? needed.names.map(name => ({ kind: 'port' as const, name }))
         : []),
-      ...steps.flatMap(step => (step.kind === 'absent' ? [step.absent] : [])),
+      ...steps.flatMap((step, index) =>
+        step.kind === 'absent' && members[index]?.optional !== true ? [step.absent] : [],
+      ),
     ]
     if (lacks.length > 0 || needed.kind === 'missing')
       return { kind: 'waiting', lacks: uniqueOf(lacks) }
