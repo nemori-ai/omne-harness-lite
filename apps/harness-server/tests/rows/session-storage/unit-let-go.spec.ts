@@ -124,4 +124,13 @@ describe('a session nobody watches any more', () => {
     vi.advanceTimersByTime(IDLE_MS * 2)
     expect(w.asked).toEqual([])
   })
+
+  it('is asked nothing once this process ends, nor told of it again', async () => {
+    const w = await unwatching()
+    w.unwatch()
+    await w.ctx.fiber.dispose()
+    expect(w.listeners.size).toBe(0)
+    vi.advanceTimersByTime(IDLE_MS * 2)
+    expect(w.asked).toEqual([])
+  })
 })

@@ -158,6 +158,33 @@ describe('where there is room for a unit to work', () => {
     expect(table.room('c', full)).toEqual({ kind: 'start', slot: 3 })
   })
 
+  it('is on each starting slot for itself: what waits for one does not fill the other', () => {
+    const table = new RouteTable([1, 2, 3])
+    const two = slots({ 1: 'up', 2: 'starting', 3: 'down' }, { 1: 2 })
+    table.room('a', two)
+    table.room('b', two)
+    const other = slots({ 1: 'up', 2: 'starting', 3: 'starting' }, { 1: 2 })
+    expect(table.room('c', other)).toEqual({ kind: 'coming', slot: 3 })
+    expect(table.room('d', other)).toEqual({ kind: 'coming', slot: 3 })
+    expect(table.room('e', other)).toBeUndefined()
+  })
+
+  it('is waited for while a slot is starting, though as many wait for it as fill it', () => {
+    const table = new RouteTable([1, 2, 3])
+    const full = slots({ 1: 'up', 2: 'starting', 3: 'down' }, { 1: 2 })
+    table.room('a', full)
+    table.room('b', full)
+    expect(table.place('c', full)).toEqual({ kind: 'wait' })
+  })
+
+  it('is never on a slot that is down, however little it works', () => {
+    const table = new RouteTable([1, 2])
+    expect(table.place('x', slots({ 1: 'down', 2: 'up' }, { 2: 2 }))).toEqual({
+      kind: 'sent',
+      assignment: { slot: 2, epoch: 1 },
+    })
+  })
+
   it('is nowhere when every slot runs and is full, or is down: a unit that is kept stays', () => {
     const table = new RouteTable([1, 2])
     expect(table.room('x', slots({ 1: 'up', 2: 'up' }, { 1: 2, 2: 2 }))).toBeUndefined()

@@ -16,6 +16,7 @@ function world(
   const asked: Array<Readonly<{ slot: number; unit: string }>> = []
   const written: unknown[] = []
   const adopted: unknown[] = []
+  const handed: string[] = []
   const started: number[] = []
   const answer = Promise.withResolvers<boolean>()
   const came = Promise.withResolvers<boolean>()
@@ -33,13 +34,17 @@ function world(
     },
     adopt: (slot, unit) => void adopted.push({ slot, unit }),
     write: record => void written.push(record),
-    interruptions: { handed: () => undefined, isolated: () => false, pauseOf: () => undefined },
+    interruptions: {
+      handed: unit => void handed.push(unit),
+      isolated: () => false,
+      pauseOf: () => undefined,
+    },
   })
   placing.held(1, 'rest')
   for (const [slot, count] of Object.entries(running))
     for (let at = 0; at < count; at += 1)
       placing.ran(Number(slot), `run-${slot}-${String(at)}`, true)
-  return { placing, status, asked, written, adopted, started, answer, came }
+  return { placing, status, asked, written, adopted, handed, started, answer, came }
 }
 
 const waited = (chosen: Chosen): Waited => {
@@ -54,8 +59,10 @@ describe('a call that changes a unit at rest on a full slot', () => {
     expect(w.asked).toEqual([{ slot: 1, unit: 'rest' }])
     w.answer.resolve(true)
     expect(await chosen.until).toBe(true)
-    expect(w.placing.choose(change('rest'))).toBe(2)
     expect(w.written.at(-1)).toEqual({ kind: 'route', unit: 'rest', slot: 2, epoch: 2 })
+    expect(w.handed).toEqual(['rest'])
+    expect(w.placing.choose(change('rest'))).toBe(2)
+    expect(w.written).toHaveLength(2)
   })
 
   it('is served where the unit is when its worker keeps it, or does not answer', async () => {
@@ -103,6 +110,16 @@ describe('a call that moves nothing', () => {
     const w = world()
     expect(w.placing.choose(read('rest'))).toBe(1)
     expect(w.asked).toEqual([])
+  })
+
+  it('counts for nothing when it only reads, whether it is sent or refused', () => {
+    const w = world({ 2: 'cold' }, { 1: BUSY - 1 })
+    w.placing.sent(read('seen'), 1)
+    expect(w.placing.choose(change('new'))).toBe(1)
+    w.placing.sent(change('new'), 1)
+    w.placing.refused(read('new'), 1)
+    waited(w.placing.choose(change('other')))
+    expect(w.started).toEqual([2])
   })
 
   it('is of a unit that runs there, or that a call was just sent to', () => {
@@ -187,6 +204,22 @@ describe('a call whose worker says the unit is kept by another', () => {
     expect(nobody.placing.choose(change('far'))).toBe(2)
     await nobody.placing.elsewhere(change('far'), 2, undefined)
     expect(nobody.placing.slotOf('far')).toBeUndefined()
+    await nobody.placing.elsewhere(change('far'), 2, undefined)
+    expect(nobody.placing.slotOf('far')).toBeUndefined()
+  })
+})
+
+describe('a worker that fell', () => {
+  it('runs nothing any more, and what it kept waits for it', () => {
+    const w = world()
+    w.placing.fell(1)
+    expect(w.placing.choose(change('new'))).toBe(1)
+    expect(w.placing.choose(change('rest'))).toBe(1)
+    const unsaid = world()
+    unsaid.status.set(1, 'down')
+    expect(unsaid.placing.choose(change('rest'))).toBe('returning')
+    unsaid.status.set(1, 'up')
+    expect(unsaid.placing.choose(change('rest'))).toBe(1)
   })
 })
 
@@ -206,5 +239,46 @@ describe('what the workers say of the units they keep', () => {
     expect(w.adopted).toEqual([{ slot: 2, unit: 'pending' }])
     waited(w.placing.choose(change('new')))
     expect(w.started).toEqual([3])
+  })
+
+  it('a unit with pending work that a worker is known to keep is not handed to another', () => {
+    const w = world()
+    w.placing.unheld('rest', 2)
+    w.placing.reassign()
+    expect(w.adopted).toEqual([])
+    expect(w.placing.slotOf('rest')).toBe(1)
+  })
+
+  it('a unit with pending work whose home did not start yet is handed there once it runs', async () => {
+    for (const at of ['cold', 'starting'] as const) {
+      const w = world({ 2: at })
+      w.placing.unheld('pending', 2)
+      w.placing.reassign()
+      expect(w.adopted).toEqual([])
+      w.status.set(2, 'up')
+      w.came.resolve(true)
+      if (at === 'starting') w.placing.reassign()
+      await expect.poll(() => w.adopted).toEqual([{ slot: 2, unit: 'pending' }])
+    }
+  })
+
+  it('a unit with pending work goes to any worker with room when its home is down or unknown', () => {
+    for (const home of [undefined, 3]) {
+      const w = world({ 2: 'up', 3: 'down' })
+      w.placing.unheld('pending', home)
+      w.placing.reassign()
+      expect(w.adopted).toEqual([{ slot: 2, unit: 'pending' }])
+    }
+  })
+
+  it('a unit waits for the worker of another slot that is said to keep it while that one does not run', () => {
+    const w = world({ 2: 'cold' })
+    w.placing.heldBy('rest', 2)
+    expect(w.placing.slotOf('rest')).toBeUndefined()
+    expect(w.started).toEqual([2])
+    const nobody = world()
+    nobody.placing.heldBy('unknown', undefined)
+    nobody.placing.reassign()
+    expect(nobody.adopted).toEqual([])
   })
 })
