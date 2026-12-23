@@ -34,7 +34,7 @@ import { drbProgramCalls } from './program-calls.ts'
 import { followReach } from './reach.ts'
 import { drbDirectoryTargets, drbTargets } from './targets.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
-import { toolOperatorSettingsKey } from '../tool-host/operator-settings.ts'
+import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { PERSON_CALL_CONSUMER } from '../tool-runtime/person-call.ts'
 import {
@@ -95,7 +95,7 @@ export const drbSessionRow = defineRow({
       catalog: () => ctx.get(toolCatalogKey),
       runtime,
       release: () => releaseOf(ctx),
-      operatorSettings: tool => ctx.get(toolOperatorSettingsKey)?.read(tool),
+      ...toolSettingReadsOf(ctx),
       arrivals,
     }
     const calls = drbProgramCalls(() => runtime()?.queries, createPersonCalls(personPorts))

@@ -14,6 +14,7 @@ import type {
   CredentialPort,
   JobAnswer,
   JobCancelAnswer,
+  JobDropAnswer,
   JobHandle,
   LiveSession,
   MaterializedLiveTransport,
@@ -64,7 +65,12 @@ export interface SendResources<P> {
   acquire(input: SendDemand<P>): Promise<Outcome<SendResource, ModelFailure>>
   /** Asks the route of a supplier what one earlier request cost; the secrets go into a header only. */
   lookupCost?(
-    input: Readonly<{ supplier: Supplier; request: string; secrets: ReadonlyMap<string, string> }>,
+    input: Readonly<{
+      supplier: Supplier
+      request: string
+      job: JobHandle | null
+      secrets: ReadonlyMap<string, string>
+    }>,
     signal: AbortSignal,
   ): Promise<CostLookupAnswer>
   /** One look at a job of a supplier; the secrets go into the request header only. */
@@ -82,6 +88,10 @@ export interface SendResources<P> {
     input: Readonly<{ supplier: Supplier; job: JobHandle; secrets: ReadonlyMap<string, string> }>,
     signal: AbortSignal,
   ): Promise<JobCancelAnswer>
+  dropJob?(
+    input: Readonly<{ supplier: Supplier; job: JobHandle; secrets: ReadonlyMap<string, string> }>,
+    signal: AbortSignal,
+  ): Promise<JobDropAnswer>
 }
 export type ModelSendBoundaryOptions<P> = Readonly<{
   commands: ModelCommands<P>

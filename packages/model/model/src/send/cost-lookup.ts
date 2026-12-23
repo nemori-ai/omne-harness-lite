@@ -26,7 +26,12 @@ export function createCostLookup<P>(options: ModelSendBoundaryOptions<P>) {
     if (!('ok' in secrets)) return unavailable(`credential-${secrets.failure.kind}`)
     try {
       return await lookup(
-        { supplier: record.supplier, request: record.request, secrets: secrets.ok },
+        {
+          supplier: record.supplier,
+          request: record.request,
+          job: record.job ?? null,
+          secrets: secrets.ok,
+        },
         signal,
       )
     } catch {

@@ -264,8 +264,8 @@ type ToolPorts<P> = Pick<AgentDependencies<P, ContentBlock>, 'journal' | 'tools'
 // The one Tool intent each Agent Tool control asks for.
 const TOOL_INTENTS: Readonly<Record<ToolCommand['kind'], ToolControl>> = {
   'interrupt-tool': { kind: 'stop' },
-  'background-tool': { kind: 'background', otherwise: 'reject' },
-  'release-tool': { kind: 'background', otherwise: 'withdraw' },
+  'background-tool': { kind: 'background', otherwise: 'reject', by: 'person' },
+  'release-tool': { kind: 'background', otherwise: 'withdraw', by: 'new-input' },
   'withdraw-tool': { kind: 'withdraw', reach: 'foreground-and-unadmitted' },
 }
 

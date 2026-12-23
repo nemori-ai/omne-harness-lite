@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
-  ARGUMENTS_CHUNK_BYTES,
   ARGUMENTS_READ_CHUNKS,
   discardArguments,
   readArguments,
   stageArguments,
 } from '../src/arguments-store.ts'
+import { ARGUMENTS_CHUNK_BYTES } from '../src/worker/facts.ts'
 import { READ_OUTPUT_BYTES } from '../src/worker/schema.ts'
-import { argumentsRefOf } from '../src/ledger-wire.ts'
+import { argumentsRefOf } from '../src/kept-text.ts'
 
 const address = { tenant: 'tenant-a', call: 'call-1', body: '#arguments/call' }
 const domain = { tenant: 'tenant-a', kind: 'call', name: 'call-1' } as const

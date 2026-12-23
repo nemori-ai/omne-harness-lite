@@ -63,7 +63,13 @@ describe('the cost lookup of one dispatch through the send resources', () => {
         access: { principal: 'p', tenant: 't' },
       },
     ])
-    expect(s.asked.looked).toEqual([{ supplier: SUPPLIER, request: 'gen-1', secrets: 'secrets' }])
+    expect(s.asked.looked).toEqual([
+      { supplier: SUPPLIER, request: 'gen-1', job: null, secrets: 'secrets' },
+    ])
+    const job = { id: 'batch-1', poll: 'https://gateway/batch-1', result: null, cancel: null }
+    const followed = lookupOver({ records: [{ ...RECORD, job }] })
+    await followed.ask()
+    expect(followed.asked.looked).toMatchObject([{ request: 'gen-1', job }])
   })
 
   it('answers unsupported without resources that look up, or for a dispatch with no request id', async () => {

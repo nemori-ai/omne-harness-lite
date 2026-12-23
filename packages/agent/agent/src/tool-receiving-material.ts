@@ -25,6 +25,7 @@ import {
   decodeToolResultVersion,
   decodeToolWaitId,
   judgeConsumerRef,
+  toolBackgroundSource,
   toolCallLabel,
 } from '@omne-harness/tool-contract/provider'
 import { canonical } from './canonical.ts'
@@ -34,8 +35,8 @@ import { json, jsonTree, object, plain } from './receiving-values.ts'
 export const agentToolDeliverySchema: Adoption = Object.freeze({
   owner: 'agent',
   name: 'received-tool-delivery',
-  revision: '1',
-  digest: 'agent:received-tool-delivery/1',
+  revision: '2',
+  digest: 'agent:received-tool-delivery/2',
 })
 
 export function toolValueText(value: unknown): string {
@@ -215,19 +216,6 @@ function resultDelivery(value: Record<string, unknown>, key: Record<string, unkn
   )
 }
 
-const BACKGROUND_SOURCES: ReadonlySet<unknown> = new Set([
-  'launched',
-  'threshold',
-  'foreground-limit',
-])
-
-function backgroundSource(value: unknown): boolean {
-  if (!object(value)) return false
-  if (value.kind === 'control')
-    return Object.keys(value).length === 2 && 'ok' in decodeToolOperationId(value.operation)
-  return Object.keys(value).length === 1 && BACKGROUND_SOURCES.has(value.kind)
-}
-
 function placeholderDelivery(
   value: Record<string, unknown>,
   key: Record<string, unknown>,
@@ -235,7 +223,7 @@ function placeholderDelivery(
   return (
     key.kind === 'placeholder' &&
     'ok' in decodeToolDeliveryId(value.delivery) &&
-    backgroundSource(value.source) &&
+    'ok' in toolBackgroundSource(value.source, 'source') &&
     'ok' in toolCallLabel(value.label, 'label') &&
     'ok' in judgeEvidence(value.evidence)
   )

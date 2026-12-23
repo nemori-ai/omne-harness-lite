@@ -1,14 +1,46 @@
 import { createHash } from 'node:crypto'
 import type { Action, AgentExecutionId, DenialCategory } from '@omne-harness/agent-contract'
 import type { BlockId, ContentBlock } from '@omne-harness/content-block'
-import type { BackgroundSource, ToolTerminal } from '@omne-harness/tool-contract'
+import type { BackgroundSource, ToolCallLabel, ToolTerminal } from '@omne-harness/tool-contract'
 import type { Message } from './identities.ts'
 
-const PLACEHOLDER_REASONS: Readonly<Record<BackgroundSource['kind'], string>> = {
-  launched: 'started in the background',
-  control: 'moved to the background on request',
-  threshold: 'moved to the background after its foreground threshold',
-  'foreground-limit': 'moved to the background at its foreground time limit',
+type Placeholder = Readonly<{ source: BackgroundSource; label: ToolCallLabel }>
+
+function duration(milliseconds: number): string {
+  const seconds = milliseconds / 1000
+  return seconds === 1 ? '1 second' : `${seconds} seconds`
+}
+
+const LAUNCHED: Readonly<Record<'request' | 'command', string>> = {
+  request: 'as you asked with run_in_background',
+  command: 'as this command always does',
+}
+
+function movedBecause(
+  source: Exclude<BackgroundSource, { kind: 'launched' }>,
+  label: ToolCallLabel,
+): string {
+  switch (source.kind) {
+    case 'threshold':
+      return `it had waited ${duration(source.afterMs)} in the foreground, the limit set for ${label.tool}`
+    case 'foreground-limit':
+      return `it reached ${duration(source.afterMs)} in the foreground, the most ${label.tool} allows a call`
+    case 'control':
+      return source.by === 'person'
+        ? 'the user moved it there'
+        : 'a new message came in before it ended'
+  }
+}
+
+/** Why the call is in the background, what its tool says of the way it goes, and how its outcome comes. */
+function placeholderText({ source, label }: Placeholder): string {
+  const why =
+    source.kind === 'launched'
+      ? `This call started in the background, ${LAUNCHED[source.by]}. It is still running, and this message is not its result.`
+      : `This call moved to the background: ${movedBecause(source, label)}. It is the same call, still running; nothing was sent again, and this message is not its result.`
+  const next =
+    'Its outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again.'
+  return [why, ...(label.note === undefined ? [] : [label.note]), next].join('\n')
 }
 
 type MessageBlock = Exclude<ContentBlock, Readonly<{ kind: 'thinking' }>>
@@ -94,16 +126,14 @@ export function toolResultCandidate(
 export function placeholderCandidate(
   execution: AgentExecutionId,
   action: Action,
-  source: BackgroundSource,
+  placeholder: Placeholder,
 ): Message {
   return toolMessage(execution, action, [
     {
       kind: 'text',
       id: `${action.id}/placeholder` as BlockId,
       visibility: VISIBLE,
-      text:
-        `This call ${PLACEHOLDER_REASONS[source.kind]}. It is still running, and this message is not its result. ` +
-        'Its outcome will arrive later as a system reminder that names it as a background call. Do not call it again to get the outcome.',
+      text: placeholderText(placeholder),
     },
   ])
 }

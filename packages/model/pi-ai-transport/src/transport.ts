@@ -2,34 +2,28 @@ import type { FixedModelRequest, Supplier, TransportFailure } from '@omne-harnes
 import type {
   MaterializedLiveTransport,
   MaterializeFailure,
-  CostLookupAnswer,
   ModelTransport,
   PreparedTransport,
   TransportDispatch,
-  JobAnswer,
-  JobCancelAnswer,
-  JobHandle,
-  SentFact,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
   checkConfig,
   routeFor,
   type CheckedConfig,
+  type CheckedProviderRoute,
   type CheckedRoute,
   type PiTransportConfig,
 } from './config.ts'
 import { isLiveSend, NOT_IN_REQUEST, sendOf, supplierIndex, type PiSend } from './send.ts'
 import { materializeLive } from './live/materialize.ts'
-import { lookupGenerationCost } from './cost-lookup.ts'
-import { cancelJob as cancelQueuedJob, followJob } from './job-follow.ts'
-import { jobRouteOf } from './job-route.ts'
+import { batchOf } from './batch/submit.ts'
+import { createJobCalls, type JobCalls } from './job-calls.ts'
 import { materialize, type MaterializedHandle } from './materialized.ts'
 
 export type PiTransport = Readonly<{
   transport: ModelTransport
-  /** Asks the route what one earlier request cost; only a route whose accounting states it can answer. */
-  lookupCost(supplier: Supplier, request: string, signal: AbortSignal): Promise<CostLookupAnswer>
+  lookupCost: JobCalls['lookupCost']
   close(): Promise<void>
 }>
 
@@ -79,10 +73,17 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       await acquired.ok.release()
       return paired
     }
-    const send = paired.ok
-    const routed = routeFor(provider, send.endpoint)
-    const framing = isLiveSend(send) ? undefined : send.framing
-    const route = routed === undefined || framing === undefined ? routed : { ...routed, framing }
+    const plain = paired.ok
+    const batched =
+      dispatch.batch === true && !isLiveSend(plain)
+        ? batchOf(plain, provider.batches, supplier)
+        : { ok: plain }
+    if (!('ok' in batched)) {
+      await plain.release()
+      return batched
+    }
+    const send = batched.ok
+    const route = routeOfSend(provider, send, dispatch.batch === true)
     if (route === undefined) {
       await send.release()
       return { failure: { kind: 'unsupported', field: 'route.endpoint', adapter: send.adoption } }
@@ -113,68 +114,33 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
     if (failed !== undefined) throw failed.reason
   }
 
-  function generationOf(supplier: Supplier) {
-    const provider = checked.routes.get(supplier.provider)
-    if (provider?.accounting.generation === undefined) return undefined
-    const [endpoint] = provider.endpoints.values()
-    if (endpoint === undefined) return undefined
-    return { provider, url: new URL(provider.accounting.generation.path, endpoint.url.origin) }
-  }
-
-  function lookupCost(
-    supplier: Supplier,
-    request: string,
-    signal: AbortSignal,
-  ): Promise<CostLookupAnswer> {
-    const asked = generationOf(supplier)
-    if (asked === undefined) return Promise.resolve({ kind: 'unsupported' })
-    const { provider, url } = asked
-    const secret =
-      provider.auth === null ? undefined : checked.credential.read()?.get(provider.auth.item)
-    if (phase.kind !== 'open' || secret === undefined)
-      return Promise.resolve({ kind: 'unavailable', diagnostic: 'credential-missing' })
-    const input = {
-      url,
-      request,
-      secret,
-      place: provider.accounting.place,
-      costUnit: provider.accounting.costUnit,
-      timeoutMs: checked.limits.connectTimeoutMs ?? 30_000,
-      maxBodyBytes: checked.limits.maxErrorBodyBytes,
-    }
-    return lookupGenerationCost(checked.network, input, signal)
-  }
-
-  async function follow(
-    supplier: Supplier,
-    job: JobHandle,
-    signal: AbortSignal,
-  ): Promise<JobAnswer<SentFact>> {
-    if (phase.kind !== 'open') return { kind: 'unavailable', diagnostic: 'transport-closed' }
-    const taken = await jobRouteOf(checked, supplier, signal)
-    if ('refused' in taken) return { kind: 'unavailable', diagnostic: taken.refused }
-    return followJob(checked.network, taken.route, job, signal)
-  }
-
-  async function cancelJob(
-    supplier: Supplier,
-    job: JobHandle,
-    signal: AbortSignal,
-  ): Promise<JobCancelAnswer> {
-    if (phase.kind !== 'open') return 'unavailable'
-    const taken = await jobRouteOf(checked, supplier, signal)
-    if ('refused' in taken) return 'unavailable'
-    return cancelQueuedJob(checked.network, taken.route, job, signal)
-  }
-
+  const { lookupCost, ...jobs } = createJobCalls(checked, () => phase.kind === 'open')
   return {
-    transport: { prepare, follow, cancelJob },
+    transport: { prepare, ...jobs },
     lookupCost,
     close() {
       if (phase.kind === 'open') phase = { kind: 'closing', done: drain() }
       return phase.done
     },
   }
+}
+
+function routeOfSend(
+  provider: CheckedProviderRoute,
+  send: PiSend,
+  batched: boolean,
+): CheckedRoute | undefined {
+  const route = routeFor(provider, send.endpoint)
+  if (route === undefined || isLiveSend(send)) return route
+  if (batched && provider.batches !== undefined)
+    return {
+      ...route,
+      url: provider.batches.url,
+      endMarker: null,
+      requestEncoding: null,
+      framing: 'job',
+    }
+  return send.framing === undefined ? route : { ...route, framing: send.framing }
 }
 
 const TRANSPORT_CLOSED: TransportFailure = Object.freeze({

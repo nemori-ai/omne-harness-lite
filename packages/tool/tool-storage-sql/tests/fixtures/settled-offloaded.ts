@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { judgeContentBlock } from '@omne-harness/content-block'
-import { decodeToolOperationId } from '@omne-harness/tool-contract'
+import { decodeToolOperationId, type ToolResultData } from '@omne-harness/tool-contract'
 import {
   decodeToolInstanceId,
   decodeToolInstant,
@@ -27,6 +27,7 @@ export async function settledOffloaded(
   tenant = TENANT_A,
   text = 'x'.repeat(70 * 1024),
   argumentsText = '{}',
+  data: ToolResultData = { kind: 'none' },
 ) {
   const world = await ledgerWorld(tenant, undefined, argumentsText)
   let now = '2026-11-10T00:00:00.000Z'
@@ -93,7 +94,7 @@ export async function settledOffloaded(
         kind: 'final',
         result: {
           content: [judged.ok],
-          data: { kind: 'none' },
+          data,
           original: { kind: 'none' },
           attachments: [],
         },

@@ -13,7 +13,7 @@ export type TimerOrigin = 'threshold' | 'foreground-limit'
 
 export const TIMER_PREFIX = 'timer:'
 
-const LIMIT_OF: Readonly<Record<TimerOrigin, 'backgroundAfterMs' | 'foregroundMs'>> = {
+export const LIMIT_OF: Readonly<Record<TimerOrigin, 'backgroundAfterMs' | 'foregroundMs'>> = {
   threshold: 'backgroundAfterMs',
   'foreground-limit': 'foregroundMs',
 }

@@ -224,7 +224,7 @@ const IN_BACKGROUND = {
   foreground: {
     kind: 'background',
     call: callId('facts'),
-    source: { kind: 'launched' },
+    source: { kind: 'launched', by: 'request' },
     delivery: { kind: 'pending', delivery: 'd0', consumer: CONSUMER },
   },
 }
@@ -273,7 +273,7 @@ describe('planning a suspension on a call that cannot suspend', () => {
       foreground: {
         kind: 'background',
         call: callId('facts'),
-        source: { kind: 'launched' },
+        source: { kind: 'launched', by: 'request' },
         delivery: {
           kind: 'pending',
           delivery: 'd0',
@@ -293,7 +293,7 @@ describe('planning a suspension on a call that cannot suspend', () => {
       foreground: {
         kind: 'background',
         call: callId('facts'),
-        source: { kind: 'launched' },
+        source: { kind: 'launched', by: 'request' },
         delivery: {
           kind: 'pending',
           delivery: 'd0',

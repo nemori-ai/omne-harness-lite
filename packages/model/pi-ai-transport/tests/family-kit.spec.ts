@@ -109,6 +109,17 @@ describe('officialProfilesOf', () => {
     expect(Object.keys(profile ?? {})).not.toContain('fileTypes')
   })
 
+  it('says of a record its family names that its upstream answers batches, and refuses a name it has no record of', () => {
+    const record = kitRecord()
+    const [named] = officialProfilesOf(OWNER, [record], INPUT, EFFORTS, new Set([record.name]))
+    expect(named?.batch).toBe(true)
+    const [other] = officialProfilesOf(OWNER, [record], INPUT, EFFORTS, new Set())
+    expect(other).not.toHaveProperty('batch')
+    expect(() =>
+      officialProfilesOf(OWNER, [record], INPUT, EFFORTS, new Set(['lab/gone'])),
+    ).toThrow(RangeError)
+  })
+
   it('declares the file types right after the input modalities when the wire takes files', () => {
     const wire = { ...testRecord().wire, file: { mediaTypes: ['application/pdf'], maxBytes: 9 } }
     const context = { window: PROFILE.context.window, input: PROFILE.context.window }

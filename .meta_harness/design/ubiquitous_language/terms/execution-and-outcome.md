@@ -152,7 +152,7 @@
   后者[有三个触发源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#66-前台后台-与-等待态是两个维度)：
   **跑到转后台时长或前台上限时自动转 · 用户手动切 · 用户插队时系统顺带触发**
 - **注意 ③**：**哪条路都不绕开声明**——工具没声明允许后台，插队或到了前台上限时它是[被中断](#ul-execution-outcome--执行收场--execution-outcome)，不是被转后台；发起时就要后台，也起不来
-- **注意 ④**：**「后台 × 在等待」这一格只为声明了能在后台等的等待开着**——[等人的应答只在前台等](../../product/tool-execution/design.md#前台和后台是等待与交付方式)；等另一个 agent 的报告声明了能在后台等，发起即在后台的派发调用挂着它。前台暂停在等待上的调用仍不转后台。两个维度仍然正交
+- **注意 ④**：**「后台 × 在等待」这一格只为声明了能在后台等的等待开着**——[等人的应答只在前台等](../../product/tool-execution/design.md#前台和后台是等待与交付方式)；等另一个 agent 的报告、等一次模型调用都声明了能在后台等。发起即在后台的调用能这样等；前台的调用正等着它时也照许可转后台，等待原样留着。等人的前台调用不转后台。两个维度仍然正交
 
 ### UL-call-intent · 调用意图 · Call Intent
 
@@ -175,13 +175,13 @@
 ### UL-foreground-time-limit · 前台上限 · Foreground Time Limit
 
 > **中**：**工具的一项偏好类[设置](capabilities-and-composition.md#ul-setting--设置--setting)：一次执行在前台最多跑多久。**
-> 停在[等待态](#ul-tool-wait-state--工具等待态--tool-wait-state)上的时间不算，转了后台之后也不再算。
+> 停在等人的[等待态](#ul-tool-wait-state--工具等待态--tool-wait-state)上的时间不算；等着声明能在后台等的东西时照常算；转了后台之后不再算。
 > 到了上限，**允许后台的转后台；不允许的被中断**，[占位原因](record-and-context.md#ul-placeholder-reason--占位原因--placeholder-reason)写「前台超时」——**这不是失败**。
 > 定义给默认值，持有它的各层可以改；**不设就没有这一项限制**。
 >
 > **EN**: **A preference setting on a tool: how long one execution may run in the foreground.**
-> Time spent in a wait state does not count, nor does anything after the execution moves to the
-> background. At the limit, **a tool that permits background execution moves there; one that does not
+> Time spent waiting for a person does not count. Time spent waiting for something that is declared to be
+> waitable in the background counts. Nothing after the execution moves to the background counts. At the limit, **a tool that permits background execution moves there; one that does not
 > is interrupted**, with the placeholder reason "foreground timeout" — **which is not a failure**. The
 > definition supplies the default and each holding layer may change it; **left unset, there is no such
 > limit**.

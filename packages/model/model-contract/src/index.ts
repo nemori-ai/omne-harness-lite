@@ -189,6 +189,7 @@ export {
   chatNeedOf,
   isProfileOf,
   meetsNeed,
+  reasoningEffortOf,
   supportedReasoningEfforts,
 } from './profile.ts'
 export {

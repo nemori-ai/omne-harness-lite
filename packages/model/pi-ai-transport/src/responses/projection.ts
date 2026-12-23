@@ -884,7 +884,10 @@ function toolsJson(
 
 const NATIVE_READER = object({ type: text('video_read'), execution: text('client') })
 
-function nativeReader(input: ResponsesProjectionInput): MediaReaderBinding | null {
+/** The tool the model reads a video with by itself; null when the record has none, or the request does not declare the tool. */
+export function nativeReader(
+  input: Pick<ResponsesProjectionInput, 'record' | 'reader' | 'tools'>,
+): MediaReaderBinding | null {
   return input.record.wire.video === undefined ? null : declaredReader(input.reader, input.tools)
 }
 

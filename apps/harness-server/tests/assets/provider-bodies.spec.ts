@@ -53,6 +53,15 @@ describe('the provider bodies of the release', () => {
         costUnit: 'openrouter-credit',
         generation: { requestHeader: 'x-generation-id', path: '/api/v1/generation' },
       },
+      batches: {
+        url: 'https://openrouter.ai/api/v1/batches',
+        paths: [
+          { protocol: 'chat-completions', path: '/v1/chat/completions' },
+          { protocol: 'messages', path: '/v1/messages' },
+          { protocol: 'responses', path: '/v1/responses' },
+        ],
+        cancels: true,
+      },
       credentials: [
         {
           item: 'apiKey',
@@ -75,6 +84,13 @@ describe('the provider bodies of the release', () => {
         { protocol: 'live-sessions-direct', url: 'https://api.openai.com/v1/live/sessions' },
       ],
       accounting: { place: 'openai', costUnit: 'usd' },
+      batches: {
+        url: 'https://api.openai.com/v1/batches',
+        files: 'https://api.openai.com/v1/files',
+        paths: [{ protocol: 'responses', path: '/v1/responses' }],
+        cancels: true,
+        priceRatio: '0.5',
+      },
       credentials: [
         {
           item: 'apiKey',
@@ -118,6 +134,30 @@ describe('the provider bodies of the release', () => {
       'https://127.0.0.1:8443/storage/upload/initiate?storage_type=fal-cdn-v3',
     )
     expect(providerRoutes({})['openrouter']).not.toHaveProperty('uploads')
+  })
+
+  it('routes the batches of the gateway as declared, and on the origin of an operator address with their own path', () => {
+    const batches = (routes: ReturnType<typeof providerRoutes>) => routes['openrouter']?.batches
+    expect(batches(providerRoutes({}))).toEqual({
+      url: 'https://openrouter.ai/api/v1/batches',
+      paths: {
+        'chat-completions': '/v1/chat/completions',
+        messages: '/v1/messages',
+        responses: '/v1/responses',
+      },
+      cancels: true,
+    })
+    expect(batches(providerRoutes({ openrouter: 'https://127.0.0.1:8443/v1/chat' }))?.url).toBe(
+      'https://127.0.0.1:8443/api/v1/batches',
+    )
+    expect(providerRoutes({ openai: 'https://127.0.0.1:8443/v1' })['openai']?.batches).toEqual({
+      url: 'https://127.0.0.1:8443/v1/batches',
+      files: 'https://127.0.0.1:8443/v1/files',
+      paths: { responses: '/v1/responses' },
+      cancels: true,
+      priceRatio: '0.5',
+    })
+    expect(providerRoutes({})['fal']).not.toHaveProperty('batches')
   })
 
   // What an endpoint takes is known of the address it was measured at; an operator address is

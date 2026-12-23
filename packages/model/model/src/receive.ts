@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import {
+  decodeDispatchId,
   decodeModelOperationId,
+  type DispatchId,
   type ModelOperationId,
   type Reply,
   type Snapshot,
@@ -133,6 +135,11 @@ export function newOperation(): ModelOperationId {
   const value = decodeModelOperationId(`mop_${randomUUID()}`)
   if ('ok' in value) return value.ok
   throw new Error('invalid generated Model operation')
+}
+export function newDispatch(): DispatchId {
+  const value = decodeDispatchId(`mdisp_${randomUUID()}`)
+  if ('ok' in value) return value.ok
+  throw new Error('invalid generated Model dispatch')
 }
 const settled = (call: { state: { phase: string } }): boolean => call.state.phase === 'settled'
 const unavailable = (diagnostic: string): ModelFailure => ({

@@ -75,6 +75,7 @@ import {
 } from './ledger-store.ts'
 import {
   acceptedRelation,
+  launchedInBackground,
   backgroundAllowed,
   closedToPrograms,
   backgroundPlaceholder,
@@ -318,7 +319,8 @@ function acceptWithinCapacity(command: AdmitCommand, mint: Mint): Decision<Admit
 function launchedPlaceholder(command: AdmitCommand, mint: Mint): BackgroundPlaceholder | null {
   const { tenant, call, request, operation } = command
   if (acceptedRelation(request) !== 'background') return null
-  const source = { kind: 'launched' } as const
+  const by = launchedInBackground(request) ? 'command' : 'request'
+  const source = { kind: 'launched', by } as const
   return backgroundPlaceholder(
     { call, operation, consumer: request.consumer },
     source,

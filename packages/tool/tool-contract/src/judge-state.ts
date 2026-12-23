@@ -40,6 +40,7 @@ import {
   variant,
   type Check,
   type ShapeRejection,
+  nonNegativeSafeInteger,
 } from './shape.ts'
 import { adoption, consumerRef, durableEvidence } from './value-shapes.ts'
 
@@ -83,11 +84,14 @@ const effect: Check<Effect> = variant('kind', {
   unknown: record({ kind: literal('unknown'), diagnostic: text }),
 })
 
-const backgroundSource: Check<BackgroundSource> = variant('kind', {
-  launched: record({ kind: literal('launched') }),
-  control: record({ kind: literal('control'), operation }),
-  threshold: record({ kind: literal('threshold') }),
-  'foreground-limit': record({ kind: literal('foreground-limit') }),
+export const toolBackgroundSource: Check<BackgroundSource> = variant('kind', {
+  launched: record({ kind: literal('launched'), by: literal('request', 'command') }),
+  control: record({ kind: literal('control'), operation, by: literal('person', 'new-input') }),
+  threshold: record({ kind: literal('threshold'), afterMs: nonNegativeSafeInteger }),
+  'foreground-limit': record({
+    kind: literal('foreground-limit'),
+    afterMs: nonNegativeSafeInteger,
+  }),
 })
 
 const deliveryState: Check<DeliveryState> = variant('kind', {
@@ -105,7 +109,7 @@ const foreground: Check<ForegroundReturn> = variant('kind', {
   background: record({
     kind: literal('background'),
     call,
-    source: backgroundSource,
+    source: toolBackgroundSource,
     delivery: deliveryState,
   }),
 })
@@ -154,6 +158,7 @@ const control: Check<ToolControl> = variant('kind', {
   background: record({
     kind: literal('background'),
     otherwise: literal('reject', 'withdraw', 'stop'),
+    by: literal('person', 'new-input', 'limit'),
   }),
 })
 const evidenced = <K extends string>(kind: K) =>
