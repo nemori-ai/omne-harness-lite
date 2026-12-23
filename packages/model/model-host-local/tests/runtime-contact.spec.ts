@@ -145,4 +145,69 @@ describe('the contact answer of the local host', () => {
     await quiet()
     expect(unbox(await w.contact('one'))).toEqual({ kind: 'settled' })
   })
+
+  describe('while the only thing the driver is owed is a wake 38 minutes away', () => {
+    const later = () => new Date(Date.now() + 38 * 60_000).toISOString()
+    const unreadable = (w: ReturnType<typeof world>) =>
+      until(
+        () => w.warnings.some(text => text.includes('could not be frozen (recovery)')),
+        'the unreadable recovery',
+      )
+
+    it('does not hold a settled call whose result nobody pushes', async () => {
+      const w = await started()
+      w.hooks.loadRecovery = settled => (settled ? 'deny' : 'pass')
+      await w.admit('one')
+      await unreadable(w)
+      await quiet()
+      expect(unbox(await w.contact('one'))).toEqual({ kind: 'lost', evidence: lock('mcall_one') })
+      unbox(await w.wakeNotBefore('one', later()))
+      expect(unbox(await w.contact('one'))).toEqual({ kind: 'lost', evidence: lock('mcall_one') })
+    })
+
+    it('answers settled for a settled call whose push waits to try again', async () => {
+      const w = await started()
+      w.hooks.loadRecovery = settled => (settled ? 'fail' : 'pass')
+      await w.admit('one')
+      await unreadable(w)
+      await quiet()
+      unbox(await w.wakeNotBefore('one', later()))
+      expect(unbox(await w.contact('one'))).toEqual({ kind: 'settled' })
+    })
+
+    it('holds an open call, also while the push looks at it', async () => {
+      const w = await started()
+      w.hooks.resolve = () => 'refuse'
+      await w.admit('one')
+      await quiet()
+      unbox(await w.wakeNotBefore('one', later()))
+      const gate = Promise.withResolvers<'refuse'>()
+      let looked = 0
+      w.hooks.resolve = () => {
+        looked += 1
+        return gate.promise
+      }
+      w.ledger.write(w.owedRecord('one'))
+      await w.register(scriptedReceiver().receiver)
+      await until(() => looked === 1, 'the push of the open call')
+      expect(unbox(await w.contact('one'))).toEqual({ kind: 'holding' })
+      gate.resolve('refuse')
+    })
+  })
+
+  it('answers settled for a settled call that a drive still runs', async () => {
+    const w = await started()
+    w.hooks.loadRecovery = settled => (settled ? 'deny' : 'pass')
+    await w.admit('one')
+    await until(
+      () => w.warnings.some(text => text.includes('could not be frozen (recovery)')),
+      'the refused recovery',
+    )
+    await quiet()
+    const gate = Promise.withResolvers<'pass'>()
+    w.hooks.resolve = () => gate.promise
+    unbox(await w.wakeNotBefore('one', new Date(0).toISOString()))
+    expect(unbox(await w.contact('one'))).toEqual({ kind: 'settled' })
+    gate.resolve('pass')
+  })
 })

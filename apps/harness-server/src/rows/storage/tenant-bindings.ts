@@ -1,8 +1,9 @@
-import type {
-  SqlStorage,
-  TenantDomainListing,
-  TenantDomainLookup,
+import {
+  type SqlStorage,
+  type TenantDomainListing,
+  type TenantDomainLookup,
 } from '@omne-harness/sql-contract'
+import { registerKnown, registrationText } from '@omne-harness/sql-contract/register'
 import type { TenantDomainRegistration } from '../governance/tenant-domain-registration-service.ts'
 import { tenantDomainOf } from '../schedule/tenant-domain.ts'
 
@@ -43,14 +44,14 @@ export function createDomainBindings<T extends string>(
       throw error
     })
     const { scope, transactionDomain } = domain
-    const registered = await ports.storage.registerCombination({
+    const registered = await registerKnown(ports.storage, {
       scope,
       transactionDomain,
       ...fixed,
       participants,
     })
     if (registered.kind === 'registered') return { transactionDomain, ...fixed }
-    ports.report(tenant, `the storage answered ${registered.kind}`)
+    ports.report(tenant, `the storage answered ${registrationText(registered)}`)
     return null
   }
 

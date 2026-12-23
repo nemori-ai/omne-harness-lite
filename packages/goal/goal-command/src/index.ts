@@ -18,22 +18,25 @@ const ENTRY: CommandEntry = {
   title: '给这段会话设一个目标',
   hint: '想做成什么',
 }
-const ORIGIN = Object.freeze({
-  name: `${GOAL_COMMAND_SPACE}:${GOAL_COMMAND_NAME}`,
-  layer: 'official',
-  version: '1',
-  digest: `sha256:${createHash('sha256').update(GOAL_COMMAND_PROMPT).digest('hex')}`,
-})
 
-/** The official entrance source of goals: one prompt command, the same for every asker. */
-export function createGoalCommandSource<P>(): EntrySource<P> {
+const originOf = (prompt: string) =>
+  Object.freeze({
+    name: `${GOAL_COMMAND_SPACE}:${GOAL_COMMAND_NAME}`,
+    layer: 'official',
+    version: '1',
+    digest: `sha256:${createHash('sha256').update(prompt).digest('hex')}`,
+  })
+
+/** The official entrance source of goals: one prompt command, the same for every asker. An assembly may hand out a prompt of its own in place of the release's. */
+export function createGoalCommandSource<P>(prompt: string = GOAL_COMMAND_PROMPT): EntrySource<P> {
+  const origin = originOf(prompt)
   return {
     name: GOAL_COMMAND_SOURCE,
     space: GOAL_COMMAND_SPACE,
     list: async () => succeed([ENTRY]),
     take: async (_asker, naming) =>
       naming.name === GOAL_COMMAND_NAME
-        ? succeed({ kind: 'text', text: GOAL_COMMAND_PROMPT, origin: ORIGIN })
+        ? succeed({ kind: 'text', text: prompt, origin })
         : fail('not-listed'),
   }
 }

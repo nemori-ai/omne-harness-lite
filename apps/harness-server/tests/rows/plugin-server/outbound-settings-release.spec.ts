@@ -45,7 +45,7 @@ const tokenView = (own: string) => ({
     group: {
       id: 'credentials',
       title: '凭据',
-      description: `plugin ${NAME} 向外发请求时由宿主放进请求头的凭据。`,
+      description: `plugin ${NAME} 向外发请求时由宿主放进请求的凭据。`,
     },
   },
   kind: 'secret',

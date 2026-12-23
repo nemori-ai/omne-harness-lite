@@ -7,17 +7,41 @@ import {
   modelRuntimeKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 import { attachModels } from '@omne-harness/model-tools'
+import { supportedReasoningEfforts, type ReasoningEffort } from '@omne-harness/model-contract'
+import type { ModelRequestPreparation } from '@omne-harness/model-contract/provider'
 import { fail } from '@omne-harness/operation-result'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { toolMediaStoreKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { toolProductHolder } from '@omne-harness/tool-host-local'
 import { LISTING_REQUIREMENT_SOURCE } from '../model-access/index.ts'
+import { modelToolsHolder } from '../model-tools/index.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { domainCallerOf } from './domain-caller.ts'
 import { holdLiveCall } from './live-calls.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
+
+/** Asks for the effort where the request names none and the model takes it; without an effort the preparation is as given. */
+export function withEffort<P>(
+  requests: ModelRequestPreparation<P> | undefined,
+  effort: ReasoningEffort | null,
+): ModelRequestPreparation<P> | undefined {
+  if (requests === undefined || effort === null) return requests
+  return {
+    prepare(input) {
+      const { assembled, profile } = input
+      const named = assembled.parameters.some(({ kind }) => kind === 'reasoning-effort')
+      if (named || !supportedReasoningEfforts(profile.definition).includes(effort))
+        return requests.prepare(input)
+      const asked = { kind: 'reasoning-effort', scale: 'unified', value: effort } as const
+      return requests.prepare({
+        ...input,
+        assembled: { ...assembled, parameters: [...assembled.parameters, asked] },
+      })
+    },
+  }
+}
 
 // As the call's principal and tenant, judged as a person's model list is; each service taken at each use, the
 // session the verified one of the call, never a value the model gave; a product held as the host holds products.
@@ -37,7 +61,8 @@ export function bindReleaseModels(
       profiles: () => ctx.get(modelProfilesKey, false),
       requirement: { modalities: ['text'], source: LISTING_REQUIREMENT_SOURCE },
       runtime: () => ctx.get(modelRuntimeKey, false),
-      requests: () => ctx.get(modelRequestPreparationKey, false),
+      requests: () =>
+        withEffort(ctx.get(modelRequestPreparationKey, false), modelToolsHolder(ctx).chatEffort),
       decisions: () => ctx.get(modelDecisionPreparationKey, false),
       generations: () => ctx.get(modelGenerationPreparationKey, false),
       media: {

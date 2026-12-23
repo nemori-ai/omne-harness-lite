@@ -23,13 +23,17 @@ describe('页面策略', () => {
     expect(script.filter(source => source.endsWith("-eval'"))).toEqual(["'wasm-unsafe-eval'"])
   })
 
-  it('网络、图片、媒体、字体、样式与内嵌页放到 https:，连接另有 wss:，没有明文 http:', () => {
+  it('网络、图片、媒体、字体、样式与内嵌页放到 https:，连接另有 wss:，内嵌页另有隔离页，没有明文 http:', () => {
     expect(directives.get('connect-src')).toEqual(["'self'", 'https:', 'wss:'])
     expect(directives.get('img-src')).toEqual(["'self'", 'https:', 'data:', 'blob:'])
     expect(directives.get('media-src')).toEqual(["'self'", 'https:', 'blob:'])
     expect(directives.get('font-src')).toEqual(["'self'", 'https:', 'data:'])
     expect(directives.get('style-src')).toEqual(["'self'", "'unsafe-inline'", 'https:'])
-    expect(directives.get('frame-src')).toEqual(['https:'])
+    expect(directives.get('frame-src')).toEqual([
+      'https:',
+      'http://*.localhost:*',
+      'omne-isolated:',
+    ])
     for (const [name, sources] of directives) expect(sources, name).not.toContain('http:')
   })
 

@@ -335,6 +335,8 @@ export type ScriptedNotes = {
   readonly contribution: AccessContribution<PipelineNotesProtocol>
   readonly calls: HandlerCall[]
   readonly feeds: Feed[]
+  /** What the frame sources say of the frames that need not wait for the disk; nothing by default. */
+  readonly rests: { restsOnNothing?: (frame: unknown) => boolean }
   readonly sources: Partial<Record<ObservationName, FrameSource<any>>>
   readonly opened: (count?: number) => Promise<Feed>
   readonly scripts: Partial<Record<keyof Operations & string, Script>>
@@ -346,6 +348,7 @@ export function scriptedNotes(): ScriptedNotes {
   const scripts: ScriptedNotes['scripts'] = {}
   const watchers: { count: number; done: () => void }[] = []
   const feeds: Feed[] = []
+  const rests: ScriptedNotes['rests'] = {}
   const sources: ScriptedNotes['sources'] = {}
   const feedWatchers: { count: number; done: (feed: Feed) => void }[] = []
   const source =
@@ -360,7 +363,7 @@ export function scriptedNotes(): ScriptedNotes {
           feedWatchers.splice(feedWatchers.indexOf(watcher), 1)
           watcher.done(feeds[watcher.count - 1]!)
         }
-      return { outcome: 'succeeded', frames }
+      return { outcome: 'succeeded', frames, ...rests }
     }
   const handler =
     (operation: keyof Operations & string, fallback: Script) =>
@@ -377,6 +380,7 @@ export function scriptedNotes(): ScriptedNotes {
     calls,
     scripts,
     feeds,
+    rests,
     sources,
     opened: (count = feeds.length + 1) =>
       feeds.length >= count

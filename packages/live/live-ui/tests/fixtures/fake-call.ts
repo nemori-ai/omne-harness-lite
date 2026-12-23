@@ -61,7 +61,6 @@ export class FakeTrack implements MicTrack {
 }
 
 export class FakePeer implements Peer {
-  iceGatheringState = 'new'
   connectionState = 'new'
   localDescription: { sdp: string } | null = null
   readonly #listeners = new Map<string, ((event: never) => void)[]>()
@@ -69,9 +68,6 @@ export class FakePeer implements Peer {
     readonly log: string[],
     readonly hangs: () => boolean = () => false,
   ) {}
-  addTrack(): void {
-    this.log.push('add-track')
-  }
   createDataChannel(label: string): void {
     this.log.push(`data-channel ${label}`)
   }
@@ -82,8 +78,7 @@ export class FakePeer implements Peer {
   }
   async setLocalDescription(description: { sdp?: string }) {
     this.log.push('set-local')
-    this.iceGatheringState = 'gathering'
-    this.localDescription = { sdp: `${description.sdp ?? ''} with candidates` }
+    this.localDescription = { sdp: description.sdp ?? '' }
   }
   async setRemoteDescription(description: { sdp: string }) {
     this.log.push(`set-remote ${description.sdp}`)
@@ -98,9 +93,9 @@ export class FakePeer implements Peer {
   fire(type: string, event: unknown = {}): void {
     for (const listener of this.#listeners.get(type) ?? []) listener(event as never)
   }
-  gathered(): void {
-    this.iceGatheringState = 'complete'
-    this.fire('icegatheringstatechange')
+  connected(): void {
+    this.connectionState = 'connected'
+    this.fire('connectionstatechange')
   }
   fail(): void {
     this.connectionState = 'failed'
@@ -152,6 +147,8 @@ export function fakeCall(
     metered?: boolean
     /** The input sources the server lists; left out, the server is of a revision that has none. */
     sources?: readonly Source[]
+    /** Another round runs in the session when the microphone opens. */
+    busy?: boolean
   } = {},
 ) {
   const levels: { local: number; remote: number } = { local: 0, remote: 0 }
@@ -160,7 +157,9 @@ export function fakeCall(
   const peers: FakePeer[] = []
   const calls: Pending[] = []
   const watches: FakeWatch[] = []
-  const state = { mic: options.mic ?? 'ok' }
+  const state = { mic: options.mic ?? 'ok', busy: options.busy ?? false }
+  const breaks: (() => void)[] = []
+  const sounds: (() => void)[] = []
   const held: ReturnType<typeof deferred<MicStream>>[] = []
   const browser: CallBrowser = {
     microphone() {
@@ -185,7 +184,18 @@ export function fakeCall(
       peers.push(peer)
       return peer
     },
-    hear(_event: PeerTrackEvent) {
+    line(_peer, broke) {
+      log.push('line')
+      breaks.push(broke)
+      return {
+        keep: () => void log.push('keep-voice'),
+        release: () => void log.push('release-voice'),
+        close: () => void log.push('close-line'),
+      }
+    },
+    hear(_event: PeerTrackEvent, heard, broke) {
+      sounds.push(heard)
+      breaks.push(broke)
       log.push('hear')
       return () => log.push('unhear')
     },
@@ -238,9 +248,15 @@ export function fakeCall(
     session: SESSION,
     graceMs: GRACE,
     request: () => `press-${String((requests += 1))}`,
+    busy: () => state.busy,
   })
   const liveTracks = () => tracks.filter(track => track.readyState === 'live')
   const last = (name: string) => calls.filter(call => call.operation === name).at(-1)
+  /** The track of the other end comes, and the first sound on it. */
+  const soundsBack = () => {
+    peers.at(-1)?.fire('track', { track: {}, streams: [] })
+    sounds.at(-1)?.()
+  }
   return {
     log,
     levels,
@@ -255,6 +271,9 @@ export function fakeCall(
     device,
     last,
     browser,
+    breaks,
+    sounds,
+    soundsBack,
     client,
   }
 }

@@ -46,8 +46,8 @@ const GOAL_GATE_OF: Readonly<Record<GoalCommandName, string>> = {
 }
 
 const ENCODING = 'wrapped' as const
-/** A proposal is confirmed by a person on a card: where nobody attends there is nobody to confirm it. */
-export const PROPOSE_CONDITIONS = ['person-present', 'working'] as const
+/** A proposal stands when one with the standing to set a goal confirms it: offered where a goal can be set that way. */
+export const PROPOSE_CONDITIONS = ['goal-settable', 'working'] as const
 /** The two commands of the session that examines for a goal are offered there and nowhere else; what the working agent does with its goal is not offered there. */
 export const EXAMINING_CONDITIONS = ['examining'] as const
 export const WORKING_CONDITIONS = ['working'] as const

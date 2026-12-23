@@ -100,6 +100,10 @@ export function askChild(child: Child, topic: string = CONTROL_TOPIC): ChannelHa
           resolve()
         },
       })
-      child.process.send({ control, topic, request: asking })
+      child.process.send({ control, topic, request: asking }, error => {
+        if (error === null || !pending.has(control)) return
+        tell({ kind: 'result', outcome: 'failed', detail: `the ${child.role} process ended` })
+        pending.get(control)?.settle()
+      })
     })
 }

@@ -14,7 +14,7 @@
 | P4   | 推送台账有界：接纳晚账前先占名额，待交付晚账不超过上限，saved 后归还；清理释放后只留键与回执                                                                                                                        | 名额不归还，租户晚账永远被拒；正文不丢，已确认调用无界累积                                                  | `PendingAccountsBounded`、`ReservationsMatch`、`BodyDroppedAfterRelease`、进展 `AccountsEventuallyAccepted`；守卫为 `runtime-push.spec.ts` 的超界用例；[证明](../proofs/push-bounds.md#p4-待交付晚账有界)      |
 | P5   | 份额按个数不超占：每个已受理、结果还没被确认也没被放弃的调用占一个名额；份额已满时受理答 unavailable 且不占名额                                                                                                           | 一个租户的未确认结果无界累积                                                                                | `ShareHonest`；守卫 `admission-guards.spec.ts`（份额部分）                                                                                                                                                     |
 | P6   | 别租户读调用不披露                                                                                                                                                                                                  | 跨租户泄漏                                                                                                  | `TenantIsolation`；守卫 `admission-guards.spec.ts`                                                                                                                                                             |
-| 进展 | 唤醒不断（进程崩溃有限次，每次启动的扫描再唤醒）、接收方与适配器回来后不再离开、接收方最终 saved 或确定拒绝、清理最终成功时：每个收场的调用最终释放份额；每个接纳的晚账最终 saved 或被接收方确定拒绝； 每个被提供的晚账最终被接纳                                                          | 份额永远被占                                                                                                | `EventuallyReleased`、`AccountsEventuallySaved`、`AccountsEventuallyAccepted`（`LiveSpec`；`push-live` 关掉拒绝并检三条，`push-live-abandon` 打开拒绝、没有晚账并检 `EventuallyReleased`）；前提「唤醒不断」由 `runtime-push-again.spec.ts` 守                                                                                          |
+| 进展 | 唤醒不断（进程崩溃有限次，每次启动的扫描再唤醒）、没有结束的读最终读到最后一页、接收方与适配器回来后不再离开、接收方最终 saved 或确定拒绝、清理最终成功时：每个收场的调用最终释放份额；每个接纳的晚账最终 saved 或被接收方确定拒绝； 每个被提供的晚账最终被接纳                                                          | 份额永远被占                                                                                                | `EventuallyReleased`、`AccountsEventuallySaved`、`AccountsEventuallyAccepted`（`LiveSpec`；`push-live` 关掉拒绝并检三条，`push-live-abandon` 打开拒绝、没有晚账并检 `EventuallyReleased`）；前提「唤醒不断」与「读已结束就换一次读」由 `runtime-push-again.spec.ts` 守                                                                                          |
 
 ## Admission 与源码
 
@@ -36,7 +36,9 @@
 
 | 模型                                         | 源码（`packages/model/model-host-local/src/plugins/runtime.ts`）                   |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `Wake`、`EndWake`                            | 插件的唤醒与一次工作；一轮结束时还欠着工作，`wakeLater` 在间隔之后再唤醒           |
+| `Wake`、`EndWake`                            | 插件的唤醒与一次工作；一轮结束时还欠着工作，`push-again.ts` 的 `settle` 在间隔之后再唤醒 |
+| `FreezeOk`、`FreezeUnavailable`、`FreezeReadEnded`、`frozen` | `freeze` 与 `readParts` 的三种结果：读完全部页，冻结成功；依赖暂时不可用或答复未知，下一轮用原来的读操作；读已结束，换一个新的读操作。后两种没有冻结出结果，`settle` 缺省再唤醒 |
+| `read` | 台账里那个读操作在存储里的状态：结束了的读，重放同一个操作永远答已结束 |
 | `Pushable`、`result.attempts`、`Limit`       | `push` 的循环：`outcome-unknown` 在 `maxRedeliveries` 内继续，其余答复结束本次唤醒 |
 | `Replaces`                                   | `replaces()`：哪些新答复可以取代当前站位                                           |
 | `PushResultForeign`                          | `answerOf`：键或 owner 不符的回执按结果未知，照原键重投，只报告 receipt-mismatch |
@@ -55,6 +57,7 @@
 | `model/tests/binding-lifetime.spec.ts` | P1 | 把一个调用推到没有待办：只有最后一次提交的绑定还在；原受理再来答 recovered，换输入或换 operation 答 conflict；途中每个操作原样再发，调用的事实不变 | 不凭调用行认回：原受理被答成 conflict，用例变红（先红的输出在卡评论） |
 | `model-host-local/tests/runtime-push-bounds.spec.ts` | P3         | 真实插件与脚本接收方：接收方一直答 unavailable 或 backpressured 时一次唤醒只推一次；一直答 outcome-unknown 时一次唤醒推 `1 + maxRedeliveries` 次                                                                      | N3 unavailable 与 backpressured 时继续重推：两个用例变红                              |
 | `model-host-local/tests/runtime-push.spec.ts`        | P2、P4     | 场景用例：saved 四事实缺一不确认、外来回执按 unknown 重投且最终归还份额、unknown 重投、证据不可用时保留份额、晚账超界被拒                                                                                                                | N5 去掉晚账名额检查：两个晚账用例变红。N4 去掉 `clean` 的确认判断：没有用例变红，见下 |
+| `model-host-local/tests/runtime-push-again.spec.ts`、`push-again.spec.ts` | 进展（`bad-live-ended-read-forgotten`、`bad-live-ended-read-kept` 的对面） | 真实插件：两页之间存储停 1.5 秒，这次读结束；之后再读一次并只推一次，份额归还。每次读都这样结束时，照间隔表再读。登记读或翻页答不可用、登记读答复未知时，下一轮仍用原来的读操作，只推一次。没收场的调用与确定失败的不再唤醒 | 读已结束时不再唤醒，或再来时仍用原来的读操作：读停住的两条用例变红。不可用或答复未知时换读操作：认回原来的读的用例变红 |
 | `model-host-local/tests/runtime-push.spec.ts`「closes a late account its consumer refuses for good」；`model/tests/cost-lookup.spec.ts`「closes a late account its consumer refused for good」 | `RefusedAccountIsFinal`（`bad-refused-account-forgotten` 的对面） | 接收方确定拒绝的晚账照拒收确认，记录里这一修订了结；重启之后只推之后的修订 | 推账目处只认 saved：宿主的用例变红（试过） |
 | `model-host-local/tests/runtime-push.spec.ts`「finishes the cleanup of a settled call another instance left」；`model/tests/initial-execution.spec.ts`「takes over a call an earlier process left settled with its body released」 | 进展（收尾接得上） | 换了实例的宿主先取得新的执行代次再清理；已收场、正文已释放的调用接得上 | 清理直接用调用里记的旧执行；绑定时一律要求正文还在 |
 | `model-host-local/tests/runtime-push.spec.ts`（三条 T1 用例） | 进展（`bad-live-scan-forgets` 的对面） | 已释放清理的调用重启后被启动扫描叫醒：补查进行中的接着查、查到后交付并确认；有未确认的迟到修订的交付最新修订一次；已放弃的照常补录、不交付 | 启动扫描遇到已释放就跳过：三条用例都变红 |
@@ -120,6 +123,8 @@ N4 是不可观察的变异。`clean` 只在确认之后被调用，而且 Comma
 | ResultPush   | `bad-unknown-abandons`                          | `SavedNotAbandoned` 违反：结果未知也记成放弃，而接收方其实已保存 |
 | ResultPush   | `bad-release-before-abandon`                    | `ReleaseNeedsCustodyEnd` 违反：确定拒绝之后不等放弃就清理归还 |
 | ResultPush   | `bad-live-scan-forgets`                         | 时序性质 `EventuallyReleased` 违反：崩溃之后的启动扫描不再唤醒这个调用 |
+| ResultPush   | `bad-live-ended-read-forgotten`                 | 时序性质 `EventuallyReleased` 违反：读已结束而没有冻结出结果，之后不再唤醒，停在份额被占 |
+| ResultPush   | `bad-live-ended-read-kept`                      | 时序性质 `EventuallyReleased` 违反：读已结束仍用原来的读操作，每次唤醒都答已结束，一直循环 |
 | ResultPush   | `bad-ack-without-saved`                         | `AckNeedsSaved` 违反                                                                                                                                                        |
 | ResultPush   | `bad-ack-without-adapter`                       | `AckNeedsAdapter` 违反                                                                                                                                                      |
 | ResultPush   | `bad-release-before-ack`                        | `ReleaseNeedsCustodyEnd` 违反                                                                                                                                                      |
@@ -145,5 +150,5 @@ N4 是不可观察的变异。`clean` 只在确认之后被调用，而且 Comma
 
 ## 抽象与未覆盖
 
-- Admission 与 ResultPush：一个调用、一个 owner。不建模冻结失败、冻结读取、`maxConcurrentCalls`、停止、后继插件、SQL 持久化与跨进程。内存 Commands 的未决写只有「立即可见」一种效果，模型里的 `pending`（之后落地）没有内存对应物。进程崩溃有限次（`MaxCrashes`），崩溃清空推送台账，接收方已保存的事实与 Model 存储里的事实保留；已保存的接收方在台账忘了之后按原键认回，不拒绝。答外来回执的接收方在进展的前提之内：那个交付是结果未知，接收方最终 saved 或确定拒绝时份额照样归还。确定拒绝之后的晚账不再推送，所以检 `EventuallyReleased` 的打开拒绝的配置不带晚账。
+- Admission 与 ResultPush：一个调用、一个 owner。冻结读取只分成功、暂时不成、读已结束三种结果，不建模页、闲置的时限与冻结时的确定失败，也不建模 `maxConcurrentCalls`、停止、后继插件、SQL 持久化与跨进程。内存 Commands 的未决写只有「立即可见」一种效果，模型里的 `pending`（之后落地）没有内存对应物。进程崩溃有限次（`MaxCrashes`），崩溃清空推送台账，接收方已保存的事实与 Model 存储里的事实保留；已保存的接收方在台账忘了之后按原键认回，不拒绝。答外来回执的接收方在进展的前提之内：那个交付是结果未知，接收方最终 saved 或确定拒绝时份额照样归还。确定拒绝之后的晚账不再推送，所以检 `EventuallyReleased` 的打开拒绝的配置不带晚账。
 - SendBoundary：一个 dispatch，一个实例。结算写之外不建模重试决定、新的 dispatch、取消与跨进程恢复。`MaxFaults` 是写确认丢失与读记录失败的总次数，活性依赖它有界，以及驱动被再次驱动（`WF_vars(Proc)`）。已经 start 的流只建模为一次接收与结算，不建模流内事实。

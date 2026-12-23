@@ -36,7 +36,8 @@ async function setup() {
     result: delivery.key.result,
     evidence: { kind: 'retained', custody },
   })
-  return { records: provider.received as AgentReceivedRecords<string>, push, question }
+  const { resolve } = dependencies.targets
+  return { records: provider.received as AgentReceivedRecords<string>, push, question, resolve }
 }
 
 // A result pushed again after its execution settled is answered with a settled receipt: the record it was saved in is gone.
@@ -143,6 +144,52 @@ describe('the Agent custody evidence of a settled receipt (#2400)', () => {
     expect(await adapter.verify(s.question({ ...s.receipt, owner: 'session-log' }))).toEqual({
       failure: { kind: 'handoff-invalid', reason: 'not-the-agent-consumer' },
     })
+  })
+})
+
+// The settlement deletes the received records, so an ACK that comes after it finds the record of a true receipt gone (#2529).
+describe('the Agent custody evidence of a record that went with its settlement', () => {
+  const gone: AgentReceivedRecords<string> = {
+    query: async () => ({ failure: { kind: 'terminal' } }),
+  }
+  const settlement = {
+    owner: 'session-log',
+    record: 'entry/9',
+    revision: '9',
+    digest: 'sha256:end',
+  }
+  type Resolve = ModelReceiverDependencies<string>['targets']['resolve']
+  const verdict = async (resolve?: Resolve) => {
+    const s = await setup()
+    const saved = await s.push()
+    const adapter = createAgentCustodyEvidence(gone, resolve && { resolve })
+    return { saved, answer: await adapter.verify(s.question(saved)) }
+  }
+
+  it('confirms the receipt once the settlement of the execution is read', async () => {
+    const { saved, answer } = await verdict(async () => ({
+      ok: { kind: 'settled', evidence: settlement },
+    }))
+    expect(answer).toEqual({ ok: saved })
+  })
+
+  it('answers unavailable while the settlement cannot be read, or is not there yet', async () => {
+    const s = await setup()
+    const saved = await s.push()
+    const answers: (Resolve | undefined)[] = [
+      undefined,
+      async () => ({ failure: { kind: 'denied', action: 'resolve' } }),
+      async () => {
+        throw new Error('fixture: targets threw')
+      },
+      s.resolve,
+    ]
+    for (const resolve of answers) {
+      const adapter = createAgentCustodyEvidence(gone, resolve && { resolve })
+      expect(await adapter.verify(s.question(saved))).toMatchObject({
+        failure: { kind: 'unavailable', dependency: 'consumer-evidence' },
+      })
+    }
   })
 })
 

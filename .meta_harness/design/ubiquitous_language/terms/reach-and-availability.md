@@ -533,4 +533,19 @@
 - **别混**：不是[观测框](interaction-and-dispatch.md#ul-observation-frame--观测框--observation-frame)，那是人拿着形按住 ⌘ 时围住一个窗口的框，读的是一次。不是屏幕截图的工具调用，那是 agent 自己发起的一次
 - **注意**：它的寿命不跟着通话。通话结束时由拿着它的 Plugin 自己放掉
 
+### UL-isolated-page · 隔离页 · Isolated Page
+
+> **中**：**桌面应用借给一份 Plugin 的界面代码的一个框，用来画一段不是它自己写的 HTML**。里面的 HTML 可以一边写一边画，写完之后脚本才跑。它的样子和应用一致。它读不到应用的页面、登录与别的画，也够不着这台电脑上的服务。它能对外说的只有一样：交给这份 Plugin 一个值，值上带着「是不是人刚刚动过」。
+>
+> **EN**: **A frame that the desktop application lends to the interface code of one plugin, to draw HTML that the
+> plugin did not write itself.** The HTML can be drawn while it is still being written; its scripts run only
+> when it is whole. It looks like the application. It cannot read the page of the application, the login or
+> another isolated page, and it cannot reach a service on this computer. The one thing it can say to the
+> outside is a value it hands to the plugin, marked with whether a person has just acted in it.
+
+- **形态**：对象
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 22）
+- **别混**：不是[设备口](#ul-device-port--设备口--device-port)，那给的是这台设备的一样能力。不是会话右栏的网页预览，那是窗口里单独的一个视图，同一时刻只有一个；隔离页是页面里的一个框，可以有许多。不是沙箱，那是 agent 的动作在哪里跑
+- **注意**：里面交出来的值是不可信的数据。「是不是人刚刚动过」由应用写，里面的脚本改不了
+
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

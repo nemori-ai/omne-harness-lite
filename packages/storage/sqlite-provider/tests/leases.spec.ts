@@ -11,14 +11,10 @@ describe('the leases of transaction domains', () => {
     expect(leases.open(session, 'worker-2', a)).toEqual({ kind: 'opened', epoch: 1 })
   })
 
-  it('answers held to the same holder asking twice, with the same epoch', () => {
+  it('answers the holder asking twice that the domain is open to it, at the same epoch', () => {
     const leases = new Leases()
     leases.open(session, 'worker-2', a)
-    expect(leases.open(session, 'worker-2', a)).toEqual({
-      kind: 'held',
-      epoch: 1,
-      owner: 'worker-2',
-    })
+    expect(leases.open(session, 'worker-2', a)).toEqual({ kind: 'opened', epoch: 1 })
   })
 
   it('answers held to another holder, with the epoch and the one holding it', () => {
@@ -195,10 +191,10 @@ describe('the leases of transaction domains', () => {
     })
     leases.open('elsewhere', 'worker-2', a)
     written.length = 0
-    expect(leases.stand(session, 'worker-3', b, true)).toMatchObject({ kind: 'opened', epoch: 5 })
+    expect(leases.open(session, 'worker-3', b, true)).toMatchObject({ kind: 'opened', epoch: 5 })
     expect(written).toEqual([[session, { epoch: 5, owner: 'worker-3' }]])
     leases.drop(b)
-    expect(leases.stand(session, 'worker-2', a, true)).toEqual({
+    expect(leases.open(session, 'worker-2', a, true)).toEqual({
       kind: 'unavailable',
       diagnostic: 'the owner of the domain could not be written down: disk full',
     })
@@ -214,14 +210,14 @@ describe('the leases of transaction domains', () => {
 
   it('stands: the holder itself is told it holds, another is told who does, a free domain is claimed', () => {
     const leases = new Leases()
-    expect(leases.stand(session, 'worker-2', a)).toEqual({ kind: 'opened', epoch: 1 })
-    expect(leases.stand(session, 'worker-2', a)).toEqual({ kind: 'opened', epoch: 1 })
-    expect(leases.stand(session, 'worker-3', b)).toEqual({
+    expect(leases.open(session, 'worker-2', a)).toEqual({ kind: 'opened', epoch: 1 })
+    expect(leases.open(session, 'worker-2', a)).toEqual({ kind: 'opened', epoch: 1 })
+    expect(leases.open(session, 'worker-3', b)).toEqual({
       kind: 'held',
       epoch: 1,
       owner: 'worker-2',
     })
-    expect(leases.stand(session, 'worker-3', b, true)).toEqual({
+    expect(leases.open(session, 'worker-3', b, true)).toEqual({
       kind: 'held',
       epoch: 1,
       owner: 'worker-2',
@@ -247,16 +243,16 @@ describe('the leases of transaction domains', () => {
 
   it('stands on a domain kept for an owner that went away: held, unless it may move, then the next epoch', () => {
     const leases = new Leases()
-    leases.stand(session, 'worker-2', a)
+    leases.open(session, 'worker-2', a)
     leases.drop(a)
-    expect(leases.stand(session, 'worker-3', b)).toEqual({
+    expect(leases.open(session, 'worker-3', b)).toEqual({
       kind: 'held',
       epoch: 1,
       owner: 'worker-2',
     })
-    expect(leases.stand(session, 'worker-3', b, true)).toMatchObject({ kind: 'opened', epoch: 2 })
+    expect(leases.open(session, 'worker-3', b, true)).toMatchObject({ kind: 'opened', epoch: 2 })
     const back = { worker: 'worker-2' }
-    expect(leases.stand(session, 'worker-2', back, true)).toEqual({
+    expect(leases.open(session, 'worker-2', back, true)).toEqual({
       kind: 'held',
       epoch: 2,
       owner: 'worker-3',
@@ -274,14 +270,14 @@ describe('a domain moved from an owner that left', () => {
 
   it('stays with an owner that has not come to this service since it started, and moves once it came and went', () => {
     const leases = new Leases({ book: kept })
-    expect(leases.stand(session, 'worker-3', b, true)).toEqual({
+    expect(leases.open(session, 'worker-3', b, true)).toEqual({
       kind: 'held',
       epoch: 2,
       owner: 'worker-2',
     })
     leases.open('elsewhere', 'worker-2', a)
     leases.drop(a)
-    expect(leases.stand(session, 'worker-3', b, true)).toEqual({
+    expect(leases.open(session, 'worker-3', b, true)).toEqual({
       kind: 'opened',
       epoch: 3,
     })

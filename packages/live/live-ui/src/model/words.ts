@@ -20,11 +20,15 @@ const UPSTREAM: Readonly<Record<string, string>> = {
 }
 const NOT_NOW = '这个会话现在接不了通话。'
 
+type Said = Readonly<{ text: string; tone: NoticeTone }>
+
 /** What a person reads for a notice, and in which tone; normal ends never come here. */
-export function noticeText(
-  notice: Notice,
-  graceMs: number,
-): Readonly<{ text: string; tone: NoticeTone }> {
+export function noticeText(notice: Notice, graceMs: number, unsent: boolean): Said {
+  const said = reasonText(notice, graceMs)
+  return unsent ? { ...said, text: `${said.text}接通前说的话没有送到。` } : said
+}
+
+function reasonText(notice: Notice, graceMs: number): Said {
   switch (notice.kind) {
     case 'mic-denied':
       return {

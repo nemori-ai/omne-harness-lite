@@ -61,6 +61,33 @@ describe('a point that draws by key', () => {
     expect(w.draw('shell.run')).toBe('generic:shell.run:done')
   })
 
+  it('what else a drawing says is what the point asks about, and the host reads it off the one that stands', async () => {
+    const quick = defineRenderPoint<Call>({
+      title: 'test',
+      name: 'notes.quick',
+      key: 'the name of the tool',
+      summary: 'How a call is drawn.',
+      carries: { early: { shape: { kind: 'boolean' }, says: 'true to be drawn early' } },
+    })
+    expect(quick.contract.item).toMatchObject({
+      shape: {
+        fields: {
+          render: {},
+          early: { shape: { kind: 'boolean' }, says: 'true to be drawn early', optional: true },
+        },
+      },
+    })
+    const w = await world()
+    await place(w.root, 'quick-ui', ctx => {
+      quick.declare(ctx.shell)
+      ctx.shell.putItem({ point: 'notes.quick', key: 'read' }, { render: diff, early: true })
+      quick.put(ctx.shell, 'write', diff)
+    })
+    expect(quick.item(w.shell, 'read')).toMatchObject({ early: true })
+    expect(quick.item(w.shell, 'write')?.['early']).toBeUndefined()
+    expect(quick.item(w.shell, 'nobody')).toBeUndefined()
+  })
+
   it('a drawing that throws falls back to the generic drawing, on this key only', async () => {
     const w = await world()
     await place(w.root, 'files-ui', ctx => {

@@ -107,6 +107,10 @@ function retried({ standing }: Held): boolean {
   )
 }
 
+export function unfrozen(record: PushProgress): boolean {
+  return record.result === null && !custodyEnded(record.acknowledgement)
+}
+
 export function workLeft(record: PushProgress): boolean {
   if (custodyEnded(record.acknowledgement))
     return record.cleanup !== 'released' || record.accounts.some(retried)
