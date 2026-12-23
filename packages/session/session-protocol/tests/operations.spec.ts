@@ -90,11 +90,14 @@ const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 const operations = sessionProtocol.operations
 
 describe('session/v1', () => {
-  it('is session major 1 with exactly the thirty-seven operations and one observation', () => {
+  it('is session major 1 with exactly the operations of the table and two observations', () => {
     expect(sessionProtocol.name).toBe('session')
     expect(sessionProtocol.major).toBe(1)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
-    expect(Object.keys(sessionProtocol.observations)).toEqual(['observe-session'])
+    expect(Object.keys(sessionProtocol.observations)).toEqual([
+      'observe-sessions',
+      'observe-session',
+    ])
   })
 
   it.each(Object.entries(table))(
@@ -201,6 +204,10 @@ describe('pin-session', () => {
     const list = operations['list-sessions'].body
     expectRoundTrip(list, { tenant, cursor: null, pinnedFirst: true })
     expectRoundTrip(list, { tenant, cursor: null })
+    const observed = sessionProtocol.observations['observe-sessions']
+    expect(observed.since).toBe(23)
+    expectRoundTrip(observed.open, { tenant })
+    expectRoundTrip(observed.frame, { kind: 'changed' })
   })
 })
 

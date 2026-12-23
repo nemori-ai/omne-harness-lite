@@ -21,6 +21,7 @@ function isListEvent(event: WorkspaceEvent): event is ListEvent {
   return (
     event.kind === 'list-load' ||
     event.kind === 'list-back' ||
+    event.kind === 'list-changed' ||
     event.kind === 'list-more' ||
     event.kind === 'list-read'
   )

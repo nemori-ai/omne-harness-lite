@@ -198,7 +198,7 @@ describe('会话列表的行', () => {
     ])
   })
 
-  it('状态词只给正在初始化与已冻结，中性；正常的会话什么都不写', async () => {
+  it('行尾的状态词只给正在初始化与已冻结，中性；正常的会话行尾什么都不写，在跑的写在标题下面', async () => {
     const fake = createFakeClient()
     await mountModule(fake.client, TENANT)
     ;(await fake.next('list-sessions')).answer(
@@ -223,7 +223,7 @@ describe('会话列表的行', () => {
       [word('在建的'), word('冻住的')].map(node => node?.getAttribute('data-state-word')),
     ).toEqual(['initializing', 'frozen'])
     expect(document.querySelector('[data-status-pill]')).toBeNull()
-    expect(screen.getByRole('button', { name: /在跑的/u }).textContent).toBe('在跑的')
+    expect(screen.getByRole('button', { name: /在跑的/u }).textContent).toBe('在跑的处理中')
     expect(screen.getByRole('button', { name: /歇着的/u }).textContent).toBe('歇着的')
   })
 })

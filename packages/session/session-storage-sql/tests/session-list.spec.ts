@@ -326,6 +326,7 @@ describe('directory.list', () => {
             relation: { kind: 'main' },
             root: 'session-1',
             depth: 0,
+            backgroundCalls: 0,
             attendance: 'attended',
             definition: 'assistant',
             toReference: null,

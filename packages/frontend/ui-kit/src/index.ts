@@ -95,6 +95,7 @@ export {
   type NoticeFact,
 } from './patterns/inline-notice.tsx'
 export { LoadingIndicator, LoadingState, useLoopPause } from './patterns/loading-state.tsx'
+export { WorkMark, type WorkKind } from './patterns/work-mark.tsx'
 export { type BlockRead, ReadBlock } from './patterns/read-block.tsx'
 export {
   DirectorySearch,

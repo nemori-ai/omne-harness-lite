@@ -14,6 +14,7 @@ import {
   useMotionCue,
   useReducedMotion,
   PinIcon,
+  WorkMark,
 } from '@omne-harness/ui-kit'
 import { attachWhile, type Reader } from '@omne-harness/shell-contract'
 import { encodeInstant } from '@omne-harness/utc-instant'
@@ -33,6 +34,7 @@ import {
   conversationsOf,
   sessionName,
   shownBy,
+  workOf,
   type ListedSession,
   type ListPage,
   type SessionList,
@@ -266,6 +268,15 @@ function RowTail({
   return usual === null || with_ === undefined || with_ === usual ? null : <span>{with_}</span>
 }
 
+/** The line under the title: what the agent is at, else how long ago it last was. Work that waits for the person is
+ *  said at the end of the row, and nothing moves here. */
+function RowNow({ work, age }: Readonly<{ work: ReturnType<typeof workOf>; age: string | null }>) {
+  if (work === null && age === null) return null
+  return (
+    <span className="omne-session-item-age">{work === null ? age : <WorkMark kind={work} />}</span>
+  )
+}
+
 type RowFaceProps = Readonly<{
   item: ListedSession
   usual: string | null
@@ -304,7 +315,7 @@ const RowFace = memo(function RowFace({
     >
       <span className="omne-session-item-words">
         <span className="omne-session-item-title">{sessionName(item)}</span>
-        {age === null ? null : <span className="omne-session-item-age">{age}</span>}
+        <RowNow work={waiting === undefined ? workOf(item) : null} age={age} />
       </span>
       <span className="omne-session-item-tail">
         <RowTail item={item} usual={usual} waiting={waiting} />
@@ -346,7 +357,14 @@ function SessionRow({
       data-arriving={arriving || undefined}
       data-pinned={item.pinned || undefined}
     >
-      {field ?? drawn()}
+      {field === null ? (
+        drawn()
+      ) : (
+        <div className="omne-session-item-naming">
+          {row()}
+          {field}
+        </div>
+      )}
     </li>
   )
 }

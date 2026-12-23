@@ -148,7 +148,12 @@ function carriedExpectation(state: unknown): Carried {
   }
 }
 
-type Listed = Pick<WorkSnapshot, 'lifecycle'> & Partial<Pick<WorkSnapshot, 'definition'>> & Standing
+type Listed = Pick<WorkSnapshot, 'lifecycle' | 'backgroundCalls'> &
+  Partial<Pick<WorkSnapshot, 'definition'>> &
+  Standing
+
+const openCalls = ({ backgroundCalls = [] }: Listed): number =>
+  backgroundCalls.filter(call => call.settled === undefined).length
 
 type CachedRow = ReturnType<typeof oneRow>
 
@@ -244,6 +249,7 @@ export function planSessionDirectory(
       attendance: String(attendance),
       definition,
       pinned_at: pinned,
+      background_calls: openCalls(snapshot),
     },
   }
   const archive = archiveOps({ tenant, session }, { previous, snapshot, at }, entries)

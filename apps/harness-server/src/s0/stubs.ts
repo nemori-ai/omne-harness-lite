@@ -346,6 +346,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'tenantDomainLookup',
       'tenantDomainRegistration',
       'tenantRegistrations',
+      'sessionListChanges',
       'sessionPrincipalBindings',
       'sessionScopeOwners',
       'sessionHistoryLog',

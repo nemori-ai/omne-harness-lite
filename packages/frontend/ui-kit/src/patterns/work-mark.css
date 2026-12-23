@@ -1,0 +1,42 @@
+/* As tall as the line of words it stands in: a row that starts or stops moving keeps its height. */
+.omne-work {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+  gap: calc(var(--spacing) * 1.5);
+}
+.omne-work-ink {
+  flex: none;
+  width: var(--omne-icon-label);
+  color: var(--omne-ink-muted);
+}
+.omne-work-ink > svg {
+  display: block;
+  width: 100%;
+  margin-block: calc((1lh - var(--omne-icon-label)) / 2);
+  overflow: visible;
+}
+.omne-work[data-work='working'] .omne-work-ink {
+  color: var(--omne-ink-primary);
+}
+/* Waiting is slower than working, and nothing is written: the drop only wets and dries. */
+.omne-work[data-work='awaitingBackground'] .omne-loading-wet {
+  animation-duration: calc(var(--omne-motion-activity) * 2);
+}
+.omne-work[data-work='awaitingBackground'] .omne-loading-brush {
+  animation: none;
+}
+.omne-work-ink[data-paused='true'] :is(.omne-loading-wet, .omne-loading-brush) {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .omne-work .omne-loading-wet {
+    animation: none;
+  }
+  .omne-work[data-work='working'] .omne-loading-trace {
+    opacity: 0.9;
+  }
+  .omne-work[data-work='awaitingBackground'] .omne-loading-trace {
+    opacity: 0.4;
+  }
+}

@@ -39,6 +39,7 @@ import {
   contextInitialization,
   type ContextCreation,
 } from '../../assembly/session-context-initialization.ts'
+import { sessionListChangesKey } from '../session-list-changes.ts'
 import { LOCAL_CLIENT_HISTORY_KINDS } from '../../local/operator-defaults.ts'
 import {
   OUTBOUND_GATE_KEY,
@@ -130,6 +131,7 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
     lifecycle,
     title,
     ...(item.pinned === true ? { pinned: true } : {}),
+    ...(item.backgroundCalls === undefined ? {} : { backgroundCalls: item.backgroundCalls }),
     relation: relation.kind,
     parent: relation.kind === 'child' ? relation.parent : null,
     origin: relation.kind === 'handoff' ? relation.origin : null,
@@ -207,14 +209,7 @@ async function placeOf(
 export function sessionListingOf(directory: SessionDirectory<Principal>): SessionListing {
   return {
     place: input => placeOf(directory, input),
-    list: ({ filter, pinnedFirst, ...input }) =>
-      pageOf(
-        directory.list({
-          ...input,
-          filter: filterOf(filter),
-          ...(pinnedFirst ? { pinnedFirst } : {}),
-        }),
-      ),
+    list: ({ filter, ...input }) => pageOf(directory.list({ ...input, filter: filterOf(filter) })),
     listArchived: async ({ filter, ...input }) => {
       const from = boundOf(input.from)
       const to = boundOf(input.to)
@@ -273,6 +268,7 @@ export function sessionAccessRowWith(
     loopSelections,
     keptValues,
     permissionModes: sessionPermissionModes,
+    listChanges: ctx => ctx.get(sessionListChangesKey),
     prepareCreation: prepare,
   })
   return defineRow({

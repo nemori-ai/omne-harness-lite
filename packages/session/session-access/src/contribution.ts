@@ -1,3 +1,4 @@
+import { createChangeObservation } from '@omne-harness/access-cordis-contract'
 import type {
   AccessContribution,
   EndOf,
@@ -44,6 +45,7 @@ import type {
   RunFailureCauses,
   SessionAccessFaces,
   SessionAccessSettings,
+  SessionListChanges,
   SessionListing,
   SessionPermissionModes,
   TargetTenantPrincipals,
@@ -75,12 +77,14 @@ export type SessionContributionInput = Readonly<{
   loopSelections: () => LoopSelections | undefined
   keptValues: () => KeptValues | undefined
   permissionModes: () => SessionPermissionModes | undefined
+  listChanges: () => SessionListChanges | undefined
   principals: TargetTenantPrincipals
   facts: PrincipalFacts
   settings: SessionAccessSettings
   requests: Pick<RequestDrain, 'enqueue' | 'isQueued'>
 }>
 
+type ObserveSessions = SessionProtocol['observations']['observe-sessions']
 type ObserveSession = SessionProtocol['observations']['observe-session']
 
 type TenantPrincipal = Readonly<{ principal: Principal; tenantText: string }>
@@ -259,6 +263,15 @@ export function createSessionContribution(
       'change-permission-mode': (call, body) => changePermissionMode(held, call.principal, body),
     },
     observations: {
+      'observe-sessions': createChangeObservation<ObserveSessions>({
+        async admits(login, open) {
+          const issued = await principalFor(login, open.tenant)
+          return 'outcome' in issued ? issued.outcome : 'admitted'
+        },
+        subscribe: (open, listener) =>
+          input.listChanges()?.subscribe(tenantTextOf(open.tenant), listener),
+        frame: { kind: 'changed' },
+      }),
       'observe-session': async (context, open) => {
         const admitted = await target(context.principal, open.tenant, open.session)
         if ('outcome' in admitted) return admitted

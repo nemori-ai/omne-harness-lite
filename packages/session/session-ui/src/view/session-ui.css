@@ -166,8 +166,17 @@
   .omne-session-items li[data-pinned] + li:not([data-pinned]) {
     margin-block-start: var(--omne-space-block);
   }
-  .omne-session-items .omne-session-title-field {
-    margin-block: var(--omne-space-inline);
+  /* The field stands in the room of the row it renames, so no row below moves. */
+  .omne-session-item-naming {
+    display: grid;
+    grid-template-areas: 'row';
+    align-items: center;
+  }
+  .omne-session-item-naming > * {
+    grid-area: row;
+  }
+  .omne-session-item-naming > .omne-session-item {
+    visibility: hidden;
   }
   .omne-session-item-meta,
   .omne-archived-meta {

@@ -20,7 +20,7 @@ type Input = StandingQuery &
     pinnedFirst?: true
   }>
 
-const COLUMNS = `session, created_at, last_activity_at, lifecycle, title, pinned_at, ${STANDING_COLUMNS}`
+const COLUMNS = `session, created_at, last_activity_at, lifecycle, title, pinned_at, background_calls, ${STANDING_COLUMNS}`
 const nullable = (cell: Row[string] | undefined): string | null =>
   cell === null || cell === undefined ? null : text(cell)
 const optionalText = (value: unknown): boolean => value === undefined || typeof value === 'string'
@@ -127,6 +127,7 @@ export default handler('session.list', (raw, port) => {
     lifecycle: text(row['lifecycle']),
     title: nullable(row['title']),
     ...(row['pinned_at'] === null ? {} : { pinned: true as const }),
+    backgroundCalls: Number(row['background_calls']),
     archivedAt: null,
     archivedBy: null,
     ...standingOfRow(row, reference),

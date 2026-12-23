@@ -37,6 +37,7 @@ import type {
   RunFailureCauses,
   SessionAccessFaces,
   SessionAccessSettings,
+  SessionListChanges,
   SessionListing,
   SessionPermissionModes,
   TargetTenantPrincipals,
@@ -66,6 +67,7 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   loopSelections?: (ctx: Context) => LoopSelections | undefined
   keptValues?: (ctx: Context) => KeptValues | undefined
   permissionModes?: (ctx: Context) => SessionPermissionModes | undefined
+  listChanges?: (ctx: Context) => SessionListChanges | undefined
   prepareCreation?: (input: SessionCreateInput) => SessionCreateInput
 }>
 
@@ -156,6 +158,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               loopSelections: () => input.loopSelections?.(ctx),
               keptValues: () => input.keptValues?.(ctx),
               permissionModes: () => input.permissionModes?.(ctx),
+              listChanges: () => input.listChanges?.(ctx),
               principals,
               facts: input.facts,
               settings,

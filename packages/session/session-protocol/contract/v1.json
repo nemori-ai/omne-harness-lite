@@ -22,7 +22,7 @@
     "20": "sha256:b89ab6a3f7eb53c9699eca9668fd53379ee658de878409cd589033f01f366777",
     "21": "sha256:b1d04aaca58d0a956a0567c87597cd9b79203fcc5dd235ed9d13d02d4fd0fb76",
     "22": "sha256:f3aa16e284f763c5591523c1517ab5df447ff34f1dfec2bda175e0bcfc50d714",
-    "23": "sha256:46494679e598dfdb51e4a4a4e248550de8b798b605cb22f2645221caa43b2d47"
+    "23": "sha256:fba75c5b17e8c574b7d99172ce7b981046c1a8a4d014beb6f618cd11e430b24e"
   },
   "major": 1,
   "name": "session",
@@ -299,6 +299,34 @@
           },
           "kind": "object"
         }
+      },
+      "observe-sessions": {
+        "ends": [],
+        "frame": {
+          "fields": {
+            "kind": {
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "changed"
+                ]
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "identity": "login",
+        "open": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "since": 23
       }
     },
     "operations": {
@@ -1470,6 +1498,13 @@
                           ]
                         }
                       },
+                      "backgroundCalls": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "count"
+                        },
+                        "since": 23
+                      },
                       "createdAt": {
                         "rule": {
                           "kind": "one-of",
@@ -2027,6 +2062,13 @@
                             "unattended"
                           ]
                         }
+                      },
+                      "backgroundCalls": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "count"
+                        },
+                        "since": 23
                       },
                       "createdAt": {
                         "rule": {

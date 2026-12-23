@@ -2752,6 +2752,8 @@ export type SessionListItem = Readonly<{
     lastActivityAt: string | null;
     lifecycle: WorkSnapshot['lifecycle'];
     title: string | null;
+    pinned?: true;
+    backgroundCalls?: number;
     archivedAt: string | null;
     archivedBy: ArchivedBy | null;
     relation: SessionListRelation;
@@ -2788,6 +2790,7 @@ export interface SessionDirectory<P> {
     list(input: DirectoryAccess<P> & Readonly<{
         lifecycle?: UnarchivedLifecycle;
         titleContains?: string;
+        pinnedFirst?: true;
     }>): Reply<SessionListPage>;
     listArchived(input: DirectoryAccess<P> & Readonly<{
         from: string | null;
@@ -4834,8 +4837,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:f42bd6ed2db31a35a134cbbc15f3ea310f93d3e4a57e210ddcdf6043a13419f9";
-export declare const SESSION_RELEASE_DIGEST = "sha256:f42bd6ed2db31a35a134cbbc15f3ea310f93d3e4a57e210ddcdf6043a13419f9";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d760de03b9a1d3efd48f09f3073593c02028fa58913de4cd960b4fdebc0046d3";
+export declare const SESSION_RELEASE_DIGEST = "sha256:d760de03b9a1d3efd48f09f3073593c02028fa58913de4cd960b4fdebc0046d3";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6547,6 +6550,10 @@ export type DeclarationChange = Readonly<{
 }> | Readonly<{
     kind: 'title';
     value: string | null;
+    authorization: DurableEvidence;
+}> | Readonly<{
+    kind: 'pinned';
+    value: boolean;
     authorization: DurableEvidence;
 }> | Readonly<{
     kind: 'declaration';

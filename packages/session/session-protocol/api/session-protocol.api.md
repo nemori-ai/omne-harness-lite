@@ -1381,6 +1381,7 @@ export declare const sessionProtocol: {
                     readonly next: string | null;
                     readonly sessions: readonly {
                         readonly attendance?: "attended" | "unattended";
+                        readonly backgroundCalls?: number;
                         readonly createdAt: import("@omne-harness/utc-instant").Instant | null;
                         readonly definition?: string;
                         readonly depth?: number;
@@ -1388,6 +1389,7 @@ export declare const sessionProtocol: {
                         readonly lifecycle: "active" | "archived" | "dormant" | "frozen" | "initializing";
                         readonly origin?: string | null;
                         readonly parent?: string | null;
+                        readonly pinned?: boolean;
                         readonly relation?: "child" | "handoff" | "main";
                         readonly root?: string;
                         readonly session: string;
@@ -1410,6 +1412,7 @@ export declare const sessionProtocol: {
                 readonly definition?: string | null;
                 readonly limit?: number;
                 readonly parent?: string | null;
+                readonly pinnedFirst?: boolean;
                 readonly relation?: "child" | "handoff" | "main" | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
@@ -1423,6 +1426,7 @@ export declare const sessionProtocol: {
                         readonly archivedAt: import("@omne-harness/utc-instant").Instant | null;
                         readonly archivedBy: "auto" | "parent" | "person" | null;
                         readonly attendance?: "attended" | "unattended";
+                        readonly backgroundCalls?: number;
                         readonly createdAt: import("@omne-harness/utc-instant").Instant | null;
                         readonly definition?: string;
                         readonly depth?: number;
@@ -1430,6 +1434,7 @@ export declare const sessionProtocol: {
                         readonly lifecycle: "active" | "archived" | "dormant" | "frozen" | "initializing";
                         readonly origin?: string | null;
                         readonly parent?: string | null;
+                        readonly pinned?: boolean;
                         readonly relation?: "child" | "handoff" | "main";
                         readonly root?: string;
                         readonly session: string;
@@ -2105,6 +2110,31 @@ export declare const sessionProtocol: {
             readonly countsAsAccess: true;
             readonly since: 20;
         };
+        readonly 'pin-session': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly controlId: string;
+                    readonly pinned: boolean;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+                readonly pinned: boolean;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 23;
+        };
         readonly 'take-back-input': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
@@ -2132,6 +2162,18 @@ export declare const sessionProtocol: {
     readonly name: "session";
     readonly major: 1;
     readonly observations: {
+        readonly 'observe-sessions': {
+            readonly identity: "login";
+            readonly open: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly frame: import("@omne-harness/public-contract").Codec<{
+                readonly kind: "changed";
+            }>;
+            readonly ends: readonly [
+            ];
+            readonly since: 23;
+        };
         readonly 'observe-session': {
             readonly identity: "login";
             readonly open: import("@omne-harness/public-contract").Codec<{

@@ -160,6 +160,7 @@ const sessionItem = {
   lifecycle: { rule: literal('initializing', 'dormant', 'active', 'frozen', 'archived') },
   title: { rule: nullable(anyText) },
   pinned: { rule: boolean, optional: true, since: 23 },
+  backgroundCalls: { rule: { kind: 'count' }, optional: true, since: 23 },
   ...standing,
 } as const
 const listOf = <const F extends Fields>(item: F) =>
@@ -942,6 +943,13 @@ export const sessionProtocol = defineProtocol({
     },
   },
   observations: {
+    'observe-sessions': {
+      identity: 'login',
+      open: ruleCodec(object({ tenant: { rule: tenant } })),
+      frame: ruleCodec(object({ kind: { rule: literal('changed') } })),
+      ends: [],
+      since: 23,
+    },
     'observe-session': {
       identity: 'login',
       open: ruleCodec(observeSessionOpen),
