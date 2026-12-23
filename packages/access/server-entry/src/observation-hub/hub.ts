@@ -60,12 +60,6 @@ export type ObservationHub = Readonly<{
 
 type Reason = EndReason<string>
 
-export const PACED = Symbol('server-entry: paced frames')
-
-function isPaced(frames: object): boolean {
-  return (frames as { readonly [PACED]?: unknown })[PACED] === true
-}
-
 function text(fields: readonly (readonly [string, JsonValue])[]): string {
   return writeJsonText({ kind: 'object', entries: fields.map(([key, value]) => ({ key, value })) })
 }
@@ -113,11 +107,18 @@ function endOf(
 
 type Frames = AsyncGenerator<unknown, unknown>
 /** The frames of an observation, and which of them need not wait at the gate; one that cannot say waits. */
-type Accepted = Readonly<{ frames: Frames; free(frame: unknown): boolean }>
+type Accepted = Readonly<{ frames: Frames; paced: boolean; free(frame: unknown): boolean }>
 
-function acceptedOf(frames: Frames, restsOnNothing?: (frame: never) => boolean): Accepted {
+type Opened = Readonly<{
+  frames: Frames
+  paced?: boolean
+  restsOnNothing?: ((frame: never) => boolean) | undefined
+}>
+
+function acceptedOf({ frames, paced = false, restsOnNothing }: Opened): Accepted {
   return {
     frames,
+    paced,
     free(frame) {
       try {
         return restsOnNothing?.(frame as never) === true
@@ -171,7 +172,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     )
     watch.release()
     if (decided.kind === 'done' && decided.value.outcome === 'succeeded')
-      return acceptedOf(decided.value.frames, decided.value.restsOnNothing)
+      return acceptedOf(decided.value)
     if (decided.kind === 'interrupted' && decided.by === 'gone') return undefined
     if (decided.kind === 'threw') note('access.frame-source-fault')
     const outcome = decided.kind === 'done' ? decided.value.outcome : 'basis-unavailable'
@@ -211,10 +212,9 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     input: HubOpen,
     claim: ObservationClaim<string>,
     stream: SseStream,
-    { frames, free }: Accepted,
+    { frames, paced, free }: Accepted,
     ended: Promise<Step>,
   ): Promise<void> {
-    const paced = isPaced(frames)
     let report = input.reportAccess
     for (;;) {
       const step = await nextStep(frames, ended)

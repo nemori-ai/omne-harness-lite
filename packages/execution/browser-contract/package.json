@@ -13,6 +13,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./hold": {
+      "source": "./src/hold.ts",
+      "types": "./dist/hold.d.ts",
+      "import": "./dist/hold.js"
+    },
     "./testing": {
       "source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",

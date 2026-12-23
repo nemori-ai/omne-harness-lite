@@ -41,7 +41,8 @@ function framesReadAs(
       const driver = await backend.start(input)
       if (!('open' in driver)) return driver
       return over(driver, {
-        open: async identity => over(await driver.open(identity), { frameOriginOf: origin }),
+        open: async (identity, gate) =>
+          over(await driver.open(identity, gate), { frameOriginOf: origin }),
       })
     },
   }

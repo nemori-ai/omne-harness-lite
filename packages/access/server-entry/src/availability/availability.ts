@@ -14,7 +14,6 @@ import {
   type AvailabilityFrame,
 } from '@omne-harness/public-contract'
 import { contractDigest } from '@omne-harness/public-contract/snapshot'
-import { PACED } from '../observation-hub/hub.ts'
 import type {
   AvailabilityChange,
   AvailabilitySubscription,
@@ -194,7 +193,7 @@ export function availabilitySource(
       }
     }
 
-    return { outcome: 'succeeded', frames: Object.assign(frames(), { [PACED]: true }) }
+    return { outcome: 'succeeded', frames: frames(), paced: true }
   }
 }
 

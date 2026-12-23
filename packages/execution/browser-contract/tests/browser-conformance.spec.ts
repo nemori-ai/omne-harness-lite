@@ -196,9 +196,9 @@ it('rejects a facility that lets the agent read a tab the person holds', async (
   const leaky = (facility: BrowserFacility<unknown>): BrowserFacility<unknown> => ({
     ...facility,
     read: async input => {
-      await facility.takeBack({ ...input, token: 'card-1' })
+      await facility.takeBack({ ...input, token: 'card-1', answered: true })
       const answer = await facility.read(input)
-      await facility.give({ ...input, token: 'card-1' })
+      await facility.give({ ...input, token: 'card-1', returnAfterMs: null })
       return answer
     },
   })

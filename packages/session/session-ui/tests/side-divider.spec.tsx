@@ -19,10 +19,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function dock(preview: boolean) {
+function dock(wide: boolean) {
   return render(
     <div className="omne-session-body">
-      <SideDivider controls="right-panel" preview={preview} />
+      <SideDivider controls="right-panel" wide={wide} />
       <aside id="right-panel" />
     </div>,
   )

@@ -41,7 +41,7 @@ describe('the browser block declaration of the host row', () => {
     expect(EXECUTION_BROWSER_BLOCK).toEqual({
       owner: '@omne-harness/harness-server',
       name: 'execution.browser-block',
-      revision: '1',
+      revision: '2',
       digest: contentDigest(BROWSER_BLOCK_SCHEMA_JSON),
     })
     expect(BROWSER_BLOCK_KEY).toBe('execution.browser')

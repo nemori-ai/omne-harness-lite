@@ -1,9 +1,22 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
-import type { PageFrame, TabInfo } from '@omne-harness/browser-contract'
+import type {
+  FilePart,
+  FileTaken,
+  GivenBack,
+  HoldCard,
+  InstanceAnswer,
+  PersonBatch,
+  PersonUse,
+  QuestionAnswer,
+  SeenTab,
+  TabSight,
+  Turned,
+  ViewRoom,
+} from '@omne-harness/browser'
+import type { BrowserIdentity } from '@omne-harness/browser-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Instant } from '@omne-harness/utc-instant'
 
-/** The application decides whether this login acts for the tenant; the plugin cannot read a login. */
 export interface BrowserPrincipals {
   actingFor(
     login: LoginIdentity,
@@ -15,37 +28,90 @@ export type SessionScope =
   | Readonly<{ kind: 'scope'; scope: string }>
   | Readonly<{ kind: 'ended' | 'denied' | 'unavailable' }>
 
-/** The scope the tabs of a session are opened in, read as the principal; another tenant's session is denied. */
+/** Which session opened the tabs of a scope: the one asked about or one it sent out, by name; `elsewhere` any other. */
+export type ScopePlaces =
+  | Readonly<{ kind: 'denied' | 'unavailable' }>
+  | Readonly<{
+      kind: 'placed'
+      of: ReadonlyMap<string, Readonly<{ session: string }> | 'elsewhere' | 'unknown'>
+    }>
+
 export interface SessionScopes {
   scopeOf(principal: Principal, tenant: TenantId, session: string): Promise<SessionScope>
+  placesOf(
+    principal: Principal,
+    tenant: TenantId,
+    session: string,
+    scopes: readonly string[],
+  ): Promise<ScopePlaces>
+  /** The session of the tenant that opened the tabs of a scope; undefined when that cannot be told. */
+  openerOf(tenant: TenantId, scope: string): Promise<string | undefined>
 }
-
-export type Knowing = 'yes' | 'no' | 'unknown'
 
 /** Absent: the tenant has no browser where it is held, so no tab either. */
 export type Reach<T> =
   | Readonly<{ kind: 'answered'; value: T }>
   | Readonly<{ kind: 'absent' | 'unavailable' | 'unknown' }>
 
-/** The browser of the tenant, reached by asking the holder of its tenant unit; taken at each call. */
+export type BrowserChoices = Readonly<{ identity: BrowserIdentity; returnAfterMs: number | null }>
+
 export interface BrowserPeople {
-  tabs(tenant: TenantId, scope: string): Promise<Reach<readonly TabInfo[]>>
-  show(
+  list(tenant: TenantId): Promise<Reach<readonly SeenTab[]>>
+  open(
+    tenant: TenantId,
+    scope: string,
+    input: BrowserChoices & Readonly<{ url: string | null }>,
+  ): Promise<Reach<InstanceAnswer<string>>>
+  take(
     tenant: TenantId,
     tab: string,
-    present: Knowing,
-  ): Promise<Reach<'shown' | 'not-present' | 'not-found' | 'failed'>>
-  hide(tenant: TenantId, tab: string): Promise<Reach<'hidden' | 'not-found'>>
-  giveBack(
+    returnAfterMs: number | null,
+  ): Promise<Reach<Turned | 'not-found'>>
+  lock(tenant: TenantId, tab: string): Promise<Reach<Turned | 'not-found'>>
+  close(tenant: TenantId, tab: string): Promise<Reach<Turned | 'not-found'>>
+  unlock(tenant: TenantId, tab: string): Promise<Reach<'unlocked' | 'not-found'>>
+  giveBack(tenant: TenantId, tab: string, card: HoldCard | null): Promise<Reach<GivenBack>>
+  heard(
     tenant: TenantId,
     tab: string,
-    card: Readonly<{ token: string; waits: Knowing }> | null,
-  ): Promise<Reach<'returned' | 'card-waits' | 'not-found' | Readonly<{ ask: string }>>>
-  picture(
+    notice: string,
+    interrupted: boolean,
+  ): Promise<Reach<'noted'>>
+  use(tenant: TenantId, tab: string, batch: PersonBatch): Promise<Reach<PersonUse>>
+  handFile(
     tenant: TenantId,
     tab: string,
-  ): Promise<Reach<Readonly<{ info: TabInfo; frame: PageFrame }> | 'not-found'>>
+    part: FilePart,
+  ): Promise<Reach<Exclude<PersonUse, 'done'> | FileTaken>>
+  answer(
+    tenant: TenantId,
+    tab: string,
+    ask: number,
+    answer: QuestionAnswer | null,
+  ): Promise<Reach<PersonUse>>
   clearIdentity(tenant: TenantId): Promise<Reach<'cleared' | 'unavailable'>>
+}
+
+export type NoticeOf = 'taken' | 'locked' | 'closed' | 'returned'
+/** `idle`: the agent was not at work and has nothing to be told. */
+export type NoticeHeard = 'interrupted' | 'woken' | 'idle' | 'not-told'
+
+/** Tells the agent whose tab it was what the person did. The same notice told again is told once. */
+export interface AgentNotices {
+  tell(
+    tenant: TenantId,
+    notice: Readonly<{ name: string; scope: string; tab: string; of: NoticeOf }>,
+  ): Promise<NoticeHeard>
+}
+
+/** Answers the card a tab was given with, as the login who gives the tab back; `gone`: it waits no more. */
+export interface HandoffCards {
+  answer(
+    principal: Principal,
+    tenant: TenantId,
+    token: string,
+    did: 'done' | 'cannot',
+  ): Promise<'answered' | 'gone' | 'waits' | 'unknown'>
 }
 
 export type RememberedEntry = Readonly<{ site: string; name: string; rememberedAt: Instant | null }>
@@ -57,7 +123,6 @@ export type KeptSite = Readonly<{
   usedAt: Instant | null
 }>
 
-/** What the browser remembers for a tenant, kept in the secret custody; a value never comes out. */
 export interface BrowserRemembered {
   list(tenant: TenantId): Promise<readonly RememberedEntry[] | 'unavailable'>
   sites(tenant: TenantId): Promise<readonly KeptSite[] | 'unavailable'>
@@ -65,12 +130,16 @@ export interface BrowserRemembered {
   remove(tenant: TenantId, site: string, name: string): Promise<KeptWrite>
 }
 
-/** Whether the person who asks is at the machine of the browser, and whether the card a tab is held for waits. */
-export interface BrowserSurroundings {
-  present(): Knowing
-  cardWaits(principal: Principal, tenant: TenantId, token: string): Promise<Knowing>
+export interface BrowserSettings {
+  of(tenant: TenantId): Promise<BrowserChoices>
 }
 
-export interface BrowserChanges {
+export interface BrowserSights {
+  watch(
+    tenant: TenantId,
+    tab: string,
+    room: ViewRoom,
+    signal: AbortSignal,
+  ): AsyncGenerator<TabSight, 'closed'> | undefined
   subscribe(tenant: TenantId, listener: Readonly<{ changed(): void; closed(): void }>): () => void
 }

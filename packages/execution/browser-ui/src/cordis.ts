@@ -4,5 +4,6 @@ export {
   BROWSER_TAB_ORDER,
   createBrowserUiModule,
   type BrowserUiOptions,
+  type SideOpener,
 } from './module.tsx'
 export { browserParts } from './parts.ts'

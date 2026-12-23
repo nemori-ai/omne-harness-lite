@@ -4,14 +4,14 @@ type Scope = 'a' | 'b'
 type Slot = {
   used: boolean
   scope: Scope
-  holder: 'agent' | 'person'
+  kept: boolean
   touched: number
   waiting: 0 | 1
 }
 const LIMIT = 2
 const IDLE_MS = 10
 
-const empty = (): Slot => ({ used: false, scope: 'a', holder: 'agent', touched: 0, waiting: 0 })
+const empty = (): Slot => ({ used: false, scope: 'a', kept: false, touched: 0, waiting: 0 })
 let slots: Slot[] = [empty(), empty()]
 let released: Scope[] = []
 let now = 0
@@ -31,7 +31,7 @@ function tabsOf(): CapacityTab[] {
           {
             id: String(index),
             scope: slot.scope,
-            holder: slot.holder,
+            kept: slot.kept,
             touched: slot.touched,
             waiting: slot.waiting,
           },
@@ -48,12 +48,12 @@ function reclaim(ids: readonly string[]): void {
     const tab: CapacityTab = {
       id,
       scope: slot.scope,
-      holder: slot.holder,
+      kept: slot.kept,
       touched: slot.touched,
       waiting: slot.waiting,
     }
     if (!idleReclaimable(tab, now, IDLE_MS)) bad = true
-    if (slot.holder === 'person' || slot.waiting > 0) bad = true
+    if (slot.kept || slot.waiting > 0) bad = true
     slots = slots.map((each, at) => (at === index ? empty() : each))
   }
 }
@@ -71,7 +71,7 @@ export const doOpen = (scope: Scope) => {
   const free = slots.findIndex(slot => !slot.used)
   if (free < 0) return
   slots = slots.map((slot, at) =>
-    at === free ? { used: true, scope, holder: 'agent', touched: now, waiting: 0 } : slot,
+    at === free ? { used: true, scope, kept: false, touched: now, waiting: 0 } : slot,
   )
   check()
 }
@@ -96,7 +96,7 @@ export const doGive = (index: 0 | 1) => {
   if (!take()) return
   const slot = slots[index]
   if (slot === undefined || !slot.used) return
-  slots = slots.map((each, at) => (at === index ? { ...each, holder: 'person' } : each))
+  slots = slots.map((each, at) => (at === index ? { ...each, kept: true } : each))
   check()
 }
 
@@ -104,7 +104,7 @@ export const doTakeBack = (index: 0 | 1) => {
   if (!take()) return
   const slot = slots[index]
   if (slot === undefined || !slot.used) return
-  slots = slots.map((each, at) => (at === index ? { ...each, holder: 'agent' } : each))
+  slots = slots.map((each, at) => (at === index ? { ...each, kept: false } : each))
   check()
 }
 
