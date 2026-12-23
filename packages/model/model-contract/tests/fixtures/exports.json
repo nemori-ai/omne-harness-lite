@@ -1163,6 +1163,11 @@
               "pending": false
             },
             {
+              "name": "GenerationMediaOutput",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "GenerationOutput",
               "kind": "type",
               "pending": false
@@ -1469,6 +1474,11 @@
             },
             {
               "name": "NamedCallEnd",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedCallProduct",
               "kind": "type",
               "pending": false
             },

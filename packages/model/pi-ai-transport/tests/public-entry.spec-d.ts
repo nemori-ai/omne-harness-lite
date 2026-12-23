@@ -109,6 +109,7 @@ it('a route names its endpoints by interface, its accounting, auth, product host
             | 'queue'
             | 'videos'
             | 'speech'
+            | 'transcriptions'
             | 'completions-media',
             Readonly<{ url: string; endMarker: string | null; requestEncoding?: 'gzip' }>
           >

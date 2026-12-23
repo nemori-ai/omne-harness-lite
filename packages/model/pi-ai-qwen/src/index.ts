@@ -10,6 +10,8 @@ export {
   officialQwenGenerationProfiles,
   QWEN_SPEECH_OWNER,
   QWEN_SPEECH_RECORDS,
+  QWEN_TRANSCRIPTIONS_OWNER,
+  QWEN_TRANSCRIPTIONS_RECORDS,
   QWEN_VIDEOS_OWNER,
   QWEN_VIDEOS_RECORDS,
 } from './generation.ts'

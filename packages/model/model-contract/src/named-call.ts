@@ -383,10 +383,16 @@ export function namedCallReply(parts: readonly ResultPart[]): string {
     .join('\n')
 }
 
-export function namedCallProducts(parts: readonly ResultPart[]) {
-  return parts.flatMap(part =>
-    part.kind === 'sealed' && 'ref' in part.block
-      ? [{ kind: part.block.kind, ref: part.block.ref, facts: part.block.facts }]
-      : [],
-  )
+export type NamedCallProduct =
+  | Readonly<{ kind: 'text'; text: string }>
+  | Readonly<{ kind: Referring['kind']; ref: ContentReference; facts: Referring['facts'] }>
+type Referring = Extract<ContentBlock, { ref: ContentReference }>
+
+export function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[] {
+  return parts.flatMap((part): NamedCallProduct[] => {
+    if (part.kind !== 'sealed') return []
+    const { block } = part
+    if (block.kind === 'text') return [{ kind: 'text', text: block.text }]
+    return 'ref' in block ? [{ kind: block.kind, ref: block.ref, facts: block.facts }] : []
+  })
 }

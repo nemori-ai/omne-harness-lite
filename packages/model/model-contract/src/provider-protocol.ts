@@ -61,7 +61,7 @@ import type {
   Snapshot,
 } from './call-surface.ts'
 import type { CallAccount } from '@omne-harness/call-account'
-import type { GenerationOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts'
+import type { GenerationMediaOutput, MediaMeasurementFact, ReplayOmission } from './profile.ts'
 
 export type TransportFailure = Extract<
   ModelFailure,
@@ -156,7 +156,7 @@ export type TransportFact =
 export type ProductFact = Readonly<{
   kind: 'product'
   index: string
-  output: GenerationOutput
+  output: GenerationMediaOutput
   mediaType: string | null
   bytes: AsyncIterable<Uint8Array>
 }>

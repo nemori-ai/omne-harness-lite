@@ -89,6 +89,7 @@ export async function jobRouteOf(
   if (!isBindingOf(binding, 'generation')) return { refused: 'not-a-generation-model' }
   const endpoint = provider.endpoints.get(binding.endpoint)
   if (endpoint === undefined) return { refused: 'queue-endpoint-absent' }
+  if (binding.output === 'text') return { refused: 'not-a-generation-model' }
   const { output, usage } = binding
   return {
     route: {
