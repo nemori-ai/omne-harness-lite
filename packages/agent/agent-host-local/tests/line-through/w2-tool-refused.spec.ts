@@ -129,6 +129,45 @@ it('puts the answer a trusted source gave for a call into history as its result,
   expect(w.tools.invoke.calls).toHaveLength(0)
 })
 
+// A call whose arguments cannot be read never runs and asks no one; the calls beside it do, and the model is told.
+it('answers a call whose arguments cannot be read without running it, and runs the one beside it', async () => {
+  const broken = { ...toolCallBlock('call-broken'), kind: 'tool_call_unparsed', raw: '{"path":' }
+  Reflect.deleteProperty(broken, 'arguments')
+  const actor = straightLoop(['take', 'model', 'act', 'model'], { finish: 'read' })
+  let asked = 0
+  const w = await openLoop(worlds, actor, {
+    model: () =>
+      asked++ === 0
+        ? {
+            parts: [broken as ReturnType<typeof toolCallBlock>, toolCallBlock('call-read')],
+            reason: 'tool-suggestions',
+          }
+        : { parts: [replyText('said', 'done')], reason: 'stop' },
+    tool: () => ({ content: [replyText('read', 'read')] }),
+  })
+  await w.createSession('tool-unparsed')
+  await w.accept('in-1', 'read it')
+  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  expect(w.tools.invoke.calls).toHaveLength(1)
+  const view = await w.modelView()
+  expect(view.flatMap(message => (message.role === 'assistant' ? message.blocks : []))).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: 'tool_call_unparsed',
+        callId: 'call-broken',
+        raw: '{"path":',
+      }),
+    ]),
+  )
+  expect(
+    view.flatMap(message =>
+      message.role === 'tool'
+        ? message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : []))
+        : [],
+    ),
+  ).toEqual([expect.stringMatching(/did not run.*could not be read as JSON/s), 'read'])
+})
+
 // A port that refuses to judge the program's own call leaves it undecided: the call is blocked, the run goes on.
 const blockedBy = async (w: W2World, landed: readonly { kind: string }[]) => {
   await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)

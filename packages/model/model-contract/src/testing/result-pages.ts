@@ -74,13 +74,11 @@ function invalidTrim(trim: ResultTrim): boolean {
 }
 function validateSealedPart(part: Extract<ResultPart, { kind: 'sealed' }>): void {
   const judged = judgePart(part.block)
+  const whole = ['tool_call', 'tool_call_unparsed', 'reasoning_state'].includes(part.block?.kind)
   if (
     'rejected' in judged ||
-    ((part.block.kind === 'tool_call' || part.block.kind === 'reasoning_state') &&
-      part.trims.length > 0) ||
-    !['text', 'thinking', 'voice', 'image', 'file', 'tool_call', 'reasoning_state'].includes(
-      part.block.kind,
-    )
+    (whole && part.trims.length > 0) ||
+    ['tool_call_incomplete', 'tool_result'].includes(part.block.kind)
   )
     throw new ScriptedModelError('invalid-script', 'invalid sealed result')
 }

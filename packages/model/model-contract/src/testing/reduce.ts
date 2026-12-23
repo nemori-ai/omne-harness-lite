@@ -28,7 +28,10 @@ function matches(entry: Extract<FillEntry, { state: 'open' }>, block: ModelBlock
     case 'voice':
       return block.kind === 'voice'
     case 'tool-arguments':
-      return block.kind === 'tool_call' && !entry.truncated && argumentsEqual(entry.value, block)
+      if (entry.truncated) return false
+      return block.kind === 'tool_call_unparsed'
+        ? block.raw === entry.value
+        : block.kind === 'tool_call' && argumentsEqual(entry.value, block)
   }
 }
 

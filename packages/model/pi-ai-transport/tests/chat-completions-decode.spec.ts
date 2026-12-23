@@ -859,13 +859,24 @@ describe('tool calls', () => {
     expect(endedOf(after)).toEqual(BUFFER_TRUNCATED)
   })
 
-  it('arguments that do not decode, a call without an id or a changed name are protocol faults', async () => {
-    const invalid = await replay(
+  it('gives a call whose arguments do not decode as the text it came with, beside the calls that do', async () => {
+    const facts = await replay(
       bind(),
       chunk(call({ id: 'c', function: { name: 'f', arguments: '{' } })),
+      chunk(call({ index: 1, id: 'd', function: { name: 'g', arguments: '{}' } })),
       chunk({ finish: 'tool_calls' }),
     )
-    expect(endedOf(invalid)).toEqual(protocolFault('tool-arguments-invalid'))
+    expect(sealedOf(facts)).toEqual([
+      expect.objectContaining({ kind: 'tool_call_unparsed', callId: 'c', name: 'f', raw: '{' }),
+      expect.objectContaining({ kind: 'tool_call', callId: 'd', name: 'g' }),
+    ])
+    expect(endedOf(facts)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'tool-suggestions' },
+    })
+  })
+
+  it('a call without an id or a changed name are protocol faults', async () => {
     const noId = await replay(
       bind(),
       chunk(call({ function: { name: 'f', arguments: '{}' } })),
@@ -979,7 +990,13 @@ describe('finish', () => {
       termination: { kind: 'completed', reason: 'tool-suggestions' },
     })
     const broken = await replay(bind(), call(0, 'c0', '{"a":'), native('tool_calls', 'tool_calls'))
-    expect(endedOf(broken)).toEqual(protocolFault('tool-arguments-invalid'))
+    expect(sealedOf(broken)).toEqual([
+      expect.objectContaining({ kind: 'tool_call_unparsed', callId: 'c0', raw: '{"a":' }),
+    ])
+    expect(endedOf(broken)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'tool-suggestions' },
+    })
   })
 
   it('after length seals text, thinking and reasoning, and keeps a tool-arguments block open', async () => {

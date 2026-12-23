@@ -120,7 +120,7 @@ const blocksOf = (entry: unknown): readonly Block[] =>
 function collectAsked(blocks: readonly Block[], asked: Map<string, Summary>): void {
   for (const block of blocks) {
     if (
-      block.kind === 'tool_call' &&
+      (block.kind === 'tool_call' || block.kind === 'tool_call_unparsed') &&
       typeof block.callId === 'string' &&
       typeof block.name === 'string'
     )

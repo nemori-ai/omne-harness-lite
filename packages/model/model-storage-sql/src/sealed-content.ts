@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { ModelBlock } from '@omne-harness/model-contract'
 
-const TEXT_FIELDS = ['text', 'inline'] as const
+const TEXT_FIELDS = ['text', 'inline', 'raw'] as const
 export type ContentField = (typeof TEXT_FIELDS)[number] | TreeField | 'block'
 type TreeField = 'arguments' | 'payload'
 export type SealContent = Readonly<{ field: ContentField; length: number; digest: string }>

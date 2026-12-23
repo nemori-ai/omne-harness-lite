@@ -288,13 +288,11 @@ it('replayCarried is true or absent, never false', () => {
   void [carried, plain, denied]
 })
 
-it('ModelBlock holds a content block or a whole call, never a call without whole arguments', () => {
-  const blocks: ModelBlock[] = [block, toolCall, reasoningState]
+it('ModelBlock holds a content block or a call whose text all arrived, readable or not', () => {
+  const blocks: ModelBlock[] = [block, toolCall, unparsedCall, reasoningState]
   // @ts-expect-error a call whose arguments did not all arrive is not a suggestion
   const incomplete: ModelBlock = incompleteCall
-  // @ts-expect-error a call whose arguments do not decode is not a suggestion
-  const unparsed: ModelBlock = unparsedCall
   // @ts-expect-error the result marker belongs to a tool message, not to model output
   const marker: ModelBlock = toolResult
-  void [blocks, incomplete, unparsed, marker]
+  void [blocks, incomplete, marker]
 })

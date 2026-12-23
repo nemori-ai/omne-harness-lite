@@ -15,6 +15,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { AssistantMessage, UnparsedToolCallPart } from '@omne-harness/message'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies } from '../construction.ts'
@@ -28,7 +29,7 @@ import {
 import { consumeModelResult, type ModelResult } from '../model-result.ts'
 import { actionOf } from '../tool-calls.ts'
 import { readModelDeliveryMaterial } from '../receiving-material.ts'
-import { minted, type LoopToolCall } from './requests.ts'
+import { minted } from './requests.ts'
 
 // A model call of a loop execution, named by its call number: the number stands for the step of the current loop.
 
@@ -118,6 +119,14 @@ function dataOf(tree: ActionToolCall['arguments']): LoopData {
   }
 }
 
+/** A tool call as a reply holds it: one whose arguments could not be read keeps the text it came with. */
+export type ProposedToolCall = ActionToolCall | UnparsedToolCallPart
+
+const callsOf = (
+  blocks: readonly AssistantMessage['blocks'][number][],
+): readonly ProposedToolCall[] =>
+  blocks.filter(block => block.kind === 'tool_call' || block.kind === 'tool_call_unparsed')
+
 /** What the decider hears of a model call: the reply's text and the actions it proposes, or why there is none. */
 export function modelAnswer(result: ModelResult): LoopData {
   if (result.kind === 'interrupted')
@@ -128,11 +137,11 @@ export function modelAnswer(result: ModelResult): LoopData {
   const said = {
     ok: true,
     text: blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n'),
-    actions: blocks.flatMap(block =>
-      block.kind === 'tool_call'
-        ? [{ id: block.callId, name: block.name, arguments: dataOf(block.arguments) }]
-        : [],
-    ),
+    actions: callsOf(blocks).map(block => ({
+      id: block.callId,
+      name: block.name,
+      arguments: block.kind === 'tool_call' ? dataOf(block.arguments) : block.raw,
+    })),
   }
   if (result.kind === 'reply') return said
   const dropped = result.dropped.map(block => ({ ...block }))
@@ -191,13 +200,18 @@ export async function modelResultOf<P>(
   })
 }
 
-export type ActCall = LoopToolCall & Readonly<{ action: ActionId; act: Action }>
+export type ActCall = Readonly<{
+  action: ActionId
+  act: Action
+  original: ProposedToolCall
+  effectiveArguments: string
+}>
 
 /** The action a model call proposed under this call id: its tool call as the reply holds it, numbered as the current loop numbers it. */
 export function proposedAction(result: ModelResult, model: number, id: string): ActCall | null {
   const reply = result.kind === 'reply' || result.kind === 'truncated' ? result.reply : null
   if (reply === null) return null
-  const calls = reply.blocks.filter(block => block.kind === 'tool_call')
+  const calls = callsOf(reply.blocks)
   const ordinal = calls.findIndex(block => block.callId === id)
   const original = calls[ordinal]
   if (original === undefined) return null
