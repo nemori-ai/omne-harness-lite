@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs every configuration of this directory with TLC. Logs go to the directory given as the
 # first argument (default: the repository tmp/formal-file-save/). A configuration named
-# bad-* must end in an invariant violation (TLC exit 12); the others must end clean (exit 0).
+# bad-* or witness-* names one invariant and must end in its violation (TLC exit 12); the
+# others must end clean (exit 0).
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 out="${1:-$here/../../../../tmp/formal-file-save}"
@@ -13,7 +14,7 @@ cd "$here" || exit 2
 
 expected() {
   case "$1" in
-    bad-*) echo 12 ;;
+    bad-*|witness-*) echo 12 ;;
     *) echo 0 ;;
   esac
 }
@@ -22,7 +23,9 @@ if [ $# -gt 1 ]; then
   shift
   cfgs=("$@")
 else
-  cfgs=(holds bad-two-saves bad-no-condition bad-drop-on-close bad-follow-over-draft bad-no-ask bad-keep-unseen)
+  cfgs=(holds apart bad-follow-over-draft bad-theirs-wins bad-mine-wins bad-base-only bad-ask-all
+        bad-two-saves bad-no-condition bad-drop-on-close bad-no-ask bad-keep-unseen
+        witness-both-kept witness-asked)
 fi
 
 : > "$out/summary.txt"

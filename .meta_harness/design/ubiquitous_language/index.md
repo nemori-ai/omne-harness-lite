@@ -79,7 +79,7 @@
 | [UL-content-convention](terms/scope-and-resolution.md#ul-content-convention--内容约定--content-convention) | 内容约定 | Content Convention | 子目录里的内容按什么章法组织的公开名字；最近的上级声明算，缺省是代码；**不授予能力，不改权限** |
 | [UL-isolated-copy](terms/scope-and-resolution.md#ul-isolated-copy--隔离副本--isolated-copy) | 隔离副本 | Isolated Copy | 从某一刻铺出来给一条工作线单独改的工作区实例；**只隔文件，不是沙箱** |
 | [UL-copy-checkpoint](terms/scope-and-resolution.md#ul-copy-checkpoint--副本检查点--copy-checkpoint) | 副本检查点 | Copy Checkpoint | 副本或它的源某一刻整棵目录的不可变样子；**不是 Git 提交，不进用户的仓库** |
-| [UL-copy-landing](terms/scope-and-resolution.md#ul-copy-landing--副本的收下--copy-landing) | 副本的收下 | Copy Landing | 把副本没收过的改动合进源目录；撞上时源不动，中断后接着做完 |
+| [UL-copy-landing](terms/scope-and-resolution.md#ul-copy-landing--副本的合入--copy-landing) | 副本的合入 | Copy Landing | 系统先在副本里合好、验过，再原样写回源；撞上时源不动，退给做它的 agent；旧说法 ~~副本的收下~~ |
 | [UL-workspace-address-provider](terms/scope-and-resolution.md#ul-workspace-address-provider--工作区地址提供者--workspace-address-provider) | 工作区地址提供者 | Workspace Address Provider | 提供地址的 Omne Host、GitHub、Obsidian、Office 365 等外部系统或宿主类型 |
 | [UL-workspace-management-type](terms/scope-and-resolution.md#ul-workspace-management-type--工作区管理类型--workspace-management-type) | 工作区管理类型 | Workspace Management Type | 工作区在物理上是哪一种资源；已支持文件系统型和 Git 型；治理规则不随它变 |
 | [UL-filesystem-workspace](terms/scope-and-resolution.md#ul-filesystem-workspace--文件系统型工作区--filesystem-workspace) | 文件系统型工作区 | Filesystem Workspace | 物理上是一个目录范围；登记只加逻辑治理，不改内容 |
@@ -490,7 +490,7 @@
 | [UL-approval-request](terms/interaction-and-dispatch.md#ul-approval-request--请示--approval-request) | 请示 | Approval Request | **已弃用**：agent 不向人要授权；许不许由放行判断对真正的动作决定，需要人点头时系统出放行卡片 |
 | [UL-session-authorization-context](terms/interaction-and-dispatch.md#ul-session-authorization-context--会话授权上下文--session-authorization-context) | 会话授权上下文 | Session Authorization Context | 会话承载的一次或本会话授权表达，**按序保存**；**是数据不是结论**，归档不丢 |
 | [UL-authorization-expression](terms/interaction-and-dispatch.md#ul-authorization-expression--授权表达--authorization-expression) | 授权表达 | Authorization Expression | 可指认的授权表达：来源 × 方向 × 作用域；一次/本会话追加流水，全局按资格写设置；「决策记录」是弃用说法 |
-| [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时点名带给子会话的一条引用：哪个会话、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
+| [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时带给子会话的一条引用：哪个会话、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
 | [UL-grant-reference](terms/interaction-and-dispatch.md#ul-grant-reference--授权引用--grant-reference) | 授权引用 | Grant Reference | 一次放行点名它凭的那一份授权：哪一层、归谁、哪一笔或哪一次裁定；**只记在放行判断的记录里**，寿命跟着那一层 |
 | [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一个会话、**被受理之后**的那条事实；**不是消息**，**裸写「到达」不作数** |
 | [UL-background-result-eligibility](terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility) | 后台结果投递资格 | Background Result Eligibility | 转了后台的执行，真实结局还能不能作为入站到达进入原会话；只有归档撤销，单独停止与取消 Run 都不撤销 |
@@ -564,6 +564,8 @@
 | [UL-command-name](terms/interaction-and-dispatch.md#ul-command-name--全名与短名--command-name) | 全名与短名 | Command Name | 全名「空间:名字」不相撞；短名按位置解析：开头命令先于 Skill，句中只认 Skill |
 | [UL-slash-reference](terms/interaction-and-dispatch.md#ul-slash-reference--斜杠引用--slash-reference) | 斜杠引用 | Slash Reference | 一句话里绑到一份 Skill 的 `/名字`；人的话原样一块，正文另成一块带来路标记 |
 | [UL-sender-view](terms/interaction-and-dispatch.md#ul-sender-view--发送方所见--sender-view) | 发送方所见 | Sender View | 提交时随输入带上的识别结果；受理侧再认，不等就整条不受理 |
+| [UL-mention](terms/interaction-and-dispatch.md#ul-mention--点名--mention) | 点名 | Mention | 输入框里用 `@` 把一个对象指给 agent 的一处标记；**给指针不给全文，不放宽权限，不是附件** |
+| [UL-mention-source](terms/interaction-and-dispatch.md#ul-mention-source--点名来源--mention-source) | 点名来源 | Mention Source | 登记一种点得到的对象的角色：按片段搜、受理时核、写成给模型的一小段 |
 | [UL-shell-action](terms/interaction-and-dispatch.md#ul-shell-action--外壳动作--shell-action) | 外壳动作 | Shell Action | 客户端动作表里按名字登记的一件事；键、面板、按钮只引用名字；裸写「动作」不作术语 |
 | [UL-key-binding](terms/interaction-and-dispatch.md#ul-key-binding--键位绑定--key-binding) | 键位绑定 | Key Binding | 「哪一层、哪个键、哪个外壳动作」；缺省随应用，改动跟账号 |
 | [UL-live-call](terms/interaction-and-dispatch.md#ul-live-call--通话--live-call) | 通话 | Live Call | 人和一个会话的 agent 用声音实时说话的一段，由一次 `live` 类型的模型调用承载，发生在会话把环换成通话的环的那一轮里；**不是另一个会话** |

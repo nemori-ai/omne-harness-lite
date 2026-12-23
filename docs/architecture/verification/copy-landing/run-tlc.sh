@@ -14,7 +14,7 @@ cd "$here" || exit 2
 
 expected() {
   case "$1" in
-    bad-no-compare|bad-half-sum) echo 13 ;;
+    bad-no-compare|bad-one-round|bad-person-in-round|bad-forget-clash|bad-base-stays) echo 13 ;;
     bad-*|witness-*) echo 12 ;;
     *) echo 0 ;;
   esac
@@ -24,7 +24,7 @@ if [ $# -gt 1 ]; then
   shift
   cfgs=("$@")
 else
-  cfgs=(one-copy person-clash two-copies going-back going-back-crash bad-no-compare bad-no-intent bad-base-from-dir bad-unconfirmed bad-forget-kept bad-base-stays bad-marks-stay bad-any-landing bad-half-sum witness-both-landed witness-partly witness-settled-after-clash witness-half-taken-back witness-landed-again)
+  cfgs=(one-copy going-back going-back-crash two-break two-clash bad-merge-in-source bad-no-check bad-no-compare bad-no-intent bad-one-round bad-person-in-round bad-forget-kept bad-forget-clash bad-base-stays witness-both-landed witness-reworked witness-checked witness-undone-middle witness-given witness-half witness-stopped-half)
 fi
 
 : > "$out/summary.txt"

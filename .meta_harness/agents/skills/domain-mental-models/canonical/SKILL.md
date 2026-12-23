@@ -47,7 +47,7 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | Tool 作为被调用的一方：受理核什么、不判什么、定义与贡献的寿命 | [references/tool.md](references/tool.md) |
 | 一份事实该存几份、存多久；一次调用写进存储多少 | [references/cross-domain.md](references/cross-domain.md)「存一次，寿命跟着用途」 |
 | 写一个上限：它约束一件工作的大小还是被持有的东西；占了在哪里还、满了怎样答复；发行缺省里怎样登记 | [references/cross-domain.md](references/cross-domain.md)「上限与占用」 |
-| 在工作区这个领域里：登记与实例、关系与授权、管理类型、内容约定、读写里面的文件、隔离副本与收下、附着核验、会话的工作目录、agent 自己更换 | [references/workspace.md](references/workspace.md) |
+| 在工作区这个领域里：登记与实例、关系与授权、管理类型、内容约定、读写里面的文件、隔离副本与合入、一个会话挂几个工作区、知道别人改了什么、附着核验、会话的工作目录、agent 自己更换 | [references/workspace.md](references/workspace.md) |
 | 为一件事把几样资源放在一起：DRB 拥有什么、资源种类怎样接上来、会话选 DRB 时得到什么、释放怎样跨通知收场 | [references/drb.md](references/drb.md) |
 | 人和 agent 通话：设备怎样接进一通通话、通话怎样和同一个会话里的文字对话接续、麦克风什么时候必须关 | [references/live.md](references/live.md) |
 | Model 作为被调用的一方：受理核什么、不判什么；调用的寿命；型号、供应商与引擎 | [references/model.md](references/model.md) |
