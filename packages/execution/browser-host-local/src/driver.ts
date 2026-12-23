@@ -8,7 +8,7 @@ import type {
 import type { PageEvent } from '@omne-harness/browser-contract'
 import type { HostProcess } from './host-process.ts'
 import type { HostCommand, HostReply } from './host-protocol.ts'
-import { type AroundAction, HostPage } from './page.ts'
+import { HostPage } from './page.ts'
 
 /** What a host answers a command it carried out; anything else, the host gone included, rejects. */
 export type HostAsk = <C extends HostCommand>(
@@ -19,14 +19,12 @@ export type HostAsk = <C extends HostCommand>(
 export class HostDriver implements BrowserDriver {
   readonly ended: Promise<void>
   readonly #host: HostProcess
-  readonly #around: AroundAction
   readonly #pages = new Map<string, HostPage>()
   readonly #cookies: ((identity: ScopeKey) => void)[] = []
   readonly #storage: ((identity: ScopeKey) => void)[] = []
 
-  constructor(host: HostProcess, around: AroundAction) {
+  constructor(host: HostProcess) {
     this.#host = host
-    this.#around = around
     this.ended = host.ended.then(() => {})
   }
 
@@ -57,7 +55,7 @@ export class HostDriver implements BrowserDriver {
 
   async open(identity: ScopeKey): Promise<DriverPage> {
     const { target } = await this.#ask({ do: 'open', identity })
-    const page = new HostPage(target, this.#ask, this.#around, () => this.#pages.delete(target))
+    const page = new HostPage(target, this.#ask, () => this.#pages.delete(target))
     this.#pages.set(target, page)
     return page
   }

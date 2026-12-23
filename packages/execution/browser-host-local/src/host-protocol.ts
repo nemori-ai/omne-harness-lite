@@ -12,7 +12,7 @@ export type { BrowserCookie, BrowserStorage, BrowserStorageOrigin }
 export type HostPageEvent = Exclude<PageEvent, { readonly kind: 'person-used' }>
 
 /** The messages between a browser backend and the host program it starts; both ends read them through these parsers. */
-export const HOST_PROTOCOL = 4
+export const HOST_PROTOCOL = 5
 
 export const HOST_PROTOCOL_KEY = 'OmneHostProtocol'
 
@@ -93,6 +93,12 @@ export type PageMeasure = {
   readonly totalHeight: number
 }
 
+export type PageCalm = {
+  readonly loading: boolean
+  readonly busy: boolean
+  readonly quietMs: number
+}
+
 /** What the driver asks of the script the host runs beside each page; points are in pixels of the viewport. */
 export type PageScript = {
   document(): string
@@ -118,7 +124,7 @@ export type PageScript = {
   canvasShare(): number
   challenge(): 'turnstile' | 'recaptcha' | 'hcaptcha' | null
   viewport(): PageMeasure
-  settle(capMs: number, quietMs: number): Promise<void>
+  calm(): PageCalm
 }
 
 export type HostInput =
@@ -142,6 +148,7 @@ export type HostPageCommand =
       readonly args: readonly unknown[]
     }
   | ({ readonly do: 'input'; readonly target: string } & HostInput)
+  | { readonly do: 'leaving'; readonly target: string }
   | ({ readonly do: 'picture'; readonly target: string; readonly scale: number } & PageBox)
 
 export type HostCommand =
@@ -178,6 +185,7 @@ export type HostReply =
   | { readonly to: 'load'; readonly outcome: HostArrival }
   | { readonly to: 'ask'; readonly value: unknown }
   | { readonly to: 'input'; readonly known: boolean }
+  | { readonly to: 'leaving'; readonly leaving: boolean }
   | { readonly to: 'picture'; readonly png: string }
 
 export type HostRefusal = 'not-ready' | 'exiting' | 'failed'
@@ -314,6 +322,7 @@ const REPLIES: Readers<HostReply['to'], HostReply> = {
       : undefined,
   ask: fields => ('value' in fields ? { to: 'ask', value: fields.value } : undefined),
   input: ({ known }) => (typeof known === 'boolean' ? { to: 'input', known } : undefined),
+  leaving: ({ leaving }) => (typeof leaving === 'boolean' ? { to: 'leaving', leaving } : undefined),
   picture: ({ png }) => (typeof png === 'string' ? { to: 'picture', png } : undefined),
 }
 

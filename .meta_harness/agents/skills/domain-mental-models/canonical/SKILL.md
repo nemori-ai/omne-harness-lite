@@ -53,6 +53,7 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | Model 作为被调用的一方：受理核什么、不判什么；调用的寿命；型号、供应商与引擎 | [references/model.md](references/model.md) |
 | 一次模型请求的输入怎样算出来；每一块归谁；采用点上定下的与每次现算的；压缩 | [references/request-context.md](references/request-context.md) |
 | 动作在哪里跑：落点、设施、提供者；Tool 向执行环境要什么；受限执行域 | [references/execution-environment.md](references/execution-environment.md) |
+| 在桌面操作这个领域里：读与操作人的应用而不打扰人；人的座位、窗口归谁、助手与持有者各管什么 | `packages/computer/SPEC.md`「心智模型」与「谁做什么」。它自成一块，别的领域不认识它，这里不另写一份 |
 | 设置项与权限项由谁声明、值配在哪一层、求值怎样给出胜出的值；它和授权的分别 | [references/settings-and-permissions.md](references/settings-and-permissions.md) |
 | 在媒体这个领域里：非文字内容的保管与上传、表示与转换件、受理时的处理件、存放与元数据的端口；或别的领域要存、取、引用图片、语音、文件 | [references/media.md](references/media.md) |
 

@@ -2,7 +2,6 @@ import type { Plugin } from '@deepseek-ai/cordis'
 import type { DurableProbe } from '@omne-harness/sql-contract'
 import { probeDurableFiles } from '@omne-harness/sqlite-provider'
 import type { HostFilesRuntime } from './host-files.ts'
-import type { BrowserSource } from './rows/browser/browser.ts'
 import { parseExecutionHostRowConfig } from './rows/execution-host/config.ts'
 import type { ScreenChoice } from './rows/execution-host/index.ts'
 import type { Role } from './types.ts'
@@ -105,7 +104,7 @@ export function durabilityFromEnv(raw: string | undefined): DurabilityProbe | un
 }
 
 export async function executionHostBindingOf(
-  options: Readonly<{ role?: Role; hostScreen?: ScreenChoice; hostBrowser?: BrowserSource }>,
+  options: Readonly<{ role?: Role; hostScreen?: ScreenChoice }>,
   hostFiles: HostFilesRuntime,
 ) {
   if (options.role === 'storage') {
@@ -119,7 +118,7 @@ export async function executionHostBindingOf(
   const system = systemSources(options.role === 'worker' ? process.ppid : process.pid)
   return createExecutionHostBinding(hostFiles, {
     screen: options.hostScreen?.screen ?? system.screen,
-    browser: options.hostBrowser ?? system.browser,
+    devices: system.devices,
   })
 }
 

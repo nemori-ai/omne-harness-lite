@@ -532,6 +532,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Calendar',
       'Canvas',
       'Code',
+      'Computer',
       'DRB',
       'DynamicWorkflow',
       'Files',
@@ -584,6 +585,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Loops',
       'Screen',
       'Browser',
+      'Computer',
     ])
       expect(bounds[tool]?.resultMaxBytes, tool).toBeLessThanOrEqual(inline)
   })
@@ -776,6 +778,32 @@ describe('the browser host of the local settings', () => {
     expect(parseSettings(settings)).toEqual({ kind: 'read', settings })
     expect(parseSettings({ ...settings, browserHost: 'Omne Agent Browser' })).toMatchObject({
       kind: 'invalid',
+    })
+  })
+})
+
+describe('the desktop of the local settings', () => {
+  const helper = '/versions/v1/computer-helper/omne.app'
+  const rowOf = (settings: object) => {
+    const base = input('darwin')
+    const named = localOperatorLayer({ ...base, settings: { ...base.settings, ...settings } })
+    return configOf(named, 'execution-host')
+  }
+
+  it('gives the host row the helper and the tenant the settings name, and nothing where they name none', () => {
+    expect(rowOf({})).not.toHaveProperty('computer')
+    expect(rowOf({ computerHelper: helper, computerTenant: 't' })).toMatchObject({
+      computer: { helper, tenant: 't', exclusions: [] },
+    })
+  })
+
+  it('keeps the agent out of the browsers of the person where it has one of its own', () => {
+    expect(rowOf({ computerHelper: helper, browserHost: '/browser' })).toMatchObject({
+      computer: {
+        exclusions: [
+          { what: { opens: 'web-addresses' }, words: expect.stringContaining('Browser') as string },
+        ],
+      },
     })
   })
 })

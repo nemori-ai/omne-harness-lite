@@ -34,6 +34,7 @@ const READ_ONLY: Readonly<Record<string, readonly string[]>> = {
   OmneExtensions: ['help', 'categories', 'list', 'show', 'impact', 'result', 'settings'],
   Screen: ['help', 'screens', 'capture'],
   Browser: ['help', 'find', 'read', 'shot'],
+  Computer: ['help', 'apps', 'find', 'read', 'shot'],
   Code: ['help'],
   Canvas: ['help', 'look', 'away', 'kinds'],
   AppView: ['inspect', 'look', 'shot'],

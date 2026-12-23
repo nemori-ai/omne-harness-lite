@@ -1,0 +1,104 @@
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+/** One application of a pretended desktop: what it says of itself, and its one window. */
+export type PlayedApp = Readonly<{
+  facts: Readonly<{ key: string; name: string }> & Readonly<Record<string, unknown>>
+  run: string | null
+  site?: string
+  elements?: readonly object[]
+}>
+
+/** Speaks for the native helper: answers from a file the test rewrites, and writes down what it was asked. */
+const SPEAKER = `
+const { connect } = require('node:net')
+const { appendFileSync, readFileSync } = require('node:fs')
+const [desktop, log, ...args] = process.argv.slice(2)
+const given = name => args[args.indexOf('--' + name) + 1]
+const socket = connect(given('socket'))
+const say = line => socket.write(JSON.stringify(line) + '\\n')
+socket.on('close', () => process.exit(0))
+socket.on('error', () => process.exit(0))
+say({ event: 'ready', protocol: 1, token: given('token') })
+const answers = {
+  readiness: () => ({ kind: 'ready', missing: [] }),
+  apps: (_, apps) => apps.map(({ facts, run }) => ({ app: facts, run })),
+  windows: ({ run }, apps) => {
+    const app = apps.find(each => each.run === run)
+    return app ? [{ id: app.facts.key, title: app.facts.name, width: 800, height: 600, onScreen: true }] : 'gone'
+  },
+  site: ({ window }, apps) => apps.find(each => each.facts.key === window)?.site ?? null,
+  look: ({ window }, apps) => {
+    const app = apps.find(each => each.facts.key === window)
+    return app ? { kind: 'seen', elements: app.elements ?? [], complete: true, building: false } : 'gone'
+  },
+}
+let heard = ''
+socket.on('data', chunk => {
+  heard += chunk
+  const lines = heard.split('\\n')
+  heard = lines.pop()
+  for (const line of lines) {
+    const ask = JSON.parse(line)
+    const { apps, picture } = JSON.parse(readFileSync(desktop, 'utf8'))
+    appendFileSync(log, ask.do + (ask.window ? ' ' + ask.window : '') + '\\n')
+    if (ask.do === 'picture') {
+      const bytes = Buffer.from(picture.base64, 'base64')
+      say({ ask: ask.ask, answer: { width: picture.width, height: picture.height }, bytes: bytes.length })
+      socket.write(bytes)
+    } else say({ ask: ask.ask, answer: answers[ask.do](ask, apps) })
+  }
+})
+`
+
+const PLIST = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>test.played-helper</string>
+<key>CFBundleName</key><string>Played Helper</string>
+<key>CFBundleExecutable</key><string>played</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+</dict></plist>
+`
+
+/** An app the system can start in place of the helper, over a desktop that is a file. It sees no real screen. */
+export function playedHelper(
+  picture: Readonly<{ png: Uint8Array; width: number; height: number }>,
+) {
+  const place = realpathSync(mkdtempSync(join(tmpdir(), 'played-helper-')))
+  const [app, desktop, log] = [
+    join(place, 'Played.app'),
+    join(place, 'desktop.json'),
+    join(place, 'log'),
+  ]
+  const programs = join(app, 'Contents', 'MacOS')
+  mkdirSync(programs, { recursive: true })
+  writeFileSync(join(app, 'Contents', 'Info.plist'), PLIST)
+  writeFileSync(join(place, 'speak.cjs'), SPEAKER)
+  const words = [process.execPath, join(place, 'speak.cjs'), desktop, log]
+  writeFileSync(
+    join(programs, 'played'),
+    `#!/bin/sh\nexec ${words.map(word => `'${word}'`).join(' ')} "$@"\n`,
+  )
+  chmodSync(join(programs, 'played'), 0o755)
+  const { png, width, height } = picture
+  const shown = { base64: Buffer.from(png).toString('base64'), width, height }
+  const show = (apps: readonly PlayedApp[]) =>
+    writeFileSync(desktop, JSON.stringify({ apps, picture: shown }))
+  show([])
+  return {
+    app,
+    show,
+    asked: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []),
+  }
+}
