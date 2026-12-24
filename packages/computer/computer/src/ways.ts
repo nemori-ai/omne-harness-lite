@@ -27,6 +27,14 @@ function writes({ key, held }: Of<'press'>): boolean {
   return [...key].length === 1 || ['space', 'delete', 'forward-delete'].includes(key)
 }
 
+/** They hide or end the application, fill the screen, or write over what the person copied: what no menu does here either. */
+function touchesThePerson({ key, held }: Of<'press'>): boolean {
+  if (!held.includes('cmd') || held.includes('shift')) return false
+  if (key === 'f') return held.includes('control')
+  if (held.includes('control')) return false
+  return ['q', 'h', 'c'].includes(key) || (key === 'x' && held.length === 1)
+}
+
 /** What counts for proof: a change of the element itself, only one elsewhere since the first is our own doing, or
  * nothing but what the hands read back. */
 type Proves = 'itself' | 'elsewhere' | 'kept'
@@ -36,7 +44,6 @@ type Touched = Readonly<{
   spots: readonly HandSpot[]
   element: SeenElement | undefined
   elements: readonly SeenElement[]
-  /** Applications that show pages take input another way than those that draw their own. */
   turn: boolean
 }>
 type Ways = { [K in ActStep['do']]: (step: Of<K>, touched: Touched) => Way | StepRefusal }
@@ -57,6 +64,7 @@ const WAYS: Ways = {
     return { step, at: element?.id ?? null, proves: 'elsewhere' }
   },
   press(step, { elements, turn }) {
+    if (touchesThePerson(step)) return 'no-quiet-way'
     const inPassword = elements.some(
       ({ role, states }) => role === 'password field' && states.includes('focused'),
     )

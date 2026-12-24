@@ -4,12 +4,15 @@ import {
   Desktop,
   systemTimers,
   type DesktopHands,
+  type DesktopPolicy,
   type HandAnswer,
   type HandStep,
 } from '@omne-harness/computer'
 import type { Allowed } from '@omne-harness/computer-contract'
 import { memoryAccount, scriptedGuard } from '@omne-harness/computer/testing'
+import type { Verdict } from '@omne-harness/computer-testbed'
 import { SUBJECT } from '@omne-harness/computer-testbed/apps'
+import type { TestContext } from 'vitest'
 import { Helper, helperEyes, helperGuard, helperHands, launchBySystem } from '../src/index.ts'
 
 const TRIAL = join(import.meta.dirname, '../../computer-helper/out/trial/OMNE Trial Helper.app')
@@ -44,11 +47,28 @@ const watched = (
   },
 })
 
+const PERSON_NS = 3e9
+/** What no program did: the pointer that moved, and what changed hands right after that, as with a click elsewhere. */
+export const ofPrograms = ({ disturbances }: Verdict) => {
+  const moved = disturbances.filter(({ part }) => part === 'pointer').map(({ t }) => t)
+  return disturbances.filter(
+    ({ part, t }) =>
+      part !== 'pointer' && !moved.some(before => before <= t && t - before < PERSON_NS),
+  )
+}
+/** Nothing seen proves nothing where the witness slept or the person was at it: said last, so that a fault is one first. */
+export function provenBy(verdict: Verdict, context: TestContext): void {
+  if (!verdict.awake) context.skip('the witness did not see all of it: to be run again')
+  if (ofPrograms(verdict).length < verdict.disturbances.length)
+    context.skip('the person was at the pointer: to be run again')
+}
+
 /** The desktop of this machine by the native helper. With a `box` the helper shows what is in use, as it does in earnest. */
 export function realDesktop(
   box?: string,
   seen?: (done: Done) => void,
   sending?: (step: HandStep) => void,
+  policy: Partial<DesktopPolicy> = {},
 ) {
   const helper = new Helper({ launch: launchBySystem(TRIAL, box) })
   const account = memoryAccount()
@@ -64,6 +84,7 @@ export function realDesktop(
     tenant: { changes: async () => [], denied: async () => [] },
     now: () => '',
     mark: 'm',
+    policy,
   })
   const textOf = async (
     scope: string,

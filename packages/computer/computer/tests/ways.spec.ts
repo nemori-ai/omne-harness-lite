@@ -99,8 +99,38 @@ describe('the way of a step', () => {
   })
 })
 
+describe('a key that hides or ends the application, fills the screen, or takes the place of what was copied', () => {
+  const press = (key: string, ...held: ('cmd' | 'shift' | 'option' | 'control')[]) =>
+    wayOf({ do: 'press', key, held }, [], ELEMENTS.slice(0, 7))
+  it('is sent no more than the command of the menu is', () => {
+    const none = [
+      press('q', 'cmd'),
+      press('h', 'cmd'),
+      press('h', 'cmd', 'option'),
+      press('f', 'cmd', 'control'),
+      press('c', 'cmd'),
+      press('c', 'cmd', 'option'),
+      press('x', 'cmd'),
+    ]
+    expect(new Set(none)).toEqual(new Set(['no-quiet-way']))
+  })
+  it('is another with other keys held', () => {
+    const others = [
+      press('q'),
+      press('c'),
+      press('f', 'cmd'),
+      press('s', 'cmd'),
+      press('v', 'cmd'),
+      press('x', 'cmd', 'shift'),
+      press('c', 'control'),
+      press('h', 'control'),
+    ]
+    expect(others.every(way => typeof way === 'object')).toBe(true)
+  })
+})
+
 const NOTES: Allowed = { app: 'Notes', class: 'ordinary', site: null }
-async function opened() {
+async function opened(account?: ReturnType<typeof scriptedActing>['account']) {
   const app: ScriptedApp = {
     facts: appFacts('Notes'),
     run: 'notes#1',
@@ -113,7 +143,8 @@ async function opened() {
     ],
   }
   const paper = scriptedDesktop([app])
-  const parts = scriptedActing(paper)
+  const acting = scriptedActing(paper)
+  const parts = account === undefined ? acting : { ...acting, account }
   const desktop = new Desktop({
     eyes: scriptedEyes(paper),
     ...parts,
@@ -216,6 +247,26 @@ describe('a way that touched what the person has', () => {
     expect((await act(pick(window))).stopped).toBeNull()
     hands.touch('order')
     expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+  })
+
+  it('is refused by the next holder of the same account, before anything is asked of the hands', async () => {
+    const first = await opened()
+    first.hands.next = () => ({ kind: 'sent', kept: true })
+    await first.act(pick(first.window))
+    first.hands.touch('front')
+    await settled()
+    const { hands, window, act } = await opened(first.account)
+    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+    expect(hands.did).toEqual([])
+  })
+
+  it('is told also where it was the last step that touched it', async () => {
+    const { hands, window, act } = await opened()
+    hands.next = () => {
+      hands.touch('order')
+      return { kind: 'sent', kept: true }
+    }
+    expect(await act(pick(window))).toMatchObject({ steps: [{ end: 'done' }], stopped: 'seat' })
   })
 
   it('stays off with the next holder, for this version of the application on this system', () => {

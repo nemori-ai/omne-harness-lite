@@ -94,8 +94,9 @@ describe('what a loss leaves behind', { skip: !MAY_USE_THE_SCREEN }, () => {
         await expect.poll(() => keys().length, { timeout: 10_000 }).toBeGreaterThan(20)
         child.kill('SIGSTOP')
         await sleep(300)
+        const all = helpers()
         const pressedAt = Number(process.hrtime.bigint())
-        helpers().forEach(pid => process.kill(pid, 'SIGUSR1'))
+        all.forEach(pid => process.kill(pid, 'SIGUSR1'))
         await sleep(2000)
         const after = keys().filter(({ t }) => t > pressedAt)
         const [last] = after.toReversed()
@@ -109,7 +110,10 @@ describe('what a loss leaves behind', { skip: !MAY_USE_THE_SCREEN }, () => {
         }
         process.stdout.write(`${JSON.stringify(told)}\n`)
         expect(keys().filter(({ t }) => t > pressedAt)).toHaveLength(after.length)
-        expect(after.length).toBeLessThanOrEqual(3)
+        // The one under way when it was pressed, and none that begins after it.
+        expect(after.length).toBeLessThanOrEqual(1)
+        const ups = subject.window.lines().filter(({ kind }) => kind === 'key-up')
+        expect(ups).toHaveLength(keys().length)
         expect(told.ms ?? 0).toBeLessThan(1000)
         for (const { answer } of said.slice(2))
           expect(answer).toMatchObject({ refusal: { why: 'locked' } })

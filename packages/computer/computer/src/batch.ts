@@ -47,7 +47,7 @@ function end(state: BatchState, why: Ending): Step {
 function onward(state: BatchState): Step {
   const step = state.ends.length
   const [last, next] = [state.ends.at(-1), state.steps[step]]
-  if (next === undefined) return end(state, null)
+  if (next === undefined) return end(state, state.cut === 'seat' ? 'seat' : null)
   if (state.cut !== null) return end(state, state.cut)
   if (last === 'sent' && !(state.steps[step - 1]!.unseenIsFine && next.onUnseen))
     return end(state, 'unseen')

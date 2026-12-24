@@ -4,7 +4,7 @@ import type { ActStep } from '@omne-harness/computer-contract'
 import { countKeys, judgeSeat } from '@omne-harness/computer-testbed'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { describe, expect, it } from 'vitest'
-import { APP, realDesktop } from './real-desktop.ts'
+import { APP, ofPrograms, provenBy, realDesktop } from './real-desktop.ts'
 
 type Holds = Readonly<Record<string, unknown>>
 
@@ -12,7 +12,7 @@ describe('acting in a window behind that of the person', { skip: !MAY_USE_THE_SC
   it(
     'writes, presses and knows it, while no key of the person is lost',
     { timeout: 60_000 },
-    async () => {
+    async context => {
       const stage = new Stage()
       const { helper, desktop } = realDesktop()
       try {
@@ -83,7 +83,8 @@ describe('acting in a window behind that of the person', { skip: !MAY_USE_THE_SC
           },
         })
         expect(holds).toMatchObject({ named: 'Zürich 42 你好', informed: { button: 1 } })
-        expect(verdict.disturbances).toEqual([])
+        expect(ofPrograms(verdict)).toEqual([])
+        provenBy(verdict, context)
         expect(countKeys(lines, window.lines())).toMatchObject({ sent: 150, lost: [], strange: [] })
       } finally {
         await helper.close()

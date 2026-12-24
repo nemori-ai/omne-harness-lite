@@ -5,11 +5,12 @@ import ApplicationServices
 private let pressed = [
   kAXButtonRole, kAXCheckBoxRole, kAXRadioButtonRole, kAXDisclosureTriangleRole, "AXLink", "AXSwitch", "AXTab",
 ]
-/// Commands that put something over what the person sees, or take it away from them, by the name of what they do.
-private let takesTheScreen: Set = [
+/// Commands that put something over what the person sees, take it away from them, or write over what they copied, by the
+/// name of what they do.
+private let touchesThePerson: Set = [
   "hideOtherApplications:", "unhideAllApplications:", "arrangeInFront:", "toggleFullScreen:", "hide:", "terminate:",
+  "copy:", "cut:",
 ]
-private let atMost = 40
 
 private func actions(of element: AXUIElement) throws -> [String] {
   var names: CFArray?
@@ -27,7 +28,7 @@ private func alike(_ words: String) -> String {
 
 extension Hand {
   /// An application that is at something, such as a window on its way to the Dock, may not answer for a while.
-  private func until(_ milliseconds: Int, _ so: () throws -> Bool) rethrows -> Bool {
+  func until(_ milliseconds: Int, _ so: () throws -> Bool) rethrows -> Bool {
     let end = ProcessInfo.processInfo.systemUptime + Double(milliseconds) / 1000
     while true {
       let last = ProcessInfo.processInfo.systemUptime >= end
@@ -38,6 +39,8 @@ extension Hand {
       usleep(20_000)
     }
   }
+  /// For the last look at what came of a step: all of it was sent, and one that does not answer then only leaves it unproven.
+  func shows(_ milliseconds: Int, _ so: () throws -> Bool) -> Bool { (try? until(milliseconds, so)) ?? false }
   /// One that opens a question answers only once that is over, so no answer in time is none here.
   mutating func ask(_ one: AXUIElement, _ action: String) throws {
     try go()
@@ -48,8 +51,8 @@ extension Hand {
   mutating private func put(_ value: CFTypeRef, _ name: String, on one: AXUIElement) throws {
     try go()
     let answer = AXUIElementSetAttributeValue(one, name as CFString, value)
-    if answer == .cannotComplete { throw Refused.noAnswer }
-    guard answer == .success else { throw Unable.unfit }
+    // One that does not answer in time was asked, and may still do it.
+    guard [.success, .cannotComplete].contains(answer) else { throw Unable.unfit }
     sent = true
   }
   func pressable(_ spot: [String: Any]) throws -> AXUIElement? {
@@ -63,7 +66,9 @@ extension Hand {
     try text(one, kAXValueAttribute) ?? text(one, kAXTitleAttribute) ?? ""
   }
   private func number(_ one: AXUIElement, _ name: String = kAXValueAttribute) throws -> Double? {
-    (try attribute(one, name) as? NSNumber)?.doubleValue
+    let raw = try attribute(one, name)
+    // Pages write numbers as words.
+    return (raw as? NSNumber)?.doubleValue ?? (raw as? String).flatMap(Double.init)
   }
 
   /// The application chooses by itself once no letter came for a second; its menu never opens.
@@ -72,11 +77,12 @@ extension Hand {
     if alike(try chosen(one)) == alike(wanted) { return .already }
     try go()
     var right = false
-    try turned(step, aim) {
+    try turned(step, aim) { aim in
       AXUIElementSetAttributeValue(one, kAXFocusedAttribute as CFString, kCFBooleanTrue)
-      usleep(40_000)
+      guard try until(300, { try focused(one) }) else { throw Unable.notTheKeyWindow }
+      try hears()
       try say(wanted, aim)
-      right = try until(1800) { alike(try chosen(one)) == alike(wanted) }
+      right = shows(1800) { alike(try chosen(one)) == alike(wanted) }
     }
     return right ? .kept : .sent
   }
@@ -86,34 +92,49 @@ extension Hand {
     if let on = step["to"] as? String { return try turn(one, on: on == "on") }
     guard let to = step["to"] as? Double, let now = try number(one) else { throw Unable.unfit }
     let (least, most) = (try number(one, kAXMinValueAttribute), try number(one, kAXMaxValueAttribute))
-    if let least, let most, to < least || to > most { throw NoSuchChoice(has: ["\(least)", "\(most)"]) }
-    let close = max(abs((most ?? 1) - (least ?? 0)) / 500, 1e-6)
-    func there() throws -> Bool { try number(one).map { abs($0 - to) <= close } ?? false }
-    if abs(now - to) <= close { return .already }
+    // Some pages round both ends to the same number.
+    if let least, let most, least < most, to < least || to > most { throw NoSuchChoice(has: ["\(least)", "\(most)"]) }
+    func same(_ value: Double) -> Bool { abs(value - to) <= max(abs(to), 1) * 1e-6 }
+    func there() throws -> Bool { try number(one).map(same) ?? false }
+    if same(now) { return .already }
     let listed = try actions(of: one)
     let role = try text(one, kAXRoleAttribute)
-    if role == kAXIncrementorRole as String, listed.contains(kAXIncrementAction) {
+    var written: DarwinBoolean = false
+    AXUIElementIsAttributeSettable(one, kAXValueAttribute as CFString, &written)
+    if listed.contains(kAXIncrementAction), role == kAXIncrementorRole as String || !written.boolValue {
       for _ in 0..<200 where try !there() {
         let before = try number(one) ?? to
         try ask(one, before < to ? kAXIncrementAction : kAXDecrementAction)
         guard try until(300, { try number(one) != before }) else { return .sent }
-        // One step over it: the value asked for is between two of its steps.
-        if let after = try number(one), (before < to) != (after < to), try !there() { return .sent }
+        // One step over it: the value asked for is between two of its steps, and it stays at the nearer.
+        guard let after = try number(one), (before < to) != (after < to), try !there() else { continue }
+        if abs(before - to) < abs(after - to) { try ask(one, before < to ? kAXDecrementAction : kAXIncrementAction) }
+        return .sent
       }
       return try there() ? .kept : .sent
     }
+    // That it reads back as it was written says nothing of whether the application heard of it.
     try put(to as CFNumber, kAXValueAttribute, on: one)
-    return try until(500, there) ? .kept : .sent
+    return .sent
   }
   private mutating func turn(_ one: AXUIElement, on: Bool) throws -> Came {
-    func isOn() throws -> Bool? {
-      if let value = try number(one) { return value != 0 }
-      return try attribute(one, kAXExpandedAttribute) as? Bool ?? attribute(one, kAXDisclosingAttribute) as? Bool
+    /// Neither 0 nor 1 is a box that stands for several, some of them on.
+    func state() throws -> Double? {
+      if let value = try number(one) { return value }
+      let open = try attribute(one, kAXExpandedAttribute) as? Bool ?? attribute(one, kAXDisclosingAttribute) as? Bool
+      return open.map { $0 ? 1 : 0 }
     }
-    guard let now = try isOn(), try actions(of: one).contains(kAXPressAction), try !opensMenu(one) else { throw Unable.unfit }
-    if now == on { return .already }
-    try ask(one, kAXPressAction)
-    return try until(500) { try isOn() == on } ? .kept : .sent
+    let wanted = on ? 1.0 : 0
+    guard var now = try state(), try actions(of: one).contains(kAXPressAction), try !opensMenu(one) else { throw Unable.unfit }
+    if now == wanted { return .already }
+    // From in between a press may lead to the other one first.
+    for _ in 0..<(now == 1 - wanted ? 1 : 2) where now != wanted {
+      let before = now
+      try ask(one, kAXPressAction)
+      guard try until(500, { try state() != before }) else { return .sent }
+      now = try state() ?? before
+    }
+    return now == wanted ? .kept : .sent
   }
 
   mutating func select(_ step: [String: Any]) throws -> Came {
@@ -123,8 +144,13 @@ extension Hand {
     let part = wanted.map { (all as NSString).range(of: $0) } ?? NSRange(location: 0, length: all.utf16.count)
     guard part.location != NSNotFound else { throw NoSuchChoice(has: []) }
     try go()
+    // A field of one line has nothing chosen in it before the keyboard of its window is there.
+    if try !focused(field) {
+      AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+      _ = try until(300) { try focused(field) }
+    }
     sent = true
-    try choose(field, part)
+    do { try choose(field, part) } catch { return .sent }
     return .kept
   }
 
@@ -143,7 +169,8 @@ extension Hand {
     let to = step["how"] as? String == "range" ? Array(min(was.first ?? at, at)...max(was.first ?? at, at))
       : was.contains(at) ? was.filter { $0 != at } : was + [at]
     try put(to.map { all[$0] } as CFArray, kAXSelectedRowsAttribute, on: list)
-    return try until(500) {
+    // What is chosen is all that was wanted, and nothing else has to hear of it: here it is enough to read it back.
+    return shows(500) {
       let now = try attribute(list, kAXSelectedRowsAttribute) as? [AXUIElement] ?? []
       return now.count == to.count && to.allSatisfy { here in now.contains { CFEqual($0, all[here]) } }
     } ? .kept : .sent
@@ -160,7 +187,7 @@ extension Hand {
       return line.hasPrefix("AX") ? String(line.dropFirst(2)) : line
     }
     guard let action = listed.first(where: { alike(said($0)) == alike(step["name"] as? String ?? "") }) else {
-      throw NoSuchChoice(has: Array(listed.prefix(atMost).map(said)))
+      throw NoSuchChoice(has: listed.map(said))
     }
     if try opensMenu(one), action == kAXPressAction { throw Unable.opensMenu }
     try ask(one, action)
@@ -171,13 +198,13 @@ extension Hand {
     guard let bar = try attribute(app, kAXMenuBarAttribute) else { throw Unable.unfit }
     let aim = try aim()
     try go()
-    try turned(["turn": true], aim) {
+    try turned(["turn": true], aim) { _ in
       var at = bar as! AXUIElement
       func below(_ one: AXUIElement) throws -> [AXUIElement] {
         try children(of: one).flatMap { try text($0, kAXRoleAttribute) == kAXMenuRole as String ? try children(of: $0) : [$0] }
       }
       func titles(_ all: [AXUIElement]) throws -> [String] {
-        Array(try all.compactMap { try text($0, kAXTitleAttribute) }.filter { !$0.isEmpty }.prefix(atMost))
+        try all.compactMap { try text($0, kAXTitleAttribute) }.filter { !$0.isEmpty }
       }
       for name in step["path"] as? [String] ?? [] {
         let all = try below(at)
@@ -186,9 +213,11 @@ extension Hand {
         }
         at = next
       }
-      let more = try below(at)
-      guard more.isEmpty else { throw NoSuchChoice(has: try titles(more)) }
-      if takesTheScreen.contains(try text(at, kAXIdentifierAttribute) ?? "") { throw Unable.notTheKeyWindow }
+      // One whose menu is filled only when it opens leads on as well.
+      let leadsOn = try text(at, kAXRoleAttribute) != kAXMenuItemRole as String
+        || children(of: at).contains { try text($0, kAXRoleAttribute) == kAXMenuRole as String }
+      if leadsOn { throw NoSuchChoice(has: try titles(below(at))) }
+      if touchesThePerson.contains(try text(at, kAXIdentifierAttribute) ?? "") { throw Unable.notTheKeyWindow }
       guard try attribute(at, kAXEnabledAttribute) as? Bool == true else { throw Unable.disabled }
       try ask(at, kAXPressAction)
       usleep(40_000)
@@ -270,7 +299,7 @@ extension Hand {
     if step["to"] as? String == "minimized" {
       if try attribute(shape, kAXMinimizedAttribute) as? Bool == true { return .already }
       try put(kCFBooleanTrue, kAXMinimizedAttribute, on: shape)
-      return try until(4000) { try attribute(shape, kAXMinimizedAttribute) as? Bool == true } ? .kept : .sent
+      return shows(4000) { try attribute(shape, kAXMinimizedAttribute) as? Bool == true } ? .kept : .sent
     }
     guard let to = step["to"] as? [Double], to.count == 2 else { throw Unable.unfit }
     func there() throws -> Bool {
@@ -280,14 +309,14 @@ extension Hand {
     if try there() { return .already }
     var size = CGSize(width: to[0], height: to[1])
     try put(AXValueCreate(.cgSize, &size)!, kAXSizeAttribute, on: shape)
-    return try until(500, there) ? .kept : .sent
+    return shows(500, there) ? .kept : .sent
   }
 
   mutating func drag(_ step: [String: Any]) throws {
     let aim = try aim()
     try go()
     try reveal(step["from"] as? [String: Any] ?? [:], in: aim)
-    try turned(step, aim) {
+    try turned(step, aim) { aim in
       let (from, to) = (try place(step["from"], in: aim), try place(step["to"], in: aim))
       try go()
       sent = true

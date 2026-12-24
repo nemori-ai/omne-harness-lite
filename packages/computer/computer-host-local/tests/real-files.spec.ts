@@ -82,7 +82,7 @@ describe('files and settings of this machine', { skip: !MAY_USE_THE_SCREEN }, ()
         const everything = { shown, refused, acted, before, meanwhile, verdict, off: account.ways }
         process.stdout.write(`${JSON.stringify(everything)}\n`)
         expect(shown).toEqual([
-          ['one.txt', { cameForward: expect.any(Boolean) }, true],
+          ['one.txt', { started: true, cameForward: expect.any(Boolean) }, true],
           ['two.txt', null, true],
           ['three.command', null, true],
           ['one.txt', null, true],

@@ -79,6 +79,8 @@ final class Window: @unchecked Sendable {
   /// Whose part each is, as the last look came to it: what an element says of what is above it may be something else.
   var above: [String: String] = [:]
   var minted = 0
+  /// Of the settings of the system: the page chosen when it was last asked, and since when it is known to be.
+  var page: (name: String, since: Double)?
 
   init(id: String, number: CGWindowID, run: Run, element: AXUIElement) {
     (self.id, self.number, self.run, self.element) = (id, number, run, element)
@@ -89,7 +91,7 @@ final class Window: @unchecked Sendable {
     guard let known = elements[name] else { return nil }
     if try text(known, kAXRoleAttribute) != nil { return known }
     guard let place = places[name], let above = place.parent.isEmpty ? element : try part(place.parent),
-      let children = try Look.read(above, rows: LookLimits().rows)?.children, children.indices.contains(place.at),
+      let children = try Look.read(above, rows: LookLimits().elements)?.children, children.indices.contains(place.at),
       let now = try Look.read(children[place.at], rows: 1), now.role == place.role, now.name == place.name
     else { return nil }
     elements[name] = children[place.at]

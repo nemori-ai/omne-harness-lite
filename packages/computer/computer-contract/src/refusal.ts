@@ -54,9 +54,9 @@ export type Refusal =
 
 export type Answer<T> =
   | Readonly<{ kind: 'given'; value: T }>
-  | Readonly<{ kind: 'refused'; refusal: Refusal }>
+  /** `did`: what was done all the same before it came to this. */
+  | Readonly<{ kind: 'refused'; refusal: Refusal; did?: 'started' | 'handed-file' }>
 
-/** Who set the limit, and whether the person at this machine or the tenant can lift it. */
 export type Limit = Readonly<{ by: Limiter; changeable: boolean }>
 
 const ABSENCE_LIMITS: Readonly<Record<Absence, Limit>> = {

@@ -83,6 +83,12 @@ const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRe
   'opens-menu': 'opens-menu',
   'no-such-choice': 'no-such-choice',
 }
+const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>): StepReport => ({
+  end: 'refused',
+  why: REFUSED[why as keyof typeof REFUSED],
+  ...(has && { has }),
+  ...(more === undefined || more === 0 ? {} : { more }),
+})
 const LOOK_EVERY_MS = 100
 
 type Tools = Readonly<{
@@ -119,6 +125,9 @@ export class Run {
     this.state = batchOf(order.steps.map(step => NEEDS[step.do]))
   }
 
+  get over(): boolean {
+    return this.state.over
+  }
   cutsWaiting(then: () => void): void {
     this.onCut = then
   }
@@ -237,7 +246,7 @@ export class Run {
       if (answer.why === 'locked') this.cut('locked')
       return answer.why === 'halted' || answer.why === 'locked'
         ? { end: 'not-done' }
-        : { end: 'refused', why: REFUSED[answer.why], ...(answer.has && { has: answer.has }) }
+        : refusedBy(answer)
     }
     if (answer.kind === 'already') return { end: 'done', proof: 'already' }
     const read = way.step.do === 'type' ? 'typed' : 'itself'

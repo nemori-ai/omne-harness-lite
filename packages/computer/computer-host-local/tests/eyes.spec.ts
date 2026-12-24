@@ -64,9 +64,9 @@ describe('each question of the port', () => {
     ],
     [
       'start',
-      { app: 'a', waitMs: 5 },
+      { app: 'a', batch: 'o1', waitMs: 5 },
       { run: 'r', cameForward: true },
-      (eyes: DesktopEyes) => eyes.start('a', 5),
+      (eyes: DesktopEyes) => eyes.start('a', 'o1', 5),
     ],
     ['file', { path: '/a/b' }, 'gone', (eyes: DesktopEyes) => eyes.file('/a/b')],
   ] as const)(
@@ -78,10 +78,10 @@ describe('each question of the port', () => {
 
   it('hands a file over as it was looked at, by the same question that starts an application', async () => {
     const told = await asked({ answer: 'changed' }, eyes =>
-      eyes.openFile('a', { path: '/a/b', id: '1' }, 5),
+      eyes.openFile('a', { path: '/a/b', id: '1' }, 'o1', 5),
     )
     expect(told).toEqual({
-      sent: [{ do: 'start', app: 'a', file: { path: '/a/b', id: '1' }, waitMs: 5 }],
+      sent: [{ do: 'start', app: 'a', batch: 'o1', file: { path: '/a/b', id: '1' }, waitMs: 5 }],
       answer: 'changed',
     })
   })
@@ -115,7 +115,7 @@ describe('a helper that could not do it', () => {
   it('is not taken for one that went, whatever was asked', async () => {
     for (const ask of [
       (eyes: DesktopEyes) => eyes.readiness(),
-      (eyes: DesktopEyes) => eyes.start('a', 5),
+      (eyes: DesktopEyes) => eyes.start('a', 'o1', 5),
       (eyes: DesktopEyes) => eyes.apps(),
     ])
       expect((await asked({ failed: 'failed' }, ask)).answer).toBeInstanceOf(HelperFailed)
@@ -125,7 +125,7 @@ describe('a helper that could not do it', () => {
     const lost = async (ask: (eyes: DesktopEyes) => Promise<unknown>) =>
       (await asked('gone', ask)).answer
     expect(await lost(eyes => eyes.readiness())).toEqual({ kind: 'away', because: 'helper' })
-    expect(await lost(eyes => eyes.start('a', 5))).toBeInstanceOf(StartUnknown)
+    expect(await lost(eyes => eyes.start('a', 'o1', 5))).toBeInstanceOf(StartUnknown)
     expect(await lost(eyes => eyes.apps())).toBeInstanceOf(HelperLost)
   })
 })

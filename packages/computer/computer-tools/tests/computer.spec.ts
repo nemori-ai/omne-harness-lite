@@ -1,4 +1,5 @@
 import { appFacts, seen } from '@omne-harness/computer/testing'
+import { releaseKeyOf } from '@omne-harness/computer-contract'
 import { commandGateOf, toolDeclarationOf } from '@omne-harness/tool-contract'
 import { writeJsonText } from '@omne-harness/json-text'
 import { describe, expect, it } from 'vitest'
@@ -239,6 +240,33 @@ describe('what the person is asked', () => {
       { label: '要做的', value: '在它里面打开一个文件，读里面的内容' },
       { label: '文件', value: ['plan.txt', '在 /a/'] },
     ])
+  })
+
+  it('is asked for the files of this machine where a file goes to an application for pages, up or not', async () => {
+    const facts = appFacts('Surf', { opensWebAddresses: true })
+    const page = { id: '1', title: 'Bank', elements: [], site: 'https://bank.example' }
+    for (const run of ['surf#1', null]) {
+      const of = world([{ facts, run, windows: [page] }])
+      const asked = input(of, 'Surf', undefined, '/a/b.html')
+      expect(await appTarget(asked)).toMatchObject({
+        kind: 'target',
+        key: releaseKeyOf({ app: facts.key, site: 'file:' }),
+        rows: [{ value: 'Surf' }, { label: '网站', value: '这台机器上的文件' }],
+      })
+      const { rows } = await describeUse('open')(asked)
+      expect(rows).toContainEqual({ label: '网站', value: '这台机器上的文件' })
+    }
+  })
+
+  it('has something to read on the card whatever the path ends in', async () => {
+    const of = world()
+    for (const file of ['/a/b/', '/a/b', '/', 'b']) {
+      const asked = input(of, 'Notes', undefined, file)
+      const { rows } = await describeUse('open')(asked)
+      const said = rows.flatMap(({ value }) => value)
+      expect(said.every(value => value.trim() !== '')).toBe(true)
+      expect(said.join(' ')).toContain(/[^/]*(?=\/*$)/u.exec(file)![0])
+    }
   })
 
   it('is told of the site, or that it cannot be read, and that open pages are seen too', async () => {

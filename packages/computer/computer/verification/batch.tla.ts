@@ -18,6 +18,7 @@ let said: Outcome[] = []
 let ended: { ends: readonly StepEnd[]; why: Ending }[] = []
 let cutAt: number | null = null
 let halted = 0
+let touched = false
 let bad = false
 let steps = 0
 
@@ -49,6 +50,7 @@ export const doAnswered = (step: 0 | 1 | 2, outcome: Outcome) => {
 }
 export const doCut = (why: Cut) => {
   if (!take()) return
+  if (cutAt === null && ended.length === 0) touched = why === 'seat'
   cutAt ??= asked.length
   apply({ kind: 'cut', why })
 }
@@ -67,7 +69,10 @@ export const invEveryStepEndsAsTheHelperSaid = () =>
 export const invItSaysWhyItStopped = () =>
   ended.every(
     ({ ends, why }) =>
+      why === 'seat' ||
       (why === null) ===
-      !ends.some(end => end === 'not-done' || end === 'refused' || end === 'unknown'),
+        !ends.some(end => end === 'not-done' || end === 'refused' || end === 'unknown'),
   )
+export const invWhatItTookOfThePersonIsToldAlsoOfTheLastStep = () =>
+  ended.every(({ why }) => (why === 'seat') === touched)
 export const invTheHelperIsToldToStopOnceAtMost = () => halted <= 1

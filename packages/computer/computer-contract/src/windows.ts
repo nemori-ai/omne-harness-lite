@@ -31,8 +31,8 @@ export type WindowFrame = Readonly<{
   takenAt: string
 }>
 
-/** What starting the application did to the person: it can come to the front by itself before it is sent back. */
-export type Launch = Readonly<{ cameForward: boolean }>
+/** What it took to open it: the application was started, or came to the front by itself before it was sent back. */
+export type Launch = Readonly<{ started: boolean; cameForward: boolean }>
 
 export type WindowBrief = Readonly<{
   app: string

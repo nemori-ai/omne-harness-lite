@@ -125,7 +125,12 @@ type OpenInput = Readonly<{ allowed: Allowed; window: WindowRef | null; file?: s
 type Place = Readonly<{ known: Known; held: Held }>
 type Refused = Extract<Answer<never>, { kind: 'refused' }>
 
-type Taken = Readonly<{ run: string; launch: Launch | null; window?: SeenWindow }>
+type Taken = Readonly<{
+  run: string
+  launch: Launch | null
+  file?: string
+  window?: SeenWindow
+}>
 
 const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
 const refused = (refusal: Refusal): Refused => ({
@@ -232,18 +237,31 @@ export class Desktop {
     if ('kind' in allowed) return allowed
     const taken =
       input.file === undefined
-        ? await this.running(allowed)
+        ? await this.running(allowed, call)
         : await this.withFile(allowed, input.file, call)
     if ('kind' in taken) return this.stopped(call) ?? taken
-    const started = taken
-    const window = taken.window ?? (await this.chosen(scope, started.run, input.window))
+    const answer = await this.shownOf(tenant, scope, input, allowed, taken, call)
+    const did = taken.file !== undefined ? 'handed-file' : taken.launch?.started && 'started'
+    return answer.kind === 'refused' && did ? { ...answer, did } : answer
+  }
+  private async shownOf(
+    tenant: string,
+    scope: string,
+    input: OpenInput,
+    known: Known,
+    taken: Taken,
+    call: Call,
+  ): Promise<Answer<WindowBrief>> {
+    const window = taken.window ?? (await this.chosen(scope, taken.run, input.window))
     if ('kind' in window) return this.stopped(call) ?? window
     const seen = await this.eyes.look(window.id, null)
-    const lost = lookLost(seen) ?? (await this.keptBack(allowed, window.id, input.allowed))
-    const stopped = this.stopped(call) ?? lost
+    // The file itself is what was allowed, whatever address a window that shows it gives it.
+    const isFile = taken.file !== undefined && window.document === taken.file
+    const other = isFile ? undefined : await this.keptBack(known, window.id, input.allowed)
+    const stopped = this.stopped(call) ?? lookLost(seen) ?? other
     if (stopped !== undefined) return stopped
-    const held = this.hold(scope, started.run, window)
-    return this.brief(allowed, held, window, seen as Seen, started.launch, tenant)
+    const held = this.hold(scope, taken.run, window)
+    return this.brief(known, held, window, seen as Seen, taken.launch, tenant)
   }
 
   async find(
@@ -510,13 +528,16 @@ export class Desktop {
       : refused({ why: 'other-class', app: identityOf(known) })
   }
 
-  private async running({ run, judged }: Known): Promise<Taken | Refused> {
+  private async running({ run, judged }: Known, call: Call): Promise<Taken | Refused> {
     if (run.run !== null) return { run: run.run, launch: null }
     if (judged.standing === 'look-only')
       return refused({ why: 'not-running-and-not-started', by: 'product' })
-    const started = await this.eyes.start(run.app.key, this.policy.startWaitMs)
+    const stopped = this.stopped(call)
+    if (stopped !== undefined) return stopped
+    const batch = this.keeper.acting.named(call)
+    const started = await this.eyes.start(run.app.key, batch, this.policy.startWaitMs)
     if (typeof started === 'string') return refused(NOT_STARTED[started])
-    return { run: started.run, launch: { cameForward: started.cameForward } }
+    return { run: started.run, launch: { started: true, cameForward: started.cameForward } }
   }
 
   private async withFile(known: Known, path: string, call: Call): Promise<Taken | Refused> {
@@ -524,32 +545,42 @@ export class Desktop {
     const { standing, liftable } = judged
     if (standing === 'look-only') return refused({ why: 'look-only', liftable })
     const { app } = run
-    if (run.run !== null && this.keeper.off.off(app, 'native file'))
-      return refused({ why: 'no-quiet-way' })
     const file = await this.eyes.file(path)
     if (file === 'gone') return refused({ why: 'no-such-file' })
     if (runsWhenOpened(file, app)) return refused({ why: 'runs-when-opened' })
-    const before = run.run === null ? [] : await this.eyes.windows(run.run)
-    const hand = () => this.eyes.openFile(app.key, file, this.policy.startWaitMs)
-    const handed =
-      run.run === null ? await hand() : await this.keeper.acting.alone(run.run, call, hand)
-    if (typeof handed === 'string') return refused(NOT_STARTED[handed])
-    if ('kind' in handed) return refused(NOT_ACTED[handed.why])
-    const { cameForward } = handed
-    if (run.run !== null && cameForward) this.keeper.off.touched(app, 'native file', 'front')
-    const old = new Set(typeof before === 'string' ? [] : before.map(({ id }) => id))
-    const window = await this.showing(handed.run, file.path, old)
-    const launch = run.run === null ? { cameForward } : null
-    return { run: handed.run, launch, ...(window === undefined ? {} : { window }) }
+    const { acting, off } = this.keeper
+    // All of it at its turn: others may have opened windows there meanwhile, or seen it come forward over a file.
+    const hand = async () => {
+      if (run.run !== null && off.off(app, 'native file')) return refused({ why: 'no-quiet-way' })
+      const before = run.run === null ? [] : await this.eyes.windows(run.run)
+      const stopped = this.stopped(call)
+      if (stopped !== undefined) return stopped
+      const batch = acting.named(call)
+      const handed = await this.eyes.openFile(app.key, file, batch, this.policy.startWaitMs)
+      if (typeof handed === 'string') return refused(NOT_STARTED[handed])
+      if (run.run !== null && handed.cameForward) off.touched(app, 'native file', 'front')
+      return { ...handed, old: typeof before === 'string' ? [] : before.map(({ id }) => id) }
+    }
+    const handed = run.run === null ? await hand() : await acting.alone(run.run, call, hand)
+    if ('kind' in handed) return handed.kind === 'refused' ? handed : refused(NOT_ACTED[handed.why])
+    const window = await this.showing(handed.run, file.path, new Set(handed.old), call)
+    const [started, { cameForward }] = [run.run === null, handed]
+    const launch = started || cameForward ? { started, cameForward } : null
+    return {
+      run: handed.run,
+      launch,
+      file: file.path,
+      ...(window === undefined ? {} : { window }),
+    }
   }
-  private async showing(run: string, path: string, old: ReadonlySet<string>) {
+  private async showing(run: string, path: string, old: ReadonlySet<string>, call: Call) {
     const until = this.timers.now() + this.policy.fileMs
     for (;;) {
       const windows = await this.eyes.windows(run)
       const all = typeof windows === 'string' ? [] : windows
       const shows = all.find(({ document }) => document === path)
       if (shows !== undefined) return shows
-      if (this.timers.now() >= until) {
+      if (this.timers.now() >= until || this.stopped(call) !== undefined) {
         const [one, ...more] = all.filter(({ id }) => !old.has(id))
         return more.length === 0 ? one : undefined
       }
@@ -770,6 +801,7 @@ const FILE_LOOK_MS = 200
 const NOT_STARTED: Readonly<Record<NotStarted | 'changed', Refusal>> = {
   'person-here': { why: 'person-here' },
   locked: { why: 'locked' },
+  halted: { why: 'cut-off' },
   failed: { why: 'no-window' },
   changed: { why: 'no-such-file' },
 }

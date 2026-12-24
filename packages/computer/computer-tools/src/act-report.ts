@@ -53,6 +53,8 @@ const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   helper: 'the program that does the steps went and came back; look, then go on from there',
 }
 
+/** Of what an application offers, as much as there is room for: it may offer any number of things of any length. */
+const CHOICES_BYTES = 2048
 export const quote = (text: string) => {
   const letters = [...text]
   const cut = letters.length <= LONGEST ? text : `${letters.slice(0, LONGEST).join('')}…`
@@ -79,11 +81,14 @@ function stepLine(step: StepReport, at: number): string {
 
 /** The names of what an application offers are its own words, and so data. */
 function choicesOf(steps: readonly StepReport[]): readonly string[] {
-  const lines = steps.flatMap((step, at) =>
-    step.end === 'refused' && step.has !== undefined && step.has.length > 0
-      ? [`step ${String(at + 1)} has: ${step.has.map(quote).join(', ')}`]
-      : [],
-  )
+  let left = CHOICES_BYTES
+  const lines = steps.flatMap((step, at) => {
+    if (step.end !== 'refused' || step.has === undefined || step.has.length === 0) return []
+    const listed = step.has.map(quote).filter(name => (left -= bytesOf(name) + 1) >= 0)
+    const more = step.has.length - listed.length + (step.more ?? 0)
+    const rest = more === 0 ? [] : [`${String(more)} more`]
+    return [`step ${String(at + 1)} has: ${[...listed, ...rest].join(', ')}`]
+  })
   return lines.length === 0 ? [] : [externalData(lines.join('\n'))]
 }
 

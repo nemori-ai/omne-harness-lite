@@ -15,8 +15,12 @@ enum Unable: String, Error {
   /// Only the person themselves gives programs their permissions.
   case forThePerson = "for-the-person"
 }
-/// There is no such option, command, text or action; `has`: some of those there are.
-struct NoSuchChoice: Error { let has: [String] }
+/// There is no such option, command, text or action; `has`: some of those there are, `more`: how many besides.
+struct NoSuchChoice: Error {
+  let has: [String]
+  let more: Int
+  init(has all: [String], atMost: Int = 40) { (has, more) = (Array(all.prefix(atMost)), max(0, all.count - atMost)) }
+}
 /// What came of a step: read back from the application as it was asked for, only sent, or so before it.
 enum Came { case kept, sent, already }
 extension Unable {
@@ -36,11 +40,12 @@ struct Hand {
   let window: Window
   private let batch: String
   private let stops: Stops
+  private let seat: SeatWatch
   let app: AXUIElement
-  var sent = false
+  var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
-  init(_ window: Window, batch: String, stops: Stops) {
-    (self.window, self.batch, self.stops) = (window, batch, stops)
+  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch) {
+    (self.window, self.batch, self.stops, self.seat) = (window, batch, stops, seat)
     app = AXUIElementCreateApplication(window.run.pid)
   }
 
@@ -72,7 +77,7 @@ struct Hand {
   /// Before every key and every press: whether it may still go, and nobody is there.
   func go() throws {
     if let kept = Unable(stops.verdict(batch)) { throw kept }
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier != window.run.pid else { throw Unable.personUsing }
+    guard frontPid() != window.run.pid else { throw Unable.personUsing }
   }
 
   func aim() throws -> Aim {
@@ -128,8 +133,9 @@ struct Hand {
   }
 
   /// The window has the keyboard of its application before the first key: else it would go to another window of it.
-  func turned(_ step: [String: Any], _ aim: Aim, _ work: () throws -> Void) throws {
-    guard step["turn"] as? Bool == true else { return try work() }
+  func turned(_ step: [String: Any], _ aim: Aim, _ work: (Aim) throws -> Void) throws {
+    guard step["turn"] as? Bool == true else { return try work(self.aim()) }
+    seat.acts(on: window.run.pid)
     for _ in 0..<2 where try !hasKeyboard() {
       try go()
       if let other = try attribute(app, kAXFocusedWindowAttribute), let number = numberOf(other as! AXUIElement) {
@@ -145,8 +151,11 @@ struct Hand {
     aim.becomesKey()
     usleep(40_000)
     defer { aim.rests() }
-    try work()
+    // The person may have moved it, or it has scrolled, since it was aimed at.
+    try work(self.aim())
   }
+  /// A key names no window: it goes to the one that has the keyboard of its application.
+  func hears() throws { guard try hasKeyboard() else { throw Unable.notTheKeyWindow } }
   func hasKeyboard() throws -> Bool {
     guard let one = try attribute(app, kAXFocusedWindowAttribute) else { return false }
     return numberOf(one as! AXUIElement) == window.number
@@ -167,9 +176,22 @@ struct Hand {
   private func allowed(at point: CGPoint, in aim: Aim) throws {
     var raw: AXUIElement?
     let (x, y) = (Float(aim.bounds.minX + point.x), Float(aim.bounds.minY + point.y))
-    guard AXUIElementCopyElementAtPosition(app, x, y, &raw) == .success, let one = raw else { return }
+    let answer = AXUIElementCopyElementAtPosition(app, x, y, &raw)
+    if answer == .cannotComplete { throw Refused.noAnswer }
+    guard answer == .success, var one = raw else { return }
+    // Another window of the application lies over this one there; the click goes to this one all the same.
+    if let over = try attribute(one, kAXWindowAttribute), let number = numberOf(over as! AXUIElement), number != window.number {
+      one = try lowest(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
+    }
     if try opensMenu(one) { throw Unable.opensMenu }
     if try text(one, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { throw Unable.unfit }
+  }
+  private func lowest(at point: CGPoint) throws -> AXUIElement {
+    var here = window.element
+    while let next = try Look.read(here, rows: LookLimits().rows)?.children.last(where: { one in
+      try Box(one)?.frame.contains(point) ?? false
+    }) { here = next }
+    return here
   }
   func opensMenu(_ one: AXUIElement) throws -> Bool {
     let role = try text(one, kAXRoleAttribute)
@@ -184,7 +206,7 @@ struct Hand {
     }
     try go()
     try reveal(spot, in: aim)
-    try turned(step, aim) {
+    try turned(step, aim) { aim in
       let place = try place(spot, in: aim)
       for at in 1...count {
         try go()
@@ -202,7 +224,8 @@ struct Hand {
     let aim = try aim()
     let held = CGEventFlags(rawValue: UInt64(flags(step["held"] as? [String] ?? []).rawValue))
     try go()
-    try turned(step, aim) {
+    try turned(step, aim) { aim in
+      try hears()
       try go()
       strike(key.code, held, key.text, aim)
     }
@@ -226,8 +249,9 @@ struct Hand {
     let before = try text(field, kAXValueAttribute) ?? ""
     let wanted = after ? before + words : words
     try go()
-    try turned(step, aim) {
+    try turned(step, aim) { aim in
       try enter(field, aim, web: step["turn"] as? Bool != true)
+      try hears()
       try choose(field, after ? NSRange(location: before.utf16.count, length: 0) : NSRange(location: 0, length: before.utf16.count))
       if words.isEmpty, !after, !before.isEmpty {
         try go()
@@ -241,11 +265,7 @@ struct Hand {
     }
     guard manyLines || finish == "leave" else { return false }
     // It takes a moment until the application has taken over the last key, or the field is left.
-    for _ in 0..<20 {
-      if try text(field, kAXValueAttribute) ?? "" == wanted, try manyLines || !focused(field) { return true }
-      usleep(25_000)
-    }
-    return false
+    return shows(500) { try text(field, kAXValueAttribute) ?? "" == wanted && (manyLines || !focused(field)) }
   }
   mutating func say(_ words: String, _ aim: Aim) throws {
     for character in words {
@@ -257,7 +277,7 @@ struct Hand {
   /// Where only a picture shows the field there is nothing to read back.
   private mutating func write(_ step: [String: Any], _ spot: [String: Any], _ aim: Aim) throws -> Bool {
     try go()
-    try turned(step, aim) {
+    try turned(step, aim) { aim in
       let place = try place(spot, in: aim)
       try go()
       sent = true
@@ -265,6 +285,7 @@ struct Hand {
       usleep(12_000)
       aim.mouse(.leftMouseUp, at: place, count: 1, flags: [])
       usleep(200_000)
+      try hears()
       try say(step["text"] as? String ?? "", aim)
       let finish = step["finish"] as? String ?? "stay"
       guard finish != "stay" else { return }
@@ -280,6 +301,7 @@ struct Hand {
   mutating func enter(_ field: AXUIElement, _ aim: Aim, web: Bool) throws {
     if web {
       let place = try middle(of: field, in: aim)
+      try go()
       sent = true
       aim.mouse(.leftMouseDown, at: place, count: 1, flags: [])
       usleep(12_000)

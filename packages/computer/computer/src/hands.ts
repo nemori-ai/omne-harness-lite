@@ -21,7 +21,6 @@ export type HandStep =
   | (On<'pick'> & Readonly<{ option: string }> & Turning)
   | (On<'set'> & Readonly<{ to: number | 'on' | 'off' }>)
   | (On<'select'> & Readonly<{ text: string | null }>)
-  /** One row more, or all from the first chosen to this one. */
   | (On<'rows'> & Readonly<{ how: 'add' | 'range' }>)
   | (On<'action'> & Readonly<{ name: string }>)
   | Readonly<{ do: 'menu'; path: readonly string[] }>
@@ -53,7 +52,7 @@ export type HandRefusal =
 export type HandAnswer =
   | Readonly<{ kind: 'sent'; kept: boolean }>
   | Readonly<{ kind: 'already' }>
-  | Readonly<{ kind: 'refused'; why: HandRefusal; has?: readonly string[] }>
+  | Readonly<{ kind: 'refused'; why: HandRefusal; has?: readonly string[]; more?: number }>
   | Readonly<{ kind: 'broken-off'; why: 'person-using' | 'halted' | 'locked' | null }>
 
 export class HandsLost extends Error {
@@ -70,8 +69,9 @@ export interface DesktopHands {
   act(
     order: Readonly<{ window: string; batch: string; number: number; step: HandStep }>,
   ): Promise<HandAnswer>
-  /** Answers once no key of this batch can come any more, whether it was under way or still waited. */
+  /** Answers once no key of this batch can come any more, whether it was under way or still waited. An application that is
+   * started or handed a file under this name is not, unless the system was asked already. */
   halt(batch: string): Promise<void>
-  /** Heard while the step is done or shortly after it; what it took is given back already. */
+  /** Heard while the step is done or shortly after it; what it took is given back. */
   touched(heard: (touch: Touch) => void): void
 }

@@ -2,7 +2,7 @@
 // sends goes to one application alone: it has no command that moves the pointer or takes the front.
 import AppKit
 
-private let protocolVersion = 5
+private let protocolVersion = 6
 private let trial = Bundle.main.bundleIdentifier == trialBundle
 private enum Exit: Int32 {
   case disconnected = 0
@@ -118,8 +118,8 @@ private struct Unknown: Error {}
     case "unbox": menu.unbox(word("lock"))
     case "clear": menu.clear(word("lock"))
     // What the person does in the menu, for a test to do: the program in use does not hear it.
-    case "press" where trial: menu.stopAll()
-    case "lift" where trial: menu.liftAll()
+    case "press" where trial: guard menu.picks("全部熔断") else { throw Refused.gone }
+    case "lift" where trial: guard menu.picks("全部解锁") else { throw Refused.gone }
     case "person" where trial: seat.personClicked()
     case "screens": return (screens(), nil)
     case "shown": return (await Task.detached { [apps] in Sent(shown(apps)) }.value.told, nil)
@@ -137,7 +137,7 @@ private struct Unknown: Error {}
       let file = (ask["file"] as? [String: String]).flatMap { told in
         told["path"].flatMap { path in told["id"].map { FileToOpen(url: URL(fileURLWithPath: path), id: $0) } }
       }
-      let started = try await start(app, file, lanes, stops, waitMs: ask["waitMs"] as? Double ?? 0)
+      let started = try await start(app, file, word("batch"), lanes, stops, waitMs: ask["waitMs"] as? Double ?? 0)
       return (["run": started.run.name, "cameForward": started.cameForward], nil)
     default: throw Unknown()
     }
@@ -154,13 +154,13 @@ private struct Unknown: Error {}
         if let kept = Unable(stops.begins(batch)) { throw kept }
         defer { stops.ends(batch) }
         seat.begins(batch, number, on: window.run.pid)
-        defer { seat.ends(batch, number) }
-        var hand = Hand(window, batch: batch, stops: stops)
+        defer { seat.ends(on: window.run.pid) }
+        var hand = Hand(window, batch: batch, stops: stops, seat: seat)
         let came = try hand.take(told.told[0])
         return came == .already ? ["kind": "already"] : ["kind": "sent", "kept": came == .kept]
       }
     } catch let none as NoSuchChoice {
-      return ["kind": "refused", "why": "no-such-choice", "has": none.has]
+      return ["kind": "refused", "why": "no-such-choice", "has": none.has, "more": none.more]
     } catch let refused as Refused {
       return ["kind": "refused", "why": refused.rawValue]
     }

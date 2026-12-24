@@ -30,7 +30,7 @@ const socket = connect(given('socket'))
 const say = line => socket.write(JSON.stringify(line) + '\\n')
 socket.on('close', () => process.exit(0))
 socket.on('error', () => process.exit(0))
-say({ event: 'ready', protocol: 5, token: given('token') })
+say({ event: 'ready', protocol: 6, token: given('token') })
 const marks = new Set()
 setInterval(() => {
   const { lifts } = JSON.parse(readFileSync(desktop, 'utf8') || '{}')
@@ -81,6 +81,8 @@ const answers = {
   },
 }
 let heard = ''
+// Under way until it is halted.
+const held = []
 socket.on('data', chunk => {
   heard += chunk
   const lines = heard.split('\\n')
@@ -88,12 +90,14 @@ socket.on('data', chunk => {
   for (const line of lines) {
     const ask = JSON.parse(line)
     const { apps, picture } = JSON.parse(readFileSync(desktop, 'utf8'))
+    if (ask.do === 'halt') for (const answer of held.splice(0)) answer()
     appendFileSync(log, [ask.do, ask.window, ask.step?.do, ...(Array.isArray(ask.windows) ? ask.windows : [])].filter(Boolean).join(' ') + '\\n')
     if (ask.do === 'picture' || ask.do === 'frame') {
       const bytes = Buffer.from(picture.base64, 'base64')
       say({ ask: ask.ask, answer: { width: picture.width, height: picture.height, part: { x: 0, y: 0, width: picture.width, height: picture.height }, window: [800, 600] }, bytes: bytes.length })
       socket.write(bytes)
-    } else say({ ask: ask.ask, answer: answers[ask.do](ask, apps, picture) })
+    } else if (ask.step?.text === 'HELD') held.push(() => say({ ask: ask.ask, answer: answers.act(ask, apps, picture) }))
+    else say({ ask: ask.ask, answer: answers[ask.do](ask, apps, picture) })
   }
 })
 `

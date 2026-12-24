@@ -62,6 +62,8 @@ export async function answerDesktop(
     return answered(await perform(desktop, tenant, call))
   } catch (error) {
     if (error instanceof StartUnknown) return { kind: 'unknown' }
+    // It went on after an application was started or handed a file, or before: from here nobody can tell.
+    if (error instanceof HelperLost && call.op === 'open') return { kind: 'unknown' }
     if (error instanceof HelperLost) return answered(NO_HELPER)
     throw error
   }

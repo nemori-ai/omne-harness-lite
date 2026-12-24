@@ -29,10 +29,11 @@ function world(policy: Partial<DesktopPolicy> = {}) {
   const sheet = app('Sheet', ['1', '2'])
   const paper = scriptedDesktop([sheet, app('Page', ['3'])])
   const parts = scriptedActing(paper)
-  const { after } = parts.timers
+  const { after, now } = parts.timers
+  const clock = { on: 0 }
   const due: (() => void)[] = []
   const timers = {
-    ...parts.timers,
+    now: () => now() + clock.on,
     after: (ms: number, then: () => void) => {
       if (ms > 1000) due.push(then)
       return after(ms, then)
@@ -81,7 +82,7 @@ function world(policy: Partial<DesktopPolicy> = {}) {
       ? { ends: answer.value.steps.map(({ end }) => end), stopped: answer.value.stopped }
       : answer.refusal
   }
-  return { ...parts, due, sheet, desktop, told, hears, under, hold, open, act }
+  return { ...parts, due, clock, sheet, paper, desktop, told, hears, under, hold, open, act }
 }
 
 describe('stopping one session', () => {
@@ -139,19 +140,19 @@ describe('waiting for the turn in an application', () => {
   })
 
   it('is not done by whoever has a question open elsewhere, for others may wait for that', async () => {
-    const { sheet, hands, hold, under, open, act } = world()
-    const [asks, page] = [await open('s', 'Sheet', '1'), await open('s', 'Page')]
-    const other = await open('t', 'Page')
+    const { sheet, paper, hands, hold, under, open, act } = world()
+    paper.apps[1]!.windows.push({ ...paper.apps[1]!.windows[0]!, id: '4', title: '4' })
+    const [asks, page] = [await open('s', 'Sheet', '1'), await open('s', 'Page', '3')]
+    const other = await open('t', 'Page', '4')
     hands.next = () => {
       sheet.windows[0]!.elements = [...sheet.windows[0]!.elements, seen('q', 'sheet', 'Save?')]
       return { kind: 'sent', kept: true }
     }
     await act('s', 'Sheet', asks)
     hold()
-    // Nobody has the window of the page yet, so both may come to it; one of them is at it.
     const acting = act('t', 'Page', other)
     await expect.poll(() => under.length).toBe(1)
-    expect(await act('s', 'Page', page)).toMatchObject({ why: expect.stringMatching(/held|busy/u) })
+    expect(await act('s', 'Page', page)).toEqual({ why: 'busy', with: 'others' })
     hands.next = undefined
     under[0]!()
     await acting
@@ -221,5 +222,57 @@ describe('what a stop owes the sessions', () => {
     expect(await again()).toEqual(['s', 't'])
     expect(account.locks).toEqual({ l: [] })
     expect(await again()).toEqual([])
+  })
+})
+
+describe('a window nobody touched for a while', () => {
+  it("is anybody's again after the time it may rest and not before; what the person stopped stays stopped", async () => {
+    const { due, clock, account, guard, desktop, open, act } = world({ restMs: 600_000 })
+    const window = await open('s', 'Page')
+    await act('s', 'Page', window)
+    const passes = (ms: number) => {
+      clock.on += ms
+      for (const then of due.splice(0)) then()
+    }
+    passes(599_000)
+    await settled()
+    expect(Object.values(account.windows)).toEqual(['s'])
+    guard.press('l1')
+    await settled()
+    passes(60_000)
+    await settled()
+    expect(account.windows).toEqual({})
+    expect(
+      (
+        await desktop.open('mine', 's', {
+          allowed: { app: 'Page', class: 'ordinary', site: null },
+          window: null,
+        })
+      ).kind,
+    ).toBe('refused')
+    expect(Object.keys(account.locks)).toEqual(['l1'])
+  })
+})
+
+describe('a step that touches something long after it began', () => {
+  it('is known however many others came and went meanwhile', async () => {
+    const { hands, hold, under, account, open, act } = world()
+    const [slow, quick] = [await open('s', 'Sheet', '1'), await open('t', 'Page')]
+    let first: string | undefined
+    const { act: carries } = hands
+    hands.act = order => {
+      first ??= order.batch
+      return carries(order)
+    }
+    hold()
+    const acting = act('s', 'Sheet', slow)
+    await expect.poll(() => under.length).toBe(1)
+    hands.next = undefined
+    for (let turn = 0; turn < 40; turn += 1) await act('t', 'Page', quick)
+    hands.hears({ batch: first!, number: 0, what: 'front' })
+    under[0]!()
+    expect(await acting).toMatchObject({ stopped: 'seat' })
+    await settled()
+    expect(Object.keys(account.ways)).toEqual([expect.stringContaining('key.sheet')])
   })
 })

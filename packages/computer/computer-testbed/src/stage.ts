@@ -38,7 +38,7 @@ export class Running {
       this.over = new Promise(done => this.opened.once('exit', done))
       return
     }
-    const how = front ? ['-W', '-n'] : ['-g', '-W', '-n']
+    const how = front ? ['-W', '-n'] : ['-g', '-F', '-W', '-n']
     this.opened = spawn('open', [...how, app, '--args', ...args], { stdio: 'ignore' })
     this.over = new Promise(done => this.opened.once('exit', done))
   }

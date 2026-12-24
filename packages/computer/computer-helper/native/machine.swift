@@ -69,7 +69,9 @@ struct Started {
   let run: Run
   let cameForward: Bool
 }
-enum StartRefused: String, Error { case personHere = "person-here", failed, locked, changed }
+enum StartRefused: String, Error {
+  case personHere = "person-here", failed, locked, halted, changed
+}
 
 private final class Flag: @unchecked Sendable {
   private let lock = NSLock()
@@ -79,26 +81,28 @@ private final class Flag: @unchecked Sendable {
 }
 
 /// Starts an application behind what the person has, once their hands rest, and sends it back if it comes forward. With a
-/// file, one that runs already is handed it the same way.
+/// file, one that runs already is handed it the same way. Stopped by the name of its batch until the system is asked.
 @MainActor func start(
-  _ app: AppFacts, _ file: FileToOpen?, _ lanes: Lanes, _ stops: Stops, waitMs: Double, restSeconds: Double = 2
+  _ app: AppFacts, _ file: FileToOpen?, _ batch: String, _ lanes: Lanes, _ stops: Stops, waitMs: Double,
+  restSeconds: Double = 2
 ) async throws -> Started {
+  func goes(_ verdict: Stops.Verdict) throws {
+    if verdict != .goes { throw verdict == .locked ? StartRefused.locked : .halted }
+  }
+  try goes(stops.begins(batch))
+  defer { stops.ends(batch) }
   let patience = ProcessInfo.processInfo.systemUptime + waitMs / 1000
   while handsRestedFor() < restSeconds {
     guard ProcessInfo.processInfo.systemUptime < patience else { throw StartRefused.personHere }
     try? await Task.sleep(for: .milliseconds(100))
-    guard stops.marks.isEmpty else { throw StartRefused.locked }
+    try goes(stops.verdict(batch))
   }
-  guard stops.marks.isEmpty else { throw StartRefused.locked }
-  let before = NSWorkspace.shared.frontmostApplication
+  try goes(stops.verdict(batch))
+  let before = NSRunningApplication(processIdentifier: frontPid())
   let running = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.resolvingSymlinksInPath() == app.path }
   // Where the person is, nothing is opened over what they have.
   if let running, running == before { throw StartRefused.personHere }
-  func above(_ target: NSRunningApplication?) -> Set<CGWindowID> {
-    guard let before, let target else { return [] }
-    return SeatWatch.above(inOrder(), of: before.processIdentifier, target.processIdentifier)
-  }
-  let had = above(running)
+  var (back, order) = (before, inOrder())
   let quietly = NSWorkspace.OpenConfiguration()
   quietly.activates = false
   quietly.addsToRecentItems = false
@@ -111,6 +115,8 @@ private final class Flag: @unchecked Sendable {
   } else {
     handed = try? await NSWorkspace.shared.openApplication(at: app.path, configuration: quietly)
   }
+  // It was handed over: nothing more comes of it that a stop could keep back.
+  stops.ends(batch)
   guard let opened = handed, let run = Run(opened) else { throw StartRefused.failed }
   var came = false
   // An application that comes forward by itself does so just after it shows a window, some of them more than once.
@@ -128,14 +134,20 @@ private final class Flag: @unchecked Sendable {
   }
   defer { asking.cancel() }
   while now() < min(settled ?? until, until) {
-    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-    let over = front == run.pid || !above(opened).isSubset(of: had)
+    let (front, shown) = (NSRunningApplication(processIdentifier: frontPid()), inOrder())
+    let isFront = front?.processIdentifier == run.pid
+    let over = isFront || rose(run.pid, over: back?.processIdentifier ?? 0, from: order, to: shown)
+    order = shown
     // They went there themselves: it is theirs, and says nothing of the application.
     if over, personMayHave() { break }
-    if front == run.pid, let before, !before.isTerminated {
+    if !isFront { back = front ?? back }
+    if isFront, let back, !back.isTerminated {
       // Only brought back. Opened again, one that has every window minimized would raise one, and one without any would
       // make a new document.
-      before.activate(options: [])
+      back.activate(options: [])
+      settled = now() + 1.5
+    } else if over, let back {
+      raises(back.processIdentifier)
       settled = now() + 1.5
     }
     // A window that only passed over what the person has came forward too.

@@ -43,6 +43,18 @@ private let runnable: Set = [
   "public.unix-executable", "public.shell-script", "com.apple.terminal.shell-script",
   "com.apple.applescript.script", "com.apple.applescript.text",
 ]
+private let runnableEndings: Set = ["scpt", "scptd", "command", "tool"]
+/// Shown by whoever edits them; whoever takes them otherwise runs them.
+private let sourceEndings: Set = ["py", "pyw", "rb", "pl", "php", "sh", "zsh", "bash"]
+/// Whether opening some kind of file in it is running that file, by what it says of itself.
+private func runsScripts(_ types: [[String: Any]]) -> Bool {
+  types.contains { type in
+    let endings = Set((type["CFBundleTypeExtensions"] as? [String] ?? []).map { $0.lowercased() })
+    let edits = type["CFBundleTypeRole"] as? String == "Editor"
+    return (type["LSItemContentTypes"] as? [String] ?? []).contains { runnable.contains($0) }
+      || !endings.isDisjoint(with: runnableEndings) || !edits && !endings.isDisjoint(with: sourceEndings)
+  }
+}
 private let systemBuild = ProcessInfo.processInfo.operatingSystemVersionString
 private let ourPrefix = "ai.nemori."
 
@@ -70,15 +82,13 @@ final class AppBook: @unchecked Sendable {
     let fromSystem = url.path.hasPrefix("/System/")
     let schemes = (info["CFBundleURLTypes"] as? [[String: Any]] ?? [])
       .flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }.map { $0.lowercased() }
-    let types = (info["CFBundleDocumentTypes"] as? [[String: Any]] ?? [])
-      .flatMap { $0["LSItemContentTypes"] as? [String] ?? [] }
     return AppFacts(
       key: team.map { "\(bundle)@\($0)" } ?? (fromSystem ? bundle : "\(bundle)@\(url.path)"), bundle: bundle,
       name: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""),
       version: ["CFBundleShortVersionString", "CFBundleVersion"].compactMap { info[$0] as? String }.joined(separator: " "),
       category: info["LSApplicationCategoryType"] as? String,
       opensWebAddresses: schemes.contains("http") || schemes.contains("https"),
-      runsScripts: types.contains { runnable.contains($0) }, givesPasswords: offersCredentials(url),
+      runsScripts: runsScripts(info["CFBundleDocumentTypes"] as? [[String: Any]] ?? []), givesPasswords: offersCredentials(url),
       part: fromSystem ? systemParts[bundle] : nil, ours: bundle.hasPrefix(ourPrefix), path: url)
   }
 

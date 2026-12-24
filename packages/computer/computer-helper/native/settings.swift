@@ -14,8 +14,8 @@ private func first<T>(from root: AXUIElement, atMost: Int, _ wanted: (AXUIElemen
   return nil
 }
 
-/// Whether a step may go to this window of the settings: not on that page, nor where nobody can tell which page it is.
-/// Another page can always be chosen.
+/// Whether a step may go to this window of the settings: not on that page, nor where nobody can tell which page it is, nor
+/// before what was chosen had time to show. Another page can always be chosen.
 func maySet(_ window: Window, _ step: [String: Any]) throws -> Bool {
   if step["do"] as? String == "scroll" { return true }
   let sidebar = try first(from: window.element, atMost: 80) { one in
@@ -28,10 +28,18 @@ func maySet(_ window: Window, _ step: [String: Any]) throws -> Bool {
     if let one = window.elements[name], CFEqual(one, sidebar) { return true }
     here = window.above[name]
   }
-  let chosen = try attribute(sidebar, kAXSelectedRowsAttribute) as? [AXUIElement] ?? []
-  guard let row = chosen.first else { return false }
-  let page = try first(from: row, atMost: 20) { one in
-    try text(one, kAXIdentifierAttribute).flatMap { $0.hasPrefix("com.apple.") ? $0 : nil }
+  while true {
+    let chosen = try attribute(sidebar, kAXSelectedRowsAttribute) as? [AXUIElement] ?? []
+    let page = try chosen.first.flatMap { row in
+      try first(from: row, atMost: 20) { one in
+        try text(one, kAXIdentifierAttribute).flatMap { $0.hasPrefix("com.apple.") ? $0 : nil }
+      }
+    }
+    guard let page, page != permissionsPage else { return false }
+    let now = ProcessInfo.processInfo.systemUptime
+    if window.page?.name != page { window.page = (page, now) }
+    let shows = window.page!.since + 1
+    if now >= shows { return true }
+    usleep(UInt32((shows - now) * 1_000_000))
   }
-  return page != nil && page != permissionsPage
 }

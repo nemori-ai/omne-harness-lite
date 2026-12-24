@@ -277,6 +277,29 @@ describe('the desktop as a device', () => {
     ])
   })
 
+  it('says of a stop whether it stopped, could not be brought, or is not known to have, and the same of steps', async () => {
+    const steps = [{ do: 'press', key: 'escape', held: [] }] as const
+    const act = {
+      allowed: { app: 'Notes', class: 'ordinary', site: null },
+      window: 'w',
+      steps,
+      look: false,
+    } as const
+    const stopped = { kind: 'given', value: { stopped: 1 } } as const
+    for (const [reply, told] of [
+      [
+        { kind: 'answered', answer: stopped },
+        { kind: 'done', value: stopped },
+      ],
+      [{ kind: 'unavailable' }, { kind: 'rejected', reason: 'unavailable' }],
+      [{ kind: 'unknown' }, { kind: 'unknown' }],
+    ] as const) {
+      const { facility, request } = answering(reply)
+      expect(await facility.stop(request)).toMatchObject(told)
+      expect(await facility.act({ ...request, ...act })).toMatchObject(told)
+    }
+  })
+
   it.each([
     [
       'unavailable',

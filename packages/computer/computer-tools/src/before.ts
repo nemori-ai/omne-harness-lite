@@ -56,17 +56,26 @@ async function identify(input: Reading): Promise<Answer<Identified> | undefined>
   )
 }
 
+/** What a file is shown as in an application for pages, before any page of it is up. */
+const FILE_SITE = 'file:'
+const siteOf = (app: Identified, args: Arguments) =>
+  app.class === 'web' && args.optionalText('file') !== undefined ? FILE_SITE : app.site
+const siteRow = (site: string | null) => ({
+  label: '网站',
+  value: site === null ? '读不出' : site === FILE_SITE ? '这台机器上的文件' : site,
+})
+
 export const appTarget: ToolReleaseTargeter<Arguments> = async input => {
   const identified = await identify(input)
   if (identified?.kind !== 'given')
     return { kind: 'unavailable', reason: 'Which application this is cannot be told now.' }
   const app = identified.value
-  if (app.class === 'web' && app.site === null) return { kind: 'none' }
-  const site = app.site === null ? [] : [{ label: '网站', value: app.site }]
+  const site = siteOf(app, input.arguments)
+  if (app.class === 'web' && site === null) return { kind: 'none' }
   return {
     kind: 'target',
-    key: releaseKeyOf({ app: app.key, site: app.site }),
-    rows: [{ label: '应用', value: app.name }, ...site],
+    key: releaseKeyOf({ app: app.key, site }),
+    rows: [{ label: '应用', value: app.name }, ...(site === null ? [] : [siteRow(site)])],
   }
 }
 
@@ -170,15 +179,18 @@ async function namesOf(input: Reading, refs: readonly string[]): Promise<WindowN
   return names?.kind === 'given' ? names.value : undefined
 }
 
-/** Every step a person allows is on the card, in the words the window itself has for what is touched. */
 async function whatIsDone(command: string, input: Reading) {
   if (command !== 'act') {
     const file = command === 'open' ? input.arguments.optionalText('file') : undefined
     if (file === undefined) return [{ label: '要做的', value: DOING[command]! }]
-    const name = file.lastIndexOf('/') + 1
+    const name = /[^/]+(?=\/*$)/u.exec(file)?.[0] ?? ''
+    const at = name === '' ? file : file.slice(0, file.lastIndexOf(name))
     return [
       { label: '要做的', value: '在它里面打开一个文件，读里面的内容' },
-      ...releaseRowsOf('文件', [file.slice(name), `在 ${file.slice(0, name)}`]),
+      ...releaseRowsOf(
+        '文件',
+        [name, at && `在 ${at}`].filter(row => row !== ''),
+      ),
     ]
   }
   const steps = stepsOf(input.arguments.fields.get('steps'))
@@ -205,7 +217,7 @@ export const describeUse =
       title: titleOf(command, app.name, input.arguments),
       rows: [
         { label: '应用', value: app.name },
-        ...(app.class === 'web' ? [{ label: '网站', value: app.site ?? '读不出' }] : []),
+        ...(app.class === 'web' ? [siteRow(siteOf(app, input.arguments))] : []),
         ...done,
         ...(warning === undefined ? [] : [{ label: '留意', value: warning }]),
         ...(app.running

@@ -77,6 +77,12 @@ import AppKit
     }
     return menu
   }
+  /// As the person does it: by the line of the menu itself, and only while that can be chosen.
+  func picks(_ title: String) -> Bool {
+    guard let menu = item?.menu, let at = menu.items.firstIndex(where: { $0.title == title && $0.isEnabled }) else { return false }
+    menu.performActionForItem(at: at)
+    return true
+  }
   private func line(_ menu: NSMenu, _ title: String, _ action: Selector?) {
     let line = NSMenuItem(title: title, action: action, keyEquivalent: "")
     line.target = self

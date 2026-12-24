@@ -82,6 +82,22 @@ describe('judgeSeat', () => {
     expect(orderOf([1, PERSON], [3, 30], [2, OTHER])).toMatchObject([{ by: 30 }])
   })
 
+  it('leaves alone a window that only changes places with others of its own application', () => {
+    const windows = (...all: readonly (readonly [number, number])[]) => all
+    const seen = (at: number, all: ReturnType<typeof windows>) => ({
+      t: ms(at),
+      kind: 'windows',
+      windows: all,
+    })
+    const first = seen(300, windows([1, PERSON], [2, OTHER], [3, 30], [4, 30]))
+    const own = seen(400, windows([1, PERSON], [2, OTHER], [4, 30], [3, 30]))
+    const others = seen(400, windows([1, PERSON], [4, 30], [2, OTHER], [3, 30]))
+    const from = (...lines: readonly ReturnType<typeof seen>[]) =>
+      judged(lines).disturbances.filter(({ t }) => t === ms(400))
+    expect(from(first, own)).toEqual([])
+    expect(from(first, others)).toMatchObject([{ by: 30 }])
+  })
+
   it('leaves alone a window that opens behind the person and one that goes away', () => {
     expect(orderOf([1, PERSON], [9, 40], [2, OTHER], [3, 30])).toEqual([])
     expect(orderOf([1, PERSON], [3, 30])).toEqual([])

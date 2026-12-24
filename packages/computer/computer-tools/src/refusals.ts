@@ -1,6 +1,7 @@
 import {
   limitOf,
   type Absence,
+  type Answer,
   type AppIdentity,
   type Permission,
   type Refusal,
@@ -111,12 +112,22 @@ const LIMITED: Readonly<Record<string, string>> = {
   person: 'the person at the machine',
 }
 
-/** One line for a call that was not done: why, who keeps it from being done, and whether that can change. */
-export function refusalText(refusal: Refusal, subject: string): string {
+type Did = NonNullable<Extract<Answer<never>, { kind: 'refused' }>['did']>
+const DID: Readonly<Record<Did, string>> = {
+  started: 'The application was started all the same and runs now; open it again to go on.',
+  'handed-file':
+    'The file was opened in it all the same: do not open it again. To go on, open the application without file.',
+}
+/** One line for a call that was not done: why, who keeps it from being done, and whether that can change. `did`: what was
+ * done before it came to this. */
+export function refusalText(refusal: Refusal, subject: string, did?: Did): string {
   const { by, changeable } = limitOf(refusal)
   const limit =
     by === 'nobody'
       ? ''
       : ` limited-by=${quote(LIMITED[by]!)} can-change=${changeable ? 'yes' : 'no'}`
-  return `rejected reason=${refusal.why}${limit} ${subject}: ${told(refusal)}`
+  if (did === undefined)
+    return `rejected reason=${refusal.why}${limit} ${subject}: ${told(refusal)}`
+  const why = refusal.why === 'cut-off' ? 'it was stopped on the way' : told(refusal)
+  return `stopped reason=${refusal.why}${limit} ${subject}: ${why}\n${DID[did]}`
 }

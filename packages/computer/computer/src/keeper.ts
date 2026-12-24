@@ -24,7 +24,6 @@ type Parts = Readonly<{
   policy: KeeperPolicy
 }>
 
-/** Whose the windows are, whose turn it is and what the person stopped, on one account that outlives this process. */
 export class Keeper {
   readonly holds: Holds
   readonly acting: Acting
@@ -98,13 +97,19 @@ export class Keeper {
 
   /** True once nothing of the scope can come any more; `replaced` takes the place of the helper of before. */
   async release(scope: string, replaced: () => Promise<boolean>): Promise<boolean> {
-    this.acting.cut(scope, 'closed')
+    const { over } = this.acting.cut(scope, 'closed')
     if (!(await this.begin())) return false
-    const leaving = this.holds.left(scope, this.parts.policy.releaseMs)
+    const { timers, policy } = this.parts
+    // What it asked for may hold no window yet, such as an application that is being started.
+    const quiet = new Promise<boolean>(done => {
+      const late = timers.after(policy.releaseMs, () => done(false))
+      void over.then(() => (late(), done(true)))
+    })
+    const leaving = this.holds.left(scope, policy.releaseMs)
     // What the helper of before may still do is known only by taking its place.
     const has = this.holds.all.some(([, owner]) => owner === scope)
     if (has && this.holds.orphan && (await replaced())) this.holds.apply({ kind: 'orphan-gone' })
-    return leaving
+    return (await leaving) && quiet
   }
 
   private changed(): void {

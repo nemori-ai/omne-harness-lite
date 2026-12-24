@@ -54,6 +54,29 @@ describe('a program', () => {
       )
   })
 
+  it('is told that nobody knows where no answer came, and to look before anything is done again', async () => {
+    const of = world([sheet()])
+    const { data } = await of.call('open', { app: 'Notes' }, BY_PROGRAM)
+    const at = { app: 'Notes', window: (data as Opened).window }
+    of.facility.act = () => Promise.resolve({ kind: 'unknown', requestId: 'r' })
+    const steps = [{ do: 'press', key: 'cmd+s' }]
+    const acted = await of.call('act', { ...at, steps }, BY_PROGRAM)
+    expect(acted.text).toMatch(/^unknown Computer act app="Notes": .*do none of them again before/u)
+    expect(acted.data).toMatchObject({
+      kind: 'none',
+      failure: { kind: 'unknown', effect: 'unknown' },
+    })
+  })
+
+  it('is told that a file was opened though nothing of it could be shown', async () => {
+    const of = world([sheet()])
+    of.paper.files['/a/b.txt'] = { path: '/a/b.txt', id: '1', types: [], opener: null }
+    of.paper.apps[0]!.onFile = () => []
+    const { text, data } = await of.call('open', { app: 'Notes', file: '/a/b.txt' }, BY_PROGRAM)
+    expect(text).toMatch(/^stopped reason=no-window .*\nThe file was opened in it all the same/u)
+    expect(data).toMatchObject({ kind: 'none', failure: { kind: 'failed', effect: 'occurred' } })
+  })
+
   it('finds out from its steps which was not done, and that nobody else is given such a value', async () => {
     const of = world([sheet()])
     const { data } = await of.call('open', { app: 'Notes' }, BY_PROGRAM)

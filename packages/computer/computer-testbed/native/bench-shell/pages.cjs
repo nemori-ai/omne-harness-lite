@@ -15,6 +15,7 @@ const PLACES = {
   check: [240, 262, 20, 20],
   'radio-a': [240, 290, 20, 20],
   'radio-b': [340, 290, 20, 20],
+  choice: [20, 310, 140, 26],
 }
 const at = name => {
   const [x, y, width, height] = PLACES[name]
@@ -31,7 +32,8 @@ const BENCH = `<body style="margin:0;font:13px system-ui">
 <textarea ${at('area')}></textarea><div role=listbox aria-multiselectable=true>${[0, 1, 2, 3].map(row).join('')}</div>
 <div role=tablist ${at('tabs')}>${tab('First')}${tab('Second')}</div>
 <input type=checkbox aria-label=Express ${at('check')}><input type=radio name=r aria-label=Morning ${at('radio-a')}>
-<input type=radio name=r aria-label=Evening ${at('radio-b')}><script>
+<input type=radio name=r aria-label=Evening ${at('radio-b')}>
+<select aria-label=Size ${at('choice')}><option>One<option>Two<option>Three</select><script>
 const el = id => document.getElementById(id)
 let own
 const fresh = () => ({ pressed: 0, rows: [], doubled: 0, tab: 'First', composed: 0, informed: {} })
@@ -40,7 +42,7 @@ const told = id => { own.informed[id] = (own.informed[id] ?? 0) + 1; tell() }
 const holds = () => ({ ...own, slider: Number(el('slider').value), scrolled: el('inner').scrollTop, area: el('area').value,
   'area-selected': el('area').value.slice(el('area').selectionStart, el('area').selectionEnd),
   'words-selected': String(getSelection()), check: el('check').checked, seen: document.visibilityState,
-  radio: el('radio-a').checked ? 'a' : el('radio-b').checked ? 'b' : '' })
+  choice: el('choice').value, radio: el('radio-a').checked ? 'a' : el('radio-b').checked ? 'b' : '' })
 const say = (kind, more) => console.log(JSON.stringify({ kind, ...more }))
 let n = 0, ticking
 const tick = on => { clearInterval(ticking); if (!on) return
@@ -57,7 +59,7 @@ el('inner').onscroll = tell
 el('area').oninput = () => { say('handled'); told('area') }
 el('area').addEventListener('compositionstart', () => { own.composed += 1; say('marked') })
 el('area').onselect = () => told('area-selected')
-for (const id of ['check', 'radio-a', 'radio-b']) el(id).onchange = () => told(id)
+for (const id of ['check', 'radio-a', 'radio-b', 'choice']) el(id).onchange = () => told(id)
 for (const n of [0, 1, 2, 3]) el('row-' + n).onclick = e => {
   const [first] = own.rows
   if (e.metaKey) own.rows = [...own.rows, n].sort()

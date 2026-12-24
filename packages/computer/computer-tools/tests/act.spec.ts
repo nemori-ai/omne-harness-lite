@@ -98,9 +98,24 @@ describe('a stop', () => {
     }
     const fill = { do: 'fill', on: `${window}:b`, text: 'x' }
     const params = { app: 'Notes', window, steps: [fill, fill] }
+    // Nobody waits for the words here; that they come late to the session is for the release tree to show.
     await of.call('act', params, { signal: nobody.signal }).catch(() => undefined)
     expect(of.hands.did).toHaveLength(1)
     expect(of.hands.halted).toEqual(['b1'])
+  })
+
+  it('of a call that opens a file keeps it from being handed over', async () => {
+    const { of } = await opened()
+    of.paper.files['/a/b.txt'] = { path: '/a/b.txt', id: '1', types: [], opener: null }
+    const nobody = new AbortController()
+    of.paper.opening = async batch => {
+      nobody.abort()
+      await expect.poll(() => of.hands.halted).toEqual([batch])
+      return 'halted'
+    }
+    const params = { app: 'Notes', file: '/a/b.txt' }
+    await of.call('open', params, { signal: nobody.signal }).catch(() => undefined)
+    expect(of.paper.asked.some(each => each.startsWith('open '))).toBe(false)
   })
 
   it('of the person is told before anybody is asked to allow anything', async () => {
@@ -114,6 +129,18 @@ describe('a stop', () => {
 })
 
 describe('the report', () => {
+  it('lists what there is instead as far as there is room, and counts the rest', () => {
+    const has = Array.from({ length: 40 }, (_, at) => `${String(at)}${'x'.repeat(200)}`)
+    const step = { end: 'refused', why: 'no-such-choice', has, more: 7 } as const
+    const text = actText(report({ steps: [step], stopped: 'refused' }), false)
+    expect(Buffer.byteLength(text)).toBeLessThan(3000)
+    expect(text).toContain('"0xxx')
+    expect(text).toMatch(/, 38 more$/mu)
+    const few = { ...step, has: ['Save', 'Close'], more: undefined }
+    expect(actText(report({ steps: [few as never] }), false)).toContain(
+      'step 1 has: "Save", "Close"\n',
+    )
+  })
   const item = (at: number, name = 'n'): ElementInfo => ({
     ref: `w:${String(at)}`,
     role: 'row',

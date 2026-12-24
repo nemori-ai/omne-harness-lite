@@ -10,6 +10,15 @@ private let postTo = symbol("SLEventPostToPid", (@convention(c) (pid_t, CGEvent)
 private let setWindowPoint = symbol("CGEventSetWindowLocation", (@convention(c) (CGEvent, Double, Double) -> Void).self)
 private let postRecord = symbol("SLPSPostEventRecordTo", (@convention(c) (UnsafeRawPointer, UnsafePointer<UInt8>) -> Int32).self)
 private let processFor = symbol("GetProcessForPID", (@convention(c) (pid_t, UnsafeMutableRawPointer) -> Int32).self)
+private let frontProcess = symbol("_SLPSGetFrontProcess", (@convention(c) (UnsafeMutableRawPointer) -> Int32).self)
+private let pidOf = symbol("GetProcessPID", (@convention(c) (UnsafeRawPointer, UnsafeMutablePointer<pid_t>) -> Int32).self)
+/// The application the person is at, as the system has it now. What the workspace tells is as old as the last turn of the
+/// main thread: a tenth of a second and more, in which keys would go on reaching them.
+func frontPid() -> pid_t {
+  var (process, pid): (UInt64, pid_t) = (0, 0)
+  if frontProcess?(&process) == 0, pidOf?(&process, &pid) == 0, pid > 0 { return pid }
+  return NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+}
 private let quiet = CGEventSource(stateID: .privateState)
 private let windowField = CGEventField(rawValue: 51)!
 

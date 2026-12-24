@@ -75,8 +75,10 @@ struct Content: View {
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { self.settle() }
     DispatchQueue.main.asyncAfter(deadline: .now() + number("seconds", 60)) { exit(0) }
   }
-  private func settle() {
+  private func settle(_ left: Int = 40) {
     guard let window = NSApp.windows.first(where: { $0.styleMask.contains(.titled) }) else {
+      // On a busy machine it takes its time.
+      if left > 0 { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.settle(left - 1) } }
       return log.write("stopped", ["why": "SwiftUI opened no window"])
     }
     self.window = window
@@ -106,7 +108,9 @@ struct Content: View {
 struct Modern: App {
   @NSApplicationDelegateAdaptor(Owner.self) private var owner
   var body: some Scene {
-    WindowGroup("Testbed modern") { Content(model: Owner.model) }.windowResizability(.contentMinSize)
+    WindowGroup("Testbed modern") { Content(model: Owner.model) }.windowResizability(.contentMinSize).commands {
+      CommandGroup(after: .newItem) { Button("Mark") { Owner.model.pressed += 1 } }
+    }
   }
 }
 leaveIfOver()

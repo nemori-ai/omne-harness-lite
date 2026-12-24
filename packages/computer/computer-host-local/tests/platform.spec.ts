@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { desktopPrerequisites, openDesktop, type Machine } from '../src/index.ts'
 
@@ -7,6 +9,17 @@ const OTHERS: readonly Machine[] = [
   { platform: 'linux', release: '25.5.0' },
   { platform: 'win32', release: '10.0.26100' },
 ]
+
+describe('the program of this product', () => {
+  it('is known to the helper as its own by the name the desktop client is given, and is never looked at or used', () => {
+    const root = join(import.meta.dirname, '../../../..')
+    const read = (path: string) => readFileSync(join(root, path), 'utf8')
+    const { appId } = JSON.parse(read('apps/desktop/product.json')) as { appId: string }
+    const native = read('packages/computer/computer-helper/native/apps.swift')
+    const [, own] = /ourPrefix = "([^"]+)"/u.exec(native)!
+    expect(appId.startsWith(own!)).toBe(true)
+  })
+})
 
 describe('a machine without eyes for its system', () => {
   it.each(OTHERS)('says that it is not supported, on $platform $release', async machine => {

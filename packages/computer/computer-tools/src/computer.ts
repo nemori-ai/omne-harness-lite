@@ -77,7 +77,7 @@ const readText = (part: ReadPart) =>
   `done Computer read window=${part.window} what=${part.what}${part.cursor === null ? '' : ` cursor=${part.cursor}`}${READINGS[part.reading]}\n${external([part.content])}`
 
 function briefText({ app, window, outline, more, reading, launch }: WindowBrief): string {
-  const started = launch === null ? '' : launch.cameForward ? ' started came-forward' : ' started'
+  const started = `${launch?.started ? ' started' : ''}${launch?.cameForward ? ' came-forward' : ''}`
   const head = `done Computer open window=${window.window} size=${String(window.width)}x${String(window.height)}${moreOf(more)}${READINGS[reading]}${started}`
   return `${head}\n${external([`${quote(app)} ${quote(window.title)}`, ...outline.map(itemLine)])}`
 }
@@ -104,16 +104,18 @@ function undone<T>(
   unknown = 'no answer came; list the applications to see how things stand before opening again',
 ): string | undefined {
   if (answer.kind === 'done')
-    return answer.value.kind === 'refused' ? refusalText(answer.value.refusal, subject) : undefined
+    return answer.value.kind === 'refused'
+      ? refusalText(answer.value.refusal, subject, answer.value.did)
+      : undefined
   if (answer.kind === 'rejected')
     return `rejected reason=${answer.reason} ${subject}: the desktop cannot be reached now`
   return `unknown ${subject}: ${unknown}`
 }
 
 function failureOf<T>(answer: FacilityResult<Told<T>>, message: string): ProgramCallFailure {
-  return answer.kind === 'unknown'
-    ? { kind: 'unknown', effect: 'unknown', message }
-    : { kind: 'failed', effect: 'none', message }
+  if (answer.kind === 'unknown') return { kind: 'unknown', effect: 'unknown', message }
+  const did = answer.kind === 'done' && answer.value.kind === 'refused' && answer.value.did
+  return { kind: 'failed', effect: did ? 'occurred' : 'none', message }
 }
 
 async function told<T>(
@@ -202,7 +204,22 @@ type Request = Readonly<{
   file?: string
   subject: string
 }>
-type Looking = (desktop: Desktop, request: Request, limits: Limits) => Promise<Looked>
+type Looking = (
+  desktop: Desktop,
+  request: Request,
+  limits: Limits,
+  signal: AbortSignal,
+) => Promise<Looked>
+/** Nobody waits for it any more: what is left of it is not done. */
+async function stoppable<T>(desktop: Desktop, signal: AbortSignal, work: () => Promise<T>) {
+  const stop = () => void desktop.stop({}).catch(() => undefined)
+  signal.addEventListener('abort', stop, { once: true })
+  try {
+    return await work()
+  } finally {
+    signal.removeEventListener('abort', stop)
+  }
+}
 
 function missingOf<T>(answer: FacilityResult<Told<T>>): readonly Permission[] {
   const refusal =
@@ -217,8 +234,9 @@ const kept = <T>(answer: FacilityResult<Told<T>>, text: string): Looked => ({
   failure: failureOf(answer, text),
 })
 
-const lookOpen: Looking = async (desktop, { allowed, window, file, subject }) => {
-  const answer = await desktop.open({ allowed, window, ...(file === undefined ? {} : { file }) })
+const lookOpen: Looking = async (desktop, { allowed, window, file, subject }, _, signal) => {
+  const input = { allowed, window, ...(file === undefined ? {} : { file }) }
+  const answer = await stoppable(desktop, signal, () => desktop.open(input))
   const failed = undone(answer, subject)
   if (failed !== undefined) return kept(answer, failed)
   const brief = (answer as { value: Extract<Told<WindowBrief>, { kind: 'given' }> }).value.value
@@ -253,12 +271,7 @@ async function acted(args: Arguments, desktop: Desktop, context: Context): Promi
   const look = args.flag('look')
   const input = { allowed: allowedOf(args, context), window: args.text('window'), steps, look }
   if (context.signal.aborted) return nothing(refusalText({ why: 'cut-off' }, subject))
-  // Nobody waits for it any more: what is left of it is not done.
-  const stop = () => void desktop.stop({}).catch(() => undefined)
-  context.signal.addEventListener('abort', stop, { once: true })
-  const answer = await desktop
-    .act(input)
-    .finally(() => context.signal.removeEventListener('abort', stop))
+  const answer = await stoppable(desktop, context.signal, () => desktop.act(input))
   const failed = undone(answer, subject, ACT_UNKNOWN)
   if (failed !== undefined) return kept(answer, failed)
   const report = (answer as { value: Extract<Told<ActReport>, { kind: 'given' }> }).value.value
@@ -371,7 +384,12 @@ function lookingExecutor(
         scope: args.optionalText('scope') ?? null,
         subject: appSubject(command, args),
       }
-      const looked = await look(environment.device(desktopFacility), request, limits)
+      const looked = await look(
+        environment.device(desktopFacility),
+        request,
+        limits,
+        context.signal,
+      )
       if (looked.missing.length === 0) return completed(looked, environment)
       if ((await computerCallOf(context)?.personAnswers()) !== 'can-ask')
         return completed(
@@ -392,7 +410,7 @@ function lookingExecutor(
         },
       })
     },
-    async resume({ checkpoint, response }, environment) {
+    async resume({ checkpoint, response }, environment, context) {
       const waiting = readWaiting(checkpoint)
       if (waiting === undefined)
         return fail({ kind: 'invalid', reason: 'permission-state-unreadable' })
@@ -405,7 +423,7 @@ function lookingExecutor(
       }
       const desktop = environment.device(desktopFacility)
       await desktop.guide({ permissions: missing })
-      const looked = await look(desktop, request, limits)
+      const looked = await look(desktop, request, limits, context.signal)
       if (looked.missing.length === 0) return completed(looked, environment)
       const text = `${looked.text}; the person went to give it and has not finished; go on when they say so`
       return completed({ ...looked, text }, environment)

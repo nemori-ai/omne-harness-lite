@@ -440,7 +440,7 @@ describe('starting an application', () => {
   it('starts one that is not running, and says when it came to the front', async () => {
     const { paper, open } = world([resting()])
     paper.comesForward = true
-    expect(valueOf(await open()).launch).toEqual({ cameForward: true })
+    expect(valueOf(await open()).launch).toEqual({ started: true, cameForward: true })
   })
 
   it('does not start one while the person is at work', async () => {

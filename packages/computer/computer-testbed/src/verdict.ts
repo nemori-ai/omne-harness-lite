@@ -96,6 +96,13 @@ function orderJudge(person: number, methods: ReadonlySet<number>): Judge {
     if (risen === undefined) return undefined
     const over =
       now.findIndex(each => each.id === risen.id) < now.findIndex(each => each.pid === person)
+    const place = now.findIndex(each => each.id === risen.id)
+    const old = was.findIndex(each => each.id === risen.id)
+    const passed = now
+      .slice(place + 1)
+      .filter(each => was.slice(0, Math.max(old, 0)).some(one => one.id === each.id))
+    const amongItsOwn = passed.every(each => each.pid === risen.pid)
+    if (!over && amongItsOwn) return undefined
     const where = over ? 'over that of the person' : 'over others behind that of the person'
     return {
       part: 'order',

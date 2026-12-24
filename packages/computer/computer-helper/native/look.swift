@@ -1,7 +1,8 @@
 import AppKit
 import ApplicationServices
 
-/// Where an element was, and what it was called there. Only one that is called something is told by it.
+/// Where an element was, counted in the whole list, and what it was called there. Only one that is called something is told
+/// by it.
 struct Place: Hashable {
   let parent: String
   let at: Int
@@ -69,7 +70,7 @@ struct Look {
         room -= seen.name.utf8.count + (seen.value?.utf8.count ?? 0)
         elements.append(seen.told(named, max(depth - 1, 0)))
       }
-      for (at, child) in seen.children.enumerated().reversed() { waiting.append((child, depth + 1, (named, at))) }
+      for (at, child) in seen.children.enumerated().reversed() { waiting.append((child, depth + 1, (named, seen.first + at))) }
     }
     names.keep()
   }
@@ -80,6 +81,8 @@ struct Look {
     var value: String?
     let states: [String]
     let children: [AXUIElement]
+    /// How many of the whole list come before those.
+    let first: Int
     let shortened: Bool
 
     func told(_ id: String, _ depth: Int) -> [String: Any] {
@@ -115,17 +118,17 @@ struct Look {
     func elements(_ at: Int) -> [AXUIElement]? { (given(at) as? [AXUIElement]).flatMap { $0.isEmpty ? nil : $0 } }
     let rows = elements(13)
     let all = rows ?? elements(12) ?? []
-    var children = all
+    var (children, first) = (all, 0)
     if all.count > most {
       let seen = rows == nil ? elements(10)?.first : elements(11)?.first
       let from = min(seen.flatMap { one in all.firstIndex { CFEqual($0, one) } } ?? 0, all.count - most)
-      children = Array(all[from..<from + most])
+      (children, first) = (Array(all[from..<from + most]), from)
       states.append("showing \(from + 1)-\(from + most) of \(all.count)")
     }
     if rows != nil, let header = given(14) { children.insert(header as! AXUIElement, at: 0) }
     return Seen(
       role: secret ? "AXPasswordField" : given(1) as? String == "AXHostingView" ? "AXHostingView" : role, name: label, value: label == value ? nil : value, states: states,
-      children: children, shortened: all.count > most)
+      children: children, first: first, shortened: all.count > most)
   }
 
   private static func words(_ value: AnyObject?) -> String? {
@@ -212,13 +215,17 @@ private struct NameBook {
   mutating func forgetOld() { (now, wholeWindow) = ([:], true) }
   mutating func name(of element: AXUIElement, at place: Place?, under parent: String?) -> String {
     let known = old[Int(CFHash(element))]?.first { CFEqual($0.1, element) }?.0
-    let same = place.flatMap { placed[$0] }.flatMap { taken.contains($0) ? nil : $0 }
-    let name = known ?? same ?? { window.minted += 1; return "e\(window.minted)" }()
+    let name = known ?? place.flatMap { placed[$0] }.flatMap { taken.contains($0) || lives($0) ? nil : $0 } ?? { window.minted += 1; return "e\(window.minted)" }()
     now[name] = element
     taken.insert(name)
     if let place { places[name] = place }
     if let parent { above[name] = parent }
     return name
+  }
+  /// One that is still there keeps its name, wherever it went.
+  private func lives(_ name: String) -> Bool {
+    guard let one = window.elements[name] else { return false }
+    return (try? text(one, kAXRoleAttribute) != nil) ?? true
   }
   func keep() {
     window.elements = now

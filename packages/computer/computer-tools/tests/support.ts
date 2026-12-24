@@ -205,6 +205,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
   }
   return {
     paper,
+    facility,
     hands: acting.hands,
     guard: acting.guard,
     desktop,

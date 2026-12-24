@@ -1,4 +1,5 @@
 import type { DesktopScreen } from '@omne-harness/computer-contract'
+export type { Cell } from './seat.ts'
 import type { DesktopHands, HandAnswer, HandStep, Touch } from './hands.ts'
 import { HandsLost } from './hands.ts'
 import type { DesktopAccount, Kept } from './account.ts'
@@ -44,6 +45,8 @@ export type ScriptedDesktop = {
   /** What is on the screens beside the windows of the applications, such as the background or a box of the system. */
   around: ShownWindow[]
   files: Record<string, FileFacts>
+  /** What comes between the question to start or to hand over and the system: whatever stops it answers `halted`. */
+  opening: ((batch: string) => Promise<'halted' | void>) | undefined
   readonly asked: string[]
 }
 
@@ -100,6 +103,7 @@ export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
     screens: [SCREEN],
     around: [],
     files: {},
+    opening: undefined,
     asked: [],
   }
 }
@@ -196,7 +200,8 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       if (!desktop.screens.some(({ id }) => id === screen)) return 'gone'
       return { png: new TextEncoder().encode(windows.join(' ')), width, height }
     },
-    async start(key) {
+    async start(key, batch) {
+      if ((await desktop.opening?.(batch)) === 'halted') return 'halted'
       note(`start ${key}`)
       const app = desktop.apps.find(each => each.facts.key === key)
       if (app === undefined) return 'failed'
@@ -205,7 +210,8 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       return { run: app.run, cameForward: desktop.comesForward }
     },
     file: async path => desktop.files[path] ?? 'gone',
-    async openFile(key, { path, id }) {
+    async openFile(key, { path, id }, batch) {
+      if ((await desktop.opening?.(batch)) === 'halted') return 'halted'
       note(`open ${path} in ${key}`)
       const app = desktop.apps.find(each => each.facts.key === key)
       if (app === undefined) return 'failed'
@@ -221,7 +227,12 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
 
 /** Hands on paper: what a step does to the desktop is what the test says, else a field takes what is written into it. */
 export type ScriptedHands = DesktopHands &
-  Readonly<{ did: HandStep[]; halted: string[]; touch: (what: string) => void }> & {
+  Readonly<{
+    did: HandStep[]
+    halted: string[]
+    hears: (touch: Touch) => void
+    touch: (what: string) => void
+  }> & {
     next: ((step: HandStep) => HandAnswer | 'lost' | 'late' | Promise<HandAnswer>) | undefined
   }
 export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
@@ -241,6 +252,7 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
     did: [],
     halted: [],
     next: undefined,
+    hears: touch => hear(touch),
     touch: what => hear({ ...last, what }),
     touched: heard => void (hear = heard),
     async act({ window, step, batch, number }) {
@@ -293,7 +305,6 @@ export function memoryAccount(windows: Record<string, string> = {}): DesktopAcco
   }
 }
 
-/** A stop on paper: tests press it, lift it, and take the helper away and back. */
 export type ScriptedGuard = DesktopGuard & {
   readonly marks: Set<string>
   readonly box: Set<string>

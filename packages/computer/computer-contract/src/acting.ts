@@ -38,7 +38,6 @@ export function spotsOf(step: ActStep): readonly Spot[] {
   return 'on' in step && step.on !== null ? [step.on] : []
 }
 
-/** Why one step was not done: nothing of it was sent. */
 export const STEP_REFUSALS = [
   'stale',
   'disabled',
@@ -61,7 +60,8 @@ export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'already'
 
 export type StepReport =
   | Readonly<{ end: 'done'; proof: Proof }>
-  | Readonly<{ end: 'refused'; why: StepRefusal; has?: readonly string[] }>
+  /** `has`: some of what there is instead; `more`: how many besides. */
+  | Readonly<{ end: 'refused'; why: StepRefusal; has?: readonly string[]; more?: number }>
   | Readonly<{ end: 'sent' | 'unknown' | 'not-done' }>
 
 /** Why the steps after the last one done were not. */

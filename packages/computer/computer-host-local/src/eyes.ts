@@ -89,8 +89,9 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       const { width, height } = answer as Readonly<{ width: number; height: number }>
       return { width, height, png: bytes }
     },
-    start: (app, waitMs) => start({ app }, waitMs),
+    start: (app, batch, waitMs) => start({ app, batch }, waitMs),
     file: path => ask('file', { path }, waits.briefMs),
-    openFile: (app, { path, id }, waitMs) => start({ app, file: { path, id } }, waitMs),
+    openFile: (app, { path, id }, batch, waitMs) =>
+      start({ app, batch, file: { path, id } }, waitMs),
   }
 }

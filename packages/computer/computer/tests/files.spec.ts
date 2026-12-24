@@ -120,7 +120,9 @@ describe('opening a file', () => {
     paper.files['/a/X.app'] = file('/a/X.app', ['com.apple.application-bundle'])
     expect(told(await open('/a/X.app'))).toBe('runs-when-opened')
     const eyes = scriptedEyes(paper)
-    expect(await eyes.openFile(EDITOR.key, { path: PLAN.path, id: 'before' }, 0)).toBe('changed')
+    expect(await eyes.openFile(EDITOR.key, { path: PLAN.path, id: 'before' }, 'o1', 0)).toBe(
+      'changed',
+    )
     expect(paper.asked.filter(each => each.startsWith('open /a/X.app'))).toEqual([])
   })
 
@@ -173,5 +175,112 @@ describe('opening a file', () => {
     await acting
     expect(told(await opening)).toBe('locked')
     expect(paper.asked.some(each => each.startsWith('open '))).toBe(false)
+  })
+})
+
+describe('opening a file that is stopped, or comes to its turn late', () => {
+  const held = () => {
+    const at = world()
+    let go: () => void = () => {}
+    const gate = new Promise<void>(resolve => (go = resolve))
+    const names: string[] = []
+    at.paper.opening = async batch => {
+      names.push(batch)
+      await gate
+      return at.hands.halted.includes(batch) ? 'halted' : undefined
+    }
+    return { ...at, names, go }
+  }
+
+  it('is kept back under its own name while the application is not asked yet, and says that nothing was done', async () => {
+    const { desktop, names, hands, paper, open, go } = held()
+    const opening = open()
+    await expect.poll(() => names.length).toBe(1)
+    const stopping = desktop.stop('mine', 's')
+    await expect.poll(() => hands.halted).toEqual(names)
+    go()
+    await stopping
+    expect(await opening).toEqual({ kind: 'refused', refusal: { why: 'cut-off' } })
+    expect(paper.asked.some(each => each.startsWith('open '))).toBe(false)
+  })
+
+  it('is over before its session is said to be let go of', async () => {
+    const { desktop, names, open, go } = held()
+    const opening = open()
+    await expect.poll(() => names.length).toBe(1)
+    let over: boolean | undefined
+    const releasing = desktop.release('s').then(answer => (over = answer))
+    for (let turn = 0; turn < 10; turn += 1) await new Promise(setImmediate)
+    expect(over).toBeUndefined()
+    go()
+    expect(await releasing).toBe(true)
+    expect((await opening).kind).toBe('refused')
+  })
+
+  it('says that the file was handed over where it was stopped only after that', async () => {
+    const { desktop, paper, open } = world()
+    paper.apps[0]!.onFile = () => {
+      void desktop.stop('mine', 's')
+      return [{ id: '2', title: 'New', elements: [] }]
+    }
+    expect(await open()).toEqual({
+      kind: 'refused',
+      refusal: { why: 'cut-off' },
+      did: 'handed-file',
+    })
+  })
+
+  it('waits no longer for a window of it once it was stopped', async () => {
+    const { desktop, paper, open } = world()
+    paper.apps[0]!.onFile = () => {
+      void desktop.stop('mine', 's')
+      return []
+    }
+    const asked = () => paper.asked.length
+    expect(await open()).toMatchObject({ refusal: { why: 'cut-off' }, did: 'handed-file' })
+    const after = asked()
+    for (let turn = 0; turn < 20; turn += 1) await new Promise(setImmediate)
+    expect(asked()).toBe(after)
+  })
+
+  it('hands no second file to an application that came forward over the first while it waited', async () => {
+    const { paper, open, names, go } = held()
+    paper.comesForward = true
+    const both = [open(PLAN.path, 's'), open(PLAN.path, 't')]
+    await expect.poll(() => names.length).toBe(1)
+    go()
+    const [first, second] = await Promise.all(both)
+    expect(first).toMatchObject({ value: { launch: { started: false, cameForward: true } } })
+    expect(told(second!)).toBe('no-quiet-way')
+    expect(names).toHaveLength(1)
+  })
+})
+
+describe('a file in an application that shows pages', () => {
+  const BROWSER = appFacts('Editor', { opensWebAddresses: true })
+  const page = (document: string | undefined, site: string) => ({
+    id: '9',
+    title: 'Page',
+    elements: [],
+    site,
+    ...(document === undefined ? {} : { document }),
+  })
+  const opened = async (asked: string | null, shows: ReturnType<typeof page>) => {
+    const { desktop } = world(editor({ facts: BROWSER, onFile: () => [shows] }))
+    return desktop.open('mine', 's', {
+      allowed: { app: 'Editor', class: 'web', site: asked },
+      window: null,
+      file: PLAN.path,
+    })
+  }
+  it('is what was allowed, whatever address it is shown under', async () => {
+    expect((await opened('file:', page(PLAN.path, 'http://localhost'))).kind).toBe('given')
+    expect((await opened('file:', page(undefined, 'file:'))).kind).toBe('given')
+  })
+  it('is no way to the site that is up in it', async () => {
+    expect(await opened('file:', page(undefined, 'https://bank.example'))).toMatchObject({
+      refusal: { why: 'other-site' },
+      did: 'handed-file',
+    })
   })
 })

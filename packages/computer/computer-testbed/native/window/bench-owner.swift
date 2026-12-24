@@ -42,9 +42,23 @@ private final class Stamped: NSWindow {
       acted?.orderFrontRegardless()
     }
     if isPerson { openWork() }
+    raises = whenAsked { [weak self] in self?.acted?.orderFrontRegardless() }
+    NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
+      log.write("active")
+    }
     ledger = Ledger(holds: { [unowned self] in holds() }, obey: { [unowned self] in obey($0) })
     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.tell() }
     DispatchQueue.main.asyncAfter(deadline: .now() + number("seconds", 60)) { exit(0) }
+  }
+
+  private var raises: DispatchSourceSignal?
+  /// At a signal of a test: does by itself what no step asked for, such as putting its window over that of the person.
+  private func whenAsked(_ work: @escaping () -> Void) -> DispatchSourceSignal {
+    signal(SIGUSR1, SIG_IGN)
+    let asked = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+    asked.setEventHandler(handler: work)
+    asked.resume()
+    return asked
   }
 
   private func window(_ title: String, _ box: CGRect, _ content: NSView) -> Stamped {

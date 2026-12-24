@@ -5,7 +5,7 @@ import type { ActStep, StepReport } from '@omne-harness/computer-contract'
 import { judgeSeat } from '@omne-harness/computer-testbed'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { describe, expect, it } from 'vitest'
-import { APP, realDesktop } from './real-desktop.ts'
+import { APP, ofPrograms, provenBy, realDesktop } from './real-desktop.ts'
 
 type Holds = Readonly<Record<string, unknown> & { informed: Readonly<Record<string, number>> }>
 type Ref = (role: string, name?: string, nth?: number) => string
@@ -223,7 +223,7 @@ describe('every sort of step', { skip: !MAY_USE_THE_SCREEN }, () => {
   it(
     'comes to what was asked for, is told as it was, and touches nothing of the person',
     { timeout: 170_000 },
-    async () => {
+    async context => {
       const stage = new Stage()
       const { helper, desktop, account } = realDesktop()
       try {
@@ -289,8 +289,9 @@ describe('every sort of step', { skip: !MAY_USE_THE_SCREEN }, () => {
         })
         process.stdout.write(`${JSON.stringify({ ...verdict, off: account.ways })}\n`)
         expect(wrong).toEqual([])
-        expect(verdict.disturbances).toEqual([])
+        expect(ofPrograms(verdict)).toEqual([])
         expect(account.ways).toEqual({})
+        provenBy(verdict, context)
       } finally {
         await helper.close()
         await stage.close()

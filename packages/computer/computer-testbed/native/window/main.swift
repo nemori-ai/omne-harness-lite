@@ -15,6 +15,8 @@ final class TellingApplication: NSApplication {
         "came",
         ["type": Int(event.type.rawValue), "x": event.locationInWindow.x, "y": event.locationInWindow.y, "window": event.window?.windowNumber ?? 0])
     }
+    // Counted against the keys that went down: one of them left down would go on writing.
+    if event.type == .keyUp { log.write("key-up") }
     super.sendEvent(event)
   }
 }

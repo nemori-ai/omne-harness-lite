@@ -5,7 +5,12 @@ import { revisionOf } from '@omne-harness/public-contract'
 import { describe, expect, it } from 'vitest'
 import { fixtureTenant } from '../../entry/support.ts'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
-import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
+import {
+  historyOf,
+  onReleaseTree,
+  toolCallReferences,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
 import { A, again, B, desktop, doing, doingAndHearing, open, round, WEB } from './support.ts'
 
 const stranger = tenantCodec.encode(fixtureTenant('b'))
@@ -220,6 +225,40 @@ describe(
           const other = await round(tree, [open('Notes')])
           const theirs = await again(tree, other.session, [act(windowIn(other.results[0]))])
           expect(theirs[1]).toMatch(/^rejected reason=held /u)
+        })
+        expect(exitCode).toBe(0)
+      },
+    )
+
+    it(
+      'is stopped by its call between two keys, and how far it came reaches the session',
+      slow,
+      async () => {
+        const played = desktop()
+        const options = {
+          script: doing,
+          permission: 'bypass-permissions',
+          hostDevices: { computer: { helper: played.app, stopped: played.stopped } },
+        }
+        const exitCode = await onReleaseTree(options, async tree => {
+          const { session, results } = await round(tree, [open('Notes')])
+          const window = /window=(w\S+)/u.exec(results[0]!)![1]!
+          const steps = ['HELD', 'never'].map(text => ({ do: 'fill', on: `${window}:a`, text }))
+          const acting = again(tree, session, [
+            { command: 'act', params: { app: 'Notes', window, steps } },
+          ])
+          await expect
+            .poll(() => played.asked(), { timeout: 120_000 })
+            .toContain('act key.notes type')
+          const call = toolCallReferences(tree.storageRoot, 'Computer').at(-1)
+          const args = ['calls', 'stop', '--session', session, '--call', String(call)]
+          const stopped = await tree.cli(args)
+          expect(stopped.status, stopped.stderr).toBe(0)
+          await acting
+          await expect
+            .poll(async () => JSON.stringify(await historyOf(tree, session)), { timeout: 60_000 })
+            .toMatch(/step 1 done.*step 2 not done/u)
+          expect(played.asked().filter(ask => ask.startsWith('act'))).toHaveLength(1)
         })
         expect(exitCode).toBe(0)
       },

@@ -42,7 +42,7 @@ export type FileFacts = Readonly<{
   opener: AppFacts | null
 }>
 export type Start = Readonly<{ run: string; cameForward: boolean }>
-export type NotStarted = 'person-here' | 'failed' | 'locked'
+export type NotStarted = 'person-here' | 'failed' | 'locked' | 'halted'
 
 /** Whose a window on the screen is. `system`: the screen itself, such as its background; `notices`: the messages of other
  * applications; `unknown-system`: a program that shows itself only now and then; `nobody`: a program without an app. */
@@ -106,11 +106,12 @@ export interface DesktopEyes {
     windows: readonly string[],
   ): Promise<Readonly<{ png: Uint8Array; width: number; height: number }> | 'gone'>
   /** Starts it once the person's hands rest, and sends it back when it comes forward. */
-  start(app: AppKey, waitMs: number): Promise<Start | NotStarted>
+  start(app: AppKey, batch: string, waitMs: number): Promise<Start | NotStarted>
   file(path: string): Promise<FileFacts | 'gone'>
   openFile(
     app: AppKey,
     file: Readonly<Pick<FileFacts, 'path' | 'id'>>,
+    batch: string,
     waitMs: number,
   ): Promise<Start | NotStarted | 'changed'>
 }

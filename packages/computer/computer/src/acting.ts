@@ -110,20 +110,29 @@ export class Acting {
       timers: this.timers,
       policy: this.policy,
     })
-    this.recent.set(run.name, run)
-    const [oldest] = this.recent.keys()
-    if (this.recent.size > RECENT) this.recent.delete(oldest!)
     call.whenCut(why => run.cut(why))
     const turn = await this.turn(order, batch, run)
     const waiting = stopped()
     if (turn !== undefined) return no(waiting ?? turn)
-    // While it waited the window may have been let go of, or another come to know it less well.
     const may = this.holds.may(order.window, order.scope)
     if (may !== 'yes' || waiting !== undefined) {
       this.turned(order.run, { kind: 'over', batch, dialog: false, keysTaken: true })
       return no(waiting ?? (may === 'yes' || may === 'not-kept' ? 'no-record' : may))
     }
+    this.recall(run)
     return this.carryOut(order, batch, run)
+  }
+  private recall(run: Run): void {
+    const over = [...this.recent.values()].filter(one => one.over)
+    for (const old of over.slice(0, Math.max(0, over.length - RECENT))) this.recent.delete(old.name)
+    this.recent.set(run.name, run)
+  }
+  /** What the hands know something by that is no batch of steps, so that it stops with the call it is done for. */
+  named(call: Call): string {
+    this.batches += 1
+    const name = `o${String(this.batches)}`
+    call.whenCut(() => void this.hands.halt(name).catch(() => undefined))
+    return name
   }
 
   async alone<T>(app: string, call: Call, work: () => Promise<T>): Promise<T | NotActed> {

@@ -299,7 +299,8 @@ describe('the desktop of a machine', () => {
     const holding = all.findIndex(({ eyes }) => eyes === 1)
     await kill(holding)
     const other = 1 - holding
-    await facility(other).apps(request)
+    // Nobody has asked for anything yet: the menu has to offer to lift it all the same.
+    all[other]!.noticed('commit')
     await expect.poll(() => [...guard.marks]).toEqual(['l1'])
     for (const answer of [
       await facility(other).open(input),
