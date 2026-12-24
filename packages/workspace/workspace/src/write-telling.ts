@@ -1,0 +1,126 @@
+import { lineChanges, type LineChanges } from '@omne-harness/line-changes'
+import type { Access } from '@omne-harness/legal-identity'
+import {
+  WRITE_BOUNDS,
+  type ChangedFile,
+  type ContentsAt,
+  type ContentsWrite,
+  type ContentsWritten,
+  type FileChange,
+  type InstanceAt,
+  type RelativePath,
+  type WorkspaceContents,
+  type WorkspaceFileChanges,
+  type WorkspaceFileNews,
+  type WriteEnd,
+  type WriteName,
+} from '@omne-harness/workspace-contract'
+import { versionOf } from './content-parts.ts'
+import { digestOf } from './gate.ts'
+import { INSTANCE_REPLACED, type Root } from './instance-place.ts'
+
+export type WriteTellingDependencies<P> = Readonly<{
+  contents: Pick<WorkspaceContents, 'read' | 'write'>
+  news: Pick<WorkspaceFileNews, 'tell'>
+  changes: Pick<WorkspaceFileChanges<P>, 'record'>
+}>
+
+export type AskedWrite = Readonly<{ path: RelativePath; to: RelativePath | null }>
+
+type Told<P> = Readonly<{
+  access: Access<P>
+  at: InstanceAt
+  root: Root
+  name: WriteName
+  by: string
+}>
+
+const PERSON = 'person'
+
+const textOf = (bytes: Uint8Array): string | null => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}
+
+function linesOf(before: string | null, bytes: Uint8Array): LineChanges | null {
+  const after = before === null ? null : textOf(bytes)
+  return before === null || after === null ? null : lineChanges(before, after)
+}
+
+/** What the write did to a file; a directory that was made is none. */
+function changedFile(
+  { path, to }: AskedWrite,
+  write: ContentsWrite,
+  before: string | null,
+): ChangedFile | null {
+  switch (write.kind) {
+    case 'put':
+      return {
+        kind: 'written',
+        path,
+        before: write.over,
+        after: versionOf(write.bytes),
+        lines: linesOf(before, write.bytes),
+      }
+    case 'make-directory':
+      return null
+    case 'move':
+      return to === null ? null : { kind: 'moved', from: path, path: to }
+    case 'remove':
+      return {
+        kind: 'removed',
+        path,
+        before: write.seen.kind === 'file' ? write.seen.version : null,
+      }
+  }
+}
+
+const changeOf = ({ path, to }: AskedWrite, by: FileChange['by']): FileChange =>
+  to === null
+    ? { files: [path], moved: [], by }
+    : { files: [path, to], moved: [{ from: path, to }], by }
+
+const endOf = (written: ContentsWritten): WriteEnd =>
+  written.kind === 'replaced' ? INSTANCE_REPLACED : written
+
+/** Makes a write, and what it changed is recorded and told of before it is answered. */
+export function createWriteTelling<P>({ contents, news, changes }: WriteTellingDependencies<P>) {
+  /** The text a write is about to take the place of; null when there is none to compare with. */
+  async function textBefore(at: ContentsAt, write: ContentsWrite): Promise<string | null> {
+    if (write.kind !== 'put') return null
+    if (write.over === 'absent') return ''
+    const range = { from: 0, bytes: WRITE_BOUNDS.contentBytes }
+    const read = await contents.read(at, range).catch(() => null)
+    if (read?.kind !== 'read' || read.value.version !== write.over) return null
+    const { part, bytes } = read.value
+    return part.byteLength === bytes ? textOf(part) : null
+  }
+
+  /** The record tells whoever listens; what has none is told of here. */
+  async function tell(
+    { access, at, name, by }: Told<P>,
+    asked: AskedWrite,
+    file: ChangedFile | null,
+  ): Promise<void> {
+    const id = `write:${digestOf([at.instance, name.id, name.atMs])}`
+    const author = { reference: PERSON, name: by }
+    const recorded =
+      file !== null &&
+      (await changes.record(access, at, { id, by: author, files: [file] }).catch(() => null))
+    if (recorded && recorded.kind === 'recorded') return
+    const change = changeOf(asked, { tenant: access.tenant, name: by })
+    news.tell({ instance: at.instance, change })
+  }
+
+  return async (write: ContentsWrite, asked: AskedWrite, told: Told<P>): Promise<WriteEnd> => {
+    const at = { ...told.root, path: asked.path }
+    const before = await textBefore(at, write)
+    const end = await contents.write(at, write).then(endOf, (): WriteEnd => ({ kind: 'unknown' }))
+    if (end.kind === 'written') await tell(told, asked, changedFile(asked, write, before))
+    if (end.kind === 'unknown') news.tell({ instance: told.at.instance, change: null })
+    return end
+  }
+}

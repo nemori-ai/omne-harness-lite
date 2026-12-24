@@ -36,11 +36,20 @@ const ATTACHABLE: Verification = {
 }
 const WRITTEN: ContentsWritten = { kind: 'written', version: sha('new'), overwritten: null }
 
-function setup(options: { heldBytes?: number; written?: () => Promise<ContentsWritten> } = {}) {
+type Options = {
+  heldBytes?: number
+  written?: () => Promise<ContentsWritten>
+  /** What is at every path before it is written. */
+  there?: string | Uint8Array
+  isRecording?: boolean
+}
+
+function setup(options: Options = {}) {
   const clock = { now: START }
   const due: { atMs: number; run: () => void }[] = []
   const done: unknown[] = []
   const told: FileNews[] = []
+  const recorded: unknown[] = []
   const merged: { answer: FileMerge; asked: unknown[] } = {
     answer: { kind: 'not-lines' },
     asked: [],
@@ -52,6 +61,12 @@ function setup(options: { heldBytes?: number; written?: () => Promise<ContentsWr
           access.principal === STRANGER.principal ? { kind: 'not-permitted' } : ATTACHABLE,
       },
       contents: {
+        async read(_, { from }) {
+          if (options.there === undefined) return { kind: 'absent' }
+          const part = Buffer.from(options.there)
+          const value = { version: sha(options.there), bytes: part.byteLength, from, part }
+          return { kind: 'read', value }
+        },
         async write(place, asked: ContentsWrite) {
           done.push([place, asked])
           return options.written === undefined ? WRITTEN : options.written()
@@ -64,6 +79,13 @@ function setup(options: { heldBytes?: number; written?: () => Promise<ContentsWr
         },
       },
       news: { tell: news => void told.push(news) },
+      changes: {
+        async record({ tenant }, place, change) {
+          if (!options.isRecording) return { kind: 'unavailable', diagnostic: 'store' }
+          recorded.push({ tenant, place, change })
+          return { kind: 'recorded', position: recorded.length }
+        },
+      },
       now: () => clock.now,
       parts: {
         heldBytes: options.heldBytes ?? 1_000,
@@ -79,7 +101,7 @@ function setup(options: { heldBytes?: number; written?: () => Promise<ContentsWr
     clock.now += ms
     for (const timer of due.slice()) if (timer.atMs <= clock.now) timer.run()
   }
-  return { writes: make(), make, clock, pass, done, told, merged, due }
+  return { writes: make(), make, clock, pass, done, told, recorded, merged, due }
 }
 
 let names = 0
@@ -162,6 +184,78 @@ describe('a write', () => {
       kind: 'instance-unavailable',
       reason: 'replaced',
     })
+  })
+})
+
+describe('the record of a write', () => {
+  const record = (id: WriteName, ...files: unknown[]) => ({
+    tenant: ALICE.tenant,
+    place: cart,
+    change: {
+      id: `write:${createHash('sha256')
+        .update(JSON.stringify([INSTANCE, id.id, id.atMs]))
+        .digest('hex')}`,
+      by: { reference: 'person', name: '你' },
+      files,
+    },
+  })
+
+  it('has the digests before and after and the lines that changed, and is what tells of it', async () => {
+    const { writes, recorded, told } = setup({ isRecording: true, there: 'one\ntwo\n' })
+    const named = name()
+    const write = put('one\n2\n', sha('one\ntwo\n'))
+    await writes.write(ALICE, cart, named, write, '你')
+    await writes.write(ALICE, cart, named, write, '你')
+    const place = { start: 1, count: 1 }
+    const lines = {
+      places: [{ before: place, after: place, text: { removed: ['two'], added: ['2'] } }],
+      more: 0,
+    }
+    expect(recorded).toEqual([
+      record(named, {
+        kind: 'written',
+        path: 'src/cart.ts',
+        before: sha('one\ntwo\n'),
+        after: sha('one\n2\n'),
+        lines,
+      }),
+    ])
+    expect(told).toEqual([])
+  })
+
+  it('has no lines where the content before is not the one written over, or is no text', async () => {
+    for (const [there, over] of [
+      ['another', sha('old')],
+      [new Uint8Array([0xff]), sha(new Uint8Array([0xff]))],
+      [undefined, sha('old')],
+    ] as const) {
+      const { writes, recorded } = setup({ isRecording: true, ...(there && { there }) })
+      await writes.write(ALICE, cart, name(), put('new', over), '你')
+      expect(recorded).toMatchObject([{ change: { files: [{ before: over, lines: null }] } }])
+    }
+  })
+
+  it('has a new file, a move and a removal, and no directory', async () => {
+    const { writes, recorded, told } = setup({ isRecording: true })
+    const seen = { kind: 'file', version: sha('old') } as const
+    const directory = { kind: 'directory', modifiedMs: 1 } as const
+    const files = async (write: FileWrite) => {
+      await writes.write(ALICE, cart, name(), write, '你')
+      return (recorded.pop() as ReturnType<typeof record> | undefined)?.change.files
+    }
+    expect(await files(put('new', 'absent'))).toMatchObject([
+      { kind: 'written', before: 'absent', after: sha('new'), lines: { places: [{}] } },
+    ])
+    expect(await files({ kind: 'move', to: 'b.ts', seen })).toEqual([
+      { kind: 'moved', from: 'src/cart.ts', path: 'b.ts' },
+    ])
+    expect(await files({ kind: 'remove', seen })).toEqual([
+      { kind: 'removed', path: 'src/cart.ts', before: sha('old') },
+    ])
+    expect(await files({ kind: 'remove', seen: directory })).toMatchObject([{ before: null }])
+    expect(told).toEqual([])
+    expect(await files({ kind: 'make-directory' })).toBeUndefined()
+    expect(told).toHaveLength(1)
   })
 })
 

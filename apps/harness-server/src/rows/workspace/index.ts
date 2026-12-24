@@ -24,12 +24,17 @@ import {
   type WorkspaceBinding,
 } from '@omne-harness/workspace-local'
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
-import { workspaceOutsideFilesSettings } from '@omne-harness/workspace-local'
+import {
+  workspaceChangeKeepingSettings,
+  workspaceOutsideFilesSettings,
+} from '@omne-harness/workspace-local'
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
+import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
+import { changeKeepingReader } from './change-keeping.ts'
 import { createHostContents } from './contents.ts'
 import { clearStoppedMerges } from './stopped-merges.ts'
 import { writesAtHolder } from './writes-at-holder.ts'
@@ -110,14 +115,21 @@ export const workspaceRow = defineRow({
         now: () => time.now(),
         after: (ms: number, run: () => void) => time.after(ms, run, { background: true }),
       },
+      keepChangesMs: changeKeepingReader(() => ctx.get(tenantIndependentSettingsKey, false)),
       parts: sentParts,
       atHolder: writesAtHolder(ctx),
     })
     await provider.await()
     offerFileNews(ctx)
-    // The workspace declares the setting; the assembly hands it to the independent settings point.
+    // The workspace declares the settings; the assembly hands them to the independent settings point.
     ctx.plugin(
       independentSettingsPlugin('workspace-outside-files-settings', workspaceOutsideFilesSettings),
+    )
+    ctx.plugin(
+      independentSettingsPlugin(
+        'workspace-change-keeping-settings',
+        workspaceChangeKeepingSettings,
+      ),
     )
     ctx.inject([workspaceTypesKey], child => {
       child.workspaceTypes.contribute(new DirectoryType())

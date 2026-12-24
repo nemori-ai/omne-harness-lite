@@ -1,4 +1,6 @@
 import type {
+  ChangeAuthor,
+  ChangedFile,
   InstanceId,
   Json,
   OperationKind,
@@ -53,6 +55,19 @@ export type AdoptionRecord = Readonly<{
   reason: string | null
 }>
 
+export type ChangeRecord = Readonly<{
+  instance: string
+  position: number
+  tenant: string
+  id: string
+  atMs: number
+  expiresAtMs: number
+  by: ChangeAuthor
+  files: readonly ChangedFile[]
+}>
+
+export type ChangeHead = Readonly<{ latest: number; forgotten: number }>
+
 /** One storage transaction. Synchronous: a script runs to completion in the storage worker. */
 export interface WorkspaceTxn {
   operation(tenant: string, operation: string): OperationRecord | null
@@ -83,4 +98,9 @@ export interface WorkspaceTxn {
   insertInstance(record: InstanceRecord): void
   setInstanceState(instance: string, state: InstanceRecord['state']): void
   dissociateInstances(workspace: string): void
+
+  changeHead(instance: string): ChangeHead
+  change(tenant: string, id: string): ChangeRecord | null
+  insertChange(record: ChangeRecord): void
+  forgetChanges(atMs: number, most: number): void
 }

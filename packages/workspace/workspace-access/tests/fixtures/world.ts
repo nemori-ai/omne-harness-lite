@@ -7,6 +7,7 @@ import type {
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import {
   createCatalog,
+  createFileChanges,
   createFileNews,
   createFiles,
   createFileWrites,
@@ -85,7 +86,16 @@ export function world() {
   types.contribute(things.type('plain'))
   const deps = { authority, store, types, minting: fakeMinting(), node: 'node-1' }
   const instances = createInstances(deps)
-  const news = createFileNews()
+  const news = createFileNews((instance, after) =>
+    store.changes({ instance, after: after ?? Number.MAX_SAFE_INTEGER, limit: 10, atMs: 0 }),
+  )
+  const recording = createFileChanges({
+    instances,
+    store,
+    news,
+    now: () => 0,
+    keepMs: async () => 1,
+  })
   const read: { answers: Partial<Reads>; asked: unknown[][] } = { answers: {}, asked: [] }
   const reading =
     (name: keyof Reads) =>
@@ -113,6 +123,7 @@ export function world() {
     contents,
     copies: { mergeFile: async () => edits.merged },
     news,
+    changes: recording,
     now: () => 0,
     parts: { heldBytes: 4, keepMs: 1_000, after: () => () => undefined },
   })

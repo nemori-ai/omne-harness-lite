@@ -18,7 +18,10 @@ function processes(names: readonly string[], holder: { name: string | null; live
   return Object.fromEntries(
     names.map(name => {
       const heard: string[] = []
-      const news = createFileNews()
+      const news = createFileNews(async () => ({
+        kind: 'read',
+        value: { changes: [], latest: 0, forgotten: 0 },
+      }))
       news.subscribe(INSTANCE, {
         changed: change => void heard.push(`${name}:${String(change)}`),
         closed: () => undefined,

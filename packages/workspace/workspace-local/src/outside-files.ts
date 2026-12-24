@@ -3,6 +3,7 @@ import {
   SettingDefinitionsSchema,
   type SettingDefinitions,
 } from '@omne-harness/settings'
+import { onlyView } from './setting-view.ts'
 
 /** Whether an agent in a session with a workspace may read, or read and write, files outside it. */
 export type OutsideFiles = 'none' | 'read' | 'read-write'
@@ -63,13 +64,6 @@ export const workspaceOutsideFilesSettings: SettingDefinitions = SettingDefiniti
     },
   ],
 })
-
-type View = Readonly<{ definition: unknown; state: Readonly<{ sources: unknown }> }>
-
-function onlyView(basis: unknown): View | null {
-  const views = (basis as { views?: unknown } | null)?.views
-  return Array.isArray(views) && views.length === 1 ? (views[0] as View) : null
-}
 
 /** The value a settings read gives. Null: the read does not carry a value of it. */
 export function outsideFilesOf(basis: unknown): OutsideFiles | null {

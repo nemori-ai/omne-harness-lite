@@ -64,20 +64,17 @@ function heardOnce(open: Telling): Telling {
   }
 }
 
-/** What this process is told of an instance, and each commit of another process to the facts of workspaces: that one
- *  names neither tenant nor instance, so whoever observes is told that something may have changed. */
+/** What this process is told of an instance. A commit of another process to the facts of workspaces names neither
+ *  tenant nor instance, so the record is read on from where this process has told of. */
 export function workspaceFileChangesOf(ctx: Context): WorkspaceFileChanges {
   const elsewhere = heardOnce(told => elsewhereOf(ctx, workspaceStorageDomain)(told))
   return {
     subscribe({ tenant, instance }, listener) {
       const contents = ctx.get(workspaceContentsKey)
-      const own = tenantCodec.encode(tenant)
-      if (contents === undefined || !own.ok) return undefined
+      if (contents === undefined || !tenantCodec.encode(tenant).ok) return undefined
       return bothEnded(
         contents.news.subscribe(instance, listener),
-        elsewhere(other => {
-          if (other === own.value) listener.changed(null)
-        }),
+        elsewhere(() => contents.news.recordedElsewhere()),
       )
     },
   }

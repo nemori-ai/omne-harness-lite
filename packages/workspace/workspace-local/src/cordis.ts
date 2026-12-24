@@ -3,6 +3,7 @@ import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { typeLookup } from '@omne-harness/workspace'
 import type {
   WorkspaceCatalog,
+  WorkspaceFileChanges,
   WorkspaceFileNews,
   WorkspaceFiles,
   WorkspaceGovernance,
@@ -85,7 +86,7 @@ class LocalSources extends WorkspaceSourcesService {
   }
 }
 
-type Contents = Pick<WorkspaceLocalApplication<unknown>, 'files' | 'fileNews'>
+type Contents = Pick<WorkspaceLocalApplication<unknown>, 'files' | 'fileNews' | 'fileChanges'>
 
 class LocalContents extends WorkspaceContentsService {
   readonly list: WorkspaceFiles<unknown>['list']
@@ -98,7 +99,8 @@ class LocalContents extends WorkspaceContentsService {
   readonly sendPart: WorkspaceFiles<unknown>['sendPart']
   readonly merge: WorkspaceFiles<unknown>['merge']
   readonly news: WorkspaceFileNews
-  constructor(ctx: Context, { files, fileNews }: Contents) {
+  readonly changes: WorkspaceFileChanges<unknown>
+  constructor(ctx: Context, { files, fileNews, fileChanges }: Contents) {
     super(ctx)
     this.list = files.list
     this.look = files.look
@@ -110,6 +112,7 @@ class LocalContents extends WorkspaceContentsService {
     this.sendPart = files.sendPart
     this.merge = files.merge
     this.news = fileNews
+    this.changes = fileChanges
   }
 }
 

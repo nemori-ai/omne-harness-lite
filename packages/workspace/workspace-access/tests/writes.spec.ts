@@ -47,7 +47,9 @@ describe('writing a file', () => {
     const w = await shop()
     await w.call('write-file', { ...CART, operation: operation(), write })
     const place = { root: '/shop', rootIdentity: '1:1', path: 'src/cart.ts' }
-    expect(w.read.asked).toMatchObject([['write', place, asked]])
+    expect(w.read.asked.filter(([name]) => name === 'write')).toMatchObject([
+      ['write', place, asked],
+    ])
   })
 
   it.each([
@@ -140,7 +142,7 @@ describe('what became of a write', () => {
       outcome: 'not-committed',
       body: { why: 'asked-before' },
     })
-    expect(w.read.asked).toHaveLength(1)
+    expect(w.read.asked.filter(([name]) => name === 'write')).toHaveLength(1)
   })
 
   it('cannot be told of one older than what is known here', async () => {

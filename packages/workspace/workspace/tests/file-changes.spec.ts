@@ -1,0 +1,172 @@
+import {
+  CHANGE_BOUNDS,
+  type ChangedFile,
+  type InstanceId,
+  type MadeChange,
+  type RelativePath,
+  type Verification,
+} from '@omne-harness/workspace-contract'
+import { createFileChanges } from '@omne-harness/workspace'
+import { createMemoryStore, fakeAccess, fakeWorkspaceId } from '@omne-harness/workspace/testing'
+import { tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
+import { expect, it } from 'vitest'
+
+const [ALICE, BOB, STRANGER] = [fakeAccess(1), fakeAccess(2), fakeAccess(3)]
+const INSTANCE = 'wsi_00000000000000000000000001' as InstanceId
+const AT = { workspace: fakeWorkspaceId(1), instance: INSTANCE }
+const DENIED: Verification = { kind: 'not-permitted' }
+const text = (parsed: { ok: true; value: string } | { ok: false }) => {
+  if (!parsed.ok) throw new Error('fixture')
+  return parsed.value
+}
+
+const removed = (path: string): ChangedFile => ({
+  kind: 'removed',
+  path: path as RelativePath,
+  before: null,
+})
+const made = (id: string, files: readonly ChangedFile[] = [removed(`${id}.ts`)]): MadeChange => ({
+  id,
+  by: { reference: `session:${id}`, name: 'agent' },
+  files,
+})
+
+async function setup() {
+  const store = createMemoryStore()
+  await store.register({
+    tenant: text(tenantCodec.encode(ALICE.tenant)),
+    operation: 'r',
+    digest: 'd',
+    workspace: text(workspaceCodec.encode(AT.workspace)),
+    instance: INSTANCE,
+    type: 'plain' as never,
+    node: 'n',
+    occupancy: '/a',
+    address: '/a',
+    material: {},
+  })
+  const clock = { now: 1_000 }
+  const heard: string[] = []
+  const changes = createFileChanges<string>({
+    store,
+    instances: {
+      verify: async access =>
+        access.principal === STRANGER.principal
+          ? DENIED
+          : ({ kind: 'attachable', directory: '/a' } as Verification),
+    },
+    news: { recorded: instance => void heard.push(instance) },
+    now: () => clock.now,
+    keepMs: async tenant => (tenant === BOB.tenant ? 10 : 100),
+  })
+  return { store, clock, heard, changes }
+}
+
+it('tells what was changed since a position, by name only to the tenant it was done for', async () => {
+  const { changes, heard } = await setup()
+  expect(await changes.since(ALICE, AT, null)).toEqual({
+    kind: 'read',
+    changes: [],
+    position: 0,
+    isAll: true,
+    isWhole: true,
+  })
+  expect(await changes.record(ALICE, AT, made('a'))).toEqual({ kind: 'recorded', position: 1 })
+  expect(await changes.record(BOB, AT, made('b'))).toEqual({ kind: 'recorded', position: 2 })
+  expect(heard).toEqual([INSTANCE, INSTANCE])
+  const own = { kind: 'named', reference: 'session:a', name: 'agent' }
+  const seen = await changes.since(ALICE, AT, 0)
+  expect(seen).toMatchObject({
+    position: 2,
+    changes: [
+      { id: 'a', atMs: 1_000, by: own, files: [removed('a.ts')] },
+      { id: 'b', by: { kind: 'another-participant' } },
+    ],
+  })
+  expect(JSON.stringify(seen)).not.toContain('session:b')
+  expect(await changes.since(ALICE, AT, null)).toMatchObject({ changes: [], position: 2 })
+  expect(await changes.since(ALICE, AT, 2)).toMatchObject({ changes: [], position: 2 })
+})
+
+it('goes on from the last one told when there are more than fit', async () => {
+  const { changes } = await setup()
+  for (const id of ['a', 'b', 'c']) await changes.record(ALICE, AT, made(id))
+  const first = await changes.since(ALICE, AT, 0, 2)
+  expect(first).toMatchObject({ position: 2, isAll: false })
+  expect(await changes.since(ALICE, AT, 2, 2)).toMatchObject({
+    changes: [{ id: 'c' }],
+    position: 3,
+    isAll: true,
+  })
+})
+
+it('tells nothing to one without a part in the workspace', async () => {
+  const { changes } = await setup()
+  await changes.record(ALICE, AT, made('a'))
+  expect(await changes.since(STRANGER, AT, 0)).toEqual(DENIED)
+})
+
+it('keeps a change as long as the tenant wants that made it, and says when some are gone', async () => {
+  const { changes, clock } = await setup()
+  await changes.record(ALICE, AT, made('a'))
+  await changes.record(BOB, AT, made('b'))
+  await changes.record(ALICE, AT, made('c'))
+  clock.now += 10
+  const seen = await changes.since(ALICE, AT, 0)
+  expect(seen).toMatchObject({ changes: [{ id: 'a' }, { id: 'c' }], isWhole: false })
+  expect(await changes.since(ALICE, AT, 2)).toMatchObject({ isWhole: true })
+  clock.now += 90
+  expect(await changes.since(ALICE, AT, 2)).toMatchObject({
+    changes: [],
+    position: 3,
+    isWhole: false,
+  })
+})
+
+it('says why a change was not recorded, and then tells nobody of it', async () => {
+  const { changes, store, heard } = await setup()
+  const other = { ...AT, instance: 'wsi_00000000000000000000000009' as InstanceId }
+  expect(await changes.record(ALICE, other, made('a'))).toEqual({
+    kind: 'refused',
+    reason: 'no-instance',
+  })
+  const many = Array.from({ length: CHANGE_BOUNDS.files + 1 }, (_, index) => removed(`${index}`))
+  for (const change of [made(''), made('a', []), made('a', many)])
+    expect(await changes.record(ALICE, AT, change)).toEqual({
+      kind: 'refused',
+      reason: 'bad-request',
+    })
+  store.fail('lost')
+  expect(await changes.record(ALICE, AT, made('a'))).toMatchObject({ kind: 'unavailable' })
+  store.fail('unreadable')
+  expect(await changes.since(ALICE, AT, 0)).toMatchObject({ kind: 'unavailable' })
+  expect(heard).toEqual([])
+})
+
+it('drops the lines before the places, and the places before the files, of a change too large to keep', async () => {
+  const { changes } = await setup()
+  const span = { start: 0, count: 1 }
+  const written = (places: number, line: string): ChangedFile => ({
+    kind: 'written',
+    path: 'a.ts' as RelativePath,
+    before: null,
+    after: null,
+    lines: {
+      places: Array.from({ length: places }, () => ({
+        before: span,
+        after: span,
+        text: { removed: [], added: [line] },
+      })),
+      more: 0,
+    },
+  })
+  const files = (count: number, file: ChangedFile) => Array.from({ length: count }, () => file)
+  await changes.record(ALICE, AT, made('a', files(30, written(20, 'x'.repeat(400)))))
+  await changes.record(ALICE, AT, made('b', files(900, written(20, 'x'.repeat(400)))))
+  const seen = await changes.since(ALICE, AT, 0)
+  if (seen.kind !== 'read') throw new Error(seen.kind)
+  const [first, last] = seen.changes.map(({ files: [file] }) => file)
+  expect(first).toMatchObject({ lines: { places: { length: 20, 0: { text: null } } } })
+  expect(last).toMatchObject({ lines: null })
+  expect(seen.changes[1]?.files).toHaveLength(900)
+})

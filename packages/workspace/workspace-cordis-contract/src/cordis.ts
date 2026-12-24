@@ -4,6 +4,7 @@ import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/co
 import type {
   ManagementType,
   WorkspaceCatalog,
+  WorkspaceFileChanges,
   WorkspaceFileNews,
   WorkspaceFiles,
   WorkspaceGovernance,
@@ -97,6 +98,7 @@ export abstract class WorkspaceContentsService extends Service implements Worksp
   abstract readonly merge: WorkspaceFiles<unknown>['merge']
   /** What is told here is heard in this process only; the assembly carries it to the others. */
   abstract readonly news: WorkspaceFileNews
+  abstract readonly changes: WorkspaceFileChanges<unknown>
 }
 export const workspaceContentsKey = WorkspaceContentsService.provide
 

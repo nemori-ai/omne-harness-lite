@@ -74,6 +74,7 @@ const writing = {
   copies: { mergeFile: async () => ({ kind: 'not-lines' as const }) },
   clock: { now: () => 0, after: () => () => undefined },
   parts: { heldBytes: 1, keepMs: 1 },
+  keepChangesMs: async () => 1,
 }
 const ALICE = fakeAccess(1)
 

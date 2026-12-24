@@ -21,6 +21,9 @@ export type FileNewsListener = Readonly<{
 }>
 
 export interface WorkspaceFileNews {
+  /** For what no record is kept of. A recorded change is told of from its record. */
   tell(news: FileNews): void
+  /** Another process may have recorded changes: whoever listens is told of those it has not heard of. */
+  recordedElsewhere(): void
   subscribe(instance: InstanceId, listener: FileNewsListener): () => void
 }

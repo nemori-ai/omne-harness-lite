@@ -1,11 +1,13 @@
 import {
   createCatalog,
+  createFileChanges,
   createFileNews,
   createFiles,
   createFileWrites,
   createGovernance,
   createInstances,
   createSources,
+  type FileChangesDependencies,
   type FileNewsFeed,
   type FileWrites,
   type FileWritesDependencies,
@@ -18,12 +20,14 @@ import type {
   SourceFiles,
   WorkspaceCatalog,
   WorkspaceContents,
+  WorkspaceFileChanges,
   WorkspaceFiles,
   WorkspaceFileWrites,
   WorkspaceGovernance,
   WorkspaceInstances,
   WorkspaceSources,
 } from '@omne-harness/workspace-contract'
+import { CHANGE_BOUNDS } from '@omne-harness/workspace-contract'
 import { createMinting } from './minting.ts'
 import { createSqlWorkspaceStore, type WorkspaceSqlOptions } from './storage/store.ts'
 
@@ -37,6 +41,7 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   contents: WorkspaceContents
   copies: CopyStore
   clock: Pick<FileWritesDependencies<P>, 'now'> & Pick<FileWritesDependencies<P>['parts'], 'after'>
+  keepChangesMs: FileChangesDependencies<P>['keepMs']
   /** The parts of contents still being sent, held in this process. */
   parts: Omit<FileWritesDependencies<P>['parts'], 'after'>
   /** Takes the calls on a write to the one process that answers for the tenant; without it that is this one. */
@@ -52,6 +57,7 @@ export type WorkspaceLocalApplication<P> = Readonly<{
   sources: WorkspaceSources<P>
   files: WorkspaceFiles<P>
   fileNews: FileNewsFeed
+  fileChanges: WorkspaceFileChanges<P>
   close(): Promise<void>
 }>
 
@@ -69,12 +75,28 @@ export function createWorkspaceLocalApplication<P>(
   }
   const instances = createInstances(deps)
   const { contents, copies, clock, parts, atHolder = here => here } = options
-  const fileNews = createFileNews()
+  const { store } = deps
+  const fileNews = createFileNews((instance, after) =>
+    store.changes({
+      instance,
+      after: after ?? Number.MAX_SAFE_INTEGER,
+      limit: CHANGE_BOUNDS.page,
+      atMs: clock.now(),
+    }),
+  )
+  const fileChanges = createFileChanges({
+    instances,
+    store,
+    news: fileNews,
+    now: clock.now,
+    keepMs: options.keepChangesMs,
+  })
   const writes = createFileWrites({
     instances,
     contents,
     copies,
     news: fileNews,
+    changes: fileChanges,
     now: clock.now,
     parts: { ...parts, after: clock.after },
   })
@@ -85,6 +107,7 @@ export function createWorkspaceLocalApplication<P>(
     sources: createSources({ ...deps, ...options.sources }),
     files: createFiles({ instances, contents, writes: atHolder(writes) }),
     fileNews,
+    fileChanges,
     async close() {
       await writes.close()
       fileNews.close()

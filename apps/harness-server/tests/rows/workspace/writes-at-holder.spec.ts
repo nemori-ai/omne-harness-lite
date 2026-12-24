@@ -113,6 +113,7 @@ function workersOf(names: readonly string[], holder: string | null) {
             : { kind: 'not-permitted' },
       },
       contents: {
+        read: async () => ({ kind: 'absent' }),
         async write({ path }, asked) {
           if (asked.kind !== 'put') throw new Error('not used here')
           wrote.push(Buffer.from(asked.bytes).toString())
@@ -122,6 +123,7 @@ function workersOf(names: readonly string[], holder: string | null) {
       },
       copies: { mergeFile: async ({ left }) => ({ kind: 'merged', content: left, changes: [] }) },
       news: { tell: () => undefined },
+      changes: { record: async () => ({ kind: 'recorded', position: 1 }) },
       now: () => world.now,
       parts: { heldBytes: 1_000, keepMs: 1_000, after: () => () => undefined },
     })

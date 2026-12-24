@@ -100,6 +100,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 64 }, source: 'default' },
         ],
         [
+          'workspace/change-keeping/days',
+          '工作区的改动记录',
+          { value: { kind: 'set', value: 14 }, source: 'default' },
+        ],
+        [
           'workspace/outside-files/access',
           '工作区之外的文件',
           { value: { kind: 'set', value: 'none' }, source: 'default' },

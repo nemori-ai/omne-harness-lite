@@ -4,38 +4,35 @@ import {
   ROOT_PATH,
   type ContentRole,
   type ContentsWrite,
-  type ContentsWritten,
   type CopyStore,
-  type FileChange,
   type FilesToMerge,
   type FileWrite,
   type InstanceAt,
-  type InstanceId,
   type MergeAnswer,
   type NotReached,
   type PartsWanted,
-  type RelativePath,
-  type WorkspaceContents,
-  type WorkspaceFileNews,
   type WorkspaceFileWrites,
   type WorkspaceInstances,
   type WriteAnswer,
-  type WriteEnd,
   type WriteName,
 } from '@omne-harness/workspace-contract'
 import { createContentParts, versionOf, type PartsOptions } from './content-parts.ts'
 import { digestOf, NOT_PERMITTED, tenantText, textOfTenant, unavailable } from './gate.ts'
-import { INSTANCE_REPLACED, rootOf, type Root } from './instance-place.ts'
+import { rootOf, type Root } from './instance-place.ts'
 import { createWriteRegister, nameKey, type NamedWrite } from './write-register.ts'
+import {
+  createWriteTelling,
+  type AskedWrite,
+  type WriteTellingDependencies,
+} from './write-telling.ts'
 
 export type FileWritesDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
-  contents: Pick<WorkspaceContents, 'write'>
   copies: CopyStore
-  news: Pick<WorkspaceFileNews, 'tell'>
   now: () => number
   parts: PartsOptions
-}>
+}> &
+  WriteTellingDependencies<P>
 
 export type FileWrites<P> = WorkspaceFileWrites<P> &
   Readonly<{
@@ -54,10 +51,8 @@ const BAD_PATH = { kind: 'refused', reason: 'bad-path' } as const
 const isName = ({ id, atMs }: WriteName) =>
   id !== '' && id.length <= 128 && Number.isSafeInteger(atMs) && atMs >= 0
 
-type Asked = Readonly<{ path: RelativePath; to: RelativePath | null }>
-
 /** The root is neither written over nor moved nor removed. */
-function askedAt(path: string, write: FileWrite): Asked | null {
+function askedAt(path: string, write: FileWrite): AskedWrite | null {
   const at = relativePath(path)
   const to = write.kind === 'move' ? relativePath(write.to) : null
   if (at === null || at === ROOT_PATH || to === ROOT_PATH) return null
@@ -65,7 +60,7 @@ function askedAt(path: string, write: FileWrite): Asked | null {
 }
 
 /** The same request reads the same, however its content was given. */
-const requestDigest = ({ path, to }: Asked, write: FileWrite): string =>
+const requestDigest = ({ path, to }: AskedWrite, write: FileWrite): string =>
   digestOf({
     path,
     to,
@@ -78,17 +73,9 @@ const requestDigest = ({ path, to }: Asked, write: FileWrite): string =>
     ...((write.kind === 'move' || write.kind === 'remove') && { seen: write.seen }),
   })
 
-function changeOf({ path, to }: Asked, by: FileChange['by']): FileChange {
-  return to === null
-    ? { files: [path], moved: [], by }
-    : { files: [path, to], moved: [{ from: path, to }], by }
-}
-
-const endOf = (written: ContentsWritten): WriteEnd =>
-  written.kind === 'replaced' ? INSTANCE_REPLACED : written
-
 export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites<P> {
-  const { instances, contents, copies, news } = deps
+  const { instances, copies } = deps
+  const run = createWriteTelling(deps)
   const register = createWriteRegister({ now: deps.now, remembered: REMEMBERED })
   const parts = createContentParts(deps.parts)
   let isClosing = false
@@ -114,7 +101,7 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
   /** The write as it goes to the files: a content sent in parts put together. */
   function assembled(
     place: Reached,
-    { to }: Asked,
+    { to }: AskedWrite,
     write: FileWrite,
   ):
     | Readonly<{ kind: 'write'; write: ContentsWrite }>
@@ -129,18 +116,6 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
     return given.kind === 'content'
       ? { kind: 'write', write: { kind: 'put', bytes: given.bytes, over: write.over } }
       : given
-  }
-
-  async function run(
-    instance: InstanceId,
-    asked: Asked,
-    write: () => Promise<ContentsWritten>,
-    by: FileChange['by'],
-  ): Promise<WriteEnd> {
-    const end = await write().then(endOf, (): WriteEnd => ({ kind: 'unknown' }))
-    if (end.kind === 'written') news.tell({ instance, change: changeOf(asked, by) })
-    if (end.kind === 'unknown') news.tell({ instance, change: null })
-    return end
   }
 
   function mergeable(place: Reached, given: FilesToMerge) {
@@ -173,10 +148,7 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
       parts.drop(partsKey(place))
       const { root } = place
       return register.take(place.tenant, named, () =>
-        run(at.instance, asked, () => contents.write({ ...root, path: asked.path }, ready.write), {
-          tenant: access.tenant,
-          name: by,
-        }),
+        run(ready.write, asked, { access, at, name, by, root }),
       )
     },
 

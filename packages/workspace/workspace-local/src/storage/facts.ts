@@ -14,6 +14,7 @@ import type {
   TypeName,
 } from '@omne-harness/workspace-contract'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
+import { changeFacts } from './change-facts.ts'
 import { SOURCES_TABLE } from './schema.ts'
 import { sourceFacts } from './source-facts.ts'
 import { count, select, text, type SqlPort } from './sql-port.ts'
@@ -141,6 +142,7 @@ export function sqlTxn(port: SqlPort): WorkspaceTxn {
     dissociateInstances: workspace =>
       run('UPDATE ws_instances SET active = 0 WHERE workspace = ? AND active = 1', [workspace]),
     ...sourceFacts(port),
+    ...changeFacts(port),
   }
 }
 
