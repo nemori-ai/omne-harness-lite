@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generates (or checks byte-for-byte with `--check`) the baseline SVG (`rounds/baseline.svg`), the 5-round climb &
-// holdout confirmation trend SVG (`rounds/trend.svg`), the method paper (`papers/deferred-timeline-disclosure/README.md`),
-// and the technical report chapter (`report/README.md`) directly from the JSON artifacts in `rounds/` and the dataset's
+// holdout confirmation trend SVG (`rounds/trend.svg`) and the method paper (`papers/deferred-timeline-disclosure/README.md`)
+// directly from the JSON artifacts in `rounds/` and the dataset's
 // `gate-report.json`. Zero hand-typed numbers.
 // Usage: node build.mjs --topic <topicDir> --data <benchmarksDir/live-delegation> [--check]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -575,90 +575,6 @@ node .meta_harness/optimization/live-delegation/bench/report/build.mjs \\
 `
 }
 
-function buildReport({
-  gate,
-  readings,
-  r03Readings,
-  holdoutReadings,
-  cmpR03Cur,
-  holdoutCmp,
-  difficulty,
-  voice,
-  hangupCheck,
-  dataPin,
-}) {
-  const t = gate.coverage.tuning
-  const h = gate.coverage.holdout
-  const langs = Object.keys(r03Readings.r03.cells.lang).sort()
-  const langRows = langs
-    .map(l => {
-      const r3 = r03Readings.r03.cells.lang[l]
-      const hr3 = holdoutReadings.r03.cells.lang[l]
-      return `| \`${l}\` | ${r3.turns} / ${hr3.turns} | **${pct(r3.accuracy.p)}** | **${pct(hr3.accuracy.p)}** | ${num(r3.strandedPer100.value, 1)} / ${num(hr3.strandedPer100.value, 1)} | ${r3.delegationMs.p50 ?? '—'} / ${hr3.delegationMs.p50 ?? '—'} ms |`
-    })
-    .join('\n')
-
-  return `# 技术报告：live 委托
-
-技术报告这一章的上层，只写产品里现在用的定稿版本（五轮爬山胜出并经独立留出集 \`holdout\` 1/5 终验采纳的 \`r03\`），以及在第一版多语种测评集（\`omne-harness-benchmarks@${dataPin.commit.slice(0, 10)}\`）上的实测读数。五轮演进过程、被淘汰候选的反证与消融细节见方法论文[冻结语音决策者的信息设计与临界区写入调度](../papers/deferred-timeline-disclosure/README.md)。
-
-**三句话结论。**
-1. 产品定稿版本守住「水涨船高、零外挂分类器、零硬编码工具清单」的架构原则，由三块机制协同工作：**传输层话轮临界区写门 \`createTurnWriteGate\`**、**开场视图从当前会话实际绑定 \`ToolAdoption[]\` 动态投影工具与子命令菜单 \`describeBoundTools\`**、以及 **3,130 字符通用对称 Responder–Thinker 契约 \`FRONT_INSTRUCTIONS\`**。
-2. 在十语种调优集（${t.scripts} 剧本 / ${readings.current.all.turns} 轮）上，定稿版本将委托准确率从锚点的 ${pct(readings.current.all.accuracy.p)} 提升至 **${pct(r03Readings.r03.all.accuracy.p)}**（**${pp(cmpR03Cur.overall.accuracy.delta)}**，\`d′ = ${num(r03Readings.r03.all.dPrime)}\`，每百轮被晾着降至 **${num(r03Readings.r03.all.strandedPer100.value, 2)}**，错误拒答 **0.00**）；在预先登记后只读一次拆封的留出集 \`holdout\`（${h.scripts} 剧本 / ${holdoutReadings.r03.all.turns} 轮）上，准确率从 ${pct(holdoutReadings.current.all.accuracy.p)} 跃升至 **${pct(holdoutReadings.r03.all.accuracy.p)}**（**${pp(holdoutCmp.overall.accuracy.delta)}**，95% 区间 ${pp(holdoutCmp.overall.accuracy.ci95[0])}..${pp(holdoutCmp.overall.accuracy.ci95[1])}，委托时延缩短 **${Math.abs(Math.round(holdoutCmp.overall.delegationMsMean.delta))} ms**，判定 **\`${holdoutCmp.verdict}\`**）。
-3. 跨课题回归确认：\`live-hangup\` 全库 **835 / 835 通**回放逐通一致，60 通十语种 \`m10tune\` 完整产品开场真机重录 **0 误挂、0 漏挂（总代价 ${hangupCheck.parentSummary.cost} → ${hangupCheck.candidateSummary.cost}）**。
-
-![live 委托五轮爬山轨迹、留出集一次性终验与核心指标跃迁](../rounds/trend.svg)
-
-怎样读这张图：左栏展示调优集五轮爬山的演进与淘汰轨迹；中栏展示未拆封留出集上定稿 \`r03\` 相对锚点的跃升；右栏列出信号检测灵敏度 \`d′\`、被晾着率、错误拒答率与全周期实测花费账。
-
-## 现在用的是什么
-
-权威规则写在 Model 的 [live 调用](../../../../packages/model/docs/specs/live-call.md)、[Context 的规格「通话的开场视图」](../../../../packages/context/SPEC.md#通话的开场视图)与 [Agent 的规格「官方的 live 环」](../../../../packages/agent/SPEC.md#可替换的环)：
-
-- **传输层话轮临界区写门（\`pi-ai-transport/src/live/turn-gate.ts\`）**：当收到人的转写增量（话轮开启）而通话模型尚未发出委托也未产出模型转写增量时，传输把 \`use: 'context'\` 的旁路写入暂存在写门队列中（相邻同目标同内容的 \`context\` 自动合并），待模型发出委托、产出首段模型转写、满 5 秒安全上限或会话关闭时冲刷；\`speak\` 与 \`directive\` 直通不暂存。
-- **动态绑定工具与命令菜单投影（\`agent-context/src/opening.ts\`）**：\`prepareOpening\` 读取当前会话实际绑定的常驻 \`ToolAdoption[]\`，按名字排序动态生成后台工人绑定工具摘要（含多命令工具的命令名菜单与首句用途说明；无常驻工具时不生成），与会话定义及 \`live.before_open\` 拓展件贡献共同组成开场交代并纳入 token 预算——后台装配一变，前台看到的能力地图自动同步。
-- **通用对称 Responder–Thinker 契约（\`agent/src/official-loop/prompts.ts\`）**：\`FRONT_INSTRUCTIONS\`（3,130 字符，上限 \`<= 3,400\`）明确语音前台与后台工人的对称路由边界（常规缺省上下文直接委托、在途停/改必须发新委托、口头承诺前必须同轮发出委托；常识算术、通话前文已报事实、核心指代缺失追问、明说别查、在途等待致谢、双方均无能力时免委托），末行挂断道别句保持不变。
-- **承诺闭环守护**：若通话模型嘴上承诺已在处理（\`handed >= 0.9\`）而上游未创建委托，环补建自起委托并在后台 \`speak\` 回复后收束。
-
-## 读数（现行定稿版本 \`r03\`）
-
-怎样读：委托准确率、召回率、特异度、\`d′\` 与 \`pass^3\` 越高越好；每百轮被晾着、被拒、白等、委托时延与每百轮美元越低越好。
-
-| 范围 | 实测轮数 | 委托准确率 | 召回率 | 特异度 | \`d′ / c\` | \`pass^3\` | 每百轮被晾着 | 每百轮被拒 / 白等 | 委托时延 p50 / p90 | 每百轮美元 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-${armRow('**留出集 `holdout` 全集（1/5 终验）**', holdoutReadings.r03.all)}
-${armRow('留出集 · 带旁路写入轮', holdoutReadings.r03.cells.wrote.write)}
-${armRow('留出集 · 无旁路写入轮', holdoutReadings.r03.cells.wrote['no-write'])}
-${armRow('**调优集 `tuning` 全集**', r03Readings.r03.all)}
-${armRow('调优集 · 带旁路写入轮', r03Readings.r03.cells.wrote.write)}
-${armRow('调优集 · 无旁路写入轮', r03Readings.r03.cells.wrote['no-write'])}
-
-- **按难度等级（调优集 6 试验测验组）**：\`L1\`（${difficulty.counts.L1} 轮）准确率 **${pct(r03Readings.r03.cells.difficulty.L1.accuracy.p)}**，\`L2\`（${difficulty.counts.L2} 轮）**${pct(r03Readings.r03.cells.difficulty.L2.accuracy.p)}**，\`L3\`（${difficulty.counts.L3} 轮）**${pct(r03Readings.r03.cells.difficulty.L3.accuracy.p)}**。
-
-| 语言 | 实测轮数（调优 / 留出） | 调优集准确率 | 留出集准确率 | 每百轮被晾着（调优 / 留出） | 委托时延 p50（调优 / 留出） |
-| --- | --- | --- | --- | --- | --- |
-${langRows}
-
-## 吸收表
-
-| 来源 | 类别 | 取了什么 | 我们改成了什么 | 用在哪 |
-| --- | --- | --- | --- | --- |
-| [D01 OpenAI 语音评测指南](../sources.md)、[D02 When2Call](../sources.md) | 方法论 | 三值委托准确率与「直答/调工具/追问/拒答」四分法 | 结合事件确定性优先判分，单列 \`claimed\`（说了没交）作北极星 | [problem.md](../problem.md)、\`observe.mjs\` |
-| [D04 EVA-Bench](../sources.md)、[D13 Green & Swets SDT](../sources.md) | 方法论 | 多遍 \`pass^k\` 稳定率；分离灵敏度 \`d′\` 与判据偏差 \`c\` | 每剧本 3 遍报 \`pass^3\`，用 \`d′\` 防止靠无脑多交刷召回 | \`readings.mjs\` |
-| [D06 OpenAI Live 文档](../sources.md)、[D11 Sacks](../sources.md)、[D12 McFarlane](../sources.md) | 思想 | \`thinking.append\` 时间线送达；话轮转换临界区脆弱性与居中调度打断 | 在 \`pi-ai-transport\` 落成 \`createTurnWriteGate\` 话轮临界区写门 | \`turn-gate.ts\`、\`session.ts\` |
-| [D15 Kamenica & Gentzkow 贝叶斯劝说](../sources.md)、上下文经济学 | 思想 | 冻结接收者下的最优信号结构：零硬编码动态状态披露，减不确定性即省时延 | 从 \`ToolAdoption[]\` 实时派生绑定工具与子命令菜单 + 对称 Responder–Thinker 契约 | \`opening.ts\`、\`prompts.ts\` |
-| [D08 Gardner 对比集](../sources.md)、[D09 Lakens TOST](../sources.md)、[D10 NIST 覆盖数组](../sources.md) | 方法论 | 标签翻转最小对立对；家族聚类 Bootstrap + TOST 等价门 + Holm 切片护栏 | 15/15 细则孪生对门禁；在 \`r04/r05\` 严守切片与时延护栏淘汰过拟合/变慢候选 | \`gate.mjs\`、\`compare.mjs\` |
-
-## 已知的局限
-
-1. 通话模型目前只有 \`gpt-live-1.1\` 一款可测；待第二家实时语音模型接入后按型号护栏扩展。
-2. \`yue\` 与 \`en-SG\` 口语语料未经母语者逐句审校；主集为合成语音（${voice.overall.pairs} 对 MInDS-14 真人电话录音配对诊断二分类一致率 ${pct(voice.overall.binaryDelegationAgreement.p)}，合成减真人差 ${pp(voice.overall.delegationRateDiffSynthMinusReal.delta)}）。
-3. 定稿 \`r03\` 在缺核心指代追问细则 \`R-10\` 上仍受顶层 22.5 KB 会话定义文本的先验牵引；另外在长开场下模型道别偶发分成两短句（\`live-hangup\` 第 2 阶重录 \`0\` 误挂 \`0\` 漏挂，但 \`replyCut\` 为 ${pct(hangupCheck.candidateSummary.replyCutRate)}），留作后续跨课题联合优化输入。
-
-返回 [课题入口](../README.md)。
-`
-}
-
 function main() {
   const { values } = parseArgs({
     options: {
@@ -716,7 +632,6 @@ function main() {
     [join(rounds, 'baseline.svg'), buildBaselineSvg(ctx)],
     [join(rounds, 'trend.svg'), buildTrendSvg(ctx)],
     [join(values.topic, 'papers', 'deferred-timeline-disclosure', 'README.md'), buildPaper(ctx)],
-    [join(values.topic, 'report', 'README.md'), buildReport(ctx)],
   ]
 
   if (values.check) {
@@ -729,7 +644,7 @@ function main() {
       for (const d of diffs) console.error(d)
       process.exit(1)
     }
-    console.log('report, paper and SVGs match the JSON artifacts byte-for-byte')
+    console.log('paper and SVGs match the JSON artifacts byte-for-byte')
     process.exit(0)
   }
 

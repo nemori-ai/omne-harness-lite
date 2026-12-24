@@ -59,6 +59,45 @@ export async function reportsOf(model) {
   throw new Error(`no model record for ${model}`)
 }
 
+/** 金标准的步在这个产品上照不照收：起部署之前用产品自己的校验过一遍。数据比产品旧时，缺的 `intent` 补一句，
+ * 别的对不上就停下，不让一条走不通的金标准跑完还写着 completed。带占位的步要等播种之后才有真值，这里不判。 */
+export function playable(steps) {
+  if (steps.length === 0) return steps
+  const dir = mkdtempSync(join(tmpdir(), 'otu-gold-'))
+  try {
+    const file = join(dir, 'calls.jsonl')
+    const judge = calls => {
+      writeFileSync(
+        file,
+        calls
+          .map((s, id) => JSON.stringify({ id, tool: s.tool, arguments: JSON.stringify(s.arguments) }))
+          .join('\n'),
+      )
+      const done = spawnSync(process.execPath, [join(here, 'tool_lever.mjs'), 'validate', file], {
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        env: { ...process.env, NODE_OPTIONS: '', L_TREE: TREE },
+      })
+      if (done.status !== 0) throw new Error(`tool_lever validate: ${done.stderr.slice(-400)}`)
+      return JSON.parse(done.stdout).results
+    }
+    const was = judge(steps)
+    const made = steps.map((s, i) =>
+      was[i].reason === 'intent-missing'
+        ? { ...s, arguments: { ...s.arguments, intent: 'Carry out this step of the task.' } }
+        : s,
+    )
+    const refused = judge(made).filter(
+      (r, i) => !r.ok && !JSON.stringify(made[i].arguments).includes('{SEED:'),
+    )
+    if (refused.length > 0)
+      throw new Error(`the product does not take these gold steps: ${JSON.stringify(refused.slice(0, 5))}`)
+    return made
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 /** 金标准路径变成模型脚本：前 k 步照脚本，之后交给供应方（k 为全长时整条照脚本，最后说一句收尾）。 */
 export function scriptFor(steps, k, reports) {
   const mark = `otu${randomBytes(4).toString('hex')}_`

@@ -19,73 +19,9 @@ const here = dirname(new URL(import.meta.url).pathname)
 const TREE = resolve(process.env.L_TREE ?? join(here, '../../../../..'))
 const serverDir = join(TREE, 'apps/harness-server')
 
-const PROBE_CONSTRUCTION = {
-  Shell: { resultMaxBytes: 65536, executable: '/bin/sh', argsPrefix: ['-c'], env: {} },
-  Files: {
-    resultMaxBytes: 65536,
-    openMaxBytes: 1048576,
-    openVideoMaxBytes: 10485760,
-    imageMaxWidth: 4096,
-    imageMaxHeight: 4096,
-    imageMaxDecodedBytes: 67108864,
-    imageConcurrency: 4,
-  },
-  Tools: { resultMaxBytes: 65536, outputModalities: ['text'] },
-  TodoItems: { resultMaxBytes: 1048576 },
-  BkgToolCalls: { resultMaxBytes: 1048576 },
-  Ask: { resultMaxBytes: 1048576 },
-  Web: { resultMaxBytes: 65536, maxSearchResults: 10 },
-  Skills: { resultMaxBytes: 1048576 },
-  Calendar: { resultMaxBytes: 1048576 },
-  Schedules: { resultMaxBytes: 1048576 },
-  Jobs: { resultMaxBytes: 1048576 },
-  Notifications: { resultMaxBytes: 1048576 },
-  DRB: { resultMaxBytes: 1048576 },
-  Canvas: { resultMaxBytes: 1048576 },
-  AppView: {
-    resultMaxBytes: 65536,
-    imageMaxWidth: 4096,
-    imageMaxHeight: 4096,
-    imageMaxDecodedBytes: 67108864,
-    imageConcurrency: 4,
-  },
-  Sessions: { resultMaxBytes: 1048576 },
-  Agents: { resultMaxBytes: 1048576 },
-  DynamicWorkflow: { resultMaxBytes: 1048576 },
-  Models: { resultMaxBytes: 1048576 },
-  Usage: { resultMaxBytes: 131072 },
-  Video: { resultMaxBytes: 1048576 },
-  Goal: { resultMaxBytes: 1048576 },
-  SwitchWorkspace: { resultMaxBytes: 1048576 },
-  OmneExtensions: { resultMaxBytes: 1048576 },
-  Loops: { resultMaxBytes: 1048576 },
-  OmneExtensionPoints: { resultMaxBytes: 1048576 },
-  Browser: {
-    resultMaxBytes: 65536,
-    captureMaxLongSide: 2048,
-    imageMaxWidth: 4096,
-    imageMaxHeight: 4096,
-    imageMaxDecodedBytes: 67108864,
-    imageConcurrency: 4,
-  },
-  Screen: {
-    resultMaxBytes: 65536,
-    captureMaxLongSide: 2048,
-    imageMaxWidth: 4096,
-    imageMaxHeight: 4096,
-    imageMaxDecodedBytes: 67108864,
-    imageConcurrency: 4,
-  },
-  Code: {
-    resultMaxBytes: 65536,
-    computeMs: 30000,
-    memoryBytes: 67108864,
-    outputBytes: 1048576,
-    calls: 200,
-    callsInFlight: 8,
-    sourceBytes: 65536,
-  },
-}
+// 构造参数读产品发布检查用的那一份：发行加了工具而那里没跟上，`tool-release check` 先红，这里不会单独断。
+const { PROBES } = await import(pathToFileURL(join(serverDir, 'scripts/tool-probes.mjs')).href)
+const CONSTRUCTIONS = PROBES.at(-1)
 
 // 严禁出现在官方工具声明或 guide 中的评测集/任务世界专有词（场景无关编译门）
 const FORBIDDEN_SCENARIO_LITERALS = [
@@ -129,10 +65,6 @@ async function loadAll() {
     pathToFileURL(join(serverDir, 'node_modules/@omne-harness/json-text/dist/index.js')).href
   )
 
-  const media = await import(pathToFileURL(join(serverDir, 'dist/rows/media/config.js')).href)
-  PROBE_CONSTRUCTION.Files.publishMaxBytes = media.publishMaxBytesOf(
-    media.mediaConfig.parse({}).productMaxBytes,
-  )
   const roots = await release.locateReleasePackages(serverDir)
   const modules = await release.importReleaseModules(roots)
   const committed = JSON.parse(readFileSync(join(serverDir, 'config/tool-release.json'), 'utf8'))
@@ -141,7 +73,7 @@ async function loadAll() {
   const loaded = new Map()
   for (const spec of release.RELEASE_TOOLS) {
     const mod = modules[spec.export]
-    const cTree = release.constructionTree(PROBE_CONSTRUCTION[spec.name])
+    const cTree = release.constructionTree(CONSTRUCTIONS[spec.name])
     const created = mod.createAuthor(cTree)
     if ('failure' in created) {
       throw new Error(`createAuthor(${spec.name}) failed: ${JSON.stringify(created.failure)}`)

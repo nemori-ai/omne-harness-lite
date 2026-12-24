@@ -12,10 +12,8 @@ const commitOf = dir =>
 async function loadReleaseToolCatalog(productDir) {
   const serverDir = resolve(productDir, 'apps/harness-server')
   const release = await load(productDir, 'apps/harness-server/dist/entry/tool-release-manifest.js')
-  const scriptSrc = readFileSync(join(serverDir, 'scripts/tool-release.mjs'), 'utf8')
-  const probe = new Function(
-    `${scriptSrc.slice(scriptSrc.indexOf('const PROBES ='), scriptSrc.indexOf('function parseArgs'))}; return PROBES[1]`,
-  )()
+  const { PROBES } = await load(productDir, 'apps/harness-server/scripts/tool-probes.mjs')
+  const probe = PROBES.at(-1)
   const roots = await release.locateReleasePackages(serverDir)
   const mods = await release.importReleaseModules(roots)
   const catalog = new Map()

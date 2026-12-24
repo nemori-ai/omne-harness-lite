@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { buildCurrentReleaseVersion, type PanelModel, type Version } from '../version.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..')
@@ -77,6 +77,41 @@ export function buildStageDistribution(
   return raw
 }
 
+const PRODUCT = [
+  'packages/goal/goal-contract',
+  'packages/goal/goal-session',
+  'apps/harness-server/config/tool-release.json',
+]
+const STAMP = join(REPO, 'tmp/goal-hillclimb/synced-packages.sha256')
+
+/** The changes in the product files a sync would overwrite, unless an earlier sync made them itself. */
+export function strangersIn(status: string, stamped: boolean): readonly string[] {
+  return stamped ? [] : status.split('\n').filter(line => line.trim() !== '')
+}
+
+function checkout(): void {
+  const status = spawnSync('git', ['status', '--porcelain', '--', ...PRODUCT], {
+    cwd: REPO,
+    encoding: 'utf8',
+  })
+  const strangers = strangersIn(status.stdout, existsSync(STAMP))
+  if (status.status !== 0 || strangers.length > 0)
+    throw new Error(`the goal packages have changes a run would overwrite:\n${strangers.join('\n')}`)
+  const done = spawnSync('git', ['checkout', 'HEAD', '--', ...PRODUCT], {
+    cwd: REPO,
+    encoding: 'utf8',
+  })
+  if (done.status !== 0) throw new Error(`the goal packages were not restored: ${done.stderr}`)
+}
+
+/** The product as it is committed, in source and in dist: what a deployment from this tree has again after a run. */
+export function restoreProductPackages(): void {
+  if (!existsSync(STAMP)) return
+  checkout()
+  buildProductPackages()
+  rmSync(STAMP)
+}
+
 /** Syncs a Version's usage, judge config, policy limits, and continuation notes into goal-contract and goal-session and rebuilds their dist. */
 export function syncVersionToProductPackages(version: Version): void {
   const headSha = spawnSync('git', ['rev-parse', 'HEAD'], {
@@ -92,9 +127,8 @@ export function syncVersionToProductPackages(version: Version): void {
       notes: version.notes,
     }),
   )
-  const stampDir = join(REPO, 'tmp/goal-hillclimb')
-  mkdirSync(stampDir, { recursive: true })
-  const stampFile = join(stampDir, 'synced-packages.sha256')
+  const stampFile = STAMP
+  mkdirSync(dirname(stampFile), { recursive: true })
   if (
     existsSync(stampFile) &&
     readFileSync(stampFile, 'utf8').trim() === pkgHash &&
@@ -104,18 +138,8 @@ export function syncVersionToProductPackages(version: Version): void {
     return
   }
   const anchor = buildCurrentReleaseVersion()
-  spawnSync(
-    'git',
-    [
-      'checkout',
-      'HEAD',
-      '--',
-      'packages/goal/goal-contract',
-      'packages/goal/goal-session',
-      'apps/harness-server/config/tool-release.json',
-    ],
-    { cwd: REPO, encoding: 'utf8' },
-  )
+  checkout()
+  writeFileSync(stampFile, 'under way\n')
 
   if (version.usage !== anchor.usage) {
     const usageFile = join(REPO, 'packages/goal/goal-contract/src/usage.ts')
@@ -189,6 +213,11 @@ export function syncVersionToProductPackages(version: Version): void {
     )
   }
 
+  buildProductPackages()
+  writeFileSync(stampFile, `${pkgHash}\n`)
+}
+
+function buildProductPackages(): void {
   for (const pkg of [
     '@omne-harness/goal-contract',
     '@omne-harness/goal',
@@ -211,5 +240,4 @@ export function syncVersionToProductPackages(version: Version): void {
   if (toolManifest.status !== 0) {
     throw new Error(`tool-release write failed: ${toolManifest.stderr}\n${toolManifest.stdout}`)
   }
-  writeFileSync(stampFile, `${pkgHash}\n`)
 }
