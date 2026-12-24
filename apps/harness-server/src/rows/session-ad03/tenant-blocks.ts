@@ -35,11 +35,16 @@ export type TenantBlocksInput = Readonly<{
   standing(tenant: TenantId): readonly StandingSessionBlock[] | null
   /** Whether the key is a block of the release or of the tenant-level scope: one key has one declaration in a tenant. */
   taken(tenant: TenantId, key: ContextBlockKey): boolean
+  /** Whether it is known that nobody puts the key: false while someone who may put it has not been read, is not loaded or could not be. */
+  withdrawn(tenant: TenantId, key: ContextBlockKey): boolean
   warn(message: string): void
 }>
 
 type Plugin = ReturnType<typeof createSessionBlockPlugin<ContextBlockKey, unknown>>
 type Mounted = Readonly<{ plugin: Plugin; fiber: Fiber; born: boolean }>
+type Keys = ReadonlySet<ContextBlockKey>
+/** `on`: the keys that count on the point. `gone`: the registered ones known to be withdrawn. `unserved`: the registered ones left without a producer. */
+type Reconciled = Readonly<{ stands: boolean; on: Keys; gone: Keys; unserved: Keys }>
 
 const readOf = (
   block: SessionContextBlock,
@@ -55,6 +60,7 @@ export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
   const { tenant } = input
   const mounted = new Map<ContextBlockKey, Mounted>()
   const refused = new Set<ContextBlockKey>()
+  const unstarted = new Set<ContextBlockKey>()
   let turn: Promise<unknown> = Promise.resolve()
 
   function free(key: ContextBlockKey): boolean {
@@ -67,8 +73,11 @@ export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
     return !taken
   }
 
-  const wanted = () =>
-    input.standing(tenant)?.filter(({ key, block }) => isBorn(block) || free(key))
+  /** What counts for the tenant, by key; undefined while the point cannot be read. */
+  function counted(): Map<ContextBlockKey, StandingSessionBlock['block'] | undefined> | undefined {
+    const now = input.standing(tenant)?.filter(({ key, block }) => isBorn(block) || free(key))
+    return now && new Map(now.map(({ key, block }) => [key, block]))
+  }
 
   /** Asks whoever holds the key at that moment, so a new version of a contributor needs no new producer. */
   async function told(
@@ -83,8 +92,12 @@ export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
       : contributedValue(await readOf(now.block, access, work))
   }
 
-  async function mount({ key, block }: StandingSessionBlock): Promise<boolean> {
-    const born = isBorn(block)
+  /** Mounts the producer of a key; a block not on the point now is one that cannot be read, until it is there. */
+  async function mount(
+    key: ContextBlockKey,
+    block: StandingSessionBlock['block'] | undefined,
+  ): Promise<void> {
+    const born = block !== undefined && isBorn(block)
     const plugin = createSessionBlockPlugin<ContextBlockKey, unknown>({
       name: `session-block:${key}`,
       block: born ? block.born : contributedBlock(key),
@@ -97,49 +110,66 @@ export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
     try {
       await fiber
       mounted.set(key, { plugin, fiber, born })
-      return true
+      unstarted.delete(key)
     } catch {
-      input.warn(`the producer of the session block ${key} could not start`)
+      if (!unstarted.has(key))
+        input.warn(`the producer of the session block ${key} could not start`)
+      unstarted.add(key)
       await fiber.dispose()
-      return false
     }
   }
 
-  /** Mounts what the tenant sees and is not mounted, takes down what it no longer sees; answers whether every block of the release stands. */
-  async function reconcile(): Promise<boolean> {
-    const now = wanted()
-    if (now === undefined) return [...mounted.values()].some(each => each.born)
-    const keys = new Set(now.map(each => each.key))
-    for (const [key, { fiber }] of mounted)
-      if (!keys.has(key)) {
-        mounted.delete(key)
-        await fiber.dispose()
-      }
-    let standing = true
-    for (const each of now)
-      if (!mounted.has(each.key) && !(await mount(each)) && isBorn(each.block)) standing = false
-    return standing
+  /** Mounts what counts for the tenant or is registered in the scope, and takes down only what is known to be withdrawn. */
+  async function reconcile(held: Keys): Promise<Reconciled> {
+    const now = counted()
+    const isGone = (key: ContextBlockKey) =>
+      now !== undefined &&
+      !now.has(key) &&
+      (input.taken(tenant, key) || input.withdrawn(tenant, key))
+    const gone = new Set([...mounted.keys(), ...held].filter(isGone))
+    for (const key of gone) {
+      const leaving = mounted.get(key)
+      mounted.delete(key)
+      await leaving?.fiber.dispose()
+    }
+    const wanted = new Map(now)
+    for (const key of held) if (!gone.has(key) && !wanted.has(key)) wanted.set(key, undefined)
+    for (const [key, block] of wanted) if (!mounted.has(key)) await mount(key, block)
+    const born = [...(now ?? [])].filter(([, block]) => block !== undefined && isBorn(block))
+    return {
+      stands:
+        now === undefined
+          ? [...mounted.values()].some(each => each.born)
+          : born.every(([key]) => mounted.has(key)),
+      on: new Set(now?.keys()),
+      gone,
+      unserved: new Set([...held].filter(key => !gone.has(key) && !mounted.has(key))),
+    }
   }
 
-  function ensure(): Promise<boolean> {
-    const next = turn.then(reconcile)
+  function inTurn(held: Keys): Promise<Reconciled> {
+    const next = turn.then(() => reconcile(held))
     turn = next.catch(() => undefined)
     return next
   }
 
   async function settle(step: BlockStep): Promise<readonly RegistrationChange[]> {
-    await ensure()
     const { session, scope, work, seats } = step
+    const { on, gone: withdrawn, unserved } = await inTurn(seats.held)
+    // A registered key without a declaration refuses the whole read of the model: say which one it is.
+    if (unserved.size > 0)
+      throw new Error(`no producer stands for the session block ${[...unserved].join(', ')}`)
     const added: ContextBlockKey[] = []
     for (const [key, { plugin, born }] of mounted)
       if (born || seats.held.has(key)) await plugin.settle(session, work)
-      else if ((await plugin.observe(session, work)) !== null) added.push(key)
-    const gone = [...seats.held].filter(key => !mounted.has(key))
+      else if (on.has(key) && (await plugin.observe(session, work)) !== null) added.push(key)
+    const gone = [...seats.held].filter(key => withdrawn.has(key))
     return contributedChanges({ tenant, scope, seats, gone, added: added.sort() })
   }
 
   return {
-    ensure,
+    /** Whether every block of the release stands. */
+    ensure: async (): Promise<boolean> => (await inTurn(new Set())).stands,
     settle,
     async dispose() {
       await turn

@@ -238,6 +238,7 @@ export function createStepDirectory<P>(
     },
     async refresh(input) {
       try {
+        const changes = (await ports.settle?.(input)) ?? []
         const { revision } = input.snapshot
         const recovered = await ports.recover({
           tenant: input.tenant,
@@ -247,7 +248,6 @@ export function createStepDirectory<P>(
         })
         if (recovered.kind !== 'ready')
           return down(`the context scope of the session is ${recovered.kind}`)
-        const changes = (await ports.settle?.(input)) ?? []
         if (changes.length > 0) return { kind: 'registration', changes }
         const held = heldBlock(
           input.snapshot.contextRecords ?? [],

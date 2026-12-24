@@ -1,10 +1,16 @@
 // @module-tag slow
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import { list, standingOf } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { PORTS_POINT, type PortItem } from '@omne-harness/plugin-host-local'
+import { CONTRIBUTED_UNAVAILABLE } from '@omne-harness/session-adapters/cordis'
 import { describe, expect, it } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { externalRowDirectory, externalRowSource } from '../../support/external-row.ts'
 import { until } from '../../support/listening.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
@@ -18,21 +24,24 @@ import {
 
 const POINT = 'session.context-blocks'
 const KEY = 'seats.focus'
+const ROW_KEY = 'trusted.focus'
+const PORT = 'late-store'
 const FULL = 'Runtime context: the current values.'
 const CHANGED = 'Runtime context: these values changed.'
 const REMINDER = 'message.system_reminder'
 const GONE = 'a block told before and not listed here has no value now'
 
 /** The reminders of a request that tell the block, oldest first: which kind, what else is in it, and the value. */
-function told(asked: Asked | undefined) {
+function told(asked: Asked | undefined, key = KEY) {
+  const value = new RegExp(`<block key="${key.replace('.', '\\.')}"[^>]*>\\n(.*)\\n`, 'u')
   return (asked?.by('reminder') ?? [])
     .flatMap(each => each.texts)
-    .filter(text => text.includes(`<block key="${KEY}"`))
+    .filter(text => text.includes(`<block key="${key}"`))
     .map(text => ({
       full: text.includes(FULL),
       changed: text.includes(CHANGED),
       keys: [...text.matchAll(/<block key="([^"]+)"/gu)].map(match => match[1]),
-      value: /<block key="seats\.focus"[^>]*>\n(.*)\n/u.exec(text)?.[1],
+      value: value.exec(text)?.[1],
     }))
 }
 const snapshots = (asked: Asked | undefined) =>
@@ -64,6 +73,27 @@ async function keep(tree: ReleaseTree, key: string, value: unknown) {
   const port = ports.kind === 'read' ? ports.items[0]?.entry.item : undefined
   const lent = port?.make({ principal: null, tenant: savedTenant(tree.home), plugin: 'seats' })
   expect(await lent?.['put']?.({ key, value } as never)).toMatchObject({ outcome: 'done' })
+}
+
+/** Lends the port a plugin of the test needs, as a row of the application does. */
+async function lend(tree: ReleaseTree) {
+  await tree.scope.plugin({
+    name: 'late-lender',
+    inject: [dynamisKey],
+    apply(ctx: Context) {
+      ;(ctx.get(dynamisKey) as DynamisService).put([
+        {
+          point: PORTS_POINT,
+          key: PORT,
+          id: '',
+          scope: [],
+          rank: 0,
+          digest: `${PORT}@late-lender`,
+          item: { make: () => ({}) },
+        },
+      ])
+    },
+  })
 }
 
 describe('a block a plugin puts on session.context-blocks, on the release tree (SE-58)', () => {
@@ -203,6 +233,104 @@ describe('a block a plugin puts on session.context-blocks, on the release tree (
           },
         ],
       )
+    },
+  )
+
+  it(
+    'is told as unreadable, never as taken back, while a restarted server has not loaded the plugin or could not load the external row that puts it',
+    { tags: ['slow'], timeout: 600_000 },
+    async () => {
+      const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'context-blocks-')))
+      const broken = join(scratch, 'broken')
+      const item = `{ read: async () => ({ writer: 'model-one' }) }`
+      const source = externalRowSource({
+        row: 'trusted',
+        requires: { deploymentContributions: 'deploymentContributions/1' },
+        apply: `ctx.deploymentContributions.put([{ point: '${POINT}', major: 1, key: '${ROW_KEY}', digest: 'trusted', item: ${item} }])`,
+      })
+      const directory = externalRowDirectory(scratch, {
+        'row.mjs': `import { existsSync } from 'node:fs'\n${source.replace(
+          'row() {',
+          `row() {\n  if (existsSync(${JSON.stringify(broken)})) throw new Error('the row broke')`,
+        )}`,
+      })
+      const requests: Asked[] = []
+      const script = toolCallsByRequest(asked => (requests.push(asked), []))
+      let session = ''
+      const say = async (tree: ReleaseTree, text: string, ended: number) => {
+        const sent = await tree.cli(['send-input', '--session', session, '--text', text])
+        expect(sent.status, sent.stderr).toBe(0)
+        await runsEnded(tree, session, ended)
+        return requests.at(-1)
+      }
+      const standing = (tree: ReleaseTree) =>
+        until(
+          () => {
+            const read = list(registry(tree), POINT, KEY, ['tenant', savedTenant(tree.home)])
+            return read.kind === 'read' && read.items.length === 1
+          },
+          'the block to come',
+          20_000,
+        )
+      const value = '{"value":{"writer":"model-one"}}'
+      const unreadable = JSON.stringify({ unavailable: CONTRIBUTED_UNAVAILABLE.unreadable })
+      try {
+        await onReleaseTreeRuns(
+          {
+            script,
+            permission: 'bypass-permissions',
+            extraHistoryKinds: [REMINDER],
+            externalRows: [{ id: 'trusted', directory, config: {} }],
+          },
+          [
+            async tree => {
+              await lend(tree)
+              session = await tree.startSession('hello')
+              await runsEnded(tree, session, 1)
+              const made = await uploadPlugin(
+                tree.clients.assets,
+                tenantOf(savedTenant(tree.home)),
+                'seats',
+                {
+                  'plugin.json': JSON.stringify({
+                    schema: 1,
+                    name: 'seats',
+                    summary: 'Who sits where.',
+                    server: {
+                      needs: [PORT],
+                      members: [{ point: POINT, key: KEY, data: { from: 'focus' } }],
+                    },
+                  }),
+                },
+              )
+              if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
+              await standing(tree)
+              await keep(tree, `focus/${session}`, { writer: 'model-one' })
+              const asked = await say(tree, 'both are there', 2)
+              expect(told(asked).at(-1)).toMatchObject({ full: true, value })
+              expect(told(asked, ROW_KEY).at(-1)).toMatchObject({ full: true, value })
+              writeFileSync(broken, '')
+            },
+            async tree => {
+              const asked = await say(tree, 'neither is loaded', 3)
+              const last = snapshots(asked).at(-1)
+              for (const key of [KEY, ROW_KEY]) {
+                expect(last, `the last snapshot tells ${key}`).toContain(`<block key="${key}"`)
+                expect(told(asked, key).at(-1)).toMatchObject({ full: true, value: unreadable })
+              }
+              await lend(tree)
+              await standing(tree)
+              // Never registered anew: one change that holds this block alone.
+              expect(told(await say(tree, 'the plugin is loaded', 4))).toEqual([
+                ...told(asked),
+                { full: false, changed: true, keys: [KEY], value },
+              ])
+            },
+          ],
+        )
+      } finally {
+        rmSync(scratch, { recursive: true, force: true })
+      }
     },
   )
 })

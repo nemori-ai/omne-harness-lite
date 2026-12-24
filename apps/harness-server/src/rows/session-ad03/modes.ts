@@ -30,7 +30,7 @@ type Refreshed = Awaited<ReturnType<Producer['refresh']>>
 type Mounted = Readonly<{ modes: Producer; blocks: ReturnType<typeof createTenantBlocks> }>
 type Sources = Pick<SessionModesPluginInput, 'coordinator' | 'defaultModes' | 'closed'> &
   Readonly<{
-    blocks: Pick<TenantBlocksInput, 'standing' | 'taken'>
+    blocks: Pick<TenantBlocksInput, 'standing' | 'taken' | 'withdrawn'>
     principals: Pick<SessionModesPrincipalsService, 'forTenant'>
     verifier: PrincipalVerifier
     recoverSession(

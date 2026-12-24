@@ -4,7 +4,6 @@ import type { Context, Plugin } from '@deepseek-ai/cordis'
 import {
   runtimeContextKey,
   runtimeContextReaderEligibilityKey,
-  runtimeContextTenantBlocksKey,
   runtimeContextTenantScopeKey,
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import {
@@ -26,6 +25,7 @@ import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts
 import { sessionModesPrincipalsKey } from '../../entry/session-modes-principals.ts'
 import { defaultModesOf } from '../session-conditions/index.ts'
 import { SessionModesInstallation, sessionModesInstallationKey } from './modes.ts'
+import { blockContributors } from './block-contributors.ts'
 import { readWorkspaceGuidance } from './workspace-guidance.ts'
 import {
   reachingTargets,
@@ -36,7 +36,7 @@ import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { drbDirectoryTargets } from '../drb-session/targets.ts'
 import { tenantScope } from '../../entry/tenant-scope.ts'
-import { adoptedContextDefinitions, isReleaseBlock } from '../../assembly/context-definitions.ts'
+import { adoptedContextDefinitions } from '../../assembly/context-definitions.ts'
 import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionClosedCommands } from './closed-commands.ts'
@@ -90,12 +90,7 @@ const plugin: Plugin.Object = {
       closed: sessionClosedCommands(ctx),
       blocks: {
         standing: tenant => points.current(tenant),
-        taken: (tenant, key) =>
-          isReleaseBlock(key) ||
-          ctx
-            .get(runtimeContextTenantBlocksKey)
-            ?.current(tenant)
-            .blocks.some(({ declaration }) => declaration.key === key) === true,
+        ...blockContributors(ctx),
       },
       // The modes producer is mounted before the scope is restored; the working directory is
       // declared by the scope's own registration and comes back with it.
