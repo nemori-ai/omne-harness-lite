@@ -176,16 +176,16 @@ it('however many look at the files of an instance, it is observed once, and as l
     )
   const [first, second] = [look('a'), look('b')]
   await idle()
-  expect([fake.observations(), said]).toEqual([1, ['a', 'b']])
+  expect([fake.observations(), said]).toEqual([1, ['a null', 'b null', 'a', 'b']])
   first()
   first()
   fake.tell()
   await idle()
-  expect(said).toEqual(['a', 'b', 'b'])
+  expect(said.slice(4)).toEqual(['b'])
   fake.offline(true)
   await idle()
   const late = look('c')
-  expect(said.slice(3)).toEqual([`b ${STALE}`, `c ${STALE}`])
+  expect(said.slice(5)).toEqual([`b ${STALE}`, `c ${STALE}`])
   second()
   late()
   await idle()
@@ -226,4 +226,23 @@ it('the places looked at last are kept on this device; what cannot be read there
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('put out of sight while cut off and seen again once connected, it no longer says it may be old', () => {
+  const { tree, stop } = setup({ 'a.ts': '' })
+  stop()
+  const told: ((why: string | null) => void)[] = []
+  const watch = sharedFileWatch({} as never, (_client, _at, { behind }) => {
+    told.push(behind)
+    return () => undefined
+  })
+  const stay = watch(tree.roots[0]!.at, { heard: () => undefined, behind: () => undefined })
+  const leave = tree.watch(watch)
+  told[0]!(STALE)
+  expect(tree.behind).toBe(STALE)
+  leave()
+  told[0]!(null)
+  tree.watch(watch)
+  expect(tree.behind).toBeNull()
+  stay()
 })
