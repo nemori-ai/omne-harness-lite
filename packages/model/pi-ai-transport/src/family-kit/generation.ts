@@ -45,8 +45,8 @@ export const ownParameter = <V extends GenerationValueRule>(name: `x-${string}`,
 export const speedParameter = (min: string, max: string) =>
   ownParameter('x-speed', { kind: 'decimal', min, max })
 
-// 32 MiB, the request ceiling a deployment has when it says nothing, once base64 has grown the bytes by a third.
-const INLINE_BYTES = '25165824'
+// Grown by a third in base64 they leave 220 KB of 32 MiB, the request ceiling of a deployment that says nothing, for the words.
+const INLINE_BYTES = '25000000'
 
 const inlineOf = ({ wire }: GenerationRecordData['generation']) =>
   Object.values(wire).some(field => field?.media !== undefined && field.media.delivery !== 'upload')

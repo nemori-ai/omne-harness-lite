@@ -306,6 +306,7 @@ describe('the marks a request carries from the one it continues', () => {
 
   const blocks = (same: (at: number) => boolean): WireBlocks => ({
     summary: PREFIX,
+    opening: PREFIX.system,
     digestAt: position => (same(position) ? digest(position) : 'f'.repeat(64)),
     bytesAt: () => '0',
   })

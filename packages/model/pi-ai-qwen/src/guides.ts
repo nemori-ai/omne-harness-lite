@@ -180,6 +180,7 @@ export const QWEN_GUIDES: GenerationGuides = {
       ),
     ],
     cost: [measured('2026-12-16', '6.4 seconds of speech cost 0.00058 USD and took 19.7 seconds.')],
+    notMeasured: [speech('x-speed is of the public list; no call has tried it.')],
     notFound: ['How the maker wants the description told apart from the words to speak.'],
   },
   'qwen/qwen3-tts-1.7b': {
@@ -191,7 +192,14 @@ export const QWEN_GUIDES: GenerationGuides = {
         'text is read aloud as it is written, in one of 10 languages, English, Chinese, Japanese and Korean among them.',
       ),
     ],
-    own: { 'x-speed': DELIVERY['x-speed'] },
+    own: {
+      'x-speed': [
+        ...DELIVERY['x-speed'],
+        speech(
+          'One of the two providers of this model does not list it: there it may do nothing, or be refused.',
+        ),
+      ],
+    },
     pitfalls: [],
     cost: [
       speech('0.00002 USD a character.'),

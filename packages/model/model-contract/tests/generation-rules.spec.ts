@@ -80,6 +80,9 @@ describe('a value held to its rule', () => {
     [speed, 0.5, true],
     [speed, '1.25', true],
     [speed, 2, true],
+    [speed, 1 / 3 + 0.5, true],
+    [speed, '1.23456789', true],
+    [speed, 2.0000001, true],
     [speed, 2.01, false],
     [speed, 0.49, false],
     [speed, '1e0', false],
@@ -93,6 +96,14 @@ describe('a value held to its rule', () => {
     [pairs, '\n', false],
   ])('%j given %j', (rule, given, taken) => {
     expect(takes(rule, given)).toBe(taken)
+  })
+
+  it('sends a number at six decimals, however many it was given with', () => {
+    const parameters = [{ name: 'x-own', required: false, value: speed }] as const
+    const sent = (given: unknown) =>
+      judgeGeneration({ maxProducts: '1', parameters }, { 'x-own': given })
+    expect(sent(1 / 3 + 0.5)).toEqual({ ok: [{ name: 'x-own', value: '0.833333' }] })
+    expect(sent('1.50')).toEqual({ ok: [{ name: 'x-own', value: '1.5' }] })
   })
 
   it.each([

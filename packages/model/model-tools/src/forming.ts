@@ -41,6 +41,15 @@ function batched<F>(
     : succeed({ ...request.ok, batchFirst: { waitMs } })
 }
 
+/** Through the batch interface nothing asks for the opening in time: an entry there is written and not read. */
+function unkept(
+  { opening, ...chat }: ArgumentsOf<'chat'>['params'],
+  course: string | undefined,
+): ArgumentsOf<'chat'>['params'] {
+  if (opening === undefined) return chat
+  return { ...chat, opening: batchWaitOf(course) === null ? opening : { ...opening, again: false } }
+}
+
 function told({ kind, code, text }: NamedCallRefusal): Refusal {
   if (kind === 'unavailable') return unavailable(`${text} ${NOW}`)
   return refused(code === 'not-a-decision' ? NOT_A_DECISION : `${text}${NEXT[code] ?? ''}`)
@@ -51,7 +60,10 @@ async function formed(source: ModelsCallSource, args: ArgumentsOf<CallCommand>) 
   const origin = originOf(source)
   switch (args.command) {
     case 'chat':
-      return batched(await formNamedChat(source, access, origin, args.params), source.course)
+      return batched(
+        await formNamedChat(source, access, origin, unkept(args.params, source.course)),
+        source.course,
+      )
     case 'decide':
       return formNamedDecision(source, access, origin, args.params)
     case 'generate':

@@ -9,7 +9,6 @@ import {
 } from './profile.ts'
 
 type RuleOf<K extends GenerationValueRule['kind']> = Extract<GenerationValueRule, { kind: K }>
-type Given = Readonly<Record<string, unknown>>
 export type GenerationProfileTerms = Pick<
   GenerationProfile,
   'parameters' | 'rules' | 'maxProducts' | 'inlineBytes'
@@ -39,7 +38,8 @@ const MEDIA_WORDS = { image: 'picture', video: 'video', voice: 'recording' } as 
 
 const sizeOf = (bytes: string): string => {
   const size = Number(bytes)
-  return size % MIB === 0 ? `${String(size / MIB)} MiB` : `${bytes} bytes`
+  if (size % MIB === 0) return `${String(size / MIB)} MiB`
+  return size % 1_000_000 === 0 ? `${String(size / 1_000_000)} MB` : `${bytes} bytes`
 }
 
 const either = (items: readonly string[]): string =>
@@ -100,7 +100,10 @@ export function generationRuleText(rule: GenerationRule): string {
   }
 }
 
-function broken(rule: GenerationRule, given: Given): GenerationParameterName | null {
+function broken(
+  rule: GenerationRule,
+  given: Readonly<Record<string, unknown>>,
+): GenerationParameterName | null {
   const has = (name: GenerationParameterName) => Object.hasOwn(given, name)
   switch (rule.kind) {
     case 'apart':
@@ -127,11 +130,12 @@ function textValue(rule: RuleOf<'text'>, given: unknown): string | null {
   return (given.length - others) / most + others / Number(rule.otherMaxLength) <= 1 ? given : null
 }
 
-const NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]{1,6})?$/u
+const NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/u
 function decimalValue(rule: RuleOf<'decimal'>, given: unknown): string | null {
   const text = typeof given === 'number' ? String(given) : given
   if (typeof text !== 'string' || !NUMBER.test(text)) return null
-  return Number(text) >= Number(rule.min) && Number(text) <= Number(rule.max) ? text : null
+  const value = Number(Number(text).toFixed(6))
+  return value >= Number(rule.min) && value <= Number(rule.max) ? String(value) : null
 }
 
 export function generationPairs(text: string): readonly (readonly [string, string])[] | null {
@@ -277,7 +281,7 @@ function tooHeavy(
 /** The parameters a call gives, held to what the model declares: every one that is not as declared is named, all at once. */
 export function judgeGeneration(
   terms: GenerationProfileTerms,
-  given: Given,
+  given: Readonly<Record<string, unknown>>,
 ):
   | Readonly<{ ok: readonly GenerationParameter[] }>
   | Readonly<{ problems: readonly [GenerationProblem, ...GenerationProblem[]] }> {

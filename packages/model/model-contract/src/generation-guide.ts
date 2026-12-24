@@ -42,7 +42,7 @@ export type GenerationNote = Readonly<{
 export type GenerationExample = Readonly<
   Partial<Record<GenerationParameterName, string | number | boolean>>
 >
-type GenerationParameterNotes = Readonly<
+export type GenerationParameterNotes = Readonly<
   Partial<Record<GenerationParameterName, readonly GenerationNote[]>>
 >
 /** How one model is used well, beside what its profile declares: kept apart from the profile, whose bytes are the identity of a request. */
@@ -59,13 +59,11 @@ export type GenerationGuide = Readonly<{
 }>
 export type GenerationTask = Readonly<{ task: GenerationTaskName; parameters: GenerationExample }>
 
-type Filled = Readonly<Record<string, unknown>>
-
 function filledBy(
   terms: Pick<GenerationProfileTerms, 'parameters'>,
   example: GenerationExample,
   medium: (declared: GenerationParameterDeclaration, index: number) => unknown,
-): Filled {
+): Readonly<Record<string, unknown>> {
   return Object.fromEntries(
     Object.entries(example).map(([name, value]) => {
       const declared = terms.parameters.find(each => each.name === name)
@@ -80,12 +78,15 @@ function filledBy(
 export function generationExample(
   terms: Pick<GenerationProfileTerms, 'parameters'>,
   example: GenerationExample,
-): Filled {
+): Readonly<Record<string, unknown>> {
   return filledBy(terms, example, ({ name }, index) => `<${name} reference ${String(index + 1)}>`)
 }
 
 /** What a call meant: a medium given as a reference while the one to work on is missing was that one. */
-function meantBy(terms: Pick<GenerationProfileTerms, 'parameters'>, given: Filled): Filled {
+function meantBy(
+  terms: Pick<GenerationProfileTerms, 'parameters'>,
+  given: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
   const source = GENERATION_SOURCES.find(
     name =>
       !Object.hasOwn(given, name) &&
@@ -101,8 +102,8 @@ function meantBy(terms: Pick<GenerationProfileTerms, 'parameters'>, given: Fille
 export function nearestGenerationExample(
   terms: Pick<GenerationProfileTerms, 'parameters'>,
   guide: GenerationGuide,
-  given: Filled,
-): Filled {
+  given: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
   const isMedia = (name: string) =>
     terms.parameters.some(each => each.name === name && each.value.kind === 'media')
   const meant = meantBy(terms, given)

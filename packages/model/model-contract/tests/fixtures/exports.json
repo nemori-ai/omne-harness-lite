@@ -372,6 +372,21 @@
               "pending": false
             },
             {
+              "name": "GenerationParameterNames",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "GenerationParameterNotes",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "NamedOpening",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "generationPairs",
               "kind": "value",
               "pending": false

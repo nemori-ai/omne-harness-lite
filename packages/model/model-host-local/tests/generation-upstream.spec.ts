@@ -25,12 +25,18 @@ type Standing = Readonly<{ open: readonly string[] } | { no: string } | { next: 
 type Table = Readonly<Record<string, Standing>>
 type Sides = Readonly<{ inputs: Table; outputs: Table }>
 type Named = Readonly<{ inputs: readonly string[]; outputs: readonly string[] }>
+type Bounds = Readonly<Record<string, Readonly<{ min?: number; max?: number }>>>
 type Signature = Named &
   Readonly<{
     interface: string
     source: string
     values: Readonly<Record<string, readonly string[]>>
     counts?: Readonly<Record<string, number>>
+    required: readonly string[]
+    /** What the upstream states of a number, of the length of a text and of how many media, by field. */
+    ranges?: Bounds
+    lengths?: Bounds
+    items?: Bounds
   }>
 
 const read = (name: string): unknown =>
@@ -123,6 +129,30 @@ function says(
   return Number(value) >= least && rule.kind === 'integer' && Number(value) <= Number(rule.max)
 }
 
+type Bound = Readonly<{ min: number; max: number }>
+
+/** The least and the most a rule takes, in what the upstream bounds: a number, a length or a count. */
+function boundsOf(rule: GenerationValueRule): Bound | null {
+  switch (rule.kind) {
+    case 'integer':
+    case 'decimal':
+      return { min: Number(rule.min), max: Number(rule.max) }
+    case 'text':
+      return { min: Number(rule.minLength ?? 1), max: Number(rule.maxLength) }
+    case 'pairs':
+      return { min: 1, max: Number(rule.maxLength) }
+    case 'media':
+      return { min: 1, max: Number(rule.max) }
+    default:
+      return null
+  }
+}
+
+const isWider = (
+  own: Bound | null,
+  { min = -Infinity, max = Infinity }: Readonly<{ min?: number; max?: number }>,
+): boolean => own !== null && (own.min < min || own.max > max)
+
 describe('what the upstream has, model by model, against what a record opens', () => {
   it('has a signature and a table for every record, and none beside', () => {
     const routes = MODELS.map(([model]) => model).toSorted()
@@ -181,6 +211,38 @@ describe('what the upstream has, model by model, against what a record opens', (
       expect(rule?.kind === 'choice' && rule.values.length).toBe(count)
     }
   })
+
+  it.each(MODELS)('%s: takes no more than the upstream does', (model, record) => {
+    const { signature, inputs } = standingOf(model)
+    const { ranges = {}, lengths = {}, items = {} } = signature
+    const wider = [ranges, lengths, items].flatMap(each =>
+      Object.entries(each).flatMap(([field, upstream]) => {
+        const standing = need(inputs[field], field)
+        if (!('open' in standing)) return []
+        return record.generation.parameters
+          .filter(({ name }) => standing.open.includes(name))
+          .filter(({ value }) => isWider(boundsOf(value), upstream))
+          .map(({ name }) => `${name} by ${field}`)
+      }),
+    )
+    expect(wider).toEqual([])
+  })
+
+  it.each(MODELS)(
+    '%s: asks for what the upstream asks for, or writes it itself',
+    (model, record) => {
+      const { signature, inputs } = standingOf(model)
+      const { parameters, fixed = {} } = record.generation
+      const loose = signature.required.filter(field => {
+        const standing = need(inputs[field], field)
+        const asked = parameters.some(
+          ({ name, required }) => required && 'open' in standing && standing.open.includes(name),
+        )
+        return !asked && !Object.hasOwn(fixed, field)
+      })
+      expect(loose).toEqual([])
+    },
+  )
 
   it('names no more reasons than are used', () => {
     const used = new Set(

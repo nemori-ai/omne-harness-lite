@@ -31,6 +31,8 @@ import {
   type GenerationParameter,
   type GenerationParameterDeclaration,
   type GenerationParameterName,
+  type GenerationParameterNames,
+  type GenerationParameterNotes,
   type GenerationRequestHead,
   type GenerationRule,
   type GenerationTask,
@@ -65,6 +67,9 @@ describe('a generation call', () => {
   it('binds its parameters by rules, and judges a call by what the profile declares of them', () => {
     expectTypeOf<GenerationRule['kind']>().toEqualTypeOf<'apart' | 'needs' | 'some' | 'when'>()
     expectTypeOf<GenerationProfile>().toExtend<GenerationProfileTerms>()
+    type Some = Extract<GenerationRule, { kind: 'some' }>
+    expectTypeOf<Some['of']>().toEqualTypeOf<GenerationParameterNames>()
+    expectTypeOf<GenerationParameterNames[0]>().toEqualTypeOf<GenerationParameterName>()
     expectTypeOf<GenerationProblem['parameter']>().toEqualTypeOf<string>()
   })
 
@@ -75,6 +80,7 @@ describe('a generation call', () => {
     expectTypeOf<keyof GenerationExample>().toEqualTypeOf<GenerationParameterName>()
     expectTypeOf<GenerationNote['basis']['kind']>().toEqualTypeOf<'measured' | 'documented'>()
     expectTypeOf<GenerationProfile>().not.toHaveProperty('guide')
+    expectTypeOf<GenerationGuide['media']>().toEqualTypeOf<GenerationParameterNotes>()
   })
 
   it('gives a media parameter at least one content reference, never bytes', () => {

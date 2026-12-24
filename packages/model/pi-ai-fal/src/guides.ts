@@ -156,7 +156,9 @@ export const FAL_GUIDES: GenerationGuides = {
     pitfalls: [minimax('The length of the song cannot be set.')],
     cost: [minimax('0.15 USD a song.'), measured('2026-12-02', 'It took about 3 minutes.')],
     notMeasured: [
-      minimax('lyrics, x-writeLyrics and wav are of the public schema; no call has tried them.'),
+      minimax(
+        'lyrics, x-writeLyrics and the wav of x-format are of the public schema; no call has tried them.',
+      ),
     ],
   },
   'kling/v4.5-preview/text-to-video': {
@@ -636,7 +638,7 @@ export const FAL_GUIDES: GenerationGuides = {
     cost: [dub('0.60 USD a minute of the longer of the film and the recording.')],
     notMeasured: [
       dub(
-        'audios, x-speed, x-pitch, x-volume and wav are of the public schema; no call has tried them.',
+        'audios, x-speed, x-pitch, x-volume and the wav of x-format are of the public schema; no call has tried them.',
       ),
     ],
   },
@@ -657,6 +659,8 @@ export const FAL_GUIDES: GenerationGuides = {
       ),
     ],
     cost: [stems('0.05 USD a minute for each part: 0.15 a minute for three.')],
-    notMeasured: [stems('prompt and wav are of the public schema; no call has tried them.')],
+    notMeasured: [
+      stems('prompt and the wav of x-format are of the public schema; no call has tried them.'),
+    ],
   },
 }

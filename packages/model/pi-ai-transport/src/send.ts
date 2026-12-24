@@ -66,6 +66,7 @@ export type PiRequestSend = Readonly<{
   representation: Adoption
   replayFormat: string | null
   conversation?: true
+  opening?: true
   kept?: string | null
   requestBytes?: number
   imageCount?: number
@@ -170,6 +171,7 @@ function chatSend(
       representation: request.representation,
       replayFormat: binding.replayFormat,
       conversation: true,
+      ...(request.chain?.followUp === 'opening' ? { opening: true as const } : {}),
       ...(binding.kept === undefined ? {} : { kept: binding.kept }),
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
       ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),

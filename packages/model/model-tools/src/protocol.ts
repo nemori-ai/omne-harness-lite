@@ -163,7 +163,9 @@ const shapes = {
         again: z
           .boolean()
           .optional()
-          .describe('true when more calls with this same opening come in the next minutes.'),
+          .describe(
+            'true when at least two more calls with this same opening, model and system come within the hour; with fewer it can cost more than it saves.',
+          ),
       })
       .optional()
       .describe('What this call shares, word for word, with others; it goes before prompt.'),

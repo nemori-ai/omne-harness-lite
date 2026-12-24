@@ -179,7 +179,10 @@
      "high"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
   },
   "alibaba/happywan-prime": {
    "interface": "videos",
@@ -266,7 +269,10 @@
      "extend"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
   },
   "alibaba/happywan": {
    "interface": "videos",
@@ -351,7 +357,10 @@
      "extend"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
   },
   "heygen/heygen-avatar-6-turbo": {
    "interface": "videos",
@@ -370,7 +379,10 @@
      "2K"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "input_references.audio"
+   ]
   },
   "heygen/heygen-avatar-6": {
    "interface": "videos",
@@ -389,7 +401,10 @@
      "2K"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "input_references.audio"
+   ]
   },
   "bytedance/seedance-2.5-flash": {
    "interface": "videos",
@@ -471,7 +486,10 @@
      "720p"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
   },
   "bytedance/seedance-2.5": {
    "interface": "videos",
@@ -560,7 +578,10 @@
      "1080p"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
   },
   "google/veo-3.1-lite": {
    "interface": "videos",
@@ -601,7 +622,10 @@
      "1080p"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
   },
   "bytedance-seed/seedream-5-5": {
    "interface": "images",
@@ -650,7 +674,21 @@
      "opaque"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "ranges": {
+    "n": {
+     "min": 1,
+     "max": 1
+    }
+   },
+   "items": {
+    "input_references.image": {
+     "max": 10
+    }
+   },
+   "required": [
+    "prompt"
+   ]
   },
   "openai/gpt-image-2.6-flare": {
    "interface": "images",
@@ -702,7 +740,25 @@
      "opaque"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "ranges": {
+    "n": {
+     "min": 1,
+     "max": 10
+    },
+    "output_compression": {
+     "min": 0,
+     "max": 100
+    }
+   },
+   "items": {
+    "input_references.image": {
+     "max": 16
+    }
+   },
+   "required": [
+    "prompt"
+   ]
   },
   "stepfun/stepaudio-3-tts": {
    "interface": "speech",
@@ -725,7 +781,21 @@
    "outputs": [],
    "counts": {
     "voice": 7
-   }
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "lengths": {
+    "input": {
+     "max": 1000
+    }
+   },
+   "required": [
+    "input"
+   ]
   },
   "qwen/qwen-audio-3.1-tts-next": {
    "interface": "speech",
@@ -748,7 +818,26 @@
      "audio"
     ]
    },
-   "outputs": []
+   "outputs": [],
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "lengths": {
+    "input": {
+     "max": 3000
+    }
+   },
+   "items": {
+    "input_references.audio": {
+     "max": 3
+    }
+   },
+   "required": [
+    "input"
+   ]
   },
   "assemblyai/assemblyai-tts-1-1": {
    "interface": "speech",
@@ -777,7 +866,15 @@
    ],
    "counts": {
     "voice": 41
-   }
+   },
+   "lengths": {
+    "input": {
+     "max": 5000
+    }
+   },
+   "required": [
+    "input"
+   ]
   },
   "bytedance-seed/seed-audio-1-5": {
    "interface": "speech",
@@ -807,7 +904,32 @@
    ],
    "counts": {
     "voice": 181
-   }
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "lengths": {
+    "input": {
+     "max": 10000
+    }
+   },
+   "items": {
+    "input_references.audio": {
+     "max": 3
+    },
+    "input_references.image": {
+     "max": 1
+    },
+    "input_references.video": {
+     "max": 1
+    }
+   },
+   "required": [
+    "input"
+   ]
   },
   "qwen/qwen-audio-3.1-tts-plus": {
    "interface": "speech",
@@ -831,7 +953,16 @@
    "outputs": [],
    "counts": {
     "voice": 4
-   }
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "required": [
+    "input"
+   ]
   },
   "qwen/qwen-audio-3.1-tts-flash": {
    "interface": "speech",
@@ -855,7 +986,16 @@
    "outputs": [],
    "counts": {
     "voice": 153
-   }
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "required": [
+    "input"
+   ]
   },
   "fish-audio/s3-pro": {
    "interface": "speech",
@@ -885,6 +1025,20 @@
    },
    "outputs": [
     "words"
+   ],
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "items": {
+    "input_references.audio": {
+     "max": 1
+    }
+   },
+   "required": [
+    "input"
    ]
   },
   "bytedance-seed/seed-tts-3-0": {
@@ -917,7 +1071,21 @@
    ],
    "counts": {
     "voice": 502
-   }
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "lengths": {
+    "input": {
+     "max": 10000
+    }
+   },
+   "required": [
+    "input"
+   ]
   },
   "qwen/qwen3-tts-1.7b": {
    "interface": "speech",
@@ -940,7 +1108,16 @@
    "outputs": [],
    "counts": {
     "voice": 9
-   }
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.25,
+     "max": 4
+    }
+   },
+   "required": [
+    "input"
+   ]
   },
   "google/gemini-3.8-flash-tts": {
    "interface": "speech",
@@ -965,14 +1142,20 @@
    "outputs": [],
    "counts": {
     "voice": 30
-   }
+   },
+   "required": [
+    "input"
+   ]
   },
   "qwen/qwen3-asr-0.6b": {
    "interface": "transcriptions",
    "source": "https://openrouter.ai/api/v1/models?output_modalities=transcription",
    "inputs": [],
    "values": {},
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "input_audio"
+   ]
   },
   "google/lyria-4": {
    "interface": "completions-media",
@@ -986,7 +1169,10 @@
     "messages.input_audio"
    ],
    "values": {},
-   "outputs": []
+   "outputs": [],
+   "required": [
+    "messages.text"
+   ]
   },
   "fal-ai/flux/schnell": {
    "interface": "queue",
@@ -1028,7 +1214,24 @@
     "has_nsfw_concepts",
     "images",
     "prompt"
-   ]
+   ],
+   "required": [
+    "prompt"
+   ],
+   "ranges": {
+    "guidance_scale": {
+     "min": 1,
+     "max": 20
+    },
+    "num_inference_steps": {
+     "min": 1,
+     "max": 12
+    },
+    "num_images": {
+     "min": 1,
+     "max": 4
+    }
+   }
   },
   "fal-ai/ltx-video": {
    "interface": "queue",
@@ -1045,7 +1248,19 @@
    "outputs": [
     "video",
     "seed"
-   ]
+   ],
+   "required": [
+    "prompt"
+   ],
+   "ranges": {
+    "num_inference_steps": {
+     "min": 1,
+     "max": 50
+    },
+    "guidance_scale": {
+     "max": 10
+    }
+   }
   },
   "fal-ai/kokoro/american-english": {
    "interface": "queue",
@@ -1062,6 +1277,13 @@
    ],
    "counts": {
     "voice": 20
+   },
+   "required": [],
+   "ranges": {
+    "speed": {
+     "min": 0.1,
+     "max": 5
+    }
    }
   },
   "fal-ai/minimax-music/v2.6": {
@@ -1098,7 +1320,19 @@
    },
    "outputs": [
     "audio"
-   ]
+   ],
+   "required": [
+    "prompt"
+   ],
+   "lengths": {
+    "lyrics": {
+     "max": 3500
+    },
+    "prompt": {
+     "min": 10,
+     "max": 2000
+    }
+   }
   },
   "kling/v4.5-preview/text-to-video": {
    "interface": "queue",
@@ -1132,7 +1366,21 @@
     "draft_expires_at",
     "draft_id",
     "video"
-   ]
+   ],
+   "required": [
+    "prompt"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 3,
+     "max": 45
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 52000
+    }
+   }
   },
   "kling/v4.5-preview/image-to-video": {
    "interface": "queue",
@@ -1158,7 +1406,19 @@
     "draft_expires_at",
     "draft_id",
     "video"
-   ]
+   ],
+   "required": [],
+   "ranges": {
+    "duration": {
+     "min": 3,
+     "max": 45
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 52000
+    }
+   }
   },
   "pixverse/v7/text-to-video": {
    "interface": "queue",
@@ -1192,7 +1452,16 @@
    },
    "outputs": [
     "video"
-   ]
+   ],
+   "required": [
+    "prompt"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 3,
+     "max": 60
+    }
+   }
   },
   "pixverse/v7/image-to-video": {
    "interface": "queue",
@@ -1216,7 +1485,16 @@
    },
    "outputs": [
     "video"
-   ]
+   ],
+   "required": [
+    "image_url"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 3,
+     "max": 60
+    }
+   }
   },
   "sand-ai/magi-2/text-to-video": {
    "interface": "queue",
@@ -1243,7 +1521,26 @@
    "outputs": [
     "video",
     "seed"
-   ]
+   ],
+   "required": [
+    "prompt"
+   ],
+   "lengths": {
+    "prompt": {
+     "min": 1,
+     "max": 15000
+    }
+   },
+   "ranges": {
+    "seed": {
+     "min": 0,
+     "max": 4294967295
+    },
+    "duration": {
+     "min": 4,
+     "max": 30
+    }
+   }
   },
   "sand-ai/magi-2/image-to-video": {
    "interface": "queue",
@@ -1272,7 +1569,25 @@
    "outputs": [
     "video",
     "seed"
-   ]
+   ],
+   "required": [
+    "image_url"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 4,
+     "max": 30
+    },
+    "seed": {
+     "min": 0,
+     "max": 4294967295
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 15000
+    }
+   }
   },
   "sand-ai/magi-2/reference-to-video": {
    "interface": "queue",
@@ -1302,7 +1617,34 @@
    "outputs": [
     "video",
     "seed"
-   ]
+   ],
+   "required": [],
+   "items": {
+    "reference_audio_urls": {
+     "max": 5
+    },
+    "reference_image_urls": {
+     "max": 10
+    },
+    "reference_video_urls": {
+     "max": 5
+    }
+   },
+   "ranges": {
+    "duration": {
+     "min": 4,
+     "max": 30
+    },
+    "seed": {
+     "min": 0,
+     "max": 4294967295
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 15000
+    }
+   }
   },
   "alibaba/happy-wan/edit-video": {
    "interface": "queue",
@@ -1327,7 +1669,28 @@
    "outputs": [
     "duration",
     "video"
-   ]
+   ],
+   "required": [
+    "prompt",
+    "video_url"
+   ],
+   "lengths": {
+    "prompt": {
+     "min": 1,
+     "max": 25000
+    }
+   },
+   "items": {
+    "reference_audio_urls": {
+     "max": 10
+    },
+    "reference_image_urls": {
+     "max": 50
+    },
+    "reference_video_urls": {
+     "max": 9
+    }
+   }
   },
   "alibaba/happy-wan/extend-video": {
    "interface": "queue",
@@ -1354,7 +1717,28 @@
    "outputs": [
     "duration",
     "video"
-   ]
+   ],
+   "required": [
+    "prompt",
+    "video_url"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 2,
+     "max": 45
+    }
+   },
+   "items": {
+    "reference_video_urls": {
+     "max": 9
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "min": 1,
+     "max": 25000
+    }
+   }
   },
   "alibaba/happy-wan/reference-to-video": {
    "interface": "queue",
@@ -1392,7 +1776,33 @@
    "outputs": [
     "duration",
     "video"
-   ]
+   ],
+   "required": [
+    "prompt"
+   ],
+   "lengths": {
+    "prompt": {
+     "min": 1,
+     "max": 25000
+    }
+   },
+   "items": {
+    "reference_image_urls": {
+     "max": 50
+    },
+    "reference_video_urls": {
+     "max": 10
+    },
+    "reference_audio_urls": {
+     "max": 10
+    }
+   },
+   "ranges": {
+    "duration": {
+     "min": 2,
+     "max": 45
+    }
+   }
   },
   "descript/lipsync/v2.5": {
    "interface": "queue",
@@ -1414,6 +1824,10 @@
    "outputs": [
     "video",
     "duration_seconds"
+   ],
+   "required": [
+    "video_url",
+    "audio_url"
    ]
   },
   "bytedance/seed-audio-1.5/video-translation": {
@@ -1488,7 +1902,16 @@
     "video",
     "subtitles",
     "source_subtitles"
-   ]
+   ],
+   "required": [
+    "video_url",
+    "target_language"
+   ],
+   "lengths": {
+    "glossaries": {
+     "max": 256
+    }
+   }
   },
   "bytedance/seed-audio-1.5/video-dubbing": {
    "interface": "queue",
@@ -1522,7 +1945,35 @@
    },
    "outputs": [
     "audio"
-   ]
+   ],
+   "required": [
+    "prompt",
+    "video_url"
+   ],
+   "ranges": {
+    "volume": {
+     "min": 0.5,
+     "max": 2
+    },
+    "pitch": {
+     "min": -12,
+     "max": 12
+    },
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "items": {
+    "audio_urls": {
+     "max": 6
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 10000
+    }
+   }
   },
   "bytedance/seed-audio-1.5/stem-separation": {
    "interface": "queue",
@@ -1552,7 +2003,15 @@
    },
    "outputs": [
     "stems"
-   ]
+   ],
+   "required": [
+    "audio_url"
+   ],
+   "lengths": {
+    "prompt": {
+     "max": 10000
+    }
+   }
   }
  }
 }

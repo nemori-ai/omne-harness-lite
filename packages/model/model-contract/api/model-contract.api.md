@@ -80,6 +80,8 @@
 - `GenerationParameter` · `generation-call.d.ts`
 - `GenerationParameterDeclaration` · `profile.d.ts`
 - `GenerationParameterName` · `profile.d.ts`
+- `GenerationParameterNames` · `profile.d.ts`
+- `GenerationParameterNotes` · `generation-guide.d.ts`
 - `GenerationProblem` · `generation-rules.d.ts`
 - `GenerationProfile` · `profile.d.ts`
 - `GenerationProfileTerms` · `generation-rules.d.ts`
@@ -208,6 +210,7 @@
 - `NamedDecision` · `named-call.d.ts`
 - `NamedGeneration` · `named-call.d.ts`
 - `NamedLive` · `named-call.d.ts`
+- `NamedOpening` · `named-call.d.ts`
 - `OUTPUT_TOKEN_BUDGET_KEY` · `output-token-budget.d.ts`
 - `OVER_LIMIT_METRICS` · `profile.d.ts`
 - `OWN_CHANGES` · `cache-account.d.ts`
@@ -673,6 +676,7 @@ export type WireRelation = Readonly<{
 }>;
 export type WireRecord = Readonly<{
     prefix: WirePrefix;
+    opening?: LayerMark;
     relation: WireRelation;
     own?: readonly OwnChange[];
     kept?: string | null;
@@ -1890,7 +1894,7 @@ export type GenerationNote = Readonly<{
     }>;
 }>;
 export type GenerationExample = Readonly<Partial<Record<GenerationParameterName, string | number | boolean>>>;
-type GenerationParameterNotes = Readonly<Partial<Record<GenerationParameterName, readonly GenerationNote[]>>>;
+export type GenerationParameterNotes = Readonly<Partial<Record<GenerationParameterName, readonly GenerationNote[]>>>;
 export type GenerationGuide = Readonly<{
     tasks: readonly [
         GenerationTask,
@@ -1909,11 +1913,9 @@ export type GenerationTask = Readonly<{
     task: GenerationTaskName;
     parameters: GenerationExample;
 }>;
-type Filled = Readonly<Record<string, unknown>>;
-export declare function generationExample(terms: Pick<GenerationProfileTerms, 'parameters'>, example: GenerationExample): Filled;
-export declare function nearestGenerationExample(terms: Pick<GenerationProfileTerms, 'parameters'>, guide: GenerationGuide, given: Filled): Filled;
+export declare function generationExample(terms: Pick<GenerationProfileTerms, 'parameters'>, example: GenerationExample): Readonly<Record<string, unknown>>;
+export declare function nearestGenerationExample(terms: Pick<GenerationProfileTerms, 'parameters'>, guide: GenerationGuide, given: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>>;
 export declare function generationGuideProblems(terms: GenerationProfileTerms, guide: GenerationGuide): readonly string[];
-export {};
 ```
 
 ## 声明文件 `generation-preparation.d.ts`
@@ -1946,7 +1948,6 @@ export interface ModelGenerationPreparation<P> {
 ```ts
 import { type GenerationParameter } from './generation-call.ts';
 import { type GenerationProfile, type GenerationRule, type GenerationValueRule } from './profile.ts';
-type Given = Readonly<Record<string, unknown>>;
 export type GenerationProfileTerms = Pick<GenerationProfile, 'parameters' | 'rules' | 'maxProducts' | 'inlineBytes'>;
 export type GenerationProblem = Readonly<{
     parameter: string;
@@ -1960,7 +1961,7 @@ export declare function generationPairs(text: string): readonly (readonly [
     string,
     string
 ])[] | null;
-export declare function judgeGeneration(terms: GenerationProfileTerms, given: Given): Readonly<{
+export declare function judgeGeneration(terms: GenerationProfileTerms, given: Readonly<Record<string, unknown>>): Readonly<{
     ok: readonly GenerationParameter[];
 }> | Readonly<{
     problems: readonly [
@@ -1968,7 +1969,6 @@ export declare function judgeGeneration(terms: GenerationProfileTerms, given: Gi
         ...GenerationProblem[]
     ];
 }>;
-export {};
 ```
 
 ## 声明文件 `guard-control.d.ts`
@@ -2047,8 +2047,8 @@ export { estimateLiveTokens } from './live-tokens.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
-export { GENERATION_TASKS, generationExample, generationGuideProblems, nearestGenerationExample, type GenerationExample, type GenerationGuide, type GenerationNote, type GenerationTask, type GenerationTaskName, } from './generation-guide.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationParameterNames, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export { GENERATION_TASKS, generationExample, generationGuideProblems, nearestGenerationExample, type GenerationExample, type GenerationGuide, type GenerationNote, type GenerationTask, type GenerationTaskName, type GenerationParameterNotes, } from './generation-guide.ts';
 export { generationPairs, generationRuleText, inlineTaken, generationTaken, judgeGeneration, type GenerationProblem, type GenerationProfileTerms, } from './generation-rules.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, GENERATION_SOURCES, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, reasoningEffortOf, supportedReasoningEfforts, } from './profile.ts';
 export { OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetBindings, outputTokenBudgetDescriptor, BYTES_PER_OUTPUT_TOKEN, outputCapOf, outputTokenBudgetOf, outputTokenBudgetSchema, type OutputTokenBudget, } from './output-token-budget.ts';
@@ -2527,7 +2527,7 @@ export interface ModelStreamReferences<P> {
 ## 声明文件 `named-call.d.ts`
 
 ```ts
-import { type ContentBlock, type ContentReference } from '@omne-harness/content-block';
+import { type ContentReference, type ReferenceContentBlock } from '@omne-harness/content-block';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ResultPart } from './call-surface.ts';
 import type { ModelDecisionPreparation } from './decision-preparation.ts';
@@ -2553,7 +2553,7 @@ export type NamedCallRefusal = Readonly<{
     code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'invalid-output' | 'no-such-effort' | 'not-a-decision' | 'cannot-generate' | 'cannot-talk' | 'prepare';
     text: string;
 }>;
-type NamedOpening = Readonly<{
+export type NamedOpening = Readonly<{
     text?: string | undefined;
     media?: readonly ContentReference[] | undefined;
     again?: boolean | undefined;
@@ -2604,15 +2604,11 @@ export type NamedCallProduct = Readonly<{
     kind: 'text';
     text: string;
 }> | Readonly<{
-    kind: Referring['kind'];
+    kind: ReferenceContentBlock['kind'];
     ref: ContentReference;
-    facts: Referring['facts'];
-}>;
-type Referring = Extract<ContentBlock, {
-    ref: ContentReference;
+    facts: ReferenceContentBlock['facts'];
 }>;
 export declare function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[];
-export {};
 ```
 
 ## 声明文件 `output-schema.d.ts`
@@ -2980,21 +2976,21 @@ export type GenerationValueRule = Readonly<{
         ...string[]
     ];
 }>;
-type Names = readonly [
+export type GenerationParameterNames = readonly [
     GenerationParameterName,
     ...GenerationParameterName[]
 ];
 export type GenerationRule = Readonly<{
     kind: 'apart';
-    one: Names;
-    other: Names;
+    one: GenerationParameterNames;
+    other: GenerationParameterNames;
 }> | Readonly<{
     kind: 'needs';
     given: GenerationParameterName;
     also: GenerationParameterName;
 }> | Readonly<{
     kind: 'some';
-    of: Names;
+    of: GenerationParameterNames;
 }> | Readonly<{
     kind: 'when';
     given: GenerationParameterName;
@@ -3314,7 +3310,6 @@ export type ReplayProjection = Readonly<{
     diagnostics: readonly ReplayDiagnostic[];
     prefix: string;
 }>;
-export {};
 ```
 
 ## 声明文件 `provider-asset.d.ts`

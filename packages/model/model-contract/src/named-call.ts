@@ -2,6 +2,7 @@ import {
   judgeContentBlock,
   type ContentBlock,
   type ContentReference,
+  type ReferenceContentBlock,
 } from '@omne-harness/content-block'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import { judgeMediaType } from '@omne-harness/modality'
@@ -72,7 +73,7 @@ export type NamedCallRefusal = Readonly<{
   text: string
 }>
 
-type NamedOpening = Readonly<{
+export type NamedOpening = Readonly<{
   text?: string | undefined
   media?: readonly ContentReference[] | undefined
   again?: boolean | undefined
@@ -441,8 +442,11 @@ export function namedCallReply(parts: readonly ResultPart[]): string {
 
 export type NamedCallProduct =
   | Readonly<{ kind: 'text'; text: string }>
-  | Readonly<{ kind: Referring['kind']; ref: ContentReference; facts: Referring['facts'] }>
-type Referring = Extract<ContentBlock, { ref: ContentReference }>
+  | Readonly<{
+      kind: ReferenceContentBlock['kind']
+      ref: ContentReference
+      facts: ReferenceContentBlock['facts']
+    }>
 
 export function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[] {
   return parts.flatMap((part): NamedCallProduct[] => {

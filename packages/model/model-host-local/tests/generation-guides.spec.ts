@@ -249,6 +249,40 @@ describe('the guides of the official generation models', () => {
   )
 
   it.each(MODELS)(
+    '%s says of every parameter of its own that no call has tried it',
+    (route, one) => {
+      const { own = {}, notMeasured = [] } = guideOf(route)
+      const untried = notMeasured.map(({ says }) => says).join('\n')
+      const names = one.parameters.map(({ name }) => name).filter(name => name.startsWith('x-'))
+      const silent = names.filter(
+        name =>
+          !untried.includes(name) &&
+          !(own[name] ?? []).some(({ basis }) => basis.kind === 'measured'),
+      )
+      expect(silent).toEqual([])
+    },
+  )
+
+  it('leaves room beside the media of a request for its words, under the ceiling of a deployment', () => {
+    for (const [route, { parameters, inlineBytes }] of MODELS) {
+      if (inlineBytes === undefined) continue
+      const media = parameters.reduce(
+        (sum, { value }) =>
+          value.kind === 'media' && value.modality !== 'image'
+            ? sum + Number(value.max) * Number(value.maxBytes)
+            : sum,
+        0,
+      )
+      const words = parameters.reduce(
+        (sum, { value }) => (value.kind === 'text' ? sum + 3 * Number(value.maxLength) : sum),
+        4_096,
+      )
+      const encoded = 4 * Math.ceil(Math.min(media, Number(inlineBytes)) / 3)
+      expect(encoded + words, route).toBeLessThan(33_554_432)
+    }
+  })
+
+  it.each(MODELS)(
     '%s says the length its maker gives, or that none is given, where only the ceiling of this host is declared',
     (route, one) => {
       const own = one.parameters.some(

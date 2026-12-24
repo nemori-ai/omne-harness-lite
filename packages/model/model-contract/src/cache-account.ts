@@ -54,6 +54,7 @@ export type WireRelation =
   | Readonly<{ kind: 'diverges'; layer: WireLayer; kept: number; keptBytes: string }>
 export type WireRecord = Readonly<{
   prefix: WirePrefix
+  opening?: LayerMark
   relation: WireRelation
   own?: readonly OwnChange[]
   kept?: string | null

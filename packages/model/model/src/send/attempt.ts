@@ -161,6 +161,8 @@ export function materializeRefusal(failure: MaterializeFailure): TransportFailur
     return { kind: 'invalid', field: 'request.bytes', reason: 'over-limit' }
   return failure
 }
+const RECORD_REPLACED =
+  'the record of this model was replaced, most often by an upgrade, before the request left: it was not sent and is not charged; make the call again'
 function transportRefusal(failure: MaterializeFailure): RefusalReason {
   if (failure.kind === 'media') return mediaRefusal(failure)
   if (failure.kind === 'unavailable') return { failure }
@@ -180,7 +182,7 @@ function transportRefusal(failure: MaterializeFailure): RefusalReason {
     failure,
     fault: {
       cause: withdrawn ? 'profile-withdrawn' : causes[failure.kind],
-      diagnostic: `transport-${failureWords(failure)}`,
+      diagnostic: withdrawn ? RECORD_REPLACED : `transport-${failureWords(failure)}`,
       upstreamStatus: null,
     },
   }

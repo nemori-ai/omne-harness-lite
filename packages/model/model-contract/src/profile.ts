@@ -176,11 +176,14 @@ export type GenerationValueRule =
       maxBytes: string
       mediaTypes: readonly [string, ...string[]]
     }>
-type Names = readonly [GenerationParameterName, ...GenerationParameterName[]]
+export type GenerationParameterNames = readonly [
+  GenerationParameterName,
+  ...GenerationParameterName[],
+]
 export type GenerationRule =
-  | Readonly<{ kind: 'apart'; one: Names; other: Names }>
+  | Readonly<{ kind: 'apart'; one: GenerationParameterNames; other: GenerationParameterNames }>
   | Readonly<{ kind: 'needs'; given: GenerationParameterName; also: GenerationParameterName }>
-  | Readonly<{ kind: 'some'; of: Names }>
+  | Readonly<{ kind: 'some'; of: GenerationParameterNames }>
   | Readonly<{
       kind: 'when'
       given: GenerationParameterName

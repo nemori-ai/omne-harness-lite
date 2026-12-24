@@ -205,7 +205,10 @@ it.each([
         kind: 'failed',
         fault: {
           cause,
-          diagnostic: `transport-invalid: field=${field} reason=${reason}`,
+          diagnostic:
+            reason === 'not-installed'
+              ? expect.stringMatching(/was not sent and is not charged; make the call again$/u)
+              : `transport-invalid: field=${field} reason=${reason}`,
         },
       },
     })

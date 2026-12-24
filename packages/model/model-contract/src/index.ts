@@ -161,6 +161,7 @@ export type {
   GenerationOutput,
   GenerationParameterDeclaration,
   GenerationParameterName,
+  GenerationParameterNames,
   GenerationProfile,
   GenerationRule,
   GenerationValueRule,
@@ -188,6 +189,7 @@ export {
   type GenerationNote,
   type GenerationTask,
   type GenerationTaskName,
+  type GenerationParameterNotes,
 } from './generation-guide.ts'
 export {
   generationPairs,

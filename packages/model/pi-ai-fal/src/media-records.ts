@@ -450,7 +450,7 @@ export const FAL_MEDIA_RECORDS: readonly GenerationRecord[] = [
       usage: billed('minutes'),
     },
     `fal.ai queue interface, measured 2026-12-16 (probe P4): a 7.8 second mp4 of English speech uploaded to the fal store first and named as video_url, with target_language zh, completes with a 1280x720 mp4 of 7.92 seconds speaking Chinese, beside an mp3 of the new speech and two SRT subtitles; the record takes the video. x-fal-billable-units reads 0.13 and the price list names the unit minutes.`,
-    "the other languages, the subtitles as a file put in the store, the glossary, the dialogue enhancement, the 4 to 360 seconds and the 200 MB; the ceiling of the subtitles is this record's own.",
+    "the other languages, the subtitles as a file put in the store, the glossary, the dialogue enhancement, the 4 to 360 seconds and the 200 MB; the ceiling of the subtitles is this record's own, and the 256 characters of each side of a pair are of the schema.",
   ),
   record(
     'bytedance/seed-audio-1.5/video-dubbing',
