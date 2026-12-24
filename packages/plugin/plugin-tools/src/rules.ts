@@ -151,6 +151,9 @@ const givesText = (
 const PLUGIN_MANIFEST_LINE =
   'plugin.json: {"schema":1,"name":"<name>","summary":"...","client":{"members":[...]},"server":{"members":[...]}} (no help call needed)'
 
+const OPTIONAL_LINE =
+  'optional: another plugin declares this point. A member of your plugin here may write "optional": true: while this point is absent, or when it does not take that member, only that member is left out and the rest of your plugin is in effect.'
+
 function admissionLines(
   name: string,
   admission: Admission | undefined,
@@ -170,6 +173,7 @@ function admissionLines(
       : [
           `plugins: open. A member gives ${givesText(admission.way, form)}.`,
           ...(admission.category === undefined ? [PLUGIN_MANIFEST_LINE] : []),
+          ...(admission.optional === true ? [OPTIONAL_LINE] : []),
         ]),
     ...(form === undefined ? [] : [`your code gives back: ${form.gives}`]),
     ...(admission?.way !== 'code' || handed === undefined || handed.length === 0

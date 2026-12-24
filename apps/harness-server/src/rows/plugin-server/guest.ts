@@ -26,7 +26,8 @@ export type GuestUnits = Readonly<{
     packages: Pick<LocalPackages, 'locate'> | undefined,
     file: PackageFile,
   ): Promise<unknown>
-  unload(tenant: string, wanted: Wanted): Promise<void>
+  /** One generation of a version takes the code of that version; the answer gives it back, and says true when it was the last, so the code is unloaded. */
+  hold(tenant: string, wanted: Wanted): () => Promise<boolean>
 }>
 
 const bytesOf = async (url: string): Promise<Uint8Array> =>
@@ -41,6 +42,7 @@ export function guestUnits(
   settled?: (tenant: string, wanted: Wanted, kind: GuestOutcome['kind']) => void,
 ): GuestUnits {
   const units = new Map<string, Promise<Unit>>()
+  const holds = new Map<string, number>()
   const keyOf = (tenant: string, wanted: Wanted) => `${tenant}\n${wanted.name}\n${wanted.version}`
 
   async function start(
@@ -92,12 +94,25 @@ export function guestUnits(
       const { calls, exports, modules } = await unit
       return hosted(calls, exports[entryName(modules, file.path)] ?? null)
     },
-    async unload(tenant, wanted) {
+    hold(tenant, wanted) {
       const key = keyOf(tenant, wanted)
-      const unit = units.get(key)
-      units.delete(key)
-      const started = await unit?.catch(() => undefined)
-      if (started !== undefined) await guests.unload(started.calls.handle)
+      holds.set(key, (holds.get(key) ?? 0) + 1)
+      let given = false
+      return async () => {
+        if (given) return false
+        given = true
+        const left = (holds.get(key) ?? 1) - 1
+        if (left > 0) {
+          holds.set(key, left)
+          return false
+        }
+        holds.delete(key)
+        const unit = units.get(key)
+        units.delete(key)
+        const started = await unit?.catch(() => undefined)
+        if (started !== undefined) await guests.unload(started.calls.handle)
+        return true
+      }
     },
   }
 }

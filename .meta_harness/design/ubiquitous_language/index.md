@@ -158,7 +158,7 @@
 | [UL-command-parameter-declaration](terms/capabilities-and-composition.md#ul-command-parameter-declaration--命令参数声明--command-parameter-declaration) | 命令参数声明 | Command Parameter Declaration | 命令型入口项可选带的参数说明：几个、名字、能不能省、有没有参数候选；**是命令本身、不是设置**；没声明就整段作一个自由参数 |
 | [UL-argument-candidate](terms/capabilities-and-composition.md#ul-argument-candidate--参数候选--argument-candidate) | 参数候选 | Argument Candidate | 一个命令参数此刻能填的值，入口来源现算；**只帮人打对，不是许可**；取不到不是没有 |
 | [UL-prompt-command](terms/capabilities-and-composition.md#ul-prompt-command--提示词命令--prompt-command) | 提示词命令 | Prompt Command | 资产的一个类别：名字、一句话、提示词、参数；`/名字 参数` 展开成人的一条消息 |
-| [UL-plugin](terms/capabilities-and-composition.md#ul-plugin--插件--plugin) | 插件 | Plugin | 列出若干拓展点上的成员的一份定义，成员一起装上、一起退场 |
+| [UL-plugin](terms/capabilities-and-composition.md#ul-plugin--插件--plugin) | 插件 | Plugin | 列出若干拓展点上的成员的一份定义，成员一起装上、一起退场；标了可选、落在别的 plugin 声明的点上的成员除外 |
 | [UL-skin](terms/capabilities-and-composition.md#ul-skin--皮肤--skin) | 皮肤 | Skin | 清单写明自己是皮肤、只改界面样子的一份 plugin；资产里自成一类，界面同一时刻至多用一套 |
 | [UL-plugin-exemplar](terms/capabilities-and-composition.md#ul-plugin-exemplar--plugin-范例--plugin-exemplar) | Plugin 范例 | Plugin Exemplar | 点 `plugin.exemplars` 上的一项：一整份装得上的 plugin 的文件，只供作者照着改；**是数据，不是在持的资产，不被装载** |
 | [UL-canvas-app](terms/capabilities-and-composition.md#ul-canvas-app--画布小应用--canvas-app) | 画布小应用 | Canvas App | agent 做的、只管画的一段界面，是一份 plugin 的一个成员，按名字摆上画布；**不能自己取数据** |

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   MANIFEST_FILE,
+  hostOf,
   memberKind,
+  optionalFault,
   readManifest,
   type PluginManifest,
 } from '@omne-harness/plugin-protocol'
@@ -523,4 +525,83 @@ describe('the operator rows a plugin brings', () => {
     it(`refuses ${name}`, () => {
       expect(readManifest(text(withRows(rows)))).toEqual({ kind: 'refused', reason })
     })
+})
+
+describe('a member that is optional', () => {
+  const PIECE = { point: 'drawing.pieces', key: 'weather', data: {} }
+  const TOOL = { point: 'tool.sources', key: 'life', data: {} }
+  const withServer = (...members: unknown[]): unknown => ({
+    schema: 1,
+    name: 'local-life',
+    summary: 'Life near you.',
+    server: { members },
+  })
+
+  it('is read on the server side, and the member keeps it; a member that does not write it has none', () => {
+    const read = readManifest(text(withServer(TOOL, { ...PIECE, optional: true })))
+    expect(read.kind === 'read' && read.manifest.server?.members).toStrictEqual([
+      TOOL,
+      { ...PIECE, optional: true },
+    ])
+  })
+
+  it('writes true or nothing', () => {
+    for (const optional of [false, 'yes', 1, null])
+      expect(refusal(withServer({ ...PIECE, optional }))).toBe(
+        'server.members[0] has an optional that is not true',
+      )
+  })
+
+  it('is refused on the client side: no plugin declares a point there', () => {
+    expect(
+      refusal({
+        ...GREEN,
+        client: { members: [{ point: 'session.tool-call', key: 'Web', data: {}, optional: true }] },
+      }),
+    ).toBe(
+      'client.members[0] (session.tool-call, Web): optional is for a point another plugin declares; no plugin declares a point on the client',
+    )
+  })
+
+  it("is refused on a point of the plugin's own", () => {
+    expect(
+      refusal(withServer(TOOL, { point: 'local-life.cards', key: 'a', data: {}, optional: true })),
+    ).toBe(
+      "server.members[1] (local-life.cards, a): optional is for a point another plugin declares; local-life.cards is this plugin's own",
+    )
+  })
+
+  it('leaves out a field of a member it does not know, and does not name it as unread', () => {
+    const read = readManifest(text(withServer({ ...PIECE, later: 1 })))
+    expect(read).toStrictEqual({
+      kind: 'read',
+      manifest: withServer(PIECE),
+      unread: [],
+    })
+  })
+})
+
+describe('optionalFault', () => {
+  const member = { point: 'tool.sources', key: 'life', data: {}, optional: true as const }
+  const official = (host: string) => host === 'tool'
+
+  it('refuses a point of the application when it is told which hosts are', () => {
+    expect(optionalFault('local-life', member, 'server', 'server.members[0]', official)).toBe(
+      'server.members[0] (tool.sources, life): optional is for a point another plugin declares; tool.sources is a point of the application',
+    )
+    expect(optionalFault('local-life', member, 'server', 'server.members[0]')).toBeUndefined()
+  })
+
+  it('answers nothing for a member that is not optional, or one on a point of another plugin', () => {
+    const { optional: _, ...plain } = member
+    expect(optionalFault('local-life', plain, 'server', 'x', official)).toBeUndefined()
+    expect(
+      optionalFault('local-life', { ...member, point: 'drawing.pieces' }, 'server', 'x', official),
+    ).toBeUndefined()
+  })
+
+  it('takes the host as the name before the first dot', () => {
+    expect(hostOf('generative-ui.pieces.more')).toBe('generative-ui')
+    expect(hostOf('alone')).toBe('alone')
+  })
 })

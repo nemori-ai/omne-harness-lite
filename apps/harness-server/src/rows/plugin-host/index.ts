@@ -14,7 +14,9 @@ import {
   declaredToolGates,
   PERMISSION_DECLARATIONS_POINT,
 } from '../../entry/permission-declarations.ts'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { defineRow } from '../../row.ts'
+import { officialHosts } from '../plugin-storage/points.ts'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { pluginEffectPorts } from './effect-ports.ts'
 
@@ -48,6 +50,10 @@ export async function memberGates(
 }
 
 const basePlugin = pluginCategory(pluginEffectPorts, {
+  official: ctx => host => {
+    const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
+    return registry !== undefined && officialHosts(registry).has(host)
+  },
   gated: (contract, categories) =>
     gatedCategoryContract(
       contract,

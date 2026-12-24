@@ -26,7 +26,7 @@ import {
   Switch,
   ResourceIcon,
 } from '@omne-harness/ui-kit'
-import { BACK_IN_EFFECT, memberName, rivalIn } from '@omne-harness/plugin-protocol'
+import { BACK_IN_EFFECT, ITEM_WAITS, memberName, rivalIn } from '@omne-harness/plugin-protocol'
 import {
   useCallback,
   useEffect,
@@ -238,6 +238,7 @@ const STANDING: Readonly<Record<string, string>> = {
   'not in effect': '没有生效',
   'not known': '还不知道',
   conflict: '撞键',
+  waiting: '在等',
 }
 
 const standingOf = (standing: string): string => STANDING[standing] ?? '还不知道'
@@ -404,7 +405,7 @@ export function PluginReading({
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled =
     row.enabled &&
-    effect?.places.some(place => place.standing !== 'in effect' && place.standing !== 'not known')
+    effect?.places.some(place => !['in effect', 'not known', 'waiting'].includes(place.standing))
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
   const heading = useRef<HTMLHeadingElement>(null)
@@ -486,8 +487,8 @@ export function PluginReading({
         </h3>
         {kind === PLUGIN_KIND && (
           <p className="plugin-view-hint">
-            一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份{PLUGIN_TITLE}
-            的权限设成「不允许」。
+            一起生效，一起收回，不能单独启用或禁用；标成可选的一项例外：它等的拓展点不在或放不上时，只有它不生效。要停一个工具，把这份
+            {PLUGIN_TITLE}的权限设成「不允许」。
           </p>
         )}
         <Brought told={told} enabled={row.enabled} go={go} />
@@ -661,7 +662,9 @@ function Member({
         <div className="plugin-view-member-trouble" title={unshownWords(member)}>
           {member.standing === 'not known' ? null : (
             <>
-              <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill>{' '}
+              <StatusPill tone={member.standing === 'waiting' ? 'neutral' : 'caution'}>
+                {standingOf(member.standing)}
+              </StatusPill>{' '}
             </>
           )}
           {standingWords(member.says)}
@@ -859,7 +862,9 @@ function TakenBackList({ lines }: Readonly<{ lines: readonly TakenBack[] | null 
               插件「{line.of}」的{memberName(line)}
               {line.says === BACK_IN_EFFECT
                 ? '重新生效'
-                : '等着：它的点随这一份一起走，回来后再放上'}
+                : line.says === ITEM_WAITS
+                  ? `等着：它的点随这一份一起走，只有这一项等着，插件「${line.of}」别的部分照常生效；点回来后再放上`
+                  : `等着：它的点随这一份一起走，插件「${line.of}」整份都等着；点回来后再放上`}
             </li>
           ))}
         </ul>

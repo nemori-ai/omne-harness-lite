@@ -1,6 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { memberName, type OperatorRowView } from '@omne-harness/plugin-protocol'
+import {
+  ITEM_WAITS,
+  PLUGIN_WAITS,
+  memberName,
+  type OperatorRowView,
+} from '@omne-harness/plugin-protocol'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PluginPage } from '../src/view/plugin-page.tsx'
 import type { KeptAmount, KeptCleared, KeptDataFace } from '../src/view/kept-data.ts'
@@ -307,6 +312,31 @@ describe('the page of one plugin', () => {
     expect(screen.getByText(/服务端停止装它了/u)).toBeTruthy()
     expect(screen.queryByText(/the server/u)).toBeNull()
     expect(screen.getByText('有一处没有生效，原因写在那一样下面。别的照常。')).toBeTruthy()
+  })
+
+  it('an optional member that waits for the point of another plugin says so in a quiet word, and the head does not say something is not in effect', () => {
+    shown({
+      kind: 'read',
+      asset: {
+        effect: {
+          ...EFFECT,
+          places: EFFECT.places.map(place => ({
+            ...place,
+            standing: 'waiting',
+            says: 'waits for point generative-ui.pieces, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there',
+          })),
+        },
+      },
+    })
+    const pill = screen.getByText('在等')
+    expect(pill.closest('[data-status-pill]')?.getAttribute('data-tone')).toBe('neutral')
+    expect(
+      screen.getByText(
+        '在等拓展点 generative-ui.pieces：它由别的插件声明，那个插件装上后这一项自己放上；这个插件别的部分照常生效。',
+      ),
+    ).toBeTruthy()
+    expect(screen.queryByText(/which another plugin declares/u)).toBeNull()
+    expect(screen.queryByText('有一处没有生效，原因写在那一样下面。别的照常。')).toBeNull()
   })
 
   it('a reason it has no words for is not shown as it is: only the status word, the server words on hover', () => {
@@ -999,6 +1029,21 @@ describe('two plugins on one key, and one that did not load (UR-0607, UR-0608, U
     ).toBeTruthy()
   })
 
+  it('says an optional member the server set aside in one sentence, that the rest is in effect, the cause under 详情', () => {
+    shown({
+      kind: 'read',
+      asset: {
+        effect: at(
+          'not in effect',
+          'the server could not put this one, and the rest of this plugin is in effect: the point refused the data',
+        ),
+      },
+    })
+    expect(screen.getByText(/服务端没能放上这一项，这个插件别的部分照常生效/u)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '详情' }))
+    expect(screen.getByText('the point refused the data')).toBeTruthy()
+  })
+
   it('removing one of two in conflict lists what it takes back apart from the other that comes back', async () => {
     const effect: PluginEffect = {
       ...at('conflict', 'with plugin notes-page; neither is in effect'),
@@ -1039,6 +1084,39 @@ describe('two plugins on one key, and one that did not load (UR-0607, UR-0608, U
     expect(within(panel).getByRole('list', { name: '别的插件' }).textContent).toBe(
       '插件「notes-page」的「Notes」（一级页面）重新生效',
     )
+  })
+
+  it('removing one that declares a point tells apart another plugin that waits whole from one where only an item waits', async () => {
+    const waiter = (of: string, says: string) => ({
+      mark: '~' as const,
+      of,
+      ...page,
+      id: of,
+      says,
+      title: 'Notes',
+      pointTitle: '一级页面',
+    })
+    const effect: PluginEffect = {
+      ...at('in effect', ''),
+      remove: [waiter('life', ITEM_WAITS), waiter('board', PLUGIN_WAITS)],
+    }
+    pageOver(
+      listOf({ ...named('tool-kit'), detail: { kind: 'read', asset: { effect } } }),
+      'tool-kit',
+    )
+    fireEvent.pointerDown(screen.getByRole('button', { name: '更多' }), {
+      button: 0,
+      ctrlKey: false,
+    })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '移除整份…' }))
+    const panel = await screen.findByRole('dialog')
+    const lines = within(within(panel).getByRole('list', { name: '别的插件' }))
+      .getAllByRole('listitem')
+      .map(item => item.textContent)
+    expect(lines).toEqual([
+      '插件「life」的「Notes」（一级页面）等着：它的点随这一份一起走，只有这一项等着，插件「life」别的部分照常生效；点回来后再放上',
+      '插件「board」的「Notes」（一级页面）等着：它的点随这一份一起走，插件「board」整份都等着；点回来后再放上',
+    ])
   })
 
   it('when the one shown is removed, goes back to the list with the focus on it', () => {
