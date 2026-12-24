@@ -185,7 +185,7 @@ describe('one open file', () => {
     await at.until('clean')
     await living.write(CART.replace('six', 'over'), 'agent')
     await at.reads(CART.replace('six', 'over'))
-    expect(at.said()).toBe('你存的第 6 行被改掉了')
+    expect([at.said(), at.status()]).toEqual(['你存的第 6 行被改掉了', null])
     at.file.putBack(at.state().notes.lost[0]?.id ?? 0)
     expect(at.shown()).toBe(CART.replace('six', 'mine'))
     expect(at.state().kind).toBe('drafted')

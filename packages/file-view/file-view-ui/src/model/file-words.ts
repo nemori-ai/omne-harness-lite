@@ -147,8 +147,8 @@ export function statusOf(
   state: FileDraft,
   place: DraftPlace | undefined,
 ): Readonly<{ kind: 'saved' | 'only-here'; text: string }> | null {
-  const { said } = state.notes
-  if (said?.kind === 'saved')
+  const { said, lost } = state.notes
+  if (said?.kind === 'saved' && lost.length === 0)
     return { kind: 'saved', text: said.withOthers ? '存上了，两边的改动都在' : '存上了' }
   if (place === 'only-here' && state.kind !== 'clean')
     return { kind: 'only-here', text: '没存的改动只在这个窗口里' }
