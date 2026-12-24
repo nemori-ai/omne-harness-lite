@@ -1,5 +1,5 @@
 // Enabled by default, all through OpenRouter: the newest chat generation of each non-pro, non-prime tier,
-// every decision model and one generation model of each kind; every other model starts off.
+// every decision model and the generation models the owner named; every other model starts off.
 export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'anthropic/claude-fable-5.2',
   'anthropic/claude-opus-5.6',
@@ -31,7 +31,11 @@ export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'typesafe/jev-1.13',
   'typesafe/jev-1.14',
   'bytedance-seed/seedream-5-5',
+  'meta/muse-image-2',
   'bytedance/seedance-2.5',
+  'bytedance/seedance-2.6',
+  'bytedance/seedance-2.6-flash',
+  'meta/muse-video-2',
   'bytedance-seed/seed-tts-3-0',
   'bytedance-seed/seed-audio-1-5',
   'qwen/qwen3-asr-0.6b',
