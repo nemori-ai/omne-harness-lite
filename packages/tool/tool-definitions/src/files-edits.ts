@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type {
+  FileBatchCondition,
   FileBatchOutcome,
   FileIdentity,
   FacilityResult,
@@ -125,22 +126,51 @@ async function prepare(
   }
   return { prepared }
 }
+const readBy = (item: Prepared) => ({
+  digest: `sha256:${createHash('sha256').update(item.before).digest('hex')}` as const,
+})
+
+const asideNote = (id: string, file: string) =>
+  `\nset_aside=${JSON.stringify(id)} another program wrote to ${file} during the edit; what it wrote is not in the file but was set aside. Tell the person, and read the file again before the next edit.`
+
+/** On the condition of the contents read; where those cannot be checked, of the versions they were read at. */
+async function commitRead(files: Files, prepared: readonly Prepared[]) {
+  const entriesOn = (condition: (item: Prepared) => FileBatchCondition) =>
+    prepared.map(item => ({
+      path: item.path,
+      bytes: new TextEncoder().encode(item.after),
+      ...condition(item),
+    }))
+  const result = await files.commitBatch({
+    entries: entriesOn(item => ({ expected: readBy(item) })),
+  })
+  return result.kind === 'rejected' && result.reason === 'unsupported'
+    ? files.commitBatch({
+        entries: entriesOn(item => ({ expectedVersion: item.identity.version })),
+      })
+    : result
+}
+
 async function editBatch(
   files: Files,
   prepared: readonly Prepared[],
   plannedDiff: string,
 ): Promise<Answer> {
   const plannedPaths = prepared.map(item => item.path)
-  const result = await files.commitBatch({
-    entries: prepared.map(item => ({
-      path: item.path,
-      bytes: new TextEncoder().encode(item.after),
-      expectedVersion: item.identity.version,
-    })),
-  })
-  const text = `${batchConfirmation(result, plannedPaths)}\nplanned diff (publication is confirmed only by the range above)\n${plannedDiff}`
+  const result = await commitRead(files, prepared)
+  const kept = result.kind === 'done' ? (result.value.kept ?? []) : []
+  const aside = kept.map(each => asideNote(each.kept.id, JSON.stringify(each.path))).join('')
+  const text = `${batchConfirmation(result, plannedPaths)}${aside}\nplanned diff (publication is confirmed only by the range above)\n${plannedDiff}`
   if (result.kind === 'done' && result.value.kind === 'committed')
-    return { text, data: { published: result.value.published } }
+    return {
+      text,
+      data: {
+        published: result.value.published,
+        ...(kept.length > 0 && {
+          set_aside: kept.map(each => ({ path: each.path, id: each.kept.id })),
+        }),
+      },
+    }
   const failure =
     result.kind !== 'done'
       ? facilityFailure(result, text)
@@ -170,8 +200,7 @@ async function probeUnknownEdit(
 async function replaceRead(files: Files, item: Prepared) {
   const bytes = new TextEncoder().encode(item.after)
   const write = { path: item.path, bytes, mode: 'replace' } as const
-  const digest = `sha256:${createHash('sha256').update(item.before).digest('hex')}` as const
-  const result = await files.write({ ...write, expected: { digest } })
+  const result = await files.write({ ...write, expected: readBy(item) })
   return result.kind === 'rejected' && result.reason === 'unsupported'
     ? files.write({ ...write, expectedVersion: item.identity.version })
     : result
@@ -193,10 +222,7 @@ export async function editFiles(
   const result = await replaceRead(files, item)
   if (result.kind === 'done') {
     const { kept } = result.value
-    const aside =
-      kept === undefined
-        ? ''
-        : `\nset_aside=${JSON.stringify(kept.id)} another program wrote to this file during the edit; what it wrote is not in the file but was set aside. Tell the person, and read the file again before the next edit.`
+    const aside = kept === undefined ? '' : asideNote(kept.id, 'this file')
     const text = `${confirmation(result, value => `path=${JSON.stringify(item.path)} ${identityText(value)} write_effect=${writeEffectOf(value)}`)}${aside}\napplied diff\n${plannedDiff}`
     const { version } = result.value
     const effect = writeEffectOf(result.value)

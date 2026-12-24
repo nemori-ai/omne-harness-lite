@@ -215,6 +215,16 @@
               "pending": false
             },
             {
+              "name": "FileBatchCondition",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileBatchEntry",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "FileContentConflict",
               "kind": "type",
               "pending": false
@@ -226,6 +236,11 @@
             },
             {
               "name": "FileKeptRef",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSetAsideFull",
               "kind": "type",
               "pending": false
             },

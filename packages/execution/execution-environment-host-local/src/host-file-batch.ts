@@ -1,5 +1,10 @@
 import { openFileDirectory } from './open-file-directory.ts'
-import type { NameGuard } from './content-swap/name-guard.ts'
+import { refusedFor, type FileChanges } from './content-swap/file-changes.ts'
+import { contentOf, meets } from './content-swap/file-content.ts'
+import type { Condition } from './content-swap/file-swap.ts'
+import { openedAt, type NameGuard, type Place } from './content-swap/name-guard.ts'
+import { sideNames } from './content-swap/side-names.ts'
+import { writeStaged } from './content-swap/staged-file.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { link, lstat, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
@@ -9,10 +14,13 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import type {
   FacilityReason,
   FacilityResult,
+  FileBatchEntry,
   FileBatchOutcome,
   FileBatchRecognition,
   FileBatchRef,
+  FileSetAsideFull,
   FileSystemFacility,
+  FileVersion,
 } from '@omne-harness/execution-environment-contract'
 import {
   changeFailure,
@@ -34,6 +42,7 @@ import {
 export type FileBatchEnvironment = Readonly<{
   paths: ScopedPaths
   guard: NameGuard
+  changes: Pick<FileChanges, 'conditionAt' | 'replaceStaged'>
   stateDirectory: string | undefined
   generation: string
   running: Set<string>
@@ -60,7 +69,17 @@ export type HostFileDiagnostic =
       requestId: string
     }>
 
-export type FileBatch = Pick<FileSystemFacility<unknown>, 'commitBatch' | 'recoverBatch'>
+type Files = FileSystemFacility<unknown>
+type CommitRequest = Parameters<Files['commitBatch']>[0]
+type RecoverRequest = Parameters<Files['recoverBatch']>[0]
+
+export type FileBatch = Pick<Files, 'commitBatch' | 'recoverBatch'>
+
+export type VersionedEntry = Extract<FileBatchEntry, { expectedVersion: FileVersion | null }>
+export type VersionedCommit = Omit<CommitRequest, 'entries'> &
+  Readonly<{ entries: readonly VersionedEntry[] }>
+export type VersionedFileBatch = Pick<FileBatch, 'recoverBatch'> &
+  Readonly<{ commitBatch(request: VersionedCommit): ReturnType<FileBatch['commitBatch']> }>
 
 type ManifestEntry = Readonly<{
   path: string
@@ -141,26 +160,29 @@ export async function writeManifest(file: string, manifest: Manifest): Promise<v
   }
 }
 
-type Staged = Readonly<{
-  entry: Readonly<{
+type Entries = CommitRequest['entries']
+type Located = Place & Readonly<{ entry: FileBatchEntry }>
+type Replaced = Readonly<{ stat: FileStats; condition: Condition | undefined }>
+
+/** What is to be put at one name: over `was`, or where there is nothing. */
+type Staged = Place &
+  Readonly<{
     path: string
     bytes: Uint8Array
-    expectedVersion: string | null
+    named: string
+    temp: string
+    was: Replaced | undefined
   }>
-  named: string
-  parent: FileHandle
-  name: string
-  temp: string
-  mode: number
-}>
-
-type CommitRequest = Parameters<FileSystemFacility<unknown>['commitBatch']>[0]
-type RecoverRequest = Parameters<FileSystemFacility<unknown>['recoverBatch']>[0]
-type Entries = CommitRequest['entries']
 
 type Stop = 'conflict' | 'closed' | 'effectUnknown' | 'unavailable'
 
-type Publication = Readonly<{ receipts: readonly string[]; stop: Stop | undefined; at: number }>
+type SetAside = NonNullable<FileBatchOutcome['kept']>[number]
+type Publication = Readonly<{
+  receipts: readonly string[]
+  kept: readonly SetAside[]
+  stop: Stop | undefined
+  at: number
+}>
 
 function outcomeOf(requestId: string, value: FileBatchOutcome): FacilityResult<FileBatchOutcome> {
   return { kind: 'done', requestId, value }
@@ -188,20 +210,22 @@ export function recoverRefusalOf(
 
 async function targetRefusal(
   requestId: string,
-  entry: Entries[number],
-  parent: FileHandle,
-  named: string,
+  { entry, parent }: Located,
   existing: FileStats | undefined,
 ): Promise<FacilityResult<never> | undefined> {
-  if (entry.expectedVersion === null) {
+  const named = entry.named?.token
+  const version = 'expectedVersion' in entry ? entry.expectedVersion : undefined
+  if (version === null) {
     if (tokenOf(await parent.stat({ bigint: true })).token !== named)
       return reject(requestId, 'conflict')
     return existing === undefined ? undefined : reject(requestId, 'conflict')
   }
   if (existing === undefined) return reject(requestId, 'notFound')
   if (tokenOf(existing).token !== named) return reject(requestId, 'conflict')
-  if (!existing.isFile()) return reject(requestId, 'unsupported')
-  return versionOf(existing) === entry.expectedVersion ? undefined : reject(requestId, 'conflict')
+  if (!existing.isFile() || existing.nlink > 1n) return reject(requestId, 'unsupported')
+  return version === undefined || versionOf(existing) === version
+    ? undefined
+    : reject(requestId, 'conflict')
 }
 
 async function discardAll(items: readonly Staged[]): Promise<boolean> {
@@ -215,63 +239,30 @@ async function discardAll(items: readonly Staged[]): Promise<boolean> {
   return all
 }
 
-async function stageFiles(
-  staged: readonly Staged[],
-  made: Staged[],
-  manifest: Manifest,
-  file: string,
-): Promise<void> {
-  for (const item of staged) {
-    const handle = await open(
-      fdPath(item.parent, item.temp),
-      constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
-      item.mode,
-    )
-    made.push(item)
-    try {
-      await handle.writeFile(item.entry.bytes)
-      await handle.sync()
-    } finally {
-      await handle.close()
-    }
+async function statAt(place: Place): Promise<FileStats | undefined> {
+  try {
+    return await lstat(fdPath(place.parent, place.name), { bigint: true })
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return undefined
+    throw error
   }
-  await writeManifest(file, { ...manifest, state: 'publishing' })
 }
 
-async function publishReplacement(item: Staged): Promise<Stop | undefined> {
-  const target = fdPath(item.parent, item.name)
-  let current: FileStats | undefined
+async function publishOnVersion(item: Staged, was: FileStats): Promise<Stop | undefined> {
   try {
-    current = await lstat(target, { bigint: true })
-  } catch (error) {
-    if (errorCode(error) !== 'ENOENT') return 'effectUnknown'
-  }
-  if (
-    current === undefined ||
-    !current.isFile() ||
-    tokenOf(current).token !== item.named ||
-    versionOf(current) !== item.entry.expectedVersion
-  )
-    return 'conflict'
-  try {
-    await rename(fdPath(item.parent, item.temp), target)
+    const current = await statAt(item)
+    if (
+      current === undefined ||
+      tokenOf(current).token !== item.named ||
+      versionOf(current) !== versionOf(was)
+    )
+      return 'conflict'
+    await rename(fdPath(item.parent, item.temp), fdPath(item.parent, item.name))
+    return undefined
   } catch {
     return 'effectUnknown'
   }
-  return undefined
 }
-
-const aloneOn = (
-  guard: NameGuard,
-  item: Staged,
-  publish: () => Promise<Stop | undefined>,
-): Promise<Stop | undefined> =>
-  guard
-    .alone([item], async () => ({ stop: await publish() }))
-    .then(
-      alone => (alone === undefined ? 'unavailable' : alone.stop),
-      () => 'effectUnknown',
-    )
 
 export function isBatchOf(manifest: Manifest, tenant: string, batch: FileBatchRef): boolean {
   return (
@@ -312,244 +303,8 @@ const manifestLocation = (stateDirectory: string | undefined, tenant: string, id
   return { directory, file: join(directory, `${id}.json`) }
 }
 
-export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
-  function report(diagnostic: HostFileDiagnostic): void {
-    try {
-      env.diagnose?.(diagnostic)
-    } catch {}
-  }
-
-  async function checkEntry(
-    requestId: string,
-    entry: Entries[number],
-    temp: string,
-    held: FileHandle[],
-  ): Promise<Staged | FacilityResult<never>> {
-    const located = await env.paths('write').locate(entry.path)
-    if (!located.ok) return failed(requestId, located.failure, 'notFound')
-    const { parent, name, isRoot } = located.value
-    held.push(parent)
-    if (isRoot) return reject(requestId, 'notAuthorized')
-    const named = entry.named?.token ?? ''
-    let existing: FileStats | undefined
-    try {
-      existing = await lstat(fdPath(parent, name), { bigint: true })
-    } catch (error) {
-      if (errorCode(error) !== 'ENOENT') return unknown(requestId)
-    }
-    const refusal = await targetRefusal(requestId, entry, parent, named, existing)
-    if (refusal !== undefined) return refusal
-    const mode = existing === undefined ? 0o666 : Number(existing.mode & 0o777n)
-    return { entry, named, parent, name, temp, mode }
-  }
-
-  async function checkEntries(
-    requestId: string,
-    entries: Entries,
-    id: string,
-    held: FileHandle[],
-  ): Promise<readonly Staged[] | FacilityResult<never>> {
-    const staged: Staged[] = []
-    for (const [index, entry] of entries.entries()) {
-      const checked = await checkEntry(requestId, entry, `.omne-batch-${id}-${index}`, held)
-      if ('kind' in checked) return checked
-      staged.push(checked)
-    }
-    return staged
-  }
-
-  async function commitBatch(
-    request: CommitRequest,
-  ): ReturnType<FileSystemFacility<unknown>['commitBatch']> {
-    const { requestId, entries } = request
-    if (request.binding.kind !== 'host_machine') return reject(requestId, 'unsupported')
-    const unsound = entriesRefusal(entries)
-    if (unsound !== undefined) return reject(requestId, unsound)
-    if (env.stateDirectory === undefined) return reject(requestId, 'unavailable')
-    await env.drain()
-    const refusal = await gate(
-      env.paths,
-      requestId,
-      entries.map(entry => ({ path: entry.path, effect: 'write' as const })),
-    )
-    if (refusal !== undefined) return refusal
-    const tenant = tenantCodec.encode(request.access.tenant)
-    if (!tenant.ok) return reject(requestId, 'notAuthorized')
-
-    const held: FileHandle[] = []
-    try {
-      const id = randomUUID()
-      const staged = await checkEntries(requestId, entries, id, held)
-      if ('kind' in staged) return staged
-      const directories = new Map<string, string>()
-      if (request.observeDirectory && !env.paths('write').rooted) {
-        for (const { entry, parent } of staged) {
-          const directory = (await openFileDirectory(parent, true)).verifiedDirectories?.[0]
-          if (directory) directories.set(entry.path, directory)
-        }
-      }
-      const result = await recordAndPublish(requestId, staged, id, tenant.value)
-      if (result.kind !== 'done') return result
-      const published = result.value.published.flatMap(path => directories.get(path) ?? [])
-      return published.length
-        ? { ...result, verifiedDirectories: [...new Set(published)].sort() }
-        : result
-    } finally {
-      for (const handle of held) await env.close(handle)
-    }
-  }
-
-  async function recordAndPublish(
-    requestId: string,
-    staged: readonly Staged[],
-    id: string,
-    tenant: string,
-  ): Promise<FacilityResult<FileBatchOutcome>> {
-    const { directory, file } = manifestLocation(env.stateDirectory, tenant, id)
-    const manifest: Manifest = {
-      version: 1,
-      id,
-      generation: env.generation,
-      tenant,
-      state: 'staging',
-      entries: staged.map(item => ({
-        path: item.entry.path,
-        named: item.named,
-        expectedVersion: item.entry.expectedVersion,
-        sha256: digestOf(item.entry.bytes),
-        size: item.entry.bytes.byteLength,
-        temp: item.temp,
-      })),
-      receipts: [],
-    }
-    env.running.add(id)
-    try {
-      try {
-        await mkdir(directory, { recursive: true })
-        await writeManifest(file, manifest)
-      } catch {
-        return reject(requestId, 'unavailable')
-      }
-      return await stageAndPublish(requestId, staged, manifest, file)
-    } finally {
-      env.running.delete(id)
-    }
-  }
-
-  async function stageAndPublish(
-    requestId: string,
-    staged: readonly Staged[],
-    manifest: Manifest,
-    file: string,
-  ): Promise<FacilityResult<FileBatchOutcome>> {
-    const made: Staged[] = []
-    try {
-      await stageFiles(staged, made, manifest, file)
-    } catch (error) {
-      if (!(await discardAll(made))) return unknown(requestId)
-      await unlink(file).catch(() => undefined)
-      return failed(requestId, changeFailure(error), 'notFound')
-    }
-    const publication = await publishAll(staged, manifest, file)
-    return settle(requestId, staged, manifest, file, publication)
-  }
-
-  async function publishAll(
-    staged: readonly Staged[],
-    manifest: Manifest,
-    file: string,
-  ): Promise<Publication> {
-    const receipts: string[] = []
-    let at = 0
-    for (; at < staged.length; at++) {
-      const item = staged[at]
-      if (item === undefined) break
-      if (env.sealed()) return { receipts, stop: 'closed', at }
-      const stop = await publishItem(item, manifest, file, receipts)
-      if (stop !== undefined) return { receipts, stop, at }
-    }
-    return { receipts, stop: undefined, at }
-  }
-
-  async function publishItem(
-    item: Staged,
-    manifest: Manifest,
-    file: string,
-    receipts: string[],
-  ): Promise<Stop | undefined> {
-    const isNew = item.entry.expectedVersion === null
-    const stop = await aloneOn(env.guard, item, () =>
-      isNew ? publishNew(item, manifest.id) : publishReplacement(item),
-    )
-    if (stop !== undefined) return stop
-    try {
-      await writeManifest(file, {
-        ...manifest,
-        state: 'publishing',
-        receipts: [...receipts, item.entry.path],
-      })
-    } catch {
-      return 'effectUnknown'
-    }
-    receipts.push(item.entry.path)
-    return undefined
-  }
-
-  /** `link` fails when the name is taken, so a new file never replaces anything. */
-  async function publishNew(item: Staged, batch: string): Promise<Stop | undefined> {
-    const temporary = fdPath(item.parent, item.temp)
-    try {
-      await link(temporary, fdPath(item.parent, item.name))
-    } catch (error) {
-      return errorCode(error) === 'EEXIST' ? 'conflict' : 'effectUnknown'
-    }
-    try {
-      await unlink(temporary)
-    } catch (error) {
-      const code = errorCode(error)
-      if (code !== 'ENOENT')
-        report({
-          kind: 'temporaryFileRemains',
-          batch,
-          path: item.entry.path,
-          temporary: item.temp,
-          ...(code === undefined ? {} : { code }),
-        })
-    }
-    return undefined
-  }
-
-  async function settle(
-    requestId: string,
-    staged: readonly Staged[],
-    manifest: Manifest,
-    file: string,
-    { receipts, stop, at }: Publication,
-  ): Promise<FacilityResult<FileBatchOutcome>> {
-    const batch: FileBatchRef = { id: manifest.id, generation: manifest.generation }
-    if (stop === undefined) {
-      await writeManifest(file, { ...manifest, state: 'committed', receipts }).catch(
-        () => undefined,
-      )
-      return outcomeOf(requestId, { batch, published: receipts, kind: 'committed' })
-    }
-    if (stop === 'effectUnknown')
-      return outcomeOf(requestId, {
-        batch,
-        published: receipts,
-        kind: 'unknown',
-        reason: 'effectUnknown',
-      })
-
-    await discardAll(staged.slice(at))
-    if (stop === 'conflict')
-      await writeManifest(file, { ...manifest, state: 'conflict', receipts }).catch(() => undefined)
-    return outcomeOf(requestId, { batch, published: receipts, kind: 'unknown', reason: stop })
-  }
-
-  async function recoverBatch(
-    request: RecoverRequest,
-  ): ReturnType<FileSystemFacility<unknown>['recoverBatch']> {
+function createBatchRecovery(env: FileBatchEnvironment): FileBatch['recoverBatch'] {
+  async function recoverBatch(request: RecoverRequest): ReturnType<FileBatch['recoverBatch']> {
     const { requestId, batch } = request
     const unsound = recoverRefusalOf(request, env.stateDirectory)
     if (unsound !== undefined) return reject(requestId, unsound)
@@ -629,5 +384,281 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     }
   }
 
-  return Object.freeze({ commitBatch, recoverBatch })
+  return recoverBatch
+}
+
+export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
+  function report(diagnostic: HostFileDiagnostic): void {
+    try {
+      env.diagnose?.(diagnostic)
+    } catch {}
+  }
+
+  async function locateAll(
+    requestId: string,
+    entries: Entries,
+    held: FileHandle[],
+  ): Promise<readonly Located[] | FacilityResult<never>> {
+    const located: Located[] = []
+    for (const entry of entries) {
+      const at = await env.paths('write').locate(entry.path)
+      if (!at.ok) return failed(requestId, at.failure, 'notFound')
+      const { parent, name, isRoot } = at.value
+      held.push(parent)
+      if (isRoot) return reject(requestId, 'notAuthorized')
+      located.push({ entry, parent, name })
+    }
+    return located
+  }
+
+  async function check(
+    requestId: string,
+    place: Located,
+  ): Promise<Staged | FacilityResult<never> | FileSetAsideFull> {
+    const { entry, parent, name } = place
+    const existing = await statAt(place)
+    const refusal = await targetRefusal(requestId, place, existing)
+    if (refusal !== undefined) return refusal
+    const condition =
+      'expected' in entry ? await env.changes.conditionAt(parent, entry.expected) : undefined
+    if (typeof condition === 'string') return refusedFor(requestId, condition)
+    if (condition !== undefined && !(await holds(place, condition)))
+      return reject(requestId, 'conflict')
+    return {
+      path: entry.path,
+      bytes: entry.bytes,
+      named: entry.named?.token ?? '',
+      parent,
+      name,
+      temp: sideNames(name).staged,
+      was: existing && { stat: existing, condition },
+    }
+  }
+
+  /** Looked at before anything is put in place, so that a batch that cannot be whole changes nothing. */
+  async function holds(place: Place, { expected }: Condition): Promise<boolean> {
+    const file = await openedAt(place.parent, place.name)
+    if (file === undefined) return false
+    try {
+      return meets(await contentOf(file), expected)
+    } finally {
+      await env.close(file)
+    }
+  }
+
+  async function checkAll(requestId: string, located: readonly Located[]) {
+    const staged: Staged[] = []
+    for (const place of located) {
+      const checked = await check(requestId, place)
+      if ('kind' in checked) return checked
+      staged.push(checked)
+    }
+    return staged
+  }
+
+  async function commitBatch(
+    request: CommitRequest,
+  ): ReturnType<FileSystemFacility<unknown>['commitBatch']> {
+    const { requestId, entries } = request
+    if (request.binding.kind !== 'host_machine') return reject(requestId, 'unsupported')
+    const unsound = entriesRefusal(entries)
+    if (unsound !== undefined) return reject(requestId, unsound)
+    if (env.stateDirectory === undefined) return reject(requestId, 'unavailable')
+    await env.drain()
+    const refusal = await gate(
+      env.paths,
+      requestId,
+      entries.map(entry => ({ path: entry.path, effect: 'write' as const })),
+    )
+    if (refusal !== undefined) return refusal
+    const tenant = tenantCodec.encode(request.access.tenant)
+    if (!tenant.ok) return reject(requestId, 'notAuthorized')
+
+    const held: FileHandle[] = []
+    try {
+      const located = await locateAll(requestId, entries, held)
+      if ('kind' in located) return located
+      const directories = new Map<string, string>()
+      if (request.observeDirectory && !env.paths('write').rooted) {
+        for (const { entry, parent } of located) {
+          const directory = (await openFileDirectory(parent, true)).verifiedDirectories?.[0]
+          if (directory) directories.set(entry.path, directory)
+        }
+      }
+      const result =
+        (await env.guard.alone(located, async uncleared => {
+          if (uncleared !== undefined) return refusedFor(requestId, uncleared)
+          const staged = await checkAll(requestId, located)
+          return 'kind' in staged ? staged : recordAndPublish(requestId, staged, tenant.value)
+        })) ?? reject(requestId, 'unavailable')
+      if (result.kind !== 'done') return result
+      const published = result.value.published.flatMap(path => directories.get(path) ?? [])
+      return published.length
+        ? { ...result, verifiedDirectories: [...new Set(published)].sort() }
+        : result
+    } catch {
+      return unknown(requestId)
+    } finally {
+      for (const handle of held) await env.close(handle)
+    }
+  }
+
+  async function recordAndPublish(
+    requestId: string,
+    staged: readonly Staged[],
+    tenant: string,
+  ): Promise<FacilityResult<FileBatchOutcome>> {
+    const id = randomUUID()
+    const { directory, file } = manifestLocation(env.stateDirectory, tenant, id)
+    const manifest: Manifest = {
+      version: 1,
+      id,
+      generation: env.generation,
+      tenant,
+      state: 'staging',
+      entries: staged.map(item => ({
+        path: item.path,
+        named: item.named,
+        expectedVersion: item.was === undefined ? null : versionOf(item.was.stat),
+        sha256: digestOf(item.bytes),
+        size: item.bytes.byteLength,
+        temp: item.temp,
+      })),
+      receipts: [],
+    }
+    env.running.add(id)
+    try {
+      try {
+        await mkdir(directory, { recursive: true })
+        await writeManifest(file, manifest)
+      } catch {
+        return reject(requestId, 'unavailable')
+      }
+      return await stageAndPublish(requestId, staged, manifest, file)
+    } finally {
+      env.running.delete(id)
+    }
+  }
+
+  async function stageAndPublish(
+    requestId: string,
+    staged: readonly Staged[],
+    manifest: Manifest,
+    file: string,
+  ): Promise<FacilityResult<FileBatchOutcome>> {
+    try {
+      for (const { parent, temp, bytes, was } of staged)
+        await writeStaged(fdPath(parent, temp), { bytes, executable: undefined }, was?.stat, {
+          close: env.close,
+          onCreated: async () => undefined,
+        })
+      await writeManifest(file, { ...manifest, state: 'publishing' })
+    } catch (error) {
+      if (!(await discardAll(staged))) return unknown(requestId)
+      await unlink(file).catch(() => undefined)
+      return failed(requestId, changeFailure(error), 'notFound')
+    }
+    const publication = await publishAll(staged, manifest, file)
+    return settle(requestId, staged, manifest, file, publication)
+  }
+
+  async function publishAll(
+    staged: readonly Staged[],
+    manifest: Manifest,
+    file: string,
+  ): Promise<Publication> {
+    const receipts: string[] = []
+    const kept: SetAside[] = []
+    let at = 0
+    for (; at < staged.length; at++) {
+      const item = staged[at]
+      if (item === undefined) break
+      if (env.sealed()) return { receipts, kept, stop: 'closed', at }
+      const stop = await publishItem(item, manifest, kept)
+      if (stop !== undefined) return { receipts, kept, stop, at }
+      try {
+        await writeManifest(file, {
+          ...manifest,
+          state: 'publishing',
+          receipts: [...receipts, item.path],
+        })
+      } catch {
+        return { receipts, kept, stop: 'effectUnknown', at }
+      }
+      receipts.push(item.path)
+    }
+    return { receipts, kept, stop: undefined, at }
+  }
+
+  async function publishItem(
+    item: Staged,
+    manifest: Manifest,
+    kept: SetAside[],
+  ): Promise<Stop | undefined> {
+    const { was } = item
+    if (was === undefined) return publishNew(item, manifest.id)
+    if (was.condition === undefined) return publishOnVersion(item, was.stat)
+    const swapped = await env.changes.replaceStaged(item, was.stat, was.condition)
+    switch (swapped.kind) {
+      case 'done':
+        if (swapped.kept !== undefined) kept.push({ path: item.path, kept: swapped.kept })
+        return undefined
+      case 'conflict':
+        return 'conflict'
+      case 'refused':
+        return 'unavailable'
+      case 'unknown':
+        return 'effectUnknown'
+    }
+  }
+
+  /** `link` fails when the name is taken, so a new file never replaces anything. */
+  async function publishNew(item: Staged, batch: string): Promise<Stop | undefined> {
+    const temporary = fdPath(item.parent, item.temp)
+    try {
+      await link(temporary, fdPath(item.parent, item.name))
+    } catch (error) {
+      return errorCode(error) === 'EEXIST' ? 'conflict' : 'effectUnknown'
+    }
+    try {
+      await unlink(temporary)
+    } catch (error) {
+      const code = errorCode(error)
+      if (code !== 'ENOENT')
+        report({
+          kind: 'temporaryFileRemains',
+          batch,
+          path: item.path,
+          temporary: item.temp,
+          ...(code === undefined ? {} : { code }),
+        })
+    }
+    return undefined
+  }
+
+  async function settle(
+    requestId: string,
+    staged: readonly Staged[],
+    manifest: Manifest,
+    file: string,
+    { receipts, kept, stop, at }: Publication,
+  ): Promise<FacilityResult<FileBatchOutcome>> {
+    const batch: FileBatchRef = { id: manifest.id, generation: manifest.generation }
+    const outcome = { batch, published: receipts, ...(kept.length > 0 && { kept }) }
+    if (stop === undefined) {
+      await writeManifest(file, { ...manifest, state: 'committed', receipts }).catch(
+        () => undefined,
+      )
+      return outcomeOf(requestId, { ...outcome, kind: 'committed' })
+    }
+    if (stop === 'effectUnknown')
+      return outcomeOf(requestId, { ...outcome, kind: 'unknown', reason: 'effectUnknown' })
+
+    await discardAll(staged.slice(at))
+    if (stop === 'conflict')
+      await writeManifest(file, { ...manifest, state: 'conflict', receipts }).catch(() => undefined)
+    return outcomeOf(requestId, { ...outcome, kind: 'unknown', reason: stop })
+  }
+
+  return Object.freeze({ commitBatch, recoverBatch: createBatchRecovery(env) })
 }

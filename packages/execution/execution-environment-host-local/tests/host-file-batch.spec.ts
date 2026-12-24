@@ -30,6 +30,7 @@ import {
 import { hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { createHostFilesEngine, type HostFilesEngine } from '../src/host-files.ts'
 import type { HostFileDiagnostic } from '../src/host-file-batch.ts'
+import { sideNames } from '../src/content-swap/side-names.ts'
 
 type Rule = {
   fn: string
@@ -83,6 +84,11 @@ vi.mock('node:fs/promises', async importOriginal => {
     },
   }
 })
+
+const onMac = process.platform === 'darwin'
+const STAGED = onMac ? '.omne-batch-' : '.omne-new-'
+const stagedName = (batch: string, index: number, name: string) =>
+  onMac ? `.omne-batch-${batch}-${index}` : sideNames(name).staged
 
 const dirs: string[] = []
 
@@ -239,10 +245,10 @@ it('publishes every entry, leaves no temporary file and records the batch as com
 it('answers committed and names the temporary file that stays when it cannot be removed after a publication', async () => {
   const seen: HostFileDiagnostic[] = []
   const s = await setup({ diagnose: diagnostic => seen.push(diagnostic) })
-  rules.list.push({ fn: 'unlink', match: '.omne-batch-', skip: 0, code: 'EIO' })
+  rules.list.push({ fn: 'unlink', match: STAGED, skip: 0, code: 'EIO' })
   const outcome = committedOutcome(await commit(s.facility, [created(s, 'one.txt', 'one')]))
   expect(outcome.published).toEqual([join(s.files, 'one.txt')])
-  const temporary = `.omne-batch-${outcome.batch.id}-0`
+  const temporary = stagedName(outcome.batch.id, 0, 'one.txt')
   expect(await readdir(s.files)).toEqual([temporary, 'one.txt'])
   expect(seen).toEqual([
     {
@@ -261,7 +267,7 @@ it('does not let a failing diagnostic sink change the result of a published batc
       throw new Error('sink failed')
     },
   })
-  rules.list.push({ fn: 'unlink', match: '.omne-batch-', skip: 0, code: 'EIO' })
+  rules.list.push({ fn: 'unlink', match: STAGED, skip: 0, code: 'EIO' })
   const outcome = committedOutcome(await commit(s.facility, [created(s, 'one.txt', 'one')]))
   expect(outcome.published).toEqual([join(s.files, 'one.txt')])
 })
@@ -312,8 +318,9 @@ it('stops at an entry whose target changed, removes the temporary files and name
   const victim = await replacing(s, 'victim.txt', 'mine')
   rules.list.push({
     fn: 'open',
-    match: '.omne-batch-',
-    skip: 3,
+    match: STAGED,
+    // On Linux each is looked for first: what a stopped change left would stand there.
+    skip: onMac ? 3 : 7,
     run: () => writeFile(victim.path, 'changed by someone else'),
   })
   const result = done(

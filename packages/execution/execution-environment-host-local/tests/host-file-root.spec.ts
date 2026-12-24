@@ -622,7 +622,7 @@ it('removing the root name of a hard link leaves the outside bytes and takes one
   expect((await lstat(secret)).nlink).toBe(1)
 })
 
-it('renaming the root name of a hard link, or replacing it in a batch, leaves the outside bytes', async () => {
+it('renaming the root name of a hard link leaves the outside bytes, and a batch does not part the two names', async () => {
   const w = await world()
   await link(join(w.outside, 'secret'), join(w.root, 'hard'))
   const hard = join(w.root, 'hard')
@@ -638,27 +638,25 @@ it('renaming the root name of a hard link, or replacing it in a batch, leaves th
   const version = done(
     await w.facility.stat(request(renamed, await hostObjectToken(renamed), 'stat')),
   ).version
-  const batch = done(
-    await w.facility.commitBatch({
-      requestId: 'batch',
-      access: { principal: 'subject-a', tenant },
-      origin: originRef('call-1'),
-      binding: { kind: 'host_machine' },
-      entries: [
-        {
-          path: renamed,
-          named: await hostObjectToken(renamed),
-          bytes: text('replacement'),
-          expectedVersion: version,
-        },
-      ],
-    }),
-  )
-  expect(batch.kind).toBe('committed')
-  expect(await readFile(renamed, 'utf8')).toBe('replacement')
+  const batch = await w.facility.commitBatch({
+    requestId: 'batch',
+    access: { principal: 'subject-a', tenant },
+    origin: originRef('call-1'),
+    binding: { kind: 'host_machine' },
+    entries: [
+      {
+        path: renamed,
+        named: await hostObjectToken(renamed),
+        bytes: text('replacement'),
+        expectedVersion: version,
+      },
+    ],
+  })
+  expect(batch).toEqual({ kind: 'rejected', requestId: 'batch', reason: 'unsupported' })
+  expect(await readFile(renamed, 'utf8')).toBe('secret-bytes')
   const secret = join(w.outside, 'secret')
   expect(await readFile(secret, 'utf8')).toBe('secret-bytes')
-  expect((await lstat(secret)).nlink).toBe(1)
+  expect((await lstat(secret)).nlink).toBe(2)
 })
 
 it('creates, renames and makes directories in the directory it opened when that directory is swapped for a link', async () => {

@@ -242,7 +242,13 @@ export const filesCommands: readonly Command[] = withHelp([
   {
     name: 'patch',
     summary: 'Preflight all exact edits before one batch submission.',
-    program: value(['published'], { published: { type: 'array', items: text } }),
+    program: value(['published'], {
+      published: { type: 'array', items: text },
+      set_aside: {
+        type: 'array',
+        items: { type: 'object', required: ['path', 'id'], properties: { path: text, id: text } },
+      },
+    }),
     fields: [
       {
         name: 'edits',

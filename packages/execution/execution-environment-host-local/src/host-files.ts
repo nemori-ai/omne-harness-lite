@@ -4,7 +4,7 @@ import { createFileChanges, type FileChanges } from './content-swap/file-changes
 import type { SwapStep } from './content-swap/file-swap.ts'
 import { createKeptFiles } from './content-swap/kept-files.ts'
 import { createNameGuard } from './content-swap/name-guard.ts'
-import { refuseContentChecks } from './content-swap/refusals.ts'
+import { onVersionsOnly, refuseContentChecks } from './content-swap/refusals.ts'
 import { isByteCount, readRange } from './file-range.ts'
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
@@ -164,11 +164,30 @@ export type HostFilesEngineOptions = Readonly<{
 
 const onLinux = process.platform === 'linux'
 
+/** Where changes set aside what another program wrote, and how much and how long it is kept there. */
+export type HostSetAside = Readonly<{
+  stateDirectory: string
+  retainedBytes: number
+  keepMs: number
+}>
+
+/** Without a place to set things aside, no change is made on the condition of the content. */
 export function createHostFiles(
   scope: FilesScope = {},
   expectedReadRoot?: string,
+  setAside?: HostSetAside,
 ): FileSystemFacility<unknown> {
-  return createHostFilesEngine({ scope, expectedReadRoot }).facilityFor('host-files')
+  const engine =
+    setAside === undefined
+      ? createHostFilesEngine({ scope, expectedReadRoot })
+      : createHostFilesEngine(
+          { scope, expectedReadRoot, stateDirectory: setAside.stateDirectory },
+          {
+            overwrittenRetainedBytes: setAside.retainedBytes,
+            overwrittenKeepMs: setAside.keepMs,
+          },
+        )
+  return engine.facilityFor('host-files')
 }
 
 function absolutePath(name: string, value: string | undefined): void {
@@ -378,7 +397,6 @@ export function createHostFilesEngine(
   const handles = new Map<string, { readonly owner: string; live: FileHandle | undefined }>()
 
   const pendingClose = new Map<FileHandle, string>()
-
   let nextGeneration = 1
 
   const openCount = (owner: string): number => {
@@ -469,6 +487,7 @@ export function createHostFilesEngine(
     const batch = createHostFileBatch({
       paths,
       guard,
+      changes,
       stateDirectory: options.stateDirectory,
       generation,
       running,
@@ -913,7 +932,7 @@ export function createHostFilesEngine(
         sealed: () => sealed.has(owner),
         diagnose: options.diagnose,
       })
-      operations.commitBatch = windowsBatch.commitBatch
+      operations.commitBatch = onVersionsOnly(windowsBatch.commitBatch)
       operations.recoverBatch = windowsBatch.recoverBatch
     }
 
@@ -942,7 +961,7 @@ export function createHostFilesEngine(
         sealed: () => sealed.has(owner),
         diagnose: options.diagnose,
       })
-      operations.commitBatch = macosBatch.commitBatch
+      operations.commitBatch = onVersionsOnly(macosBatch.commitBatch)
       operations.recoverBatch = macosBatch.recoverBatch
       operations.read = macos.read
       operations.stat = macos.stat

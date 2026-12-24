@@ -329,7 +329,10 @@ it('stops new changes at the bound of what is set aside, and goes on when it has
   const answer = await replaceOn(crossed, path, 'before', 'after')
   expect(answer.kind).toBe('done')
   const files = filesOf(b, options)
-  expect(await replaceOn(files, path, 'after', 'more')).toEqual(refused('capacity'))
+  expect(await replaceOn(files, path, 'after', 'more')).toEqual({
+    ...refused('capacity'),
+    full: 'setAside',
+  })
   expect(await content()).toBe('after')
   expect(await keptText(files, answer)).toBe('theirs')
   time += 100

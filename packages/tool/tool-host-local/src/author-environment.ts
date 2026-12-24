@@ -30,9 +30,10 @@ import type {
   ToolMediaStore,
 } from '@omne-harness/tool-contract/provider'
 
+type Unnamed<E> = E extends unknown ? Omit<E, 'named'> : never
 type BusinessRequest<T> = T extends { readonly entries: readonly (infer E)[] }
   ? Omit<T, keyof FacilityRequest<unknown> | 'entries'> & {
-      readonly entries: readonly Omit<E, 'named'>[]
+      readonly entries: readonly Unnamed<E>[]
     }
   : T extends { readonly target: infer Target }
     ? Omit<T, keyof FacilityRequest<unknown> | 'named' | 'target'> & {

@@ -18,7 +18,7 @@ import { sideNames, sidesFrom, type SideNames } from './side-names.ts'
 export type Place = Readonly<{ parent: FileHandle; name: string }>
 
 /** Why something a stopped change left beside a name is still there: it could not be set aside. */
-export type Uncleared = 'capacity' | 'unavailable'
+export type Uncleared = 'setAsideFull' | 'unavailable'
 
 export type NameGuard = Readonly<{
   /** Runs `work` while no other change of these names is made on this machine, in any process, and what a
@@ -73,7 +73,7 @@ export function createNameGuard(
       if (!(await side.stat({ bigint: true })).isFile()) return 'unavailable'
       if (!(await isStillThere(side, place))) {
         if (kept === undefined) return 'unavailable'
-        if (!(await kept.hasRoom())) return 'capacity'
+        if (!(await kept.hasRoom())) return 'setAsideFull'
         await kept.keep(side, await pathAt(place))
       }
       await unlink(fdPath(place.parent, sideName))

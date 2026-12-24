@@ -30,6 +30,7 @@ import {
 import manifest from '../package.json' with { type: 'json' }
 import { createHostFilesDomain as createSourceDomain, domainInternals } from '../src/host-domain.ts'
 import { createHostFilesProvider as createSourceProvider } from '../src/host-provider.ts'
+import { sideNames } from '../src/content-swap/side-names.ts'
 import { readBootId, scopeDigest, scopeReference } from '../src/host-scope.ts'
 
 const packageVersion = manifest.version
@@ -41,7 +42,7 @@ vi.mock('node:fs/promises', async importOriginal => {
   return {
     ...actual,
     async unlink(...args: Parameters<typeof actual.unlink>) {
-      if (control.failUnlink && String(args[0]).includes('.omne-batch-'))
+      if (control.failUnlink && String(args[0]).includes('.omne-new-'))
         throw Object.assign(new Error('injected EIO'), { code: 'EIO' })
       return actual.unlink(...args)
     },
@@ -657,7 +658,7 @@ onLinux('reports the staged file a published batch leaves to the provider diagno
       generation: provider.generation,
       batch: outcome.batch.id,
       path: join(tree.root, 'one.txt'),
-      temporary: `.omne-batch-${outcome.batch.id}-0`,
+      temporary: sideNames('one.txt').staged,
       code: 'EIO',
     },
   ])

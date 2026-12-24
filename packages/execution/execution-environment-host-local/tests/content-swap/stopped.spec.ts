@@ -61,6 +61,11 @@ const cases: readonly (readonly [string, SwapStep, string | null, readonly strin
   ['remove', 'rechecked', null, ['before']],
   ['remove', 'kept', null, ['before']],
   ['remove', 'released', null, []],
+  ['batch', 'linked', 'before', ['after']],
+  ['batch', 'checked', 'before', ['after']],
+  ['batch', 'swapped', 'after', ['before']],
+  ['batch', 'kept', 'after', ['before']],
+  ['batch', 'released', 'after', []],
 ]
 
 it.for(cases)(

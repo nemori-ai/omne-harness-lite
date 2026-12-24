@@ -30,5 +30,6 @@ const answer = await {
   plain: () => files.write({ ...request, mode: 'replace' }),
   create: () => files.write({ ...request, mode: 'create', expected: 'absent' }),
   remove: () => files.remove({ ...request, recursive: false, expected }),
-}[operation as 'checked' | 'plain' | 'create' | 'remove']()
+  batch: () => files.commitBatch({ ...common, entries: [{ ...request, expected }] }),
+}[operation as 'checked' | 'plain' | 'create' | 'remove' | 'batch']()
 throw new Error(`the change went to its end: ${JSON.stringify(answer)}`)

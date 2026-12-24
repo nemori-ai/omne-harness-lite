@@ -4,6 +4,7 @@ import type {
   FileContentConflict,
   FileIdentity,
   FileInformation,
+  FileSetAsideFull,
   FileSystemFacility,
   FileWriteResult,
   FacilityResult,
@@ -11,7 +12,7 @@ import type {
 
 it('adds an optional write effect only to the write result', () => {
   expectTypeOf<Awaited<ReturnType<FileSystemFacility<unknown>['write']>>>().toEqualTypeOf<
-    FacilityResult<FileWriteResult> | FileContentConflict
+    FacilityResult<FileWriteResult> | FileContentConflict | FileSetAsideFull
   >()
   expectTypeOf<FileWriteResult['writeEffect']>().toEqualTypeOf<
     'created' | 'in-place' | 'replaced' | undefined

@@ -102,10 +102,13 @@ export class TextWindow {
 export function identityText(value: FileIdentity): string {
   return `version=${JSON.stringify(value.version)} object=${JSON.stringify(value.object)} handle=${JSON.stringify(value.handle)}`
 }
+const SET_ASIDE_FULL =
+  ' (the room for what other programs wrote and was set aside is full; the disk is not)'
+
 export function confirmation<T>(result: FacilityResult<T>, render: (value: T) => string): string {
   return result.kind === 'done'
     ? `done request=${JSON.stringify(result.requestId)}\n${render(result.value)}`
-    : `${result.kind} request=${JSON.stringify(result.requestId)}${result.kind === 'rejected' ? ` reason=${result.reason}` : ''}`
+    : `${result.kind} request=${JSON.stringify(result.requestId)}${result.kind === 'rejected' ? ` reason=${result.reason}${'full' in result ? SET_ASIDE_FULL : ''}` : ''}`
 }
 function lines(text: string, marker: string): string {
   if (text.length === 0) return ''

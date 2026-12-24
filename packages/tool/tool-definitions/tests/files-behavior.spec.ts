@@ -172,6 +172,55 @@ it('edits on the condition of the content it read, and of the version where cont
   expect(plain.text('/a')).toBe('after')
 })
 
+it('patches on the condition of the contents it read, and of the versions where content cannot be checked', async () => {
+  const edits = [
+    { path: '/a', old_text: 'a', new_text: 'A' },
+    { path: '/b', old_text: 'b', new_text: 'B' },
+  ]
+  const fixture = filesFixture({ '/a': 'a', '/b': 'b' })
+  const author = value(createFilesAuthor(fixture.config))
+  fixture.keptOfBatch.push({ path: '/b', kept: { id: 'aside-2' } })
+  const done = await runForProgram(author, 'patch', { edits }, fixture.environment)
+  expect(fixture.batches).toMatchObject([
+    [
+      { path: '/a', expected: { digest: digestOf('a') } },
+      { path: '/b', expected: { digest: digestOf('b') } },
+    ],
+  ])
+  expect(done.text).toContain('set_aside="aside-2" another program wrote to "/b"')
+  expect(done).toMatchObject({
+    data: { published: ['/a', '/b'], set_aside: [{ path: '/b', id: 'aside-2' }] },
+  })
+
+  const plain = filesFixture({ '/a': 'a', '/b': 'b' })
+  plain.withoutContentChecks()
+  expect(await runForProgram(author, 'patch', { edits }, plain.environment)).not.toHaveProperty(
+    'data.set_aside',
+  )
+  expect(plain.batches).toMatchObject([
+    [
+      { path: '/a', expectedVersion: '1' },
+      { path: '/b', expectedVersion: '1' },
+    ],
+  ])
+  expect(plain.text('/b')).toBe('B')
+})
+
+it('says of a change refused for want of room whether the disk is full or what was set aside', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const full = { kind: 'rejected', requestId: 'r', reason: 'capacity' } as const
+  const answered = async (answer: typeof full & { full?: 'setAside' }) => {
+    const files = { ...fixture.environment.files, write: async () => answer }
+    const editing = { path: '/a', old_text: 'before', new_text: 'after' }
+    return run(author, 'edit', editing, { ...fixture.environment, files })
+  }
+  expect(await answered(full)).toMatch(/reason=capacity$/mu)
+  expect(await answered({ ...full, full: 'setAside' })).toContain(
+    'reason=capacity (the room for what other programs wrote and was set aside is full',
+  )
+})
+
 it('does not write over a file that changed after an edit read it', async () => {
   const fixture = filesFixture({ '/a': 'before' })
   const author = value(createFilesAuthor(fixture.config))

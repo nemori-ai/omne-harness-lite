@@ -1,6 +1,7 @@
 import type {
   FacilityRequest,
   FacilityResult,
+  FileBatchEntry,
   FileSystemFacility,
   ObjectToken,
 } from '@omne-harness/execution-environment-contract'
@@ -76,12 +77,12 @@ export function boundFiles<P>(
     async commitBatch(request) {
       const fixed = structuredClone(request.entries)
       const common = requestOf(input)
-      const entries = []
+      const entries: FileBatchEntry[] = []
       for (const entry of fixed) {
         const named = await name(
           'commitBatch',
           entry.path,
-          entry.expectedVersion === null ? 'parent' : 'object',
+          'expectedVersion' in entry && entry.expectedVersion === null ? 'parent' : 'object',
           common.requestId,
         )
         if ('failure' in named) return namingFailure(common.requestId, named.failure)

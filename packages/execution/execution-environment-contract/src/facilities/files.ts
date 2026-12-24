@@ -36,6 +36,13 @@ export type FileContentConflict = {
 
 export type FileKeptRef = { readonly id: string }
 
+export type FileSetAsideFull = {
+  readonly kind: 'rejected'
+  readonly requestId: string
+  readonly reason: 'capacity'
+  readonly full: 'setAside'
+}
+
 export type KeptFile = {
   readonly path: string
   readonly keptAtMs: number
@@ -68,11 +75,18 @@ export type FileEntry = FileInformation & {
 
 export type FileTarget = { readonly path: string; readonly named: ObjectToken | null }
 
+export type FileBatchCondition =
+  | { readonly expectedVersion: FileVersion | null }
+  | { readonly expected: ExpectedContent }
+
+export type FileBatchEntry = FileTarget & { readonly bytes: Uint8Array } & FileBatchCondition
+
 export type FileBatchRef = { readonly id: string; readonly generation: string }
 
 export type FileBatchOutcome = {
   readonly batch: FileBatchRef
   readonly published: readonly string[]
+  readonly kept?: readonly { readonly path: string; readonly kept: FileKeptRef }[]
 } & (
   | { readonly kind: 'committed' }
   | {
@@ -181,7 +195,7 @@ export interface FileSystemFacility<P> {
       readonly expected?: ExpectedContent | 'absent'
       readonly executable?: boolean
     },
-  ): Promise<FacilityResult<FileWriteResult> | FileContentConflict>
+  ): Promise<FacilityResult<FileWriteResult> | FileContentConflict | FileSetAsideFull>
   close(
     request: FileRequest<P> & { readonly handle: HandleGeneration },
   ): Promise<FacilityResult<{ readonly handle: HandleGeneration }>>
@@ -216,6 +230,7 @@ export interface FileSystemFacility<P> {
   ): Promise<
     | FacilityResult<{ readonly removed: ObjectToken; readonly kept?: FileKeptRef }>
     | FileContentConflict
+    | FileSetAsideFull
   >
   readKept(
     request: FacilityRequest<P> & {
@@ -250,14 +265,9 @@ export interface FileSystemFacility<P> {
   commitBatch(
     request: FacilityRequest<P> & {
       readonly observeDirectory?: true
-      readonly entries: readonly {
-        readonly path: string
-        readonly named: ObjectToken | null
-        readonly bytes: Uint8Array
-        readonly expectedVersion: FileVersion | null
-      }[]
+      readonly entries: readonly FileBatchEntry[]
     },
-  ): Promise<FacilityResult<FileBatchOutcome>>
+  ): Promise<FacilityResult<FileBatchOutcome> | FileSetAsideFull>
   recoverBatch(
     request: FacilityRequest<P> & { readonly batch: FileBatchRef },
   ): Promise<FacilityResult<FileBatchRecognition>>

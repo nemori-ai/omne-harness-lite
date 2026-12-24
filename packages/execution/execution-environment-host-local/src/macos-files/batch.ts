@@ -13,9 +13,10 @@ import {
   loadManifest,
   recoverRefusalOf,
   writeManifest,
-  type FileBatch,
   type Manifest,
   type HostFileDiagnostic,
+  type VersionedCommit,
+  type VersionedFileBatch,
 } from '../host-file-batch.ts'
 import { failed, reject, unknown } from '../host-paths.ts'
 import type { RootAt } from '../scope-fences.ts'
@@ -24,8 +25,8 @@ import { createMacosPaths, type MacosRootIdentity } from './paths.ts'
 import { invoke } from './transport.ts'
 import { runBatch, type NativeBatchEntry, type BatchEvent } from './batch-transport.ts'
 
-type Commit = Parameters<FileBatch['commitBatch']>[0]
-type Recover = Parameters<FileBatch['recoverBatch']>[0]
+type Commit = VersionedCommit
+type Recover = Parameters<VersionedFileBatch['recoverBatch']>[0]
 type Options = Readonly<{
   files: Pick<FileSystemFacility<unknown>, 'read'>
   rootIdentity?: RootAt<MacosRootIdentity>
@@ -239,7 +240,7 @@ async function recognize(
   }
 }
 
-export function createMacosBatch(options: Options): FileBatch {
+export function createMacosBatch(options: Options): VersionedFileBatch {
   return {
     async commitBatch(original) {
       const request = {

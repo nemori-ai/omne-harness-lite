@@ -101,6 +101,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
   let checksContent = true
   const mkdirs: { path: string; parents: boolean }[] = []
   const batches: unknown[] = []
+  const keptOfBatch: { path: string; kept: { id: string } }[] = []
   const searches: Parameters<FilesAuthorEnvironment['files']['search']>[0][] = []
   let batchUnknown = false
   const done = <T>(value: T): FacilityResult<T> => ({ kind: 'done', requestId: 'fixture', value })
@@ -183,9 +184,17 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
         return done(identity(path, version))
       },
       commitBatch: async ({ entries }) => {
+        if (!checksContent && entries.some(entry => 'expected' in entry))
+          return rejected('unsupported')
         batches.push(entries)
-        for (const entry of entries)
-          if (files.get(entry.path)?.version !== entry.expectedVersion) return rejected('conflict')
+        for (const entry of entries) {
+          const there = files.get(entry.path)
+          const isAsRead =
+            'expected' in entry
+              ? there !== undefined && digestOf(there.bytes) === entry.expected.digest
+              : there?.version === entry.expectedVersion
+          if (!isAsRead) return rejected('conflict')
+        }
         if (batchUnknown)
           return done({
             batch: { id: 'batch-original', generation: 'g' },
@@ -196,12 +205,13 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
         for (const entry of entries)
           files.set(entry.path, {
             bytes: entry.bytes.slice(),
-            version: String(Number(entry.expectedVersion) + 1),
+            version: String(Number(files.get(entry.path)?.version ?? '0') + 1),
           })
         return done({
           batch: { id: 'batch-original', generation: 'g' },
           kind: 'committed',
           published: entries.map(entry => entry.path),
+          ...(keptOfBatch.length > 0 && { kept: keptOfBatch }),
         })
       },
       list: async () =>
@@ -250,6 +260,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
     writes,
     mkdirs,
     batches,
+    keptOfBatch,
     searches,
     puts,
     stored,

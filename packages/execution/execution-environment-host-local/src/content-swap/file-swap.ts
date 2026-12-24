@@ -55,6 +55,8 @@ export type FileSwap = Readonly<{
     to: Replacement,
     condition: Condition,
   ): Promise<Swapped<FileStats>>
+  /** The same with what its caller has staged beside the name already. */
+  replaceStaged(place: Place, was: FileStats, condition: Condition): Promise<Swapped<undefined>>
   removeContent(place: Place, was: FileStats, condition: Condition): Promise<Swapped<undefined>>
   create(place: Place, to: Replacement): Promise<Swapped<FileStats>>
   conflictAt(place: Place): Promise<Unswapped>
@@ -190,6 +192,13 @@ export function createFileSwap(
         })
         return answer.kind === 'done' ? { ...answer, value: staged } : answer
       }),
+    replaceStaged: (place, was, condition) =>
+      change(place, made =>
+        onContent(place, was, condition, async () => {
+          await putInPlace(place)
+          made()
+        }),
+      ),
     removeContent: (place, was, condition) =>
       change(place, made =>
         onContent(place, was, condition, async () => {

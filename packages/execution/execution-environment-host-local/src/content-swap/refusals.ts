@@ -1,9 +1,27 @@
 import type { FileSystemFacility } from '@omne-harness/execution-environment-contract'
+import type { VersionedCommit, VersionedEntry } from '../host-file-batch.ts'
 import { reject } from '../host-paths.ts'
+
+type Files = FileSystemFacility<unknown>
+type CommitBatch = Files['commitBatch']
+
+const isVersioned = (
+  entry: Parameters<CommitBatch>[0]['entries'][number],
+): entry is VersionedEntry => 'expectedVersion' in entry
+
+/** The same for a batch: it goes on where every entry is on the condition of a version. */
+export const onVersionsOnly =
+  (commit: (request: VersionedCommit) => ReturnType<CommitBatch>): CommitBatch =>
+  async request => {
+    const entries = request.entries.filter(isVersioned)
+    return entries.length === request.entries.length
+      ? commit({ ...request, entries })
+      : reject(request.requestId, 'unsupported')
+  }
 
 /** On a platform whose steps have not been tried, a change on the condition of the content is refused by name:
  *  the time and size of a file never stand in for it. */
-export function refuseContentChecks(files: FileSystemFacility<unknown>): void {
+export function refuseContentChecks(files: Files): void {
   const { write, remove, stat } = files
   files.write = async request =>
     request.expected === undefined && request.executable === undefined
