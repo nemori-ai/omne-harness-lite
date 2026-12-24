@@ -141,7 +141,7 @@ const ADOPTION = {
 
 const PROFILES = {
   retryPolicy: { ...ADOPTION, name: 'local-single-user/retry' },
-  compactionTriggerPercent: '95',
+  compactionTriggerPercent: '40',
   updatedAt: '2026-11-02T00:00:00Z',
 } as const
 

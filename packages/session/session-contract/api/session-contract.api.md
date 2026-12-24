@@ -439,6 +439,7 @@
 - `ingressLookup` · `decide-withdrawal.d.ts`
 - `ingressOperations` · `operations.d.ts`
 - `ingressReads` · `decide-withdrawal.d.ts`
+- `initializationCommandInput` · `initialization-schema.d.ts`
 - `initializationRegistrationCommit` · `initialization-plan.d.ts`
 - `inputFateOfRows` · `intake-reads.d.ts`
 - `inputSourceName` · `input-sources.d.ts`
@@ -3123,7 +3124,7 @@ export { digestSessionLog, executionReadThrough } from './log-interpretation.ts'
 export { decideControlConsequences, type SessionControlDecisionInput, type SessionControlEvidence, type SessionControlOrigin, type SessionControlRecordEvidence, type SessionControlSettlement, type SessionControlStage, } from './control-normalization.ts';
 export { isDeferredFact, type SessionFactKind } from './history-values.ts';
 export type { ResidentAdoption, ResidentSegment, ResidentSegmentSource, RunExecution, ContextScopeBinding, } from './values.ts';
-export { INITIALIZATION_PROTOCOL, recordedInput } from './initialization-schema.ts';
+export { INITIALIZATION_PROTOCOL, initializationCommandInput, recordedInput, } from './initialization-schema.ts';
 export type { InitialAdoption, InitializationAdoption, InitializationGuardFacts, InitializationGuardResult, InitializationConsequence, InitializationState, InitializationFactReference, } from './initialization-schema.ts';
 export { initializationRegistrationCommit } from './initialization-plan.ts';
 export type { InitializationPlanItem } from './initialization-plan.ts';
@@ -3201,7 +3202,7 @@ export declare const initializationKey: (item: Readonly<{
 }>) => string;
 export declare function planItem(value: unknown): InitializationPlanItem;
 export declare function tenantText(tenant: TenantId): string;
-export declare function creationInput(creation: SessionCreation): JsonValue;
+export declare function creationInput(creation: Pick<SessionCreation, 'workspace'>): JsonValue;
 export declare function initializationRegistrationCommit(input: Readonly<{
     tenant: TenantId;
     session: SessionId;
@@ -4866,8 +4867,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:18191c56c75a61ae0ef979d14ac94bd1fa0f82930ccbe0e9ca62f21eac2baf5c";
-export declare const SESSION_RELEASE_DIGEST = "sha256:18191c56c75a61ae0ef979d14ac94bd1fa0f82930ccbe0e9ca62f21eac2baf5c";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:86773358b581b066a30c74b96809fc0947cd03ec8277351ee89ac5bad8ff00ee";
+export declare const SESSION_RELEASE_DIGEST = "sha256:86773358b581b066a30c74b96809fc0947cd03ec8277351ee89ac5bad8ff00ee";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

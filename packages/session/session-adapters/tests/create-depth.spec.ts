@@ -34,8 +34,8 @@ function createDepth(initial: ReturnType<typeof ordinaryInput> | null): number {
 }
 
 describe('the nesting of a Session create commit', () => {
-  it('is 48 levels without an initial input and 69 with one, so a limit of 64 refuses the second', () => {
+  it('is 48 levels with or without an initial input, so a limit of 64 takes both', () => {
     expect(createDepth(null)).toBe(48)
-    expect(createDepth(ordinaryInput('input-1'))).toBe(69)
+    expect(createDepth(ordinaryInput('input-1'))).toBe(48)
   })
 })
