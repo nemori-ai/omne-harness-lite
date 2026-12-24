@@ -5,6 +5,7 @@ import { commitCall, readCall, refused, UNAVAILABLE, type Answer, type Body } fr
 import type { BackgroundCallPorts } from './background-calls.ts'
 import { controlOperation } from './derivation.ts'
 import type {
+  AttachedNow,
   DrbTargetCheck,
   DrbTargets,
   ResourceSelectionReading,
@@ -146,7 +147,7 @@ type Selected = Extract<Answer<'read-resource-selection'>, { outcome: 'succeeded
 
 function placeOf(
   directory: Read['directory'],
-): Omit<Selected, 'resource' | 'revision' | 'emptied'> {
+): Omit<Selected, 'resource' | 'revision' | 'emptied' | 'attached'> {
   switch (directory.state) {
     case 'unusable':
       return { state: directory.state, directory: null, roots: [], reason: directory.reason }
@@ -157,6 +158,15 @@ function placeOf(
     default:
       return { state: directory.state, directory: directory.directory, roots: [], reason: null }
   }
+}
+
+function attachedText({ workspace: at, standing }: AttachedNow) {
+  const { workspace, instance, name, writable, subdirectory = null } = at
+  const now =
+    standing.state === 'usable'
+      ? { ...standing, reason: null }
+      : { state: standing.state, directory: null, reason: standing.reason }
+  return { workspace, instance, subdirectory, name, writable, ...now }
 }
 
 function resourceOf(selection: Read['selection']): Selected['resource'] {
@@ -180,7 +190,7 @@ export async function readResourceSelection(
   const read = await readCall(() => selections.read(admitted.access))
   if (read === 'basis-unavailable' || read.kind === 'unavailable') return UNAVAILABLE
   if (read.kind === 'refused') return refused('read-resource-selection', read.failure)
-  const { selection, directory, revision } = read
+  const { selection, directory, attached, revision } = read
   const emptied = selection.kind === 'none' && selection.why === 'emptied'
   return {
     outcome: 'succeeded',
@@ -188,6 +198,7 @@ export async function readResourceSelection(
       resource: resourceOf(selection),
       ...placeOf(directory),
       ...(emptied ? { emptied } : {}),
+      attached: attached.map(attachedText),
       revision,
     },
   }

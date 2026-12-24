@@ -71,9 +71,45 @@ describe('read-resource-selection', () => {
     })
   })
 
+  const usable = {
+    workspace: workspace.workspace,
+    instance: workspace.instance,
+    subdirectory: null,
+    name: 'blog',
+    writable: true,
+    state: 'usable',
+    directory: '/srv/blog',
+    reason: null,
+  }
+
+  it('answers every workspace attached: where it is, whether it can be written, and why one gives no directory', () => {
+    const away = { ...usable, directory: null, reason: 'instance-unavailable' }
+    expectRoundTrip(read.outcomes.succeeded, {
+      revision: '7',
+      reason: null,
+      resource: drb,
+      state: 'drb',
+      directory: '/srv/blog',
+      roots,
+      attached: [
+        usable,
+        { ...usable, subdirectory: 'drafts', directory: '/srv/blog/drafts', writable: false },
+        { ...away, state: 'unusable' },
+        { ...away, state: 'unread' },
+      ],
+    })
+  })
+
   it('refuses an answer outside its rules', () => {
     const at = { revision: '7', reason: null, roots: [] }
     const directory = '/srv/blog'
+    const attached = (each: Record<string, unknown>) => ({
+      ...at,
+      resource: workspace,
+      state: 'attached',
+      directory,
+      attached: [each],
+    })
     for (const sample of [
       { ...at, resource: workspace, state: 'other', directory: null },
       { ...at, resource: workspace, state: 'attached', directory: '' },
@@ -83,6 +119,9 @@ describe('read-resource-selection', () => {
       { revision: '7', reason: null, resource: drb, state: 'drb', directory },
       { reason: null, roots: [], resource: null, state: 'default', directory },
       { ...at, workspace: null, state: 'default', directory },
+      attached({ ...usable, state: 'gone' }),
+      attached({ ...usable, name: '' }),
+      attached({ instance: usable.instance }),
     ])
       expect(readSample(read.outcomes.succeeded, sample).ok, JSON.stringify(sample)).toBe(false)
   })

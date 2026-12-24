@@ -482,6 +482,7 @@ export function createWorld(
     kind: 'read',
     selection: { kind: 'none', why: 'never' },
     directory: { state: 'default', directory: '/srv/default' },
+    attached: [],
     revision: '1',
   }
   const resourceSelections: ResourceSelections = {

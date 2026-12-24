@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   admit,
@@ -6,16 +7,17 @@ import {
   tenantIdSchema,
   type DrbServices,
   type MemberPath,
+  type SelectedMember,
   type Selection,
   type TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { DrbTargetCheck, DrbTargets } from '@omne-harness/session-access'
+import type { AttachedNow, DrbTargetCheck, DrbTargets } from '@omne-harness/session-access'
 import { filesReachSchema, type DrbRoot, type FilesReach } from '@omne-harness/session-adapters'
 import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
-import type { AttachedWorkspace, DurableEvidence } from '@omne-harness/session-contract'
-import { z } from 'zod'
+import type { DurableEvidence } from '@omne-harness/session-contract'
+import { workspaceMemberTarget, WORKSPACE_KIND } from '@omne-harness/workspace-drb'
 import { nameOfDirectory } from '../session-access/workspace-targets.ts'
 
 type Selections = Pick<DrbServices, 'selection'>
@@ -77,24 +79,61 @@ async function selectionOf(services: Selections | undefined, asked: Asked): Prom
   }
 }
 
-const workspaceSource = z.object({
-  kind: z.literal('workspace'),
-  workspace: z.string().min(1),
-  instance: z.string().min(1),
-})
+type Given = Readonly<{ directory: string; scope: unknown }>
 
-/** The roots the workspace kind gave, in the order of the members, each with the workspace the same member named. */
-export function attachedBy({ roots, layer }: Pick<Usable, 'roots' | 'layer'>): AttachedWorkspace[] {
-  return roots.flatMap(({ from, directory, scope }) => {
-    const member = pathText(from)
-    const named = layer.find(each => pathText(each.from) === member)
-    const source = workspaceSource.safeParse(named?.source)
-    if (!source.success) return []
-    const { workspace, instance } = source.data
-    const write = reachOf(scope)?.write
-    const writable = write === undefined || write.length > 0
-    return [{ workspace, instance, name: nameOfDirectory(directory), writable }]
+function standingOf(
+  gave: SelectedMember['gave'],
+  root: Given | undefined,
+): AttachedNow['standing'] {
+  if (root !== undefined) return { state: 'usable', directory: root.directory }
+  return gave === 'no-answer'
+    ? { state: 'unread', reason: 'no-answer' }
+    : { state: 'unusable', reason: 'gives-nothing' }
+}
+
+/** Every workspace a DRB has attached, in the order of its members, each named by its directory, or by its role while the directory is not known. One that gives nothing now keeps its place. */
+export function attachedBy({ members, roots }: Pick<Usable, 'members' | 'roots'>): AttachedNow[] {
+  const targets = members.map(({ ref }) =>
+    ref.kind === WORKSPACE_KIND ? workspaceMemberTarget(ref) : null,
+  )
+  return members.flatMap(({ from, role, gave }, index): AttachedNow[] => {
+    const target = targets[index]
+    if (target === null || target === undefined) return []
+    if (targets.findIndex(each => isDeepStrictEqual(each, target)) < index) return []
+    const { workspace, instance, directory: subdirectory } = target
+    const root = roots.find(each => pathText(each.from) === pathText(from))
+    const givenBefore = gave === 'something' && root === undefined
+    if (givenBefore) return []
+    const write = root === undefined ? undefined : reachOf(root.scope)?.write
+    return [
+      {
+        workspace: {
+          workspace,
+          instance,
+          ...(subdirectory === null ? {} : { subdirectory }),
+          name: root === undefined ? role.name : nameOfDirectory(root.directory),
+          writable: write === undefined || write.length > 0,
+          ...(gave === 'no-answer' ? { unread: true as const } : {}),
+        },
+        standing: standingOf(gave, root),
+      },
+    ]
   })
+}
+
+export async function drbWorkspacesOf(
+  services: () => Selections | undefined,
+  asked: Asked,
+): Promise<readonly AttachedNow[] | undefined> {
+  const read = await selectionOf(services(), asked)
+  switch (read.kind) {
+    case 'usable':
+      return attachedBy(read.selection)
+    case 'unusable':
+      return []
+    case 'unavailable':
+      return undefined
+  }
 }
 
 /** DRB's answer in the words of the check before a session selects it. */
@@ -110,7 +149,7 @@ export function drbTargetsOf(services: () => Selections | undefined): DrbTargets
             selected: { drb: input.drb, basis: `in-use@${String(revision)}` },
             basis: drbEvidence(input.drb, revision),
             directory: roots[0]?.directory ?? null,
-            attached: attachedBy(read.selection),
+            attached: attachedBy(read.selection).map(each => each.workspace),
           }
         }
         case 'unusable':
@@ -167,11 +206,12 @@ export function drbDirectoryTargetsOf(
       const read = await selectionOf(services(), input)
       if (read.kind === 'unavailable') return read
       if (read.kind === 'unusable') return { kind: 'refused', reason: read.reason }
-      const { roots, unread } = read.selection
-      if (unread.length > 0)
+      const { roots, members } = read.selection
+      const silent = members.filter(member => member.gave === 'no-answer')
+      if (silent.length > 0)
         return {
           kind: 'unavailable',
-          diagnostic: `DRB members that did not answer what they give: ${unread.map(pathText).join(', ')}`,
+          diagnostic: `DRB members that did not answer what they give: ${silent.map(({ from }) => pathText(from)).join(', ')}`,
         }
       const given: DrbRoot[] = []
       for (const root of roots) {
@@ -193,6 +233,8 @@ const servicesOf = (ctx: Context) => () => ctx.get(drbKey) as DrbServices | unde
 export function drbTargets(ctx: Context): DrbTargets {
   return drbTargetsOf(servicesOf(ctx))
 }
+
+export const drbWorkspaces = (ctx: Context, asked: Asked) => drbWorkspacesOf(servicesOf(ctx), asked)
 
 export function drbDirectoryTargets(ctx: Context): DrbDirectoryTargets<unknown> {
   return drbDirectoryTargetsOf(servicesOf(ctx))

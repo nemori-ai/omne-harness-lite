@@ -4838,8 +4838,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:bac1100e5b83be1768d4481d32d60c2ea9e8f9f7bdc0dc7a4db1c0e1494340e6";
-export declare const SESSION_RELEASE_DIGEST = "sha256:bac1100e5b83be1768d4481d32d60c2ea9e8f9f7bdc0dc7a4db1c0e1494340e6";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1e4e18c2183dba4be69128f93640b934695fb858e709ebb1a57f9c2a798fbb84";
+export declare const SESSION_RELEASE_DIGEST = "sha256:1e4e18c2183dba4be69128f93640b934695fb858e709ebb1a57f9c2a798fbb84";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6437,8 +6437,10 @@ export type SelectedDrb = Readonly<{
 export type AttachedWorkspace = Readonly<{
     workspace: string;
     instance: string;
+    subdirectory?: string;
     name: string;
     writable: boolean;
+    unread?: true;
 }>;
 export type WorkspaceChanger = Readonly<{
     who: 'person' | 'agent';

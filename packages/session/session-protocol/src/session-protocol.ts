@@ -1,5 +1,6 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
+import { resource, resourceSelection } from './resource-rules.ts'
 import {
   anyText,
   boolean,
@@ -101,17 +102,6 @@ function controlAnswer<const T extends Fields, const R extends Rule>(controlled:
 }
 
 const empty = ruleCodec(object({}))
-const workspaceTarget = object({
-  kind: { rule: literal('workspace') },
-  workspace: { rule: text },
-  instance: { rule: text },
-})
-// What a session selects to work in: an instance of a workspace, or a DRB. Never both.
-const resource = {
-  kind: 'one-of',
-  rules: [workspaceTarget, object({ kind: { rule: literal('drb') }, drb: { rule: text } })],
-} as const
-const drbRoot = object({ member: { rule: text }, directory: { rule: text } })
 const limited = ruleCodec(
   object({
     resource: { rule: literal('pending-inputs', 'input-bytes') },
@@ -812,17 +802,7 @@ export const sessionProtocol = defineProtocol({
       limit: 'small',
       body: ruleCodec(object(target)),
       outcomes: {
-        succeeded: ruleCodec(
-          object({
-            resource: { rule: nullable(resource) },
-            state: { rule: literal('default', 'attached', 'drb', 'unusable') },
-            directory: { rule: nullable(text) },
-            roots: { rule: { kind: 'array', item: drbRoot } },
-            reason: { rule: nullable(text) },
-            revision: { rule: anyText },
-            emptied: { rule: boolean, optional: true, since: 23 },
-          }),
-        ),
+        succeeded: ruleCodec(resourceSelection),
         'not-found': empty,
       },
       countsAsAccess: true,

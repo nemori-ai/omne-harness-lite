@@ -16,6 +16,7 @@ import { historyOf, onReleaseTree } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
   registeredProject,
+  releaseDrb,
   selectionOf,
   type RegisteredWorkspace,
 } from '../../support/workspaces.ts'
@@ -79,6 +80,15 @@ it(
         duringRun: false,
       }
       expect(await changes()).toEqual([toDocs, toBoth])
+      expect(await selectionOf(tree, session)).toMatchObject({
+        state: 'drb',
+        attached: [shop, docs].map(each => ({
+          instance: each.instance,
+          state: 'usable',
+          directory: each.directory,
+          reason: null,
+        })),
+      })
 
       await step(session, [direct('SwitchWorkspace', { workspace: docs.workspace })])
       const back = {
@@ -127,6 +137,13 @@ it(
       expect(await selectionOf(tree, session)).not.toHaveProperty('emptied')
       await step(session, [write(inBase)])
       expect(readFileSync(inBase, 'utf8')).toBe('w')
+
+      await select('--drb', drb)
+      await releaseDrb(tree, drb)
+      expect(await selectionOf(tree, session)).toMatchObject({
+        state: 'unusable',
+        attached: [inShop, inDocs].map(each => ({ ...each, state: 'unusable', directory: null })),
+      })
 
       const before = await changes()
       expect(await tree.archive(session)).toHaveProperty('ok')

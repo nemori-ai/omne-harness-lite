@@ -1,12 +1,25 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { HeldWorkingDirectory, ResourceSelections } from '@omne-harness/session-access'
+import { workspaceCodec } from '@omne-harness/legal-identity'
+import type {
+  AttachedNow,
+  HeldWorkingDirectory,
+  ResourceSelections,
+} from '@omne-harness/session-access'
 import type { WorkingDirectory } from '@omne-harness/session-adapters'
-import { selectedResource } from '@omne-harness/session-contract'
+import {
+  attachedWorkspaces,
+  selectedResource,
+  type NothingSelected,
+  type SelectedResource,
+  type WorkSnapshot,
+} from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { drbWorkspaces } from '../drb-session/targets.ts'
 import {
   sessionWorkingDirectoryKey,
   type SessionWorkingDirectory,
 } from '../session-ad03/working-directory.ts'
+import { nameOfDirectory } from './workspace-targets.ts'
 
 /** The working directory block in the words of a session's selection. */
 export function heldOf(value: WorkingDirectory): HeldWorkingDirectory {
@@ -19,9 +32,49 @@ export function heldOf(value: WorkingDirectory): HeldWorkingDirectory {
 export type SelectionPorts = Readonly<{
   readWork: ReturnType<typeof sessionWorkReaderOf>
   directories: () => Pick<SessionWorkingDirectory, 'inForce'> | undefined
+  drbWorkspaces: (access: Access, drb: string) => Promise<readonly AttachedNow[] | undefined>
 }>
+type Access = Pick<Parameters<ResourceSelections['read']>[0], 'principal' | 'tenant'>
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
+
+function attachedDirectly(
+  { workspace, attachment }: Extract<SelectedResource, { kind: 'workspace' }>,
+  held: HeldWorkingDirectory,
+  work: WorkSnapshot,
+): AttachedNow {
+  const text = workspaceCodec.encode(workspace)
+  if (!text.ok) throw new TypeError('the selected workspace is not a minted workspace')
+  const { instance } = attachment
+  const gives = held.state === 'unusable' ? null : held.directory
+  const name =
+    attachedWorkspaces(work)[0]?.name ?? (gives === null ? instance : nameOfDirectory(gives))
+  return {
+    workspace: { workspace: text.value, instance, name, writable: true },
+    standing:
+      held.state === 'unusable'
+        ? { state: 'unusable', reason: held.reason }
+        : { state: 'usable', directory: held.directory },
+  }
+}
+
+/** What a DRB that cannot be used had attached is known only as the session last wrote it down. */
+async function attachedNow(
+  ports: Pick<SelectionPorts, 'drbWorkspaces'>,
+  access: Access,
+  work: WorkSnapshot,
+  selection: SelectedResource | NothingSelected,
+  held: HeldWorkingDirectory,
+): Promise<readonly AttachedNow[] | undefined> {
+  if (selection.kind === 'none') return []
+  if (selection.kind === 'workspace') return [attachedDirectly(selection, held, work)]
+  if (held.state !== 'unusable') return ports.drbWorkspaces(access, selection.drb)
+  const { reason } = held
+  return attachedWorkspaces(work).map(workspace => ({
+    workspace,
+    standing: { state: 'unusable', reason },
+  }))
+}
 
 /** The selection a session's work shows, with the directory a step beginning now would verify. */
 export function selectionsOf(ports: SelectionPorts): ResourceSelections {
@@ -35,10 +88,14 @@ export function selectionsOf(ports: SelectionPorts): ResourceSelections {
       const held = await directories.inForce({ principal, tenant, snapshot: work.ok })
       if ('unavailable' in held) return UNAVAILABLE
       const selection = selectedResource(work.ok)
+      const directory = heldOf(held)
+      const attached = await attachedNow(ports, access, work.ok, selection, directory)
+      if (attached === undefined) return UNAVAILABLE
       return {
         kind: 'read',
         selection,
-        directory: heldOf(held),
+        directory,
+        attached,
         revision: String(work.ok.revision),
       }
     },
@@ -51,5 +108,6 @@ export function resourceSelections(ctx: Context): ResourceSelections {
   return selectionsOf({
     readWork: sessionWorkReaderOf(ctx),
     directories: () => ctx.get(sessionWorkingDirectoryKey),
+    drbWorkspaces: ({ principal, tenant }, drb) => drbWorkspaces(ctx, { principal, tenant, drb }),
   })
 }

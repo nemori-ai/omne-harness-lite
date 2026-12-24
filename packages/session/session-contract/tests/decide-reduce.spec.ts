@@ -1004,6 +1004,23 @@ describe('the workspace a session stands at', () => {
       expect(entriesOf(inDrb(attached), stands)).toBe(1)
   })
 
+  it('keeps a workspace that did not answer in its place and marks it; whether it answers does not move the session', () => {
+    const silent: AttachedWorkspace = { ...docs, name: 'the manual', unread: true }
+    const start = commit(null, createCommand())
+    expect(changeOf(inDrb([shop, silent]), start)).toMatchObject({ attached: [shop, silent] })
+    const stands = commit(start, inDrb([shop, docs]))
+    expect(entriesOf(inDrb([shop, silent]), stands)).toBe(0)
+    expect(entriesOf(inDrb([shop, docs]), commit(start, inDrb([shop, silent])))).toBe(0)
+    const below = { ...docs, subdirectory: 'drafts' }
+    for (const attached of [
+      [silent, shop],
+      [shop],
+      [shop, { ...silent, instance: 'i-other' }],
+      [shop, below],
+    ])
+      expect(entriesOf(inDrb(attached), stands)).toBe(1)
+  })
+
   it('tells nothing selected so far, a person who works without one, and all taken away apart; only a creation or a change says which', () => {
     const start = commit(null, createCommand())
     expect(selectedResource(start)).toEqual(NEVER)

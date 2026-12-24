@@ -176,7 +176,15 @@ describe('read-resource-selection of a DRB', () => {
       { member: 'notes', directory: '/srv/drb/notes' },
     ]
     const directory = { state: 'drb', directory: DRB_DIRECTORY, roots } as const
-    world.holdSelection({ kind: 'read', selection, directory, revision: '4' })
+    const [repo, notes] = DRB_ATTACHED
+    const attached = [
+      { workspace: repo!, standing: { state: 'usable', directory: DRB_DIRECTORY } },
+      {
+        workspace: { ...notes!, subdirectory: 'drafts', unread: true },
+        standing: { state: 'unread', reason: 'no-answer' },
+      },
+    ] as const
+    world.holdSelection({ kind: 'read', selection, directory, attached, revision: '4' })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
@@ -185,6 +193,22 @@ describe('read-resource-selection of a DRB', () => {
         directory: DRB_DIRECTORY,
         roots,
         reason: null,
+        attached: [
+          {
+            ...repo,
+            subdirectory: null,
+            state: 'usable',
+            directory: DRB_DIRECTORY,
+            reason: null,
+          },
+          {
+            ...notes,
+            subdirectory: 'drafts',
+            state: 'unread',
+            directory: null,
+            reason: 'no-answer',
+          },
+        ],
         revision: '4',
       },
     })
@@ -194,7 +218,7 @@ describe('read-resource-selection of a DRB', () => {
     const world = createWorld()
     const session = await created(world)
     const directory = { state: 'unusable', reason: 'released' } as const
-    world.holdSelection({ kind: 'read', selection, directory, revision: '5' })
+    world.holdSelection({ kind: 'read', selection, directory, attached: [], revision: '5' })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
@@ -203,6 +227,7 @@ describe('read-resource-selection of a DRB', () => {
         directory: null,
         roots: [],
         reason: 'released',
+        attached: [],
         revision: '5',
       },
     })

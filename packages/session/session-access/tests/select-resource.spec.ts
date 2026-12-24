@@ -299,6 +299,7 @@ describe('read-resource-selection', () => {
         directory: '/srv/default',
         roots: [],
         reason: null,
+        attached: [],
         revision: '1',
       },
     })
@@ -315,7 +316,7 @@ describe('read-resource-selection', () => {
       const session = await created(world)
       const directory = { state: 'default', directory: '/srv/default' } as const
       const selection = { kind: 'none', why } as const
-      world.holdSelection({ kind: 'read', selection, directory, revision: '2' })
+      world.holdSelection({ kind: 'read', selection, directory, attached: [], revision: '2' })
       const answer = await read(world, session)
       expect(answer).toMatchObject({ outcome: 'succeeded', body: { resource: null } })
       expect('body' in answer && 'emptied' in answer.body).toBe(emptied)
@@ -326,7 +327,17 @@ describe('read-resource-selection', () => {
     const world = createWorld()
     const session = await created(world)
     const attached = { state: 'attached', directory: WORKSPACE_DIRECTORY } as const
-    world.holdSelection({ kind: 'read', selection: selected, directory: attached, revision: '7' })
+    const here = {
+      workspace: WORKSPACE_ATTACHED,
+      standing: { state: 'usable', directory: WORKSPACE_DIRECTORY },
+    } as const
+    world.holdSelection({
+      kind: 'read',
+      selection: selected,
+      directory: attached,
+      attached: [here],
+      revision: '7',
+    })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
@@ -335,11 +346,26 @@ describe('read-resource-selection', () => {
         directory: WORKSPACE_DIRECTORY,
         roots: [],
         reason: null,
+        attached: [
+          {
+            ...WORKSPACE_ATTACHED,
+            subdirectory: null,
+            state: 'usable',
+            directory: WORKSPACE_DIRECTORY,
+            reason: null,
+          },
+        ],
         revision: '7',
       },
     })
     const unusable = { state: 'unusable', reason: 'not-permitted' } as const
-    world.holdSelection({ kind: 'read', selection: selected, directory: unusable, revision: '8' })
+    world.holdSelection({
+      kind: 'read',
+      selection: selected,
+      directory: unusable,
+      attached: [{ ...here, standing: unusable }],
+      revision: '8',
+    })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
@@ -348,6 +374,15 @@ describe('read-resource-selection', () => {
         directory: null,
         roots: [],
         reason: 'not-permitted',
+        attached: [
+          {
+            ...WORKSPACE_ATTACHED,
+            subdirectory: null,
+            state: 'unusable',
+            directory: null,
+            reason: 'not-permitted',
+          },
+        ],
         revision: '8',
       },
     })

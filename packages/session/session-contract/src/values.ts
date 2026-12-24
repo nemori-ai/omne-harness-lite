@@ -350,8 +350,10 @@ export type SelectedDrb = Readonly<{ drb: string; basis: string }>
 export type AttachedWorkspace = Readonly<{
   workspace: string
   instance: string
+  subdirectory?: string
   name: string
   writable: boolean
+  unread?: true
 }>
 export type WorkspaceChanger = Readonly<{ who: 'person' | 'agent'; session: 'this' | 'another' }>
 export type SessionCreation = Readonly<{

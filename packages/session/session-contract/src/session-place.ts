@@ -41,17 +41,16 @@ export function samePlace(one: SessionPlace, other: SessionPlace): boolean {
   )
 }
 
+// The name of a workspace that could not be read is a stand-in, so it tells no two of them apart.
+const sameWorkspace = (one: AttachedWorkspace, other: AttachedWorkspace) =>
+  one.workspace === other.workspace &&
+  one.instance === other.instance &&
+  one.subdirectory === other.subdirectory &&
+  one.writable === other.writable &&
+  (one.name === other.name || one.unread === true || other.unread === true)
+
 const sameAttached = (one: readonly AttachedWorkspace[], other: readonly AttachedWorkspace[]) =>
-  one.length === other.length &&
-  one.every((each, index) => {
-    const { workspace, instance, name, writable } = other[index]!
-    return (
-      each.workspace === workspace &&
-      each.instance === instance &&
-      each.name === name &&
-      each.writable === writable
-    )
-  })
+  one.length === other.length && one.every((each, index) => sameWorkspace(each, other[index]!))
 
 /** Whether a change leaves a session where it stands. A DRB can stay selected while the workspaces in it change. */
 export function standsAlready(

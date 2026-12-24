@@ -10,6 +10,7 @@
 - `AdjustRefusal` · `adjust.d.ts`
 - `AdjustResult` · `adjust.d.ts`
 - `Admission` · `lifecycle.d.ts`
+- `Adopted` · `services.d.ts`
 - `Aggregate` · `aggregate.d.ts`
 - `Asker` · `resource.d.ts`
 - `Availability` · `resource.d.ts`
@@ -110,6 +111,7 @@
 - `Role` · `values.d.ts`
 - `Schedules` · `ports.d.ts`
 - `Selected` · `ports.d.ts`
+- `SelectedMember` · `services.d.ts`
 - `Selection` · `services.d.ts`
 - `SettleEvent` · `resource.d.ts`
 - `SettleKey` · `services.d.ts`
@@ -872,14 +874,25 @@ export type Closed = Readonly<{
     drb: Drb;
     pending: readonly string[];
 }>;
-export type Selection = (Derived & Readonly<{
-    state: 'usable';
-    revision: number;
-    unread: readonly MemberPath[];
-}>) | Readonly<{
+export type SelectedMember = Readonly<{
+    from: MemberPath;
+    ref: ResourceRef;
+    role: Role;
+    gave: 'something' | 'nothing' | 'no-answer';
+}>;
+type Unusable = Readonly<{
     state: 'unusable';
     reason: string;
 }>;
+export type Adopted = (Derived & Readonly<{
+    state: 'usable';
+    revision: number;
+}>) | Unusable;
+export type Selection = (Derived & Readonly<{
+    state: 'usable';
+    revision: number;
+    members: readonly SelectedMember[];
+}>) | Unusable;
 export interface DrbManage {
     kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>;
     show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>>;
@@ -965,8 +978,8 @@ export type Unsettled = Readonly<{
 }>;
 export interface DrbSelections {
     of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>;
-    adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Selection>>;
-    adopted(asker: Asker, key: string): Promise<Outcome<Selection | null>>;
+    adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Adopted>>;
+    adopted(asker: Asker, key: string): Promise<Outcome<Adopted | null>>;
 }
 export interface DrbOutbox {
     pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>;
@@ -981,6 +994,7 @@ export type DrbServices = Readonly<{
     selection: DrbSelections;
     outbox: DrbOutbox;
 }>;
+export {};
 ```
 
 ## 声明文件 `subscriptions.d.ts`

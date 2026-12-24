@@ -4,6 +4,7 @@ export { openRequestJournal } from './request-journal.ts'
 export type { QueuedRequest } from './request-queue.ts'
 export type {
   DefinitionResolver,
+  AttachedNow,
   HeldWorkingDirectory,
   JournalRecord,
   LoopSelectionReading,

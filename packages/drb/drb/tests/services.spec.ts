@@ -1,6 +1,13 @@
 import type { Outcome } from '@omne-harness/drb-contract'
 import { describe, expect, it } from 'vitest'
-import type { DrbId, MemberId, ResourceKind } from '@omne-harness/drb-contract'
+import type {
+  DrbId,
+  MemberId,
+  ResourceKind,
+  ResourceRef,
+  SelectedMember,
+  Selection,
+} from '@omne-harness/drb-contract'
 import { directoryKind, unfitKind } from '../src/testing/index.ts'
 import {
   AGENT,
@@ -18,6 +25,12 @@ import {
 } from './world.ts'
 
 const m = (n: number) => `m${String(n)}` as MemberId
+const reached = (
+  from: readonly MemberId[],
+  name: string,
+  ref: ResourceRef,
+  gave: SelectedMember['gave'],
+): SelectedMember => ({ from, ref, role: role(name), gave })
 
 describe('building and reading a DRB', () => {
   it('makes a DRB once per request key, and says of each member whether it can be used', async () => {
@@ -824,7 +837,12 @@ describe('what a session that selected a DRB gets', () => {
         { key: 'guidance:/materials', source: '/materials', from: [m(1)] },
         { key: 'guidance:/notes', source: '/notes', from: [m(2), m(1)] },
       ],
-      unread: [[m(3)]],
+      members: [
+        reached([m(1)], 'materials', dir('/materials'), 'something'),
+        reached([m(2), m(1)], 'notes', dir('/notes'), 'something'),
+        reached([m(2), m(2)], 'again', dir('/materials'), 'something'),
+        reached([m(3)], 'odd', { kind: 'broken', identity: 'b' }, 'no-answer'),
+      ],
     })
     const basis = valueOf(await w.services.close.impact(ASKER, id, 'release')).basis
     valueOf(await w.services.close.release(ASKER, PERSON, id, basis))
@@ -859,7 +877,12 @@ describe('what a turn adopts from a DRB under a key', () => {
     const w = world([], { kinds: { counted: c.kind } })
     const id = await w.make('Spring', [['notes', { kind: 'counted', identity: '/notes' }]])
     const first = valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))
-    expect(first).toEqual({ ...valueOf(await w.services.selection.of(ASKER, id)), unread: [] })
+    const { members, ...given } = valueOf(await w.services.selection.of(ASKER, id)) as Extract<
+      Selection,
+      { state: 'usable' }
+    >
+    expect(first).toEqual(given)
+    expect(members.map(member => member.gave)).toEqual(['something'])
     expect(first).toMatchObject({ state: 'usable', revision: 1, layer: [{ from: [m(1)] }] })
     const asked = c.state.asked
     expect(valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))).toEqual(first)
@@ -896,7 +919,6 @@ describe('what a turn adopts from a DRB under a key', () => {
     c.state.failing = false
     expect(valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))).toMatchObject({
       state: 'usable',
-      unread: [],
       layer: [{ from: [m(1)] }, { from: [m(2)] }],
     })
     expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).not.toBeNull()

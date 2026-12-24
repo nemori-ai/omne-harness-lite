@@ -22,7 +22,7 @@
     "20": "sha256:b89ab6a3f7eb53c9699eca9668fd53379ee658de878409cd589033f01f366777",
     "21": "sha256:b1d04aaca58d0a956a0567c87597cd9b79203fcc5dd235ed9d13d02d4fd0fb76",
     "22": "sha256:6e9af4aaf83b2c5859d3c653b67d41bb0d885b921277fb0a7ba0887701a74310",
-    "23": "sha256:ec9999b13dc8496bdb329ac8553d231a12a86bf7caadb3ac0f34918f7eb9656a"
+    "23": "sha256:73a373d034d8a4d2877258139a0fe9276e07c7e3ec43fb2f927b8d8deba97c96"
   },
   "major": 1,
   "name": "session",
@@ -3017,6 +3017,87 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "attached": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "directory": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "instance": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "reason": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "usable",
+                            "unusable",
+                            "unread"
+                          ]
+                        }
+                      },
+                      "subdirectory": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "workspace": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "writable": {
+                        "rule": {
+                          "kind": "boolean"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 23
+              },
               "directory": {
                 "rule": {
                   "kind": "one-of",

@@ -155,11 +155,19 @@ export type HeldWorkingDirectory =
     }>
   | Readonly<{ state: 'unusable'; reason: string }>
 
+export type AttachedNow = Readonly<{
+  workspace: AttachedWorkspace
+  standing:
+    | Readonly<{ state: 'usable'; directory: string }>
+    | Readonly<{ state: 'unusable' | 'unread'; reason: string }>
+}>
+
 export type ResourceSelectionReading =
   | Readonly<{
       kind: 'read'
       selection: SelectedResource | NothingSelected
       directory: HeldWorkingDirectory
+      attached: readonly AttachedNow[]
       revision: string
     }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>
