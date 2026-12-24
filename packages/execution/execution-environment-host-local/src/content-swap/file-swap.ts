@@ -83,13 +83,47 @@ async function isStill(place: Place, was: FileStats, version?: FileVersion): Pro
   )
 }
 
-/** What a change has made beside the name so far, and nobody else. */
 type Own = { staged?: FileStats; held?: FileStats; isMade: boolean }
 
 async function withdraw({ parent, name }: Place, { staged, held }: Own): Promise<void> {
   const sides = sideNames(name)
   if (staged) await unlinkOwn(fdPath(parent, sides.staged), staged).catch(() => undefined)
   if (held) await unlinkOwn(fdPath(parent, sides.held), held).catch(() => undefined)
+}
+
+/** The content at the name now, none when nothing is there. What is no file has none to tell. */
+async function conflictOf(place: Place, close: CloseHandle): Promise<Unswapped> {
+  try {
+    const file = await openedAt(place.parent, place.name)
+    if (file === undefined) return { kind: 'conflict', present: null }
+    try {
+      if (!(await file.stat()).isFile()) return { kind: 'refused', reason: 'conflict' }
+      const { digest, executable } = await contentOf(file)
+      return { kind: 'conflict', present: { digest, executable } }
+    } finally {
+      await close(file)
+    }
+  } catch (error) {
+    return errorCode(error) === 'ELOOP'
+      ? { kind: 'refused', reason: 'conflict' }
+      : { kind: 'unknown' }
+  }
+}
+
+async function giveMode(
+  place: Place,
+  staged: FileStats,
+  mode: number,
+  close: CloseHandle,
+): Promise<void> {
+  const file = await openedAt(place.parent, place.name)
+  if (file === undefined) return
+  try {
+    if (tokenOf(await file.stat({ bigint: true })).token === tokenOf(staged).token)
+      await file.chmod(mode)
+  } finally {
+    await close(file)
+  }
 }
 
 const permissionsOf = (stat: FileStats) => stat.mode & 0o777n
@@ -102,6 +136,7 @@ export function createFileSwap(
 ): FileSwap {
   const { close } = options
   const step = async (done: SwapStep) => options.onStep?.(done)
+  const conflictAt = (place: Place) => conflictOf(place, close)
 
   async function stage(place: Place, to: Replacement, was: FileStats | undefined, own: Own) {
     const path = fdPath(place.parent, sideNames(place.name).staged)
@@ -112,25 +147,6 @@ export function createFileSwap(
     const stat = await writeStaged(path, to, was, { close, onCreated })
     await step('staged')
     return stat
-  }
-
-  /** The content at the name now, none when nothing is there. What is no file has none to tell. */
-  async function conflictAt(place: Place): Promise<Unswapped> {
-    try {
-      const file = await openedAt(place.parent, place.name)
-      if (file === undefined) return { kind: 'conflict', present: null }
-      try {
-        if (!(await file.stat()).isFile()) return { kind: 'refused', reason: 'conflict' }
-        const { digest, executable } = await contentOf(file)
-        return { kind: 'conflict', present: { digest, executable } }
-      } finally {
-        await close(file)
-      }
-    } catch (error) {
-      return errorCode(error) === 'ELOOP'
-        ? { kind: 'refused', reason: 'conflict' }
-        : { kind: 'unknown' }
-    }
   }
 
   /** Once the change is made its own names stay for whoever comes next, and what fails then is unknown. */
@@ -193,24 +209,13 @@ export function createFileSwap(
     }
   }
 
-  async function giveMode(place: Place, staged: FileStats, mode: number): Promise<void> {
-    const file = await openedAt(place.parent, place.name)
-    if (file === undefined) return
-    try {
-      if (tokenOf(await file.stat({ bigint: true })).token === tokenOf(staged).token)
-        await file.chmod(mode)
-    } finally {
-      await close(file)
-    }
-  }
-
   const putting = (
     place: Place,
     staged: FileStats,
     executable: Replacement['executable'],
   ): Exchange => ({
     swap: () => renameInPlace(place, staged),
-    follow: late => giveMode(place, staged, withExecutable(late.mode, executable)),
+    follow: late => giveMode(place, staged, withExecutable(late.mode, executable), close),
   })
 
   return {

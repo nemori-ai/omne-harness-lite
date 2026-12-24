@@ -125,6 +125,12 @@ export type FileTree = Pick<
   'list' | 'search' | 'mkdir' | 'remove' | 'move' | 'copy'
 >
 
+async function clearedNames(guard: NameGuard, directory: FileHandle, listed: readonly string[]) {
+  if (!(await guard.settleAll(directory, listed))) return listed
+  const { names } = await entryNames(directory)
+  return names.some(name => sidesFrom(name, names) !== undefined) ? undefined : names
+}
+
 async function entryAt(
   directory: FileHandle,
   name: string,
@@ -465,13 +471,9 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       return 'unknown'
     }
     if (listing.undecodable.length > 0) return 'unsupported'
-    if (await env.guard.settleAll(directory, listing.names)) {
-      listing = await entryNames(directory)
-      // Something of somebody's is still in it, with no room to keep it: it goes with no tree.
-      if (listing.names.some(name => sidesFrom(name, listing.names) !== undefined))
-        return 'unavailable'
-    }
-    for (const name of listing.names) {
+    const names = await clearedNames(env.guard, directory, listing.names)
+    if (names === undefined) return 'unavailable'
+    for (const name of names) {
       let info: FileStats
       try {
         info = await lstat(fdPath(directory, name), { bigint: true })
@@ -754,7 +756,6 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   ): ReturnType<FileSystemFacility<unknown>['copy']> {
     const { requestId } = request
     if (!sourceStat.isFile()) return reject(requestId, 'unsupported')
-    // Neither a link nor a file with a second name comes apart from what it stands for.
     if (targetStat !== undefined && (!targetStat.isFile() || targetStat.nlink > 1n))
       return reject(requestId, 'unsupported')
     let input: FileHandle
@@ -819,7 +820,6 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     }
   }
 
-  /** Beside the name first, so that a copy that stops leaves nothing half written at it. */
   async function copyStaged(
     { requestId, replace }: Parameters<FileSystemFacility<unknown>['copy']>[0],
     input: FileHandle,

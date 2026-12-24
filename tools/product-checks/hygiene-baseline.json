@@ -234,15 +234,15 @@
       },
       "packages/execution/execution-environment-host-local/src/host-file-batch.ts": {
         "count": 1,
-        "longest": 275
+        "longest": 272
       },
       "packages/execution/execution-environment-host-local/src/host-file-tree.ts": {
         "count": 1,
-        "longest": 610
+        "longest": 606
       },
       "packages/execution/execution-environment-host-local/src/host-files.ts": {
         "count": 2,
-        "longest": 610
+        "longest": 608
       },
       "packages/execution/execution-environment-host-local/src/host-paths.ts": {
         "count": 2,

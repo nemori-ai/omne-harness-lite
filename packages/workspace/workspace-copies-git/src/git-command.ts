@@ -25,7 +25,6 @@ export type NoGit = Readonly<{ kind: 'unsupported'; reason: string }>
 export type GitRun = Readonly<{ code: number; stdout: Buffer; stderr: string }>
 
 export type GitRequest = Readonly<{
-  /** What goes before the command. */
   settings?: readonly string[]
   args: readonly string[]
   input?: Buffer

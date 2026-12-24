@@ -17,8 +17,7 @@ export type KeptLimits = Readonly<{ overwrittenRetainedBytes: number; overwritte
 export type KeptFiles = Readonly<{
   /** False at the bound, after what is past its time has been cleared. */
   hasRoom(): Promise<boolean>
-  /** Sets aside what a file holds, over again until a last look finds nothing in it but that or the `known`.
-   *  It takes no notice of the bound: what is in hand here has no other place. */
+  /** Over again until a last look finds nothing in the file but what is set aside, or the `known`. */
   keepAll(file: FileHandle, at: KeepAt): Promise<Accounted>
   open(kept: FileKeptRef): Promise<Readonly<{ facts: KeptFile; content: FileHandle }> | undefined>
 }>
@@ -138,7 +137,6 @@ export function createKeptFiles(
       if (isAll || copies === COPIES) return { kept: last && { id: last.id }, isAll }
       await onStep?.('found')
       const copy = await copyOf(file, path)
-      // Another program wrote over what the copy before holds: that one is nobody's loss.
       if (last !== undefined) await rm(join(directory, last.id), { recursive: true, force: true })
       last = copy
       await onStep?.('kept')

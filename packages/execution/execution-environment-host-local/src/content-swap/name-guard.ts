@@ -23,7 +23,8 @@ export type Uncleared = 'setAsideFull' | 'unavailable'
 
 export type SetAside = Readonly<{ path: string; kept: FileKeptRef }>
 
-/** What a stopped change left beside the names: what of it was set aside now, and why any is still there. */
+export type LeftoverSetAside = Readonly<{ kind: 'leftoverSetAside'; path: string; kept: string }>
+
 export type Leftover = Readonly<{ uncleared: Uncleared | undefined; kept: readonly SetAside[] }>
 
 export type NameGuard = Readonly<{
@@ -65,10 +66,16 @@ export function createNameGuard(
     kept: KeptFiles | undefined
     waitMs: number
     close: CloseHandle
-    onSetAside(aside: SetAside): void
+    diagnose?: ((diagnostic: LeftoverSetAside) => void) | undefined
   }>,
 ): NameGuard {
-  const { kept, waitMs, close, onSetAside } = options
+  const { kept, waitMs, close, diagnose } = options
+
+  function tell({ path, kept: { id } }: SetAside): void {
+    try {
+      diagnose?.({ kind: 'leftoverSetAside', path, kept: id })
+    } catch {}
+  }
 
   async function isStillThere(side: FileHandle, place: Place): Promise<boolean> {
     const target = await openedAt(place.parent, place.name)
@@ -97,21 +104,18 @@ export function createNameGuard(
         if (kept !== undefined) {
           if (!(await kept.hasRoom())) return 'setAsideFull'
           const path = await pathAt(place)
-          // The change was answered or is gone: what is written from here on comes after it.
           const found = await kept.keepAll(side, { path })
           if (found.kept !== undefined) aside = { path, kept: found.kept }
         } else if (isHeld) return 'unavailable'
       }
       await unlink(fdPath(place.parent, sideName))
-      if (aside !== undefined) onSetAside(aside)
+      if (aside !== undefined) tell(aside)
       return aside
     } finally {
       await close(side)
     }
   }
 
-  /** What was held is somebody's content. What was staged was never at the name: with no place to set things
-   *  aside it goes, so that it does not stand in the way of every later change. */
   async function clearBoth(parent: FileHandle, sides: SideNames): Promise<Leftover> {
     const place = { parent, name: sides.name }
     const kept: SetAside[] = []

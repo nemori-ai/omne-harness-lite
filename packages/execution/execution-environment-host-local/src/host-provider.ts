@@ -100,7 +100,6 @@ export type HostFilesDiagnostic =
       requestId: string
     }>
   | Readonly<{
-      /** A change stopped halfway had left it beside the file; it is kept under this id for a while. */
       kind: 'leftoverSetAside'
       provider: string
       generation: string

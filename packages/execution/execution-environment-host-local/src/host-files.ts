@@ -384,6 +384,11 @@ async function writeAll(handle: FileHandle, bytes: Uint8Array): Promise<boolean>
   return true
 }
 
+const keptFilesIn = ({ stateDirectory, now }: HostFilesEngineOptions, limits: HostFilesLimits) =>
+  stateDirectory === undefined
+    ? undefined
+    : createKeptFiles(join(stateDirectory, 'overwritten'), limits, now)
+
 export function createHostFilesEngine(
   options: HostFilesEngineOptions = {},
   limits?: Partial<HostFilesLimits>,
@@ -392,10 +397,8 @@ export function createHostFilesEngine(
   const bounds = { limits: hostFilesLimits(limits), scope }
   const macosPrerequisite = macosFilesPrerequisite(options.stateDirectory)
   const { diagnose } = options
-  const kept =
-    options.stateDirectory === undefined
-      ? undefined
-      : createKeptFiles(join(options.stateDirectory, 'overwritten'), bounds.limits, options.now)
+  const kept = keptFilesIn(options, bounds.limits)
+  const guarding = { kept, waitMs: bounds.limits.writeWaitMs, diagnose }
   const generation = randomUUID()
   const running = new Set<string>()
   const sealed = new Set<string>()
@@ -466,16 +469,7 @@ export function createHostFilesEngine(
 
     const paths = bindScoped(fences, unrooted, closeOrTrack)
     const closeCheck = createCloseCheck({ paths, fences, macosRoots, macosPrerequisite, diagnose })
-    const guard = createNameGuard({
-      kept,
-      waitMs: bounds.limits.writeWaitMs,
-      close: closeOrTrack,
-      onSetAside: ({ path, kept: { id } }) => {
-        try {
-          diagnose?.({ kind: 'leftoverSetAside', path, kept: id })
-        } catch {}
-      },
-    })
+    const guard = createNameGuard({ ...guarding, close: closeOrTrack })
     const changes: FileChanges = createFileChanges({
       paths,
       scope,

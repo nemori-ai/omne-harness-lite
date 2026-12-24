@@ -5,6 +5,7 @@ import type { Condition } from './content-swap/file-swap.ts'
 import {
   openedAt,
   statAt,
+  type LeftoverSetAside,
   type NameGuard,
   type Place,
   type SetAside,
@@ -67,12 +68,7 @@ export type HostFileDiagnostic =
       temporary: string
       code?: string
     }>
-  | Readonly<{
-      /** A change stopped halfway had left it beside the file; it is kept under this id for a while. */
-      kind: 'leftoverSetAside'
-      path: string
-      kept: string
-    }>
+  | LeftoverSetAside
   | Readonly<{
       /** A request refused unavailable because of what the host lacks: which of it, for which request. */
       kind: 'filesUnavailable'
@@ -189,6 +185,7 @@ type Ready = Staged & Readonly<{ staged: FileStats }>
 
 type Stop = 'conflict' | 'closed' | 'effectUnknown' | 'unavailable'
 
+type Recorded = Readonly<{ manifest: Manifest; file: string; kept: readonly SetAside[] }>
 type Publication = Readonly<{
   receipts: readonly string[]
   kept: readonly SetAside[]
@@ -238,6 +235,17 @@ async function targetRefusal(
   return version === undefined || versionOf(existing) === version
     ? undefined
     : reject(requestId, 'conflict')
+}
+
+/** Into `staged` as soon as the file is there, so that it is discarded with the others. */
+async function stageItem(item: Staged, close: CloseHandle, staged: Ready[]): Promise<void> {
+  const { parent, temp, bytes, was } = item
+  await writeStaged(fdPath(parent, temp), { bytes, executable: undefined }, was?.stat, {
+    close,
+    onCreated: async created => {
+      staged.push({ ...item, staged: created })
+    },
+  })
 }
 
 async function discardAll(items: readonly Ready[]): Promise<boolean> {
@@ -548,43 +556,28 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
   async function stageAndPublish(
     requestId: string,
     items: readonly Staged[],
-    {
-      manifest,
-      file,
-      kept,
-    }: Readonly<{ manifest: Manifest; file: string; kept: readonly SetAside[] }>,
+    { manifest, file, kept }: Recorded,
   ): Promise<FacilityResult<FileBatchOutcome>> {
     const staged: Ready[] = []
     try {
-      for (const item of items) {
-        const { parent, temp, bytes, was } = item
-        await writeStaged(fdPath(parent, temp), { bytes, executable: undefined }, was?.stat, {
-          close: env.close,
-          onCreated: async created => {
-            staged.push({ ...item, staged: created })
-          },
-        })
-      }
+      for (const item of items) await stageItem(item, env.close, staged)
       await writeManifest(file, { ...manifest, state: 'publishing' })
     } catch (error) {
       if (!(await discardAll(staged))) return unknown(requestId)
       await unlink(file).catch(() => undefined)
       return failed(requestId, changeFailure(error), 'notFound')
     }
-    const publication = await publishAll(staged, manifest, file)
-    return settle(requestId, staged, manifest, file, {
-      ...publication,
-      kept: [...kept, ...publication.kept],
-    })
+    const published = await publishAll(staged, manifest, file, [...kept])
+    return settle(requestId, staged, manifest, file, published)
   }
 
   async function publishAll(
     staged: readonly Ready[],
     manifest: Manifest,
     file: string,
+    kept: SetAside[],
   ): Promise<Publication> {
     const receipts: string[] = []
-    const kept: SetAside[] = []
     let at = 0
     for (; at < staged.length; at++) {
       const item = staged[at]
