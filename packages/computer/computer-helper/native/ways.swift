@@ -44,12 +44,14 @@ extension Hand {
   /// One that opens a question answers only once that is over, so no answer in time is none here.
   mutating func ask(_ one: AXUIElement, _ action: String) throws {
     try go()
+    acts()
     let answer = AXUIElementPerformAction(one, action as CFString)
     if [.actionUnsupported, .invalidUIElement].contains(answer) { throw Unable.stale }
     sent = true
   }
   mutating private func put(_ value: CFTypeRef, _ name: String, on one: AXUIElement) throws {
     try go()
+    acts()
     let answer = AXUIElementSetAttributeValue(one, name as CFString, value)
     // One that does not answer in time was asked, and may still do it.
     guard [.success, .cannotComplete].contains(answer) else { throw Unable.unfit }
@@ -145,6 +147,7 @@ extension Hand {
     guard part.location != NSNotFound else { throw NoSuchChoice(has: []) }
     try go()
     // A field of one line has nothing chosen in it before the keyboard of its window is there.
+    acts()
     if try !focused(field) {
       AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
       _ = try until(300) { try focused(field) }
@@ -199,9 +202,11 @@ extension Hand {
     let aim = try aim()
     try go()
     try turned(["turn": true], aim) { _ in
-      var at = bar as! AXUIElement
+      let bar = bar as! AXUIElement
+      var at = bar
       func below(_ one: AXUIElement) throws -> [AXUIElement] {
-        try children(of: one).flatMap { try text($0, kAXRoleAttribute) == kAXMenuRole as String ? try children(of: $0) : [$0] }
+        // The first menu is that of the system: it puts the machine to sleep and logs the person out.
+        try children(of: one).dropFirst(CFEqual(one, bar) ? 1 : 0).flatMap { try text($0, kAXRoleAttribute) == kAXMenuRole as String ? try children(of: $0) : [$0] }
       }
       func titles(_ all: [AXUIElement]) throws -> [String] {
         try all.compactMap { try text($0, kAXTitleAttribute) }.filter { !$0.isEmpty }
@@ -319,11 +324,17 @@ extension Hand {
     try turned(step, aim) { aim in
       let (from, to) = (try place(step["from"], in: aim), try place(step["to"], in: aim))
       try go()
+      downs.put(Down(run: window.run.name, window: window.number, at: from, bounds: aim.bounds))
       sent = true
       aim.mouse(.leftMouseDown, at: from, count: 1, flags: [])
-      var last = from
-      // The button goes up again whatever happens on the way.
-      defer { aim.mouse(.leftMouseUp, at: last, count: 1, flags: []) }
+      var (last, isThere) = (from, false)
+      // The button goes up again whatever happens on the way, and what is stopped half way is put back where it was: it would
+      // be dropped on whatever lies there.
+      defer {
+        if !isThere { aim.mouse(.leftMouseDragged, at: from, count: 1, flags: []) }
+        aim.mouse(.leftMouseUp, at: isThere ? last : from, count: 1, flags: [])
+        downs.empty()
+      }
       usleep(30_000)
       for part in 1...12 {
         try go()
@@ -332,6 +343,7 @@ extension Hand {
         aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
         usleep(12_000)
       }
+      isThere = true
       usleep(60_000)
     }
   }

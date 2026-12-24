@@ -5,6 +5,8 @@ import type { HandSpot, HandStep } from './hands.ts'
 /** Where text can be written. A password is the person's to type. */
 const WRITABLE: ReadonlySet<string> = new Set(['text field', 'text area', 'combo box'])
 const OPENS_MENU: ReadonlySet<string> = new Set(['pop up button', 'menu button'])
+const opensMenu = (element: SeenElement | undefined) =>
+  element !== undefined && OPENS_MENU.has(element.role)
 
 export function within(
   elements: readonly SeenElement[],
@@ -50,7 +52,8 @@ type Ways = { [K in ActStep['do']]: (step: Of<K>, touched: Touched) => Way | Ste
 
 const WAYS: Ways = {
   click({ times, held }, { spots, element, elements, turn }) {
-    if (element !== undefined && OPENS_MENU.has(element.role)) return 'opens-menu'
+    const isRightButton = held.includes('control')
+    if (opensMenu(element) || isRightButton) return 'opens-menu'
     const row = element && within(elements, element.id, 'row')
     const how = held.length !== 1 || times === 2 ? undefined : CHOOSES[held[0]!]
     if (row !== undefined && turn && how !== undefined)
@@ -88,11 +91,14 @@ const WAYS: Ways = {
   }),
   menu: ({ path }) => ({ step: { do: 'menu', path }, at: null, proves: 'itself' }),
   window: ({ to }) => ({ step: { do: 'window', to }, at: null, proves: 'kept' }),
-  drag: (_, { spots, element, turn }) => ({
-    step: { do: 'drag', from: spots[0]!, to: spots[1]!, turn },
-    at: element?.id ?? null,
-    proves: 'itself',
-  }),
+  drag: (_, { spots, element, turn }) =>
+    opensMenu(element)
+      ? 'opens-menu'
+      : {
+          step: { do: 'drag', from: spots[0]!, to: spots[1]!, turn },
+          at: element?.id ?? null,
+          proves: 'itself',
+        },
 }
 const CHOOSES: Readonly<Partial<Record<string, 'add' | 'range'>>> = { cmd: 'add', shift: 'range' }
 const own = ({ element }: Touched, step: (id: string) => HandStep, proves: Proves) =>

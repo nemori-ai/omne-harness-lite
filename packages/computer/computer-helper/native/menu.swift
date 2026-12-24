@@ -10,6 +10,8 @@ import AppKit
   private let awake = Awake()
   private var use: (windows: Int, apps: [String]) = (0, [])
   private var lifting = false
+  /// Pressed, and on no disk yet, neither here nor with the server.
+  private var unkept: Set<String> = []
 
   init(_ stops: Stops, _ box: LockBox, say: @escaping ([String: Any]) -> Void) {
     (self.stops, self.box, self.say) = (stops, box, say)
@@ -27,10 +29,23 @@ import AppKit
     draw()
   }
   /// The server has it now, and it is no longer for this program to remember.
-  func unbox(_ name: String) { box.take(name) }
+  func unbox(_ name: String) {
+    box.take(name)
+    unkept.remove(name)
+    draw()
+  }
+  /// The helper before this one may have kept a lock while this one was starting already.
+  func recalls() {
+    for name in box.all where !stops.marks.contains(name) {
+      stops.mark(name)
+      say(["event": "pressed", "lock": name])
+    }
+    draw()
+  }
   func clear(_ name: String) {
     stops.clear(name)
     box.take(name)
+    unkept.remove(name)
     draw()
   }
 
@@ -38,7 +53,7 @@ import AppKit
     guard stops.marks.isEmpty else { return }
     let name = "all-\(UUID().uuidString.lowercased())"
     stops.mark(name)
-    box.put(name)
+    if !box.put(name) { unkept.insert(name) }
     say(["event": "pressed", "lock": name])
     draw()
   }
@@ -68,7 +83,8 @@ import AppKit
     let menu = NSMenu()
     menu.autoenablesItems = false
     let apps = use.apps.isEmpty ? "\(use.windows) 扇窗口" : use.apps.joined(separator: "、")
-    line(menu, locked ? "已停手：看与动都不做，直到你解锁" : "正在用：\(apps)", nil)
+    let stopped = unkept.isEmpty ? "已停手：看与动都不做，直到你解锁" : "已停手，但没能存盘：omne 重启之后要再按一次"
+    line(menu, locked ? stopped : "正在用：\(apps)", nil)
     menu.addItem(.separator())
     if locked {
       line(menu, lifting ? "正在解锁…" : "全部解锁", lifting ? nil : #selector(liftAll))

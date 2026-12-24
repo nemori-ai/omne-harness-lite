@@ -68,8 +68,9 @@ export class Keeper {
     return this.locks.may === 'locked'
   }
 
-  /** Reads what the one before left, so that a lock stands before anybody asks for anything. False: it cannot be read. */
-  begin(): Promise<boolean> {
+  /** Reads what the one before left, so that a lock stands before anybody asks. False: it cannot be read, or is another's. */
+  async begin(): Promise<boolean> {
+    if (this.over) return false
     this.reading ??= this.read()
     return this.reading
   }

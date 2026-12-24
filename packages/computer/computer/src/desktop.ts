@@ -359,11 +359,12 @@ export class Desktop {
     )
     if (acted.kind === 'not-acted') return refused(NOT_ACTED[acted.why])
     const frame = input.look ? await this.frame(held, null, this.policy.frameLongSide) : undefined
+    const locked = this.stopped() !== undefined
     return given({
       window: held.ref,
       steps: acted.steps,
-      stopped: acted.stopped,
-      change: acted.seen === null ? null : this.change(scope, held, acted.seen),
+      stopped: locked ? 'locked' : acted.stopped,
+      change: locked || acted.seen === null ? null : this.change(scope, held, acted.seen),
       frame: frame?.kind === 'given' ? frame.value : null,
     })
   }
@@ -639,7 +640,7 @@ export class Desktop {
       return known
     }
     if (held === undefined || held.run !== known.run.run) return refused({ why: 'closed' })
-    return { known, held }
+    return this.stopped() ?? { known, held }
   }
 
   private async looked(

@@ -41,11 +41,12 @@ struct Hand {
   private let batch: String
   private let stops: Stops
   private let seat: SeatWatch
+  let downs: DownBox
   let app: AXUIElement
   var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
-  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch) {
-    (self.window, self.batch, self.stops, self.seat) = (window, batch, stops, seat)
+  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox) {
+    (self.window, self.batch, self.stops, self.seat, self.downs) = (window, batch, stops, seat, downs)
     app = AXUIElementCreateApplication(window.run.pid)
   }
 
@@ -74,6 +75,8 @@ struct Hand {
     }
   }
 
+  /// Said before what takes effect by itself: an application may answer only once all that came of it is over.
+  func acts() { seat.acts(on: window.run.pid) }
   /// Before every key and every press: whether it may still go, and nobody is there.
   func go() throws {
     if let kept = Unable(stops.verdict(batch)) { throw kept }
@@ -135,26 +138,33 @@ struct Hand {
   /// The window has the keyboard of its application before the first key: else it would go to another window of it.
   func turned(_ step: [String: Any], _ aim: Aim, _ work: (Aim) throws -> Void) throws {
     guard step["turn"] as? Bool == true else { return try work(self.aim()) }
-    seat.acts(on: window.run.pid)
+    acts()
+    var isAwake = false
+    defer { if isAwake { aim.rests() } }
     for _ in 0..<2 where try !hasKeyboard() {
       try go()
       if let other = try attribute(app, kAXFocusedWindowAttribute), let number = numberOf(other as! AXUIElement) {
         Aim(pid: aim.pid, window: number, bounds: .zero).rests()
         usleep(10_000)
       }
+      isAwake = true
       aim.becomesKey()
       for _ in 0..<20 where try !hasKeyboard() { usleep(10_000) }
     }
     guard try hasKeyboard() else { throw Unable.notTheKeyWindow }
     // Told again even where it had it: an application that rests takes a first press only for being woken.
     try go()
+    isAwake = true
     aim.becomesKey()
     usleep(40_000)
-    defer { aim.rests() }
     // The person may have moved it, or it has scrolled, since it was aimed at.
     try work(self.aim())
   }
-  /// A key names no window: it goes to the one that has the keyboard of its application.
+  /// A key names no window: it goes to the one that has the keyboard of its application, and another may come up meanwhile.
+  func goes() throws {
+    try go()
+    try hears()
+  }
   func hears() throws { guard try hasKeyboard() else { throw Unable.notTheKeyWindow } }
   func hasKeyboard() throws -> Bool {
     guard let one = try attribute(app, kAXFocusedWindowAttribute) else { return false }
@@ -225,8 +235,7 @@ struct Hand {
     let held = CGEventFlags(rawValue: UInt64(flags(step["held"] as? [String] ?? []).rawValue))
     try go()
     try turned(step, aim) { aim in
-      try hears()
-      try go()
+      try goes()
       strike(key.code, held, key.text, aim)
     }
   }
@@ -254,13 +263,13 @@ struct Hand {
       try hears()
       try choose(field, after ? NSRange(location: before.utf16.count, length: 0) : NSRange(location: 0, length: before.utf16.count))
       if words.isEmpty, !after, !before.isEmpty {
-        try go()
+        try goes()
         strike(51, [], nil, aim)
       }
       try say(words, aim)
       // A tab leaves a field of one line; in a text of many it would be one more letter.
       guard finish == "enter" || finish == "leave" && !manyLines else { return }
-      try go()
+      try goes()
       strike(finish == "enter" ? 36 : 48, [], nil, aim)
     }
     guard manyLines || finish == "leave" else { return false }
@@ -269,7 +278,7 @@ struct Hand {
   }
   mutating func say(_ words: String, _ aim: Aim) throws {
     for character in words {
-      try go()
+      try goes()
       // A line break written as a letter is taken for one by few applications.
       if character.isNewline { strike(36, [], nil, aim) } else { strike(0, [], String(character), aim) }
     }
@@ -289,7 +298,7 @@ struct Hand {
       try say(step["text"] as? String ?? "", aim)
       let finish = step["finish"] as? String ?? "stay"
       guard finish != "stay" else { return }
-      try go()
+      try goes()
       strike(finish == "enter" ? 36 : 48, [], nil, aim)
     }
     return false
@@ -307,6 +316,7 @@ struct Hand {
       usleep(12_000)
       aim.mouse(.leftMouseUp, at: place, count: 1, flags: [])
     } else if try !focused(field) {
+      acts()
       AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
     }
     for _ in 0..<30 {

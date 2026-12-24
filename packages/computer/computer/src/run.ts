@@ -144,7 +144,8 @@ export class Run {
   }
   touched(number: number, what: string): void {
     const cell = this.cells[number]
-    if (cell !== undefined) this.tools.off.touched(this.order.app, cell, what)
+    if (cell !== undefined && what !== 'clipboard')
+      this.tools.off.touched(this.order.app, cell, what)
     this.cut('seat')
   }
   private apply(event: BatchEvent) {

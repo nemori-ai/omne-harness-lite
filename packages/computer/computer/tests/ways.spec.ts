@@ -84,6 +84,14 @@ describe('the way of a step', () => {
   it.each<[string, ActStep, readonly (HandSpot | undefined)[], string]>([
     ['what opens a menu', click(), [on('pop')], 'opens-menu'],
     ['what opens a menu of commands', click(), [on('more')], 'opens-menu'],
+    ['the right button', click({ held: ['control'] }), [on('cell')], 'opens-menu'],
+    ['the right button on a place', click({ held: ['control'] }), [POINT], 'opens-menu'],
+    [
+      'a drag that begins on what opens a menu',
+      { do: 'drag', from: 'x', to: 'y' },
+      [on('pop'), POINT],
+      'opens-menu',
+    ],
     ['what is greyed out', click(), [on('off')], 'disabled'],
     ['what went', click(), [on('gone')], 'stale'],
     ['a reference of another window', click(), [undefined], 'stale'],
@@ -279,6 +287,22 @@ describe('a way that touched what the person has', () => {
       return { kind: 'sent', kept: true }
     }
     expect(await act(pick(window))).toMatchObject({ steps: [{ end: 'done' }], stopped: 'seat' })
+  })
+
+  it('ends the batch and stays, where what the person copied was written over: that says nothing of how it was pressed', async () => {
+    const { hands, account, window, act } = await opened()
+    hands.next = () => {
+      hands.touch('clipboard')
+      return { kind: 'sent', kept: true }
+    }
+    expect(await act(pick(window), go(window))).toMatchObject({
+      steps: [{ end: 'done' }, { end: 'not-done' }],
+      stopped: 'seat',
+    })
+    hands.next = () => ({ kind: 'sent', kept: true })
+    expect((await act(pick(window))).steps).toMatchObject([{ end: 'done' }])
+    await settled()
+    expect(account.ways).toEqual({})
   })
 
   it('stays off with the next holder, for this version of the application on this system', () => {

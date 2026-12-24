@@ -42,7 +42,7 @@ private final class Stamped: NSWindow {
       acted?.orderFrontRegardless()
     }
     if isPerson { openWork() }
-    raises = whenAsked { [weak self] in self?.acted?.orderFrontRegardless() }
+    raises = whenAsked { [weak self] in self?.disturbs() }
     NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: nil) { _ in
       log.write("active")
     }
@@ -52,6 +52,26 @@ private final class Stamped: NSWindow {
   }
 
   private var raises: DispatchSourceSignal?
+  private let asked = NSTextField()
+  private func disturbs() {
+    switch argument("does") {
+    case "question":
+      // Behind the window of the person, as the system puts those of whoever is not in front: only the keyboard goes to it.
+      let made = window("Testbed question", CGRect(x: 60, y: 500, width: 260, height: 90), NSView())
+      asked.frame = NSRect(x: 20, y: 30, width: 200, height: 24)
+      made.contentView?.addSubview(asked)
+      if let acted { made.order(.below, relativeTo: acted.windowNumber) }
+      made.makeKey()
+      made.makeFirstResponder(asked)
+    case "other":
+      let other = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Testbed Modern.app")
+      NSWorkspace.shared.openApplication(at: other, configuration: NSWorkspace.OpenConfiguration())
+    case "copies":
+      // Not the clipboard of whoever sits here.
+      NSPasteboard(name: NSPasteboard.Name("test.computer-testbed")).clearContents()
+    default: acted?.orderFrontRegardless()
+    }
+  }
   /// At a signal of a test: does by itself what no step asked for, such as putting its window over that of the person.
   private func whenAsked(_ work: @escaping () -> Void) -> DispatchSourceSignal {
     signal(SIGUSR1, SIG_IGN)
@@ -99,7 +119,7 @@ private final class Stamped: NSWindow {
   }
 
   private func holds() -> [String: Any] {
-    var now: [String: Any] = ["marked": marked]
+    var now: [String: Any] = ["marked": marked, "asked": asked.stringValue]
     if isPerson { now["typed"] = argument("ime") == "yes" ? text.string : String(text.string.suffix(12)) }
     now["stamped-work"] = work?.stamps ?? 0
     if argument("untitled") == "yes" {

@@ -8,6 +8,7 @@ let trialBundle = "ai.nemori.trial.helper"
 /// for trials has its own, and so stands in nobody's way.
 final class DesktopLock {
   private var descriptor: Int32 = -1
+  var isHeld: Bool { descriptor >= 0 }
 
   func take() -> Bool {
     if descriptor >= 0 { return true }
@@ -80,10 +81,16 @@ private final class Flag: @unchecked Sendable {
   func raise() { lock.withLock { raised = true } }
 }
 
+/// What the system answers of an application it was asked to open.
+@MainActor private final class Handed {
+  var isOver = false
+  var app: NSRunningApplication?
+}
+
 /// Starts an application behind what the person has, once their hands rest, and sends it back if it comes forward. With a
 /// file, one that runs already is handed it the same way. Stopped by the name of its batch until the system is asked.
 @MainActor func start(
-  _ app: AppFacts, _ file: FileToOpen?, _ batch: String, _ lanes: Lanes, _ stops: Stops, waitMs: Double,
+  _ app: AppFacts, _ file: FileToOpen?, _ batch: String, _ lanes: Lanes, _ stops: Stops, _ seat: SeatWatch, waitMs: Double,
   restSeconds: Double = 2
 ) async throws -> Started {
   func goes(_ verdict: Stops.Verdict) throws {
@@ -98,32 +105,40 @@ private final class Flag: @unchecked Sendable {
     try goes(stops.verdict(batch))
   }
   try goes(stops.verdict(batch))
-  let before = NSRunningApplication(processIdentifier: frontPid())
   let running = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.resolvingSymlinksInPath() == app.path }
   // Where the person is, nothing is opened over what they have.
-  if let running, running == before { throw StartRefused.personHere }
-  var (back, order) = (before, inOrder())
+  if let running, running.processIdentifier == frontPid() { throw StartRefused.personHere }
   let quietly = NSWorkspace.OpenConfiguration()
   quietly.activates = false
   quietly.addsToRecentItems = false
-  let handed: NSRunningApplication?
-  if let file {
-    guard identity(of: file.url) == file.id else { throw StartRefused.changed }
-    // Better nothing than a question of the system over what the person does.
-    quietly.promptsUserIfNeeded = false
-    handed = try? await NSWorkspace.shared.open([file.url], withApplicationAt: app.path, configuration: quietly)
-  } else {
-    handed = try? await NSWorkspace.shared.openApplication(at: app.path, configuration: quietly)
+  // Better nothing than a question of the system over what the person does.
+  if file != nil { quietly.promptsUserIfNeeded = false }
+  if let file, identity(of: file.url) != file.id { throw StartRefused.changed }
+  seat.opens(app.path, running?.processIdentifier)
+  defer { seat.opened(app.path) }
+  // Watched while the system is still at it: an application may come forward before that is over, or though it failed.
+  let handed = Handed()
+  Task {
+    handed.app = if let file {
+      try? await NSWorkspace.shared.open([file.url], withApplicationAt: app.path, configuration: quietly)
+    } else {
+      try? await NSWorkspace.shared.openApplication(at: app.path, configuration: quietly)
+    }
+    handed.isOver = true
   }
+  while !handed.isOver { try? await Task.sleep(for: .milliseconds(10)) }
   // It was handed over: nothing more comes of it that a stop could keep back.
   stops.ends(batch)
-  guard let opened = handed, let run = Run(opened) else { throw StartRefused.failed }
-  var came = false
-  // An application that comes forward by itself does so just after it shows a window, some of them more than once.
   let now = { ProcessInfo.processInfo.systemUptime }
-  let until = now() + 8
+  guard let opened = handed.app, let run = Run(opened) else {
+    try? await Task.sleep(for: .milliseconds(500))
+    throw StartRefused.failed
+  }
+  seat.opens(app.path, run.pid)
+  // An application that comes forward by itself does so just after it shows a window, some of them more than once.
+  let (since, until) = (now(), now() + 8)
   var settled: Double?
-  // Asked beside the watch over the front: an application that is slow to answer while it starts must not blind it.
+  // Asked beside the watch: an application that is slow to answer while it starts must not hold up anything else.
   let showing = Flag()
   let asking = Task.detached {
     while !Task.isCancelled, !showing.up {
@@ -133,27 +148,11 @@ private final class Flag: @unchecked Sendable {
     }
   }
   defer { asking.cancel() }
-  while now() < min(settled ?? until, until) {
-    let (front, shown) = (NSRunningApplication(processIdentifier: frontPid()), inOrder())
-    let isFront = front?.processIdentifier == run.pid
-    let over = isFront || rose(run.pid, over: back?.processIdentifier ?? 0, from: order, to: shown)
-    order = shown
-    // They went there themselves: it is theirs, and says nothing of the application.
-    if over, personMayHave() { break }
-    if !isFront { back = front ?? back }
-    if isFront, let back, !back.isTerminated {
-      // Only brought back. Opened again, one that has every window minimized would raise one, and one without any would
-      // make a new document.
-      back.activate(options: [])
-      settled = now() + 1.5
-    } else if over, let back {
-      raises(back.processIdentifier)
-      settled = now() + 1.5
-    }
-    // A window that only passed over what the person has came forward too.
-    if over { came = true }
+  while now() < min(settled ?? until, until), seat.seen(app.path)?.isPersons == false {
+    if let came = seat.seen(app.path)?.cameAt { settled = max(came, since) + 1.5 }
     if settled == nil, opened.isFinishedLaunching, showing.up { settled = now() + 1.5 }
     try? await Task.sleep(for: .milliseconds(10))
   }
-  return Started(run: run, cameForward: came)
+  // A window that only passed over what the person has came forward too.
+  return Started(run: run, cameForward: seat.seen(app.path)?.cameAt != nil)
 }

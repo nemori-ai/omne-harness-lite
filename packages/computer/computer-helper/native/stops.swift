@@ -8,9 +8,11 @@ final class Stops: @unchecked Sendable {
   private var halted: [String] = []
   private var busy: Set<String> = []
   private var locks: Set<String> = []
+  /// Whoever this program works for is gone. It is no lock of the person: they may still press theirs.
+  private var isLeaving = false
 
   private func judged(_ batch: String) -> Verdict {
-    if !locks.isEmpty { return .locked }
+    if isLeaving || !locks.isEmpty { return .locked }
     return halted.contains(batch) ? .halted : .goes
   }
   func verdict(_ batch: String) -> Verdict { lock.withLock { judged(batch) } }
@@ -42,10 +44,9 @@ final class Stops: @unchecked Sendable {
   }
 
   /// No key begins after this; answers once the one under way is up again, or when that takes too long to wait for.
-  func endsAll(within seconds: Double) {
-    let until = Date(timeIntervalSinceNow: seconds)
+  func endsAll(until: Date) {
     lock.withLock {
-      locks.insert("gone")
+      isLeaving = true
       while !busy.isEmpty, lock.wait(until: until) {}
     }
   }
@@ -62,18 +63,53 @@ struct LockBox {
 
   var all: [String] {
     guard let place, let kept = try? Data(contentsOf: place) else { return [] }
-    return (try? JSONDecoder().decode([String].self, from: kept)) ?? []
+    // One that nobody can read was put there by somebody who stopped everything.
+    return (try? JSONDecoder().decode([String].self, from: kept)) ?? ["all-unreadable"]
   }
-  func put(_ name: String) { write(all.filter { $0 != name } + [name]) }
-  func take(_ name: String) { write(all.filter { $0 != name }) }
+  /// Whether it is on the disk now.
+  func put(_ name: String) -> Bool { write(all.filter { $0 != name } + [name]) }
+  func take(_ name: String) { _ = write(all.filter { $0 != name }) }
 
-  private func write(_ names: [String]) {
-    guard let place else { return }
-    guard !names.isEmpty else {
-      try? FileManager.default.removeItem(at: place)
-      return
+  private func write(_ names: [String]) -> Bool {
+    guard let place else { return false }
+    do {
+      if names.isEmpty {
+        if FileManager.default.fileExists(atPath: place.path) { try FileManager.default.removeItem(at: place) }
+      } else {
+        try FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(names).write(to: place, options: .atomic)
+      }
+      return true
+    } catch {
+      fputs("the locks could not be kept: \((error as NSError).domain) \((error as NSError).code)\n", stderr)
+      return false
     }
+  }
+}
+
+/// Where the button of a drag went down, on the disk until it is up: when this program is killed on the way, an application
+/// would go on dragging, and the next helper lets go there before it does anything else.
+struct Down: Codable {
+  let run: String
+  let window: UInt32
+  let at: CGPoint
+  let bounds: CGRect
+}
+struct DownBox: Sendable {
+  private let place: URL?
+  init(_ box: String?) { place = box.map { URL(fileURLWithPath: $0 + ".down") } }
+
+  func put(_ down: Down) {
+    guard let place else { return }
     try? FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try? JSONEncoder().encode(names).write(to: place, options: .atomic)
+    try? JSONEncoder().encode(down).write(to: place, options: .atomic)
+  }
+  func empty() { if let place { try? FileManager.default.removeItem(at: place) } }
+  func lifts() {
+    guard let place, let kept = try? Data(contentsOf: place) else { return }
+    if let down = try? JSONDecoder().decode(Down.self, from: kept), let run = Run(name: down.run) {
+      Aim(pid: run.pid, window: down.window, bounds: down.bounds).mouse(.leftMouseUp, at: down.at, count: 1, flags: [])
+    }
+    empty()
   }
 }

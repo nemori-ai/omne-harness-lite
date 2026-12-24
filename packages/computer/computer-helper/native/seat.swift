@@ -1,5 +1,5 @@
-// Watches what the person has while a step is done and for a moment after: the front, the keyboard and the order of the
-// windows. What a step took is given back at once, and said, so that this way of acting is not used here again.
+// Watches what the person has while a step is done or an application is opened, and for a moment after: the front, the
+// keyboard, the order of the windows and what they copied. What was taken is given back at once, and said.
 import AppKit
 import ApplicationServices
 
@@ -25,12 +25,13 @@ private func keyboardOwner(_ system: AXUIElement) -> pid_t? {
   var pid: pid_t = 0
   return AXUIElementGetPid(raw as! AXUIElement, &pid) == .success ? pid : nil
 }
-/// Whether the person may have done it: a click, or a key held as when going from one application to the next.
-func personMayHave() -> Bool {
-  [.leftMouseDown, .leftMouseUp, .rightMouseDown, .flagsChanged].contains { (kind: CGEventType) in
-    CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: kind) < 0.7
-  }
+/// Seconds since the person clicked, or held a key as when going from one application to the next.
+private func sincePersonWent() -> Double {
+  let kinds: [CGEventType] = [.leftMouseDown, .leftMouseUp, .rightMouseDown, .flagsChanged]
+  return kinds.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
 }
+private func returnIsDown() -> Bool { [36, 76].contains { CGEventSource.keyState(.hidSystemState, key: $0) } }
+private func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
 
 /// Whether a window of `target` went over one of another application between two looks, or came up new over those of the
 /// application the person is at. A new one behind those is where the system puts the windows of whoever is not in front.
@@ -63,30 +64,68 @@ final class SeatWatch: @unchecked Sendable {
   }
   /// One application that is acted in; several are at the same time.
   private struct Watched {
-    let hadKeyboard: Bool
-    var front: pid_t
+    var hadKeyboard: Bool
     var order: [Shown]
     /// The last step that sent something, and one that began since and sent nothing yet: a thing comes after its cause.
     var cause: Cause
     var next: Cause?
     var told: Cause?
     var until: Double?
-    var givesBackFrom = 0.0
+    var sentAt = -Double.infinity
   }
+  /// One that is being opened: it is known by where it lies until the system has started it.
+  struct Opening {
+    fileprivate var pid: pid_t?
+    fileprivate var order: [Shown]
+    fileprivate(set) var cameAt: Double?
+    fileprivate(set) var isPersons = false
+  }
+  private enum Stranger { case persons, opened(URL), brought }
+
   private let lock = NSCondition()
   private var all: [pid_t: Watched] = [:]
-  private let tell: ([String: Any]) -> Void
+  private var opening: [URL: Opening] = [:]
+  /// Where the person is, once for all that are acted in: whoever else is in front is not to stay there.
+  private var person: pid_t = 0
+  private var began = 0.0
+  private var went: [Double] = []
   private var clicked = -Double.infinity
+  private var gaveBack = 0.0
+  private var keyboard: pid_t?
+  private var (copies, copiesSeen) = (0, 0)
+  private let tell: ([String: Any]) -> Void
   private let system = AXUIElementCreateSystemWide()
+  private let clipboard: NSPasteboard
 
-  init(_ tell: @escaping ([String: Any]) -> Void) {
-    self.tell = tell
-    AXUIElementSetMessagingTimeout(system, 0.2)
-    let thread = Thread { [self] in while true { autoreleasepool { watch() } } }
-    thread.qualityOfService = .userInteractive
-    thread.start()
+  init(_ clipboard: NSPasteboard, _ tell: @escaping ([String: Any]) -> Void) {
+    (self.clipboard, self.tell) = (clipboard, tell)
+    // The second asks an application, which may hang; the first must go on seeing meanwhile.
+    for look in [watch, asks] {
+      let thread = Thread { [self] in
+        while true {
+          lock.withLock { while isIdle { lock.wait() } }
+          autoreleasepool(invoking: look)
+          usleep(6_000)
+        }
+      }
+      thread.qualityOfService = .userInteractive
+      thread.start()
+    }
   }
+  private var isIdle: Bool { all.isEmpty && opening.isEmpty }
 
+  /// As it is now, before anything of ours happens.
+  private func sees(_ add: ([Shown], pid_t?) -> Void) {
+    let (front, order, key, copied) = (frontPid(), inOrder(), keyboardOwner(system), clipboard.changeCount)
+    lock.withLock {
+      if isIdle {
+        (person, keyboard, copies, copiesSeen, began) = (front, key, copied, copied, uptime())
+        went = []
+      }
+      add(order, key)
+      lock.broadcast()
+    }
+  }
   func begins(_ batch: String, _ number: Int, on target: pid_t) {
     let cause = Cause(batch: batch, number: number)
     let known = lock.withLock {
@@ -94,75 +133,150 @@ final class SeatWatch: @unchecked Sendable {
       all[target]?.until = nil
       return all[target] != nil
     }
-    let front = frontPid()
-    guard !known, front != target, front != 0 else { return }
-    let now = Watched(hadKeyboard: keyboardOwner(system) == target, front: front, order: inOrder(), cause: cause)
-    lock.withLock {
-      all[target] = now
-      lock.signal()
-    }
+    if !known { sees { all[target] = Watched(hadKeyboard: $1 == target, order: $0, cause: cause) } }
   }
   /// The step under way there is about to send something.
   func acts(on target: pid_t) {
     lock.withLock {
+      all[target]?.sentAt = uptime()
       guard let next = all[target]?.next else { return }
       all[target]?.cause = next
       all[target]?.next = nil
     }
   }
-  /// For a test to say what no program can do: that the person clicked just now.
-  func personClicked() { lock.withLock { clicked = ProcessInfo.processInfo.systemUptime } }
-
-  /// An application may take its time to come forward, and one that did once may do so again.
+  /// An application may take its time to come forward, or to bring another, and one that did once may do so again.
   func ends(on target: pid_t) {
-    let now = ProcessInfo.processInfo.systemUptime
     lock.withLock {
       let wasTold = all[target]?.told != nil
-      all[target]?.until = now + (wasTold ? 1.5 : 0.4)
+      all[target]?.until = uptime() + (wasTold ? 1.5 : 1)
     }
   }
 
-  private func watch() {
-    let watched = lock.withLock {
-      while all.isEmpty { lock.wait() }
-      return all
-    }
-    let front = frontPid()
-    let (keyboard, order) = (keyboardOwner(system), inOrder())
-    for (target, one) in watched {
-      if let until = one.until, ProcessInfo.processInfo.systemUptime > until {
-        lock.withLock { if all[target]?.until == until { all[target] = nil } }
-      } else if front == target {
-        touched(target, "front", order)
-      } else if keyboard == target, !one.hadKeyboard {
-        touched(target, "keyboard", order)
-      } else {
-        // The person may go from one application to another meanwhile: it is given back to the one they went to.
-        if front != 0 { lock.withLock { all[target]?.front = front } }
-        if rose(target, over: front, from: one.order, to: order) { touched(target, "order", order) }
-      }
-      lock.withLock { all[target]?.order = order }
-    }
-    usleep(6_000)
+  func opens(_ path: URL, _ pid: pid_t?) {
+    if lock.withLock({ opening[path] == nil }) { return sees { order, _ in opening[path] = Opening(pid: pid, order: order) } }
+    lock.withLock { opening[path]?.pid = pid }
   }
-  private func touched(_ target: pid_t, _ what: String, _ order: [Shown]) {
-    let now = ProcessInfo.processInfo.systemUptime
-    let (one, clicked) = lock.withLock { (all[target], self.clicked) }
-    guard let one else { return }
-    if personMayHave() || now - clicked < 1.5 {
-      // They went there themselves: it is theirs now.
-      if what != "order" { lock.withLock { all[target] = nil } }
+  func seen(_ path: URL) -> Opening? { lock.withLock { opening[path] } }
+  func opened(_ path: URL) { lock.withLock { opening[path] = nil } }
+
+  /// Waits until nothing is watched any more: what was done last may still take the front, and nobody else gives it back.
+  func rests(until end: Date) {
+    while Date() < end, lock.withLock({ !isIdle }) { usleep(20_000) }
+  }
+  /// For a test to say what no program can do: that the person clicked just now.
+  func personClicked() { lock.withLock { clicked = uptime() } }
+
+  private func asks() {
+    let (key, copied) = (keyboardOwner(system), clipboard.changeCount)
+    lock.withLock { (keyboard, copies) = (key, copied) }
+  }
+
+  /// Whether the person may have gone somewhere just now; when they did is kept for what comes of it later.
+  private func mayHaveGone(_ now: Double) -> Bool {
+    let (since, pressed) = (sincePersonWent(), returnIsDown())
+    return lock.withLock {
+      for at in [now - since, clicked] + (pressed ? [now] : []) where at > (went.last ?? began - 2) + 0.05 {
+        went = went.suffix(31) + [at]
+      }
+      return since < 0.7 || now - clicked < 1.5
+    }
+  }
+  /// One that is in front and that nobody acts in: the person's, unless they did nothing that could have brought it.
+  private func judged(_ front: pid_t, _ gone: Bool, _ now: Double) -> Stranger {
+    guard !gone, let app = NSRunningApplication(processIdentifier: front) else { return .persons }
+    let path = app.bundleURL?.resolvingSymlinksInPath()
+    let born = app.launchDate.map { now + $0.timeIntervalSinceNow } ?? 0
+    return lock.withLock {
+      if let path, opening[path] != nil { return .opened(path) }
+      // A return may have chosen it, and one that the person started comes when it is ready.
+      let started = now - born < 10 && (born < began || went.contains { (-0.3...1.5).contains(born - $0) })
+      let chosen = now - (went.last ?? 0) < 1
+      return app.activationPolicy != .regular || chosen || started ? .persons : .brought
+    }
+  }
+
+  /// What was taken from the person at one look: the front or the keyboard, the place of their window, and what is said of it.
+  private struct Taken {
+    var isAway = false
+    var isUnder = false
+    var said: [[String: Any]] = []
+  }
+  private func watch() {
+    let (front, order, now) = (frontPid(), inOrder(), uptime())
+    let home = lock.withLock { person }
+    // Where their application ended, the system puts another in front, and nobody took it.
+    let gone = mayHaveGone(now) || front != home && NSRunningApplication(processIdentifier: home) == nil
+    let isStrange = lock.withLock {
+      front != 0 && front != person && all[front] == nil && !opening.values.contains { $0.pid == front }
+    }
+    let stranger = isStrange ? judged(front, gone, now) : nil
+    let (taken, back) = lock.withLock {
+      var taken = Taken()
+      comes(stranger, front, now, &taken)
+      for path in opening.keys { comes(path, front, order, gone, now, &taken) }
+      for target in all.keys { comes(target, front, order, gone, now, &taken) }
+      // What they copied cannot be given back unread, only told of.
+      if copies != copiesSeen, !gone, let one = latest(now) { taken.said += touched(one, "clipboard", now) }
+      copiesSeen = copies
+      if now - gaveBack < 0.05 { (taken.isAway, taken.isUnder) = (false, false) }
+      if taken.isAway || taken.isUnder { gaveBack = now }
+      return (taken, person)
+    }
+    for one in taken.said { tell(one) }
+    if taken.isAway {
+      NSRunningApplication(processIdentifier: back)?.activate(options: [])
+    } else if taken.isUnder {
+      raises(back)
+    }
+  }
+  private func comes(_ stranger: Stranger?, _ front: pid_t, _ now: Double, _ taken: inout Taken) {
+    switch stranger {
+    case nil: return
+    case .opened(let path): opening[path]?.pid = front
+    case .brought:
+      // Without a step just before it, it is no doing of ours.
+      guard let one = latest(now) else { return person = front }
+      taken.said += touched(one, "front", now)
+      taken.isAway = true
+    case .persons: person = front
+    }
+  }
+  private func comes(_ path: URL, _ front: pid_t, _ order: [Shown], _ gone: Bool, _ now: Double, _ taken: inout Taken) {
+    guard let one = opening[path] else { return }
+    opening[path]?.order = order
+    guard let pid = one.pid, pid != person, front == pid || rose(pid, over: person, from: one.order, to: order) else { return }
+    if gone {
+      // They went there themselves: it is theirs, and says nothing of the application.
+      opening[path]?.isPersons = true
+      if front == pid { person = pid }
       return
     }
-    guard now >= one.givesBackFrom else { return }
-    lock.withLock {
-      all[target]?.told = one.cause
-      all[target]?.givesBackFrom = now + 0.05
-      if one.until != nil { all[target]?.until = now + 1.5 }
+    opening[path]?.cameAt = now
+    if front == pid { taken.isAway = true } else { taken.isUnder = true }
+  }
+  private func comes(_ target: pid_t, _ front: pid_t, _ order: [Shown], _ gone: Bool, _ now: Double, _ taken: inout Taken) {
+    guard let one = all[target] else { return }
+    if let until = one.until, now > until { return all[target] = nil }
+    all[target]?.order = order
+    if keyboard != target { all[target]?.hadKeyboard = false }
+    guard target != person else { return }
+    let hasKeyboard = keyboard == target && !one.hadKeyboard
+    guard front == target || hasKeyboard || rose(target, over: person, from: one.order, to: order) else { return }
+    if gone {
+      if front == target { person = target } else if hasKeyboard { all[target]?.hadKeyboard = true }
+      return
     }
-    if one.told != one.cause {
-      tell(["event": "touched", "batch": one.cause.batch, "number": one.cause.number, "what": what])
-    }
-    if what == "order" { raises(one.front) } else { NSRunningApplication(processIdentifier: one.front)?.activate(options: []) }
+    taken.said += touched(target, front == target ? "front" : hasKeyboard ? "keyboard" : "order", now)
+    if front == target || hasKeyboard { taken.isAway = true } else { taken.isUnder = true }
+  }
+  private func latest(_ now: Double) -> pid_t? {
+    all.filter { now - $1.sentAt < 1.5 }.max { $0.value.sentAt < $1.value.sentAt }?.key
+  }
+  private func touched(_ target: pid_t, _ what: String, _ now: Double) -> [[String: Any]] {
+    guard let one = all[target] else { return [] }
+    all[target]?.told = one.cause
+    if one.until != nil { all[target]?.until = now + 1.5 }
+    if one.told == one.cause { return [] }
+    return [["event": "touched", "batch": one.cause.batch, "number": one.cause.number, "what": what]]
   }
 }

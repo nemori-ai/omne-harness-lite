@@ -49,7 +49,7 @@ const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   cancelled: 'it was cancelled',
   overdue: 'it took too long; look, then go on from there',
   closed: 'the window was let go of',
-  seat: 'this took something the person had, such as the front or the keyboard; it was given back, and this way is not used in this application any more. Look, then take another step for it',
+  seat: 'this took something the person had: the front, the keyboard, the place of their window, or what they had copied. All but the last was given back, and a way that took one of those is not used in this application any more. Look, then take another step for it',
   helper: 'the program that does the steps went and came back; look, then go on from there',
 }
 

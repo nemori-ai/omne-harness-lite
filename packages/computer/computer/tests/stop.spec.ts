@@ -225,6 +225,46 @@ describe('what is under way when the person stops everything', () => {
     })
     expect(paper.asked.length).toBe(looks)
   })
+
+  it('tells what was done and nothing of the window where it came at the last look of a batch', async () => {
+    const { paper, guard, hands, open, desktop } = world()
+    const window = await open()
+    hands.next = () => {
+      const { push } = paper.asked
+      let looks = 0
+      paper.asked.push = what => {
+        looks += 1
+        if (looks === 2) guard.press('l1')
+        return push.call(paper.asked, what)
+      }
+      return { kind: 'sent', kept: true }
+    }
+    const fill = { do: 'fill', text: '2', where: 'all', finish: 'leave' } as const
+    const steps = [{ ...fill, on: `${window}:a` }]
+    const input = { allowed: ALLOWED, window, steps, look: false }
+    expect(await desktop.act('mine', 's', input)).toMatchObject({
+      value: { steps: [{ end: 'done' }], stopped: 'locked', change: null },
+    })
+  })
+
+  it('gives no more of a text that was read before', async () => {
+    const { guard, make, open } = world()
+    let meanwhile = () => {}
+    const changes = async () => (meanwhile(), [])
+    const desktop = make('m', {
+      tenant: { changes, denied: async () => [] },
+      policy: { readChars: 4 },
+    })
+    const window = await open(desktop)
+    const wanted = { allowed: ALLOWED, window, what: 'text', scope: null } as const
+    const first = await desktop.read('mine', 's', { ...wanted, cursor: null })
+    const cursor = first.kind === 'given' ? first.value.cursor : null
+    expect(cursor).not.toBeNull()
+    meanwhile = () => guard.press('l1')
+    expect(await desktop.read('mine', 's', { ...wanted, cursor })).toMatchObject({
+      refusal: { why: 'locked' },
+    })
+  })
 })
 
 describe('a helper that does not start', () => {
@@ -272,6 +312,19 @@ describe('a helper that does not start', () => {
     guard.lose()
     await settled()
     expect(starts).toBe(0)
+  })
+})
+
+describe('one who gave the desktop to another', () => {
+  it('does not take the account from them, though a call of before still comes', async () => {
+    const { account, make, open } = world()
+    let reads = 0
+    const { read } = account
+    account.read = () => ((reads += 1), read())
+    const before = make('n')
+    before.end()
+    expect(await open(before)).toBe('busy')
+    expect(reads).toBe(0)
   })
 })
 

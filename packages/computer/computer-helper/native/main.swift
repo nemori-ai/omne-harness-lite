@@ -41,11 +41,11 @@ private struct Unknown: Error {}
   private let menu: StopMenu
   private let windows: WindowBook
   private let seat: SeatWatch
+  private let downs: DownBox
 
-  init(_ channel: Channel, _ stops: Stops, _ box: LockBox) {
-    (self.channel, self.stops) = (channel, stops)
+  init(_ channel: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox) {
+    (self.channel, self.stops, self.seat, self.downs) = (channel, stops, seat, downs)
     menu = StopMenu(stops, box) { channel.send($0) }
-    seat = SeatWatch { channel.send($0) }
     windows = WindowBook(lanes) { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }
     // Read once ahead of being asked: the first reading waits for the disk, the later ones do not.
     Task.detached { [apps] in _ = apps.all() }
@@ -84,7 +84,15 @@ private struct Unknown: Error {}
     let under = ask["under"] as? String
     switch name {
     case "ping": return (NSNull(), nil)
-    case "readiness": return (readiness(lock), nil)
+    case "readiness":
+      let hadLock = lock.isHeld
+      let told = readiness(lock)
+      if !hadLock, lock.isHeld {
+        // Nobody else is at the desktop any more: what the helper before this one left is seen to first.
+        downs.lifts()
+        menu.recalls()
+      }
+      return (told, nil)
     case "guide": return (await guide(ask["permissions"] as? [String] ?? [], waitSeconds: 120), nil)
     case "apps": return (await Task.detached { [apps] in apps.all() }.value.map { ["app": $0.facts.told, "run": $0.run?.name as Any? ?? NSNull()] }, nil)
     case "windows":
@@ -137,7 +145,7 @@ private struct Unknown: Error {}
       let file = (ask["file"] as? [String: String]).flatMap { told in
         told["path"].flatMap { path in told["id"].map { FileToOpen(url: URL(fileURLWithPath: path), id: $0) } }
       }
-      let started = try await start(app, file, word("batch"), lanes, stops, waitMs: ask["waitMs"] as? Double ?? 0)
+      let started = try await start(app, file, word("batch"), lanes, stops, seat, waitMs: ask["waitMs"] as? Double ?? 0)
       return (["run": started.run.name, "cameForward": started.cameForward], nil)
     default: throw Unknown()
     }
@@ -149,13 +157,13 @@ private struct Unknown: Error {}
     else { throw Refused.withheld }
     let (told, number) = (Sent([step]), ask["number"] as? Int ?? 0)
     do {
-      return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, apps] window in
+      return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, downs, apps] window in
         if apps.facts(of: window.run)?.part == "settings", try !maySet(window, told.told[0]) { throw Unable.forThePerson }
         if let kept = Unable(stops.begins(batch)) { throw kept }
         defer { stops.ends(batch) }
         seat.begins(batch, number, on: window.run.pid)
         defer { seat.ends(on: window.run.pid) }
-        var hand = Hand(window, batch: batch, stops: stops, seat: seat)
+        var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs)
         let came = try hand.take(told.told[0])
         return came == .already ? ["kind": "already"] : ["kind": "sent", "kept": came == .kept]
       }
@@ -181,7 +189,11 @@ app.setActivationPolicy(.accessory)
 let stops = Stops()
 let box = LockBox(argument("box"))
 let boxed = box.all
-let helper = MainActor.assumeIsolated { Helper(channel, stops, box) }
+let downs = DownBox(argument("box"))
+/// What a trial writes over is not what the person copied.
+private let clipboard = trial ? NSPasteboard(name: NSPasteboard.Name("test.computer-testbed")) : .general
+let seat = SeatWatch(clipboard) { channel.send($0) }
+let helper = MainActor.assumeIsolated { Helper(channel, stops, box, seat, downs) }
 
 /// Taken on the thread that listens: a stop waits for no answer of an application, and for nothing the main thread does.
 @Sendable private func halted(_ line: Data) -> Bool {
@@ -195,15 +207,23 @@ let helper = MainActor.assumeIsolated { Helper(channel, stops, box) }
   }
   return true
 }
+/// What is held down goes up and what was taken goes back before this program goes, or nobody would see to it.
+@Sendable private func leaves() {
+  let end = Date(timeIntervalSinceNow: 3)
+  stops.endsAll(until: end)
+  seat.rests(until: end)
+  Exit.disconnected.now()
+}
 channel.listen(
   { line in
     guard !halted(line) else { return }
     DispatchQueue.main.async { MainActor.assumeIsolated { helper.heard(line) } }
   },
-  closed: {
-    stops.endsAll(within: 3)
-    Exit.disconnected.now()
-  })
+  closed: leaves)
+signal(SIGTERM, SIG_IGN)
+private let ended = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global(qos: .userInteractive))
+ended.setEventHandler(handler: leaves)
+ended.resume()
 // A test presses the stop from outside: whoever this program works for is not there to pass it on.
 private let pressed = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
 if trial {
