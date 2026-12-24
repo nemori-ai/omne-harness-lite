@@ -1,6 +1,7 @@
 import type {
   Feed,
   Intent,
+  Kept,
   Lacking,
   OutboxItem,
   PendingSettle,
@@ -38,6 +39,10 @@ export interface DrbTxn {
   records(drb: DrbId, after: number, limit: number): readonly RecordEntry[]
   operations(drb: DrbId): readonly OperationEntry[]
   dropRecords(drb: DrbId): void
+
+  kept(consumer: string): readonly Kept[]
+  putKept(consumer: string, kept: Kept): void
+  dropKept(consumer: string, place: string): void
 
   request(scope: string, request: string): RequestRecord | null
   putRequest(scope: string, request: string, record: RequestRecord): void

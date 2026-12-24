@@ -7,19 +7,25 @@ import {
   type DrbId,
   type Instant,
   type PortRead,
+  type ResourceRef,
   type Selected,
+  type Selecting,
   type TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
 import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { Principal } from '@omne-harness/access-cordis-contract'
-import type { DrbTargets } from '@omne-harness/session-access'
+import type { DrbTargets, WorkspaceTargets } from '@omne-harness/session-access'
+import { workspaceMemberTarget, WORKSPACE_KIND } from '@omne-harness/workspace-drb'
+import { opens } from './widening.ts'
 import {
+  attachedWorkspaces,
   deriveSessionOperation,
   judgeRunStart,
   selectedResource,
   type DeclarationChange,
   type DurableEvidence,
+  type SeenSelection,
   type SessionDirectory,
   type SessionFailure,
   type SessionId,
@@ -31,6 +37,7 @@ import {
 /** What the port needs of a session's work: what it selected, whether it is archived, and whether it works now. A session works while a Run is active or one can start by itself: Session's own judgment. One that waits for a person, or holds only inputs that start nothing, is idle. */
 export type WorkFacts = Readonly<{
   selection: ReturnType<typeof selectedResource>
+  name: string | null
   archived: boolean
   busy: boolean
 }>
@@ -40,6 +47,7 @@ const WORKING: ReadonlySet<string> = new Set(['run-active', 'eligible', 'not-rea
 export function workFactsOf(work: WorkSnapshot): WorkFacts {
   return {
     selection: selectedResource(work),
+    name: attachedWorkspaces(work)[0]?.name ?? null,
     archived: work.lifecycle === 'archived',
     busy: WORKING.has(judgeRunStart(work, 'interactive').kind),
   }
@@ -54,6 +62,7 @@ export type ConsumerReads = Readonly<{
     session: SessionId,
   ): Promise<Outcome<WorkFacts, Pick<SessionFailure, 'kind'>> | undefined>
   targets: DrbTargets
+  workspaces(): WorkspaceTargets | undefined
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
 }>
 
@@ -64,7 +73,6 @@ export const answered = (failure: Readonly<{ kind: string; diagnostic?: string }
   failure.diagnostic === undefined ? failure.kind : `${failure.kind}: ${failure.diagnostic}`
 const read = <T>(value: T): PortRead<T> => ({ kind: 'read', value })
 
-/** Every session of the tenant that is not archived, or why they cannot all be read. */
 export async function unarchived(
   reads: Pick<ConsumerReads, 'directory' | 'system'>,
   tenant: TenantId,
@@ -136,12 +144,20 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
       if ('kind' in work) return work
       return selectedIn(work)
     },
-    select: (asker, by, consumer, drb, request) =>
-      selectFor(reads, { ...asker, by }, consumer as SessionId, drb, request),
+    select: (asker, by, consumer, to, request, seen) =>
+      selectFor(reads, { ...asker, by }, consumer as SessionId, { to, request, seen }),
+    selectable: async (_asker, ref) => read(instanceOf(ref) !== null),
+    opens,
   }
 }
 
-function selectedIn({ selection }: WorkFacts): PortRead<Selected> {
+/** The whole instance a member points to, to edit: what a session can select with no DRB around it. */
+function instanceOf(ref: ResourceRef) {
+  const target = ref.kind === WORKSPACE_KIND ? workspaceMemberTarget(ref) : null
+  return target?.directory === null && target.use === 'edits' ? target : null
+}
+
+function selectedIn({ selection, name }: WorkFacts): PortRead<Selected> {
   switch (selection.kind) {
     case 'none':
       return read({ kind: 'none', emptied: selection.why === 'emptied' })
@@ -151,7 +167,8 @@ function selectedIn({ selection }: WorkFacts): PortRead<Selected> {
       const workspace = workspaceCodec.encode(selection.workspace)
       if (!workspace.ok) return unread('the session selected a workspace that is not one')
       const { instance } = selection.attachment
-      return read({ kind: 'workspace', workspace: workspace.value, instance })
+      const ref = { kind: WORKSPACE_KIND, identity: workspace.value, scope: { instance } }
+      return read({ kind: 'resource', ref, name: name ?? instance })
     }
   }
 }
@@ -169,20 +186,36 @@ const SESSION_REFUSALS: ReadonlySet<SessionFailure['kind']> = new Set([
   'frozen',
   'conflict',
 ])
+const NOT_WHOLE = 'only a whole workspace that may be written can be selected by itself'
 type Declaration = Extract<DeclarationChange, { kind: 'workspace' }>
 type Asking = Readonly<{ tenant: DrbTenantId; principal: unknown; by: Actor }>
+type Asked = Readonly<{ to: Selecting; request: string; seen: Selected | undefined }>
 
 async function declarationOf(
   reads: ConsumerReads,
   asker: Asking,
   tenant: TenantId,
-  drb: DrbId | null,
+  to: Selecting,
 ): Promise<Declaration | PortAnswer> {
   const by = { who: asker.by.kind === 'agent' ? 'agent' : 'person', session: 'this' } as const
   const none = { kind: 'workspace', value: null, workspaceAttachment: null, by } as const
-  if (drb === null) return { ...none, emptied: true, attached: [], basis: NO_DRB }
+  const caller = { principal: asker.principal as Principal, tenant }
+  if (to.kind === 'emptied') return { ...none, emptied: true, attached: [], basis: NO_DRB }
+  if (to.kind === 'resource') {
+    const target = instanceOf(to.ref)
+    const workspace = workspaceCodec.parse(target?.workspace ?? '')
+    if (target === null || !workspace.ok) return { kind: 'refused', reason: NOT_WHOLE }
+    const at = { ...caller, workspace: workspace.value, instance: target.instance }
+    const found = await (async () => reads.workspaces()?.check(at))().catch(() => undefined)
+    if (found?.kind === 'refused') return { kind: 'refused', reason: found.reason }
+    if (found?.kind !== 'attachable')
+      return { kind: 'unavailable', reason: 'the workspace cannot tell now whether it can be used' }
+    const { attachment, attached, basis } = found
+    const held = { value: workspace.value, workspaceAttachment: attachment, attached: [attached] }
+    return { ...none, ...held, basis }
+  }
   const check = await reads.targets
-    .check({ principal: asker.principal as Principal, tenant, drb })
+    .check({ ...caller, drb: to.drb })
     .catch(() => ({ kind: 'unavailable' }) as const)
   if (check.kind === 'refused') return { kind: 'refused', reason: check.reason }
   if (check.kind !== 'selectable')
@@ -190,18 +223,25 @@ async function declarationOf(
   return { ...none, drb: check.selected, attached: check.attached, basis: check.basis }
 }
 
-/** Asks the session to select a DRB, or takes away what it has attached, in the name of who asks; the request key makes it one operation of the session. */
+const seenIn = (seen: Selected): SeenSelection => {
+  if (seen.kind !== 'resource') return seen
+  const target = instanceOf(seen.ref)
+  if (target === null) throw new TypeError('a session selected no such resource')
+  return { kind: 'workspace', workspace: target.workspace, instance: target.instance }
+}
+
+/** Asks the session to select this, or takes away what it has attached, in the name of who asks; the request key makes it one operation of the session. */
 async function selectFor(
   reads: ConsumerReads,
   asker: Asking,
   session: SessionId,
-  drb: DrbId | null,
-  request: string,
-): Promise<PortAnswer> {
+  { to, request, seen }: Asked,
+): ReturnType<Consumers['select']> {
   const tenant = legalTenant(asker.tenant)
   if (tenant === null) return { kind: 'unavailable', reason: 'the tenant is no tenant of Session' }
-  const declaration = await declarationOf(reads, asker, tenant, drb)
-  if (!('value' in declaration)) return declaration
+  const declared = await declarationOf(reads, asker, tenant, to)
+  if (!('value' in declared)) return declared
+  const declaration = { ...declared, ...(seen === undefined ? {} : { seen: seenIn(seen) }) }
   const management = reads.management()
   if (management === undefined)
     return { kind: 'unavailable', reason: 'the Session service is not there' }
@@ -213,6 +253,7 @@ async function selectFor(
   if ('ok' in result) return { kind: 'done' }
   const { kind } = result.failure
   if (kind === 'commit-unknown') return { kind: 'unknown' }
+  if (kind === 'changed') return { kind: 'changed' }
   return SESSION_REFUSALS.has(kind)
     ? { kind: 'refused', reason: `the session answered ${kind}` }
     : { kind: 'unavailable', reason: `the session answered ${kind}` }

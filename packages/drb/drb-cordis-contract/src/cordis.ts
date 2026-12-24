@@ -32,6 +32,7 @@ export abstract class DrbService extends Service implements DrbServices {
   abstract readonly use: DrbServices['use']
   abstract readonly operate: DrbServices['operate']
   abstract readonly close: DrbServices['close']
+  abstract readonly attached: DrbServices['attached']
   abstract readonly selection: DrbServices['selection']
   abstract readonly outbox: DrbServices['outbox']
 }
@@ -208,6 +209,7 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
                 state: Object.freeze({
                   shape: Object.freeze({ kind: 'literal', values: ['ready'] }),
                 }),
+                unfinished: Object.freeze({ shape: textShape, optional: true }),
               }),
             }),
             Object.freeze({
@@ -218,6 +220,7 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
                 }),
                 condition: Object.freeze({ shape: textShape }),
                 next: Object.freeze({ shape: textShape }),
+                unfinished: Object.freeze({ shape: textShape, optional: true }),
               }),
             }),
             Object.freeze({
@@ -231,12 +234,13 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
                 }),
                 reason: Object.freeze({ shape: textShape }),
                 lastKnown: Object.freeze({ shape: jsonShape, optional: true }),
+                unfinished: Object.freeze({ shape: textShape, optional: true }),
               }),
             }),
           ]),
         }),
       }),
-      says: '{ state: "ready" } | { state: "missing", condition, next } | { state: "unavailable" | "basis-unavailable", reason }',
+      says: '{ state: "ready" } | { state: "missing", condition, next } | { state: "unavailable" | "basis-unavailable", reason }; unfinished on any of them: one sentence on what is not done in it yet',
     }),
     operations: Object.freeze({
       shape: Object.freeze({
@@ -537,6 +541,7 @@ export const DRB_WRITES = [
   'operation',
   'note',
   'close',
+  'attach',
   'pending',
   'dropOutbox',
 ] as const

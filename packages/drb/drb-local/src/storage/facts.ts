@@ -4,6 +4,7 @@ import {
   feedKey,
   instantSchema,
   intentKey,
+  placeOf,
   titleOf,
   wantedKey,
   type Drb,
@@ -20,6 +21,7 @@ import {
   adoptedSelectionSchema,
   feedSchema,
   intentSchema,
+  keptSchema,
   outboxItemSchema,
   writtenSchema,
   pendingSettleSchema,
@@ -150,6 +152,22 @@ export function usersOfDrb(port: SqlPort, drb: string): string[] {
 const recordsSql = (where: string) =>
   `SELECT record FROM drb_records WHERE drb = ? AND ${where} ORDER BY seq`
 
+const keptFacts = (port: SqlPort): Pick<DrbTxn, 'kept' | 'putKept' | 'dropKept'> => ({
+  kept: consumer =>
+    rows(port, keptSchema, 'SELECT record FROM drb_kept WHERE consumer = ? ORDER BY place', [
+      consumer,
+    ]),
+  putKept(consumer, kept) {
+    port.execute(
+      'INSERT INTO drb_kept (consumer, place, record) VALUES (?, ?, ?) ON CONFLICT(consumer, place) DO UPDATE SET record = excluded.record',
+      [consumer, placeOf(kept.ref), JSON.stringify(kept)],
+    )
+  },
+  dropKept(consumer, place) {
+    port.execute('DELETE FROM drb_kept WHERE consumer = ? AND place = ?', [consumer, place])
+  },
+})
+
 /** One tenant's facts over one SQL transaction. The scripts of the domain run on it unchanged. */
 export function sqlTxn(port: SqlPort): DrbTxn {
   return {
@@ -200,6 +218,7 @@ export function sqlTxn(port: SqlPort): DrbTxn {
     dropRecords(drb) {
       port.execute('DELETE FROM drb_records WHERE drb = ?', [drb])
     },
+    ...keptFacts(port),
     request: (scope, request) =>
       one(
         rows(

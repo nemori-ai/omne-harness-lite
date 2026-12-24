@@ -10,6 +10,7 @@ import type {
 } from '@omne-harness/drb-contract'
 import { done, uncommitted, unread } from '../outcome.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
+import { leftWith } from './guard.ts'
 
 const UNREAD = 'the DRB storage cannot be read now'
 
@@ -33,7 +34,6 @@ export async function pruneOutOfReach(
   await deps.store.subscription(asker.tenant, command)
 }
 
-/** After a DRB changed its members: the same for each consumer whose selection reaches it. */
 export async function pruneAround(
   deps: DrbDependencies,
   asker: Asker,
@@ -66,6 +66,28 @@ export function serially<T>(deps: DrbDependencies, key: string, run: () => Promi
   return next
 }
 
+/** Keeps the places for reading only that a consumer left with a DRB it no longer selects, before the record says it left: told again until it does. */
+async function keepLeft(
+  deps: DrbDependencies,
+  asker: Asker,
+  consumer: string,
+  left: readonly DrbId[],
+  to: DrbId | null,
+): Promise<Outcome<null>> {
+  if (left.length === 0) return done(null)
+  const live = await deps.store.live(asker.tenant)
+  if (live.kind === 'unavailable') return unread(live)
+  const tenant = new Map(live.value.map(drb => [drb.id, drb]))
+  const selected =
+    to === null ? await deps.ports().consumers?.selected(asker.tenant, consumer) : null
+  const now =
+    selected?.kind === 'read' && selected.value.kind === 'resource' ? selected.value.ref : null
+  const put = leftWith(tenant, left, to === null ? now : { kind: DRB_KIND, identity: to })
+  if (put.length === 0) return done(null)
+  const answer = await deps.store.keep(asker.tenant, [{ consumers: [consumer], put, drop: [] }])
+  return answer.kind === 'committed' ? done(null) : uncommitted(answer)
+}
+
 /** Brings the record of who uses what to what the consumer reaches now: by state, so a change told twice is marked once and one not told is marked when it next comes. */
 export function reconcile(
   deps: DrbDependencies,
@@ -78,6 +100,14 @@ export function reconcile(
     await pruneOutOfReach(deps, asker, consumer, to)
     const thought = await deps.store.usedBy(asker.tenant, consumer)
     if (thought.kind === 'unavailable') return unread(thought)
+    const kept = await keepLeft(
+      deps,
+      asker,
+      consumer,
+      thought.value.filter(drb => drb !== to),
+      to,
+    )
+    if (kept.kind !== 'done') return kept
     const marks: [DrbId, Mark][] = thought.value
       .filter(drb => drb !== to)
       .map(drb => [drb, { kind: 'left', consumer }])

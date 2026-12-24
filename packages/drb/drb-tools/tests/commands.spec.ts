@@ -275,9 +275,14 @@ describe('use and leave', () => {
       use: true,
     })
     expect(d.ports.selecting).toEqual([
-      { by: 'agent', consumer: SESSION, drb: id, request: 'call-of-agent' },
-      { by: 'agent', consumer: SESSION, drb: null, request: 'call-of-agent' },
-      { by: 'agent', consumer: SESSION, drb: 'drb_00000002', request: 'call-2' },
+      { by: 'agent', consumer: SESSION, to: { kind: 'drb', drb: id }, request: 'call-of-agent' },
+      { by: 'agent', consumer: SESSION, to: { kind: 'emptied' }, request: 'call-of-agent' },
+      {
+        by: 'agent',
+        consumer: SESSION,
+        to: { kind: 'drb', drb: 'drb_00000002' },
+        request: 'call-2',
+      },
     ])
   })
 

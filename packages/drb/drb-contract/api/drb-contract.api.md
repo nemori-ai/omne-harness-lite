@@ -12,7 +12,14 @@
 - `Admission` · `lifecycle.d.ts`
 - `Adopted` · `services.d.ts`
 - `Aggregate` · `aggregate.d.ts`
+- `Applied` · `attaching.d.ts`
 - `Asker` · `resource.d.ts`
+- `AttachDone` · `attachment.d.ts`
+- `AttachInput` · `attachment.d.ts`
+- `AttachOperation` · `attached.d.ts`
+- `AttachRefusal` · `attaching.d.ts`
+- `Attached` · `attachment.d.ts`
+- `AttachedPlace` · `attachment.d.ts`
 - `Availability` · `resource.d.ts`
 - `Bound` · `resource.d.ts`
 - `BoundPath` · `bind.d.ts`
@@ -41,6 +48,7 @@
 - `DoInput` · `services.d.ts`
 - `Done` · `services.d.ts`
 - `Drb` · `values.d.ts`
+- `DrbAttached` · `attachment.d.ts`
 - `DrbClose` · `services.d.ts`
 - `DrbId` · `values.d.ts`
 - `DrbManage` · `services.d.ts`
@@ -51,14 +59,16 @@
 - `DrbServices` · `services.d.ts`
 - `DrbUse` · `services.d.ts`
 - `DrbView` · `services.d.ts`
+- `Entry` · `attaching.d.ts`
 - `Feed` · `subscriptions.d.ts`
 - `Follow` · `subscriptions.d.ts`
 - `FollowInput` · `services.d.ts`
 - `Followed` · `subscriptions.d.ts`
-- `Given` · `services.d.ts`
+- `Given` · `attachment.d.ts`
 - `HandoffFate` · `values.d.ts`
 - `HandoffStanding` · `values.d.ts`
 - `Handoffs` · `ports.d.ts`
+- `Holding` · `attaching.d.ts`
 - `IdleFacts` · `idle.d.ts`
 - `IdleStep` · `idle.d.ts`
 - `IdleSweep` · `services.d.ts`
@@ -67,9 +77,12 @@
 - `Instant` · `values.d.ts`
 - `Intent` · `subscriptions.d.ts`
 - `Json` · `values.d.ts`
+- `Keeping` · `attaching.d.ts`
+- `Keeps` · `kept.d.ts`
+- `Kept` · `kept.d.ts`
 - `KindLookup` · `ports.d.ts`
 - `KindView` · `resource.d.ts`
-- `Lacking` · `services.d.ts`
+- `Lacking` · `attachment.d.ts`
 - `LastKnown` · `resource-answers.d.ts`
 - `LayerSource` · `resource.d.ts`
 - `Leaf` · `derive.d.ts`
@@ -90,6 +103,7 @@
 - `NewMember` · `services.d.ts`
 - `NoteInput` · `services.d.ts`
 - `Noted` · `services.d.ts`
+- `Opened` · `kept.d.ts`
 - `Operation` · `lifecycle.d.ts`
 - `OperationSource` · `resource.d.ts`
 - `OperationSpec` · `resource.d.ts`
@@ -117,8 +131,10 @@
 - `ResourceRef` · `values.d.ts`
 - `Role` · `values.d.ts`
 - `Schedules` · `ports.d.ts`
-- `Selected` · `ports.d.ts`
-- `SelectedMember` · `services.d.ts`
+- `Seen` · `attached.d.ts`
+- `Selected` · `attached.d.ts`
+- `SelectedMember` · `attachment.d.ts`
+- `Selecting` · `attached.d.ts`
 - `Selection` · `services.d.ts`
 - `SettleEvent` · `resource.d.ts`
 - `SettleKey` · `services.d.ts`
@@ -136,10 +152,15 @@
 - `Unsettled` · `services.d.ts`
 - `Wanted` · `subscriptions.d.ts`
 - `Watching` · `resource-answers.d.ts`
+- `Way` · `attaching.d.ts`
+- `WriteChange` · `kept.d.ts`
 - `Written` · `subscriptions.d.ts`
 - `actorSchema` · `values.d.ts`
 - `admit` · `lifecycle.d.ts`
 - `aggregate` · `aggregate.d.ts`
+- `aloneIn` · `attaching.d.ts`
+- `applied` · `attaching.d.ts`
+- `askedOfOthers` · `attaching.d.ts`
 - `barredFrom` · `naming.d.ts`
 - `bindDirectoryPath` · `bind.d.ts`
 - `canonicalImpact` · `release.d.ts`
@@ -156,10 +177,14 @@
 - `drbSchema` · `values.d.ts`
 - `feedKey` · `subscriptions.d.ts`
 - `holdersOf` · `adjust.d.ts`
+- `holdingOf` · `attaching.d.ts`
+- `howOf` · `attaching.d.ts`
 - `idleDue` · `idle.d.ts`
 - `innerAvailability` · `aggregate.d.ts`
 - `instantSchema` · `values.d.ts`
 - `intentKey` · `subscriptions.d.ts`
+- `keepingOf` · `attaching.d.ts`
+- `keepsOf` · `kept.d.ts`
 - `kindNameSchema` · `values.d.ts`
 - `lastKnownOf` · `resource-answers.d.ts`
 - `leavesOf` · `derive.d.ts`
@@ -170,10 +195,12 @@
 - `memberSchema` · `values.d.ts`
 - `membersReached` · `derive.d.ts`
 - `namingOf` · `naming.d.ts`
+- `newlyWritten` · `kept.d.ts`
 - `outersOf` · `adjust.d.ts`
 - `pageOf` · `limits.d.ts`
 - `pathBetween` · `adjust.d.ts`
 - `pathKey` · `subscriptions.d.ts`
+- `placeOf` · `attached.d.ts`
 - `reach` · `derive.d.ts`
 - `reachedFrom` · `derive.d.ts`
 - `readsOnly` · `directory.d.ts`
@@ -181,7 +208,8 @@
 - `refusal` · `values.d.ts`
 - `resourceRefSchema` · `values.d.ts`
 - `roleSchema` · `values.d.ts`
-- `selectedDrb` · `ports.d.ts`
+- `seenIs` · `attached.d.ts`
+- `selectedDrb` · `attached.d.ts`
 - `settledOnWake` · `resource-answers.d.ts`
 - `sleepPolicySchema` · `values.d.ts`
 - `standingOf` · `lifecycle.d.ts`
@@ -194,6 +222,7 @@
 - `wantedKey` · `subscriptions.d.ts`
 - `watchedBySubject` · `resource-answers.d.ts`
 - `watchingOf` · `resource-answers.d.ts`
+- `writtenIn` · `kept.d.ts`
 
 ## 入口 `./testing` · `testing/index.d.ts`
 
@@ -226,6 +255,10 @@ export type Change = Readonly<{
         id: MemberId;
         role: Role;
     }>[];
+    readonly?: readonly Readonly<{
+        id: MemberId;
+        readonly: boolean;
+    }>[];
 }>;
 type Placed<T> = T & Readonly<{
     directory?: true;
@@ -237,7 +270,7 @@ export type PlacedMember = Placed<Readonly<{
 export type PlacedChange = Omit<Change, 'add'> & Readonly<{
     add?: readonly Placed<NonNullable<Change['add']>[number]>[];
 }>;
-export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle' | 'unnamed-member' | 'only-for-another'> | LimitRefusal;
+export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle' | 'unnamed-member' | 'only-for-another' | 'no-directory'> | LimitRefusal;
 export type AdjustResult = Readonly<{
     kind: 'adjusted';
     drb: Drb;
@@ -273,6 +306,161 @@ export type Aggregate = Readonly<{
 }>;
 export declare function aggregate(answers: readonly MemberAvailability[]): Aggregate;
 export declare function innerAvailability(state: 'awake' | 'sleeping' | 'released' | 'deleted' | 'absent'): Availability;
+```
+
+## 声明文件 `attached.d.ts`
+
+```ts
+import type { Drb, DrbId, ResourceRef } from './values.ts';
+export type Selected = Readonly<{
+    kind: 'none';
+    emptied: boolean;
+}> | Readonly<{
+    kind: 'resource';
+    ref: ResourceRef;
+    name: string;
+}> | Readonly<{
+    kind: 'drb';
+    drb: DrbId;
+}>;
+export declare const selectedDrb: (selected: Selected) => DrbId | null;
+export type Selecting = Readonly<{
+    kind: 'emptied';
+}> | Readonly<{
+    kind: 'resource';
+    ref: ResourceRef;
+}> | Readonly<{
+    kind: 'drb';
+    drb: DrbId;
+}>;
+export type Seen = Readonly<{
+    kind: 'none';
+    emptied: boolean;
+}> | Readonly<{
+    kind: 'resource';
+    ref: ResourceRef;
+}> | Readonly<{
+    kind: 'drb';
+    drb: DrbId;
+    revision: number;
+}>;
+export type AttachOperation = Readonly<{
+    kind: 'attach' | 'replace';
+    what: ResourceRef;
+}> | Readonly<{
+    kind: 'detach' | 'make-main';
+    what: ResourceRef;
+}> | Readonly<{
+    kind: 'set-readonly';
+    what: ResourceRef;
+    readonly: boolean;
+}>;
+export declare const placeOf: (ref: ResourceRef) => string;
+export declare function seenIs(seen: Seen, selected: Selected, drb: Drb | undefined): boolean;
+```
+
+## 声明文件 `attaching.d.ts`
+
+```ts
+import type { PlacedChange, PlacedMember } from './adjust.ts';
+import { type AttachOperation, type Selecting } from './attached.ts';
+import type { SelectedMember } from './attachment.ts';
+import { type Drb, type MemberId, type Refusal, type ResourceRef } from './values.ts';
+export type Way = 'together' | 'copy';
+export type Holding = 'nothing' | 'resource' | 'own' | 'own-shared' | 'named' | 'named-shared' | 'of-another';
+export declare const askedOfOthers: (named: boolean, operation: AttachOperation['kind']) => boolean;
+export type Entry = Readonly<{
+    id: MemberId | null;
+    member: PlacedMember;
+    brings: readonly SelectedMember[];
+}>;
+export type AttachRefusal = Refusal<'not-attached' | 'attached-otherwise' | 'inside-another' | 'no-directory' | 'shared'>;
+type Refused = Readonly<{
+    kind: 'refused';
+    refusal: AttachRefusal;
+}>;
+export type Applied = Readonly<{
+    kind: 'unchanged';
+}> | Readonly<{
+    kind: 'changed';
+    entries: readonly Entry[];
+    change: PlacedChange;
+}> | Refused;
+export declare function applied(entries: readonly Entry[], operation: AttachOperation, added: Entry | null): Applied;
+export type Keeping = Readonly<{
+    kind: 'select';
+    to: Selecting;
+}> | Readonly<{
+    kind: 'adjust' | 'make';
+}>;
+export declare function aloneIn(holding: Holding, how: 'make' | 'adjust', entries: readonly Entry[]): Readonly<{
+    kind: string;
+    identity: string;
+    scope?: import("./values.ts").Json | undefined;
+}> | null;
+export declare function howOf(holding: Holding, operation: AttachOperation['kind'], way: Way | null, sessions: readonly string[]): 'make' | 'adjust' | Refused;
+export declare function keepingOf(holding: Holding, how: 'make' | 'adjust', entries: readonly Entry[], selectable: ResourceRef | null): Keeping;
+export declare function holdingOf(consumer: string, drb: Drb | undefined, others: number): Holding;
+export {};
+```
+
+## 声明文件 `attachment.d.ts`
+
+```ts
+import type { AttachOperation, Seen, Selecting } from './attached.ts';
+import type { Way } from './attaching.ts';
+import type { Asker, DirectoryRoot } from './resource.ts';
+import type { Outcome } from './services.ts';
+import type { Actor, DrbId, MemberPath, ResourceRef, Role } from './values.ts';
+export type Given = Readonly<{
+    state: 'given';
+    roots: readonly DirectoryRoot[];
+}> | Readonly<{
+    state: 'nothing';
+}> | Readonly<{
+    state: 'missing' | 'unavailable' | 'unread';
+    reason: string;
+}>;
+export type SelectedMember = Readonly<{
+    from: MemberPath;
+    within: DrbId | null;
+    ref: ResourceRef;
+    role: Role;
+    directory?: true;
+    gave: Given;
+}>;
+export type Lacking = Readonly<{
+    from: MemberPath;
+    name: string;
+    reason: string;
+}>;
+export type AttachedPlace = Readonly<{
+    ref: ResourceRef;
+    name: string;
+    purpose: string;
+    brought: DrbId | null;
+    readonly: boolean;
+    gave: Given;
+}>;
+export type Attached = Readonly<{
+    seen: Seen;
+    places: readonly AttachedPlace[];
+}>;
+export type AttachInput = Readonly<{
+    operation: AttachOperation;
+    request: string;
+    seen: Seen;
+    way?: Way;
+}>;
+export type AttachDone = Readonly<{
+    changed: boolean;
+    stands: Selecting | null;
+    unfinished: readonly string[];
+}>;
+export interface DrbAttached {
+    read(asker: Asker, consumer: string): Promise<Outcome<Attached>>;
+    change(asker: Asker, by: Actor, consumer: string, input: AttachInput): Promise<Outcome<AttachDone>>;
+}
 ```
 
 ## 声明文件 `bind.d.ts`
@@ -351,15 +539,18 @@ export declare function touchedAt(records: readonly RecordEntry[]): Instant | nu
 ```ts
 export * from './adjust.ts';
 export * from './aggregate.ts';
+export * from './attached.ts';
+export * from './attaching.ts';
+export type * from './attachment.ts';
 export * from './bind.ts';
 export * from './derive.ts';
 export * from './directory.ts';
 export * from './idle.ts';
+export * from './kept.ts';
 export * from './lifecycle.ts';
 export * from './limits.ts';
 export * from './naming.ts';
 export type * from './ports.ts';
-export { selectedDrb } from './ports.ts';
 export * from './record.ts';
 export * from './release.ts';
 export * from './resource-answers.ts';
@@ -367,6 +558,38 @@ export * from './resource.ts';
 export type * from './services.ts';
 export * from './subscriptions.ts';
 export * from './values.ts';
+```
+
+## 声明文件 `kept.d.ts`
+
+```ts
+import type { SelectedMember } from './attachment.ts';
+import type { Actor, ResourceRef } from './values.ts';
+export type WriteChange = Readonly<{
+    before: readonly SelectedMember[] | null;
+    after: readonly SelectedMember[];
+    named: readonly SelectedMember[];
+    kept: readonly SelectedMember[];
+}>;
+export type Opened = Readonly<{
+    kind: 'no';
+}> | Readonly<{
+    kind: 'opens' | 'shut';
+    reason: string;
+}>;
+export type Kept = Readonly<{
+    ref: ResourceRef;
+    name: string;
+    directory: string | null;
+}>;
+export type Keeps = Readonly<{
+    consumers: readonly string[];
+    put: readonly Kept[];
+    drop: readonly ResourceRef[];
+}>;
+export declare function keepsOf(consumers: readonly string[], by: Actor, before: readonly SelectedMember[], after: readonly SelectedMember[]): Keeps;
+export declare function newlyWritten(before: readonly SelectedMember[], after: readonly SelectedMember[]): readonly SelectedMember[];
+export declare function writtenIn(places: readonly SelectedMember[]): readonly SelectedMember[];
 ```
 
 ## 声明文件 `lifecycle.d.ts`
@@ -430,7 +653,9 @@ export declare function barredFrom(drb: Drb | undefined, by: Actor): Refusal<'on
 ```ts
 import type { Asker, ResourceKind } from './resource.ts';
 import type { Recipient, Target, Wanted } from './subscriptions.ts';
-import type { Actor, DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts';
+import type { Selected, Selecting } from './attached.ts';
+import type { Opened, WriteChange } from './kept.ts';
+import type { Actor, DrbId, HandoffStanding, Instant, Json, ResourceRef, TenantId } from './values.ts';
 export type PortRead<T> = Readonly<{
     kind: 'read';
     value: T;
@@ -442,21 +667,13 @@ export type Consumer = Readonly<{
     ref: string;
     idleSince: Instant | null;
 }>;
-export type Selected = Readonly<{
-    kind: 'none';
-    emptied: boolean;
-}> | Readonly<{
-    kind: 'workspace';
-    workspace: string;
-    instance: string;
-}> | Readonly<{
-    kind: 'drb';
-    drb: DrbId;
-}>;
-export declare const selectedDrb: (selected: Selected) => DrbId | null;
 export interface Consumers {
     using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>;
-    select(asker: Asker, by: Actor, consumer: string, drb: DrbId | null, request: string): Promise<PortAnswer>;
+    select(asker: Asker, by: Actor, consumer: string, to: Selecting, request: string, seen?: Selected): Promise<PortAnswer | Readonly<{
+        kind: 'changed';
+    }>>;
+    selectable(asker: Asker, ref: ResourceRef): Promise<PortRead<boolean>>;
+    opens(change: WriteChange): Opened;
     selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>;
 }
 export type PortAnswer = Readonly<{
@@ -656,7 +873,7 @@ export type Resolved = Readonly<{
     state: 'basis-unavailable';
     reason: string;
 }>;
-export type Availability = Readonly<{
+export type Availability = (Readonly<{
     state: 'ready';
 }> | Readonly<{
     state: 'missing';
@@ -669,6 +886,8 @@ export type Availability = Readonly<{
     state: 'basis-unavailable';
     reason: string;
     lastKnown?: LastKnown;
+}>) & Readonly<{
+    unfinished?: string;
 }>;
 export type Supported<T> = Readonly<{
     state: 'supported';
@@ -765,12 +984,13 @@ export declare const DRB_KIND_VIEW: KindView;
 ```ts
 import type { Aggregate } from './aggregate.ts';
 import type { Change } from './adjust.ts';
+import type { DrbAttached, Lacking, SelectedMember } from './attachment.ts';
 import type { Derived } from './derive.ts';
 import type { Standing } from './lifecycle.ts';
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
 import type { Impact } from './release.ts';
 import type { Follow, Followed, Level, Recipient } from './subscriptions.ts';
-import type { Asker, Availability, ChangesAnswer, DirectoryRoot, KindView, Resolved, SettleEvent } from './resource.ts';
+import type { Asker, Availability, ChangesAnswer, KindView, Resolved, SettleEvent } from './resource.ts';
 import type { Actor, Drb, DrbId, Instant, Json, Member, MemberCheck, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
 export type Outcome<T> = Readonly<{
     kind: 'done';
@@ -937,28 +1157,6 @@ export type Closed = Readonly<{
     drb: Drb;
     pending: readonly string[];
 }>;
-export type Given = Readonly<{
-    state: 'given';
-    roots: readonly DirectoryRoot[];
-}> | Readonly<{
-    state: 'nothing';
-}> | Readonly<{
-    state: 'missing' | 'unavailable' | 'unread';
-    reason: string;
-}>;
-export type SelectedMember = Readonly<{
-    from: MemberPath;
-    within: DrbId | null;
-    ref: ResourceRef;
-    role: Role;
-    directory?: true;
-    gave: Given;
-}>;
-export type Lacking = Readonly<{
-    from: MemberPath;
-    name: string;
-    reason: string;
-}>;
 type Unusable = Readonly<{
     state: 'unusable';
     reason: string;
@@ -1071,6 +1269,7 @@ export type DrbServices = Readonly<{
     use: DrbUse;
     operate: DrbOperate;
     close: DrbClose;
+    attached: DrbAttached;
     selection: DrbSelections;
     outbox: DrbOutbox;
 }>;

@@ -1,6 +1,13 @@
 // @module-tag slow
 // Starts the release tree, selects a DRB for a session, and checks where its file tools work.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -19,7 +26,14 @@ import {
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { command, files, plan, plannedModel, type PlannedCall } from '../../support/planned-model.ts'
+import {
+  command,
+  drbCall,
+  files,
+  plan,
+  plannedModel,
+  type PlannedCall,
+} from '../../support/planned-model.ts'
 
 type Reply = { outcome: string; body: Record<string, unknown> }
 
@@ -259,6 +273,50 @@ describe('a session that selected a DRB works in the roots its members give', ()
           directory: null,
           roots: [{ member: 'm2', directory: second }],
         })
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'does not let its agent write again what is for reading only: by adjusting the DRB, deriving another, or leaving and attaching it anew',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const [first, second] = directories()
+      const writable = {
+        ref: { kind: KIND, identity: second },
+        role: { name: 'again', purpose: '' },
+      }
+      const NO = 'refused only-a-person'
+      const head = { purpose: '', scope: '' }
+      const exitCode = await onReleaseTree(options, async tree => {
+        const { step, id } = await inDrb(tree, [first, second], [second])
+        const swap = { drb: id, revision: 1, remove: ['m2'], add: [writable] }
+        const keep = [{ member: 'm2', ref: writable.ref }]
+        const tried = await step(
+          drbCall('adjust', swap),
+          drbCall('derive', { ...head, title: 'Copy', from: id, keep, request: 'derive' }),
+        )
+        expect(tried.answers.split(NO)).toHaveLength(3)
+
+        writeFileSync(join(first, 'seen.txt'), 'seen')
+        expect((await step(drbCall('leave', {}))).answers).toContain('done DRB leave')
+        const out = await step(readFile(join(first, 'seen.txt')), write(join(first, 'no.txt')))
+        expect(out.answers).toContain('effect=read no workspace is attached')
+        expect(out.answers).toContain('effect=write no workspace is attached')
+
+        const make = (title: string, member: object) =>
+          drbCall('create', { ...head, title, members: [member], request: title, use: true })
+        expect((await step(make('Anew', writable))).answers).toContain(NO)
+        const beside = {
+          ref: { kind: KIND, identity: first },
+          role: { name: 'first', purpose: '' },
+        }
+        expect((await step(make('Beside', beside))).answers).toContain('"used":true')
+        const now = await step(write(join(first, 'yes.txt')), write(join(second, 'no.txt')))
+        expect(now.answers).toContain('reason=outsideScope')
+        const there = [join(first, 'yes.txt'), join(first, 'no.txt'), join(second, 'no.txt')]
+        expect(there.map(path => existsSync(path))).toEqual([true, false, false])
       })
       expect(exitCode).toBe(0)
     },

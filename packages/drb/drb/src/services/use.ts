@@ -15,6 +15,7 @@ import {
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread, UNKNOWN } from '../outcome.ts'
 import { pathOf } from './address.ts'
+import { createAttached } from './attached.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { reconcile } from './reach.ts'
 import { subscribeTo, unsubscribeFrom } from './follow.ts'
@@ -42,6 +43,7 @@ const OUT_OF_REACH = refusal(
 /** What a consumer does with a DRB. The selection and the subscriptions are facts of others: this only asks and records. */
 export function createUse(deps: DrbDependencies) {
   const { store, clock } = deps
+  const attached = createAttached(deps)
 
   async function inUse(asker: Asker, drb: DrbId): Promise<Outcome<null>> {
     const read = await store.get(asker.tenant, drb)
@@ -73,9 +75,8 @@ export function createUse(deps: DrbDependencies) {
     ): Promise<Outcome<null>> {
       const admitted = await inUse(asker, drb)
       if (admitted.kind !== 'done') return admitted
-      const { consumers } = deps.ports()
-      if (consumers === undefined) return unavailable(NO_PORT('consumers'))
-      return ported(await consumers.select(asker, by, consumer, drb, request))
+      const taken = await attached.take(asker, by, consumer, drb, request)
+      return taken.kind === 'done' ? done(null) : taken
     },
 
     async leave(
@@ -90,7 +91,7 @@ export function createUse(deps: DrbDependencies) {
       if (before.kind === 'unavailable') return unavailable(before.reason)
       const from = selectedDrb(before.value)
       if (from === null) return done(null)
-      const left = ported(await consumers.select(asker, by, consumer, null, request))
+      const left = await attached.take(asker, by, consumer, null, request)
       return left.kind === 'done' ? done(from) : left
     },
 

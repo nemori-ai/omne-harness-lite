@@ -33,6 +33,7 @@ import {
 import { drbProgramCalls } from './program-calls.ts'
 import { followReach } from './reach.ts'
 import { drbDirectoryTargets, drbTargets } from './targets.ts'
+import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
@@ -54,6 +55,7 @@ function consumerReads(ctx: Context, system: unknown): ConsumerReads {
   return {
     system,
     targets: drbTargets(ctx),
+    workspaces: () => workspaceTargets(ctx),
     management: () => (intake.get(sessionKey, false) as SessionService | undefined)?.management,
     directory: () =>
       (reader.get(sessionKey, false) as SessionService | undefined)?.directory as

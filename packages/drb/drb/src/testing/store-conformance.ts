@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import {
   intentKey,
+  markReadonly,
+  refusal,
   wantedKey,
   DRB_KIND,
   type Actor,
@@ -8,6 +10,7 @@ import {
   type Feed,
   type Instant,
   type Intent,
+  type Kept,
   type MemberId,
   type Naming,
   type PendingSettle,
@@ -17,6 +20,7 @@ import {
   type Written,
 } from '@omne-harness/drb-contract'
 import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
+import type { AttachRecord } from '../transactions/attach.ts'
 import type { CloseCommand } from '../transactions/close.ts'
 import type { CreateCommand } from '../transactions/manage.ts'
 import type { SubscriptionCommand } from '../transactions/subscribe.ts'
@@ -883,6 +887,85 @@ export const storeConformance: readonly StoreCase[] = [
         kind: 'done',
         changed: 0,
       })
+    },
+  },
+  {
+    name: 'a change of what is attached is one commit: the DRB, what is kept and the key, or none of them; how it ended is kept once',
+    async run(create) {
+      const store = await create()
+      const {
+        request: _request,
+        intent: _intent,
+        by,
+        at: when,
+        ...drb
+      } = creation('a', [dir('/w1')])
+      const reading = markReadonly(dir('/w9'), true)
+      const kept = { ref: reading, name: 'ref', directory: '/w9' }
+      const record: AttachRecord = {
+        done: { changed: true, stands: { kind: 'drb', drb: drb.id }, unfinished: [] },
+        expected: { kind: 'none', emptied: false },
+        made: drb.id,
+        ended: { kind: 'open' },
+      }
+      const command = {
+        scope: 'attached/s1',
+        request: 'k1',
+        intent: 'one',
+        by,
+        at: when,
+        put: { kind: 'make', drb },
+        record,
+        keeps: [{ consumers: ['s1'], put: [kept], drop: [] }],
+      } as const
+      assert.deepEqual(committed(await store.attach(T1, command)), { kind: 'recorded', record })
+      const other = { ...command, put: { kind: 'make', drb: { ...drb, id: id('b') } } } as const
+      assert.deepEqual(committed(await store.attach(T1, other)), { kind: 'recalled', record })
+      const conflict = committed(await store.attach(T1, { ...command, intent: 'two' }))
+      assert.equal(conflict.kind === 'refused' && conflict.refusal.code, 'request-conflict')
+      assert.deepEqual(
+        value(await store.live(T1)).map(each => each.id),
+        [drb.id],
+      )
+
+      const stale = {
+        ...command,
+        request: 'k2',
+        put: { kind: 'adjust', id: drb.id, expected: 7, change: { remove: [m(1)] } },
+        keeps: [{ consumers: ['s1'], put: [], drop: [reading] }],
+      } as const
+      assert.deepEqual(committed(await store.attach(T1, stale)), { kind: 'stale' })
+      assert.equal(value(await store.request(T1, 'attached/s1', 'k2')), null)
+      assert.deepEqual(value(await store.kept(T1, 's1')), [kept])
+
+      const ended = { kind: 'done' } as const
+      const end = { scope: 'attached/s1', request: 'k1', ended }
+      committed(await store.attachEnd(T1, end))
+      const refused = { kind: 'refused', refusal: refusal('late', 'too late', 'nothing') } as const
+      committed(await store.attachEnd(T1, { ...end, ended: refused }))
+      const { result } = value(await store.request(T1, 'attached/s1', 'k1'))!
+      assert.deepEqual(result, { ...record, ended })
+      assert.equal(value(await store.request(T2, 'attached/s1', 'k1')), null)
+    },
+  },
+  {
+    name: 'a place for reading only that left is kept for each session, once, with where it was last told, until it is dropped',
+    async run(create) {
+      const store = await create()
+      const [one, two] = [markReadonly(dir('/w1'), true), markReadonly(dir('/w2'), true)]
+      const kept = (ref: ResourceRef, directory: string | null) => ({ ref, name: 'ref', directory })
+      const keep = async (
+        consumers: readonly string[],
+        put: readonly Kept[],
+        drop: readonly ResourceRef[] = [],
+      ) => void committed(await store.keep(T1, [{ consumers, put, drop }]))
+      await keep(['s1', 's2'], [kept(two, '/b'), kept(one, '/a')])
+      await keep(['s1'], [kept(two, null)])
+      assert.deepEqual(value(await store.kept(T1, 's1')), [kept(one, '/a'), kept(two, '/b')])
+      await keep(['s1'], [kept(two, '/moved')], [dir('/w1')])
+      assert.deepEqual(value(await store.kept(T1, 's1')), [kept(two, '/moved')])
+      assert.deepEqual(value(await store.kept(T1, 's2')), [kept(one, '/a'), kept(two, '/b')])
+      assert.deepEqual(value(await store.kept(T2, 's2')), [])
     },
   },
 ]

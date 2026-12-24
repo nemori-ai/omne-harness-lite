@@ -333,7 +333,9 @@ describe('using, through the real services', () => {
       body: {},
     })
     expect(w.ports.selected.get('session-2')).toBe(drb)
-    expect(w.ports.selecting).toEqual([{ by: 'person', consumer: 'session-2', drb, request: 'c1' }])
+    expect(w.ports.selecting).toEqual([
+      { by: 'person', consumer: 'session-2', to: { kind: 'drb', drb }, request: 'c1' },
+    ])
     expect(
       await w.call('leave', { tenant: TENANT, session: 'session-2', controlId: 'c2' }),
     ).toEqual({
@@ -348,7 +350,7 @@ describe('using, through the real services', () => {
     expect(w.ports.selecting.at(-1)).toEqual({
       by: 'person',
       consumer: 'session-2',
-      drb: null,
+      to: { kind: 'emptied' },
       request: 'c2',
     })
   })
@@ -550,7 +552,7 @@ describe('closing, through the real services', () => {
     const released = await w.call('release', { tenant: TENANT, drb, basis: again.body.basis })
     expect([released.outcome, released.body.drb.life]).toEqual([
       'succeeded',
-      { state: 'released', at: at(4), by: person },
+      { state: 'released', at: at(5), by: person },
     ])
   })
 

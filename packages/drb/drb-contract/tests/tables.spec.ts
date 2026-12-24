@@ -265,7 +265,12 @@ describe('members and what they answer', () => {
       ['m5', 'w1', id('a'), 'open'],
     ])
     expect(leavesOf(holding, inner('a')).map(each => each.path)).toEqual([[m(4), m(1)], [m(5)]])
-    expect(membersReached(holding, id('shut'))).toEqual([])
+    expect(membersReached(holding, id('shut')).map(each => each.state)).toEqual([
+      'closed',
+      'closed',
+    ])
+    expect(leavesOf(holding, inner('shut'))).toEqual([])
+    expect(membersReached(holding, id('gone'))).toEqual([])
   })
 
   it('names the DRBs in use that hold one as a direct member', () => {

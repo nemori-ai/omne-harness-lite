@@ -20,7 +20,7 @@ const open = (tenant: Tenant, id: DrbId) => {
   return drb !== undefined && drb.life.state === 'open' ? drb : undefined
 }
 
-/** Every member written under a DRB in use, pre-order by member order, those of a released one too: a place is by the definition, not by what answers now. Each DRB is expanded at most once in use, where the walk first reaches it; `onExpand` is told each expansion. */
+/** Every member written under a DRB, pre-order by member order, those of a released one too: a place is by the definition, not by what answers now. Each DRB is expanded at most once in use, where the walk first reaches it; `onExpand` is told each expansion. */
 export function membersReached(
   tenant: Tenant,
   selection: DrbId,
@@ -45,12 +45,12 @@ export function membersReached(
       else visit(inner, leaf.path, inner.life.state === 'open' ? state : 'closed')
     }
   }
-  const from = open(tenant, selection)
-  if (from !== undefined) visit(from, [], 'open')
+  const from = tenant.get(selection)
+  if (from !== undefined && from.life.state !== 'deleted')
+    visit(from, [], from.life.state === 'open' ? 'open' : 'closed')
   return reached
 }
 
-/** The members a selection reaches that take part now, in the order of the walk. */
 export function leavesOf(
   tenant: Tenant,
   selection: ResourceRef | null,

@@ -271,6 +271,7 @@ export async function openTwoStores(root: string) {
           }) as unknown as SessionDirectory<unknown>,
         readWork: workFacts,
         targets: drbTargetsOf(() => services),
+        workspaces: () => undefined,
         management: () => management,
       }),
       subscriptions: undefined,

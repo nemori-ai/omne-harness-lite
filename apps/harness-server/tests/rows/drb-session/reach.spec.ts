@@ -7,6 +7,7 @@ const facts = (selection: string | null, archived = false): WorkFacts => ({
     selection === null
       ? { kind: 'none', why: 'opted-out' }
       : { kind: 'drb', drb: selection, basis: `${selection}@1` },
+  name: null,
   archived,
   busy: false,
 })

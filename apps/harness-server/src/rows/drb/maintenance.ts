@@ -26,7 +26,7 @@ export type DrbMaintenance = Readonly<{
 }>
 
 /** The writes after which a DRB may have to sleep or wake sooner than the last pass said. An operation or a note only moves the instant later. */
-const MOVES_IDLE: readonly DrbWrite[] = ['create', 'adjust', 'sleep', 'close']
+const MOVES_IDLE: readonly DrbWrite[] = ['create', 'adjust', 'sleep', 'close', 'attach']
 
 /** The two loops that keep the DRBs of each tenant this process holds: the idle table, and the settles not finished. A tenant is passed when it is opened, one wait after something that may have made work, and at the instant its last pass named; a tenant with nothing left, or no longer held, is not passed again. Of a tenant another process holds only one thing is done here: the idle table is passed once, one wait after a user of it turned busy in this process, because the holder cannot hear that. */
 export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts): DrbMaintenance {

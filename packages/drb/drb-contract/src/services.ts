@@ -1,5 +1,6 @@
 import type { Aggregate } from './aggregate.ts'
 import type { Change } from './adjust.ts'
+import type { DrbAttached, Lacking, SelectedMember } from './attachment.ts'
 import type { Derived } from './derive.ts'
 import type { Standing } from './lifecycle.ts'
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts'
@@ -9,7 +10,6 @@ import type {
   Asker,
   Availability,
   ChangesAnswer,
-  DirectoryRoot,
   KindView,
   Resolved,
   SettleEvent,
@@ -179,21 +179,6 @@ export type ImpactView = Readonly<{
 }>
 export type Closed = Readonly<{ drb: Drb; pending: readonly string[] }>
 
-/** What a member gives the selection now. One that gives directories and gives none says which it is: a condition is missing, it is not available, or it could not be told. */
-export type Given =
-  | Readonly<{ state: 'given'; roots: readonly DirectoryRoot[] }>
-  | Readonly<{ state: 'nothing' }>
-  | Readonly<{ state: 'missing' | 'unavailable' | 'unread'; reason: string }>
-/** A member of a selection where the walk reaches it, or a resource selected by itself: that one is within no DRB. The first with `directory` is the main one, whatever it gives now. */
-export type SelectedMember = Readonly<{
-  from: MemberPath
-  within: DrbId | null
-  ref: ResourceRef
-  role: Role
-  directory?: true
-  gave: Given
-}>
-export type Lacking = Readonly<{ from: MemberPath; name: string; reason: string }>
 type Unusable = Readonly<{ state: 'unusable'; reason: string }>
 export type Adopted =
   | (Derived & Readonly<{ state: 'usable'; revision: number; lacking: readonly Lacking[] }>)
@@ -310,6 +295,7 @@ export type DrbServices = Readonly<{
   use: DrbUse
   operate: DrbOperate
   close: DrbClose
+  attached: DrbAttached
   selection: DrbSelections
   outbox: DrbOutbox
 }>

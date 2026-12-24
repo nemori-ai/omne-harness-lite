@@ -41,6 +41,7 @@ export declare abstract class DrbService extends Service implements DrbServices 
     abstract readonly use: DrbServices['use'];
     abstract readonly operate: DrbServices['operate'];
     abstract readonly close: DrbServices['close'];
+    abstract readonly attached: DrbServices['attached'];
     abstract readonly selection: DrbServices['selection'];
     abstract readonly outbox: DrbServices['outbox'];
 }
@@ -73,6 +74,7 @@ export declare const DRB_WRITES: readonly [
     'operation',
     'note',
     'close',
+    'attach',
     'pending',
     'dropOutbox'
 ];

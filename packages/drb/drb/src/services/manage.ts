@@ -31,7 +31,6 @@ import {
   type Intent,
   type Member,
   type MemberId,
-  type PlacedMember,
   type HandoffFate,
   type RecordEntry,
   type RecordKind,
@@ -41,6 +40,8 @@ import {
 import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { judgeAdjust, unmarkedBy } from './guard.ts'
+import { placed, unmarkable } from './placed.ts'
 import { pruneAround } from './reach.ts'
 import { recordsOf } from './records.ts'
 import { settlingOf } from './subscriptions.ts'
@@ -97,43 +98,6 @@ async function memberView(asking: Asking, member: Member): Promise<MemberView> {
           })),
     changes,
   }
-}
-
-/** The members that are to be added, each with what its kind says of it. Every one must be seen by the asker; the first that is not names itself in the refusal. */
-async function placed<T extends NewMember>(
-  asking: Asking,
-  members: readonly T[],
-): Promise<Outcome<readonly (T & PlacedMember)[]>> {
-  for (const [index, { ref, role }] of members.entries()) {
-    const what = `member ${String(index + 1)} "${role.name}" (${ref.kind})`
-    const written = (asking.kinds() ?? []).find(each => each.kind === ref.kind)
-    if (written === undefined && asking.kinds() !== undefined)
-      return refused(
-        refusal(
-          'unknown-kind',
-          `${what}: no kind of resource is called "${ref.kind}" here`,
-          `use one of: ${(asking.kinds() ?? []).map(each => each.kind).join(', ')}; DRB help create shows how each is written`,
-        ),
-      )
-    const resolved = await asking.resolve(ref)
-    if (resolved.state === 'basis-unavailable')
-      return unavailable(`${what} cannot be checked now: ${resolved.reason}`)
-    if (resolved.state === 'not-found')
-      return refused(
-        refusal(
-          'member-not-found',
-          `${what} is not there, or you may not see it`,
-          written === undefined
-            ? 'name a resource you can see'
-            : `name a resource you can see, written as ${written.reference}`,
-        ),
-      )
-  }
-  return done(
-    members.map(member =>
-      asking.kind(member.ref)?.directory === true ? { ...member, directory: true } : member,
-    ),
-  )
 }
 
 const followsOf = (intents: readonly Intent[], drb: DrbId): readonly Follow[] =>
@@ -311,6 +275,8 @@ export function createManage(deps: DrbDependencies) {
       const { title, purpose, scope, request } = input
       const sleep = input.sleep ?? from.definition.sleep
       const members = [...kept, ...whole, ...input.add]
+      const unmarked = unmarkedBy(by, from.definition.members, members)
+      if (unmarked !== null) return refused(unmarked)
       const derivedFrom = { drb: from.id, revision: from.definition.revision }
       return create(
         deps,
@@ -332,13 +298,17 @@ export function createManage(deps: DrbDependencies) {
       if (live.kind !== 'done') return live
       const add = await placed(live.value.asking, change.add ?? [])
       if (add.kind !== 'done') return add
-      const answer = await store.adjust(asker.tenant, {
-        id,
-        expected,
-        change: { ...change, add: add.value },
-        by,
-        at: clock.now(),
-      })
+      const members = live.value.tenant.get(id)?.definition.members ?? []
+      for (const { id: marked, readonly } of change.readonly ?? []) {
+        const member = readonly ? members.find(each => each.id === marked) : undefined
+        const unfit = member && (await unmarkable(live.value.asking, member.ref))
+        if (unfit) return refused(unfit)
+      }
+      const adjust = { id, expected, change: { ...change, add: add.value } }
+      const keeps = await judgeAdjust(deps, asker, by, live.value, adjust)
+      if (keeps.kind !== 'done') return keeps
+      const command = { ...adjust, by, at: clock.now(), keeps: keeps.value }
+      const answer = await store.adjust(asker.tenant, command)
       if (answer.kind !== 'committed') return uncommitted(answer)
       if (answer.value.kind === 'refused') {
         const { refusal: why, current, through } = answer.value

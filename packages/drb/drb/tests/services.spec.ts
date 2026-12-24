@@ -4,7 +4,6 @@ import type {
   DrbId,
   MemberId,
   ResourceKind,
-  ResourceRef,
   SelectedMember,
   Selection,
 } from '@omne-harness/drb-contract'
@@ -422,9 +421,9 @@ describe('using, handing over and ending a DRB', () => {
     valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', id, 'u1'))
     valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1', 'l1'))
     expect(w.ports.selecting).toEqual([
-      { by: 'agent', consumer: 'session-1', drb: id, request: 'u1' },
-      { by: 'agent', consumer: 'session-1', drb: id, request: 'u1' },
-      { by: 'agent', consumer: 'session-1', drb: null, request: 'l1' },
+      { by: 'agent', consumer: 'session-1', to: { kind: 'drb', drb: id }, request: 'u1' },
+      { by: 'agent', consumer: 'session-1', to: { kind: 'drb', drb: id }, request: 'u1' },
+      { by: 'agent', consumer: 'session-1', to: { kind: 'emptied' }, request: 'l1' },
     ])
   })
 
@@ -434,7 +433,7 @@ describe('using, handing over and ending a DRB', () => {
     valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', id, 'u1'))
     expect(w.ports.selected.get('session-1')).toBe(id)
     w.ports.answers.select = { kind: 'refused', reason: 'the session is archived' }
-    expect(await w.services.use.use(ASKER, AGENT, 'session-2', id, 'u2')).toMatchObject({
+    expect(await w.services.use.use(ASKER, PERSON, 'session-2', id, 'u2')).toMatchObject({
       refusal: { code: 'refused-by-consumer', reason: 'the session is archived' },
     })
     w.ports.answers.select = { kind: 'done' }
@@ -548,7 +547,7 @@ describe('using, handing over and ending a DRB', () => {
     const w = world()
     const [a, b, c] = [await w.make('A', []), await w.make('B', []), await w.make('C', [])]
     valueOf(await w.services.use.use(ASKER, AGENT, 'session-1', a, 'u1'))
-    valueOf(await w.services.use.use(ASKER, AGENT, 'session-3', c, 'u3'))
+    valueOf(await w.services.use.use(ASKER, PERSON, 'session-3', c, 'u3'))
     valueOf(await w.services.use.subscribe(ASKER, follow('session-1', a)))
     w.ports.follow(async () => undefined)
     w.ports.selected.set('session-1', b)

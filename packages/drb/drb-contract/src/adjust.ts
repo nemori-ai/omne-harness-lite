@@ -1,3 +1,4 @@
+import { markReadonly } from './directory.ts'
 import { admit, standingOf } from './lifecycle.ts'
 import { definitionProblem, type LimitRefusal } from './limits.ts'
 import { namingOf, UNNAMED_MEMBER } from './naming.ts'
@@ -27,6 +28,7 @@ export type Change = Readonly<{
   add?: readonly Readonly<{ ref: ResourceRef; role: Role; at?: number }>[]
   move?: readonly Readonly<{ id: MemberId; to: number }>[]
   roles?: readonly Readonly<{ id: MemberId; role: Role }>[]
+  readonly?: readonly Readonly<{ id: MemberId; readonly: boolean }>[]
 }>
 
 /** A member as it is written down: with what its kind says of it at that moment. */
@@ -44,6 +46,7 @@ export type AdjustRefusal =
       | 'cycle'
       | 'unnamed-member'
       | 'only-for-another'
+      | 'no-directory'
     >
   | LimitRefusal
 export type AdjustResult =
@@ -130,6 +133,23 @@ function addMembers(
   return null
 }
 
+const NO_DIRECTORY = refusal(
+  'no-directory',
+  'only a member that gives a directory is marked for reading only',
+  'show lists the members with their kinds',
+)
+
+function markMembers(draft: Draft, marks: NonNullable<Change['readonly']>): AdjustResult | null {
+  for (const { id, readonly } of marks) {
+    const at = draft.members.findIndex(member => member.id === id)
+    const member = draft.members[at]
+    if (member === undefined) return unknownMember(id)
+    if (member.directory !== true) return refuse(NO_DIRECTORY)
+    draft.members[at] = { ...member, ref: markReadonly(member.ref, readonly) }
+  }
+  return null
+}
+
 function moveAndRename(draft: Draft, change: Change): AdjustResult | null {
   for (const { id, to } of change.move ?? []) {
     const from = draft.members.findIndex(member => member.id === id)
@@ -175,7 +195,8 @@ export function decideAdjust(
   const refused =
     removeMembers(draft, change.remove ?? []) ??
     addMembers(tenant, id, draft, change.add ?? []) ??
-    moveAndRename(draft, change)
+    moveAndRename(draft, change) ??
+    markMembers(draft, change.readonly ?? [])
   if (refused !== null) return refused
   const naming = change.title === undefined ? namingOf(definition) : { title: change.title }
   const next: Definition = {

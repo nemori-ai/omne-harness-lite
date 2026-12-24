@@ -1,5 +1,6 @@
 export { askingOf, type Asking } from './asking.ts'
 export { done, refused, unavailable, uncommitted, UNKNOWN } from './outcome.ts'
+export { createAttached } from './services/attached.ts'
 export { createClose } from './services/close.ts'
 export type { DrbDependencies } from './services/context.ts'
 export { createManage } from './services/manage.ts'
@@ -13,6 +14,14 @@ export {
 } from './transactions/subscribe.ts'
 export type { DrbStore, StoreAnswer, StoreRead } from './store.ts'
 export {
+  attach,
+  endAttach,
+  type AttachCommand,
+  type AttachEndCommand,
+  type AttachRecord,
+  type AttachResult,
+} from './transactions/attach.ts'
+export {
   closeDrb,
   dropOutbox,
   writePending,
@@ -20,6 +29,7 @@ export {
   type CloseResult,
   type PendingCommand,
 } from './transactions/close.ts'
+export { keep } from './transactions/keep.ts'
 export {
   adjustDrb,
   createDrb,
@@ -28,6 +38,7 @@ export {
   type AdjustCommand,
   type CreateCommand,
   type CreateResult,
+  type NewDrb,
   type SleepCommand,
   type SleepResult,
 } from './transactions/manage.ts'
@@ -45,6 +56,7 @@ export type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from './
 
 import { actorSchema, refusal, type DrbServices, type PortAnswer } from '@omne-harness/drb-contract'
 import { refused } from './outcome.ts'
+import { createAttached } from './services/attached.ts'
 import { createClose } from './services/close.ts'
 import type { DrbDependencies } from './services/context.ts'
 import { createManage } from './services/manage.ts'
@@ -84,6 +96,7 @@ export function createDrbServices(deps: DrbDependencies): DrbServices {
     use: actorChecked(createUse(deps), ['use', 'leave', 'moved', 'handoff']),
     operate: actorChecked(createOperate(deps), ['do']),
     close: actorChecked(createClose(deps), ['release', 'delete', 'sleep', 'wake', 'idle']),
+    attached: actorChecked(createAttached(deps), ['change']),
     selection: createSelection(deps),
     outbox: {
       async pending(tenant) {

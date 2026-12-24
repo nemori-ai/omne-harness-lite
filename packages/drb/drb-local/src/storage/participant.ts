@@ -1,9 +1,12 @@
 import {
   adoptSelection,
   adjustDrb,
+  attach,
   closeDrb,
   createDrb,
   dropOutbox,
+  endAttach,
+  keep,
   noteRecord,
   recordOperation,
   sleepDrb,
@@ -26,6 +29,9 @@ const RUN: Record<ScriptName, (txn: DrbTxn, command: never) => unknown> = {
   close: closeDrb,
   pending: writePending,
   dropOutbox,
+  attach,
+  attachEnd: endAttach,
+  keep,
   adopt: adoptSelection,
   subscription: writeSubscription,
 }

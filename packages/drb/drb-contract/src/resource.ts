@@ -8,11 +8,14 @@ export type Resolved =
   | Readonly<{ state: 'not-found' }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
-export type Availability =
+/** `unfinished`: one sentence on what is not done in it yet, whatever becomes of the member. */
+export type Availability = (
   | Readonly<{ state: 'ready' }>
   | Readonly<{ state: 'missing'; condition: string; next: string }>
   | Readonly<{ state: 'unavailable'; reason: string }>
   | Readonly<{ state: 'basis-unavailable'; reason: string; lastKnown?: LastKnown }>
+) &
+  Readonly<{ unfinished?: string }>
 export type Supported<T> =
   | Readonly<{ state: 'supported'; value: T }>
   | Readonly<{ state: 'unsupported'; reason: string }>
@@ -67,7 +70,6 @@ export type Settled =
   | Readonly<{ state: 'done'; verified?: boolean; note?: string }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
-/** One kind of resource on the point `drb.resources`: it answers the six questions of one member. */
 export interface ResourceKind {
   readonly title: string
   readonly reference: string

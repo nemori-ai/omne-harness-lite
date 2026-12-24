@@ -2,6 +2,8 @@ import type {
   Feed,
   Instant,
   Intent,
+  Keeps,
+  Kept,
   Listed,
   ListQuery,
   OutboxItem,
@@ -9,6 +11,7 @@ import type {
   Written,
 } from '@omne-harness/drb-contract'
 import type { AdjustResult, Drb, DrbId, RecordEntry, TenantId } from '@omne-harness/drb-contract'
+import type { AttachCommand, AttachEndCommand, AttachResult } from './transactions/attach.ts'
 import type { CloseCommand, CloseResult, PendingCommand } from './transactions/close.ts'
 import type {
   AdjustCommand,
@@ -25,7 +28,7 @@ import type {
 } from './transactions/operate.ts'
 import type { AdoptCommand, AdoptResult } from './transactions/select.ts'
 import type { SubscriptionCommand, SubscriptionResult } from './transactions/subscribe.ts'
-import type { AdoptedSelection, OperationEntry } from './txn.ts'
+import type { AdoptedSelection, OperationEntry, RequestRecord } from './txn.ts'
 
 /** What a commit answered. `unknown`: it is not known whether the facts were written. */
 export type StoreAnswer<T> =
@@ -46,17 +49,26 @@ export interface DrbStore {
   close(tenant: TenantId, command: CloseCommand): Promise<StoreAnswer<CloseResult>>
   pending(tenant: TenantId, command: PendingCommand): Promise<StoreAnswer<null>>
   dropOutbox(tenant: TenantId, id: string): Promise<StoreAnswer<null>>
+  attach(tenant: TenantId, command: AttachCommand): Promise<StoreAnswer<AttachResult>>
+  keep(tenant: TenantId, keeps: readonly Keeps[]): Promise<StoreAnswer<null>>
+  attachEnd(tenant: TenantId, command: AttachEndCommand): Promise<StoreAnswer<null>>
   adopt(tenant: TenantId, command: AdoptCommand): Promise<StoreAnswer<AdoptResult>>
   subscription(
     tenant: TenantId,
     command: SubscriptionCommand,
   ): Promise<StoreAnswer<SubscriptionResult>>
 
+  request(
+    tenant: TenantId,
+    scope: string,
+    request: string,
+  ): Promise<StoreRead<RequestRecord | null>>
   get(tenant: TenantId, id: DrbId): Promise<StoreRead<Drb | null>>
   /** Every DRB of the tenant that is not deleted: what the member graph and a derivation are read from. */
   live(tenant: TenantId): Promise<StoreRead<readonly Drb[]>>
   list(tenant: TenantId, query: ListQuery): Promise<StoreRead<Listed>>
   onlyFor(tenant: TenantId, consumer: string): Promise<StoreRead<readonly Drb[]>>
+  kept(tenant: TenantId, consumer: string): Promise<StoreRead<readonly Kept[]>>
   records(
     tenant: TenantId,
     drb: DrbId,
