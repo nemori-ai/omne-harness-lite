@@ -271,8 +271,7 @@ function inputNote(input: JsonValue | undefined): string {
 const EMPTY_INPUT =
   '\nnote: input arrived as an empty string, so the program read nothing from it. If you meant to give values, do not send them that way again: write them in the code, or to a file the program reads.'
 
-/** Said only of a failure: a program may have wanted the empty string. */
-const emptyInput = (input: JsonValue | undefined, code: string): string =>
+const emptyInputNote = (input: JsonValue | undefined, code: string): string =>
   input?.kind === 'string' && input.value === '' && /\binput\b/u.test(code) ? EMPTY_INPUT : ''
 
 type Entries = readonly ProgramFunction['entry'][]
@@ -360,7 +359,7 @@ async function execute(
   const calls = await closed(tools, seen, outcome.kind === 'returned' ? 'returned' : ending)
   if (outcome.kind !== 'returned') {
     const tail = 'ok' in calls ? calls.ok : `calls: unknown (${calls.failure.kind})`
-    throw new Error(`${failed(outcome, ready)}${emptyInput(input, source)}\n${from}${tail}`)
+    throw new Error(`${failed(outcome, ready)}${emptyInputNote(input, source)}\n${from}${tail}`)
   }
   if ('failure' in calls)
     throw new Error(
