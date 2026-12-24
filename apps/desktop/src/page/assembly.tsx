@@ -44,6 +44,7 @@ import '@omne-harness/drb-ui/drb-ui.css'
 import '@omne-harness/file-view-ui/file-view-ui.css'
 import {
   createFileViewUiModule,
+  databaseDrafts,
   fileViewerKey,
   type FileViewUiOptions,
 } from '@omne-harness/file-view-ui/cordis'
@@ -162,12 +163,17 @@ export const USAGE_REFRESH_MS = 60_000
 
 type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
+const FILE_DRAFTS_DATABASE = 'omne-file-drafts'
+
 const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
 
 function fileViewHost(): FileViewUiOptions {
   const { printPreview, webPreview } = bridge() ?? {}
   return {
     pdfData: PDF_DATA,
+    ...(typeof indexedDB === 'undefined'
+      ? {}
+      : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
     ...(printPreview ? { printDocument: printPreview } : {}),
   }

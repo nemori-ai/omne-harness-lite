@@ -1,0 +1,413 @@
+import { sameContent, type FileContent } from './content.ts'
+import {
+  baseOf,
+  changesBetween,
+  movedNotes,
+  movedOverlaps,
+  overlapsOf,
+  textAt,
+  withLanded,
+} from './draft-lines.ts'
+import type { DraftEvent, DraftStep, DraftTodo, LookAnswer } from './draft-events.ts'
+import type {
+  Catching,
+  FileDraft,
+  FileVersion,
+  LineOverlap,
+  OverlappingFile,
+  Overlaps,
+  SaveRun,
+  SavingFile,
+  Sent,
+  SourceIncoming,
+  UnsureFile,
+} from './draft-state.ts'
+import {
+  goOn,
+  land,
+  look,
+  mergeAnswered,
+  rebased,
+  saying,
+  shown,
+  shownContent,
+  takeIn,
+  unsureOf,
+  workOf,
+  type Work,
+} from './draft-work.ts'
+import { linesAt, linesOf, spliced, untouched, type LineSpan } from './lines.ts'
+import type { MergeAnswer } from './merging.ts'
+import type { SaveAnswer, SaveOutcome, SettledSave } from './saving.ts'
+
+export const openedFile = (read: FileVersion, mergesByLines: boolean): FileDraft => ({
+  kind: 'clean',
+  read,
+  notes: { others: [], said: null, lost: [] },
+  isGone: false,
+  isComposing: false,
+  mergesByLines,
+  hasOthersChanges: false,
+  heard: [],
+  savedLines: [],
+  lastTicket: 0,
+  catching: null,
+})
+
+export const ownLines = (state: FileDraft): readonly LineSpan[] =>
+  changesBetween(state.read.content, shownContent(state)).map(({ to }) => to)
+
+const unchanged = (state: FileDraft): DraftStep => ({ state, todo: [] })
+
+function catchingOf(state: FileDraft): Catching | null {
+  if (state.kind === 'unsure') return null
+  if (state.kind !== 'saving') return state.catching
+  return state.step.kind === 'sending' || state.step.kind === 'reading-aside' ? null : state.step
+}
+
+export function stepDraft(state: FileDraft, event: DraftEvent): DraftStep {
+  switch (event.kind) {
+    case 'typed':
+      return typed(state, event.draft)
+    case 'composing': {
+      const next = { ...state, isComposing: event.isComposing }
+      const catching = catchingOf(state)
+      return !event.isComposing && catching?.kind === 'waiting'
+        ? goOn(workOf(next), catching)
+        : unchanged(next)
+    }
+    case 'drawn':
+      return unchanged({ ...state, mergesByLines: event.mergesByLines })
+    case 'press':
+      return pressed(state, {
+        press: event.press,
+        writes: 0,
+        mostWrites: event.mostWrites,
+        aside: null,
+      })
+    case 'discard':
+      return redrawn(state, state.read.content)
+    case 'heard':
+      return heard(state, event.by ?? null)
+    case 'looked':
+      return looked(state, event.ticket, event.answer)
+    case 'aside-read':
+      return asideRead(state, event.ticket, event.content)
+    case 'merged':
+      return merged(state, event.ticket, event.answer)
+    case 'answered':
+      return answered(state, event.id, event.answer)
+    case 'outcome':
+      return outcome(state, event.id, event.outcome)
+    case 'put-back':
+      return putBack(state, event.id)
+    case 'let-be':
+      return unchanged({ ...state, savedLines: [], notes: { ...state.notes, lost: [] } })
+  }
+}
+
+function typed(state: FileDraft, draft: FileContent, todo: readonly DraftTodo[] = []): DraftStep {
+  const before = workOf(state)
+  if (sameContent(before.draft, draft)) return unchanged(state)
+  const moved = movedNotes(before.notes, before.draft, draft)
+  const notes = { ...moved, said: moved.said?.kind === 'saved' ? null : moved.said }
+  if (
+    state.kind === 'unsure' ||
+    (state.kind === 'saving' &&
+      (state.step.kind === 'sending' || state.step.kind === 'reading-aside'))
+  )
+    return { state: { ...state, draft, notes }, todo }
+  const texts = { read: before.read.content, from: before.draft, to: draft }
+  const overlaps = movedOverlaps(before.overlaps, texts)
+  const work = {
+    ...before,
+    draft,
+    notes,
+    overlaps,
+    run: before.overlaps !== null && overlaps === null ? null : before.run,
+  }
+  const catching = catchingOf(state)
+  if (countOf(before.overlaps) !== countOf(overlaps))
+    return goOn(work, rebased(work, catching), todo)
+  // A merge under way was asked for another draft: its answer has it asked for again.
+  return catching?.kind === 'merging' ? land(work, catching, todo) : goOn(work, catching, todo)
+}
+
+const countOf = (overlaps: Overlaps | null): number =>
+  overlaps?.kind === 'lines' ? overlaps.places.length : Number(overlaps !== null)
+
+const redrawn = (state: FileDraft, draft: FileContent): DraftStep =>
+  typed(state, draft, shown(shownContent(state), draft))
+
+function putBack(state: FileDraft, id: number): DraftStep {
+  const lost = state.notes.lost.find(each => each.id === id)
+  const draft = shownContent(state)
+  if (lost === undefined || typeof draft !== 'string') return unchanged(state)
+  return redrawn(state, spliced(linesOf(draft), [{ at: lost.draft, put: linesOf(lost.mine) }]))
+}
+
+function pressed(state: FileDraft, run: SaveRun): DraftStep {
+  switch (state.kind) {
+    case 'clean':
+    case 'saving':
+      return unchanged(state)
+    case 'drafted':
+      return land(saying({ ...workOf(state), run }, null), state.catching)
+    case 'overlapping':
+      return choicesAsked(state, run)
+    case 'unsure':
+      return state.step.kind === 'asking'
+        ? {
+            state: { ...state, pressedAgain: run },
+            todo: [{ kind: 'ask', id: state.sent.id, times: 0 }],
+          }
+        : unchanged({ ...state, pressedAgain: run })
+  }
+}
+
+/** Where the person put back what the draft was made from, only the others changed something: nothing to choose there. */
+function choicesAsked(state: OverlappingFile, run: SaveRun): DraftStep {
+  let step: DraftStep = { state: { ...state, run }, todo: [] }
+  const { overlaps, draft } = state
+  if (overlaps.kind === 'lines' && !state.isComposing)
+    for (const { id, was, draft: at } of overlaps.places)
+      if (step.state.kind === 'overlapping' && textAt(draft, at) === was) {
+        const next = chooseSide(step.state, id, 'now')
+        step = { state: next.state, todo: [...step.todo, ...next.todo] }
+      }
+  if (step.state.kind !== 'overlapping') return step
+  const left = step.state.overlaps
+  const overlap = left.kind === 'lines' ? left.places[0].id : left.id
+  return { state: step.state, todo: [...step.todo, { kind: 'point-to', overlap }] }
+}
+
+/** The person keeps the draft at an overlap, or takes what the file says there. An overlap that changed since it was
+ * shown has another identity, and is chosen for anew. */
+export function chooseSide(state: OverlappingFile, id: number, side: 'draft' | 'now'): DraftStep {
+  const work = saying(workOf(state), null)
+  const { overlaps, read, draft } = state
+  if (overlaps.kind === 'whole') {
+    if (overlaps.id !== id) return unchanged(state)
+    const next = side === 'draft' ? draft : read.content
+    const chosen = { ...work, draft: next, overlaps: null }
+    return goOn(chosen, rebased(chosen, state.catching), shown(draft, next))
+  }
+  const place = overlaps.places.find(each => each.id === id)
+  if (place === undefined || typeof draft !== 'string' || typeof read.content !== 'string')
+    return unchanged(state)
+  const rest = (grown: number) =>
+    overlapsOf(
+      overlaps.places
+        .filter(each => each !== place)
+        .map(each => (each.now.start < place.now.start ? each : shifted(each, grown))),
+    )
+  if (side === 'draft') {
+    const left = { ...work, overlaps: rest(0) }
+    return goOn(left, rebased(left, state.catching))
+  }
+  const put = linesAt(linesOf(read.content), place.now)
+  const next = spliced(linesOf(draft), [{ at: place.draft, put }])
+  const notes = movedNotes(work.notes, draft, next)
+  const taken = { by: place.by, lines: [{ start: place.draft.start, count: put.length }] }
+  const left = {
+    ...work,
+    draft: next,
+    overlaps: rest(put.length - place.draft.count),
+    hasOthersChanges: true,
+    notes: { ...notes, others: [...notes.others, taken] },
+  }
+  return goOn(left, rebased(left, state.catching), shown(draft, next))
+}
+
+const shifted = (overlap: LineOverlap, by: number): LineOverlap => ({
+  ...overlap,
+  draft: { ...overlap.draft, start: overlap.draft.start + by },
+})
+
+function heard(state: FileDraft, by: string | null): DraftStep {
+  const next = { ...state, heard: [...new Set([...state.heard, by])] }
+  if (next.kind === 'unsure') {
+    if (next.step.kind === 'comparing') return unchanged(next)
+    return next.step.kind === 'looking'
+      ? lookForLanded(next)
+      : { state: next, todo: [{ kind: 'ask', id: next.sent.id, times: 0 }] }
+  }
+  const catching = catchingOf(next)
+  const isBusy = next.kind === 'saving' && catching === null
+  return isBusy || (catching !== null && catching.kind !== 'looking')
+    ? unchanged(next)
+    : look(workOf(next))
+}
+
+function looked(state: FileDraft, ticket: number, answer: LookAnswer): DraftStep {
+  const step = state.kind === 'unsure' ? state.step : catchingOf(state)
+  if (step?.kind !== 'looking' || step.ticket !== ticket) return unchanged(state)
+  if (answer.kind !== 'found') {
+    const isGone = answer.kind === 'gone' || state.isGone
+    if (state.kind === 'unsure')
+      return unchanged({ ...state, isGone, step: { kind: 'asking', times: 0 } })
+    const work = { ...workOf(state), isGone, heard: [], run: null }
+    return land(
+      answer.kind === 'unreadable' && state.kind === 'saving'
+        ? saying(work, { kind: 'not-read', reason: answer.reason })
+        : work,
+    )
+  }
+  const [first, ...more] = state.heard
+  const by = first === undefined || more.length > 0 ? null : first
+  const incoming = { kind: 'source', now: answer.now, by, save: null } as const
+  if (state.kind === 'unsure') {
+    const save = { ...state.sent, run: state.run, before: state.read }
+    return compare({ ...state, heard: [] }, { ...incoming, save })
+  }
+  const work = { ...workOf(state), heard: [], isGone: false }
+  return answer.now.version === state.read.version
+    ? land(work)
+    : takeIn(work, baseOf(work.read.content, work.overlaps), incoming)
+}
+
+function merged(state: FileDraft, ticket: number, answer: MergeAnswer): DraftStep {
+  if (state.kind === 'unsure') {
+    const { step } = state
+    if (step.kind !== 'comparing' || step.ticket !== ticket) return unchanged(state)
+    const base =
+      answer.kind === 'unmerged' ? step.base : withLanded(step.base, step.put, answer.changes)
+    return takeIn({ ...workOf(state), run: state.pressedAgain }, base, step.incoming)
+  }
+  const catching = catchingOf(state)
+  return catching?.kind === 'merging' && catching.ticket === ticket
+    ? mergeAnswered(workOf(state), catching, answer)
+    : unchanged(state)
+}
+
+function answered(state: FileDraft, id: string, answer: SaveAnswer): DraftStep {
+  if (state.kind !== 'saving' || state.step.kind !== 'sending' || state.step.id !== id)
+    return unchanged(state)
+  return answer.kind === 'unknown'
+    ? unsureOf(workOf(state), state.step, state.run)
+    : settled(state, state.step, answer, null)
+}
+
+function outcome(state: FileDraft, id: string, came: SaveOutcome): DraftStep {
+  if (state.kind !== 'unsure' || state.step.kind !== 'asking' || state.sent.id !== id)
+    return unchanged(state)
+  switch (came.kind) {
+    case 'no-word': {
+      const times = state.step.times + 1
+      return {
+        state: { ...state, step: { kind: 'asking', times } },
+        todo: [{ kind: 'ask', id, times }],
+      }
+    }
+    case 'never-arrived':
+      return look({ ...workOf(state), run: state.pressedAgain })
+    case 'forgotten':
+      return lookForLanded(state)
+    default:
+      return settled(state, state.sent, came, state.pressedAgain)
+  }
+}
+
+function settled(
+  state: SavingFile | UnsureFile,
+  sent: Sent,
+  answer: SettledSave,
+  next: SaveRun | null,
+): DraftStep {
+  const work = { ...workOf(state), run: next }
+  switch (answer.kind) {
+    case 'saved':
+      return saved(state, sent, answer, next)
+    case 'conflict':
+      return look({ ...work, run: next ?? state.run })
+    case 'refused':
+    case 'unavailable':
+      return land(next === null ? saying(work, answer) : work)
+  }
+}
+
+function saved(
+  state: SavingFile | UnsureFile,
+  sent: Sent,
+  { version, aside }: Extract<SettledSave, { kind: 'saved' }>,
+  next: SaveRun | null,
+): DraftStep {
+  const { read: before, run, draft } = state
+  const changes = changesBetween(before.content, sent.put)
+  const read = { content: sent.put, version }
+  const isAll = aside === undefined && sameContent(draft, sent.put)
+  const work: Work = {
+    ...workOf(state),
+    read,
+    isGone: false,
+    run: next,
+    hasOthersChanges: false,
+    // The second write for what was set aside brings in lines of others, not the person's.
+    savedLines:
+      run.aside === null
+        ? changes.map(({ to }) => to).filter(({ count }) => count > 0)
+        : untouched(state.savedLines, changes),
+    notes: {
+      others: [],
+      said: isAll ? { kind: 'saved', withOthers: state.hasOthersChanges } : null,
+      lost: [],
+    },
+  }
+  if (aside === undefined) return land(work)
+  const { overlaps: _none, ...watched } = work
+  const ticket = work.lastTicket + 1
+  return {
+    state: {
+      kind: 'saving',
+      ...watched,
+      lastTicket: ticket,
+      run: { ...(next ?? run), aside },
+      step: { kind: 'reading-aside', ticket, of: { aside, save: { ...sent, run, before } } },
+    },
+    todo: [{ kind: 'read-aside', ticket, aside }],
+  }
+}
+
+function asideRead(state: FileDraft, ticket: number, content: FileContent | null): DraftStep {
+  if (state.kind !== 'saving') return unchanged(state)
+  const { step } = state
+  if (step.kind !== 'reading-aside' || step.ticket !== ticket) return unchanged(state)
+  const { aside, save } = step.of
+  return content === null
+    ? land(saying({ ...workOf(state), run: null }, { kind: 'set-aside', aside, lines: [] }))
+    : takeIn(workOf(state), save.before.content, { kind: 'aside', content, of: step.of })
+}
+
+/** The source cannot tell whether the save came, so the content has to: what stands there as it was to be saved, was saved. */
+function lookForLanded(state: UnsureFile): DraftStep {
+  const ticket = state.lastTicket + 1
+  return {
+    state: { ...state, lastTicket: ticket, step: { kind: 'looking', ticket } },
+    todo: [{ kind: 'look', ticket }],
+  }
+}
+
+function compare(state: UnsureFile, incoming: SourceIncoming): DraftStep {
+  const [base, { put }, now] = [state.read.content, state.sent, incoming.now.content]
+  if (sameContent(put, now)) {
+    const { version } = incoming.now
+    return saved(state, state.sent, { kind: 'saved', version }, state.pressedAgain)
+  }
+  if (
+    !state.mergesByLines ||
+    sameContent(base, now) ||
+    typeof base !== 'string' ||
+    typeof put !== 'string' ||
+    typeof now !== 'string'
+  )
+    return takeIn({ ...workOf(state), run: state.pressedAgain }, base, incoming)
+  const ticket = state.lastTicket + 1
+  return {
+    state: {
+      ...state,
+      lastTicket: ticket,
+      step: { kind: 'comparing', ticket, base, put, incoming },
+    },
+    todo: [{ kind: 'merge', ticket, request: { base, draft: put, now } }],
+  }
+}

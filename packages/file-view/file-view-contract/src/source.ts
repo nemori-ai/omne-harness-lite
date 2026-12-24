@@ -1,10 +1,26 @@
+import type { FileContent } from './content.ts'
+import type { MergeAnswer, MergeRequest } from './merging.ts'
+import type { SaveAnswer, SaveOutcome, SaveRequest, SetAside } from './saving.ts'
+
 export type FileRange = Readonly<{ from: number; /** Not included. */ to: number }>
 
-export type SourceAccess = Readonly<{ kind: 'read-only'; reason: string }>
+export type SourceAccess =
+  | Readonly<{ kind: 'read-only'; reason: string }>
+  | Readonly<{
+      kind: 'writable'
+      save: (request: SaveRequest) => Promise<SaveAnswer>
+      outcomeOf: (id: string) => Promise<SaveOutcome>
+      readAside: (aside: SetAside) => Promise<SourceRead>
+    }>
+
+export type ElsewhereAnswer =
+  | Readonly<{ kind: 'saved'; source: FileSource }>
+  | Readonly<{ kind: 'not-saved'; reason: string }>
+  | Readonly<{ kind: 'cancelled' }>
 
 export type SourceFacts = Readonly<{
   name: string
-  /** Where the file is from, in words that tell two files of one name apart. `doubt`: why what is seen may be old. */
+  /** In words that tell two files of one name apart. `doubt`: why what is seen may be old. `remark`: on the last save. */
   origin: string
   mediaType?: string
   bytes: number
@@ -13,6 +29,7 @@ export type SourceFacts = Readonly<{
   scriptsOpen: 'running' | 'reading'
   access: SourceAccess
   doubt?: string
+  remark?: string
 }>
 
 export type SourceRead =
@@ -37,4 +54,6 @@ export type FileSource = Readonly<{
   read: (range?: FileRange) => Promise<SourceRead>
   watch: (listener: (news: SourceNews) => void) => () => void
   openBeside?: (href: string) => Promise<BesideAnswer>
+  merge?: (request: MergeRequest) => Promise<MergeAnswer>
+  saveElsewhere?: (content: FileContent) => Promise<ElsewhereAnswer>
 }>

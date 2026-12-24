@@ -5,10 +5,9 @@ import type { SourceRead } from '@omne-harness/file-view-contract'
 import type { FileViewHost } from '../src/host.ts'
 import { FileView, type FileViewProps } from '../src/view/file-view.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
-import { changeBetween } from '../src/view/code-editor.ts'
 import { HtmlPreview, RUN_LIMIT } from '../src/view/html-preview.tsx'
 import { mountReadingCopy } from '../src/view/reading-copy.ts'
-import { memorySource, previewed, TENANT } from './fixtures/memory-source.ts'
+import { memorySource, previewed, TENANT, versionOf } from './fixtures/memory-source.ts'
 
 Object.assign(Element.prototype, {
   animate: () => ({ cancel: () => undefined, finished: Promise.resolve() }),
@@ -185,9 +184,6 @@ describe('会话文件阅读副本', () => {
     await waitFor(() => expect(lines.textContent).toContain('const b = 3'))
     expect(document.querySelector('.cm-content')).toBe(lines)
     expect(lines.textContent).toContain('import x')
-    expect(changeBetween('abcXdef', 'abcYYdef')).toEqual({ from: 3, to: 4, insert: 'YY' })
-    expect(changeBetween('aa', 'aaa')).toEqual({ from: 2, to: 2, insert: 'a' })
-    expect(changeBetween('same', 'same')).toEqual({ from: 4, to: 4, insert: '' })
   })
 
   it('来源说看到的可能不是现在的样子，就写在头的下面，正文照旧；说回来就撤掉', async () => {
@@ -226,8 +222,8 @@ describe('会话文件阅读副本', () => {
     expect(await screen.findByText('旧的一句')).not.toBeNull()
     const now = encode('新的一句')
     act(() => {
-      source.become({}, now)
       source.hold(LOST)
+      source.become({ bytes: now.byteLength, version: versionOf(now) })
     })
     expect(await screen.findByText('没有读到现在的内容：连不上服务。')).not.toBeNull()
     expect(screen.getByText('旧的一句')).not.toBeNull()
@@ -246,16 +242,26 @@ describe('会话文件阅读副本', () => {
 
   it('第一次就没读成的，来源再说一次就重读；正在读时说的，等这一次没读成再读一次', async () => {
     const bytes = encode('一句')
-    const source = memorySource('a.md', 'text/markdown', bytes)
-    source.hold(LOST)
-    render(<FileView source={source} />)
-    act(() => {
-      source.hold({ kind: 'read', bytes })
-      source.become({})
-    })
-    expect(await screen.findByText('一句')).not.toBeNull()
-    expect(source.reads).toHaveLength(2)
-    expect(screen.queryByText('连不上服务')).toBeNull()
+    for (const isTheFirstDone of [true, false]) {
+      const source = memorySource('a.md', 'text/markdown', bytes)
+      let lose: (read: SourceRead) => void = () => undefined
+      const read = vi
+        .fn<typeof source.read>()
+        .mockReturnValueOnce(new Promise<SourceRead>(resolve => (lose = resolve)))
+        .mockResolvedValue({ kind: 'read', bytes })
+      render(<FileView source={{ ...source, read }} />)
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+      if (isTheFirstDone) {
+        lose(LOST)
+        expect(await screen.findByText('连不上服务')).not.toBeNull()
+      }
+      act(() => source.become({}))
+      lose(LOST)
+      expect(await screen.findByText('一句')).not.toBeNull()
+      expect(read).toHaveBeenCalledTimes(2)
+      expect(screen.queryByText('连不上服务')).toBeNull()
+      cleanup()
+    }
   })
 
   it('放它的地方再画一次时，正读着的副本不重排；点链接走的是此刻的去处', async () => {

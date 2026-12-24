@@ -1,0 +1,12 @@
+@import '@omne-harness/ui-kit/styles.css';
+@import '../../src/view/file-view-ui.css';
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100vh;
+  padding: 8px 12px 12px;
+  overflow: auto;
+  background: var(--omne-surface-panel);
+}

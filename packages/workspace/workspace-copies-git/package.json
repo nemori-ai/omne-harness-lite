@@ -28,6 +28,7 @@
     "@omne-harness/workspace-contract": "workspace:*"
   },
   "devDependencies": {
+    "@omne-harness/file-view-contract": "workspace:*",
     "@types/node": "catalog:",
     "fast-check": "catalog:",
     "typescript": "catalog:",

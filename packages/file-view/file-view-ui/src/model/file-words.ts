@@ -1,0 +1,147 @@
+import type {
+  DraftNotes,
+  FileDraft,
+  LineSpan,
+  LostLines,
+  Overlaps,
+  Said,
+  SourceFacts,
+} from '@omne-harness/file-view-contract'
+import type { DraftPlace } from './draft-shelf.ts'
+import type { OpenedFile, OtherDraft } from './open-file.ts'
+
+const MOST_PLACES = 5
+export const NOT_UTF8 = '这份文件不是 UTF-8 编码，存回去会坏'
+
+export type NoteTone = 'neutral' | 'info' | 'caution' | 'danger'
+
+/** What the one line under the head says, and what can be done about it. */
+export type FileNote = Readonly<{ text: string; tone: NoteTone }> &
+  (
+    | Readonly<{ act?: undefined }>
+    | Readonly<{ act: 'see-overlap'; overlap: number }>
+    | Readonly<{ act: 'put-back'; lost: LostLines }>
+    | Readonly<{ act: 'give-up-unreadable' }>
+  )
+
+const sentence = (text: string): string => text.replace(/[。.]$/u, '')
+
+/** `第 2、6–8 行`. A span of no lines is where some were taken out, and is told apart. */
+export function linesWords(spans: readonly LineSpan[]): string {
+  const [there, gone] = [
+    spans.filter(({ count }) => count > 0),
+    spans.filter(({ count }) => count === 0),
+  ]
+  const more = spans.length > MOST_PLACES ? `等 ${String(spans.length)} 处` : ''
+  const first = there.slice(0, MOST_PLACES)
+  if (first.length > 0) {
+    const numbers = first.map(({ start, count }) =>
+      count === 1 ? String(start + 1) : `${String(start + 1)}–${String(start + count)}`,
+    )
+    return `第 ${numbers.join('、')} 行${more}`
+  }
+  const [at] = gone
+  return at === undefined || at.start === 0
+    ? `开头的几行${more}`
+    : `第 ${String(at.start)} 行下面的几行${more}`
+}
+
+const isTakenOut = (spans: readonly LineSpan[]): boolean => spans.every(({ count }) => count === 0)
+
+function othersWords({ others }: DraftNotes, state: FileDraft): string {
+  const half = state.kind === 'clean' ? '' : '，不碰你这一处'
+  const names = new Set(others.map(({ by }) => by))
+  const [by] = names
+  if (names.size !== 1 || by === null || by === undefined) return `这个文件刚被改了${half}`
+  const lines = others.flatMap(each => each.lines).toSorted((one, other) => one.start - other.start)
+  return `${by} 刚${isTakenOut(lines) ? '删' : '改'}了${linesWords(lines)}${half}`
+}
+
+function overlapWords(overlaps: Overlaps): string {
+  if (overlaps.kind === 'whole')
+    return `${overlaps.by === null ? '这个文件也被改了' : `${overlaps.by} 也改了这个文件`}，两份里要选一份`
+  const names = new Set(overlaps.places.map(({ by }) => by))
+  const [by] = names
+  const lines = linesWords(overlaps.places.map(({ draft }) => draft))
+  const who = names.size === 1 && by !== null && by !== undefined
+  return who ? `${by} 也改了${lines}，选好再存` : `${lines}也被改了，选好再存`
+}
+
+const saidWords = (said: Exclude<Said, { kind: 'saved' }>): string => {
+  switch (said.kind) {
+    case 'refused':
+    case 'unavailable':
+      return `没有存上：${sentence(said.reason)}`
+    case 'not-read':
+      return `没有存上：读不到现在的内容，${sentence(said.reason)}`
+    case 'keeps-changing':
+      return '这个文件一直在变，还没存上'
+    case 'set-aside':
+      return said.lines.length === 0
+        ? `同一时刻别人也存了一份，在${said.aside.where}`
+        : `${linesWords(said.lines)}别人同一时刻也改了，他那一份在${said.aside.where}`
+  }
+}
+
+const otherWords = (other: OtherDraft): string | null => {
+  switch (other.kind) {
+    case 'none':
+      return null
+    case 'unreadable':
+      return '这台设备上有一份没存的改动，是另一个版本的应用留下的，这里读不懂，留着没动'
+    case 'here':
+      return `这个文件搬到了 ${other.where}，那边已经有一份没存的改动。这一份还在这里`
+    case 'there':
+      return `搬来之前，在 ${other.where} 还有一份没存的改动`
+  }
+}
+
+/** The one thing to say of a file: what a person has to look at comes first. */
+export function noteOf(
+  { state, failure, other, elsewhere }: OpenedFile,
+  { doubt }: Pick<SourceFacts, 'doubt'>,
+  isEdited: boolean,
+): FileNote | null {
+  const say = (text: string, tone: NoteTone = 'neutral'): FileNote => ({ text, tone })
+  if (elsewhere.failure !== null) return say(`没有另存成：${sentence(elsewhere.failure)}`, 'danger')
+  if (other.kind === 'here') return say(otherWords(other) ?? '', 'caution')
+  if (state.isGone) return say('这个文件不在了，可能改了名', 'caution')
+  const { said, lost, others } = state.notes
+  const [first] = lost
+  if (first !== undefined)
+    return {
+      text: `你存的${linesWords([first.saved])}被改掉了`,
+      tone: 'caution',
+      act: 'put-back',
+      lost: first,
+    }
+  if (said !== null && said.kind !== 'saved')
+    return say(saidWords(said), said.kind === 'refused' ? 'danger' : 'caution')
+  if (state.kind === 'overlapping') {
+    const { overlaps } = state
+    const overlap = overlaps.kind === 'whole' ? overlaps.id : overlaps.places[0].id
+    return { text: overlapWords(overlaps), tone: 'caution', act: 'see-overlap', overlap }
+  }
+  if (state.kind === 'unsure' && state.step.kind === 'asking' && state.step.times > 0)
+    return say('没有等到答复，还不知道存上没有，正在问')
+  if (doubt !== undefined) return say(doubt)
+  if (failure !== null) return say(`没有读到现在的内容：${sentence(failure)}。`)
+  if (isEdited && others.length > 0) return say(othersWords(state.notes, state), 'info')
+  if (other.kind === 'unreadable')
+    return { text: otherWords(other) ?? '', tone: 'neutral', act: 'give-up-unreadable' }
+  const left = otherWords(other)
+  return left === null ? null : say(left)
+}
+
+/** What stands by the name: that it was saved, or that a draft is nowhere but here. */
+export function statusOf(
+  state: FileDraft,
+  place: DraftPlace | undefined,
+): Readonly<{ kind: 'saved' | 'only-here'; text: string }> | null {
+  const { said } = state.notes
+  if (said?.kind === 'saved')
+    return { kind: 'saved', text: said.withOthers ? '存上了，两边的改动都在' : '存上了' }
+  if (place === 'only-here' && state.kind !== 'clean')
+    return { kind: 'only-here', text: '没存的改动只在这个窗口里' }
+  return null
+}
