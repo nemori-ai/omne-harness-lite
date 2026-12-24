@@ -231,6 +231,30 @@ it('says so when the pictures broke, the window closed, or the system lets nobod
   expect(words()).toEqual([])
 })
 
+it('keeps what was told last, whichever answer comes in late, and goes by the list while the pictures are away', async () => {
+  const { sights, see, list, client } = await shown([view('w1')])
+  await see({ kind: 'held', hold: { holder: 'agent', locked: true } })
+  expect(words()).toEqual(['接管', '解锁'])
+  sights[0]!.end({ kind: 'uncertain' })
+  await list([view('w1', { hold: mine() })])
+  expect(words()).toEqual(['锁住', '交还'])
+
+  const waiting: ((answer: unknown) => void)[] = []
+  const slow = () => new Promise(resolve => waiting.push(resolve))
+  Object.assign(client, { 'list-windows': slow })
+  await list([])
+  await list([])
+  const told = (hold: object) => ({
+    outcome: 'succeeded',
+    body: { locked: false, windows: [view('w1', { hold })], unplaced: 0 },
+  })
+  waiting[1]!(told({ holder: 'agent', locked: true }))
+  await settle()
+  waiting[0]!(told({ holder: 'agent', locked: false }))
+  await settle()
+  expect(words()).toEqual(['接管', '解锁'])
+})
+
 it('says when nobody knows whether a button did anything, or why it did not', async () => {
   const { script } = await shown([view('w1')])
   script['take-window'] = new Error('dropped')

@@ -141,14 +141,8 @@ export class Sides {
       this.apply(window, { kind: 'touch', now: this.now() })
   }
 
-  /** Whoever had it is gone, and with it the card: the window stays where it is, and a lock on it stays too. */
   left(window: string): void {
-    const side = this.all.get(window)
-    if (side === undefined) return
-    const { hold, turn, outer } = side.state
-    const mine = { ...AGENT_HOLD, locked: hold.locked }
-    side.state = { ...handoverOf(mine, this.now()), outer, turn: turn + 1 }
-    this.follow(window, side)
+    if (this.all.has(window)) this.apply(window, { kind: 'left', now: this.now() })
   }
   closed(window: string): void {
     const side = this.all.get(window)

@@ -138,6 +138,29 @@ describe('a card that is closed because nobody came', () => {
   })
 })
 
+describe('an agent that is gone', () => {
+  const left = { kind: 'left', now } as const
+  it.each<[string, Handover, Hold]>([
+    ['leaves it to the next one', at(taken()), agent()],
+    ['takes its card along', at(asked()), agent()],
+    ['leaves a lock where it is', at(taken(true)), agent(true)],
+  ])('%s, and is owed nothing', (_, from, hold) => {
+    const { state, effects } = run(from, heard(0), left)
+    expect(effects).toEqual([])
+    expect(state).toMatchObject({
+      hold,
+      owed: null,
+      interrupted: false,
+      reply: null,
+      closing: null,
+    })
+    expect(state.turn).toBe(from.turn + 1)
+  })
+  it('does not take off a lock on all of them', () => {
+    expect(barred(run(at(agent(), { outer: true }), left).state)).toBe(true)
+  })
+})
+
 describe('the time it may lie untouched', () => {
   it.each<[string, Handover, number | null]>([
     ['runs while the person has it', at(taken()), HOUR],

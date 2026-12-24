@@ -20,11 +20,10 @@ export type GivenWindow = Readonly<{ app: string; title: string; name: string }>
 export type LockAt = Readonly<{ window: string }> | Readonly<{ app: string }>
 export type HandedBack = Readonly<{ token: string; did: 'done' | 'cannot' }>
 
-/** What whoever watches a window sees of it. The pictures are for a person alone: no model gets one, and none is kept. */
+/** What whoever watches a window sees of it. The pictures are for a person alone: no model gets one, and none is kept; `dark`: the system does not let omne take them. */
 export type WindowSight =
   | Readonly<{ kind: 'held'; hold: PersonHoldView }>
   | Readonly<{ kind: 'face'; title: string; onScreen: boolean }>
-  /** The system has not let omne see the screen, so no picture comes. */
   | Readonly<{ kind: 'dark' }>
   | Readonly<{ kind: 'picture'; picture: WindowPicture }>
   | (Readonly<{ kind: 'agent' }> & AgentStep)

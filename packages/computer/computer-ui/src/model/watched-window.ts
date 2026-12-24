@@ -67,7 +67,8 @@ export class WatchedWindow {
         open: (pixels, signal) =>
           client.observe['observe-window']({ tenant, window, pixels }, { signal }),
         hear: sight => this.#see(sight),
-        link: link => this.#set({ link }),
+        // Whoever is not told any more knows it from the list, which is read anew.
+        link: link => this.#set({ link, ...(link === 'away' && { hold: null, title: null }) }),
         fresh: () => this.#pictures.close(),
       },
       deps.schedule,

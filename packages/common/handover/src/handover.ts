@@ -30,6 +30,7 @@ export type HandoverEvent =
   | Readonly<{ kind: 'outer'; locked: boolean; now: number }>
   | Readonly<{ kind: 'heard'; number: number; interrupted: boolean }>
   | Readonly<{ kind: 'reread'; now: number }>
+  | Readonly<{ kind: 'left'; now: number }>
 
 export type HandoverEffect =
   | Readonly<{ do: 'cut' }>
@@ -218,6 +219,12 @@ export function stepHandover(state: Handover, event: HandoverEvent): HandoverSte
       })
     case 'heard':
       return still(heard(state, event.number, event.interrupted))
+    case 'left':
+      return still({
+        ...handoverOf({ ...AGENT_HOLD, locked: state.hold.locked }, event.now),
+        outer: state.outer,
+        turn: state.turn + 1,
+      })
     case 'reread':
       return still({ ...state, touchedAt: event.now, closing: null, notBefore: event.now })
   }

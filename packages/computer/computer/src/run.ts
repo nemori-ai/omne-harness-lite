@@ -98,7 +98,6 @@ const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>)
 })
 const LOOK_EVERY_MS = 100
 
-/** Whoever watches a window sees where the steps land; nobody is asked for that while none does. */
 export type StepMarks = Readonly<{
   wanted: (window: string) => boolean
   tell: (window: string, step: AgentStep) => void

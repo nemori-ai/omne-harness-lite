@@ -148,7 +148,6 @@ export class Keeper {
     )
     return isThere && this.ownerOf(window) === undefined ? 'with-person' : undefined
   }
-  /** A lock, or the person, at this window itself. */
   stands({ run, window }: Somewhere): KeptBy | undefined {
     if (this.locks.may === 'locked') return 'all'
     if (run !== undefined && this.apps.has(run)) return 'app'

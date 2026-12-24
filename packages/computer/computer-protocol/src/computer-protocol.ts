@@ -71,7 +71,6 @@ const sight = oneOf(
   object({
     kind: { rule: literal('agent') },
     step: { rule: text },
-    /** In ten thousandths of the sides of the window. */
     at: { rule: object({ x: { rule: count }, y: { rule: count } }) },
     end: { rule: literal('going', 'done', 'sent', 'unknown') },
   }),

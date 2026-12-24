@@ -49,7 +49,6 @@ export type HandRefusal =
   | 'out-of-view'
   | 'opens-menu'
   | 'no-such-choice'
-/** Where in the window it landed, in ten thousandths of its sides; told only where `marks` asks for it. */
 export type StepPlace = readonly [number, number]
 export type HandAnswer =
   | Readonly<{ kind: 'sent'; kept: boolean; at?: StepPlace }>

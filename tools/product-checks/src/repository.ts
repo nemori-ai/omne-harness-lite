@@ -15,6 +15,7 @@ import { modelCredentialBoundary } from './rules/model-credential-boundary.ts'
 import { testTempPhysicalPath } from './rules/test-temp-physical-path.ts'
 import { assetCategoryNames } from './rules/asset-category-names.ts'
 import { evaluationNotProductSource } from './rules/evaluation-not-product-source.ts'
+import { oneHandover } from './rules/one-handover.ts'
 import { outputLimitOwner } from './rules/output-limit-owner.ts'
 import { rowStateRegistered } from './rules/row-state-registered.ts'
 import { heldLimitsRegistered } from './rules/held-limits-registered.ts'
@@ -36,6 +37,7 @@ export const REPOSITORY_RULES = [
   rowStateRegistered,
   heldLimitsRegistered,
   modelRequestReadOnce,
+  oneHandover,
 ] as const
 export function collectRepositorySources(root: string): SourceFile[] {
   root = resolve(root)

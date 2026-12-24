@@ -105,6 +105,14 @@ const doClosed = (well: 0 | 1) => {
   if (touched) bad = true
   pressed = false
 }
+/** Its call ends with it, and so does its card. */
+const doLeft = () => {
+  step({ kind: 'left', now: 0 })
+  if (card === 'waits') card = 'dead'
+  pressed = false
+  asleep = false
+  waits = false
+}
 const doHeard = (interrupted: 0 | 1) => {
   if (state.owed === null) return
   // One that hears of a lock knows better than to wait: that it is off is told to nobody.
@@ -128,6 +136,7 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
   due: doDue,
   'the card is closed': () => doClosed(1),
   'the card is not closed': () => doClosed(0),
+  'its agent leaves': doLeft,
   'heard and stopped': () => doHeard(1),
   'heard and went on': () => doHeard(0),
 }

@@ -431,8 +431,8 @@ declare const windows: {
             };
         };
         readonly unplaced: {
-            readonly rule: {
-                readonly kind: "count";
+            rule: {
+                readonly kind: 'count';
             };
         };
     };
@@ -514,6 +514,52 @@ declare const sight: {
                         readonly kind: 'literal';
                         readonly values: readonly [
                             "dark"
+                        ];
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "agent"
+                        ];
+                    };
+                };
+                readonly step: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly at: {
+                    rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly end: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "going",
+                            "done",
+                            "sent",
+                            "unknown"
                         ];
                     };
                 };
@@ -916,6 +962,14 @@ export declare const computerProtocol: {
                 readonly kind: "held";
             } | {
                 readonly kind: "dark";
+            } | {
+                readonly at: {
+                    readonly x: number;
+                    readonly y: number;
+                };
+                readonly end: "done" | "going" | "sent" | "unknown";
+                readonly kind: "agent";
+                readonly step: string;
             } | {
                 readonly kind: "face";
                 readonly onScreen: boolean;
