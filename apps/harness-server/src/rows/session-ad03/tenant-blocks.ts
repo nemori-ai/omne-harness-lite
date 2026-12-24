@@ -72,7 +72,6 @@ export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
     return !taken
   }
 
-  /** What counts for the tenant, by key; undefined while the point cannot be read. */
   function counted(): Map<ContextBlockKey, StandingSessionBlock['block'] | undefined> | undefined {
     const now = input.standing(tenant)?.filter(({ key, block }) => isBorn(block) || free(key))
     return now && new Map(now.map(({ key, block }) => [key, block]))
