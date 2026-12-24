@@ -16,7 +16,6 @@ const PLUGIN = 'plugin:'
 
 /** The endpoints the plugins of a tenant put on the point and in effect for it, each read as the layers read a value of its package. */
 // The revision is of the member alone: another version of the plugin that says the same of it leaves its connection be.
-// Asked for one endpoint, it lists that key alone and reads that endpoint's body alone.
 export async function placedEndpoints(
   ctx: Context,
   layersOf: (asker: LayerAsker) => Promise<AssetLayers | undefined>,

@@ -46,7 +46,6 @@ export type PlacedEndpoint = Readonly<{
 
 /** What the release knows of a tenant's endpoints. All are facts of the tenant: nobody is asked who reads. */
 export type EndpointFacts = Readonly<{
-  /** What the plugins put for the tenant; asked for one endpoint, that endpoint alone. */
   placed(
     tenant: TenantId,
     one?: EndpointRef,

@@ -57,7 +57,6 @@ export type CategoryCapabilitiesOptions = Readonly<{
   declare(declaration: PermissionDeclaration): () => void
   /** Brings the stored values of one adopted, declared capability onto its current settings definition. */
   settle(settings: GovernedToolSettings): Promise<void>
-  /** The target of the one holding of this capability; undefined when none is held. Throws when it cannot be read. */
   heldAt?(named: Readonly<{ category: string; name: string }>): Promise<AssetTarget | undefined>
   warn(message: string): void
 }>
@@ -83,7 +82,7 @@ const keyOf = (capability: GovernedCategoryCapability) =>
 const whoOf = (options: CategoryCapabilitiesOptions) =>
   access(options.principal, options.principal.tenant)
 
-// What the tenant holds now, as the storage participant derives it in one projection read; with a target, that holding alone.
+// What the tenant holds now, as the storage participant derives it in one projection read.
 async function heldBy(
   options: CategoryCapabilitiesOptions,
   target?: AssetTarget,
@@ -112,7 +111,6 @@ async function heldBy(
   return parsed.success ? parsed.data : undefined
 }
 
-// The enabled ones whose template means the one the assembly names for the category, in a fixed order.
 function namedBy(
   templates: ReadonlyMap<string, CategoryGateTemplate>,
   all: readonly GovernedCategoryCapability[],
@@ -381,6 +379,41 @@ async function releaseLease(
   return true
 }
 
+// One capability is judged on its own holding; only a refusal of it needs the whole set it was judged among.
+async function judgedAlone(
+  options: CategoryCapabilitiesOptions,
+  templates: ReadonlyMap<string, CategoryGateTemplate>,
+  named: Named,
+  judgement: () => Judgement,
+): Promise<ReturnType<typeof stateAmong> | undefined> {
+  if (options.heldAt === undefined) return undefined
+  let target: AssetTarget | undefined
+  try {
+    target = await options.heldAt(named)
+  } catch {
+    return undefined
+  }
+  if (target === undefined) return { kind: 'not-held' }
+  const read = await heldBy(options, target)
+  if (read === undefined) return undefined
+  const now = judgement()
+  const state = stateAmong(namedBy(templates, read), named, { ...now, on: undefined })
+  const lost = now.refused.some(
+    each => each.category === named.category && each.name === named.name,
+  )
+  return state.kind === 'pending' && lost ? undefined : state
+}
+
+function registrationRefusals(
+  within: readonly GovernedCategoryCapability[],
+  declined: ReadonlySet<string>,
+  unknown: ReadonlySet<string>,
+): RefusedCapability[] {
+  return within
+    .filter(capability => declined.has(keyOf(capability)) && !unknown.has(keyOf(capability)))
+    .map(capability => refusal(capability, 'registration'))
+}
+
 function pendingWakes() {
   const waking = new Map<string, Readonly<{ named: Named; wake: PromiseWithResolvers<void> }>>()
   return {
@@ -479,11 +512,7 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     const skip = (key: string) => leased.has(key) || retried.asked.has(key)
     const fresh = await registering.register(current, within, skip)
     const declined = new Set([...retried.declined, ...fresh].map(keyOf))
-    const unknown = registering.unknown()
-    for (const capability of within) {
-      const key = keyOf(capability)
-      if (declined.has(key) && !unknown.has(key)) over.push(refusal(capability, 'registration'))
-    }
+    over.push(...registrationRefusals(within, declined, registering.unknown()))
     for (const each of refusalsBegun(refused, over)) options.warn(refusalText(each))
     refused = over
     judged = new Set(wanted.map(keyOf))
@@ -514,27 +543,10 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     })
   }
 
-  // One capability is judged on its own holding; only a refusal of it needs the whole set it was judged among.
-  async function alone(named: Named): Promise<ReturnType<typeof stateAmong> | undefined> {
-    if (options.heldAt === undefined) return undefined
-    let target: AssetTarget | undefined
-    try {
-      target = await options.heldAt(named)
-    } catch {
-      return undefined
-    }
-    if (target === undefined) return { kind: 'not-held' }
-    const read = await heldBy(options, target)
-    if (read === undefined) return undefined
-    const state = stateAmong(namedBy(templates, read), named, { ...judgement(), on: undefined })
-    const lost = refused.some(each => each.category === named.category && each.name === named.name)
-    return state.kind === 'pending' && lost ? undefined : state
-  }
-
   const stateOf: DeclarationStateRead = async named => {
     if (options.read === undefined) return { kind: 'unsupported' }
     if (closed) return { kind: 'unreadable' }
-    let state = await alone(named)
+    let state = await judgedAlone(options, templates, named, judgement)
     if (state === undefined) {
       const read = await heldBy(options)
       if (read === undefined || closed) return { kind: 'unreadable' }

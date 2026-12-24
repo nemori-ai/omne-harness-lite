@@ -519,8 +519,61 @@ function plan(
   return { kind: 'planned', action: { kind: 'set', value: value.value }, pick: null }
 }
 
+type CatalogPorts = Pick<TenantSettingsPorts<unknown>, 'catalog' | 'deploymentRef'>
+
+async function basisOf(ports: CatalogPorts, tenant: TenantId, targets: readonly SettingsTarget[]) {
+  try {
+    const basis = await ports.catalog.read(tenant, {
+      deploymentRef: ports.deploymentRef,
+      mode: 'management',
+      targets,
+      selectionRef: null,
+    })
+    return 'kind' in basis ? undefined : basis
+  } catch {
+    return undefined
+  }
+}
+
+async function kindEntries(ports: CatalogPorts, tenant: TenantId, kind: SettingsTarget['kind']) {
+  const basis = await basisOf(ports, tenant, [])
+  if (basis === undefined) return undefined
+  const owned = await ownedViews(
+    ports.catalog,
+    tenant,
+    basis.views.filter(view => view.target.kind === kind),
+  )
+  const found = owned === undefined ? undefined : entriesOf(owned)
+  return found === undefined ? undefined : { entries: found, completeness: basis.completeness }
+}
+
+async function assetEntries(ports: CatalogPorts, tenant: TenantId, asset: TenantSettingsAssetRef) {
+  let target: AssetTarget | undefined
+  try {
+    target = await ports.catalog.heldTarget(tenant, asset)
+  } catch {
+    return undefined
+  }
+  if (target === undefined) return { entries: [], completeness: 'complete' as const }
+  const basis = await basisOf(ports, tenant, [target])
+  if (basis === undefined) return undefined
+  const owner: SettingOwner = { kind: 'asset', category: asset.category, name: asset.name }
+  const found = entriesOf(
+    basis.views
+      .filter(view => view.target.kind === 'asset' && view.target.holdingRef === target.holdingRef)
+      .map(view => ({ owner, view })),
+  )
+  return found === undefined ? undefined : { entries: found, completeness: basis.completeness }
+}
+
+function ownerEntries(ports: CatalogPorts, tenant: TenantId, owner: SettingOwnerQuery) {
+  return owner.kind === 'asset' && owner.category !== undefined
+    ? assetEntries(ports, tenant, { category: owner.category, name: owner.name })
+    : kindEntries(ports, tenant, owner.kind)
+}
+
 export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSettings<P> {
-  const { principals, catalog, permissions, writer } = ports
+  const { principals, permissions, writer } = ports
 
   async function admit(principal: P, tenant: TenantId, action: TenantSettingsAction) {
     try {
@@ -530,65 +583,12 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     }
   }
 
-  async function basisOf(tenant: TenantId, targets: readonly SettingsTarget[]) {
-    try {
-      const basis = await catalog.read(tenant, {
-        deploymentRef: ports.deploymentRef,
-        mode: 'management',
-        targets,
-        selectionRef: null,
-      })
-      return 'kind' in basis ? undefined : basis
-    } catch {
-      return undefined
-    }
-  }
-
-  async function entries(tenant: TenantId, kind: SettingsTarget['kind']) {
-    const basis = await basisOf(tenant, [])
-    if (basis === undefined) return undefined
-    const owned = await ownedViews(
-      catalog,
-      tenant,
-      basis.views.filter(view => view.target.kind === kind),
-    )
-    const found = owned === undefined ? undefined : entriesOf(owned)
-    return found === undefined ? undefined : { entries: found, completeness: basis.completeness }
-  }
-
-  async function assetEntries(tenant: TenantId, asset: TenantSettingsAssetRef) {
-    let target: AssetTarget | undefined
-    try {
-      target = await catalog.heldTarget(tenant, asset)
-    } catch {
-      return undefined
-    }
-    if (target === undefined) return { entries: [], completeness: 'complete' as const }
-    const basis = await basisOf(tenant, [target])
-    if (basis === undefined) return undefined
-    const owner: SettingOwner = { kind: 'asset', category: asset.category, name: asset.name }
-    const found = entriesOf(
-      basis.views
-        .filter(
-          view => view.target.kind === 'asset' && view.target.holdingRef === target.holdingRef,
-        )
-        .map(view => ({ owner, view })),
-    )
-    return found === undefined ? undefined : { entries: found, completeness: basis.completeness }
-  }
-
-  function entriesFor(tenant: TenantId, owner: SettingOwnerQuery) {
-    return owner.kind === 'asset' && owner.category !== undefined
-      ? assetEntries(tenant, { category: owner.category, name: owner.name })
-      : entries(tenant, owner.kind)
-  }
-
   async function locate(
     tenant: TenantId,
     owner: SettingOwnerQuery,
     itemId: string,
   ): Promise<Located> {
-    const read = await entriesFor(tenant, owner)
+    const read = await ownerEntries(ports, tenant, owner)
     if (read === undefined) return { kind: 'unavailable' }
     const matches = read.entries.filter(
       entry => sameOwner(entry.owner, owner) && entry.item.id === itemId,
@@ -724,8 +724,8 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
       const { scope } = input
       const read =
         scope.kind === 'asset' && scope.asset !== undefined
-          ? await entriesFor(input.tenant, { kind: 'asset', ...scope.asset })
-          : await entries(input.tenant, scope.kind)
+          ? await ownerEntries(ports, input.tenant, { kind: 'asset', ...scope.asset })
+          : await kindEntries(ports, input.tenant, scope.kind)
       if (read === undefined) return { kind: 'unavailable' }
       const selected = read.entries.filter(entry => inScope(entry.owner, scope))
       const page = selected.slice(offset, offset + limit)

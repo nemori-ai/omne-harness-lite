@@ -4,7 +4,7 @@ import type { GovernanceDefinitionSource } from '@omne-harness/governance-contra
 import type { GovernanceAdmissionGrant } from '@omne-harness/governance-local'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
 import { organizationCodec } from '@omne-harness/legal-identity'
-import type { SettingDefinitions } from '@omne-harness/settings'
+import type { AssetTarget, SettingDefinitions } from '@omne-harness/settings'
 import { createStandaloneSettingsOwner } from '@omne-harness/settings-local'
 import type { ReadUnavailableReason } from '@omne-harness/sql-contract'
 import type { CategoryGateTemplate } from '../../entry/category-gates.ts'
@@ -106,6 +106,39 @@ function claimedMode(unit: TenantUnitGate | undefined, tenantRef: string) {
   }
 }
 
+async function heldTarget(
+  options: InstalledTenantOptions,
+  { category, name }: Readonly<{ category: string; name: string }>,
+): Promise<AssetTarget | undefined> {
+  const assets = await options.tenantAssets()
+  const capability = capabilityId(category, name)
+  if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
+  if (!capability.ok) return undefined
+  const read = await assets.readHeldCapability({ capability: capability.id })
+  if (read.kind === 'absent') return undefined
+  if (read.kind !== 'holding') throw new Error(`the holding cannot be read: ${read.reason}`)
+  return read.holding.state === 'held'
+    ? { kind: 'asset', holdingRef: read.holding.holdingRef, scopeRef: read.holding.scopeRef }
+    : undefined
+}
+
+function holdingsOf(options: InstalledTenantOptions): TenantAssetsAccess {
+  return {
+    async readHolding(input) {
+      const assets = await options.tenantAssets()
+      return assets === undefined
+        ? { kind: 'rejected', reason: 'unavailable' }
+        : assets.readHolding(input)
+    },
+    async readHeldCapability(input) {
+      const assets = await options.tenantAssets()
+      return assets === undefined
+        ? { kind: 'rejected', reason: 'unavailable' }
+        : assets.readHeldCapability(input)
+    },
+  }
+}
+
 export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) {
   const options = {
     ...input,
@@ -138,18 +171,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         settings,
       )
     },
-    async heldAt({ category, name }) {
-      const assets = await options.tenantAssets()
-      const capability = capabilityId(category, name)
-      if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
-      if (!capability.ok) return undefined
-      const read = await assets.readHeldCapability({ capability: capability.id })
-      if (read.kind === 'absent') return undefined
-      if (read.kind !== 'holding') throw new Error(`the holding cannot be read: ${read.reason}`)
-      return read.holding.state === 'held'
-        ? { kind: 'asset', holdingRef: read.holding.holdingRef, scopeRef: read.holding.scopeRef }
-        : undefined
-    },
+    heldAt: named => heldTarget(options, named),
     warn: options.warn,
   })
   const { releaseSettings, ...assembly } = prepareTenantGovernanceWithSettings({
@@ -240,20 +262,6 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         }
   }
   let opening: ReturnType<typeof open> | undefined
-  const holdings: TenantAssetsAccess = {
-    async readHolding(input) {
-      const assets = await options.tenantAssets()
-      return assets === undefined
-        ? { kind: 'rejected', reason: 'unavailable' }
-        : assets.readHolding(input)
-    },
-    async readHeldCapability(input) {
-      const assets = await options.tenantAssets()
-      return assets === undefined
-        ? { kind: 'rejected', reason: 'unavailable' }
-        : assets.readHeldCapability(input)
-    },
-  }
   const readSettings: TenantSettingsAccess['read'] = async request => {
     await independentTargets.ensure(options.independentSettings())
     return assembly.readSettings(request)
@@ -267,7 +275,7 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     ...assembly,
     readSettings,
     settings: { ...assembly.settings, read: readSettings, valuesOf },
-    assets: holdings,
+    assets: holdingsOf(options),
     open: () => (opening ??= open()),
   }
 }

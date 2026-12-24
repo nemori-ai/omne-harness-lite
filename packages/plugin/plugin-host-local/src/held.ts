@@ -161,7 +161,6 @@ export type HeldPluginRead =
   | Readonly<{ kind: 'not-held' }>
   | Readonly<{ kind: 'unavailable' }>
 
-/** The one plugin of this name that `heldPlugins` would give, read for that name alone: not held when no category or both give it. */
 export async function heldPlugin(
   ports: HeldPluginPorts,
   tenant: string,

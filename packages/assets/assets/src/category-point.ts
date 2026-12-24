@@ -15,7 +15,6 @@ export type CategoryDisplay = Readonly<{
   places?: Readonly<Record<string, string>>
 }>
 
-/** How the general entry creates an asset of a category: not at all, from a body, or from a directory. */
 export type CreationMode = 'none' | 'data' | 'directory'
 
 export type CategoryContribution = Readonly<{
@@ -30,7 +29,7 @@ export type CategoryContribution = Readonly<{
   elsewhere?: CategoryElsewhere
 }>
 
-/** One of a category that no holding keeps, such as one the code of another asset gives: `from` names the held asset that brought it, as `<category>:<name>`; it comes and goes, is on and off, with that one. */
+/** `from` is the held asset that brought it, as `<category>:<name>`; it comes, goes, and is on or off with that one. */
 export type ElsewhereEntry = Readonly<{
   name: string
   from: string
@@ -39,7 +38,6 @@ export type ElsewhereEntry = Readonly<{
   body: JsonValue
 }>
 
-/** Where a category has more of its own than the holdings: listed for a tenant by its owner, which knows where they come from. */
 export type CategoryElsewhere = Readonly<{
   list(tenant: string): Promise<readonly ElsewhereEntry[]>
 }>

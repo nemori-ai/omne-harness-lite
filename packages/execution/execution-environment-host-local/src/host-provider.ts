@@ -136,8 +136,11 @@ function packageVersion(): string {
 
 const version = packageVersion()
 
-function isDrainBound(value: number): boolean {
-  return Number.isFinite(value) && value >= 0
+function drainBoundOf(given: number | undefined): number {
+  const value = given ?? defaultDrainBoundMs
+  if (!Number.isFinite(value) || value < 0)
+    throw new RangeError('drainBoundMs must be a finite number of milliseconds, zero or more')
+  return value
 }
 
 type Prerequisite = ProviderFacts['prerequisites']
@@ -254,9 +257,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
   const internals: DomainInternals | undefined = domain ? domainInternals(domain) : undefined
   if (internals === undefined)
     throw new TypeError('createHostFilesProvider needs a domain from createHostFilesDomain')
-  const drainBoundMs = options.drainBoundMs ?? defaultDrainBoundMs
-  if (!isDrainBound(drainBoundMs))
-    throw new RangeError('drainBoundMs must be a finite number of milliseconds, zero or more')
+  const drainBoundMs = drainBoundOf(options.drainBoundMs)
   const settings = commandSettings(options.command)
   const terminal = terminalSettings(options.terminal)
   const name = 'host-files'
