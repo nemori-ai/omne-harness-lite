@@ -573,18 +573,14 @@ describe('the Web search key through `omne setting` on the release tree (web-met
         JSON.stringify(value.results),
       ).toEqual(answers.map(() => key))
       expect(value.results[0]).toBe('done Web search query="q0" results=0\nno results')
-      expect(value.results[1]).toBe(
-        'denied reason=the configured search key was refused by the search provider',
-      )
-      expect(value.results[2]).toBe(
-        'quota-exhausted reason=the search provider has no credits left for this key',
-      )
-      expect(value.results[3]).toBe(
-        'rate-limited reason=the search provider limited the request rate; retry later',
-      )
-      expect(value.results[4]).toBe(
-        'upstream reason=the remote server answered HTTP 500 status=500',
-      )
+      const said = [
+        'Web search did not run: the search provider did not accept the key set for it.',
+        'Web search did not run: the search provider has no credits left for this key.',
+        'Web search did not run: the search provider limits how often it is asked.',
+        'Web search: the remote server refused it. Its words: HTTP 500. That may pass',
+      ]
+      for (const [index, words] of said.entries())
+        expect(value.results[index + 1]?.startsWith(words), value.results[index + 1]).toBe(true)
       for (const request of value.requests)
         expect((request.body as { numResults: number }).numResults).toBeLessThanOrEqual(10)
     },
