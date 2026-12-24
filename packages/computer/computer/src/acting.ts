@@ -3,6 +3,7 @@ import type { Cut } from './batch.ts'
 import type { DesktopHands } from './hands.ts'
 import type { Holds } from './holds.ts'
 import { Run, type Acted, type ActingPolicy, type Order } from './run.ts'
+import type { WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
 
 export type NotActed = Readonly<{
@@ -10,6 +11,7 @@ export type NotActed = Readonly<{
   why: 'held' | 'full' | 'look-first' | 'closed' | 'no-record' | 'halted' | 'locked' | NoTurn
 }>
 
+const RECENT = 32
 const no = (why: NotActed['why']): NotActed => ({ kind: 'not-acted', why })
 
 /** What a scope asked for, from the moment it came in: whatever stops the scope stops it, also before its first key. */
@@ -45,6 +47,8 @@ export class Acting {
   private readonly under = new Map<Call, Promise<void>>()
   private readonly locked: () => boolean
   private readonly asking = new Map<string, Order['look']>()
+  private readonly off: WaysOff
+  private readonly recent = new Map<string, Run>()
   private batches = 0
 
   constructor(
@@ -54,8 +58,11 @@ export class Acting {
       timers: Timers
       policy: ActingPolicy
       locked: () => boolean
+      off: WaysOff
     }>,
   ) {
+    this.off = deps.off
+    deps.hands.touched(({ batch, number, what }) => this.recent.get(batch)?.touched(number, what))
     this.locked = deps.locked
     this.hands = deps.hands
     this.holds = deps.holds
@@ -97,11 +104,15 @@ export class Acting {
     const batch = this.batches
     const hadDialog = this.turns.get(order.run)?.dialog === order.scope
     const run = new Run(order, `b${String(batch)}`, {
+      off: this.off,
       hadDialog,
       hands: this.hands,
       timers: this.timers,
       policy: this.policy,
     })
+    this.recent.set(run.name, run)
+    const [oldest] = this.recent.keys()
+    if (this.recent.size > RECENT) this.recent.delete(oldest!)
     call.whenCut(why => run.cut(why))
     const turn = await this.turn(order, batch, run)
     const waiting = stopped()
@@ -113,6 +124,24 @@ export class Acting {
       return no(waiting ?? (may === 'yes' || may === 'not-kept' ? 'no-record' : may))
     }
     return this.carryOut(order, batch, run)
+  }
+
+  async alone<T>(app: string, call: Call, work: () => Promise<T>): Promise<T | NotActed> {
+    this.batches += 1
+    const batch = this.batches
+    const none = await this.turn({ run: app, scope: call.scope }, batch, {
+      get isCut() {
+        return call.stopped !== undefined
+      },
+      cutsWaiting: then => call.whenCut(then),
+    })
+    const stopped = this.locked() ? 'locked' : call.stopped
+    try {
+      return none !== undefined || stopped !== undefined ? no(stopped ?? none!) : await work()
+    } finally {
+      const dialog = this.turns.get(app)?.dialog === call.scope
+      this.turned(app, { kind: 'over', batch, dialog, keysTaken: true })
+    }
   }
 
   private async carryOut(order: Order, batch: number, run: Run): Promise<Acted> {
@@ -151,7 +180,11 @@ export class Acting {
       : no('no-record')
   }
 
-  private async turn(order: Order, batch: number, run: Run): Promise<NoTurn | undefined> {
+  private async turn(
+    order: Pick<Order, 'run' | 'scope'>,
+    batch: number,
+    run: Pick<Run, 'isCut' | 'cutsWaiting'>,
+  ): Promise<NoTurn | undefined> {
     const { scope } = order
     for (const app of this.asking.keys()) await this.asksStill(app)
     if (run.isCut) return 'gone'

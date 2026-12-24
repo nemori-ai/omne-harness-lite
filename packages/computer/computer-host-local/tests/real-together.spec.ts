@@ -33,6 +33,7 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
         const long = write(field, 'abcdefghij'.repeat(40))
         const acting = desktop.act('mine', 's', { ...input, steps: [long, long] })
         await sleep(2500)
+        await helper.ask('person', {}, 1000)
         execFileSync('/usr/bin/open', ['-b', 'test.computer-testbed.subject'])
         expect(await acting).toMatchObject({
           value: { stopped: 'person', steps: [{ end: 'unknown' }, { end: 'not-done' }] },
@@ -45,6 +46,50 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
         expect(again).toMatchObject({
           value: { steps: [{ end: 'refused', why: 'person-using' }] },
         })
+      } finally {
+        await helper.close()
+        await stage.close()
+      }
+    },
+  )
+
+  it(
+    'gives the front back to the person when an application takes it by itself, and does not act there that way again',
+    { timeout: 60_000 },
+    async () => {
+      const stage = new Stage()
+      const { helper, desktop, account, refOf } = realDesktop()
+      try {
+        await stage.subject({ trial: 'subject', seconds: 50, left: 340, top: 120 })
+        const { pid, window: person } = await stage.person({
+          trial: 'person',
+          seconds: 50,
+          left: 840,
+          top: 120,
+        })
+        const opened = await desktop.open('mine', 's', { allowed: APP, window: null })
+        if (opened.kind === 'refused') throw new Error(JSON.stringify(opened.refusal))
+        const { window } = opened.value.window
+        const field = await refOf('s', window, 'text field')
+        const input = { allowed: APP, window, look: false }
+        const long = write(field, 'abcdefghij'.repeat(40))
+        const acting = desktop.act('mine', 's', { ...input, steps: [long, long] })
+        await sleep(2500)
+        execFileSync('/usr/bin/open', ['-b', 'test.computer-testbed.subject'])
+        const acted = await acting
+        expect(acted).toMatchObject({ value: { steps: [{ end: 'unknown' }, { end: 'not-done' }] } })
+        await expect
+          .poll(() => Object.values(account.ways))
+          .toEqual([expect.stringMatching(/front|keyboard/u)])
+        const told = (...words: string[]) =>
+          execFileSync('/usr/bin/lsappinfo', words, { encoding: 'utf8' }).trim()
+        const front = () => told('info', '-only', 'pid', told('front'))
+        await expect.poll(front, { timeout: 3000 }).toContain(`=${String(pid)}`)
+        await desktop.open('mine', 's', { allowed: APP, window })
+        expect(await desktop.act('mine', 's', { ...input, steps: [long] })).toMatchObject({
+          value: { steps: [{ end: 'refused', why: 'no-quiet-way' }] },
+        })
+        expect(person.lines().filter(({ kind }) => kind === 'lost')).not.toEqual([])
       } finally {
         await helper.close()
         await stage.close()

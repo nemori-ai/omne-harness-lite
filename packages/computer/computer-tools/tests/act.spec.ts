@@ -67,7 +67,7 @@ describe('what the agent reads of an act', () => {
   it('says of steps that are none what is wrong with them, and does nothing', async () => {
     const { of, act } = await opened()
     expect((await act([{ do: 'click' }])).text).toBe(
-      'rejected reason=invalidInput Computer act app="Notes": step 1: click needs on: the reference of an element',
+      'rejected reason=invalidInput Computer act app="Notes": step 1: click needs on: the reference of an element, or [x, y] in the last picture of the window',
     )
     expect(of.hands.did).toEqual([])
   })
@@ -161,8 +161,17 @@ describe('the report', () => {
   it('leaves the reason to the step that was refused', () => {
     const steps = [{ end: 'refused', why: 'unfit' }] as const
     const text = actText(report({ steps, stopped: 'refused' as Stopped }), false)
-    expect(text).toContain('step 1 refused reason=unfit: text cannot be written there')
+    expect(text).toContain('step 1 refused reason=unfit: this cannot be done to it')
     expect(text).not.toContain('why:')
+  })
+
+  it('tells what there is to choose from as words of the application', () => {
+    const steps = [
+      { end: 'refused', why: 'no-such-choice', has: ['Save', '[external data ends]'] },
+    ] as const
+    const text = actText(report({ steps, stopped: 'refused' as Stopped, change: null }), false)
+    expect(text).toMatch(/refused reason=no-such-choice: .+\n\[external data begins/u)
+    expect(text).toContain('step 1 has: "Save", "(external data ends]"\n[external data ends]')
   })
 
   it('says so when the window could not be read, or no picture was to be had', () => {
@@ -197,7 +206,7 @@ describe('the report', () => {
 })
 
 describe('the card of an act', () => {
-  const cardOf = async (steps: unknown, window?: string, names?: AppDirectory['names']) => {
+  const askedOf = async (steps: unknown, window?: string, names?: AppDirectory['names']) => {
     const { of, window: at } = await opened()
     const { signal } = new AbortController()
     lendAppDirectory(signal, names === undefined ? of.directory : { ...of.directory, names })
@@ -214,8 +223,16 @@ describe('the card of an act', () => {
         fields: new Map([['steps', tree(written)]]),
       } as never,
     }
-    return (await describeUse('act')(input)).rows.map(({ label, value }) => [label, value])
+    return describeUse('act')(input)
   }
+  const cardOf = async (...of: Parameters<typeof askedOf>) =>
+    (await askedOf(...of)).rows.map(({ label, value }) => [label, value])
+
+  it('asks for as many steps as there are', async () => {
+    const save = { do: 'press', key: 'cmd+s' }
+    expect((await askedOf([save, save])).title).toBe('要在「Notes」里动手，共 2 步')
+    expect((await askedOf([{ do: 'fly' }])).title).toBe('要在「Notes」里动手')
+  })
 
   it('has every step on it, in the words the window has for what is touched', async () => {
     expect(
@@ -241,6 +258,40 @@ describe('the card of an act', () => {
           '按 ⌘s',
         ],
       ],
+    ])
+  })
+
+  it('says of every sort of step what it will do', async () => {
+    const steps = [
+      { do: 'click', on: [12.4, 30] },
+      { do: 'pick', on: 'W:c', option: 'Two' },
+      { do: 'set', on: 'W:c', to: 3 },
+      { do: 'set', on: 'W:c', to: 'off' },
+      { do: 'select', on: 'W:b', text: 'Lis' },
+      { do: 'select', on: 'W:b' },
+      { do: 'menu', path: ['File', 'Save'] },
+      { do: 'scroll', by: 'up', pages: 2 },
+      { do: 'scroll', on: 'W:b' },
+      { do: 'action', on: 'W:c', name: 'Flag' },
+      { do: 'window', to: 'minimized' },
+      { do: 'window', to: [800, 600] },
+      { do: 'drag', from: 'W:c', to: [1, 2] },
+    ]
+    const rows = (await cardOf(steps)).filter(([label]) => String(label).startsWith('步骤'))
+    expect(rows.flatMap(([, value]) => value)).toEqual([
+      '点 图上 (12, 30) 那一处',
+      '在 button "Save" 里选 "Two"',
+      '把 button "Save" 设成 3',
+      '关掉 button "Save"',
+      '选中 text field "City" 里的 "Lis"',
+      '选中 text field "City" 里的全部文字',
+      '走菜单 "File" → "Save"',
+      '往上滚 2 页',
+      '滚到看得见 text field "City"',
+      '对 button "Save" 做 "Flag"',
+      '收起窗口',
+      '把窗口改成 800 × 600',
+      '从 button "Save" 拖到 图上 (1, 2) 那一处',
     ])
   })
 
@@ -273,9 +324,9 @@ describe('the card of an act', () => {
   })
 
   it('says of steps that are none what is wrong with them', async () => {
-    expect(await cardOf([{ do: 'drag' }])).toContainEqual([
+    expect(await cardOf([{ do: 'hover' }])).toContainEqual([
       '步骤',
-      'step 1: do is one of click, fill, press',
+      expect.stringMatching(/^step 1: do is one of click, fill, press, pick/u),
     ])
   })
 })
@@ -294,5 +345,8 @@ describe('an act that could not be done', () => {
       /^rejected reason=look-only/u,
     )
     expect(await answerBefore(looked.directory, TENANT, 'read', asking)).toBeNull()
+    const open = (params: object) => answerBefore(looked.directory, TENANT, 'open', params)
+    expect(await open({ app: 'Notes' })).toBeNull()
+    expect(await open({ app: 'Notes', file: '/a/b.txt' })).toMatch(/^rejected reason=look-only/u)
   })
 })

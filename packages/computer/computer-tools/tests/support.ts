@@ -14,10 +14,16 @@ import {
   type DesktopFacility,
 } from '@omne-harness/computer-contract'
 import type { FacilityResult } from '@omne-harness/execution-environment-contract'
+import { writeJsonText } from '@omne-harness/json-text'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { segmentContextOf, type ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import type { ToolResultData } from '@omne-harness/tool-contract'
+import {
+  markProgramCall,
+  segmentContextOf,
+  type ToolExecutionScope,
+} from '@omne-harness/tool-contract/provider'
 import { attachReleaseTarget } from '@omne-harness/tool-definitions'
 import { succeed } from '@omne-harness/operation-result'
 import {
@@ -124,7 +130,13 @@ export function world(apps: ScriptedApp[] = [notes()]) {
       answers,
       canAsk = true,
       signal = new AbortController().signal,
-    }: Readonly<{ answers?: string; canAsk?: boolean; signal?: AbortSignal }> = {},
+      program = false,
+    }: Readonly<{
+      answers?: string
+      canAsk?: boolean
+      signal?: AbortSignal
+      program?: boolean
+    }> = {},
   ) {
     const registration = readToolRegistration(made())
     if (registration?.kind !== 'commands') throw new Error('Expected commands')
@@ -160,6 +172,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
           releaseKeyOf({ app: app.value.key, site: app.value.site }),
         )
     }
+    if (program) scope = markProgramCall(scope)
     if (operation.segments === null) {
       const answer = await executeTool(args.ok, operation.author.executor, environment, scope)
       if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
@@ -170,6 +183,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
           typeof answer.ok === 'string' ? answer.ok : Reflect.get(Object(answer.ok), 'text'),
         ),
         picture: false,
+        data: Reflect.get(Object(answer.ok), 'data') as unknown,
         card: null,
       }
     }
@@ -178,7 +192,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     let card: unknown = null
     if ('ok' in segment && segment.ok.kind === 'suspended') {
       card = segment.ok.wait.request
-      if (answers === undefined) return { text: '', picture: false, card }
+      if (answers === undefined) return { text: '', picture: false, data: undefined, card }
       segment = await operation.segments.resume(
         { checkpoint: segment.ok.state, response: personSays(answers) },
         environment,
@@ -202,10 +216,14 @@ export function world(apps: ScriptedApp[] = [notes()]) {
 }
 
 function shownIn(result: unknown) {
-  const { content } = result as { content: readonly { kind: string; text?: string }[] }
+  const { content, data } = result as {
+    content: readonly { kind: string; text?: string }[]
+    data: ToolResultData
+  }
   return {
     text: content.find(block => block.kind === 'text')!.text!,
     picture: content.some(block => block.kind === 'image'),
+    data: data.kind === 'json' ? (JSON.parse(writeJsonText(data.value)) as unknown) : data,
   }
 }
 

@@ -1,13 +1,13 @@
-import { webSearchTarget } from '@omne-harness/tool-definitions'
-import type { WebSearchInput } from '@omne-harness/tool-host-local/web'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   callLabel,
   type Access,
   type ProgramFunction,
+  type ReleaseTargetReading,
   type Reply,
   type ToolForwardIntent,
   type ToolInvokeRequest,
+  type ToolReleaseDetails,
 } from '@omne-harness/tool-contract'
 import {
   needsIntent,
@@ -22,16 +22,14 @@ import {
   type ForwardRequestPorts,
 } from './tool-forward-requests.ts'
 import type { SourcedEntries } from './tool-entry-sources.ts'
+import { landsOnTarget } from './tool-action-resolution.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import type { CallCourses } from '../rows/model-tools/course.ts'
 
 export type ProgramRequestPorts = ForwardRequestPorts &
   ToolSettingReads &
   Readonly<{
-    searchTarget?: (
-      tenant: Parent['tenant'],
-      requested: WebSearchInput,
-    ) => Promise<string | undefined>
+    details?: () => ToolReleaseDetails<unknown> | undefined
     /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
     courseOf?: CallCourses
   }>
@@ -49,6 +47,17 @@ type Parent = Pick<ProgramParent<unknown>, 'principal' | 'tenant' | 'request'>
 export const PROGRAM_PARENTS = ['Code', 'DRB'] as const
 const isCode = (ports: ProgramRequestPorts, parent: Parent): boolean =>
   PROGRAM_PARENTS.some(name => isReleaseToolRequest(ports.release(), parent.request, name))
+
+type Asked = Parameters<ToolReleaseDetails<unknown>['describe']>[0]
+/** Read before the person is asked: an answer about another target than this one is not for this call. */
+async function landingOf(ports: ProgramRequestPorts, asked: Asked): Promise<ReleaseTargetReading> {
+  const { definition } = asked.availability
+  if (!landsOnTarget(definition, asked.command)) return { kind: 'none' }
+  const read = ports.details?.()?.target
+  return read === undefined
+    ? { kind: 'unavailable', reason: 'Nobody can read what this call lands on.' }
+    : read(asked)
+}
 
 /** The trusted source of a program call's request: a listed target, the parent's pins, the target's own limits. */
 export function createProgramTargetRequests(ports: ProgramRequestPorts) {
@@ -82,9 +91,15 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
     })
     const { context, workspace, resources, scope, requesterScope, consumer, directory } =
       parent.request
-    const requested = availability.definition.name === 'Web' ? webSearchTarget(effective) : null
-    const releaseTarget =
-      requested === null ? undefined : await ports.searchTarget?.(parent.tenant, requested)
+    const landing = await landingOf(ports, {
+      principal,
+      tenant,
+      availability,
+      command,
+      effectiveArguments: effective,
+    })
+    if (landing.kind === 'unavailable') return unavailable(landing.reason)
+    const releaseTarget = landing.kind === 'target' ? landing.key : undefined
     return succeed({
       ...(releaseTarget === undefined ? {} : { releaseTarget }),
       ...(course === undefined ? {} : { course }),

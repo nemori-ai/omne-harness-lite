@@ -5,6 +5,7 @@ import { createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import type { Touch } from '@omne-harness/computer'
 import { LINE_START, stepLine, type LineEffect, type LineEvent } from './line-state.ts'
 import { HelperReader, PROTOCOL, type HelperMessage } from './wire.ts'
 
@@ -151,6 +152,7 @@ export class Helper {
   private kept = false
   private over = false
   private hears: (event: HelperEvent) => void = () => undefined
+  private touched: (touch: Touch) => void = () => undefined
 
   constructor(options: HelperOptions) {
     this.options = options
@@ -158,6 +160,9 @@ export class Helper {
 
   listen(hears: (event: HelperEvent) => void): void {
     this.hears = hears
+  }
+  whenTouched(touched: (touch: Touch) => void): void {
+    this.touched = touched
   }
   get here(): boolean {
     return this.line?.gone === false
@@ -242,6 +247,7 @@ export class Helper {
         }
         const reader = new HelperReader(message => {
           if (!('event' in message)) return line.heard(message)
+          if (message.event === 'touched') return accepted ? this.touched(message) : undefined
           if (accepted && message.event !== 'ready')
             return this.hears(
               message.event === 'pressed'

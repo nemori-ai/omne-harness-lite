@@ -2,6 +2,9 @@ import { tree } from '@omne-harness/tool-definitions/authoring'
 import { describe, expect, it } from 'vitest'
 import { stepsOf } from '../src/steps.ts'
 
+const DOES =
+  'do is one of click, fill, press, pick, set, select, menu, scroll, action, window, drag'
+const SPOT = 'needs on: the reference of an element, or [x, y] in the last picture of the window'
 const read = (...steps: unknown[]) => stepsOf(tree(steps))
 
 describe('the steps of an act', () => {
@@ -32,6 +35,68 @@ describe('the steps of an act', () => {
   })
 
   it.each([
+    [
+      { do: 'click', on: [12, 34.5] },
+      { do: 'click', on: [12, 34.5], times: 1, held: [] },
+    ],
+    [
+      { do: 'pick', on: 'w:a', option: 'Two' },
+      { do: 'pick', on: 'w:a', option: 'Two' },
+    ],
+    [
+      { do: 'set', on: 'w:a', to: 0.5 },
+      { do: 'set', on: 'w:a', to: 0.5 },
+    ],
+    [
+      { do: 'set', on: 'w:a', to: true },
+      { do: 'set', on: 'w:a', to: 'on' },
+    ],
+    [
+      { do: 'set', on: 'w:a', to: 'off' },
+      { do: 'set', on: 'w:a', to: 'off' },
+    ],
+    [
+      { do: 'select', on: 'w:a' },
+      { do: 'select', on: 'w:a', text: null },
+    ],
+    [
+      { do: 'select', on: 'w:a', text: 'x' },
+      { do: 'select', on: 'w:a', text: 'x' },
+    ],
+    [
+      { do: 'menu', path: [' File ', 'Save'] },
+      { do: 'menu', path: ['File', 'Save'] },
+    ],
+    [{ do: 'scroll' }, { do: 'scroll', on: null, by: 'down', pages: 1 }],
+    [
+      { do: 'scroll', on: 'w:a' },
+      { do: 'scroll', on: 'w:a', by: 'view', pages: 1 },
+    ],
+    [
+      { do: 'scroll', on: 'w:a', by: 'up', pages: 3 },
+      { do: 'scroll', on: 'w:a', by: 'up', pages: 3 },
+    ],
+    [
+      { do: 'action', on: 'w:a', name: 'Flag' },
+      { do: 'action', on: 'w:a', name: 'Flag' },
+    ],
+    [
+      { do: 'window', to: 'minimized' },
+      { do: 'window', to: 'minimized' },
+    ],
+    [
+      { do: 'window', to: [800, 600] },
+      { do: 'window', to: [800, 600] },
+    ],
+    [
+      { do: 'drag', from: 'w:a', to: [5, 6] },
+      { do: 'drag', from: 'w:a', to: [5, 6] },
+    ],
+  ])('take what it says and no more: %j', (written, step) => {
+    expect(read(written)).toEqual([step])
+  })
+
+  it.each([
     [{ key: 'cmd+s' }, 's', ['cmd']],
     [{ key: 'Ctrl + Alt + Del' }, 'forward-delete', ['control', 'option']],
     [{ key: 'Cmd+Shift+Z', held: ['shift'] }, 'z', ['cmd', 'shift']],
@@ -44,11 +109,13 @@ describe('the steps of an act', () => {
   })
 
   it.each([
-    [{}, 'do is one of click, fill, press'],
-    [{ do: 'drag' }, 'do is one of click, fill, press'],
+    [{}, DOES],
+    [{ do: 'hover' }, DOES],
     ['click', 'a step is an object'],
-    [{ do: 'click' }, 'click needs on: the reference of an element'],
-    [{ do: 'click', on: { x: 1, y: 2 } }, 'click needs on: the reference of an element'],
+    [{ do: 'click' }, `click ${SPOT}`],
+    [{ do: 'click', on: { x: 1, y: 2 } }, `click ${SPOT}`],
+    [{ do: 'click', on: [1] }, `click ${SPOT}`],
+    [{ do: 'click', on: [1, -2] }, `click ${SPOT}`],
     [{ do: 'click', on: 'w:a', times: 3 }, 'click times is 1 or 2'],
     [{ do: 'click', on: 'w:a', times: '2' }, 'click times is 1 or 2'],
     [
@@ -61,7 +128,21 @@ describe('the steps of an act', () => {
     ],
     [{ do: 'click', on: 'w:a', held: [1] }, 'click held is a list of cmd, shift, option, control'],
     [{ do: 'click', on: 'w:a', text: 'x' }, 'click takes on, times, held, not text'],
-    [{ do: 'fill', text: 'x' }, 'fill needs on: the reference of an element'],
+    [{ do: 'fill', text: 'x' }, `fill ${SPOT}`],
+    [{ do: 'pick', option: 'x' }, 'pick needs on: the reference of an element'],
+    [{ do: 'pick', on: 'w:a' }, 'pick needs option, as the list shows it'],
+    [{ do: 'set', to: 1 }, 'set needs on: the reference of an element'],
+    [{ do: 'set', on: 'w:a', to: 'half' }, 'set needs to: a number, "on" or "off"'],
+    [{ do: 'select' }, 'select needs on: the reference of an element'],
+    [{ do: 'menu', path: ['File'] }, expect.stringContaining('such as ["File", "Save"]')],
+    [{ do: 'menu', path: 'File' }, expect.stringContaining('such as ["File", "Save"]')],
+    [{ do: 'scroll', by: 'view' }, 'scroll by is one of down, up, left, right, or view with on'],
+    [{ do: 'scroll', pages: 21 }, 'scroll pages is 1 to 20'],
+    [{ do: 'scroll', pages: 0.5 }, 'scroll pages is 1 to 20'],
+    [{ do: 'action', name: 'x' }, 'action needs on: the reference of an element'],
+    [{ do: 'action', on: 'w:a' }, 'action needs name: what the element lists'],
+    [{ do: 'window', to: 'large' }, expect.stringContaining('its size as [width, height]')],
+    [{ do: 'drag', from: 'w:a' }, 'drag needs from and to, each a reference or [x, y]'],
     [{ do: 'fill', on: 'w:a' }, 'fill needs text'],
     [{ do: 'fill', on: 'w:a', text: 'x', where: 'start' }, 'fill where is one of all, end'],
     [{ do: 'fill', on: 'w:a', text: 'x', finish: 1 }, 'fill finish is one of leave, enter, stay'],

@@ -1,15 +1,16 @@
 /** The version both ends must name; `computer-helper` sends its own with `ready`. */
-export const PROTOCOL = 4
+export const PROTOCOL = 5
 
 export type HelperMessage =
   | Readonly<{ event: 'ready'; protocol: number; token: string; boxed?: readonly string[] }>
   | Readonly<{ event: 'pressed'; lock: string }>
   | Readonly<{ event: 'lift'; locks: readonly string[] }>
+  | Readonly<{ event: 'touched'; batch: string; number: number; what: string }>
   | Readonly<{ ask: number; answer: unknown; bytes?: Uint8Array }>
   | Readonly<{ ask: number; failed: string }>
 
 type Line = Readonly<Record<string, unknown>>
-const EVENTS: ReadonlySet<unknown> = new Set(['ready', 'pressed', 'lift'])
+const EVENTS: ReadonlySet<unknown> = new Set(['ready', 'pressed', 'lift', 'touched'])
 
 /** Says nothing of the text itself: it may be what is on the screen, and the error goes to a log. */
 function parsed(text: string): unknown {

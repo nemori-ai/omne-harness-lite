@@ -77,6 +77,42 @@ describe('the trusted source of the request of a program call', () => {
       expect(asked).toEqual([['Files', parent.tenant]])
     }))
 
+  it('has the call keep the target it lands on, read the way it is read for the person, and asks for no other call', () =>
+    onWorld(async world => {
+      const asked: unknown[] = []
+      const reading = {
+        now: { kind: 'target', key: 'k', rows: [{ label: 'l', value: 'v' }] } as never,
+      }
+      const details = () => ({
+        describe: async () => ({ kind: 'none' }) as const,
+        target: async ({
+          command,
+          effectiveArguments,
+        }: {
+          command: string | null
+          effectiveArguments: string
+        }) => {
+          asked.push([command, effectiveArguments])
+          return reading.now
+        },
+      })
+      const prepare = createProgramTargetRequests(portsOf(world, { details }))
+      const search = { name: 'Web', command: 'search', arguments: tree({ query: 'a' }) }
+      const made = await prepare(codeParent(world), search)
+      if ('failure' in made) throw new Error(JSON.stringify(made))
+      expect(made.ok.releaseTarget).toBe('k')
+      expect(asked).toEqual([['search', made.ok.arguments.effective]])
+      const plain = await prepare(codeParent(world), read)
+      expect('ok' in plain && plain.ok).not.toHaveProperty('releaseTarget')
+      expect(asked).toHaveLength(1)
+      reading.now = { kind: 'unavailable', reason: 'timeout' } as never
+      expect(await prepare(codeParent(world), search)).toMatchObject({
+        failure: { kind: 'unavailable', diagnostic: 'timeout' },
+      })
+      const nobody = createProgramTargetRequests(portsOf(world))
+      expect(await nobody(codeParent(world), search)).toHaveProperty('failure')
+    }))
+
   it('TL-51 writes the intent itself where the command needs one, and none where it does not', () =>
     onWorld(async world => {
       const prepare = createProgramTargetRequests(portsOf(world))

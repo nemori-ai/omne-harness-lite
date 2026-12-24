@@ -53,7 +53,7 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'person-here': [
     { why: 'person-here' },
-    'reason=person-here limited-by="the person at the machine" can-change=yes S: the person is at work, and it might come to the front when it starts; nothing was started. Do something else first',
+    'reason=person-here limited-by="the person at the machine" can-change=yes S: the person is at work, and it might come to the front when it starts or opens something; nothing was started. Do something else first',
   ],
   'no-window': [{ why: 'no-window' }, 'reason=no-window S: it shows no window now'],
   'not-on-screen': [
@@ -113,8 +113,24 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
     'reason=look-first S: what became of the last steps in this window is not known, or it was out of sight since; look at it with find or read, then go on from what is there. Do not do those steps again unseen',
   ],
   'look-only': [
-    { why: 'look-only' },
+    { why: 'look-only', liftable: false },
     'reason=look-only limited-by="a rule of the product" can-change=no S: this application can be looked at and not used; tell the person what is to be done there',
+  ],
+  'look-only until let in': [
+    { why: 'look-only', liftable: true },
+    'reason=look-only limited-by="a rule of the product" can-change=yes S: this application is for money, so it can only be looked at until the person allows more in the settings of omne, at the applications you keep out of; tell them what is to be done there',
+  ],
+  'no-such-file': [
+    { why: 'no-such-file' },
+    'reason=no-such-file S: there is no such file, or it is being changed right now; give its whole path, from / on',
+  ],
+  'runs-when-opened': [
+    { why: 'runs-when-opened' },
+    'reason=runs-when-opened limited-by="a rule of the product" can-change=no S: opening this file runs or installs something, or leads on to something else, so it is not opened in any application like this. Read it without an application, or leave it to the person',
+  ],
+  'no-quiet-way': [
+    { why: 'no-quiet-way' },
+    'reason=no-quiet-way S: this application comes to the front over a file it is handed, so no more are opened in it while it runs; ask the person to open it, or take another application',
   ],
   'cut-off': [
     { why: 'cut-off' },

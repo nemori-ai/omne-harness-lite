@@ -124,7 +124,6 @@ export function stepLocks(state: LockState, event: LockEvent): Step {
   switch (event.kind) {
     case 'read': {
       if (state.read) return still(state)
-      // One may have been pressed already, in a helper that came for another reason.
       const known = event.locks.filter(lock => state.locks[lock] === undefined)
       const mark = state.helper === 'here' ? 'sent' : 'none'
       const kept: Lock = { account: 'kept', mark, going: false }

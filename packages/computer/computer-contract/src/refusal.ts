@@ -44,7 +44,10 @@ export type Refusal =
   | Readonly<{ why: 'busy'; with: 'others' | 'dialog' | 'keys' | 'record' }>
   /** What became of the last steps in this window is not known, or it was out of sight since. */
   | Readonly<{ why: 'look-first' }>
-  | Readonly<{ why: 'look-only' }>
+  | Readonly<{ why: 'look-only'; liftable: boolean }>
+  | Readonly<{ why: 'no-such-file' }>
+  | Readonly<{ why: 'runs-when-opened' }>
+  | Readonly<{ why: 'no-quiet-way' }>
   | Readonly<{ why: 'cut-off' }>
   | Readonly<{ why: 'locked' }>
   | Readonly<{ why: 'away'; because: Absence }>
@@ -83,8 +86,12 @@ export function limitOf(refusal: Refusal): Limit {
     case 'too-many-windows':
     case 'busy':
     case 'look-first':
+    case 'no-such-file':
+    case 'no-quiet-way':
       return { by: 'nobody', changeable: false }
     case 'look-only':
+      return { by: 'product', changeable: refusal.liftable }
+    case 'runs-when-opened':
       return { by: 'product', changeable: false }
     case 'cut-off':
     case 'locked':

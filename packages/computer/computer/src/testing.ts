@@ -1,10 +1,17 @@
 import type { DesktopScreen } from '@omne-harness/computer-contract'
-import type { DesktopHands, HandAnswer, HandStep } from './hands.ts'
+import type { DesktopHands, HandAnswer, HandStep, Touch } from './hands.ts'
 import { HandsLost } from './hands.ts'
 import type { DesktopAccount, Kept } from './account.ts'
 import type { DesktopGuard, GuardEvent } from './guard.ts'
 import type { Timers } from './timers.ts'
-import type { AppFacts, DesktopEyes, Readiness, SeenElement, ShownWindow } from './eyes.ts'
+import type {
+  AppFacts,
+  DesktopEyes,
+  FileFacts,
+  Readiness,
+  SeenElement,
+  ShownWindow,
+} from './eyes.ts'
 
 export type ScriptedWindow = {
   id: string
@@ -15,6 +22,7 @@ export type ScriptedWindow = {
   complete?: boolean
   building?: boolean
   asks?: boolean
+  document?: string
 }
 export type ScriptedApp = {
   facts: AppFacts
@@ -22,6 +30,7 @@ export type ScriptedApp = {
   windows: ScriptedWindow[]
   withheld?: boolean
   hangs?: boolean
+  onFile?: (path: string) => ScriptedWindow[]
 }
 
 /** A desktop on paper: tests move its applications and windows about, and see what was asked of it. */
@@ -34,12 +43,15 @@ export type ScriptedDesktop = {
   screens: readonly DesktopScreen[]
   /** What is on the screens beside the windows of the applications, such as the background or a box of the system. */
   around: ShownWindow[]
+  files: Record<string, FileFacts>
   readonly asked: string[]
 }
 
 export const appFacts = (name: string, facts: Partial<AppFacts> = {}): AppFacts => ({
   key: `key.${name.toLowerCase()}`,
   name,
+  version: '1',
+  system: 'paper',
   category: null,
   opensWebAddresses: false,
   runsScripts: false,
@@ -87,6 +99,7 @@ export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
     personGives: true,
     screens: [SCREEN],
     around: [],
+    files: {},
     asked: [],
   }
 }
@@ -123,13 +136,14 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       if (app === undefined) return 'gone'
       if (app.withheld === true) return 'withheld'
       if (app.hangs === true) return 'no-answer'
-      return app.windows.map(({ id, title, onScreen = true, asks = false }) => ({
+      return app.windows.map(({ id, title, onScreen = true, asks = false, document = null }) => ({
         id,
         title,
         width: 800,
         height: 600,
         onScreen,
         asks,
+        document,
         number: `n${id}`,
       }))
     },
@@ -155,12 +169,13 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       if (found.app.hangs === true) return 'no-answer'
       if (found.window.onScreen === false) return 'not-on-screen'
       if (found.window.building === true) return 'passwords-unsure'
-      return {
+      const image = {
         width: longSide,
         height: longSide / 2,
         mediaType: 'image/png',
         bytes: new Uint8Array([1]),
-      }
+      } as const
+      return { image, part: { x: 0, y: 0, width: 800, height: 400 }, window: [800, 600] }
     },
     screens: async () => desktop.screens,
     async shown() {
@@ -189,16 +204,29 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       app.run = `${key}#started`
       return { run: app.run, cameForward: desktop.comesForward }
     },
+    file: async path => desktop.files[path] ?? 'gone',
+    async openFile(key, { path, id }) {
+      note(`open ${path} in ${key}`)
+      const app = desktop.apps.find(each => each.facts.key === key)
+      if (app === undefined) return 'failed'
+      if (!desktop.personRests) return 'person-here'
+      if (desktop.files[path]?.id !== id) return 'changed'
+      app.run ??= `${key}#started`
+      const shows = { id: `file:${path}`, title: path, elements: [], document: path }
+      app.windows = app.onFile?.(path) ?? [...app.windows, shows]
+      return { run: app.run, cameForward: desktop.comesForward }
+    },
   }
 }
 
 /** Hands on paper: what a step does to the desktop is what the test says, else a field takes what is written into it. */
 export type ScriptedHands = DesktopHands &
-  Readonly<{ did: HandStep[]; halted: string[] }> & {
+  Readonly<{ did: HandStep[]; halted: string[]; touch: (what: string) => void }> & {
     next: ((step: HandStep) => HandAnswer | 'lost' | 'late' | Promise<HandAnswer>) | undefined
   }
 export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
-  const write = ({ element, text, where }: Extract<HandStep, { do: 'type' }>, id: string) => {
+  const write = ({ at, text, where }: Extract<HandStep, { do: 'type' }>, id: string) => {
+    const element = 'element' in at ? at.element : undefined
     for (const { windows } of desktop.apps)
       for (const window of windows.filter(one => one.id === id))
         window.elements = window.elements.map(one =>
@@ -207,11 +235,16 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
             : one,
         )
   }
+  let hear: (touch: Touch) => void = () => {}
+  let last = { batch: '', number: 0 }
   const hands: ScriptedHands = {
     did: [],
     halted: [],
     next: undefined,
-    async act({ window, step }) {
+    touch: what => hear({ ...last, what }),
+    touched: heard => void (hear = heard),
+    async act({ window, step, batch, number }) {
+      last = { batch, number }
       hands.did.push(step)
       const answer = await hands.next?.(step)
       if (answer === 'lost' || answer === 'late') throw new HandsLost(answer === 'lost')
@@ -230,12 +263,23 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
 export function memoryAccount(windows: Record<string, string> = {}): DesktopAccount & {
   windows: typeof windows
   locks: Record<string, readonly string[]>
+  ways: Record<string, string>
 } {
+  const ways: Record<string, string> = {}
   const locks: Record<string, readonly string[]> = {}
   return {
     windows,
     locks,
-    read: async (): Promise<Kept> => ({ windows: { ...windows }, locks: { ...locks } }),
+    ways,
+    read: async (): Promise<Kept> => ({
+      windows: { ...windows },
+      locks: { ...locks },
+      ways: Object.keys(ways),
+    }),
+    async way(way, touched) {
+      ways[way] = touched
+      return true
+    },
     async window(window, owner) {
       if (owner === null) delete windows[window]
       else windows[window] = owner

@@ -69,7 +69,7 @@ struct Started {
   let run: Run
   let cameForward: Bool
 }
-enum StartRefused: String, Error { case personHere = "person-here", failed, locked }
+enum StartRefused: String, Error { case personHere = "person-here", failed, locked, changed }
 
 private final class Flag: @unchecked Sendable {
   private let lock = NSLock()
@@ -78,8 +78,11 @@ private final class Flag: @unchecked Sendable {
   func raise() { lock.withLock { raised = true } }
 }
 
-/// Starts an application behind what the person has, once their hands rest, and sends it back if it comes forward.
-@MainActor func start(_ app: AppFacts, _ lanes: Lanes, _ stops: Stops, waitMs: Double, restSeconds: Double = 2) async throws -> Started {
+/// Starts an application behind what the person has, once their hands rest, and sends it back if it comes forward. With a
+/// file, one that runs already is handed it the same way.
+@MainActor func start(
+  _ app: AppFacts, _ file: FileToOpen?, _ lanes: Lanes, _ stops: Stops, waitMs: Double, restSeconds: Double = 2
+) async throws -> Started {
   let patience = ProcessInfo.processInfo.systemUptime + waitMs / 1000
   while handsRestedFor() < restSeconds {
     guard ProcessInfo.processInfo.systemUptime < patience else { throw StartRefused.personHere }
@@ -88,12 +91,27 @@ private final class Flag: @unchecked Sendable {
   }
   guard stops.marks.isEmpty else { throw StartRefused.locked }
   let before = NSWorkspace.shared.frontmostApplication
+  let running = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.resolvingSymlinksInPath() == app.path }
+  // Where the person is, nothing is opened over what they have.
+  if let running, running == before { throw StartRefused.personHere }
+  func above(_ target: NSRunningApplication?) -> Set<CGWindowID> {
+    guard let before, let target else { return [] }
+    return SeatWatch.above(inOrder(), of: before.processIdentifier, target.processIdentifier)
+  }
+  let had = above(running)
   let quietly = NSWorkspace.OpenConfiguration()
   quietly.activates = false
   quietly.addsToRecentItems = false
-  guard let opened = try? await NSWorkspace.shared.openApplication(at: app.path, configuration: quietly),
-    let run = Run(opened)
-  else { throw StartRefused.failed }
+  let handed: NSRunningApplication?
+  if let file {
+    guard identity(of: file.url) == file.id else { throw StartRefused.changed }
+    // Better nothing than a question of the system over what the person does.
+    quietly.promptsUserIfNeeded = false
+    handed = try? await NSWorkspace.shared.open([file.url], withApplicationAt: app.path, configuration: quietly)
+  } else {
+    handed = try? await NSWorkspace.shared.openApplication(at: app.path, configuration: quietly)
+  }
+  guard let opened = handed, let run = Run(opened) else { throw StartRefused.failed }
   var came = false
   // An application that comes forward by itself does so just after it shows a window, some of them more than once.
   let now = { ProcessInfo.processInfo.systemUptime }
@@ -110,13 +128,18 @@ private final class Flag: @unchecked Sendable {
   }
   defer { asking.cancel() }
   while now() < min(settled ?? until, until) {
-    if NSWorkspace.shared.frontmostApplication?.processIdentifier == run.pid, let before, !before.isTerminated {
-      came = true
+    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    let over = front == run.pid || !above(opened).isSubset(of: had)
+    // They went there themselves: it is theirs, and says nothing of the application.
+    if over, personMayHave() { break }
+    if front == run.pid, let before, !before.isTerminated {
       // Only brought back. Opened again, one that has every window minimized would raise one, and one without any would
       // make a new document.
       before.activate(options: [])
       settled = now() + 1.5
     }
+    // A window that only passed over what the person has came forward too.
+    if over { came = true }
     if settled == nil, opened.isFinishedLaunching, showing.up { settled = now() + 1.5 }
     try? await Task.sleep(for: .milliseconds(10))
   }

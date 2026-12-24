@@ -1,12 +1,26 @@
 import type { ParticipantModule } from '@omne-harness/sql-contract/worker'
+import type { z } from 'zod'
 import {
   LOCK_TABLE,
   MOST_WINDOWS,
   TERM_TABLE,
+  WAY_TABLE,
   WINDOW_ACCOUNT,
   WINDOW_TABLE,
   windowAccountFactSchema,
 } from './window-account-material.ts'
+
+type Written = Exclude<z.infer<typeof windowAccountFactSchema>, { do: 'take' }>
+function rowOf(asked: Written): readonly [string, string, string, string, string | null] {
+  switch (asked.do) {
+    case 'keep':
+      return [WINDOW_TABLE, 'window', asked.window, 'owner', asked.owner]
+    case 'lock':
+      return [LOCK_TABLE, 'lock', asked.lock, 'owed', asked.owed && JSON.stringify(asked.owed)]
+    case 'way':
+      return [WAY_TABLE, 'way', asked.way, 'touched', asked.touched]
+  }
+}
 
 export default {
   ...WINDOW_ACCOUNT,
@@ -32,14 +46,13 @@ export default {
           [],
         )
         .rows.map(([lock, owed]) => [String(lock), JSON.parse(String(owed)) as string[]])
-      return { kind: 'participated', response: { term: term + 1, windows, locks } }
+      const ways = port
+        .execute(`SELECT way FROM ${WAY_TABLE} ORDER BY way LIMIT ${String(MOST_WINDOWS)}`, [])
+        .rows.map(([way]) => String(way))
+      return { kind: 'participated', response: { term: term + 1, windows, locks, ways } }
     }
     if (asked.term !== term) return { kind: 'participated', response: { kept: false } }
-    const [table, key, value, told] =
-      asked.do === 'keep'
-        ? [WINDOW_TABLE, asked.window, 'owner', asked.owner]
-        : [LOCK_TABLE, asked.lock, 'owed', asked.owed && JSON.stringify(asked.owed)]
-    const name = asked.do === 'keep' ? 'window' : 'lock'
+    const [table, name, key, value, told] = rowOf(asked)
     if (told === null) port.execute(`DELETE FROM ${table} WHERE ${name} = ?`, [key])
     else
       port.execute(

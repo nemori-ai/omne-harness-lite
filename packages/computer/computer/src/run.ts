@@ -9,7 +9,14 @@ import {
   type StepNeed,
 } from './batch.ts'
 import { difference, proofOf, type Difference, type Sight } from './changes.ts'
-import { HandsLost, type DesktopHands, type HandAnswer, type HandRefusal } from './hands.ts'
+import {
+  HandsLost,
+  type DesktopHands,
+  type HandAnswer,
+  type HandRefusal,
+  type HandSpot,
+} from './hands.ts'
+import { cellOf, type Cell, type Tried, type WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
 import { wayOf, type Way } from './ways.ts'
 
@@ -28,13 +35,14 @@ export const DEFAULT_ACTING_POLICY: ActingPolicy = {
 }
 
 export type Order = Readonly<{
+  app: Tried
   scope: string
   run: string
   window: string
   id: string
   steps: readonly ActStep[]
-  /** The element of each step by the name the eyes gave it; null for one without, undefined for none of this window. */
-  at: readonly (string | null | undefined)[]
+  /** What each step touches, by the names the eyes gave; undefined for what is not of this window. */
+  spots: readonly (readonly (HandSpot | undefined)[])[]
   look: () => Promise<Sight | 'gone' | 'unread'>
 }>
 
@@ -45,10 +53,20 @@ export type Acted = Readonly<{
   seen: Difference | null
   dialog: boolean
 }>
+const HARMLESS = { onUnseen: true, unseenIsFine: true }
+const COUNTS = { onUnseen: false, unseenIsFine: false }
 const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
-  fill: { onUnseen: true, unseenIsFine: true },
-  click: { onUnseen: false, unseenIsFine: false },
-  press: { onUnseen: false, unseenIsFine: false },
+  fill: HARMLESS,
+  set: HARMLESS,
+  select: HARMLESS,
+  scroll: HARMLESS,
+  window: HARMLESS,
+  pick: { onUnseen: true, unseenIsFine: false },
+  click: COUNTS,
+  press: COUNTS,
+  menu: COUNTS,
+  action: COUNTS,
+  drag: COUNTS,
 }
 const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRefusal>> = {
   gone: 'closed',
@@ -58,10 +76,17 @@ const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRe
   'not-the-key-window': 'no-quiet-way',
   withheld: 'withheld',
   'no-answer': 'not-answering',
+  disabled: 'disabled',
+  unfit: 'unfit',
+  'for-the-person': 'for-the-person',
+  'out-of-view': 'out-of-view',
+  'opens-menu': 'opens-menu',
+  'no-such-choice': 'no-such-choice',
 }
 const LOOK_EVERY_MS = 100
 
 type Tools = Readonly<{
+  off: WaysOff
   hands: DesktopHands
   timers: Timers
   policy: ActingPolicy
@@ -77,6 +102,7 @@ export class Run {
   private readonly tools: Tools
   private state
   private readonly reports: StepReport[] = []
+  private readonly cells: Cell[] = []
   private halting: Promise<void> | undefined
   private onCut: () => void = () => {}
   private sight: Sight | undefined
@@ -106,6 +132,11 @@ export class Run {
   private async look(): Promise<Sight | 'gone' | 'unread'> {
     const { cut } = this.state
     return this.lost || cut === 'locked' || cut === 'helper' ? 'unread' : this.order.look()
+  }
+  touched(number: number, what: string): void {
+    const cell = this.cells[number]
+    if (cell !== undefined) this.tools.off.touched(this.order.app, cell, what)
+    this.cut('seat')
   }
   private apply(event: BatchEvent) {
     const { state, effects } = stepBatch(this.state, event)
@@ -182,10 +213,11 @@ export class Run {
   private async step(number: number): Promise<StepReport> {
     const before = this.sight
     if (before === undefined) return { end: 'refused', why: this.unseen }
-    const at = this.order.at[number]
-    if (at === undefined) return { end: 'refused', why: 'stale' }
-    const way = wayOf(this.order.steps[number]!, at, before.elements)
+    const way = wayOf(this.order.steps[number]!, this.order.spots[number]!, before.elements)
     if (typeof way === 'string') return { end: 'refused', why: way }
+    const cell = cellOf(way, before.elements)
+    if (this.tools.off.off(this.order.app, cell)) return { end: 'refused', why: 'no-quiet-way' }
+    this.cells[number] = cell
     let answer: HandAnswer
     try {
       const { id: window } = this.order
@@ -205,9 +237,11 @@ export class Run {
       if (answer.why === 'locked') this.cut('locked')
       return answer.why === 'halted' || answer.why === 'locked'
         ? { end: 'not-done' }
-        : { end: 'refused', why: REFUSED[answer.why] }
+        : { end: 'refused', why: REFUSED[answer.why], ...(answer.has && { has: answer.has }) }
     }
-    const proof = answer.kept ? 'typed' : await this.proof(before, way)
+    if (answer.kind === 'already') return { end: 'done', proof: 'already' }
+    const read = way.step.do === 'type' ? 'typed' : 'itself'
+    const proof = answer.kept ? read : await this.proof(before, way)
     if (answer.kept) {
       const after = await this.look()
       if (typeof after === 'object') this.sight = after
@@ -235,7 +269,7 @@ export class Run {
         appeared: whole ? seen.appeared.filter(steady) : [],
         gone: whole ? seen.gone : [],
       }
-      const proof = proofOf(own, way.at, way.wrote)
+      const proof = way.proves === 'kept' ? null : proofOf(own, way.at, way.proves === 'elsewhere')
       if (proof !== null || this.tools.timers.now() >= until) return proof
     }
   }

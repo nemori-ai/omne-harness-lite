@@ -24,7 +24,10 @@ const EVERY: { readonly [W in Refusal['why']]: Extract<Refusal, { why: W }> } = 
   'too-many-windows': { why: 'too-many-windows' },
   busy: { why: 'busy', with: 'others' },
   'look-first': { why: 'look-first' },
-  'look-only': { why: 'look-only' },
+  'look-only': { why: 'look-only', liftable: false },
+  'no-such-file': { why: 'no-such-file' },
+  'runs-when-opened': { why: 'runs-when-opened' },
+  'no-quiet-way': { why: 'no-quiet-way' },
   'cut-off': { why: 'cut-off' },
   locked: { why: 'locked' },
   away: { why: 'away', because: 'locked' },
@@ -37,6 +40,13 @@ describe('limitOf', () => {
 
   it.each(ABSENCES)('says who can end an absence: %s', because => {
     expect(limitOf({ why: 'away', because })).toMatchSnapshot()
+  })
+
+  it('lets the person lift what is only looked at because it is for money', () => {
+    expect(limitOf({ why: 'look-only', liftable: true })).toEqual({
+      by: 'product',
+      changeable: true,
+    })
   })
 
   it('never lets anybody lift what the product forbids, and lets the tenant lift what it or the assembly listed', () => {

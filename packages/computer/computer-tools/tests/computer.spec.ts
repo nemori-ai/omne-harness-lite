@@ -28,6 +28,15 @@ describe('what the agent reads', () => {
     expect(text).not.toContain('Plan')
   })
 
+  it('opens a file that was named, or says why not', async () => {
+    const of = world()
+    const path = '/a/plan.txt'
+    of.paper.files[path] = { path, id: '1', types: ['public.text'], opener: null }
+    const open = async (file: string) => (await of.call('open', { app: 'Notes', file })).text
+    expect(await open(path)).toContain(`"Notes" "${path}"`)
+    expect(await open('/a/none')).toMatch(/^rejected reason=no-such-file/u)
+  })
+
   it('opens a window with its outline between the marks of external data', async () => {
     const { text, picture } = await world().call('open', { app: 'Notes' })
     expect(text).toMatchInlineSnapshot(`
@@ -137,14 +146,17 @@ describe('what the person is asked', () => {
     expect(automatic).toEqual(['apps', 'done', 'help'])
   })
 
-  const input = (of: ReturnType<typeof world>, app: string, window?: string) => {
+  const input = (of: ReturnType<typeof world>, app: string, window?: string, file?: string) => {
     const { signal } = new AbortController()
     lendAppDirectory(signal, of.directory)
     return {
       principal: null,
       tenant: TENANT,
       signal,
-      arguments: { text: () => app, optionalText: () => window } as never,
+      arguments: {
+        text: () => app,
+        optionalText: (name: string) => ({ window, file })[name],
+      } as never,
     }
   }
 
@@ -200,6 +212,32 @@ describe('what the person is asked', () => {
     expect(await cardOf({}, command)).toEqual([
       ['应用', 'Notes'],
       ['要做的', words],
+    ])
+  })
+
+  it.each([
+    ['open', '要在「Notes」里取一扇窗口来看'],
+    ['find', '要在「Notes」里找一样东西'],
+    ['read', '要在「Notes」里读内容'],
+    ['shot', '要在「Notes」里截一张图'],
+  ])('is asked about %s in plain words', async (command, title) => {
+    expect((await describeUse(command)(input(world(), 'Notes'))).title).toBe(title)
+  })
+
+  it('is asked in one short line, whatever an application calls itself', async () => {
+    const facts = appFacts(`A\nB${'x'.repeat(90)}`, { key: 'k' })
+    const { title } = await describeUse('open')(input(world([{ ...notes(), facts }]), 'k'))
+    expect(title).toBe(`要在「A B${'x'.repeat(37)}…」里取一扇窗口来看`)
+  })
+
+  it('sees which file would be opened, whole', async () => {
+    const asked = input(world(), 'Notes', undefined, '/a/plan.txt')
+    const card = await describeUse('open')(asked)
+    expect(card.title).toBe('要在「Notes」里打开一个文件')
+    expect(card.rows).toEqual([
+      { label: '应用', value: 'Notes' },
+      { label: '要做的', value: '在它里面打开一个文件，读里面的内容' },
+      { label: '文件', value: ['plan.txt', '在 /a/'] },
     ])
   })
 

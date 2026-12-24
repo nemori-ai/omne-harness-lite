@@ -2,7 +2,7 @@
 // sends goes to one application alone: it has no command that moves the pointer or takes the front.
 import AppKit
 
-private let protocolVersion = 4
+private let protocolVersion = 5
 private let trial = Bundle.main.bundleIdentifier == trialBundle
 private enum Exit: Int32 {
   case disconnected = 0
@@ -40,14 +40,18 @@ private struct Unknown: Error {}
   private let stops: Stops
   private let menu: StopMenu
   private let windows: WindowBook
+  private let seat: SeatWatch
 
   init(_ channel: Channel, _ stops: Stops, _ box: LockBox) {
     (self.channel, self.stops) = (channel, stops)
     menu = StopMenu(stops, box) { channel.send($0) }
+    seat = SeatWatch { channel.send($0) }
     windows = WindowBook(lanes) { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }
     // Read once ahead of being asked: the first reading waits for the disk, the later ones do not.
     Task.detached { [apps] in _ = apps.all() }
   }
+
+  func pressesStop() { menu.stopAll() }
 
   func heard(_ line: Data) {
     guard let ask = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let id = ask["ask"] as? Int else { return }
@@ -103,7 +107,11 @@ private struct Unknown: Error {}
         if try await windows.stillBuilding(id) { throw Refused.passwordsUnsure }
         return try await windows.ask(id) { try Places(in: $0, of: under) }
       }
-      return (["width": taken.width, "height": taken.height], taken.png)
+      let part = ["x": taken.part.minX, "y": taken.part.minY, "width": taken.part.width, "height": taken.part.height]
+      let answer: [String: Any] = [
+        "width": taken.width, "height": taken.height, "part": part, "window": [taken.window.width, taken.window.height],
+      ]
+      return (answer, taken.png)
     case "act": return (try await act(ask), nil)
     case "shows": menu.shows(windows: ask["windows"] as? Int ?? 0, apps: ask["apps"] as? [String] ?? [])
     case "mark": menu.mark(word("lock"))
@@ -112,15 +120,24 @@ private struct Unknown: Error {}
     // What the person does in the menu, for a test to do: the program in use does not hear it.
     case "press" where trial: menu.stopAll()
     case "lift" where trial: menu.liftAll()
+    case "person" where trial: seat.personClicked()
     case "screens": return (screens(), nil)
     case "shown": return (await Task.detached { [apps] in Sent(shown(apps)) }.value.told, nil)
     case "frame":
       guard let part = rectangle(ask["part"]) else { throw Refused.gone }
       let taken = try await frame(of: word("screen"), part: part, only: ask["windows"] as? [String] ?? [])
       return (["width": taken.width, "height": taken.height], taken.png)
+    case "file":
+      let path = word("path")
+      let told = await Task.detached { [apps] in Sent([FileFacts(path, apps)?.told ?? [:]]) }.value.told[0]
+      if told.isEmpty { throw Refused.gone }
+      return (told, nil)
     case "start":
       guard let app = apps.facts(key: word("app")) else { throw StartRefused.failed }
-      let started = try await start(app, lanes, stops, waitMs: ask["waitMs"] as? Double ?? 0)
+      let file = (ask["file"] as? [String: String]).flatMap { told in
+        told["path"].flatMap { path in told["id"].map { FileToOpen(url: URL(fileURLWithPath: path), id: $0) } }
+      }
+      let started = try await start(app, file, lanes, stops, waitMs: ask["waitMs"] as? Double ?? 0)
       return (["run": started.run.name, "cameForward": started.cameForward], nil)
     default: throw Unknown()
     }
@@ -130,14 +147,20 @@ private struct Unknown: Error {}
   private func act(_ ask: [String: Any]) async throws -> [String: Any] {
     guard AXIsProcessTrusted(), Aim.works, let batch = ask["batch"] as? String, let step = ask["step"] as? [String: Any]
     else { throw Refused.withheld }
-    let told = Sent([step])
+    let (told, number) = (Sent([step]), ask["number"] as? Int ?? 0)
     do {
-      return try await windows.ask(ask["window"] as? String ?? "") { [stops] window in
+      return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, apps] window in
+        if apps.facts(of: window.run)?.part == "settings", try !maySet(window, told.told[0]) { throw Unable.forThePerson }
         if let kept = Unable(stops.begins(batch)) { throw kept }
         defer { stops.ends(batch) }
+        seat.begins(batch, number, on: window.run.pid)
+        defer { seat.ends(batch, number) }
         var hand = Hand(window, batch: batch, stops: stops)
-        return ["kind": "sent", "kept": try hand.take(told.told[0])]
+        let came = try hand.take(told.told[0])
+        return came == .already ? ["kind": "already"] : ["kind": "sent", "kept": came == .kept]
       }
+    } catch let none as NoSuchChoice {
+      return ["kind": "refused", "why": "no-such-choice", "has": none.has]
     } catch let refused as Refused {
       return ["kind": "refused", "why": refused.rawValue]
     }
@@ -181,5 +204,12 @@ channel.listen(
     stops.endsAll(within: 3)
     Exit.disconnected.now()
   })
+// A test presses the stop from outside: whoever this program works for is not there to pass it on.
+private let pressed = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+if trial {
+  signal(SIGUSR1, SIG_IGN)
+  pressed.setEventHandler { MainActor.assumeIsolated { helper.pressesStop() } }
+  pressed.resume()
+}
 channel.send(["event": "ready", "protocol": protocolVersion, "token": token, "boxed": boxed])
 app.run()

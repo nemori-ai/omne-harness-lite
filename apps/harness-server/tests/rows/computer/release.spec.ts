@@ -272,6 +272,36 @@ describe(
     )
 
     it(
+      'is used by a program from a window on to a step and its picture, under the same questions to the person',
+      slow,
+      async () => {
+        const played = desktop()
+        const options = {
+          script: doing,
+          permission: 'auto_permission',
+          hostDevices: { computer: { helper: played.app, stopped: played.stopped } },
+        }
+        const program = [
+          'const at = { app: "Notes" }',
+          'const { window, outline } = await Computer.open(at)',
+          'const field = outline.find(each => each.name === "City").ref',
+          'const steps = [{ do: "fill", on: field, text: "Porto" }]',
+          'const did = await Computer.act({ ...at, window, steps, look: true })',
+          'const { items } = await Computer.find({ ...at, window, query: "City" })',
+          'return [did.steps[0].end, did.image.reference.mediaType, items[0].value].join(" ")',
+        ].join('\n')
+        const execute = { tool: 'Code', command: 'execute', code: program }
+        const exitCode = await onReleaseTree(options, async tree => {
+          const { card, results } = await round(tree, [execute], 'allow-always')
+          expect(JSON.stringify(card!.question)).toContain('Notes')
+          expect(results[0]).toContain('done image/png Porto')
+          expect(played.asked()).toContain('picture key.notes')
+        })
+        expect(exitCode).toBe(0)
+      },
+    )
+
+    it(
       'gives a picture where there is no structure, and the call that names the wrong kind learns the right one',
       slow,
       async () => {

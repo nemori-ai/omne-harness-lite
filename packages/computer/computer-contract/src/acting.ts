@@ -3,38 +3,65 @@ import type { ElementInfo, ElementRef, WindowFrame, WindowInfo, WindowRef } from
 export const MODIFIERS = ['cmd', 'shift', 'option', 'control'] as const
 export type Modifier = (typeof MODIFIERS)[number]
 
+/** An element, or a place in the last picture of the window: pixels from its top left corner. */
+export type Spot = ElementRef | readonly [x: number, y: number]
+export const SCROLLS = ['down', 'up', 'left', 'right'] as const
+
 export type ActStep =
-  | Readonly<{ do: 'click'; on: ElementRef; times: 1 | 2; held: readonly Modifier[] }>
+  | Readonly<{ do: 'click'; on: Spot; times: 1 | 2; held: readonly Modifier[] }>
   /** `where`: over all that is there, or after it. `finish`: whether the field is left, which is when most take it over. */
   | Readonly<{
       do: 'fill'
-      on: ElementRef
+      on: Spot
       text: string
       where: 'all' | 'end'
       finish: 'leave' | 'enter' | 'stay'
     }>
   | Readonly<{ do: 'press'; key: string; held: readonly Modifier[] }>
+  | Readonly<{ do: 'pick'; on: ElementRef; option: string }>
+  | Readonly<{ do: 'set'; on: ElementRef; to: number | 'on' | 'off' }>
+  | Readonly<{ do: 'select'; on: ElementRef; text: string | null }>
+  | Readonly<{ do: 'menu'; path: readonly string[] }>
+  /** `view`: as far as it takes to show `on`; null is the largest part of the window that scrolls. */
+  | Readonly<{
+      do: 'scroll'
+      on: ElementRef | null
+      by: (typeof SCROLLS)[number] | 'view'
+      pages: number
+    }>
+  | Readonly<{ do: 'action'; on: ElementRef; name: string }>
+  | Readonly<{ do: 'window'; to: 'minimized' | readonly [width: number, height: number] }>
+  | Readonly<{ do: 'drag'; from: Spot; to: Spot }>
+
+export function spotsOf(step: ActStep): readonly Spot[] {
+  if (step.do === 'drag') return [step.from, step.to]
+  return 'on' in step && step.on !== null ? [step.on] : []
+}
 
 /** Why one step was not done: nothing of it was sent. */
 export const STEP_REFUSALS = [
   'stale',
   'disabled',
   'unfit',
+  'for-the-person',
+  'out-of-view',
   'no-such-key',
   'no-quiet-way',
   'person-using',
   'closed',
   'not-answering',
   'withheld',
+  'opens-menu',
+  'no-such-choice',
 ] as const
 export type StepRefusal = (typeof STEP_REFUSALS)[number]
 
 /** What the application itself did after it took the input. That a value reads back as it was written is none. */
-export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere'
+export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'already'
 
 export type StepReport =
   | Readonly<{ end: 'done'; proof: Proof }>
-  | Readonly<{ end: 'refused'; why: StepRefusal }>
+  | Readonly<{ end: 'refused'; why: StepRefusal; has?: readonly string[] }>
   | Readonly<{ end: 'sent' | 'unknown' | 'not-done' }>
 
 /** Why the steps after the last one done were not. */
@@ -48,12 +75,12 @@ export type Stopped =
   | 'overdue'
   | 'closed'
   | 'helper'
+  | 'seat'
 
 export type Change = Readonly<{
   appeared: readonly ElementInfo[]
   changed: readonly ElementInfo[]
   gone: number
-  /** So many more appeared or changed than are listed. */
   more: number
   windows: readonly WindowInfo[]
 }>
@@ -62,7 +89,6 @@ export type ActReport = Readonly<{
   window: WindowRef
   steps: readonly StepReport[]
   stopped: Stopped | null
-  /** Null when the window could not be read afterwards. */
   change: Change | null
   frame: WindowFrame | null
 }>

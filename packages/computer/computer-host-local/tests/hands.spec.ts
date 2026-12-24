@@ -48,7 +48,7 @@ describe('the hands of the helper', () => {
     const hands = helperHands(helper, { ...WAITS, stepMs: 20 })
     const type: HandStep = {
       do: 'type',
-      element: 'e',
+      at: { element: 'e' },
       text: 'x'.repeat(150),
       where: 'all',
       finish: 'stay',

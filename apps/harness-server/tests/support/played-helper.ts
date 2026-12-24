@@ -30,7 +30,7 @@ const socket = connect(given('socket'))
 const say = line => socket.write(JSON.stringify(line) + '\\n')
 socket.on('close', () => process.exit(0))
 socket.on('error', () => process.exit(0))
-say({ event: 'ready', protocol: 4, token: given('token') })
+say({ event: 'ready', protocol: 5, token: given('token') })
 const marks = new Set()
 setInterval(() => {
   const { lifts } = JSON.parse(readFileSync(desktop, 'utf8') || '{}')
@@ -73,9 +73,9 @@ const answers = {
       marks.add('all-1')
       say({ event: 'pressed', lock: 'all-1' })
     }
-    if (step.do === 'click') app.elements = app.clicked?.[step.element] ?? app.elements
+    if (step.do === 'click') app.elements = app.clicked?.[step.at.element] ?? app.elements
     if (step.do === 'type')
-      app.elements = app.elements.map(one => (one.id === step.element ? { ...one, value: step.text } : one))
+      app.elements = app.elements.map(one => (one.id === step.at.element ? { ...one, value: step.text } : one))
     writeFileSync(desktop, JSON.stringify({ apps, picture }))
     return { kind: 'sent', kept: step.do === 'type' && step.finish !== 'stay' }
   },
@@ -91,7 +91,7 @@ socket.on('data', chunk => {
     appendFileSync(log, [ask.do, ask.window, ask.step?.do, ...(Array.isArray(ask.windows) ? ask.windows : [])].filter(Boolean).join(' ') + '\\n')
     if (ask.do === 'picture' || ask.do === 'frame') {
       const bytes = Buffer.from(picture.base64, 'base64')
-      say({ ask: ask.ask, answer: { width: picture.width, height: picture.height }, bytes: bytes.length })
+      say({ ask: ask.ask, answer: { width: picture.width, height: picture.height, part: { x: 0, y: 0, width: picture.width, height: picture.height }, window: [800, 600] }, bytes: bytes.length })
       socket.write(bytes)
     } else say({ ask: ask.ask, answer: answers[ask.do](ask, apps, picture) })
   }

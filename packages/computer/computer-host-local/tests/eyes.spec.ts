@@ -68,12 +68,23 @@ describe('each question of the port', () => {
       { run: 'r', cameForward: true },
       (eyes: DesktopEyes) => eyes.start('a', 5),
     ],
+    ['file', { path: '/a/b' }, 'gone', (eyes: DesktopEyes) => eyes.file('/a/b')],
   ] as const)(
     '%s goes out as it is and its answer comes back as it is',
     async (name, input, answer, ask) => {
       expect(await asked({ answer }, ask)).toEqual({ sent: [{ do: name, ...input }], answer })
     },
   )
+
+  it('hands a file over as it was looked at, by the same question that starts an application', async () => {
+    const told = await asked({ answer: 'changed' }, eyes =>
+      eyes.openFile('a', { path: '/a/b', id: '1' }, 5),
+    )
+    expect(told).toEqual({
+      sent: [{ do: 'start', app: 'a', file: { path: '/a/b', id: '1' }, waitMs: 5 }],
+      answer: 'changed',
+    })
+  })
 
   it('look tells a window that went or is kept back by its kind', async () => {
     for (const kind of ['gone', 'withheld']) {
@@ -84,10 +95,17 @@ describe('each question of the port', () => {
 
   it('picture joins the bytes to what is told of them, and has none for a window it cannot give', async () => {
     const bytes = new Uint8Array([1, 2, 3])
+    const part = { x: 0, y: 0, width: 30, height: 10 }
     const picture = (eyes: DesktopEyes) => eyes.picture('w', null, 100)
-    expect(await asked({ answer: { width: 3, height: 1 }, bytes }, picture)).toEqual({
+    expect(
+      await asked({ answer: { width: 3, height: 1, part, window: [30, 10] }, bytes }, picture),
+    ).toEqual({
       sent: [{ do: 'picture', window: 'w', under: null, longSide: 100 }],
-      answer: { width: 3, height: 1, mediaType: 'image/png', bytes },
+      answer: {
+        part,
+        window: [30, 10],
+        image: { width: 3, height: 1, mediaType: 'image/png', bytes },
+      },
     })
     expect((await asked({ answer: 'not-on-screen' }, picture)).answer).toBe('not-on-screen')
   })

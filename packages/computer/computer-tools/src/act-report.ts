@@ -17,18 +17,26 @@ const SEEN: Readonly<Record<Proof, string>> = {
   itself: 'it changed',
   window: 'a window came or went',
   elsewhere: 'the window changed',
+  already: 'it was so already, so nothing was done',
 }
 const REFUSED: Readonly<Record<StepRefusal, string>> = {
-  stale: 'nothing in the window has this reference now; look again with find',
+  stale:
+    'nothing in the window has this reference now, or its size is another than in the last picture; look again with find or shot',
   disabled: 'it is greyed out now; something else has to be done first',
-  unfit: 'text cannot be written there; a password is for the person to type, whole or key by key',
+  unfit: 'this cannot be done to it; a password is for the person to type, whole or key by key',
+  'for-the-person':
+    'on this page the person says what programs may do on this machine, and only they do; choose another page, or tell them what is to be done here',
+  'out-of-view': 'it is scrolled out of sight and did not come into it; scroll there, then look',
   'no-such-key':
     'no key has this name; letters, digits, return, tab, space, delete, escape, arrows, home, end, page-up, page-down, f1 to f12',
   'no-quiet-way':
-    'the window did not take the keyboard inside its own application, so nothing was typed; try a click on an element instead',
+    'there is no way to do this here without touching what the person has; take another step for it, or say what is left for them',
   'person-using': 'the person is in this application now; do something else and come back',
   closed: 'the window is gone',
   'not-answering': 'the application does not answer now; wait a little, then look',
+  'opens-menu':
+    'it opens a menu, which would take the keyboard of the person; use pick for a choice, or menu or action for a command',
+  'no-such-choice': 'there is no such option, command, text or action, or not in this range',
   withheld: 'the system does not let omne act in applications now; tell the person',
 }
 const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
@@ -41,6 +49,7 @@ const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   cancelled: 'it was cancelled',
   overdue: 'it took too long; look, then go on from there',
   closed: 'the window was let go of',
+  seat: 'this took something the person had, such as the front or the keyboard; it was given back, and this way is not used in this application any more. Look, then take another step for it',
   helper: 'the program that does the steps went and came back; look, then go on from there',
 }
 
@@ -66,6 +75,16 @@ function stepLine(step: StepReport, at: number): string {
     case 'not-done':
       return `${n} not done`
   }
+}
+
+/** The names of what an application offers are its own words, and so data. */
+function choicesOf(steps: readonly StepReport[]): readonly string[] {
+  const lines = steps.flatMap((step, at) =>
+    step.end === 'refused' && step.has !== undefined && step.has.length > 0
+      ? [`step ${String(at + 1)} has: ${step.has.map(quote).join(', ')}`]
+      : [],
+  )
+  return lines.length === 0 ? [] : [externalData(lines.join('\n'))]
 }
 
 function headOf({ window, steps, stopped }: ActReport): string {
@@ -118,6 +137,7 @@ export function actText(report: ActReport, look: boolean): string {
   const fixed = [
     headOf(report),
     ...steps.map(stepLine),
+    ...choicesOf(steps),
     ...(stopped === null || stopped === 'refused' ? [] : [`why: ${STOPPED[stopped]}`]),
     ...(change === null ? ['the window could not be read afterwards'] : []),
     ...(look && frame === null ? ['no picture could be taken'] : []),

@@ -35,5 +35,6 @@ export function helperHands(helper: Helper, waits: HandWaits = DEFAULT_HAND_WAIT
       if (!helper.here) return
       await helper.ask('halt', { batch }, waits.haltMs)
     },
+    touched: heard => helper.whenTouched(heard),
   }
 }

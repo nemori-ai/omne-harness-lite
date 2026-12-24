@@ -20,6 +20,21 @@ const ITEM = {
   },
 }
 
+const REFERENCE = ['storage', 'key', 'mediaType', 'bytes', 'digest']
+const IMAGE = {
+  type: ['object', 'null'],
+  required: ['reference', 'width', 'height'],
+  properties: {
+    reference: {
+      type: 'object',
+      required: REFERENCE,
+      properties: Object.fromEntries(REFERENCE.map(name => [name, text])),
+    },
+    width: integer,
+    height: integer,
+  },
+}
+
 const APP: Field = {
   name: 'app',
   kind: 'string',
@@ -71,8 +86,16 @@ const USED: readonly Command[] = [
   },
   {
     name: 'open',
-    summary: 'Take a window of an application, starting it if needed; returns an outline.',
-    program: CLOSED,
+    summary:
+      'Take a window of an application, or open a file in it; starts it if needed. Returns an outline.',
+    program: data(['window', 'title', 'reading', 'outline', 'more', 'image'], {
+      window: text,
+      title: text,
+      reading: text,
+      outline: { type: 'array', items: ITEM },
+      more: integer,
+      image: IMAGE,
+    }),
     fields: [
       APP,
       KIND,
@@ -80,6 +103,12 @@ const USED: readonly Command[] = [
         ...WINDOW,
         required: false,
         description: 'One of several windows, as a refusal lists them.',
+      },
+      {
+        name: 'file',
+        kind: 'string',
+        description:
+          'The whole path of a file to open in it; the window that shows it is the one taken.',
       },
     ],
   },
@@ -128,14 +157,30 @@ const USED: readonly Command[] = [
     name: 'shot',
     readOnly: true,
     summary: 'Picture of a window or of one element, enlarged.',
-    program: CLOSED,
+    program: data(['window', 'image'], { window: text, image: IMAGE }),
     fields: [APP, KIND, WINDOW, SCOPE],
   },
   {
     name: 'act',
     summary:
-      'Run 1-20 steps: {do:"click",on,times?,held?}, {do:"fill",on,text,where?,finish?}, {do:"press",key:"cmd+s"}; on is a ref. Tells what each did and what changed.',
-    program: CLOSED,
+      'Run 1-20 steps, each {do, …}: click on,times?,held? | fill on,text,where?,finish? | press key:"cmd+s" | pick on,option | set on,to | select on,text? | menu path:["File","Save"] | scroll on?,by?,pages? | action on,name | window to | drag from,to. on, from, to: a ref; for click, fill, drag also [x,y] in the last picture. Tells what each did and what changed.',
+    program: data(['window', 'steps', 'stopped', 'image'], {
+      window: text,
+      steps: {
+        type: 'array',
+        items: {
+          type: 'object',
+          required: ['end', 'proof', 'why'],
+          properties: {
+            end: text,
+            proof: { type: ['string', 'null'] },
+            why: { type: ['string', 'null'] },
+          },
+        },
+      },
+      stopped: { type: ['string', 'null'] },
+      image: IMAGE,
+    }),
     fields: [
       APP,
       KIND,
@@ -146,7 +191,7 @@ const USED: readonly Command[] = [
         step: STEP_SCHEMA,
         required: true,
         description:
-          'Done in order; the first that fails stops the rest. click: on, times 2 for a double click, held a list of cmd, shift, option, control. fill: on, text, where "all" (the default, over what is there) or "end" (after it), finish "leave" (the default, so that the application takes it over), "enter" or "stay". press: key, with what is held before it.',
+          'Done in order; the first that fails stops the rest. [x, y] counts pixels from the top left corner of the last picture of the window; use it only for what has no ref. click: times 2 for a double click; held a list of cmd, shift, option, control; cmd or shift on a row chooses several. fill: where "all" (the default, over what is there) or "end" (after it); finish "leave" (the default, so that the application takes it over), "enter" or "stay". press: key, with what is held before it. pick: option of a pop up button, in full; its menu is not opened. set: to a number for a slider or a stepper, "on" or "off" for a box, a switch or something that unfolds; does nothing when it is so already. select: text inside on, or all of it. menu: a command by its path from the menu bar down, not opened either. scroll: by down (the default), up, left, right with pages 1-20; with on alone, until on shows. action: another thing an element can do; a wrong name answers with what there is. window: "minimized" or [width, height]. drag: inside the window.',
       },
       { name: 'look', kind: 'boolean', description: 'true: a picture of the window afterwards.' },
     ],
@@ -154,7 +199,7 @@ const USED: readonly Command[] = [
   {
     name: 'done',
     summary: 'Let go of a window, or of all of them. They stay open.',
-    program: CLOSED,
+    program: data(['released'], { released: integer }),
     fields: [{ ...WINDOW, required: false }],
   },
 ]

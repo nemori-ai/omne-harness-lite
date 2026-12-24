@@ -169,6 +169,9 @@ export async function askedDecision(
     {
       ...named,
       ...(shown === undefined ? {} : { detail: shown }),
+      ...(shown?.state === 'given' && detail.kind === 'detail' && detail.title !== undefined
+        ? { title: detail.title }
+        : {}),
       gateTitle: asking.gateTitle,
       effectiveArguments: asking.effectiveArguments,
       session: asking.session,

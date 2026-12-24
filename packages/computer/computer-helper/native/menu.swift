@@ -7,6 +7,7 @@ import AppKit
   private let box: LockBox
   private let say: ([String: Any]) -> Void
   private var item: NSStatusItem?
+  private let awake = Awake()
   private var use: (windows: Int, apps: [String]) = (0, [])
   private var lifting = false
 
@@ -50,6 +51,7 @@ import AppKit
   private func draw() {
     let locked = !stops.marks.isEmpty
     if !locked { lifting = false }
+    awake.holds(use.windows > 0 && !locked)
     guard locked || use.windows > 0 else {
       if let item { NSStatusBar.system.removeStatusItem(item) }
       return item = nil

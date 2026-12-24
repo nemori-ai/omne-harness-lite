@@ -1,6 +1,14 @@
 import AppKit
 import ApplicationServices
 
+/// Where an element was, and what it was called there. Only one that is called something is told by it.
+struct Place: Hashable {
+  let parent: String
+  let at: Int
+  let role: String
+  let name: String
+}
+
 struct LookLimits {
   let elements = 12_000
   /// Of the rows of one table or the parts of one list, so that a long one does not hide the rest of its window. One
@@ -22,7 +30,7 @@ struct Look {
   ]
 
   init(at window: Window, under id: String?, limits: LookLimits = LookLimits()) throws {
-    let start = id.map { window.elements[$0] } ?? window.element
+    let start = try id.map { try window.part($0) } ?? window.element
     guard let start else { throw Refused.gone }
     var role: CFTypeRef?
     let answer = AXUIElementCopyAttributeValue(start, kAXRoleAttribute as CFString, &role)
@@ -33,9 +41,9 @@ struct Look {
     var names = NameBook(window)
     if id == nil { names.forgetOld() }
     let frame = try Self.frame(of: window.element)
-    var waiting: [(AXUIElement, Int)] = [(start, 0)]
+    var waiting: [(AXUIElement, Int, (parent: String, at: Int)?)] = [(start, 0, nil)]
     var room = limits.text
-    while let (element, depth) = waiting.popLast() {
+    while let (element, depth, spot) = waiting.popLast() {
       guard elements.count < limits.elements, room > 0, ProcessInfo.processInfo.systemUptime < until else {
         complete = false
         break
@@ -54,16 +62,19 @@ struct Look {
         seen.value = String(value.prefix(room / 4))
         complete = false
       }
+      var named = ""
       if element != window.element || id != nil {
+        let place = spot.map { Place(parent: $0.parent, at: $0.at, role: seen.role, name: seen.name) }
+        named = names.name(of: element, at: seen.name.isEmpty ? nil : place, under: spot?.parent)
         room -= seen.name.utf8.count + (seen.value?.utf8.count ?? 0)
-        elements.append(seen.told(names.name(of: element), max(depth - 1, 0)))
+        elements.append(seen.told(named, max(depth - 1, 0)))
       }
-      for child in seen.children.reversed() { waiting.append((child, depth + 1)) }
+      for (at, child) in seen.children.enumerated().reversed() { waiting.append((child, depth + 1, (named, at))) }
     }
     names.keep()
   }
 
-  private struct Seen {
+  struct Seen {
     let role: String
     let name: String
     var value: String?
@@ -88,7 +99,7 @@ struct Look {
     ].compactMap { try attribute(window, $0).map { $0 as! AXUIElement } }
   }
 
-  private static func read(_ element: AXUIElement, rows most: Int) throws -> Seen? {
+  static func read(_ element: AXUIElement, rows most: Int) throws -> Seen? {
     guard let values = try attributes(element, wanted) else { return nil }
     func given(_ at: Int) -> AnyObject? { values[at] }
     guard let role = given(0) as? String else { return nil }
@@ -113,7 +124,7 @@ struct Look {
     }
     if rows != nil, let header = given(14) { children.insert(header as! AXUIElement, at: 0) }
     return Seen(
-      role: secret ? "AXPasswordField" : role, name: label, value: label == value ? nil : value, states: states,
+      role: secret ? "AXPasswordField" : given(1) as? String == "AXHostingView" ? "AXHostingView" : role, name: label, value: label == value ? nil : value, states: states,
       children: children, shortened: all.count > most)
   }
 
@@ -179,26 +190,41 @@ func siteShown(in window: AXUIElement) throws -> String? {
   return "\(scheme)://\(host)\(address.port.map { ":\($0)" } ?? "")"
 }
 
-/// Gives an element the name it already had, so that a reference holds from one look to the next.
+/// Gives an element the name it already had, so that a reference holds from one look to the next. What a list does not show
+/// yet, some applications make anew each time they are asked: there it is the same as long as it is called the same, in the
+/// same place of the same element.
 private struct NameBook {
   private let window: Window
   private var old: [Int: [(String, AXUIElement)]] = [:]
   private var now: [String: AXUIElement]
-  private var fresh = false
+  private var taken: Set<String> = []
+  private var wholeWindow = false
+  private let placed: [Place: String]
+  private var places: [String: Place] = [:]
+  private var above: [String: String] = [:]
 
   init(_ window: Window) {
     self.window = window
     now = window.elements
+    placed = Dictionary(window.places.map { ($1, $0) }, uniquingKeysWith: { $1 })
     for (name, element) in window.elements { old[Int(CFHash(element)), default: []].append((name, element)) }
   }
-  mutating func forgetOld() { now = [:] }
-  mutating func name(of element: AXUIElement) -> String {
+  mutating func forgetOld() { (now, wholeWindow) = ([:], true) }
+  mutating func name(of element: AXUIElement, at place: Place?, under parent: String?) -> String {
     let known = old[Int(CFHash(element))]?.first { CFEqual($0.1, element) }?.0
-    let name = known ?? { window.minted += 1; return "e\(window.minted)" }()
+    let same = place.flatMap { placed[$0] }.flatMap { taken.contains($0) ? nil : $0 }
+    let name = known ?? same ?? { window.minted += 1; return "e\(window.minted)" }()
     now[name] = element
+    taken.insert(name)
+    if let place { places[name] = place }
+    if let parent { above[name] = parent }
     return name
   }
-  func keep() { window.elements = now }
+  func keep() {
+    window.elements = now
+    window.places = wholeWindow ? places : window.places.merging(places) { $1 }
+    window.above = wholeWindow ? above : window.above.merging(above) { $1 }
+  }
 }
 
 /// Where in a window its password fields are: a picture of it is given with these painted over. Of a table only the rows

@@ -59,7 +59,7 @@ function told(refusal: Refusal): string {
     case 'not-running-and-not-started':
       return 'it is not running, and applications of this sort are looked at only while the person has them open'
     case 'person-here':
-      return 'the person is at work, and it might come to the front when it starts; nothing was started. Do something else first'
+      return 'the person is at work, and it might come to the front when it starts or opens something; nothing was started. Do something else first'
     case 'no-window':
       return 'it shows no window now'
     case 'not-on-screen':
@@ -85,7 +85,15 @@ function told(refusal: Refusal): string {
     case 'look-first':
       return 'what became of the last steps in this window is not known, or it was out of sight since; look at it with find or read, then go on from what is there. Do not do those steps again unseen'
     case 'look-only':
-      return 'this application can be looked at and not used; tell the person what is to be done there'
+      return refusal.liftable
+        ? 'this application is for money, so it can only be looked at until the person allows more in the settings of omne, at the applications you keep out of; tell them what is to be done there'
+        : 'this application can be looked at and not used; tell the person what is to be done there'
+    case 'no-such-file':
+      return 'there is no such file, or it is being changed right now; give its whole path, from / on'
+    case 'runs-when-opened':
+      return 'opening this file runs or installs something, or leads on to something else, so it is not opened in any application like this. Read it without an application, or leave it to the person'
+    case 'no-quiet-way':
+      return 'this application comes to the front over a file it is handed, so no more are opened in it while it runs; ask the person to open it, or take another application'
     case 'cut-off':
       return 'it was stopped before it began; nothing was done'
     case 'locked':

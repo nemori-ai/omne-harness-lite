@@ -24,6 +24,7 @@ const noEyes: Pick<DesktopEyes, 'readiness'> = {
 const noHands: DesktopHands = {
   act: async () => ({ kind: 'refused', why: 'withheld' }),
   halt: async () => undefined,
+  touched: () => undefined,
 }
 
 const nothing = async () => undefined

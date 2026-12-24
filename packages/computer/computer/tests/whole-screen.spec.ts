@@ -292,7 +292,11 @@ describe('taking a picture of a whole screen', () => {
 
   it('tells the person what they can add, what was given and what they denied, by the names they know', async () => {
     const { desktop } = world(
-      [app('Notes'), app('Vault', { givesPasswords: true })],
+      [
+        app('Notes'),
+        app('Vault', { givesPasswords: true }),
+        app('Bank', { category: 'public.app-category.finance' }),
+      ],
       [
         { app: 'key.notes', site: null },
         { app: 'key.gone', site: 'https://a.example' },
@@ -301,7 +305,11 @@ describe('taking a picture of a whole screen', () => {
     expect(await desktop.keepOut('mine')).toEqual({
       kind: 'given',
       value: {
-        apps: [{ key: 'key.notes', name: 'Notes', running: true }],
+        apps: [
+          { key: 'key.notes', name: 'Notes', running: true },
+          { key: 'key.bank', name: 'Bank', running: true },
+        ],
+        lookOnly: [{ key: 'key.bank', name: 'Bank' }],
         given: [
           {
             key: 'opens:web-addresses',

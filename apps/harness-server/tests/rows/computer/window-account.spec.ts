@@ -35,17 +35,20 @@ describe('the account of the windows and the locks', () => {
   it('outlives the one who keeps it, and takes nothing more from one who no longer does', async () => {
     const first = account()
     expect(await first.window('app#1|7', 'mine')).toBe(false)
-    expect(await first.read()).toEqual({ windows: {}, locks: {} })
+    expect(await first.read()).toEqual({ windows: {}, locks: {}, ways: [] })
     expect(await first.window('app#1|7', 'mine')).toBe(true)
     expect(await first.window('app#1|8', 'mine')).toBe(true)
     expect(await first.window('app#1|8', 'other')).toBe(true)
 
     expect(await first.lock('l1', ['s'])).toBe(true)
+    expect(await first.way('native pick', 'front')).toBe(true)
+    expect(await first.way('native pick', 'order')).toBe(true)
 
     const second = account()
     expect(await second.read()).toEqual({
       windows: { 'app#1|7': 'mine', 'app#1|8': 'other' },
       locks: { l1: ['s'] },
+      ways: ['native pick'],
     })
     expect(await second.lock('l1', [])).toBe(true)
     expect(await second.lock('l2', ['s', 't'])).toBe(true)
@@ -56,6 +59,7 @@ describe('the account of the windows and the locks', () => {
     expect(await account().read()).toEqual({
       windows: { 'app#1|7': 'mine' },
       locks: { l2: ['s', 't'] },
+      ways: ['native pick'],
     })
     expect(await second.window('app#1|9', 'mine')).toBe(false)
     expect(warned).toEqual([])

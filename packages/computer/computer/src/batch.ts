@@ -7,7 +7,7 @@ export type StepNeed = Readonly<{
 export type Outcome = 'done' | 'sent' | 'refused' | 'unknown'
 /** `not-done`: it never came to it. Why, the end of the batch says. */
 export type StepEnd = Outcome | 'not-done'
-export type Cut = 'locked' | 'person' | 'cancelled' | 'overdue' | 'closed' | 'helper'
+export type Cut = 'locked' | 'person' | 'cancelled' | 'overdue' | 'closed' | 'helper' | 'seat'
 export type Ending = Cut | 'refused' | 'unknown' | 'unseen' | null
 
 export type BatchState = Readonly<{

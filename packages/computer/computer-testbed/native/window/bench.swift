@@ -166,6 +166,7 @@ final class Composing: NSTextView {
       "popup": popup.titleOfSelectedItem ?? "", "check": check.state == .on, "stepper": stepper.doubleValue,
       "radio": radios[0].state == .on ? "a" : radios[1].state == .on ? "b" : "", "flagged": tile.flagged,
       "tab": tabs.selectedTabViewItem?.label ?? "", "rows": rows.selectedRowIndexes.map { $0 },
+      "last-row-seen": rows.rows(in: rows.visibleRect).upperBound - 1,
       "field": typing?.string ?? field.stringValue, "named": named, "area": area.string,
       "words-selected": chosen(words), "area-selected": chosen(area),
       "field-selected": typing.map { ($0.string as NSString).substring(with: $0.selectedRange) } ?? "",

@@ -191,7 +191,10 @@ describe('every operation of the facility', () => {
       apps: { answer: [{ app: NOTES, run: 'r#1' }] },
       windows: { answer: [window] },
       look: { answer: { kind: 'seen', elements: [element], complete: true, building: false } },
-      picture: { answer: { width: 2, height: 1 }, bytes: new Uint8Array([7]) },
+      picture: {
+        answer: { width: 2, height: 1, part: { x: 0, y: 0, width: 2, height: 1 }, window: [2, 1] },
+        bytes: new Uint8Array([7]),
+      },
       guide: { answer: [] },
     }
     const { helper } = played(ask => answers[ask.do]!)

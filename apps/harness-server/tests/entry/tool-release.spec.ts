@@ -42,6 +42,7 @@ import {
   webToolModule,
 } from '@omne-harness/tool-definitions'
 import { agentsToolModule } from '@omne-harness/dispatch-tools'
+import { computerToolModule } from '@omne-harness/computer-tools'
 import { modelsToolModule } from '@omne-harness/model-tools'
 import { jobsToolModule, schedulesToolModule } from '@omne-harness/schedule-tools'
 import { TOOL_RESIDENCY_PRINCIPAL_KEY } from '../../src/entry/tool-residency-principal.ts'
@@ -179,11 +180,12 @@ describe('the current definitions Tool reads by name', () => {
 })
 
 describe('what a program may call in the release', () => {
-  it('marks Files, Web, Skills, Shell, Agents, Models, Schedules and Jobs programmable, and no other tool', async () => {
+  it('marks Files, Web, Skills, Shell, Agents, Models, Schedules, Jobs and Computer programmable, and no other tool', async () => {
     const fixture = await releaseFixture()
     const programmable = fixture.manifest.entries.filter(entry => entry.programmable)
     expect(programmable.map(entry => entry.asset.name).sort()).toEqual([
       'Agents',
+      'Computer',
       'Files',
       'Jobs',
       'Models',
@@ -208,6 +210,7 @@ describe('what a program may call in the release', () => {
       Models: okOf(modelsToolModule.createAuthor(tree(made.Models)), 'Models').facts,
       Schedules: okOf(schedulesToolModule.createAuthor(tree(made.Schedules)), 'Schedules').facts,
       Jobs: okOf(jobsToolModule.createAuthor(tree(made.Jobs)), 'Jobs').facts,
+      Computer: okOf(computerToolModule.createAuthor(tree(made.Computer)), 'Computer').facts,
     } as const
     const declared = fixture.manifest.entries.flatMap(entry => {
       const name = entry.asset.name as keyof typeof facts
@@ -226,7 +229,7 @@ describe('what a program may call in the release', () => {
         .replaceAll(/\/\*\*.*?\*\//gs, '')
         .trim(),
     ).toBe('')
-    expect(Buffer.byteLength(text)).toBeLessThan(12 * 1024)
+    expect(Buffer.byteLength(text)).toBeLessThan(15 * 1024)
   })
 
   it('opens only the one-shot execute of Shell, closed when the call names a terminal', async () => {

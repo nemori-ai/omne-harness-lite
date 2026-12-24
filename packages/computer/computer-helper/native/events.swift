@@ -27,8 +27,15 @@ struct Aim {
       let event = NSEvent.mouseEvent(
         with: type, location: NSPoint(x: local.x, y: bounds.height - local.y), modifierFlags: flags,
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: Int(window), context: nil, eventNumber: 0,
-        clickCount: count, pressure: type == .leftMouseDown ? 1 : 0)?.cgEvent
+        clickCount: count, pressure: type == .leftMouseUp ? 0 : 1)?.cgEvent
     else { return }
+    send(event, at: local)
+  }
+  func scroll(x: Int32, y: Int32, at local: CGPoint) {
+    let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)
+    if let event { send(event, at: local) }
+  }
+  private func send(_ event: CGEvent, at local: CGPoint) {
     event.location = CGPoint(x: bounds.minX + local.x, y: bounds.minY + local.y)
     setWindowPoint?(event, local.x, local.y)
     for field in [windowField, .mouseEventWindowUnderMousePointer, .mouseEventWindowUnderMousePointerThatCanHandleThisEvent] {

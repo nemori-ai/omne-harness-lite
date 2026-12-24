@@ -25,7 +25,9 @@ export type Allowed = Readonly<{ app: string; class: AppClass; site: string | nu
 /** What can be seen of the applications of this machine, and done in them without disturbing the person. */
 export interface DesktopFacility<P> {
   apps(request: Asked<P>): Told<readonly AppInfo[]>
-  open(request: Asked<P, { allowed: Allowed; window: WindowRef | null }>): Told<WindowBrief>
+  open(
+    request: Asked<P, { allowed: Allowed; window: WindowRef | null; file?: string }>,
+  ): Told<WindowBrief>
   find(
     request: Asked<P, { allowed: Allowed; window: WindowRef; query: string; role: string | null }>,
   ): Told<Found>
@@ -103,4 +105,5 @@ export type AppPlace = Readonly<{
   site: string | null
   running: boolean
   standing: AppInfo['standing']
+  liftable: boolean
 }>

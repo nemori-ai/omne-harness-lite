@@ -8,7 +8,17 @@ enum Unable: String, Error {
   /// The application is the one the person is at: whatever is sent to it lands among what they do.
   case personUsing = "person-using"
   case notTheKeyWindow = "not-the-key-window"
+  case disabled, unfit
+  case outOfView = "out-of-view"
+  /// A menu that opens takes the keyboard of the person.
+  case opensMenu = "opens-menu"
+  /// Only the person themselves gives programs their permissions.
+  case forThePerson = "for-the-person"
 }
+/// There is no such option, command, text or action; `has`: some of those there are.
+struct NoSuchChoice: Error { let has: [String] }
+/// What came of a step: read back from the application as it was asked for, only sent, or so before it.
+enum Came { case kept, sent, already }
 extension Unable {
   init?(_ verdict: Stops.Verdict) {
     switch verdict {
@@ -23,27 +33,35 @@ struct BrokenOff: Error { let why: String? }
 
 /// Carries out one step in one window. Runs in the lane of the application, so nothing is read in between.
 struct Hand {
-  private let window: Window
+  let window: Window
   private let batch: String
   private let stops: Stops
-  private let app: AXUIElement
-  private var sent = false
+  let app: AXUIElement
+  var sent = false
 
   init(_ window: Window, batch: String, stops: Stops) {
     (self.window, self.batch, self.stops) = (window, batch, stops)
     app = AXUIElementCreateApplication(window.run.pid)
   }
 
-  /// Answers whether what was typed was read back once the application had taken it over.
-  mutating func take(_ step: [String: Any]) throws -> Bool {
+  mutating func take(_ step: [String: Any]) throws -> Came {
     do {
       switch step["do"] as? String {
       case "click": try click(step)
-      case "type": return try type(step)
+      case "type": return try type(step) ? .kept : .sent
       case "key": try press(step)
+      case "pick": return try pick(step)
+      case "set": return try set(step)
+      case "select": return try select(step)
+      case "rows": return try rows(step)
+      case "action": try act(step)
+      case "menu": try menu(step)
+      case "scroll": return try scroll(step)
+      case "window": return try reshape(step)
+      case "drag": try drag(step)
       default: throw Unable.stale
       }
-      return false
+      return .sent
     } catch where sent {
       // An application that stopped answering half way took a part of it as well.
       let why = error as? Unable
@@ -52,12 +70,12 @@ struct Hand {
   }
 
   /// Before every key and every press: whether it may still go, and nobody is there.
-  private func go() throws {
+  func go() throws {
     if let kept = Unable(stops.verdict(batch)) { throw kept }
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier != window.run.pid else { throw Unable.personUsing }
   }
 
-  private func aim() throws -> Aim {
+  func aim() throws -> Aim {
     let options: CGWindowListOption = [.optionIncludingWindow]
     let all = CGWindowListCopyWindowInfo(options, window.number) as? [[String: Any]] ?? []
     guard let box = all.first?[kCGWindowBounds as String] as? NSDictionary,
@@ -65,21 +83,52 @@ struct Hand {
     else { throw Refused.gone }
     return Aim(pid: window.run.pid, window: window.number, bounds: bounds)
   }
-  private func element(_ step: [String: Any]) throws -> AXUIElement {
-    guard let name = step["element"] as? String, let element = window.elements[name],
-      try text(element, kAXRoleAttribute) != nil
+  func element(_ step: [String: Any]) throws -> AXUIElement {
+    guard let name = step["element"] as? String, let element = try window.part(name)
     else { throw Unable.stale }
     return element
   }
-  private func middle(of element: AXUIElement, in aim: Aim) throws -> CGPoint {
-    guard let box = try Box(element)?.frame, box.width > 0, box.height > 0 else { throw Unable.stale }
-    let shown = box.intersection(aim.bounds)
-    guard !shown.isNull, !shown.isEmpty else { throw Unable.stale }
+  func above(_ element: AXUIElement) throws -> AXUIElement? {
+    if let name = window.elements.first(where: { CFEqual($0.value, element) })?.key, let above = window.above[name] {
+      return above.isEmpty ? window.element : window.elements[above]
+    }
+    return try attribute(element, kAXParentAttribute).map { $0 as! AXUIElement }
+  }
+  /// What is in a row that a list has not drawn yet has no size of its own; the row has.
+  func frame(of element: AXUIElement) throws -> CGRect? {
+    if let own = try Box(element)?.frame, own.width > 0, own.height > 0 { return own }
+    guard let above = try above(element), [kAXCellRole, kAXRowRole].contains(try text(above, kAXRoleAttribute)) else {
+      return nil
+    }
+    return try frame(of: above)
+  }
+  /// What of an element shows: where the rest of it would be, scrolled away, lies something else.
+  private func shown(of element: AXUIElement, in aim: Aim) throws -> CGRect? {
+    guard var box = try frame(of: element) else { throw Unable.stale }
+    box = box.intersection(aim.bounds)
+    var at = try above(element)
+    while let here = at, !box.isEmpty {
+      if [kAXScrollAreaRole, "AXWebArea"].contains(try text(here, kAXRoleAttribute)), let area = try Box(here)?.frame {
+        box = box.intersection(area)
+      }
+      at = CFEqual(here, window.element) ? nil : try above(here)
+    }
+    return box.width < 2 || box.height < 2 ? nil : box
+  }
+  mutating func reveal(_ spot: [String: Any], in aim: Aim) throws {
+    guard spot["element"] != nil, try shown(of: element(spot), in: aim) == nil else { return }
+    // Scrolled is not done yet: what goes wrong from here on is still that nothing of the step was sent.
+    let before = sent
+    defer { sent = before }
+    _ = try scroll(["element": spot["element"]!, "by": "view"])
+  }
+  func middle(of element: AXUIElement, in aim: Aim) throws -> CGPoint {
+    guard let shown = try shown(of: element, in: aim) else { throw Unable.outOfView }
     return CGPoint(x: shown.midX - aim.bounds.minX, y: shown.midY - aim.bounds.minY)
   }
 
   /// The window has the keyboard of its application before the first key: else it would go to another window of it.
-  private func turned(_ step: [String: Any], _ aim: Aim, _ work: () throws -> Void) throws {
+  func turned(_ step: [String: Any], _ aim: Aim, _ work: () throws -> Void) throws {
     guard step["turn"] as? Bool == true else { return try work() }
     for _ in 0..<2 where try !hasKeyboard() {
       try go()
@@ -98,17 +147,45 @@ struct Hand {
     defer { aim.rests() }
     try work()
   }
-  private func hasKeyboard() throws -> Bool {
+  func hasKeyboard() throws -> Bool {
     guard let one = try attribute(app, kAXFocusedWindowAttribute) else { return false }
     return numberOf(one as! AXUIElement) == window.number
   }
 
-  private mutating func click(_ step: [String: Any]) throws {
-    let (aim, element) = (try aim(), try element(step))
+  /// A place in the window: of an element its middle, or a place in a picture taken when the window was this large.
+  func place(_ spot: Any?, in aim: Aim) throws -> CGPoint {
+    let told = spot as? [String: Any] ?? [:]
+    if told["element"] != nil { return try middle(of: element(told), in: aim) }
+    guard let at = told["point"] as? [Double], let size = told["size"] as? [Double], at.count == 2, size.count == 2,
+      abs(size[0] - aim.bounds.width) < 1, abs(size[1] - aim.bounds.height) < 1
+    else { throw Unable.stale }
+    let point = CGPoint(x: at[0], y: at[1])
+    try allowed(at: point, in: aim)
+    return point
+  }
+  /// What is at a place of a picture was not looked at before, so it is looked at here.
+  private func allowed(at point: CGPoint, in aim: Aim) throws {
+    var raw: AXUIElement?
+    let (x, y) = (Float(aim.bounds.minX + point.x), Float(aim.bounds.minY + point.y))
+    guard AXUIElementCopyElementAtPosition(app, x, y, &raw) == .success, let one = raw else { return }
+    if try opensMenu(one) { throw Unable.opensMenu }
+    if try text(one, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { throw Unable.unfit }
+  }
+  func opensMenu(_ one: AXUIElement) throws -> Bool {
+    let role = try text(one, kAXRoleAttribute)
+    return [kAXPopUpButtonRole, kAXMenuButtonRole, kAXMenuBarItemRole].contains(role)
+  }
+
+  mutating func click(_ step: [String: Any]) throws {
+    let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
     let (count, held) = (step["times"] as? Int ?? 1, flags(step["held"] as? [String] ?? []))
+    if count == 1, held.isEmpty, step["turn"] as? Bool == true, spot["element"] != nil, let one = try pressable(spot) {
+      return try ask(one, kAXPressAction)
+    }
     try go()
+    try reveal(spot, in: aim)
     try turned(step, aim) {
-      let place = try middle(of: element, in: aim)
+      let place = try place(spot, in: aim)
       for at in 1...count {
         try go()
         sent = true
@@ -120,7 +197,7 @@ struct Hand {
     }
   }
 
-  private mutating func press(_ step: [String: Any]) throws {
+  mutating func press(_ step: [String: Any]) throws {
     guard let key = Key(step["key"] as? String ?? "") else { throw Unable.noSuchKey }
     let aim = try aim()
     let held = CGEventFlags(rawValue: UInt64(flags(step["held"] as? [String] ?? []).rawValue))
@@ -130,7 +207,7 @@ struct Hand {
       strike(key.code, held, key.text, aim)
     }
   }
-  private mutating func strike(_ code: CGKeyCode, _ held: CGEventFlags = [], _ text: String? = nil, _ aim: Aim) {
+  mutating func strike(_ code: CGKeyCode, _ held: CGEventFlags = [], _ text: String? = nil, _ aim: Aim) {
     sent = true
     for down in [true, false] {
       aim.key(code, flags: held, text: text, down: down)
@@ -138,8 +215,11 @@ struct Hand {
     }
   }
 
-  private mutating func type(_ step: [String: Any]) throws -> Bool {
-    let (aim, field) = (try aim(), try element(step))
+  mutating func type(_ step: [String: Any]) throws -> Bool {
+    let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
+    if spot["point"] != nil { return try write(step, spot, aim) }
+    if step["turn"] as? Bool != true { try reveal(spot, in: aim) }
+    let field = try element(spot)
     let words = step["text"] as? String ?? ""
     let (after, finish) = (step["where"] as? String == "end", step["finish"] as? String ?? "stay")
     let manyLines = try text(field, kAXRoleAttribute) == kAXTextAreaRole as String
@@ -153,11 +233,7 @@ struct Hand {
         try go()
         strike(51, [], nil, aim)
       }
-      for character in words {
-        try go()
-        // A line break written as a letter is taken for one by few applications.
-        if character.isNewline { strike(36, [], nil, aim) } else { strike(0, [], String(character), aim) }
-      }
+      try say(words, aim)
       // A tab leaves a field of one line; in a text of many it would be one more letter.
       guard finish == "enter" || finish == "leave" && !manyLines else { return }
       try go()
@@ -171,11 +247,37 @@ struct Hand {
     }
     return false
   }
-  private func focused(_ field: AXUIElement) throws -> Bool {
+  mutating func say(_ words: String, _ aim: Aim) throws {
+    for character in words {
+      try go()
+      // A line break written as a letter is taken for one by few applications.
+      if character.isNewline { strike(36, [], nil, aim) } else { strike(0, [], String(character), aim) }
+    }
+  }
+  /// Where only a picture shows the field there is nothing to read back.
+  private mutating func write(_ step: [String: Any], _ spot: [String: Any], _ aim: Aim) throws -> Bool {
+    try go()
+    try turned(step, aim) {
+      let place = try place(spot, in: aim)
+      try go()
+      sent = true
+      aim.mouse(.leftMouseDown, at: place, count: 1, flags: [])
+      usleep(12_000)
+      aim.mouse(.leftMouseUp, at: place, count: 1, flags: [])
+      usleep(200_000)
+      try say(step["text"] as? String ?? "", aim)
+      let finish = step["finish"] as? String ?? "stay"
+      guard finish != "stay" else { return }
+      try go()
+      strike(finish == "enter" ? 36 : 48, [], nil, aim)
+    }
+    return false
+  }
+  func focused(_ field: AXUIElement) throws -> Bool {
     try attribute(field, kAXFocusedAttribute) as? Bool ?? false
   }
   /// Puts the keyboard into the field, and goes on only once it is there.
-  private mutating func enter(_ field: AXUIElement, _ aim: Aim, web: Bool) throws {
+  mutating func enter(_ field: AXUIElement, _ aim: Aim, web: Bool) throws {
     if web {
       let place = try middle(of: field, in: aim)
       sent = true
@@ -192,7 +294,7 @@ struct Hand {
     throw Unable.notTheKeyWindow
   }
   /// What is chosen is what the first key replaces, so it is read back before that key.
-  private func choose(_ field: AXUIElement, _ part: NSRange) throws {
+  func choose(_ field: AXUIElement, _ part: NSRange) throws {
     var range = CFRange(location: part.location, length: part.length)
     if let value = AXValueCreate(.cfRange, &range) {
       AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value)

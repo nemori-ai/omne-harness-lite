@@ -19,7 +19,7 @@ struct Places: Sendable {
   init(in window: Window, of id: String?) throws {
     hidden = try secretPlaces(in: window)
     element = try id.map {
-      guard let one = window.elements[$0], let box = try Box(one) else { throw Refused.gone }
+      guard let one = try window.part($0), let box = try Box(one) else { throw Refused.gone }
       return box.frame
     }
   }
@@ -28,7 +28,7 @@ struct Places: Sendable {
 /// One window's own pixels, its password fields painted over before anything leaves this process.
 func picture(
   of number: CGWindowID, longSide: Double, places: () async throws -> Places
-) async throws -> (png: Data, width: Int, height: Int) {
+) async throws -> (png: Data, width: Int, height: Int, part: CGRect, window: CGSize) {
   let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
   guard let shown = content.windows.first(where: { $0.windowID == number }) else { throw Refused.gone }
   guard shown.isOnScreen else { throw Refused.notOnScreen }
@@ -68,5 +68,5 @@ func picture(
   guard let image = canvas.makeImage(),
     let png = encoded(image)
   else { throw Refused.gone }
-  return (png, width, height)
+  return (png, width, height, part, frame.size)
 }

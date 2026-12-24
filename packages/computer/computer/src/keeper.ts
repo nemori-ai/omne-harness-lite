@@ -4,6 +4,7 @@ import type { DesktopGuard } from './guard.ts'
 import type { DesktopHands } from './hands.ts'
 import { Holds } from './holds.ts'
 import type { ActingPolicy } from './run.ts'
+import { WaysOff } from './seat.ts'
 import { StopLocks, type TellStopped } from './stop.ts'
 import type { Timers } from './timers.ts'
 
@@ -28,6 +29,7 @@ export class Keeper {
   readonly holds: Holds
   readonly acting: Acting
   private readonly locks: StopLocks
+  readonly off: WaysOff
   private readonly parts: Parts
   private readonly apps = new Map<string, string>()
   private reading: Promise<boolean> | undefined
@@ -42,7 +44,8 @@ export class Keeper {
     this.holds = new Holds(account, timers, () => this.changed())
     const { holds } = this
     const locked = () => this.locks.may !== 'yes'
-    this.acting = new Acting({ hands, holds, timers, policy, locked })
+    this.off = new WaysOff(account, timers)
+    this.acting = new Acting({ hands, holds, timers, policy, locked, off: this.off })
     const cut = () => {
       this.stops += 1
       const { scopes, over } = this.acting.cut(null, 'locked')
@@ -79,12 +82,13 @@ export class Keeper {
       return false
     }
     this.holds.apply({ kind: 'read', rows: kept.windows, now: timers.now() })
+    this.off.read(kept.ways)
     this.locks.read(kept.locks, await guard.boxed())
     return true
   }
 
   end(): void {
-    this.over = this.holds.over = this.locks.over = true
+    this.over = this.holds.over = this.locks.over = this.off.over = true
     this.acting.cut(null, 'helper')
   }
 

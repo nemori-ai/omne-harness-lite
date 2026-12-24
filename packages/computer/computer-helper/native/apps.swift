@@ -7,6 +7,7 @@ struct AppFacts {
   let key: String
   let bundle: String
   let name: String
+  let version: String
   let category: String?
   let opensWebAddresses: Bool
   let runsScripts: Bool
@@ -17,7 +18,7 @@ struct AppFacts {
 
   var told: [String: Any] {
     [
-      "key": key, "name": name, "category": category ?? NSNull(), "opensWebAddresses": opensWebAddresses,
+      "key": key, "name": name, "version": version, "system": systemBuild, "category": category ?? NSNull(), "opensWebAddresses": opensWebAddresses,
       "runsScripts": runsScripts, "givesPasswords": givesPasswords, "part": part ?? NSNull(), "ours": ours,
     ]
   }
@@ -42,6 +43,7 @@ private let runnable: Set = [
   "public.unix-executable", "public.shell-script", "com.apple.terminal.shell-script",
   "com.apple.applescript.script", "com.apple.applescript.text",
 ]
+private let systemBuild = ProcessInfo.processInfo.operatingSystemVersionString
 private let ourPrefix = "ai.nemori."
 
 final class AppBook: @unchecked Sendable {
@@ -73,6 +75,7 @@ final class AppBook: @unchecked Sendable {
     return AppFacts(
       key: team.map { "\(bundle)@\($0)" } ?? (fromSystem ? bundle : "\(bundle)@\(url.path)"), bundle: bundle,
       name: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""),
+      version: ["CFBundleShortVersionString", "CFBundleVersion"].compactMap { info[$0] as? String }.joined(separator: " "),
       category: info["LSApplicationCategoryType"] as? String,
       opensWebAddresses: schemes.contains("http") || schemes.contains("https"),
       runsScripts: types.contains { runnable.contains($0) }, givesPasswords: offersCredentials(url),
