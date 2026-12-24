@@ -2209,6 +2209,7 @@ it('lists the settings of a holding whose category exists only in this test, bes
   const tools = [
     ...gates,
     'tool/Ask/rememberedAnswers',
+    'tool/Browser/returnAfterMinutes',
     'tool/Browser/sharedLogin',
     'tool/Models/backgroundAfterMs',
     'tool/Models/batchFirst',
