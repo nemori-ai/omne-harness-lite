@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:6d692bc85b2e3942c6bd15f9f3a1baad4e61a9ea7399f167de19d5a21118766a",
     "2": "sha256:42debe6ce600b86c8f5b3796cefa9d5ecc898f5efc04b5efee2631b0d7400188",
-    "3": "sha256:1f731075e947eecf8573d16353f5ac6e7c9b8a46f4caa9c15b599c3a243a4001"
+    "3": "sha256:bb89bb740c5575b84c14e08b1aa231be4b20134dff5b763e06d83decca46771c"
   },
   "major": 1,
   "name": "workspace",
@@ -3724,6 +3724,24 @@
                       "kind": "literal",
                       "values": [
                         "forgotten"
+                      ]
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              {
+                "fields": {
+                  "nowMs": {
+                    "rule": {
+                      "kind": "count"
+                    }
+                  },
+                  "why": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "ahead"
                       ]
                     }
                   }

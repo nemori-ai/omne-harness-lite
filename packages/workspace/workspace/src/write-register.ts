@@ -1,4 +1,10 @@
-import type { Forgotten, WriteEnd, WriteFate, WriteName } from '@omne-harness/workspace-contract'
+import type {
+  Ahead,
+  Forgotten,
+  WriteEnd,
+  WriteFate,
+  WriteName,
+} from '@omne-harness/workspace-contract'
 
 /** One write of one tenant: its name, and what it was asked to do, by which the same one is known again. */
 export type NamedWrite = Readonly<{ key: string; atMs: number; asked: string }>
@@ -11,6 +17,7 @@ export type Standing =
   | Readonly<{ kind: 'new' }>
   | Readonly<{ kind: 'asked-before' }>
   | Forgotten
+  | Ahead
   | Readonly<{ kind: 'taken'; end: Promise<WriteEnd> }>
   | Readonly<{ kind: 'other' }>
 
@@ -22,6 +29,8 @@ export type WriteRegister = Readonly<{
   fate(tenant: string, write: Pick<NamedWrite, 'key' | 'atMs'>): Promise<WriteFate>
   /** What was done for this tenant until then was done where nobody can be asked. */
   heldSince(tenant: string, sinceMs: number): void
+  /** Keeps nothing of the tenant any more. */
+  letGo(tenant: string): void
   settled(): Promise<void>
 }>
 
@@ -31,8 +40,11 @@ export const nameKey = (instance: string, { id, atMs }: WriteName): string =>
 export function createWriteRegister(
   options: Readonly<{ now: () => number; remembered: number }>,
 ): WriteRegister {
-  const { now, remembered } = options
-  const since = now()
+  const { remembered } = options
+  let latestMs = 0
+  /** Never earlier than it was, so that no name it took can come to be ahead of it. */
+  const now = (): number => (latestMs = Math.max(latestMs, options.now()))
+  let since = now()
   const tenants = new Map<string, Tenant>()
   const running = new Set<Promise<WriteEnd>>()
 
@@ -50,10 +62,13 @@ export function createWriteRegister(
     afterMs: forgottenMs,
   })
 
+  /** One that is ahead goes first: up to when nothing is told of any more never comes to be later than it is. */
   function forgetOldest(held: Tenant): void {
+    const nowMs = now()
     let oldest: readonly [string, Entry] | undefined
     for (const each of held.entries) {
-      const [, { atMs, write }] = each
+      const [key, { atMs, write }] = each
+      if (atMs > nowMs) return void held.entries.delete(key)
       const isOver = write === 'asked-about' || write.ended
       if (isOver && (oldest === undefined || atMs < oldest[1].atMs)) oldest = each
     }
@@ -71,7 +86,11 @@ export function createWriteRegister(
     standing(tenant, { key, atMs, asked }) {
       const held = of(tenant)
       const write = held.entries.get(key)?.write
-      if (write === undefined) return isForgotten(held, atMs) ? forgotten(held) : { kind: 'new' }
+      if (write === undefined) {
+        const nowMs = now()
+        if (atMs > nowMs) return { kind: 'ahead', nowMs }
+        return isForgotten(held, atMs) ? forgotten(held) : { kind: 'new' }
+      }
       if (write === 'asked-about') return { kind: 'asked-before' }
       return write.asked === asked ? { kind: 'taken', end: write.end } : { kind: 'other' }
     },
@@ -104,6 +123,10 @@ export function createWriteRegister(
     heldSince(tenant, sinceMs) {
       const held = of(tenant)
       held.forgottenMs = Math.max(held.forgottenMs, sinceMs)
+    },
+
+    letGo(tenant) {
+      if (tenants.delete(tenant)) since = now()
     },
 
     async settled() {

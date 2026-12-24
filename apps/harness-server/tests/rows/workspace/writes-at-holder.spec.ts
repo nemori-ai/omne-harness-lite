@@ -18,6 +18,7 @@ import {
   type BodyPeers,
   type Locality,
 } from '../../../src/locality/index.ts'
+import { tenantJobsKey, type TenantJob } from '../../../src/rows/work-unit/tenant-jobs.ts'
 import { writesAtHolder } from '../../../src/rows/workspace/writes-at-holder.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -62,7 +63,7 @@ function workersOf(names: readonly string[], holder: string | null) {
   const disk = new Map<string, string>()
   const all = names.map(self => {
     const ctx = new Context()
-    const since = { ms: undefined as number | undefined }
+    const since = { ms: self === holder ? world.now : undefined }
     const wrote: string[] = []
     const lost = { answers: false }
     const peers: BodyPeers = {
@@ -99,6 +100,10 @@ function workersOf(names: readonly string[], holder: string | null) {
     ctx.provide(principalIssuerKey, authority.issuer as never)
     ctx.provide(principalVerifierKey, authority.verifier as never)
     ctx.provide(localityKey, locality as never)
+    const jobs: TenantJob[] = []
+    ctx.provide(tenantJobsKey, {
+      contribute: (job: TenantJob) => (jobs.push(job), () => undefined),
+    } as never)
     const here = createFileWrites<unknown>({
       instances: {
         verify: async ({ principal }) =>
@@ -131,8 +136,9 @@ function workersOf(names: readonly string[], holder: string | null) {
       parts: { heldBytes: 1_000, keepMs: 1_000, after: () => () => undefined },
     })
     const writes = writesAtHolder(ctx)(here)
-    return { writes, wrote, lost }
+    return { writes, wrote, lost, job: () => jobs[0]! }
   })
+  world.now = 2_500
   return { world, disk, workers: all }
 }
 
@@ -199,6 +205,7 @@ it('a worker that takes the tenant over cannot tell of what was asked before, an
     expect(await writes.write(PERSON, FILE, before, PUT, '你')).toEqual(forgotten)
   }
   expect([one!.wrote, two!.wrote]).toEqual([[], ['new']])
+  world.now = 3_001
   const again = name(3_001)
   expect(await two!.writes.write(PERSON, FILE, again, PUT, '你')).toEqual(WRITTEN)
   expect(one!.wrote).toEqual(['new'])
@@ -220,6 +227,18 @@ it('a worker that had the tenant before knows what it made itself, and nothing o
     kind: 'forgotten',
     afterMs: 3_000,
   })
+})
+
+it('a worker that lets a tenant go keeps nothing of its writes', async () => {
+  const { workers } = workersOf(['one'], 'one')
+  await settle()
+  const [one] = workers
+  const made = name(2_000)
+  await one!.writes.write(PERSON, FILE, made, PUT, '你')
+  const stop = await one!.job().start(TENANT)
+  expect(await one!.writes.fate(PERSON, AT, made)).toEqual({ kind: 'ended', end: WRITTEN })
+  await stop()
+  expect(await one!.writes.fate(PERSON, AT, made)).toEqual({ kind: 'forgotten', afterMs: 2_500 })
 })
 
 it('a worker asked although it holds the tenant no more does not answer for it', async () => {

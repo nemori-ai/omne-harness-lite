@@ -16,6 +16,7 @@ import {
   type SaveOutcome,
   type SaveRequest,
   type SetAside,
+  type SettledSave,
   type TextEdit,
 } from '../index.ts'
 import { endOf, linesOf } from '../lines.ts'
@@ -51,7 +52,7 @@ export class DraftWorld {
   told = new Set<string>()
   asked = 0
   private readonly rules: WorldRules
-  private readonly outcomes = new Map<string, SaveAnswer>()
+  private readonly outcomes = new Map<string, SettledSave>()
   private readonly aside = new Map<string, string>()
   private readonly refused = new Set<string>()
   private readonly turnedAway = new Map<string, string>()
@@ -130,7 +131,9 @@ export class DraftWorld {
     const under = at % Math.max(1, todo.length + wire.length + replies.length)
     if (under < todo.length) return this.work(under, memory)
     if (under < todo.length + wire.length)
-      return this.serve(under - todo.length, memory === 'record')
+      return memory === 'nothing'
+        ? this.rename(under - todo.length)
+        : this.serve(under - todo.length, memory === 'record')
     return this.hear(under - todo.length - wire.length)
   }
 
@@ -169,6 +172,16 @@ export class DraftWorld {
     this.follow(step)
   }
 
+  /** The source takes no save under the name it came with. */
+  private rename(at: number): void {
+    const [sent] = this.wire.splice(at % Math.max(1, this.wire.length), 1)
+    if (sent === undefined) return
+    const { id, expected } = sent.request
+    const press = `${pressOf(id)}'`
+    if (this.turnedAway.get(pressOf(id)) === expected) this.turnedAway.set(press, expected)
+    this.replies.push({ id, answer: { kind: 'renamed', press } })
+  }
+
   serve(at: number, raced: boolean): void {
     const [sent] = this.wire.splice(at % Math.max(1, this.wire.length), 1)
     if (sent === undefined) return
@@ -200,7 +213,7 @@ export class DraftWorld {
     })
   }
 
-  private reply(id: string, answer: SaveAnswer): void {
+  private reply(id: string, answer: SettledSave): void {
     this.outcomes.set(id, answer)
     this.replies.push({ id, answer })
   }
@@ -220,8 +233,7 @@ export class DraftWorld {
 
   private outcomeOf(id: string, memory: SourceMemory): SaveOutcome {
     const known = this.outcomes.get(id)
-    if (memory === 'all')
-      return known === undefined || known.kind === 'unknown' ? { kind: 'never-arrived' } : known
+    if (memory === 'all') return known ?? { kind: 'never-arrived' }
     // Nothing at all tells of what was put aside once its record is missing: that is not asked of the draft here.
     return known?.kind === 'saved' && (memory === 'record' || known.aside !== undefined)
       ? known

@@ -292,9 +292,18 @@ function merged(state: FileDraft, ticket: number, answer: MergeAnswer): DraftSte
 function answered(state: FileDraft, id: string, answer: SaveAnswer): DraftStep {
   if (state.kind !== 'saving' || state.step.kind !== 'sending' || state.step.id !== id)
     return unchanged(state)
-  return answer.kind === 'unknown'
-    ? unsureOf(workOf(state), state.step, state.run)
-    : settled(state, state.step, answer, null)
+  const { step, run } = state
+  switch (answer.kind) {
+    case 'unknown':
+      return unsureOf(workOf(state), step, run)
+    case 'renamed':
+      return land({
+        ...workOf(state),
+        run: { ...run, press: answer.press, writes: run.writes - 1 },
+      })
+    default:
+      return settled(state, step, answer, null)
+  }
 }
 
 function heldBack(state: UnsureFile): Work {

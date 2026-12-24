@@ -4,9 +4,9 @@ import {
   digestOf,
   type FileContent,
   type FileSource,
-  type SaveAnswer,
   type SaveOutcome,
   type SaveRequest,
+  type SettledSave,
   type SourceAccess,
   type SourceFacts,
   type SourceNews,
@@ -25,12 +25,12 @@ export class LivingFile {
   /** Answers wait here instead of coming at once. */
   held: (() => void)[] | null = null
   /** What becomes of the next save that comes. */
-  next: 'answered' | 'lost' | 'lost-on-the-way' | 'raced' | 'refused' = 'answered'
+  next: 'answered' | 'lost' | 'lost-on-the-way' | 'raced' | 'refused' | 'renamed' = 'answered'
   isForgetful = false
   isSilent = false
   elsewhere: FileSource['saveElsewhere']
   readonly #listeners = new Set<(news: SourceNews) => void>()
-  readonly #outcomes = new Map<string, SaveAnswer>()
+  readonly #outcomes = new Map<string, SettledSave>()
   readonly #given = new Set<string>()
   #content: FileContent
   #facts: SourceFacts
@@ -174,6 +174,7 @@ export class LivingFile {
         const how = this.next
         this.next = 'answered'
         if (how === 'lost-on-the-way') return { kind: 'unknown' }
+        if (how === 'renamed') return { kind: 'renamed', press: `later-${crypto.randomUUID()}` }
         const answer = await this.#take(request, how)
         this.#outcomes.set(request.id, answer)
         return how === 'lost' ? { kind: 'unknown' } : answer
@@ -184,14 +185,13 @@ export class LivingFile {
         if (this.isSilent) return { kind: 'no-word' }
         this.#given.add(id)
         if (this.isForgetful) return { kind: 'forgotten' }
-        const known = this.#outcomes.get(id)
-        return known === undefined || known.kind === 'unknown' ? { kind: 'never-arrived' } : known
+        return this.#outcomes.get(id) ?? { kind: 'never-arrived' }
       },
       readAside: async () => ({ kind: 'read', bytes: bytesOf(this.#aside) }),
     }
   }
 
-  async #take(request: SaveRequest, how: LivingFile['next']): Promise<SaveAnswer> {
+  async #take(request: SaveRequest, how: LivingFile['next']): Promise<SettledSave> {
     if (this.#given.has(request.id)) throw new Error('a save came after it was given up')
     this.saves.push(request)
     if (how === 'refused') return { kind: 'refused', reason: '磁盘满了' }

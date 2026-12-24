@@ -118,15 +118,17 @@ export function world() {
     written: { kind: 'written', version: null, overwritten: null },
     merged: { kind: 'not-lines' },
   }
+  const clock = { now: 0 }
   const writes = createFileWrites({
     instances,
     contents,
     copies: { mergeFile: async () => edits.merged },
     news,
     changes: recording,
-    now: () => 0,
+    now: () => clock.now,
     parts: { heldBytes: 4, keepMs: 1_000, after: () => () => undefined },
   })
+  clock.now = 10
   const real: WorkspaceFaces = {
     governance: createGovernance(deps),
     instances,

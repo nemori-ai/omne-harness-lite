@@ -123,6 +123,20 @@ describe('a file of a workspace that is saved', () => {
     expect(await now.outcomeOf(id)).toEqual({ kind: 'no-word' })
   })
 
+  it('goes again under a name the service takes, by which it is asked for later', async () => {
+    const { fake, news, access, save, tell } = await opened()
+    fake.writing.nowMs = 500
+    const renamed = await save('mine\n')
+    if (renamed.kind !== 'renamed') throw new Error(renamed.kind)
+    expect(fake.held(CART)).toBe('a\nb\n')
+    const id = `${renamed.press}/1`
+    const request = { id, content: 'mine\n', expected: versionOf('a\nb\n') }
+    expect(await access().save(request)).toMatchObject({ kind: 'saved' })
+    expect(await access().outcomeOf(id)).toMatchObject({ kind: 'saved' })
+    await tell(touched(CART, '你'))
+    expect(news.filter(each => each.kind === 'changed' && each.by !== undefined)).toEqual([])
+  })
+
   it('cannot be saved any more once the right to is gone, and says so', async () => {
     const { fake, source, save } = await opened()
     fake.writing.refuse = { outcome: 'denied' }
@@ -259,6 +273,16 @@ describe('putting it somewhere else', () => {
     expect(put.source.facts().origin).toBe('src/cart-2.ts')
     expect([fake.held(CART), fake.held('src/cart-2.ts')]).toEqual(['a\nb\n', 'mine\n'])
     expect(ask.read()).toBeNull()
+  })
+
+  it('goes there though the clock here is ahead of that of the service', async () => {
+    const { fake, source, ask } = await opened()
+    fake.writing.nowMs = 900
+    const answer = source.saveElsewhere!('mine\n')
+    ask.change({ path: 'src/new.ts' })
+    await ask.put()
+    expect((await answer).kind).toBe('saved')
+    expect(fake.held('src/new.ts')).toBe('mine\n')
   })
 
   it('in another workspace names that workspace', async () => {

@@ -107,6 +107,18 @@ describe('one open file', () => {
     expect(living.saves).toHaveLength(2)
   })
 
+  it('a save its source wants under another name is made, and the person hears nothing of that', async () => {
+    const living = await LivingFile.of('a.ts', CART)
+    const at = await opened(living)
+    at.type(CART.replace('six', 'mine'))
+    living.next = 'renamed'
+    at.file.save()
+    await at.until('clean')
+    expect([at.status(), at.said()]).toEqual(['存上了', null])
+    expect(living.disk).toBe(CART.replace('six', 'mine'))
+    expect(living.saves.map(({ id }) => id.split('-')[0])).toEqual(['later'])
+  })
+
   it('a save turned away waits until its source has the version it met, and is not made from the old one meanwhile', async () => {
     const living = await LivingFile.of('a.ts', CART)
     const at = await opened(living)

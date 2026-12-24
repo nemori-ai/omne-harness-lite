@@ -351,6 +351,7 @@ describe('writing a file', () => {
     for (const why of [
       { why: 'asked-before' },
       { why: 'forgotten', afterMs: 7 },
+      { why: 'ahead', nowMs: 7 },
       { why: 'parts-missing', of: 'content', missing: [0, 2] },
       { why: 'parts-unseen', of: 'content' },
     ])

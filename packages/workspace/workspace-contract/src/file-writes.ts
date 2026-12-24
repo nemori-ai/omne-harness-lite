@@ -52,12 +52,20 @@ export type WriteEnd =
 /** Whether it was done before cannot be told. A name given after `afterMs` can be. */
 export type Forgotten = Readonly<{ kind: 'forgotten'; afterMs: number }>
 
+/** Its name was given later than it is where it came: nothing is kept of it, and it goes again under another name. */
+export type Ahead = Readonly<{ kind: 'ahead'; nowMs: number }>
+
 export type ContentRole = 'content' | 'base' | 'left' | 'right'
 export type PartsWanted =
   | Readonly<{ kind: 'parts-missing'; of: ContentRole; missing: readonly number[] }>
   | Readonly<{ kind: 'parts-unseen'; of: ContentRole }>
 
-export type WriteAnswer = WriteEnd | Forgotten | PartsWanted | Readonly<{ kind: 'asked-before' }>
+export type WriteAnswer =
+  | WriteEnd
+  | Forgotten
+  | Ahead
+  | PartsWanted
+  | Readonly<{ kind: 'asked-before' }>
 
 export type WriteFate =
   | Readonly<{ kind: 'ended'; end: WriteEnd }>

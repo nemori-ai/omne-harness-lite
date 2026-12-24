@@ -69,10 +69,11 @@ const contents = {
     return { kind: 'written', version: null, overwritten: null } as const
   },
 }
+const clock = { now: 0 }
 const writing = {
   contents,
   copies: { mergeFile: async () => ({ kind: 'not-lines' as const }) },
-  clock: { now: () => 0, after: () => () => undefined },
+  clock: { now: () => clock.now, after: () => () => undefined },
   parts: { heldBytes: 1, keepMs: 1 },
   keepChangesMs: async () => 1,
 }
@@ -131,6 +132,7 @@ it('starts when the storage is there, binds every face, and reads the types on t
     })
     expect(looked).toEqual([`${address}:README.md`])
 
+    clock.now = 1
     const name = { id: 'w-1', atMs: 1 }
     const making = { kind: 'make-directory' } as const
     const writtenLast = files.write(ALICE, { ...made.value, path: 'docs' }, name, making, '你')

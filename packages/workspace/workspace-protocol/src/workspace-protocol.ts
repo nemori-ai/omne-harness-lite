@@ -322,6 +322,7 @@ export const workspaceProtocol = defineProtocol({
           oneOf(
             object({ why: kind('asked-before') }),
             object({ why: kind('forgotten'), ...forgotten }),
+            object({ why: kind('ahead'), nowMs: { rule: count } }),
             ...partsWanted,
           ),
         ),

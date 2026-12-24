@@ -110,6 +110,29 @@ it('a service that started anew answers from its record, or that it cannot tell,
   expect(await writes.fate(at, made)).toEqual({ kind: 'forgotten' })
 })
 
+it('where the clock is ahead of that of the service, nothing is written until it goes by that one', async () => {
+  const { fake, clock, names, writes, over } = setup()
+  clock.now = 90_000
+  fake.writing.nowMs = 5_000
+  const early = names.next()
+  expect(await writes.put(cart, early, 'mine', over)).toEqual({ kind: 'ahead' })
+  expect(fake.held('src/cart.ts')).toBe('a\nb\n')
+  clock.now += 10
+  expect(await writes.put(cart, names.next(), 'mine', over)).toMatchObject({ kind: 'written' })
+  fake.writing.nowMs = 0
+  fake.writing.passesMs = 0
+  const ends = []
+  for (let turn = 0; turn < 3; turn += 1) {
+    clock.now += 10
+    ends.push(await writes.put(cart, names.next(), 'more', versionOf('mine')))
+  }
+  expect(ends).toEqual([
+    { kind: 'ahead' },
+    { kind: 'ahead' },
+    { kind: 'unavailable', reason: '这台设备的时间和服务的对不上' },
+  ])
+})
+
 it('two sides are merged where the service merges them, and the result is put together here', async () => {
   const { fake, writes } = setup()
   const base = 'a\nb\nc\nd\n'

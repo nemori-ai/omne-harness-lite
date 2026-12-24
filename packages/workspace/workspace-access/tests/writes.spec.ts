@@ -159,6 +159,16 @@ describe('what became of a write', () => {
   })
 })
 
+it('a write under a name given later than it is here is not made, and is told how late it is', async () => {
+  const w = await shop()
+  const early = operation(11)
+  expect(await w.call('write-file', { ...CART, operation: early, write: PUT })).toEqual({
+    outcome: 'not-committed',
+    body: { why: 'ahead', nowMs: 10 },
+  })
+  expect(w.read.asked).toEqual([])
+})
+
 describe('sending parts', () => {
   it('answers which are held, which are missing, and that there is no room', async () => {
     const w = await shop()

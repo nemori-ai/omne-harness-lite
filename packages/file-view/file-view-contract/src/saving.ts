@@ -18,7 +18,11 @@ export type SettledSave =
   | Readonly<{ kind: 'refused'; reason: string }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
-export type SaveAnswer = SettledSave | Readonly<{ kind: 'unknown' }>
+export type SaveAnswer =
+  | SettledSave
+  | Readonly<{ kind: 'unknown' }>
+  /** Nothing was written, and never is under the name it had: it goes again, under one that begins with `press`. */
+  | Readonly<{ kind: 'renamed'; press: string }>
 
 export type SaveOutcome =
   | SettledSave

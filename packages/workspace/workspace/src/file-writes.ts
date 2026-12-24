@@ -38,6 +38,8 @@ export type FileWrites<P> = WorkspaceFileWrites<P> &
   Readonly<{
     /** This process has answered for the tenant since then; what was written before it cannot tell. */
     heldSince(tenant: TenantId, sinceMs: number): void
+    /** Another process answers for the tenant now: nothing is kept of its writes here. */
+    letGo(tenant: TenantId): void
     /** Takes nothing up any more, and ends once every write under way has. */
     close(): Promise<void>
   }>
@@ -142,6 +144,7 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
       const standing = register.standing(place.tenant, named)
       if (standing.kind === 'taken') return standing.end
       if (standing.kind === 'other') return { kind: 'refused', reason: 'name-taken' }
+      if (standing.kind === 'ahead') parts.drop(partsKey(place))
       if (standing.kind !== 'new') return standing
       const ready = assembled(place, asked, write)
       if (ready.kind !== 'write') return ready
@@ -167,7 +170,7 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
       const place = await reached(access, at, name)
       if (place.kind !== 'reached') return place
       const { kind } = register.standing(place.tenant, { ...place, atMs: name.atMs, asked: '' })
-      if (kind !== 'new' && kind !== 'forgotten') return { kind: 'too-late' }
+      if (kind !== 'new' && kind !== 'forgotten' && kind !== 'ahead') return { kind: 'too-late' }
       const answer = parts.put(partsKey(place), part)
       return answer === 'bad-request' || answer === 'wrong-digest'
         ? { kind: 'refused', reason: answer }
@@ -190,6 +193,11 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
     heldSince(tenant, sinceMs) {
       const text = textOfTenant(tenant)
       if (text !== null) register.heldSince(text, sinceMs)
+    },
+
+    letGo(tenant) {
+      const text = textOfTenant(tenant)
+      if (text !== null) register.letGo(text)
     },
 
     async close() {

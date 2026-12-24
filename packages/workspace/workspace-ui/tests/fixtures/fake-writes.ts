@@ -47,6 +47,10 @@ export function fakeWrites(held: Map<string, unknown>) {
     /** Another writes this at the very moment of the next write. */
     race: null as string | null,
     forgottenMs: 0,
+    /** How late it is here; a name given later than that is not taken. */
+    nowMs: Number.POSITIVE_INFINITY,
+    /** How much later it is there by the next write. */
+    passesMs: 50,
     dropParts: 0,
     directories: null as readonly string[] | null,
   }
@@ -111,6 +115,11 @@ export function fakeWrites(held: Map<string, unknown>) {
       if (refuse !== null) return refuse
       if (lose === 'write') return { outcome: 'uncertain' }
       if (never.has(id)) return { outcome: 'not-committed', body: { why: 'asked-before' } }
+      if (atMs > state.nowMs) {
+        const { nowMs } = state
+        state.nowMs += state.passesMs
+        return { outcome: 'not-committed', body: { why: 'ahead', nowMs } }
+      }
       if (atMs <= state.forgottenMs)
         return { outcome: 'not-committed', body: { why: 'forgotten', afterMs: state.forgottenMs } }
       const answer = wanted(id, { content: write.content }) ?? take(path, write, id)

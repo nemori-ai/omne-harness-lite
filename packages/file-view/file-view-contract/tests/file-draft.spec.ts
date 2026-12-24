@@ -398,6 +398,16 @@ describe('a save', () => {
     expect(window.said).toBeNull()
   })
 
+  it('goes again under the name its source gives, with all that was typed, and takes no write for it', () => {
+    const window = typed().press(1).type('a\nB\nc\nd\nE\n').answer({ kind: 'renamed', press: 'q' })
+    expect([window.state.kind, window.said]).toEqual(['saving', null])
+    expect(window.sent).toMatchObject([
+      { id: 'q/1', content: 'a\nB\nc\nd\nE\n', expected: `v:${FILE}` },
+    ])
+    expect(storedDraft(window.state)).toMatchObject({ sent: { id: 'q/1' } })
+    expect(window.saves().said).toEqual({ kind: 'saved', withOthers: false })
+  })
+
   it('merges and goes on by itself when the file changed elsewhere', () => {
     const window = typed().press()
     window.file = 'a\nb\nc\nX\ne\n'

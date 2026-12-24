@@ -3,7 +3,7 @@ import { PART_BYTES, readParts } from './file-parts.ts'
 import { unreadable, type FileAt, type FileReads } from './file-reads.ts'
 import type { FileWrites } from './file-writes.ts'
 import { NO_WRITING } from './words.ts'
-import type { WriteFate, Written } from './write-ends.ts'
+import type { Ahead, WriteFate, Written } from './write-ends.ts'
 
 /** Not a version of anything: looking again finds out that it is not there. */
 const NO_FILE = ''
@@ -11,7 +11,11 @@ const NO_FILE = ''
 const hasMetAnother = ({ kind }: Written | WriteFate): boolean =>
   kind === 'conflict' || kind === 'absent'
 
-export type SavedThere = Readonly<{ written: Written; content: FileContent; expected: string }>
+export type SavedThere = Readonly<{
+  written: Written | Ahead
+  content: FileContent
+  expected: string
+}>
 
 function settledOf(written: Exclude<Written, { kind: 'unknown' }>): SettledSave {
   switch (written.kind) {
@@ -51,6 +55,7 @@ export function savingOf(
       const written = await writes.put(file, id, content, expected)
       if (written.kind === 'unknown') return written
       settle({ written, content, expected })
+      if (written.kind === 'ahead') return { kind: 'renamed', press: writes.names.next() }
       const looked = lookAgain()
       if (hasMetAnother(written)) await looked
       return settledOf(written)

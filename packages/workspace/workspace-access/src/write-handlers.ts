@@ -102,6 +102,8 @@ function answerOf(answer: WriteAnswer) {
       return notCommitted({ why: answer.kind })
     case 'forgotten':
       return notCommitted({ why: answer.kind, afterMs: answer.afterMs })
+    case 'ahead':
+      return notCommitted({ why: answer.kind, nowMs: answer.nowMs })
     case 'parts-missing':
     case 'parts-unseen':
       return wanted(answer)

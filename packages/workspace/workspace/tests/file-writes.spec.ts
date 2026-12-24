@@ -29,6 +29,7 @@ const text = (value: string) => new TextEncoder().encode(value)
 const sha = (value: string | Uint8Array): ContentVersion =>
   `sha256:${createHash('sha256').update(value).digest('hex')}`
 const START = 1_000
+const NOW = START + 2_000
 const ATTACHABLE: Verification = {
   kind: 'attachable',
   directory: '/shop',
@@ -114,7 +115,9 @@ function setup(options: Options = {}) {
     clock.now += ms
     for (const timer of due.slice()) if (timer.atMs <= clock.now) timer.run()
   }
-  return { writes: make(), make, clock, pass, done, told, recorded, merged, due }
+  const writes = make()
+  clock.now = NOW
+  return { writes, make, clock, pass, done, told, recorded, merged, due }
 }
 
 let names = 0
@@ -326,7 +329,7 @@ describe('asking what became of a write', () => {
     await writes.write(ALICE, cart, made, put(), '你')
     // Another process answers from now on: it has seen nothing of it.
     const after = make()
-    expect(await after.fate(ALICE, at, made)).toEqual({ kind: 'forgotten', afterMs: START + 100 })
+    expect(await after.fate(ALICE, at, made)).toEqual({ kind: 'forgotten', afterMs: NOW + 100 })
     expect(done).toHaveLength(1)
   })
 
@@ -346,7 +349,7 @@ describe('asking what became of a write', () => {
       const after = make()
       expect(await after.fate(ALICE, at, made)).toEqual({ kind: 'ended', end: setAside })
       expect(await after.fate(ALICE, at, moved)).toMatchObject({ end: { version: null } })
-      const forgotten = { kind: 'forgotten', afterMs: START + 100 }
+      const forgotten = { kind: 'forgotten', afterMs: NOW + 100 }
       expect(await after.fate(BOB, at, made)).toEqual(forgotten)
       expect(await after.write(ALICE, cart, made, put(), '你')).toEqual(forgotten)
       expect(done).toHaveLength(2)
@@ -359,7 +362,7 @@ describe('asking what became of a write', () => {
       await vi.waitFor(() => expect(stopped.done).toHaveLength(1))
       stopped.clock.now += 100
       const after = stopped.make()
-      const forgotten = { kind: 'forgotten', afterMs: START + 100 }
+      const forgotten = { kind: 'forgotten', afterMs: NOW + 100 }
       expect(await after.fate(ALICE, at, made)).toEqual(forgotten)
       expect(await after.write(ALICE, cart, made, put(), '你')).toEqual(forgotten)
       expect(stopped.done).toHaveLength(1)
@@ -389,6 +392,64 @@ describe('asking what became of a write', () => {
     expect(await writes.fate(ALICE, at, name(START + 99))).toEqual(forgotten)
     expect(await writes.fate(ALICE, at, own)).toEqual({ kind: 'ended', end: WRITTEN })
     expect(await writes.fate(BOB, at, name(START + 99))).toEqual({ kind: 'never-seen' })
+  })
+
+  it('is not made under a name given later than it is here, and says how late that is', async () => {
+    const { writes, make, done, clock, told } = setup()
+    const early = name(NOW + 60_000)
+    const ahead = { kind: 'ahead', nowMs: NOW }
+    expect(await writes.write(ALICE, cart, early, put(), '你')).toEqual(ahead)
+    clock.now += 5_000
+    const after = make()
+    expect(await after.write(ALICE, cart, early, put(), '你')).toEqual({
+      kind: 'ahead',
+      nowMs: NOW + 5_000,
+    })
+    expect([done, told]).toEqual([[], []])
+    expect(await after.write(ALICE, cart, name(clock.now), put(), '你')).toEqual({
+      kind: 'forgotten',
+      afterMs: NOW + 5_000,
+    })
+    clock.now += 1
+    expect(await after.write(ALICE, cart, name(clock.now), put(), '你')).toEqual(WRITTEN)
+  })
+
+  it('asked about under such a name was never seen, and is not made once it is as late as that', async () => {
+    const { writes, done, clock } = setup()
+    const early = name(NOW + 10)
+    expect(await writes.fate(ALICE, at, early)).toEqual({ kind: 'never-seen' })
+    clock.now += 20
+    expect(await writes.write(ALICE, cart, early, put(), '你')).toEqual({ kind: 'asked-before' })
+    expect(done).toEqual([])
+  })
+
+  it('goes on under later names however many were asked about that are ahead, and though the clock went back', async () => {
+    const { writes, clock } = setup()
+    for (let index = 0; index < 1_100; index++)
+      await writes.fate(ALICE, at, name(NOW + 86_400_000 + index))
+    clock.now += 1
+    const made = name(clock.now)
+    expect(await writes.write(ALICE, cart, made, put(), '你')).toEqual(WRITTEN)
+    clock.now -= 500
+    expect(await writes.write(ALICE, cart, made, put(), '你')).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, name(NOW + 1), put(), '你')).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, name(NOW + 2), put(), '你')).toEqual({
+      kind: 'ahead',
+      nowMs: NOW + 1,
+    })
+  })
+
+  it('of a tenant another process answers for by now is kept no more: what was made before cannot be told', async () => {
+    const { writes, done } = setup()
+    const made = name(NOW - 1)
+    await writes.write(ALICE, cart, made, put(), '你')
+    await writes.write(BOB, cart, made, put(), '你')
+    writes.letGo(ALICE.tenant)
+    const forgotten = { kind: 'forgotten', afterMs: NOW }
+    expect(await writes.fate(ALICE, at, made)).toEqual(forgotten)
+    expect(await writes.write(ALICE, cart, made, put(), '你')).toEqual(forgotten)
+    expect(await writes.fate(BOB, at, made)).toEqual({ kind: 'ended', end: WRITTEN })
+    expect(done).toHaveLength(2)
   })
 
   it('forgets the oldest first, never one under way, and then cannot tell of it', async () => {
@@ -477,7 +538,7 @@ describe('a content sent in parts', () => {
 
   it('is let go when no part came for a while, and each part gives it that while again', async () => {
     const { writes, pass, due } = setup()
-    const long = name(START + 5_000)
+    const long = name(START + 50)
     await writes.sendPart(ALICE, at, long, part(0, 'a'))
     pass(599)
     await writes.sendPart(ALICE, at, long, part(1, 'b'))

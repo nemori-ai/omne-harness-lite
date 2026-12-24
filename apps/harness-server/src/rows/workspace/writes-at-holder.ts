@@ -18,6 +18,7 @@ import {
   type SlotAccess,
   type TenantCalls,
 } from '../../locality/index.ts'
+import { tenantJobsKey, type TenantJobsService } from '../work-unit/tenant-jobs.ts'
 import { unavailable } from './contents-place.ts'
 
 export const FILE_WRITES_TOPIC = 'workspace.file-writes'
@@ -90,6 +91,17 @@ export function writesAtHolder(ctx: Context): (here: FileWrites<unknown>) => Wri
           calls.withdraw()
         }
       }, 'workspace.writes-at-holder')
+    })
+
+    ctx.inject([tenantJobsKey], function fileWritesLetGo(child) {
+      child.effect(
+        () =>
+          (child.get(tenantJobsKey) as Pick<TenantJobsService, 'contribute'>).contribute({
+            key: FILE_WRITES_TOPIC,
+            start: tenant => () => here.letGo(tenant),
+          }),
+        'workspace.writes-let-go',
+      )
     })
 
     function across<K extends Op>(op: K, lost: (diagnostic: string) => Lost): Writes[K] {

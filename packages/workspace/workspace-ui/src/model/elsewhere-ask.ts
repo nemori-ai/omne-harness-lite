@@ -103,10 +103,8 @@ export class ElsewhereAsk {
     const path = writtenPath(asked.path)
     if (path === null) return this.#set({ ...asked, said: '写一个这个工作区里的路径' })
     this.#set({ ...asked, isSaving: true, said: null })
-    const { writes, opened } = this.#given
-    const id = writes.names.next()
-    let end: WriteFate = await writes.put({ at: choice.at, path }, id, asking.content, null)
-    if (end.kind === 'unknown') end = await writes.fate(choice.at, id)
+    const { opened } = this.#given
+    const end = await this.#putAt({ at: choice.at, path }, asking.content)
     if (end.kind !== 'written')
       return this.#set({ ...asked, isSaving: false, said: wordsOf(path, end) })
     const source = await opened(choice, path)
@@ -115,6 +113,14 @@ export class ElsewhereAsk {
         ? { kind: 'not-saved', reason: `存在了 ${path}，可是打不开它：${source}` }
         : { kind: 'saved', source },
     )
+  }
+
+  async #putAt(file: FileAt, content: FileContent): Promise<WriteFate> {
+    const { names, put, fate } = this.#given.writes
+    const id = names.next()
+    const end = await put(file, id, content, null)
+    if (end.kind === 'ahead') return this.#putAt(file, content)
+    return end.kind === 'unknown' ? fate(file.at, id) : end
   }
 
   #answer(answer: ElsewhereAnswer): void {
