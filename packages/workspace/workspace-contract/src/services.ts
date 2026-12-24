@@ -1,6 +1,7 @@
 import type { Access, TenantId, WorkspaceId } from '@omne-harness/legal-identity'
 import type {
   Answer,
+  ClaimedInstance,
   InstanceId,
   Located,
   NotPermitted,
@@ -57,8 +58,13 @@ export interface WorkspaceInstances<P> {
     input: Readonly<{ workspace: WorkspaceId; instance: InstanceId }>,
   ): Promise<Verification>
 
-  /** The instance registered at this address, compared as text. Nothing physical is looked at. */
+  /** The instance registered at this address, compared as text. Nothing physical is looked at. `claim` makes it one when it is none, and answers the same one when asked again. */
   locate(access: Access<P>, address: string): Promise<Located>
+
+  claim(
+    access: Access<P>,
+    input: Readonly<{ operation: OperationId; address: string }>,
+  ): Promise<Answer<ClaimedInstance>>
 }
 
 export interface WorkspaceCatalog<P> {

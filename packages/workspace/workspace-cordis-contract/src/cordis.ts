@@ -46,6 +46,7 @@ export abstract class WorkspaceInstancesService
   abstract readonly dissociate: WorkspaceInstances<unknown>['dissociate']
   abstract readonly verify: WorkspaceInstances<unknown>['verify']
   abstract readonly locate: WorkspaceInstances<unknown>['locate']
+  abstract readonly claim: WorkspaceInstances<unknown>['claim']
 }
 export const workspaceInstancesKey = WorkspaceInstancesService.provide
 

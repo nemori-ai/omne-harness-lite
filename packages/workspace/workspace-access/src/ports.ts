@@ -16,6 +16,6 @@ export interface WorkspacePrincipals {
 /** Taken at each call; absent while the workspace row is not there. */
 export type WorkspaceFaces = Readonly<{
   governance: WorkspaceGovernance<unknown>
-  instances: Pick<WorkspaceInstances<unknown>, 'associate' | 'dissociate'>
+  instances: Pick<WorkspaceInstances<unknown>, 'associate' | 'claim' | 'dissociate'>
   catalog: WorkspaceCatalog<unknown>
 }>

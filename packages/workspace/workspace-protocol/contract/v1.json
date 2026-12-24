@@ -1,10 +1,11 @@
 {
   "digests": {
-    "1": "sha256:6d692bc85b2e3942c6bd15f9f3a1baad4e61a9ea7399f167de19d5a21118766a"
+    "1": "sha256:6d692bc85b2e3942c6bd15f9f3a1baad4e61a9ea7399f167de19d5a21118766a",
+    "2": "sha256:8e6aa22bb4ee43a32ca5b89eab75f01cb81565b63a79eb3690f3fabe084ad2c9"
   },
   "major": 1,
   "name": "workspace",
-  "revision": 1,
+  "revision": 2,
   "rules": {
     "observations": {},
     "operations": {
@@ -78,6 +79,103 @@
           },
           "unknown": true
         }
+      },
+      "claim": {
+        "body": {
+          "fields": {
+            "address": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "operation": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {},
+            "kind": "object"
+          },
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "no-change": {
+            "fields": {
+              "by": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "known",
+                    "associated",
+                    "registered"
+                  ]
+                }
+              },
+              "instance": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "workspace": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "by": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "known",
+                    "associated",
+                    "registered"
+                  ]
+                }
+              },
+              "instance": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "workspace": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 2
       },
       "describe": {
         "body": {

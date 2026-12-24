@@ -18,6 +18,7 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'query-register': register,
   list: {},
   describe: { workspace: WORKSPACE },
+  claim: { operation: 'c1', address: '/b' },
   associate: { ...ending, address: '/b' },
   'query-associate': { ...ending, address: '/b' },
   dissociate: { ...ending, instance: INSTANCE },
@@ -401,12 +402,40 @@ describe('associating and dissociating an instance', () => {
     expect(await w.call('dissociate', dissociating, OTHER)).toEqual({ outcome: 'denied' })
   })
 
+  it('claims a directory: a workspace is made for one nobody holds, and asked again with the same body it is the same instance', async () => {
+    const w = world()
+    w.things.put('/new', { kinds: ['plain'], resource: 'new' })
+    const claiming = { operation: 'c1', address: '/new' }
+    const made = (await w.call('claim', claiming)) as { outcome: string; body: object }
+    expect(made).toMatchObject({ outcome: 'succeeded', body: { by: 'registered' } })
+    expect(await w.call('claim', claiming)).toEqual({
+      outcome: 'no-change',
+      body: { ...made.body, by: 'known' },
+    })
+    expect(await w.call('claim', { operation: 'c 2', address: '/new' })).toMatchObject({
+      outcome: 'invalid',
+    })
+    expect(await w.call('claim', { operation: 'c3', address: '/nowhere' })).toMatchObject({
+      outcome: 'invalid',
+    })
+    w.state.faces = {
+      ...w.real,
+      instances: {
+        ...w.real.instances,
+        claim: async () => {
+          throw new Error('down')
+        },
+      },
+    }
+    expect(await w.call('claim', claiming)).toEqual({ outcome: 'unknown' })
+  })
+
   it('a domain that throws is unknown for the commit; the query then says it was not committed', async () => {
     const w = await owned()
     const down = async () => {
       throw new Error('down')
     }
-    w.state.faces = { ...w.real, instances: { associate: down, dissociate: down } }
+    w.state.faces = { ...w.real, instances: { associate: down, claim: down, dissociate: down } }
     expect(await w.call('associate', associating)).toEqual({ outcome: 'unknown' })
     expect(await w.call('dissociate', dissociating)).toEqual({ outcome: 'unknown' })
     w.state.faces = w.real

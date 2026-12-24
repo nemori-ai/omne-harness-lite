@@ -99,7 +99,7 @@ async function read(ready: Ready, workspace?: string): Promise<ExitCode> {
 
 type Commit = Exclude<
   keyof typeof workspaceProtocol.operations,
-  `query-${string}` | 'list' | 'describe'
+  `query-${string}` | 'list' | 'describe' | 'claim'
 >
 
 /** Resumed, the query comes first: only an operation that was not committed is committed now. */
