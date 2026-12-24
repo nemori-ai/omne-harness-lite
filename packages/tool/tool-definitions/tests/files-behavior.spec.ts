@@ -398,6 +398,16 @@ it('uses real entry names and preserves read and stat observations', async () =>
   expect(info).toContain('bounded observation')
 })
 
+it('lists an entry whose name has a backslash as it is, beside the others', async () => {
+  const fixture = filesFixture({ '/a\\b': 'x', '/plain': 'y' })
+  const author = value(createFilesAuthor(fixture.config))
+  const listing = await run(author, 'list', { path: '/' }, fixture.environment)
+  expect(listing).toContain(`${JSON.stringify('a\\b')}\tfile`)
+  expect(listing).toContain('"plain"\tfile')
+  const read = await runForProgram(author, 'list', { path: '/' }, fixture.environment)
+  expect(read).toMatchObject({ data: { entries: [{ name: 'a\\b' }, { name: 'plain' }] } })
+})
+
 it('finds by part of a name or by a glob, by text or by expression, and says what a search leaves out', async () => {
   const fixture = filesFixture()
   const author = value(createFilesAuthor(fixture.config))

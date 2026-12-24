@@ -38,7 +38,7 @@ function skippedText(skipped: readonly FileSkips[]): string {
 }
 
 const isEntryName = (name: unknown): name is string =>
-  typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\]/u.test(name)
+  typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !name.includes('/')
 
 export async function listEntries(files: Files, args: Arguments, header: string): Promise<Answer> {
   const after = args.optionalText('after')
