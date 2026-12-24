@@ -55,6 +55,11 @@ import {
   type DefinitionPicks,
 } from './model/definition-choice.ts'
 import {
+  ResourceChoice,
+  sessionResourcesOf,
+  type SessionResources,
+} from './model/session-resources.ts'
+import {
   WorkspaceSelectionStore,
   type DrbChoiceSource,
   type WorkspaceChoiceSource,
@@ -100,7 +105,7 @@ import { PaperPicker, PaperSession } from './view/paper.tsx'
 import { SessionListPanel, SessionListRail } from './view/session-list-panel.tsx'
 import { SidePanel } from './view/side-panel.tsx'
 import { SubjectOpener } from './view/subject-opener.tsx'
-import { WorkspaceAction } from './view/workspace-selection.tsx'
+import { AttachedWorkspaces } from './view/attached-workspaces.tsx'
 import { runsEndedOf, type SessionRunsEnded } from './model/runs-ended.ts'
 
 import type { SessionCallFace } from './model/call-face.ts'
@@ -151,6 +156,7 @@ export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
+export const sessionResourcesKey = serviceKey<SessionResources>('session.resources')
 
 const SESSION_POINTS = [
   sessionDock,
@@ -520,25 +526,43 @@ function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
 type HeadingProps = Readonly<{
   stores: Readonly<{
     models: ModelSelectionStore
-    places: WorkspaceSelectionStore
     modes: PermissionModeStore
   }>
   at: Readonly<{ tenant: string; session: string }>
-  onOpenDrb: ((drb: string) => void) | undefined
 }>
 
-function SessionHeading({ stores, at, onOpenDrb }: HeadingProps) {
+function SessionHeading({ stores, at }: HeadingProps) {
   return (
     <>
       <ModelAction store={stores.models} {...at} />
-      <WorkspaceAction
-        store={stores.places}
-        {...at}
-        {...(onOpenDrb === undefined ? {} : { onOpenDrb })}
-      />
       <PermissionModeAction store={stores.modes} {...at} />
     </>
   )
+}
+
+function providedPlaces(
+  client: Given[1]['session'],
+  provide: Given[2],
+  onOpenDrb: ((drb: string) => void) | undefined,
+) {
+  const places = new WorkspaceSelectionStore(client)
+  const choice = new ResourceChoice()
+  provide(sessionResourcesKey, sessionResourcesOf(places, choice))
+  const attached =
+    (scope: string | undefined): NonNullable<ConversationPageProps['attached']> =>
+    (session, revision, shut) =>
+      scope === undefined ? null : (
+        <AttachedWorkspaces
+          store={places}
+          choice={choice}
+          tenant={scope}
+          session={session}
+          revision={revision}
+          shut={shut}
+          {...(onOpenDrb === undefined ? {} : { onOpenDrb })}
+        />
+      )
+  return { places, attached }
 }
 
 const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions) => {
@@ -575,7 +599,7 @@ const apply = (
   provide(sessionComposerIntakeKey, drafts)
   provide(sessionPickerKey, createSessionPicker(client))
   const reads = new BlockReads()
-  const places = new WorkspaceSelectionStore(client)
+  const { places, attached } = providedPlaces(client, provide, drbOpenerOf(shell, options.drbPlace))
   const listed = { ...listStores(client, options), ...listReads }
   const taken = [
     attachWhile(modelChoices, source => models.attach(source)),
@@ -657,11 +681,7 @@ const apply = (
                 {...workOf(held, scope)}
                 heading={session =>
                   scope === undefined ? null : (
-                    <SessionHeading
-                      stores={{ models, places, modes }}
-                      at={{ tenant: scope, session }}
-                      onOpenDrb={drbOpenerOf(shell, options.drbPlace)}
-                    />
+                    <SessionHeading stores={{ models, modes }} at={{ tenant: scope, session }} />
                   )
                 }
                 more={(session, say) =>
@@ -676,6 +696,7 @@ const apply = (
                   )
                 }
                 waitingCalls={waitingCalls}
+                attached={attached(scope)}
                 call={call}
                 archived={standing}
                 {...placesOf(shell)}

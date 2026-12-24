@@ -132,15 +132,6 @@ export const sessionHeaderModel = definePart({
   when: '对话头够宽且有模型可选时',
 })
 
-export const sessionHeaderWorkspace = definePart({
-  name: 'session.header.workspace',
-  label: '工作区选择',
-  summary: '换这段会话的工作区',
-  within: 'session.header',
-  depths: ['tokens', 'style'],
-  when: '对话头够宽且有工作区可选时',
-})
-
 export const sessionHeaderPermission = definePart({
   name: 'session.header.permission',
   label: '权限处理',
@@ -292,6 +283,15 @@ export const sessionComposerSend = definePart({
   when: '打开一段会话时',
 })
 
+export const sessionComposerWorkspace = definePart({
+  name: 'session.composer.workspace',
+  label: '工作区选择',
+  summary: '这段会话在哪个工作区里做，在这里换',
+  within: 'session.composer',
+  depths: ['tokens', 'style'],
+  when: '打开一段会话时',
+})
+
 export const sessionSide = definePart({
   name: 'session.side',
   label: '侧边区',
@@ -354,7 +354,6 @@ export const sessionParts = [
   sessionHeader,
   sessionHeaderTitle,
   sessionHeaderModel,
-  sessionHeaderWorkspace,
   sessionHeaderPermission,
   sessionHeaderMore,
   sessionTranscript,
@@ -372,6 +371,7 @@ export const sessionParts = [
   sessionComposer,
   sessionComposerInput,
   sessionComposerSend,
+  sessionComposerWorkspace,
   sessionSide,
   sessionSideBackgroundCall,
   sessionSearch,

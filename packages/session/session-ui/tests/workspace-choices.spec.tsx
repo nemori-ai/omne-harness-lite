@@ -49,7 +49,10 @@ async function placeMenu(): Promise<HTMLElement> {
   await settle()
   return screen.getByRole('menu')
 }
-const heading = () => screen.queryByRole('combobox', { name: '工作区' })
+const chooser = () =>
+  within(document.querySelector<HTMLElement>('.omne-composer')!).queryByRole('combobox', {
+    name: '工作区',
+  })
 const holderOf = (root: Context) => providerOf(root, TAKEN.workspaceChoices)
 
 async function pickOption(trigger: HTMLElement, name: RegExp): Promise<void> {
@@ -91,7 +94,7 @@ async function opened(fake: FakeClient, selection: Record<string, unknown>): Pro
   await settle()
 }
 
-it('nobody lists workspaces: the interface is whole, the heading names the directory, a new session names none', async () => {
+it('nobody lists workspaces: the interface is whole, the composer names the directory, a new session names none', async () => {
   const fake = createFakeClient()
   const { shell } = await mountModule(fake.client, TENANT)
   await settle()
@@ -103,7 +106,7 @@ it('nobody lists workspaces: the interface is whole, the heading names the direc
     purpose: '',
   })
   expect(screen.getByText('工作目录：/srv/default')).toBeTruthy()
-  expect(heading()).toBeNull()
+  expect(chooser()).toBeNull()
   expect(document.querySelector('.omne-session-workspace [role="status"]')).toBeNull()
 })
 
@@ -150,13 +153,13 @@ it('a session whose workspaces were all taken away says so, and can still be set
   })
   const emptied = { resource: null, state: 'default', directory: '/srv/default', emptied: true }
   await opened(fake, emptied)
-  expect(heading()!.textContent).toContain('没有工作区')
+  expect(chooser()!.textContent).toContain('没有工作区')
   expect(screen.getByText('读写都不许；要不限目录，选「不选工作区」')).toBeTruthy()
-  await pickOption(heading()!, /不选工作区/u)
+  await pickOption(chooser()!, /不选工作区/u)
   expect((await fake.next('select-resource')).body).toMatchObject({ resource: null })
 })
 
-it('the heading shows where the session works and changes it, to another instance or to none', async () => {
+it('the composer shows where the session works and changes it, to another instance or to none', async () => {
   const fake = createFakeClient()
   const { root } = await mountModule(fake.client, TENANT)
   await act(async () => {
@@ -164,9 +167,9 @@ it('the heading shows where the session works and changes it, to another instanc
   })
   await opened(fake, { resource: at(BLOG), state: 'attached', directory: '/srv/blog' })
   expect(screen.getByText('工作目录：/srv/blog')).toBeTruthy()
-  expect(heading()!.textContent).toContain('blog')
+  expect(chooser()!.textContent).toContain('blog')
 
-  await pickOption(heading()!, /shop/u)
+  await pickOption(chooser()!, /shop/u)
   const moved = await fake.next('select-resource')
   expect(moved.body).toEqual({
     tenant: expect.anything(),
@@ -191,7 +194,7 @@ it('the heading shows where the session works and changes it, to another instanc
   await settle()
   expect(screen.queryByText(/已换到/u)).toBeNull()
   expect(screen.getByText('工作目录：/srv/shop')).toBeTruthy()
-  fireEvent.keyDown(heading()!, { key: 'Enter' })
+  fireEvent.keyDown(chooser()!, { key: 'Enter' })
   expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
     '不选工作区',
     'blog',
@@ -201,7 +204,7 @@ it('the heading shows where the session works and changes it, to another instanc
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
   await settle()
 
-  await pickOption(heading()!, /不选工作区/u)
+  await pickOption(chooser()!, /不选工作区/u)
   const cleared = await fake.next('select-resource')
   expect(cleared.body).toMatchObject({ session: 'ses_a', resource: null })
   cleared.answer({ outcome: 'succeeded', body: { controlId: 'c', directory: null } })
@@ -218,9 +221,9 @@ it('the heading shows where the session works and changes it, to another instanc
     },
   })
   await settle()
-  expect(heading()!.textContent).toContain('不选工作区')
+  expect(chooser()!.textContent).toContain('不选工作区')
   expect(screen.getByText('工作目录：/srv/default')).toBeTruthy()
-  fireEvent.keyDown(heading()!, { key: 'Enter' })
+  fireEvent.keyDown(chooser()!, { key: 'Enter' })
   expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
     '不选工作区',
     'blog',
@@ -230,7 +233,7 @@ it('the heading shows where the session works and changes it, to another instanc
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
   await settle()
 
-  await pickOption(heading()!, /blog/u)
+  await pickOption(chooser()!, /blog/u)
   ;(await fake.next('select-resource')).answer({
     outcome: 'invalid',
     body: { reason: 'not-permitted' },
@@ -258,8 +261,8 @@ it('an instance it cannot work in now is said, and one nobody offers any more st
   const said = screen.getByText('工作区用不了：没有在这个工作区里工作的权限')
   expect(said.textContent).not.toMatch(/隔离|保证/u)
   expect(picker()).toBeNull()
-  expect(heading()!.textContent).toContain(OLD.instance)
-  fireEvent.keyDown(heading()!, { key: 'Enter' })
+  expect(chooser()!.textContent).toContain(OLD.instance)
+  fireEvent.keyDown(chooser()!, { key: 'Enter' })
   const kept = await screen.findByRole('option', { name: new RegExp(OLD.instance, 'u') })
   expect([kept.getAttribute('aria-disabled'), kept.textContent]).toEqual([
     'true',
@@ -278,7 +281,7 @@ it('another session opened in the same page reads its own place, and what was sa
   )
   await settle()
   await openFromList(fake, '甲', { resource: at(BLOG), state: 'attached', directory: '/srv/blog' })
-  await pickOption(heading()!, /shop/u)
+  await pickOption(chooser()!, /shop/u)
   ;(await fake.next('select-resource')).answer({ outcome: 'archived', body: {} })
   await settle()
   ;(await fake.next('read-resource-selection')).answer({
@@ -347,8 +350,8 @@ it('nobody lists DRBs: a session at one is named by its identity, its first root
   await opened(fake, { resource: DRB, state: 'drb', directory: '/srv/drb/repo', roots: ROOTS })
   const place = screen.getByText('工作目录：/srv/drb/repo')
   expect(place.getAttribute('title')).toBe('repo：/srv/drb/repo\nnotes：/srv/drb/notes')
-  expect(heading()!.textContent).toBe(`DRB ${DRB.drb}`)
-  expect(await optionTexts(heading()!)).toEqual([
+  expect(chooser()!.textContent).toBe(`DRB ${DRB.drb}`)
+  expect(await optionTexts(chooser()!)).toEqual([
     ['不选工作区', null],
     ['blog', null],
     ['shop', null],
@@ -357,7 +360,7 @@ it('nobody lists DRBs: a session at one is named by its identity, its first root
   ])
 })
 
-it('DRBs are listed beside workspaces: the heading writes the title, and a DRB is selected as a workspace is', async () => {
+it('DRBs are listed beside workspaces: the composer writes the title, and a DRB is selected as a workspace is', async () => {
   const fake = createFakeClient()
   const { root } = await mountModule(fake.client, TENANT)
   await act(async () => {
@@ -365,9 +368,9 @@ it('DRBs are listed beside workspaces: the heading writes the title, and a DRB i
     providerOf(root, TAKEN.drbChoices).attach(drbs(async () => '写论文'))
   })
   await opened(fake, { resource: DRB, state: 'drb', directory: '/srv/drb/repo', roots: ROOTS })
-  expect(heading()!.textContent).toBe('写论文')
+  expect(chooser()!.textContent).toBe('写论文')
   expect(screen.getByText('工作目录：/srv/drb/repo')).toBeTruthy()
-  expect(await optionTexts(heading()!)).toEqual([
+  expect(await optionTexts(chooser()!)).toEqual([
     ['不选工作区', null],
     ['blog', null],
     ['shop', null],
@@ -375,7 +378,7 @@ it('DRBs are listed beside workspaces: the heading writes the title, and a DRB i
     ['写论文', null],
     ['修房子', null],
   ])
-  await pickOption(heading()!, /修房子/u)
+  await pickOption(chooser()!, /修房子/u)
   const moved = await fake.next('select-resource')
   expect(moved.body).toEqual({
     tenant: expect.anything(),
@@ -398,7 +401,7 @@ it('DRBs are listed beside workspaces: the heading writes the title, and a DRB i
   })
   await settle()
   expect(screen.getByText('没有换：这份 DRB 不在用')).toBeTruthy()
-  await pickOption(heading()!, /blog/u)
+  await pickOption(chooser()!, /blog/u)
   expect((await fake.next('select-resource')).body).toMatchObject({ resource: at(BLOG) })
 })
 
@@ -432,7 +435,26 @@ it('a session at a DRB opens that DRB where the assembly says its page is; at a 
   expect(screen.queryByRole('button', { name: '打开这份 DRB' })).toBeNull()
 })
 
-it('the title of the DRB cannot be read: the heading writes its identity', async () => {
+it('an archived session shows what it works in, and offers no other', async () => {
+  const fake = createFakeClient()
+  const { root } = await mountModule(fake.client, TENANT)
+  await act(async () => void holderOf(root).attach(list))
+  await opened(fake, { resource: at(BLOG), state: 'attached', directory: '/srv/blog' })
+  expect(chooser()).not.toBeNull()
+  fireEvent.pointerDown(screen.getByRole('button', { name: '更多' }), { button: 0 })
+  await settle()
+  fireEvent.click(screen.getByRole('menuitem', { name: '归档' }))
+  ;(await fake.next('archive-session')).answer({
+    outcome: 'succeeded',
+    body: { controlId: 'c', recalled: false },
+  })
+  await settle()
+  expect(document.querySelector('.omne-composer')).toBeNull()
+  expect(screen.queryByRole('combobox', { name: '工作区' })).toBeNull()
+  expect(document.querySelector('.omne-session-workspace')?.textContent).toBe('工作目录：/srv/blog')
+})
+
+it('the title of the DRB cannot be read: the composer writes its identity', async () => {
   const fake = createFakeClient()
   const { root } = await mountModule(fake.client, TENANT)
   await act(async () => {
@@ -444,7 +466,7 @@ it('the title of the DRB cannot be read: the heading writes its identity', async
     directory: '/srv/drb/repo',
     roots: ROOTS.slice(0, 1),
   })
-  expect(heading()!.textContent).toBe(`DRB ${DRB.drb}`)
+  expect(chooser()!.textContent).toBe(`DRB ${DRB.drb}`)
   expect(screen.getByText('工作目录：/srv/drb/repo').getAttribute('title')).toBe(
     '工作目录：/srv/drb/repo',
   )

@@ -82,6 +82,8 @@ system
           session-ui#1  [effective]
         session.picker
           session-ui#1  [effective]
+        session.resources
+          session-ui#1  [effective]
         session.run-failure
           session-ui#1  [effective]
         session.runs-ended
@@ -320,6 +322,8 @@ system
       session.model-choice  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.picker  [one, closed: grants-itself]
+        session-ui#1  [effective]
+      session.resources  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.run-failure  [list, v1.2]
         model-credential  [effective, model-ui#1]
@@ -714,6 +718,8 @@ system
           session-ui#1  [effective]
         session.composer.send
           session-ui#1  [effective]
+        session.composer.workspace
+          session-ui#1  [effective]
         session.header
           session-ui#1  [effective]
         session.header.model
@@ -723,8 +729,6 @@ system
         session.header.permission
           session-ui#1  [effective]
         session.header.title
-          session-ui#1  [effective]
-        session.header.workspace
           session-ui#1  [effective]
         session.list
           session-ui#1  [effective]

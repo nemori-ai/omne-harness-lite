@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 
-/** A press outside the bubble and its control folds it; inside is judged by the React tree, so a portal it opened counts. */
+/** A press outside the bubble and its controls folds it; inside is judged by the React tree, so a portal it opened counts. */
 export function usePressElsewhere(
   on: boolean,
-  control: RefObject<HTMLElement | null>,
+  controls: readonly RefObject<HTMLElement | null>[],
   fold: () => void,
 ): () => void {
   const inside = useRef(false)
   const folding = useRef(fold)
+  const exempt = useRef(controls)
   useLayoutEffect(() => {
     folding.current = fold
+    exempt.current = controls
   })
   useEffect(() => {
     if (!on) return undefined
@@ -17,7 +19,11 @@ export function usePressElsewhere(
       inside.current = false
     }
     const end = (event: PointerEvent): void => {
-      if (inside.current || event.composedPath().some(node => node === control.current)) return
+      const path = event.composedPath()
+      const onControl = exempt.current.some(
+        ({ current }) => current !== null && path.includes(current),
+      )
+      if (inside.current || onControl) return
       folding.current()
     }
     document.addEventListener('pointerdown', begin, true)
@@ -26,7 +32,7 @@ export function usePressElsewhere(
       document.removeEventListener('pointerdown', begin, true)
       document.removeEventListener('pointerdown', end)
     }
-  }, [on, control])
+  }, [on])
   return useCallback(() => {
     inside.current = true
   }, [])

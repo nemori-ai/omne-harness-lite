@@ -310,7 +310,7 @@ it('停靠的侧边区收起时留在格线轨道里滑走：不藏起元素，�
   const sheet = () => panel()?.querySelector(':scope > .omne-session-side-sheet')
   expect(sheet()?.querySelector('[data-side-pane="status"]')).toBeTruthy()
   fireEvent.click(control())
-  fireEvent.click(screen.getByRole('button', { name: '收起侧边区' }))
+  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
   expect(panel()?.hidden).toBe(false)
   expect(panel()?.dataset['open']).toBe('false')
   expect(sheet()).toBeTruthy()
@@ -365,7 +365,7 @@ it('F6 走得到侧边区：停靠时与墨框里都是一个区；收起的停�
   act(() => void moveRegion('next'))
   expect(panel()?.contains(document.activeElement)).toBe(true)
   act(() => (document.activeElement as HTMLElement).blur())
-  fireEvent.click(screen.getByRole('button', { name: '收起侧边区' }))
+  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
   expect(moveRegion('next')).toBe(false)
   expect(document.activeElement).toBe(document.body)
   act(() => room.resize(800))
@@ -373,6 +373,56 @@ it('F6 走得到侧边区：停靠时与墨框里都是一个区；收起的停�
   act(() => void moveRegion('next'))
   expect(panel()?.dataset['presentation']).toBe('bubble')
   expect(panel()?.contains(document.activeElement)).toBe(true)
+})
+
+const heading = () => document.querySelector<HTMLElement>('.omne-session-bar')!
+const toggle = (word: '展开' | '收起') => iconButton(heading(), `${word}侧边区`, 'fold')
+
+it('对话头最右端的开合钮：和按形做同一件事，名字说按下会怎样；侧边区没有一项时没有它', async () => {
+  stubRoom(1440)
+  const { root } = await opened()
+  const none = () => heading().querySelector('[data-icon="fold"]')
+  expect(none()).toBeNull()
+  const one = await contribute(root, 'one', ctx =>
+    sessionSide.contribute(ctx.shell, side('status', 0)),
+  )
+  expect(heading().querySelector('.omne-session-bar-end')?.lastElementChild).toBe(toggle('展开'))
+  fireEvent.click(toggle('展开'), { detail: 1 })
+  expect(folded()).toBe(false)
+  expect(toggle('收起').getAttribute('aria-controls')).toBe(panel()?.id)
+  expect([toggle('收起'), control()].map(each => each.getAttribute('aria-expanded'))).toEqual([
+    'true',
+    'true',
+  ])
+  fireEvent.click(control())
+  expect(folded()).toBe(true)
+  fireEvent.click(toggle('展开'), { detail: 1 })
+  fireEvent.click(toggle('收起'), { detail: 1 })
+  expect(folded()).toBe(true)
+  await act(async () => {
+    await one.dispose()
+  })
+  expect(none()).toBeNull()
+})
+
+it('窄时按开合钮展开墨框：按它自己不算按在别处，Escape 把焦点还给它，按形打开的还给形；从键盘打开时焦点进墨框', async () => {
+  stubRoom(800, boxes)
+  const { root } = await opened()
+  await contribute(root, 'one', ctx => sessionSide.contribute(ctx.shell, side('status', 0, '状态')))
+  fireEvent.click(toggle('展开'), { detail: 1 })
+  expect(panel()?.dataset['presentation']).toBe('bubble')
+  fireEvent.pointerDown(toggle('收起'), { button: 0 })
+  expect(toggle('收起').getAttribute('aria-expanded')).toBe('true')
+  fireEvent.keyDown(screen.getByTestId('status'), { key: 'Escape' })
+  expect(document.activeElement).toBe(toggle('展开'))
+  fireEvent.click(control())
+  fireEvent.keyDown(screen.getByTestId('status'), { key: 'Escape' })
+  expect(document.activeElement).toBe(control())
+  fireEvent.click(toggle('展开'), { detail: 0 })
+  await nextFrame()
+  expect(document.activeElement).toBe(panel()?.querySelector('[data-initial-focus]'))
+  fireEvent.keyDown(toggle('收起'), { key: 'Escape' })
+  expect(document.activeElement).toBe(toggle('展开'))
 })
 
 const HEADER = { left: 240, top: 0, width: 900, height: 64 }

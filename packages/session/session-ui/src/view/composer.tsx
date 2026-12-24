@@ -189,6 +189,7 @@ export type ComposerProps = Readonly<{
   drafts: ComposerDraftStore
   attachments: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
+  workspaces?: ReactNode
 }>
 
 /** The module's side of the composer's keys: where it shows itself, and which way a key sends now. */
@@ -295,10 +296,12 @@ export function Composer({
   drafts,
   attachments,
   assistant = NOBODY,
+  workspaces = null,
 }: ComposerProps) {
   const keys = useContext(ComposerKeysContext)
   const drawer = useContext(PartDrawContext)
   const { session } = state
+  const running = underWay(state.run)
   const [text, setText] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
   const place = useCaret(field)
@@ -408,7 +411,7 @@ export function Composer({
       <div className="omne-composer-actions">
         <div className="omne-composer-attachments">{attachments(session, draft.draft)}</div>
         <div className="omne-session-status">{status}</div>
-        {underWay(state.run) ? (
+        {running ? (
           <SendWays
             keyOf={keyOf}
             canSend={canSend}
@@ -425,11 +428,9 @@ export function Composer({
           inCall={useCallOpen(state.content.entries)}
         />
       </div>
+      {workspaces}
     </form>
   )
   if (drawer === null) return builtIn()
-  return sessionComposer.draw(drawer, builtIn, {
-    running: underWay(state.run),
-    empty: text.trim().length === 0,
-  })
+  return sessionComposer.draw(drawer, builtIn, { running, empty: text.trim().length === 0 })
 }

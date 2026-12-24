@@ -161,7 +161,7 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   }
 
   attach(source: WorkspaceChoiceSource): () => void {
-    return this.offered.attach(source)
+    return this.offered.attach(source, () => this.reread())
   }
 
   drbTitle(tenant: string, drb: string): string | null {
@@ -182,12 +182,25 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   attachDrbs(source: DrbChoiceSource): () => void {
     this.drbSource = source
     this.retitle()
-    const detach = this.drbOffered.attach(source)
+    const detach = this.drbOffered.attach(source, () => {
+      this.reread()
+      for (const key of this.titles.watched()) {
+        const [tenant, drb] = JSON.parse(key) as [string, string]
+        void this.loadDrbTitle(tenant, drb)
+      }
+    })
     return () => {
       detach()
       if (this.drbSource !== source) return
       this.drbSource = null
       this.retitle()
+    }
+  }
+
+  private reread(): void {
+    for (const key of this.selections.watched()) {
+      const [tenant, session] = JSON.parse(key) as [string, string]
+      void this.load(tenant, session)
     }
   }
 

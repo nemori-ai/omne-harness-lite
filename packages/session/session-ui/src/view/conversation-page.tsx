@@ -1,6 +1,5 @@
 import {
   BackIcon,
-  Button,
   ConversationIcon,
   EmptyState,
   formatDay,
@@ -28,6 +27,7 @@ import {
 } from 'react'
 import type { SessionBlockSubject } from '../points.ts'
 import { useArchived } from './archived.ts'
+import { ArchivedLine } from './archived-line.tsx'
 import { OpenPreview } from './open-preview.tsx'
 import {
   PreviewBoundary,
@@ -86,6 +86,7 @@ import { ItemView, speakerOf } from './parts.tsx'
 import { useReadsPoint } from './read-block.tsx'
 import { useFollowBottom, useOlderAbove } from './scroll.ts'
 import { FigureControl, SideFrameContext, useSideFrame } from './side-frame.tsx'
+import { SideToggle } from './side-toggle.tsx'
 import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
 import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
@@ -128,6 +129,7 @@ export type ConversationPageProps = Readonly<{
   ) => ReactNode
   queue?: (session: string, revision: string | null) => ReactNode
   waitingCalls?: WaitingCalls
+  attached?: Parts['attached']
   archived?: ArchivedStanding
   webPreview?: (props: WebPreviewProps) => ReactNode
   main?: Parts['main']
@@ -154,6 +156,7 @@ export function ConversationPage({
   work = () => null,
   queue = () => null,
   waitingCalls,
+  attached = () => null,
   archived,
   webPreview,
   belonging,
@@ -197,6 +200,7 @@ export function ConversationPage({
           work={work}
           queue={queue}
           waitingCalls={waitingCalls}
+          attached={attached}
           archived={archived}
           webPreview={webPreview}
           {...(belonging === undefined ? {} : { belonging })}
@@ -236,6 +240,7 @@ type Parts = Readonly<{
   ) => ReactNode
   queue: (session: string, revision: string | null) => ReactNode
   waitingCalls: WaitingCalls | undefined
+  attached: (session: string, revision: string | null, shut: boolean) => ReactNode
   archived: ArchivedStanding | undefined
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
   main: (state: Open, driver: SessionDriver, conversation: ReactNode) => ReactNode
@@ -311,6 +316,7 @@ function Page({
             renaming={rename.renaming}
           />
         )}
+        <SideToggle frame={frame} />
       </div>
     </header>
   )
@@ -502,6 +508,7 @@ function OpenSession({
   work,
   queue,
   waitingCalls,
+  attached,
   archived,
 }: Parts & { readonly state: Open; readonly claim: boolean; readonly driver: SessionDriver }) {
   const face = useCallFace(call)
@@ -513,6 +520,7 @@ function OpenSession({
   const lined = useMemo(() => inLine(state.content.entries), [state.content.entries])
   const { session } = state
   const point = useReadsPoint(state)
+  const workspaces = attached(session, state.revision, shut)
   const drawn = useMemo(
     () => (kind: string, source: BlockSource, fallback: ReactNode) =>
       block(
@@ -572,14 +580,17 @@ function OpenSession({
                 <div className="omne-call-deck">
                   {bar}
                   {shut && archived !== undefined && scope !== undefined ? (
-                    <ArchivedLine
-                      restore={async () => {
-                        setRestored(true)
-                        const said = await archived.restore(scope, state.session)
-                        driver.loadList()
-                        return said
-                      }}
-                    />
+                    <>
+                      <ArchivedLine
+                        restore={async () => {
+                          setRestored(true)
+                          const said = await archived.restore(scope, state.session)
+                          driver.loadList()
+                          return said
+                        }}
+                      />
+                      {workspaces}
+                    </>
                   ) : (
                     <Composer
                       state={state}
@@ -591,6 +602,7 @@ function OpenSession({
                       call={entry}
                       drafts={drafts}
                       attachments={attachments}
+                      workspaces={workspaces}
                       {...(assistant === undefined ? {} : { assistant })}
                     />
                   )}
@@ -613,24 +625,6 @@ function useOpenCall(entries: Open['content']['entries']) {
       ? { said: [], handed: 0 }
       : { said: lastSaid(entries, open), handed: handedBy(entries, open) }
   }, [entries])
-}
-
-function ArchivedLine({ restore }: { readonly restore: () => Promise<string | null> }) {
-  const [said, setSaid] = useState<string | null>(null)
-  return (
-    <p className="omne-session-archived" role="status">
-      这段会话已归档。
-      {said === null ? null : <span>{said}</span>}
-      <Button
-        type="button"
-        variant="link"
-        size="compact"
-        onClick={() => void restore().then(setSaid)}
-      >
-        恢复
-      </Button>
-    </p>
-  )
 }
 
 function useWaitingCalls(

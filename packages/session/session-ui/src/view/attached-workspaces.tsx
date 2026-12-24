@@ -1,7 +1,6 @@
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -18,13 +17,8 @@ import {
   SelectValue,
 } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import {
-  FOLD_RANK,
-  FoldedChoice,
-  HeadingChoice,
-  useHeadingRead,
-  useSaidOnce,
-} from './heading-fold.tsx'
+import { useSaidOnce } from './heading-fold.tsx'
+import { REREAD_EVERY_MS, usePaced } from './paced.ts'
 import { useOffered } from './use-offered.ts'
 import {
   reasonText,
@@ -37,7 +31,8 @@ import {
   type WorkspaceSelectionView,
 } from '../model/workspace-selection.ts'
 import type { ChoicesView } from '../model/offered-choices.ts'
-import { sessionHeaderWorkspace } from '../parts.ts'
+import type { ResourceChoice } from '../model/session-resources.ts'
+import { sessionComposerWorkspace } from '../parts.ts'
 import { outcomeSentence } from '../model/notices.ts'
 
 const NONE = '::none'
@@ -117,16 +112,25 @@ function ResourceSelect({
   value,
   shown,
   choices,
+  open,
+  onOpenChange,
   onValueChange,
 }: {
   readonly label: string
   readonly value: string
   readonly shown: string
   readonly choices: Choices
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
   readonly onValueChange: (value: SelectedResource | null) => void
 }) {
   return (
-    <Select value={value} onValueChange={picked => onValueChange(resourceOf(choices, picked))}>
+    <Select
+      value={value}
+      open={open}
+      onOpenChange={onOpenChange}
+      onValueChange={picked => onValueChange(resourceOf(choices, picked))}
+    >
       <SelectTrigger aria-label={label} size="sm">
         <SelectValue>{shown}</SelectValue>
       </SelectTrigger>
@@ -221,125 +225,92 @@ function useDrbLabel(store: WorkspaceSelectionStore, tenant: string, drb: string
 
 type Props = Readonly<{
   store: WorkspaceSelectionStore
+  choice: ResourceChoice
   tenant: string
   session: string
+  revision: string | null
+  shut: boolean
   onOpenDrb?: (drb: string) => void
 }>
 
-export function WorkspaceAction({ store, tenant, session, onOpenDrb }: Props) {
-  const inBar = useHeadingRead(store, tenant, session)
+function useSelection({ store, tenant, session, revision }: Props): WorkspaceSelectionView {
+  const at = usePaced(revision, REREAD_EVERY_MS)
+  useEffect(() => void store.load(tenant, session), [store, tenant, session, at])
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, session, listener),
     [store, tenant, session],
   )
-  const view = useSyncExternalStore(subscribe, () => store.read(tenant, session))
-  const workspaces = useOffered(store, tenant, inBar)
-  const drbs = useOffered(store.drbs, tenant, inBar)
+  return useSyncExternalStore(subscribe, () => store.read(tenant, session))
+}
+
+export function AttachedWorkspaces(props: Props) {
+  const { store, choice, tenant, session, shut, onOpenDrb } = props
+  const view = useSelection(props)
+  const workspaces = useOffered(store, tenant)
+  const drbs = useOffered(store.drbs, tenant)
   const drbLabel = useDrbLabel(store, tenant, view.kind === 'read' ? drbOf(view) : null)
+  const [open, setOpen] = useState(false)
   const [said, say] = useState<string | null>(null)
   useSaidOnce(said, say)
-  useEffect(() => {
-    if (inBar) say(null)
-  }, [store, tenant, session, inBar])
-  const told =
-    said === null ? null : (
-      <span className="omne-session-receipt" role="status">
-        {said}
-      </span>
-    )
+  useEffect(() => say(null), [store, tenant, session])
+  const offered = shut ? null : choicesOf(workspaces, drbs)
+  const choosable = offered !== null && view.kind === 'read'
+  useEffect(
+    () => (choosable ? choice.show(tenant, session, () => setOpen(true)) : undefined),
+    [choice, choosable, tenant, session],
+  )
   if (view.kind === 'unread') return null
-  if (view.kind === 'unreadable') {
-    const reason = `工作目录读不到：${outcomeSentence(view.reason)}`
+  const told = said === null ? null : <span role="status">{said}</span>
+  if (view.kind === 'unreadable')
     return (
-      <HeadingChoice
-        rank={FOLD_RANK.workspace}
-        bar={
-          <span className="omne-session-workspace" {...sessionHeaderWorkspace.props}>
-            <span role="status">{reason}</span>
-            {told}
-          </span>
-        }
-        menu={() => <DropdownMenuItem disabled>{reason}</DropdownMenuItem>}
-      />
+      <div className="omne-session-workspace" {...sessionComposerWorkspace.props}>
+        <span role="status">工作目录读不到：{outcomeSentence(view.reason)}</span>
+        {told}
+      </div>
     )
-  }
-  const offered = choicesOf(workspaces, drbs)
   const choices = offered === null ? null : withCurrent(offered, view, drbLabel)
   const at = view.resource ?? null
-  // Standing at none because all was taken away is not the choice of working without one: that can still be picked.
-  const picked = view.emptied === true ? EMPTIED : valueOf(at)
   const shown =
     drbLabel ??
     choices?.workspaces.find(choice => sameTarget(choice, workspaceAt(at)))?.label ??
     (view.emptied === true ? '没有工作区' : '不选工作区')
   const place = placeOf(view, drbLabel)
   const openedDrb = drbOf(view)
-  const sentence =
-    choices === null && drbLabel !== null && view.state !== 'unusable'
-      ? `${drbLabel} · ${place.text}`
-      : place.text
-  const select = (target: SelectedResource | null, tell: (text: string) => void) =>
+  const select = (target: SelectedResource | null) =>
     void store.select(tenant, session, target).then(text => {
-      if (text !== null) tell(text)
+      if (text !== null) say(text)
     })
   return (
-    <HeadingChoice
-      rank={FOLD_RANK.workspace}
-      bar={
-        <span className="omne-session-workspace" {...sessionHeaderWorkspace.props}>
-          {choices === null ? null : (
-            <ResourceSelect
-              label="工作区"
-              value={picked}
-              shown={shown}
-              choices={choices}
-              onValueChange={target => select(target, say)}
-            />
-          )}
-          {openedDrb === null || onOpenDrb === undefined ? null : (
-            <IconButton
-              label="打开这份 DRB"
-              size="icon-compact"
-              onClick={() => onOpenDrb(openedDrb)}
-            >
-              <OpenIcon aria-hidden="true" />
-            </IconButton>
-          )}
-          <span className="omne-session-workspace-place" title={place.hint}>
-            {sentence}
-          </span>
-          {told}
-        </span>
-      }
-      menu={tell => (
-        <>
-          {choices === null ? null : (
-            <FoldedChoice
-              label="工作区"
-              value={picked}
-              shown={shown}
-              options={[
-                { value: NONE, label: '不选工作区' },
-                ...choices.workspaces.map(workspaceOption),
-                ...choices.drbs.map(choice => ({
-                  ...drbOption(choice),
-                  note: choice.note ?? 'DRB',
-                })),
-              ]}
-              onPick={picked => select(resourceOf(choices, picked), tell)}
-            />
-          )}
-          {openedDrb === null || onOpenDrb === undefined ? null : (
-            <DropdownMenuItem onSelect={() => onOpenDrb(openedDrb)}>打开这份 DRB</DropdownMenuItem>
-          )}
-          <DropdownMenuLabel className="omne-session-place-line">
-            <span className="omne-session-workspace-place" title={place.hint}>
-              {sentence}
-            </span>
-          </DropdownMenuLabel>
-        </>
+    <div className="omne-session-workspace" {...sessionComposerWorkspace.props}>
+      {choices === null ? null : (
+        <ResourceSelect
+          label="工作区"
+          // Standing at none because all was taken away is not the choice of working without one: that can still be picked.
+          value={view.emptied === true ? EMPTIED : valueOf(at)}
+          shown={shown}
+          choices={choices}
+          open={open}
+          onOpenChange={setOpen}
+          onValueChange={select}
+        />
       )}
-    />
+      {openedDrb === null || onOpenDrb === undefined ? null : (
+        <IconButton
+          type="button"
+          label="打开这份 DRB"
+          size="icon-compact"
+          onClick={() => onOpenDrb(openedDrb)}
+        >
+          <OpenIcon aria-hidden="true" />
+        </IconButton>
+      )}
+      <span className="omne-session-workspace-place" title={place.hint}>
+        {choices === null && drbLabel !== null && view.state !== 'unusable'
+          ? `${drbLabel} · ${place.text}`
+          : place.text}
+      </span>
+      {told}
+    </div>
   )
 }
 

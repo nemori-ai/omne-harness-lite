@@ -203,7 +203,7 @@ function SideBubble({
   const unfold = useUnfold(frame.shown)
   const bubble = useRef<HTMLElement>(null)
   const box = useSeatBox(frame, unfold.kept)
-  const { shown, openedByKeyboard, close, control } = frame
+  const { shown, openedByKeyboard, close, control, toggleButton } = frame
   useEffect(() => {
     if (!shown || !openedByKeyboard) return undefined
     const frameId = requestAnimationFrame(() => {
@@ -211,7 +211,7 @@ function SideBubble({
     })
     return () => cancelAnimationFrame(frameId)
   }, [shown, openedByKeyboard])
-  const pressedInside = usePressElsewhere(shown, control, () => close(false))
+  const pressedInside = usePressElsewhere(shown, [control, toggleButton], () => close(false))
   if (!unfold.kept || box === null) return null
   return (
     <InkBubble
