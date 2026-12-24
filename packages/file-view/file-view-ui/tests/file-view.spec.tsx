@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { SourceRead } from '@omne-harness/file-view-contract'
 import type { FileViewHost } from '../src/host.ts'
 import { FileView, type FileViewProps } from '../src/view/file-view.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
@@ -212,6 +213,46 @@ describe('会话文件阅读副本', () => {
     expect(await screen.findByText('新的一句')).not.toBeNull()
     watching.disconnect()
     expect(said.filter(text => text.includes('不符'))).toEqual([])
+  })
+
+  const LOST: SourceRead = { kind: 'unreadable', reason: '连不上服务' }
+
+  it('变了以后没读成：旧的留着并写明，来源再说一次就重读，版本没变也一样', async () => {
+    const source = memorySource('a.md', 'text/markdown', encode('旧的一句'))
+    render(<FileView source={source} />)
+    expect(await screen.findByText('旧的一句')).not.toBeNull()
+    const now = encode('新的一句')
+    act(() => {
+      source.become({}, now)
+      source.hold(LOST)
+    })
+    expect(await screen.findByText('没有读到现在的内容：连不上服务。')).not.toBeNull()
+    expect(screen.getByText('旧的一句')).not.toBeNull()
+    await act(async () => source.become({ doubt: '连接断了。' }))
+    expect(screen.getAllByRole('status').map(each => each.textContent)).toEqual(['连接断了。'])
+    expect(screen.getByText('旧的一句')).not.toBeNull()
+    source.hold({ kind: 'read', bytes: now })
+    act(() => source.become({ doubt: undefined } as never))
+    expect(await screen.findByText('新的一句')).not.toBeNull()
+    expect(screen.queryByText('旧的一句')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+    const reads = source.reads.length
+    await act(async () => source.become({}))
+    expect(source.reads).toHaveLength(reads)
+  })
+
+  it('第一次就没读成的，来源再说一次就重读；正在读时说的，等这一次没读成再读一次', async () => {
+    const bytes = encode('一句')
+    const source = memorySource('a.md', 'text/markdown', bytes)
+    source.hold(LOST)
+    render(<FileView source={source} />)
+    act(() => {
+      source.hold({ kind: 'read', bytes })
+      source.become({})
+    })
+    expect(await screen.findByText('一句')).not.toBeNull()
+    expect(source.reads).toHaveLength(2)
+    expect(screen.queryByText('连不上服务')).toBeNull()
   })
 
   it('放它的地方再画一次时，正读着的副本不重排；点链接走的是此刻的去处', async () => {

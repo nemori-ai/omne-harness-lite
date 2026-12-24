@@ -31,24 +31,45 @@ export type ShownFile = Readonly<{
 
 export type FileViewProps = ShownFile & Readonly<{ host?: FileViewHost; maxBytes?: number }>
 
-/** Reads the version once. The one shown stays until the next is there, so a changed file turns in place. */
-function useVersion(source: FileSource, version: string | null): WholeFile | null {
-  const [read, setRead] = useState<WholeFile | null>(null)
+type Shown = Readonly<{ bytes: Uint8Array | null; failure: string | null }>
+
+/** What was read last stays until the version there is now is read. A failed read is tried again at the next news. */
+function useVersion(source: FileSource, version: string | null): Shown {
+  const [shown, setShown] = useState<Shown>({ bytes: null, failure: null })
   useEffect(() => {
     if (version === null) return undefined
-    let live = true
-    void readVersion(source, version)
-      .catch((): WholeFile => ({ kind: 'failed', reason: '文件无法解码。' }))
-      .then(answer => {
-        const overtaken = source.facts().version !== version
-        if (live && !overtaken) setRead(answer)
-      })
+    let [live, failed, news] = [true, false, 0]
+    const read = async (): Promise<void> => {
+      const before = news
+      failed = false
+      const answer = await readVersion(source, version).catch((): WholeFile => ({
+        kind: 'failed',
+        reason: '文件无法解码。',
+      }))
+      if (!live) return
+      failed = answer.kind === 'failed'
+      if (source.facts().version !== version) return
+      setShown(({ bytes }) =>
+        answer.kind === 'read'
+          ? { bytes: answer.bytes, failure: null }
+          : { bytes, failure: answer.reason },
+      )
+      if (failed && news !== before) await read()
+    }
+    const stop = source.watch(() => {
+      news += 1
+      if (failed) void read()
+    })
+    void read()
     return () => {
       live = false
+      stop()
     }
   }, [source, version])
-  return read
+  return shown
 }
+
+const notReadNow = (reason: string): string => `没有读到现在的内容：${reason.replace(/。$/u, '')}。`
 
 /** Follows a link found in a file: another file beside it, or a page of the web. Says why when it leads nowhere.
  * `follow` stays one function while the place around it draws again, so that what is read is not laid out anew. */
@@ -83,10 +104,11 @@ export function FileView({
   const chosen = previewerOf(facts.mediaType ?? UNKNOWN_TYPE, facts.bytes, facts.name)
   const over = facts.bytes > maxBytes
   const keeps = actions !== undefined
-  const read = useVersion(source, chosen === undefined || over ? null : facts.version)
+  const { bytes, failure } = useVersion(source, chosen === undefined || over ? null : facts.version)
   const { said, follow } = useFollow(source, openWeb)
   const [bar, setBar] = useState<HTMLDivElement | null>(null)
   const [ownsSave, setOwnsSave] = useState(false)
+  const doubt = facts.doubt ?? (bytes === null || failure === null ? null : notReadNow(failure))
   const body = (): ReactNode => {
     if (chosen === undefined) return <NoPreview />
     if (over)
@@ -95,15 +117,19 @@ export function FileView({
           {`这个文件有 ${sizeWords(facts.bytes)}，超过预览的上限 ${sizeWords(maxBytes)}${keeps ? KEEP : '。'}`}
         </p>
       )
-    if (read === null) return <LoadingState label="正在读文件…" />
-    if (read.kind === 'failed') return <p role="status">{read.reason}</p>
+    if (bytes === null)
+      return failure === null ? (
+        <LoadingState label="正在读文件…" />
+      ) : (
+        <p role="status">{failure}</p>
+      )
     const { view: View, opening } = chosen.previewer
     return (
       <Suspense fallback={<LoadingState label={opening ?? '正在读文件…'} />}>
         <View
           source={source}
           facts={facts}
-          bytes={read.bytes}
+          bytes={bytes}
           mediaType={chosen.mediaType}
           follow={follow}
           host={host}
@@ -121,9 +147,9 @@ export function FileView({
         <div ref={setBar} className="omne-preview-actions" />
         {ownsSave ? null : actions}
       </div>
-      {facts.doubt === undefined ? null : (
+      {doubt === null ? null : (
         <InlineNotice tone="neutral" role="status">
-          <p>{facts.doubt}</p>
+          <p>{doubt}</p>
         </InlineNotice>
       )}
       {said === null ? null : <p role="status">{said}</p>}
