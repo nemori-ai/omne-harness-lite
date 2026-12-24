@@ -91,7 +91,20 @@ const WHOLE = {
   },
 }
 
-export type CodeEditor = Readonly<{ wrap: (on: boolean) => void; destroy: () => void }>
+export type CodeEditor = Readonly<{
+  wrap: (on: boolean) => void
+  turnInto: (text: string) => void
+  destroy: () => void
+}>
+
+export function changeBetween(was: string, now: string) {
+  const shorter = Math.min(was.length, now.length)
+  let from = 0
+  while (from < shorter && was[from] === now[from]) from += 1
+  let end = 0
+  while (end < shorter - from && was[was.length - 1 - end] === now[now.length - 1 - end]) end += 1
+  return { from, to: was.length - end, insert: now.slice(from, now.length - end) }
+}
 
 /** A read-only reader of one text: line numbers, find, folding, and the inks of its language once that has loaded.
  * The language is the one the name tells, else the one named; a text of no known language is drawn plain. */
@@ -138,6 +151,10 @@ export function openCode(
   )
   return {
     wrap: on => view.dispatch({ effects: wrapping.reconfigure(on ? EditorView.lineWrapping : []) }),
+    turnInto: text => {
+      const now = EditorState.create({ doc: text }).doc.toString()
+      view.dispatch({ changes: changeBetween(view.state.doc.toString(), now) })
+    },
     destroy: () => {
       live = false
       view.destroy()

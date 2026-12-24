@@ -1,5 +1,5 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
-import { LoadingState } from '@omne-harness/ui-kit'
+import { InlineNotice, LoadingState } from '@omne-harness/ui-kit'
 import {
   Suspense,
   useCallback,
@@ -14,8 +14,8 @@ import type { FileViewHost } from '../host.ts'
 import { isFileLink } from '../model/preview-document.ts'
 import { sizeWords } from '../model/size-words.ts'
 import { readVersion, type WholeFile } from '../model/whole-file.ts'
-import { NO_PREVIEW } from './fallback-preview.tsx'
-import { PreviewBarContext, PreviewOwnsSaveContext } from './preview-tools.tsx'
+import { KEEP, NoPreview } from './fallback-preview.tsx'
+import { OriginalKeptContext, PreviewBarContext, PreviewOwnsSaveContext } from './preview-tools.tsx'
 import { previewerOf } from './previewers.ts'
 
 export const VIEW_MAX_BYTES = 64 * 1024 * 1024
@@ -40,7 +40,8 @@ function useVersion(source: FileSource, version: string | null): WholeFile | nul
     void readVersion(source, version)
       .catch((): WholeFile => ({ kind: 'failed', reason: '文件无法解码。' }))
       .then(answer => {
-        if (live) setRead(answer)
+        const overtaken = source.facts().version !== version
+        if (live && !overtaken) setRead(answer)
       })
     return () => {
       live = false
@@ -81,16 +82,17 @@ export function FileView({
   const facts = useSyncExternalStore(source.watch, source.facts)
   const chosen = previewerOf(facts.mediaType ?? UNKNOWN_TYPE, facts.bytes, facts.name)
   const over = facts.bytes > maxBytes
+  const keeps = actions !== undefined
   const read = useVersion(source, chosen === undefined || over ? null : facts.version)
   const { said, follow } = useFollow(source, openWeb)
   const [bar, setBar] = useState<HTMLDivElement | null>(null)
   const [ownsSave, setOwnsSave] = useState(false)
   const body = (): ReactNode => {
-    if (chosen === undefined) return <p role="status">{NO_PREVIEW}</p>
+    if (chosen === undefined) return <NoPreview />
     if (over)
       return (
         <p role="status">
-          {`这个文件有 ${sizeWords(facts.bytes)}，超过预览的上限 ${sizeWords(maxBytes)}，可以用「取回」保存原件。`}
+          {`这个文件有 ${sizeWords(facts.bytes)}，超过预览的上限 ${sizeWords(maxBytes)}${keeps ? KEEP : '。'}`}
         </p>
       )
     if (read === null) return <LoadingState label="正在读文件…" />
@@ -119,10 +121,17 @@ export function FileView({
         <div ref={setBar} className="omne-preview-actions" />
         {ownsSave ? null : actions}
       </div>
+      {facts.doubt === undefined ? null : (
+        <InlineNotice tone="neutral" role="status">
+          <p>{facts.doubt}</p>
+        </InlineNotice>
+      )}
       {said === null ? null : <p role="status">{said}</p>}
-      <PreviewOwnsSaveContext.Provider value={setOwnsSave}>
-        <PreviewBarContext.Provider value={bar}>{body()}</PreviewBarContext.Provider>
-      </PreviewOwnsSaveContext.Provider>
+      <OriginalKeptContext.Provider value={keeps}>
+        <PreviewOwnsSaveContext.Provider value={setOwnsSave}>
+          <PreviewBarContext.Provider value={bar}>{body()}</PreviewBarContext.Provider>
+        </PreviewOwnsSaveContext.Provider>
+      </OriginalKeptContext.Provider>
     </>
   )
 }

@@ -4,13 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FileViewHost } from '../src/host.ts'
 import { FileView, type FileViewProps } from '../src/view/file-view.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
-import { NO_PREVIEW } from '../src/view/fallback-preview.tsx'
+import { changeBetween } from '../src/view/code-editor.ts'
 import { HtmlPreview, RUN_LIMIT } from '../src/view/html-preview.tsx'
 import { mountReadingCopy } from '../src/view/reading-copy.ts'
 import { memorySource, previewed, TENANT } from './fixtures/memory-source.ts'
 
 afterEach(cleanup)
 const encode = (value: string) => new TextEncoder().encode(value)
+/** What the owner of a file offers when it can be kept. */
+const KEEPING = <i />
 
 describe('会话文件阅读副本', () => {
   it('正文保留标题、表格、引文与脚注，移除文档可执行内容和网络资源', () => {
@@ -113,6 +115,7 @@ describe('会话文件阅读副本', () => {
   it('超过预览预算的文件不读原件，写明大小并指向「取回」（C9）', async () => {
     const source = await shown('big.pdf', 'application/pdf', encode('%PDF-1.7 big'), {
       previewMaxBytes: 4,
+      actions: KEEPING,
     })
     expect(
       await screen.findByText('这个文件有 12 B，超过预览的上限 4 B，可以用「取回」保存原件。'),
@@ -166,6 +169,51 @@ describe('会话文件阅读副本', () => {
     expect(source.reads).toHaveLength(2)
   })
 
+  it('文件变了，读代码的人停在原处：还是同一个编辑器，只换掉不一样的那一段', async () => {
+    const source = memorySource('cart.ts', 'text/x-typescript', encode('const a = 1\nconst b = 2'))
+    render(<FileView source={source} />)
+    const lines = await waitFor(() => {
+      const found = document.querySelector('.cm-content')
+      expect(found).not.toBeNull()
+      return found!
+    })
+    act(() => source.become({}, encode('import x\nconst a = 1\nconst b = 3')))
+    await waitFor(() => expect(lines.textContent).toContain('const b = 3'))
+    expect(document.querySelector('.cm-content')).toBe(lines)
+    expect(lines.textContent).toContain('import x')
+    expect(changeBetween('abcXdef', 'abcYYdef')).toEqual({ from: 3, to: 4, insert: 'YY' })
+    expect(changeBetween('aa', 'aaa')).toEqual({ from: 2, to: 2, insert: 'a' })
+    expect(changeBetween('same', 'same')).toEqual({ from: 4, to: 4, insert: '' })
+  })
+
+  it('来源说看到的可能不是现在的样子，就写在头的下面，正文照旧；说回来就撤掉', async () => {
+    const source = memorySource('a.md', 'text/markdown', encode('一句'))
+    render(<FileView source={source} />)
+    expect(await screen.findByText('一句')).not.toBeNull()
+    act(() => source.become({ doubt: '这个文件已经不在了。' }))
+    expect(screen.getByRole('status').textContent).toBe('这个文件已经不在了。')
+    expect(screen.getByText('一句')).not.toBeNull()
+    act(() => source.become({ doubt: undefined } as never))
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('正读着时文件又变了，旧的留着直到新的读到，不闪一句「版本不符」', async () => {
+    const source = memorySource('a.md', 'text/markdown', encode('旧的一句'))
+    render(<FileView source={source} />)
+    const said: string[] = []
+    const watching = new MutationObserver(() => said.push(document.body.textContent ?? ''))
+    watching.observe(document.body, { subtree: true, childList: true, characterData: true })
+    expect(await screen.findByText('旧的一句')).not.toBeNull()
+    act(() => {
+      source.become({}, encode('半路的一句'))
+      source.hold({ kind: 'changed' })
+    })
+    source.become({}, encode('新的一句'))
+    expect(await screen.findByText('新的一句')).not.toBeNull()
+    watching.disconnect()
+    expect(said.filter(text => text.includes('不符'))).toEqual([])
+  })
+
   it('放它的地方再画一次时，正读着的副本不重排；点链接走的是此刻的去处', async () => {
     const source = memorySource(
       'a.html',
@@ -214,19 +262,27 @@ describe('会话文件阅读副本', () => {
   })
 
   it('交付的录音还没有播放器：读出来不是文字，点名「取回」', async () => {
-    await shown('会议.wav', 'audio/wav', new Uint8Array([82, 73, 70, 70, 0, 255]))
-    expect((await screen.findByText(/「取回」/)).textContent).toBe(NO_PREVIEW)
+    await shown('会议.wav', 'audio/wav', new Uint8Array([82, 73, 70, 70, 0, 255]), {
+      actions: KEEPING,
+    })
+    expect((await screen.findByText(/不能预览/)).textContent).toBe(
+      '这种格式不能预览，可以用「取回」保存原件。',
+    )
     expect(document.querySelector('audio')).toBeNull()
   })
 
-  it('读出来不是文字的格式点名「取回」；太大的不去读就这样说', async () => {
-    await shown('数据.bin', 'application/octet-stream', new Uint8Array([0, 159, 146, 150]))
+  it('读出来不是文字的格式点名「取回」；太大的不去读就这样说；没有取回的来源不提它', async () => {
+    const binary = new Uint8Array([0, 159, 146, 150])
+    await shown('数据.bin', 'application/octet-stream', binary, { actions: KEEPING })
     expect((await screen.findByText(/「取回」/)).getAttribute('role')).toBe('status')
+    cleanup()
+    await shown('数据.bin', 'application/octet-stream', binary)
+    expect((await screen.findByText(/不能预览/)).textContent).toBe('这种格式不能预览。')
     cleanup()
     const source = memorySource('包.zip', 'application/zip', new Uint8Array(), {
       bytes: 2_000_000,
     })
-    render(<FileView source={source} />)
+    render(<FileView source={source} actions={KEEPING} />)
     expect(screen.getByRole('status').textContent).toContain('「取回」')
     expect(source.reads).toEqual([])
   })

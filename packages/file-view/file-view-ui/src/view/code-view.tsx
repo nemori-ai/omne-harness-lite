@@ -12,13 +12,18 @@ function Reader({
   const place = useRef<HTMLDivElement>(null)
   const [wrapped, setWrapped] = useState(true)
   const [editor, setEditor] = useState<CodeEditor | null>(null)
+  const latest = useRef(text)
+  useEffect(() => {
+    latest.current = text
+    editor?.turnInto(text)
+  }, [editor, text])
   useEffect(() => {
     let live = true
     let opened: CodeEditor | undefined
     void import('./code-editor.ts').then(
       ({ openCode }) => {
         if (!live || place.current === null) return
-        opened = openCode(place.current, { text, name, language, wrapped: true })
+        opened = openCode(place.current, { text: latest.current, name, language, wrapped: true })
         setEditor(opened)
       },
       () => undefined,
@@ -29,7 +34,7 @@ function Reader({
       setEditor(null)
       setWrapped(true)
     }
-  }, [text, name, language])
+  }, [name, language])
   return (
     <>
       <PreviewTools>

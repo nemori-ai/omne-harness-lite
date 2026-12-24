@@ -4,7 +4,7 @@ export type SourceAccess = Readonly<{ kind: 'read-only'; reason: string }>
 
 export type SourceFacts = Readonly<{
   name: string
-  /** Where the file is from, in words that tell two files of one name apart. */
+  /** Where the file is from, in words that tell two files of one name apart. `doubt`: why what is seen may be old. */
   origin: string
   mediaType?: string
   bytes: number
@@ -12,6 +12,7 @@ export type SourceFacts = Readonly<{
   version: string
   scriptsOpen: 'running' | 'reading'
   access: SourceAccess
+  doubt?: string
 }>
 
 export type SourceRead =
