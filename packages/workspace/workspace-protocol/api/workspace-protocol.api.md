@@ -1323,6 +1323,9 @@ export declare const workspaceProtocol: {
                 } | {
                     readonly afterMs: number;
                     readonly why: "forgotten";
+                } | {
+                    readonly nowMs: number;
+                    readonly why: "ahead";
                 }>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
