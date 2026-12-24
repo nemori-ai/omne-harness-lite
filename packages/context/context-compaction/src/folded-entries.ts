@@ -181,6 +181,8 @@ export function genreOf(entries: readonly FoldEntry[]): FoldGenre {
   let total = 0
   let tool = 0
   for (const entry of entries) {
+    // A fold is text about the work: what the work is made of shows in what came after it.
+    if (isPriorFolded(entry)) continue
     total += entry.tokens
     if (entry.role === 'tool' || entry.calls.length > 0) tool += entry.tokens
   }

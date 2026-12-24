@@ -73,18 +73,28 @@ extension Hand {
     return (raw as? NSNumber)?.doubleValue ?? (raw as? String).flatMap(Double.init)
   }
 
-  /// The application chooses by itself once no letter came for a second; its menu never opens.
+  /// The application chooses by itself once no letter came for a second; its menu never opens. A tool bar does it to what
+  /// has the keyboard, which is this list then: it shows the choice, and shows the old one again once the keyboard is back.
   mutating func pick(_ step: [String: Any]) throws -> Came {
     let (aim, one, wanted) = (try aim(), try element(step), step["option"] as? String ?? "")
-    if alike(try chosen(one)) == alike(wanted) { return .already }
+    func stands() throws -> Bool { alike(try chosen(one)) == alike(wanted) }
+    if try stands() { return .already }
     try go()
     var right = false
     try turned(step, aim) { aim in
+      let had = try attribute(app, kAXFocusedUIElementAttribute).map { $0 as! AXUIElement }
+      let part = try had.flatMap { try attribute($0, kAXSelectedTextRangeAttribute) }
       AXUIElementSetAttributeValue(one, kAXFocusedAttribute as CFString, kCFBooleanTrue)
       guard try until(300, { try focused(one) }) else { throw Unable.notTheKeyWindow }
       try hears()
       try say(wanted, aim)
-      right = shows(1800) { alike(try chosen(one)) == alike(wanted) }
+      right = shows(1800, stands)
+      guard let had, !CFEqual(had, one) else { return }
+      AXUIElementSetAttributeValue(had, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+      // A field of one line that gets the keyboard chooses all of its text.
+      if let part { AXUIElementSetAttributeValue(had, kAXSelectedTextRangeAttribute as CFString, part) }
+      usleep(150_000)
+      right = right && shows(0, stands)
     }
     return right ? .kept : .sent
   }

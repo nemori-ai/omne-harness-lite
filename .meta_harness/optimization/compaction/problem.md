@@ -201,11 +201,11 @@ $$D_\pi(k) = 1 - \bigl(1 - D_{\text{DPI}}(k)\bigr)\bigl(1 - D_{\text{cap}}(k)\bi
 
 ### 评测时的窗口
 
-2026-12-15 起（负责人要求先把量具换到真实超长尺度并做好数据集重构，见[预先登记 r02-scale](prereg/r02-scale.md)）：评测一律采用被测型号在 `official-profiles.json` 与 `operator-defaults.ts`（`compactionTriggerPercent = '95'`）中的**真实标称窗口与硬输入上限**，不再按每题历史长度把窗口缩成 `H / 0.95 + F`（旧做法把 3.5 万中位历史压进约 5 千 token 预算，既掩盖了 Anthropic `input = 872,000 < 0.95 × 1,000,000` 与 OpenAI `input = 922,000 < 0.95 × 1,050,000` 在硬输入上限处先于 `0.95 W` 触发压缩并切向 `material` 64 KiB 修剪摘要的真实路径，也罚死了真实百万窗口下「清旧工具输出、留日志定位指针、按需 `Sessions` 查回」的主杠杆）。
+2026-12-15 起（负责人要求先把量具换到真实超长尺度并做好数据集重构，见[预先登记 r02-scale](prereg/r02-scale.md)）：评测一律采用被测型号在 `official-profiles.json` 与 `operator-defaults.ts`（`compactionTriggerPercent = '95'`）中的**真实标称窗口与硬输入上限**，不再按每题历史长度把窗口缩成 `H / 0.95 + F`（发行缺省 2026-12-24 起是 `'40'`，此后的评测按它；旧做法把 3.5 万中位历史压进约 5 千 token 预算，既掩盖了 Anthropic `input = 872,000 < 0.95 × 1,000,000` 与 OpenAI `input = 922,000 < 0.95 × 1,050,000` 在硬输入上限处先于 `0.95 W` 触发压缩并切向 `material` 64 KiB 修剪摘要的真实路径，也罚死了真实百万窗口下「清旧工具输出、留日志定位指针、按需 `Sessions` 查回」的主杠杆）。
 
 真实窗口量具（[bench/eval/bridge.ts](bench/eval/bridge.ts)、[bench/eval/scale_eval.py](bench/eval/scale_eval.py)）的规则：
 
-- **预算与单调链式压缩走产品原件。** 每个型号的有效触发线取 `min(input, floor(0.95 × W) − headroom)`（`judgeBudget`）；`H + F` 跨过该触发线时在原子调用配对边界自然触发 1..K 次链式压缩（Grok 4.7 的 50 万窗口在 >60 万与 ≥85 万样本上自然走 2 次链式压缩），每次均经产品 `judgeCompaction` 核对 `CompactionBase.kind = 'initial' | 'previous'` 与 `project()` 真实线序 `[...retained, compactionAtCoverTo, ...after]`。`H + F` 尚未跨过某型号自然触发线的条目，在前缀末尾显式执行一次 `/compact`（`natural-or-end`），保留预算、摘要 `original` / `material` 装入判定与 `< 0.15 W` 守线仍全部按该型号真实 `W` 与 `input` 计算。
+- **预算与单调链式压缩走产品原件。** 每个型号的有效触发线取 `min(input, floor(p × W) − headroom)`，`p` 是发行缺省的触发比例（`judgeBudget`）；`H + F` 跨过该触发线时在原子调用配对边界自然触发 1..K 次链式压缩（Grok 4.7 的 50 万窗口在 >60 万与 ≥85 万样本上自然走 2 次链式压缩），每次均经产品 `judgeCompaction` 核对 `CompactionBase.kind = 'initial' | 'previous'` 与 `project()` 真实线序 `[...retained, compactionAtCoverTo, ...after]`。`H + F` 尚未跨过某型号自然触发线的条目，在前缀末尾显式执行一次 `/compact`（`natural-or-end`），保留预算、摘要 `original` / `material` 装入判定与 `< 0.15 W` 守线仍全部按该型号真实 `W` 与 `input` 计算。
 - **成对比较无查回与 `Sessions` 只读查回。** 同一压缩后投影同时跑 `no-lookup`（`tool_choice="none"` 单轮问答，隔离工作记忆保真）与 `lookup`（挂载产品 `packages/session/session-tools` 与 `session-search` 的真实 `Sessions` 工具，`resultMaxBytes = 131,072`、`pageBytes = 32,768`、至多 6 步只读搜索与分页回读本会话完整未删减日志），并在带 `continuation` 交代的条目上测续作通过率与用户重述率。
 - **超过单次输入上限时的因果上参照。** `H + F <= max_single_call_input` 时跑单次完整历史 `direct-full`；超出单次输入上限（如 Grok 上 >50 万、OpenAI 上 >92.2 万或超百万多轮会话）时不再标为「不适用」丢弃，改跑无特权的因果上参照 `oracle-lookup`（装入 `0.72 × max_single_call_input` 的最长完整原子尾段，并开放 8 步 `Sessions` 查回 `0..H-1` 全日志）。
 

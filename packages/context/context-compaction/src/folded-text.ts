@@ -155,7 +155,7 @@ const CLASSES = Uint8Array.from({ length: 0x80 }, (_, code) => {
   const char = String.fromCharCode(code)
   return /\w/.test(char) ? WORD_CHAR : /\s/.test(char) ? SPACE_CHAR : 0
 })
-const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff
+export const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff
 
 /** A quick guess at the tokens of a text: enough to weigh one line against another, never to tell what fits. */
 export function estimateTokens(text: string): number {

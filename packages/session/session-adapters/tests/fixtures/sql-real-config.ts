@@ -12,7 +12,7 @@ export function realConfig(storageRoot: string): SqliteStorageConfig {
     maxCommandBytes: 1048576,
     maxRequestBytes: 4194304,
     globalInFlightWriteBytes: 67108864,
-    maxJsonDepth: 80,
+    maxJsonDepth: 64,
     maxResponseBytes: 65536,
     maxOperationResponseBytes: 1048576,
     globalWriteResponseBytes: 33554432,

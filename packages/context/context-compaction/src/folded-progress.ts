@@ -1,5 +1,5 @@
 import { flattenText } from './folded-text.ts'
-import type { StateFoldedWzConfiguration } from './default-configuration.ts'
+import { retainPercentOf, type StateFoldedWzConfiguration } from './default-configuration.ts'
 import { isPriorFolded, type FoldEntry, type FoldGenre } from './folded-entries.ts'
 import { evaluateOnlineHandoffSensor, type OnlineHandoffSensorReading } from './handoff-sensor.ts'
 
@@ -12,10 +12,7 @@ export function sensorReadingOf(args: {
   configuration: StateFoldedWzConfiguration
 }): OnlineHandoffSensorReading {
   const { genre, progress, windowTokens, configuration } = args
-  const retainPercent =
-    genre === 'dialogue'
-      ? configuration.dialogueRetainPercent
-      : configuration.trajectoryRetainPercent
+  const retainPercent = retainPercentOf(configuration, genre)
   const estimatedRetain = Math.floor((windowTokens * retainPercent) / 100)
   const hotCapacity = Math.max(
     1,
