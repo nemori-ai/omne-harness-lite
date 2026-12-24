@@ -185,6 +185,11 @@ describe('what the agent is told', () => {
       ['taken', 'returned'],
     ],
     ['nothing of the return where it did not stop', [take, heard(1, false), back()], ['taken']],
+    [
+      'of its return though it was at rest when it heard of the second take over',
+      [take, heard(1), back(), take, heard(3, false), back()],
+      ['taken', 'returned', 'taken', 'returned'],
+    ],
     ['of its return after long', [take, heard(1), due], ['taken', 'returned']],
     ['of the lock once', [lock, lock], ['locked']],
     ['nothing of a lock taken off', [lock, heard(1), unlock], ['locked']],

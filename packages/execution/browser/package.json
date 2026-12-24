@@ -32,6 +32,7 @@
   "dependencies": {
     "@omne-harness/browser-contract": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",
+    "@omne-harness/handover": "workspace:*",
     "tldts": "catalog:"
   },
   "devDependencies": {

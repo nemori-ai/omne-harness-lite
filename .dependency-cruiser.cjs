@@ -27,13 +27,13 @@ module.exports = {
     {
       name: 'browser-core-stays-contract-only',
       comment:
-        'The browser contract is pure data, pure functions and a scripted double: it depends only on the execution-environment contract and its own files. docs/architecture/layers-and-dependencies.md「领域语义依赖与模型边界」',
+        'The browser contract is pure data, pure functions and a scripted double: it depends only on the execution-environment contract, the shared rule of who has a tab, and its own files. docs/architecture/layers-and-dependencies.md「领域语义依赖与模型边界」',
       severity: 'error',
       from: { path: '^packages/execution/browser-contract/src/' },
       to: {
         path: '^packages/|(^|/)node_modules/|^(node:)?(assert|buffer|child_process|constants|crypto|dgram|dns|domain|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|punycode|querystring|readline|repl|stream|string_decoder|timers|tls|trace_events|tty|url|util|v8|vm|wasi|worker_threads|zlib)$',
         pathNot:
-          '^packages/execution/browser-contract/|^packages/execution/execution-environment-contract/|^packages/tool/tool-contract/|^packages/context/runtime-context-contract/|^(node:)?(assert|zlib)$',
+          '^packages/execution/browser-contract/|^packages/execution/execution-environment-contract/|^packages/tool/tool-contract/|^packages/context/runtime-context-contract/|^packages/common/handover/|^(node:)?(assert|zlib)$',
       },
     },
     {

@@ -21,10 +21,6 @@ it('the root entry exports the browser facility, its sign-in rules and the passw
   )
 })
 
-it('the hold entry exports the one rule of a hold alone', async () => {
-  expect(Object.keys(await import('@omne-harness/browser-contract/hold'))).toEqual(['barredHold'])
-})
-
 it('the testing entry exports the scripted browser, its site and the conformance suite', async () => {
   const testing = (await import('@omne-harness/browser-contract/testing')) as Record<
     string,

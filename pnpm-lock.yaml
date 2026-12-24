@@ -4805,6 +4805,9 @@ importers:
       '@omne-harness/execution-environment-contract':
         specifier: workspace:*
         version: link:../execution-environment-contract
+      '@omne-harness/handover':
+        specifier: workspace:*
+        version: link:../../common/handover
       tldts:
         specifier: 'catalog:'
         version: 7.6.6
@@ -4870,6 +4873,9 @@ importers:
       '@omne-harness/execution-environment-contract':
         specifier: workspace:*
         version: link:../execution-environment-contract
+      '@omne-harness/handover':
+        specifier: workspace:*
+        version: link:../../common/handover
       '@omne-harness/runtime-context-contract':
         specifier: workspace:*
         version: link:../../context/runtime-context-contract

@@ -16,6 +16,7 @@ import {
   type StepOutcome,
   type TabHold,
 } from '../index.ts'
+import { handoverOf, stepHandover, type HandoverEvent } from '@omne-harness/handover'
 import type { FacilityReason, FacilityResult } from '@omne-harness/execution-environment-contract'
 import { scriptedPng } from './png.ts'
 import { BROWSER_TEST_SITE, type SiteElement, type SitePage } from './browser-site.ts'
@@ -462,6 +463,12 @@ export function createScriptedBrowserFacility(
       ? 'closed'
       : 'notFound'
   }
+  /** Whether the turn came about, by the same rules as a real browser has. */
+  const turned = (tab: Tab, event: HandoverEvent): boolean => {
+    const { state, effects } = stepHandover(handoverOf(tab.hold), event)
+    tab.hold = state.hold
+    return effects.length === 0
+  }
   const agentTab = (id: string): Tab | FacilityReason => {
     const tab = tabOf(id)
     return typeof tab !== 'string' && barredHold(tab.hold) ? 'conflict' : tab
@@ -563,20 +570,16 @@ export function createScriptedBrowserFacility(
     async give({ requestId, tab: id, token }) {
       const tab = tabOf(id)
       if (typeof tab === 'string') return rejected(requestId, tab)
-      const { hold } = tab
-      if (hold.holder === 'person' && hold.why === 'card') return rejected(requestId, 'conflict')
-      tab.hold =
-        hold.holder === 'agent'
-          ? { holder: 'person', locked: false, operating: false, why: 'card', token }
-          : { ...hold, token }
-      return done(requestId, brief(tab))
+      return turned(tab, { kind: 'ask', token, returnAfterMs: null, now: 0 })
+        ? done(requestId, brief(tab))
+        : rejected(requestId, 'conflict')
     },
-    async takeBack({ requestId, tab: id, token }) {
+    async takeBack({ requestId, tab: id, token, answered }) {
       const tab = tabOf(id)
       if (typeof tab === 'string') return rejected(requestId, tab)
       if (tab.hold.holder === 'agent') return done(requestId, brief(tab))
-      if (tab.hold.token !== token) return rejected(requestId, 'conflict')
-      tab.hold = { holder: 'agent', locked: false }
+      const woke = turned(tab, { kind: 'wake', token, answered, now: 0 })
+      if (!woke || barredHold(tab.hold)) return rejected(requestId, 'conflict')
       tab.shot = null
       return done(requestId, brief(tab, [{ kind: 'person-used' }]))
     },

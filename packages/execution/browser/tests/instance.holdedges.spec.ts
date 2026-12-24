@@ -45,9 +45,7 @@ describe('the hold edges of a tab', () => {
       steps: [{ do: 'click', on: { by: 'name', role: 'button', name: 'Open' } }],
     })
     await instance.give('a', { tab, token: 't1', returnAfterMs: null })
-    expect(instance.person.giveBack(tab, { token: 't1', waits: 'no' })).toMatchObject({
-      kind: 'returned',
-    })
+    instance.person.giveBack(tab, 'done')
     expect(await instance.act('a', { tab, steps: [{ do: 'press', key: 'Tab' }] })).toMatchObject({
       kind: 'done',
       value: { events: [{ kind: 'person-used' }] },
@@ -58,7 +56,7 @@ describe('the hold edges of a tab', () => {
     const { instance, tab } = await world('/board')
     await instance.shot('a', { tab, scope: null, longSide: 800 })
     await instance.person.take(tab, null)
-    instance.person.giveBack(tab, null)
+    instance.person.giveBack(tab, 'done')
     expect(
       await instance.act('a', {
         tab,

@@ -5,6 +5,7 @@ import {
   stepHandover,
   type Handover,
   type HandoverEvent,
+  type WordKind,
 } from '../src/index.ts'
 
 /** Every state there is, with a card that others answer and end and that is told of late: few enough to go to each. */
@@ -18,6 +19,9 @@ let shut = false
 let pressed = false
 let asleep = false
 let bad = false
+/** Which word is owed, and whether the agent stopped for a take over and still waits to hear that it is over. */
+let word: WordKind | null = null
+let waits = false
 
 /** What decides no turn is left out: numbers that only go up, and which word or answer it is. */
 const step = (event: HandoverEvent) => {
@@ -25,6 +29,7 @@ const step = (event: HandoverEvent) => {
   const { state: to, effects } = next
   if (barred(to) && !barred(state) && event.kind !== 'ask')
     if (!effects.some(effect => effect.do === 'cut')) bad = true
+  if (to.owed !== state.owed) word = to.owed?.what ?? null
   state = {
     ...to,
     turn: 0,
@@ -64,6 +69,7 @@ const doAsk = () => {
   if (step({ kind: 'ask', token: 'c', returnAfterMs: 1, now: 0 }).length > 0) return
   card = 'waits'
   asleep = true
+  waits = false
 }
 /** Answered where the card is shown, and not beside the thing itself. */
 const doAnswerCard = () => {
@@ -84,6 +90,7 @@ const doWake = () => {
   if (state.hold.holder === 'agent' && card === 'answered') pressed = false
   if (state.hold.holder === 'agent' && card === 'dead' && !lies && pressed) bad = true
   asleep = false
+  waits = false
 }
 const doDue = () => {
   step({ kind: 'due', now: 9 })
@@ -99,6 +106,10 @@ const doClosed = (well: 0 | 1) => {
   pressed = false
 }
 const doHeard = (interrupted: 0 | 1) => {
+  if (state.owed === null) return
+  // One that hears of a lock knows better than to wait: that it is off is told to nobody.
+  if (word !== 'taken') waits = false
+  if (word === 'taken' && interrupted === 1) waits = true
   step({ kind: 'heard', number: 0, interrupted: interrupted === 1 })
 }
 
@@ -124,13 +135,20 @@ const holds: Readonly<Record<string, () => boolean>> = {
   'each turn is as meant': () => !bad,
   'only the person takes a lock off': () => state.hold.locked === shut,
   'it stays with whoever pressed take over': () => !pressed || state.hold.holder === 'person',
+  'nobody waits for a word that never comes': () =>
+    !waits ||
+    asleep ||
+    state.hold.holder === 'person' ||
+    state.owed !== null ||
+    state.reply !== null,
   'only what the person has is asked back': () =>
     state.closing === null || state.hold.holder === 'person',
 }
 
 it('keeps what it promises in every state there is', () => {
-  const now = () => JSON.stringify([state, card, shut, pressed, asleep, bad])
-  const go = (to: string) => void ([state, card, shut, pressed, asleep, bad] = JSON.parse(to))
+  const now = () => JSON.stringify([state, card, shut, pressed, asleep, bad, word, waits])
+  const go = (to: string) =>
+    void ([state, card, shut, pressed, asleep, bad, word, waits] = JSON.parse(to))
   const first = now()
   const ways = new Map<string, readonly string[]>([[first, []]])
   for (const [at, way] of ways)

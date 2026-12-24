@@ -305,22 +305,22 @@ describe("what the person asks of a tenant's browser", () => {
       { kind: 'heard', tab: 't1', notice: 'n', interrupted: true },
     ],
     [
-      'the card to ask about',
-      { kind: 'ask', token: 'k' },
-      person => person.giveBack(tenant, 't1', null),
-      { kind: 'giveBack', tab: 't1', card: null },
-    ],
-    [
-      'a card that waits',
-      { kind: 'card-waits' },
-      person => person.giveBack(tenant, 't1', { token: 'k', waits: 'yes' }),
-      { kind: 'giveBack', tab: 't1', card: { token: 'k', waits: 'yes' } },
+      'a tab given back whose card is to be answered',
+      { ...cut, reply: { token: 'k', did: 'cannot', stopped: true } },
+      person => person.giveBack(tenant, 't1', 'cannot'),
+      { kind: 'giveBack', tab: 't1', did: 'cannot' },
     ],
     [
       'a tab given back',
-      { kind: 'returned', ...cut },
-      person => person.giveBack(tenant, 't1', null),
-      { kind: 'giveBack', tab: 't1', card: null },
+      { ...cut, reply: null },
+      person => person.giveBack(tenant, 't1', 'done'),
+      { kind: 'giveBack', tab: 't1', did: 'done' },
+    ],
+    [
+      'a card that heard',
+      cut,
+      person => person.replied(tenant, 't1', 'k', true),
+      { kind: 'replied', tab: 't1', token: 'k', heard: true },
     ],
     [
       'input that did not get in',
@@ -360,8 +360,13 @@ describe("what the person asks of a tenant's browser", () => {
     ['a tab opened under no name', { kind: 'done' }, person => person.open(tenant, 's', opening)],
     ['a lock answered as an unlock', 'unlocked', person => person.lock(tenant, 't1')],
     ['a turn with no word of a notice', { scope: 's' }, person => person.take(tenant, 't1', null)],
-    ['a card with no token', { kind: 'ask' }, person => person.giveBack(tenant, 't1', null)],
-    ['a return to nobody', { kind: 'returned' }, person => person.giveBack(tenant, 't1', null)],
+    [
+      'a card with no token',
+      { ...cut, reply: { did: 'done', stopped: false } },
+      person => person.giveBack(tenant, 't1', 'done'),
+    ],
+    ['a return with no word of a card', cut, person => person.giveBack(tenant, 't1', 'done')],
+    ['a return to nobody', { reply: null }, person => person.giveBack(tenant, 't1', 'done')],
     ['input answered as a lock', cut, person => person.use(tenant, 't1', batch)],
   ])('takes %s as not known', async (_name, answer, ask) => {
     expect((await reach(answer, ask)).got).toEqual({ kind: 'unknown' })
@@ -395,12 +400,12 @@ describe("what the person asks of a tenant's browser", () => {
         unlock: did('unlock'),
         heard: did('heard'),
         giveBack: did('giveBack'),
+        replied: did('replied'),
         use: did('use'),
         answer: did('answer'),
         handFile: did('handFile'),
       },
     } as unknown as BrowserInstance
-    const card = { token: 'k', waits: 'no' } as const
     const asked: [PersonCall, unknown, unknown[]][] = [
       [{ kind: 'list' }, 'list', []],
       [{ kind: 'open', scope: 's', input: opening }, 'open', ['s', opening]],
@@ -408,7 +413,8 @@ describe("what the person asks of a tenant's browser", () => {
       [{ kind: 'take', tab: 't', returnAfterMs: 1 }, 'take', ['t', 1]],
       [{ kind: 'lock', tab: 't' }, 'lock', ['t']],
       [{ kind: 'unlock', tab: 't' }, 'unlock', ['t']],
-      [{ kind: 'giveBack', tab: 't', card }, 'giveBack', ['t', card]],
+      [{ kind: 'giveBack', tab: 't', did: 'done' }, 'giveBack', ['t', 'done']],
+      [{ kind: 'replied', tab: 't', token: 'k', heard: false }, 'replied', ['t', 'k', false]],
       [{ kind: 'use', tab: 't', batch }, 'use', ['t', batch]],
       [{ kind: 'handFile', tab: 't', part }, 'handFile', ['t', part]],
       [{ kind: 'answer', tab: 't', ask: 2, answer: null }, 'answer', ['t', 2, null]],

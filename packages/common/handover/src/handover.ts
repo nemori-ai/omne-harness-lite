@@ -67,7 +67,8 @@ const say = (state: Handover, what: WordKind): Handover => ({
   ...state,
   turn: state.turn + 1,
   owed: { number: state.turn + 1, what },
-  interrupted: false,
+  // It waits on, where it stopped before and never heard that it was over.
+  interrupted: what === 'taken' && hadStopped(state),
 })
 /** One that may have stopped for the person is told that it may go on: not known to have heard counts. */
 const hadStopped = ({ interrupted, owed }: Handover) => interrupted || owed !== null
@@ -110,7 +111,6 @@ function unlock(state: Handover, now: number): HandoverStep {
   })
 }
 
-/** It is the agent's at once, before its card knows: what the person presses right after is not undone by it. */
 function giveBack(state: Handover, did: Reply['did']): HandoverStep {
   const held = person(state.hold)
   if (held === undefined) return still(state)
@@ -154,6 +154,12 @@ function wake(state: Handover, token: string, answered: boolean, now: number): H
     turn: state.turn + 1,
     closing: null,
   })
+}
+
+function heard(state: Handover, number: number, interrupted: boolean): Handover {
+  if (state.owed?.number !== number) return state
+  const waits = state.owed.what !== 'returned' && (interrupted || state.interrupted)
+  return { ...state, owed: null, interrupted: waits }
 }
 
 function due(state: Handover, now: number): HandoverStep {
@@ -211,11 +217,7 @@ export function stepHandover(state: Handover, event: HandoverEvent): HandoverSte
         touchedAt: event.now,
       })
     case 'heard':
-      return still(
-        state.owed?.number === event.number
-          ? { ...state, owed: null, interrupted: event.interrupted }
-          : state,
-      )
+      return still(heard(state, event.number, event.interrupted))
     case 'reread':
       return still({ ...state, touchedAt: event.now, closing: null, notBefore: event.now })
   }
