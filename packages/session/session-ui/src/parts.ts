@@ -285,11 +285,19 @@ export const sessionComposerSend = definePart({
 
 export const sessionComposerWorkspace = definePart({
   name: 'session.composer.workspace',
-  label: '工作区选择',
+  label: '挂着的工作区',
   summary: '这段会话在哪个工作区里做，在这里换',
   within: 'session.composer',
   depths: ['tokens', 'style'],
   when: '打开一段会话时',
+})
+
+export const sessionWorkspacePicker = definePart({
+  name: 'session.workspace-picker',
+  label: '工作区选择器',
+  summary: '找一个工作区，让这段会话换过去，或让新会话从它开始',
+  depths: ['tokens', 'style'],
+  when: '换工作区，或选新会话的工作区时',
 })
 
 export const sessionSide = definePart({
@@ -372,6 +380,7 @@ export const sessionParts = [
   sessionComposerInput,
   sessionComposerSend,
   sessionComposerWorkspace,
+  sessionWorkspacePicker,
   sessionSide,
   sessionSideBackgroundCall,
   sessionSearch,

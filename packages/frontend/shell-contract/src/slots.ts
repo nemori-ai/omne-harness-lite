@@ -135,7 +135,7 @@ export type AttachedEntry = Readonly<{ id: string; label: string | undefined; no
 export type ActionLayer = 'overlay' | 'composer' | 'page' | 'global' | 'system'
 export type ActionKey = Readonly<{ chord: string; layer: ActionLayer }>
 
-/** One shell action: a key, the palette and a button all name it; the shell knows nothing of what it does. */
+/** One shell action: a key, the palette and a button all name it; the shell knows nothing of what it does. `slash` is how it is typed; what is written after it goes to `run`. */
 export type ActionItem = Readonly<{
   id: string
   title: string
@@ -146,7 +146,7 @@ export type ActionItem = Readonly<{
   slash?: string
   repeat?: true
   available: () => true | string
-  run: () => void | Promise<void>
+  run: (words?: string) => void | Promise<void>
 }>
 
 export type PersonKeys = Readonly<{

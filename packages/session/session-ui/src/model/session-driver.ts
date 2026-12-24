@@ -22,6 +22,7 @@ import { BUSY, GONE, NO_WORDS, sayFate, type Said, type SayAnswer, type SayTarge
 import {
   sayBlocked,
   type CreateChoice,
+  type CreateResource,
   type SayTo,
   type SendHow,
   type Urgency,
@@ -32,8 +33,11 @@ export type SessionDriverDeps = Readonly<{
   client: ClientOf<SessionProtocol>
   tenant: TenantId
   newId?: () => string
+  newPlace?: () => CreateResource | undefined
   schedule?: (run: () => void, delayMs: number) => () => void
 }>
+
+type NewSession = Omit<CreateChoice, 'resource'> & Readonly<{ resource?: CreateResource | null }>
 
 const HISTORY_PAGE_BYTES = '65536'
 /** How long a return to the window settles before the list is read again: focus and visibility arrive together. */
@@ -258,6 +262,7 @@ export class SessionDriver {
   constructor(deps: SessionDriverDeps) {
     this.#deps = {
       newId: () => crypto.randomUUID(),
+      newPlace: () => undefined,
       schedule: (run, delayMs) => {
         const timer = setTimeout(run, delayMs)
         return () => clearTimeout(timer)
@@ -305,9 +310,14 @@ export class SessionDriver {
     this.dispatch({ kind: 'older-wanted', session })
   }
 
-  createSession(choice: CreateChoice = {}): void {
+  createSession({ resource, ...choice }: NewSession = {}): void {
     const createCallId = this.#deps.newId()
-    this.dispatch({ kind: 'create', createCallId, ...choice })
+    this.dispatch({ kind: 'create', createCallId, ...choice, ...this.#placed(resource) })
+  }
+
+  #placed(resource?: CreateResource | null): Readonly<{ resource?: CreateResource }> {
+    const place = resource === undefined ? this.#deps.newPlace() : resource
+    return place === undefined || place === null ? {} : { resource: place }
   }
 
   confirmCreate(): void {
@@ -348,7 +358,9 @@ export class SessionDriver {
     const messageId = await userMessageId(inputId)
     if (this.#disposed) return { kind: 'failed', reason: GONE }
     const to: SayTo =
-      target.kind === 'new' ? { kind: 'new', createCallId: this.#deps.newId() } : target
+      target.kind === 'new'
+        ? { kind: 'new', createCallId: this.#deps.newId(), ...this.#placed() }
+        : target
     if (sayBlocked(this.#state.session, to)) return { kind: 'failed', reason: BUSY }
     const said: Said = { to, acceptId: this.#deps.newId(), inputId, messageId }
     const words: Words = { text, acceptId: said.acceptId, inputId, messageId }

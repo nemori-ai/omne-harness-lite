@@ -746,15 +746,15 @@ describe('会话列表按一个工作区筛', () => {
     expect(titles()).toEqual(['甲'])
   })
 
-  it('两个同名的工作区照工作区列表里的写法分开', async () => {
+  it('两个同名的工作区照工作区列表里的目录分开', async () => {
     const other = { workspace: 'wsp_other', name: 'shop' }
     const { root } = await mounted([SHOP, other])
-    const choice = { instance: 'i', selectable: true, note: null }
+    const choice = { instance: 'i', selectable: true as const, note: null }
     await act(async () => {
       providerOf(root, TAKEN.workspaceChoices).attach({
         list: async () => ({
           kind: 'listed',
-          choices: [{ ...choice, workspace: 'wsp_shop', label: '/srv/shop' }],
+          choices: [{ ...choice, workspace: 'wsp_shop', label: 'shop', path: '/srv/shop' }],
         }),
       })
     })

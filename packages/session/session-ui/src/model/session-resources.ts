@@ -64,25 +64,39 @@ export function resourceOf(view: WorkspaceSelectionView, title: string | null): 
   return { kind: 'attached', through: { drb: resource.drb, title, unusable }, places }
 }
 
-type Shown = Readonly<{ tenant: string; session: string; open: () => void }>
+type Shown = Readonly<{
+  tenant: string
+  session: string | null
+  why: string | null
+  open: (words: string) => void
+}>
 
-/** The one place on show where a person chooses what a session works in. */
+const NOT_SHOWN = '对话页上现在没有这个控件'
+
+/** The places on show where a person chooses what a session works in; for the null session, where new ones start. */
 export class ResourceChoice {
-  private shown: Shown | null = null
+  private shown: readonly Shown[] = []
 
-  show(tenant: string, session: string, open: () => void): () => void {
-    const mine = { tenant, session, open }
-    this.shown = mine
+  show(shown: Shown): () => void {
+    this.shown = [...this.shown, shown]
     return () => {
-      if (this.shown === mine) this.shown = null
+      this.shown = this.shown.filter(each => each !== shown)
     }
   }
 
-  ask(tenant: string, session: string): boolean {
-    const { shown } = this
-    if (shown === null || shown.tenant !== tenant || shown.session !== session) return false
-    shown.open()
+  can(tenant: string, session: string | null): true | string {
+    const shown = this.at(tenant, session)
+    return shown === undefined ? NOT_SHOWN : (shown.why ?? true)
+  }
+
+  ask(tenant: string, session: string | null, words = ''): boolean {
+    if (this.can(tenant, session) !== true) return false
+    this.at(tenant, session)?.open(words)
     return true
+  }
+
+  private at(tenant: string, session: string | null): Shown | undefined {
+    return this.shown.findLast(each => each.tenant === tenant && each.session === session)
   }
 }
 

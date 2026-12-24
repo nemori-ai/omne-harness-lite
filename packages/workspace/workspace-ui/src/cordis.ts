@@ -5,4 +5,9 @@ export {
   workspaceChoicesKey,
   workspaceUiModule,
 } from './module.tsx'
-export type { WorkspaceChoice, WorkspaceChoiceListing, WorkspaceChoices } from './model/choices.ts'
+export type {
+  ClaimedDirectory,
+  WorkspaceChoice,
+  WorkspaceChoiceListing,
+  WorkspaceChoices,
+} from './model/choices.ts'

@@ -8,6 +8,7 @@ import {
 import { deliveredFiles } from './file-preview.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
+import { workspaceChangeWords } from './workspace-change.ts'
 
 export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'ended' | 'cancelled'
 
@@ -575,6 +576,11 @@ const startedItem: ItemFrom = (walk, entry) => {
   return { kind: 'marker', key: entry.entryId, label: '新的一轮开始', failedRun: null }
 }
 
+const workspaceItem: ItemFrom = (_walk, entry) => {
+  const label = workspaceChangeWords(entry.payload)
+  return label === null ? null : { kind: 'marker', key: entry.entryId, label, failedRun: null }
+}
+
 const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['message.user', userItem],
   ['message.delivered', deliveredItem],
@@ -591,7 +597,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['session.frozen', frozenItem],
   ['session.handed-off', handedOffItem],
   ['session.adoption-noted', adoptionNoteItem],
-  ['session.workspace-changed', () => null],
+  ['session.workspace-changed', workspaceItem],
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
 ])
 

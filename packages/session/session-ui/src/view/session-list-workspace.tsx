@@ -6,7 +6,7 @@ import { useOffered } from './use-offered.ts'
 
 const ALL = '::all'
 
-/** Two workspaces of one name are told apart by the label the lists of workspaces give them. */
+/** Two workspaces of one name are told apart by where the lists of workspaces say they are. */
 function useNamed(
   store: WorkspaceSelectionStore,
   tenant: string,
@@ -14,12 +14,12 @@ function useNamed(
 ): readonly ListedWorkspace[] {
   const offered = useOffered(store, tenant)
   return useMemo(() => {
-    const labels = new Map(
-      offered.kind === 'listed' ? offered.choices.map(each => [each.workspace, each.label]) : [],
+    const paths = new Map(
+      offered.kind === 'listed' ? offered.choices.map(each => [each.workspace, each.path]) : [],
     )
     return inUse.map(each =>
       inUse.some(other => other !== each && other.name === each.name)
-        ? { ...each, name: labels.get(each.workspace) ?? `${each.name}（${each.workspace}）` }
+        ? { ...each, name: paths.get(each.workspace) ?? `${each.name}（${each.workspace}）` }
         : each,
     )
   }, [offered, inUse])

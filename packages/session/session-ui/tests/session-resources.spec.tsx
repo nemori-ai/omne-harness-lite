@@ -228,6 +228,7 @@ describe('what a session works in, as another module of the page reads it', () =
             workspace: 'wsp_shop',
             instance: 'wsi_shop',
             label: 'shop',
+            path: '/srv/shop',
             selectable: true,
             note: null,
           },
@@ -242,8 +243,8 @@ describe('what a session works in, as another module of the page reads it', () =
     act(() => void (taken = resources.choose(TENANT, 'ses_a')))
     expect(taken).toBe(true)
     expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
-      '不选工作区',
-      'shop',
+      'shop/srv/shop',
+      '不选工作区不限目录，比选了一个能碰到的还多',
     ])
   })
 })

@@ -365,6 +365,7 @@ system
         session.previous  [effective, session-ui#1]
         shell.reset-size  [effective, DesktopShell#1]
         session.search  [effective, session-ui#1]
+        session.workspaces  [effective, session-ui#1]
         session.focus-composer  [effective, session-ui#1]
         shell.sidebar  [effective, DesktopShell#1]
         session.start-command  [effective, session-ui#1]
@@ -765,6 +766,8 @@ system
         session.transcript.tool-call
           session-ui#1  [effective]
         session.transcript.user-message
+          session-ui#1  [effective]
+        session.workspace-picker
           session-ui#1  [effective]
         shell.app
           DesktopShell#1  [effective]

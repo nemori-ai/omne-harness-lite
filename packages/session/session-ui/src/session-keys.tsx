@@ -30,6 +30,7 @@ export function sessionKeys(
   workspaces: SessionWorkspaces,
   client: ClientOf<SessionProtocol>,
   pages: SessionActionDeps['pages'],
+  places: SessionActionDeps['places'],
 ) {
   const permission = createModelChoiceAsk()
   const handles = new ComposerHandles()
@@ -47,6 +48,7 @@ export function sessionKeys(
     show: page => shell.navigate(page),
     pages,
     permission,
+    places,
   })
   const keymap = () => keymapOf(shell.items('actions'), shell.keyChanges(), MAC)
   const composer: ComposerKeys = {

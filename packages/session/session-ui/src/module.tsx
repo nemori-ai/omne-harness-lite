@@ -44,6 +44,8 @@ import {
 } from './model/paper.ts'
 import { PermissionModeStore } from './model/permission-mode.ts'
 import { SessionNames } from './model/session-names.ts'
+import { PlaceChanges } from './model/place-change.ts'
+import { PlaceMemory, resourceOf, type PlaceTexts } from './model/place-memory.ts'
 import { SessionPlaces } from './model/session-place.ts'
 import type { SessionsWaiting } from './model/sessions-waiting.ts'
 import { SessionWorkStore } from './model/session-work.ts'
@@ -105,7 +107,9 @@ import { PaperPicker, PaperSession } from './view/paper.tsx'
 import { SessionListPanel, SessionListRail } from './view/session-list-panel.tsx'
 import { SidePanel } from './view/side-panel.tsx'
 import { SubjectOpener } from './view/subject-opener.tsx'
-import { AttachedWorkspaces } from './view/attached-workspaces.tsx'
+import { AttachedLine } from './view/attached-line.tsx'
+import type { PlacePicking } from './view/place-picker.tsx'
+import { PlacelessNotice } from './view/placeless-notice.tsx'
 import { runsEndedOf, type SessionRunsEnded } from './model/runs-ended.ts'
 
 import type { SessionCallFace } from './model/call-face.ts'
@@ -124,6 +128,8 @@ export type SessionUiOptions = Readonly<{
   workspaceChoices?: ServiceKey<WorkspaceChoiceSource>
   definitionChoices?: ServiceKey<DefinitionChoiceSource>
   definitionPicks?: DefinitionPicks
+  placeTexts?: PlaceTexts
+  pickDirectory?: () => Promise<string | null>
   drbChoices?: ServiceKey<DrbChoiceSource>
   drbPlace?: (drb: string) => Readonly<{ page: string; subject?: string }>
   blockReads?: ServiceKey<BlockReadsSource>
@@ -507,9 +513,14 @@ function readOnReturn(workspaces: SessionWorkspaces): () => void {
 function providedWorkspaces(
   client: Given[1]['session'],
   provide: Given[2],
+  memory: PlaceMemory,
   taken: (() => void)[],
 ): SessionWorkspaces {
-  const workspaces = new SessionWorkspaces({ client })
+  const newPlace = (tenant: string) => {
+    const { last } = memory.read(tenant)
+    return (last === null ? null : resourceOf(last)) ?? undefined
+  }
+  const workspaces = new SessionWorkspaces({ client, newPlace })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
   taken.push(readOnReturn(workspaces))
   return workspaces
@@ -541,29 +552,54 @@ function SessionHeading({ stores, at }: HeadingProps) {
 }
 
 function providedPlaces(
+  options: SessionUiOptions,
   client: Given[1]['session'],
   provide: Given[2],
-  onOpenDrb: ((drb: string) => void) | undefined,
-) {
-  const places = new WorkspaceSelectionStore(client)
+  workspaces: () => SessionWorkspaces,
+): Readonly<{ picking: PlacePicking; choice: ResourceChoice }> {
+  const store = new WorkspaceSelectionStore(client)
+  const memory = new PlaceMemory(options.placeTexts ?? null)
   const choice = new ResourceChoice()
-  provide(sessionResourcesKey, sessionResourcesOf(places, choice))
-  const attached =
-    (scope: string | undefined): NonNullable<ConversationPageProps['attached']> =>
-    (session, revision, shut) =>
-      scope === undefined ? null : (
-        <AttachedWorkspaces
-          store={places}
-          choice={choice}
-          tenant={scope}
-          session={session}
-          revision={revision}
-          shut={shut}
-          {...(onOpenDrb === undefined ? {} : { onOpenDrb })}
-        />
-      )
-  return { places, attached }
+  provide(sessionResourcesKey, sessionResourcesOf(store, choice))
+  const { pickDirectory } = options
+  const changes = new PlaceChanges(store, memory, tenant => workspaces().peek(tenant)?.loadList())
+  const picking = {
+    store,
+    memory,
+    changes,
+    ...(pickDirectory === undefined ? {} : { pickDirectory }),
+  }
+  return { picking, choice }
 }
+
+function attachedLine(
+  { picking, choice }: ReturnType<typeof providedPlaces>,
+  work: SessionWorkStore,
+  onOpenDrb: ((drb: string) => void) | undefined,
+  scope: string | undefined,
+): NonNullable<ConversationPageProps['attached']> {
+  return (session, now) =>
+    scope === undefined ? null : (
+      <AttachedLine
+        {...picking}
+        {...now}
+        choice={choice}
+        work={work}
+        tenant={scope}
+        session={session}
+        {...(onOpenDrb === undefined ? {} : { onOpenDrb })}
+      />
+    )
+}
+
+const placelessNotice =
+  (
+    memory: PlaceMemory,
+    tenant: string | undefined,
+  ): NonNullable<ConversationPageProps['placeless']> =>
+  (refused, driver) => (
+    <PlacelessNotice refused={refused} memory={memory} tenant={tenant} driver={driver} />
+  )
 
 const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions) => {
   const belonging = new SessionPlaces(client)
@@ -599,7 +635,8 @@ const apply = (
   provide(sessionComposerIntakeKey, drafts)
   provide(sessionPickerKey, createSessionPicker(client))
   const reads = new BlockReads()
-  const { places, attached } = providedPlaces(client, provide, drbOpenerOf(shell, options.drbPlace))
+  const placed = providedPlaces(options, client, provide, () => workspaces)
+  const places = placed.picking.store
   const listed = { ...listStores(client, options), ...listReads }
   const taken = [
     attachWhile(modelChoices, source => models.attach(source)),
@@ -608,7 +645,7 @@ const apply = (
     attachWhile(drbChoices, source => places.attachDrbs(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
-  const workspaces = providedWorkspaces(client, provide, taken)
+  const workspaces = providedWorkspaces(client, provide, placed.picking.memory, taken)
   const background = new BackgroundCallsStore(client)
   const loopTab: LoopTab = {
     source: loop,
@@ -628,7 +665,7 @@ const apply = (
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)
   putOnCanvas(shell, options, workspaces, archived)
-  const keys = sessionKeys(shell, workspaces, client, PAGES)
+  const keys = sessionKeys(shell, workspaces, client, PAGES, placed.choice)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
   sessionDock.contribute(shell, {
@@ -642,7 +679,7 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  const list = listItem(shell, { workspaces, places, ...listed, conversationShown }, keys.around)
+  const list = listItem(shell, { workspaces, ...placed, ...listed, conversationShown }, keys.around)
   shell.contribute('sidebar', list)
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,
@@ -696,7 +733,8 @@ const apply = (
                   )
                 }
                 waitingCalls={waitingCalls}
-                attached={attached(scope)}
+                attached={attachedLine(placed, held, drbOpenerOf(shell, options.drbPlace), scope)}
+                placeless={placelessNotice(placed.picking.memory, scope)}
                 call={call}
                 archived={standing}
                 {...placesOf(shell)}

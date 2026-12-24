@@ -239,6 +239,8 @@ export async function mountModule(
     readonly drbPlace?: SessionUiOptions['drbPlace']
     readonly definitionPicks?: SessionUiOptions['definitionPicks']
     readonly passedOnCall?: SessionUiOptions['passedOnCall']
+    readonly placeTexts?: SessionUiOptions['placeTexts']
+    readonly pickDirectory?: SessionUiOptions['pickDirectory']
   } = {},
 ) {
   const { root, shell } = await startShell()
@@ -251,6 +253,8 @@ export async function mountModule(
       ...(options.definitionPicks === undefined
         ? {}
         : { definitionPicks: options.definitionPicks }),
+      ...(options.placeTexts === undefined ? {} : { placeTexts: options.placeTexts }),
+      ...(options.pickDirectory === undefined ? {} : { pickDirectory: options.pickDirectory }),
       ...(options.passedOnCall === undefined ? {} : { passedOnCall: options.passedOnCall }),
     }),
   )

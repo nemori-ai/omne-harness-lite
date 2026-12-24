@@ -38,12 +38,13 @@ import type { SessionPlaces } from '../model/session-place.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { SessionsWaiting } from '../model/sessions-waiting.ts'
 import type { DefinitionChoiceStore } from '../model/definition-choice.ts'
-import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
+import type { ResourceChoice } from '../model/session-resources.ts'
 import { ListWorkspace } from './session-list-workspace.tsx'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { useNewSessionDefinition, useUsualDefinition } from './definition-choice.tsx'
 import { usePlace } from './use-place.ts'
-import { useNewSessionWorkspace } from './attached-workspaces.tsx'
+import { NewSessionPlace, useNewSessionPlaceName } from './new-session-place.tsx'
+import type { PlacePicking } from './place-picker.tsx'
 import { useSession } from './use-session.ts'
 import { sessionList, sessionListItem, sessionListNew } from '../parts.ts'
 import { PartDrawContext } from './part-draw.ts'
@@ -51,7 +52,8 @@ import { ComposerKeysContext } from './composer.tsx'
 
 export type SessionListPanelProps = Readonly<{
   workspaces: SessionWorkspaces
-  places: WorkspaceSelectionStore
+  picking: PlacePicking
+  choice: ResourceChoice
   definitions: DefinitionChoiceStore
   belonging?: SessionPlaces
   scope: string | undefined
@@ -92,7 +94,8 @@ function useWaitingStates(
 
 export function SessionListPanel({
   workspaces,
-  places,
+  picking,
+  choice,
   definitions,
   belonging,
   scope,
@@ -106,7 +109,8 @@ export function SessionListPanel({
   return (
     <Panel
       driver={handle.driver}
-      places={places}
+      picking={picking}
+      choice={choice}
       definitions={definitions}
       belonging={belonging}
       tenant={scope}
@@ -147,7 +151,8 @@ export function SessionListRail({
 
 function Panel({
   driver,
-  places,
+  picking,
+  choice,
   definitions,
   belonging,
   tenant,
@@ -156,7 +161,8 @@ function Panel({
   waiting,
 }: {
   readonly driver: SessionDriver
-  readonly places: WorkspaceSelectionStore
+  readonly picking: PlacePicking
+  readonly choice: ResourceChoice
   readonly definitions: DefinitionChoiceStore
   readonly belonging: SessionPlaces | undefined
   readonly tenant: string
@@ -178,7 +184,7 @@ function Panel({
   const open = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
   const belongs = usePlace(belonging, tenant, open, list.issued)
   const current = conversation ? (belongs?.conversation ?? open) : null
-  const place = useNewSessionWorkspace(places, tenant)
+  const place = useNewSessionPlaceName(picking.memory, tenant)
   const agent = useNewSessionDefinition(definitions, tenant)
   const usual = useUsualDefinition(definitions, tenant)
   const states = useWaitingStates(waiting, tenant)
@@ -198,10 +204,9 @@ function Panel({
           {...sessionListNew.props}
           disabled={state.kind === 'creating'}
           onClick={() => {
-            driver.createSession({
-              ...(agent.definition === undefined ? {} : { definition: agent.definition }),
-              ...(place.resource === undefined ? {} : { resource: place.resource }),
-            })
+            driver.createSession(
+              agent.definition === undefined ? {} : { definition: agent.definition },
+            )
             onShow()
           }}
         >
@@ -212,17 +217,17 @@ function Panel({
               {agent.name}
             </span>
           )}
-          {place.place === null ? null : (
+          {place === null ? null : (
             <span className="omne-sessions-new-place" aria-hidden="true">
-              {place.place}
+              {place}
             </span>
           )}
         </Button>
         {agent.picker}
-        {place.picker}
+        <NewSessionPlace {...picking} tenant={tenant} choice={choice} />
       </div>
       <ListWorkspace
-        store={places}
+        store={picking.store}
         tenant={tenant}
         inUse={inUse}
         narrowed={narrowed?.workspace ?? null}

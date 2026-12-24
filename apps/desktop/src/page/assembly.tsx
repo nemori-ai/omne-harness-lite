@@ -136,6 +136,7 @@ import { domainProtocols } from '../shared/protocols.ts'
 import {
   LOOK_KEY,
   NEW_SESSION_AGENT_KEY,
+  PLACES_KEY,
   storedTenantTexts,
   type TenantTexts,
 } from './shell/tenant-text.ts'
@@ -153,6 +154,11 @@ function printAndSave() {
     ...(bridge?.save ? { saveFile: bridgeSaveFile(bridge.save) } : {}),
   }
 }
+function directoryPicker() {
+  const place = typeof window === 'undefined' ? undefined : window.omneDesktop?.place
+  return place === undefined ? {} : { pickDirectory: place.pickDirectory }
+}
+
 export function sessionTitlesOf(client: SessionLister): SessionTitles {
   return {
     read: async (tenant, sessions) => {
@@ -302,6 +308,8 @@ function pageModules(
       workspaceChoices: workspaceChoicesKey,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
+      placeTexts: storedTenantTexts(store, PLACES_KEY),
+      ...directoryPicker(),
       drbChoices: drbChoicesKey,
       drbPlace: drbTarget,
       blockReads: sessionReadsSourceKey,

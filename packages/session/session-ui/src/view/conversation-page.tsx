@@ -29,6 +29,7 @@ import type { SessionBlockSubject } from '../points.ts'
 import { useArchived } from './archived.ts'
 import { ArchivedLine } from './archived-line.tsx'
 import { OpenPreview } from './open-preview.tsx'
+import { pendingInputView, waitsInLine } from './pending-input.tsx'
 import {
   PreviewBoundary,
   PreviewContext,
@@ -64,7 +65,13 @@ import { EarlierSessionContext, usePlace } from './use-place.ts'
 import { shownBy } from '../model/session-list.ts'
 import { useRenaming, useTitle } from './session-title.tsx'
 import type { Older } from '../model/older-pages.ts'
-import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
+import {
+  underWay,
+  type Open,
+  type PendingInput,
+  type Placeless,
+  type State,
+} from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { Cause, Waiting } from '../model/waiting.ts'
 import type { SessionRunFailureSubject } from '../points.ts'
@@ -130,6 +137,7 @@ export type ConversationPageProps = Readonly<{
   queue?: (session: string, revision: string | null) => ReactNode
   waitingCalls?: WaitingCalls
   attached?: Parts['attached']
+  placeless?: Parts['placeless']
   archived?: ArchivedStanding
   webPreview?: (props: WebPreviewProps) => ReactNode
   main?: Parts['main']
@@ -157,6 +165,7 @@ export function ConversationPage({
   queue = () => null,
   waitingCalls,
   attached = () => null,
+  placeless = () => null,
   archived,
   webPreview,
   belonging,
@@ -201,6 +210,7 @@ export function ConversationPage({
           queue={queue}
           waitingCalls={waitingCalls}
           attached={attached}
+          placeless={placeless}
           archived={archived}
           webPreview={webPreview}
           {...(belonging === undefined ? {} : { belonging })}
@@ -240,10 +250,19 @@ type Parts = Readonly<{
   ) => ReactNode
   queue: (session: string, revision: string | null) => ReactNode
   waitingCalls: WaitingCalls | undefined
-  attached: (session: string, revision: string | null, shut: boolean) => ReactNode
+  attached: (session: string, now: AttachedNow) => ReactNode
+  placeless: (refused: Placeless, driver: SessionDriver) => ReactNode
   archived: ArchivedStanding | undefined
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
   main: (state: Open, driver: SessionDriver, conversation: ReactNode) => ReactNode
+}>
+
+/** What the line of attached workspaces is drawn by: `shut` says why it can only be looked at. */
+export type AttachedNow = Readonly<{
+  revision: string | null
+  shut: string | null
+  running: boolean
+  inLine: (position: string) => boolean
 }>
 
 const NO_ENTRIES: readonly HistoryEntry[] = []
@@ -419,7 +438,11 @@ function Body({
     case 'none':
       return (
         <div className="omne-empty" data-empty="none">
-          {state.notice === null ? null : <NoticeLine notice={state.notice} />}
+          {state.placeless !== undefined ? (
+            parts.placeless(state.placeless, driver)
+          ) : state.notice === null ? null : (
+            <NoticeLine notice={state.notice} />
+          )}
           <EmptyState icon={ConversationIcon} title="点「新建会话」开始一段对话。" />
         </div>
       )
@@ -520,7 +543,13 @@ function OpenSession({
   const lined = useMemo(() => inLine(state.content.entries), [state.content.entries])
   const { session } = state
   const point = useReadsPoint(state)
-  const workspaces = attached(session, state.revision, shut)
+  const frozen = useFrozen(state, driver)
+  const workspaces = attached(session, {
+    revision: state.revision,
+    shut: shut ? '会话已归档' : frozen ? '会话已冻结' : null,
+    running: underWay(state.run),
+    inLine: lined,
+  })
   const drawn = useMemo(
     () => (kind: string, source: BlockSource, fallback: ReactNode) =>
       block(
@@ -614,6 +643,14 @@ function OpenSession({
       </ToolCallSlotContext.Provider>
     </BlockSlotContext.Provider>
   )
+}
+
+function useFrozen(state: Open, driver: SessionDriver): boolean {
+  const list = useSyncExternalStore(driver.subscribe, () => driver.getState().list)
+  const { entries } = state.content
+  const written = useMemo(() => entries.some(entry => entry.kind === 'session.frozen'), [entries])
+  const listed = shownBy(list)?.sessions.find(item => item.session === state.session)
+  return written || listed?.lifecycle === 'frozen'
 }
 
 const NOTHING_TO_STOP = () => {}
@@ -893,14 +930,6 @@ function Conversation({
   )
 }
 
-const SENT_NOT_TAKEN: ReadonlySet<PendingInput['status']> = new Set([
-  'sending',
-  'accepted',
-  'confirming',
-])
-
-const waitsInLine = (input: PendingInput): boolean => SENT_NOT_TAKEN.has(input.status)
-
 const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-1)?.acceptId ?? null
 
 function rowKey(item: Item): string {
@@ -935,59 +964,5 @@ function HandedFrom({
         <OpenIcon aria-hidden="true" />
       </IconButton>
     </div>
-  )
-}
-
-/** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
-function pendingInputView(input: PendingInput, driver: SessionDriver): ReactNode {
-  const key = sentKey(input.messageId)
-  const item: Item = {
-    kind: 'message',
-    key,
-    role: 'user',
-    parts: [{ kind: 'text', key: `${key}:0`, text: input.text }],
-    live: false,
-    message: input.messageId,
-  }
-  const note = (
-    <>
-      {input.attachments.length === 0 ? null : (
-        <p className="omne-placeholder">附件 {input.attachments.length} 份</p>
-      )}
-      <InputNote
-        input={input}
-        onConfirm={() => driver.confirmSend(input.acceptId)}
-        onResend={() => void driver.resend(input.acceptId)}
-      />
-    </>
-  )
-  return <ItemView item={item} sending={{ status: input.status, note }} />
-}
-
-function InputNote({
-  input,
-  onConfirm,
-  onResend,
-}: {
-  readonly input: PendingInput
-  readonly onConfirm: () => void
-  readonly onResend: () => void
-}) {
-  if (input.notice === null || SENT_NOT_TAKEN.has(input.status)) return null
-  const failed = input.status === 'refused' || input.status === 'not-committed'
-  return (
-    <p className="omne-message-note" data-tone={failed ? 'danger' : undefined} role="status">
-      {input.notice.text}
-      {input.status === 'unknown' ? (
-        <IconButton label="再确认一次" size="icon-compact" onClick={onConfirm}>
-          <RetryIcon aria-hidden="true" />
-        </IconButton>
-      ) : null}
-      {failed ? (
-        <IconButton label="重新发送" size="icon-compact" onClick={onResend}>
-          <RetryIcon aria-hidden="true" />
-        </IconButton>
-      ) : null}
-    </p>
   )
 }

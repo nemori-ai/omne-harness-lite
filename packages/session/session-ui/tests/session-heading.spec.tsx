@@ -824,9 +824,9 @@ it('工作区不在头部，头部多窄都不进「更多」：它在输入框�
   ;(await fake.next('read-resource-selection')).answer({ outcome: 'unknown' })
   await settle()
   expect(document.querySelector('.omne-composer')?.lastElementChild?.textContent).toBe(
-    '工作目录读不到：没有收到答复。',
+    '读不出在哪个工作区：没有收到答复。',
   )
-  expect(heading().textContent).not.toContain('工作目录')
+  expect(heading().textContent).not.toContain('工作区')
   expect(menuItems(await openMore()).filter(text => /工作/u.test(text ?? ''))).toEqual([])
 })
 
@@ -836,13 +836,7 @@ it('头部与输入框下沿跟着会话的修订号重读：谁改的都一样�
   const root = await openLong(fake)
   await act(async () => {
     providerOf(root, TAKEN.workspaceChoices).attach({
-      list: async () => ({
-        kind: 'listed',
-        choices: [
-          { ...BLOG, label: 'blog', selectable: true, note: null },
-          { ...SHOP, label: 'shop', selectable: true, note: null },
-        ],
-      }),
+      list: async () => ({ kind: 'listed', choices: [] }),
     })
   })
   const workspaceAt = (workspace: typeof BLOG, revision: string) => ({
@@ -854,6 +848,17 @@ it('头部与输入框下沿跟着会话的修订号重读：谁改的都一样�
       roots: [],
       reason: null,
       revision,
+      attached: [
+        {
+          ...workspace,
+          subdirectory: null,
+          name: workspace.workspace.replace('wsp_', ''),
+          writable: true,
+          state: 'usable',
+          directory: '/srv/x',
+          reason: null,
+        },
+      ],
     },
   })
   const answerAll = async (
@@ -875,7 +880,7 @@ it('头部与输入框下沿跟着会话的修订号重读：谁改的都一样�
   }
   await answerAll(BLOG, 'openai/gpt-x', 'auto_permission', '1')
   const shown = () => [
-    screen.getByRole('combobox', { name: '工作区' }).textContent,
+    document.querySelector('.omne-attached')?.textContent,
     heading().querySelector('.omne-session-model')?.textContent,
     within(heading()).getByRole('combobox', { name: '权限处理' }).textContent,
   ]
