@@ -1,33 +1,21 @@
 type Some<T> = readonly [T, ...(readonly T[])]
 
-/** One thing to correct: where, what stood there, and what it takes. */
 export type CallProblem = Readonly<{ at: string; got: string | null; takes: string }>
 
-/**
- * Why a call did not do what it was asked, as facts. What the caller does next follows from the kind,
- * so a kind cannot be given without the facts its next step needs. The words are written in one place.
- */
+/** Why a call did not do what it was asked: one kind for each next step of the caller. SPEC.md tells which cause is which. */
 export type CallFailure =
   | Readonly<{ kind: 'invalid'; problems: Some<CallProblem> }>
-  /** A step is missing; the call itself is right and stands. */
   | Readonly<{ kind: 'needs'; why: string; first: string }>
-  /** No repetition of this call can ever pass. */
   | Readonly<{ kind: 'closed'; why: string; instead: string | null }>
-  /** It rests on something that changed or is already there. */
   | Readonly<{ kind: 'stale'; why: string; now: string | null; read: string }>
-  /** Someone or something does not let it; `change` tells how that can be lifted, null: by nothing in reach. */
   | Readonly<{ kind: 'denied'; why: string; change: string | null }>
   /** Known to pass by itself. A cause that is not known is no reason to say this. */
   | Readonly<{ kind: 'busy'; why: string; again: 'now' | 'later' }>
-  /** Someone outside answered no; `words` are theirs, `next` is ours. */
   | Readonly<{ kind: 'refused'; by: string; words: string; next: string | null }>
-  /** Whether it took effect cannot be told; `look` is the call that tells, null: nothing does. */
   | Readonly<{ kind: 'unknown'; what: string; look: string | null }>
-  /** It ran to its end and its effects stand; only the result cannot be given. */
   | Readonly<{ kind: 'ungiven'; why: string; read: string | null }>
   /** A failure with a form of its own, such as the error of a program with its console: `text` answers for itself what happened, what stands and what to do. */
   | Readonly<{ kind: 'reported'; text: string }>
-  /** The tool itself broke. */
   | Readonly<{ kind: 'fault'; what: string; effect: 'none' | 'done' | 'unknown' }>
 
 const sentence = (text: string): string => (/[.!?]$/u.test(text) ? text : `${text}.`)
@@ -116,7 +104,6 @@ export function callFailureText(subject: string, failure: CallFailure): string {
 }
 
 const WORDS_KEPT = 300
-/** A value the caller gave, as it is shown back: quoted, on one line, and cut. */
 export function given(value: unknown): string {
   const text = JSON.stringify(value) ?? String(value)
   return text.length <= WORDS_KEPT

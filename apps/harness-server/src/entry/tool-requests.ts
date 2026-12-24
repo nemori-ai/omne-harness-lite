@@ -199,7 +199,6 @@ function callable(
     : sourced
 }
 
-/** A name that differs from a tool of the release only in case, or carries its command, is told as that tool. */
 function noSuchTool(name: string, release: Trusted): string {
   const [head = ''] = name.split(/[^A-Za-z0-9]/u)
   const near = release.manifest.entries.find(
