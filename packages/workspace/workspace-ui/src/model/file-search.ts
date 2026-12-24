@@ -48,8 +48,7 @@ type Vein = {
   files: FoundFile[]
   after: FilePosition | null
   standing: Standing
-  /** The server was heard of since the page that is waited for was asked. */
-  heard: boolean
+  heardSinceAsked: boolean
   skipped: readonly Skipped[]
 }
 
@@ -114,7 +113,7 @@ export class FileSearch {
               files: [],
               after: null,
               standing: 'waiting' as const,
-              heard: false,
+              heardSinceAsked: false,
               skipped: [],
             })),
           )
@@ -126,7 +125,6 @@ export class FileSearch {
     if (!this.found.looking && this.found.more) this.goOn()
   }
 
-  /** What could not be looked through is looked through again each time the server is heard of. */
   watch(watch: WatchInstance): () => void {
     const stops = this.roots.map(root =>
       watch(root.at, { heard: () => this.tryAgain(root), behind: () => undefined }),
@@ -139,7 +137,7 @@ export class FileSearch {
 
   private tryAgain(root: FileRoot): void {
     const veins = this.veins.filter(vein => vein.root === root)
-    for (const vein of veins) if (vein.standing === 'looking') vein.heard = true
+    for (const vein of veins) if (vein.standing === 'looking') vein.heardSinceAsked = true
     const failed = veins.filter(vein => typeof vein.standing === 'object')
     if (failed.length === 0) return
     for (const vein of failed) void this.dig(vein)
@@ -163,11 +161,11 @@ export class FileSearch {
     for (let count = 0; vein.standing === 'looking'; this.show()) {
       const asked = { pattern, everything, after: vein.after, limit: PAGE }
       const file = { at: vein.root.at, path: vein.root.path }
-      vein.heard = false
+      vein.heardSinceAsked = false
       const page = await this.reads.find(file, asked, signal)
       if (signal.aborted) return
       if (page.kind !== 'read') {
-        if (vein.heard) continue
+        if (vein.heardSinceAsked) continue
         vein.standing = { reason: page.kind === 'gone' ? '这个目录已经不在了' : page.reason }
         continue
       }

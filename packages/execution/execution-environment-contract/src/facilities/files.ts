@@ -80,8 +80,7 @@ export type FileSkips = {
   readonly first: readonly string[]
 }
 
-/** With a slash, a glob or a part is about the path below the start. A part is as written; when it has stars, also with
- *  any text in the place of each. */
+/** With a slash, a glob or a part is about the path below the start. In a part a star is any text, the rest as written. */
 export type FileSearchPattern =
   | { readonly by: 'name'; readonly glob: string }
   | { readonly by: 'part'; readonly part: string }
@@ -122,7 +121,6 @@ export type FileSearchEnd =
       readonly stopped: 'hits' | 'entries' | 'time'
     }
 
-/** `pattern`: what of it was wrong, when it was well written and yet is not looked for. */
 export type FileSearchRejection = {
   readonly kind: 'rejected'
   readonly requestId: string
