@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   lastKnownOf,
+  markReadonly,
   subscriptionsOf,
   watchingOf,
   type Asker,
@@ -29,7 +30,7 @@ export type KindCase = Readonly<{
 
 const STATES = ['ready', 'missing', 'unavailable', 'basis-unavailable']
 
-/** What every kind on `drb.resources` answers at revision 3, whatever it is a kind of. */
+/** What every kind on `drb.resources` answers at revision 4, whatever it is a kind of. */
 export const resourceKindCases: readonly KindCase[] = [
   {
     name: 'says what a member is, and gives one answer for a member that is not there and one the asker does not see',
@@ -108,11 +109,29 @@ export const resourceKindCases: readonly KindCase[] = [
     },
   },
   {
-    name: 'gives a session roots and layer sources, or none',
+    name: 'gives a session layer sources, and directories only when its kind says so, each with a name and whether it can be written',
     async run(make) {
       const { kind, asker, found } = await make()
       const given = await kind.contributes(found, asker)
       assert.ok(Array.isArray(given.roots) && Array.isArray(given.layer))
+      assert.equal(given.roots.length > 0, kind.directory === true)
+      for (const root of given.roots) {
+        assert.ok(root.directory !== '' && root.name !== '')
+        assert.equal(typeof root.writable, 'boolean')
+      }
+    },
+  },
+  {
+    name: 'lets nothing be written in a directory member marked for reading only, and gives the rest as before',
+    async run(make) {
+      const { kind, asker, found } = await make()
+      if (kind.directory !== true) return
+      const plain = await kind.contributes(markReadonly(found, false), asker)
+      const marked = await kind.contributes(markReadonly(found, true), asker)
+      const placed = (each: typeof plain) => each.roots.map(root => [root.directory, root.name])
+      assert.deepEqual(placed(marked), placed(plain))
+      assert.deepEqual(marked.layer, plain.layer)
+      assert.ok(marked.roots.every(root => !root.writable))
     },
   },
   {

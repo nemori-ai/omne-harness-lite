@@ -8,15 +8,14 @@ import {
   DRB_KIND,
   type Actor,
   type AdjustResult,
-  type Change,
   type Drb,
   type DrbId,
   type Instant,
   type LimitRefusal,
   type MemberId,
+  type PlacedChange,
+  type PlacedMember,
   type Refusal,
-  type ResourceRef,
-  type Role,
   type SleepPolicy,
   type TenantId,
 } from '@omne-harness/drb-contract'
@@ -29,7 +28,7 @@ export type CreateCommand = Readonly<{
   title: string
   purpose: string
   scope: string
-  members: readonly Readonly<{ ref: ResourceRef; role: Role }>[]
+  members: readonly PlacedMember[]
   sleep: SleepPolicy
   derivedFrom: Readonly<{ drb: DrbId; revision: number }> | null
   by: Actor
@@ -100,7 +99,7 @@ export function createDrb(txn: DrbTxn, command: CreateCommand): CreateResult {
 export type AdjustCommand = Readonly<{
   id: DrbId
   expected: number
-  change: Change
+  change: PlacedChange
   by: Actor
   at: Instant
 }>

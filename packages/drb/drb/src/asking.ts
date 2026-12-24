@@ -9,6 +9,7 @@ import {
   type Availability,
   type ChangesAnswer,
   type Contribution,
+  type DirectoryRoot,
   type Drb,
   type DrbId,
   type KindView,
@@ -48,6 +49,12 @@ const stated = (value: unknown, states: readonly string[]): boolean =>
 const listed = (value: unknown, key: string): boolean =>
   Array.isArray((value as Record<string, unknown>)[key])
 
+const isRoot = (root: unknown): boolean => {
+  if (typeof root !== 'object' || root === null) return false
+  const { directory, name, writable } = root as Partial<DirectoryRoot>
+  return typeof directory === 'string' && typeof name === 'string' && typeof writable === 'boolean'
+}
+
 /** What each question of the resource protocol takes back. A kind that answers otherwise is read as not answering. */
 const FITS = {
   availability: (value: unknown) =>
@@ -55,9 +62,12 @@ const FITS = {
   supported: (value: unknown) =>
     stated(value, ['unsupported']) || (stated(value, ['supported']) && listed(value, 'value')),
   changes: (value: unknown) => stated(value, ['observable', 'query-only', 'unsupported']),
-  contributes: (value: unknown) =>
+  contributes: (value: unknown, directory: boolean) =>
     value === null ||
-    (typeof value === 'object' && listed(value, 'roots') && listed(value, 'layer')),
+    (typeof value === 'object' &&
+      listed(value, 'roots') &&
+      listed(value, 'layer') &&
+      (value as Contribution).roots.every(root => directory && isRoot(root))),
 } as const
 
 const slow = (name: string, ms: number) =>
@@ -189,7 +199,7 @@ export function askingOf(
             each => each.contributes(ref, asker),
             () => null,
             undefined,
-            FITS.contributes,
+            value => FITS.contributes(value, kind(ref)?.directory === true),
           ),
   }
 }

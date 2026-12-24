@@ -27,6 +27,7 @@ const PRINCIPAL = 'work-principal' as never
 function directories(given: Readonly<Record<string, Contribution | 'throws'>>): ResourceKind {
   return {
     title: 'Directory',
+    directory: true,
     reference: 'a test resource by its identity',
     resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
     availability: async () => ({ state: 'ready' }),
@@ -42,7 +43,7 @@ function directories(given: Readonly<Record<string, Contribution | 'throws'>>): 
 }
 
 const root = (directory: string, scope: unknown): Contribution => ({
-  roots: [{ directory, scope: scope as never }],
+  roots: [{ directory, name: directory.slice(1), writable: true, scope: scope as never }],
   layer: [],
 })
 
@@ -252,8 +253,8 @@ describe('the workspaces a DRB has attached', () => {
       role: { name: `role ${from}`, purpose: '' },
       gave,
     }) as never
-  const root = (from: string, directory: string, scope: unknown = {}) =>
-    ({ directory, scope, from: [from] }) as never
+  const root = (from: string, directory: string, name: string, writable = true) =>
+    ({ directory, name, writable, scope: {}, from: [from] }) as never
   const at = (n: number, name: string, writable = true) => ({
     workspace: `w${String(n)}`,
     instance: instance(n),
@@ -262,12 +263,12 @@ describe('the workspaces a DRB has attached', () => {
   })
   const usable = (directory: string) => ({ state: 'usable', directory })
 
-  it('are its workspace members in member order, each named by its directory and writable unless its reach lets nothing be written', () => {
+  it('are its workspace members in member order, each with the name its kind gives and whether it can be written', () => {
     const members = [member('m2', 2), member('m1', 1), member('m3', 3, 'something', 'src/api')]
     const roots = [
-      root('m1', '/srv/docs'),
-      root('m2', '/srv/shop', { read: '/srv/shop', write: '/srv/shop' }),
-      root('m3', '/srv/back/src/api', { read: '/srv/back/src/api', write: [] }),
+      root('m1', '/srv/docs', 'docs'),
+      root('m2', '/srv/shop', 'shop'),
+      root('m3', '/srv/back/src/api', 'api', false),
     ]
     expect(attachedBy({ members, roots })).toEqual([
       { workspace: at(2, 'shop'), standing: usable('/srv/shop') },
@@ -281,7 +282,7 @@ describe('the workspaces a DRB has attached', () => {
 
   it('keep in its place one that did not answer, marked so, and one that gives nothing now, each named by its role', () => {
     const members = [member('m1', 1, 'no-answer'), member('m2', 2), member('m3', 3, 'nothing')]
-    expect(attachedBy({ members, roots: [root('m2', '/srv/shop')] })).toEqual([
+    expect(attachedBy({ members, roots: [root('m2', '/srv/shop', 'shop')] })).toEqual([
       {
         workspace: { ...at(1, 'role m1'), unread: true },
         standing: { state: 'unread', reason: 'no-answer' },
@@ -294,13 +295,33 @@ describe('the workspaces a DRB has attached', () => {
     ])
   })
 
+  it('are read only where a member marks the place so, answering or not, whichever of two comes first', () => {
+    const readonly = (from: string, n: number, gave: 'something' | 'no-answer' = 'something') => {
+      const plain = member(from, n, gave) as { ref: { scope: object } }
+      return { ...plain, ref: { ...plain.ref, scope: { ...plain.ref.scope, readonly: true } } }
+    }
+    const members = [
+      readonly('m1', 1, 'no-answer') as never,
+      member('m2', 2),
+      readonly('m3', 2) as never,
+    ]
+    const roots = [root('m2', '/srv/shop', 'shop', false)]
+    expect(attachedBy({ members, roots })).toEqual([
+      {
+        workspace: { ...at(1, 'role m1', false), unread: true },
+        standing: { state: 'unread', reason: 'no-answer' },
+      },
+      { workspace: at(2, 'shop', false), standing: usable('/srv/shop') },
+    ])
+  })
+
   it('leave out a member of another kind, and count the same place named twice once', () => {
     const other = {
       ...(member('m1', 1) as object),
       ref: { kind: 'canvas', identity: 'c' },
     } as never
     const members = [other, member('m2', 2), member('m3', 2), member('m4', 2, 'something', '.')]
-    const roots = [root('m1', '/srv/drive'), root('m2', '/srv/shop')]
+    const roots = [root('m1', '/srv/drive', 'drive'), root('m2', '/srv/shop', 'shop')]
     expect(attachedBy({ members, roots })).toEqual([
       { workspace: at(2, 'shop'), standing: usable('/srv/shop') },
     ])

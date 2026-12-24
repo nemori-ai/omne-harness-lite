@@ -37,7 +37,7 @@ const creation = (id: DrbId, request: string) => ({
 const ADOPTION = {
   drb: A,
   revision: 1,
-  roots: [{ directory: '/w', scope: { read: ['/w'] }, from: ['m1'] }],
+  roots: [{ directory: '/w', name: 'w', writable: true, scope: { read: ['/w'] }, from: ['m1'] }],
   layer: [{ key: 'workspace:w', source: { kind: 'workspace' }, from: ['m1'] }],
 }
 

@@ -828,10 +828,18 @@ describe('what a session that selected a DRB gets', () => {
       roots: [
         {
           directory: '/materials',
+          name: 'materials',
+          writable: true,
           scope: { read: ['/materials'], write: ['/materials'] },
           from: [m(1)],
         },
-        { directory: '/notes', scope: { read: ['/notes'], write: ['/notes'] }, from: [m(2), m(1)] },
+        {
+          directory: '/notes',
+          name: 'notes',
+          writable: true,
+          scope: { read: ['/notes'], write: ['/notes'] },
+          from: [m(2), m(1)],
+        },
       ],
       layer: [
         { key: 'guidance:/materials', source: '/materials', from: [m(1)] },

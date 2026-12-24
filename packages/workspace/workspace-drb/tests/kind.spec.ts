@@ -196,7 +196,14 @@ describe('what a workspace member brings, its changes and its settling', () => {
     const world = workspaceWorld()
     world.reaches({ kind: 'read', value: { write: `${ROOT}/docs/drafts` } })
     expect(await world.kind.contributes(DRAFTS, ASKER)).toEqual({
-      roots: [{ directory: `${ROOT}/docs/drafts`, scope: { write: `${ROOT}/docs/drafts` } }],
+      roots: [
+        {
+          directory: `${ROOT}/docs/drafts`,
+          name: 'drafts',
+          writable: true,
+          scope: { write: `${ROOT}/docs/drafts` },
+        },
+      ],
       layer: [
         {
           key: `workspace:ws-1:${INSTANCE}`,

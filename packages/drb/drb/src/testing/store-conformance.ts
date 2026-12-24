@@ -89,7 +89,7 @@ const operation = (name: string, request: string | null, intent = 'i1', minute =
 const adoption = (name: string, revision: number, source: string): AdoptedSelection => ({
   drb: id(name),
   revision,
-  roots: [{ directory: `/${source}`, scope: null, from: [m(1)] }],
+  roots: [{ directory: `/${source}`, name: source, writable: true, scope: null, from: [m(1)] }],
   layer: [{ key: `workspace:${source}`, source: { kind: 'workspace', at: source }, from: [m(1)] }],
 })
 

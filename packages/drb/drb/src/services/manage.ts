@@ -29,6 +29,7 @@ import {
   type Intent,
   type Member,
   type MemberId,
+  type PlacedMember,
   type HandoffFate,
   type RecordEntry,
   type RecordKind,
@@ -96,8 +97,11 @@ async function memberView(asking: Asking, member: Member): Promise<MemberView> {
   }
 }
 
-/** Every member that is to be added must be seen by the asker; the first that is not names itself in the refusal. */
-async function unseen(asking: Asking, members: readonly NewMember[]): Promise<Outcome<null>> {
+/** The members that are to be added, each with what its kind says of it. Every one must be seen by the asker; the first that is not names itself in the refusal. */
+async function placed<T extends NewMember>(
+  asking: Asking,
+  members: readonly T[],
+): Promise<Outcome<readonly (T & PlacedMember)[]>> {
   for (const [index, { ref, role }] of members.entries()) {
     const what = `member ${String(index + 1)} "${role.name}" (${ref.kind})`
     const written = (asking.kinds() ?? []).find(each => each.kind === ref.kind)
@@ -123,7 +127,11 @@ async function unseen(asking: Asking, members: readonly NewMember[]): Promise<Ou
         ),
       )
   }
-  return done(null)
+  return done(
+    members.map(member =>
+      asking.kind(member.ref)?.directory === true ? { ...member, directory: true } : member,
+    ),
+  )
 }
 
 const followsOf = (intents: readonly Intent[], drb: DrbId): readonly Follow[] =>
@@ -204,14 +212,26 @@ async function create(
 ): Promise<Outcome<Created>> {
   const live = await liveOf(deps, asker)
   if (live.kind !== 'done') return live
-  const checked = await unseen(live.value.asking, input.members)
-  if (checked.kind !== 'done') return checked
-  const { title, purpose, scope, members, request } = input
+  const members = await placed(live.value.asking, input.members)
+  if (members.kind !== 'done') return members
+  const { title, purpose, scope, request } = input
   const sleep = input.sleep ?? DEFAULT_SLEEP
-  const intent = canonicalIntent({ title, purpose, scope, members, sleep, derivedFrom })
-  const command = { id: deps.mint(), tenant: asker.tenant, title, purpose, scope, members, sleep }
+  const intent = canonicalIntent({
+    title,
+    purpose,
+    scope,
+    members: input.members,
+    sleep,
+    derivedFrom,
+  })
   const answer = await deps.store.create(asker.tenant, {
-    ...command,
+    id: deps.mint(),
+    tenant: asker.tenant,
+    title,
+    purpose,
+    scope,
+    members: members.value,
+    sleep,
     derivedFrom,
     by,
     at: deps.clock.now(),
@@ -308,10 +328,15 @@ export function createManage(deps: DrbDependencies) {
     ): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>> {
       const live = await liveOf(deps, asker)
       if (live.kind !== 'done') return live
-      const checked = await unseen(live.value.asking, change.add ?? [])
-      if (checked.kind !== 'done') return checked
-      const command = { id, expected, change, by, at: clock.now() }
-      const answer = await store.adjust(asker.tenant, command)
+      const add = await placed(live.value.asking, change.add ?? [])
+      if (add.kind !== 'done') return add
+      const answer = await store.adjust(asker.tenant, {
+        id,
+        expected,
+        change: { ...change, add: add.value },
+        by,
+        at: clock.now(),
+      })
       if (answer.kind !== 'committed') return uncommitted(answer)
       if (answer.value.kind === 'refused') {
         const { refusal: why, current, through } = answer.value

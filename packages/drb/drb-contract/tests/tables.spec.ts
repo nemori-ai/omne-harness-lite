@@ -212,8 +212,20 @@ describe('members and what they answer', () => {
     )
     expect(deriveSelection(leavesOf(twice, inner('a')), contributionOf)).toEqual({
       roots: [
-        { directory: '/w/w2', scope: { read: ['/w/w2'] }, from: [m(1), m(1)] },
-        { directory: '/w/w1', scope: { read: ['/w/w1'] }, from: [m(3)] },
+        {
+          directory: '/w/w2',
+          name: 'w2',
+          writable: true,
+          scope: { read: ['/w/w2'] },
+          from: [m(1), m(1)],
+        },
+        {
+          directory: '/w/w1',
+          name: 'w1',
+          writable: true,
+          scope: { read: ['/w/w1'] },
+          from: [m(3)],
+        },
       ],
       layer: [
         { key: 'ws:w2', source: 'w2', from: [m(1), m(1)] },

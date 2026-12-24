@@ -47,8 +47,13 @@ export type ChangesAnswer =
   | Readonly<{ state: 'query-only'; how: string }>
   | Readonly<{ state: 'unsupported'; reason: string }>
 
-/** A root the session's working directory takes: the directory and what a file request may read and write under it. */
-export type DirectoryRoot = Readonly<{ directory: string; scope: Json }>
+/** A root the session's working directory takes: the directory, what it is called, whether anything can be written in it, and what a file request may read and write because of it. */
+export type DirectoryRoot = Readonly<{
+  directory: string
+  name: string
+  writable: boolean
+  scope: Json
+}>
 /** A candidate source of the selected resource's layer. Two with the same key are one source. */
 export type LayerSource = Readonly<{ key: string; source: Json }>
 export type Contribution = Readonly<{
@@ -66,6 +71,8 @@ export type Settled =
 export interface ResourceKind {
   readonly title: string
   readonly reference: string
+  /** Its members give directories: one of them can be the main workspace. A kind that leaves it out gives none. */
+  readonly directory?: true
   resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>
   availability(ref: ResourceRef, asker: Asker): Promise<Availability>
   operations(

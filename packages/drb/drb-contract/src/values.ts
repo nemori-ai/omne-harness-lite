@@ -68,7 +68,13 @@ export const roleSchema = z
 export type Role = z.infer<typeof roleSchema>
 
 export const memberSchema = z
-  .strictObject({ id: memberIdSchema, ref: resourceRefSchema, role: roleSchema })
+  .strictObject({
+    id: memberIdSchema,
+    ref: resourceRefSchema,
+    role: roleSchema,
+    /** Its kind gives directories, as the kind said when the member was added. */
+    directory: z.literal(true).exactOptional(),
+  })
   .readonly()
 export type Member = z.infer<typeof memberSchema>
 export type MemberPath = readonly MemberId[]

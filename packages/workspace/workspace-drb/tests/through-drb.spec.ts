@@ -83,6 +83,8 @@ it('works as a member of a DRB: shown usable, an operation bound to the file too
     roots: [
       {
         directory: `${ROOT}/docs`,
+        name: 'docs',
+        writable: true,
         scope: { read: ROOT, write: `${ROOT}/docs` },
         from: [made.drb.definition.members[0]!.id],
       },

@@ -128,6 +128,17 @@ const OPERATION_SPEC_SHAPE = Object.freeze({
   }),
 } as const)
 
+const DIRECTORY_ROOT_SHAPE = Object.freeze({
+  kind: 'object',
+  says: 'a directory a session works in: what it is called, whether anything can be written in it, and what may be read and written because of it',
+  fields: Object.freeze({
+    directory: Object.freeze({ shape: textShape }),
+    name: Object.freeze({ shape: textShape }),
+    writable: Object.freeze({ shape: Object.freeze({ kind: 'boolean' }) }),
+    scope: Object.freeze({ shape: jsonShape }),
+  }),
+} as const)
+
 const RESOURCE_KIND_SHAPE = Object.freeze({
   kind: 'object',
   says: 'one kind of resource a DRB can hold',
@@ -139,6 +150,11 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
     reference: Object.freeze({
       shape: textShape,
       says: 'how a member of this kind is written, with one to copy',
+    }),
+    directory: Object.freeze({
+      optional: true,
+      shape: Object.freeze({ kind: 'literal', values: [true] }),
+      says: 'true when its members give directories a session works in; their scope then takes readonly: true. Left out: none does',
     }),
     resolve: Object.freeze({
       shape: Object.freeze({
@@ -307,12 +323,14 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
         gives: Object.freeze({
           kind: 'object',
           fields: Object.freeze({
-            roots: Object.freeze({ shape: Object.freeze({ kind: 'array', item: jsonShape }) }),
+            roots: Object.freeze({
+              shape: Object.freeze({ kind: 'array', item: DIRECTORY_ROOT_SHAPE }),
+            }),
             layer: Object.freeze({ shape: Object.freeze({ kind: 'array', item: jsonShape }) }),
           }),
         }),
       }),
-      says: '{ roots: { directory, scope }[], layer: { key, source }[] }',
+      says: '{ roots: { directory, name, writable, scope }[], layer: { key, source }[] }; roots only from a kind with directory: true',
     }),
     settle: Object.freeze({
       shape: Object.freeze({
@@ -386,7 +404,7 @@ const resourcesContract: Contract = Object.freeze({
   onError:
     'a kind that throws, runs out of time or gives no answer leaves only its member with a basis that is unavailable; a name with two kinds is absent, and so is a kind that does not hold',
   version: 1,
-  revision: 3,
+  revision: 4,
   keys: 'public',
   conformance: 'resourceKindCases in @omne-harness/drb-contract/testing',
   summary:
@@ -402,6 +420,8 @@ export function resourceKindProblem(item: unknown): string | null {
   if (typeof kind['title'] !== 'string') return 'not a resource kind: title is no text'
   if (typeof kind['reference'] !== 'string' || kind['reference'] === '')
     return 'not a resource kind: reference is no text'
+  if (![undefined, true].includes(kind['directory'] as true | undefined))
+    return 'not a resource kind: directory is true or left out'
   const missing = FUNCTIONS.find(name => typeof kind[name] !== 'function')
   return missing === undefined ? null : `not a resource kind: ${missing} is no function`
 }

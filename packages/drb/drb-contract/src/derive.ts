@@ -53,7 +53,7 @@ export type Derived = Readonly<{
   layer: readonly (LayerSource & Readonly<{ from: MemberPath }>)[]
 }>
 
-/** What a session that selected a DRB gets, from what each leaf gives, in the order of `leaves`: a directory and a source appear once, where they first come. / */
+/** What a session that selected a DRB gets, from what each leaf gives, in the order of `leaves`: a directory and a source appear once, where they first come. A directory two of them give is read only when either gives it so. */
 export function deriveSelection(
   leaves: readonly Leaf[],
   contributionOf: (leaf: Leaf) => Contribution,
@@ -62,8 +62,11 @@ export function deriveSelection(
   const layer = new Map<string, Derived['layer'][number]>()
   for (const leaf of leaves) {
     const given = contributionOf(leaf)
-    for (const root of given.roots)
-      if (!roots.has(root.directory)) roots.set(root.directory, { ...root, from: leaf.path })
+    for (const root of given.roots) {
+      const first = roots.get(root.directory)
+      if (first === undefined || (first.writable && !root.writable))
+        roots.set(root.directory, { ...root, from: first?.from ?? leaf.path })
+    }
     for (const source of given.layer)
       if (!layer.has(source.key)) layer.set(source.key, { ...source, from: leaf.path })
   }

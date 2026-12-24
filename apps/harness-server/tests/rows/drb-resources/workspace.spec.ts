@@ -2,19 +2,21 @@ import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { Asker, ResourceRef } from '@omne-harness/drb-contract'
+import { markReadonly, type Asker, type ResourceRef } from '@omne-harness/drb-contract'
+import { withinScope } from '@omne-harness/execution-environment-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
 import type { Verification } from '@omne-harness/workspace-contract'
 import { createWorkspaceKind } from '@omne-harness/workspace-drb'
+import type { OutsideFiles } from '@omne-harness/workspace-local'
 import { workspaceMemberPorts } from '../../../src/rows/drb-resources/workspace.ts'
-import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
+import { drbTenantOf, joinedReach, reachOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const INSTANCE = 'wsi_abcdefghjkmnpqrstvwxyz2345'
 const ASKER: Asker = { tenant: drbTenantOf(fixtureTenant('a'))!, principal: 'work' }
 
-function world() {
+function world(outsideFiles: OutsideFiles = 'none') {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'drb-workspace-')))
   const instance = join(base, 'instance')
   const outside = join(base, 'outside')
@@ -38,7 +40,7 @@ function world() {
         return verified
       },
     }),
-    outsideFiles: () => ({ read: async () => succeed('none' as const) }),
+    outsideFiles: () => ({ read: async () => succeed(outsideFiles) }),
   })
   const text = { value: 'wsp_00000000000000000000000001' }
   const member = (directory?: string): ResourceRef => ({
@@ -54,9 +56,35 @@ describe('the workspace kind of DRB over the workspace row', () => {
     const w = world()
     const given = await w.kind.contributes(w.member('docs'), ASKER)
     const docs = join(w.instance, 'docs')
-    expect(given.roots).toEqual([{ directory: docs, scope: { read: docs, write: docs } }])
+    expect(given.roots).toEqual([
+      { directory: docs, name: 'docs', writable: true, scope: { read: docs, write: docs } },
+    ])
     expect(w.asked).toEqual([{ workspace: expect.anything(), instance: INSTANCE }])
   })
+
+  it.each<OutsideFiles>(['none', 'read', 'read-write'])(
+    'marked for reading only, is not written whatever else is attached, but for a directory deeper in it, with files outside set to %s',
+    async setting => {
+      const w = world(setting)
+      const reachAt = async (ref: ResourceRef) =>
+        reachOf((await w.kind.contributes(ref, ASKER)).roots[0]?.scope)!
+      const parts = [
+        await reachAt(markReadonly(w.member(), true)),
+        await reachAt(w.member('docs')),
+        { read: join(w.instance, '..'), write: join(w.instance, '..') },
+      ]
+      for (const reaches of [parts, parts.toReversed()]) {
+        const files = joinedReach(reaches)
+        const writes = (path: string) => withinScope(files, 'write', join(w.instance, path))
+        expect([writes('a.md'), writes('src/a.md'), writes('docs/a.md')]).toEqual([
+          false,
+          false,
+          true,
+        ])
+        expect(withinScope(files, 'read', join(w.instance, 'src/a.md'))).toBe(true)
+      }
+    },
+  )
 
   it('reads no root for a directory whose link leads outside the instance, and says so', async () => {
     const w = world()

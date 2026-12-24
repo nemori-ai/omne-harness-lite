@@ -149,6 +149,9 @@ describe('the point drb.resources', () => {
     await expect(
       registering('no-reference', 'notes', { ...kind('x'), reference: '' }).await(),
     ).rejects.toThrow('not a resource kind: reference is no text')
+    await expect(
+      registering('directory-no', 'notes', { ...kind('x'), directory: 'no' }).await(),
+    ).rejects.toThrow('not a resource kind: directory is true or left out')
     expect(() => putResourceKind(new Context(), 'notes', null as never)).toThrow(
       'not a resource kind: no object',
     )

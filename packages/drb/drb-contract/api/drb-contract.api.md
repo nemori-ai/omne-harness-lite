@@ -93,6 +93,8 @@
 - `OutboxItem` · `services.d.ts`
 - `Outcome` · `services.d.ts`
 - `PendingSettle` · `services.d.ts`
+- `PlacedChange` · `adjust.d.ts`
+- `PlacedMember` · `adjust.d.ts`
 - `PortAnswer` · `ports.d.ts`
 - `PortRead` · `ports.d.ts`
 - `ProgramCalls` · `ports.d.ts`
@@ -155,6 +157,7 @@
 - `lastKnownOf` · `resource-answers.d.ts`
 - `leavesOf` · `derive.d.ts`
 - `lifeSchema` · `values.d.ts`
+- `markReadonly` · `directory.d.ts`
 - `memberAt` · `derive.d.ts`
 - `memberIdSchema` · `values.d.ts`
 - `memberSchema` · `values.d.ts`
@@ -164,6 +167,7 @@
 - `pathKey` · `subscriptions.d.ts`
 - `reach` · `derive.d.ts`
 - `reachedFrom` · `derive.d.ts`
+- `readsOnly` · `directory.d.ts`
 - `recipientKey` · `subscriptions.d.ts`
 - `refusal` · `values.d.ts`
 - `resourceRefSchema` · `values.d.ts`
@@ -213,6 +217,16 @@ export type Change = Readonly<{
         role: Role;
     }>[];
 }>;
+type Placed<T> = T & Readonly<{
+    directory?: true;
+}>;
+export type PlacedMember = Placed<Readonly<{
+    ref: ResourceRef;
+    role: Role;
+}>>;
+export type PlacedChange = Omit<Change, 'add'> & Readonly<{
+    add?: readonly Placed<NonNullable<Change['add']>[number]>[];
+}>;
 export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle'> | LimitRefusal;
 export type AdjustResult = Readonly<{
     kind: 'adjusted';
@@ -226,9 +240,10 @@ export type AdjustResult = Readonly<{
     through?: readonly DrbId[];
 }>;
 export declare function pathBetween(tenant: Tenant, from: DrbId, to: DrbId): readonly DrbId[] | null;
-export declare function decideAdjust(tenant: Tenant, id: DrbId, expected: number, change: Change, now: Drb['updatedAt']): AdjustResult;
+export declare function decideAdjust(tenant: Tenant, id: DrbId, expected: number, change: PlacedChange, now: Drb['updatedAt']): AdjustResult;
 export declare function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
 export declare function outersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
+export {};
 ```
 
 ## 声明文件 `aggregate.d.ts`
@@ -292,6 +307,14 @@ export declare function memberAt(tenant: Tenant, from: DrbId, path: MemberPath):
 }> | null;
 ```
 
+## 声明文件 `directory.d.ts`
+
+```ts
+import type { ResourceRef } from './values.ts';
+export declare const readsOnly: (ref: ResourceRef) => boolean;
+export declare function markReadonly(ref: ResourceRef, readonly: boolean): ResourceRef;
+```
+
 ## 声明文件 `idle.d.ts`
 
 ```ts
@@ -316,6 +339,7 @@ export * from './adjust.ts';
 export * from './aggregate.ts';
 export * from './bind.ts';
 export * from './derive.ts';
+export * from './directory.ts';
 export * from './idle.ts';
 export * from './lifecycle.ts';
 export * from './limits.ts';
@@ -663,6 +687,8 @@ export type ChangesAnswer = Readonly<{
 }>;
 export type DirectoryRoot = Readonly<{
     directory: string;
+    name: string;
+    writable: boolean;
     scope: Json;
 }>;
 export type LayerSource = Readonly<{
@@ -686,6 +712,7 @@ export type Settled = Readonly<{
 export interface ResourceKind {
     readonly title: string;
     readonly reference: string;
+    readonly directory?: true;
     resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>;
     availability(ref: ResourceRef, asker: Asker): Promise<Availability>;
     operations(ref: ResourceRef, role: Role, asker: Asker): Promise<Supported<readonly OperationSpec[]>>;
@@ -1146,6 +1173,7 @@ export declare const memberSchema: z.ZodReadonly<z.ZodObject<{
         name: z.ZodString;
         purpose: z.ZodString;
     }, z.core.$strict>>;
+    directory: z.ZodExactOptional<z.ZodLiteral<true>>;
 }, z.core.$strict>>;
 export type Member = z.infer<typeof memberSchema>;
 export type MemberPath = readonly MemberId[];
@@ -1176,6 +1204,7 @@ export declare const definitionSchema: z.ZodReadonly<z.ZodObject<{
             name: z.ZodString;
             purpose: z.ZodString;
         }, z.core.$strict>>;
+        directory: z.ZodExactOptional<z.ZodLiteral<true>>;
     }, z.core.$strict>>>>;
     sleep: z.ZodDiscriminatedUnion<[
         z.ZodReadonly<z.ZodObject<{
@@ -1271,6 +1300,7 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                 name: z.ZodString;
                 purpose: z.ZodString;
             }, z.core.$strict>>;
+            directory: z.ZodExactOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>>>;
         sleep: z.ZodDiscriminatedUnion<[
             z.ZodReadonly<z.ZodObject<{

@@ -16,6 +16,7 @@ import type {
 } from '@omne-harness/drb-contract'
 import {
   bindDirectoryPath,
+  readsOnly,
   recipientKey,
   wantedKey,
   NO_CONTRIBUTION,
@@ -58,6 +59,7 @@ export function directoryKind(hidden: ReadonlySet<string> = new Set()): Resource
   })
   return {
     title: 'Directory',
+    directory: true,
     reference:
       'a directory by its path: {"kind":"workspace","identity":"/drafts","scope":{"path":"sub"}}',
     resolve: async ref =>
@@ -78,7 +80,14 @@ export function directoryKind(hidden: ReadonlySet<string> = new Set()): Resource
     }),
     changes: async () => ({ state: 'query-only', how: 'search reads it again' }),
     contributes: async ref => ({
-      roots: [{ directory: rootOf(ref), scope: { read: [rootOf(ref)], write: [rootOf(ref)] } }],
+      roots: [
+        {
+          directory: rootOf(ref),
+          name: rootOf(ref).split('/').at(-1) ?? '',
+          writable: !readsOnly(ref),
+          scope: { read: [rootOf(ref)], write: readsOnly(ref) ? [] : [rootOf(ref)] },
+        },
+      ],
       layer: [{ key: `guidance:${ref.identity}`, source: ref.identity }],
     }),
     settle: async ref =>

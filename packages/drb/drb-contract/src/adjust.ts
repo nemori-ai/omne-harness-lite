@@ -28,6 +28,12 @@ export type Change = Readonly<{
   roles?: readonly Readonly<{ id: MemberId; role: Role }>[]
 }>
 
+/** A member as it is written down: with what its kind says of it at that moment. */
+type Placed<T> = T & Readonly<{ directory?: true }>
+export type PlacedMember = Placed<Readonly<{ ref: ResourceRef; role: Role }>>
+export type PlacedChange = Omit<Change, 'add'> &
+  Readonly<{ add?: readonly Placed<NonNullable<Change['add']>[number]>[] }>
+
 export type AdjustRefusal =
   | Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle'>
   | LimitRefusal
@@ -86,9 +92,10 @@ function addMembers(
   tenant: Tenant,
   self: DrbId,
   draft: Draft,
-  adds: NonNullable<Change['add']>,
+  adds: NonNullable<PlacedChange['add']>,
 ): AdjustResult | null {
-  for (const { ref, role, at } of adds) {
+  for (const { at, ...member } of adds) {
+    const { ref } = member
     if (ref.kind === DRB_KIND) {
       const inner = ref.identity as DrbId
       const back = inner === self ? [self] : pathBetween(tenant, inner, self)
@@ -107,7 +114,7 @@ function addMembers(
     }
     draft.minted += 1
     const id = `m${String(draft.minted)}` as MemberId
-    draft.members.splice(within(at, draft.members.length), 0, { id, ref, role })
+    draft.members.splice(within(at, draft.members.length), 0, { id, ...member })
     draft.added.push(id)
   }
   return null
@@ -133,7 +140,7 @@ export function decideAdjust(
   tenant: Tenant,
   id: DrbId,
   expected: number,
-  change: Change,
+  change: PlacedChange,
   now: Drb['updatedAt'],
 ): AdjustResult {
   const drb = tenant.get(id)

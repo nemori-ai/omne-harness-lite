@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { isDeepStrictEqual } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   admit,
   drbIdSchema,
+  readsOnly,
   tenantIdSchema,
   type DrbServices,
   type MemberPath,
@@ -17,8 +17,11 @@ import type { AttachedNow, DrbTargetCheck, DrbTargets } from '@omne-harness/sess
 import { filesReachSchema, type DrbRoot, type FilesReach } from '@omne-harness/session-adapters'
 import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
 import type { DurableEvidence } from '@omne-harness/session-contract'
-import { workspaceMemberTarget, WORKSPACE_KIND } from '@omne-harness/workspace-drb'
-import { nameOfDirectory } from '../session-access/workspace-targets.ts'
+import {
+  workspaceMemberTarget,
+  WORKSPACE_KIND,
+  type WorkspaceMemberTarget,
+} from '@omne-harness/workspace-drb'
 
 type Selections = Pick<DrbServices, 'selection'>
 type Usable = Extract<Selection, { state: 'usable' }>
@@ -79,11 +82,11 @@ async function selectionOf(services: Selections | undefined, asked: Asked): Prom
   }
 }
 
-type Given = Readonly<{ directory: string; scope: unknown }>
+type Root = Usable['roots'][number]
 
 function standingOf(
   gave: SelectedMember['gave'],
-  root: Given | undefined,
+  root: Pick<Root, 'directory'> | undefined,
 ): AttachedNow['standing'] {
   if (root !== undefined) return { state: 'usable', directory: root.directory }
   return gave === 'no-answer'
@@ -91,7 +94,10 @@ function standingOf(
     : { state: 'unusable', reason: 'gives-nothing' }
 }
 
-/** Every workspace a DRB has attached, in the order of its members, each named by its directory, or by its role while the directory is not known. One that gives nothing now keeps its place. */
+const samePlace = (a: WorkspaceMemberTarget, b: WorkspaceMemberTarget | null): boolean =>
+  a.workspace === b?.workspace && a.instance === b.instance && a.directory === b.directory
+
+/** Every workspace a DRB has attached, in the order of its members, each with the name its kind gives, or its role while it gives none. One that gives nothing now keeps its place, and a place marked for reading only by one member is so for all. */
 export function attachedBy({ members, roots }: Pick<Usable, 'members' | 'roots'>): AttachedNow[] {
   const targets = members.map(({ ref }) =>
     ref.kind === WORKSPACE_KIND ? workspaceMemberTarget(ref) : null,
@@ -99,20 +105,22 @@ export function attachedBy({ members, roots }: Pick<Usable, 'members' | 'roots'>
   return members.flatMap(({ from, role, gave }, index): AttachedNow[] => {
     const target = targets[index]
     if (target === null || target === undefined) return []
-    if (targets.findIndex(each => isDeepStrictEqual(each, target)) < index) return []
+    if (targets.findIndex(each => samePlace(target, each)) < index) return []
     const { workspace, instance, directory: subdirectory } = target
     const root = roots.find(each => pathText(each.from) === pathText(from))
     const givenBefore = gave === 'something' && root === undefined
     if (givenBefore) return []
-    const write = root === undefined ? undefined : reachOf(root.scope)?.write
+    const marked = members.some(
+      ({ ref }, at) => samePlace(target, targets[at] ?? null) && readsOnly(ref),
+    )
     return [
       {
         workspace: {
           workspace,
           instance,
           ...(subdirectory === null ? {} : { subdirectory }),
-          name: root === undefined ? role.name : nameOfDirectory(root.directory),
-          writable: write === undefined || write.length > 0,
+          name: root?.name ?? role.name,
+          writable: !marked && (root?.writable ?? true),
           ...(gave === 'no-answer' ? { unread: true as const } : {}),
         },
         standing: standingOf(gave, root),

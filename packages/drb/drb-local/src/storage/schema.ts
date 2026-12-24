@@ -159,7 +159,15 @@ const from = z.array(memberIdSchema)
 export const adoptedSelectionSchema = z.strictObject({
   drb: drbIdSchema,
   revision: z.number().int().min(0),
-  roots: z.array(z.strictObject({ directory: text, scope: jsonSchema, from })),
+  roots: z.array(
+    z.strictObject({
+      directory: text,
+      name: text,
+      writable: z.boolean(),
+      scope: jsonSchema,
+      from,
+    }),
+  ),
   layer: z.array(z.strictObject({ key: text, source: jsonSchema, from })),
 }) as unknown as z.ZodType<AdoptedSelection>
 

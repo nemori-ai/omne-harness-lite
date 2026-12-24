@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+import type { Contribution, DrbId, ResourceKind } from '@omne-harness/drb-contract'
+import { directoryKind } from '../src/testing/index.ts'
+import { AGENT, ASKER, dir, inner, role, valueOf, world } from './world.ts'
+
+const plain: ResourceKind = {
+  ...directoryKind(),
+  contributes: async () => ({ roots: [], layer: [] }),
+}
+delete (plain as { directory?: true }).directory
+const NOTE = { kind: 'note', identity: 'n1' }
+
+const directories = async (w: ReturnType<typeof world>, id: DrbId) =>
+  valueOf(await w.services.manage.show(ASKER, id)).drb.definition.members.map(
+    ({ role, directory }) => [role.name, directory ?? false],
+  )
+
+describe('whether a member gives a directory', () => {
+  it('is kept with the member when it is made, added or taken over from another DRB, as its kind says', async () => {
+    const w = world([], { kinds: { note: plain } })
+    const other = await w.make('Other', [])
+    const id = await w.make('Site', [
+      ['note', NOTE],
+      ['site', dir('/site')],
+      ['other', inner(other)],
+    ])
+    expect(await directories(w, id)).toEqual([
+      ['note', false],
+      ['site', true],
+      ['other', false],
+    ])
+    const add = [
+      { ref: dir('/docs'), role: role('docs'), at: 0 },
+      { ref: NOTE, role: role('again') },
+    ]
+    valueOf(await w.services.manage.adjust(ASKER, AGENT, id, 1, { add }))
+    expect(await directories(w, id)).toEqual([
+      ['docs', true],
+      ['note', false],
+      ['site', true],
+      ['other', false],
+      ['again', false],
+    ])
+    const derived = await w.services.manage.derive(ASKER, AGENT, {
+      from: id,
+      keep: [{ member: 'm2' as never }, { member: 'm1' as never }],
+      reference: false,
+      add: [],
+      title: 'Copy',
+      purpose: '',
+      scope: '',
+      request: 'copy',
+    })
+    expect(await directories(w, valueOf(derived).drb.id)).toEqual([
+      ['site', true],
+      ['note', false],
+    ])
+  })
+})
+
+describe('what a kind gives a session', () => {
+  const root = { directory: '/x', name: 'x', writable: true, scope: {} }
+  const gaveOf = async (over: Partial<ResourceKind>, roots: unknown) => {
+    const given = async () => ({ roots, layer: [] }) as Contribution
+    const kind = { ...plain, ...over, contributes: given }
+    const w = world([], { kinds: { odd: kind } })
+    const id = await w.make('Odd', [['odd', { kind: 'odd', identity: 'o' }]])
+    const selection = valueOf(await w.services.selection.of(ASKER, id))
+    return selection.state === 'usable' ? selection.members[0]?.gave : selection.reason
+  }
+
+  it('is taken when its kind says it gives directories and each has a name and says whether it can be written', async () => {
+    expect(await gaveOf({ directory: true }, [root])).toBe('something')
+    expect(await gaveOf({ directory: true }, [{ ...root, writable: false }])).toBe('something')
+    expect(await gaveOf({}, [])).toBe('nothing')
+  })
+
+  it.each([
+    ['a directory of a kind that does not say it gives any', {}, [root]],
+    ['no name', { directory: true }, [{ directory: '/x', writable: true, scope: {} }]],
+    ['not whether it can be written', { directory: true }, [{ directory: '/x', name: 'x' }]],
+    ['no directory', { directory: true }, [{ name: 'x', writable: true, scope: {} }]],
+    ['no object', { directory: true }, [null]],
+  ] as const)('counts as no answer with %s', async (_what, over, roots) => {
+    expect(await gaveOf(over, roots)).toBe('no-answer')
+  })
+})

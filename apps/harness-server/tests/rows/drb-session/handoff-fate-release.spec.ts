@@ -28,6 +28,7 @@ const KIND = 'test.directory'
 /** A kind for this test only: a member is a directory on this machine with one operation, write, whose gate asks. */
 const directoryKind: ResourceKind = {
   title: 'Test directory',
+  directory: true,
   reference: 'a directory on this machine by its absolute path',
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
   availability: async () => ({ state: 'ready' }),
@@ -52,7 +53,14 @@ const directoryKind: ResourceKind = {
   }),
   changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
   contributes: async ref => ({
-    roots: [{ directory: ref.identity, scope: { read: [ref.identity], write: [ref.identity] } }],
+    roots: [
+      {
+        directory: ref.identity,
+        name: ref.identity,
+        writable: true,
+        scope: { read: [ref.identity], write: [ref.identity] },
+      },
+    ],
     layer: [],
   }),
   settle: async () => ({ state: 'done' }),
