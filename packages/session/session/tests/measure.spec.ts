@@ -185,6 +185,46 @@ describe('the round-complete event', () => {
     }
   })
 
+  it('neither the runs that ended before nor the ones that ended since cost more than the pages down to it', async () => {
+    const { h, events } = await service()
+    await h.create()
+    await h.accept('input-1')
+    const endRuns = async (from: number, to: number): Promise<void> => {
+      for (let at = from; at < to; at += 1) {
+        succeeded(await finishRun(h, await startRun(h, `start-${at}`), `finish-${at}`), 'finish')
+        await h.accept(`next-${at}`)
+      }
+    }
+    const pagesOf = (): string[] =>
+      h.view
+        .calls()
+        .filter(call => call.method.startsWith('history.') && call.bound === 'finishRun')
+        .map(call => call.method)
+
+    await endRuns(0, 24)
+    const last = await startRun(h, 'start-last')
+    h.view.reset()
+    succeeded(await finishRun(h, last, 'finish-last'), 'finish')
+    expect(pagesOf()).toEqual(['history.begin'])
+
+    await h.accept('one-more')
+    const passed = await startRun(h, 'start-passed')
+    h.view.onCommit(async (_input, next) => {
+      h.view.onCommit(null)
+      const answer = await next()
+      await h.accept('after-passed')
+      await endRuns(24, 48)
+      h.view.reset()
+      return answer
+    })
+    succeeded(await finishRun(h, passed, 'finish-passed'), 'finish')
+    expect(pagesOf().length).toBeGreaterThan(1)
+    expect(events.filter(event => event.kind === 'round-complete').at(-1)).toMatchObject({
+      run: passed.advance.run,
+      operation: operationId('finish-passed'),
+    })
+  })
+
   it('a Run that ended after the commit and before the read is not taken for the one it ended', async () => {
     const { h, events } = await service()
     await h.create()

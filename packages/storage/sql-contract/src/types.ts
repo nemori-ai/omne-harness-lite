@@ -375,7 +375,6 @@ export type WorkerCode = Readonly<{ moduleUrl: string; digest: string }>
 
 export type SqlMaterialCatalog = Readonly<{
   catalogProtocol: 'sql-catalog/1'
-  /** The threads and the materials in one built file; no part of any manifest. Absent: loaded file by file. */
   workerCode?: WorkerCode
   participants: readonly ParticipantDescriptor[]
   migrations: readonly MigrationDescriptor[]

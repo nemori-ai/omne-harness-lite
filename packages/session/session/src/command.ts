@@ -67,7 +67,7 @@ export const ADVANCE_KINDS: ReadonlySet<string> = new Set([
   'session.initialization-item',
 ])
 
-/** A page holds one entry at least, and a commit ends one run as a rule. */
+/** A page holds one entry at least, however small. */
 const ENDING_PAGE_BYTES = 4_096
 
 export type CommandAnswer = Outcome<unknown, SessionFailure>
@@ -250,12 +250,12 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     }
   }
 
-  /** The run endings this commit wrote, oldest first. Newer commits may have ended runs since: those are passed over. */
-  const endingsOf = async (
+  /** The run this commit ended: one at most, since a session drives one run at a time. Runs that newer commits ended are passed over. */
+  const endingOf = async (
     view: SessionTransactionPort<P>,
     access: SessionAccess<P>,
     { revision }: CommitReceipt,
-  ): Promise<readonly HistoryEntry[]> => {
+  ): Promise<HistoryEntry | undefined> => {
     let page = await guarded(OWNERS.delegated, 'history.begin', () =>
       view.history.begin({
         ...access,
@@ -265,17 +265,16 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
         pageBytes: ENDING_PAGE_BYTES,
       }),
     )
-    const endings: HistoryEntry[] = []
     while ('ok' in page) {
       const { entries, next: cursor } = page.ok
-      endings.push(...entries.filter(entry => entry.revision === revision))
-      const older = entries.some(entry => BigInt(entry.revision) < BigInt(revision))
-      if (cursor === null || older) break
+      const reached = entries.find(entry => BigInt(entry.revision) <= BigInt(revision))
+      if (reached !== undefined) return reached.revision === revision ? reached : undefined
+      if (cursor === null) return undefined
       page = await guarded(OWNERS.delegated, 'history.next', () =>
         view.history.next({ ...access, cursor }),
       )
     }
-    return endings.reverse()
+    return undefined
   }
 
   const afterCommit = async (
@@ -285,15 +284,16 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     receipt: CommitReceipt,
   ): Promise<void> => {
     if (!measurer.active) return
-    for (const entry of await endingsOf(view, access, receipt))
-      measurer.roundComplete({
-        session: access.session,
-        tenant: access.tenant,
-        ...terminalOf(entry.payload),
-        revision: receipt.revision,
-        entry: entry.id,
-        operation: command.input.operation,
-      })
+    const ending = await endingOf(view, access, receipt)
+    if (ending === undefined) return
+    measurer.roundComplete({
+      session: access.session,
+      tenant: access.tenant,
+      ...terminalOf(ending.payload),
+      revision: receipt.revision,
+      entry: ending.id,
+      operation: command.input.operation,
+    })
   }
 
   const recall = async (
