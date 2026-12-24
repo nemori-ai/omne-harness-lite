@@ -22,6 +22,7 @@ import {
   access,
   assistantMessage,
   compactionEntryMessage,
+  countPlainTokens,
   createMeter,
   entry,
   makeInput,
@@ -380,6 +381,42 @@ describe('state-folded-wz default executor', () => {
     })
     const result = await runCompaction(request, { inflation: 1.17 })
     expect(result.outcome).toMatchObject({ kind: 'completed' })
+  })
+
+  it('writes the baton again, shorter, when the meter counts more than the writer thought', async () => {
+    const priorText = '[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]'
+    const origin = 'ref_origin_0' as never
+    const rows = Array.from({ length: 400 }, (_, at) =>
+      entry(
+        `long_${at}`,
+        21 + at,
+        at % 2 === 0
+          ? userMessage(`Rule ${at}: never edit src/limit-${at}.ts.`)
+          : assistantMessage(
+              `Step ${at}: decided to keep retries=${at}; ${'it holds '.repeat(30)}`,
+            ),
+      ),
+    )
+    const { request } = makeInput({
+      entries: [
+        entry('cmp_prev', 20, compactionEntryMessage(priorText, { from: origin, to: origin })),
+        ...rows,
+      ],
+      origin,
+      archive: 'ses_0',
+      canHandoff: true,
+      base: { kind: 'previous', record: 'cmp_prev' as never, pairings: [] },
+      window: 200_000,
+    })
+    const inflation = 2.4
+    const { outcome } = await runCompaction(request, { inflation })
+    if (outcome?.kind !== 'handoff-advised') throw new Error(JSON.stringify(outcome))
+    const { text } = outcome.baton
+    const counted = countPlainTokens({ system: [], tools: [], messages: [userMessage(text)] })
+    const ceiling = Math.floor(200_000 * 0.138)
+    expect(counted * inflation).toBeLessThanOrEqual(ceiling)
+    expect(counted * inflation).toBeGreaterThan(ceiling * 0.5)
+    expect(text).toContain('Rule 398: never edit src/limit-398.ts.')
   })
 
   it('ends cannot-fit when the advised handoff baton never fits the frozen target', async () => {

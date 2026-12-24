@@ -152,6 +152,37 @@ describe('what the fold keeps of the calls of our own tools', () => {
       /->err/u,
     ],
     [
+      'a failure that says its own exit code',
+      acted('Shell', wrapped('execute', { script: 'make' }), 'exit code: 2\nno rule', {
+        outcome: 'failed',
+      }),
+      /->exit=2/u,
+    ],
+    [
+      'a failure that says nothing',
+      acted('Web', wrapped('fetch', { url: 'https://a.example/y' }), '', { outcome: 'failed' }),
+      /->err$/u,
+    ],
+    [
+      'an exit code far from both ends of a text as part of the text',
+      acted(
+        'Files',
+        wrapped('info', { path: 'run.log' }),
+        `${'line of the log\n'.repeat(60)}exit code: 3\n${'line of the log\n'.repeat(60)}`,
+      ),
+      /->ok/u,
+    ],
+    [
+      'a deep path by its last three parts',
+      acted('Files', wrapped('edit', { path: '/data/me/repo/packages/a/src/index.ts' }), 'done'),
+      /^Files edit\(a\/src\/index\.ts\)->ok/u,
+    ],
+    [
+      'a long script by its opening',
+      acted('Shell', wrapped('execute', { script: `echo ${'x'.repeat(200)}` }), 'exit code: 0'),
+      /^Shell execute\(echo x{64}\.\.\.\)->exit=0/u,
+    ],
+    [
       'what a person answered, though asking changes nothing',
       acted(
         'Ask',
@@ -257,16 +288,19 @@ describe('a message with several calls', () => {
 
 describe('what the fold keeps of what was asked', () => {
   it('keeps what a person said when many reports would take its place', () => {
-    const rule = 'You must never edit src/api.ts.'
-    const reports = Array.from({ length: 40 }, (_, at) => ({
-      message: reminderMessage(
-        `The background call b${at} ended: ${'progress of the build '.repeat(40)}`,
-      ),
+    const asked = Array.from({ length: 12 }, (_, at) => ({
+      message: userMessage(`Please look after the harbor lamps of quay ${'abcdefghijkl'[at]}.`),
+    }))
+    const reports = Array.from({ length: 60 }, (_, at) => ({
+      message: reminderMessage(`The background call b${at} ended: you must read ${at} pages.`),
       delivered: true as const,
     }))
-    const text = fold([{ message: userMessage(rule) }, ...reports], 4_000)
-    expect(text).toContain(`e1: ${rule}`)
-    expect(text).toContain('[sent by the system] The background call b39')
+    const text = fold([...asked, ...reports], 4_500)
+    expect(text.match(/harbor lamps of quay [a-l]\./gu)?.length).toBeGreaterThanOrEqual(12)
+    const told = text.match(/\[sent by the system\] The background call b\d+/gu) ?? []
+    expect(told.length).toBeGreaterThan(0)
+    expect(told.length).toBeLessThan(60)
+    expect(told.at(-1)).toContain('b59')
   })
 
   it('tells a standing reminder once over several compactions', () => {
