@@ -46,6 +46,14 @@ function lent(bridge: Partial<OmneDesktopBridge> | undefined) {
   return { ...given.options[0]!, ...given.views[0]! }
 }
 
+it('keeps drafts on the device for the page a person uses, and none for a page drawn only to be looked at', () => {
+  vi.stubGlobal('indexedDB', {})
+  expect(lent(undefined).drafts).toBeDefined()
+  pageAssembly({ store: () => window.localStorage, viewing: true })
+  expect(given.views.at(-1)?.drafts).toBeUndefined()
+  vi.unstubAllGlobals()
+})
+
 it('lends the file previews only what this desktop can do: running a page, printing, writing a file', () => {
   const webPreview = vi.fn()
   const printPreview = vi.fn()

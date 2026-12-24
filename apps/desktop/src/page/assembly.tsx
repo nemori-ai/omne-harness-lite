@@ -167,11 +167,11 @@ const FILE_DRAFTS_DATABASE = 'omne-file-drafts'
 
 const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
 
-function fileViewHost(): FileViewUiOptions {
+function fileViewHost(viewing: boolean): FileViewUiOptions {
   const { printPreview, webPreview } = bridge() ?? {}
   return {
     pdfData: PDF_DATA,
-    ...(typeof indexedDB === 'undefined'
+    ...(viewing || typeof indexedDB === 'undefined'
       ? {}
       : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
@@ -416,7 +416,7 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
-    createFileViewUiModule(fileViewHost()),
+    createFileViewUiModule(fileViewHost(viewing)),
     createMediaUiModule({
       screen: hostScreen(),
       ...saving(),
