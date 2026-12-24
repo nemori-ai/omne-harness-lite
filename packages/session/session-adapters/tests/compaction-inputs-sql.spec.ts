@@ -6,7 +6,10 @@ import { succeed } from '@omne-harness/operation-result'
 import { judgeMessage, parseRecordEntryRef, projectMessage } from '@omne-harness/message'
 import { operationId } from '@omne-harness/session-contract/testing'
 import type { SqlStorage } from '@omne-harness/sql-contract'
-import { SESSION_COMPACTION_INPUT_CHECK_HANDLER } from '@omne-harness/session-storage-sql/participants'
+import {
+  SESSION_COMPACTION_INPUT_CHECK_HANDLER,
+  SESSION_FROZEN_MESSAGES_HANDLER,
+} from '@omne-harness/session-storage-sql/participants'
 import { unpackText } from '@omne-harness/sql-contract/worker'
 import {
   createSqlCompactionInputs,
@@ -374,6 +377,7 @@ it('stores a frozen input larger than one command may be, and names it only once
     const history = { ...value.history, entries: [{ ...first!, represented }, ...others] }
     const operations: string[] = []
     const bytes: number[] = []
+    const sent: string[] = []
     const down = { at: 2 }
     const storage = new Proxy(s.storage, {
       get(target, key) {
@@ -383,7 +387,8 @@ it('stores a frozen input larger than one command may be, and names it only once
             if (operations.length === down.at)
               return { kind: 'rejected_before_accept', reason: 'queue_full' }
             operations.push(request.identity.operation)
-            bytes.push(Buffer.byteLength(JSON.stringify(request.commands)))
+            sent.push(JSON.stringify(request.commands))
+            bytes.push(Buffer.byteLength(sent.at(-1)!))
             return target.commit(request)
           }
         return typeof own === 'function' ? own.bind(target) : own
@@ -402,8 +407,50 @@ it('stores a frozen input larger than one command may be, and names it only once
     expect(Math.max(...bytes)).toBeLessThan(1_048_576)
     expect(bytes.slice(2).reduce((sum, each) => sum + each)).toBeGreaterThan(1_048_576)
     expect(operations.slice(2, 4)).toEqual(operations.slice(0, 2))
+    // What names the rest is stored with the last of it: a freeze that stopped half-way left nothing to read.
+    const naming = sent.map(commands => commands.includes(reference.source.digest))
+    expect(naming).toEqual(sent.map((_, at) => at === sent.length - 1))
     const cold = createSqlCompactionInputs(options(s))
     expect(ok(await cold.read({ ...s.access, reference })).history).toEqual(history)
+  } finally {
+    await s.close()
+  }
+})
+
+it('tells a history that moved on, a body that is gone and a body that is another from what it froze', async () => {
+  const s = await sqlScene('compaction-input-other')
+  try {
+    const value = await inputOf(s)
+    const request = {
+      ...s.access,
+      execution: s.execution,
+      preparation: ok(decodeActionId('prepare')),
+      value,
+    }
+    const store = createSqlCompactionInputs(options(s))
+    const moved = value.history.epoch.replace(/epoch:\d+/u, 'epoch:99')
+    expect(moved).not.toBe(value.history.epoch)
+    expect(
+      await store.freeze({
+        ...request,
+        value: { ...value, history: { ...value.history, epoch: moved as never } },
+      }),
+    ).toEqual({ failure: { kind: 'changed' } })
+    const reference = ok(await store.freeze(request))
+    const readWith = (payload: string | null) =>
+      createSqlCompactionInputs({
+        ...options(s),
+        storage: reading(s, async asked => {
+          const read = await s.storage.read(asked)
+          if (asked.handler !== SESSION_FROZEN_MESSAGES_HANDLER || read.kind !== 'read') return read
+          const { messages, ...rest } = read.output as { messages: { entry: string }[] }
+          const other = messages.map(({ entry }) => ({ entry, payload }))
+          return { ...read, output: { ...rest, messages: other } as never }
+        }),
+      }).read({ ...s.access, reference })
+    expect(await readWith(null)).toEqual({ failure: { kind: 'reclaimed' } })
+    expect(await readWith('{"role":"user"}')).toHaveProperty('failure.kind', 'invalid')
+    ok(await createSqlCompactionInputs(options(s)).read({ ...s.access, reference }))
   } finally {
     await s.close()
   }

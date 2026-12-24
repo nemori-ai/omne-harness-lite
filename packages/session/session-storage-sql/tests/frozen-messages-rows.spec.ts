@@ -73,3 +73,44 @@ it('reads back a page of messages of many long parts within the rows it may take
     db.close()
   }
 })
+
+it('gives as much as one page holds, and names what is left', () => {
+  const { port, db } = migratedPort()
+  try {
+    const long = (at: number) => ({
+      ...reply(at),
+      blocks: [{ kind: 'text', id: 'said', visibility: VISIBLE, text: 'x'.repeat(900_000) + at }],
+    })
+    const entries = Array.from({ length: 7 }, (_, at) => {
+      const payload = canonicalText(long(at))
+      storeSharedBlob(port, 't', {
+        digest: blobDigest(payload),
+        media: 'application/json',
+        payload,
+      })
+      return {
+        id: String(at + 1),
+        revision: String(at + 1),
+        kind: 'message.assistant',
+        payload: tree({ message: long(at) }),
+      } as unknown as HistoryEntry
+    })
+    writeEntries(port, 't', 's', entries)
+    const epoch = maintainModelView(port, 't', 's', 'epoch:0', entries)
+    const read = readFrozenMessages.read(
+      encodeValue({
+        tenant: 't',
+        session: 's',
+        entries: entries.map(entry => entry.id as string),
+        frozenEpoch: `${modelViewPrefix('t', 's')}${epoch ?? 'epoch:0'}`,
+      }),
+      port as never,
+    )
+    if (read.kind !== 'read') throw new Error(JSON.stringify(read))
+    const { messages, rest } = read.output as { messages: { entry: string }[]; rest: string[] }
+    expect(rest.length).toBeGreaterThan(0)
+    expect([...messages.map(({ entry }) => entry), ...rest]).toEqual(entries.map(entry => entry.id))
+  } finally {
+    db.close()
+  }
+})

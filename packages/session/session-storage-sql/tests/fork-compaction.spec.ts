@@ -335,8 +335,28 @@ describe('a frozen input of a forked session is checked against its whole view',
           s.port as never,
         )
       expect(check(history)).toEqual({ kind: 'read', output: { kind: 'verified' } })
-      expect(check({ ...history, entries: history.entries.slice(1) })).toMatchObject({
-        output: { kind: 'invalid' },
+      const [first, ...others] = history.entries
+      const wrong = {
+        entries: others,
+        origin: '20',
+        upper: '20',
+        base: { kind: 'elsewhere' },
+        logOrder: history.logOrder.slice(1),
+        barriers: [...history.barriers, '20'],
+        protected: [...history.protected, '20'],
+      }
+      for (const [field, value] of Object.entries(wrong))
+        expect(check({ ...history, [field]: value }), field).toMatchObject({
+          output: { kind: 'invalid' },
+        })
+      for (const change of [{ ref: '99' }, { sequence: '99' }, { message: first!.ref }])
+        expect(
+          check({ ...history, entries: [{ ...first!, ...change }, ...others] }),
+          JSON.stringify(change),
+        ).toMatchObject({ output: { kind: 'invalid' } })
+      expect(check({ ...history, epoch: `${modelViewPrefix('t', 'c')}epoch:7` })).toEqual({
+        kind: 'read',
+        output: { kind: 'changed' },
       })
     } finally {
       s.db.close()

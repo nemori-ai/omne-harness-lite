@@ -126,6 +126,19 @@ it('keeps what it built for each task when the reads of several compactions cros
   expect(f.reads.slice(before)).toEqual([null, null, null])
 })
 
+it('keeps what it built for a few tasks only, and builds the earliest again', async () => {
+  const f = fixture()
+  const store = createSessionCompactionInputs(f.bytes)
+  const references = []
+  for (const name of ['one', 'two', 'three', 'four', 'five'])
+    references.push(ok(await store.freeze({ ...f.input, preparation: ok(decodeActionId(name)) })))
+  for (const reference of references) ok(await store.read({ ...access, reference }))
+  const before = f.reads.length
+  for (const reference of references.toReversed()) ok(await store.read({ ...access, reference }))
+  expect(f.reads.slice(before).filter(asked => asked !== null)).toHaveLength(1)
+  expect(f.reads.at(-1)).not.toBeNull()
+})
+
 it('refuses a manifest that is not the one the reference names', async () => {
   const f = fixture()
   const store = createSessionCompactionInputs(f.bytes)
