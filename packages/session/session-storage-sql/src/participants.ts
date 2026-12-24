@@ -122,6 +122,18 @@ export function sessionLookupAnswer(
     : null
 }
 
+function withoutMessage(command: SessionCommand) {
+  if (command.kind === 'recordMessage' && 'message' in command.input.value)
+    return {
+      ...command,
+      input: { ...command.input, value: { ...command.input.value, message: null } },
+    }
+  if (command.kind !== 'create' || command.input.creation.initial === null) return command
+  const { creation } = command.input
+  const initial = { ...creation.initial, message: null }
+  return { ...command, input: { ...command.input, creation: { ...creation, initial } } }
+}
+
 export function sessionCommandFacts(
   command: SessionCommand,
   guards: readonly GuardCommand[],
@@ -129,13 +141,7 @@ export function sessionCommandFacts(
   at: string | null = null,
   messageBody: string | null = null,
 ): FactCommandV2 {
-  const sent =
-    messageBody !== null && command.kind === 'recordMessage' && 'message' in command.input.value
-      ? {
-          ...command,
-          input: { ...command.input, value: { ...command.input.value, message: null } },
-        }
-      : command
+  const sent = messageBody === null ? command : withoutMessage(command)
   return {
     participant: SESSION_PARTICIPANT,
     facts: {

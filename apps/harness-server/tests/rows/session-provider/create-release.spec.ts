@@ -21,6 +21,7 @@ import type {
 import {
   createScriptedSessionIdentityBridge,
   operationId,
+  ordinaryInput,
   sessionId,
 } from '@omne-harness/session-contract/testing'
 import {
@@ -567,5 +568,32 @@ it(
     expect(restored).toEqual(recovered)
     expect(await readForPermission(second)).toMatchObject(expectedInquiry)
     expect(await read(second)).toMatchObject(published)
+  },
+)
+
+it(
+  'answers a creation asked again as the one it was, first message included',
+  { timeout: 90000 },
+  async () => {
+    const base = makeBase()
+    live.push(() => base.release())
+    const tree = await start(base, 'none', true)
+    const input = {
+      principal: tree.modePrincipal,
+      tenant: TENANT_A,
+      session: sessionId('session-handed'),
+      operation: operationId('create-session-handed'),
+      creation: await releaseCreation('assistant', {
+        initial: ordinaryInput('in-handed', 'What was asked before. '.repeat(20_000)),
+      }),
+    }
+    const { initialization } = contextInitialization(input)
+    const asked = { ...input, creation: { ...input.creation, initialization } }
+    const { management } = faces(tree, 'intake')
+    const created = await management.create(asked)
+    if ('failure' in created) throw new Error(JSON.stringify(created.failure))
+    expect(await management.create(asked)).toMatchObject({
+      ok: { receipt: { revision: created.ok.receipt.revision, recovered: true } },
+    })
   },
 )

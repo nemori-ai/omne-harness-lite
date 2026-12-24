@@ -98,6 +98,7 @@ it('exports exactly the declared root runtime surface', () => {
     'ingressLookup',
     'ingressOperations',
     'ingressReads',
+    'initializationCommandInput',
     'initializationRegistrationCommit',
     'inputFateOfRows',
     'inputSourceName',

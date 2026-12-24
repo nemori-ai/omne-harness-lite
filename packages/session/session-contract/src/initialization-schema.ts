@@ -5,11 +5,13 @@ import type {
   InitializationConsequence,
   InitializationGuardResult,
   InitializationGuardFacts,
+  SessionCreation,
 } from './values.ts'
 import type { Adoption, ResidentKey } from './identity.ts'
 import type { ResidentSegment, ResidentTool } from './values.ts'
 import type { GuardCommand, SessionCommand } from './ports.ts'
 import { fromJsonValue, toJsonValue } from './entries.ts'
+import { digestOf } from './operations.ts'
 import { INITIALIZATION_RELEASE_DIGEST } from './release-digests.ts'
 import {
   InitializationInvalid,
@@ -213,6 +215,13 @@ export function recordedInput<I extends object>(input: I): Omit<I, 'loopGraph'> 
   return recorded
 }
 
+/** The first message of a create is bound by its digest too: its text is as long as what a person hands in. */
+function boundCreation<C extends Pick<SessionCreation, 'initial'>>(creation: C) {
+  if (creation.initial === null) return creation
+  const message = { digest: digestOf(creation.initial.message) }
+  return { ...creation, initial: { ...creation.initial, message } }
+}
+
 export function initializationCommandInput(
   command: Extract<SessionCommand, { kind: 'create' | 'completeInitialization' }>,
 ): JsonValue {
@@ -220,7 +229,7 @@ export function initializationCommandInput(
     ...recordedInput(command.input),
     tenant: tenantText(command.input.tenant),
     ...(command.kind === 'create'
-      ? { creation: fromJsonValue(creationInput(command.input.creation)) }
+      ? { creation: fromJsonValue(creationInput(boundCreation(command.input.creation))) }
       : {}),
   })
 }

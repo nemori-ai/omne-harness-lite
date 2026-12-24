@@ -66,7 +66,7 @@ export function tenantText(tenant: TenantId): string {
   return encoded.value
 }
 
-export function creationInput(creation: SessionCreation): JsonValue {
+export function creationInput(creation: Pick<SessionCreation, 'workspace'>): JsonValue {
   const encoded = creation.workspace === null ? null : workspaceCodec.encode(creation.workspace)
   if (encoded !== null && !encoded.ok)
     throw new InitializationInvalid('workspace is not minted by its codec')

@@ -1,0 +1,54 @@
+/** @module-tag slow */
+// Slow: compiles the helper without its own start, with a program that asks a part of it. It touches no screen.
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it } from 'vitest'
+
+const NATIVE = join(import.meta.dirname, '../native')
+
+const DARWIN = { skip: process.platform !== 'darwin', timeout: 60_000 }
+
+/** What a program of these tests says of the native parts it is compiled with. */
+function said(program: string): string {
+  const place = realpathSync(mkdtempSync(join(tmpdir(), 'computer-helper-')))
+  try {
+    const native = readdirSync(NATIVE)
+      .filter(name => name.endsWith('.swift') && name !== 'main.swift')
+      .map(name => join(NATIVE, name))
+    const made = join(place, 'asked')
+    const sources = [...native, join(import.meta.dirname, program)]
+    execFileSync('xcrun', ['swiftc', ...sources, '-o', made], { stdio: 'pipe' })
+    return execFileSync(made, { encoding: 'utf8' }).trim()
+  } finally {
+    rmSync(place, { recursive: true, force: true })
+  }
+}
+
+it(
+  'nobody can use the desktop from a session that has not the screen, nor while it is locked',
+  DARWIN,
+  () => {
+    expect(said('absence.swift').split(' ')).toEqual([
+      ...Array<string>(4).fill('another-user'),
+      'here',
+      'here',
+      'locked',
+    ])
+  },
+)
+
+it(
+  'a letter is on the key where the layout has it, and what the layout has not is on none',
+  DARWIN,
+  () => {
+    expect(JSON.parse(said('signs.swift'))).toEqual({
+      // On a French keyboard the key of an American q writes a; a command of a with that place would end the application.
+      'com.apple.keylayout.US': { a: 0, q: 12, '1': 18, '[': 33, é: null },
+      'com.apple.keylayout.French': { a: 12, q: 0, '1': 18, '[': null, é: 19 },
+      // This one is Dvorak, and American while a command is held.
+      'com.apple.keylayout.DVORAK-QWERTYCMD': { a: 0, q: 12, '1': 18, '[': 33, é: null },
+    })
+  },
+)

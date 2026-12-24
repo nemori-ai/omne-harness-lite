@@ -47,6 +47,14 @@ final class Ticks: NSView {
 
 /// Says when an input method took what was typed, instead of the text itself.
 final class Composing: NSTextView {
+  /// As a tool bar does: a choice is for the text that has the keyboard, and the list shows what holds for that text.
+  var dyed = "Plain"
+  weak var dyes: NSPopUpButton?
+  @objc func dye(_ choice: NSPopUpButton) { dyed = choice.titleOfSelectedItem ?? "" }
+  override func becomeFirstResponder() -> Bool {
+    dyes?.selectItem(withTitle: dyed)
+    return super.becomeFirstResponder()
+  }
   override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
     log.write("marked")
     super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
@@ -66,6 +74,7 @@ final class Composing: NSTextView {
   private let rows = NSTableView()
   private let tabs = NSTabView()
   private let popup = NSPopUpButton()
+  private let dyes = NSPopUpButton()
   private let stepper = NSStepper()
   private let check = NSButton(checkboxWithTitle: "Express", target: nil, action: nil)
   private let radios = ["Morning", "Evening"].map { NSButton(radioButtonWithTitle: $0, target: nil, action: nil) }
@@ -101,6 +110,9 @@ final class Composing: NSTextView {
     add("tile", tile, (130, 50, 90, 28))
     acts("popup", popup, (20, 232, 140, 26))
     popup.addItems(withTitles: ["One", "Two", "Three", "New York", "New Jersey"])
+    dyes.addItems(withTitles: ["Plain", "Red"])
+    (dyes.target, dyes.action, area.dyes) = (self, #selector(dyes(_:)), dyes)
+    add("dyes", dyes, (164, 232, 72, 26))
     acts("check", check, (240, 262, 90, 22))
     acts("stepper", stepper, (400, 258, 20, 28))
     acts("radio-a", radios[0], (240, 290, 90, 22))
@@ -148,6 +160,7 @@ final class Composing: NSTextView {
     add("tabs", tabs, (20, 264, 200, 90))
   }
 
+  @objc private func dyes(_ choice: NSPopUpButton) { NSApp.sendAction(#selector(Composing.dye), to: nil, from: choice) }
   @objc private func doubled() { informed["doubled", default: 0] += 1 }
   func numberOfRows(in _: NSTableView) -> Int { 20 }
   func tableView(_: NSTableView, objectValueFor _: NSTableColumn?, row: Int) -> Any? { "Item \(row)" }
@@ -167,7 +180,7 @@ final class Composing: NSTextView {
       "radio": radios[0].state == .on ? "a" : radios[1].state == .on ? "b" : "", "flagged": tile.flagged,
       "tab": tabs.selectedTabViewItem?.label ?? "", "rows": rows.selectedRowIndexes.map { $0 },
       "last-row-seen": rows.rows(in: rows.visibleRect).upperBound - 1,
-      "field": typing?.string ?? field.stringValue, "named": named, "area": area.string,
+      "field": typing?.string ?? field.stringValue, "named": named, "area": area.string, "dyed": area.dyed,
       "words-selected": chosen(words), "area-selected": chosen(area),
       "field-selected": typing.map { ($0.string as NSString).substring(with: $0.selectedRange) } ?? "",
       "informed": informed,
@@ -179,6 +192,8 @@ final class Composing: NSTextView {
     slider.doubleValue = 0.05
     scroll.contentView.scroll(to: .zero)
     popup.selectItem(at: 0)
+    dyes.selectItem(at: 0)
+    area.dyed = "Plain"
     check.state = .off
     for radio in radios { radio.state = .off }
     stepper.doubleValue = 0
