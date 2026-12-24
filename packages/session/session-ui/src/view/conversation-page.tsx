@@ -89,6 +89,7 @@ import { ItemView, speakerOf } from './parts.tsx'
 import { useReadsPoint } from './read-block.tsx'
 import { useFollowBottom, useOlderAbove } from './scroll.ts'
 import { FigureControl, SideFrameContext, useSideFrame } from './side-frame.tsx'
+import { SideToggle } from './side-toggle.tsx'
 import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
 import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
@@ -321,6 +322,7 @@ function Page({
             renaming={rename.renaming}
           />
         )}
+        <SideToggle frame={frame} />
       </div>
     </header>
   )
