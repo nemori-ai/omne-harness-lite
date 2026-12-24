@@ -21,6 +21,8 @@ export const permissionActionSchema = z.strictObject({
 export type PermissionAction = z.infer<typeof permissionActionSchema>
 export type PermissionDecision =
   | UnsupportedInterpretation
+  /** A source of the evaluation could not be read now: the same action may be judged a moment later. */
+  | Readonly<{ kind: 'unavailable'; reason: 'source' }>
   | Readonly<{
       kind: 'allow' | 'deny' | 'need-decision'
       action: PermissionAction
@@ -65,14 +67,27 @@ export function interpretPermission(input: {
   })
 }
 
+/** A basis reported as unreadable may be readable a moment later; one nobody supplied, or a missing comparison, stays missing. */
+function isUnreadNow(material: PermissionEvaluation, missingBasis: readonly string[]): boolean {
+  const supplied = new Set(material.constraints.map(constraint => constraint.id))
+  return (
+    !missingBasis.includes('comparison') &&
+    material.requiredConstraintIds.every(id => supplied.has(id))
+  )
+}
+
 function evaluateInterpretation(input: {
   action: PermissionAction
   interpretation: PermissionInterpretation
   material: PermissionEvaluation
 }): PermissionDecision {
   const evaluation = evaluatePermission(input.material)
-  if (evaluation.kind === 'invalid-input' || evaluation.kind === 'unavailable')
-    return { kind: 'unavailable', reason: 'material' }
+  if (evaluation.kind === 'invalid-input') return { kind: 'unavailable', reason: 'material' }
+  if (evaluation.kind === 'unavailable')
+    return {
+      kind: 'unavailable',
+      reason: isUnreadNow(input.material, evaluation.missingBasis) ? 'source' : 'material',
+    }
   if (evaluation.kind === 'denied' || !evaluation.permitsOperation)
     return { kind: 'deny', action: input.action, evaluation }
   const effect = input.interpretation.effects.find(

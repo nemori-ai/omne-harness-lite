@@ -267,6 +267,8 @@ function interpretReading(
     action: { binding: interpretation.binding, request },
     current: reading,
   })
+  if (decision.kind === 'unavailable' && decision.reason === 'source')
+    return unavailable('A source of the permission could not be read now.')
   const kind =
     decision.kind === 'deny'
       ? 'prohibited'
