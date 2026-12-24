@@ -4,16 +4,16 @@ import type { AgentDefinitionCatalog } from '../agent-adoptions/definition-catal
 
 /** The definitions the tenant sees now, without a turn: a DRB is asked outside any one session. */
 export function dispatchMemberPorts(
-  catalog: () => Pick<AgentDefinitionCatalog, 'visibleTo'> | undefined,
+  catalog: () => Pick<AgentDefinitionCatalog, 'listingOf'> | undefined,
 ): DispatchMemberPorts {
   return {
     async typeOf(asker, name) {
       const tenant = tenantCodec.parse(asker.tenant)
       if (!tenant.ok) return { kind: 'read', type: null }
-      const seen = await catalog()?.visibleTo(tenant.value)
+      const seen = await catalog()?.listingOf(tenant.value, name)
       if (seen === undefined)
         return { kind: 'unavailable', reason: 'the agent definitions cannot be read now' }
-      return { kind: 'read', type: seen.find(item => item.name === name)?.type ?? null }
+      return { kind: 'read', type: seen?.type ?? null }
     },
   }
 }

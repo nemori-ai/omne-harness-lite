@@ -35,6 +35,7 @@ import {
 } from '@omne-harness/sql-contract/cordis'
 import { toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import { toolEffectOf } from '../tool-host/tool-effect.ts'
+import { pluginToolsElsewhere } from '../tool-host/tool-elsewhere.ts'
 import { toolPortraitOf } from '../tool-host/tool-portrait.ts'
 import { toolContributionAuthorityKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
@@ -173,6 +174,7 @@ function installToolCategory(
       display: toolCategoryDisplay,
       effect: toolEffectOf(ctx, releasedNames(release)),
       portrait: toolPortraitOf(ctx),
+      elsewhere: pluginToolsElsewhere(ctx),
     },
     toolToolsPoint,
   )

@@ -64,6 +64,8 @@ export function unbox<T>(answer: Outcome<T, unknown>): T {
   if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
   return answer.ok
 }
+// What the executor does in the background is waited for up to most of a case's own time limit, so a busy machine does not turn a wait into the answer.
+export const CONVERGES_MS = 10_000
 export const configuration: ToolConfiguration = {
   authorBufferBytes: 4096,
   authorBufferItems: 32,
@@ -705,7 +707,7 @@ export async function fixture(
             const found = unbox(await api.queries.lookup(query(reference, tenant)))
             return found.kind === 'found' ? found.state.phase : found.kind
           },
-          { timeout: 2000 },
+          { timeout: CONVERGES_MS },
         )
         .toBe('settled')
     } catch (cause) {

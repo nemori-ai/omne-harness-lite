@@ -87,42 +87,6 @@ export function selectModel(tree: ReleaseTree, session: string, model: string, c
   } as Parameters<typeof select>[0])
 }
 
-/**
- * The official profiles, each judged as if its model took words only: a requirement of anything
- * more is refused for modality. Sending goes on as before, since the routes are the official ones.
- */
-class TakingWordsOnly extends ModelProfilesLocalPlugin {
-  constructor(ctx: Context, config: ConstructorParameters<typeof ModelProfilesLocalPlugin>[1]) {
-    super(ctx, config)
-    const official = this.resolve
-    const resolve: Resolve = async input => {
-      const resolved = await official(input)
-      const more = (input.required.modalities?.input ?? []).some(modality => modality !== 'text')
-      if (!more || !('ok' in resolved) || resolved.ok.kind !== 'resolved') return resolved
-      return { ok: { ...resolved.ok, selectable: false, reasons: ['modality'] } }
-    }
-    Object.assign(this, { resolve })
-  }
-}
-
-export const WITH_PROFILES_THAT_TAKE_WORDS_ONLY = {
-  withoutRows: ['model-profiles'],
-  addedRows: [
-    {
-      id: 'model-profiles',
-      plugin: 'takingWordsOnly',
-      config: PROFILES_CONFIG,
-      definition: defineRow({
-        row: 'model-profiles',
-        implementation: 'real',
-        manifest: { provides: [modelProfilesKey], injects: [], sameProviderGroup: null },
-        lifecycle: { kind: 'none' },
-        plugin: TakingWordsOnly,
-      }),
-    },
-  ],
-}
-
 /** The official profiles, with one official route judged as reading words only: its record still sends. */
 export function withRouteReadingWordsOnly(route: string) {
   class ReadingWordsOnly extends ModelProfilesLocalPlugin {

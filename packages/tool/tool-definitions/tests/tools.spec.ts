@@ -158,15 +158,44 @@ describe('Tools complete author', () => {
   })
 
   it.each([
-    ['search', { query: 'files', after: null, limit: 0 }],
-    ['search', { query: 'files', after: null, limit: 3, tenant: 'other' }],
-    ['inspect', { name: 'Files', extra: true }],
-    ['execute', { name: 'Files', command: 'read', arguments: {}, source: 'direct' }],
-    ['read_result', { kind: 'raw', reference: 'x', after: null }],
-    ['read_result', { kind: 'invocation', reference, after: 'cursor' }],
-  ])('rejects invalid closed parameters for %s', async (command, params) => {
-    expect(await call(command, params)).toHaveProperty('failure')
-  })
+    ['search', { query: 'files', after: null, limit: 0 }, '"limit" must be a whole number'],
+    [
+      'search',
+      { query: 'files', after: null, limit: 3, tenant: 'other' },
+      '"tenant" is not a field of this command; its fields are query, after, limit, programmable',
+    ],
+    ['search', { after: null }, '"query" is missing'],
+    ['inspect', { name: 'Files', extra: true }, '"extra" is not a field of this command'],
+    ['inspect', { name: '' }, '"name" must be the name of a tool'],
+    [
+      'execute',
+      { name: 'Files', command: 'read', arguments: {}, source: 'direct' },
+      '"source" is not a field of this command',
+    ],
+    ['read_result', { kind: 'raw', reference: 'x', after: null }, '"kind" is one of result, body'],
+    [
+      'read_result',
+      { kind: 'invocation', reference, after: 'cursor' },
+      '"after" is not used with kind=invocation',
+    ],
+    [
+      'read_result',
+      { kind: 'invocation', reference: 'tr1.WzEsIltcInRvb2wt' },
+      'a tr1. reference is a stored result: read it with kind=result',
+    ],
+    [
+      'read_result',
+      { kind: 'forwarding', reference: 'nothing' },
+      '"reference" is not an invocation reference',
+    ],
+  ])(
+    'rejects invalid closed parameters for %s and says what is wrong',
+    async (command, params, why) => {
+      expect(await call(command, params)).toMatchObject({
+        failure: { kind: 'invalid', reason: expect.stringContaining(why) },
+      })
+    },
+  )
 
   it('search takes the query alone: after left out starts at the beginning and limit left out reads ten', async () => {
     const seen: unknown[] = []

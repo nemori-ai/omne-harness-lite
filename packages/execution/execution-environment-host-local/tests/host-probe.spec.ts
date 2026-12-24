@@ -20,7 +20,7 @@ import {
   hostObjectToken,
   type HostFilesDiagnostic,
 } from '@omne-harness/execution-environment-host-local'
-import { scopeProbeMissing } from '../src/host-probe.ts'
+import { createPrerequisiteProbe, scopeProbeMissing } from '../src/host-probe.ts'
 import { noUnifiedHierarchyExit } from '../src/scope-cgroup.ts'
 
 const linux = process.platform === 'linux'
@@ -271,4 +271,38 @@ it('reports P5 when the probe program sees no unified hierarchy, and P6 for any 
   for (const code of [1, null, 'late'] as const)
     expect(scopeProbeMissing(code, 'confirmed')).toEqual(['scope-round-trip'])
   expect(scopeProbeMissing(0, 'unconfirmed')).toEqual(['scope-round-trip'])
+})
+
+it('starts no probe before an answer is needed, and its retirement ends the pending probe with no timer left and no late answer', async () => {
+  vi.useFakeTimers()
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  const late = vi.fn()
+  const platformProbe = vi.fn(
+    (boundMs: number, signal: AbortSignal) =>
+      new Promise<Readonly<{ kind: 'unsatisfied' | 'unknown' }>>(resolve => {
+        const timer = setTimeout(() => {
+          late()
+          resolve({ kind: 'unsatisfied' })
+        }, boundMs)
+        signal.addEventListener('abort', () => {
+          clearTimeout(timer)
+          resolve({ kind: 'unknown' })
+        })
+      }),
+  )
+  const probe = createPrerequisiteProbe({ retryMs: 0, boundMs: 10_000, probe: platformProbe })
+  expect(platformProbe).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+  const pending = probe.ready()
+  expect(vi.getTimerCount()).toBe(1)
+  await probe.retire()
+  expect(await pending).toEqual({ kind: 'unknown' })
+  expect(vi.getTimerCount()).toBe(0)
+  expect(await probe.ready()).toEqual({ kind: 'unknown' })
+  await vi.advanceTimersByTimeAsync(20_000)
+  expect(late).not.toHaveBeenCalled()
+  expect(platformProbe).toHaveBeenCalledTimes(1)
+  expect(probe.facts()).toBe('unknown')
 })

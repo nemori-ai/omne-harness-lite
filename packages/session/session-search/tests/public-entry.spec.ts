@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 
-it('exports the query compiler, the text rules, the plan reference and the hit', async () => {
-  const root = (await import('@omne-harness/session-search')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/session-search')
+const testingEntry = await import('@omne-harness/session-search/testing')
+
+it('exports the query compiler, the text rules, the plan reference and the hit', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'ANY',
     'BLOCK_SEPARATOR',
@@ -34,8 +37,8 @@ it('exports the query compiler, the text rules, the plan reference and the hit',
   ])
 })
 
-it('exports the doubles of its two ports from the testing entry only', async () => {
-  const testing = (await import('@omne-harness/session-search/testing')) as Record<string, unknown>
+it('exports the doubles of its two ports from the testing entry only', () => {
+  const testing = testingEntry as Record<string, unknown>
   expect(Object.keys(testing).sort()).toEqual([
     'ALPHABET',
     'createMemoryIndex',

@@ -514,7 +514,10 @@ async function commitAllowed<P>(
   const { access, allowed, domain, budget } = basis
   let facts: FactCommandV2
   try {
-    const terms = prepareIntakeTerms(command, intakeBasisOf(context, allowed.subject, budget))
+    const terms = prepareIntakeTerms(command, {
+      ...intakeBasisOf(context, allowed.subject, budget),
+      access: 'allowed',
+    })
     const guards = withIntakeTerms(input.guards, terms)
     const base = sessionCommandFacts(command, guards, context.intakeLimits)
     const carried = input.carried === undefined ? {} : { carried: encodeValue(input.carried) }
