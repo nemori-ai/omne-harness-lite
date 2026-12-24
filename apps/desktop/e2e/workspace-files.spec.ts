@@ -42,6 +42,13 @@ const STEPS = Array.from(
   { length: 40 },
   (_, at) => `## 第 ${String(at)} 步\n\n收到包裹，核对清单。\n`,
 )
+const LOG = Array.from(
+  { length: 30 },
+  (_, at) => `## ${String(30 - at)} 版\n\n### 修复\n\n一处。\n`,
+)
+const versions = (added: string): string => `# 更新记录\n\n${added}${LOG.join('\n')}`
+const SETTINGS = LINES.slice(0, 90).join('\n')
+const settings = (added: string): string => `# 配置\n\n${added}\`\`\`ts\n${SETTINGS}\n\`\`\`\n`
 const returns = (added: string): string => `# 退货流程\n\n${added}${STEPS.join('\n')}`
 
 /** What the agent does when a person says one of these: calls Files once, then says it is done. */
@@ -50,6 +57,33 @@ const DOES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     command: 'write',
     intent: '改 src/cart.ts，过期的优惠券不算',
     params: { path: 'src/cart.ts', text: EXPIRES + CART + LAST, mode: 'replace' },
+  },
+  更新记录加一版: {
+    command: 'write',
+    intent: '改 docs/更新记录.md，加一版',
+    params: {
+      path: 'docs/更新记录.md',
+      text: versions('## 31 版\n\n### 修复\n\n新的一处。\n\n'),
+      mode: 'replace',
+    },
+  },
+  配置加一段: {
+    command: 'write',
+    intent: '改 docs/配置.md，加一段',
+    params: {
+      path: 'docs/配置.md',
+      text: settings('先看这里。\n\n再看那里。\n\n'),
+      mode: 'replace',
+    },
+  },
+  末尾再加几行: {
+    command: 'write',
+    intent: '改 docs/index.ts，末尾加几行',
+    params: {
+      path: 'docs/index.ts',
+      text: `${LINES.join('\n')}\n// 一\n// 二\n// 三\n`,
+      mode: 'replace',
+    },
   },
   退货流程加两段: {
     command: 'write',
@@ -156,7 +190,9 @@ const test = base.extend<{ shop: string }, { server: string; wire: Wire }>({
       'export const expired = coupon => coupon.until < now()\n',
     )
     writeFileSync(join(root, 'src/index.ts'), "export * from './cart.ts'\n")
-    writeFileSync(join(root, 'docs/index.ts'), 'export {}\n')
+    writeFileSync(join(root, 'docs/index.ts'), `${LINES.join('\n')}\n`)
+    writeFileSync(join(root, 'docs/更新记录.md'), versions(''))
+    writeFileSync(join(root, 'docs/配置.md'), settings(''))
     writeFileSync(
       join(root, 'docs/周报.md'),
       '# 周报\n\n结算页加了优惠券，见[购物车](../src/cart.ts)。\n',
@@ -168,6 +204,8 @@ const test = base.extend<{ shop: string }, { server: string; wire: Wire }>({
     rmSync(above, { recursive: true, force: true })
   },
 })
+
+type Scrolled = { scrollTop: number; scrollHeight: number }
 
 /** The part of an element the journey reads; the e2e program has no DOM library to take it from. */
 type Drawn = {
@@ -195,6 +233,19 @@ async function inSight(page: Page, element: string, strip: string): Promise<bool
     item.x + item.width <= room.x + room.width + 1
   )
 }
+
+/** The words in sight down the preview, each with how far down the window it stands. */
+const inSightNow = (page: Page) =>
+  page.evaluate<readonly (readonly [string, number])[]>(`(() => {
+    const seen = new Map()
+    for (let y = 260; y < 800; y += 6) {
+      const at = document.caretRangeFromPoint(1040, y)
+      if (at === null || at.startContainer.nodeType !== 3) continue
+      const { top } = at.getBoundingClientRect()
+      seen.set(Math.round(top), at.startContainer.textContent)
+    }
+    return [...seen].map(([top, words]) => [words, top])
+  })()`)
 
 async function say(page: Page, words: string): Promise<void> {
   await page.getByRole('textbox', { name: '输入消息' }).fill(words)
@@ -367,19 +418,42 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     await shot('changed')
   })
 
-  await test.step('正读着的 Markdown 上面加了两段：眼前的那一段不动', async () => {
-    await tab(page, '文件').click()
-    await rowOf(page, '退货流程.md').click()
+  await test.step('正读着的文件别处变了，眼前的那一段不动：上面加两段、每一版都有的小标题、比窗口还长的代码块、滚到最底时末尾加几行', async () => {
     const pane = side(page).locator('.omne-preview-pane:not([hidden])')
-    const step = pane.getByRole('heading', { name: '第 15 步' })
-    await step.evaluate((element: { scrollIntoView(): void }) => element.scrollIntoView())
-    const stands = async () => (await step.boundingBox())?.y
-    const before = await stands()
-    await say(page, '退货流程加两段')
-    await expect(pane.getByText('退货要在七天内提出。')).toHaveCount(1, { timeout: 60_000 })
-    await expect.poll(stands, { timeout: 5_000 }).toBeCloseTo(before ?? 0, 0)
-    await expect(step).toBeInViewport()
-    await shot('markdown-in-place')
+    const files = [
+      ['退货流程.md', '退货流程加两段', 'docs/退货流程.md', '## 第 15 步'],
+      ['更新记录.md', '更新记录加一版', 'docs/更新记录.md', '### 修复'],
+      ['配置.md', '配置加一段', 'docs/配置.md', 'price40'],
+      ['index.ts', '末尾再加几行', 'docs/index.ts', 'price119'],
+    ] as const
+    for (const [name, words, path, mark] of files) {
+      await tab(page, '文件').click()
+      await rowOf(page, name).first().click()
+      await expect(pane.locator('.omne-preview-name')).toHaveText(`${name}${path}`)
+      const was = readFileSync(join(shop, path), 'utf8')
+      const scroller = name === 'index.ts' ? pane.locator('.cm-scroller') : pane
+      await expect(scroller).toContainText(name === 'index.ts' ? 'price0' : /[^\s]/u)
+      await scroller.evaluate((element: Scrolled, end: boolean) => {
+        element.scrollTop = end ? element.scrollHeight : element.scrollHeight / 2
+      }, name === 'index.ts')
+      await page.waitForTimeout(300)
+      const before = await inSightNow(page)
+      expect(before.length).toBeGreaterThan(8)
+      expect(was).toContain(mark.replace(/^#+ /u, ''))
+      await say(page, words)
+      await expect
+        .poll(() => readFileSync(join(shop, path), 'utf8') !== was, { timeout: 60_000 })
+        .toBe(true)
+      await page.waitForTimeout(2_000)
+      await shot(`in-place-${name}`)
+      const after = await inSightNow(page)
+      const moved = before
+        .slice(1, -1)
+        .filter(
+          ([seen, top]) => !after.some(([now, at]) => now === seen && Math.abs(at - top) <= 1),
+        )
+      expect(moved, name).toEqual([])
+    }
     await tab(page, '文件').click()
     await rowOf(page, 'cart.ts').click()
     await expect(code(page)).toBeVisible()

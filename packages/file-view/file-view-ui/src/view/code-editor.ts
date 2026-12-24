@@ -12,6 +12,7 @@ import { Compartment, EditorState, type ChangeSpec, type Text } from '@codemirro
 import { drawSelection, EditorView, keymap, lineNumbers } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { textEdits, type TextPosition } from '@omne-harness/file-view-contract'
+import { heldPlace, hold } from './held-place.ts'
 
 const KEYWORD = 'var(--omne-code-keyword)'
 const LITERAL = 'var(--omne-code-literal)'
@@ -156,7 +157,12 @@ export function openCode(
   )
   return {
     wrap: on => view.dispatch({ effects: wrapping.reconfigure(on ? EditorView.lineWrapping : []) }),
-    turnInto: text => view.dispatch({ changes: changesInto(view.state.doc, newDocument(text)) }),
+    turnInto: text => {
+      const changes = view.state.changes(changesInto(view.state.doc, newDocument(text)))
+      const held = view.scrollDOM.scrollTop === 0 ? null : heldPlace(view)
+      view.dispatch({ changes })
+      if (held !== null) hold(view, { ...held, at: changes.mapPos(held.at, 1) })
+    },
     destroy: () => {
       live = false
       view.destroy()

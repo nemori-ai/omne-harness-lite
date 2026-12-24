@@ -209,13 +209,13 @@ describe('会话文件阅读副本', () => {
     expect(into('same', 'same')).toEqual([])
   })
 
-  it('读到半路时上面加了两段，眼前那一段留在原处；没有滚过的留在顶上', async () => {
-    const steps = Array.from({ length: 30 }, (_, at) => `第 ${String(at)} 步`)
+  it('读到半路时上面加了一版，眼前那一段留在原处，每一版都有的小标题也不认错；没有滚过的留在顶上', async () => {
+    const steps = Array.from({ length: 15 }, (_, at) => [`第 ${String(at)} 版`, '修复']).flat()
     const page = (parts: readonly string[]) => encode(parts.join('\n\n'))
     const source = memorySource('a.md', 'text/markdown', page(steps))
     const { container } = render(<FileView source={source} />)
-    expect(await screen.findByText('第 0 步')).not.toBeNull()
-    let scrollTop = 200
+    expect(await screen.findByText('第 0 版')).not.toBeNull()
+    let scrollTop = 0
     vi.spyOn(container, 'scrollHeight', 'get').mockReturnValue(1000)
     vi.spyOn(container, 'clientHeight', 'get').mockReturnValue(100)
     vi.spyOn(container, 'scrollTop', 'get').mockImplementation(() => scrollTop)
@@ -229,13 +229,17 @@ describe('会话文件阅读副本', () => {
         ? new DOMRect(0, 0, 100, 100)
         : new DOMRect(0, row * 20 - scrollTop, 100, 20)
     })
-    act(() => source.become({}, page(['新一段', '又一段', ...steps.with(10, '改过的一步')])))
-    expect(await screen.findByText('新一段')).not.toBeNull()
-    expect(scrollTop).toBe(240)
-    scrollTop = 0
-    act(() => source.become({}, page(['最上面', ...steps])))
-    expect(await screen.findByText('最上面')).not.toBeNull()
-    expect(scrollTop).toBe(0)
+    const afterwards = async (from: number, parts: readonly string[], sign: string) => {
+      scrollTop = from
+      act(() => source.become({}, page(parts)))
+      expect(await screen.findByText(sign)).not.toBeNull()
+      return scrollTop
+    }
+    const newer = ['第一版', '修复', ...steps]
+    expect(await afterwards(225, newer, '第一版')).toBe(265)
+    const edited = ['再早一版', ...newer.with(14, '改过的一版')]
+    expect(await afterwards(285, edited, '再早一版')).toBe(305)
+    expect(await afterwards(0, ['最上面', ...edited], '最上面')).toBe(0)
   })
 
   it('来源说看到的可能不是现在的样子，就写在头的下面，正文照旧；说回来就撤掉', async () => {
