@@ -48,7 +48,8 @@ describe('the stop in the menu bar', { skip: !MAY_USE_THE_SCREEN }, () => {
         await stage.subject({ trial: 'subject', seconds: 50, left: 340, top: 120 })
         const find = async (of: Desktop) => {
           const opened = await of.open('mine', 's', { allowed: APP, window: null })
-          if (opened.kind === 'refused') return opened.refusal.why
+          if (opened.kind === 'refused')
+            return opened.refusal.why === 'away' ? opened.refusal.because : opened.refusal.why
           const { window } = opened.value.window
           const input = {
             allowed: APP,

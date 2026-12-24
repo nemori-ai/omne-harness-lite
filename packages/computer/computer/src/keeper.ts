@@ -32,6 +32,7 @@ export class Keeper {
   private readonly parts: Parts
   private readonly apps = new Map<string, string>()
   private reading: Promise<boolean> | undefined
+  private readonly leaving = new Set<() => void>()
   private resting = false
   private over = false
   /** How often the person stopped everything: what was seen before the last time is not known to be so still. */
@@ -106,15 +107,31 @@ export class Keeper {
       const late = timers.after(policy.releaseMs, () => done(false))
       void over.then(() => (late(), done(true)))
     })
-    const leaving = this.holds.left(scope, policy.releaseMs)
-    // What the helper of before may still do is known only by taking its place.
-    const has = this.holds.all.some(([, owner]) => owner === scope)
-    if (has && this.holds.orphan && (await replaced())) this.holds.apply({ kind: 'orphan-gone' })
-    return (await leaving) && quiet
+    const replaces = this.replaces(scope, replaced)
+    this.leaving.add(replaces)
+    const left = await this.holds.left(scope, policy.releaseMs)
+    this.leaving.delete(replaces)
+    return left && quiet
+  }
+  /** What a helper of before may still do is known only by taking its place, and it may fall while the scope leaves. */
+  private replaces(scope: string, replaced: () => Promise<boolean>): () => void {
+    let asked = false
+    return () => {
+      if (asked || !this.holds.orphan) return
+      if (!this.holds.all.some(([, owner]) => owner === scope)) return
+      asked = true
+      void replaced()
+        .catch(() => false)
+        .then(ready => {
+          asked = !ready
+          if (ready) this.holds.apply({ kind: 'orphan-gone' })
+        })
+    }
   }
 
   private changed(): void {
     const { guard, timers, policy } = this.parts
+    for (const replaces of this.leaving) replaces()
     const { all } = this.holds
     const runs = new Set(all.map(([window]) => window.slice(0, window.lastIndexOf('|'))))
     for (const run of this.apps.keys()) if (!runs.has(run)) this.apps.delete(run)

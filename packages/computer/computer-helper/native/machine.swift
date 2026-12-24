@@ -38,6 +38,16 @@ func readiness(_ lock: DesktopLock) -> [String: Any] {
   if let because = absent ?? (lock.take() ? nil : "another-server") { return ["kind": "away", "because": because] }
   return ["kind": "ready", "missing": missing()]
 }
+/// One that goes has the desktop until all it did is over, which is within three seconds: only who is there longer than
+/// this one waits is of another server.
+@MainActor func readinessOnceFree(_ lock: DesktopLock, since began: Double) async -> [String: Any] {
+  while true {
+    let told = readiness(lock)
+    let taken = told["because"] as? String == "another-server"
+    if !taken || ProcessInfo.processInfo.systemUptime - began > 3.5 { return told }
+    try? await Task.sleep(for: .milliseconds(50))
+  }
+}
 
 func missing() -> [String] {
   (AXIsProcessTrusted() ? [] : ["accessibility"]) + (CGPreflightScreenCaptureAccess() ? [] : ["screen-recording"])

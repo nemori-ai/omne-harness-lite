@@ -34,7 +34,9 @@ private struct Unknown: Error {}
 
 @MainActor final class Helper {
   private let channel: Channel
+  private let began = ProcessInfo.processInfo.systemUptime
   private let lock = DesktopLock()
+  private var hasTakenOver = false
   private let apps = AppBook()
   private let lanes = Lanes()
   private let stops: Stops
@@ -85,9 +87,9 @@ private struct Unknown: Error {}
     switch name {
     case "ping": return (NSNull(), nil)
     case "readiness":
-      let hadLock = lock.isHeld
-      let told = readiness(lock)
-      if !hadLock, lock.isHeld {
+      let told = await readinessOnceFree(lock, since: began)
+      if !hasTakenOver, lock.isHeld {
+        hasTakenOver = true
         // Nobody else is at the desktop any more: what the helper before this one left is seen to first.
         downs.lifts()
         menu.recalls()

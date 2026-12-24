@@ -4,6 +4,7 @@ import { DEFAULT_ACTING_POLICY, Desktop, type HandStep } from '../src/index.ts'
 import {
   appFacts,
   memoryAccount,
+  quickTimers,
   scriptedActing,
   scriptedDesktop,
   scriptedEyes,
@@ -301,6 +302,43 @@ describe('a window that is let go of', () => {
     await open('other')
     expect(whyOf(await act(theirs, [save], 'other'))).toBe('given')
     expect(account.windows).toEqual({ [KEY]: 'other' })
+  })
+})
+
+describe('a session that ends while the helper falls', () => {
+  it('has left once another is at the desktop', async () => {
+    const { hands, desktop, account, open, act } = world()
+    const mine = await open()
+    let leaving: Promise<boolean> | undefined
+    hands.next = () => {
+      leaving = desktop.release('s')
+      return 'lost'
+    }
+    await act(mine, [save])
+    expect(await leaving).toBe(true)
+    expect(account.windows).toEqual({})
+  })
+  it('has not left while no other can come', async () => {
+    const { paper, guard, make, act } = world()
+    const eyes = scriptedEyes(paper)
+    const timers = quickTimers()
+    const late: (() => void)[] = []
+    const after = (ms: number, then: () => void) =>
+      ms === 8000 ? (late.push(then), () => undefined) : timers.after(ms, then)
+    let ready = true
+    const readiness = async () =>
+      ready ? eyes.readiness() : ({ kind: 'away', because: 'helper' } as const)
+    const desktop = make('n', { eyes: { ...eyes, readiness }, timers: { ...timers, after } })
+    const opened = await desktop.open(TENANT, 's', { allowed: SHEET, window: null })
+    await act(valueOf(opened).window.window, [save], 's', desktop)
+    ready = false
+    guard.lose()
+    const leaving = desktop.release('s')
+    await new Promise(setImmediate)
+    for (const then of late) then()
+    expect(await leaving).toBe(false)
+    ready = true
+    expect(await desktop.release('s')).toBe(true)
   })
 })
 
