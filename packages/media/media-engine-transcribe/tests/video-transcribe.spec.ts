@@ -1,67 +1,21 @@
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { declarationProblem, engineAccepts, type EngineInput } from '@omne-harness/media-contract'
+import { createHash } from 'node:crypto'
+import { describe, expect, it, vi } from 'vitest'
+import { declarationProblem, engineAccepts } from '@omne-harness/media-contract'
 import {
   createVideoTranscribeEngine,
   type SoundExtraction,
-  type TranscribeKey,
 } from '@omne-harness/media-engine-transcribe'
+import { inputOf, referenceOf, world } from './world.ts'
 
-const servers: ReturnType<typeof createServer>[] = []
-afterEach(async () => {
-  for (const server of servers.splice(0))
-    await new Promise<void>(done => {
-      server.closeAllConnections()
-      server.close(() => done())
-    })
-})
-
-/** A transcription service on a free local port that answers the words given, and the bodies it was sent. */
-async function service(text: string) {
-  const bodies: unknown[] = []
-  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
-    const parts: Buffer[] = []
-    request.on('data', part => parts.push(part as Buffer))
-    request.on('end', () => {
-      bodies.push(JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown)
-      response.writeHead(200, { 'content-type': 'application/json' })
-      response.end(JSON.stringify({ text }))
-    })
-  })
-  servers.push(server)
-  await new Promise<void>(done => server.listen(0, '127.0.0.1', done))
-  const { port } = server.address() as AddressInfo
-  return { bodies, endpoint: `http://127.0.0.1:${String(port)}/api/v1/audio/transcriptions` }
-}
-const KEY: TranscribeKey = { kind: 'key', value: 'sk-test-0123' }
-const keyed = async () => KEY
-const VIDEO = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])
 const SOUND = new Uint8Array([82, 73, 70, 70, 1, 2, 3, 4])
-
-function inputOf(parameters: Readonly<Record<string, unknown>> = {}): EngineInput {
-  return {
-    access: { tenant: 'tenant-1' as never, principal: null },
-    media: {
-      mediaType: 'video/mp4',
-      bytes: VIDEO.byteLength,
-      async *open() {
-        yield VIDEO
-      },
-    },
-    parameters,
-    signal: new AbortController().signal,
-  }
-}
 const extracting = (answer: SoundExtraction) => vi.fn(async () => answer)
+const video = (given: Parameters<typeof inputOf>[0] = {}) =>
+  inputOf({ mediaType: 'video/mp4', ...given })
 
 describe('the engine video.transcribe', () => {
   it('declares a remote engine of the three video types the custody keeps, up to the size of a video', () => {
-    const { declaration } = createVideoTranscribeEngine({
-      endpoint: 'https://openrouter.ai/api/v1/audio/transcriptions',
-      key: keyed,
-      extract: extracting({ kind: 'sound', wav: SOUND }),
-    })
+    const extract = extracting({ kind: 'sound', wav: SOUND })
+    const { declaration } = createVideoTranscribeEngine(world().ports, extract)
     expect(declarationProblem(declaration)).toBeNull()
     expect(declaration).toMatchObject({
       name: 'video.transcribe',
@@ -78,94 +32,62 @@ describe('the engine video.transcribe', () => {
     expect(engineAccepts(declaration, 'audio/wav')).toBe(false)
   })
 
-  it('takes the whole sound out and sends it as a recording, with the model and the language', async () => {
-    const { bodies, endpoint } = await service('  game, set and match ')
+  it('takes the whole sound out, stages it in parts and asks for it as a recording', async () => {
+    const w = world()
     const extract = extracting({ kind: 'sound', wav: SOUND })
-    const engine = createVideoTranscribeEngine({ endpoint, key: keyed, extract })
-    const input = inputOf({ model: 'openai/whisper-large-v3-turbo', language: 'en' })
-    expect(await engine.convert(input)).toEqual({
-      kind: 'converted',
-      text: 'game, set and match',
-      derived: [],
-    })
+    const input = video({ parameters: { language: 'en' } })
+    const engine = createVideoTranscribeEngine(w.ports, extract)
+    expect(await engine.convert(input)).toMatchObject({ kind: 'converted' })
     expect(extract).toHaveBeenCalledWith(input.media, input.signal)
-    expect(bodies).toEqual([
+    const digest = `sha256:${createHash('sha256').update(SOUND).digest('hex')}`
+    expect(w.uploaded).toEqual([
       {
-        model: 'openai/whisper-large-v3-turbo',
-        input_audio: { data: Buffer.from(SOUND).toString('base64'), format: 'wav' },
-        language: 'en',
+        mediaType: 'audio/wav',
+        parts: [SOUND.subarray(0, 3), SOUND.subarray(3, 6), SOUND.subarray(6)],
+        digest,
       },
     ])
+    expect(w.prepared[0]?.parameters).toEqual({
+      audios: [referenceOf('staged-1', 'audio/wav', 8)],
+      language: 'en',
+    })
   })
 
-  it('answers what the extraction answers when there is no sound to send, and sends nothing', async () => {
-    const { bodies, endpoint } = await service('x')
+  it('answers what the extraction answers when there is no sound to send, and asks nothing', async () => {
+    const w = world()
     const answers: readonly SoundExtraction[] = [
       { kind: 'inconvertible', reason: 'no-text' },
-      { kind: 'inconvertible', reason: 'damaged' },
       { kind: 'inconvertible' },
       { kind: 'failed', reason: 'error' },
       { kind: 'failed', reason: 'unavailable' },
     ]
-    for (const answer of answers) {
-      const engine = createVideoTranscribeEngine({
-        endpoint,
-        key: keyed,
-        extract: extracting(answer),
-      })
-      expect(await engine.convert(inputOf())).toEqual(answer)
-    }
-    expect(bodies).toEqual([])
+    for (const answer of answers)
+      expect(
+        await createVideoTranscribeEngine(w.ports, extracting(answer)).convert(video()),
+      ).toEqual(answer)
+    expect(w.log).toEqual([])
+    expect(w.uploaded).toEqual([])
   })
 
-  it('cannot convert a sound longer than the transcription takes, and says nothing went', async () => {
-    const { bodies, endpoint } = await service('x')
-    const wav = new Uint8Array(25 * 1024 * 1024 + 1)
-    const engine = createVideoTranscribeEngine({
-      endpoint,
-      key: keyed,
-      extract: extracting({ kind: 'sound', wav }),
-    })
-    expect(await engine.convert(inputOf())).toEqual({ kind: 'inconvertible' })
-    expect(bodies).toEqual([])
+  it('takes a sound as long as one transcription takes and no longer', async () => {
+    const w = world()
+    const upTo = (bytes: number) =>
+      createVideoTranscribeEngine(
+        { ...w.ports, uploads: () => undefined },
+        extracting({ kind: 'sound', wav: new Uint8Array(bytes) }),
+      ).convert(video())
+    expect(await upTo(25_000_001)).toEqual({ kind: 'inconvertible' })
+    expect(await upTo(25_000_000)).toEqual({ kind: 'failed', reason: 'unavailable' })
   })
 
-  it('sends a sound exactly as long as the transcription takes', async () => {
-    const { bodies, endpoint } = await service('all of it')
-    const wav = new Uint8Array(25 * 1024 * 1024)
-    const engine = createVideoTranscribeEngine({
-      endpoint,
-      key: keyed,
-      extract: extracting({ kind: 'sound', wav }),
-    })
-    expect(await engine.convert(inputOf())).toMatchObject({ kind: 'converted', text: 'all of it' })
-    expect(bodies).toHaveLength(1)
-  })
-
-  it.each([
-    [400, 'error'],
-    [503, 'unavailable'],
-  ] as const)(
-    'answers a refusal %i that carries no body as the refusal it is',
-    async (status, reason) => {
-      const engine = createVideoTranscribeEngine({
-        endpoint: 'https://transcribe.test/x',
-        key: keyed,
-        extract: extracting({ kind: 'sound', wav: SOUND }),
-        fetch: async () => new Response(null, { status }),
-      })
-      expect(await engine.convert(inputOf())).toEqual({ kind: 'failed', reason })
+  it.each(['begin', 'append', 'commit'] as const)(
+    'asks nothing when the custody refuses the sound at %s',
+    async step => {
+      const w = world()
+      w.state.refuseUpload = step
+      const engine = createVideoTranscribeEngine(w.ports, extracting({ kind: 'sound', wav: SOUND }))
+      expect(await engine.convert(video())).toEqual({ kind: 'failed', reason: 'unavailable' })
+      expect(w.log).toEqual([])
     },
   )
-
-  it('does not take the sound out when no key is found', async () => {
-    const extract = extracting({ kind: 'sound', wav: SOUND })
-    const engine = createVideoTranscribeEngine({
-      endpoint: 'https://transcribe.test/x',
-      key: async () => ({ kind: 'missing' }),
-      extract,
-    })
-    expect(await engine.convert(inputOf())).toEqual({ kind: 'failed', reason: 'unavailable' })
-    expect(extract).not.toHaveBeenCalled()
-  })
 })

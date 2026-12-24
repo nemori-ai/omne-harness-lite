@@ -94,7 +94,7 @@ function CalendarFacts({
       <Section id="calendar-environment" title="生效的日历" {...calendarEnvironment.props}>
         <ReadBlock read={shown(environment, () => UNAVAILABLE_CHOICE)} onRetry={rereadEnvironment}>
           {value => (
-            <>
+            <div className="calendar-in-force">
               <FactList aria-label="当前环境">
                 <FactRow term="日历">{value.title ?? titleOf(value.calendar)}</FactRow>
                 <FactRow term="时区">{value.timezone}</FactRow>
@@ -102,7 +102,7 @@ function CalendarFacts({
               {value.version === null && (
                 <InlineNotice tone="caution">这份日历现在没有可用的版本。</InlineNotice>
               )}
-            </>
+            </div>
           )}
         </ReadBlock>
       </Section>

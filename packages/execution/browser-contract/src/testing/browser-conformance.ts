@@ -417,8 +417,8 @@ async function checkActByPosition(s: S): Promise<void> {
   await shoot(heading)
   assert.deepEqual(await first(x, y), refused('no-shot'))
   await shoot(null)
-  done(await s.facility.give({ ...s.request(), tab, token: 'card-1' }))
-  done(await s.facility.takeBack({ ...s.request(), tab, token: 'card-1' }))
+  done(await s.facility.give({ ...s.request(), tab, token: 'card-1', returnAfterMs: null }))
+  done(await s.facility.takeBack({ ...s.request(), tab, token: 'card-1', answered: true }))
   assert.deepEqual(await first(x, y), refused('no-shot'))
 }
 async function checkTabs(s: S): Promise<void> {
@@ -449,10 +449,14 @@ async function checkGiveAndTakeBack(s: S): Promise<void> {
   const holdOf = async () =>
     done(await s.facility.tabs({ ...s.request(), close: null })).find(each => each.tab === tab)
       ?.hold
-  assert.equal(done(await s.facility.give({ ...s.request(), tab, token: 'card-1' })).tab, tab)
+  assert.equal(
+    done(await s.facility.give({ ...s.request(), tab, token: 'card-1', returnAfterMs: null })).tab,
+    tab,
+  )
   assert.deepEqual(await holdOf(), {
     holder: 'person',
-    window: 'hidden',
+    locked: false,
+    operating: false,
     why: 'card',
     token: 'card-1',
   })
@@ -468,14 +472,19 @@ async function checkGiveAndTakeBack(s: S): Promise<void> {
     refusals.map(refusal),
     Array.from({ length: 6 }, () => 'conflict'),
   )
-  assert.equal(refusal(await s.facility.give({ ...s.request(), tab, token: 'card-2' })), 'conflict')
   assert.equal(
-    refusal(await s.facility.takeBack({ ...s.request(), tab, token: 'card-0' })),
+    refusal(await s.facility.give({ ...s.request(), tab, token: 'card-2', returnAfterMs: null })),
     'conflict',
   )
-  const back = done(await s.facility.takeBack({ ...s.request(), tab, token: 'card-1' }))
+  assert.equal(
+    refusal(await s.facility.takeBack({ ...s.request(), tab, token: 'card-0', answered: true })),
+    'conflict',
+  )
+  const back = done(
+    await s.facility.takeBack({ ...s.request(), tab, token: 'card-1', answered: true }),
+  )
   assert.ok(back.events.some(event => event.kind === 'person-used'))
-  assert.deepEqual(await holdOf(), { holder: 'agent' })
+  assert.deepEqual(await holdOf(), { holder: 'agent', locked: false })
   assert.deepEqual(
     (await act(s, tab, [{ do: 'press', key: 'Tab' }])).outcomes.map(outcome => outcome.kind),
     ['done'],

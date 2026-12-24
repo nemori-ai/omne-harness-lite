@@ -1,5 +1,6 @@
 import {
   desktopFacility,
+  releaseTargetIn,
   type Allowed,
   type Answer as Told,
   type AppClass,
@@ -41,7 +42,7 @@ import {
   type BoundFacility,
   type PictureAnswer,
 } from '@omne-harness/tool-definitions/authoring'
-import { appTarget, describeUse, releasedOf } from './before.ts'
+import { appTarget, describeUse } from './before.ts'
 import { COMPUTER_GATES, computerCommands } from './commands.ts'
 import { computerCallOf, type ComputerAuthorEnvironment } from './ports.ts'
 import { refusalText } from './refusals.ts'
@@ -82,7 +83,8 @@ type Desktop = BoundFacility<DesktopFacility<unknown>>
 type Context = ToolExecutionContext | ToolSegmentContext
 
 function allowedOf(args: Arguments, context: Context): Allowed {
-  const released = releasedOf(releaseTargetOf(context))
+  const key = releaseTargetOf(context)
+  const released = key === undefined ? undefined : releaseTargetIn(key)
   return {
     app: released?.app ?? args.text('app'),
     class: (args.optionalText('kind') ?? 'ordinary') as AppClass,

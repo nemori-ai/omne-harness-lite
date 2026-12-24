@@ -14,6 +14,7 @@ function inputOf(bytes: Uint8Array, signal = new AbortController().signal): Engi
   return {
     access: ACCESS,
     media: {
+      reference: null as never,
       mediaType: 'application/pdf',
       bytes: bytes.byteLength,
       async *open() {
@@ -89,6 +90,7 @@ describe('the engine pdf.extract-text', () => {
     const parts: EngineInput = {
       ...inputOf(bytes),
       media: {
+        reference: null as never,
         mediaType: 'application/pdf',
         bytes: bytes.byteLength,
         async *open() {

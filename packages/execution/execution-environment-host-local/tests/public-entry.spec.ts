@@ -20,6 +20,7 @@ it('exports the host files facility, its object token reader, the root position 
     'screenDevice',
     'settlementOf',
     'spawnTree',
+    'tenantScreenDevice',
     'watchLifeline',
   ])
   for (const name of Object.keys(root)) expect(typeof root[name]).toBe('function')

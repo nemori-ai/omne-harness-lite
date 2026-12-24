@@ -1,6 +1,7 @@
 import { agentProtocol } from '@omne-harness/agent-protocol'
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 import { browserProtocol } from '@omne-harness/browser-protocol'
+import { computerProtocol } from '@omne-harness/computer-protocol'
 import { calendarProtocol } from '@omne-harness/calendar-protocol'
 import { canvasProtocol } from '@omne-harness/canvas-protocol'
 import { drbProtocol } from '@omne-harness/drb-protocol'
@@ -43,6 +44,7 @@ export const domainProtocols: readonly ProtocolContract[] = [
   mcpProtocol,
   canvasProtocol,
   browserProtocol,
+  computerProtocol,
   drbProtocol,
   interfaceProtocol,
   liveProtocol,

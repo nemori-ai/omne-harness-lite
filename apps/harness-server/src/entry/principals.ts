@@ -21,6 +21,7 @@ import {
   sessionPrincipalsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
+  BROWSER_COMPONENT,
   DISPATCH_COMPONENT,
   DRB_COMPONENT,
   GOAL_COMPONENT,
@@ -36,6 +37,7 @@ import {
   PERSON_CALLS_COMPONENT,
   PERSON_CALLS_OWNER,
 } from '../rows/tool-runtime/person-call.ts'
+import { TRANSCRIPTION_COMPONENT, TRANSCRIPTION_WORK_OWNER } from '../model/principals.ts'
 import { SESSION_WORK_COMPONENT } from '../rows/tool-runtime/session-work.ts'
 import type { EntryEnv, EntryObjectModule } from '../types.ts'
 
@@ -50,6 +52,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   sessionModes: 'sessionModesPrincipals',
   toolDecisions: 'toolDecisions',
   tenantScope: 'tenantScopePrincipals',
+  transcription: TRANSCRIPTION_COMPONENT,
   dispatch: DISPATCH_COMPONENT,
   goal: GOAL_COMPONENT,
   schedule: SCHEDULE_COMPONENT,
@@ -57,6 +60,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   drb: DRB_COMPONENT,
   modelTools: MODEL_TOOLS_COMPONENT,
   live: LIVE_COMPONENT,
+  browser: BROWSER_COMPONENT,
   mcpNotification: MCP_NOTIFICATION_COMPONENT,
   personCalls: PERSON_CALLS_COMPONENT,
 })
@@ -72,6 +76,7 @@ type EntryPrincipals = Readonly<{
   sessionModesActor: SystemPrincipal
   toolDecisionsActor: SystemPrincipal
   tenantScopeActor: SystemPrincipal
+  transcriptionActor: SystemPrincipal
   dispatchActor: SystemPrincipal
   goalActor: SystemPrincipal
   scheduleActor: SystemPrincipal
@@ -79,6 +84,7 @@ type EntryPrincipals = Readonly<{
   drbActor: SystemPrincipal
   modelToolsActor: SystemPrincipal
   liveActor: SystemPrincipal
+  browserActor: SystemPrincipal
   mcpNotificationActor: SystemPrincipal
   personCallsActor: SystemPrincipal
 }>
@@ -105,6 +111,7 @@ function createEntryPrincipals(): EntryPrincipals {
     sessionModesActor: issueSystem(issuer, ENTRY_COMPONENTS.sessionModes),
     toolDecisionsActor: issueSystem(issuer, ENTRY_COMPONENTS.toolDecisions),
     tenantScopeActor: issueSystem(issuer, ENTRY_COMPONENTS.tenantScope),
+    transcriptionActor: issueSystem(issuer, ENTRY_COMPONENTS.transcription),
     dispatchActor: issueSystem(issuer, ENTRY_COMPONENTS.dispatch),
     goalActor: issueSystem(issuer, ENTRY_COMPONENTS.goal),
     scheduleActor: issueSystem(issuer, ENTRY_COMPONENTS.schedule),
@@ -112,6 +119,7 @@ function createEntryPrincipals(): EntryPrincipals {
     drbActor: issueSystem(issuer, ENTRY_COMPONENTS.drb),
     modelToolsActor: issueSystem(issuer, ENTRY_COMPONENTS.modelTools),
     liveActor: issueSystem(issuer, ENTRY_COMPONENTS.live),
+    browserActor: issueSystem(issuer, ENTRY_COMPONENTS.browser),
     mcpNotificationActor: issueSystem(issuer, ENTRY_COMPONENTS.mcpNotification),
     personCallsActor: issueSystem(issuer, ENTRY_COMPONENTS.personCalls),
   })
@@ -178,6 +186,18 @@ export function tenantScopeIssuerOf(env: EntryEnv) {
       actor: tenantScopeActor,
       tenant,
       work: TENANT_SCOPE_WORK,
+    })
+    return 'ok' in result ? result.ok : undefined
+  }
+}
+
+export function transcriptionIssuerOf(env: EntryEnv) {
+  const { issuer, transcriptionActor } = principalsOf(env)
+  return (tenant: TenantId): ActingForTenantPrincipal | undefined => {
+    const result = issuer.issueActingForTenant({
+      actor: transcriptionActor,
+      tenant,
+      work: { owner: TRANSCRIPTION_WORK_OWNER, work: 'recording' },
     })
     return 'ok' in result ? result.ok : undefined
   }
@@ -314,4 +334,8 @@ export function modelToolsPrincipalOf(env: EntryEnv): SystemPrincipal {
 
 export function livePrincipalOf(env: EntryEnv): SystemPrincipal {
   return principalsOf(env).liveActor
+}
+
+export function browserPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).browserActor
 }

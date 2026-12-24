@@ -10,6 +10,7 @@ const PROTOCOL = [
   'HOST_PROTOCOL',
   'HOST_PROTOCOL_KEY',
   'eachMessage',
+  'eachPicture',
   'readHostMessage',
   'readPageEvent',
 ]
@@ -23,7 +24,7 @@ it('the root entry exports the host protocol, the platform table and the seat ma
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
-      ...PROTOCOL.filter(name => name !== 'eachMessage'),
+      ...PROTOCOL.filter(name => !name.startsWith('each')),
       'SEAT_MARK_FILE',
       'browserBackendFor',
       'browserDevice',
@@ -34,6 +35,7 @@ it('the root entry exports the host protocol, the platform table and the seat ma
       'macosSeatProbe',
       'normalizeBrowserProxy',
       'personBrowser',
+      'personalAnswer',
       'releaseBrowserScope',
       'seatMarkAt',
       'serverRun',

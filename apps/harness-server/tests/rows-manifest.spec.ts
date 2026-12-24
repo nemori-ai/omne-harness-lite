@@ -11,7 +11,7 @@ const ALLOWED_KINDS = new Set(['视图', '活体', '作业', '信号', '上限',
 const ALLOWED_SCOPES = new Set(['会话', '槽', '租户', '系统', '登录', '整机', '进程'])
 
 describe('rows memory-state manifest (W3-4, C3)', () => {
-  it('registers every one of the 152 release rows with valid kinds, scopes and scenarios', () => {
+  it('registers every one of the 153 release rows with valid kinds, scopes and scenarios', () => {
     const dist = JSON.parse(readFileSync(member('config/serve.distribution.json'), 'utf8')) as {
       rows: readonly { id: string }[]
     }
@@ -20,7 +20,7 @@ describe('rows memory-state manifest (W3-4, C3)', () => {
       locality?: readonly RowLocality[]
     }
     const releaseIds = dist.rows.map(r => r.id)
-    expect(releaseIds).toHaveLength(152)
+    expect(releaseIds).toHaveLength(153)
     expect(aaRows.locality).toBeDefined()
     const registeredIds = (aaRows.locality ?? []).map(entry => entry.row)
     expect(registeredIds).toEqual(releaseIds)

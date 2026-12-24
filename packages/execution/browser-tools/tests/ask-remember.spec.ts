@@ -72,6 +72,7 @@ function world(given: World = {}) {
     },
     personAnswers: async () => 'can-ask',
     identity: async () => 'session',
+    returnAfterMs: async () => null,
   }
   const context = () =>
     segmentContextOf(

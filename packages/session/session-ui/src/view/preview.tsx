@@ -314,6 +314,7 @@ export function PreviewBoundary({
       : {
           id: PREVIEW_TAB,
           label: '预览',
+          fills: true,
           node: (
             <PreviewPanes
               id={tabId}

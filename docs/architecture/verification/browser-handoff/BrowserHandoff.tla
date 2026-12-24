@@ -1,164 +1,180 @@
 ---------------------------- MODULE BrowserHandoff ----------------------------
-(* One tab of an agent's browser, the hand-off card for it, and the tool call that waits on the card.
+(* One tab of an agent's browser: who may touch it, the lock a person puts on it, the hand-off card, the call that
+   waits on the card, and an act of several steps that a lock can cut in the middle.
 
-   The tab is held by the agent or by the person, never by both. The person holds it for one of two reasons: a
-   hand-off card of the agent ("card"), or the person took it over ("person"). The window of the tab is hidden or
-   shown. The card and the waiting call are durable; the tab and its window are live and are lost when the process
-   that holds the browser falls.
+   The person watches. The tab becomes theirs when the agent hands it off (reason "card") or when they press "take
+   over" (reason "own"); touching the picture does neither. They may lock the tab at any time. A locked tab is
+   touched by nobody. Locking a tab the agent has is the breaker: the agent is also told at once. Locking a tab the
+   person has keeps it from going back while they are away. Only the person takes a lock off.
 
-   The holder of the browser does not know whether a card still waits for a person: that fact belongs to human
-   intervention. Nothing calls the holder when the work a card belongs to ends. So a tab held for a card that no
-   longer waits stays with the person until somebody uses the tab again; the one who uses it asks human
-   intervention first and takes the tab back when the card is dead.
+   Rules under test:
+     CheckEachStep    every command of the agent is checked where it is put on the wire, not once per act;
+     AckAfterFlight   "stopped" is said only when no command sent before the lock is still on its way;
+     TimerMindsLock   a hand-off is closed by time only while the tab is not locked;
+     ReclaimMindsLock a tab held for a dead card is taken back on use only while it is not locked;
+     GiveKeepsLock    giving a locked tab to the person does not take the lock off;
+     CutStaysCut      an act that was cut off never goes on, not even once the tab is back;
+     ReclaimOnUse, ReturnOnAnswer   as before. *)
+EXTENDS Naturals, Sequences
 
-   The rules under test:
-     - GuardHeld: the facility refuses every action of the agent on a tab the person holds;
-     - ShowOnlyHeld: showing the window gives the tab to the person first;
-     - ReturnOnAnswer: consuming the person's answer gives the tab back and hides the window before the call
-       continues;
-     - ReclaimOnUse: an action of the agent on a tab held for a dead card takes the tab back first.
+CONSTANTS CheckEachStep, CutStaysCut, AckAfterFlight, TimerMindsLock, ReclaimMindsLock, GiveKeepsLock,
+          ReclaimOnUse, ReturnOnAnswer, MaxWorks, MaxCrashes, MaxLocks
 
-   Properties: the agent never acts on a tab the person holds (NoActWhileHeld); a shown window belongs to an open
-   tab the person holds (WindowOnlyForPerson); the agent is never refused because of a card that no longer waits
-   (NotBlockedByDeadCard); the call never continues with the tab still held for its card (ReturnedBeforeResume);
-   an answered card is consumed or its call ends (Answered). Every bad-*.cfg drops one rule and must end in a
-   violation. *)
-EXTENDS Naturals
+VARIABLES tab, holder, reason, locked, stopped,   \* stopped: the person was told that nothing of the agent lands any more
+          doing, wire,                    \* steps left of the act in flight; its commands on their way to the page
+          cut,                            \* the tab was taken or locked since that act began
+          card, call, work, note,         \* note: the message of the breaker, none / pending / delivered
+          works, crashes, locks,
+          landedAfterStop, closedLocked, unlockedAlone, resumedHeld, blockedByDeadCard, wentOn
 
-CONSTANTS GuardHeld, ShowOnlyHeld, ReturnOnAnswer, ReclaimOnUse, MaxWorks, MaxCrashes
+live == <<tab, holder, reason, locked, stopped, doing, wire, cut>>
+durable == <<card, call, work, note>>
+counts == <<works, crashes, locks>>
+history == <<landedAfterStop, closedLocked, unlockedAlone, resumedHeld, blockedByDeadCard, wentOn>>
+vars == <<live, durable, counts, history>>
 
-ASSUME /\ GuardHeld \in BOOLEAN /\ ShowOnlyHeld \in BOOLEAN
-       /\ ReturnOnAnswer \in BOOLEAN /\ ReclaimOnUse \in BOOLEAN
+Init == /\ tab = "open" /\ holder = "agent" /\ reason = "none" /\ locked = FALSE /\ stopped = FALSE
+        /\ doing = 0 /\ wire = 0 /\ cut = FALSE
+        /\ card = "none" /\ call = "idle" /\ work = "running" /\ note = "none"
+        /\ works = 0 /\ crashes = 0 /\ locks = 0
+        /\ landedAfterStop = FALSE /\ closedLocked = FALSE /\ unlockedAlone = FALSE
+        /\ resumedHeld = FALSE /\ blockedByDeadCard = FALSE /\ wentOn = FALSE
 
-VARIABLES tab,      \* open or gone
-          holder,   \* agent or person
-          reason,   \* why the person holds it: none, card or person
-          window,   \* hidden or shown
-          card,     \* none, pending, decided or void
-          call,     \* idle, waiting, resumed or ended
-          work,     \* running or ended
-          works, crashes,
-          actedWhileHeld, resumedHeld, blockedByDeadCard  \* what must never have happened
+CardLive == work = "running" /\ call = "waiting" /\ card \in {"pending", "back", "cannot"}
+Dead == holder = "person" /\ reason = "card" /\ ~CardLive
+Barred == holder = "person" \/ locked
+MayReclaim == Dead /\ ReclaimOnUse /\ (ReclaimMindsLock => ~locked)
 
-vars == <<tab, holder, reason, window, card, call, work, works, crashes,
-          actedWhileHeld, resumedHeld, blockedByDeadCard>>
+AgentBegins ==
+  /\ work = "running" /\ call # "waiting" /\ tab = "open" /\ doing = 0
+  /\ IF MayReclaim
+       THEN /\ holder' = "agent" /\ reason' = "none" /\ locked' = FALSE /\ doing' = 2
+            /\ unlockedAlone' = (unlockedAlone \/ locked)
+            /\ stopped' = FALSE /\ UNCHANGED blockedByDeadCard
+       ELSE IF Barred
+              THEN /\ blockedByDeadCard' = (blockedByDeadCard \/ (Dead /\ ~locked))
+                   /\ UNCHANGED <<holder, reason, locked, doing, stopped, unlockedAlone>>
+              ELSE /\ doing' = 2 /\ stopped' = FALSE
+                   /\ UNCHANGED <<holder, reason, locked, unlockedAlone, blockedByDeadCard>>
+  /\ cut' = FALSE
+  /\ UNCHANGED <<tab, wire, durable, counts, landedAfterStop, closedLocked, resumedHeld, wentOn>>
 
-Init == /\ tab = "open" /\ holder = "agent" /\ reason = "none" /\ window = "hidden"
-        /\ card = "none" /\ call = "idle" /\ work = "running"
-        /\ works = 0 /\ crashes = 0
-        /\ actedWhileHeld = FALSE /\ resumedHeld = FALSE /\ blockedByDeadCard = FALSE
+AgentSends == /\ doing > 0 /\ tab = "open" /\ wire < 2
+              /\ (CheckEachStep => ~Barred /\ (CutStaysCut => ~cut))
+              /\ doing' = doing - 1 /\ wire' = wire + 1
+              /\ wentOn' = (wentOn \/ (cut /\ ~Barred))
+              /\ UNCHANGED <<tab, holder, reason, locked, stopped, cut, durable, counts,
+                             landedAfterStop, closedLocked, unlockedAlone, resumedHeld, blockedByDeadCard>>
 
-(* Human intervention's answer to "does this card still wait for a person, or for its call to take the answer". *)
-CardLive == work = "running" /\ call = "waiting" /\ card \in {"pending", "decided"}
+ActCut == /\ doing > 0 /\ CheckEachStep /\ (Barred \/ (cut /\ CutStaysCut))
+          /\ doing' = 0
+          /\ UNCHANGED <<tab, holder, reason, locked, stopped, wire, cut, durable, counts, history>>
 
-HeldForDeadCard == holder = "person" /\ reason = "card" /\ ~CardLive
+Lands == /\ wire > 0 /\ wire' = wire - 1
+         /\ landedAfterStop' = (landedAfterStop \/ stopped)
+         /\ UNCHANGED <<tab, holder, reason, locked, stopped, doing, cut, durable, counts,
+                        closedLocked, unlockedAlone, resumedHeld, blockedByDeadCard, wentOn>>
 
-(* The agent acts on the tab: open, find, read, act, shot, sign in. The one who acts for the agent sees "held for
-   a card", asks whether the card still waits, and takes the tab back when it does not. A refused action changes
-   nothing but the record of why it was refused. *)
-AgentAct ==
-  /\ work = "running" /\ tab = "open"
-  /\ IF HeldForDeadCard /\ ReclaimOnUse
-       THEN /\ holder' = "agent" /\ reason' = "none" /\ window' = "hidden"
-            /\ UNCHANGED <<actedWhileHeld, blockedByDeadCard>>
-       ELSE IF holder = "person" /\ GuardHeld
-              THEN /\ blockedByDeadCard' = (blockedByDeadCard \/ HeldForDeadCard)
-                   /\ UNCHANGED <<holder, reason, window, actedWhileHeld>>
-              ELSE /\ actedWhileHeld' = (actedWhileHeld \/ holder = "person")
-                   /\ UNCHANGED <<holder, reason, window, blockedByDeadCard>>
-  /\ UNCHANGED <<tab, card, call, work, works, crashes, resumedHeld>>
+(* The person locks the tab. On a tab the agent has, this is the breaker and a message is owed. *)
+PersonLocks == /\ tab = "open" /\ ~locked /\ locks < MaxLocks
+               /\ locked' = TRUE /\ locks' = locks + 1 /\ cut' = (doing > 0)
+               /\ note' = IF holder = "agent" /\ work = "running" THEN "pending" ELSE note
+               /\ UNCHANGED <<tab, holder, reason, stopped, doing, wire, card, call, work, works, crashes, history>>
 
-(* The agent hands the tab off: the card is registered and the tab is the person's from that moment. A tab still
-   held for a dead card is the agent's again first; a tab the person took on their own keeps that reason. *)
-AgentHandoff ==
-  /\ work = "running" /\ tab = "open" /\ card = "none" /\ call = "idle"
-  /\ card' = "pending" /\ call' = "waiting"
-  /\ holder' = "person"
-  /\ reason' = IF holder = "person" /\ reason = "person" THEN "person" ELSE "card"
-  /\ window' = IF HeldForDeadCard THEN "hidden" ELSE window
-  /\ UNCHANGED <<tab, work, works, crashes, actedWhileHeld, resumedHeld, blockedByDeadCard>>
+SaysStopped == /\ Barred /\ ~stopped
+               /\ (AckAfterFlight => wire = 0)
+               /\ stopped' = TRUE
+               /\ UNCHANGED <<tab, holder, reason, locked, doing, wire, cut, durable, counts, history>>
 
-(* The person asks to see the tab's window: from a card, or on their own. *)
-PersonShow == /\ tab = "open"
-              /\ window' = "shown"
-              /\ IF ShowOnlyHeld
-                   THEN /\ holder' = "person"
-                        /\ reason' = IF holder = "person" THEN reason ELSE "person"
-                   ELSE UNCHANGED <<holder, reason>>
-              /\ UNCHANGED <<tab, card, call, work, works, crashes,
-                             actedWhileHeld, resumedHeld, blockedByDeadCard>>
+NoteArrives == /\ note = "pending" /\ work = "running" /\ note' = "delivered"
+               /\ UNCHANGED <<live, card, call, work, counts, history>>
 
-PersonHide == /\ window = "shown"
-              /\ window' = "hidden"
-              /\ UNCHANGED <<tab, holder, reason, card, call, work, works, crashes,
-                             actedWhileHeld, resumedHeld, blockedByDeadCard>>
+PersonUnlocks == /\ locked /\ locked' = FALSE /\ stopped' = FALSE
+                 /\ UNCHANGED <<tab, holder, reason, doing, wire, cut, durable, counts, history>>
 
-(* The person gives back a tab. While its card waits, giving back is answering the card. *)
-PersonRelease == /\ tab = "open" /\ holder = "person"
-                 /\ ~(reason = "card" /\ CardLive)
-                 /\ holder' = "agent" /\ reason' = "none" /\ window' = "hidden"
-                 /\ UNCHANGED <<tab, card, call, work, works, crashes,
-                                actedWhileHeld, resumedHeld, blockedByDeadCard>>
+AgentHandsOff == /\ work = "running" /\ tab = "open" /\ card = "none" /\ call = "idle"
+                 /\ doing = 0 /\ wire = 0
+                 /\ card' = "pending" /\ call' = "waiting" /\ holder' = "person"
+                 /\ reason' = IF holder = "person" /\ reason = "own" THEN "own" ELSE "card"
+                 /\ locked' = (locked /\ GiveKeepsLock)
+                 /\ unlockedAlone' = (unlockedAlone \/ (locked /\ ~GiveKeepsLock))
+                 /\ UNCHANGED <<tab, stopped, doing, wire, cut, work, note, counts,
+                                landedAfterStop, closedLocked, resumedHeld, blockedByDeadCard, wentOn>>
 
-(* The person answers the card. Human intervention refuses an answer once the work has ended. *)
-PersonAnswer == /\ card = "pending" /\ work = "running"
-                /\ card' = "decided"
-                /\ UNCHANGED <<tab, holder, reason, window, call, work, works, crashes,
-                               actedWhileHeld, resumedHeld, blockedByDeadCard>>
+(* Giving back answers the card and takes the lock off; "I cannot" answers it and leaves the lock as it is. *)
+PersonGivesBack == /\ card = "pending" /\ work = "running" /\ card' = "back" /\ locked' = FALSE /\ stopped' = FALSE
+                   /\ UNCHANGED <<tab, holder, reason, doing, wire, cut, call, work, note, counts, history>>
+PersonCannot == /\ card = "pending" /\ work = "running" /\ card' = "cannot"
+                /\ UNCHANGED <<live, call, work, note, counts, history>>
+PersonReleases == /\ tab = "open" /\ holder = "person" /\ ~CardLive
+                  /\ holder' = "agent" /\ reason' = "none" /\ locked' = FALSE /\ stopped' = FALSE
+                  /\ note' = IF reason = "own" /\ work = "running" THEN "pending" ELSE note
+                  /\ UNCHANGED <<tab, doing, wire, cut, card, call, work, counts, history>>
 
-(* The waiting call takes the decision, the facility reads the page again, and the call continues. *)
-Consume == /\ card = "decided" /\ call = "waiting" /\ tab = "open"
+(* "Take over": the act in flight is cut as by the breaker, and the agent is told. It takes the lock off as well. *)
+PersonTakes == /\ tab = "open" /\ holder = "agent" /\ locks < MaxLocks /\ locks' = locks + 1
+               /\ holder' = "person" /\ reason' = "own" /\ locked' = FALSE /\ stopped' = FALSE
+               /\ cut' = (doing > 0)
+               /\ note' = IF work = "running" THEN "pending" ELSE note
+               /\ UNCHANGED <<tab, doing, wire, card, call, work, works, crashes, history>>
+
+(* The person took the tab, walked away without locking it, and no call waits: it goes back and the agent is told. *)
+OwnTimeIsUp == /\ tab = "open" /\ holder = "person" /\ reason = "own" /\ ~CardLive
+               /\ (TimerMindsLock => ~locked)
+               /\ holder' = "agent" /\ reason' = "none" /\ locked' = FALSE /\ stopped' = FALSE
+               /\ note' = IF work = "running" THEN "pending" ELSE note
+               /\ unlockedAlone' = (unlockedAlone \/ locked)
+               /\ UNCHANGED <<tab, doing, wire, cut, card, call, work, counts,
+                              landedAfterStop, closedLocked, resumedHeld, blockedByDeadCard, wentOn>>
+
+(* Nobody touched the tab for the time the tenant set: the card is closed by the system, never answered. *)
+TimeIsUp == /\ card = "pending" /\ call = "waiting" /\ work = "running"
+            /\ (TimerMindsLock => ~locked)
+            /\ card' = "void" /\ call' = "closed"
+            /\ closedLocked' = (closedLocked \/ locked)
+            /\ UNCHANGED <<live, work, note, counts, landedAfterStop, unlockedAlone, resumedHeld, blockedByDeadCard, wentOn>>
+
+Consume == /\ card \in {"back", "cannot"} /\ call = "waiting" /\ tab = "open"
            /\ call' = "resumed"
-           /\ IF ReturnOnAnswer
-                THEN /\ holder' = "agent" /\ reason' = "none" /\ window' = "hidden"
-                ELSE UNCHANGED <<holder, reason, window>>
-           /\ resumedHeld' = (resumedHeld \/ (~ReturnOnAnswer /\ reason = "card"))
-           /\ UNCHANGED <<tab, card, work, works, crashes, actedWhileHeld, blockedByDeadCard>>
+           /\ holder' = IF ReturnOnAnswer THEN "agent" ELSE holder
+           /\ reason' = IF ReturnOnAnswer THEN "none" ELSE reason
+           /\ resumedHeld' = (resumedHeld \/ ~ReturnOnAnswer)
+           /\ UNCHANGED <<tab, locked, stopped, doing, wire, cut, card, work, note, counts,
+                          landedAfterStop, closedLocked, unlockedAlone, blockedByDeadCard, wentOn>>
 
-Rearm == /\ work = "running" /\ call = "resumed"
-         /\ card' = "none" /\ call' = "idle"
-         /\ UNCHANGED <<tab, holder, reason, window, work, works, crashes,
-                        actedWhileHeld, resumedHeld, blockedByDeadCard>>
-
-(* The work the card belongs to ends: cancelled, finished or archived. A pending card is void and the call ends.
-   Nothing tells the holder of the browser: the tab and its window stay as they are. *)
-WorkEnds == /\ work = "running"
-            /\ work' = "ended"
+Rearm == /\ work = "running" /\ call \in {"resumed", "closed"} /\ card' = "none" /\ call' = "idle"
+         /\ UNCHANGED <<live, work, note, counts, history>>
+WorkEnds == /\ work = "running" /\ work' = "ended" /\ note' = "none"
             /\ card' = IF card = "pending" THEN "void" ELSE card
             /\ call' = IF call = "waiting" THEN "ended" ELSE call
-            /\ UNCHANGED <<tab, holder, reason, window, works, crashes,
-                           actedWhileHeld, resumedHeld, blockedByDeadCard>>
+            /\ UNCHANGED <<live, counts, history>>
+NextWork == /\ work = "ended" /\ works < MaxWorks /\ works' = works + 1
+            /\ work' = "running" /\ card' = "none" /\ call' = "idle"
+            /\ UNCHANGED <<live, note, crashes, locks, history>>
+Crash == /\ tab = "open" /\ crashes < MaxCrashes /\ crashes' = crashes + 1
+         /\ tab' = "gone" /\ holder' = "agent" /\ reason' = "none" /\ locked' = FALSE /\ stopped' = FALSE /\ doing' = 0 /\ wire' = 0
+         /\ cut' = FALSE
+         /\ UNCHANGED <<durable, works, locks, history>>
+Reconcile == /\ tab = "gone" /\ call = "waiting" /\ card \in {"back", "cannot"} /\ call' = "ended"
+             /\ UNCHANGED <<live, card, work, note, counts, history>>
+Reopen == /\ tab = "gone" /\ work = "running" /\ call # "waiting" /\ tab' = "open"
+          /\ UNCHANGED <<holder, reason, locked, stopped, doing, wire, cut, durable, counts, history>>
 
-NextWork == /\ work = "ended" /\ works < MaxWorks
-            /\ works' = works + 1 /\ work' = "running" /\ card' = "none" /\ call' = "idle"
-            /\ UNCHANGED <<tab, holder, reason, window, crashes,
-                           actedWhileHeld, resumedHeld, blockedByDeadCard>>
-
-(* The process that holds the browser falls: the tab and its window are gone; the card and the call remain. *)
-Crash == /\ crashes < MaxCrashes
-         /\ crashes' = crashes + 1
-         /\ tab' = "gone" /\ window' = "hidden" /\ holder' = "agent" /\ reason' = "none"
-         /\ UNCHANGED <<card, call, work, works, actedWhileHeld, resumedHeld, blockedByDeadCard>>
-
-(* The person answered and the tab is gone: the call takes the decision and ends with "the environment is gone". *)
-Reconcile == /\ tab = "gone" /\ call = "waiting" /\ card = "decided"
-             /\ call' = "ended"
-             /\ UNCHANGED <<tab, holder, reason, window, card, work, works, crashes,
-                            actedWhileHeld, resumedHeld, blockedByDeadCard>>
-
-Reopen == /\ tab = "gone" /\ work = "running" /\ call # "waiting"
-          /\ tab' = "open"
-          /\ UNCHANGED <<holder, reason, window, card, call, work, works, crashes,
-                         actedWhileHeld, resumedHeld, blockedByDeadCard>>
-
-Next == \/ AgentAct \/ AgentHandoff \/ PersonShow \/ PersonHide \/ PersonRelease \/ PersonAnswer
+Next == \/ AgentBegins \/ AgentSends \/ ActCut \/ Lands \/ PersonLocks \/ SaysStopped \/ NoteArrives
+        \/ PersonUnlocks \/ AgentHandsOff \/ PersonGivesBack \/ PersonCannot \/ PersonReleases \/ PersonTakes
+        \/ TimeIsUp \/ OwnTimeIsUp
         \/ Consume \/ Rearm \/ WorkEnds \/ NextWork \/ Crash \/ Reconcile \/ Reopen
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(Consume) /\ WF_vars(Reconcile)
+Fair == /\ WF_vars(Consume) /\ WF_vars(Reconcile) /\ WF_vars(Lands) /\ WF_vars(SaysStopped) /\ WF_vars(NoteArrives)
+Spec == Init /\ [][Next]_vars /\ Fair
 
-NoActWhileHeld == ~actedWhileHeld
-WindowOnlyForPerson == window = "shown" => (tab = "open" /\ holder = "person")
+NothingAfterStop == ~landedAfterStop
+LockOutlastsTime == ~closedLocked
+OnlyPersonUnlocks == ~unlockedAlone
 NotBlockedByDeadCard == ~blockedByDeadCard
 ReturnedBeforeResume == ~resumedHeld
-Answered == (card = "decided" /\ call = "waiting") ~> (call # "waiting")
+CutOffForGood == ~wentOn
+Answered == (card \in {"back", "cannot"} /\ call = "waiting") ~> (call # "waiting")
+Stops == Barred ~> (stopped \/ ~Barred)
+Told == (note = "pending") ~> (note # "pending")
 =============================================================================

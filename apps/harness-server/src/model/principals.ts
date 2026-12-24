@@ -7,6 +7,9 @@ export const MODEL_WORK_OWNER = 'model'
 export const MODEL_SCAN_OWNER = 'model-start-scan'
 export const COMPACTION_COMPONENT = 'contextCompaction'
 export const COMPACTION_WORK_OWNER = 'context-compaction'
+/** The converter engines that ask Model for the words of a recording no session asked for: a person makes it ready before it is sent. */
+export const TRANSCRIPTION_COMPONENT = 'transcriptionPrincipals'
+export const TRANSCRIPTION_WORK_OWNER = 'media-transcription'
 
 export type PrincipalClass = 'login' | 'work' | 'host' | 'scan'
 
@@ -36,7 +39,10 @@ export function classOf(
   const who = classify(principal)
   if (who?.column === 'login') return { kind: 'login', principal: who.principal }
   if (who?.column === 'work') return { kind: 'work', principal: who.principal }
-  if (isOwnedWork(principal, COMPACTION_COMPONENT, COMPACTION_WORK_OWNER))
+  if (
+    isOwnedWork(principal, COMPACTION_COMPONENT, COMPACTION_WORK_OWNER) ||
+    isOwnedWork(principal, TRANSCRIPTION_COMPONENT, TRANSCRIPTION_WORK_OWNER)
+  )
     return { kind: 'work', principal }
   if (isOwnedWork(principal, MODEL_HOST_COMPONENT, MODEL_WORK_OWNER))
     return { kind: 'host', principal }

@@ -15,8 +15,9 @@ import {
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { toJson, type NotJsonError } from './json.ts'
+import { argumentsRefOf, refOf, type ArgumentsRef, type ArgumentsText } from './kept-text.ts'
+import { takeProgramData } from './program-data.ts'
 import type { SqlToolStorageOptions } from './options.ts'
-import { createHash } from 'node:crypto'
 import type {
   DomainAddress,
   LedgerAssertionFact,
@@ -48,19 +49,6 @@ export function assertsOf(input: LedgerCommitInput): readonly LedgerAssertionFac
 export type FixedMode = 'given' | 'kept'
 
 export type DefinitionText = Readonly<{ digest: string; adoption: string; text: string }>
-
-export type ArgumentsRef = Readonly<{ digest: string; bytes: number }>
-export type ArgumentsText = ArgumentsRef & Readonly<{ key: string; text: string }>
-
-export function argumentsRefOf(text: string): ArgumentsRef {
-  const data = Buffer.from(text, 'utf8')
-  return { digest: createHash('sha256').update(data).digest('hex'), bytes: data.length }
-}
-
-const refOf = (value: JsonValue | undefined): ArgumentsRef | null =>
-  isObject(value) && typeof value['digest'] === 'string' && typeof value['bytes'] === 'number'
-    ? { digest: value['digest'], bytes: value['bytes'] }
-    : null
 
 export function storedArgumentsOf(fixed: JsonValue | undefined): ArgumentsRef | null {
   return isObject(fixed) && isObject(fixed['arguments'])
@@ -122,7 +110,9 @@ function putOf(
   texts: ArgumentsText[],
 ): LedgerWriteFact {
   const parts = partsOf(record)
-  const put = { op: 'put', key: recordKey(record), record: toJson(parts.record, path) } as const
+  const taken = takeProgramData(toJson(parts.record, path))
+  if (taken.text !== null) texts.push(taken.text)
+  const put = { op: 'put', key: recordKey(record), record: taken.record } as const
   if (parts.fixed === undefined) return put
   if (mode === 'kept') return { ...put, fixed: { kind: 'kept' } }
   const { definition } = parts.fixed.availability
@@ -246,7 +236,7 @@ export function ledgerAnswer(answer: CommitAnswer): LedgerCommit {
       return unavailable('ledger commit: the operation key was already used')
     case 'rejected_before_accept':
       return isDefiniteRejection(answer.reason)
-        ? { kind: 'rejected', reason: answer.reason }
+        ? { kind: 'rejected', reason: answer.diagnostic ?? answer.reason }
         : unavailable(`ledger commit rejected: ${answer.reason}`)
     default: {
       const exhaustive: never = answer

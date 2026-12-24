@@ -10,6 +10,7 @@ import { dispatchPrincipal } from './dispatch-principal.ts'
 import { drbPrincipal } from './drb-principal.ts'
 import { goalPrincipal } from './goal-principal.ts'
 import { mcpNotificationPrincipal } from './mcp-notification-principal.ts'
+import { browserPrincipal } from './browser-principal.ts'
 import { livePrincipal } from './live-principal.ts'
 import { modelToolsPrincipal } from './model-tools-principal.ts'
 import { notificationPrincipal } from './notification-principal.ts'
@@ -30,6 +31,7 @@ import { toolContributionAuthority, toolReleaseRegistrant } from './tool-release
 import { toolResidencyPrincipal } from './tool-residency-principal.ts'
 import { tenantDomainScannerPrincipal } from './tenant-domain-scanner.ts'
 import { tenantScopePrincipals } from './tenant-scope-principals.ts'
+import { transcriptionPrincipals } from './transcription-principals.ts'
 import { toolClock, toolPublicationAuthority } from './tool-runtime-objects.ts'
 
 export const entryObjects: readonly EntryObjectModule[] = [
@@ -47,6 +49,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   notificationPrincipal,
   modelToolsPrincipal,
   livePrincipal,
+  browserPrincipal,
   drbPrincipal,
   mcpNotificationPrincipal,
   toolReleaseRegistrant,
@@ -57,6 +60,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   sessionWorkPrincipals,
   sessionModesPrincipals,
   tenantScopePrincipals,
+  transcriptionPrincipals,
   requestContextTrust,
   scopedRuntimeContextTrust,
   ...executionAuthorities,

@@ -99,15 +99,17 @@
 | `RunCancelNeverEndsBackground`     | 原 Run 取消（`withdraw` 的 `foreground-and-unadmitted`）够不到后台调用，暂停中的也一样 | [ledger-control.ts](../src/ledger-control.ts) 的 `decideControl` 与 `outOfReach`                                                                                                                                                                                                                                                                 |
 | `SuspendedHoldsNoSlot`             | 暂停（不论前后台）不持有名额                                                           | 暂停的关系由 [ledger-state.ts](../src/ledger-state.ts) 的 `keptRelation` 保持，停泊照 `SuspendedSlots` 的路径走                                                                                                                                                                                                                                  |
 | `SlotsWithinLimit`                 | 持有名额的调用数不超过上限                                                             | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueHold`                                                                                                                                                                                                                                                                                   |
+| `StopOutlivesSuspension`、`StoppedNeverResumes` | 运行中受理的停止，这一段以暂停退出时由收场兑现，中途不恢复（TL-91） | [driver.ts](../src/driver.ts) 的第一条职责；[ledger-control.ts](../src/ledger-control.ts) 的 `standingEnd` 与 `decideStandingEnd` |
 | `MoveKeepsWait` | 正等着的调用转后台时，等待原样留着，不重开、不收场 | [ledger-background.ts](../src/ledger-background.ts) 的 `backgroundCell`；[ledger-control.ts](../src/ledger-control.ts) 的 `moveToBackground` |
 
 | 配置                                   | 种类 | 预期                                       |
 | -------------------------------------- | ---- | ------------------------------------------ |
-| `BackgroundWaits.cfg`                  | 正控 | 全部不变式成立（关闭死锁检查，192 个状态） |
+| `BackgroundWaits.cfg`                  | 正控 | 全部不变式与时序性质成立（关闭死锁检查，660 个状态） |
 | `BackgroundWaits-unsafe-bganywait.cfg` | 负控 | 违反 `BackgroundWaitsOnlyWhereDeclared`    |
 | `BackgroundWaits-unsafe-movesanywait.cfg` | 负控 | 违反 `BackgroundWaitsOnlyWhereDeclared` |
 | `BackgroundWaits-unsafe-runcancel.cfg` | 负控 | 违反 `RunCancelNeverEndsBackground`        |
 | `BackgroundWaits-unsafe-waitslot.cfg`  | 负控 | 违反 `SuspendedHoldsNoSlot`                |
+| `BackgroundWaits-unsafe-stoplost.cfg`  | 负控 | 违反 `StopOutlivesSuspension`（时序性质）  |
 
 ## CallLifecycle
 

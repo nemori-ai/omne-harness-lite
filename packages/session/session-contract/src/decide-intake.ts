@@ -97,7 +97,7 @@ function budgetLimits(
 
 export const INTAKE_ACCESS_VERDICT_ABSENT = 'the access verdict of this intake was not prepared'
 
-// An intake or a create commits with the verdict that let it through, or not at all (SE-55).
+// An intake or a create commits with the verdict that let it through, or not at all (SE-58).
 export function intakeAccessVerdictOf(reads: DecideReads): IntakeAccessVerdict | Decision {
   return (
     reads.intake?.verdict ??

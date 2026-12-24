@@ -125,6 +125,16 @@ export const ROWS: readonly MatrixRow[] = [
     fixedArguments: false,
   },
   {
+    purpose: 'session-interrupt',
+    owner: 'session',
+    name: 'interrupt',
+    branch: 'tenant',
+    resourceOwner: 'session',
+    resourceKind: 'session',
+    key: 'session_1',
+    fixedArguments: false,
+  },
+  {
     purpose: 'input-fate',
     owner: 'session',
     name: 'readInputFate',

@@ -1,4 +1,5 @@
 import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
+import { TRANSCRIPTION_CONSUMER } from '@omne-harness/media-engine-transcribe'
 import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
@@ -274,6 +275,11 @@ function modelRecords(combinationVersion: string) {
       {
         consumerOwner: BROWSER_DECISIONS_CONSUMER,
         evidence: { ...ADOPTION, name: 'local-single-user/browser-decisions-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
+        consumerOwner: TRANSCRIPTION_CONSUMER,
+        evidence: { ...ADOPTION, name: 'local-single-user/transcription-consumer-evidence' },
         work: { kind: 'exempt' },
       },
     ],

@@ -30,6 +30,7 @@ import {
   type OriginNotice,
   type ScopePositions,
 } from './notices.ts'
+import { linesOf } from './lines.ts'
 import { Holds, type HoldAnswer, type StorageHolder } from './holds.ts'
 import { Leases, leaseKeyOf, type LeaseRules, type OpenAnswer } from './leases.ts'
 
@@ -217,16 +218,10 @@ export function serveStorage(
   const server = createServer({ allowHalfOpen: false }, socket => {
     sockets.add(socket)
     socket.setEncoding('utf8')
-    let pending = ''
-    socket.on('data', (bytes: string) => {
-      pending += bytes
-      const lines = pending.split('\n')
-      pending = lines.pop() ?? ''
-      for (const line of lines) {
-        if (line === '') continue
-        void answer(socket, line)
-      }
-    })
+    socket.on(
+      'data',
+      linesOf(line => void answer(socket, line)),
+    )
     const gone = (): void => {
       leases.drop(holderOf(socket))
       sockets.delete(socket)
@@ -414,7 +409,6 @@ export function connectStorage(
   const dial = (): Promise<Socket> =>
     new Promise((resolve, reject) => {
       const connection = connect(socket)
-      let pending = ''
       const lost = (): void => {
         if (live === connection) live = undefined
         holds.lost()
@@ -423,12 +417,7 @@ export function connectStorage(
         reject(gone())
       }
       connection.setEncoding('utf8')
-      connection.on('data', (bytes: string) => {
-        pending += bytes
-        const lines = pending.split('\n')
-        pending = lines.pop() ?? ''
-        for (const line of lines) if (line !== '') answered(line)
-      })
+      connection.on('data', linesOf(answered))
       connection.on('error', lost)
       connection.on('close', lost)
       connection.once('connect', () => {

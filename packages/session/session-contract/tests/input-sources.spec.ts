@@ -91,7 +91,7 @@ describe('admitSource: subject kind x accepted subject x wake rule', () => {
     })
   })
 
-  it('the component that acted for a member changes none of the values (SE-55)', () => {
+  it('the component that acted for a member changes none of the values (SE-58)', () => {
     for (const wake of ['always', 'never', 'as-requested'] as const)
       for (const request of [{}, { wake: false }]) {
         const bare = admitSource(declaration(FROM_MEMBER, wake), MEMBER, request)
@@ -328,7 +328,7 @@ describe('intake terms are computed where the command is committed', () => {
     })
   })
 
-  describe('the verdict that let an intake through is prepared with its terms (SE-55)', () => {
+  describe('the verdict that let an intake through is prepared with its terms (SE-58)', () => {
     const allowed = { ...basis, access: 'allowed' } as const
     const verdict = { access: 'allowed', subject: PROBE }
     const card = {

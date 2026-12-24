@@ -30,7 +30,11 @@ import {
   EXECUTION_RECORD_PROTOCOL,
   SESSION_PARTICIPANT,
 } from './participants.ts'
-import { SESSION_DIRECTORY, SESSION_DIRECTORY_MIGRATION } from './session-projection.ts'
+import {
+  DIRECTORY_PINNED_MIGRATION,
+  SESSION_DIRECTORY,
+  SESSION_DIRECTORY_MIGRATION,
+} from './session-projection.ts'
 import {
   ADMISSION_ATTEMPT_MIGRATION,
   ADMISSION_ATTEMPT_TABLES,
@@ -69,6 +73,7 @@ import {
   ATTEMPT_GRANT_TABLES,
   SCOPE_INDEX_MIGRATION,
   SCOPE_INDEX_TABLES,
+  CACHE_PINNED_MIGRATION,
   DIRECTORY_CACHE_MIGRATION,
   DIRECTORY_CACHE_TABLES,
   DIRECTORY_NAMED_MIGRATION,
@@ -448,7 +453,7 @@ export const HANDLERS: readonly Handler[] = [
     handler: 'session.list',
     file: 'read-session-list',
     tables: ['sl_session_list'],
-    migrations: [directoryMigrationRef],
+    migrations: [DIRECTORY_PINNED_MIGRATION],
     maxRowsRead: SESSION_LIST_SCAN_ROWS + 2,
   },
   {
@@ -493,7 +498,7 @@ export const HANDLERS: readonly Handler[] = [
       'sl_scope_idx',
       'sl_execution_session',
     ],
-    migrations: [directoryMigrationRef],
+    migrations: [DIRECTORY_PINNED_MIGRATION],
     maxRowsRead: 600,
   },
   {
@@ -718,10 +723,12 @@ function storageMigrations(): MigrationDescriptor[] {
     migrationOf(DIRECTORY_CACHE_MIGRATION, 'directory-cache-migration', [migrationRef]),
     migrationOf(DIRECTORY_SEQ_MIGRATION, 'directory-seq-migration', [directoryCacheMigrationRef]),
     migrationOf(DIRECTORY_NAMED_MIGRATION, 'directory-named-migration', [DIRECTORY_SEQ_MIGRATION]),
+    migrationOf(CACHE_PINNED_MIGRATION, 'cache-pinned-migration', [DIRECTORY_NAMED_MIGRATION]),
     migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', [
       sessionStandingMigrationRef,
       scopeIndexMigrationRef,
     ]),
+    migrationOf(DIRECTORY_PINNED_MIGRATION, 'directory-pinned-migration', [directoryMigrationRef]),
     migrationOf(COMPACTION_INDEX_MIGRATION, 'compaction-index-migration', [migrationRef]),
     migrationOf(MODEL_VIEW_SHAPE_MIGRATION, 'model-view-shape-migration', [
       migrationRef,

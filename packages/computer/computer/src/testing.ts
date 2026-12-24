@@ -1,4 +1,5 @@
-import type { AppFacts, DesktopEyes, Readiness, SeenElement } from './eyes.ts'
+import type { DesktopScreen } from '@omne-harness/computer-contract'
+import type { AppFacts, DesktopEyes, Readiness, SeenElement, ShownWindow } from './eyes.ts'
 
 export type ScriptedWindow = {
   id: string
@@ -14,6 +15,7 @@ export type ScriptedApp = {
   run: string | null
   windows: ScriptedWindow[]
   withheld?: boolean
+  hangs?: boolean
 }
 
 /** A desktop on paper: tests move its applications and windows about, and see what was asked of it. */
@@ -23,6 +25,9 @@ export type ScriptedDesktop = {
   personRests: boolean
   comesForward: boolean
   personGives: boolean
+  screens: readonly DesktopScreen[]
+  /** What is on the screens beside the windows of the applications, such as the background or a box of the system. */
+  around: ShownWindow[]
   readonly asked: string[]
 }
 
@@ -52,6 +57,21 @@ export const seen = (
   depth: 0,
 })
 
+const SCREEN: DesktopScreen = {
+  id: '1',
+  name: 'Paper',
+  primary: true,
+  pixels: { width: 2000, height: 1200 },
+  scale: 2,
+  origin: { x: 0, y: 0 },
+}
+const PLACE = {
+  layer: 0,
+  opacity: 1,
+  shared: true,
+  bounds: { x: 0, y: 0, width: 800, height: 600 },
+} as const
+
 export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
   return {
     readiness: { kind: 'ready', missing: [] },
@@ -59,6 +79,8 @@ export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
     personRests: true,
     comesForward: false,
     personGives: true,
+    screens: [SCREEN],
+    around: [],
     asked: [],
   }
 }
@@ -94,21 +116,25 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       const app = desktop.apps.find(each => each.run === run)
       if (app === undefined) return 'gone'
       if (app.withheld === true) return 'withheld'
+      if (app.hangs === true) return 'no-answer'
       return app.windows.map(({ id, title, onScreen = true }) => ({
         id,
         title,
         width: 800,
         height: 600,
         onScreen,
+        number: `n${id}`,
       }))
     },
     async site(id) {
       note(`site ${id}`)
-      return holding(id)?.window.site ?? null
+      const found = holding(id)
+      return found?.app.hangs === true ? null : (found?.window.site ?? null)
     },
     async look(id, element) {
       note(`look ${id}`)
       const found = holding(id)
+      if (found?.app.hangs === true) return { kind: 'no-answer' }
       const elements = found && under(found.window, element)
       if (found === undefined || elements === undefined) return { kind: 'gone' }
       const { complete = true, building = false } = found.window
@@ -119,13 +145,34 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       const found = holding(id)
       if (found === undefined || under(found.window, element) === undefined) return 'gone'
       if (found.app.withheld === true) return 'withheld'
+      if (found.app.hangs === true) return 'no-answer'
       if (found.window.onScreen === false) return 'not-on-screen'
+      if (found.window.building === true) return 'passwords-unsure'
       return {
         width: longSide,
         height: longSide / 2,
         mediaType: 'image/png',
         bytes: new Uint8Array([1]),
       }
+    },
+    screens: async () => desktop.screens,
+    async shown() {
+      note('shown')
+      const theirs = desktop.apps.flatMap(({ facts, run, windows }) =>
+        run === null
+          ? []
+          : windows
+              .filter(({ onScreen = true }) => onScreen)
+              .map(
+                ({ id }) => ({ of: 'app', app: facts, run, window: `n${id}`, ...PLACE }) as const,
+              ),
+      )
+      return [...desktop.around, ...theirs]
+    },
+    async frame(screen, { width, height }, windows) {
+      note(`frame ${screen} ${windows.join(' ')}`.trim())
+      if (!desktop.screens.some(({ id }) => id === screen)) return 'gone'
+      return { png: new TextEncoder().encode(windows.join(' ')), width, height }
     },
     async start(key) {
       note(`start ${key}`)

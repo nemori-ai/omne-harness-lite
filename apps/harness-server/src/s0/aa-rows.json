@@ -144,6 +144,7 @@
     "usage-access",
     "canvas-access",
     "browser-access",
+    "computer-access",
     "agent-access",
     "interface-access",
     "plugin-access",
@@ -437,7 +438,7 @@
     {
       "row": "media-engine-transcribe",
       "names": [
-        "settingsSecretCustody"
+        "transcriptionPrincipals"
       ]
     },
     {
@@ -848,8 +849,17 @@
       "row": "browser-access",
       "names": [
         "principalIssuer",
+        "browserPrincipal",
         "tenantStanding",
+        "sessionWorkPrincipals",
         "settingsSecretCustody"
+      ]
+    },
+    {
+      "row": "computer-access",
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
       ]
     },
     {
@@ -3285,10 +3295,22 @@
           "scenario": "placement-diff"
         },
         {
+          "name": "promised",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "seated",
           "kind": "活体",
           "scope": "租户",
           "scenario": "browser-seat"
+        },
+        {
+          "name": "taken",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         },
         {
           "name": "waiting",
@@ -3835,6 +3857,10 @@
     },
     {
       "row": "browser-access",
+      "states": []
+    },
+    {
+      "row": "computer-access",
       "states": []
     },
     {

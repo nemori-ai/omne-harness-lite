@@ -5,7 +5,6 @@ import {
   type EnvironmentRequirement,
   type ExecutionEnvironment,
   type FacilityGuard,
-  type OriginalAcquisition,
   type OriginalInspection,
   type OriginRef,
   type Placement,
@@ -49,6 +48,7 @@ import {
   type EnvironmentStorageOptions,
   type EnvironmentOriginal,
 } from './environment-state.ts'
+import type { OriginalCleanup } from './recorded-resources.ts'
 
 export type EnvPreparationInput<P> = Parameters<ToolEnvironment<P, unknown>['prepare']>[0]
 export type EnvironmentRetention = Readonly<{
@@ -64,9 +64,6 @@ export type EnvironmentPlan<P> = Readonly<{
 }>
 export type EnvironmentPlanResolver<P> = Readonly<{
   resolve(input: EnvPreparationInput<P>): Reply<EnvironmentPlan<P>>
-}>
-export type OriginalCleanup<P> = Readonly<{
-  settle(input: CallAccess<P> & Readonly<{ original: OriginalAcquisition }>): Reply<ReleaseProgress>
 }>
 export type LocalEnvironmentPlanInput<P> = Readonly<{
   execution: ExecutionEnvironment<P>
@@ -179,7 +176,7 @@ export type LocalExecutionEnvironmentInput<P> = Readonly<{
   naming: FileObjectNaming<P>
   media?: AuthorEnvironmentInput<P>['media']
   reader?: AuthorEnvironmentInput<P>['reader']
-  cleanup: OriginalCleanup<P>
+  cleanup: OriginalCleanup
   storage?: Omit<EnvironmentStorageOptions, 'store'>
 }>
 const authorPorts = <P>(input: LocalExecutionEnvironmentInput<P>) => ({
@@ -587,16 +584,14 @@ export function createLocalExecutionEnvironment<P>(
     })
     if ('failure' in closed) return closed
     const current = live.get(key(address))
-    const result = current?.lease
-      ? await current.lease
-          .release()
-          .then(value =>
-            value.kind === 'released'
-              ? succeed({ kind: 'released' as const, evidence: closed.ok.evidence })
-              : succeed({ kind: 'pending' as const, diagnostic: 'lease cleanup pending' }),
-          )
-      : await input.cleanup.settle({ ...fixed, original: closed.ok.original })
-    if ('failure' in result || result.ok.kind !== 'released') return result
+    if (current?.lease) {
+      const released = await current.lease.release()
+      if (released.kind !== 'released')
+        return succeed({ kind: 'pending', diagnostic: 'lease cleanup pending' })
+    } else {
+      const settled = await input.cleanup(address, closed.ok.original)
+      if (settled.kind === 'pending') return succeed(settled)
+    }
     const finished = await state.update(address, (record, receipt) => {
       if (!record?.release) return environmentFailure('original release disappeared')
       return succeed({

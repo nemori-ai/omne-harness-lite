@@ -40,6 +40,7 @@ export function stepOutcomeOf(outcome: DriverOutcome, ref: RefFor): StepOutcome 
       return { kind: 'refused', reason: 'not-found', candidates: [] }
     case 'disabled':
     case 'unsuitable':
+    case 'stopped':
       return { kind: 'refused', reason: outcome.kind, candidates: [] }
   }
 }

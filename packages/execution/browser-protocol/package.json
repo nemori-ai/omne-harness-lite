@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Protocol contract of the public protocol browser/v1: what the person does to the tabs of the browser of their tenant",
+  "description": "Protocol contract of the public protocol browser/v2: what the person sees and does of the tabs of the browser of their tenant",
   "engines": {
     "node": ">=24"
   },

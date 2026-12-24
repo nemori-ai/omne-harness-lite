@@ -266,6 +266,9 @@ export declare const json: {
 export declare const nothing: {
     readonly kind: 'null';
 };
+export declare const instant: {
+    readonly kind: 'instant';
+};
 export declare const count: {
     readonly kind: 'count';
 };
@@ -295,6 +298,349 @@ export declare const target: {
     readonly session: {
         readonly rule: {
             readonly kind: 'session';
+        };
+    };
+};
+```
+
+## 声明文件 `search-rules.d.ts`
+
+```ts
+export declare const searchHistory: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly tenant: {
+            rule: {
+                readonly kind: 'tenant';
+            };
+        };
+        readonly sessions: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: "array";
+                        readonly item: {
+                            readonly kind: 'session';
+                        };
+                        readonly max: 64;
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+        };
+        readonly archived: {
+            readonly rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "unarchived",
+                    "archived",
+                    "all"
+                ];
+            };
+            readonly optional: true;
+        };
+        readonly from: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'instant';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+        };
+        readonly to: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'instant';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+        };
+        readonly kinds: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'literal';
+                    readonly values: readonly [
+                        "message.user",
+                        "message.assistant",
+                        "message.tool",
+                        "message.system_reminder",
+                        "message.tool_internal",
+                        "message.compaction"
+                    ];
+                };
+                readonly max: 6;
+            };
+            readonly optional: true;
+        };
+        readonly modelReadable: {
+            readonly rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "only",
+                    "any"
+                ];
+            };
+            readonly optional: true;
+        };
+        readonly content: {
+            readonly rule: {
+                readonly kind: "one-of";
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "literals"
+                                    ];
+                                };
+                            };
+                            readonly all: {
+                                readonly rule: {
+                                    readonly kind: "array";
+                                    readonly item: {
+                                        readonly kind: 'string';
+                                    };
+                                    readonly nonempty: true;
+                                    readonly max: 8;
+                                };
+                            };
+                            readonly caseSensitive: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "regex"
+                                    ];
+                                };
+                            };
+                            readonly pattern: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly caseSensitive: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                        };
+                    }
+                ];
+            };
+        };
+        readonly cursor: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly limit: {
+            readonly rule: {
+                readonly kind: "positive-integer";
+            };
+            readonly optional: true;
+        };
+    };
+};
+export declare const searchPage: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly hits: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly session: {
+                            rule: {
+                                readonly kind: 'session';
+                            };
+                        };
+                        readonly position: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly kind: {
+                            rule: {
+                                readonly kind: 'literal';
+                                readonly values: readonly [
+                                    "message.user",
+                                    "message.assistant",
+                                    "message.tool",
+                                    "message.system_reminder",
+                                    "message.tool_internal",
+                                    "message.compaction"
+                                ];
+                            };
+                        };
+                        readonly at: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'instant';
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                        readonly snippet: {
+                            rule: {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly before: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly match: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly after: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        readonly next: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly complete: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+        readonly incomplete: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly reason: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "budget",
+                                        "tail-budget",
+                                        "rebuilding"
+                                    ];
+                                };
+                            };
+                            readonly behind: {
+                                readonly rule: {
+                                    readonly kind: "count";
+                                };
+                            };
+                            readonly progress: {
+                                rule: {
+                                    readonly kind: 'one-of';
+                                    readonly rules: readonly [
+                                        {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly indexed: {
+                                                    readonly rule: {
+                                                        readonly kind: "count";
+                                                    };
+                                                };
+                                                readonly total: {
+                                                    readonly rule: {
+                                                        readonly kind: "count";
+                                                    };
+                                                };
+                                            };
+                                        },
+                                        {
+                                            readonly kind: 'null';
+                                        }
+                                    ];
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+    };
+};
+export declare const searchInvalid: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly field: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "query",
+                    "cursor",
+                    "limit"
+                ];
+            };
+        };
+        readonly reason: {
+            rule: {
+                readonly kind: 'text';
+            };
         };
     };
 };
@@ -1043,6 +1389,7 @@ export declare const sessionProtocol: {
                     readonly next: string | null;
                     readonly sessions: readonly {
                         readonly attendance?: "attended" | "unattended";
+                        readonly backgroundCalls?: number;
                         readonly createdAt: import("@omne-harness/utc-instant").Instant | null;
                         readonly definition?: string;
                         readonly depth?: number;
@@ -1050,6 +1397,7 @@ export declare const sessionProtocol: {
                         readonly lifecycle: "active" | "archived" | "dormant" | "frozen" | "initializing";
                         readonly origin?: string | null;
                         readonly parent?: string | null;
+                        readonly pinned?: boolean;
                         readonly relation?: "child" | "handoff" | "main";
                         readonly root?: string;
                         readonly session: string;
@@ -1072,6 +1420,7 @@ export declare const sessionProtocol: {
                 readonly definition?: string | null;
                 readonly limit?: number;
                 readonly parent?: string | null;
+                readonly pinnedFirst?: boolean;
                 readonly relation?: "child" | "handoff" | "main" | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
@@ -1085,6 +1434,7 @@ export declare const sessionProtocol: {
                         readonly archivedAt: import("@omne-harness/utc-instant").Instant | null;
                         readonly archivedBy: "auto" | "parent" | "person" | null;
                         readonly attendance?: "attended" | "unattended";
+                        readonly backgroundCalls?: number;
                         readonly createdAt: import("@omne-harness/utc-instant").Instant | null;
                         readonly definition?: string;
                         readonly depth?: number;
@@ -1092,6 +1442,7 @@ export declare const sessionProtocol: {
                         readonly lifecycle: "active" | "archived" | "dormant" | "frozen" | "initializing";
                         readonly origin?: string | null;
                         readonly parent?: string | null;
+                        readonly pinned?: boolean;
                         readonly relation?: "child" | "handoff" | "main";
                         readonly root?: string;
                         readonly session: string;
@@ -1767,10 +2118,70 @@ export declare const sessionProtocol: {
             readonly countsAsAccess: true;
             readonly since: 20;
         };
+        readonly 'pin-session': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly controlId: string;
+                    readonly pinned: boolean;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+                readonly pinned: boolean;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 23;
+        };
+        readonly 'take-back-input': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly recovered: boolean;
+                }>;
+                readonly archived: import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
+                readonly unknown: true;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly input: string;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 23;
+        };
     };
     readonly name: "session";
     readonly major: 1;
     readonly observations: {
+        readonly 'observe-sessions': {
+            readonly identity: "login";
+            readonly open: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly frame: import("@omne-harness/public-contract").Codec<{
+                readonly kind: "changed";
+            }>;
+            readonly ends: readonly [
+            ];
+            readonly since: 23;
+        };
         readonly 'observe-session': {
             readonly identity: "login";
             readonly open: import("@omne-harness/public-contract").Codec<{

@@ -4,6 +4,7 @@ import type {
   PageViewport,
   ScrollDirection,
 } from '@omne-harness/browser-contract'
+import type { PersonPage } from './live.ts'
 
 export type ScopeKey = string
 export type DocumentId = string
@@ -39,6 +40,7 @@ export type DriverOutcome =
   | { readonly kind: 'unsuitable' }
   | { readonly kind: 'no-option' }
   | { readonly kind: 'obscured'; readonly by: TreeNode | null }
+  | { readonly kind: 'stopped' }
   | { readonly kind: 'unknown' }
 
 type EpochSeconds = number
@@ -65,8 +67,11 @@ export type Picture = {
   readonly bytes: Uint8Array
 }
 
-/** One tab of the browser process. Every method rejects once the process is gone. */
-export interface DriverPage {
+export class Stopped extends Error {}
+
+/** One tab of the browser process. Every method rejects once the process is gone. What the agent asks passes the gate
+ * the tab was opened with, asked in the same turn as the command is sent; `facts`, `still` and `halt` do not. */
+export interface DriverPage extends PersonPage {
   document(): Promise<DocumentId>
   go(
     destination: { readonly url: string } | { readonly go: 'back' | 'forward' | 'reload' },
@@ -85,16 +90,18 @@ export interface DriverPage {
   challenge(): Promise<PageChallenge | null>
   viewport?(): Promise<PageViewport | null>
   drain(): readonly PageEvent[]
-  show(): Promise<boolean>
-  hide(): Promise<void>
-  onHidden(listener: () => void): void
+  /** Resolves once every command of the agent sent so far is answered; a page being loaded is not waited for. */
+  still(): Promise<void>
+  halt(): Promise<void>
   close(): Promise<void>
 }
 
 export interface BrowserDriver {
   readonly ended: Promise<void>
-  /** A tab in the identity of a scope; identities do not see each other's state. */
-  open(identity: ScopeKey): Promise<DriverPage>
+  open(identity: ScopeKey, gate: () => boolean): Promise<DriverPage>
+  /** A page the person has their hands in opened a window. Whoever answers with its gate holds the page from then on;
+   * with none it is closed. */
+  onOpened(listener: (opener: DriverPage, page: DriverPage) => (() => boolean) | undefined): void
   forget(identity: ScopeKey): Promise<void>
   export(identity: ScopeKey): Promise<readonly BrowserCookie[]>
   import(identity: ScopeKey, cookies: readonly BrowserCookie[]): Promise<void>
@@ -105,8 +112,6 @@ export interface BrowserDriver {
   stop(): Promise<void>
 }
 
-/** What one operating system's backend gives. It knows nothing of who owns a tab; it refuses to start
- * once the seat of this machine was touched, and says which way. */
 export interface BrowserBackend {
   start(input: {
     readonly tripped: (which: SeatTrip) => void
@@ -114,7 +119,6 @@ export interface BrowserBackend {
   }): Promise<BrowserDriver | { readonly unavailable: string; readonly tripped?: SeatTrip }>
 }
 
-/** The machine-wide seat of one browser process; its one owner is elsewhere. */
 export interface ProcessLease {
   acquire(): Promise<'held' | 'full' | 'unreachable'>
   release(): Promise<void>
@@ -130,6 +134,7 @@ export type BrowserPolicy = {
   readonly changeBytes: number
   readonly readChars: number
   readonly readCharsMax: number
+  readonly lapseRetryMs: number
 }
 
 export const DEFAULT_BROWSER_POLICY: BrowserPolicy = {
@@ -142,6 +147,7 @@ export const DEFAULT_BROWSER_POLICY: BrowserPolicy = {
   changeBytes: 1_200,
   readChars: 12_000,
   readCharsMax: 64_000,
+  lapseRetryMs: 5_000,
 }
 
 export type Timers = { after(ms: number, run: () => void): () => void }

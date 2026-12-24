@@ -60,6 +60,14 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
     { why: 'not-on-screen' },
     'reason=not-on-screen S: the window cannot be seen now: it is minimized or on another desktop',
   ],
+  'not-answering': [
+    { why: 'not-answering' },
+    'reason=not-answering S: the application does not answer now; its windows are as they were. Wait a little and try again with the same references',
+  ],
+  'passwords-unsure': [
+    { why: 'passwords-unsure' },
+    'reason=passwords-unsure S: where the password fields in this window are could not be told in time, so no picture of it is given; read it instead, or try again once it has finished loading',
+  ],
   closed: [
     { why: 'closed' },
     'reason=closed S: this window is gone, or not one of this session; open the application again',

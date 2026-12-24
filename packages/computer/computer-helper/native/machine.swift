@@ -67,8 +67,15 @@ struct Started {
 }
 enum StartRefused: String, Error { case personHere = "person-here", failed }
 
+private final class Flag: @unchecked Sendable {
+  private let lock = NSLock()
+  private var raised = false
+  var up: Bool { lock.withLock { raised } }
+  func raise() { lock.withLock { raised = true } }
+}
+
 /// Starts an application behind what the person has, once their hands rest, and sends it back if it comes forward.
-@MainActor func start(_ app: AppFacts, waitMs: Double, restSeconds: Double = 2) async throws -> Started {
+@MainActor func start(_ app: AppFacts, _ lanes: Lanes, waitMs: Double, restSeconds: Double = 2) async throws -> Started {
   let patience = ProcessInfo.processInfo.systemUptime + waitMs / 1000
   while handsRestedFor() < restSeconds {
     guard ProcessInfo.processInfo.systemUptime < patience else { throw StartRefused.personHere }
@@ -86,14 +93,25 @@ enum StartRefused: String, Error { case personHere = "person-here", failed }
   let now = { ProcessInfo.processInfo.systemUptime }
   let until = now() + 8
   var settled: Double?
+  // Asked beside the watch over the front: an application that is slow to answer while it starts must not blind it.
+  let showing = Flag()
+  let asking = Task.detached {
+    while !Task.isCancelled, !showing.up {
+      let all = try? await lanes.ask(run) { try attribute(AXUIElementCreateApplication(run.pid), kAXWindowsAttribute) }
+      if let all = all as? [AXUIElement], !all.isEmpty { showing.raise() }
+      try? await Task.sleep(for: .milliseconds(20))
+    }
+  }
+  defer { asking.cancel() }
   while now() < min(settled ?? until, until) {
-    if NSWorkspace.shared.frontmostApplication?.processIdentifier == run.pid, let back = before?.bundleURL {
+    if NSWorkspace.shared.frontmostApplication?.processIdentifier == run.pid, let before, !before.isTerminated {
       came = true
-      _ = try? await NSWorkspace.shared.openApplication(at: back, configuration: NSWorkspace.OpenConfiguration())
+      // Only brought back. Opened again, one that has every window minimized would raise one, and one without any would
+      // make a new document.
+      before.activate(options: [])
       settled = now() + 1.5
     }
-    let shown = attribute(AXUIElementCreateApplication(run.pid), kAXWindowsAttribute) as? [AXUIElement] ?? []
-    if settled == nil, opened.isFinishedLaunching, !shown.isEmpty { settled = now() + 1.5 }
+    if settled == nil, opened.isFinishedLaunching, showing.up { settled = now() + 1.5 }
     try? await Task.sleep(for: .milliseconds(10))
   }
   return Started(run: run, cameForward: came)

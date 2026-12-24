@@ -64,7 +64,7 @@ const cardDecision = (name: string): Accept => ({
   },
 })
 
-describe('the verdict that let an intake through is recorded with it (SE-55)', () => {
+describe('the verdict that let an intake through is recorded with it (SE-58)', () => {
   it('an ordinary input and a card decision carry the verdict the check gave, subject and actor', async () => {
     const s = scene({ accessCheck: checkNaming(ACTED) })
     await s.create()

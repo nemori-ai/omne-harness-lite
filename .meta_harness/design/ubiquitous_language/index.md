@@ -76,6 +76,10 @@
 | [UL-workspace-attachment](terms/scope-and-resolution.md#ul-workspace-attachment--工作区附着--workspace-attachment) | 工作区附着 | Workspace Attachment | 工作区在某部署节点上一次装载的引用：实例标识与装载依据；**不是附件，不许简称 attachment** |
 | [UL-workspace-address](terms/scope-and-resolution.md#ul-workspace-address--工作区地址--workspace-address) | 工作区地址 | Workspace Address | 找到或访问工作区/实例的本地或远端地址；有提供者类型，不是工作区身份或访问凭据 |
 | [UL-workspace-category](terms/scope-and-resolution.md#ul-workspace-category--工作区类别--workspace-category) | 工作区类别 | Workspace Category | 工作区的资源与治理语义类别，不等于地址提供者 |
+| [UL-content-convention](terms/scope-and-resolution.md#ul-content-convention--内容约定--content-convention) | 内容约定 | Content Convention | 子目录里的内容按什么章法组织的公开名字；最近的上级声明算，缺省是代码；**不授予能力，不改权限** |
+| [UL-isolated-copy](terms/scope-and-resolution.md#ul-isolated-copy--隔离副本--isolated-copy) | 隔离副本 | Isolated Copy | 从某一刻铺出来给一条工作线单独改的工作区实例；**只隔文件，不是沙箱** |
+| [UL-copy-checkpoint](terms/scope-and-resolution.md#ul-copy-checkpoint--副本检查点--copy-checkpoint) | 副本检查点 | Copy Checkpoint | 副本或它的源某一刻整棵目录的不可变样子；**不是 Git 提交，不进用户的仓库** |
+| [UL-copy-landing](terms/scope-and-resolution.md#ul-copy-landing--副本的合入--copy-landing) | 副本的合入 | Copy Landing | 系统先在副本里合好、验过，再原样写回源；撞上时源不动，退给做它的 agent；旧说法 ~~副本的收下~~ |
 | [UL-workspace-address-provider](terms/scope-and-resolution.md#ul-workspace-address-provider--工作区地址提供者--workspace-address-provider) | 工作区地址提供者 | Workspace Address Provider | 提供地址的 Omne Host、GitHub、Obsidian、Office 365 等外部系统或宿主类型 |
 | [UL-workspace-management-type](terms/scope-and-resolution.md#ul-workspace-management-type--工作区管理类型--workspace-management-type) | 工作区管理类型 | Workspace Management Type | 工作区在物理上是哪一种资源；已支持文件系统型和 Git 型；治理规则不随它变 |
 | [UL-filesystem-workspace](terms/scope-and-resolution.md#ul-filesystem-workspace--文件系统型工作区--filesystem-workspace) | 文件系统型工作区 | Filesystem Workspace | 物理上是一个目录范围；登记只加逻辑治理，不改内容 |
@@ -354,7 +358,8 @@
 | [UL-agent-display](terms/grounding-and-isolation.md#ul-agent-display--agent-屏--agent-display) | agent 屏 | Agent Display | 在人的登录会话里为 agent 多接的一块虚拟显示器，人点头才有；**指针、焦点与剪贴板仍和人共用** |
 | [UL-browser-identity](terms/grounding-and-isolation.md#ul-browser-identity--浏览器身份--browser-identity) | 浏览器身份 | Browser Identity | 浏览器设施里的一组登录状态与站点存储；范围是会话（只在内存）或租户（落盘共用）；**不代表谁** |
 | [UL-browser-tab](terms/grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab) | 浏览器标签 | Browser Tab | 浏览器设施里的一个页面，归打开它的调用所在的作用域；不落盘；**不是人自己浏览器里的标签页** |
-| [UL-tab-holder](terms/grounding-and-isolation.md#ul-tab-holder--标签归属--tab-holder) | 标签归属 | Tab Holder | 一个浏览器标签此刻归 agent 还是人，**只归其一**；归人时 agent 的操作被拒，窗口只在归人时显示 |
+| [UL-tab-holder](terms/grounding-and-isolation.md#ul-tab-holder--标签归属--tab-holder) | 标签归属 | Tab Holder | 一个浏览器标签此刻归 agent 还是人，**只归其一**；归人时 agent 的操作被拒，读取也一样 |
+| [UL-tab-lock](terms/grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock) | 标签锁 | Tab Lock | 人加在一个浏览器标签上的锁：agent 和人都不能操作，也不会被收回；**只有人能上能解** |
 
 ## [取用与可用性](terms/reach-and-availability.md)
 
@@ -486,7 +491,7 @@
 | [UL-approval-request](terms/interaction-and-dispatch.md#ul-approval-request--请示--approval-request) | 请示 | Approval Request | **已弃用**：agent 不向人要授权；许不许由放行判断对真正的动作决定，需要人点头时系统出放行卡片 |
 | [UL-session-authorization-context](terms/interaction-and-dispatch.md#ul-session-authorization-context--会话授权上下文--session-authorization-context) | 会话授权上下文 | Session Authorization Context | 会话承载的一次或本会话授权表达，**按序保存**；**是数据不是结论**，归档不丢 |
 | [UL-authorization-expression](terms/interaction-and-dispatch.md#ul-authorization-expression--授权表达--authorization-expression) | 授权表达 | Authorization Expression | 可指认的授权表达：来源 × 方向 × 作用域；一次/本会话追加流水，全局按资格写设置；「决策记录」是弃用说法 |
-| [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时点名带给子会话的一条引用：哪个会话、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
+| [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时带给子会话的一条引用：哪个会话、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
 | [UL-grant-reference](terms/interaction-and-dispatch.md#ul-grant-reference--授权引用--grant-reference) | 授权引用 | Grant Reference | 一次放行点名它凭的那一份授权：哪一层、归谁、哪一笔或哪一次裁定；**只记在放行判断的记录里**，寿命跟着那一层 |
 | [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一个会话、**被受理之后**的那条事实；**不是消息**，**裸写「到达」不作数** |
 | [UL-background-result-eligibility](terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility) | 后台结果投递资格 | Background Result Eligibility | 转了后台的执行，真实结局还能不能作为入站到达进入原会话；只有归档撤销，单独停止与取消 Run 都不撤销 |
@@ -529,6 +534,8 @@
 | [UL-observation-frame](terms/interaction-and-dispatch.md#ul-observation-frame--观测框--observation-frame) | 观测框 | Observation Frame | 拿着形按住 ⌘ 时围住光标下那个别的应用窗口的一笔墨；**框的是哪个读的就是哪个，没有框就不读** |
 | [UL-size-tier](terms/interaction-and-dispatch.md#ul-size-tier--字号档--size-tier) | 字号档 | Size Tier | 整个界面一起放大缩小的档位，**恰四档**：小楷、中楷、大楷、老花；不是窗口缩放 |
 | [UL-application-face](terms/interaction-and-dispatch.md#ul-application-face--应用的面--application-face) | 应用的面 | Application Face | 桌面应用登录之后的正面或反面，反面是画布；**翻面只换露着的那一面**；不是交付面 |
+| [UL-file-view](terms/interaction-and-dispatch.md#ul-file-view--文件画法--file-view) | 文件画法 | File View | 把一个文件来源画给人看的一种做法，登记进来；同类文件可以有几种，由人选 |
+| [UL-file-source](terms/interaction-and-dispatch.md#ul-file-source--文件来源--file-source) | 文件来源 | File Source | 交给文件画法的一份内容：名字、版本、怎样读、能不能存；**不说来自哪里** |
 | [UL-canvas](terms/interaction-and-dispatch.md#ul-canvas--画布--canvas) | 画布 | Canvas | 一个租户恰一张的有边的纸，人和 agent 共用；**只记什么摆在哪，不存被摆的对象** |
 | [UL-canvas-item](terms/interaction-and-dispatch.md#ul-canvas-item--画布项--canvas-item) | 画布项 | Canvas Item | 画布上指着别处一个对象、带着摆法的一条记录，一个对象至多一条；**拿走不是删除** |
 | [UL-canvas-arrangement](terms/interaction-and-dispatch.md#ul-canvas-arrangement--摆法--canvas-arrangement) | 摆法 | Canvas Arrangement | 一个画布项在画布上的位置、大小、上下、在哪一叠、锁没锁与最近是谁摆的；**不是落点，不是布局** |
@@ -558,6 +565,8 @@
 | [UL-command-name](terms/interaction-and-dispatch.md#ul-command-name--全名与短名--command-name) | 全名与短名 | Command Name | 全名「空间:名字」不相撞；短名按位置解析：开头命令先于 Skill，句中只认 Skill |
 | [UL-slash-reference](terms/interaction-and-dispatch.md#ul-slash-reference--斜杠引用--slash-reference) | 斜杠引用 | Slash Reference | 一句话里绑到一份 Skill 的 `/名字`；人的话原样一块，正文另成一块带来路标记 |
 | [UL-sender-view](terms/interaction-and-dispatch.md#ul-sender-view--发送方所见--sender-view) | 发送方所见 | Sender View | 提交时随输入带上的识别结果；受理侧再认，不等就整条不受理 |
+| [UL-mention](terms/interaction-and-dispatch.md#ul-mention--点名--mention) | 点名 | Mention | 输入框里用 `@` 把一个对象指给 agent 的一处标记；**给指针不给全文，不放宽权限，不是附件** |
+| [UL-mention-source](terms/interaction-and-dispatch.md#ul-mention-source--点名来源--mention-source) | 点名来源 | Mention Source | 登记一种点得到的对象的角色：按片段搜、受理时核、写成给模型的一小段 |
 | [UL-shell-action](terms/interaction-and-dispatch.md#ul-shell-action--外壳动作--shell-action) | 外壳动作 | Shell Action | 客户端动作表里按名字登记的一件事；键、面板、按钮只引用名字；裸写「动作」不作术语 |
 | [UL-key-binding](terms/interaction-and-dispatch.md#ul-key-binding--键位绑定--key-binding) | 键位绑定 | Key Binding | 「哪一层、哪个键、哪个外壳动作」；缺省随应用，改动跟账号 |
 | [UL-live-call](terms/interaction-and-dispatch.md#ul-live-call--通话--live-call) | 通话 | Live Call | 人和一个会话的 agent 用声音实时说话的一段，由一次 `live` 类型的模型调用承载，发生在会话把环换成通话的环的那一轮里；**不是另一个会话** |
@@ -567,6 +576,8 @@
 | [UL-live-intake-source](terms/interaction-and-dispatch.md#ul-live-intake-source--通话输入来源--live-intake-source) | 通话输入来源 | Live Intake Source | 往一通开着的通话里添内容的一项登记，每条有给前台的文字与零到几份给后台的原件，原件跟着人的下一次交出走；例：共享屏幕 |
 | [UL-speech-span](terms/interaction-and-dispatch.md#ul-speech-span--说话段--speech-span) | 说话段 | Speech Span | 一通通话里设备听到一方在说的一段，起止取设备自己的钟；没有字 |
 | [UL-page-handoff](terms/interaction-and-dispatch.md#ul-page-handoff--页面交接--page-handoff) | 页面交接 | Page Handoff | 把一个浏览器标签交给人操作再收回，是标签归属的两次翻转；**裸写「交接」不指它** |
+| [UL-take-over](terms/interaction-and-dispatch.md#ul-take-over--接管--take-over) | 接管 | Take Over | 人按专门的按钮把一个浏览器标签拿到自己手里操作；**在画面上点或滚不算** |
+| [UL-breaker](terms/interaction-and-dispatch.md#ul-breaker--熔断--breaker) | 熔断 | Breaker | 人发现 agent 在一个标签里失控时按下：标签当场上锁，agent 被打断并得到说明；**不取消这一轮** |
 | [UL-window-handoff](terms/interaction-and-dispatch.md#ul-window-handoff--窗口交接--window-handoff) | 窗口交接 | Window Handoff | 把一个窗口、一个应用的全部窗口，或系统弹的框交给人操作再收回，是窗口归属的两次翻转；收回后先前看到的全部作废；**裸写「交接」不指它** |
 | [UL-form-card](terms/interaction-and-dispatch.md#ul-form-card--表单卡--form-card) | 表单卡 | Form Card | 决策卡片的一种：工具一次列出几个字段让人填，字段可以加密；答复逐字段是值、秘密引用或没填 |
 | [UL-secret-field](terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field) | 加密字段 | Secret Field | 表单卡字段上的标记：值进秘密保管，答复里只留引用；**人只能加，不能去掉出卡方标的** |

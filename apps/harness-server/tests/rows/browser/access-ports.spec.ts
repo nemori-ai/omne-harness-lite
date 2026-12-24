@@ -2,13 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import {
-  changesFrom,
   noBrowserFrom,
   peopleFrom,
   principalsFrom,
   rememberedFrom,
-  scopesFrom,
-  surroundingsFrom,
+  sightsFrom,
 } from '../../../src/rows/browser/access.ts'
 
 const tenant = (() => {
@@ -47,59 +45,6 @@ describe('the ports the browser-access row hands its plugin', () => {
     expect(await never.actingFor(LOGIN, unminted)).toEqual({ refused: 'denied' })
   })
 
-  it('takes the scope of the latest context scope, ending when it is missing or ended', async () => {
-    const reply = (value: unknown) => scopesFrom(async () => value as never)
-    const asked: unknown[] = []
-    const live = scopesFrom(async access => {
-      asked.push(access)
-      return {
-        ok: {
-          contextScopes: [
-            { scope: 'first', ended: 'x' },
-            { scope: 'old', ended: 'x' },
-            { scope: 'now', ended: null },
-          ],
-        },
-      }
-    })
-    expect(await live.scopeOf(PRINCIPAL, tenant, 's-1')).toEqual({ kind: 'scope', scope: 'now' })
-    expect(asked).toEqual([{ principal: PRINCIPAL, tenant, session: 's-1' }])
-    expect(
-      await reply({
-        ok: {
-          contextScopes: [
-            { scope: 'old', ended: null },
-            { scope: 'now', ended: 'at' },
-          ],
-        },
-      }).scopeOf(PRINCIPAL, tenant, 's-1'),
-    ).toEqual({ kind: 'ended' })
-    expect(await reply({ ok: {} }).scopeOf(PRINCIPAL, tenant, 's-1')).toEqual({ kind: 'ended' })
-    expect(await reply({ failure: { kind: 'denied' } }).scopeOf(PRINCIPAL, tenant, 's-1')).toEqual({
-      kind: 'denied',
-    })
-    expect(
-      await reply({ failure: { kind: 'unavailable' } }).scopeOf(PRINCIPAL, tenant, 's-1'),
-    ).toEqual({ kind: 'unavailable' })
-    expect(
-      await reply({ failure: { kind: 'quarantined' } }).scopeOf(PRINCIPAL, tenant, 's-1'),
-    ).toEqual({ kind: 'unavailable' })
-    expect(await reply(undefined).scopeOf(PRINCIPAL, tenant, 's-1')).toEqual({
-      kind: 'unavailable',
-    })
-  })
-
-  it('is at the machine, and asks the cards whether they still wait', async () => {
-    const asked: unknown[] = []
-    const around = surroundingsFrom(async (...input) => {
-      asked.push(input)
-      return 'yes'
-    })
-    expect(around.present()).toBe('yes')
-    expect(await around.cardWaits(PRINCIPAL, tenant, 't')).toBe('yes')
-    expect(asked).toEqual([[PRINCIPAL, tenant, 't']])
-  })
-
   it('answers no browser: every reach is absent and the kept login can still be cleared', async () => {
     const cleared: TenantId[] = []
     const people = noBrowserFrom(t => {
@@ -107,11 +52,10 @@ describe('the ports the browser-access row hands its plugin', () => {
       return { clear: async () => 'cleared' as const }
     })
     for (const ask of [
-      people.tabs(tenant, 'scope'),
-      people.show(tenant, 'tab', 'yes'),
-      people.hide(tenant, 'tab'),
+      people.list(tenant),
+      people.take(tenant, 'tab', null),
+      people.lock(tenant, 'tab'),
       people.giveBack(tenant, 'tab', null),
-      people.picture(tenant, 'tab'),
     ])
       expect(await ask).toEqual({ kind: 'absent' })
     expect(await people.clearIdentity(tenant)).toEqual({ kind: 'answered', value: 'cleared' })
@@ -186,13 +130,18 @@ describe('the ports the browser-access row hands its plugin', () => {
     ])
   })
 
-  it('subscribes to the host offer’s changes under the tenant text, and never for none or unoffered', () => {
+  it('watches and subscribes at the host offer under the tenant text, and never for none or unoffered', () => {
     const heard: string[] = []
+    const watched: unknown[] = []
     let changed = 0
     let closed = 0
     const offer = {
       seat: {},
       limit: 1,
+      watch: (...input: unknown[]) => {
+        watched.push(input)
+        return 'sights'
+      },
       changes: {
         subscribe: (tenantText: string, notify: () => void) => {
           heard.push(tenantText)
@@ -203,7 +152,11 @@ describe('the ports the browser-access row hands its plugin', () => {
         },
       },
     }
-    const changes = changesFrom(offer as never)
+    const changes = sightsFrom(offer as never)
+    const room = { width: 1, height: 1, pixels: 1 }
+    const { signal } = new AbortController()
+    expect(changes?.watch(tenant, 't1', room, signal)).toBe('sights')
+    expect(watched).toEqual([[expect.any(String), 't1', room, signal]])
     const stop = changes?.subscribe(tenant, {
       changed: () => {
         changed += 1
@@ -216,8 +169,8 @@ describe('the ports the browser-access row hands its plugin', () => {
     expect(changed).toBe(1)
     const text = tenantCodec.encode(tenant)
     expect(heard[0]).toBe(text.ok ? text.value : '')
-    expect(changesFrom(undefined)).toBeUndefined()
-    expect(changesFrom('none')?.subscribe(tenant, listener)).toBeTypeOf('function')
-    expect(changesFrom('none')?.subscribe(tenant, listener)()).toBeUndefined()
+    expect(sightsFrom(undefined)).toBeUndefined()
+    expect(sightsFrom('none')?.subscribe(tenant, listener)()).toBeUndefined()
+    expect(sightsFrom('none')?.watch(tenant, 't1', room, signal)).toBeUndefined()
   })
 })

@@ -3,7 +3,7 @@ import { ShellAssemblyError, slots } from '@omne-harness/shell-contract'
 
 const rootEntry = await import('@omne-harness/shell-contract')
 
-it('exports the toast store, the figure store, the assembly error, the slot table, the contracts of the six shell points and of the actions, the key functions, the attribute a floating item is dragged by, the two point declarations, the two needs, the standing of a protocol need and the point a protocol need refers to, the declaration of a part with its check and its reading, the projection of the changes, the colours a look may not take for its own with how near is too near, and nothing else at run time', () => {
+it('exports the toast store, the figure store, the assembly error, the slot table, the contracts of the six shell points and of the actions, the key functions, the attribute a floating item is dragged by, what a host lays out of an attached item, the two point declarations, the two needs, the standing of a protocol need and the point a protocol need refers to, the declaration of a part with its check and its reading, the projection of the changes, the colours a look may not take for its own with how near is too near, and nothing else at run time', () => {
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'ACTION_TOKENS',
@@ -35,6 +35,7 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
     'actionsContract',
     'apart',
     'attachWhile',
+    'attachedEntry',
     'bareChord',
     'changesOn',
     'chordLabel',

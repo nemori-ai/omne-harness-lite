@@ -364,7 +364,9 @@
 - `StepCommittedBlocks` · `context-facts.d.ts`
 - `StopInitiator` · 包 `@omne-harness/session-contract`
 - `StopView` · 包 `@omne-harness/session-contract`
+- `TAKE_BACK_KINDS` · 包 `@omne-harness/session-contract`
 - `TITLE_CHARACTERS` · 包 `@omne-harness/session-contract`
+- `TakeBackFacts` · 包 `@omne-harness/session-contract`
 - `TodoItem` · 包 `@omne-harness/session-contract`
 - `TodoItemId` · 包 `@omne-harness/session-contract`
 - `TodoMutationReceipt` · 包 `@omne-harness/session-contract`
@@ -532,6 +534,8 @@
 - `standingOf` · 包 `@omne-harness/session-contract`
 - `startAnswerOf` · 包 `@omne-harness/session-contract`
 - `summarizeModelProvenance` · 包 `@omne-harness/session-contract`
+- `takeBackFacts` · 包 `@omne-harness/session-contract`
+- `takeBackOf` · 包 `@omne-harness/session-contract`
 - `uninterpretedCalls` · 包 `@omne-harness/session-contract`
 - `waitingCalls` · 包 `@omne-harness/session-contract`
 - `wakingInputs` · 包 `@omne-harness/session-contract`

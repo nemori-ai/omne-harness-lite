@@ -218,6 +218,28 @@ it('answers the recovery query with the recovery authority answer', async () => 
   expect(provider.calls.acquire).toBe(0)
 })
 
+it('passes on that only another process held an acquisition, and does not believe it of one this registry made', async () => {
+  const scripted = scriptedProvider()
+  const provider = {
+    ...scripted,
+    inspectAcquisition: async () => ({ kind: 'unrecorded' }) as const,
+  }
+  const registry = registryWith([provider])
+  const placement = await placed(registry, requirement([host]))
+  const elsewhere = originalOf(placement)
+  const access = createRecoveryAccess()
+  expect(await registry.inspectRecoveryAcquisition(access, elsewhere)).toEqual({
+    kind: 'original',
+    status: 'unrecorded',
+    original: elsewhere,
+  })
+  expect((await registry.acquire(accessA, acquireInput(placement))).kind).toBe('acquired')
+  expect(await registry.inspectRecoveryAcquisition(access, elsewhere)).toEqual({
+    kind: 'queryUnknown',
+    cause: 'provider',
+  })
+})
+
 it('refuses a known list with a description of another scope before asking the recovery authority', async () => {
   let asked = 0
   const authority: RecoveryAuthority = {

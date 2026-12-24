@@ -9,6 +9,7 @@ it('the root entry exports the instance, its policy and the page outline', () =>
     'DEFAULT_BROWSER_POLICY',
     'OUTLINE_ROLES',
     'QUIET_MS',
+    'Stopped',
     'changesBetween',
     'createBrowserInstance',
     'facilityResultOf',

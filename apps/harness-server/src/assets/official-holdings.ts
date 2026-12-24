@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   capabilityId,
   pinBody,
@@ -86,6 +87,23 @@ export function officialHolding(asset: OfficialAsset): OfficialHolding {
     },
     definition,
   }
+}
+
+const sha256Of = (text: string): string => createHash('sha256').update(text, 'utf8').digest('hex')
+
+/** The holding of a definition the release carries, and its version. A tenant keeps one body and one declaration under a
+ *  version, so the version is of both: a release that changes the declaration alone brings another version. */
+export function releasedHolding(
+  text: string,
+  asset: Omit<OfficialAsset, 'version'>,
+): Readonly<{ version: string; holding: OfficialHolding }> {
+  const bodyDigest = sha256Of(text)
+  const holding = officialHolding({ ...asset, version: bodyDigest })
+  const version =
+    holding.kind === 'declared'
+      ? sha256Of(`${bodyDigest}\n${holding.definition.version}`)
+      : bodyDigest
+  return { version, holding }
 }
 
 // Room for the largest definition the release carries: an Agent definition holds up to 32 sections of 10,000 bytes.

@@ -55,10 +55,9 @@ type Entry = {
   progress: string
 }
 
-function drivenLater(progress: string): boolean {
-  return (
-    progress === 'blocked' || progress === 'yielded' || progress.startsWith('failed/unavailable')
-  )
+/** The driver paces what may pass, and a definite failure is a verdict: only a hint or the rescan asks it again. */
+function notPolled(progress: string): boolean {
+  return progress === 'blocked' || progress === 'yielded' || progress.startsWith('failed/')
 }
 
 const RESCAN_MS = 60_000
@@ -405,7 +404,7 @@ export function createRuntimeExecutor(input: ExecutorInput) {
   const retryMs = settings.configuration.driverRetryDelayMs ?? 1000
   const timer = setInterval(() => {
     for (const entry of calls.values()) {
-      if (entry.retiring || entry.complete || entry.dormant || drivenLater(entry.progress)) continue
+      if (entry.retiring || entry.complete || entry.dormant || notPolled(entry.progress)) continue
       void dependencies.instances.schedule(entry.wake).catch(() => undefined)
     }
   }, retryMs)

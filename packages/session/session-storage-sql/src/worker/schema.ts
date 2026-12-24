@@ -216,6 +216,12 @@ export const DIRECTORY_NAMED_MIGRATION = Object.freeze({
   id: '020-directory-named',
 })
 
+export const CACHE_PINNED_STATEMENTS: readonly string[] = [
+  'ALTER TABLE sl_directory_cache ADD COLUMN pinned_at TEXT',
+]
+
+export const CACHE_PINNED_MIGRATION = Object.freeze({ owner: 'session', id: '021-cache-pinned' })
+
 export const ATTEMPT_GRANT_MIGRATION = Object.freeze({
   owner: 'session',
   id: '005-attempt-grant',

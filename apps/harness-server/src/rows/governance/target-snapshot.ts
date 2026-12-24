@@ -39,7 +39,12 @@ export const targetSnapshotSchema = z.strictObject({
 })
 export type TargetSnapshot = z.infer<typeof targetSnapshotSchema>
 
-export function targetCapture(binding: GovernanceTargetBinding) {
+export function targetCapture(
+  binding: Pick<
+    GovernanceTargetBinding,
+    'scope' | 'mode' | 'principalRef' | 'captureId' | 'transactionDomain' | 'target'
+  >,
+) {
   return SettingsProjectionBindingSchema.parse({
     domain: {
       scope: { kind: 'tenant', tenant: binding.scope.tenantRef },

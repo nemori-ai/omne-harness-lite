@@ -256,7 +256,7 @@ function gated() {
       const driver = await backend.start(input)
       if (!('open' in driver)) return driver
       return delegate<BrowserDriver>(driver, {
-        open: async identity => page(await driver.open(identity)),
+        open: async (identity, gate) => page(await driver.open(identity, gate)),
       })
     },
   })
@@ -399,10 +399,15 @@ describe('the execution.browser live block', () => {
       used: 1,
       limit: 3,
     })
-    await facility.give({ ...request(), tab: page.tab, token: 'token-1' })
+    await facility.give({
+      ...request(),
+      tab: page.tab,
+      token: 'token-1',
+      returnAfterMs: null,
+    })
     const held = await valueOf(world, A, 'scope-1')
     expect(held).toMatchObject({
-      tabs: [{ tab: page.tab, holder: 'person', window: 'hidden' }],
+      tabs: [{ tab: page.tab, holder: 'person' }],
       used: 1,
       limit: 3,
     })
@@ -411,9 +416,8 @@ describe('the execution.browser live block', () => {
       'tab',
       'title',
       'url',
-      'window',
     ])
-    await facility.takeBack({ ...request(), tab: page.tab, token: 'token-1' })
+    await facility.takeBack({ ...request(), tab: page.tab, token: 'token-1', answered: true })
     expect(await valueOf(world, A, 'scope-1')).toMatchObject({
       tabs: [{ tab: page.tab, holder: 'agent' }],
     })
@@ -612,8 +616,8 @@ describe("what the person asks of a tenant's browser", () => {
   it('starts no browser for a tenant that has none, and claims no tenant', async () => {
     const world = await cluster()
     const person = personBrowser(world.at('worker-2').host.seat)
-    expect(await person.tabs(A, 'scope-1')).toEqual({ kind: 'absent' })
-    expect(await person.show(A, 'first.1.1', 'yes')).toEqual({ kind: 'absent' })
+    expect(await person.list(A)).toEqual({ kind: 'absent' })
+    expect(await person.take(A, 'first.1.1', null)).toEqual({ kind: 'absent' })
     expect(world.holders.has(textOf(A))).toBe(false)
     expect(
       world.at('worker-1').fake.observe().live + world.at('worker-2').fake.observe().live,
@@ -635,26 +639,42 @@ describe("what the person asks of a tenant's browser", () => {
     const page = await opened(world.facility('worker-1', A, 'scope-1'))
     for (const id of ['worker-2', 'worker-1']) {
       const person = personBrowser(world.at(id).host.seat)
-      expect(await person.tabs(A, 'scope-1')).toMatchObject({
+      expect(await person.list(A)).toMatchObject({
         kind: 'answered',
-        value: [{ tab: page.tab, hold: { holder: 'agent' } }],
+        value: [{ tab: page.tab, scope: 'scope-1', hold: { holder: 'agent' } }],
       })
-      expect(await person.tabs(A, 'scope-2')).toEqual({ kind: 'answered', value: [] })
-      expect(await person.show(A, page.tab, 'yes')).toEqual({ kind: 'answered', value: 'shown' })
-      expect(await person.picture(A, page.tab)).toMatchObject({
+      expect(await person.take(A, page.tab, null)).toMatchObject({
         kind: 'answered',
-        value: {
-          info: { tab: page.tab, hold: { holder: 'person' } },
-          frame: { tab: page.tab, image: { mediaType: 'image/png' } },
-        },
+        value: { scope: 'scope-1', notice: expect.any(String) as string },
       })
-      expect(await person.giveBack(A, page.tab, null)).toEqual({
+      const bytes = new Uint8Array([1, 2, 3])
+      const part = { ask: 1, file: 0, name: 'a', part: 0, bytes }
+      expect(await person.handFile(A, page.tab, part)).toEqual({ kind: 'answered', value: 'taken' })
+      const batch = { by: id, number: 1, inputs: [{ act: 'key', key: 'a' }] } as const
+      expect(await person.use(A, page.tab, batch)).toEqual({ kind: 'answered', value: 'done' })
+      expect(await person.giveBack(A, page.tab, null)).toMatchObject({
         kind: 'answered',
-        value: 'returned',
+        value: { kind: 'returned', scope: 'scope-1' },
       })
-      expect(await person.hide(B, page.tab)).toEqual({ kind: 'absent' })
+      expect(await person.lock(B, page.tab)).toEqual({ kind: 'absent' })
     }
-    expect(world.at('worker-1').fake.windows()).toBe(0)
+    expect(world.at('worker-1').fake.live()[0]?.used).toHaveLength(2)
+  })
+
+  it('shows a tab to those who watch it where its browser is held, and nowhere else', async () => {
+    const world = await cluster()
+    const page = await opened(world.facility('worker-1', A, 'scope-1'))
+    const room = { width: 800, height: 600, pixels: 1600 }
+    const watchAt = (id: string, tenant: string) => {
+      const offer = hostBrowserOffer(world.at(id).root)
+      if (offer === undefined || offer === 'none') throw new Error('no browser offer')
+      return offer.watch(tenant, page.tab, room, new AbortController().signal)
+    }
+    const sights = watchAt('worker-1', textOf(A))
+    expect((await sights?.next())?.value).toMatchObject({ kind: 'held' })
+    expect(watchAt('worker-2', textOf(A))).toBeUndefined()
+    expect(watchAt('worker-1', textOf(B))).toBeUndefined()
+    await sights?.return('closed')
   })
 
   it('tells who listens at the holder that the tabs of the tenant may have changed', async () => {
@@ -670,7 +690,7 @@ describe("what the person asks of a tenant's browser", () => {
     const stop = changesAt('worker-1')?.subscribe(textOf(B), () => {
       throw new Error('another tenant changed nothing')
     })
-    await personBrowser(world.at('worker-2').host.seat).show(A, page.tab, 'yes')
+    await personBrowser(world.at('worker-2').host.seat).take(A, page.tab, null)
     expect(heard.holder).toBeGreaterThan(0)
     expect(heard.other).toBe(0)
     stop?.()
@@ -1053,10 +1073,10 @@ describe('the holder lifecycle of a tenant browser', () => {
       heard.push('second')
     })
     stopFirst()
-    await personBrowser(world.at('worker-2').host.seat).show(A, page.tab, 'yes')
+    await personBrowser(world.at('worker-2').host.seat).take(A, page.tab, null)
     expect(heard).toEqual(['second'])
     stopSecond()
-    await personBrowser(world.at('worker-2').host.seat).show(A, page.tab, 'yes')
+    await personBrowser(world.at('worker-2').host.seat).take(A, page.tab, null)
     expect(heard).toEqual(['second'])
   })
 
@@ -1083,14 +1103,14 @@ describe('what the person asks of a held browser', () => {
     await opened(world.facility('worker-1', A, 'scope-1'))
     await releaseBrowserScope(world.at('worker-1').host.seat, A, 'scope-1')
     const person = personBrowser(world.at('worker-2').host.seat)
-    expect(await person.tabs(A, 'scope-1')).toEqual({ kind: 'answered', value: [] })
+    expect(await person.list(A)).toEqual({ kind: 'answered', value: [] })
   })
 
-  it('hides a tab and clears the kept identity at a held browser', async () => {
+  it('unlocks a tab and clears the kept identity at a held browser', async () => {
     const world = await cluster()
     const page = await opened(world.facility('worker-1', A, 'scope-1'))
     const person = personBrowser(world.at('worker-2').host.seat)
-    expect(await person.hide(A, page.tab)).toEqual({ kind: 'answered', value: 'hidden' })
+    expect(await person.unlock(A, page.tab)).toEqual({ kind: 'answered', value: 'unlocked' })
     expect(await person.clearIdentity(A)).toEqual({ kind: 'answered', value: 'unavailable' })
   })
 })

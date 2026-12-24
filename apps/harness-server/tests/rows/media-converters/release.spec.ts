@@ -15,6 +15,7 @@ import {
 } from '../../../src/rows/media-converters/index.ts'
 import { rowManifests } from '../../../src/s0/stubs.ts'
 import { releaseConverters } from '../../../src/assets/converters.ts'
+import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { runOmne, savedTenant } from '../../r9/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
@@ -63,6 +64,15 @@ const tenantId = (text: string): TenantId => {
   return parsed.value
 }
 const [VOICE, PDF] = releaseConverters()
+const chat = toolCallsThenText(() => [])
+const spoken: GatewayScript = request =>
+  'input_audio' in (request.posted ?? {})
+    ? {
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ text: 'heard by the service' }),
+      }
+    : chat(request)
 const mine = (engine: string) =>
   treeOf({ kind: 'voice', engine, parameters: {}, egress: { kind: 'host' } })
 
@@ -89,10 +99,10 @@ describe('converter definitions are assets (C27)', () => {
   })
 
   it(
-    "the category is listed; the release's two are in force for every tenant; a tenant's own replaces it for that tenant and what it uploads next; disabled, the release's one is back (the tree has no OpenRouter key, so the release's speech engine answers unavailable)",
+    "the category is listed; the release's two are in force for every tenant; a tenant's own replaces it for that tenant and what it uploads next; disabled, the release's one is back",
     { tags: ['slow'], timeout: 240_000 },
     async () => {
-      const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
+      const exitCode = await onReleaseTree({ script: spoken }, async tree => {
         await settledSession(tree, 'hello')
         const text = savedTenant(tree.home)
         const tenant = tenantId(text)
@@ -159,8 +169,15 @@ describe('converter definitions are assets (C27)', () => {
           })
 
         const before = await take('voice-1', 1)
-        expect(await ready(before)).toEqual({
-          ok: { kind: 'failed', reason: 'engine-unavailable' },
+        expect(await ready(before)).toMatchObject({
+          ok: {
+            kind: 'done',
+            representation: {
+              definition: { name: 'voice', revision: VOICE!.version },
+              engine: { name: 'voice.transcribe' },
+              text: 'heard by the service',
+            },
+          },
         })
 
         const made = await assets['create-asset']({

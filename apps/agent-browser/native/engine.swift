@@ -8,11 +8,12 @@ enum Engine {
 
   private static let tracking = Selector(("_setResourceLoadStatisticsEnabled:"))
   private static let accept = Selector(("_setCookieAcceptPolicy:completionHandler:"))
+  private static let scale = Selector(("_setOverrideDeviceScaleFactor:"))
   private static let taken = Selector(("_doAfterProcessingAllPendingMouseEvents:"))
 
   static let complete =
     WKWebView.instancesRespond(to: mute) && WKWebView.instancesRespond(to: hover)
-    && WKWebView.instancesRespond(to: taken)
+    && WKWebView.instancesRespond(to: taken) && WKWebView.instancesRespond(to: scale)
     && WKWebsiteDataStore.instancesRespond(to: tracking)
     && WKHTTPCookieStore.instancesRespond(to: accept)
 
@@ -31,8 +32,39 @@ enum Engine {
     unsafeBitCast(web.method(for: mute), to: Call.self)(web, mute, 1)
   }
 
+  /// A window nobody sees is on no screen, so a page is told how fine it is drawn.
+  static func draw(_ web: WKWebView, at factor: CGFloat) {
+    typealias Call = @convention(c) (AnyObject, Selector, CGFloat) -> Void
+    unsafeBitCast(web.method(for: scale), to: Call.self)(web, scale, factor)
+  }
+
   static func move(_ web: WKWebView, _ event: NSEvent) {
     web.perform(hover, with: event)
+  }
+
+  /// Returns once the page has taken all input given to its view, or a moment passed: a page that asks something on an
+  /// input has not taken it before it is answered.
+  @MainActor static func inputTaken(_ web: WKWebView) async {
+    _ = await within(.milliseconds(150)) {
+      await pressesTaken(web)
+      _ = try? await web.callAsyncJavaScript("return 0", in: nil, contentWorld: Tab.world)
+    }
+  }
+
+  /// What `work` gives, or nil once `limit` passed: a page that waits for an answer answers nothing itself.
+  @MainActor static func within<T>(_ limit: Duration, _ work: @escaping @MainActor () async -> T) async -> T? {
+    await withCheckedContinuation { continuation in
+      var waiting: CheckedContinuation<T?, Never>? = continuation
+      let settle: @MainActor (T?) -> Void = { value in
+        waiting?.resume(returning: value)
+        waiting = nil
+      }
+      Task { settle(await work()) }
+      Task {
+        try? await Task.sleep(for: limit)
+        settle(nil)
+      }
+    }
   }
 
   /// Returns once the page has taken every press of the mouse given to its view.

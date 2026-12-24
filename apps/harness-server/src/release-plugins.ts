@@ -154,6 +154,7 @@ export const RELEASE_PLUGIN_LOADERS = {
     import('./rows/notification-access/index.ts').then(m => m.notificationAccessRow),
   canvasAccessRow: () => import('./rows/canvas-access/index.ts').then(m => m.canvasAccessRow),
   browserAccessRow: () => import('./rows/browser/access.ts').then(m => m.browserAccessRow),
+  computerAccessRow: () => import('./rows/computer/access.ts').then(m => m.computerAccessRow),
   agentAccessRow: () => import('./rows/agent-access/index.ts').then(m => m.agentAccessRow),
   interfaceAccessRow: () =>
     import('./rows/interface-access/index.ts').then(m => m.interfaceAccessRow),

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { Context } from '@deepseek-ai/cordis'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { providedOn } from '@omne-harness/shell-contract/testing'
 import { moveRegion } from '@omne-harness/ui-kit'
 import { createPortal } from 'react-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -10,6 +11,7 @@ import {
   SESSION_SIDE,
   sessionDock,
   sessionSide,
+  sessionSideOpenerKey,
 } from '../src/cordis.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
@@ -874,4 +876,48 @@ it('对每种宽度和匹配变化的短序列，人的收起只在本会话有�
   } finally {
     page.remove()
   }
+})
+
+it('别的界面模块点名一个会话与一个页签：那个会话打开后侧边区展开并停在那个页签；收起之后再点名一次照样展开', async () => {
+  stubRoom(1440)
+  const { root, fake, shell } = await opened([
+    ['ses_a', '甲'],
+    ['ses_b', '乙'],
+  ])
+  await contribute(root, 'two', ctx => {
+    sessionSide.contribute(ctx.shell, side('first', 1))
+    sessionSide.contribute(ctx.shell, side('named', 2))
+  })
+  const opener = providedOn(shell, sessionSideOpenerKey)!
+  act(() => opener.open('ses_b', 'named'))
+  await settle()
+  expect(shell.navigated.at(-1)).toBe('conversation')
+  expect(shell.subjects.at(-1)).toBe(conversationTarget('ses_b').subject)
+  expect(folded()).toBe(true)
+  await openFromList(fake, '乙', 'ses_b')
+  expect(folded()).toBe(false)
+  expect(paneOf('named')?.hidden).toBe(false)
+  expect(screen.getByTestId('named').textContent).toContain('ses_b')
+  fireEvent.click(screen.getByRole('button', { name: '收起侧边区' }))
+  expect(folded()).toBe(true)
+  act(() => opener.open('ses_b', 'named'))
+  await settle()
+  expect(folded()).toBe(false)
+  expect(paneOf('named')?.hidden).toBe(false)
+})
+
+it('铺满的一项占满侧边区，缺省更宽；别的项照旧', async () => {
+  stubRoom(1440)
+  const { root } = await opened()
+  await contribute(root, 'two', ctx => {
+    sessionSide.contribute(ctx.shell, side('plain', 1))
+    sessionSide.contribute(ctx.shell, { ...side('whole', 2), fills: true })
+  })
+  fireEvent.click(control())
+  const share = () => screen.getByRole('separator').getAttribute('aria-valuenow')
+  expect(paneOf('plain')?.hasAttribute('data-fills')).toBe(false)
+  expect(share()).toBe('28')
+  fireEvent.click(screen.getByRole('button', { name: 'whole' }))
+  expect(paneOf('whole')?.dataset['fills']).toBe('true')
+  expect(share()).toBe('42')
 })
