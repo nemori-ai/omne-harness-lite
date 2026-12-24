@@ -52,6 +52,7 @@ import type { DeviceObserve } from './device-observe.ts'
 import { observeParts } from './observe-host.ts'
 import { keptFile, openWidgetHost, type WidgetHostWindow } from './widget-window.ts'
 import { deviceScreenRoute } from './device-screen.ts'
+import { closeWindow, quitInOrder } from './leaving.ts'
 import { createLogger, type Logger } from './log.ts'
 import { tryCandidate } from './page-candidate.ts'
 import { serverOffers } from './page-offers.ts'
@@ -302,12 +303,17 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   checkCookieKey(log, cookieKey)
   developmentHost?.watchPage(builtinRoot, () => window?.webContents.reloadIgnoringCache())
   followAppEvents(() => window, openMain, install)
-  quitCleanly(() => {
-    visual.retryPending()
-    widgets?.close()
-    stopLook()
-    return Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)])
+  const beforeQuit = quitInOrder({
+    close: () => closeWindow(window),
+    putAway() {
+      visual.retryPending()
+      widgets?.close()
+      stopLook()
+      return Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)])
+    },
+    quit: () => app.quit(),
   })
+  app.on('before-quit', beforeQuit)
 }
 
 function followAppEvents(
@@ -324,16 +330,6 @@ function followAppEvents(
   })
   app.on('activate', () => {
     if (current() === undefined) open()
-  })
-}
-
-function quitCleanly(putAway: () => Promise<unknown>): void {
-  let quitting = false
-  app.on('before-quit', event => {
-    if (quitting) return
-    quitting = true
-    event.preventDefault()
-    void putAway().finally(() => app.quit())
   })
 }
 

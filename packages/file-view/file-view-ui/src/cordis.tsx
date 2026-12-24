@@ -5,6 +5,7 @@ import type { FileViewHost } from './host.ts'
 import type { DeviceDrafts } from './model/device-drafts.ts'
 import type { DraftMarks } from './model/draft-shelf.ts'
 import { FileDesk } from './model/file-desk.ts'
+import { heldWhileOnlyHere } from './model/held-window.ts'
 import { followSettings, type SettingsKeeper } from './model/saving-settings.ts'
 import { FileView, type ShownFile } from './view/file-view.tsx'
 
@@ -62,7 +63,12 @@ export function createFileViewUiModule({
         draw: file => <FileView {...file} host={host} desk={desk} {...limit} />,
         drafts: desk.marks,
       })
-      return stop
+      const letGo =
+        typeof window === 'undefined' ? () => undefined : heldWhileOnlyHere(window, desk.marks)
+      return () => {
+        letGo()
+        stop()
+      }
     },
   })
 }

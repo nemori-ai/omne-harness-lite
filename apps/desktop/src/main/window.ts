@@ -16,6 +16,7 @@ import { APP_SCHEME, APP_URL } from './app-url.ts'
 import type { DeviceScreenDeps } from './device-screen.ts'
 import { externalTarget } from './external-links.ts'
 import { MAIN_WINDOW_READY_MESSAGE } from '../startup-signals.ts'
+import { askBeforeLeaving, ONLY_HERE, type AskToLeave } from './leaving.ts'
 import type { Logger } from './log.ts'
 import { createReadiness } from './readiness.ts'
 import { createRecovery, type UtilityState } from './recovery.ts'
@@ -205,7 +206,7 @@ function recover(
   // A renderer gone mid-close can neither finish nor veto it: reloading it would hold the quit forever.
   let closing = false
   window.on('close', event => queueMicrotask(() => (closing = !event.defaultPrevented)))
-  contents.on('will-prevent-unload', () => (closing = false))
+  contents.on('will-prevent-unload', event => (closing &&= event.defaultPrevented))
   contents.on('render-process-gone', (_event, details) => {
     if (closing && !window.isDestroyed()) {
       log.warn(
@@ -224,6 +225,14 @@ function recover(
     recovery.responsive()
   })
 }
+
+const askInDialog: AskToLeave = window =>
+  dialog.showMessageBoxSync(window, {
+    type: 'warning',
+    ...ONLY_HERE,
+    defaultId: 0,
+    cancelId: 0,
+  }) === 1
 
 function reportReady(window: BrowserWindow, log: Logger): (shown: boolean) => void {
   const readiness = createReadiness(() => log.info({}, MAIN_WINDOW_READY_MESSAGE))
@@ -253,6 +262,7 @@ export function openAppWindow(
   const afterShown = reportReady(window, log)
   if (state?.maximized === true) window.maximize()
   harden(window.webContents)
+  askBeforeLeaving(window, askInDialog)
   recover(window, utility, log, taken)
 
   // macOS sends no `show` while the screen is locked: a window just shown counts if it says visible.

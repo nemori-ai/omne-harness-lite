@@ -7,6 +7,7 @@ import {
 import { expect, it, vi } from 'vitest'
 import type { DeviceDrafts } from '../src/model/device-drafts.ts'
 import { DraftShelf } from '../src/model/draft-shelf.ts'
+import { heldWhileOnlyHere } from '../src/model/held-window.ts'
 
 const draftOf = (draft: string): StoredDraft => {
   const opened = openedFile({ content: 'a\n', version: 'v1' }, true)
@@ -140,4 +141,22 @@ it('takes a draft where its file went, unless the file is open or a draft is the
   expect([has.has('d'), has.get('lib/d')]).toEqual([false, mine])
   await shelf.relocate('none', 'lib/none')
   expect([...shelf.read().keys()].toSorted()).toEqual(['b', 'c', 'lib/a', 'lib/d'])
+})
+
+it('the window is held back from closing while a draft is only in it, and not for one on the device', async () => {
+  const [window, { port }] = [new EventTarget(), device()]
+  const [only, kept] = [new DraftShelf(), new DraftShelf(port)]
+  const isHeld = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  const letGo = heldWhileOnlyHere(window as Window, only)
+  heldWhileOnlyHere(window as Window, kept)
+  kept.keep('f', draftOf('mine'))
+  await settled()
+  expect(isHeld()).toBe(false)
+  only.keep('f', draftOf('mine'))
+  expect(isHeld()).toBe(true)
+  only.keep('f', null)
+  expect(isHeld()).toBe(false)
+  only.keep('f', draftOf('mine'))
+  letGo()
+  expect(isHeld()).toBe(false)
 })

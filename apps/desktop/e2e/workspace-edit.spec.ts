@@ -279,7 +279,8 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     .replace('=== 0', '< 1')
     .replace('sum - off', 'Math.max(0, sum - off)')
 
-  await test.step('7 保存：不问，两边都在磁盘上，别的一个字节没变', async () => {
+  await test.step('7 保存：不问，两边都在磁盘上，别的一个字节没变；哪几行是谁的还看得出，眼前的行不动', async () => {
+    const before = await topOf(page, 'Math.max')
     await page.keyboard.press('Control+s')
     await expect(status(page)).toHaveText('存上了，两边的改动都在', { timeout: 15_000 })
     expect(disk('src/cart.ts')).toBe(both)
@@ -287,6 +288,13 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(dotIn(fileTab(page, 'cart.ts'))).toHaveCount(0)
     await page.waitForTimeout(1_000)
     await expect(status(page)).toHaveText('存上了，两边的改动都在')
+    await expect(notice(page)).toHaveCount(0)
+    expect(await topOf(page, 'Math.max')).toBe(before)
+    expect(
+      await code(page)
+        .locator('.cm-line[data-by]')
+        .evaluateAll(lines => lines.map(each => each.getAttribute('data-by'))),
+    ).toEqual(['agent', 'agent', '你', 'agent'])
     await shot('saved')
   })
 
@@ -401,5 +409,39 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(status(page)).toHaveText('存上了')
     expect(disk('rules/tax.ts')).toBe('export const tax = 0.06\nexport const free = [] // 免税\n')
     await shot('put-elsewhere')
+  })
+
+  await test.step('没存的改动只在这个窗口里时，退出之前问一次：先不关就什么都还在，关掉才退出', async () => {
+    await page.evaluate(
+      "IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError') }",
+    )
+    await clickEnd(page, 'free = []')
+    await page.keyboard.type('!')
+    await expect(status(page)).toHaveText('没存的改动只在这个窗口里', { timeout: 15_000 })
+    const answers = (choice: number) =>
+      app.evaluate(({ dialog }, chosen) => {
+        const asked: string[] = []
+        Reflect.set(globalThis, 'askedToLeave', asked)
+        dialog.showMessageBoxSync = ((_window: unknown, options: { message: string }) => {
+          asked.push(options.message)
+          return chosen
+        }) as typeof dialog.showMessageBoxSync
+      }, choice)
+    const asked = () => app.evaluate(() => Reflect.get(globalThis, 'askedToLeave') as string[])
+    const quits = () => app.evaluate(({ app: self }) => self.quit())
+    await answers(0)
+    await quits()
+    await expect.poll(asked).toEqual([expect.stringContaining('没存的改动只在这个窗口里')])
+    await page.waitForTimeout(500)
+    await expect(line(page, 'free = []')).toHaveText('export const free = [] // 免税!')
+    await page.keyboard.press('Control+s')
+    await expect(status(page)).toHaveText('存上了', { timeout: 15_000 })
+    expect(disk('rules/tax.ts')).toContain('// 免税!')
+    await page.keyboard.type('?')
+    await expect(status(page)).toHaveText('没存的改动只在这个窗口里', { timeout: 15_000 })
+    await answers(1)
+    const exited = new Promise<void>(resolve => app.once('close', () => resolve()))
+    await quits().catch(() => undefined)
+    await exited
   })
 })
