@@ -1,13 +1,5 @@
 import type { AttachedEntry } from '@omne-harness/shell-contract'
-import {
-  focusSurface,
-  FoldIcon,
-  IconButton,
-  InkBubble,
-  Segmented,
-  SlideStrip,
-  type Box,
-} from '@omne-harness/ui-kit'
+import { focusSurface, InkBubble, Segmented, SlideStrip, type Box } from '@omne-harness/ui-kit'
 import {
   useCallback,
   useContext,
@@ -128,11 +120,6 @@ export function SidePanel({
             <Titled entry={active} />
           </h3>
         )}
-        {docked && frame !== null ? (
-          <IconButton label="收起侧边区" tooltipSide="left" onClick={() => frame.toggle(false)}>
-            <FoldIcon aria-hidden="true" data-icon-reversed="" />
-          </IconButton>
-        ) : null}
       </div>
       <div
         ref={body}

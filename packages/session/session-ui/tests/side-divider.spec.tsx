@@ -34,7 +34,7 @@ function dock(wide: boolean) {
 it('opens a wider reading area and remembers keyboard sizing across reopen', () => {
   const view = dock(true)
   const handle = screen.getByRole('separator')
-  expect(handle.getAttribute('aria-valuenow')).toBe('42')
+  expect(handle.getAttribute('aria-valuenow')).toBe('50')
   expect(handle.getAttribute('aria-controls')).toBe('right-panel')
   fireEvent.keyDown(handle, { key: 'End' })
   fireEvent.keyDown(handle, { key: 'ArrowLeft' })
@@ -75,12 +75,12 @@ it('stays as wide from the files to the preview and back: both fill the area', (
   const width = () => screen.getByRole('separator').getAttribute('aria-valuenow')
   const standing = () =>
     document.querySelector('[data-side-pane]:not([hidden])')?.getAttribute('data-side-pane')
-  expect([standing(), width()]).toEqual(['files', '42'])
+  expect([standing(), width()]).toEqual(['files', '50'])
   fireEvent.click(screen.getByText('打开网页'))
   fireEvent.click(screen.getByRole('button', { name: '预览' }))
-  expect([standing(), width()]).toEqual(['session.preview', '42'])
+  expect([standing(), width()]).toEqual(['session.preview', '50'])
   fireEvent.click(screen.getByRole('button', { name: '文件' }))
-  expect([standing(), width()]).toEqual(['files', '42'])
+  expect([standing(), width()]).toEqual(['files', '50'])
 })
 
 it.each(['pointerUp', 'lostPointerCapture'] as const)(
@@ -111,7 +111,7 @@ it('maintains bounded width across 320 generated keyboard, drag and reopen actio
     return seed
   }
   let current = dock(true)
-  let expected = 42
+  let expected = 50
   for (let i = 0; i < 320; i++) {
     const handle = screen.getByRole('separator')
     const action = next() % 5

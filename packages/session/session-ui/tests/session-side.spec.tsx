@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { Context } from '@deepseek-ai/cordis'
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { providedOn } from '@omne-harness/shell-contract/testing'
 import { moveRegion } from '@omne-harness/ui-kit'
 import { createPortal } from 'react-dom'
@@ -293,7 +293,7 @@ it('停靠时收起与展开：收起后整个侧边区藏起来不卸下，对�
   expect(control().getAttribute('aria-expanded')).toBe('true')
   expect(control().getAttribute('aria-controls')).toBe(panel()?.id)
   expect(folded()).toBe(false)
-  const fold = iconButton(panel()!, '收起侧边区', 'fold')
+  const fold = iconButton(document.body, '收起侧边区', 'fold')
   expect(fold.querySelector('[data-icon="fold"]')?.hasAttribute('data-icon-reversed')).toBe(true)
   fireEvent.click(fold)
   expect(folded()).toBe(true)
@@ -312,7 +312,7 @@ it('停靠的侧边区收起时留在格线轨道里滑走：不藏起元素，�
   const sheet = () => panel()?.querySelector(':scope > .omne-session-side-sheet')
   expect(sheet()?.querySelector('[data-side-pane="status"]')).toBeTruthy()
   fireEvent.click(control())
-  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
+  fireEvent.click(iconButton(document.body, '收起侧边区', 'fold'))
   expect(panel()?.hidden).toBe(false)
   expect(panel()?.dataset['open']).toBe('false')
   expect(sheet()).toBeTruthy()
@@ -367,7 +367,7 @@ it('F6 走得到侧边区：停靠时与墨框里都是一个区；收起的停�
   act(() => void moveRegion('next'))
   expect(panel()?.contains(document.activeElement)).toBe(true)
   act(() => (document.activeElement as HTMLElement).blur())
-  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
+  fireEvent.click(iconButton(document.body, '收起侧边区', 'fold'))
   expect(moveRegion('next')).toBe(false)
   expect(document.activeElement).toBe(document.body)
   act(() => room.resize(800))
@@ -646,7 +646,7 @@ it('没有选过时侧边区开在有东西在跑的那一项；换页签再换�
   expect(body().scrollTop).toBe(120)
 })
 
-it('页签放在能左右拖的一条里，收起钮在这一条外面', async () => {
+it('页签放在能左右拖的一条里；侧边区里不另放收起钮，对话头已有', async () => {
   stubRoom(1440)
   const { root } = await opened()
   await contribute(root, 'two', ctx => {
@@ -659,7 +659,7 @@ it('页签放在能左右拖的一条里，收起钮在这一条外面', async (
     '甲签',
     '乙签',
   ])
-  expect(strip.contains(iconButton(panel()!, '收起侧边区', 'fold'))).toBe(false)
+  expect(within(panel()!).queryByRole('button', { name: '收起侧边区' })).toBeNull()
 })
 
 function keyed(ctx: Context, key: string, id = 'studio', order = 1) {
@@ -736,7 +736,7 @@ it('宽屏专属页签晚到不覆盖手选；人收起后不因重新匹配展�
   const feature = await contribute(root, 'extra', ctx => keyed(ctx, 'coding'))
   expect(paneOf('general')?.hidden).toBe(false)
   expect(paneOf('studio')?.hidden).toBe(true)
-  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
+  fireEvent.click(iconButton(document.body, '收起侧边区', 'fold'))
   await act(async () => {
     await feature.dispose()
   })
@@ -964,7 +964,7 @@ it('别的界面模块点名一个会话与一个页签：那个会话打开后�
   expect(folded()).toBe(false)
   expect(paneOf('named')?.hidden).toBe(false)
   expect(screen.getByTestId('named').textContent).toContain('ses_b')
-  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
+  fireEvent.click(iconButton(document.body, '收起侧边区', 'fold'))
   expect(folded()).toBe(true)
   act(() => opener.open('ses_b', 'named'))
   await settle()
@@ -985,5 +985,5 @@ it('铺满的一项占满侧边区，缺省更宽；别的项照旧', async () =
   expect(share()).toBe('28')
   fireEvent.click(screen.getByRole('button', { name: 'whole' }))
   expect(paneOf('whole')?.dataset['fills']).toBe('true')
-  expect(share()).toBe('42')
+  expect(share()).toBe('50')
 })
