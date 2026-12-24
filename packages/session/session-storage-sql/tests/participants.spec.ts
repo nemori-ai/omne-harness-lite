@@ -9,6 +9,7 @@ import {
   initializationFixtureGuard,
   operationId,
   sessionId,
+  testingIntakeGuards,
   testingTenant,
 } from '@omne-harness/session-contract/testing'
 import type { RecordedReply } from '@omne-harness/sql-contract'
@@ -58,6 +59,7 @@ function createCommand(): { command: SessionCommand; guards: never[] } {
     initializationFixtureGuard(
       initializationFixtureFacts(command, null, adoptedInitializationFixture(command)),
     ),
+    ...testingIntakeGuards(command),
   ] as never[]
   return { command, guards }
 }
