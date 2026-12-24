@@ -38,10 +38,24 @@ export function contentOf(purpose: string, parts: readonly ResultPart[]): string
 const STILL_FOLLOWED =
   ' The upstream may still finish it: what it gives then comes into this session by itself. Asking for the same again is a second, separately billed job.'
 
-export function failureText(fault: Readonly<{ cause: string; diagnostic: string }>): string {
-  const followed = fault.diagnostic === JOB_DEADLINE_DIAGNOSTIC ? STILL_FOLLOWED : ''
-  return `${fault.cause}: ${fault.diagnostic}.${followed}`
+const NOT_THERE =
+  ' One of the media is not there under the reference as you wrote it. Copy a reference whole, its digest to the last character: take it from the receipt that made the medium, or open the file again with Files open.'
+const TOO_MUCH = ' Send fewer media, or make them smaller first.'
+const PASSED_BY =
+  ' Nothing in the request was refused: the same one may be sent again as it is. It is a new call, and what this one cost is not known.'
+const PASSING = new Set(['upstream-unavailable', 'stream-lost', 'runtime-lost'])
+
+/** What to do about a failure, where its cause tells. */
+function next({ cause, diagnostic }: Fault): string {
+  if (diagnostic === JOB_DEADLINE_DIAGNOSTIC) return STILL_FOLLOWED
+  if (diagnostic === 'material-unavailable') return NOT_THERE
+  if (diagnostic === 'media-over-limit') return TOO_MUCH
+  return PASSING.has(cause) ? PASSED_BY : ''
 }
+
+type Fault = Readonly<{ cause: string; diagnostic: string }>
+export const failureText = (fault: Fault): string =>
+  `${fault.cause}: ${fault.diagnostic}.${next(fault)}`
 
 export function lateProductsText(toolCall: string, parts: readonly ResultPart[]): string {
   return `The Models generate of call ${toolCall} had failed at its deadline, but the upstream finished it afterwards. What it gave:\n${generationContent(parts, null)}`

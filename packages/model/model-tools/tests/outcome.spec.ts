@@ -1,8 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import { decisionAnswersBlock } from '@omne-harness/model-contract'
-import { contentOf } from '../src/outcome.ts'
+import { contentOf, failureText } from '../src/outcome.ts'
 
 const sealed = (block: unknown) => [{ kind: 'sealed', block, trims: [] }] as never
+
+describe('what a failed call tells the agent to do next', () => {
+  it.each([
+    ['input-rejected', 'material-unavailable', 'its digest to the last character'],
+    ['input-over-limit', 'media-over-limit', 'fewer media, or make them smaller'],
+    ['stream-lost', 'response-body-lost', 'may be sent again as it is'],
+    ['upstream-unavailable', 'http-502', 'may be sent again as it is'],
+    ['runtime-lost', 'worker-gone', 'may be sent again as it is'],
+  ])('%s: %s', (cause, diagnostic, told) => {
+    const text = failureText({ cause, diagnostic })
+    expect(text).toMatch(new RegExp(`^${cause}: ${diagnostic}\\. `, 'u'))
+    expect(text).toContain(told)
+  })
+
+  it('claims nothing where the cause does not tell', () => {
+    for (const cause of ['input-rejected', 'credential', 'upstream-protocol', 'unknown'])
+      expect(failureText({ cause, diagnostic: 'http-400: said why' })).toBe(
+        `${cause}: http-400: said why.`,
+      )
+  })
+})
 
 describe('what a call gave, as the text its wait answers', () => {
   it('is the answers of a decide as JSON, and unreadable when the parts are no answers', () => {
