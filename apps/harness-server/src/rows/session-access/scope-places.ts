@@ -1,13 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Principal } from '@omne-harness/access-cordis-contract'
-import type { ScopePlaces, SessionScope, SessionScopes } from '@omne-harness/browser-access'
 import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionListing } from '@omne-harness/session-access'
 import type { SessionId } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
-import { sessionListingOf } from '../session-access/index.ts'
+import { sessionListingOf } from './index.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 
 type ReadWork = (
@@ -20,18 +19,35 @@ type ReadWork = (
   | undefined
 >
 
-export type TabScopesDeps = Readonly<{
+export type SessionScope =
+  | Readonly<{ kind: 'scope'; scope: string }>
+  | Readonly<{ kind: 'ended' | 'denied' | 'unavailable' }>
+/** Which session a scope belongs to: the one asked about or one it sent out, by name; `elsewhere` any other. */
+export type ScopePlace = Readonly<{ session: string }> | 'elsewhere' | 'unknown'
+export type ScopePlaces =
+  | Readonly<{ kind: 'denied' | 'unavailable' }>
+  | Readonly<{ kind: 'placed'; of: ReadonlyMap<string, ScopePlace> }>
+
+export type SessionScopes = Readonly<{
+  scopeOf(principal: Principal, tenant: TenantId, session: string): Promise<SessionScope>
+  placesOf(
+    principal: Principal,
+    tenant: TenantId,
+    session: string,
+    scopes: readonly string[],
+  ): Promise<ScopePlaces>
+  openerOf(tenant: TenantId, scope: string): Promise<string | undefined>
+}>
+
+export type SessionScopesDeps = Readonly<{
   readWork: ReadWork
   owners: () => SessionScopeOwnershipSource | undefined
   place: () => SessionListing['place'] | undefined
 }>
 
-type Place =
-  Extract<ScopePlaces, { kind: 'placed' }>['of'] extends ReadonlyMap<string, infer P> ? P : never
-
-/** Which session opens tabs in which scope. New tabs of a session go to its latest scope; a session that never had one,
- * or whose last one ended, opens none. */
-export function tabScopes({ readWork, owners, place }: TabScopesDeps): SessionScopes {
+/** Which session has what a scope holds, such as a tab or a window. What is new goes to the latest scope of a session; one
+ * that never had one, or whose last one ended, has none for it. */
+export function sessionScopes({ readWork, owners, place }: SessionScopesDeps): SessionScopes {
   async function scopeOf(
     principal: Principal,
     tenant: TenantId,
@@ -57,9 +73,9 @@ export function tabScopes({ readWork, owners, place }: TabScopesDeps): SessionSc
     async placesOf(principal, tenant, session, scopes) {
       const own = await scopeOf(principal, tenant, session)
       if (own.kind === 'denied' || own.kind === 'unavailable') return { kind: own.kind }
-      const known = new Map<string, Promise<Place>>()
+      const known = new Map<string, Promise<ScopePlace>>()
       /** A session sent out stands under the one that sent it, and under the conversation all of them came from. */
-      const placeOf = async (opener: SessionId): Promise<Place> => {
+      const placeOf = async (opener: SessionId): Promise<ScopePlace> => {
         if (opener === session) return { session: opener }
         const at = await place()?.({ principal, tenant, session: opener })
         if (at === undefined || 'refused' in at) return 'unknown'
@@ -67,7 +83,7 @@ export function tabScopes({ readWork, owners, place }: TabScopesDeps): SessionSc
         const under = parent !== null && (parent === session || conversation === session)
         return under ? { session: opener } : 'elsewhere'
       }
-      const ofScope = async (scope: string): Promise<Place> => {
+      const ofScope = async (scope: string): Promise<ScopePlace> => {
         const opener = await openerOf(tenant, scope)
         if (opener === undefined) return 'unknown'
         const found = known.get(opener) ?? placeOf(opener)
@@ -84,9 +100,9 @@ export function tabScopes({ readWork, owners, place }: TabScopesDeps): SessionSc
   }
 }
 
-export function tabScopesOf(ctx: Context): SessionScopes {
+export function sessionScopesOf(ctx: Context): SessionScopes {
   const reader = ctx.intercept(sessionKey, { caller: 'reader' })
-  return tabScopes({
+  return sessionScopes({
     readWork: sessionWorkReaderOf(ctx) as never,
     owners: () => toolHitlHolder(ctx).scopeOwners(),
     place() {

@@ -2,6 +2,13 @@ export { createAuthor, type CommandGates } from './author.ts'
 export { askStateSchema } from './ask-protocol.ts'
 export { answersOf } from './ask-result.ts'
 export { formCard, type FormCard, type FormFieldInput } from './ask-form.ts'
+export {
+  HANDED_BACK,
+  handedBackText,
+  handOverOptions,
+  waitsForPerson,
+  type CardWaits,
+} from './hand-over-card.ts'
 export { contextPort, type ContextPort } from './context-port.ts'
 export type { BoundFacility, DeviceAuthorEnvironment } from './environment.ts'
 export {

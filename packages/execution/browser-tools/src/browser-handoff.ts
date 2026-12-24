@@ -6,7 +6,6 @@ import {
 } from '@omne-harness/browser-contract'
 import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { ToolDecision } from '@omne-harness/tool-contract'
 import {
   describedAdoption,
   type CheckpointedToolExecutor,
@@ -14,8 +13,6 @@ import {
   type ToolExecutionScope,
   type ToolSegmentContext,
 } from '@omne-harness/tool-contract/provider'
-import { answersOf } from '@omne-harness/tool-definitions/authoring'
-import { contextPort } from '@omne-harness/tool-definitions/authoring'
 import { browserFacility } from '@omne-harness/browser-contract'
 import {
   BROWSER_RETURN_AFTER_DEFAULT,
@@ -23,9 +20,16 @@ import {
   returnAfterMsOf,
 } from './browser-keeping.ts'
 import type { Browser, BrowserAuthorEnvironment } from './environment.ts'
-import { tree, type Arguments } from '@omne-harness/tool-definitions/authoring'
+import {
+  contextPort,
+  handedBackText,
+  handOverOptions,
+  tree,
+  waitsForPerson,
+  type Arguments,
+  type CardWaits,
+} from '@omne-harness/tool-definitions/authoring'
 
-export type CardWaits = 'yes' | 'no' | 'unknown'
 /** Where a Browser call runs: its own token for a hand-off, and whether the card of a hand-off still waits. */
 export type BrowserHandoffPort = Readonly<{
   token: string
@@ -85,17 +89,8 @@ export const TAKEN_BACK =
 type HandoffState = Readonly<{ tab: string; token: string }>
 const STATE_MAX_BYTES = 4096
 
-const GIVE_BACK = 'o1'
-const CANNOT = 'o2'
-/** The answers of the card, as whoever gives the tab back answers it. */
-export const HANDED_BACK = Object.freeze({ done: GIVE_BACK, cannot: CANNOT })
 const closedResult =
   'The hand-off was closed before the person answered: nobody came in the time the tenant allows, or it was called off. The next command on the tab takes it back, unless the person has it for themselves or locked it.'
-
-const waitsFor = (ms: number | null): string =>
-  ms === null
-    ? '不处理，它会一直等你。'
-    : `${String(ms / 60_000)} 分钟没人动这一页，它就不等了，自己另想办法。`
 
 function card(reason: string, page: PageBrief, returnAfterMs: number | null) {
   const site = (() => {
@@ -109,7 +104,7 @@ function card(reason: string, page: PageBrief, returnAfterMs: number | null) {
     cardId: 'h1',
     kind: 'question',
     title: reason,
-    description: `agent 需要你在这一页上做一件事：${reason}。到浏览器里按「接管」做完，再按「交还」；也可以在这里答一句。${waitsFor(returnAfterMs)}`,
+    description: `agent 需要你在这一页上做一件事：${reason}。到浏览器里按「接管」做完，再按「交还」；也可以在这里答一句。${waitsForPerson(returnAfterMs, '这一页')}`,
     declineConsequence: 'agent 收到你没有答复，会接着用这一页。',
     detail: {
       state: 'given',
@@ -119,24 +114,8 @@ function card(reason: string, page: PageBrief, returnAfterMs: number | null) {
       ],
       typed: { kind: 'browser-tab', value: JSON.stringify({ tab: page.tab }) },
     },
-    options: [
-      { id: GIVE_BACK, label: '交回', description: '我做完了，把这一页还给 agent。' },
-      { id: CANNOT, label: '做不了', description: '这件事我做不了，agent 要换个办法。' },
-    ],
+    options: handOverOptions('这一页'),
   }
-}
-
-const SELECTED: Readonly<Record<string, string>> = {
-  [GIVE_BACK]: 'the person gave the page back',
-  [CANNOT]: 'the person cannot do it; find another way',
-}
-
-function answerText(response: ToolDecision<unknown>): string {
-  if (response.kind === 'declined') return 'the person declined to reply'
-  const answer = answersOf(response, 1)?.[0]
-  if (answer?.kind === 'text') return `the person wrote: ${JSON.stringify(answer.text)}`
-  const selected = answer?.kind === 'selection' ? SELECTED[answer.optionId] : undefined
-  return selected ?? 'the person did not answer'
 }
 
 const encoder = new TextEncoder()
@@ -217,7 +196,7 @@ export function handoffExecutor(
       const browser = environment.device(browserFacility)
       const state = readState(checkpoint)
       if (state === undefined) return fail({ kind: 'invalid', reason: 'handoff-state-unreadable' })
-      const answer = answerText(response)
+      const answer = handedBackText(response, 'page')
       const back = await browser.takeBack({ tab: state.tab, token: state.token, answered: true })
       const head = `Browser handoff tab=${state.tab}: ${answer}`
       if (back.kind === 'done') return done(page(back.value, `done ${head}`))

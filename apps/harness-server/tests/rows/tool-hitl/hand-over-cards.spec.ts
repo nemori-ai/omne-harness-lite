@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { answerCard } from '../../../src/rows/browser/handoff-cards.ts'
+import { answerCard } from '../../../src/rows/tool-hitl/hand-over-cards.ts'
 
 const tenantOf = (account: string): TenantId => {
   const parsed = tenantCodec.parse(

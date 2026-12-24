@@ -1,23 +1,36 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { Principal } from '@omne-harness/access-cordis-contract'
+import type { AnswerOf, Principal } from '@omne-harness/access-cordis-contract'
 import {
   accessCallsKey,
   type AccessCallsService,
 } from '@omne-harness/access-cordis-contract/cordis'
-import type { HandoffCards } from '@omne-harness/browser-access'
-import { HANDED_BACK } from '@omne-harness/browser-tools'
 import {
   humanInterventionProtocol,
   type HumanInterventionProtocol,
 } from '@omne-harness/human-intervention-protocol'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { AnswerOf } from '@omne-harness/access-cordis-contract'
 import {
   decodeToolInvocationRef,
   readToolInvocationRef,
 } from '@omne-harness/tool-contract/provider'
+import { toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
+import { HANDED_BACK, type CardWaits } from '@omne-harness/tool-definitions/authoring'
 import { principalFacts } from '../session-access/index.ts'
-import { cardWaitsOf } from './tool-bindings.ts'
+
+/** Whether the call that handed something to a person still waits for them, told by the token the thing has of it. */
+export function cardWaitsOf(ctx: Context) {
+  return async (principal: unknown, tenant: TenantId, token: string): Promise<CardWaits> => {
+    const reference = decodeToolInvocationRef(token)
+    const runtime = ctx.get(toolRuntimeKey, false)
+    if (runtime === undefined || 'failure' in reference) return 'unknown'
+    const contact = await runtime.queries
+      .contact({ principal, tenant, reference: reference.ok })
+      .catch(() => undefined)
+    if (contact === undefined || 'failure' in contact) return 'unknown'
+    if (contact.ok.kind === 'holding') return 'yes'
+    return contact.ok.kind === 'unknown' ? 'unknown' : 'no'
+  }
+}
 
 type Operations = HumanInterventionProtocol['operations']
 type Perform = <K extends 'list-cards' | 'submit-reply'>(
@@ -25,7 +38,8 @@ type Perform = <K extends 'list-cards' | 'submit-reply'>(
   body: Readonly<Record<string, unknown>>,
   id: string,
 ) => Promise<AnswerOf<Operations[K]> | undefined>
-type Said = Awaited<ReturnType<HandoffCards['answer']>>
+/** `waits`: the card is there still and could not be answered so; `gone`: nobody waits for it any more. */
+export type Said = 'answered' | 'gone' | 'waits' | 'unknown'
 
 const PAGE = 50
 
@@ -47,7 +61,7 @@ async function cardOf(perform: Perform, tenant: TenantId, call: string, id: stri
   }
 }
 
-/** Gives the tab back as the answer to the card it was given with, the way the person's own click on that card does. */
+/** Gives a thing back as the answer to the card it was given with, the way the person's own click on that card does. */
 export async function answerCard(
   perform: Perform,
   waits: () => Promise<'yes' | 'no' | 'unknown'>,
@@ -76,9 +90,18 @@ export async function answerCard(
   return answer.body.kind === 'invalidated' ? 'gone' : 'answered'
 }
 
-export function handoffCardsOf(ctx: Context): HandoffCards {
+export type HandOverCards = Readonly<{
+  answer: (
+    principal: Principal,
+    tenant: TenantId,
+    token: string,
+    did: 'done' | 'cannot',
+  ) => Promise<Said>
+}>
+/** `of`: the name of the thing in the identity of the answer, so that no two kinds have one. */
+export function handOverCardsOf(ctx: Context, of: string): HandOverCards {
   return {
-    async answer(principal: Principal, tenant, token, did) {
+    async answer(principal, tenant, token, did) {
       const calls = ctx.get(accessCallsKey, false) as AccessCallsService | undefined
       const reference = decodeToolInvocationRef(token)
       const facts = principalFacts.describe(principal)
@@ -102,7 +125,7 @@ export function handoffCardsOf(ctx: Context): HandoffCards {
         tenant,
         call,
         did,
-        id: `browser-return/${call}/${did}`,
+        id: `${of}/${call}/${did}`,
       })
     },
   }

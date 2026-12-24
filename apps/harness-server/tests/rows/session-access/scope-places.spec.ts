@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { tabScopes, type TabScopesDeps } from '../../../src/rows/browser/tab-scopes.ts'
+import {
+  sessionScopes,
+  type SessionScopesDeps,
+} from '../../../src/rows/session-access/scope-places.ts'
 
 const tenantOf = (account: string): TenantId => {
   const parsed = tenantCodec.parse(
@@ -14,8 +17,8 @@ const tenant = tenantOf('acc_0123456789abcdefghjkmnpqrs')
 const OTHER = tenantOf('acc_1123456789abcdefghjkmnpqrs')
 const PRINCIPAL = { kind: 'login' } as unknown as Principal
 
-const scopesOver = (readWork: TabScopesDeps['readWork']) =>
-  tabScopes({ readWork, owners: () => undefined, place: () => undefined })
+const scopesOver = (readWork: SessionScopesDeps['readWork']) =>
+  sessionScopes({ readWork, owners: () => undefined, place: () => undefined })
 
 describe('the scope a session opens tabs in', () => {
   it('takes the scope of the latest context scope, ending when it is missing or ended', async () => {
@@ -71,7 +74,7 @@ describe('which session opened the tabs of a scope', () => {
   }
   const world = (work: unknown = { ok: { contextScopes: [] } }) => {
     const looked: string[] = []
-    const scopes = tabScopes({
+    const scopes = sessionScopes({
       readWork: async () => work as never,
       owners: () => ({
         async lookup({ ref }) {

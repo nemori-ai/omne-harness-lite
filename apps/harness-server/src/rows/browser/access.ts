@@ -24,10 +24,11 @@ import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { BROWSER_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
-import { agentNoticesOf, browserInputSource, callClosingOf } from './agent-notices.ts'
-import { handoffCardsOf } from './handoff-cards.ts'
+import { callClosingOf } from '../session-input-sources/close-call.ts'
+import { agentNoticesOf, browserInputSource } from './agent-notices.ts'
+import { handOverCardsOf } from '../tool-hitl/hand-over-cards.ts'
 import { offerLapseSide } from './lapse.ts'
-import { tabScopesOf } from './tab-scopes.ts'
+import { sessionScopesOf } from '../session-access/scope-places.ts'
 import { browserChoicesOf } from './tool-bindings.ts'
 
 /** A login that acts for a tenant is the person the tenant is. */
@@ -62,6 +63,7 @@ export function noBrowserFrom(
     close: absent,
     unlock: absent,
     giveBack: absent,
+    replied: absent,
     heard: absent,
     use: absent,
     handFile: absent,
@@ -156,11 +158,11 @@ const systemOf = (ctx: Context) => ctx.get(BROWSER_PRINCIPAL_KEY) as unknown
 
 const plugin = createBrowserAccessPlugin({
   principals: principalsOf,
-  scopes: tabScopesOf,
+  scopes: sessionScopesOf,
   people: peopleOf,
   settings: settingsOf,
   notices: ctx => agentNoticesOf(ctx, systemOf(ctx)),
-  cards: handoffCardsOf,
+  cards: ctx => handOverCardsOf(ctx, 'browser-return'),
   remembered: rememberedOf,
   sights: ctx => sightsFrom(hostBrowserOffer(ctx)),
 })
@@ -186,7 +188,7 @@ export const browserAccessRow = defineRow({
       })
       offerLapseSide(ctx, {
         notices: agentNoticesOf(ctx, systemOf(ctx)),
-        close: callClosingOf(ctx),
+        close: callClosingOf(ctx, 'nobody touched the tab for the time the tenant set'),
       })
       return plugin.apply(ctx, config)
     },
