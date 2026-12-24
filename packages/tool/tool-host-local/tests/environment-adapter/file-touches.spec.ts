@@ -14,7 +14,7 @@ import {
 import { createHostFiles, hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { isToolFileTouches } from '@omne-harness/tool-contract/provider'
 import { createAuthorEnvironment } from '../../src/author-environment.ts'
-import { fileTouchesOf } from '../../src/file-touches.ts'
+import { COMPARED_BYTES, fileTouchesOf } from '../../src/file-touches.ts'
 import { callId, principalA, tenantA } from '../coordinator-values.ts'
 
 let base: string
@@ -222,4 +222,32 @@ it('puts a read at when it began and a change at when it was done', async () => 
     await request()
     expect(last(), name).toBe(took[name]?.[1])
   }
+})
+
+it('compares the texts of one call on one effort, and past so many bytes not at all', async () => {
+  const own = call()
+  const lines = (line: (index: number) => string) =>
+    Array.from({ length: 300 }, (_, index) => `${line(index)}\n`).join('')
+  const before = lines(index => `${index}`)
+  const after = lines(index => (index % 2 === 0 ? 'x' : `${index}`))
+  const paths = ['a', 'b', 'c', 'd']
+  for (const path of paths) {
+    await writeFile(at(path), before)
+    await own.files.read({ path: at(path) })
+  }
+  await own.files.commitBatch({
+    entries: paths.map(path => ({
+      path: at(path),
+      bytes: text(after),
+      expected: { digest: sha(before) as `sha256:${string}` },
+    })),
+  })
+  const places = () =>
+    filesOf(own)?.flatMap(file => (file.kind === 'written' ? [file.lines?.places.length] : []))
+  expect(places()).toEqual([150, 150, 1, 1])
+
+  const bytes = text('0123456789abcde\n'.repeat((COMPARED_BYTES * 3) / 4 / 16))
+  for (const path of ['e', 'f', 'g'])
+    await own.files.write({ path: at(path), bytes, mode: 'create' })
+  expect(places()?.slice(-3)).toEqual([1, 1, undefined])
 })

@@ -1,7 +1,7 @@
 import { createHash, type Hash } from 'node:crypto'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { workspaceCodec } from '@omne-harness/legal-identity'
-import { lineChanges, type LineChanges } from '@omne-harness/line-changes'
+import { lineChangeEffort, lineChanges, type LineChanges } from '@omne-harness/line-changes'
 import type {
   FileContentDigest,
   FileStamp,
@@ -41,10 +41,17 @@ const textOf = (bytes: Uint8Array): string | null => {
   }
 }
 
-function linesBetween(before: Uint8Array | null, after: Uint8Array): LineChanges | null {
-  if (before === null || after.byteLength > COMPARED_BYTES) return null
-  const [old, now] = [textOf(before), textOf(after)]
-  return old === null || now === null ? null : lineChanges(old, now)
+/** The texts of one call are compared on one effort, and not at all past so many bytes of them. */
+function createLineComparison() {
+  const effort = lineChangeEffort()
+  let room = 2 * COMPARED_BYTES
+  return (before: Uint8Array | null, after: Uint8Array): LineChanges | null => {
+    if (before === null || after.byteLength > COMPARED_BYTES) return null
+    room -= before.byteLength + after.byteLength
+    if (room < 0) return null
+    const [old, now] = [textOf(before), textOf(after)]
+    return old === null || now === null ? null : lineChanges(old, now, effort)
+  }
 }
 
 const placesOnly = (lines: LineChanges): LineChanges => ({
@@ -115,6 +122,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
   const root = pinned?.workspace == null ? undefined : pinned.path
   const { known, page } = createKnownContents()
   const files: ToolFileTouch[] = []
+  const linesBetween = createLineComparison()
   let textLines = 0
 
   /** The way down from the root, by the directory the facility says it opened; none for what is outside. */

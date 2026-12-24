@@ -15,23 +15,43 @@ export type LineChanges = Readonly<{ places: readonly LineChange[]; more: number
 
 export const LINE_CHANGE_BOUNDS = Object.freeze({ textLines: 40, lineLength: 400, places: 200 })
 
-/** Past so many changed lines the search for the least change stops, and all between is one place. */
-const LEAST_CHANGE_SEARCH = 1_000
+/** What finding the least change may take, some 30 ms in all; once used up, all between is one place. */
+export type LineChangeEffort = { left: number }
+
+export const lineChangeEffort = (): LineChangeEffort => ({ left: 250_000 })
+
+const CHARACTERS_FOR_ONE = 32
 
 /** Each with its end, so that a last line without one is another line. */
 const linesOf = (text: string): string[] => text.match(/[^\n]*\n|[^\n]+$/gu) ?? []
 
 type Place = Readonly<{ before: Lines; after: Lines }>
 
-function placesBetween(before: string[], after: string[], offset: number): readonly Place[] {
-  const parts = diffArrays(before, after, { maxEditLength: LEAST_CHANGE_SEARCH })
-  if (parts === undefined)
-    return [
-      {
-        before: { start: offset, count: before.length },
-        after: { start: offset, count: after.length },
-      },
-    ]
+function leastChange(before: string[], after: string[], effort: LineChangeEffort) {
+  const most = Math.floor(Math.sqrt(Math.max(0, effort.left)))
+  if (Math.abs(before.length - after.length) > most) return undefined
+  const parts = diffArrays(before, after, { maxEditLength: most })
+  const changed = parts?.reduce(
+    (sum, { added, removed, value }) => sum + (added || removed ? value.length : 0),
+    0,
+  )
+  effort.left -= (changed ?? most) ** 2
+  return parts
+}
+
+function placesBetween(
+  before: string[],
+  after: string[],
+  { offset, effort }: Readonly<{ offset: number; effort: LineChangeEffort }>,
+): readonly Place[] {
+  const whole = {
+    before: { start: offset, count: before.length },
+    after: { start: offset, count: after.length },
+  }
+  if (before.length === 0 || after.length === 0)
+    return before.length === after.length ? [] : [whole]
+  const parts = leastChange(before, after, effort)
+  if (parts === undefined) return [whole]
   const places: Place[] = []
   let [old, now] = [offset, offset]
   let open: { removed: number; added: number } | undefined
@@ -77,14 +97,19 @@ const shown = (line: string): string => {
     : text
 }
 
-export function lineChanges(before: string, after: string): LineChanges {
+export function lineChanges(
+  before: string,
+  after: string,
+  effort: LineChangeEffort = lineChangeEffort(),
+): LineChanges {
+  effort.left -= Math.floor((before.length + after.length) / CHARACTERS_FOR_ONE)
   const [old, now] = [linesOf(before), linesOf(after)]
   const start = sharedStart(old, now)
   const end = sharedEnd(old, now, start)
   const places = placesBetween(
     old.slice(start, old.length - end),
     now.slice(start, now.length - end),
-    start,
+    { offset: start, effort },
   )
   let room: number = LINE_CHANGE_BOUNDS.textLines
   const told = places.slice(0, LINE_CHANGE_BOUNDS.places).map((place): LineChange => {
