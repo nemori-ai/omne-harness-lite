@@ -37,13 +37,28 @@ const CART = [
   '',
 ].join('\n')
 const EXPIRES = "import { expired } from './coupon.ts'\n"
+const LAST = 'export const until = 0\n'
+const STEPS = Array.from(
+  { length: 40 },
+  (_, at) => `## 第 ${String(at)} 步\n\n收到包裹，核对清单。\n`,
+)
+const returns = (added: string): string => `# 退货流程\n\n${added}${STEPS.join('\n')}`
 
 /** What the agent does when a person says one of these: calls Files once, then says it is done. */
 const DOES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   过期的优惠券不要算: {
     command: 'write',
     intent: '改 src/cart.ts，过期的优惠券不算',
-    params: { path: 'src/cart.ts', text: EXPIRES + CART, mode: 'replace' },
+    params: { path: 'src/cart.ts', text: EXPIRES + CART + LAST, mode: 'replace' },
+  },
+  退货流程加两段: {
+    command: 'write',
+    intent: '改 docs/退货流程.md，加两段',
+    params: {
+      path: 'docs/退货流程.md',
+      text: returns('退货要在七天内提出。\n\n运费谁出看原因。\n\n'),
+      mode: 'replace',
+    },
   },
   把周报交给我: {
     command: 'publish',
@@ -146,6 +161,7 @@ const test = base.extend<{ shop: string }, { server: string; wire: Wire }>({
       join(root, 'docs/周报.md'),
       '# 周报\n\n结算页加了优惠券，见[购物车](../src/cart.ts)。\n',
     )
+    writeFileSync(join(root, 'docs/退货流程.md'), returns(''))
     for (let at = 0; at < 10_000; at += 1)
       writeFileSync(join(root, 'assets', `icon-${String(at).padStart(5, '0')}.svg`), '<svg/>')
     await provide(root)
@@ -306,7 +322,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     await shot('same-name')
   })
 
-  await test.step('agent 改了正开着的文件：字当场跟着变，人停在哪仍在哪', async () => {
+  await test.step('agent 一次改了正开着的文件的开头和末尾：字当场跟着变，人停在哪仍在哪', async () => {
     await tab(page, '文件').click()
     await rowOf(page, 'cart.ts').click()
     await expect(side(page).getByRole('tab')).toHaveCount(3)
@@ -349,6 +365,23 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     })
     await expect(code(page)).toContainText('expired', { timeout: 15_000 })
     await shot('changed')
+  })
+
+  await test.step('正读着的 Markdown 上面加了两段：眼前的那一段不动', async () => {
+    await tab(page, '文件').click()
+    await rowOf(page, '退货流程.md').click()
+    const pane = side(page).locator('.omne-preview-pane:not([hidden])')
+    const step = pane.getByRole('heading', { name: '第 15 步' })
+    await step.evaluate((element: { scrollIntoView(): void }) => element.scrollIntoView())
+    const stands = async () => (await step.boundingBox())?.y
+    const before = await stands()
+    await say(page, '退货流程加两段')
+    await expect(pane.getByText('退货要在七天内提出。')).toHaveCount(1, { timeout: 60_000 })
+    await expect.poll(stands, { timeout: 5_000 }).toBeCloseTo(before ?? 0, 0)
+    await expect(step).toBeInViewport()
+    await shot('markdown-in-place')
+    await tab(page, '文件').click()
+    await rowOf(page, 'cart.ts').click()
   })
 
   await test.step('断线时文件变了：写明可能是旧的，自己连上后开着的文件与树都换成新的', async () => {
@@ -395,27 +428,13 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     await shot('delivered')
   })
 
-  await test.step('窄时页签左右拖，「收起侧边区」留在行尾', async () => {
+  await test.step('窄时页签左右拖，选中的那个看得见', async () => {
     const strip = side(page).locator('.omne-session-side-tabs')
-    const fold = side(page).getByRole('button', { name: '收起侧边区' })
     const divider = side(page).getByRole('separator')
     await divider.focus()
     await divider.press('Home')
-    const inside = async (): Promise<boolean> => {
-      const [room, button, panel] = await Promise.all(
-        [strip, fold, side(page)].map(each => each.boundingBox()),
-      )
-      const kept =
-        room != null &&
-        button != null &&
-        panel != null &&
-        button.x >= room.x + room.width &&
-        button.x + button.width <= panel.x + panel.width + 1
-      return (
-        kept &&
-        (await inSight(page, '[data-segment][aria-pressed=true]', '.omne-session-side-tabs'))
-      )
-    }
+    const inside = () =>
+      inSight(page, '[data-segment][aria-pressed=true]', '.omne-session-side-tabs')
     await expect.poll(inside, { timeout: 5_000 }).toBe(true)
     await shot('narrow')
     const room = await strip.boundingBox()

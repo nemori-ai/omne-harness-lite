@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { EditorState } from '@codemirror/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SourceRead } from '@omne-harness/file-view-contract'
 import type { FileViewHost } from '../src/host.ts'
 import { FileView, type FileViewProps } from '../src/view/file-view.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
-import { changeBetween } from '../src/view/code-editor.ts'
+import { changesInto } from '../src/view/code-editor.ts'
 import { HtmlPreview, RUN_LIMIT } from '../src/view/html-preview.tsx'
 import { mountReadingCopy } from '../src/view/reading-copy.ts'
 import { memorySource, previewed, TENANT } from './fixtures/memory-source.ts'
@@ -185,9 +186,56 @@ describe('会话文件阅读副本', () => {
     await waitFor(() => expect(lines.textContent).toContain('const b = 3'))
     expect(document.querySelector('.cm-content')).toBe(lines)
     expect(lines.textContent).toContain('import x')
-    expect(changeBetween('abcXdef', 'abcYYdef')).toEqual({ from: 3, to: 4, insert: 'YY' })
-    expect(changeBetween('aa', 'aaa')).toEqual({ from: 2, to: 2, insert: 'a' })
-    expect(changeBetween('same', 'same')).toEqual({ from: 4, to: 4, insert: '' })
+  })
+
+  it('一次改了开头和末尾，中间的行一个字不碰；末尾没有换行、整份换掉与没有变也对', () => {
+    const doc = (text: string) => EditorState.create({ doc: text }).doc
+    const into = (was: string, now: string) => {
+      const changes = changesInto(doc(was), doc(now))
+      const after = EditorState.create({ doc: was }).update({ changes: [...changes] }).newDoc
+      expect(after.toString()).toBe(now)
+      return changes
+    }
+    expect(into('a\nb\nc\nd\n', 'x\na\nb\nc\nd\ne\n')).toEqual([
+      { from: 0, to: 0, insert: 'x\n' },
+      { from: 8, to: 8, insert: 'e\n' },
+    ])
+    expect(into('a\nb\nc', 'a!\nb\nc\nd')).toEqual([
+      { from: 1, to: 1, insert: '!' },
+      { from: 5, to: 5, insert: '\nd' },
+    ])
+    expect(into('a\n', '')).toHaveLength(1)
+    expect(into('', 'a')).toHaveLength(1)
+    expect(into('same', 'same')).toEqual([])
+  })
+
+  it('读到半路时上面加了两段，眼前那一段留在原处；没有滚过的留在顶上', async () => {
+    const steps = Array.from({ length: 30 }, (_, at) => `第 ${String(at)} 步`)
+    const page = (parts: readonly string[]) => encode(parts.join('\n\n'))
+    const source = memorySource('a.md', 'text/markdown', page(steps))
+    const { container } = render(<FileView source={source} />)
+    expect(await screen.findByText('第 0 步')).not.toBeNull()
+    let scrollTop = 200
+    vi.spyOn(container, 'scrollHeight', 'get').mockReturnValue(1000)
+    vi.spyOn(container, 'clientHeight', 'get').mockReturnValue(100)
+    vi.spyOn(container, 'scrollTop', 'get').mockImplementation(() => scrollTop)
+    vi.spyOn(container, 'scrollTop', 'set').mockImplementation(to => void (scrollTop = to))
+    container.style.overflowY = 'auto'
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const row = [...container.querySelectorAll('p:not(.omne-preview-name)')].indexOf(this)
+      return this === container
+        ? new DOMRect(0, 0, 100, 100)
+        : new DOMRect(0, row * 20 - scrollTop, 100, 20)
+    })
+    act(() => source.become({}, page(['新一段', '又一段', ...steps.with(10, '改过的一步')])))
+    expect(await screen.findByText('新一段')).not.toBeNull()
+    expect(scrollTop).toBe(240)
+    scrollTop = 0
+    act(() => source.become({}, page(['最上面', ...steps])))
+    expect(await screen.findByText('最上面')).not.toBeNull()
+    expect(scrollTop).toBe(0)
   })
 
   it('来源说看到的可能不是现在的样子，就写在头的下面，正文照旧；说回来就撤掉', async () => {

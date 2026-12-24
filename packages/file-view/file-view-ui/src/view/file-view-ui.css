@@ -137,6 +137,9 @@
 }
 
 @layer omne-builtin {
+  .omne-file-body {
+    display: contents;
+  }
   .omne-preview-bar {
     display: flex;
     justify-content: flex-end;

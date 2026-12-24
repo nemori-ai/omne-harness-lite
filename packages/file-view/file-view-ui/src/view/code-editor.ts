@@ -8,9 +8,10 @@ import {
 } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
-import { Compartment, EditorState } from '@codemirror/state'
+import { Compartment, EditorState, type ChangeSpec, type Text } from '@codemirror/state'
 import { drawSelection, EditorView, keymap, lineNumbers } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
+import { textEdits, type TextPosition } from '@omne-harness/file-view-contract'
 
 const KEYWORD = 'var(--omne-code-keyword)'
 const LITERAL = 'var(--omne-code-literal)'
@@ -97,13 +98,17 @@ export type CodeEditor = Readonly<{
   destroy: () => void
 }>
 
-export function changeBetween(was: string, now: string) {
-  const shorter = Math.min(was.length, now.length)
-  let from = 0
-  while (from < shorter && was[from] === now[from]) from += 1
-  let end = 0
-  while (end < shorter - from && was[was.length - 1 - end] === now[now.length - 1 - end]) end += 1
-  return { from, to: was.length - end, insert: now.slice(from, now.length - end) }
+const newDocument = (text: string): Text => EditorState.create({ doc: text }).doc
+
+/** The lines that stay are not touched, so the ones looked at keep their place however many others change. */
+export function changesInto(before: Text, after: Text): readonly ChangeSpec[] {
+  const at = ({ line, column }: TextPosition): number =>
+    line < before.lines ? before.line(line + 1).from + column : before.length
+  return textEdits(before.toString(), after.toString()).map(({ from, to, insert }) => ({
+    from: at(from),
+    to: at(to),
+    insert,
+  }))
 }
 
 /** A read-only reader of one text: line numbers, find, folding, and the inks of its language once that has loaded.
@@ -151,10 +156,7 @@ export function openCode(
   )
   return {
     wrap: on => view.dispatch({ effects: wrapping.reconfigure(on ? EditorView.lineWrapping : []) }),
-    turnInto: text => {
-      const now = EditorState.create({ doc: text }).doc.toString()
-      view.dispatch({ changes: changeBetween(view.state.doc.toString(), now) })
-    },
+    turnInto: text => view.dispatch({ changes: changesInto(view.state.doc, newDocument(text)) }),
     destroy: () => {
       live = false
       view.destroy()

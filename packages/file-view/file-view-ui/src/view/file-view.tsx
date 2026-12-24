@@ -15,6 +15,7 @@ import { isFileLink } from '../model/preview-document.ts'
 import { sizeWords } from '../model/size-words.ts'
 import { readVersion, type WholeFile } from '../model/whole-file.ts'
 import { KEEP, NoPreview } from './fallback-preview.tsx'
+import { HeldReading } from './held-reading.tsx'
 import { OriginalKeptContext, PreviewBarContext, PreviewOwnsSaveContext } from './preview-tools.tsx'
 import { previewerOf } from './previewers.ts'
 
@@ -155,7 +156,9 @@ export function FileView({
       {said === null ? null : <p role="status">{said}</p>}
       <OriginalKeptContext.Provider value={keeps}>
         <PreviewOwnsSaveContext.Provider value={setOwnsSave}>
-          <PreviewBarContext.Provider value={bar}>{body()}</PreviewBarContext.Provider>
+          <PreviewBarContext.Provider value={bar}>
+            <HeldReading version={bytes}>{body()}</HeldReading>
+          </PreviewBarContext.Provider>
         </PreviewOwnsSaveContext.Provider>
       </OriginalKeptContext.Provider>
     </>
