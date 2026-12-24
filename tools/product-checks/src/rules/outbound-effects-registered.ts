@@ -53,6 +53,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'not the server: the tests of the computer group start their own windows with it',
   'execution/video/src/index.ts':
     'gated for Files: ffprobe and ffmpeg run for Files open after its start authority answered started, and for video.transcribe inside the conversion of a medium the byte store already holds; either way they read a private copy of the bytes and reach no network',
+  'workspace/workspace-copies-git/src/git-command.ts':
+    'no effect: git merges what it was given in a private directory that goes away with the answer, and reaches no network',
   'mcp/mcp-host-local/src/':
     'gated for tool calls by the start authority; discovery and token traffic carry what the vault holds, and the vault is written before the facts',
   'storage/sqlite-provider/src/service.ts':

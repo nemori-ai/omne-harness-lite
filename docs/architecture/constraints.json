@@ -1284,6 +1284,14 @@
       "source": "packages/workspace/SPEC.md"
     },
     {
+      "id": "packages/workspace/workspace-copies-git",
+      "paths": ["packages/workspace/workspace-copies-git/src/**"],
+      "layer": "unknown",
+      "domains": ["workspace"],
+      "status": "candidate",
+      "source": "packages/workspace/SPEC.md"
+    },
+    {
       "id": "packages/workspace/workspace-tools",
       "paths": ["packages/workspace/workspace-tools/src/**"],
       "layer": "unknown",
@@ -2338,6 +2346,7 @@
         "packages/workspace/workspace",
         "packages/workspace/workspace-filesystem",
         "packages/workspace/workspace-git",
+        "packages/workspace/workspace-copies-git",
         "packages/workspace/workspace-cordis-contract",
         "packages/workspace/workspace-local",
         "packages/workspace/workspace-protocol",
@@ -2375,6 +2384,7 @@
       "to": [
         "packages/workspace/workspace-filesystem",
         "packages/workspace/workspace-git",
+        "packages/workspace/workspace-copies-git",
         "packages/workspace/workspace-cordis-contract",
         "packages/workspace/workspace-local",
         "packages/workspace/workspace-protocol",
@@ -2390,6 +2400,7 @@
         "packages/workspace/workspace",
         "packages/workspace/workspace-filesystem",
         "packages/workspace/workspace-git",
+        "packages/workspace/workspace-copies-git",
         "packages/workspace/workspace-cordis-contract",
         "packages/workspace/workspace-local",
         "packages/workspace/workspace-protocol",
@@ -2413,6 +2424,7 @@
         "packages/workspace/workspace",
         "packages/workspace/workspace-filesystem",
         "packages/workspace/workspace-git",
+        "packages/workspace/workspace-copies-git",
         "packages/workspace/workspace-cordis-contract",
         "packages/workspace/workspace-local",
         "packages/workspace/workspace-protocol",
@@ -2461,6 +2473,7 @@
         "packages/workspace/workspace-local",
         "packages/workspace/workspace-filesystem",
         "packages/workspace/workspace-git",
+        "packages/workspace/workspace-copies-git",
         "packages/workspace/workspace-access",
         "packages/workspace/workspace-tools"
       ],
@@ -2474,6 +2487,7 @@
         "packages/workspace/workspace-local",
         "packages/workspace/workspace-filesystem",
         "packages/workspace/workspace-git",
+        "packages/workspace/workspace-copies-git",
         "packages/workspace/workspace-tools"
       ],
       "source": "packages/workspace/SPEC.md"
@@ -2488,6 +2502,7 @@
         "packages/workspace/workspace-local",
         "packages/workspace/workspace-filesystem",
         "packages/workspace/workspace-git",
+        "packages/workspace/workspace-copies-git",
         "packages/workspace/workspace-protocol",
         "packages/workspace/workspace-access"
       ],
