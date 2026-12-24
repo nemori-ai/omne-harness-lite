@@ -263,7 +263,11 @@ export function createWorkspaceContribution(
     if (operation === null) return invalid('invalid-request')
     try {
       const { address } = body
-      const answer = await ready.faces.instances.claim(ready.caller, { operation, address })
+      const answer = await ready.faces.instances.claim(ready.caller, {
+        operation,
+        address,
+        register: true,
+      })
       return committed(answer, claimedOf)
     } catch {
       return UNKNOWN

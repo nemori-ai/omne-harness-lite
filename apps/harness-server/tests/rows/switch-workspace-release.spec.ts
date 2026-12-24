@@ -210,6 +210,7 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
         const text = answers.join('\n')
         expect(text.match(/refused reason=not-permitted\nNothing changed\./gu)).toHaveLength(1)
         expect(text.match(/refused reason=[a-z-]+\nNothing changed\./gu)).toHaveLength(3)
+        expect(text).toContain('only a person can register it')
         expect(text).toContain('give exactly one of directory, workspace, none')
         expect(text).not.toContain('done SwitchWorkspace')
         expect(read(join(blog, 'still-here.txt'))).toBe('s')

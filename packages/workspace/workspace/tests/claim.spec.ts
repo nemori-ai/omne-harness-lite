@@ -8,7 +8,7 @@ const [ALICE, BOB] = [fakeAccess(1), fakeAccess(2)]
 const put = (w: ReturnType<typeof world>, address: string, resource = address) =>
   w.things.put(address, { kinds: ['plain', 'versioned'], resource })
 const claim = (w: ReturnType<typeof world>, address: string, name = address, who = ALICE) =>
-  w.instances.claim(who, { operation: op(`c${name}`), address })
+  w.instances.claim(who, { operation: op(`c${name}`), address, register: true })
 const valueOf = (answer: Answer<ClaimedInstance>): ClaimedInstance => {
   if (answer.kind !== 'done') throw new Error(JSON.stringify(answer))
   return answer.value
@@ -66,6 +66,28 @@ describe('a directory a person points at is taken as an instance they can work i
     const made = valueOf(await claim(left, '/new'))
     expect(made.by).toBe('registered')
     expect(made.workspace).not.toEqual(workspace)
+  })
+
+  it('for a caller that may not register, answers an instance and takes another copy the same way, and leaves the rest to who may', async () => {
+    const w = world()
+    for (const address of ['/a', '/b']) put(w, address, 'repo')
+    put(w, '/shop')
+    const first = valueOf(await claim(w, '/a'))
+    const only = (address: string) =>
+      w.instances.claim(ALICE, { operation: op(`o${address}`), address, register: false })
+    expect(await only('/a')).toMatchObject({
+      kind: 'done',
+      changed: false,
+      value: { ...first, by: 'known' },
+    })
+    expect(await only('/b')).toMatchObject({
+      kind: 'done',
+      changed: true,
+      value: { workspace: first.workspace, by: 'associated' },
+    })
+    expect(await only('/shop')).toEqual({ kind: 'not-performed', reason: 'not-registered' })
+    expect(await only('/nowhere')).toEqual(await claim(w, '/nowhere'))
+    expect(await workspacesOf(w)).toBe(1)
   })
 
   it('does not say whose a directory is that another tenant holds', async () => {

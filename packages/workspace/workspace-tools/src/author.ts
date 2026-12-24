@@ -56,6 +56,13 @@ export const SWITCH_DESCRIPTION =
 const NOT_PERMITTED =
   ' workspace takes the id of a workspace you may use (it starts with wsp_): an instance id or a path is not one, and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref.'
 
+const NOT_REGISTERED =
+  ' This directory belongs to no workspace you may use, and only a person can register it as one: ask the user to choose it for this session. A working copy of a workspace you may use needs no registering.'
+const REFUSED: Readonly<Record<string, string>> = {
+  'not-permitted': NOT_PERMITTED,
+  'not-registered': NOT_REGISTERED,
+}
+
 const NEXT_STEP =
   'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.'
 
@@ -65,7 +72,7 @@ export function answerText(answer: SwitchAnswer): string {
     case 'switched':
       return `done ${NAME} directory=${answer.directory ?? 'none'} associated=${answer.associated ? 'yes' : 'no'}\n${NEXT_STEP}`
     case 'refused':
-      return `refused reason=${answer.reason}\nNothing changed.${answer.reason === 'not-permitted' ? NOT_PERMITTED : ''}`
+      return `refused reason=${answer.reason}\nNothing changed.${REFUSED[answer.reason] ?? ''}`
     case 'half-done':
       return `half-done associated=${answer.associated} reason=${answer.reason}\nThe directory is now an instance of the workspace, but the session was not switched. Call ${NAME} again with the same directory to finish.`
     case 'unavailable':

@@ -43,7 +43,7 @@ type Taken =
   | Extract<Answer<never>, { kind: 'not-performed' | 'unavailable' }>
 
 /** Finds the type that takes an address. */
-async function take(
+export async function take(
   types: TypeLookup,
   tenant: TenantId,
   address: string,

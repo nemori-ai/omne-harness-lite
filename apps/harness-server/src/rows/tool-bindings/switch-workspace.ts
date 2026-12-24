@@ -9,7 +9,6 @@ import {
   type SessionManagement,
 } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import {
   operationId,
@@ -31,9 +30,9 @@ import { targetOf } from '../session-access/workspace-targets.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork, type VerifiedSessionWork } from '../tool-runtime/session-work.ts'
 
-type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
+type Parent = CallAccess<unknown>
 
-type Instances = Pick<WorkspaceInstances<unknown>, 'locate' | 'associate' | 'verify'>
+type Instances = Pick<WorkspaceInstances<unknown>, 'claim' | 'verify'>
 export type SwitchPorts = Readonly<{
   session(): Promise<VerifiedSessionWork | Readonly<{ kind: 'session'; session: string }>>
   instances(): Instances | undefined
@@ -70,19 +69,11 @@ const REFUSALS: Partial<Record<SessionFailure['kind'], string>> = {
 export const SWITCH_ABSENT = 'a service the switch needs is absent'
 export const SWITCH_SILENT = 'a service the switch needs did not answer'
 
-/** The workspace the model was told this step, as the request pinned it. The request may be a copy, so the identity is read again from its text. */
-function currentOf(request: FixedToolRequest): WorkspaceId | null {
-  const pinned = request.directory?.workspace?.id as { text?: unknown } | undefined
-  const parsed = workspaceCodec.parse(String(pinned?.text))
-  return parsed.ok ? parsed.value : null
-}
-
 export function createBoundWorkspaceSwitch(
   parent: Parent,
   ports: SwitchPorts,
 ): BoundWorkspaceSwitch {
   const access = { principal: parent.principal, tenant: parent.tenant }
-  const current = currentOf(parent.request)
 
   async function byWorkspace(text: string): Promise<Aim | Stop> {
     const workspace = workspaceCodec.parse(text)
@@ -97,26 +88,28 @@ export function createBoundWorkspaceSwitch(
     return { workspace: workspace.value, instance: only.instance, associated: false }
   }
 
-  /** The directory as one more instance of the current workspace. The operation is the call's, so a replay associates once. */
-  async function associated(instances: Instances, address: string): Promise<Aim | Stop> {
-    if (current === null) return refused('not-an-instance')
-    const operation = operationId(`switch-${canonicalDigest({ call: parent.call })}`)!
-    const made = await instances.associate(access, { operation, workspace: current, address })
-    if (made.kind === 'done')
-      return { workspace: current, instance: made.value.instance, associated: true }
-    if (made.kind === 'not-permitted') return refused('not-permitted')
-    return made.kind === 'not-performed'
-      ? refused(made.reason)
-      : unavailable(`the association answered ${made.kind}`)
-  }
-
+  /** The operation is the call's, so a replay associates once. */
   async function byDirectory(directory: string): Promise<Aim | Stop> {
     const instances = ports.instances()
     if (instances === undefined) return unavailable(SWITCH_ABSENT)
-    const located = await instances.locate(access, directory)
-    if (located.kind === 'unavailable') return unavailable(located.diagnostic)
-    if (located.kind === 'none') return associated(instances, directory)
-    return { workspace: located.workspace, instance: located.instance, associated: false }
+    const operation = operationId(`switch-${canonicalDigest({ call: parent.call })}`)!
+    // Registering a directory as a workspace is a person's to do.
+    const asked = { operation, address: directory, register: false }
+    const claimed = await instances.claim(access, asked)
+    switch (claimed.kind) {
+      case 'done': {
+        const { workspace, instance, by } = claimed.value
+        return { workspace, instance, associated: by === 'associated' }
+      }
+      case 'not-permitted':
+        return refused('not-permitted')
+      case 'not-performed':
+        return refused(claimed.reason)
+      case 'unavailable':
+        return unavailable(claimed.diagnostic)
+      default:
+        return unavailable(`the claim answered ${claimed.kind}`)
+    }
   }
 
   async function declared(

@@ -206,6 +206,10 @@ describe('a SwitchWorkspace call', () => {
       { kind: 'refused', reason: 'not-permitted' },
       'refused reason=not-permitted\nNothing changed. workspace takes the id of a workspace you may use (it starts with wsp_): an instance id or a path is not one, and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref.',
     ],
+    [
+      { kind: 'refused', reason: 'not-registered' },
+      'refused reason=not-registered\nNothing changed. This directory belongs to no workspace you may use, and only a person can register it as one: ask the user to choose it for this session. A working copy of a workspace you may use needs no registering.',
+    ],
     [{ kind: 'refused', reason: 'frozen' }, 'refused reason=frozen\nNothing changed.'],
     [
       { kind: 'half-done', associated: 'wsi_7', reason: 'archived' },

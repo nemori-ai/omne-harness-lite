@@ -24,10 +24,11 @@ import {
   unavailable,
   type Unavailable,
 } from './gate.ts'
-import { createGovernance } from './governance.ts'
+import { createGovernance, take } from './governance.ts'
 import type { WorkspaceState } from './store.ts'
 
 const INVALID = { kind: 'not-performed', reason: reason('invalid-request') } as const
+const NOT_REGISTERED = { kind: 'not-performed', reason: reason('not-registered') } as const
 
 type Stores<P> = Pick<WorkspaceDependencies<P>, 'store' | 'types'>
 
@@ -85,7 +86,7 @@ const claimed = (value: ClaimedInstance, changed: boolean): Answer<ClaimedInstan
   changed,
 })
 
-/** A directory a person points at, as an instance they can work in: the one it is already, else one more copy of the one workspace it belongs to, else a workspace of its own. */
+/** A directory as an instance to work in: the one it is already, else one more copy of the one workspace it belongs to, else, for a caller that may register, a workspace of its own. */
 export function createClaim<P>(
   deps: WorkspaceDependencies<P>,
   instances: Pick<WorkspaceInstances<P>, 'associate' | 'locate'>,
@@ -110,6 +111,10 @@ export function createClaim<P>(
       const made = await instances.associate(access, { operation, workspace, address })
       if (made.kind !== 'done') return made
       return claimed({ workspace, instance: made.value.instance, by: 'associated' }, made.changed)
+    }
+    if (!input.register) {
+      const taken = await take(deps.types, access.tenant, address, null)
+      return taken.kind === 'taken' ? NOT_REGISTERED : taken
     }
     const made = await governance.register(access, { operation, address })
     if (made.kind !== 'done') return made
