@@ -11,11 +11,13 @@ import {
   decodeCompactionTaskId,
   type AgentAccessCheck,
   type AgentAccessOperation,
+  type CompactionInputRef,
   type CompactionRequest,
 } from '@omne-harness/agent-contract'
 import { sampleCompactionInput } from '@omne-harness/agent-contract/testing'
 import {
   agentAccessCheckKey,
+  agentCompactionInputsKey,
   agentCompactionKey,
   agentReceivedRecordsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
@@ -26,6 +28,7 @@ import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { createContextCompactionRow } from '../../src/rows/context-compaction/index.ts'
 import { storageCatalog } from '../../src/rows/storage/catalog.ts'
 import { providerConfig, TENANT_A } from './storage/fixtures/tree.ts'
+import { principalIssuerKey } from '@omne-harness/identity/cordis'
 
 function ok<T>(value: { ok: T } | { failure: unknown }): T {
   if ('failure' in value) throw new Error(JSON.stringify(value.failure))
@@ -47,6 +50,13 @@ it('mounts a rule provider over the release SQL catalog and checks each operatio
     adoption: { owner: 'test', name: 'rules', revision: '1', digest: 'rules' },
   }
   const task = ok(decodeCompactionTaskId('release-task'))
+  const held = sampleCompactionInput()
+  const reference: CompactionInputRef = {
+    source: { owner: 'test', record: 'frozen', revision: '1', digest: 'frozen' },
+    schema: binding.adoption,
+    digest: `sha256:${'a'.repeat(64)}`,
+  }
+  const reads: unknown[] = []
   const unsigned: CompactionRequest = {
     ref: { authority: binding.authority, tenant: TENANT_A, task, requestDigest: 'pending' },
     provider: binding.adoption,
@@ -57,7 +67,7 @@ it('mounts a rule provider over the release SQL catalog and checks each operatio
       purpose: 'compaction',
     },
     preparation: ok(decodeActionId('prepare')),
-    input: sampleCompactionInput(),
+    input: reference,
   }
   const request = {
     ...unsigned,
@@ -85,6 +95,16 @@ it('mounts a rule provider over the release SQL catalog and checks each operatio
             : { kind: 'denied' }
         },
       })
+      inner.provide(agentCompactionInputsKey, {
+        async read(given: Readonly<{ principal: unknown; reference: unknown }>) {
+          reads.push(given)
+          return succeed(held)
+        },
+      })
+      inner.provide(principalIssuerKey, {
+        issueSystem: (given: object) => succeed({ kind: 'system', ...given }),
+        issueActingForTenant: (given: object) => succeed({ kind: 'acting-for-tenant', ...given }),
+      })
       inner.provide(agentReceivedRecordsKey, {
         query: async () => succeed({ kind: 'unknown' as const }),
       })
@@ -94,7 +114,7 @@ it('mounts a rule provider over the release SQL catalog and checks each operatio
     binding,
     inject: [],
     executor: () => ({
-      async advance(input, generation) {
+      async advance(_request, input, generation) {
         executionCalls++
         const outcome = ok(
           decodeCompactionOutcome(
@@ -102,11 +122,11 @@ it('mounts a rule provider over the release SQL catalog and checks each operatio
               kind: 'completed',
               message: {
                 role: 'compaction',
-                id: input.input.outputMessageId,
-                blocks: input.input.history.entries[0]!.message.blocks,
+                id: input.outputMessageId,
+                blocks: input.history.entries[0]!.message.blocks,
                 covers: {
-                  from: input.input.history.origin,
-                  to: coverablePrefix(input.input.history).at(-1),
+                  from: input.history.origin,
+                  to: coverablePrefix(input.history).at(-1),
                 },
                 retained: [],
                 derivation: generation,
@@ -132,6 +152,19 @@ it('mounts a rule provider over the release SQL catalog and checks each operatio
         kind: 'found',
         state: { phase: 'terminal', outcome: { kind: 'completed' } },
       })
+    // The provider reads the input by the reference of the task, under a standing of its own: the task is its work.
+    expect(reads).toEqual([
+      {
+        tenant: TENANT_A,
+        reference,
+        principal: {
+          kind: 'acting-for-tenant',
+          tenant: TENANT_A,
+          actor: { kind: 'system', component: 'contextCompaction' },
+          work: { owner: 'context-compaction', work: task },
+        },
+      },
+    ])
     const state = ok(await service.inspect({ ...access, ref: request.ref }))
     if (state.kind !== 'found' || state.state.phase !== 'terminal')
       throw new Error('result missing')

@@ -1,9 +1,9 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
 import type { StateFoldedWzConfiguration } from './default-configuration.ts'
-import type { FoldEntry } from './folded-entries.ts'
+import { isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens } from './folded-text.ts'
-import { isPriorFoldEntry, type FoldMeta } from './folded-progress.ts'
+import type { FoldMeta } from './folded-progress.ts'
 import {
   LEDGER_HEADER,
   LEDGER_LINE_RE,
@@ -11,8 +11,9 @@ import {
   collectLedger,
   type LedgerItem,
 } from './folded-ledger.ts'
-import { MAP_HEADER, buildMap, type MapItem } from './folded-map.ts'
+import { MAP_HEADER, buildMap, collectMap, type MapItem } from './folded-map.ts'
 import { scoreAssistantSignal } from './folded-receipts.ts'
+import { atOnce } from './stretches.ts'
 import { SPINE_HEADER, buildSpine, collectSpine, type SpineItem } from './folded-spine.ts'
 
 export type FoldEncodeKind = 'compaction' | 'baton'
@@ -53,7 +54,7 @@ export function syntaxCard(archive: string | null): string {
 
 const EPISTEMIC_RULES = [
   'Epistemic & Attribution Rules for Session Recall:',
-  '- User-Stated vs Assistant-Suggested: lines under the User-Turn Ledger are what the USER stated, chose, or did; assistant replies often list extra options or examples the user never adopted. Count or attribute only what the user stated or confirmed.',
+  '- User-Stated vs Assistant-Suggested: lines under the User-Turn Ledger are what the USER stated, chose, or did; assistant replies often list extra options or examples the user never adopted. Count or attribute only what the user stated or confirmed. A ledger line that opens with "[sent by the system]" is an input nobody typed: work handed to this session, a report, or how a background call ended.',
   '- State Updates vs Self-Contradictions: when a mutable metric, schedule, or target evolved over time, report the latest state; HOWEVER, if the user made two mutually incompatible claims about past history, explicitly report BOTH conflicting statements.',
   '- Whole-Timeline Macro Progression: when asked how a topic, project, or focus evolved in order, synthesize macro-stages spanning the ENTIRE timeline from the earliest entries through the latest retained tail.',
   '- No Hallucination: if a requested detail or premise was never stated in the session (even after `Sessions` search/read), answer "unknown".',
@@ -153,7 +154,7 @@ export function parsePriorArtifacts(summarized: readonly FoldEntry[]): PriorArti
   }
   let blocks = 0
   for (const entry of summarized) {
-    if (!isPriorFoldEntry(entry)) continue
+    if (!isPriorFolded(entry)) continue
     blocks += 1
     state.archive = null
     for (const line of entry.text.split(/\r?\n/u)) applyPriorLine(state, line)
@@ -194,30 +195,64 @@ export function freshOrdinals(
   return result
 }
 
+/** The nearest ancestors a baton names; the ones before them are reached through these. */
+const CHAIN_SHOWN = 8
+
 export function batonHeaderOf(request: FoldEncodeRequest, archive: string | null): string {
   if (request.kind !== 'baton') return ''
-  const chain = [
+  const known = [
     ...(request.input.history.originChain ?? []),
     ...(archive === null ? [] : [archive]),
   ]
+  const chain = [...new Set(known)]
+  const shown = [...(chain.length > CHAIN_SHOWN ? ['...'] : []), ...chain.slice(-CHAIN_SHOWN)]
   return [
     '[OMNE_CONTINUITY_BATON_V1]',
-    `[Kernel Session Handoff Baton | archive=\`${archive ?? 'none'}\` | origin_chain=\`${chain.length > 0 ? chain.join(' -> ') : 'none'}\` | reason=\`${request.diagnostic ?? 'degradation-sensor'}\`]`,
+    `[Kernel Session Handoff Baton | archive=\`${archive ?? 'none'}\` | origin_chain=\`${chain.length > 0 ? shown.join(' -> ') : 'none'}\` | reason=\`${request.diagnostic ?? 'degradation-sensor'}\`]`,
     'All ancestor session logs remain immutable and searchable/readable verbatim in this tenant via `Sessions`; use the map coordinates below (`session` and `after`) to read any ancestor session around a position.',
   ].join('\n')
 }
 
-export function encodeFoldedState(request: FoldEncodeRequest): string {
-  const { input, summarized, kind, genre, configuration, meta } = request
+/** What a fold can say, gathered once: how much of it is said is a matter of room. */
+export type FoldMaterial = Readonly<{
+  request: Omit<FoldEncodeRequest, 'budgetTokens'>
+  ledger: readonly LedgerItem[]
+  spine: readonly SpineItem[]
+  map: readonly MapItem[]
+}>
+
+export type FoldText = Readonly<{
+  text: string
+  /** Whether everything gathered is in the text. */
+  whole: boolean
+}>
+
+/** Gathers what a fold can say; it stops after each piece, so that a caller can give way between them. */
+export function* gatherFold(
+  request: Omit<FoldEncodeRequest, 'budgetTokens'>,
+): Generator<void, FoldMaterial> {
+  const { input, summarized, genre, meta } = request
   const archive = input.history.archive ?? null
   const prior = parsePriorArtifacts(summarized)
   const ordinals = freshOrdinals(
-    summarized.filter(entry => !isPriorFoldEntry(entry)),
+    summarized.filter(entry => !isPriorFolded(entry)),
     prior.carriedMax,
   )
-  const ledgerItems = collectLedger(prior.ledger, summarized, archive, genre, ordinals)
-  const spineItems = collectSpine(input, prior.spine, summarized, ordinals, meta.epoch)
-  const batonHeader = batonHeaderOf(request, archive)
+  const ledger = collectLedger(prior.ledger, summarized, archive, genre, ordinals)
+  yield
+  const spine = yield* collectSpine(input, prior.spine, summarized, ordinals, meta.epoch)
+  const map = yield* collectMap(input, summarized, prior.map, archive, ordinals)
+  return { request, ledger, spine, map }
+}
+
+const LEDGER_ITEM_RE = /^e\d+: /u
+const countOf = (text: string, line: RegExp): number =>
+  text.split('\n').filter(each => line.test(each)).length
+
+export function writeFold(material: FoldMaterial, budgetTokens: number): FoldText {
+  const { input, kind, genre, configuration, meta } = material.request
+  const archive = input.history.archive ?? null
+  const batonHeader = batonHeaderOf({ ...material.request, budgetTokens }, archive)
   const marker = [
     '[OMNE_WZ_SPINE_V3]',
     `[OMNE_FOLD_META epoch=${meta.epoch} inv=${meta.inv} mut=${meta.mut} dup=${meta.dup}]`,
@@ -234,7 +269,7 @@ export function encodeFoldedState(request: FoldEncodeRequest): string {
     MAP_HEADER,
   ].filter(part => part.length > 0)
   const fixedTokens = fixedParts.reduce((sum, part) => sum + estimateTokens(part) + 2, 0)
-  const room = Math.max(120, request.budgetTokens - fixedTokens)
+  const room = Math.max(120, budgetTokens - fixedTokens)
   const window = Number(BigInt(input.target.profile.profile.definition.context.window.provided))
   const mapBudget = Math.min(
     Math.floor((window * configuration.mapMaxPercent) / 100),
@@ -243,11 +278,24 @@ export function encodeFoldedState(request: FoldEncodeRequest): string {
   const afterMap = Math.max(120, room - mapBudget)
   const ledgerBudget =
     genre === 'dialogue' ? Math.floor(afterMap * 0.62) : Math.floor(afterMap * 0.36)
-  const spineBudget = Math.max(120, afterMap - ledgerBudget)
-  const ledgerText = buildUserLedger(ledgerItems, ledgerBudget)
-  const spineText = buildSpine(spineItems, spineBudget, configuration.receiptMaxShare)
-  const mapText = buildMap(input, summarized, prior.map, archive, ordinals, mapBudget)
-  return [batonHeader, marker, card, rules, ledgerText, spineText, mapText]
-    .filter(part => part.length > 0)
-    .join('\n\n')
+  const ledgerText = buildUserLedger(material.ledger, ledgerBudget)
+  const mapText = buildMap(material.map, mapBudget)
+  // What the ledger and the map leave of their parts goes to the spine.
+  const taken = estimateTokens(ledgerText) + estimateTokens(mapText)
+  const spineBudget = Math.max(120, room - taken)
+  const spineText = buildSpine(material.spine, spineBudget, configuration.receiptMaxShare)
+  const said =
+    countOf(ledgerText, LEDGER_ITEM_RE) +
+    countOf(spineText, SPINE_LINE_RE) +
+    countOf(mapText, MAP_LINE_RE)
+  return {
+    text: [batonHeader, marker, card, rules, ledgerText, spineText, mapText]
+      .filter(part => part.length > 0)
+      .join('\n\n'),
+    whole: said >= material.ledger.length + material.spine.length + material.map.length,
+  }
+}
+
+export function encodeFoldedState({ budgetTokens, ...request }: FoldEncodeRequest): string {
+  return writeFold(atOnce(gatherFold(request)), budgetTokens).text
 }

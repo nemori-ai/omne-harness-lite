@@ -3,7 +3,7 @@ import type { AssemblyInput, AssemblyResult, FitVerdict, PreparedInputKey } from
 import type { HistoryRow } from './ports.js'
 import type { OperationContext } from './operation-context.js'
 import { validateInput } from './input-validation.js'
-import { prepareStable, type ReuseBasis } from './preparation.js'
+import { prepareStable, type ReuseBasis, type StablePreparation } from './preparation.js'
 import { contentControlOf, type AssemblyReuse } from './reuse.js'
 import { layersOf, assembledInput } from './assembly-layers.js'
 import { representLayers } from './assembly-representation.js'
@@ -11,7 +11,8 @@ import { measureLayers } from './assembly-budget.js'
 import { assemblyCoverage } from './assembly-coverage.js'
 import { assemblyOutcome, entered } from './assembly-outcome.js'
 import { dueBeforeRewrite, rewriteOf } from './compaction-verdict.js'
-import { continuationFacts, messageTexts } from './model-input.js'
+import { continuationFacts, lineageFor, messageTexts } from './model-input.js'
+import { measureCandidate } from './measurement.js'
 import { inputTokensOf, triggerOf } from './budget.js'
 export async function assembleInputs<P>(
   input: AssemblyInput<P>,
@@ -90,7 +91,7 @@ export async function assembleInputs<P>(
         ),
       },
     ],
-    await beforeRewrite(input, context, measured, coverage.prefixBreak),
+    await beforeRewrite(input, context, { ...measured, assembled, stable }, coverage.prefixBreak),
   )
 }
 
@@ -98,7 +99,12 @@ export async function assembleInputs<P>(
 async function beforeRewrite<P>(
   input: AssemblyInput<P>,
   context: OperationContext<P>,
-  measured: Readonly<{ whole: M.RequestBudget; verdict: FitVerdict }>,
+  measured: Readonly<{
+    whole: M.RequestBudget
+    verdict: FitVerdict
+    assembled: M.AssembledModelInput
+    stable: StablePreparation
+  }>,
   prefixBreak: string,
 ): Promise<boolean> {
   const { rewrite: lines } = context.policies
@@ -107,7 +113,31 @@ async function beforeRewrite<P>(
   const rewrite = rewriteOf(prefixBreak, measured.whole.continued)
   if (rewrite === null) return false
   const window = BigInt(input.selection.profile.definition.context.window.provided)
-  const size = { tokens: inputTokensOf(measured.whole), window }
   const line = await lines.lineOf(context.access.tenant).catch(() => null)
-  return line !== null && dueBeforeRewrite(rewrite, size, line)
+  if (line === null) return false
+  // The history is a part of the request: only a request at the line can hold a history at it.
+  if (!dueBeforeRewrite(rewrite, { tokens: inputTokensOf(measured.whole), window }, line))
+    return false
+  const tokens = await historyTokens(input, context, measured)
+  return tokens !== null && dueBeforeRewrite(rewrite, { tokens, window }, line)
+}
+
+/** The history of the request alone, counted as a compaction counts what it leaves; null where it cannot be. */
+async function historyTokens<P>(
+  input: AssemblyInput<P>,
+  context: OperationContext<P>,
+  { assembled, stable }: Readonly<{ assembled: M.AssembledModelInput; stable: StablePreparation }>,
+): Promise<bigint | null> {
+  const lineage = lineageFor(context.access, stable.view.messages, assembled.messages, null)
+  if ('kind' in lineage) return null
+  const counted = await measureCandidate(
+    { access: context.access, preparation: context.sources.preparation },
+    input.selection,
+    lineage,
+    { ...assembled, system: [], tools: [], change: 'none', continues: null },
+    'unfinished',
+  )
+  return counted.kind === 'complete' || counted.kind === 'deferred-media'
+    ? inputTokensOf(counted)
+    : null
 }

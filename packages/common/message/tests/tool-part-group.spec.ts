@@ -91,3 +91,23 @@ describe('closed optional fields', () => {
     expect(judgePart(state)).toEqual({ ok: state })
   })
 })
+
+describe('what a result says of its call', () => {
+  it.each(['failed', 'stopped', 'denied', 'background'])('keeps the outcome %s', outcome => {
+    expect(judgePart({ ...result, outcome })).toEqual({ ok: { ...result, outcome } })
+  })
+
+  it('keeps that the call only read, and says nothing where nothing was written', () => {
+    expect(judgePart({ ...result, readOnly: true })).toEqual({ ok: { ...result, readOnly: true } })
+    const plain = judgePart(result)
+    expect('ok' in plain && Object.keys(plain.ok).sort()).toEqual(Object.keys(result).sort())
+  })
+
+  it('refuses other outcomes, and a call told not to have only read', () => {
+    for (const outcome of ['completed', '', null, 1])
+      expect(rejection({ ...result, outcome })).toBe('outcome')
+    for (const readOnly of [false, 'true', null])
+      expect(rejection({ ...result, readOnly })).toBe('readOnly')
+    expect(rejection({ ...call, outcome: 'failed' })).toBe('extra')
+  })
+})

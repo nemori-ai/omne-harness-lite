@@ -723,6 +723,29 @@ describe('sessionAccessCheck: the steps before the dependencies (policy draft §
     expect(w.reached()).toBe(reached)
   })
 
+  it('lets the work of a compaction read a frozen input of its own tenant, and nothing else of a session', async () => {
+    const w = world()
+    const actor = w.system('contextCompaction')
+    const compacting = (tenant: TenantId, owner = 'context-compaction') => {
+      const work = { owner, work: 'compaction/task-1' }
+      return okOf(w.issuer.issueActingForTenant({ actor, tenant, work }), 'compacting')
+    }
+    const reading = read(compacting(A), 'history.readCompactionInput')
+    expect((await w.session.check(reading)).kind).toBe('allowed')
+    expect(await w.session.check(read(compacting(B), 'history.readCompactionInput'))).toEqual({
+      kind: 'denied',
+    })
+    for (const operation of ['history.readModelView', 'history.begin', 'readWork'] as const)
+      expect(await w.session.check(read(compacting(A), operation)), operation).toEqual({
+        kind: 'denied',
+      })
+    expect(await w.session.check(mutate(compacting(A), 'claim'))).toEqual({ kind: 'denied' })
+    const other = compacting(A, 'model')
+    expect(await w.session.check(read(other, 'history.readCompactionInput'))).toEqual({
+      kind: 'denied',
+    })
+  })
+
   it('checks only the tenant of a work principal on `pending`, whatever session its work names', async () => {
     const w = world()
     expect((await w.session.check(pending(w.work(OTHER)))).kind).toBe('allowed')

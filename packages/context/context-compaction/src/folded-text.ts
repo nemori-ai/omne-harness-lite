@@ -148,49 +148,42 @@ const STOP_TERMS = new Set([
   'object',
 ])
 
-const ASCII_WORD = /[A-Za-z0-9_]/
-const SPACE = /\s/
+const WORD_CHAR = 1
+const SPACE_CHAR = 2
+/** What each ASCII character is to the estimate: part of a word, a space, or a token of its own. */
+const CLASSES = Uint8Array.from({ length: 0x80 }, (_, code) => {
+  const char = String.fromCharCode(code)
+  return /\w/.test(char) ? WORD_CHAR : /\s/.test(char) ? SPACE_CHAR : 0
+})
+const isLowSurrogate = (code: number): boolean => code >= 0xdc00 && code <= 0xdfff
 
+/** A quick guess at the tokens of a text: enough to weigh one line against another, never to tell what fits. */
 export function estimateTokens(text: string): number {
   if (text.length === 0) return 0
   let tokens = 0
-  let run = 0
-  let spaces = 0
-  const flushRun = () => {
-    if (run > 0) {
-      tokens += Math.ceil(run / 4)
-      run = 0
+  let before = 0
+  let length = 0
+  for (let at = 0; at <= text.length; at += 1) {
+    const code = at < text.length ? text.charCodeAt(at) : 0
+    const kind = at < text.length && code < 0x80 ? (CLASSES[code] ?? 0) : 0
+    if (kind !== 0 && kind === before) {
+      length += 1
+      continue
     }
+    if (before === WORD_CHAR) tokens += Math.ceil(length / 4)
+    else if (before === SPACE_CHAR) tokens += Math.ceil(length / 8)
+    before = kind
+    length = 1
+    // A character beyond the basic plane is one token, not one for each half of it.
+    if (kind === 0 && at < text.length && !isPairEnd(text, at, code)) tokens += 1
   }
-  const flushSpaces = () => {
-    if (spaces > 0) {
-      tokens += Math.ceil(spaces / 8)
-      spaces = 0
-    }
-  }
-  for (const char of text) {
-    const code = char.codePointAt(0) ?? 0
-    if (code < 0x80) {
-      if (ASCII_WORD.test(char)) {
-        flushSpaces()
-        run += 1
-      } else if (SPACE.test(char)) {
-        flushRun()
-        spaces += 1
-      } else {
-        flushRun()
-        flushSpaces()
-        tokens += 1
-      }
-    } else {
-      flushRun()
-      flushSpaces()
-      tokens += 1
-    }
-  }
-  flushRun()
-  flushSpaces()
   return Math.max(1, tokens)
+}
+
+function isPairEnd(text: string, at: number, code: number): boolean {
+  if (!isLowSurrogate(code) || at === 0) return false
+  const lead = text.charCodeAt(at - 1)
+  return lead >= 0xd800 && lead <= 0xdbff
 }
 
 export function normalizeTerm(raw: string): string {

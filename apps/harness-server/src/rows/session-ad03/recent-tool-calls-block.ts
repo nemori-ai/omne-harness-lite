@@ -1,5 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import {
+  judgeJsonValue,
+  readJsonText,
+  writeJsonText,
+  type JsonValue,
+} from '@omne-harness/json-text'
 import type { NeedBinding, SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract'
 import {
   createSessionBlockPlugin,
@@ -7,6 +12,7 @@ import {
 } from '@omne-harness/session-adapters/cordis'
 import type { Adoption, SessionAccess } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
+import { describeCall } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import { contentDigest } from '../agent-adoptions/definition-mappings.ts'
 import type { SessionScopeBlock } from './modes.ts'
@@ -17,7 +23,14 @@ const RECENT_LIMIT = 12
 const TARGET_MAX = 60
 const PAGE_BYTES = 65_536
 const CALL_KINDS = ['message.assistant', 'message.tool']
-const TARGET_KEYS = ['script', 'path', 'url', 'query'] as const
+const ARGUMENT_LIMITS = {
+  maxBytes: 4 * PAGE_BYTES,
+  maxDepth: 64,
+  maxItems: 100_000,
+  maxMembers: 10_000,
+  maxStringLength: 4 * PAGE_BYTES,
+  maxNumberLength: 64,
+}
 
 export const recentToolCallsSchema = z
   .strictObject({
@@ -75,21 +88,7 @@ export const SESSION_RECENT_TOOL_CALLS_BLOCK: Adoption = Object.freeze({
 
 type Block = Readonly<{ kind?: unknown; callId?: unknown; name?: unknown; arguments?: unknown }>
 type Entry = Readonly<{ payload?: Readonly<{ message?: Readonly<{ blocks?: readonly Block[] }> }> }>
-type Fields = Readonly<Record<string, unknown>>
 type Summary = Omit<RecentToolCallItem, 'id'>
-
-const isObject = (value: unknown): value is Fields =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-function plainArgs(raw: unknown): Fields {
-  if (!isObject(raw)) return {}
-  if (typeof raw['kind'] === 'string' && ('entries' in raw || 'items' in raw || 'value' in raw))
-    return plainArgs(JSON.parse(writeJsonText(raw as JsonValue)))
-  return raw
-}
-
-const nonEmpty = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() !== '' ? value : null
 
 function clipHead(raw: string): string {
   const clean = raw.trim().replace(/\s+/gu, ' ')
@@ -97,21 +96,17 @@ function clipHead(raw: string): string {
   return points.length <= TARGET_MAX ? clean : `${points.slice(0, TARGET_MAX).join('')}…`
 }
 
-function targetOf(params: Fields): string | null {
-  for (const key of TARGET_KEYS) {
-    const found = nonEmpty(params[key])
-    if (found !== null) return clipHead(found)
-  }
-  const edits = params['edits']
-  const firstPath = Array.isArray(edits) && isObject(edits[0]) ? nonEmpty(edits[0]['path']) : null
-  return firstPath === null ? null : clipHead(firstPath)
+/** The arguments as the value tree a message holds; a page of the log may give them as plain JSON. */
+function treeOf(given: unknown): JsonValue {
+  const judged = judgeJsonValue(given)
+  if ('ok' in judged) return judged.ok
+  const read = readJsonText(JSON.stringify(given) ?? 'null', ARGUMENT_LIMITS)
+  return read.kind === 'ok' ? read.value : { kind: 'null' }
 }
 
-function summarizeCall(name: string, rawArgs: unknown): Summary {
-  const args = plainArgs(rawArgs)
-  const command = nonEmpty(args['command'])
-  const params = isObject(args['params']) ? args['params'] : args
-  return { tool: command === null ? name : `${name} ${command}`, target: targetOf(params) }
+function summarizeCall(name: string, given: unknown): Summary {
+  const { tool, target } = describeCall(name, treeOf(given))
+  return { tool, target: target === null ? null : clipHead(target) }
 }
 
 const blocksOf = (entry: unknown): readonly Block[] =>

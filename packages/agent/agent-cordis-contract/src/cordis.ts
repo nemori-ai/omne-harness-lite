@@ -251,6 +251,7 @@ export abstract class ContextCompactionService<P> extends Service implements Con
   constructor(ctx: Context) {
     super(ctx, ContextCompactionService.provide)
   }
+  abstract readonly settled: ContextCompaction<P>['settled']
   abstract readonly admit: ContextCompaction<P>['admit']
   abstract readonly inspect: ContextCompaction<P>['inspect']
   abstract readonly cancel: ContextCompaction<P>['cancel']

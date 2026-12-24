@@ -41,6 +41,7 @@ export type VisibleHistoryEntry = Readonly<{
   sequence: string
   message: Message
   sourceCall?: M.ModelCallId
+  delivered?: true
   represented: readonly M.AssembledModelInput['messages'][number][]
 }>
 
@@ -124,7 +125,7 @@ export type CompactionRequest = Readonly<{
   provider: Adoption
   consumer: ConsumerRef
   preparation: ActionId
-  input: CompactionInput
+  input: CompactionInputRef
 }>
 
 function canonical(value: unknown): string {
@@ -149,10 +150,6 @@ export function compactionRequestText(
     preparation: request.preparation,
     input: request.input,
   })
-}
-
-export function compactionInputText(input: CompactionInput): string {
-  return canonical(input)
 }
 
 /** What a compaction of this history may cover, in log order: the log before the first work barrier, never ending
@@ -253,6 +250,7 @@ export type CompactionHandoff = Readonly<{ consumer: ConsumerRef }> &
   )
 
 export interface ContextCompaction<P> {
+  settled(input: Access<P> & Readonly<{ ref: CompactionTaskRef }>): Promise<void>
   admit(
     input: Access<P> & Readonly<{ request: CompactionRequest }>,
   ): CompactionReply<CompactionTaskState>

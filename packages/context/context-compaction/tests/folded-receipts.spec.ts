@@ -168,7 +168,16 @@ it('caps crowded tool receipts by the configured receipt share', async () => {
       ),
     )
   }
+  for (let index = 0; index < 120; index += 1)
+    entries.push(
+      entry(
+        `ref_f_${index}`,
+        10_000 + index,
+        assistantMessage(`Finding ${index}: decided to keep limit_${index}=on after the check.`),
+      ),
+    )
   const { request } = makeInput({ entries, window: 40_000, archive: 'ses_spine' })
+  const bare = entries.filter(item => !item.ref.startsWith('ref_f_'))
   const result = await runCompaction(request)
   expect(result.failure).toBeNull()
   if (result.outcome?.kind !== 'completed') throw new Error('expected completed')
@@ -178,9 +187,10 @@ it('caps crowded tool receipts by the configured receipt share', async () => {
   const spine = text.slice(spineStart, mapStart)
   const receiptLines = spine.split('\n').filter(line => line.includes('ACT]:'))
   expect(receiptLines.length).toBeGreaterThan(0)
-  const generous = await runCompaction(request, {
-    configuration: { ...DEFAULT_COMPACTION_CONFIGURATION, receiptMaxShare: 1 },
-  })
+  // With no findings to tell, the receipts take the room the findings leave.
+  const generous = await runCompaction(
+    makeInput({ entries: bare, window: 40_000, archive: 'ses_spine' }).request,
+  )
   if (generous.outcome?.kind !== 'completed') throw new Error('expected completed')
   const generousText = textOf(generous.outcome.message)
   const generousSpine = generousText.slice(

@@ -2306,6 +2306,7 @@ export type HistoryRow = Readonly<{
     entry: RecordEntryRef;
     bytes: string;
     prefixDigest: string;
+    delivered?: true;
 }> & SourcedMessage;
 export type ProjectedMessage = Readonly<{
     seq: HistorySequence;

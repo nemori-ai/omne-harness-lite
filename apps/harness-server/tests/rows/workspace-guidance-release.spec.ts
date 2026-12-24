@@ -346,7 +346,8 @@ it.each(['root', 'all', 'none', 'unreadable'] as const)(
           },
           inject: [],
           executor: () => ({
-            async advance(request, generation) {
+            async advance(named, input, generation) {
+              const request = { ...named, input }
               compactions++
               const history = request.input.history
               const coverable = coverablePrefix(history)

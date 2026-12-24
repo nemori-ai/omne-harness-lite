@@ -3,7 +3,6 @@ export type HandoffSensorReason =
   | 'within-lossless-envelope'
   | 'hot-state-saturation'
   | 'cold-version-collision'
-  | 'lookup-retrieval-churn'
   | 'hot-capacity-zero-or-guard-overflow'
 
 export type OnlineHandoffSensorInput = Readonly<{
@@ -13,8 +12,6 @@ export type OnlineHandoffSensorInput = Readonly<{
   evictedHighPriorityTokens: number
   totalHighPriorityTokens: number
   duplicateSymbolVersionsMax: number
-  recentFailedOrEmptyLookups: number
-  recentTotalLookups: number
   epsilon?: number
 }>
 
@@ -23,7 +20,6 @@ export type OnlineHandoffSensorReading = Readonly<{
   saturationRatio: number
   evictedSpineLossRatio: number
   coldSymbolCollisionEntropy: number
-  lookupChurnRate: number
   estimatedDistortion: number
   epsilon: number
   verdict: HandoffSensorVerdict
@@ -32,16 +28,8 @@ export type OnlineHandoffSensorReading = Readonly<{
 
 const round4 = (value: number): number => Math.round(value * 10000) / 10000
 
-function dominantReasonOf(
-  hot: number,
-  cold: number,
-  churn: number,
-): readonly [HandoffSensorReason, number] {
-  let dominant: readonly [HandoffSensorReason, number] = ['hot-state-saturation', hot]
-  if (cold > dominant[1]) dominant = ['cold-version-collision', cold]
-  if (churn > dominant[1]) dominant = ['lookup-retrieval-churn', churn]
-  return dominant
-}
+const dominantReasonOf = (hot: number, cold: number): readonly [HandoffSensorReason, number] =>
+  cold > hot ? ['cold-version-collision', cold] : ['hot-state-saturation', hot]
 
 export function evaluateOnlineHandoffSensor(
   input: OnlineHandoffSensorInput,
@@ -53,7 +41,6 @@ export function evaluateOnlineHandoffSensor(
       saturationRatio: Number.POSITIVE_INFINITY,
       evictedSpineLossRatio: 1,
       coldSymbolCollisionEntropy: 0,
-      lookupChurnRate: 0,
       estimatedDistortion: 1,
       epsilon,
       verdict: 'handoff-advised',
@@ -67,17 +54,15 @@ export function evaluateOnlineHandoffSensor(
   const spineLoss = input.evictedHighPriorityTokens / Math.max(1, input.totalHighPriorityTokens)
   const collisionBits = Math.log2(Math.max(1, input.duplicateSymbolVersionsMax))
   const dCol = Math.max(0, (collisionBits - 3.6) * 0.03)
-  const churn =
-    input.recentTotalLookups >= 2 ? input.recentFailedOrEmptyLookups / input.recentTotalLookups : 0
-  const dChurn = Math.max(0, (churn - 0.35) * 0.25)
-  const dEst = 1 - (1 - Math.max(dSat, spineLoss)) * (1 - dCol) * (1 - dChurn)
-  const dominant = dominantReasonOf(Math.max(dSat, spineLoss), dCol, dChurn)
+  // The wall that is passed the furthest decides: nothing says that the two fail independently.
+  const dHot = Math.max(dSat, spineLoss)
+  const dEst = Math.max(dHot, dCol)
+  const dominant = dominantReasonOf(dHot, dCol)
   return {
     epoch: input.epoch,
     saturationRatio: round4(saturation),
     evictedSpineLossRatio: round4(spineLoss),
     coldSymbolCollisionEntropy: round4(collisionBits),
-    lookupChurnRate: round4(churn),
     estimatedDistortion: round4(dEst),
     epsilon,
     verdict: dEst > epsilon ? 'handoff-advised' : 'compact-continue',
