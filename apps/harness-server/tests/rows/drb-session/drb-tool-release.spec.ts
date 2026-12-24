@@ -302,7 +302,9 @@ describe('an operation the target refuses through the DRB tool', () => {
             .filter(line => line.includes('DRB do'))
             .join('\n')
         expect(answer).toContain('done DRB do')
-        expect(answer).toMatch(/"result":\{"text":"rejected [^}]*reason=conflict"\}/u)
+        expect(answer).toMatch(
+          /"result":\{"failed":"Files write changed nothing: [^}]* is not at version [^}]*stale-version[^}]* any more\. Now: [^}]*Read it again with Files info, then decide\."\}/u,
+        )
         expect(readFileSync(file, 'utf8')).toBe('first draft')
         const history = await step(drbCall('history', {}))
         expect(history.answers).toMatch(

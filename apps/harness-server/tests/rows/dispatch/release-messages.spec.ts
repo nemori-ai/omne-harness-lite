@@ -78,10 +78,13 @@ describe('messages between agents on the release tree', () => {
         const { results } = await settled(tree, ids.a, 2)
         expect(results.split(`done Agents message\n{"to":"${ids.b}"}`)).toHaveLength(3)
         expect(results).toContain('to: a message goes to another session, and this is your own')
-        const absent = 'to: you have no such session; Agents list gives them'
-        expect(results.split(absent)).toHaveLength(3)
+        // The session of another tenant is told exactly as one that does not exist: only the value given back differs.
+        const absent = (to: string) =>
+          `Agents message did not run: one thing to correct. to: you have no such session; Agents list gives them; you gave "${to}".`
+        expect(results).toContain(absent(NOBODY))
+        expect(results).toContain(absent(ids.foreign))
+        expect(results.split(ids.foreign)).toHaveLength(2)
         expect(results).toContain('that session is archived and takes no message')
-        expect(results).not.toContain(ids.foreign)
 
         const woken = await settled(tree, ids.b, 2)
         const got = reminders(woken.entries).filter(text => text.includes('hello from A'))
@@ -92,9 +95,11 @@ describe('messages between agents on the release tree', () => {
         expect(woken.entries.filter(entry => entry.kind === 'message.user')).toHaveLength(1)
 
         for (const session of [ids.a, ids.archived])
-          expect(reminders(await historyOf(tree, session)).some(text => text.includes('to '))).toBe(
-            false,
-          )
+          expect(
+            reminders(await historyOf(tree, session)).filter(text =>
+              text.includes('From session:'),
+            ),
+          ).toEqual([])
         expect(await (await registryAs(tree, ids.a)).made()).toEqual([])
       })
       expect(exitCode).toBe(0)
@@ -112,7 +117,8 @@ describe('messages between agents on the release tree', () => {
         if (asked.mentions(`c_${level}_report`)) return []
         // The dispatch starts in the background: report once its outcome has come back.
         if (!asked.mentions('This is background call')) return []
-        const said = /too-deep[^"\\\n]*/u.exec(asked.transcript)?.[0] ?? 'no refusal seen'
+        const said =
+          /there is no room below[^"\\\n]*/u.exec(asked.transcript)?.[0] ?? 'no refusal seen'
         return [
           call(`c_${level}_report`, 'report', { text: `${level} heard: ${said.slice(0, 60)}` }),
         ]
@@ -155,7 +161,7 @@ describe('messages between agents on the release tree', () => {
         const chained = await outcomesOf(tree, top, 1)
         expect(chained).toContain('done Agents dispatch')
         expect(chained).toMatch(
-          /"report":"one heard: too-deep: there is no room below this session for this work/u,
+          /"report":"one heard: there is no room below this session for this work/u,
         )
         const registry = await registryAs(tree, top)
         const [first] = await registry.made()
