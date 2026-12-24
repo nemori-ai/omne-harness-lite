@@ -1,7 +1,7 @@
 import type { Allowed, Answer, ListChange, WindowBrief } from '@omne-harness/computer-contract'
 import { describe, expect, it } from 'vitest'
 import { runsWhenOpened } from '../src/files.ts'
-import { Desktop, type AppFacts, type FileFacts } from '../src/index.ts'
+import { Desktop, type AppFacts, type DesktopPolicy, type FileFacts } from '../src/index.ts'
 import {
   appFacts,
   scriptedActing,
@@ -66,23 +66,25 @@ const editor = (more: Partial<ScriptedApp> = {}): ScriptedApp => ({
   windows: [{ id: '1', title: 'Old', elements: [seen('a', 'text area', '')] }],
   ...more,
 })
-function world(app = editor()) {
+function world(app = editor(), policy: Partial<DesktopPolicy> = {}) {
   const paper = scriptedDesktop([app])
   paper.files[PLAN.path] = PLAN
   const changes: ListChange[] = []
   const acting = scriptedActing(paper)
+  const eyes = scriptedEyes(paper)
   const desktop = new Desktop({
-    eyes: scriptedEyes(paper),
+    eyes,
     ...acting,
     owner: async () => 'mine',
     given: [],
     tenant: { changes: async () => changes, denied: async () => [] },
     now: () => '',
     mark: 'm',
+    policy,
   })
   const open = (path = PLAN.path, scope = 's') =>
     desktop.open('mine', scope, { allowed, window: null, file: path })
-  return { paper, desktop, changes, open, ...acting }
+  return { paper, eyes, desktop, changes, open, ...acting }
 }
 const told = (answer: Answer<WindowBrief>) =>
   answer.kind === 'given' ? answer.value.window.title : answer.refusal.why
@@ -179,8 +181,8 @@ describe('opening a file', () => {
 })
 
 describe('opening a file that is stopped, or comes to its turn late', () => {
-  const held = () => {
-    const at = world()
+  const held = (policy: Partial<DesktopPolicy> = {}) => {
+    const at = world(editor(), policy)
     let go: () => void = () => {}
     const gate = new Promise<void>(resolve => (go = resolve))
     const names: string[] = []
@@ -215,6 +217,16 @@ describe('opening a file that is stopped, or comes to its turn late', () => {
     go()
     expect(await releasing).toBe(true)
     expect((await opening).kind).toBe('refused')
+  })
+
+  it('is not said to be let go of while nobody can tell whether it still comes', async () => {
+    const { desktop, names, open, go } = held({ releaseMs: 500 })
+    const opening = open()
+    await expect.poll(() => names.length).toBe(1)
+    expect(await desktop.release('s')).toBe(false)
+    go()
+    await opening
+    expect(await desktop.release('s')).toBe(true)
   })
 
   it('says that the file was handed over where it was stopped only after that', async () => {
@@ -253,6 +265,54 @@ describe('opening a file that is stopped, or comes to its turn late', () => {
     expect(first).toMatchObject({ value: { launch: { started: false, cameForward: true } } })
     expect(told(second!)).toBe('no-quiet-way')
     expect(names).toHaveLength(1)
+  })
+})
+
+describe('what is said of an application that was started or came forward', () => {
+  const closed = () => editor({ run: null, windows: [] })
+  const plain = (at: ReturnType<typeof world>, scope = 's') =>
+    at.desktop.open('mine', scope, { allowed, window: null })
+
+  it('is that it was started, also where it came to nothing after that', async () => {
+    expect(await plain(world(closed()))).toEqual({
+      kind: 'refused',
+      refusal: { why: 'no-window' },
+      did: 'started',
+    })
+    const at = world(editor({ run: null }))
+    const given = await plain(at)
+    expect(given).toMatchObject({ value: { launch: { started: true, cameForward: false } } })
+    expect(given).not.toHaveProperty('did')
+    expect(await plain(world(editor({ windows: [] })))).not.toHaveProperty('did')
+  })
+
+  it('is no mark against files where it only came forward because it was started', async () => {
+    const at = world(closed())
+    at.paper.comesForward = true
+    expect(await at.open()).toMatchObject({ value: { launch: { cameForward: true } } })
+    at.paper.comesForward = false
+    const again = await at.open()
+    expect(told(again)).toBe(PLAN.path)
+    expect(again).toMatchObject({ value: { launch: null } })
+    expect(at.account.ways).toEqual({})
+  })
+
+  it('is asked of the hands under another name each time, and not at all once the call is stopped', async () => {
+    const at = world(closed())
+    const names: string[] = []
+    at.paper.opening = async batch => void names.push(batch)
+    await at.open()
+    await at.open()
+    expect(new Set(names).size).toBe(2)
+    const late = world(closed())
+    const { apps } = late.eyes
+    late.eyes.apps = async () => {
+      void late.desktop.stop('mine', 's')
+      await new Promise(setImmediate)
+      return apps()
+    }
+    expect(await plain(late)).toEqual({ kind: 'refused', refusal: { why: 'cut-off' } })
+    expect(late.paper.asked.some(each => each.startsWith('start'))).toBe(false)
   })
 })
 

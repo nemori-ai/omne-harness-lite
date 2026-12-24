@@ -75,6 +75,12 @@ describe('a program', () => {
     const { text, data } = await of.call('open', { app: 'Notes', file: '/a/b.txt' }, BY_PROGRAM)
     expect(text).toMatch(/^stopped reason=no-window .*\nThe file was opened in it all the same/u)
     expect(data).toMatchObject({ kind: 'none', failure: { kind: 'failed', effect: 'occurred' } })
+    of.paper.apps[0]!.onFile = () => {
+      void of.desktop.stop('mine', 's')
+      return []
+    }
+    const stopped = await of.call('open', { app: 'Notes', file: '/a/b.txt' }, BY_PROGRAM)
+    expect(stopped.text).toMatch(/^stopped reason=cut-off .*: it was stopped on the way\nThe file/u)
   })
 
   it('finds out from its steps which was not done, and that nobody else is given such a value', async () => {

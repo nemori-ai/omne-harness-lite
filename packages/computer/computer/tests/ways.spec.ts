@@ -124,6 +124,9 @@ describe('a key that hides or ends the application, fills the screen, or takes t
       press('x', 'cmd', 'shift'),
       press('c', 'control'),
       press('h', 'control'),
+      press('q', 'cmd', 'control'),
+      press('x', 'cmd', 'option'),
+      press('f', 'cmd', 'shift', 'control'),
     ]
     expect(others.every(way => typeof way === 'object')).toBe(true)
   })
@@ -211,6 +214,15 @@ describe('what the hands say of a step', () => {
     expect((await act(pick(window))).steps).toEqual([
       { end: 'refused', why: 'no-such-choice', has: ['A4', 'A3'] },
     ])
+    for (const [more, told] of [
+      [0, {}],
+      [7, { more: 7 }],
+    ] as const) {
+      hands.next = () => ({ kind: 'refused', why: 'no-such-choice', has: ['A4'], more })
+      expect((await act(pick(window))).steps).toEqual([
+        { end: 'refused', why: 'no-such-choice', has: ['A4'], ...told },
+      ])
+    }
   })
 })
 

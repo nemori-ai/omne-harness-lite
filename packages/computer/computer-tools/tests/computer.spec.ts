@@ -51,6 +51,17 @@ describe('what the agent reads', () => {
     expect(picture).toBe(false)
   })
 
+  it('says of a window that its application was started for it, and whether that came forward', async () => {
+    const head = async (run: string | null, comesForward: boolean) => {
+      const of = world([{ ...notes(), run }])
+      of.paper.comesForward = comesForward
+      return (await of.call('open', { app: 'Notes' })).text.split('\n')[0]
+    }
+    expect(await head(null, false)).toMatch(/ started$/u)
+    expect(await head(null, true)).toMatch(/ started came-forward$/u)
+    expect(await head('notes#1', true)).toMatch(/size=800x600$/u)
+  })
+
   it('finds, reads and lets go', async () => {
     const of = world()
     const at = await opened(of)

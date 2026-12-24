@@ -94,8 +94,10 @@ export function lacking(counts: readonly Count[]): readonly string[] {
       const cells = quiet.filter(cell => cell.endsWith(` ${kind}`))
       const all = cells.reduce((sum, cell) => sum + of(cell), 0)
       const inApps = apps.filter(app => cells.some(cell => of(cell, app) > 0)).length
-      // Files and rows are of fewer sorts of applications than there are here.
-      const wanted = kind === 'file' ? 1 : kind === 'rows' ? 2 : IN_APPS
+      // A window of each sort is of another application here, and some ways are gone on fewer sorts.
+      const wanted = cells.some(cell => cell.startsWith('picture'))
+        ? IN_APPS
+        : Math.min(IN_APPS, cells.length)
       return all >= A_WAY && inApps >= wanted
         ? []
         : [`${kind}: ${String(all)} of ${String(A_WAY)}, in ${String(inApps)} applications`]

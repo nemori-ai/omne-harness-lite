@@ -255,6 +255,24 @@ describe('a window nobody touched for a while', () => {
 })
 
 describe('a step that touches something long after it began', () => {
+  it('is known a while after it was over, and not for ever', async () => {
+    const { hands, account, open, act } = world()
+    const batches: string[] = []
+    const { act: carries } = hands
+    hands.act = order => {
+      batches.push(order.batch)
+      return carries(order)
+    }
+    const page = await open('s', 'Page')
+    for (let turn = 0; turn < 40; turn += 1) await act('s', 'Page', page)
+    hands.hears({ batch: batches[0]!, number: 0, what: 'front' })
+    await settled()
+    expect(account.ways).toEqual({})
+    hands.hears({ batch: batches.at(-10)!, number: 0, what: 'front' })
+    await settled()
+    expect(Object.values(account.ways)).toEqual(['front'])
+  })
+
   it('is known however many others came and went meanwhile', async () => {
     const { hands, hold, under, account, open, act } = world()
     const [slow, quick] = [await open('s', 'Sheet', '1'), await open('t', 'Page')]
