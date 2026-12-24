@@ -50,6 +50,15 @@ export function selectedResource(snapshot: Standing): SelectedResource | Nothing
 export const attachedWorkspaces = (snapshot: Standing): readonly AttachedWorkspace[] =>
   (lastChange(snapshot) ?? snapshot.creation).attached ?? []
 
+export type ListedWorkspace = Pick<AttachedWorkspace, 'workspace' | 'name'>
+
+export function listedWorkspaces(snapshot: Standing): readonly ListedWorkspace[] {
+  const attached = attachedWorkspaces(snapshot)
+  return attached
+    .filter((each, at) => attached.findIndex(one => one.workspace === each.workspace) === at)
+    .map(({ workspace, name }) => ({ workspace, name }))
+}
+
 export function workspaceSelection(snapshot: Standing): WorkspaceSelection | null {
   const selected = selectedResource(snapshot)
   if (selected.kind !== 'workspace') return null

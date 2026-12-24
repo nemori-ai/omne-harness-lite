@@ -118,6 +118,7 @@ it('exports exactly the declared root runtime surface', () => {
     'judgeWaiting',
     'keepsTheWords',
     'lendCalls',
+    'listedWorkspaces',
     'loopGraphDigest',
     'loopSelection',
     'loopSelectionBlock',

@@ -17,7 +17,7 @@ export default handler('session.directory-current', (raw, port) => {
   const listed = oneRow(
     port,
     `SELECT tenant, session, created_at, last_activity_at, lifecycle, title, version, seq,
-      relation_kind, parent, origin, root, depth, attendance, definition
+      relation_kind, parent, origin, root, depth, attendance, definition, attached
       FROM sl_session_list WHERE tenant = ? AND session = ? LIMIT 1`,
     scope,
   )
@@ -63,6 +63,7 @@ export default handler('session.directory-current', (raw, port) => {
             depth: Number(listed['depth']),
             attendance: text(listed['attendance']),
             definition: text(listed['definition']),
+            attached: text(listed['attached']),
           },
     archive:
       archived === undefined

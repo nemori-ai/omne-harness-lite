@@ -1,6 +1,6 @@
 import {
+  ITEM_COLUMN_NAMES,
   referenceOf,
-  STANDING_COLUMN_NAMES,
   standingClauses,
   standingOfRow,
   type Clause,
@@ -23,7 +23,7 @@ type Input = StandingQuery &
 
 const LISTED = ['session', 'created_at', 'last_activity_at', 'lifecycle', 'title']
 const COLUMNS = [
-  ...[...LISTED, ...STANDING_COLUMN_NAMES].map(column => `l.${column}`),
+  ...[...LISTED, ...ITEM_COLUMN_NAMES].map(column => `l.${column}`),
   'a.archived_at',
   'a.archived_by',
 ].join(', ')

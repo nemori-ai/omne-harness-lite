@@ -237,6 +237,7 @@ function seedExpectation(db: DatabaseSync, tenant: string, session: string): voi
       depth: Number(row['depth']),
       attendance: String(row['attendance']),
       definition: String(row['definition']),
+      attached: '[]',
     },
     archive:
       archive === undefined

@@ -157,14 +157,17 @@ function snapshotParts(): (frame: ObserveSessionFrame) => ObserveSessionFrame | 
 }
 
 const CALLS: Calls = {
-  'list-sessions': ({ token, cursor }, { client, tenant }) =>
-    notSent(() => client['list-sessions']({ tenant, cursor, conversations: true })).then(
-      answer => ({
-        kind: 'list-read',
-        token,
-        answer,
-      }),
-    ),
+  'list-sessions': ({ token, cursor, within }, { client, tenant }) => {
+    const only =
+      within === undefined
+        ? cursor === null
+          ? { withWorkspaces: true }
+          : {}
+        : { workspace: within }
+    return notSent(() =>
+      client['list-sessions']({ tenant, cursor, conversations: true, ...only }),
+    ).then(answer => ({ kind: 'list-read', token, answer, within }))
+  },
   'create-session': ({ createCallId, definition, model, resource }, { client }) =>
     notSent(() =>
       client['create-session']({
@@ -287,7 +290,11 @@ export class SessionDriver {
   }
 
   loadMoreSessions(): void {
-    this.dispatch({ kind: 'list-more' })
+    this.dispatch({ kind: 'list-more', within: this.#state.narrowed?.workspace })
+  }
+
+  narrowList(workspace: string | null): void {
+    this.dispatch({ kind: 'list-narrow', workspace })
   }
 
   openSession(session: string): void {

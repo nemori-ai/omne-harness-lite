@@ -37,6 +37,7 @@ import { sessionKey, type SessionService } from '@omne-harness/session-cordis-co
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import { contextInitialization } from '../../assembly/session-context-initialization.ts'
 import { drbTargets } from '../drb-session/targets.ts'
+import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { goalHolder } from '../goal/holder.ts'
 import {
   definitionMappingsKey,
@@ -79,7 +80,7 @@ export function placedIn(saved: CreationOfJob['workspace']) {
 }
 
 type DrbChoice =
-  | Readonly<{ kind: 'selected'; selected: NonNullable<SessionCreation['drb']> }>
+  | Readonly<{ kind: 'selected'; place: Pick<SessionCreation, 'drb' | 'attached'> }>
   | Readonly<{ kind: 'refused'; reason: string }>
   | Readonly<{ kind: 'unavailable' }>
 
@@ -94,11 +95,28 @@ export async function drbChoiceOf(
   const check = await drbTargets(ctx)
     .check(asked)
     .catch(() => UNAVAILABLE)
-  if (check.kind === 'selectable') return { kind: 'selected', selected: check.selected }
+  if (check.kind === 'selectable') {
+    const { selected, attached } = check
+    return { kind: 'selected', place: { drb: selected, attached } }
+  }
   if (check.kind !== 'refused') return UNAVAILABLE
   const reason =
     check.reason === 'not-in-use' ? `the DRB ${drb} was released` : `no DRB ${drb} is found`
   return { kind: 'refused', reason }
+}
+
+type PlacedIn = NonNullable<ReturnType<typeof placedIn>>
+
+async function namedAt(
+  ctx: Context,
+  system: unknown,
+  tenant: TenantId,
+  { workspace, attachment }: PlacedIn,
+): Promise<Pick<SessionCreation, 'attached'>> {
+  const { instance } = attachment
+  const asked = { principal: system as Principal, tenant, workspace, instance }
+  const check = await Promise.resolve(workspaceTargets(ctx)?.check(asked)).catch(() => undefined)
+  return check?.kind === 'attachable' ? { attached: [check.attached] } : {}
 }
 
 const RUN_STARTED = ['run.started']
@@ -164,13 +182,15 @@ async function creationOf(
   if (chosen?.kind === 'unavailable') return UNKNOWN
   if (chosen?.kind === 'refused')
     return { kind: 'refused', recoverable: true, reason: chosen.reason }
+  const named = placed === null ? {} : await namedAt(ctx, system, tenant, placed)
   return {
     ...mapped,
+    ...named,
     definition: { name: creation.agent, candidate: resolved.candidate },
     purpose: 'schedule',
     workspace: placed?.workspace ?? null,
     workspaceAttachment: placed?.attachment ?? null,
-    ...(chosen === null ? {} : { drb: chosen.selected }),
+    ...(chosen === null ? {} : chosen.place),
     modes:
       fixed === undefined
         ? { kind: 'tenant-default', source: tenantDefaults }

@@ -98,7 +98,7 @@ async function listed<K extends ListName>(
   body: Body<K>,
   read: (
     listing: SessionListing,
-    input: Parameters<SessionListing['list']>[0],
+    input: Omit<Parameters<SessionListing['list']>[0], 'withWorkspaces'>,
   ) => ReturnType<SessionListing['list']>,
 ): Promise<Answer<K> | Readonly<{ page: Awaited<ReturnType<SessionListing['list']>> }>> {
   const issued = await ports.principalFor(login, body.tenant)
@@ -113,6 +113,7 @@ async function listed<K extends ListName>(
     attendance: body.attendance ?? null,
     definition: body.definition ?? null,
     conversations: body.conversations ?? false,
+    workspace: body.workspace ?? null,
   }
   const input = {
     principal: issued.principal,
@@ -134,10 +135,11 @@ function answerOf<K extends ListName>(
     return (
       page.refused === 'invalid' ? { outcome: 'invalid', body: {} } : { outcome: page.refused }
     ) as Answer<K>
-  const { items, next, completeness } = page.ok
+  const { items, next, completeness, workspaces } = page.ok
+  const used = workspaces === undefined ? {} : { workspaces }
   return {
     outcome: 'succeeded',
-    body: { sessions: items.map(item), next, completeness },
+    body: { sessions: items.map(item), next, completeness, ...used },
   } as Answer<K>
 }
 
@@ -147,7 +149,7 @@ export async function listSessions(
   body: Body<'list-sessions'>,
 ): Promise<Answer<'list-sessions'>> {
   const out = await listed<'list-sessions'>(ports, login, body, (listing, input) =>
-    listing.list(input),
+    listing.list({ ...input, withWorkspaces: body.withWorkspaces ?? false }),
   )
   return 'page' in out ? answerOf<'list-sessions'>(out.page, plain) : out
 }

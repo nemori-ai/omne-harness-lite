@@ -39,6 +39,7 @@ import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { SessionsWaiting } from '../model/sessions-waiting.ts'
 import type { DefinitionChoiceStore } from '../model/definition-choice.ts'
 import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
+import { ListWorkspace } from './session-list-workspace.tsx'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { useNewSessionDefinition, useUsualDefinition } from './definition-choice.tsx'
 import { usePlace } from './use-place.ts'
@@ -163,7 +164,12 @@ function Panel({
   readonly shown: ConversationShown
   readonly waiting: Reader<SessionsWaiting>
 }) {
-  const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const {
+    session: state,
+    list,
+    narrowed,
+    inUse,
+  } = useSyncExternalStore(driver.subscribe, driver.getState)
   // The current session is the sidebar's one selection only while its page is on show (DT-42).
   const conversation = useSyncExternalStore(
     useCallback((listener: () => void) => shown.subscribe(listener), [shown]),
@@ -215,8 +221,15 @@ function Panel({
         {agent.picker}
         {place.picker}
       </div>
+      <ListWorkspace
+        store={places}
+        tenant={tenant}
+        inUse={inUse}
+        narrowed={narrowed?.workspace ?? null}
+        onNarrow={workspace => driver.narrowList(workspace)}
+      />
       <SessionListView
-        list={list}
+        list={narrowed?.list ?? list}
         current={current}
         usual={usual}
         waiting={states}
@@ -253,6 +266,21 @@ function RowTail({
   return usual === null || with_ === undefined || with_ === usual ? null : <span>{with_}</span>
 }
 
+function RowNote({ item, age }: { readonly item: ListedSession; readonly age: string | null }) {
+  const workspace = item.workspaces?.[0]?.name
+  if (workspace === undefined && age === null) return null
+  return (
+    <span className="omne-session-item-note">
+      {workspace === undefined ? null : (
+        <>
+          <span className="omne-session-item-workspace">{workspace}</span>{' '}
+        </>
+      )}
+      {age === null ? null : <span className="omne-session-item-age">{age}</span>}
+    </span>
+  )
+}
+
 type RowFaceProps = Readonly<{
   item: ListedSession
   usual: string | null
@@ -285,7 +313,7 @@ const RowFace = memo(function RowFace({
     >
       <span className="omne-session-item-words">
         <span className="omne-session-item-title">{sessionName(item)}</span>
-        {age === null ? null : <span className="omne-session-item-age">{age}</span>}
+        <RowNote item={item} age={age} />
       </span>
       <span className="omne-session-item-tail">
         <RowTail item={item} usual={usual} waiting={waiting} />

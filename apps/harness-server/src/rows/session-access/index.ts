@@ -121,8 +121,8 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
   const archivedAt = instantOf(item.archivedAt)
   if (createdAt === undefined || lastActivityAt === undefined || archivedAt === undefined)
     return undefined
-  const { session, lifecycle, title, archivedBy, relation, root, depth, attendance, definition } =
-    item
+  const { session, lifecycle, title, archivedBy, relation, root, depth } = item
+  const { attendance, definition, workspaces } = item
   return {
     session,
     createdAt,
@@ -136,6 +136,7 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
     depth,
     attendance,
     definition,
+    workspaces,
     archivedAt,
     archivedBy,
   }
@@ -143,13 +144,14 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
 
 /** The filters of the protocol as the directory reads them: a null one narrows nothing. */
 function filterOf(filters: ListFilters): SessionListFilter {
-  const { relation, parent, attendance, definition } = filters
+  const { relation, parent, attendance, definition, workspace } = filters
   return {
     ...(filters.conversations ? { conversations: true } : {}),
     ...(relation === null ? {} : { kind: relation }),
     ...(parent === null ? {} : { parent: parent as SessionId }),
     ...(attendance === null ? {} : { attendance }),
     ...(definition === null ? {} : { definition }),
+    ...(workspace === null ? {} : { workspace }),
   }
 }
 
@@ -175,7 +177,8 @@ async function pageOf(
     if (entry === undefined) return { refused: 'basis-unavailable' }
     items.push(entry)
   }
-  return { ok: { items, next: result.ok.next, completeness: result.ok.completeness } }
+  const { next, completeness, workspaces } = result.ok
+  return { ok: { items, next, completeness, ...(workspaces === undefined ? {} : { workspaces }) } }
 }
 
 /** The place of one session, read off its own row of the directory. A session the list does not hold is its own. */
@@ -206,7 +209,14 @@ async function placeOf(
 export function sessionListingOf(directory: SessionDirectory<Principal>): SessionListing {
   return {
     place: input => placeOf(directory, input),
-    list: ({ filter, ...input }) => pageOf(directory.list({ ...input, filter: filterOf(filter) })),
+    list: ({ filter, withWorkspaces, ...input }) =>
+      pageOf(
+        directory.list({
+          ...input,
+          filter: filterOf(filter),
+          ...(withWorkspaces ? { withWorkspaces } : {}),
+        }),
+      ),
     listArchived: async ({ filter, ...input }) => {
       const from = boundOf(input.from)
       const to = boundOf(input.to)

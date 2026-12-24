@@ -37,3 +37,9 @@ export const resourceSelection = object({
     since: 23,
   },
 })
+
+/** The main workspace of a session first. */
+export const listedWorkspaces = {
+  kind: 'array',
+  item: object({ workspace: { rule: text }, name: { rule: text } }),
+} as const

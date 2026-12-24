@@ -14,6 +14,7 @@ import { evidence, operationId, sessionId } from '@omne-harness/session-contract
 import { referenceOf } from '../src/worker/list-standing.ts'
 import { listFilters, listStatements } from '../src/worker/read-session-list.ts'
 import { app, TENANT_A, TENANT_B, textOf, type App } from './fixtures/app.ts'
+import { clockOf, T } from './fixtures/clock.ts'
 
 type Listing = Parameters<SessionDirectory<string>['list']>[0]
 
@@ -114,6 +115,115 @@ describe('every row of the directory carries its standing', () => {
     expect(await sessions(a, { titleContains: 'needle' })).toEqual(['b'])
     expect(await sessions(a, { lifecycle: 'frozen' })).toEqual([])
     expect(await sessions(a, { lifecycle: 'dormant' })).toHaveLength(TREE.length)
+  })
+})
+
+describe('the workspaces each session works in', () => {
+  const at = (workspace: string, name = workspace, instance = `i-${workspace}`) => ({
+    workspace,
+    instance,
+    name,
+    writable: true,
+  })
+  const inDrb = (...attached: readonly ReturnType<typeof at>[]) => ({
+    drb: { drb: 'drb_1', basis: 'in-use@1' },
+    attached,
+  })
+  async function three(): Promise<App> {
+    const a = await app({ clock: clockOf(Array.from({ length: 40 }, (_, at) => T(at))) })
+    await a.create(TENANT_A, 'shop', inDrb(at('wsp_shop', 'shop')))
+    await a.create(TENANT_A, 'both', inDrb(at('wsp_docs', 'docs'), at('wsp_shop', 'shop')))
+    await a.create(TENANT_A, 'none')
+    await a.create(TENANT_B, 'theirs', inDrb(at('wsp_theirs', 'theirs')))
+    return a
+  }
+
+  it('are on its row, the main one first, each once whatever instances and directories of it are attached', async () => {
+    const a = await three()
+    await a.create(TENANT_A, 'twice', inDrb(at('wsp_shop', 'shop'), at('wsp_shop', 'src', 'i-2')))
+    const rows = Object.fromEntries((await items(a)).map(item => [item.session, item.workspaces]))
+    expect(rows).toEqual({
+      shop: [{ workspace: 'wsp_shop', name: 'shop' }],
+      both: [
+        { workspace: 'wsp_docs', name: 'docs' },
+        { workspace: 'wsp_shop', name: 'shop' },
+      ],
+      none: [],
+      twice: [{ workspace: 'wsp_shop', name: 'shop' }],
+    })
+  })
+
+  it('follow the last change of the session, and an activity after it keeps them', async () => {
+    const a = await three()
+    const change = {
+      kind: 'change' as const,
+      input: {
+        tenant: TENANT_A,
+        session: sessionId('shop'),
+        operation: operationId('move'),
+        declaration: {
+          kind: 'workspace' as const,
+          value: null,
+          workspaceAttachment: null,
+          drb: { drb: 'drb_1', basis: 'in-use@2' },
+          attached: [at('wsp_docs', 'docs')],
+          by: { who: 'person' as const, session: 'this' as const },
+          basis: evidence('move'),
+        },
+      },
+    }
+    const access = a.access(TENANT_A, 'shop')
+    expect(await a.port.commit({ access, command: change, guards: [] })).toHaveProperty('ok')
+    const docs = [{ workspace: 'wsp_docs', name: 'docs' }]
+    const row = async () => (await items(a)).find(item => item.session === 'shop')?.workspaces
+    expect(await row()).toEqual(docs)
+    await a.accept(TENANT_A, 'shop', 'more')
+    expect(await row()).toEqual(docs)
+  })
+
+  it('narrow either list to the sessions that have one attached, main or not; an identity is matched whole, never a name', async () => {
+    const a = await three()
+    await a.create(TENANT_A, 'odd', inDrb(at('wsp_odd', '"workspace":"wsp_docs"')))
+    const by = (workspace: string) => sessions(a, { filter: { workspace } })
+    expect(await by('wsp_shop')).toEqual(['both', 'shop'])
+    expect(await by('wsp_docs')).toEqual(['both'])
+    expect(await by('wsp_sho')).toEqual([])
+    expect(await by('shop')).toEqual([])
+    expect(await by('wsp_theirs')).toEqual([])
+    port(a).execute("UPDATE sl_session_list SET lifecycle = 'archived' WHERE session = 'both'", [])
+    const archived = await directoryOf(a).listArchived({
+      principal: 'tester',
+      tenant: TENANT_A,
+      after: null,
+      limit: 10,
+      from: null,
+      to: null,
+      by: null,
+      titleContains: null,
+      filter: { workspace: 'wsp_docs' },
+    })
+    expect(archived).toMatchObject({
+      ok: { items: [{ session: 'both', workspaces: [{ name: 'docs' }, { name: 'shop' }] }] },
+    })
+    expect(await by('wsp_docs')).toEqual([])
+  })
+
+  it('are all told beside a page when asked, by the name the latest session gives, whatever workspace the page is narrowed to', async () => {
+    const a = await three()
+    await a.create(TENANT_A, 'renamed', inDrb(at('wsp_shop', 'store')))
+    const told = async (input: Partial<Listing> = {}) => {
+      const page = await list(a, { limit: 1, withWorkspaces: true, ...input })
+      return 'ok' in page ? page.ok.workspaces : page
+    }
+    const all = [
+      { workspace: 'wsp_shop', name: 'store' },
+      { workspace: 'wsp_docs', name: 'docs' },
+    ]
+    expect(await told()).toEqual(all)
+    expect(await told({ filter: { workspace: 'wsp_docs' } })).toEqual(all)
+    expect(await told({ filter: { kind: 'child' } })).toEqual([])
+    const plain = await list(a)
+    expect('ok' in plain && 'workspaces' in plain.ok).toBe(false)
   })
 })
 

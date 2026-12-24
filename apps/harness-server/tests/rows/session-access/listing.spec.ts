@@ -24,8 +24,10 @@ const call = {
     attendance: null,
     definition: null,
     conversations: false,
+    workspace: null,
   },
 }
+const listCall = { ...call, withWorkspaces: false }
 const archivedCall = { ...call, from: null, to: null, by: null, titleContains: null }
 const asDirectory = <T extends typeof call>({ filter: _filter, ...rest }: T) => ({
   ...rest,
@@ -48,6 +50,7 @@ const item = (over: Partial<SessionListItem> = {}): SessionListItem => ({
   depth: 0,
   attendance: 'attended',
   definition: 'coding',
+  workspaces: [],
   toReference: null,
   ...over,
 })
@@ -72,7 +75,7 @@ describe('sessionListingOf', () => {
         completeness: 'partial',
       },
     })
-    const answer = await listing.list(call)
+    const answer = await listing.list(listCall)
     expect(asked).toEqual([asDirectory(call)])
     if (!('ok' in answer)) throw new Error('the page was refused')
     expect(answer.ok).toMatchObject({ next: 'n', completeness: 'partial' })
@@ -144,12 +147,21 @@ describe('sessionListingOf', () => {
       attendance: 'unattended',
       definition: 'coding',
       conversations: false,
+      workspace: 'wsp_shop',
     } as const
-    const answer = await listing.list({ ...call, filter })
+    const answer = await listing.list({ ...listCall, filter })
     await listing.listArchived({ ...archivedCall, filter: { ...call.filter, relation: 'handoff' } })
-    await listing.list({ ...call, filter: { ...call.filter, conversations: true } })
+    await listing.list({ ...listCall, filter: { ...call.filter, conversations: true } })
     expect(asked).toMatchObject([
-      { filter: { kind: 'child', parent, attendance: 'unattended', definition: 'coding' } },
+      {
+        filter: {
+          kind: 'child',
+          parent,
+          attendance: 'unattended',
+          definition: 'coding',
+          workspace: 'wsp_shop',
+        },
+      },
       { filter: { kind: 'handoff' } },
       { filter: { conversations: true } },
     ])
@@ -201,7 +213,7 @@ describe('sessionListingOf', () => {
     [{ kind: 'quarantined', diagnostic: 'x' }, 'basis-unavailable'],
   ] as const)('refuses a failure of Session %j as %s', async (failure, refused) => {
     const { listing } = adapted({ failure: failure as SessionFailure })
-    expect(await listing.list(call)).toEqual({ refused })
+    expect(await listing.list(listCall)).toEqual({ refused })
   })
 
   it.each(['yesterday', '2026-11-13T01:00:00+08:00', '2026-02-30T00:00:00Z'])(
@@ -210,7 +222,7 @@ describe('sessionListingOf', () => {
       const { listing } = adapted({
         ok: { items: [item({ createdAt: text })], next: null, completeness: 'complete' },
       })
-      expect(await listing.list(call)).toEqual({ refused: 'basis-unavailable' })
+      expect(await listing.list(listCall)).toEqual({ refused: 'basis-unavailable' })
     },
   )
 })

@@ -265,6 +265,8 @@ export {
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts'
 export {
   attachedWorkspaces,
+  listedWorkspaces,
+  type ListedWorkspace,
   selectedResource,
   workspaceGeneration,
   type NothingSelected,

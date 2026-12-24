@@ -1,14 +1,18 @@
+import type { ListedWorkspace } from '@omne-harness/session-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import {
+  ITEM_COLUMN_NAMES,
+  listedOf,
   referenceOf,
-  STANDING_COLUMNS,
   standingClauses,
   standingOfRow,
   type Clause,
   type StandingQuery,
 } from './list-standing.ts'
+import { LISTED_WORKSPACE_ROWS } from './schema.ts'
 import { handler, rowsOf, text, type Executor, type Row } from './support.ts'
 
+type Reference = Parameters<typeof standingClauses>[1]
 type Key = Readonly<{ at: string | null; session: string }>
 type Input = StandingQuery &
   Readonly<{
@@ -17,9 +21,10 @@ type Input = StandingQuery &
     limit: number
     lifecycle?: string
     titleContains?: string
+    withWorkspaces?: boolean
   }>
 
-const COLUMNS = `session, created_at, last_activity_at, lifecycle, title, ${STANDING_COLUMNS}`
+const COLUMNS = `session, created_at, last_activity_at, lifecycle, title, ${ITEM_COLUMN_NAMES.join(', ')}`
 const nullable = (cell: Row[string] | undefined): string | null =>
   cell === null || cell === undefined ? null : text(cell)
 const optionalText = (value: unknown): boolean => value === undefined || typeof value === 'string'
@@ -90,9 +95,30 @@ function page(port: Executor, input: Input, filters: readonly Clause[]): Row[] {
 /** The clauses of one listing of the sessions not archived. */
 export function listFilters(
   input: Omit<Input, 'tenant' | 'after' | 'limit'>,
-  reference: Parameters<typeof standingClauses>[1],
+  reference: Reference,
 ): readonly Clause[] {
   return [...own(input), ...standingClauses(input.filter ?? {}, reference)]
+}
+
+/** The workspaces the sessions of one listing have attached, each by the name its latest session gives it. */
+function workspacesOf(
+  port: Executor,
+  input: Input,
+  reference: Reference,
+): readonly ListedWorkspace[] {
+  const { workspace: _any, ...filter } = input.filter ?? {}
+  const filters = listFilters({ ...input, filter }, reference)
+  const rows = rowsOf(
+    port,
+    `SELECT attached FROM sl_session_list
+      WHERE tenant = ? AND attached <> '[]' AND ${filters.map(([clause]) => clause).join(' AND ')}
+      GROUP BY attached ORDER BY MAX(COALESCE(last_activity_at, '')) DESC, attached LIMIT ?`,
+    [input.tenant, ...filters.flatMap(([, values]) => values), BigInt(LISTED_WORKSPACE_ROWS)],
+  )
+  const listed = rows.flatMap(listedOf)
+  return listed.filter(
+    (each, at) => listed.findIndex(one => one.workspace === each.workspace) === at,
+  )
 }
 
 export default handler('session.list', (raw, port) => {
@@ -118,5 +144,7 @@ export default handler('session.list', (raw, port) => {
     rows.length > input.limit && last !== undefined
       ? { at: nullable(last['last_activity_at']), session: text(last['session']) }
       : null
-  return { items, next, completeness: 'complete' }
+  const used =
+    input.withWorkspaces === true ? { workspaces: workspacesOf(port, input, reference) } : {}
+  return { items, next, completeness: 'complete', ...used }
 })

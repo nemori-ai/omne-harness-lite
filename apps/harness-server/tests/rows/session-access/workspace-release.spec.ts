@@ -3,11 +3,13 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { runOmne } from '../../r9/support.ts'
 import {
   historyOf,
   onReleaseTree,
+  pollUntil,
   toolCallsThenText,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
@@ -124,8 +126,24 @@ describe('a session and the workspace it works in', () => {
             resource: { kind: 'workspace', workspace: shop.workspace, instance: shop.instance },
             state: 'attached',
             directory: join(base, 'shop'),
+            attached: [
+              { workspace: shop.workspace, instance: shop.instance, name: 'shop', state: 'usable' },
+            ],
           },
         })
+        const other = await tree.cli(['create-session', '--definition', 'coding', ...blog.at])
+        const beside = String(replyOf(other.stdout).body['session'])
+        const inList = async () => {
+          const { body } = replyOf((await tree.cli(['list-sessions'])).stdout)
+          const rows = body['sessions'] as { session: string; workspaces: { name: string }[] }[]
+          return Object.fromEntries(
+            rows.map(row => [row.session, row.workspaces.map(each => each.name)]),
+          )
+        }
+        const together = { [session]: ['shop'], [beside]: ['blog'] }
+        await pollUntil('the list to follow the change', inList, now =>
+          isDeepStrictEqual(now, together),
+        )
 
         expect(replyOf((await select(['--none'])).stdout)).toMatchObject({
           outcome: 'succeeded',

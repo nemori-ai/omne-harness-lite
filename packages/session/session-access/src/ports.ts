@@ -18,6 +18,7 @@ import type {
   SessionId,
   SessionManagement,
   AttachedWorkspace,
+  ListedWorkspace,
   NothingSelected,
   SelectedDrb,
   SelectedResource,
@@ -68,13 +69,14 @@ export type SessionListPage = Readonly<{
   items: readonly SessionListEntry[]
   next: string | null
   completeness: 'complete' | 'partial'
+  workspaces?: readonly ListedWorkspace[]
 }>
 
 type ArchivedBody = BodyOf<SessionProtocol['operations']['list-archived-sessions']>
 /** What both lists narrow by, as the protocol reads it: each one given, or null for any. */
 export type ListFilters = Readonly<
   {
-    [K in 'relation' | 'parent' | 'attendance' | 'definition']-?: Exclude<
+    [K in 'relation' | 'parent' | 'attendance' | 'definition' | 'workspace']-?: Exclude<
       ArchivedBody[K],
       undefined
     >
@@ -104,7 +106,7 @@ export type SessionPlace = Readonly<{
 }>
 
 export interface SessionListing {
-  list(input: ListingInput): ListingAnswer
+  list(input: ListingInput & Readonly<{ withWorkspaces: boolean }>): ListingAnswer
   listArchived(input: ListingInput & ArchiveFilters): ListingAnswer
   place(
     input: Readonly<{ principal: Principal; tenant: TenantId; session: SessionId }>,

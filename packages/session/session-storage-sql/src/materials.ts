@@ -30,7 +30,11 @@ import {
   EXECUTION_RECORD_PROTOCOL,
   SESSION_PARTICIPANT,
 } from './participants.ts'
-import { SESSION_DIRECTORY, SESSION_DIRECTORY_MIGRATION } from './session-projection.ts'
+import {
+  DIRECTORY_ATTACHED_MIGRATION,
+  SESSION_DIRECTORY,
+  SESSION_DIRECTORY_MIGRATION,
+} from './session-projection.ts'
 import {
   ADMISSION_ATTEMPT_MIGRATION,
   ADMISSION_ATTEMPT_TABLES,
@@ -73,6 +77,7 @@ import {
   DIRECTORY_CACHE_TABLES,
   DIRECTORY_NAMED_MIGRATION,
   DIRECTORY_SEQ_MIGRATION,
+  LISTED_WORKSPACE_ROWS,
   SESSION_LIST_HELD,
   SESSION_LIST_MIGRATION,
   SESSION_LIST_SCAN_ROWS,
@@ -135,6 +140,10 @@ const sessionStandingMigrationRef = Object.freeze({
 const directoryMigrationRef = Object.freeze({
   owner: SESSION_DIRECTORY_MIGRATION.owner,
   id: SESSION_DIRECTORY_MIGRATION.id,
+})
+const attachedMigrationRef = Object.freeze({
+  owner: DIRECTORY_ATTACHED_MIGRATION.owner,
+  id: DIRECTORY_ATTACHED_MIGRATION.id,
 })
 const directoryCacheMigrationRef = Object.freeze({
   owner: DIRECTORY_CACHE_MIGRATION.owner,
@@ -448,14 +457,14 @@ export const HANDLERS: readonly Handler[] = [
     handler: 'session.list',
     file: 'read-session-list',
     tables: ['sl_session_list'],
-    migrations: [directoryMigrationRef],
-    maxRowsRead: SESSION_LIST_SCAN_ROWS + 2,
+    migrations: [attachedMigrationRef],
+    maxRowsRead: SESSION_LIST_SCAN_ROWS + 2 + LISTED_WORKSPACE_ROWS,
   },
   {
     handler: 'session.list-archived',
     file: 'read-archived-sessions',
     tables: ['sl_session_list', 'sl_session_archive'],
-    migrations: [directoryMigrationRef],
+    migrations: [attachedMigrationRef],
     maxRowsRead: SESSION_LIST_SCAN_ROWS + 2,
   },
 
@@ -493,7 +502,7 @@ export const HANDLERS: readonly Handler[] = [
       'sl_scope_idx',
       'sl_execution_session',
     ],
-    migrations: [directoryMigrationRef],
+    migrations: [attachedMigrationRef],
     maxRowsRead: 600,
   },
   {
@@ -721,6 +730,9 @@ function storageMigrations(): MigrationDescriptor[] {
     migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', [
       sessionStandingMigrationRef,
       scopeIndexMigrationRef,
+    ]),
+    migrationOf(DIRECTORY_ATTACHED_MIGRATION, 'directory-attached-migration', [
+      directoryMigrationRef,
     ]),
     migrationOf(COMPACTION_INDEX_MIGRATION, 'compaction-index-migration', [migrationRef]),
     migrationOf(MODEL_VIEW_SHAPE_MIGRATION, 'model-view-shape-migration', [

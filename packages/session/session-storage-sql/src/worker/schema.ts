@@ -132,6 +132,7 @@ export const SESSION_LIST_TABLES: readonly string[] = ['sl_commit_time', 'sl_ses
 export const SESSION_LIST_MIGRATION = Object.freeze({ owner: 'session', id: '008-session-list' })
 
 export const SESSION_LIST_SCAN_ROWS = 1000
+export const LISTED_WORKSPACE_ROWS = 200
 
 const LISTED = 'tenant, session, created_at, last_activity_at, lifecycle, title, version'
 

@@ -46,6 +46,7 @@ const row = (
       depth: 0,
       attendance: 'attended',
       definition: 'master',
+      attached: '[]',
       ...changed,
     },
   }) satisfies SessionDirectoryOperation

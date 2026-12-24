@@ -1,6 +1,7 @@
 import {
   relationToReference,
   type DirectoryStanding,
+  type ListedWorkspace,
   type RelationToReference,
   type SessionId,
 } from '@omne-harness/session-contract'
@@ -16,7 +17,7 @@ export const STANDING_COLUMN_NAMES = [
   'attendance',
   'definition',
 ] as const
-export const STANDING_COLUMNS = STANDING_COLUMN_NAMES.join(', ')
+export const ITEM_COLUMN_NAMES = [...STANDING_COLUMN_NAMES, 'attached'] as const
 const PLACE = 'session, parent, origin, root, depth'
 
 export type Clause = readonly [string, readonly SqlValue[]]
@@ -27,6 +28,7 @@ export type StandingFilter = Readonly<{
   root?: string
   attendance?: string
   definition?: string
+  workspace?: string
   toReference?: RelationToReference
 }>
 export type StandingQuery = Readonly<{ filter?: StandingFilter; reference?: string }>
@@ -103,10 +105,19 @@ export function standingClauses(
     const value = filter[key]
     if (value !== undefined) clauses.push([`${alias}${column} = ?`, [value]])
   }
+  // The list is JSON this package wrote: inside a name a quote is escaped, so only a member matches.
+  if (filter.workspace !== undefined)
+    clauses.push([
+      `INSTR(${alias}attached, ?) > 0`,
+      [`"workspace":${JSON.stringify(filter.workspace)}`],
+    ])
   if (filter.toReference !== undefined && reference !== null)
     clauses.push(TO_REFERENCE[filter.toReference](reference, alias))
   return clauses
 }
+
+export const listedOf = (row: Row): readonly ListedWorkspace[] =>
+  JSON.parse(text(row['attached'])) as readonly ListedWorkspace[]
 
 /** The standing members of one list item, with what the row is to the reference when one is named. */
 export function standingOfRow(row: Row, reference: DirectoryStanding | null) {
@@ -123,6 +134,7 @@ export function standingOfRow(row: Row, reference: DirectoryStanding | null) {
     depth: place.depth,
     attendance: text(row['attendance']),
     definition: text(row['definition']),
+    workspaces: listedOf(row),
     toReference: reference === null ? null : relationToReference(place, reference),
   }
 }

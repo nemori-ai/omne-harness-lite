@@ -10,6 +10,7 @@ export type ListPage = Readonly<{
   next: Listed['next']
   completeness: Listed['completeness']
 }>
+export type ListedWorkspace = NonNullable<Listed['workspaces']>[number]
 
 export type SessionList =
   | Readonly<{ kind: 'unread'; issued: number }>
@@ -27,10 +28,16 @@ export type SessionList =
 export type ListEvent =
   | Readonly<{ kind: 'list-load' }>
   | Readonly<{ kind: 'list-back' }>
-  | Readonly<{ kind: 'list-more' }>
-  | Readonly<{ kind: 'list-read'; token: number; answer: ListAnswer }>
+  | Readonly<{ kind: 'list-more'; within?: string | undefined }>
+  | Readonly<{ kind: 'list-read'; token: number; answer: ListAnswer; within?: string | undefined }>
 
-export type ListEffect = Readonly<{ kind: 'list-sessions'; token: number; cursor: string | null }>
+/** `within`: only the sessions that have this workspace attached. */
+export type ListEffect = Readonly<{
+  kind: 'list-sessions'
+  token: number
+  cursor: string | null
+  within?: string
+}>
 
 export type ListStep = Readonly<{ list: SessionList; effects: readonly ListEffect[] }>
 

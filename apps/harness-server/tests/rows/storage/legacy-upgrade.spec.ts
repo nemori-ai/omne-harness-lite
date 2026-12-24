@@ -178,8 +178,10 @@ describe('a state directory of the layout before', () => {
     const rows = tenant
       .get('sl_session_list')!
       .map(row => JSON.parse(row) as SessionDirectoryExpected['directory'])
-    // The list is the one from before, with the commit of the session it shows.
-    expect(rows.map(({ seq: _seq, ...row }) => JSON.stringify(row))).toEqual(listed)
+    // The list is the one from before, with the commit of the session it shows; what a session had attached was not kept then.
+    const before = rows.map(({ seq: _seq, attached: _attached, ...row }) => JSON.stringify(row))
+    expect(before).toEqual(listed)
+    expect(rows.map(row => row.attached)).toEqual(['[]', '[]', '[]'])
     expect(rows.map(row => [row.session, row.seq])).toEqual([
       ['s1', 1],
       ['s2', 1],

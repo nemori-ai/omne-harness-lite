@@ -138,10 +138,35 @@
     flex-direction: column;
     min-width: 0;
   }
-  .omne-session-item-age {
+  /* Under the title: the main workspace, cut short before the time is, then how long ago it was last active. */
+  .omne-session-item-note {
+    display: flex;
+    gap: var(--omne-space-inline);
+    min-width: 0;
     color: var(--omne-ink-faint);
     font-size: var(--omne-text-caption);
     line-height: var(--omne-leading-ui);
+  }
+  .omne-session-item-workspace {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-session-item-age {
+    flex: none;
+  }
+  /* Quiet at the top of the list, its words on the line the titles start at. */
+  .omne-sessions-workspace [data-slot='select-trigger'] {
+    border-color: transparent;
+    background: transparent;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-sessions-workspace [data-slot='select-trigger']:hover,
+  .omne-sessions-workspace [data-slot='select-trigger'][data-state='open'] {
+    background: var(--omne-hover);
+    color: var(--omne-ink-primary);
   }
   .omne-session-item-tail {
     flex: none;

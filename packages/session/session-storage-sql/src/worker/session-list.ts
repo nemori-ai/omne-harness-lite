@@ -1,5 +1,6 @@
 import {
   defaultTitle,
+  listedWorkspaces,
   standingOf,
   type HistoryEntry,
   type SessionCreation,
@@ -125,6 +126,7 @@ export function standingColumns(
 }
 
 type Carried = Readonly<{
+  directory?: Readonly<{ attached: string }>
   pending: readonly string[]
   scopes: readonly Readonly<{ scope: string; generation: string }>[]
 }>
@@ -143,7 +145,9 @@ function carriedExpectation(state: unknown): Carried {
   }
 }
 
-type Listed = Pick<WorkSnapshot, 'lifecycle'> & Partial<Pick<WorkSnapshot, 'definition'>> & Standing
+type Listed = Pick<WorkSnapshot, 'lifecycle'> &
+  Partial<Pick<WorkSnapshot, 'definition' | 'creation' | 'changes'>> &
+  Standing
 
 type CachedRow = ReturnType<typeof oneRow>
 
@@ -172,6 +176,13 @@ function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEnt
     named: given === undefined ? nullable(row?.['named_title'] ?? null) : given,
     definition: snapshot.definition?.name ?? kept,
   }
+}
+
+function attachedOrCarried({ creation, changes }: Listed, carried: Carried): string {
+  if (creation === undefined) return carried.directory?.attached ?? '[]'
+  return JSON.stringify(
+    listedWorkspaces({ creation, ...(changes === undefined ? {} : { changes }) }),
+  )
 }
 
 /** The commit time lands here; the tenant's directory row follows as a projection, in its own commit. */
@@ -210,6 +221,7 @@ export function planSessionDirectory(
     'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, named_title, definition, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     [tenant, session, created, lastActivityAt, title, named, definition, seq],
   )
+  const carried = carriedExpectation(row?.['state'])
   const standing = standingColumns(session, snapshot, definition)
   const [relationKind, parent, origin, root, depth, attendance] = standing
   const directory: SessionDirectoryOperation = {
@@ -230,10 +242,10 @@ export function planSessionDirectory(
       depth: Number(depth),
       attendance: String(attendance),
       definition,
+      attached: attachedOrCarried(snapshot, carried),
     },
   }
   const archive = archiveOps({ tenant, session }, { previous, snapshot, at }, entries)
-  const carried = carriedExpectation(row?.['state'])
   const expected = sessionDirectoryExpectedText({
     directory: directory.row,
     archive: archive.find(op => op.kind === 'archive')?.row ?? null,

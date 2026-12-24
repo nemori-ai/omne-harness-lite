@@ -1,6 +1,6 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
-import { resource, resourceSelection } from './resource-rules.ts'
+import { listedWorkspaces, resource, resourceSelection } from './resource-rules.ts'
 import {
   anyText,
   boolean,
@@ -121,8 +121,12 @@ const page = {
   attendance: { rule: nullable(attendance), optional: true },
   definition: { rule: nullable(text), optional: true },
   conversations: { rule: boolean, optional: true, since: 17 },
+  workspace: { rule: nullable(text), optional: true, since: 23 },
 } as const
-const listSessions = object(page)
+const listSessions = object({
+  ...page,
+  withWorkspaces: { rule: boolean, optional: true, since: 23 },
+})
 // The archived list narrows by archive time (from inclusive, to exclusive), by how, by title text.
 const listArchivedSessions = object({
   ...page,
@@ -141,6 +145,7 @@ const standing = {
   depth: { rule: { kind: 'count' }, optional: true },
   attendance: { rule: attendance, optional: true },
   definition: { rule: text, optional: true },
+  workspaces: { rule: listedWorkspaces, optional: true, since: 23 },
 } as const
 const sessionItem = {
   session: { rule: session },
@@ -150,18 +155,25 @@ const sessionItem = {
   title: { rule: nullable(anyText) },
   ...standing,
 } as const
-const listOf = <const F extends Fields>(item: F) =>
+const listOf = <const F extends Fields, const G extends Fields>(item: F, more: G) =>
   object({
+    ...more,
     sessions: { rule: { kind: 'array', item: object(item) } },
     next: { rule: nullable(text) },
     completeness: { rule: literal('complete', 'partial') },
   })
-const sessionList = listOf(sessionItem)
-const archivedList = listOf({
-  ...sessionItem,
-  archivedAt: { rule: nullable(instant) },
-  archivedBy: { rule: nullable(literal('person', 'auto', 'parent')) },
+// Beside the page: every workspace the listed sessions work in, when it is asked for.
+const sessionList = listOf(sessionItem, {
+  workspaces: { rule: listedWorkspaces, optional: true, since: 23 },
 })
+const archivedList = listOf(
+  {
+    ...sessionItem,
+    archivedAt: { rule: nullable(instant) },
+    archivedBy: { rule: nullable(literal('person', 'auto', 'parent')) },
+  },
+  {},
+)
 
 // Archiving an archived session, or unarchiving one that is not, answers so; it is not refused.
 const archiveAnswer = {

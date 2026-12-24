@@ -472,6 +472,7 @@ describe('还没收到状态帧：这一轮在不在做还不知道', () => {
   })
   it('不知道到空闲不是一轮结束：不重读列表', () => {
     const before: Workspace = {
+      ...INITIAL_WORKSPACE,
       session: open(),
       list: { kind: 'read', issued: 1, page: listPage([]).body },
     }
@@ -1556,9 +1557,64 @@ describe('L1–L5 会话列表', () => {
   })
 })
 
+describe('按一个工作区列会话：全部会话那一份照旧在', () => {
+  const page = (sessions: Parameters<typeof listPage>[0], workspaces?: readonly object[]) => {
+    const { outcome, body } = listPage(sessions)
+    return { outcome, body: workspaces === undefined ? body : { ...body, workspaces } } as never
+  }
+  const SHOP = { workspace: 'wsp_shop', name: 'shop' }
+  const A = listed('ses_a', '第一个')
+  const B = listed('ses_b', '第二个')
+  const run = (from: Workspace, ...events: Parameters<typeof stepWorkspace>[1][]) =>
+    events.reduce((at, event) => stepWorkspace(at, event).workspace, from)
+  const all = run(
+    INITIAL_WORKSPACE,
+    { kind: 'list-load' },
+    { kind: 'list-read', token: 1, answer: page([A, B], [SHOP]) },
+  )
+
+  it('记下服务端说的在用的工作区；答复里没说时照旧', () => {
+    expect(all.inUse).toEqual([SHOP])
+    const again = run(
+      all,
+      { kind: 'list-load' },
+      { kind: 'list-read', token: 2, answer: page([A]) },
+    )
+    expect(again.inUse).toEqual([SHOP])
+  })
+
+  it('选一个：另读那个工作区的，全部那一份不动；再读时两份都读，答复各归各的', () => {
+    const chosen = stepWorkspace(all, { kind: 'list-narrow', workspace: 'wsp_shop' })
+    expect(chosen.effects).toEqual([
+      { kind: 'list-sessions', token: 1, cursor: null, within: 'wsp_shop' },
+    ])
+    expect(chosen.workspace.list).toBe(all.list)
+    const read = { kind: 'list-read', token: 1, answer: page([B]), within: 'wsp_shop' } as const
+    const narrowed = stepWorkspace(chosen.workspace, read).workspace
+    expect(narrowed.narrowed).toMatchObject({ workspace: 'wsp_shop', list: { kind: 'read' } })
+    expect(narrowed.list).toBe(all.list)
+    const back = stepWorkspace(narrowed, { kind: 'list-back' })
+    expect(back.effects).toEqual([
+      { kind: 'list-sessions', token: 2, cursor: null },
+      { kind: 'list-sessions', token: 2, cursor: null, within: 'wsp_shop' },
+    ])
+    const late = { ...read, within: 'wsp_other' }
+    expect(stepWorkspace(narrowed, late)).toEqual({ workspace: narrowed, effects: [] })
+    expect(stepWorkspace(narrowed, { kind: 'list-narrow', workspace: 'wsp_shop' }).effects).toEqual(
+      [],
+    )
+    expect(run(narrowed, { kind: 'list-narrow', workspace: null }).narrowed).toBeNull()
+    expect(stepWorkspace(all, read)).toEqual({ workspace: all, effects: [] })
+  })
+})
+
 describe('活动之后重读列表；列表与会话互不干扰', () => {
   function workspace(state: State): Workspace {
-    return { session: state, list: { kind: 'read', issued: 1, page: listPage([]).body } }
+    return {
+      ...INITIAL_WORKSPACE,
+      session: state,
+      list: { kind: 'read', issued: 1, page: listPage([]).body },
+    }
   }
   const reload = { kind: 'list-sessions', token: 2, cursor: null }
   it('挂上：读第一页', () => {

@@ -44,7 +44,8 @@ function sameDirectory(left: DirectoryRow, right: DirectoryRow): boolean {
     left.root === right.root &&
     left.depth === right.depth &&
     left.attendance === right.attendance &&
-    left.definition === right.definition
+    left.definition === right.definition &&
+    left.attached === right.attached
   )
 }
 

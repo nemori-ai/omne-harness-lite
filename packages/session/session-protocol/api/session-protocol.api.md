@@ -497,6 +497,24 @@ export declare const resourceSelection: {
         };
     };
 };
+export declare const listedWorkspaces: {
+    readonly kind: 'array';
+    readonly item: {
+        readonly kind: 'object';
+        readonly fields: {
+            readonly workspace: {
+                rule: {
+                    readonly kind: 'text';
+                };
+            };
+            readonly name: {
+                rule: {
+                    readonly kind: 'text';
+                };
+            };
+        };
+    };
+};
 ```
 
 ## 声明文件 `rules.d.ts`
@@ -1316,6 +1334,14 @@ export declare const sessionProtocol: {
                         readonly root?: string;
                         readonly session: string;
                         readonly title: string | null;
+                        readonly workspaces?: readonly {
+                            readonly name: string;
+                            readonly workspace: string;
+                        }[];
+                    }[];
+                    readonly workspaces?: readonly {
+                        readonly name: string;
+                        readonly workspace: string;
                     }[];
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
@@ -1336,6 +1362,8 @@ export declare const sessionProtocol: {
                 readonly parent?: string | null;
                 readonly relation?: "child" | "handoff" | "main" | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly withWorkspaces?: boolean;
+                readonly workspace?: string | null;
             }>;
         };
         readonly 'list-archived-sessions': {
@@ -1358,6 +1386,10 @@ export declare const sessionProtocol: {
                         readonly root?: string;
                         readonly session: string;
                         readonly title: string | null;
+                        readonly workspaces?: readonly {
+                            readonly name: string;
+                            readonly workspace: string;
+                        }[];
                     }[];
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
@@ -1382,6 +1414,7 @@ export declare const sessionProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly titleContains?: string | null;
                 readonly to?: import("@omne-harness/utc-instant").Instant | null;
+                readonly workspace?: string | null;
             }>;
         };
         readonly 'archive-session': {

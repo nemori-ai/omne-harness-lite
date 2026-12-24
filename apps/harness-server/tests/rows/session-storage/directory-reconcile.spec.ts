@@ -51,6 +51,7 @@ function expectedOf(overrides: Partial<SessionDirectoryExpected> = {}): SessionD
       depth: 0,
       attendance: 'attended',
       definition: '',
+      attached: '[]',
     },
     archive: null,
     pending: [],
@@ -81,6 +82,14 @@ describe('reconcile operations', () => {
     expect(reconcileOps(expectedOf(), currentOf({ directory: null }), [])).toEqual([
       { kind: 'directory', row: expectedOf().directory },
     ])
+  })
+
+  test('a row that names other workspaces than the session has attached is written again', () => {
+    const { directory } = expectedOf()
+    const attached = '[{"workspace":"wsp_1","name":"shop"}]'
+    expect(
+      reconcileOps(expectedOf(), currentOf({ directory: { ...directory, attached } }), []),
+    ).toEqual([{ kind: 'directory', row: directory }])
   })
 
   test('a stale row, pending flags, archives and scopes are each repaired by their own operation', () => {

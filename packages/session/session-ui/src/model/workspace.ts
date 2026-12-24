@@ -2,20 +2,36 @@ import {
   stepList,
   UNREAD,
   type ListEffect,
+  type ListedWorkspace,
   type ListEvent,
   type SessionList,
 } from './session-list.ts'
 import { INITIAL, step, underWay, type Effect, type Event, type State } from './session-machine.ts'
 
-export type Workspace = Readonly<{ session: State; list: SessionList }>
-export type WorkspaceEvent = Event | ListEvent
+/** The sessions of one workspace, as a person narrowed the list to them. */
+export type Narrowed = Readonly<{ workspace: string; list: SessionList }>
+/** `list` holds every session whatever the person narrowed to: the rest of the page finds sessions in it. */
+export type Workspace = Readonly<{
+  session: State
+  list: SessionList
+  narrowed: Narrowed | null
+  /** The workspaces the listed sessions work in; empty until the server said. */
+  inUse: readonly ListedWorkspace[]
+}>
+type NarrowEvent = Readonly<{ kind: 'list-narrow'; workspace: string | null }>
+export type WorkspaceEvent = Event | ListEvent | NarrowEvent
 export type WorkspaceEffect = Effect | ListEffect
 export type WorkspaceStep = Readonly<{
   workspace: Workspace
   effects: readonly WorkspaceEffect[]
 }>
 
-export const INITIAL_WORKSPACE: Workspace = { session: INITIAL, list: UNREAD }
+export const INITIAL_WORKSPACE: Workspace = {
+  session: INITIAL,
+  list: UNREAD,
+  narrowed: null,
+  inUse: [],
+}
 
 function isListEvent(event: WorkspaceEvent): event is ListEvent {
   return (
@@ -26,22 +42,60 @@ function isListEvent(event: WorkspaceEvent): event is ListEvent {
   )
 }
 
-export function stepWorkspace(workspace: Workspace, event: WorkspaceEvent): WorkspaceStep {
-  if (isListEvent(event)) {
-    const next = stepList(workspace.list, event)
-    return next.list === workspace.list
-      ? { workspace, effects: [] }
-      : { workspace: { ...workspace, list: next.list }, effects: next.effects }
+function stepNarrowed(workspace: Workspace, narrowed: Narrowed, event: ListEvent): WorkspaceStep {
+  const next = stepList(narrowed.list, event)
+  if (next.list === narrowed.list) return { workspace, effects: [] }
+  const within = narrowed.workspace
+  return {
+    workspace: { ...workspace, narrowed: { ...narrowed, list: next.list } },
+    effects: next.effects.map(effect => ({ ...effect, within })),
   }
+}
+
+function inUseAfter(workspace: Workspace, event: ListEvent): Workspace['inUse'] {
+  const read = event.kind === 'list-read' && event.answer.outcome === 'succeeded'
+  return (read ? event.answer.body.workspaces : undefined) ?? workspace.inUse
+}
+
+function stepMain(workspace: Workspace, event: ListEvent): WorkspaceStep {
+  const next = stepList(workspace.list, event)
+  return next.list === workspace.list
+    ? { workspace, effects: [] }
+    : {
+        workspace: { ...workspace, list: next.list, inUse: inUseAfter(workspace, event) },
+        effects: next.effects,
+      }
+}
+
+function stepLists(workspace: Workspace, event: ListEvent): WorkspaceStep {
+  const { narrowed } = workspace
+  if (event.kind === 'list-more' || event.kind === 'list-read') {
+    if (event.within === undefined) return stepMain(workspace, event)
+    return narrowed?.workspace === event.within
+      ? stepNarrowed(workspace, narrowed, event)
+      : { workspace, effects: [] }
+  }
+  const main = stepMain(workspace, event)
+  if (narrowed === null) return main
+  const both = stepNarrowed(main.workspace, narrowed, event)
+  return { workspace: both.workspace, effects: [...main.effects, ...both.effects] }
+}
+
+function narrow(workspace: Workspace, to: string | null): WorkspaceStep {
+  if (to === (workspace.narrowed?.workspace ?? null)) return { workspace, effects: [] }
+  if (to === null) return { workspace: { ...workspace, narrowed: null }, effects: [] }
+  return stepNarrowed(workspace, { workspace: to, list: UNREAD }, { kind: 'list-load' })
+}
+
+export function stepWorkspace(workspace: Workspace, event: WorkspaceEvent): WorkspaceStep {
+  if (event.kind === 'list-narrow') return narrow(workspace, event.workspace)
+  if (isListEvent(event)) return stepLists(workspace, event)
   const next = step(workspace.session, event)
   if (next.state === workspace.session) return { workspace, effects: next.effects }
   if (!isActivity(workspace.session, next.state) && !leftList(event))
     return { workspace: { ...workspace, session: next.state }, effects: next.effects }
-  const reload = stepList(workspace.list, { kind: 'list-load' })
-  return {
-    workspace: { session: next.state, list: reload.list },
-    effects: [...next.effects, ...reload.effects],
-  }
+  const reload = stepLists({ ...workspace, session: next.state }, { kind: 'list-load' })
+  return { workspace: reload.workspace, effects: [...next.effects, ...reload.effects] }
 }
 
 const leftList = (event: Event): boolean =>

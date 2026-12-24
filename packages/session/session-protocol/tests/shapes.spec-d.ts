@@ -225,6 +225,8 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
     readonly attendance?: 'attended' | 'unattended' | null
     readonly definition?: string | null
     readonly conversations?: boolean
+    readonly workspace?: string | null
+    readonly withWorkspaces?: boolean
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'succeeded'>>().toEqualTypeOf<{
     readonly sessions: readonly {
@@ -240,9 +242,11 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
       readonly depth?: number
       readonly attendance?: 'attended' | 'unattended'
       readonly definition?: string
+      readonly workspaces?: readonly { readonly workspace: string; readonly name: string }[]
     }[]
     readonly next: string | null
     readonly completeness: 'complete' | 'partial'
+    readonly workspaces?: readonly { readonly workspace: string; readonly name: string }[]
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'invalid'>>().toExtend<Empty>()
   expectTypeOf<Outcomes<'list-sessions'>['denied']>().toEqualTypeOf<true>()

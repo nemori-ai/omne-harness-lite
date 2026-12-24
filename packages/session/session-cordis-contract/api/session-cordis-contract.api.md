@@ -153,6 +153,7 @@
 - `IntakeTerms` · 包 `@omne-harness/session-contract`
 - `IntakeVerdict` · 包 `@omne-harness/session-contract`
 - `LOOP_SELECTION_BLOCK` · 包 `@omne-harness/session-contract`
+- `ListedWorkspace` · 包 `@omne-harness/session-contract`
 - `LiveFold` · 包 `@omne-harness/session-contract`
 - `LiveFrameFact` · 包 `@omne-harness/session-contract`
 - `LoopSelectionBlock` · 包 `@omne-harness/session-contract`
@@ -478,6 +479,7 @@
 - `judgeWaiting` · 包 `@omne-harness/session-contract`
 - `keepsTheWords` · 包 `@omne-harness/session-contract`
 - `lendCalls` · 包 `@omne-harness/session-contract`
+- `listedWorkspaces` · 包 `@omne-harness/session-contract`
 - `loopGraphDigest` · 包 `@omne-harness/session-contract`
 - `loopSelection` · 包 `@omne-harness/session-contract`
 - `loopSelectionBlock` · 包 `@omne-harness/session-contract`

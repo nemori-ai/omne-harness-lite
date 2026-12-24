@@ -153,6 +153,7 @@
 - `IntakeTerms` · `input-sources.d.ts`
 - `IntakeVerdict` · `before-intake.d.ts`
 - `LOOP_SELECTION_BLOCK` · `loop-selection.d.ts`
+- `ListedWorkspace` · `workspace-selection.d.ts`
 - `LiveFold` · `live-fold.d.ts`
 - `LiveFrameFact` · `live-fold.d.ts`
 - `LoopSelectionBlock` · `loop-selection.d.ts`
@@ -460,6 +461,7 @@
 - `judgeWaiting` · `judgments.d.ts`
 - `keepsTheWords` · `before-intake.d.ts`
 - `lendCalls` · `call-settlement.d.ts`
+- `listedWorkspaces` · `workspace-selection.d.ts`
 - `loopGraphDigest` · `loop-selection.d.ts`
 - `loopSelection` · `loop-selection.d.ts`
 - `loopSelectionBlock` · `loop-selection.d.ts`
@@ -2165,6 +2167,7 @@ import type { BackgroundCallResolution, BackgroundCallView } from './background-
 import type { ArchiveCollapse } from './call-control.ts';
 import type { CompactionEnded, ContextScopeBinding } from './values.ts';
 import type { RelationToReference } from './directory-relation.ts';
+import type { ListedWorkspace } from './workspace-selection.ts';
 import type { SessionCallBinding } from './call-settlement.ts';
 import type { TodoMutationReceipt, TodoPage, TodoPageCursor } from './todos.ts';
 import type { OperationRequest, SenderView } from './utterance-resolver.ts';
@@ -2762,6 +2765,7 @@ export type SessionListItem = Readonly<{
     depth: number;
     attendance: Attendance;
     definition: string;
+    workspaces: readonly ListedWorkspace[];
     toReference: RelationToReference | null;
 }>;
 export type SessionListFilter = Readonly<{
@@ -2771,12 +2775,14 @@ export type SessionListFilter = Readonly<{
     root?: SessionId;
     attendance?: Attendance;
     definition?: string;
+    workspace?: string;
     toReference?: RelationToReference;
 }>;
 export type SessionListPage = Readonly<{
     items: readonly SessionListItem[];
     next: string | null;
     completeness: 'complete' | 'partial';
+    workspaces?: readonly ListedWorkspace[];
 }>;
 type DirectoryAccess<P> = Readonly<{
     principal: P;
@@ -2791,6 +2797,7 @@ export interface SessionDirectory<P> {
     list(input: DirectoryAccess<P> & Readonly<{
         lifecycle?: UnarchivedLifecycle;
         titleContains?: string;
+        withWorkspaces?: true;
     }>): Reply<SessionListPage>;
     listArchived(input: DirectoryAccess<P> & Readonly<{
         from: string | null;
@@ -3091,7 +3098,7 @@ export type { SessionContinuity, SessionContinuitySource } from './continuity.ts
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { DEFAULT_TITLE_CHARACTERS, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts';
-export { attachedWorkspaces, selectedResource, workspaceGeneration, type NothingSelected, type SelectedResource, } from './workspace-selection.ts';
+export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, selectedResource, workspaceGeneration, type NothingSelected, type SelectedResource, } from './workspace-selection.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
@@ -4838,8 +4845,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1e4e18c2183dba4be69128f93640b934695fb858e709ebb1a57f9c2a798fbb84";
-export declare const SESSION_RELEASE_DIGEST = "sha256:1e4e18c2183dba4be69128f93640b934695fb858e709ebb1a57f9c2a798fbb84";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d18876d187306dcb7986c825c9ff46c31244471092e7b35b7589b2345e678bff";
+export declare const SESSION_RELEASE_DIGEST = "sha256:d18876d187306dcb7986c825c9ff46c31244471092e7b35b7589b2345e678bff";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6966,6 +6973,8 @@ export type NothingSelected = Readonly<{
 type Standing = Pick<WorkSnapshot, 'creation' | 'changes'>;
 export declare function selectedResource(snapshot: Standing): SelectedResource | NothingSelected;
 export declare const attachedWorkspaces: (snapshot: Standing) => readonly AttachedWorkspace[];
+export type ListedWorkspace = Pick<AttachedWorkspace, 'workspace' | 'name'>;
+export declare function listedWorkspaces(snapshot: Standing): readonly ListedWorkspace[];
 export declare function workspaceSelection(snapshot: Standing): WorkspaceSelection | null;
 export declare function workspaceGeneration(snapshot: Standing): string;
 export {};

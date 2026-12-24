@@ -198,6 +198,7 @@ describe('list-archived-sessions', () => {
       attendance: null,
       definition: null,
       conversations: false,
+      workspace: null,
     }
     const parent = 'b'.repeat(64)
     await ops(world)['list-sessions'](as(loginIdentity(ALICE)), body)
@@ -223,6 +224,33 @@ describe('list-archived-sessions', () => {
       { ...any, relation: 'handoff' },
       { ...any, conversations: true },
       { ...any, conversations: true },
+    ])
+  })
+
+  it('narrows either list by a workspace, and tells beside the page which ones are in use when that is asked', async () => {
+    const world = createWorld()
+    const shop = { workspace: 'wsp_shop', name: 'shop' }
+    const page = { items: [], next: null, completeness: 'complete' } as const
+    world.listing.answer({ ok: page })
+    const plain = await ops(world)['list-sessions'](as(loginIdentity(ALICE)), {
+      ...body,
+      workspace: 'wsp_shop',
+    })
+    expect('body' in plain && 'workspaces' in plain.body).toBe(false)
+    world.listing.answer({ ok: { ...page, workspaces: [shop] } })
+    const asked = { ...body, withWorkspaces: true }
+    expect(await ops(world)['list-sessions'](as(loginIdentity(ALICE)), asked)).toEqual({
+      outcome: 'succeeded',
+      body: { sessions: [], next: null, completeness: 'complete', workspaces: [shop] },
+    })
+    await ops(world)['list-archived-sessions'](as(loginIdentity(ALICE)), {
+      ...body,
+      workspace: 'wsp_shop',
+    })
+    expect(world.listing.calls()).toMatchObject([
+      { filter: { workspace: 'wsp_shop' }, withWorkspaces: false },
+      { filter: { workspace: null }, withWorkspaces: true },
+      { filter: { workspace: 'wsp_shop' } },
     ])
   })
 

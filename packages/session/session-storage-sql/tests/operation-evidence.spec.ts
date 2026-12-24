@@ -101,6 +101,7 @@ describe('the migration of the evidence table', () => {
       'session/018-directory-seq',
       'session/020-directory-named',
       'session.directory/001-directory',
+      'session.directory/002-attached',
       'session/009-compaction-index',
       'session/019-model-view-shape',
       'session/010-session-archive',

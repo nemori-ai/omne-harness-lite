@@ -98,6 +98,7 @@ async function page<P>(
   extra: Readonly<{
     fields: Readonly<Record<string, unknown>>
     refused: ReturnType<typeof filterFailure>
+    withWorkspaces?: true | undefined
   }>,
 ) {
   const domain = await admit(context, input, extra.refused)
@@ -108,7 +109,13 @@ async function page<P>(
   const after = await resumeAt(context, binding, input.after, under)
   if ('failure' in after) return after
   const handler = list === 'session-list' ? 'session.list' : 'session.list-archived'
-  const query = { tenant: domain.ok.text, after: after.ok, limit: input.limit, ...fields }
+  const query = {
+    tenant: domain.ok.text,
+    after: after.ok,
+    limit: input.limit,
+    ...(extra.withWorkspaces === true ? { withWorkspaces: true } : {}),
+    ...fields,
+  }
   const out = await readHandler(context, domain.ok.domain, handler, query)
   if ('failure' in out) return out
   if (out.ok['reference'] === 'absent') return failure({ kind: 'denied', action: 'directory.list' })
@@ -119,8 +126,12 @@ async function page<P>(
     ...item,
     session: item.session as SessionId,
   }))
-  const completeness = out.ok['completeness'] as SessionListPage['completeness']
-  return succeed({ items, next: token === null ? null : token.ok, completeness })
+  const { completeness, workspaces } = out.ok as unknown as Pick<
+    SessionListPage,
+    'completeness' | 'workspaces'
+  >
+  const used = workspaces === undefined ? {} : { workspaces }
+  return succeed({ items, next: token === null ? null : token.ok, completeness, ...used })
 }
 
 export function directoryOf<P>(context: Context<P>): SessionDirectory<P> {
@@ -128,7 +139,11 @@ export function directoryOf<P>(context: Context<P>): SessionDirectory<P> {
     list: input => {
       const fields = { lifecycle: input.lifecycle, titleContains: input.titleContains }
       const refused = titleFailure(input.titleContains)
-      return page(context, input, 'session-list', { fields, refused })
+      return page(context, input, 'session-list', {
+        fields,
+        refused,
+        withWorkspaces: input.withWorkspaces,
+      })
     },
     listArchived: input => {
       const fields = {
