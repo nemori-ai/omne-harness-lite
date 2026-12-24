@@ -54,7 +54,11 @@ export class StopLocks {
       case 'here':
         return this.apply({ kind: 'helper-here', boxed: event.boxed })
       case 'lost':
-        return this.apply({ kind: 'helper-lost', boxed: await this.deps.guard.boxed() })
+        this.apply({ kind: 'helper-lost', boxed: false })
+        // The next one may be here before the disk has said what this one left.
+        if ((await this.deps.guard.boxed()) && this.state.helper === 'none')
+          this.apply({ kind: 'helper-lost', boxed: true })
+        return
       default:
         return this.apply(event)
     }
