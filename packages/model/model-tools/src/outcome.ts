@@ -40,17 +40,17 @@ const STILL_FOLLOWED =
 
 const NOT_THERE =
   ' One of the media is not there under the reference as you wrote it. Copy a reference whole, its digest to the last character: take it from the receipt that made the medium, or open the file again with Files open.'
-const TOO_MUCH = ' Send fewer media, or make them smaller first.'
-const PASSED_BY =
-  ' Nothing in the request was refused: the same one may be sent again as it is. It is a new call, and what this one cost is not known.'
-const PASSING = new Set(['upstream-unavailable', 'stream-lost', 'runtime-lost'])
+const NOT_TAKEN =
+  ' One of the media cannot be sent to this model as it is: it is too large, of a type the model does not take, or damaged. The limit is for each medium, so sending fewer does not help. Inspect the model for what it takes.'
+const CUT_OFF =
+  ' The answer was cut off on its way back; nothing in the request was refused. The same one may be sent again: it is a new call, and what this one cost is not known.'
 
 /** What to do about a failure, where its cause tells. */
 function next({ cause, diagnostic }: Fault): string {
   if (diagnostic === JOB_DEADLINE_DIAGNOSTIC) return STILL_FOLLOWED
   if (diagnostic === 'material-unavailable') return NOT_THERE
-  if (diagnostic === 'media-over-limit') return TOO_MUCH
-  return PASSING.has(cause) ? PASSED_BY : ''
+  if (diagnostic === 'media-over-limit') return NOT_TAKEN
+  return cause === 'stream-lost' ? CUT_OFF : ''
 }
 
 type Fault = Readonly<{ cause: string; diagnostic: string }>

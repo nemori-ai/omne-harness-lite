@@ -7,10 +7,8 @@ const sealed = (block: unknown) => [{ kind: 'sealed', block, trims: [] }] as nev
 describe('what a failed call tells the agent to do next', () => {
   it.each([
     ['input-rejected', 'material-unavailable', 'its digest to the last character'],
-    ['input-over-limit', 'media-over-limit', 'fewer media, or make them smaller'],
-    ['stream-lost', 'response-body-lost', 'may be sent again as it is'],
-    ['upstream-unavailable', 'http-502', 'may be sent again as it is'],
-    ['runtime-lost', 'worker-gone', 'may be sent again as it is'],
+    ['input-over-limit', 'media-over-limit', 'sending fewer does not help'],
+    ['stream-lost', 'response-body-lost', 'may be sent again: it is a new call'],
   ])('%s: %s', (cause, diagnostic, told) => {
     const text = failureText({ cause, diagnostic })
     expect(text).toMatch(new RegExp(`^${cause}: ${diagnostic}\\. `, 'u'))
@@ -18,7 +16,7 @@ describe('what a failed call tells the agent to do next', () => {
   })
 
   it('claims nothing where the cause does not tell', () => {
-    for (const cause of ['input-rejected', 'credential', 'upstream-protocol', 'unknown'])
+    for (const cause of ['input-rejected', 'credential', 'upstream-unavailable', 'unknown'])
       expect(failureText({ cause, diagnostic: 'http-400: said why' })).toBe(
         `${cause}: http-400: said why.`,
       )
