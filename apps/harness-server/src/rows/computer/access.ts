@@ -47,6 +47,9 @@ function peopleOf(ctx: Context): DesktopPeople | undefined {
     unlock: (tenant, at) => ask(tenant, { op: 'unlock', at }),
     giveBack: (tenant, window, did) => ask(tenant, { op: 'give-back', window, did }),
     replied: (tenant, at) => ask(tenant, { op: 'replied', ...at }),
+    watch: (tenant, window, pixels) => ask(tenant, { op: 'watch', window, pixels }),
+    sights: (tenant, watch) => ask(tenant, { op: 'sights', watch }),
+    unwatch: (tenant, watch) => ask(tenant, { op: 'unwatch', watch }),
     subscribe(tenant, listener) {
       const text = tenantCodec.encode(tenant)
       return text.ok ? holder.subscribe(text.value, () => listener.changed()) : undefined

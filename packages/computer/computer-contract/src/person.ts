@@ -10,10 +10,28 @@ export type PersonWindow = Readonly<{
 export type PersonHoldView =
   | Readonly<{ holder: 'agent'; locked: boolean }>
   | Readonly<{ holder: 'person'; locked: boolean; operating: boolean; asked: boolean }>
-/** `locked`: the person stopped everything, from the menu bar. */
 export type PersonDesktop = Readonly<{ locked: boolean; windows: readonly PersonWindow[] }>
 
-/** What one locks or lets go: a window, or an application with all of its windows. */
 export type LockAt = Readonly<{ window: string }> | Readonly<{ app: string }>
-/** The card a window was given with, and how its person answered it by giving the window back. */
 export type HandedBack = Readonly<{ token: string; did: 'done' | 'cannot' }>
+
+/** What whoever watches a window sees of it. The pictures are for a person alone: no model gets one, and none is kept. */
+export type WindowSight =
+  | Readonly<{ kind: 'held'; hold: PersonHoldView }>
+  | Readonly<{ kind: 'face'; title: string; onScreen: boolean }>
+  /** The system has not let omne see the screen, so no picture comes. */
+  | Readonly<{ kind: 'dark' }>
+  | Readonly<{ kind: 'picture'; picture: WindowPicture }>
+/** `codec`: null for one that needs the picture before it. */
+export type WindowPicture = Readonly<{
+  number: number
+  codec: string | null
+  width: number
+  height: number
+  bytes: Uint8Array
+}>
+/** `over`: nothing more comes by this watch, because the window is `closed`, or the watch `broke` and another may do. */
+export type WindowSights = Readonly<{
+  sights: readonly WindowSight[]
+  over: 'closed' | 'broke' | null
+}>

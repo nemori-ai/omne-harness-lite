@@ -71,6 +71,18 @@ describe('computer/v1', () => {
     expectRoundTrip(watch.frame, { kind: 'changed' })
   })
 
+  it('shows one window: whose it is, what it is called, and pictures as bytes', () => {
+    const { open, frame, ends, since } = observations['observe-window']
+    expect([since, ends]).toEqual([3, ['closed']])
+    expectRoundTrip(open, { tenant, window: 'w', pixels: 800 })
+    expect(readSample(open, { tenant, window: 'w', pixels: 0 }).ok).toBe(false)
+    expectRoundTrip(frame, { kind: 'held', hold: { holder: 'agent', locked: true } })
+    expectRoundTrip(frame, { kind: 'face', title: '', onScreen: false })
+    const picture = { kind: 'picture', number: 1, width: 8, height: 6, bytes: 'AQ==' }
+    expectRoundTrip(frame, picture)
+    expectRoundTrip(frame, { ...picture, codec: 'avc1.42e01f' })
+  })
+
   it.each(Object.entries(CHANGES))('names one thing alone for %s', (name, body) => {
     const { body: rule, outcomes } = operations[name as keyof typeof CHANGES]
     expectRoundTrip(rule, { tenant, ...body })

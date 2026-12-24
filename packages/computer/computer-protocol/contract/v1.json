@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:4e00ad8020270d2a57d06467edf281c9e4b12a28a0426506b9a0ac97f65e5bd6",
     "2": "sha256:4b66ee0c6383760d9f8a2b40f2435a0b8353b7f78b581ecbca2ebd32e8bb3f9b",
-    "3": "sha256:31241a6c1280c18db73ee0441592e1f7191f9c1c3a6ca206908bf1a885b72432"
+    "3": "sha256:126e0538520e55a244aa0bca519646de7b7cef4fdb01b5b2f03d31a2d81dd694"
   },
   "major": 1,
   "name": "computer",
@@ -16,9 +16,7 @@
             "kind": {
               "rule": {
                 "kind": "literal",
-                "values": [
-                  "changed"
-                ]
+                "values": ["changed"]
               }
             }
           },
@@ -30,6 +28,165 @@
             "tenant": {
               "rule": {
                 "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "since": 3
+      },
+      "observe-window": {
+        "ends": ["closed"],
+        "frame": {
+          "kind": "one-of",
+          "rules": [
+            {
+              "fields": {
+                "hold": {
+                  "rule": {
+                    "kind": "one-of",
+                    "rules": [
+                      {
+                        "fields": {
+                          "holder": {
+                            "rule": {
+                              "kind": "literal",
+                              "values": ["agent"]
+                            }
+                          },
+                          "locked": {
+                            "rule": {
+                              "kind": "boolean"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      {
+                        "fields": {
+                          "asked": {
+                            "rule": {
+                              "kind": "boolean"
+                            }
+                          },
+                          "holder": {
+                            "rule": {
+                              "kind": "literal",
+                              "values": ["person"]
+                            }
+                          },
+                          "locked": {
+                            "rule": {
+                              "kind": "boolean"
+                            }
+                          },
+                          "operating": {
+                            "rule": {
+                              "kind": "boolean"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    ]
+                  }
+                },
+                "kind": {
+                  "rule": {
+                    "kind": "literal",
+                    "values": ["held"]
+                  }
+                }
+              },
+              "kind": "object"
+            },
+            {
+              "fields": {
+                "kind": {
+                  "rule": {
+                    "kind": "literal",
+                    "values": ["dark"]
+                  }
+                }
+              },
+              "kind": "object"
+            },
+            {
+              "fields": {
+                "kind": {
+                  "rule": {
+                    "kind": "literal",
+                    "values": ["face"]
+                  }
+                },
+                "onScreen": {
+                  "rule": {
+                    "kind": "boolean"
+                  }
+                },
+                "title": {
+                  "rule": {
+                    "kind": "string"
+                  }
+                }
+              },
+              "kind": "object"
+            },
+            {
+              "fields": {
+                "bytes": {
+                  "rule": {
+                    "kind": "bytes"
+                  }
+                },
+                "codec": {
+                  "optional": true,
+                  "rule": {
+                    "kind": "string"
+                  }
+                },
+                "height": {
+                  "rule": {
+                    "kind": "positive-integer"
+                  }
+                },
+                "kind": {
+                  "rule": {
+                    "kind": "literal",
+                    "values": ["picture"]
+                  }
+                },
+                "number": {
+                  "rule": {
+                    "kind": "positive-integer"
+                  }
+                },
+                "width": {
+                  "rule": {
+                    "kind": "positive-integer"
+                  }
+                }
+              },
+              "kind": "object"
+            }
+          ]
+        },
+        "identity": "login",
+        "open": {
+          "fields": {
+            "pixels": {
+              "rule": {
+                "kind": "positive-integer"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "window": {
+              "rule": {
+                "kind": "text"
               }
             }
           },
@@ -110,9 +267,7 @@
                                 "holder": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": [
-                                      "agent"
-                                    ]
+                                    "values": ["agent"]
                                   }
                                 },
                                 "locked": {
@@ -133,9 +288,7 @@
                                 "holder": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": [
-                                      "person"
-                                    ]
+                                    "values": ["person"]
                                   }
                                 },
                                 "locked": {
@@ -208,9 +361,7 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "another-tenant"
-                  ]
+                  "values": ["another-tenant"]
                 }
               }
             },
@@ -257,9 +408,7 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "another-tenant"
-                  ]
+                  "values": ["another-tenant"]
                 }
               }
             },
@@ -382,10 +531,7 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "app",
-                            "web-addresses"
-                          ]
+                          "values": ["app", "web-addresses"]
                         }
                       },
                       "name": {
@@ -433,10 +579,7 @@
             "did": {
               "rule": {
                 "kind": "literal",
-                "values": [
-                  "done",
-                  "cannot"
-                ]
+                "values": ["done", "cannot"]
               }
             },
             "tenant": {
@@ -463,10 +606,7 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "another-tenant",
-                    "card-waits"
-                  ]
+                  "values": ["another-tenant", "card-waits"]
                 }
               }
             },
@@ -513,9 +653,7 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "another-tenant"
-                  ]
+                  "values": ["another-tenant"]
                 }
               }
             },
@@ -562,9 +700,7 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "another-tenant"
-                  ]
+                  "values": ["another-tenant"]
                 }
               }
             },
@@ -611,9 +747,7 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "another-tenant"
-                  ]
+                  "values": ["another-tenant"]
                 }
               }
             },

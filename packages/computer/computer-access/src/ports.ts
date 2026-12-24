@@ -5,6 +5,7 @@ import type {
   KeepOutView,
   LockAt,
   PersonDesktop,
+  WindowSights,
 } from '@omne-harness/computer-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 
@@ -21,7 +22,6 @@ export type Reach<T> =
   | Readonly<{ kind: 'answered'; answer: Answer<T> }>
   | Readonly<{ kind: 'unavailable' | 'unknown' }>
 
-/** Whoever holds the desktop of this machine, asked at each call. */
 export interface DesktopPeople {
   keepOut(tenant: TenantId): Promise<Reach<KeepOutView>>
   windows(tenant: TenantId): Promise<Reach<PersonDesktop>>
@@ -37,6 +37,10 @@ export interface DesktopPeople {
     tenant: TenantId,
     at: Readonly<{ window: string; token: string; heard: boolean }>,
   ): Promise<Reach<null>>
+  /** Answers the name of a watch; whatever is there to see of the window is taken by it, a while at a time. */
+  watch(tenant: TenantId, window: string, pixels: number): Promise<Reach<number>>
+  sights(tenant: TenantId, watch: number): Promise<Reach<WindowSights>>
+  unwatch(tenant: TenantId, watch: number): Promise<Reach<null>>
   subscribe(
     tenant: TenantId,
     listener: Readonly<{ changed(): void; closed(): void }>,

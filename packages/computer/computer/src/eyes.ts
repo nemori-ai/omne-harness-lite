@@ -6,6 +6,7 @@ import type {
   ScreenPart,
   WindowFrame,
 } from '@omne-harness/computer-contract'
+import type { DesktopLive } from './live.ts'
 
 export type SystemPart = 'settings' | 'automation' | 'secrets' | 'authorization'
 
@@ -90,6 +91,7 @@ export type Readiness =
 
 /** The one program that touches the system. All may be asked again but `start`, `openFile` and `guide`, which do something. */
 export interface DesktopEyes {
+  readonly live: DesktopLive
   readiness(): Promise<Readiness>
   guide(permissions: readonly Permission[]): Promise<readonly Permission[]>
   apps(): Promise<readonly AppRun[]>

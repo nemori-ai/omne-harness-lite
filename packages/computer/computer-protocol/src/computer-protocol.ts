@@ -14,6 +14,8 @@ const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of
 const tenant = { rule: { kind: 'tenant' } } as const
 const session = { rule: { kind: 'session' } } as const
 const string = { kind: 'string' } as const
+const positive = { kind: 'positive-integer' } as const
+const bytes = { kind: 'bytes' } as const
 
 const named = { key: { rule: text }, name: { rule: text } } as const
 const keepOut = object({
@@ -55,6 +57,19 @@ const windows = object({
   /** So many could not be told apart: whose they are was not known. */
   unplaced: { rule: { kind: 'count' } },
 })
+const sight = oneOf(
+  object({ kind: { rule: literal('held') }, hold: { rule: hold } }),
+  object({ kind: { rule: literal('dark') } }),
+  object({ kind: { rule: literal('face') }, title: { rule: string }, onScreen: { rule: boolean } }),
+  object({
+    kind: { rule: literal('picture') },
+    number: { rule: positive },
+    codec: { rule: string, optional: true },
+    width: { rule: positive },
+    height: { rule: positive },
+    bytes: { rule: bytes },
+  }),
+)
 const none = ruleCodec(object({}))
 const refused = <const V extends readonly string[]>(...reasons: V) =>
   ruleCodec(object({ reason: { rule: literal(...reasons) } }))
@@ -126,6 +141,13 @@ export const computerProtocol = defineProtocol({
       frame: ruleCodec(object({ kind: { rule: literal('changed') } })),
       ends: [],
     },
+    'observe-window': {
+      since: 3,
+      identity: 'login',
+      open: ruleCodec(object({ tenant, window: { rule: text }, pixels: { rule: positive } })),
+      frame: ruleCodec(sight),
+      ends: ['closed'],
+    },
   },
 })
 
@@ -133,6 +155,7 @@ export type ComputerProtocol = typeof computerProtocol
 export type KeepOutAnswer = RuleValue<typeof keepOut>
 export type ComputerWindowView = RuleValue<typeof windowView>
 export type ComputerHoldView = RuleValue<typeof hold>
+export type ComputerSight = RuleValue<typeof sight>
 export type ComputerWindows = RuleValue<typeof windows>
 
 /** How the setting of the list is told from others whose value is a list, and how many changes it holds. */

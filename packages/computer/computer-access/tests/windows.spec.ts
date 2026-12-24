@@ -247,3 +247,85 @@ describe('observe-desktop', () => {
     expect(await open({ people: null })).toMatchObject({ outcome: 'basis-unavailable' })
   })
 })
+
+describe('observe-window', () => {
+  const picture = (number: number, codec: string | null) =>
+    ({
+      kind: 'picture',
+      picture: { number, codec, width: 80, height: 60, bytes: new Uint8Array([number]) },
+    }) as const
+  const at = { tenant: 'mine', window: 'w', pixels: 800 }
+  async function open(people: Partial<DesktopPeople> | null, login?: 'denied') {
+    const left: number[] = []
+    const control = new AbortController()
+    const { contribution } = world({
+      people: people && {
+        watch: async () => given(7),
+        unwatch: async (_tenant, watch) => (left.push(watch), given(null)),
+        ...people,
+      },
+      ...(login && { login }),
+    })
+    const answer = await contribution.observations['observe-window'](
+      { principal: {}, signal: control.signal } as never,
+      at as never,
+    )
+    return { answer, left, control }
+  }
+  const framesOf = ({ answer }: Awaited<ReturnType<typeof open>>) => {
+    if (answer.outcome !== 'succeeded') throw new Error(answer.outcome)
+    return answer.frames[Symbol.asyncIterator]() as AsyncGenerator<unknown, unknown>
+  }
+
+  it('tells what there is as it comes, and ends with the window', async () => {
+    const parts = [
+      given({
+        sights: [
+          { kind: 'held' as const, hold: { holder: 'agent' as const, locked: false } },
+          picture(1, 'avc1'),
+        ],
+        over: null,
+      }),
+      given({ sights: [], over: null }),
+      given({ sights: [picture(2, null)], over: 'closed' as const }),
+    ]
+    const it_ = await open({ sights: async () => parts.shift()! })
+    const frames = framesOf(it_)
+    const seen: unknown[] = []
+    let end = await frames.next()
+    for (; end.done !== true; end = await frames.next()) seen.push(end.value)
+    const size = { width: 80, height: 60 }
+    expect(seen).toEqual([
+      { kind: 'held', hold: { holder: 'agent', locked: false } },
+      { kind: 'picture', number: 1, codec: 'avc1', ...size, bytes: new Uint8Array([1]) },
+      { kind: 'picture', number: 2, ...size, bytes: new Uint8Array([2]) },
+    ])
+    expect(end.value).toBe('closed')
+    expect(it_.left).toEqual([7])
+  })
+
+  it.each([
+    ['broke off', async () => given({ sights: [], over: 'broke' as const })],
+    ['are not told any more', async () => ({ kind: 'unavailable' as const })],
+    ['cannot be asked for', throws],
+  ])('breaks, to be opened again, where the pictures %s', async (_case, sights) => {
+    const it_ = await open({ sights })
+    await expect(framesOf(it_).next()).rejects.toThrow()
+    expect(it_.left).toEqual([7])
+  })
+
+  it('takes nothing more once whoever watched is gone, also while it waits', async () => {
+    const it_ = await open({ sights: () => new Promise(() => undefined) })
+    void framesOf(it_).next()
+    it_.control.abort()
+    expect(it_.left).toEqual([7])
+  })
+
+  it('ends at once for a window that is gone, and is not opened for one who may not', async () => {
+    const gone = await open({ watch: async () => refused({ why: 'closed' }) })
+    expect(await framesOf(gone).next()).toEqual({ done: true, value: 'closed' })
+    expect((await open({}, 'denied')).answer).toMatchObject({ outcome: 'denied' })
+    expect((await open(null)).answer).toMatchObject({ outcome: 'basis-unavailable' })
+    expect((await open({ watch: throws })).answer).toMatchObject({ outcome: 'basis-unavailable' })
+  })
+})

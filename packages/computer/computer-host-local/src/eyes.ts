@@ -8,6 +8,7 @@ import type {
   ShownWindow,
 } from '@omne-harness/computer'
 import type { DesktopScreen, Permission } from '@omne-harness/computer-contract'
+import { helperLive } from './live.ts'
 import { HelperLate, HelperLost, type Heard, type Helper } from './helper.ts'
 
 /** Starting an application was asked for and no answer came: whether it started is not known. */
@@ -50,6 +51,7 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
     }
   }
   return {
+    live: helperLive(helper),
     async readiness() {
       try {
         return await ask<Readiness>('readiness', {}, waits.briefMs)

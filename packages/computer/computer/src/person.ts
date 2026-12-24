@@ -7,16 +7,20 @@ import type {
   PersonHoldView,
   PersonWindow,
   Refusal,
+  WindowSights,
 } from '@omne-harness/computer-contract'
 import type { DesktopEyes } from './eyes.ts'
 import type { DesktopGuard } from './guard.ts'
 import { keyOf, runOf, type Keeper } from './keeper.ts'
+import type { Timers } from './timers.ts'
+import { Watching } from './watching.ts'
 
 type PersonDid = Answer<null>
 type Refused = Extract<Answer<never>, { kind: 'refused' }>
 type Parts = Readonly<{
   eyes: DesktopEyes
   guard: DesktopGuard
+  timers: Timers
   keeper: Keeper
   /** Why this tenant is told and does nothing here; undefined where it may. */
   kept: (tenant: string) => Promise<Refused | undefined>
@@ -38,12 +42,25 @@ export class PersonSide {
   private readonly guard: DesktopGuard
   private readonly keeper: Keeper
   private readonly kept: Parts['kept']
+  private readonly watching: Watching
+  private hears: () => void = () => {}
 
-  constructor({ eyes, guard, keeper, kept }: Parts) {
+  constructor({ eyes, guard, timers, keeper, kept }: Parts) {
     this.eyes = eyes
     this.guard = guard
     this.keeper = keeper
     this.kept = kept
+    this.watching = new Watching({
+      eyes,
+      timers,
+      holdOf: window => holdView(keeper, window),
+      closed: window => keeper.closed(window),
+    })
+    keeper.onClosed = window => this.watching.closed(window)
+    keeper.onChange = () => {
+      this.watching.changed()
+      this.hears()
+    }
   }
 
   async take(tenant: string, window: string, returnAfterMs: number | null): Promise<PersonDid> {
@@ -115,7 +132,26 @@ export class PersonSide {
   }
   /** Hears whenever what `windows` answers may be another; the listener is the one who holds this desktop. */
   onChange(changed: () => void): void {
-    this.keeper.onChange = changed
+    this.hears = changed
+  }
+  async watch(tenant: string, window: string, pixels: number): Promise<Answer<number>> {
+    const kept = await this.personAt(tenant, window)
+    if (kept !== undefined) return kept
+    const who = await this.watching.watch(window, pixels)
+    if (who !== undefined) return given(who)
+    this.keeper.closed(window)
+    return refused({ why: 'closed' })
+  }
+  async sights(tenant: string, who: number): Promise<Answer<WindowSights>> {
+    return (await this.kept(tenant)) ?? given(await this.watching.sights(who))
+  }
+  async unwatch(tenant: string, who: number): Promise<PersonDid> {
+    const kept = await this.kept(tenant)
+    if (kept === undefined) this.watching.leave(who)
+    return kept ?? given(null)
+  }
+  end(): void {
+    this.watching.end()
   }
   touched(window: string): void {
     this.keeper.sides.touched(window)

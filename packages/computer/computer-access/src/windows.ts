@@ -30,7 +30,7 @@ export type WindowsInput = Readonly<{
 }>
 
 /** After a call that threw nobody knows whether it was done. */
-async function reached<T>(ask: () => Promise<Reach<T>>): Promise<Reach<T>> {
+export async function reached<T>(ask: () => Promise<Reach<T>>): Promise<Reach<T>> {
   try {
     return await ask()
   } catch {
@@ -39,7 +39,7 @@ async function reached<T>(ask: () => Promise<Reach<T>>): Promise<Reach<T>> {
 }
 
 /** What a change came to that was not done; undefined when it was. */
-function undone<T>(reach: Reach<T>) {
+export function undone<T>(reach: Reach<T>) {
   if (reach.kind !== 'answered') return reach.kind === 'unknown' ? UNKNOWN : UNAVAILABLE
   if (reach.answer.kind === 'given') return undefined
   const { refusal } = reach.answer

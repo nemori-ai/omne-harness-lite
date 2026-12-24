@@ -43,6 +43,8 @@ final class Channel: @unchecked Sendable {
   }
 
   func send(_ message: [String: Any], bytes: Data? = nil) {
+    var message = message
+    if let bytes { message["bytes"] = bytes.count }
     guard var line = try? JSONSerialization.data(withJSONObject: message) else { return }
     line.append(10)
     if let bytes { line.append(bytes) }

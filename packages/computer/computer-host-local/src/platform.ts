@@ -17,7 +17,13 @@ const supported = ({ platform, release: version }: Machine): boolean =>
   platform === 'darwin' && Number.parseInt(version, 10) >= OLDEST_DARWIN
 
 /** Eyes for a system nobody wrote any for: they say so, and nothing else is asked of them after that. */
-const noEyes: Pick<DesktopEyes, 'readiness'> = {
+const noEyes: Pick<DesktopEyes, 'readiness' | 'live'> = {
+  live: {
+    listen: () => undefined,
+    watch: async () => 'gone',
+    unwatch: async () => undefined,
+    seen: () => undefined,
+  },
   readiness: async () => ({ kind: 'away', because: 'unsupported' }),
 }
 

@@ -6,6 +6,7 @@ import {
 import type { KeepOutView } from '@omne-harness/computer-contract'
 import type { ComputerProtocol, KeepOutAnswer } from '@omne-harness/computer-protocol'
 import type { ComputerPrincipals, DesktopPeople, HandoffCards, WindowSessions } from './ports.ts'
+import { windowSights } from './sights.ts'
 import { DENIED, UNAVAILABLE, windowOperations, type WindowsInput } from './windows.ts'
 
 export type ComputerContributionInput = Readonly<{
@@ -64,6 +65,7 @@ export function createComputerContribution(
       },
     },
     observations: {
+      'observe-window': windowSights(prepare),
       'observe-desktop': createChangeObservation({
         async admits(login, open) {
           const ready = await prepare(login, open.tenant)

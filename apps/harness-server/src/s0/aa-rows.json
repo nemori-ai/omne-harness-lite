@@ -3906,6 +3906,12 @@
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
+        },
+        {
+          "name": "watched",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         }
       ]
     },

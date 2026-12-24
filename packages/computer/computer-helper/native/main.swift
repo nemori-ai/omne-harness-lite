@@ -2,7 +2,7 @@
 // sends goes to one application alone: it has no command that moves the pointer or takes the front.
 import AppKit
 
-private let protocolVersion = 6
+private let protocolVersion = 7
 private let trial = Bundle.main.bundleIdentifier == trialBundle
 private enum Exit: Int32 {
   case disconnected = 0
@@ -34,6 +34,9 @@ private struct Unknown: Error {}
 
 @MainActor final class Helper {
   private let channel: Channel
+  private let pictures: Channel
+  private var films: [String: Film] = [:]
+  private var watched: Set<String> = []
   private let began = ProcessInfo.processInfo.systemUptime
   private let lock = DesktopLock()
   private var hasTakenOver = false
@@ -45,8 +48,8 @@ private struct Unknown: Error {}
   private let seat: SeatWatch
   private let downs: DownBox
 
-  init(_ channel: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox) {
-    (self.channel, self.stops, self.seat, self.downs) = (channel, stops, seat, downs)
+  init(_ channel: Channel, _ pictures: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox) {
+    (self.channel, self.pictures, self.stops, self.seat, self.downs) = (channel, pictures, stops, seat, downs)
     menu = StopMenu(stops, box) { channel.send($0) }
     windows = WindowBook(lanes) { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }
     // Read once ahead of being asked: the first reading waits for the disk, the later ones do not.
@@ -61,9 +64,7 @@ private struct Unknown: Error {}
     Task { @MainActor in
       do {
         let (answer, bytes) = try await perform(name, ask)
-        var told: [String: Any] = ["ask": id, "answer": answer]
-        if let bytes { told["bytes"] = bytes.count }
-        channel.send(told, bytes: bytes)
+        channel.send(["ask": id, "answer": answer], bytes: bytes)
       } catch let refused as Refused {
         channel.send(["ask": id, "answer": refused.rawValue])
       } catch let unable as Unable {
@@ -122,6 +123,11 @@ private struct Unknown: Error {}
         "width": taken.width, "height": taken.height, "part": part, "window": [taken.window.width, taken.window.height],
       ]
       return (answer, taken.png)
+    case "watch": try await watch(word("window"), pixels: ask["pixels"] as? Double ?? 1)
+    case "unwatch":
+      watched.remove(word("window"))
+      films.removeValue(forKey: word("window"))?.end()
+    case "seen": films[word("window")]?.seen(ask["number"] as? Int ?? 0)
     case "act": return (try await act(ask), nil)
     case "shows": menu.shows(windows: ask["windows"] as? Int ?? 0, apps: ask["apps"] as? [String] ?? [])
     case "mark": menu.mark(word("lock"))
@@ -154,6 +160,21 @@ private struct Unknown: Error {}
     return (NSNull(), nil)
   }
 
+  private func watch(_ id: String, pixels: Double) async throws {
+    if let film = films[id] { return film.look(pixels: pixels) }
+    guard CGPreflightScreenCaptureAccess() else { throw Refused.withheld }
+    watched.insert(id)
+    let window = try await windows.ask(id) { $0 }
+    guard watched.contains(id) else { return }
+    if let film = films[id] { return film.look(pixels: pixels) }
+    let film = Film(window, pixels: pixels) { [pictures] in pictures.send($0, bytes: $1) }
+    films[id] = film
+    do { try await film.begin() } catch {
+      if films[id] === film { films[id] = nil }
+      throw error
+    }
+  }
+
   private func act(_ ask: [String: Any]) async throws -> [String: Any] {
     guard AXIsProcessTrusted(), Aim.works, let batch = ask["batch"] as? String, let step = ask["step"] as? [String: Any]
     else { throw Refused.withheld }
@@ -184,7 +205,7 @@ private struct Unknown: Error {}
 }
 
 guard let path = argument("socket"), let token = argument("token") else { Exit.arguments.now() }
-guard let channel = Channel(path: path) else { Exit.noChannel.now() }
+guard let channel = Channel(path: path), let pictures = Channel(path: path) else { Exit.noChannel.now() }
 limitEveryQuestion()
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
@@ -196,7 +217,7 @@ let downs = DownBox(argument("box"))
 private let clipboard = trial ? NSPasteboard(name: NSPasteboard.Name("test.computer-testbed")) : .general
 let seat = SeatWatch(clipboard) { channel.send($0) }
 MainActor.assumeIsolated { Layout.now.follow() }
-let helper = MainActor.assumeIsolated { Helper(channel, stops, box, seat, downs) }
+let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, seat, downs) }
 
 /// Taken on the thread that listens: a stop waits for no answer of an application, and for nothing the main thread does.
 @Sendable private func halted(_ line: Data) -> Bool {
@@ -234,5 +255,6 @@ if trial {
   pressed.setEventHandler { MainActor.assumeIsolated { helper.pressesStop() } }
   pressed.resume()
 }
+pictures.send(["event": "pictures", "protocol": protocolVersion, "token": token])
 channel.send(["event": "ready", "protocol": protocolVersion, "token": token, "boxed": boxed])
 app.run()

@@ -384,6 +384,152 @@ declare const windows: {
         };
     };
 };
+declare const sight: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "held"
+                        ];
+                    };
+                };
+                readonly hold: {
+                    rule: {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly holder: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "agent"
+                                            ];
+                                        };
+                                    };
+                                    readonly locked: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly holder: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "person"
+                                            ];
+                                        };
+                                    };
+                                    readonly locked: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                    readonly operating: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                    readonly asked: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                };
+                            }
+                        ];
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "dark"
+                        ];
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "face"
+                        ];
+                    };
+                };
+                readonly title: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+                readonly onScreen: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "picture"
+                        ];
+                    };
+                };
+                readonly number: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+                readonly codec: {
+                    readonly rule: {
+                        readonly kind: 'string';
+                    };
+                    readonly optional: true;
+                };
+                readonly width: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+                readonly height: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+                readonly bytes: {
+                    rule: {
+                        readonly kind: 'bytes';
+                    };
+                };
+            };
+        }
+    ];
+};
 export declare const computerProtocol: {
     readonly operations: {
         readonly 'read-keep-out': {
@@ -612,12 +758,50 @@ export declare const computerProtocol: {
             readonly ends: readonly [
             ];
         };
+        readonly 'observe-window': {
+            readonly since: 3;
+            readonly identity: "login";
+            readonly open: import("@omne-harness/public-contract").Codec<{
+                readonly pixels: number;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly window: string;
+            }>;
+            readonly frame: import("@omne-harness/public-contract").Codec<{
+                readonly hold: {
+                    readonly holder: "agent";
+                    readonly locked: boolean;
+                } | {
+                    readonly asked: boolean;
+                    readonly holder: "person";
+                    readonly locked: boolean;
+                    readonly operating: boolean;
+                };
+                readonly kind: "held";
+            } | {
+                readonly kind: "dark";
+            } | {
+                readonly kind: "face";
+                readonly onScreen: boolean;
+                readonly title: string;
+            } | {
+                readonly bytes: Uint8Array<ArrayBufferLike>;
+                readonly codec?: string;
+                readonly height: number;
+                readonly kind: "picture";
+                readonly number: number;
+                readonly width: number;
+            }>;
+            readonly ends: readonly [
+                "closed"
+            ];
+        };
     };
 };
 export type ComputerProtocol = typeof computerProtocol;
 export type KeepOutAnswer = RuleValue<typeof keepOut>;
 export type ComputerWindowView = RuleValue<typeof windowView>;
 export type ComputerHoldView = RuleValue<typeof hold>;
+export type ComputerSight = RuleValue<typeof sight>;
 export type ComputerWindows = RuleValue<typeof windows>;
 export declare const KEEP_OUT_SETTING: {
     readonly title: 'computer.list-changes';

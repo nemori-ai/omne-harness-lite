@@ -55,6 +55,7 @@ export class Keeper {
   private resting = false
   private over = false
   onChange: () => void = () => {}
+  onClosed: (window: string) => void = () => {}
   /** How often the person stopped everything: what was seen before the last time is not known to be so still. */
   stops = 0
 
@@ -209,6 +210,7 @@ export class Keeper {
   closed(window: string): void {
     this.sides.closed(window)
     this.holds.apply({ kind: 'closed', window })
+    this.onClosed(window)
   }
 
   async release(scope: string, replaced: () => Promise<boolean>): Promise<boolean> {

@@ -38,6 +38,8 @@ export type DesktopCall =
   | Readonly<{ op: 'lock' | 'unlock'; at: LockAt }>
   | Readonly<{ op: 'give-back'; window: string; did: HandedBack['did'] }>
   | Readonly<{ op: 'replied'; window: string; token: string; heard: boolean }>
+  | Readonly<{ op: 'watch'; window: string; pixels: number }>
+  | Readonly<{ op: 'sights' | 'unwatch'; watch: number }>
   | Readonly<{
       op: 'screen-picture'
       input: Readonly<{ screen: string; part: ScreenPart | null }>
@@ -121,6 +123,12 @@ async function perform(
       return desktop.person.giveBack(tenant, call.window, call.did)
     case 'replied':
       return desktop.person.replied(tenant, call)
+    case 'watch':
+      return desktop.person.watch(tenant, call.window, call.pixels)
+    case 'sights':
+      return desktop.person.sights(tenant, call.watch)
+    case 'unwatch':
+      return desktop.person.unwatch(tenant, call.watch)
   }
   const scope = scopeOf(tenant, call.scope)
   switch (call.op) {

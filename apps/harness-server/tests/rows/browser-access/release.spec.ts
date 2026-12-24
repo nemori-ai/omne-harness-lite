@@ -1,6 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
-import { savedLoginProof, savedTenant } from '../../r9/support.ts'
+import { savedTenant } from '../../r9/support.ts'
 import {
   BROWSER_HOST,
   browsable,
@@ -8,55 +8,17 @@ import {
   inOneRound,
   serveTestSite,
 } from '../../support/lab-browser.ts'
+import { observed as observedOf, type Frame } from '../../support/observed.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   onReleaseTree,
   pollUntil,
   toolCallsByRequest,
   toolCallsThenText,
-  type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { call, DISPATCHED } from '../dispatch/release-support.ts'
 
-/** One observation of the browser, opened as the login of the tree: its type, and its frames until `enough` of them. */
-async function observed(
-  { port, home }: Pick<ReleaseTree, 'port' | 'home'>,
-  observation: 'observe-browser' | 'observe-tab',
-  open: Record<string, unknown>,
-  enough: (frames: readonly Frame[]) => boolean,
-): Promise<Readonly<{ type: string | null; frames: readonly Frame[] }>> {
-  const controller = new AbortController()
-  const response = await fetch(`http://127.0.0.1:${String(port)}/api/browser/v2/${observation}`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${savedLoginProof(home)}`,
-      'omne-message-id': `m-${observation}`,
-    },
-    body: JSON.stringify({ tenant: savedTenant(home), ...open }),
-    signal: controller.signal,
-  })
-  const frames: Frame[] = []
-  const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
-  let text = ''
-  try {
-    while (!enough(frames)) {
-      const chunk = await reader?.read()
-      if (chunk === undefined || chunk.done) break
-      const blocks = (text + chunk.value).split('\n\n')
-      text = blocks.pop() ?? ''
-      for (const block of blocks) {
-        if (!block.startsWith('data: ')) continue
-        const event = JSON.parse(block.slice('data: '.length)) as { kind: string; frame?: Frame }
-        if (event.kind === 'frame' && event.frame !== undefined) frames.push(event.frame)
-      }
-    }
-    return { type: response.headers.get('content-type'), frames }
-  } finally {
-    controller.abort()
-  }
-}
-type Frame = Readonly<Record<string, any> & { kind: string }>
+const observed = observedOf('browser/v2')
 const SEND = { mode: 'delegate', agent: 'coding', instruction: 'Look at the check.' }
 const ROOM = { width: 480, height: 640, pixels: 480 }
 const HELD = { holder: 'agent', locked: false }

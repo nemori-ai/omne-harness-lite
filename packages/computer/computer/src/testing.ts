@@ -1,5 +1,6 @@
 import type { DesktopScreen } from '@omne-harness/computer-contract'
 export type { Cell } from './seat.ts'
+import type { DesktopLive } from './live.ts'
 import type { DesktopHands, HandAnswer, HandStep, Touch } from './hands.ts'
 import { HandsLost } from './hands.ts'
 import type { DesktopAccount, Kept } from './account.ts'
@@ -109,7 +110,42 @@ export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
   }
 }
 
-export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
+export type ScriptedLive = DesktopLive &
+  Readonly<{
+    asked: string[]
+    answers: { watch: Awaited<ReturnType<DesktopLive['watch']>> }
+    shows(window: string, picture: Readonly<{ number: number; alone?: boolean }>): void
+    ends(window: string): void
+  }>
+export function scriptedLive(): ScriptedLive {
+  let heard: Parameters<DesktopLive['listen']>[0] = () => undefined
+  const asked: string[] = []
+  const answers: ScriptedLive['answers'] = { watch: 'comes' }
+  return {
+    asked,
+    answers,
+    listen: hears => void (heard = hears),
+    async watch(window, pixels) {
+      asked.push(`watch ${window} ${String(pixels)}`)
+      return answers.watch
+    },
+    async unwatch(window) {
+      asked.push(`unwatch ${window}`)
+    },
+    seen: (window, picture) => void asked.push(`seen ${window} ${String(picture)}`),
+    shows(window, { number, alone = false }) {
+      const codec = alone ? 'avc1.42e01f' : null
+      const bytes = new Uint8Array([number])
+      heard(window, { kind: 'picture', picture: { number, codec, width: 80, height: 60, bytes } })
+    },
+    ends: window => heard(window, { kind: 'over' }),
+  }
+}
+
+export function scriptedEyes(
+  desktop: ScriptedDesktop,
+  live: DesktopLive = scriptedLive(),
+): DesktopEyes {
   const holding = (id: string) => {
     for (const app of desktop.apps)
       for (const window of app.windows)
@@ -126,6 +162,7 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
   }
   const note = (what: string) => void desktop.asked.push(what)
   return {
+    live,
     readiness: async () => desktop.readiness,
     async guide(permissions) {
       note(`guide ${permissions.join(' ')}`)
