@@ -63,8 +63,8 @@ export function callsOfMessage(message: Message): FoldCall[] {
   if (message.role !== 'assistant') return []
   const calls: FoldCall[] = []
   for (const block of message.blocks) {
-    if (block.kind !== 'tool_call') continue
-    const args = JSON.stringify(plainJson(block.arguments))
+    if (block.kind !== 'tool_call' && block.kind !== 'tool_call_unparsed') continue
+    const args = block.kind === 'tool_call' ? JSON.stringify(plainJson(block.arguments)) : block.raw
     calls.push({ callId: block.callId, name: block.name, arguments: args })
   }
   return calls

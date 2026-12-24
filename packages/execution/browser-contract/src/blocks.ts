@@ -1,5 +1,6 @@
 import type { NeedBinding, SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract'
-import type { BrowserTabId, TabHold } from './facility.ts'
+import type { BrowserTabId } from './facility.ts'
+import type { TabHold } from './hold.ts'
 
 export const BROWSER_BLOCK_KEY = 'execution.browser'
 export const BROWSER_BLOCK_TITLE_CHARS = 80
@@ -10,7 +11,7 @@ export type BrowserBlockTab = {
   readonly url: string
   readonly title: string
   readonly holder: 'agent' | 'person'
-  readonly window?: 'hidden' | 'shown'
+  readonly locked?: true
 }
 
 export type BrowserBlockValue = {
@@ -46,7 +47,7 @@ export function browserBlockValueOf(
       url: clip(each.url, BROWSER_BLOCK_URL_CHARS),
       title: clip(each.title, BROWSER_BLOCK_TITLE_CHARS),
       holder: each.hold.holder,
-      ...(each.hold.holder === 'person' ? { window: each.hold.window } : {}),
+      ...(each.hold.locked ? { locked: true as const } : {}),
     })),
     used: tabs.length,
     limit,
@@ -61,20 +62,17 @@ const exact = (value: Record<string, unknown>, keys: readonly string[]): boolean
 }
 function tabOf(value: unknown): BrowserBlockTab | undefined {
   if (!isRecord(value)) return undefined
-  const { tab, url, title, holder, window } = value
+  const { tab, url, title, holder, locked } = value
   if (typeof tab !== 'string' || typeof url !== 'string' || typeof title !== 'string')
     return undefined
   if (Array.from(url).length > BROWSER_BLOCK_URL_CHARS) return undefined
   if (Array.from(title).length > BROWSER_BLOCK_TITLE_CHARS) return undefined
-  if (holder === 'agent') {
-    if (!exact(value, ['tab', 'url', 'title', 'holder'])) return undefined
-    return { tab, url, title, holder }
-  }
-  if (holder === 'person' && (window === 'hidden' || window === 'shown')) {
-    if (!exact(value, ['tab', 'url', 'title', 'holder', 'window'])) return undefined
-    return { tab, url, title, holder, window }
-  }
-  return undefined
+  if (holder !== 'agent' && holder !== 'person') return undefined
+  const keys = ['tab', 'url', 'title', 'holder']
+  if (exact(value, keys)) return { tab, url, title, holder }
+  return locked === true && exact(value, [...keys, 'locked'])
+    ? { tab, url, title, holder, locked }
+    : undefined
 }
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value)
 function valueOf(value: unknown): BrowserBlockValue | undefined {
@@ -149,7 +147,7 @@ export const BROWSER_BLOCK_SCHEMA_JSON = Object.freeze({
           url: { type: 'string' },
           title: { type: 'string' },
           holder: { enum: ['agent', 'person'] },
-          window: { enum: ['hidden', 'shown'] },
+          locked: { const: true },
         },
       },
     },

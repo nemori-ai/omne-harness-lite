@@ -9,6 +9,8 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { RESTRAINED_THEME } from './code-highlight.ts'
 
 const THEME = 'omne-restrained'
+/** A line this long is shown plain. The bound is on the size of the work, so the same code is coloured the same on any machine; a bound on time would cut a line short when the machine is busy and still call it coloured. */
+const LONGEST_LINE = 2000
 
 let starting: Promise<Highlighter> | undefined
 let engine: Highlighter | undefined
@@ -51,6 +53,8 @@ export const SHIKI_ADAPTER: CodeHighlightAdapter = {
     const lines = engine.codeToTokens(source, {
       lang: language as BundledLanguage,
       theme: THEME,
+      tokenizeMaxLineLength: LONGEST_LINE,
+      tokenizeTimeLimit: 0,
     }).tokens
     const tokens: CodeHighlightToken[] = []
     lines.forEach((line, at) => {

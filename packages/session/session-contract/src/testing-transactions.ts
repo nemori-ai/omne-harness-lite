@@ -564,7 +564,7 @@ export function createMemorySessionTransactionPair<P>(
         ...forks.reads(started),
         ...forks.contextReads(store, key.ok, command),
         ...deliveryReads(command, input => store?.inputs.get(input)?.message),
-        ...ingressReads(command, store?.operations),
+        ...ingressReads(command, store?.operations, store?.entries),
         intakeLimits,
         ...(material === undefined ? {} : { history: material.reads }),
         ...(frozen === undefined ? {} : { frozenReceipt: frozen.record.receipt }),

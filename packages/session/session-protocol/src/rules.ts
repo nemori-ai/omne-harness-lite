@@ -9,6 +9,7 @@ export const session = { kind: 'session' } as const
 export const boolean = { kind: 'boolean' } as const
 export const json = { kind: 'json' } as const
 export const nothing = { kind: 'null' } as const
+export const instant = { kind: 'instant' } as const
 export const count = { kind: 'count' } as const
 
 export const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const

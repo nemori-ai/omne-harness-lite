@@ -90,8 +90,8 @@ describe('a step by position stands on the last whole-page shot of the tab (tabl
     const { instance, open, shot, act } = world()
     const page = await open('/board')
     await shot(page.tab)
-    await instance.give(SCOPE, { tab: page.tab, token: 'card' })
-    await instance.takeBack(SCOPE, { tab: page.tab, token: 'card' })
+    await instance.give(SCOPE, { tab: page.tab, token: 'card', returnAfterMs: null })
+    await instance.takeBack(SCOPE, { tab: page.tab, token: 'card', answered: true })
     expect((await act(page.tab, [at(1, 30)])).outcomes).toEqual([refusal('no-shot')])
   })
 
@@ -265,8 +265,8 @@ describe('the shot a step by position stands on, against its model', () => {
             } else if (op === 'element') {
               if ((await shot(page.tab, heading)).kind === 'done') held = false
             } else if (op === 'turn') {
-              await instance.give(SCOPE, { tab: page.tab, token: 'card' })
-              await instance.takeBack(SCOPE, { tab: page.tab, token: 'card' })
+              await instance.give(SCOPE, { tab: page.tab, token: 'card', returnAfterMs: null })
+              await instance.takeBack(SCOPE, { tab: page.tab, token: 'card', answered: true })
               held = false
             } else if (op === 'press') {
               await act(page.tab, [press])

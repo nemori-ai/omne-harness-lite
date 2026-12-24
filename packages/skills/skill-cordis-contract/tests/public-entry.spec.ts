@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { expect, it } from 'vitest'
 
-it('keeps the root entry free of runtime values', async () => {
-  const root: Record<string, unknown> = await import('@omne-harness/skill-cordis-contract')
+const rootEntry = await import('@omne-harness/skill-cordis-contract')
+
+it('keeps the root entry free of runtime values', () => {
+  const root: Record<string, unknown> = rootEntry
   expect(Object.keys(root)).toEqual([])
 })
 

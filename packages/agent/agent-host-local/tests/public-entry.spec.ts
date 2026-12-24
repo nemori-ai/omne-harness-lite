@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 
-it('root entry exposes the independent host receiver and its retained state', async () => {
-  const root = (await import('@omne-harness/agent-host-local')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/agent-host-local')
+const testingEntry = await import('@omne-harness/agent/testing')
+
+it('root entry exposes the independent host receiver and its retained state', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'RECEPTION_BUFFER_BYTES',
     'RUNNING_WARMTH_MS',
@@ -19,9 +22,8 @@ it('root entry exposes the independent host receiver and its retained state', as
 })
 
 it('keeps the independent Tool receiver and its saved result across host reassembly', async () => {
-  const { createLocalToolReceiver, createToolReceiverState } =
-    await import('@omne-harness/agent-host-local')
-  const { createToolReceiverFixture } = await import('@omne-harness/agent/testing')
+  const { createLocalToolReceiver, createToolReceiverState } = rootEntry
+  const { createToolReceiverFixture } = testingEntry
   const fixture = await createToolReceiverFixture()
   const state = createToolReceiverState<string>()
   expect(
@@ -59,9 +61,8 @@ it('keeps the independent Tool receiver and its saved result across host reassem
 })
 
 it('assembles the real host receiver, saves through the common provider and retries the same handoff', async () => {
-  const { createLocalModelReceiver, createModelReceiverState } =
-    await import('@omne-harness/agent-host-local')
-  const { createModelReceiverFixture } = await import('@omne-harness/agent/testing')
+  const { createLocalModelReceiver, createModelReceiverState } = rootEntry
+  const { createModelReceiverFixture } = testingEntry
   const fixture = await createModelReceiverFixture()
   const state = createModelReceiverState<string>()
   const unsupported = createLocalModelReceiver(

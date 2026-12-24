@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a package, the wanted list, the state of one side with the loop and the floor that bring it there, and nothing else at run time', async () => {
-  const root = (await import('@omne-harness/plugin-protocol')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/plugin-protocol')
+
+it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a package, the wanted list, the state of one side with the loop and the floor that bring it there, and nothing else at run time', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'BACK_IN_EFFECT',
     'FAILURES_KEPT',

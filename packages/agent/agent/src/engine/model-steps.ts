@@ -24,6 +24,7 @@ import type { OutsideCall, Stance, Standing } from './call-life.ts'
 import { clockDefect, waitOn } from './change-wait.ts'
 import { isRecord } from './loop-request.ts'
 import { lastAnswered } from './compact-steps.ts'
+import { NOT_TAKEN } from './end-steps.ts'
 import { mainAsking } from './main-selection.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
 import {
@@ -67,6 +68,8 @@ export class ModelSteps<P, B extends ContentBlock> {
     const inputs = read.inputBatch
     if (inputs === null)
       return this.host.halt('invariant', `call ${call}: model() before any take()`, 'invalid', call)
+    if (inputs.ordered.length === 0 && cameBackForNothing(read))
+      return this.notAsked(read, asked, 'taken-back', 'nothing to ask: the input was taken back')
     const untimed = await this.backoff(read, call)
     if (untimed !== null) return { kind: 'lost', failure: untimed }
     if (this.host.signal.aborted) return 'idle'
@@ -123,7 +126,13 @@ export class ModelSteps<P, B extends ContentBlock> {
       )
     const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
     if (unprepared !== null) return unprepared
-    if (onlyCompacts(read)) return this.notAsked(read, asked)
+    if (onlyCompacts(read))
+      return this.notAsked(
+        read,
+        asked,
+        'only-compacts',
+        'nothing to ask: this execution only compacts',
+      )
     this.assembled.set(call, assembled)
     if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
@@ -214,12 +223,13 @@ export class ModelSteps<P, B extends ContentBlock> {
       call,
       target,
     }: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+    by: string,
+    text: string,
   ): Promise<Step> {
-    const text = 'nothing to ask: this execution only compacts'
     const value = { ok: false, text, actions: [] }
-    return this.host.commit(read, call, 'only-compacts', {
+    return this.host.commit(read, call, by, {
       append: [
-        { kind: 'blocked', call, target, by: 'only-compacts', reason: text },
+        { kind: 'blocked', call, target, by, reason: text },
         { kind: 'fed', call, answer: { kind: 'inline', value } },
       ],
     })
@@ -652,6 +662,22 @@ function lastReplyRejected(entries: readonly LoopRecordEntry[]): boolean {
         entry.answer.kind === 'truncated'),
   )
   return last?.kind === 'fed' && last.answer.kind === 'rejected'
+}
+
+/** Input put the end off and was taken back: a request would end with a reply, which not every model accepts. */
+function cameBackForNothing({ entries }: LoopRecordRead): boolean {
+  const inlineOf = (entry: LoopRecordEntry | undefined) =>
+    entry?.kind === 'fed' && entry.answer.kind === 'inline' && isRecord(entry.answer.value)
+      ? entry.answer.value
+      : {}
+  const taken = entries.findLast(entry => entry.kind === 'taken')
+  const answered = entries.findLast(entry => entry.kind === 'fed' && entry.call === taken?.call)
+  if (inlineOf(answered)['progression'] === 'continue') return false
+  const last = entries.findLast(
+    entry =>
+      (entry.kind === 'issued' && entry.target.kind === 'model') || 'veto' in inlineOf(entry),
+  )
+  return inlineOf(last)['veto'] === NOT_TAKEN
 }
 
 function onlyCompacts(read: LoopRecordRead): boolean {

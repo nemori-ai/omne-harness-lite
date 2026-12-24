@@ -52,7 +52,7 @@ import type {
   HandoffBaton,
 } from './values.ts'
 import type { EntryClass, HistoryEntry } from './faces.ts'
-import type { AdmittedSource } from './input-sources.ts'
+import type { AdmittedSource, IntakeAccessVerdict } from './input-sources.ts'
 import type { EncodedEntry } from './judgments.ts'
 import type {
   InitialAdoption,
@@ -128,6 +128,7 @@ export type SessionEntry =
       requirements: readonly InitializationRequirement[]
       plan: readonly InitializationPlanItem[]
       input: JsonValue
+      verdict?: IntakeAccessVerdict
     }>
   | Readonly<{
       kind: 'session.initialization-item'
@@ -176,6 +177,8 @@ export type SessionEntry =
       origin: DurableEvidence
       /** The values this admission fixed; every later judgment reads them, never the declaration. */
       source: AdmittedSource
+      /** Absent on a derived input and on the initial input of a create, whose created entry has it. */
+      verdict?: IntakeAccessVerdict
       said?: unknown
       /** The frame of a live call this input is; a take folds it. */
       frame?: LiveFrameFact
@@ -253,6 +256,7 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.resident'; resident: boolean }>
   | Readonly<{ kind: 'session.command-recorded'; name: string; args: string }>
   | Readonly<{ kind: 'intake.withdrawn'; original: SessionOperationId }>
+  | Readonly<{ kind: 'intake.taken-back'; input: InputId }>
   | Readonly<{
       kind: 'intake.acceptance-confirmed'
       original: SessionOperationId
@@ -274,7 +278,11 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.idle-evidence'; observation: IdleObservation | null }>
   | Readonly<{ kind: 'session.frozen'; capability: string; evidence: DurableEvidence }>
   | Readonly<{ kind: 'intake.released'; inputs: readonly InputId[] }>
-  | Readonly<{ kind: 'intake.routed'; task: Extract<RecoveryTask, { kind: 'routed-input' }> }>
+  | Readonly<{
+      kind: 'intake.routed'
+      task: Extract<RecoveryTask, { kind: 'routed-input' }>
+      verdict?: IntakeAccessVerdict
+    }>
   | Readonly<{
       kind: 'hitl.decision'
       value: Extract<import('./values.ts').RoutedInput, { kind: 'card-decision' }>
@@ -627,6 +635,7 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.resident',
   'session.command-recorded',
   'intake.withdrawn',
+  'intake.taken-back',
   'intake.acceptance-confirmed',
   'session.adoption-noted',
   'session.compaction-requested',

@@ -26,8 +26,13 @@ browser.page.login-state | 登录状态 | 这个账户的会话共用的登录�
 browser.page.login-state.site | 一个留着登录状态的网站 | 一个网站：名字，与你在上面登录或操作过的时刻 | browser.page.login-state | tokens style | 有网站留着登录状态时 | browser-ui
 browser.page.remembered | 记住的账号 | 每个网站记住的账号：网站、名字、记住的时刻，换密码与删除 | browser.page | tokens style | 一直在 | browser-ui
 browser.page.remembered.row | 一个记住的账号 | 一个网站的账号：网站、名字与时刻，换一个密码、删除 | browser.page.remembered | tokens style | 有记住的账号时 | browser-ui
-browser.session-tabs | 会话的浏览器标签 | 这个会话开着的网页：谁拿着，窗口开没开，打开、收起与还回 | session.side | tokens style | 打开一段会话时 | browser-ui
-browser.tab-card | 交给你的那一页 | 卡片上那一页现在的样子、标题与网站，打开或收起它的窗口 | human-intervention.paper.card.detail | tokens style | agent 把一页交给人时，那张卡打开着 | browser-ui
+browser.session | 会话的浏览器 | 这个会话开着的网页，和 agent 正在用的那一页的活画面 | session.side | tokens style | 打开一段会话时 | browser-ui
+browser.session.address | 地址条 | 后退、前进、重新加载与网址；接管之后才能用 | browser.session | tokens style | 会话开着网页时 | browser-ui
+browser.session.hold | 在谁手里 | 这一页现在归谁，接管、交还、做不了、熔断、锁住与解锁 | browser.session | tokens style | 会话开着网页时 | browser-ui
+browser.session.question | 网页问你的事 | 确认框、下拉的项、日期、右键能做的事、选文件与存下载 | browser.session.stage | tokens style | 你接管的那一页要你回答时 | browser-ui
+browser.session.stage | 网页的画面 | 网页现在的样子，agent 点在哪；接管之后在上面点、滚、打字 | browser.session | tokens style | 会话开着网页时 | browser-ui
+browser.session.tab | 一个标签 | 一页的名字，在谁手里，是不是派出的 agent 开的 | browser.session | tokens style | 会话开着网页时 | browser-ui
+browser.tab-card | 交给你的那一页 | 卡片上那一页的标题与网站，去看这一页 | human-intervention.paper.card.detail | tokens style | agent 把一页交给人时，那张卡打开着 | browser-ui
 calendar.environment | 生效的日历 | 现在用哪份日历与时区 | calendar.page | tokens style | 一直在 | calendar-ui
 calendar.lookup | 查一天 | 问某一天算不算工作日 | calendar.page | tokens style | 一直在 | calendar-ui
 calendar.lookup.ask | 查的按钮 | 按填的日期去查 | calendar.lookup | tokens style | 一直在 | calendar-ui
@@ -43,6 +48,9 @@ canvas.pile | 一叠 | 叠成一叠的几页：能挪、打开、改名、散开
 canvas.status | 状态栏 | 纸下沿的一条窄栏：查找、磁吸开关、远近的读数，与看着的那一样是什么、谁摆的、什么时候 | canvas.view | tokens style | 读到画布之后 | canvas-ui
 canvas.turn | 「翻到正面」的记号 | 反面一角的记号，按它翻到正面 | canvas.view | tokens style | 登录之后 | canvas-ui
 canvas.view | 画布 | 反面上的画布：纸面、它上面的提示，与下沿的状态栏 | shell.app | tokens style | 登录之后 | canvas-ui
+computer.keep-out | 不许碰的应用 | 设置里那张名单：哪些应用 agent 不看也不用，加一个，放开装配给的 | assets.setting.control | tokens style | 这台机器上装了看桌面的助手时 | computer-ui
+computer.keep-out.denied | 始终禁止过的 | 人在放行卡上选了「始终禁止」的应用与网站，去哪里撤回 | computer.keep-out | tokens style | 有选过「始终禁止」的应用时 | computer-ui
+computer.keep-out.row | 名单上的一个应用 | 一个应用：名字、谁加的，移出或放开 | computer.keep-out | tokens style | 一直在 | computer-ui
 drb.hand | 交给会话 | 选一个会话，让它用这份 DRB | drb.reading | tokens style | 打开一份在用的之后 | drb-ui
 drb.list | DRB 列表 | 在用的或已释放的 DRB，按词找 | drb.page | tokens style | 一直在 | drb-ui
 drb.list.row | 一份 DRB | 列表里的一行 | drb.list | tokens style | 有 DRB 时 | drb-ui

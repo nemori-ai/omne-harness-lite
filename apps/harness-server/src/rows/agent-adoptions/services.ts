@@ -83,6 +83,22 @@ export async function sortedHeld(
   return { usable, unusable }
 }
 
+// Whether the release's definition of this name is the one the tenant's layers choose; undefined while they cannot be read.
+async function officialStands(
+  sources: Parameters<typeof collectCandidates>[0],
+  name: string,
+): Promise<boolean | undefined> {
+  const capability = capabilityId(DEFINITION_CATEGORY, name)
+  if (!capability.ok) return undefined
+  const layers = await collectCandidates(sources, capability.id)
+  const answer = evaluate({ layers, eligible: () => 'yes' })
+  if (answer.kind === 'unavailable') return undefined
+  return (
+    answer.kind === 'winner' &&
+    answer.candidate.asset === officialAssetRef(DEFINITION_CATEGORY, name)
+  )
+}
+
 /** What a tenant can hand work to now: the definitions of the table in force for it, and the ones it holds or its turn's workspace carries. */
 export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
   private readonly listings: readonly AgentDefinitionListing[]
@@ -108,16 +124,35 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
     const sources = assets.layerSources(encoded.value)
     const seen: AgentDefinitionListing[] = []
     for (const listing of this.listings) {
-      const capability = capabilityId(DEFINITION_CATEGORY, listing.name)
-      if (!capability.ok) return undefined
-      const layers = await collectCandidates(sources, capability.id)
-      const answer = evaluate({ layers, eligible: () => 'yes' })
-      if (answer.kind === 'unavailable') return undefined
-      const official = officialAssetRef(DEFINITION_CATEGORY, listing.name)
-      if (answer.kind === 'winner' && answer.candidate.asset === official) seen.push(listing)
+      const stands = await officialStands(sources, listing.name)
+      if (stands === undefined) return undefined
+      if (stands) seen.push(listing)
     }
     const held = await this.heldBy({ tenant, ...(turn === undefined ? {} : { turn }) })
     return held === undefined ? undefined : [...seen, ...held.usable]
+  }
+
+  async listingOf(
+    tenant: TenantId,
+    name: string,
+    turn?: DefinitionAsker['turn'],
+  ): Promise<AgentDefinitionListing | null | undefined> {
+    const listing = this.listings.find(each => each.name === name)
+    if (listing === undefined) {
+      const read = await this.reading.named(
+        { tenant, ...(turn === undefined ? {} : { turn }) },
+        name,
+      )
+      if (read.kind === 'unavailable') return undefined
+      return read.kind === 'found' ? definitionListing(read.side.definition) : null
+    }
+    const encoded = tenantCodec.encode(tenant)
+    const assets = this.ctx.get(tenantAssetsKey)
+    if (!encoded.ok || assets === undefined) return undefined
+    if ((await assets.open(encoded.value)) === undefined)
+      return (await assets.standing(encoded.value)) === 'unregistered' ? listing : undefined
+    const stands = await officialStands(assets.layerSources(encoded.value), name)
+    return stands === undefined ? undefined : stands ? listing : null
   }
 
   async unusableTo(tenant: TenantId): Promise<readonly UnusableDefinition[] | undefined> {

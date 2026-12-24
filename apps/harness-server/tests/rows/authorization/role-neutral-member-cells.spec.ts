@@ -125,6 +125,7 @@ const MUTATING = new Set([
   'markTodoComplete',
   'accept',
   'withdrawInput',
+  'takeBackInput',
   'startRun',
   'claim',
   'reload',

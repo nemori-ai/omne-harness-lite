@@ -2,14 +2,17 @@ import type { AnswerOf, Principal } from '@omne-harness/access-cordis-contract'
 import {
   createBrowserContribution,
   type BrowserPeople,
+  type NoticeHeard,
+  type NoticeOf,
   type BrowserRemembered,
   type KeptWrite,
   type KeptSite,
   type RememberedEntry,
-  type Knowing,
+  type ScopePlaces,
   type Reach,
   type SessionScope,
 } from '@omne-harness/browser-access'
+import type { TabSight, ViewRoom } from '@omne-harness/browser'
 import { browserProtocol, type BrowserProtocol } from '@omne-harness/browser-protocol'
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -34,10 +37,16 @@ export type Name = keyof Operations
 export const NAMES = Object.keys(browserProtocol.operations) as Name[]
 export const SAMPLES: Record<Name, Record<string, unknown>> = {
   'list-tabs': { session: SESSION },
-  'show-tab': { tab: 't1' },
-  'hide-tab': { tab: 't1' },
-  'return-tab': { tab: 't1' },
-  'read-tab-picture': { tab: 't1' },
+  'read-tab': { tab: 't1' },
+  'open-tab': { session: SESSION, url: 'https://site.test/' },
+  'close-tab': { tab: 't1' },
+  'take-tab': { tab: 't1' },
+  'lock-tab': { tab: 't1' },
+  'unlock-tab': { tab: 't1' },
+  'return-tab': { tab: 't1', did: 'done' },
+  'use-tab': { tab: 't1', by: 'p', number: 1, inputs: [{ act: 'back' }] },
+  'hand-file': { tab: 't1', ask: 1, file: 0, name: 'a', part: 0, bytes: 'aGk=' },
+  'answer-tab': { tab: 't1', ask: 1 },
   'list-remembered': {},
   'list-sites': {},
   'replace-remembered': { site: 'https://site.test', name: 'password', value: 'new' },
@@ -77,6 +86,8 @@ type Asked = {
   [K in keyof BrowserPeople]: { op: K; args: Parameters<BrowserPeople[K]> }
 }[keyof BrowserPeople]
 
+export type Places = Extract<ScopePlaces, { kind: 'placed' }>['of']
+
 /** The contribution over a browser that answers from a script: each operation takes the next answer given to it. */
 export function world() {
   const principal = { principal: 'issued' } as unknown as Principal
@@ -85,9 +96,16 @@ export function world() {
     logins: [] as TenantId[],
     scope: { kind: 'scope', scope: 'scope-1' } as SessionScope | 'throws' | 'not-there',
     scoped: [] as { principal: Principal; session: string }[],
-    present: 'yes' as Knowing | undefined,
-    waits: 'no' as Knowing | 'throws',
-    cards: [] as string[],
+    places: new Map([['scope-1', { session: SESSION }]]) as Places,
+    placing: 'placed' as ScopePlaces['kind'] | 'throws',
+    returnAfterMs: 60_000 as number | null | 'throws',
+    heard: 'interrupted' as NoticeHeard | 'throws' | 'not-there',
+    notices: [] as { name: string; scope: string; tab: string; of: NoticeOf }[],
+    card: 'answered' as 'answered' | 'gone' | 'waits' | 'unknown' | 'throws' | 'not-there',
+    cards: [] as { token: string; did: string }[],
+    sights: undefined as readonly TabSight[] | undefined,
+    watched: [] as { tenant: TenantId; tab: string; room: ViewRoom }[],
+    let: 0,
     reachable: true,
     asked: [] as Asked[],
     listeners: [] as { tenant: TenantId; changed(): void; closed(): void }[],
@@ -99,11 +117,17 @@ export function world() {
     written: [] as unknown[][],
   }
   const script: Scripted = {
-    tabs: [],
-    show: [],
-    hide: [],
+    list: [],
+    open: [],
+    take: [],
+    lock: [],
+    close: [],
+    unlock: [],
     giveBack: [],
-    picture: [],
+    heard: [],
+    use: [],
+    handFile: [],
+    answer: [],
     clearIdentity: [],
   }
   const next = <K extends keyof BrowserPeople>(op: K, args: Parameters<BrowserPeople[K]>) => {
@@ -113,11 +137,17 @@ export function world() {
     return answer === THROWS ? Promise.reject(new Error(`${op} broke`)) : Promise.resolve(answer)
   }
   const people: BrowserPeople = {
-    tabs: (...args) => next('tabs', args),
-    show: (...args) => next('show', args),
-    hide: (...args) => next('hide', args),
+    list: (...args) => next('list', args),
+    open: (...args) => next('open', args),
+    take: (...args) => next('take', args),
+    lock: (...args) => next('lock', args),
+    close: (...args) => next('close', args),
+    unlock: (...args) => next('unlock', args),
     giveBack: (...args) => next('giveBack', args),
-    picture: (...args) => next('picture', args),
+    heard: (...args) => next('heard', args),
+    use: (...args) => next('use', args),
+    handFile: (...args) => next('handFile', args),
+    answer: (...args) => next('answer', args),
     clearIdentity: (...args) => next('clearIdentity', args),
   }
   const writeNext = (args: unknown[]) => {
@@ -158,23 +188,71 @@ export function world() {
               if (typeof scope === 'string') throw new Error('the session cannot be read')
               return scope
             },
+            async openerOf(_tenant, scope) {
+              if (state.placing === 'throws') throw new Error('the sessions cannot be read')
+              const place = state.places.get(scope)
+              return typeof place === 'object' ? place.session : undefined
+            },
+            async placesOf(issued, _tenant, session, scopes) {
+              state.scoped.push({ principal: issued, session })
+              if (state.placing === 'throws') throw new Error('the sessions cannot be read')
+              if (state.placing !== 'placed') return { kind: state.placing }
+              return {
+                kind: 'placed',
+                of: new Map([...state.places].filter(([scope]) => scopes.includes(scope))),
+              }
+            },
           },
     people: () => (state.reachable ? people : undefined),
     remembered: () => (state.kept ? remembered : undefined),
-    surroundings: () =>
-      state.present === undefined
+    settings: () => ({
+      async of() {
+        if (state.returnAfterMs === 'throws') throw new Error('the settings cannot be read')
+        return { identity: 'tenant', returnAfterMs: state.returnAfterMs }
+      },
+    }),
+    notices: () =>
+      state.heard === 'not-there'
         ? undefined
         : {
-            present: () => state.present ?? 'unknown',
-            async cardWaits(_principal, _tenant, token) {
-              state.cards.push(token)
-              if (state.waits === 'throws') throw new Error('the runtime cannot be asked')
-              return state.waits
+            async tell(_tenant, notice) {
+              state.notices.push(notice)
+              const { heard } = state
+              if (heard === 'throws' || heard === 'not-there') throw new Error('nobody to tell')
+              return heard
             },
           },
-    changes: () =>
+    cards: () =>
+      state.card === 'not-there'
+        ? undefined
+        : {
+            async answer(_login, _tenant, token, did) {
+              state.cards.push({ token, did })
+              const { card } = state
+              if (card === 'throws' || card === 'not-there') throw new Error('the card broke')
+              return card
+            },
+          },
+    sights: () =>
       state.feed
         ? {
+            watch(tenant, tab, room, signal) {
+              const { sights } = state
+              if (sights === undefined) return undefined
+              state.watched.push({ tenant, tab, room })
+              return (async function* (): AsyncGenerator<TabSight, 'closed'> {
+                try {
+                  yield* sights
+                  await new Promise<void>(resolve => {
+                    if (signal.aborted) return resolve()
+                    signal.addEventListener('abort', () => resolve(), { once: true })
+                  })
+                  return 'closed'
+                } finally {
+                  state.let += 1
+                }
+              })()
+            },
             subscribe(tenant, listener) {
               const mine = { tenant, ...listener }
               state.listeners.push(mine)
@@ -215,7 +293,24 @@ export function world() {
         open.value,
       )
     },
+    watch(open: Record<string, unknown> = {}) {
+      const room = { tab: 't1', width: 900, height: 600, pixels: 1800 }
+      const contract = browserProtocol.observations['observe-tab']
+      const opened = contract.open.read(tree({ tenant: TENANT, ...room, ...open }), limits)
+      if (!opened.ok) throw new Error('the opening value did not read')
+      return contribution.observations['observe-tab'](
+        { ...call, revision: 1 } as never,
+        opened.value,
+      )
+    },
   }
+}
+
+/** A frame as it is on the wire. */
+export function frameWire(frame: unknown): unknown {
+  const written = browserProtocol.observations['observe-tab'].frame.write(frame as never, limits)
+  if (!written.ok) throw new Error('the frame did not write')
+  return JSON.parse(writeJsonText(written.value))
 }
 
 export const reach = <T>(value: T): Reach<T> => ({ kind: 'answered', value })

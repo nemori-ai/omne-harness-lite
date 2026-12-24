@@ -35,7 +35,7 @@ const script = toolCallsByRequest(asked => {
   requests.push(asked)
   const last = asked.last
   const said = last?.from === 'tool' ? last.text : ''
-  if (said.includes('"tools":[')) return []
+  if (/^\d+ tools?\./mu.test(said)) return []
   if (HELD.test(said))
     return [
       call('Tools', 'search', { query: 'reads the text of the page', after: null, limit: 10 }),

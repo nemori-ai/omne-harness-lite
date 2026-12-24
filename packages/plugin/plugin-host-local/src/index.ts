@@ -20,6 +20,7 @@ export type { PlacedData } from './placed.ts'
 export { pluginEffect, type PluginEffectPorts, type ToldByClient } from './category-effect.ts'
 export { createKeptContents, type KeptContents } from './contents.ts'
 export {
+  heldPlugin,
   heldPlugins,
   listedPlugins,
   readHeldPart,
@@ -27,6 +28,7 @@ export {
   type HeldPart,
   type HeldPlugin,
   type HeldPluginPorts,
+  type HeldPluginRead,
   type HeldPlugins,
   type ListedPlugin,
   type ListedPlugins,

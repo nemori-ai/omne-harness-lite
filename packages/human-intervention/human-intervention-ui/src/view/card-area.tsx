@@ -173,6 +173,11 @@ const lastingLabel = ({ entry, draft }: Verdict): string | undefined => {
     : undefined
 }
 
+function saysItsOwnWait({ item: { card } }: Entry): boolean {
+  const detail = 'detail' in card.question ? card.question.detail : undefined
+  return detail?.state === 'given' && 'typed' in detail
+}
+
 function Foot({
   sheet,
   armed,
@@ -208,7 +213,7 @@ function Foot({
           {`另有 ${sheet.open.length} 张放行卡没答，可以先提交已答的`}
         </Button>
       )}
-      {sheet.running || first === undefined ? null : (
+      {sheet.running || first === undefined || sheet.entries.some(saysItsOwnWait) ? null : (
         <p className="hitl-waits">不处理，它会一直等你。</p>
       )}
       <div className="hitl-actions" {...humanInterventionPaperFootActions.props}>

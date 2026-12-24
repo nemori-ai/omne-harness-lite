@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { describeImport, memberPath, walkModules, type ModuleKind } from './module-graph.ts'
 
-it('root entry exports no values; the definitions are at ./cordis', async () => {
-  const root = (await import('@omne-harness/tool-cordis-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/tool-cordis-contract')
+const testingEntry = await import('@omne-harness/tool-cordis-contract/testing')
+
+it('root entry exports no values; the definitions are at ./cordis', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual([])
 })
 
-it('the testing entry exports the registration and G7 suites, their non-durable doubles, the holder-reference reader double, the two scripted adoption doubles and the resident-key round trip, the dynamics skeleton and the case helpers', async () => {
-  const testing = await import('@omne-harness/tool-cordis-contract/testing')
+it('the testing entry exports the registration and G7 suites, their non-durable doubles, the holder-reference reader double, the two scripted adoption doubles and the resident-key round trip, the dynamics skeleton and the case helpers', () => {
+  const testing = testingEntry
   expect(Object.keys(testing).sort()).toEqual([
     'NotApplicable',
     'TOOL_DYNAMICS_CRITERIA',

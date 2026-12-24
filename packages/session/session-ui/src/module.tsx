@@ -17,6 +17,7 @@ import {
 } from '@omne-harness/shell-contract/cordis'
 import { Fragment, type ReactNode } from 'react'
 import type { WebPreviewProps } from './view/preview.tsx'
+import type { InLine } from './model/waiting-words.ts'
 import { ArchiveStore, archivedStanding } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
@@ -75,7 +76,9 @@ import {
   type SessionBlockSubject,
   type SessionToolCallSubject,
 } from './points.ts'
-import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
+import { ArchivedSessions } from './view/archive.tsx'
+import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
+import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
 import { LoopKindsStore } from './model/loop-kinds.ts'
@@ -150,6 +153,8 @@ export const sessionComposerKey = serviceKey<SessionComposer>('session.composer'
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
+export type SessionSideOpener = Readonly<{ open: (session: string, side: string) => void }>
+export const sessionSideOpenerKey = serviceKey<SessionSideOpener>('session.side-opener')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 
 const SESSION_POINTS = [
@@ -315,13 +320,13 @@ function mainDrawer(
     )
 }
 
-function workOf(held: SessionWorkStore, scope: string | undefined) {
+function workOf(
+  held: SessionWorkStore,
+  scope: string | undefined,
+  attach: ComposerDraftStore['giveBack'],
+) {
   return {
-    work: (
-      session: string,
-      revision: string | null,
-      inLine: (position: string) => boolean,
-    ): ReactNode =>
+    work: (session: string, revision: string | null, inLine: InLine): ReactNode =>
       scope === undefined ? null : (
         <SessionWork
           store={held}
@@ -329,11 +334,19 @@ function workOf(held: SessionWorkStore, scope: string | undefined) {
           session={session}
           revision={revision}
           inLine={inLine}
+          attach={attach}
         />
       ),
-    queue: (session: string, revision: string | null): ReactNode =>
+    queue: (session: string, revision: string | null, inLine: InLine): ReactNode =>
       scope === undefined ? null : (
-        <QueuedInputs store={held} tenant={scope} session={session} revision={revision} />
+        <QueuedInputs
+          store={held}
+          tenant={scope}
+          session={session}
+          revision={revision}
+          inLine={inLine}
+          attach={attach}
+        />
       ),
   }
 }
@@ -517,6 +530,23 @@ function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
   }
 }
 
+const verbsDrawer =
+  (
+    stores: SessionVerbStores,
+    workspaces: SessionWorkspaces,
+    scope: string | undefined,
+  ): NonNullable<ConversationPageProps['more']> =>
+  (session, at) =>
+    scope === undefined ? null : (
+      <HeadingVerbs
+        stores={stores}
+        workspaces={workspaces}
+        tenant={scope}
+        session={session}
+        {...at}
+      />
+    )
+
 type HeadingProps = Readonly<{
   stores: Readonly<{
     models: ModelSelectionStore
@@ -549,6 +579,18 @@ const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions
     page: { belonging, names: new SessionNames(client) },
   }
 }
+
+const enterOf = (shell: Given[0]) => (session: string) => {
+  const target = conversationTarget(session)
+  shell.navigate(target.page, target.subject)
+}
+
+const sideOpenerOf = (shell: Given[0], focus: EntryFocus): SessionSideOpener => ({
+  open(session, side) {
+    enterOf(shell)(session)
+    focus.set({ session, side })
+  },
+})
 
 const apply = (
   options: SessionUiOptions,
@@ -589,10 +631,7 @@ const apply = (
   const loopTab: LoopTab = {
     source: loop,
     children: new ChildSessionsStore(client),
-    enter: session => {
-      const target = conversationTarget(session)
-      shell.navigate(target.page, target.subject)
-    },
+    enter: enterOf(shell),
     kinds: new LoopKindsStore(client),
     records: new CallRecordsStore(client),
   }
@@ -600,9 +639,11 @@ const apply = (
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
   const focus = new EntryFocus()
+  provide(sessionSideOpenerKey, sideOpenerOf(shell, focus))
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)
+  const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
   putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES)
   provide(sessionComposerKey, keys.composer)
@@ -618,7 +659,11 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  const list = listItem(shell, { workspaces, places, ...listed, conversationShown }, keys.around)
+  const list = listItem(
+    shell,
+    { workspaces, places, ...listed, conversationShown, verbs },
+    keys.around,
+  )
   shell.contribute('sidebar', list)
   shell.contribute('sidebar', {
     id: ARCHIVED_SESSIONS,
@@ -654,7 +699,7 @@ const apply = (
                 workspaces={workspaces}
                 scope={scope}
                 {...listed.page}
-                {...workOf(held, scope)}
+                {...workOf(held, scope, drafts.giveBack)}
                 heading={session =>
                   scope === undefined ? null : (
                     <SessionHeading
@@ -664,17 +709,7 @@ const apply = (
                     />
                   )
                 }
-                more={(session, say) =>
-                  scope === undefined ? null : (
-                    <ArchiveAction
-                      store={archive}
-                      workspaces={workspaces}
-                      tenant={scope}
-                      session={session}
-                      say={say}
-                    />
-                  )
-                }
+                more={verbsDrawer(verbs, workspaces, scope)}
                 waitingCalls={waitingCalls}
                 call={call}
                 archived={standing}

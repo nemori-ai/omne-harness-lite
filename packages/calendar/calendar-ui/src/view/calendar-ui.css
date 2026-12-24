@@ -14,7 +14,8 @@
   gap: var(--omne-space-inline);
 }
 
-/* The rows, then the health's loading state or notice under them; the lookup's form, then its answer. */
+/* The facts in force, then their notice; the rows, then the health's loading state or notice under them; the lookup's form, then its answer. */
+.calendar-in-force,
 .calendar-shipped,
 .calendar-lookup {
   display: grid;

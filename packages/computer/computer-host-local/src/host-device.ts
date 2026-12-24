@@ -4,6 +4,7 @@ import {
   type Answer,
   type AppDirectory,
   type DesktopFacility,
+  type ScreenPart,
   type WindowRef,
 } from '@omne-harness/computer-contract'
 import type {
@@ -27,6 +28,11 @@ export type DesktopCall =
   | { [O in Operation]: Readonly<{ op: O; scope: string; input: Input<O> }> }[Operation]
   | Readonly<{ op: 'release'; scope: string }>
   | Readonly<{ op: 'identify'; app: string; window: WindowRef | null }>
+  | Readonly<{ op: 'screens' | 'keep-out' }>
+  | Readonly<{
+      op: 'screen-picture'
+      input: Readonly<{ screen: string; part: ScreenPart | null }>
+    }>
 
 export type DesktopReply =
   | Readonly<{ kind: 'answered'; answer: Answer<unknown> }>
@@ -60,7 +66,16 @@ async function perform(
   tenant: string,
   call: DesktopCall,
 ): Promise<Answer<unknown>> {
-  if (call.op === 'identify') return desktop.identify(tenant, call.app, call.window)
+  switch (call.op) {
+    case 'identify':
+      return desktop.identify(tenant, call.app, call.window)
+    case 'screens':
+      return desktop.screens(tenant)
+    case 'screen-picture':
+      return desktop.screenPicture(tenant, call.input)
+    case 'keep-out':
+      return desktop.keepOut(tenant)
+  }
   const scope = JSON.stringify([tenant, call.scope])
   switch (call.op) {
     case 'release':

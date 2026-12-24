@@ -18,6 +18,7 @@ export const INPUT_FATE_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'message.assistant',
   'run.terminal',
   'intake.released',
+  'intake.taken-back',
   'session.archived',
   'session.frozen',
 ])
@@ -61,6 +62,9 @@ const released: Step<'intake.released'> = (input, { fate, frozen }, entry) =>
     ? { kind: 'settled', by: frozen ? 'frozen' : 'cancelled', run: null }
     : fate
 
+const takenBack: Step<'intake.taken-back'> = (input, { fate }, entry) =>
+  entry.input === input ? { kind: 'settled', by: 'cancelled', run: null } : fate
+
 const archived: Step<'session.archived'> = (_input, { fate }) =>
   fate.kind === 'pending' || fate.kind === 'taken'
     ? { kind: 'settled', by: 'archived', run: runOf(fate) }
@@ -72,6 +76,7 @@ const STEPS: { readonly [K in SessionEntryKind]?: Step<K> } = {
   'message.assistant': replied,
   'run.terminal': (_input, fold, entry) => afterTerminal(fold, entry.terminal),
   'intake.released': released,
+  'intake.taken-back': takenBack,
   'session.archived': archived,
 }
 

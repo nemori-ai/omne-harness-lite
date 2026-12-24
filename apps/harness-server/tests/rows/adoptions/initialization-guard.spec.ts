@@ -6,7 +6,7 @@ import {
   type AdoptionEvidenceCommand,
   type GuardCommand,
 } from '@omne-harness/session-contract'
-import { operationId } from '@omne-harness/session-contract/testing'
+import { operationId, testingIntakeGuards } from '@omne-harness/session-contract/testing'
 import { describe, expect, test } from 'vitest'
 import {
   access,
@@ -53,7 +53,7 @@ async function prepared(command: Create, config: unknown = mappingConfig()) {
 }
 
 const decided = (command: Create, guards: readonly GuardCommand[]) =>
-  decide(null, command, guards, null, { compaction: null })
+  decide(null, command, [...guards, ...testingIntakeGuards(command)], null, { compaction: null })
 
 describe('the create material is the initialization guard of Session', () => {
   test('create gives exactly one guard: the initialization protocol, bound to the command, no results', async () => {

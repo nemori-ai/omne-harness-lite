@@ -30,8 +30,15 @@ export const browserLiveBlock = Object.freeze({
 export const EXECUTION_BROWSER_BLOCK: Adoption = Object.freeze({
   owner: '@omne-harness/harness-server',
   name: 'execution.browser-block',
-  revision: '1',
+  revision: '2',
   digest: contentDigest(BROWSER_BLOCK_SCHEMA_JSON),
+})
+/** As sessions registered it before a tab could be locked. */
+export const EXECUTION_BROWSER_BLOCK_BEFORE_LOCK: Adoption = Object.freeze({
+  owner: EXECUTION_BROWSER_BLOCK.owner,
+  name: EXECUTION_BROWSER_BLOCK.name,
+  revision: '1',
+  digest: 'sha256:c111ed3cbcc32274660d19b35378a223a973bfa798ae97f377c5c4b382671da9',
 })
 
 export { executionBrowserBindings, executionBrowserBlock }

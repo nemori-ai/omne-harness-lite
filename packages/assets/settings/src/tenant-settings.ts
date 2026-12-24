@@ -157,6 +157,8 @@ export interface TenantSettingsPrincipals<P> {
 export type TenantSettingsCatalog = SettingsReadPort<TenantId> &
   Readonly<{
     holdingOf(tenant: TenantId, target: AssetTarget): Promise<TenantSettingsAssetRef | undefined>
+    /** The target of the one holding the tenant holds for this asset, when its version declares settings; throws when it cannot be read. */
+    heldTarget(tenant: TenantId, asset: TenantSettingsAssetRef): Promise<AssetTarget | undefined>
   }>
 export interface TenantSettingsPermissions {
   kindOf(input: Readonly<{ view: SettingsTargetView; itemId: string }>): 'permission' | 'ordinary'
@@ -417,15 +419,16 @@ async function ownedViews(
   tenant: TenantId,
   views: readonly SettingsTargetView[],
 ) {
+  const owned: { owner: SettingOwner; view: SettingsTargetView }[] = []
   try {
-    const owners = await Promise.all(views.map(view => ownerOf(catalog, tenant, view.target)))
-    return views.flatMap((view, index) => {
-      const owner = owners[index]
-      return owner === undefined ? [] : [{ owner, view }]
-    })
+    for (const view of views) {
+      const owner = await ownerOf(catalog, tenant, view.target)
+      if (owner !== undefined) owned.push({ owner, view })
+    }
   } catch {
     return undefined
   }
+  return owned
 }
 
 function entriesOf(
@@ -516,19 +519,23 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     }
   }
 
-  async function entries(tenant: TenantId, kind: SettingsTarget['kind']) {
-    let basis: Awaited<ReturnType<TenantSettingsCatalog['read']>>
+  async function basisOf(tenant: TenantId, targets: readonly SettingsTarget[]) {
     try {
-      basis = await catalog.read(tenant, {
+      const basis = await catalog.read(tenant, {
         deploymentRef: ports.deploymentRef,
         mode: 'management',
-        targets: [],
+        targets,
         selectionRef: null,
       })
+      return 'kind' in basis ? undefined : basis
     } catch {
       return undefined
     }
-    if ('kind' in basis) return undefined
+  }
+
+  async function entries(tenant: TenantId, kind: SettingsTarget['kind']) {
+    const basis = await basisOf(tenant, [])
+    if (basis === undefined) return undefined
     const owned = await ownedViews(
       catalog,
       tenant,
@@ -538,12 +545,39 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     return found === undefined ? undefined : { entries: found, completeness: basis.completeness }
   }
 
+  async function assetEntries(tenant: TenantId, asset: TenantSettingsAssetRef) {
+    let target: AssetTarget | undefined
+    try {
+      target = await catalog.heldTarget(tenant, asset)
+    } catch {
+      return undefined
+    }
+    if (target === undefined) return { entries: [], completeness: 'complete' as const }
+    const basis = await basisOf(tenant, [target])
+    if (basis === undefined) return undefined
+    const owner: SettingOwner = { kind: 'asset', category: asset.category, name: asset.name }
+    const found = entriesOf(
+      basis.views
+        .filter(
+          view => view.target.kind === 'asset' && view.target.holdingRef === target.holdingRef,
+        )
+        .map(view => ({ owner, view })),
+    )
+    return found === undefined ? undefined : { entries: found, completeness: basis.completeness }
+  }
+
+  function entriesFor(tenant: TenantId, owner: SettingOwnerQuery) {
+    return owner.kind === 'asset' && owner.category !== undefined
+      ? assetEntries(tenant, { category: owner.category, name: owner.name })
+      : entries(tenant, owner.kind)
+  }
+
   async function locate(
     tenant: TenantId,
     owner: SettingOwnerQuery,
     itemId: string,
   ): Promise<Located> {
-    const read = await entries(tenant, owner.kind)
+    const read = await entriesFor(tenant, owner)
     if (read === undefined) return { kind: 'unavailable' }
     const matches = read.entries.filter(
       entry => sameOwner(entry.owner, owner) && entry.item.id === itemId,
@@ -677,7 +711,10 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
       if (offset < 0) return { kind: 'unavailable' }
       const limit = Math.min(Math.max(Math.trunc(input.limit) || 1, 1), LIST_LIMIT)
       const { scope } = input
-      const read = await entries(input.tenant, scope.kind)
+      const read =
+        scope.kind === 'asset' && scope.asset !== undefined
+          ? await entriesFor(input.tenant, { kind: 'asset', ...scope.asset })
+          : await entries(input.tenant, scope.kind)
       if (read === undefined) return { kind: 'unavailable' }
       const selected = read.entries.filter(entry => inScope(entry.owner, scope))
       const page = selected.slice(offset, offset + limit)

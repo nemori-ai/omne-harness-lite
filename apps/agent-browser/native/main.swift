@@ -23,10 +23,11 @@ enum Scripts {
 }
 
 @MainActor final class Host: NSObject, NSApplicationDelegate {
-  static let `protocol` = 6
+  static let `protocol` = 7
   private enum Phase { case starting, ready, exiting }
 
   private let channel: Channel
+  private let pictures: Pictures
   private var phase = Phase.starting
   private var tabs: [String: Tab] = [:]
   private var identities: [String: Identity] = [:]
@@ -34,12 +35,13 @@ enum Scripts {
   /// A page nobody asked for: the engine's helpers are up by the time the first one is.
   private var warm: Tab?
 
-  init(channel: Channel) { self.channel = channel }
+  init(channel: Channel, pictures: Pictures) {
+    self.channel = channel
+    self.pictures = pictures
+  }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
-    guard Engine.complete, Pasteboard.keepFromPages(unless: { [weak self] in self?.anyShown ?? false })
-    else { Exit.engine.now() }
-    NSApp.mainMenu = editingMenu()
+    guard Engine.complete, Pasteboard.keepFromPages() else { Exit.engine.now() }
     let center = NotificationCenter.default
     for name in [
       NSWindow.didBecomeKeyNotification, NSWindow.didChangeOcclusionStateNotification,
@@ -56,31 +58,13 @@ enum Scripts {
     channel.send(["event": "ready", "protocol": Self.protocol])
     warm = Tab(
       identityName: "", identity: Identity(cookiesChanged: {}, storageChanged: {}),
-      notices: Notices(page: { _, _ in }, hiddenByPerson: { _ in }))
+      notices: Notices(page: { _, _ in }, live: { _, _ in }, opened: { _, _ in nil }))
     warm?.web.loadHTMLString("", baseURL: nil)
-  }
-
-  /// The person's own keys work in a window they have; nothing of it is seen while there is none.
-  private func editingMenu() -> NSMenu {
-    let bar = NSMenu()
-    let item = NSMenuItem()
-    let menu = NSMenu()
-    for (selector, key) in [
-      ("undo:", "z"), ("cut:", "x"), ("copy:", "c"), ("paste:", "v"), ("selectAll:", "a"),
-      ("performClose:", "w"),
-    ] { menu.addItem(withTitle: selector, action: Selector((selector)), keyEquivalent: key) }
-    item.submenu = menu
-    bar.addItem(item)
-    return bar
   }
 
   // MARK: the seat
 
-  private var anyShown: Bool { tabs.values.contains { $0.isShown } }
-
-  func applicationDidBecomeActive(_ notification: Notification) {
-    if !anyShown { trip("became-active") }
-  }
+  func applicationDidBecomeActive(_ notification: Notification) { trip("became-active") }
 
   @objc private func windowMoved(_ notification: Notification) {
     guard let window = notification.object as? NSWindow else { return }
@@ -90,14 +74,13 @@ enum Scripts {
   /// A list a page opens, by key or from a part its script cannot reach, is a menu of the system. It is ended on the
   /// next turn, before it is drawn: ended within this notice, the system forgets the end and shows the menu.
   @objc private func menuOpened(_ notification: Notification) {
-    guard !anyShown, let menu = notification.object as? NSMenu else { return }
+    guard let menu = notification.object as? NSMenu else { return }
     RunLoop.main.perform(inModes: [.eventTracking, .default]) { menu.cancelTrackingWithoutAnimation() }
   }
 
-  /// Windows on the screen that no command put there. What a shown tab opens hangs on its window or is a panel over it.
+  /// Windows on the screen: this host puts none there.
   private func strayWindows() -> [NSWindow] {
-    if anyShown { return [] }
-    return NSApp.windows.filter { !($0 is UnseenWindow) && $0.isVisible }
+    NSApp.windows.filter { !($0 is UnseenWindow) && $0.isVisible }
   }
 
   private func trip(_ which: String) {
@@ -158,12 +141,6 @@ enum Scripts {
     case "close":
       if let tab { await close(tab) }
       return [:]
-    case "hide":
-      if let tab, tab.hide() { giveBack() }
-      return [:]
-    case "show":
-      guard let tab else { return ["shown": false] }
-      return ["shown": await show(tab)]
     default: break
     }
     guard let tab else { throw Refused() }
@@ -176,10 +153,21 @@ enum Scripts {
           method, command["args"] as? [Any] ?? [], in: command["frame"] as? String)
       ]
     case "input": return ["known": try await tab.input(command)]
+    case "facts":
+      return await tab.facts()
+    case "halt": tab.halt()
+    case "watch": tab.watch(command["width"] as? Double, by: pictures)
+    case "seen": tab.eye?.seen(command["number"] as? Int ?? 0)
+    case "attend": tab.attend(command["attended"] as? Bool ?? false)
+    case "use": try await tab.use(command["inputs"] as? [[String: Any]] ?? [])
+    case "resize": try tab.resize(command)
+    case "answer":
+      tab.answer(command["to"] as? Int ?? 0, command["answer"] as? [String: Any])
     case "leaving": return ["leaving": tab.isLeaving]
     case "picture": return ["png": try await tab.picture(command)]
     default: throw Refused()
     }
+    return [:]
   }
 
   private func onIdentity(_ kind: String, _ name: String, _ command: [String: Any]) async throws
@@ -187,18 +175,7 @@ enum Scripts {
   {
     switch kind {
     case "open":
-      let tab = Tab(
-        identityName: name, identity: identity(name),
-        notices: Notices(
-          page: { [weak self] target, happened in
-            self?.channel.send(["event": "page", "target": target, "happened": happened])
-          },
-          hiddenByPerson: { [weak self] target in
-            self?.giveBack()
-            self?.channel.send(["event": "window", "target": target])
-          }))
-      tabs[tab.target] = tab
-      return ["target": tab.target]
+      return ["target": open(name).target]
     case "forget":
       for tab in tabs.values where tab.identityName == name { await close(tab, keeping: false) }
       if let gone = identities.removeValue(forKey: name) {
@@ -226,6 +203,26 @@ enum Scripts {
     }
   }
 
+  private func open(_ name: String, as opened: WKWebViewConfiguration? = nil) -> Tab {
+    let notices = Notices(
+      page: { [weak self] target, happened in
+        self?.channel.send(["event": "page", "target": target, "happened": happened])
+      },
+      live: { [weak self] target, news in
+        self?.channel.send(["event": "live", "target": target, "news": news])
+      },
+      opened: { [weak self] opener, configuration in
+        guard let self else { return nil }
+        let tab = self.open(opener.identityName, as: configuration)
+        self.channel.send(["event": "opened", "target": tab.target, "by": opener.target])
+        tab.attend(true)
+        return tab
+      })
+    let tab = Tab(identityName: name, identity: identity(name), notices: notices, opened: opened)
+    tabs[tab.target] = tab
+    return tab
+  }
+
   private func identity(_ name: String) -> Identity {
     if let known = identities[name] { return known }
     let made = Identity(
@@ -247,35 +244,18 @@ enum Scripts {
 
   private func close(_ tab: Tab, keeping: Bool = true) async {
     tabs[tab.target] = nil
-    let shown = tab.hide()
     if keeping { await tab.capture() }
     tab.close()
-    if shown { giveBack() }
-  }
-
-  /// True once the window is on the screen and this app is in front.
-  private func show(_ tab: Tab) async -> Bool {
-    NSApp.unhideWithoutActivation()
-    tab.show()
-    NSApp.activate(ignoringOtherApps: true)
-    for _ in 0..<100 where tab.isShown && !(NSApp.isActive && tab.windows.contains { $0.isVisible }) {
-      try? await Task.sleep(for: .milliseconds(20))
-    }
-    return tab.isShown
-  }
-
-  private func giveBack() {
-    if !anyShown { NSApp.hide(nil) }
   }
 }
 
 setvbuf(stdout, nil, _IONBF, 0)
-guard let channel = Channel(descriptor: 3) else { Exit.noChannel.now() }
+guard let channel = Channel(descriptor: 3), let pictures = Pictures(descriptor: 4) else { Exit.noChannel.now() }
 let prefix = "--omne-host-data="
 let data = CommandLine.arguments.first { $0.hasPrefix(prefix) }?.dropFirst(prefix.count)
 guard let data, data.hasPrefix("/") else { Exit.noDataDirectory.now() }
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let host = MainActor.assumeIsolated { Host(channel: channel) }
+let host = MainActor.assumeIsolated { Host(channel: channel, pictures: pictures) }
 app.delegate = host
 app.run()

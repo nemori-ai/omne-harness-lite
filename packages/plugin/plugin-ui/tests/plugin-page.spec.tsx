@@ -199,6 +199,47 @@ describe('the page of one plugin', () => {
     expect(panel).not.toContain('工具。')
   })
 
+  it('lists each tool a member gives under what agent uses, and each opens that tool', () => {
+    const gives = [
+      {
+        category: 'tool',
+        categoryTitle: '工具',
+        name: 'life__weather',
+        says: '查天气。结果画成卡片。',
+      },
+      { category: 'tool', categoryTitle: '工具', name: 'life__route', says: '' },
+    ]
+    const source = {
+      point: 'tool.entry-sources',
+      key: 'life__',
+      id: null,
+      side: 'server' as const,
+      category: null,
+      categoryTitle: null,
+      standing: 'in effect',
+      says: '',
+      gives,
+    }
+    const fake = viewOf({ kind: 'read', asset: { effect: { ...EFFECT, places: [source] } } }, true)
+    const went: string[] = []
+    render(
+      <PluginPage
+        governance={fake.governance}
+        tenant="t"
+        pointAt="tool-kit"
+        go={(category, name) => void went.push(`${category}/${name ?? ''}`)}
+      />,
+    )
+    expect(screen.getByRole('heading', { name: '给 agent 用的' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: '在服务端' })).toBeNull()
+    expect(screen.getByText('查天气。').getAttribute('title')).toBe('查天气。结果画成卡片。')
+    fireEvent.click(screen.getByRole('button', { name: 'life__weather' }))
+    fireEvent.click(screen.getByRole('button', { name: 'life__route' }))
+    expect(went).toEqual(['tool/life__weather', 'tool/life__route'])
+    fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
+    expect(screen.getByRole('dialog').textContent).toContain('下一轮起 agent 用不到它的工具。')
+  })
+
   it('while the panel closes, it still says what it said: the list does not turn into a sentence that it cannot tell', () => {
     const motion = document.createElement('style')
     motion.textContent =

@@ -13,7 +13,7 @@ import {
   type AdmissionScope,
 } from './reply-admissions.ts'
 import { closedBindingOf } from './binding-targets.ts'
-import { createInputRanges } from './input-ranges.ts'
+import { createInputRanges, keptInputs } from './input-ranges.ts'
 import {
   fixAnswer,
   keptAnswer,
@@ -1721,22 +1721,21 @@ export function createJournal<P>(
       const found = owned(input, 'inputs')
       if ('failure' in found) return found
       const execution = found.ok
-      const range = ranges.takeRange(execution, input.watermark, input.most)
-      if (typeof range === 'string')
-        return fail(invalid(range, `not a ${range === 'most' ? 'count' : 'watermark'} it can take`))
-      const taken = execution.inputs.slice(range.from, range.to)
-      const provenance = await options.sessionReads.provenance(taken)
+      const offered = ranges.offered(execution, input.watermark, input.most)
+      if (typeof offered === 'string') return fail(invalid(offered, 'not one it can take'))
+      const provenance = await options.sessionReads.provenance(offered.inputs)
       if ('failure' in provenance) return provenance
+      const { taken, range } = keptInputs(offered, provenance.ok, input.most)
       const id = batchIdOf(execution.id, range.from, range.to)
       ranges.minted(execution, id, range)
       return succeed({
         batch: {
           id,
           watermark: copy(input.watermark),
-          ordered: taken.map(accepted => accepted.id),
+          ordered: taken.map(({ input: accepted }) => accepted.id),
         },
-        messages: copy(taken.map(accepted => accepted.content)),
-        provenance: copy(provenance.ok),
+        messages: copy(taken.map(({ input: accepted }) => accepted.content)),
+        provenance: copy(taken.map(item => item.provenance)),
       })
     },
 

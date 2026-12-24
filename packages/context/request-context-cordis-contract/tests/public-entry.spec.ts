@@ -1,9 +1,8 @@
 import { expect, it } from 'vitest'
 
-it('root exposes no runtime values', async () => {
-  const root = (await import('@omne-harness/request-context-cordis-contract')) as Record<
-    string,
-    unknown
-  >
+const rootEntry = await import('@omne-harness/request-context-cordis-contract')
+
+it('root exposes no runtime values', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual([])
 })

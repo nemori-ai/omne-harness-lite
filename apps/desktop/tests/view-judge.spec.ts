@@ -23,7 +23,10 @@ const PAPER: ViewAsked = { ...BUILT_IN, look: { kind: 'skin', name: 'paper' } }
 
 const facts = (given: Partial<ViewFacts> = {}): ViewFacts => ({
   signedIn: true,
-  pages: ['sessions', 'notes'],
+  pages: [
+    { id: 'sessions', title: '会话' },
+    { id: 'notes', title: '记事' },
+  ],
   drawn: true,
   settled: false,
   worn: undefined,
@@ -40,7 +43,7 @@ describe('what the drawing page says', () => {
   it('says nothing before everything settled, though the page is there and at rest', () => {
     for (const given of [
       {},
-      { pages: ['sessions'] },
+      { pages: [{ id: 'sessions', title: '会话' }] },
       { worn: 'paper' },
     ] satisfies Partial<ViewFacts>[])
       expect(judgeView(BUILT_IN, facts(given)), JSON.stringify(given)).toBeUndefined()
@@ -55,7 +58,9 @@ describe('what the drawing page says', () => {
   })
 
   it('says no-page once settled without the page, and no-skin once settled without the look', () => {
-    expect(judgeView(BUILT_IN, facts({ settled: true, pages: ['sessions'] }))).toBe('no-page')
+    expect(
+      judgeView(BUILT_IN, facts({ settled: true, pages: [{ id: 'sessions', title: '会话' }] })),
+    ).toBe('no-page')
     expect(judgeView(PAPER, facts({ settled: true, worn: undefined }))).toBe('no-skin')
     expect(judgeView(BUILT_IN, facts({ settled: true, worn: 'paper' }))).toBe('no-skin')
   })

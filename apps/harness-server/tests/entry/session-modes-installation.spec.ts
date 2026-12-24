@@ -1,5 +1,6 @@
 import { canonicalText } from '../../src/rows/agent-adoptions/definition-mappings.ts'
 import { decide } from '@omne-harness/session-contract'
+import { testingIntakeGuards } from '@omne-harness/session-contract/testing'
 import { contextInitialization } from '../../src/assembly/session-context-initialization.ts'
 import { AdoptionSourcesImpl } from '../../src/rows/adoption-sources/sources.ts'
 import { agentAdoptionsConfig } from '../../src/rows/agent-adoptions/config.ts'
@@ -110,7 +111,8 @@ it('mounts one real producer per tenant through the production authority and wit
     const guarded = await source.prepare(command, access)
     expect(guarded).toHaveProperty('ok')
     if ('failure' in guarded) throw new Error(JSON.stringify(guarded.failure))
-    const decision = decide(null, command, guarded.ok, null, { compaction: null })
+    const guards = [...guarded.ok, ...testingIntakeGuards(command)]
+    const decision = decide(null, command, guards, null, { compaction: null })
     expect(decision).toHaveProperty('kind', 'entries')
     if (decision.kind !== 'entries') throw new Error(JSON.stringify(decision))
     const created = decision.entries.find(entry => entry.kind === 'session.created')

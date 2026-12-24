@@ -16,31 +16,161 @@ const literal = <const V extends readonly string[]>(...values: V) =>
 const array = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as const
 const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of', rules }) as const
 
+const count = { kind: 'count' } as const
+const yes = { kind: 'boolean' } as const
+
 const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
 const commit = { ...read, effect: 'commit' } as const
 const none = ruleCodec(object({}))
-const ofTab = ruleCodec(object({ tenant: { rule: tenant }, tab: { rule: text } }))
+const page = { tenant: { rule: tenant }, tab: { rule: text } } as const
+const ofTab = ruleCodec(object(page))
+const refused = <const V extends readonly string[]>(...reasons: V) =>
+  ruleCodec(object({ reason: { rule: literal(...reasons) } }))
 
-const page = { tab: { rule: text }, url: { rule: string }, title: { rule: string } } as const
-const tabView = oneOf(
-  object({ ...page, holder: { rule: literal('agent') } }),
+const hold = oneOf(
+  object({ holder: { rule: literal('agent') }, locked: { rule: yes } }),
   object({
-    ...page,
     holder: { rule: literal('person') },
-    window: { rule: literal('hidden', 'shown') },
+    locked: { rule: yes },
+    operating: { rule: yes },
     why: { rule: literal('card', 'person') },
   }),
 )
-const picture = object({
-  bytes: { rule: bytes },
-  width: { rule: positive },
-  height: { rule: positive },
-  takenAt: { rule: instant },
+const tabView = object({
+  tab: { rule: text },
+  url: { rule: string },
+  title: { rule: string },
+  session: { rule: session },
+  busy: { rule: yes },
+  hold: { rule: hold },
 })
-const refused = <const V extends readonly string[]>(...reasons: V) =>
-  ruleCodec(object({ reason: { rule: literal(...reasons) } }))
+
+/** A point of the view, both ways in ten-thousandths of it: the same place at whatever size it is seen. */
+const point = object({ x: { rule: count }, y: { rule: count } })
+const place = object({
+  x: { rule: count },
+  y: { rule: count },
+  width: { rule: count },
+  height: { rule: count },
+})
+const held = { rule: array(literal('Shift', 'Control', 'Alt', 'Meta')), optional: true } as const
+const input = oneOf(
+  object({ act: { rule: literal('move') }, at: { rule: point }, held }),
+  object({
+    act: { rule: literal('down', 'up') },
+    at: { rule: point },
+    button: { rule: literal('left', 'right') },
+    clicks: { rule: positive },
+    held,
+  }),
+  object({
+    act: { rule: literal('wheel') },
+    at: { rule: point },
+    up: { rule: count, optional: true },
+    down: { rule: count, optional: true },
+    left: { rule: count, optional: true },
+    right: { rule: count, optional: true },
+    held,
+  }),
+  object({ act: { rule: literal('key') }, key: { rule: text } }),
+  object({ act: { rule: literal('text', 'compose', 'paste') }, text: { rule: string } }),
+  object({ act: { rule: literal('visit') }, url: { rule: text } }),
+  object({ act: { rule: literal('back', 'forward', 'reload', 'stop') } }),
+)
+
+const question = oneOf(
+  object({
+    kind: { rule: literal('alert', 'confirm', 'prompt') },
+    message: { rule: string },
+    given: { rule: string },
+  }),
+  object({ kind: { rule: literal('leave') } }),
+  object({
+    kind: { rule: literal('option') },
+    place: { rule: place },
+    options: { rule: array(object({ label: { rule: string }, disabled: { rule: yes } })) },
+    chosen: { rule: count, optional: true },
+  }),
+  object({
+    kind: { rule: literal('value') },
+    place: { rule: place },
+    type: { rule: string },
+    value: { rule: string },
+    min: { rule: string },
+    max: { rule: string },
+    step: { rule: string },
+  }),
+  object({
+    kind: { rule: literal('menu') },
+    place: { rule: place },
+    text: { rule: string },
+    edits: { rule: yes },
+    link: { rule: string, optional: true },
+    image: { rule: string, optional: true },
+  }),
+  object({
+    kind: { rule: literal('files') },
+    several: { rule: yes },
+    directories: { rule: yes },
+  }),
+  object({
+    kind: { rule: literal('download') },
+    name: { rule: string },
+    bytes: { rule: count },
+    url: { rule: string },
+  }),
+)
+const answer = object({
+  text: { rule: string, optional: true },
+  option: { rule: count, optional: true },
+  value: { rule: string, optional: true },
+  files: { rule: positive, optional: true },
+  save: { rule: yes, optional: true },
+})
+
+const sight = oneOf(
+  object({ kind: { rule: literal('held') }, hold: { rule: hold } }),
+  object({
+    kind: { rule: literal('face') },
+    url: { rule: string },
+    title: { rule: string },
+    loading: { rule: yes },
+    back: { rule: yes },
+    forward: { rule: yes },
+    width: { rule: positive },
+    height: { rule: positive },
+  }),
+  object({ kind: { rule: literal('agent') }, at: { rule: point }, pressed: { rule: yes } }),
+  object({ kind: { rule: literal('cursor') }, cursor: { rule: string } }),
+  object({ kind: { rule: literal('caret') }, place: { rule: place, optional: true } }),
+  object({
+    kind: { rule: literal('asked') },
+    ask: { rule: positive },
+    question: { rule: question },
+  }),
+  object({ kind: { rule: literal('settled') }, ask: { rule: positive } }),
+  object({ kind: { rule: literal('copied') }, text: { rule: string } }),
+  object({ kind: { rule: literal('saved') }, name: { rule: string }, whole: { rule: yes } }),
+  object({ kind: { rule: literal('failed') }, why: { rule: string } }),
+  object({
+    kind: { rule: literal('picture') },
+    number: { rule: positive },
+    codec: { rule: string, optional: true },
+    width: { rule: positive },
+    height: { rule: positive },
+    bytes: { rule: bytes },
+  }),
+)
+
+/** Whether the agent that was cut off heard of it; `not-needed`: none was at work there, or it was the person's already. */
+const told = ruleCodec(object({ agent: { rule: literal('told', 'not-needed', 'not-told') } }))
+const turned = { succeeded: told, 'not-found': none } as const
 const ofTenant = ruleCodec(object({ tenant: { rule: tenant } }))
-const place = { tenant: { rule: tenant }, site: { rule: string }, name: { rule: string } } as const
+const account = {
+  tenant: { rule: tenant },
+  site: { rule: string },
+  name: { rule: string },
+} as const
 const remembered = object({
   site: { rule: string },
   name: { rule: string },
@@ -53,35 +183,100 @@ const keptSite = object({
 })
 const kept = { succeeded: none, 'not-found': none, 'not-committed': none, invalid: none } as const
 
-/** What the person does to the tabs of the browser of their tenant and to what it keeps for them. A tab is named by its
- *  number alone, so a call on one is answered where the browser is; every commit comes to the same state when sent again. */
 export const browserProtocol = defineProtocol({
   name: 'browser',
-  major: 1,
+  major: 2,
   operations: {
+    /** The tabs a session opened and those the sessions it sent out opened; `unplaced`: so many could not be told apart. */
     'list-tabs': {
       ...read,
       body: ruleCodec(object({ tenant: { rule: tenant }, session: { rule: session } })),
-      outcomes: { succeeded: ruleCodec(object({ tabs: { rule: array(tabView) } })) },
+      outcomes: {
+        succeeded: ruleCodec(object({ tabs: { rule: array(tabView) }, unplaced: { rule: count } })),
+      },
     },
-    'show-tab': {
-      ...commit,
-      body: ofTab,
-      outcomes: { succeeded: none, 'not-found': none, conflict: refused('not-present', 'failed') },
-    },
-    'hide-tab': { ...commit, body: ofTab, outcomes: { succeeded: none, 'not-found': none } },
-    'return-tab': {
-      ...commit,
-      body: ofTab,
-      outcomes: { succeeded: none, 'not-found': none, conflict: refused('card-waits') },
-    },
-    'read-tab-picture': {
+    'read-tab': {
       ...read,
       body: ofTab,
+      outcomes: { succeeded: ruleCodec(tabView), 'not-found': none },
+    },
+    'open-tab': {
+      ...commit,
+      body: ruleCodec(
+        object({
+          tenant: { rule: tenant },
+          session: { rule: session },
+          url: { rule: text, optional: true },
+        }),
+      ),
       outcomes: {
-        succeeded: ruleCodec(object({ tab: { rule: tabView }, picture: { rule: picture } })),
-        'not-found': none,
+        succeeded: ruleCodec(object({ tab: { rule: text } })),
+        conflict: refused('no-room', 'session-ended'),
+        invalid: none,
       },
+    },
+    'close-tab': { ...commit, body: ofTab, outcomes: turned },
+    'take-tab': { ...commit, body: ofTab, outcomes: turned },
+    'lock-tab': { ...commit, body: ofTab, outcomes: turned },
+    'unlock-tab': { ...commit, body: ofTab, outcomes: { succeeded: none, 'not-found': none } },
+    /** Giving a tab back is the answer to the card it was given with, while that card waits. */
+    'return-tab': {
+      ...commit,
+      body: ruleCodec(object({ ...page, did: { rule: literal('done', 'cannot') } })),
+      outcomes: { ...turned, conflict: refused('card-waits') },
+    },
+    /** Input of the person, a batch at a time; one sent again under the same number is not done twice. */
+    'use-tab': {
+      ...commit,
+      limit: 'input',
+      carriesCredential: true,
+      body: ruleCodec(
+        object({
+          ...page,
+          by: { rule: text },
+          number: { rule: positive },
+          inputs: { rule: { kind: 'array', item: input, nonempty: true, max: 64 } },
+        }),
+      ),
+      outcomes: {
+        succeeded: none,
+        'not-found': none,
+        conflict: refused('not-operating'),
+        invalid: none,
+      },
+    },
+    'hand-file': {
+      ...commit,
+      limit: 'input',
+      carriesCredential: true,
+      body: ruleCodec(
+        object({
+          ...page,
+          ask: { rule: positive },
+          file: { rule: count },
+          name: { rule: text },
+          part: { rule: count },
+          bytes: { rule: bytes },
+        }),
+      ),
+      outcomes: {
+        succeeded: none,
+        'not-found': none,
+        conflict: refused('not-operating', 'not-in-order', 'too-large'),
+      },
+    },
+    'answer-tab': {
+      ...commit,
+      limit: 'input',
+      carriesCredential: true,
+      body: ruleCodec(
+        object({
+          ...page,
+          ask: { rule: positive },
+          answer: { rule: answer, optional: true },
+        }),
+      ),
+      outcomes: { succeeded: none, 'not-found': none, conflict: refused('not-operating') },
     },
     'list-remembered': {
       ...read,
@@ -90,32 +285,49 @@ export const browserProtocol = defineProtocol({
     },
     'list-sites': {
       ...read,
-      since: 2,
       body: ofTenant,
       outcomes: { succeeded: ruleCodec(object({ sites: { rule: array(keptSite) } })) },
     },
     'replace-remembered': {
       ...commit,
-      body: ruleCodec(object({ ...place, value: { rule: text } })),
+      carriesCredential: true,
+      body: ruleCodec(object({ ...account, value: { rule: text } })),
       outcomes: kept,
     },
-    'delete-remembered': { ...commit, body: ruleCodec(object(place)), outcomes: kept },
+    'delete-remembered': { ...commit, body: ruleCodec(object(account)), outcomes: kept },
     'clear-identity': { ...commit, body: ofTenant, outcomes: { succeeded: none } },
   },
   observations: {
     'observe-browser': {
       identity: 'login',
-      open: ruleCodec(object({ tenant: { rule: tenant } })),
+      open: ofTenant,
       frame: ruleCodec(object({ kind: { rule: literal('changed') } })),
       ends: [],
+    },
+    'observe-tab': {
+      identity: 'login',
+      open: ruleCodec(
+        object({
+          ...page,
+          width: { rule: positive },
+          height: { rule: positive },
+          pixels: { rule: positive },
+        }),
+      ),
+      frame: ruleCodec(sight),
+      ends: ['closed'],
     },
   },
 })
 
 export type BrowserProtocol = typeof browserProtocol
+export type BrowserHoldView = RuleValue<typeof hold>
 export type BrowserTabView = RuleValue<typeof tabView>
-export type BrowserPicture = RuleValue<typeof picture>
+export type BrowserInput = RuleValue<typeof input>
+export type BrowserQuestion = RuleValue<typeof question>
+export type BrowserAnswer = RuleValue<typeof answer>
+export type BrowserSight = RuleValue<typeof sight>
+export type BrowserTold = 'told' | 'not-needed' | 'not-told'
 export type BrowserRememberedView = RuleValue<typeof remembered>
-/** A site the shared login state is kept for. `used`: somebody was on its page when that state changed; `opened`: a page
- *  of its own was; `other`: neither is known. Whether a login still holds only the site knows. */
+/** `used`: somebody was on its page when its login state changed; `opened`: a page of its own was; `other`: neither is known. */
 export type BrowserSiteView = RuleValue<typeof keptSite>

@@ -84,7 +84,11 @@ export function scopeProbeMissing(
   return missing
 }
 
-async function probeScope(tools: ScopeTools, boundMs: number): Promise<readonly ScopeProbeItem[]> {
+async function probeScope(
+  tools: ScopeTools,
+  boundMs: number,
+  signal: AbortSignal,
+): Promise<readonly ScopeProbeItem[]> {
   const bootId = await readBootId()
   if (bootId === undefined) return ['scope-round-trip']
   const unit = `omne-host-probe-${randomUUID()}.scope`
@@ -101,10 +105,15 @@ async function probeScope(tools: ScopeTools, boundMs: number): Promise<readonly 
     launcher.once('error', () => resolve(null))
     launcher.once('exit', code => resolve(code))
   })
-  const code = await Promise.race([
-    exited,
-    new Promise<'late'>(resolve => setTimeout(resolve, boundMs, 'late')),
-  ])
+  const late = Promise.withResolvers<'late'>()
+  const timer = setTimeout(late.resolve, boundMs, 'late')
+  const aborted = () => late.resolve('late')
+  signal.addEventListener('abort', aborted, { once: true })
+  if (signal.aborted) aborted()
+  const code = await Promise.race([exited, late.promise]).finally(() => {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', aborted)
+  })
   const stop = await forceStopScope({
     tools,
     coordinate: { unit, bootId },
@@ -126,11 +135,16 @@ async function resolveScopeTools(
   return { systemdRun, systemctl, killWhom }
 }
 
-export async function probeCommandPrerequisites(boundMs: number): Promise<PrerequisiteReading> {
+export async function probeCommandPrerequisites(
+  boundMs: number,
+  signal: AbortSignal = new AbortController().signal,
+): Promise<PrerequisiteReading> {
   if (process.platform !== 'linux') return { kind: 'unsatisfied', missing: ['linux'] }
   const tools = await resolveScopeTools(boundMs)
+  if (signal.aborted) return { kind: 'unknown' }
   if (typeof tools === 'string') return { kind: 'unsatisfied', missing: [tools] }
-  const missing = await probeScope(tools, boundMs)
+  const missing = await probeScope(tools, boundMs, signal)
+  if (signal.aborted) return { kind: 'unknown' }
   return missing.length === 0 ? { kind: 'satisfied', tools } : { kind: 'unsatisfied', missing }
 }
 
@@ -141,45 +155,53 @@ export type PrerequisiteProbe<R extends ProbeAnswer = PrerequisiteReading> = Rea
   ready(): Promise<R>
 }>
 
+export type OwnedPrerequisiteProbe<R extends ProbeAnswer = PrerequisiteReading> =
+  PrerequisiteProbe<R> & Readonly<{ retire(): Promise<void> }>
+
 export function createPrerequisiteProbe(input: {
   retryMs: number
   boundMs: number
-}): PrerequisiteProbe
+}): OwnedPrerequisiteProbe
 export function createPrerequisiteProbe<R extends ProbeAnswer>(input: {
   retryMs: number
   boundMs: number
-  probe: (boundMs: number) => Promise<R>
-}): PrerequisiteProbe<R>
+  probe: (boundMs: number, signal: AbortSignal) => Promise<R>
+}): OwnedPrerequisiteProbe<R>
 export function createPrerequisiteProbe(input: {
   retryMs: number
   boundMs: number
-  probe?: (boundMs: number) => Promise<ProbeAnswer>
-}): PrerequisiteProbe<ProbeAnswer> {
+  probe?: (boundMs: number, signal: AbortSignal) => Promise<ProbeAnswer>
+}): OwnedPrerequisiteProbe<ProbeAnswer> {
   const platformProbe = input.probe ?? probeCommandPrerequisites
+  const retirement = new AbortController()
   let reading: ProbeAnswer | undefined
   let probedAt = 0
+  let running: Promise<ProbeAnswer> | undefined
   const probe = (): Promise<ProbeAnswer> => {
     probedAt = monotonicMs()
-    return platformProbe(input.boundMs)
+    return platformProbe(input.boundMs, retirement.signal)
       .catch((): ProbeAnswer => ({ kind: 'unknown' }))
       .then(answer => {
         reading = answer
         return answer
       })
   }
-  let running = probe()
+  const stale = () =>
+    reading !== undefined &&
+    reading.kind !== 'satisfied' &&
+    monotonicMs() - probedAt >= input.retryMs
   return Object.freeze({
     facts: () => (reading === undefined || reading.kind === 'unknown' ? 'unknown' : reading.kind),
     ready() {
-      if (
-        reading !== undefined &&
-        reading.kind !== 'satisfied' &&
-        monotonicMs() - probedAt >= input.retryMs
-      ) {
+      if (!retirement.signal.aborted && (running === undefined || stale())) {
         reading = undefined
         running = probe()
       }
-      return running
+      return running ?? Promise.resolve({ kind: 'unknown' })
+    },
+    async retire() {
+      retirement.abort()
+      await running
     },
   })
 }

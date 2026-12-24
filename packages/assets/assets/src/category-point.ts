@@ -1,7 +1,8 @@
 import type { CategoryEffect } from './effect.ts'
-import type { BodyContract } from './identity.ts'
+import type { BodyContract, JsonValue } from './identity.ts'
 import type { CategoryPortrait } from './portrait.ts'
 import { copyTree } from './read-body.ts'
+import type { AssetSummary } from './summary.ts'
 
 export type CategoryDisplay = Readonly<{
   title: string
@@ -26,6 +27,21 @@ export type CategoryContribution = Readonly<{
   effect?: CategoryEffect
   portrait?: CategoryPortrait
   brings?: CategoryBrings
+  elsewhere?: CategoryElsewhere
+}>
+
+/** One of a category that no holding keeps, such as one the code of another asset gives: `from` names the held asset that brought it, as `<category>:<name>`; it comes and goes, is on and off, with that one. */
+export type ElsewhereEntry = Readonly<{
+  name: string
+  from: string
+  via?: Readonly<{ point: string; key: string }>
+  summary: AssetSummary | null
+  body: JsonValue
+}>
+
+/** Where a category has more of its own than the holdings: listed for a tenant by its owner, which knows where they come from. */
+export type CategoryElsewhere = Readonly<{
+  list(tenant: string): Promise<readonly ElsewhereEntry[]>
 }>
 
 export type CategoryBrings = 'source' | 'code' | 'data'
@@ -53,6 +69,7 @@ export type CategoryView = Readonly<{
   atPoint(point: string, asker: CategoryAsker): CategoryListing | CategoryUnusable | undefined
   effectOf(category: string, asker: CategoryAsker): CategoryEffect | undefined
   portraitOf(category: string, asker: CategoryAsker): CategoryPortrait | undefined
+  elsewhereOf(category: string, asker: CategoryAsker): CategoryElsewhere | undefined
   list(asker: CategoryAsker): readonly CategoryListing[]
 }>
 
@@ -62,6 +79,7 @@ export type AskedCategories = Readonly<{
   atPoint(point: string): CategoryListing | CategoryUnusable | undefined
   effectOf(category: string): CategoryEffect | undefined
   portraitOf(category: string): CategoryPortrait | undefined
+  elsewhereOf(category: string): CategoryElsewhere | undefined
   list(): readonly CategoryListing[]
 }>
 
@@ -79,6 +97,7 @@ export const askedBy = (view: CategoryView, asker: CategoryAsker): AskedCategori
     atPoint: point => view.atPoint(point, asker),
     effectOf: category => view.effectOf(category, asker),
     portraitOf: category => view.portraitOf(category, asker),
+    elsewhereOf: category => view.elsewhereOf(category, asker),
     list: () => view.list(asker),
   })
 
@@ -94,6 +113,7 @@ type Registered = Readonly<{
   listing: CategoryListing
   effect: CategoryEffect | undefined
   portrait: CategoryPortrait | undefined
+  elsewhere: CategoryElsewhere | undefined
 }>
 type Standings = ReadonlyMap<string, Registered | CategoryUnusable>
 type Read = Readonly<{ standings: Standings; points: ReadonlyMap<string, string> }>
@@ -111,7 +131,8 @@ const listings = new WeakMap<CategoryContribution, Registered>()
 function registered(contribution: CategoryContribution): Registered {
   const known = listings.get(contribution)
   if (known !== undefined) return known
-  const { contract, display, generalCreation, point, effect, portrait, brings } = contribution
+  const { contract, display, generalCreation, point, effect, portrait, brings, elsewhere } =
+    contribution
   const creation = creationOf(contract, generalCreation)
   const listing = Object.freeze({
     category: contract.category,
@@ -120,7 +141,7 @@ function registered(contribution: CategoryContribution): Registered {
     point,
     ...(brings === undefined ? {} : { brings }),
   })
-  const made = Object.freeze({ contract, listing, effect, portrait })
+  const made = Object.freeze({ contract, listing, effect, portrait, elsewhere })
   listings.set(contribution, made)
   return made
 }
@@ -206,6 +227,9 @@ export function categoryViewOf(read: (asker: CategoryAsker) => CategoryReading):
     portraitOf(category: string, asker: CategoryAsker): CategoryPortrait | undefined {
       return registeredOf(category, asker)?.portrait
     },
+    elsewhereOf(category: string, asker: CategoryAsker): CategoryElsewhere | undefined {
+      return registeredOf(category, asker)?.elsewhere
+    },
     list(asker: CategoryAsker): readonly CategoryListing[] {
       const now = standings(asker)
       if (typeof now === 'string') return Object.freeze([])
@@ -217,7 +241,8 @@ export function categoryViewOf(read: (asker: CategoryAsker) => CategoryReading):
 
 /** Checks a contribution and freezes what a reader is given. It throws on a contribution that names nothing. */
 export function admitCategory(contribution: CategoryContribution): CategoryContribution {
-  const { contract, display, generalCreation, point, effect, portrait, brings } = contribution
+  const { contract, display, generalCreation, point, effect, portrait, brings, elsewhere } =
+    contribution
   if (contract.category === '') throw new TypeError('category name is empty')
   if (brings !== undefined && !['source', 'code', 'data'].includes(brings))
     throw new TypeError('category brings is not source, code or data')
@@ -246,6 +271,7 @@ export function admitCategory(contribution: CategoryContribution): CategoryContr
     ...(effect === undefined ? {} : { effect }),
     ...(portrait === undefined ? {} : { portrait }),
     ...(brings === undefined ? {} : { brings }),
+    ...(elsewhere === undefined ? {} : { elsewhere }),
   })
 }
 

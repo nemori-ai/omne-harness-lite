@@ -366,6 +366,19 @@ describe('还等着人的纸', () => {
     expect(paper.dataset['waiting']).toBeUndefined()
     expect(screen.queryByText('不处理，它会一直等你。')).toBeNull()
   })
+
+  it('leaves how long a card waits to the domain that draws its subject', async () => {
+    const item = questionItem('a')
+    const detail = {
+      state: 'given' as const,
+      rows: [],
+      typed: { kind: 'browser-tab', value: '{}' },
+    }
+    const { question } = item.card
+    await listed([{ ...item, card: { ...item.card, question: { ...question, detail } } } as never])
+    expect(document.querySelector('.hitl-paper')).toBeTruthy()
+    expect(screen.queryByText('不处理，它会一直等你。')).toBeNull()
+  })
 })
 
 describe('种类行行尾的相对时间', () => {

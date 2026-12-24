@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports the layout model, the range choices and Present, nothing of Cordis', async () => {
-  const root = (await import('../src/index.ts')) as Record<string, unknown>
+const rootEntry = await import('../src/index.ts')
+
+it('the root entry exports the layout model, the range choices and Present, nothing of Cordis', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
       'POSITIONS',

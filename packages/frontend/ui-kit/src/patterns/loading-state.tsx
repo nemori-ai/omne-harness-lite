@@ -32,7 +32,7 @@ export function useLoopPause<T extends HTMLElement>(active: boolean): React.RefO
   return element
 }
 
-function InkDrop({
+export function InkDrop({
   drop,
   turn,
   mask,

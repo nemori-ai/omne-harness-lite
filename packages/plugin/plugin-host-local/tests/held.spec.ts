@@ -11,6 +11,7 @@ import {
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   createKeptContents,
+  heldPlugin,
   heldPlugins,
   listedPlugins,
   readHeldPart,
@@ -281,6 +282,62 @@ describe('the plugins a tenant holds', () => {
   it('leaves out a version whose name is not a digest: it cannot be written in a path', async () => {
     const odd: Held = { ...tidy, candidate: { ...tidy.candidate, version: 'sha256:../x' } }
     expect(await heldPlugins(world([odd]).ports, 'alice')).toEqual({ kind: 'read', plugins: [] })
+  })
+})
+
+describe('the one plugin a tenant holds under a name', () => {
+  const others: readonly Held[] = Array.from({ length: 30 }, (_, index) => ({
+    name: `other${index}`,
+    candidate: candidate(`other${index}`),
+    body: bodyOf(manifestText(`other${index}`)),
+  }))
+
+  it('reads that name alone: no listing, and no body of another plugin', async () => {
+    const w = world([...others, tidy])
+    const answer = await heldPlugin(w.ports, 'alice', 'tidy')
+    expect(answer.kind === 'held' && [answer.plugin.name, answer.plugin.held]).toEqual([
+      'tidy',
+      { asset: 'holding/tidy', version: versionOf('a') },
+    ])
+    expect(w.asked).toEqual(['body alice holding/tidy'])
+  })
+
+  it('is what the whole read gives for that name', async () => {
+    const whole = await heldPlugins(world([...others, tidy]).ports, 'alice')
+    const one = await heldPlugin(world([...others, tidy]).ports, 'alice', 'tidy')
+    expect(one.kind === 'held' && one.plugin).toEqual(
+      whole.kind === 'read' && whole.plugins.find(each => each.name === 'tidy'),
+    )
+  })
+
+  it('a name held as a plugin and as a skin, a name not held, and a disabled plugin are not held', async () => {
+    const asSkin: Held = {
+      name: 'tidy',
+      category: 'skin',
+      candidate: { ...candidate('tidy', 'b'), asset: 'holding/skin/tidy' },
+      body: bodyOf(JSON.stringify({ ...JSON.parse(manifestText('tidy')), kind: 'skin' })),
+    }
+    const off: Held = { ...tidy, candidate: candidate('tidy', 'a', true) }
+    for (const held of [[tidy, asSkin], [], [off]])
+      expect(await heldPlugin(world(held).ports, 'alice', 'tidy')).toEqual({ kind: 'not-held' })
+  })
+
+  it('another plugin whose body cannot be read leaves this one readable', async () => {
+    const { body: _, ...bodiless } = others[0]!
+    const answer = await heldPlugin(world([bodiless, tidy]).ports, 'alice', 'tidy')
+    expect(answer.kind).toBe('held')
+  })
+
+  it('is unavailable when the layers, the candidates or its body cannot be read', async () => {
+    expect(await heldPlugin(world([tidy]).ports, 'bob', 'tidy')).toEqual({ kind: 'unavailable' })
+    const unread = world([tidy], {
+      candidates: async () => ({ layer: 'tenant', state: 'unavailable' }),
+    })
+    expect(await heldPlugin(unread.ports, 'alice', 'tidy')).toEqual({ kind: 'unavailable' })
+    const { body: _, ...bodiless } = tidy
+    expect(await heldPlugin(world([bodiless]).ports, 'alice', 'tidy')).toEqual({
+      kind: 'unavailable',
+    })
   })
 })
 

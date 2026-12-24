@@ -38,6 +38,7 @@ describe('the system purpose matrix', () => {
       ['scope-release-query', 'request'],
       ['session-create', 'request'],
       ['session-input', 'request'],
+      ['session-interrupt', 'request'],
       ['input-fate', 'none'],
       ['agent-instance-publish', 'none'],
       ['agent-instance-quiesce', 'none'],

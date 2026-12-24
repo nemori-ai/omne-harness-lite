@@ -13,12 +13,14 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Duplex } from 'node:stream'
-import { eachMessage } from '@omne-harness/browser-host-local/host-protocol'
+import type { LivePicture, PersonInput } from '@omne-harness/browser'
+import { eachMessage, eachPicture } from '@omne-harness/browser-host-local/host-protocol'
 import {
   HOST_DATA_SWITCH,
   readHostMessage,
   type HostCommand,
   type HostEvent,
+  type HostNews,
   type HostPageEvent,
   type HostRefusal,
   type HostReply,
@@ -71,6 +73,7 @@ type Answer = HostReply | HostRefusal
 export class LaunchedHost {
   readonly child: ChildProcess
   readonly events: HostEvent[] = []
+  readonly pictures: (LivePicture & { readonly target: string; readonly at: number })[] = []
   readonly output: string[] = []
   readonly ended: Promise<Ended>
   readonly ready: Promise<void>
@@ -85,7 +88,7 @@ export class LaunchedHost {
       executable,
       [...(dataDirectory ? [`--${HOST_DATA_SWITCH}=${this.data}`] : []), ...args],
       {
-        stdio: ['ignore', 'pipe', 'pipe', channel ? 'pipe' : 'ignore'],
+        stdio: ['ignore', 'pipe', 'pipe', channel ? 'pipe' : 'ignore', channel ? 'pipe' : 'ignore'],
         env: { HOME: this.data, CFFIXED_USER_HOME: this.data, TMPDIR: this.data },
       },
     )
@@ -94,6 +97,11 @@ export class LaunchedHost {
     this.ended = new Promise(resolve =>
       this.child.once('exit', (code, signal) => resolve({ code, signal })),
     )
+    if (channel)
+      eachPicture(this.child.stdio[4] as unknown as Duplex, (target, picture) => {
+        this.pictures.push({ ...picture, target, at: performance.now() })
+        void this.ask({ do: 'seen', target, number: picture.number })
+      })
     this.ready = new Promise((resolve, reject) => {
       if (channel)
         eachMessage(this.channel, raw => {
@@ -170,7 +178,9 @@ export class HostTab {
   }
 
   async title(): Promise<string> {
-    return (await this.page('facts')).title
+    const told = await this.host.ask({ do: 'facts', target: this.target })
+    if (typeof told === 'string' || told.to !== 'facts') throw new Error(String(told))
+    return told.title
   }
 
   async click(name: string): Promise<void> {
@@ -180,6 +190,31 @@ export class HostTab {
     const at = node === undefined ? null : await this.page('probe', node.node)
     if (at === null) throw new Error(`nothing called ${name} to click`)
     await this.host.ask({ do: 'input', target: this.target, act: 'click', x: at.x, y: at.y })
+  }
+
+  /** What the person does, as whoever has their hands in the page. */
+  use(...inputs: readonly PersonInput[]): Promise<Answer> {
+    return this.host.ask({ do: 'use', target: this.target, inputs })
+  }
+
+  async pressAt(name: string, button: 'left' | 'right' = 'left'): Promise<void> {
+    const node = (await this.page('tree')).find(each => each.name === name)
+    const at = node === undefined ? null : await this.page('probe', node.node)
+    if (at === null) throw new Error(`nothing called ${name} to press`)
+    const { width, clientHeight } = await this.page('viewport')
+    const point = { fx: at.x / width, fy: at.y / clientHeight }
+    await this.use(
+      { act: 'down', button, clicks: 1, ...point },
+      { act: 'up', button, clicks: 1, ...point },
+    )
+  }
+
+  told<K extends HostNews['kind']>(kind: K): Extract<HostNews, { readonly kind: K }>[] {
+    return this.host.events.flatMap(each =>
+      each.event === 'live' && each.target === this.target && each.news.kind === kind
+        ? [each.news as Extract<HostNews, { readonly kind: K }>]
+        : [],
+    )
   }
 
   heard(kind: HostPageEvent['kind']): HostPageEvent[] {

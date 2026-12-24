@@ -15,6 +15,9 @@ const RETRY_MS = 500
 const ATTEMPTS = 2
 const MAX_SESSIONS = 2048
 
+const isListed = ({ kind }: SessionDirectoryOperation): boolean =>
+  kind.startsWith('directory') || kind.startsWith('archive')
+
 type DirectoryOp = Extract<SessionDirectoryOperation, { kind: 'directory' }>
 
 function shownOf(op: DirectoryOp): string {
@@ -72,6 +75,7 @@ export type DirectoryProjectorOptions = Readonly<{
   onDisk: (tenant: string) => Promise<boolean>
   /** A write of this session did not land: the view is behind until someone compares it again. */
   dropped?: (tenant: string, session: string) => void
+  listed?: (tenant: string) => void
   retryMs?: number
 }>
 
@@ -145,6 +149,7 @@ export function createDirectoryProjector(options: DirectoryProjectorOptions): Di
         else if (op.kind !== 'execution') slot.written.set(key, op)
       }
       if (!landed) options.dropped?.(slot.tenant, slot.session)
+      else if (ops.some(isListed)) options.listed?.(slot.tenant)
     }
   }
 

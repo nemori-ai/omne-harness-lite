@@ -186,6 +186,7 @@ async function answer(plan: () => Plan, ports: AccessPorts): Promise<Verdict> {
 const MUTATIONS = {
   accept: true,
   withdrawInput: true,
+  takeBackInput: true,
   startRun: true,
   claim: true,
   reload: true,
@@ -443,6 +444,7 @@ function sessionResource(
 const SESSION_PART_OPERATIONS = {
   'session-create': 'create',
   'session-input': 'accept',
+  'session-interrupt': 'interrupt',
   'input-fate': 'readInputFate',
 } as const
 
@@ -541,7 +543,10 @@ function sessionMatrixRequest(
 
 function intakeSubjectOf(principal: unknown): IntakeSubject | undefined {
   const who = classify(principal)
-  if (who?.column === 'login') return { kind: 'member' }
+  if (who?.column === 'login') {
+    const actor = who.principal.actor.component
+    return actor === '' ? { kind: 'member' } : { kind: 'member', actor }
+  }
   if (who?.column === 'system') return { kind: 'system', component: who.principal.component }
   return undefined
 }

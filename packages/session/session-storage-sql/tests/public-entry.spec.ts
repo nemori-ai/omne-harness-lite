@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { HANDLERS, sessionStorageMaterials } from '../src/materials.ts'
 import { FIXTURE_READ_OUTPUT_LIMIT_BYTES } from './fixtures/read-limit.ts'
 
+const rootEntry = await import('@omne-harness/session-storage-sql')
+
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')
 const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
   exports: Record<string, unknown>
@@ -18,8 +20,8 @@ function sources(dir: string): string[] {
 }
 
 describe('public entries', () => {
-  it('exports the port factories, the binding and scope owner sources, the notifier registration and the materials, and nothing else at the root', async () => {
-    const root = (await import('@omne-harness/session-storage-sql')) as Record<string, unknown>
+  it('exports the port factories, the binding and scope owner sources, the notifier registration and the materials, and nothing else at the root', () => {
+    const root = rootEntry as Record<string, unknown>
     expect(Object.keys(root).sort()).toEqual([
       'SESSION_DIRECTORY',
       'SESSION_DIRECTORY_FACT',

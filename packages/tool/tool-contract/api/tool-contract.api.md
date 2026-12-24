@@ -218,6 +218,7 @@
 - `projectResidentReferences` · `resident-key.d.ts`
 - `readSecretReference` · `secret-reference.d.ts`
 - `readToolOperationRef` · `reference.d.ts`
+- `releaseRowsOf` · `release-detail.d.ts`
 - `residentToolFacts` · `resident-key.d.ts`
 - `resolveToolInvocationRef` · `reference.d.ts`
 - `resolveToolOperationRef` · `reference.d.ts`
@@ -1655,7 +1656,7 @@ export type CommandTable = Pick<Extract<ToolDefinition, {
 }>, 'name' | 'encoding' | 'commands' | 'guide'>;
 export type CommandShape = Readonly<{
     encoding: CommandCallEncoding;
-    commands: readonly Pick<ToolCommandDeclaration, 'name' | 'background'>[];
+    commands: readonly Pick<ToolCommandDeclaration, 'name' | 'background' | 'parameters'>[];
 }>;
 export type CommandCall = Readonly<{
     command: string;
@@ -1675,6 +1676,9 @@ export type CommandCallRejection = Readonly<{
     command: string;
 }> | Readonly<{
     kind: 'extra-field';
+    field: string;
+}> | Readonly<{
+    kind: 'field-conflict';
     field: string;
 }> | Readonly<{
     kind: 'params-not-object';
@@ -2828,6 +2832,7 @@ export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
 export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts';
 export { isReadOnlyCall } from './read-only.ts';
+export { releaseRowsOf } from './release-detail.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ReleaseTarget, ReleaseTargetReading, ToolReleaseDescriber, ToolReleaseDetails, ToolReleaseTargeter, } from './release-detail.ts';
 export type { ToolActionGate } from './gates.ts';
 export type { ToolCallLabel } from './call-label.ts';
@@ -4413,6 +4418,7 @@ export type ReleaseDetailPolicy = Readonly<{
     maxTypedBytes: number;
 }>;
 export declare const DEFAULT_RELEASE_DETAIL_POLICY: ReleaseDetailPolicy;
+export declare function releaseRowsOf(label: string, entries: readonly string[], { maxItems, maxItem }?: ReleaseDetailPolicy): readonly ReleaseRow[];
 export declare function judgeReleaseDescription(value: unknown, declared: ToolCommandReleaseDetail | undefined, policy: ReleaseDetailPolicy): Outcome<ReleaseDetail, string>;
 export declare function judgeReleaseTarget(value: unknown, policy: ReleaseDetailPolicy): Outcome<ReleaseTargetReading, string>;
 ```

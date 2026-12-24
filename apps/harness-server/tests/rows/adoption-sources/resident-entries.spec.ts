@@ -8,6 +8,7 @@ import {
   type RunId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import { testingIntakeGuards } from '@omne-harness/session-contract/testing'
 import type { Access } from '@omne-harness/tool-contract'
 import type {
   ToolMessageContentBlock,
@@ -187,7 +188,8 @@ describe('a definition that keeps a tool of a source of tool entries resident', 
       'resident tool fix__lookup: the session has no work principal to ask its source with yet; its first run adopts it',
     ])
     expect(asked).toEqual([])
-    const decision = decide(null, made.command, made.guards, null, { compaction: null })
+    const guards = [...made.guards, ...testingIntakeGuards(made.command)]
+    const decision = decide(null, made.command, guards, null, { compaction: null })
     expect(decision.kind).toBe('entries')
   })
 
@@ -341,6 +343,10 @@ describe('what the creation itself declares', () => {
     if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome))
     const initial = factsOf(outcome.ok[0]!)['initialAdoption'] as Plain
     expect(initial['newResidents']).toEqual([])
-    expect(decide(null, command, outcome.ok, null, { compaction: null }).kind).not.toBe('entries')
+    const guards = [...outcome.ok, ...testingIntakeGuards(command)]
+    expect(decide(null, command, guards, null, { compaction: null })).toMatchObject({
+      kind: 'rejected',
+      failure: { kind: 'invalid' },
+    })
   })
 })

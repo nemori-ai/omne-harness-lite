@@ -217,12 +217,19 @@ function Notice({
   )
 }
 
+/** The first sentence of what a tool says of itself: the row names it, the tool's own page says the rest. */
+const firstSentence = (says: string): string =>
+  /^.*?(?:[.!?](?=\s)|[。！？]|$)/su.exec(says)?.[0] ?? says
+
+const forAgent = (member: PlacedMember): boolean =>
+  member.category !== null || (member.gives?.length ?? 0) > 0
+
 const GROUPS = [
   { title: '在界面上', holds: (member: PlacedMember) => member.side === 'client' },
-  { title: '给 agent 用的', holds: (member: PlacedMember) => member.category !== null },
+  { title: '给 agent 用的', holds: forAgent },
   {
     title: '在服务端',
-    holds: (member: PlacedMember) => member.side !== 'client' && member.category === null,
+    holds: (member: PlacedMember) => member.side !== 'client' && !forAgent(member),
   },
 ] as const
 
@@ -284,12 +291,12 @@ function disableSays(
   worn: boolean | undefined,
   ownsSettings: boolean,
 ): DisableSays {
-  const forAgent = effect?.places.some(place => place.category !== null) === true
+  const agentUses = effect?.places.some(forAgent) === true
   const others = effect?.disable?.some(line => line.of !== null) === true
   return {
-    quiet: worn === false && effect !== undefined && !forAgent && !others,
+    quiet: worn === false && effect !== undefined && !agentUses && !others,
     lead: worn === true ? '正穿着这一套：关掉后界面回到自带的样子。' : null,
-    kept: `${ownsSettings ? '它的设置与权限。' : ''}再启用时原样回来。${forAgent ? '正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。' : ''}`,
+    kept: `${ownsSettings ? '它的设置与权限。' : ''}再启用时原样回来。${agentUses ? '正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。' : ''}`,
   }
 }
 
@@ -677,6 +684,26 @@ function Member({
         <Button variant="link" onClick={() => go(category, member.key)}>
           在「{member.categoryTitle ?? category}」里看
         </Button>
+      )}
+      {member.gives !== undefined && member.gives.length > 0 && (
+        <ul className="plugin-view-gives" aria-label={`${memberName(member)}给出的`}>
+          {member.gives.map(given => (
+            <li key={`${given.category}\n${given.name}`} className="plugin-view-given">
+              <Button
+                variant="link"
+                onClick={() => go(given.category, given.name)}
+                title={`在「${given.categoryTitle}」里看`}
+              >
+                {given.name}
+              </Button>
+              {given.says !== '' && (
+                <span className="plugin-view-given-says" title={given.says}>
+                  {firstSentence(given.says)}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </li>
   )

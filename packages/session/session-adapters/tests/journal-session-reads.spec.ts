@@ -15,7 +15,7 @@ const BACKGROUND = inputSourceName('session.background-outcome')
 const call = { kind: 'tool', call: 'call-1' } as const
 const calls = [
   { consumption: 'c-1', producer: call, input: 'input-2', ended: 'failed' },
-] as unknown as WorkSnapshot['backgroundCalls']
+] as unknown as NonNullable<WorkSnapshot['backgroundCalls']>
 
 describe('the sources of a batch, from what Session admitted (AG-61)', () => {
   it('names each source; an outcome of a background call also names the call and how it ended', () => {
@@ -23,7 +23,11 @@ describe('the sources of a batch, from what Session admitted (AG-61)', () => {
       ['input-1', { source: 'test.person' }],
       ['input-2', { source: 'session.background-outcome' }],
     ])
-    expect(ok(provenanceOf([input('input-1'), input('input-2')], sources, calls, []))).toEqual([
+    expect(
+      ok(
+        provenanceOf([input('input-1'), input('input-2')], sources, { backgroundCalls: calls }, []),
+      ),
+    ).toEqual([
       { source: 'test.person' },
       { source: 'session.background-outcome', background: { call: 'call-1', ended: 'failed' } },
     ])
@@ -35,18 +39,29 @@ describe('the sources of a batch, from what Session admitted (AG-61)', () => {
       ['input-2', { source: 'test.person' }],
     ])
     const batch = [input('input-1'), input('input-2')]
-    expect(ok(provenanceOf(batch, sources, undefined, [], 'session.compaction'))).toEqual([
+    expect(ok(provenanceOf(batch, sources, {}, [], 'session.compaction'))).toEqual([
       { source: 'session.compaction', asks: 'compaction' },
       { source: 'test.person' },
     ])
-    expect(ok(provenanceOf(batch, sources, undefined, []))).toEqual([
+    expect(ok(provenanceOf(batch, sources, {}, []))).toEqual([
       { source: 'session.compaction' },
       { source: 'test.person' },
     ])
   })
 
+  it('gives no source to an input that was taken back: no step takes it', () => {
+    const takenBack = ['input-1'] as unknown as NonNullable<WorkSnapshot['takenBack']>
+    const sources = new Map([
+      ['input-1', { source: 'test.person' }],
+      ['input-2', { source: 'test.person' }],
+    ])
+    expect(
+      ok(provenanceOf([input('input-1'), input('input-2')], sources, { takenBack }, [])),
+    ).toEqual([null, { source: 'test.person' }])
+  })
+
   it('an input no admission names is not given a source: the batch is unavailable', () => {
-    const answer = provenanceOf([input('input-1')], new Map(), undefined, [])
+    const answer = provenanceOf([input('input-1')], new Map(), {}, [])
     expect(answer).toEqual({
       failure: {
         kind: 'unavailable',
@@ -75,7 +90,7 @@ describe('what a live call said, given with each of its inputs (C216)', () => {
       ['input-4', { source: TRACE, said }],
     ])
     const inputs = [input('input-1'), input('input-2'), input('input-3'), input('input-4')]
-    expect(ok(provenanceOf(inputs, admitted, undefined, [LIVE, TRACE]))).toEqual([
+    expect(ok(provenanceOf(inputs, admitted, {}, [LIVE, TRACE]))).toEqual([
       { source: LIVE, live: said },
       { source: 'test.person', said },
       { source: LIVE },
@@ -90,19 +105,19 @@ describe('what a live call said, given with each of its inputs (C216)', () => {
       ['input-2', { source: 'dispatch.message' }],
     ])
     const inputs = [input('input-1'), input('input-2')]
-    expect(ok(provenanceOf(inputs, admitted, undefined, [LIVE]))).toEqual([
+    expect(ok(provenanceOf(inputs, admitted, {}, [LIVE]))).toEqual([
       { source: 'dispatch.message', said: message },
       { source: 'dispatch.message' },
     ])
     const bad = new Map([['input-1', { source: 'dispatch.message', said: { n: Number.NaN } }]])
-    expect(provenanceOf([input('input-1')], bad, undefined, [LIVE])).toMatchObject({
+    expect(provenanceOf([input('input-1')], bad, {}, [LIVE])).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: 'what the producer said of input-1 is not data' },
     })
   })
 
   it('does not hand on what is not data: the batch is unavailable', () => {
     const admitted = new Map([['input-1', { source: LIVE, said: { seq: Number.NaN } }]])
-    expect(provenanceOf([input('input-1')], admitted, undefined, [LIVE])).toMatchObject({
+    expect(provenanceOf([input('input-1')], admitted, {}, [LIVE])).toMatchObject({
       failure: { kind: 'unavailable', diagnostic: 'what the call said of input-1 is not data' },
     })
   })

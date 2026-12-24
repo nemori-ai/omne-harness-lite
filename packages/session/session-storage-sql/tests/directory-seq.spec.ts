@@ -1,6 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import {
+  CACHE_PINNED_STATEMENTS,
   DIRECTORY_CACHE_STATEMENTS,
   DIRECTORY_NAMED_STATEMENTS,
   DIRECTORY_SEQ_STATEMENTS,
@@ -18,6 +19,7 @@ function memory(): Executor {
     ...DIRECTORY_CACHE_STATEMENTS,
     ...DIRECTORY_SEQ_STATEMENTS,
     ...DIRECTORY_NAMED_STATEMENTS,
+    ...CACHE_PINNED_STATEMENTS,
   ])
     db.exec(statement)
   return {
@@ -220,5 +222,34 @@ describe('the title of the directory row', () => {
       scope: null,
     })
     expect(commit(port, [other])).toBe('the first words')
+  })
+})
+
+describe('the calls in the background of the directory row', () => {
+  it('are the ones the session has no outcome of yet, as the snapshot of the commit holds them', () => {
+    const port = memory()
+    const call = (ordinal: number, settled?: 'input') =>
+      ({ ordinal, ...(settled === undefined ? {} : { settled }) }) as never
+    let seq = 0n
+    const counted = (backgroundCalls?: readonly never[]) => {
+      seq += 1n
+      const [directory] = planSessionDirectory(port, {
+        tenant: 'tenant-a',
+        session: 'session-1',
+        seq,
+        at: `T${String(seq)}`,
+        previous: null,
+        snapshot: {
+          lifecycle: 'dormant',
+          ...(backgroundCalls === undefined ? {} : { backgroundCalls }),
+        },
+        entries: [],
+      })
+      return directory?.kind === 'directory' ? directory.row.background_calls : undefined
+    }
+    expect(counted()).toBe(0)
+    expect(counted([call(1), call(2)])).toBe(2)
+    expect(counted([call(1, 'input'), call(2)])).toBe(1)
+    expect(counted([call(1, 'input'), call(2, 'input')])).toBe(0)
   })
 })

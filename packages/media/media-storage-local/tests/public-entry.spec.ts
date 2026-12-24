@@ -16,6 +16,8 @@ import { byteStoreConformanceCases, type StoreWorld } from '@omne-harness/media-
 import { createLocalByteStore } from '@omne-harness/media-storage-local'
 import { localDurableFiles } from '@omne-harness/sqlite-provider'
 
+const rootEntry = await import('@omne-harness/media-storage-local')
+
 const roots: string[] = []
 const byteStore = (input: { root: string; name?: string }) =>
   createLocalByteStore({ files: localDurableFiles, ...input })
@@ -37,8 +39,8 @@ async function world(): Promise<StoreWorld> {
   }
 }
 
-it('exports the local byte store', async () => {
-  const entry = (await import('@omne-harness/media-storage-local')) as Record<string, unknown>
+it('exports the local byte store', () => {
+  const entry = rootEntry as Record<string, unknown>
   expect(Object.keys(entry)).toEqual(['createLocalByteStore'])
 })
 

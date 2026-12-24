@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { driveIsolated, type IsolatedContent } from '../src/page/isolated/frame.ts'
+import { driveIsolated, isolatedAt, type IsolatedContent } from '../src/page/isolated/frame.ts'
 import type { AppLook } from '../src/page/isolated/look.ts'
 import type { IsolatedLook, ToIsolated } from '../src/shared/isolated-page.ts'
 
@@ -25,6 +25,7 @@ function driven(most = 500) {
     ownerDocument: { defaultView: page },
     contentWindow,
     style: {} as Record<string, string>,
+    getBoundingClientRect: () => ({ left: 100, top: 200 }),
     set src(url: string) {
       loads.push(url)
     },
@@ -54,6 +55,7 @@ function driven(most = 500) {
     for (const listener of listeners) listener({ source, data })
   }
   return {
+    at: () => isolatedAt(element as unknown as Element),
     frame,
     say,
     heard,
@@ -181,5 +183,55 @@ describe('应用怎样听隔离页说的', () => {
     expect([listeners.size, watched()]).toEqual([1, true])
     frame.close()
     expect([listeners.size, watched()]).toEqual([0, false])
+  })
+})
+
+describe('应用怎样问隔离页', () => {
+  const { signal } = new AbortController()
+  const HELD = { t: 'held', ask: 1, text: '每月  500', controls: [], more: 0, byPerson: false }
+
+  it('写进去之后才问；答来的只留文字与数，位置折算到应用里', async () => {
+    const { at, show, ready, told, say } = driven()
+    const read = at()!.read(signal)
+    ready()
+    expect(told()).not.toContainEqual({ t: 'read', ask: 1 })
+    show('<p>a', { whole: true })
+    expect(told().at(-1)).toEqual({ t: 'read', ask: 1 })
+    say({ t: 'fault', text: 'broken  now', byPerson: false })
+    say({
+      ...HELD,
+      controls: [
+        { name: '月份', role: 'slider', value: '24', x: 1.4, y: 2, w: 30, h: 'x' },
+        { name: 7 },
+        null,
+      ],
+      more: 'many',
+    })
+    expect(await read).toEqual({
+      text: '每月 500',
+      controls: [
+        { name: '月份', role: 'slider', value: '24', box: { x: 101, y: 202, w: 30, h: 0 } },
+      ],
+      more: 0,
+    })
+    expect(at()!.faults()).toEqual(['broken now'])
+  })
+
+  it('一步答做没做成；页收起或不再问了就是没答', async () => {
+    const { at, frame, show, ready, say } = driven()
+    ready()
+    show('<p>a')
+    const page = at()!
+    const stepped = page.step({ do: 'click', control: '重算' }, signal)
+    say({ ...HELD, did: 'missing' })
+    expect(await stepped).toMatchObject({ did: 'missing' })
+    const stop = new AbortController()
+    const dropped = page.read(stop.signal)
+    stop.abort()
+    expect(await dropped).toBeUndefined()
+    const closed = page.read(signal)
+    frame.close()
+    expect(await closed).toBeUndefined()
+    expect(at()).toBeUndefined()
   })
 })

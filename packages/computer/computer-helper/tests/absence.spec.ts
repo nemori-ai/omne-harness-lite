@@ -12,7 +12,7 @@ it(
   () => {
     const place = realpathSync(mkdtempSync(join(tmpdir(), 'computer-helper-')))
     try {
-      const native = ['machine', 'apps', 'windows', 'look'].map(name =>
+      const native = ['machine', 'apps', 'windows', 'look', 'lanes'].map(name =>
         join(import.meta.dirname, '../native', `${name}.swift`),
       )
       const program = join(place, 'asked')

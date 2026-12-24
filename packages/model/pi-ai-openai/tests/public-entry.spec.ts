@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports the families, the profiles, the resources, the records and their reasoning format', async () => {
-  const root: object = await import('@omne-harness/pi-ai-openai')
+const rootEntry = await import('@omne-harness/pi-ai-openai')
+const testingEntry = await import('@omne-harness/pi-ai-openai/testing')
+
+it('the root entry exports the families, the profiles, the resources, the records and their reasoning format', () => {
+  const root: object = rootEntry
   expect(Object.keys(root).toSorted()).toEqual([
     'OPENAI_DECISIONS_OWNER',
     'OPENAI_DECISIONS_RECORDS',
@@ -27,7 +30,7 @@ it('the root entry exports the families, the profiles, the resources, the record
   ])
 })
 
-it('the subpath entry testing exports the family over a given record table', async () => {
-  const testing: object = await import('@omne-harness/pi-ai-openai/testing')
+it('the subpath entry testing exports the family over a given record table', () => {
+  const testing: object = testingEntry
   expect(Object.keys(testing).toSorted()).toEqual(['defineOpenAiFamily'])
 })

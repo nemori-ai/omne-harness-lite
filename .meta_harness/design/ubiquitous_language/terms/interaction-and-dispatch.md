@@ -1924,8 +1924,28 @@
 - **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 34）
 - **别混**：不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `handoff` 方式，那是把工作交给另一个主会话。也不是会话单元在工作进程之间的单元交接，或研发流程里的交接信息包。**正文裸写「交接」不指它**
 - **注意 ①**：人答「交回」只表示人认为做完了。页面实际是什么状态，以设施重读的为准
-- **注意 ②**：人自己把一个标签拿过去再还回来，不出卡片，不是页面交接，只是标签归属的翻转
-- **注意 ③**：卡片因工作结束而作废时没有第二次翻转：标签留在人手里，到 agent 下一次用到它时收回。这时还开着的窗口由人自己收起
+- **注意 ②**：人自己[接管](#ul-take-over--接管--take-over)一个标签再还回来，不出卡片，不是页面交接，只是标签归属的翻转
+- **注意 ③**：卡片因工作结束或满了时限而关掉时没有第二次翻转：标签留在人手里，没有锁时到 agent 下一次用到它就收回
+
+### UL-take-over · 接管 · Take Over
+
+> **中**：人按下专门的按钮，把一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)拿到自己手里操作。agent 正在操作它时，手上那一下做完就停，并被告知。agent 已经把标签交给人时，人同样要按过接管才能动手。在画面上点或滚不算接管。
+>
+> **EN**: The person presses a dedicated button to take one browser tab into their own hands. If the agent is operating the tab, it stops after the input already on its way and is told. If the agent has already given the tab to the person, the person still presses take over before they can operate it. Clicking or scrolling on the picture is not a take over.
+
+- **形态**：过程
+- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 34）
+- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那由 agent 发起并出卡片；也不是工作进程之间接管一个会话单元
+
+### UL-breaker · 熔断 · Breaker
+
+> **中**：人发现 agent 在一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)里失控时按下的按钮。这个标签当场上[锁](grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock)，agent 正在等的那一步被打断，并收到系统的说明。这一轮工作不取消，别的标签不受影响。
+>
+> **EN**: The button the person presses when the agent is out of control in one browser tab. The tab is locked at once. The step the agent is waiting on is interrupted, and the system tells the agent what happened. The run is not cancelled, and other tabs are not affected.
+
+- **形态**：过程
+- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 34）
+- **别混**：不是取消一轮工作，也不是调用外部服务时按失败率断开的那种熔断
 
 ### UL-window-handoff · 窗口交接 · Window Handoff
 

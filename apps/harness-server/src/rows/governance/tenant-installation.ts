@@ -1,4 +1,4 @@
-import type { CategoryView } from '@omne-harness/assets'
+import { capabilityId, type CategoryView } from '@omne-harness/assets'
 import type { AssetsLocal } from '@omne-harness/assets-local'
 import type { GovernanceDefinitionSource } from '@omne-harness/governance-contract'
 import type { GovernanceAdmissionGrant } from '@omne-harness/governance-local'
@@ -138,6 +138,18 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         settings,
       )
     },
+    async heldAt({ category, name }) {
+      const assets = await options.tenantAssets()
+      const capability = capabilityId(category, name)
+      if (assets === undefined) throw new Error('the local assets of the tenant are unavailable')
+      if (!capability.ok) return undefined
+      const read = await assets.readHeldCapability({ capability: capability.id })
+      if (read.kind === 'absent') return undefined
+      if (read.kind !== 'holding') throw new Error(`the holding cannot be read: ${read.reason}`)
+      return read.holding.state === 'held'
+        ? { kind: 'asset', holdingRef: read.holding.holdingRef, scopeRef: read.holding.scopeRef }
+        : undefined
+    },
     warn: options.warn,
   })
   const { releaseSettings, ...assembly } = prepareTenantGovernanceWithSettings({
@@ -235,15 +247,26 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
         ? { kind: 'rejected', reason: 'unavailable' }
         : assets.readHolding(input)
     },
+    async readHeldCapability(input) {
+      const assets = await options.tenantAssets()
+      return assets === undefined
+        ? { kind: 'rejected', reason: 'unavailable' }
+        : assets.readHeldCapability(input)
+    },
   }
   const readSettings: TenantSettingsAccess['read'] = async request => {
     await independentTargets.ensure(options.independentSettings())
     return assembly.readSettings(request)
   }
+  const valuesOf: TenantSettingsAccess['valuesOf'] = async target => {
+    if (target.kind === 'independent')
+      await independentTargets.ensure(options.independentSettings())
+    return assembly.settings.valuesOf(target)
+  }
   return {
     ...assembly,
     readSettings,
-    settings: { ...assembly.settings, read: readSettings },
+    settings: { ...assembly.settings, read: readSettings, valuesOf },
     assets: holdings,
     open: () => (opening ??= open()),
   }

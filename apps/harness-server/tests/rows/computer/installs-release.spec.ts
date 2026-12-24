@@ -44,11 +44,12 @@ describe('Computer, Screen and Browser installed in every way', { skip: !browsab
       const options = {
         script: doing,
         permission: 'bypass-permissions',
-        hostScreen: has('Screen')
-          ? screen
-          : { screen: async () => ({ kind: 'absent' as const, reason: 'fixture' }) },
+        hostScreen: screen,
         ...(has('Browser') ? { hostBrowser: BROWSER_HOST } : {}),
-        hostDevices: has('Computer') ? { computer: { helper: played.app, exclusions } } : {},
+        hostDevices: {
+          ...(has('Screen') ? {} : { screen: false }),
+          ...(has('Computer') ? { computer: { helper: played.app, exclusions } } : {}),
+        },
       }
       try {
         const exitCode = await onReleaseTree(options, async tree => {

@@ -6,10 +6,11 @@ import {
   seen,
   type ScriptedApp,
 } from '@omne-harness/computer/testing'
-import type { Answer, DesktopFacility } from '@omne-harness/computer-contract'
+import type { Answer, DesktopFacility, ListChange } from '@omne-harness/computer-contract'
 import {
   appDirectoryAt,
   desktopDevice,
+  desktopScreen,
   type DesktopHolder,
 } from '@omne-harness/computer-host-local'
 import type { FacilityRequest } from '@omne-harness/execution-environment-contract'
@@ -48,6 +49,7 @@ type Named = Readonly<{ tenant?: string; registered?: readonly string[]; deadlin
 /** Workers over one ledger of who holds the system unit; each would open eyes of its own on the same desktop. */
 async function workers(count: number, { tenant, registered = [], deadlineMs = 500 }: Named) {
   const paper = scriptedDesktop([notes()])
+  const said = new Map<string, readonly ListChange[] | undefined>()
   let system: number | undefined
   const all = Array.from({ length: count }, () => ({
     up: true,
@@ -118,7 +120,8 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
             }
           },
           tenant,
-          listed: [],
+          given: [],
+          says: { changes: async tenant => said.get(tenant) ?? [], denied: async () => [] },
           clock: () => '2026-01-01T00:00:00Z',
           deadlineMs,
         })
@@ -133,6 +136,7 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
   return {
     all,
     paper,
+    said,
     facility,
     async kill(at: number) {
       all[at]!.up = false
@@ -192,6 +196,27 @@ describe('the desktop of a machine', () => {
     expect(valueOf(await facility(0).apps(request))).toHaveLength(1)
   })
 
+  it('keeps out of an application from the next question on, at every worker, and out of the pictures of the screen', async () => {
+    const { all, said, facility } = await workers(2, { tenant: textOf(MINE) })
+    const opened = await facility(1).open({ ...request, allowed: ALLOWED, window: null })
+    const { window } = valueOf<{ window: { window: string } }>(opened).window
+    const picture = async (at: number) =>
+      desktopScreen(all[at]!.holder, MINE).capture({ screen: '1', region: null })
+    expect(await picture(1)).toMatchObject({ leftOut: 0 })
+    said.set(textOf(MINE), [{ change: 'keep-out', key: appFacts('Notes').key, name: 'Notes' }])
+    const input = { ...request, allowed: ALLOWED, window, query: '', role: null }
+    for (const at of [0, 1]) {
+      expect(await facility(at).find(input)).toMatchObject({
+        value: { refusal: { why: 'off-limits', by: 'tenant' } },
+      })
+      const shot = await picture(at)
+      expect(shot).toMatchObject({ leftOut: 1 })
+      expect((shot as { png: unknown }).png).toBeInstanceOf(Uint8Array)
+    }
+    said.clear()
+    expect(await facility(0).find(input)).toMatchObject({ value: { refusal: { why: 'closed' } } })
+  })
+
   it('does not say an application was not started when the holder never answered', async () => {
     const { all, facility } = await workers(2, { tenant: textOf(MINE), deadlineMs: 50 })
     await facility(0).apps(request)
@@ -221,6 +246,9 @@ describe('the desktop of a machine', () => {
       const fixed = { kind: 'refused', refusal: { why: 'away', because: 'another-tenant' } }
       expect(answers).toEqual(answers.map(() => ({ kind: 'done', requestId: 'r', value: fixed })))
       expect(await appDirectoryAt(all[at]!.holder).identify(OTHERS, 'Notes', null)).toEqual(fixed)
+      const screens = desktopScreen(all[at]!.holder, OTHERS)
+      expect(await screens.permission()).toBe('unknown')
+      await expect(screens.capture({ screen: '1', region: null })).rejects.toThrow('away')
     }
     expect(paper.asked).toHaveLength(before)
   })

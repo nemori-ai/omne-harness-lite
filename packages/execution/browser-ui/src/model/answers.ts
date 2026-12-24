@@ -1,5 +1,4 @@
 import type {
-  BrowserPicture,
   BrowserRememberedView,
   BrowserSiteView,
   BrowserTabView,
@@ -7,8 +6,11 @@ import type {
 import type { BlockRead, NoticeFact } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 
-type Answer = Readonly<{ outcome: string; body?: unknown }>
+export type Answer = Readonly<{ outcome: string; body?: unknown }>
 type Unsent = Readonly<{ outcome: 'unsent' }>
+
+/** What the person is told: how something ended, or a plain word of it. */
+export type Told = NoticeFact | Readonly<{ kind: 'said'; text: string }>
 
 export const UNSENT: Unsent = { outcome: 'unsent' }
 
@@ -29,9 +31,16 @@ function unread(answer: Answer): BlockRead<never> {
   return UNREADABLE
 }
 
-export function tabsRead(answer: Answer): BlockRead<readonly BrowserTabView[]> {
+export type SessionTabs = Readonly<{ tabs: readonly BrowserTabView[]; unplaced: number }>
+export function tabsRead(answer: Answer): BlockRead<SessionTabs> {
   if (answer.outcome !== 'succeeded') return unread(answer)
-  return { kind: 'read', value: (answer.body as { tabs: readonly BrowserTabView[] }).tabs }
+  return { kind: 'read', value: answer.body as SessionTabs }
+}
+
+export function tabRead(answer: Answer): BlockRead<BrowserTabView> {
+  if (answer.outcome === 'not-found') return { kind: 'refused', text: '这一页已经不在了。' }
+  if (answer.outcome !== 'succeeded') return unread(answer)
+  return { kind: 'read', value: answer.body as BrowserTabView }
 }
 
 export function rememberedRead(answer: Answer): BlockRead<readonly BrowserRememberedView[]> {
@@ -65,19 +74,12 @@ export function sitesRead(answer: Answer): BlockRead<KeptSites> {
   }
 }
 
-export type Pictured = Readonly<{ tab: BrowserTabView; picture: BrowserPicture }>
-
-export function pictureRead(answer: Answer): BlockRead<Pictured> {
-  if (answer.outcome === 'not-found') return { kind: 'refused', text: '这一页已经不在了。' }
-  if (answer.outcome !== 'succeeded') return unread(answer)
-  return { kind: 'read', value: answer.body as Pictured }
-}
-
 const NOT_ALLOWED: NoticeFact = { kind: 'refused', text: '你现在不能这样做。' }
 const SAID: Readonly<Record<string, NoticeFact>> = {
-  'not-present': { kind: 'unavailable', text: '你不在浏览器所在的那台机器前，窗口打不开。' },
-  failed: { kind: 'refused', text: '窗口没能打开。' },
-  'card-waits': { kind: 'refused', text: '这一页还在等你答卡，答了卡它就回到 agent 手里。' },
+  'card-waits': { kind: 'refused', text: '答复没有交成，这一页还在你手里，再交还一次。' },
+  'no-room': { kind: 'refused', text: '打开的网页已经到上限了，先关掉几页。' },
+  'session-ended': { kind: 'refused', text: '这个会话已经收起来了，打不开新网页。' },
+  invalid: { kind: 'refused', text: '这个网址打不开。' },
   denied: NOT_ALLOWED,
   'basis-unavailable': { kind: 'unavailable', text: '浏览器现在不可用，什么也没变。' },
 }
@@ -85,15 +87,20 @@ const NOT_KNOWN: NoticeFact = {
   kind: 'unknown',
   text: '不知道成没成，已重新读取，以现在显示的为准。',
 }
+const NOT_TOLD: NoticeFact = {
+  kind: 'unavailable',
+  text: 'agent 已经碰不了这一页，但还没能告诉它。再按一次，会再告诉它一遍。',
+}
 
-/** What a show, a hide or a give-back says to the person; nothing when it was done or the tab is gone, which a read shows. */
-export function doneNotice(answer: Answer): NoticeFact | null {
-  if (answer.outcome === 'succeeded' || answer.outcome === 'not-found') return null
-  if (answer.outcome === 'conflict') {
-    const reason = (answer.body as { reason?: string } | undefined)?.reason ?? ''
-    return SAID[reason] ?? NOT_KNOWN
+/** What the person hears after they turned a tab over; nothing when it was done, which the page itself shows. */
+export function turnNotice(answer: Answer): NoticeFact | null {
+  if (answer.outcome === 'not-found') return null
+  if (answer.outcome === 'succeeded') {
+    const agent = (answer.body as { agent?: string } | undefined)?.agent
+    return agent === 'not-told' ? NOT_TOLD : null
   }
-  return SAID[answer.outcome] ?? NOT_KNOWN
+  const reason = (answer.body as { reason?: string } | undefined)?.reason
+  return SAID[reason ?? answer.outcome] ?? NOT_KNOWN
 }
 
 const KEPT: Readonly<Record<string, NoticeFact>> = {
@@ -104,7 +111,6 @@ const KEPT: Readonly<Record<string, NoticeFact>> = {
   'basis-unavailable': { kind: 'unavailable', text: '浏览器记住的东西现在读不到，什么也没变。' },
 }
 
-/** What a replace or a delete of a remembered account says; nothing when it was done, which a read shows. */
 export function keptNotice(answer: Answer): NoticeFact | null {
   if (answer.outcome === 'succeeded') return null
   return KEPT[answer.outcome] ?? NOT_KNOWN

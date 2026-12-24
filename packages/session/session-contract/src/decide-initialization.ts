@@ -3,6 +3,7 @@ import type { Decision, DecideReads, EncodedEntry } from './judgments.ts'
 import type { SessionFailure } from './faces.ts'
 import type { WorkSnapshot, ContextScopeBinding, SessionTree } from './values.ts'
 import type { SessionOperationId } from './identity.ts'
+import type { IntakeAccessVerdict } from './input-sources.ts'
 import { encodeEntry, decodeEntry, type SessionEntry } from './entries.ts'
 import { scopeBinding } from './decide-management.ts'
 import {
@@ -256,6 +257,7 @@ export function decideInitializationCreate(
   command: Extract<SessionCommand, { kind: 'create' }>,
   guards: readonly GuardCommand[],
   tree: SessionTree | null,
+  verdict: IntakeAccessVerdict,
 ): Decision {
   return withInitialization(() => {
     const facts = initializationGuard(null, command, guards)
@@ -287,6 +289,7 @@ export function decideInitializationCreate(
         protocol: item.protocol,
         input: item.originalInput,
       })),
+      verdict,
     }
     const initial = [
       encodeEntry(created, originOf(facts.initialAdoption.source)),
