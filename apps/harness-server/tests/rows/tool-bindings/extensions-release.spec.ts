@@ -210,7 +210,7 @@ describe('OmneExtensions on the release tree', () => {
         )
         expect(edited).toContain(`work/tidy already holds exactly version sha256:${held!.version};`)
         expect(edited).toContain(
-          'work/tidy is not empty and differs from the held version in: plugin.json.',
+          'dir: it is not empty and differs from the held version in plugin.json; ',
         )
         expect(readFileSync(join(elsewhere, 'work/tidy/plugin.json'), 'utf8')).toBe(TEAL)
         expect(edited).toMatch(/"id":"op-publish-2".*"changed":true/u)
@@ -241,7 +241,7 @@ describe('OmneExtensions on the release tree', () => {
           'it is installed with the deployment and cannot be changed in place.',
         )
         expect(every).toContain(
-          'category tool is made from a directory: write it in the workspace and give dir.',
+          'a tool is made from a directory: write it in the workspace and give dir in its place',
         )
         const filesShown = every
           .split('done OmneExtensions show')

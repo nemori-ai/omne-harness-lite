@@ -235,7 +235,9 @@ describe('an agent does an operation of a member through the DRB tool', () => {
         expect(history.answers).toMatch(/"kind":"call","of":\d+,"call":"[^"]+"/)
 
         const outside = await step(writing('../outside.md', 'w2'))
-        expect(outside.answers).toContain('refused out-of-scope')
+        expect(outside.answers).toMatch(
+          /DRB do did not run: .* stay within what this member covers\./u,
+        )
         expect(existsSync(join(directory, '..', 'outside.md'))).toBe(false)
         expect(readdirSync(directory)).toEqual(['a.md'])
 

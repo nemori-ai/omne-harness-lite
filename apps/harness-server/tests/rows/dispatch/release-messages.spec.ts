@@ -77,10 +77,10 @@ describe('messages between agents on the release tree', () => {
         await say(tree, ids.a, 'agents: message')
         const { results } = await settled(tree, ids.a, 2)
         expect(results.split(`done Agents message\n{"to":"${ids.b}"}`)).toHaveLength(3)
-        expect(results).toContain('to-self: a message goes to another session, not to your own')
-        const absent = 'no-such-session: no such session for this tenant; see list'
+        expect(results).toContain('to: a message goes to another session, and this is your own')
+        const absent = 'to: you have no such session; Agents list gives them'
         expect(results.split(absent)).toHaveLength(3)
-        expect(results).toContain('archived: that session is archived and takes no message')
+        expect(results).toContain('that session is archived and takes no message')
         expect(results).not.toContain(ids.foreign)
 
         const woken = await settled(tree, ids.b, 2)
@@ -169,11 +169,9 @@ describe('messages between agents on the release tree', () => {
         const owner = await tree.startSession('agents: handoff')
         const handed = { results: await outcomesOf(tree, owner, 3) }
         expect(handed.results).toContain(
-          'unknown-agent: no such agent definition for this tenant; see targets',
+          'agent: no agent definition of that name is open to you; Agents targets lists them',
         )
-        expect(handed.results).toContain(
-          'agent-not-master: a handoff goes to a master definition only',
-        )
+        expect(handed.results).toContain('mode: a handoff goes to a master definition only')
         expect(handed.results).toMatch(
           /done Agents dispatch\n\{"dispatch":"dsp_[0-9a-f]{64}","session":"[0-9a-f]{64}","state":"handed-off"/u,
         )

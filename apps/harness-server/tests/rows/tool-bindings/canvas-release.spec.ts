@@ -131,7 +131,7 @@ describe('the Canvas tool on the release tree', () => {
         expect(results).not.toContain('done Canvas')
         const prohibited = 'The tool call was denied by a rule or a prohibition and did not run.'
         expect(results.split(prohibited)).toHaveLength(3)
-        const refusal = `conflict locked item ${locked}: it is locked. A person has to unlock it`
+        const refusal = `did not run: item ${locked} is locked. A person locks and unlocks: ask them to unlock it.`
         expect(results.split(refusal)).toHaveLength(4)
         expect(await itemsOf(tree)).toEqual(before)
         // The tool ledger holds the calls that reached Canvas: the three that move, never lock or unlock.

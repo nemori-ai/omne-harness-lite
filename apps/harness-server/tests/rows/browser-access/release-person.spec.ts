@@ -110,7 +110,9 @@ describe('a person beside the agent on the release tree', () => {
             expect(await ask('use-tab', input)).toMatchObject({ outcome: 'succeeded' })
             const results = toolResults(await endedRuns(tree, session, 1))
             expect(results[1]).toContain('the person stopped you here')
-            expect(results.at(-1)).toMatch(/^rejected reason=conflict .* they took it over/u)
+            expect(results.at(-1)).toMatch(
+              /^Browser \w+ did not run: the person took this tab over\./u,
+            )
             expect(times(last.get(TAKE) ?? '', TOOK)).toBe(1)
             expect(await ask('return-tab', { tab, did: 'done' })).toMatchObject({
               body: { agent: 'told' },
@@ -125,7 +127,7 @@ describe('a person beside the agent on the release tree', () => {
             const { tab } = await atWork(tree, session, () => last.get(LOCK) ?? '')
             expect(await ask('lock-tab', { tab })).toMatchObject({ body: { agent: 'told' } })
             const results = toolResults(await endedRuns(tree, session, 1))
-            expect(results.at(-1)).toMatch(/^rejected reason=conflict .* is locked by the person/u)
+            expect(results.at(-1)).toMatch(/^Browser \w+ did not run: the person locked this tab,/u)
             expect(times(last.get(LOCK) ?? '', LOCKED)).toBe(1)
             expect(await ask('unlock-tab', { tab })).toMatchObject({ outcome: 'succeeded' })
             expect((await only(tree, session))['hold']).toEqual({ holder: 'agent', locked: false })

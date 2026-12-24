@@ -3,6 +3,7 @@
 // a server lent port, an asset category, a DRB resource kind, a client point, and a piece handed to client code)
 // without changing a byte of the agent tools, official skills or system prompts (C501); when disposed, all six
 // vanish from subsequent queries and plugins standing on its points transition to waiting without error (C503).
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
@@ -304,7 +305,9 @@ it(
       )
       const askPoints = async (command: string, params: Record<string, unknown> = {}) => {
         const ans = await answerExtensionPoints({ command, params } as never, pointsScope.context)
-        return 'ok' in ans ? ans.ok : `FAILED: ${ans.failure.reason}`
+        return 'ok' in ans
+          ? ans.ok
+          : `FAILED: ${callFailureText('OmneExtensionPoints', ans.failure)}`
       }
 
       const extScope = bindReleaseExtensions(
@@ -314,7 +317,7 @@ it(
       )
       const askExtensions = async (command: string, params: Record<string, unknown> = {}) => {
         const ans = await answerExtensions({ command, params } as never, extScope.context)
-        return 'ok' in ans ? ans.ok : `FAILED: ${ans.failure.reason}`
+        return 'ok' in ans ? ans.ok : `FAILED: ${callFailureText('OmneExtensions', ans.failure)}`
       }
 
       // Before arrival: none of the 6 entries exist.

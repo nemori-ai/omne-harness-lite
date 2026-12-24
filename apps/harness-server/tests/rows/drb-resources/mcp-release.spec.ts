@@ -95,12 +95,14 @@ describe('a mail thread of an MCP endpoint as a member of a DRB, on the release 
         ])
 
         const outside = await step(sending('mail-0', 't-43'))
-        expect(outside).toMatch(/out-of-scope/u)
+        expect(outside).toMatch(/^DRB do did not run: .* stay within what this member covers\./u)
         expect(peer.mail.sent()).toEqual([])
 
         peer.mail.lose(true)
         const lost = await step(sending('mail-1'))
-        expect(lost).toMatch(/^it is not known whether the call was made or how it ended/u)
+        expect(lost).toMatch(
+          /^DRB do: whether the operation was done, or how it ended, is not known\. Send the same call again/u,
+        )
         expect(peer.mail.sent()).toEqual([{ thread: 't-42', text: 'Is the size right?' }])
         peer.mail.lose(false)
         const again = await step(sending('mail-1'))
@@ -199,7 +201,7 @@ describe('S-DRB04: an operation through the DRB passes the gate of the action it
         await send([sending('mail-2')])
         const denied = await ended()
         expect([denied, await tree.cards({ sessionRef: session, states: ['pending'] })]).toEqual([
-          'refused refused-by-tool: permission-policy. Next: the gate of the tool itself decides this.\nThe tool reported that this call failed; the text above says why.',
+          'DRB do: the tool behind this member refused it. Its words: permission-policy. the gate of the tool itself decides this.\nThe tool reported that this call failed; the text above says why.',
           [],
         ])
         expect(peer.mail.sent()).toEqual([])
@@ -210,7 +212,7 @@ describe('S-DRB04: an operation through the DRB passes the gate of the action it
 })
 
 const REQUEST_REQUIRED =
-  'refused request-required: this operation has an effect outside: it takes a request key. Next: give request: your own id of this one act, the same again when you ask what became of it.'
+  'DRB do did not run: this operation has an effect outside: it takes a request key. Sending it again will not help. Instead: give request: your own id of this one act, the same again when you ask what became of it.'
 
 describe('S-DRB05: an operation with an effect outside takes a request key', () => {
   it(

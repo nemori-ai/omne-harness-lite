@@ -46,7 +46,7 @@ const dispatched = toolCallsByRequest(asked => {
 const script: GatewayScript = request =>
   request.asked.mentions(DISPATCHED) ? dispatched(request) : plannedModel(request)
 const NOT_KNOWN =
-  'it is not known whether the call was made or how it ended. Do not do it under a new request: the same operation with the same request recalls that call and never sends it twice; history shows the call it led to'
+  'DRB do: whether the operation was done, or how it ended, is not known. Send the same call again, unchanged: what took effect is recalled, not done twice.'
 const doing = (params: Record<string, unknown>) => plan([drbCall('do', params)])
 const inWorkspace = (tree: ReleaseTree, file: string) =>
   join(dirname(tree.storageRoot), 'workspace', file)

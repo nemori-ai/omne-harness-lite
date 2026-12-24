@@ -140,7 +140,7 @@ describe(
           const change = { change: 'keep-out', key: 'key.notes', name: 'Notes' }
           expect((await setList(tree, [change])).status).toBe(0)
           const kept = await round(tree, [open('Notes'), capture])
-          expect(kept.results[0]).toMatch(/^rejected reason=off-limits limited-by="a setting"/u)
+          expect(kept.results[0]).toMatch(/^Computer open: a setting refused it\./u)
           expect(kept.results[1]).toMatch(/ windows_left_out=1$/u)
           expect(frames().at(-1)).toBe('frame key.paint key.surf')
 
