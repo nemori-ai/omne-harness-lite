@@ -106,7 +106,7 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'busy with the record': [
     { why: 'busy', with: 'record' },
-    'reason=busy S: that this window is in use could not be written down, so nothing was done; try again in a little while',
+    'reason=busy S: what the person stopped, and whose windows are whose, cannot be read or written down now, so nothing was done; try again in a little while',
   ],
   'look-first': [
     { why: 'look-first' },
@@ -119,6 +119,10 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   'cut-off': [
     { why: 'cut-off' },
     'reason=cut-off limited-by="the person at the machine" can-change=yes S: it was stopped before it began; nothing was done',
+  ],
+  locked: [
+    { why: 'locked' },
+    'reason=locked limited-by="the person at the machine" can-change=yes S: the person stopped everything on this desktop from the menu bar. Only they can take that off: do not try again and do not work around it. Go on with something else, or say what is left and stop',
   ],
   'away locked': [
     away('locked'),

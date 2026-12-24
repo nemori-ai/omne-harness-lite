@@ -1,5 +1,10 @@
 import type { MigrationModule } from '@omne-harness/sql-contract/worker'
-import { TERM_TABLE, WINDOW_ACCOUNT_MIGRATION, WINDOW_TABLE } from './window-account-material.ts'
+import {
+  LOCK_TABLE,
+  TERM_TABLE,
+  WINDOW_ACCOUNT_MIGRATION,
+  WINDOW_TABLE,
+} from './window-account-material.ts'
 
 export default {
   ...WINDOW_ACCOUNT_MIGRATION,
@@ -13,13 +18,17 @@ export default {
       `CREATE TABLE ${WINDOW_TABLE} (window TEXT PRIMARY KEY, owner TEXT NOT NULL) STRICT`,
       [],
     )
+    port.execute(
+      `CREATE TABLE ${LOCK_TABLE} (lock TEXT PRIMARY KEY, owed TEXT NOT NULL) STRICT`,
+      [],
+    )
   },
   verify(port) {
     const count = port.execute(
-      `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('${TERM_TABLE}', '${WINDOW_TABLE}') LIMIT 1`,
+      `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name IN ('${TERM_TABLE}', '${WINDOW_TABLE}', '${LOCK_TABLE}') LIMIT 1`,
       [],
     ).rows[0]?.[0]
-    return count === 2n
+    return count === 3n
       ? { kind: 'verified' }
       : { kind: 'failed', diagnostic: 'computer_windows_tables_missing' }
   },

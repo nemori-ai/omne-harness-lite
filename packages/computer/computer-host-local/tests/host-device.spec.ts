@@ -77,7 +77,9 @@ function over(holder: DesktopHolder) {
 
 it('keeps what a scope holds with the tenant it holds it for', async () => {
   const released: string[] = []
-  const desktop = { release: (scope: string) => void released.push(scope) } as unknown as Desktop
+  const desktop = {
+    release: async (scope: string) => released.push(scope) > 0,
+  } as unknown as Desktop
   for (const tenant of ['mine', 'theirs'])
     await answerDesktop(desktop, tenant, { op: 'release', scope: 's' })
   expect(new Set(released).size).toBe(2)
@@ -273,7 +275,11 @@ describe('the desktop as a device', () => {
   })
 
   it.each([
-    ['unavailable', { kind: 'rejected', requestId: 'r', reason: 'unavailable' }, undefined],
+    [
+      'unavailable',
+      { kind: 'rejected', requestId: 'r', reason: 'unavailable' },
+      { kind: 'unknown' },
+    ],
     ['unknown', { kind: 'unknown', requestId: 'r' }, { kind: 'unknown' }],
   ] as const)('passes on a holder that is %s', async (kind, result, released) => {
     const { device, facility, request, directory } = answering({ kind })

@@ -191,7 +191,7 @@ export const SESSION_POLICY = Object.freeze({
     deny(NO_SOURCE),
     matrix(
       'session-interrupt',
-      '产品正文「交给人操作」：人接管、锁住或关掉 agent 正在用的一页时，浏览器立刻告诉开这一页的会话',
+      '产品正文「交给人操作」：人接管、锁住或关掉 agent 正在用的一页时，浏览器立刻告诉开这一页的会话；「叫停」：人从菜单栏熔断桌面操作时，桌面立刻告诉拿着窗口的会话',
     ),
   ),
   cancelRun: row(

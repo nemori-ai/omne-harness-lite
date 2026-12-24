@@ -30,21 +30,33 @@ afterAll(async () => {
   for (const each of undo) await each()
 })
 
-describe('the account of the windows', () => {
+describe('the account of the windows and the locks', () => {
   it('outlives the one who keeps it, and takes nothing more from one who no longer does', async () => {
     const first = account()
-    expect(await first.write('app#1|7', 'mine')).toBe(false)
-    expect(await first.read()).toEqual({})
-    expect(await first.write('app#1|7', 'mine')).toBe(true)
-    expect(await first.write('app#1|8', 'mine')).toBe(true)
-    expect(await first.write('app#1|8', 'other')).toBe(true)
+    expect(await first.window('app#1|7', 'mine')).toBe(false)
+    expect(await first.read()).toEqual({ windows: {}, locks: {} })
+    expect(await first.window('app#1|7', 'mine')).toBe(true)
+    expect(await first.window('app#1|8', 'mine')).toBe(true)
+    expect(await first.window('app#1|8', 'other')).toBe(true)
+
+    expect(await first.lock('l1', ['s'])).toBe(true)
 
     const second = account()
-    expect(await second.read()).toEqual({ 'app#1|7': 'mine', 'app#1|8': 'other' })
-    expect(await first.write('app#1|7', null)).toBe(false)
-    expect(await second.write('app#1|8', null)).toBe(true)
-    expect(await account().read()).toEqual({ 'app#1|7': 'mine' })
-    expect(await second.write('app#1|9', 'mine')).toBe(false)
+    expect(await second.read()).toEqual({
+      windows: { 'app#1|7': 'mine', 'app#1|8': 'other' },
+      locks: { l1: ['s'] },
+    })
+    expect(await second.lock('l1', [])).toBe(true)
+    expect(await second.lock('l2', ['s', 't'])).toBe(true)
+    expect(await second.lock('l1', null)).toBe(true)
+    expect(await first.lock('l2', null)).toBe(false)
+    expect(await first.window('app#1|7', null)).toBe(false)
+    expect(await second.window('app#1|8', null)).toBe(true)
+    expect(await account().read()).toEqual({
+      windows: { 'app#1|7': 'mine' },
+      locks: { l2: ['s', 't'] },
+    })
+    expect(await second.window('app#1|9', 'mine')).toBe(false)
     expect(warned).toEqual([])
   })
 
@@ -56,6 +68,6 @@ describe('the account of the windows', () => {
     expect(await later.read()).toBeUndefined()
     expect(warned.join()).toContain('down')
     now = storage
-    expect(await later.read()).toEqual({ 'app#1|7': 'mine' })
+    expect(await later.read()).toMatchObject({ windows: { 'app#1|7': 'mine' } })
   })
 })

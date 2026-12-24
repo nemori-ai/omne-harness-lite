@@ -55,6 +55,10 @@ export async function answerDesktop(
   call: DesktopCall,
 ): Promise<DesktopReply> {
   try {
+    if (call.op === 'release')
+      return (await desktop.release(scopeOf(tenant, call.scope)))
+        ? answered({ kind: 'given', value: null })
+        : { kind: 'unknown' }
     return answered(await perform(desktop, tenant, call))
   } catch (error) {
     if (error instanceof StartUnknown) return { kind: 'unknown' }
@@ -63,10 +67,17 @@ export async function answerDesktop(
   }
 }
 
+/** Whom a window is written down for: with the tenant, so that whoever reads it back knows whose session it was. */
+const scopeOf = (tenant: string, scope: string) => JSON.stringify([tenant, scope])
+export function readScope(text: string): Readonly<{ tenant: string; scope: string }> | undefined {
+  const [tenant, scope] = JSON.parse(text) as readonly unknown[]
+  return typeof tenant === 'string' && typeof scope === 'string' ? { tenant, scope } : undefined
+}
+
 async function perform(
   desktop: Desktop,
   tenant: string,
-  call: DesktopCall,
+  call: Exclude<DesktopCall, { op: 'release' }>,
 ): Promise<Answer<unknown>> {
   switch (call.op) {
     case 'identify':
@@ -80,11 +91,8 @@ async function perform(
     case 'keep-out':
       return desktop.keepOut(tenant)
   }
-  const scope = JSON.stringify([tenant, call.scope])
+  const scope = scopeOf(tenant, call.scope)
   switch (call.op) {
-    case 'release':
-      desktop.release(scope)
-      return { kind: 'given', value: null }
     case 'apps':
       return desktop.apps(tenant)
     case 'open':
@@ -97,6 +105,8 @@ async function perform(
       return desktop.shot(tenant, scope, call.input)
     case 'act':
       return desktop.act(tenant, scope, call.input)
+    case 'stop':
+      return desktop.stop(tenant, scope)
     case 'guide':
       return desktop.guide(tenant, call.input.permissions)
     case 'done':
@@ -126,6 +136,7 @@ function facilityOf(
     read: over('read'),
     shot: over('shot'),
     act: over('act'),
+    stop: over('stop'),
     guide: over('guide'),
     done: over('done'),
   }
@@ -139,11 +150,11 @@ export function desktopDevice(
   return {
     key: desktopFacility.key,
     descriptor: desktopFacility as HostDevice['descriptor'],
+    heldByScope: true,
     facility: (tenant, scope) => facilityOf(holder, tenant, scope),
     async release(tenant, scope): Promise<AcquisitionSettlement | undefined> {
       const { kind } = await holder.ask(tenant, { op: 'release', scope })
-      // A holder that is gone has no windows left to let go of.
-      return kind === 'unknown' ? { kind } : undefined
+      return kind === 'answered' ? undefined : { kind: 'unknown' }
     },
     prerequisites,
   }

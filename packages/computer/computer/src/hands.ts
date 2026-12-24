@@ -27,6 +27,7 @@ export type HandRefusal =
   | 'person-using'
   | 'not-the-key-window'
   | 'halted'
+  | 'locked'
   | 'withheld'
   | 'no-answer'
 export type HandAnswer =

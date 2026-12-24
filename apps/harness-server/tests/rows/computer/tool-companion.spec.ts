@@ -5,6 +5,7 @@ import {
   memoryAccount,
   scriptedDesktop,
   scriptedEyes,
+  scriptedGuard,
   scriptedHands,
 } from '@omne-harness/computer/testing'
 import { appTarget } from '@omne-harness/computer-tools'
@@ -53,9 +54,11 @@ async function world(listed: readonly Exclusion[] = []) {
         open: () => ({
           eyes: scriptedEyes(paper),
           hands: scriptedHands(paper),
+          guard: scriptedGuard(),
           close: async () => undefined,
         }),
         account: () => memoryAccount(),
+        tell: async () => true,
         tenant: tenant.value,
         given: listed,
         says: { changes: async () => [], denied: async () => [] },

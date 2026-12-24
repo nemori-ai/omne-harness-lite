@@ -13,7 +13,8 @@ export const WEB = {
 } as const
 
 /** Each message names the calls of one round, as `DO [{"command":…,"params":…},…]`; they are made in one batch. */
-export const doing = toolCallsByRequest(({ said }) => {
+type Asked = Parameters<Parameters<typeof toolCallsByRequest>[0]>[0]
+const callsOf = ({ said }: Asked) => {
   const at = lastSpelledAt(said, /DO \[/u)
   if (said.slice(at + 1).some(each => each.from === 'tool')) return []
   const asked = /DO (\[.*\])/su.exec(said[at]?.text ?? '')
@@ -25,7 +26,14 @@ export const doing = toolCallsByRequest(({ said }) => {
       arguments: JSON.stringify(call),
     }),
   )
-})
+}
+export const doing = toolCallsByRequest(callsOf)
+/** The same, writing down what each request says to the model. */
+export const doingAndHearing = (heard: string[]) =>
+  toolCallsByRequest(asked => {
+    heard.push(asked.said.map(({ text }) => text).join('\n'))
+    return callsOf(asked)
+  })
 
 export const desktop = () => {
   const helper = playedHelper({ png: noisePng(64, 48), width: 64, height: 48 })
@@ -53,7 +61,12 @@ export const desktop = () => {
     surf(site),
   ]
   helper.show(apps())
-  return { ...helper, goTo: (site: string) => helper.show(apps(site)) }
+  return {
+    ...helper,
+    goTo: (site: string) => helper.show(apps(site)),
+    /** The person takes the stop off in the menu bar. */
+    lift: () => helper.show(apps(), { lifts: true }),
+  }
 }
 const say = (...calls: readonly object[]) => `DO ${JSON.stringify(calls)}`
 export const open = (app: string, more = {}) => ({ command: 'open', params: { app, ...more } })

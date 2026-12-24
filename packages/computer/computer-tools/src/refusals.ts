@@ -32,7 +32,7 @@ const BUSY: Readonly<Record<Extract<Refusal, { why: 'busy' }>['with'], string>> 
     'the application waits for an answer to a question that another session brought up; only that session can answer it',
   keys: 'whether a key is still held down in this application is not known; nothing is sent to it until that is certain',
   record:
-    'that this window is in use could not be written down, so nothing was done; try again in a little while',
+    'what the person stopped, and whose windows are whose, cannot be read or written down now, so nothing was done; try again in a little while',
 }
 
 const appLine = ({ name, key, class: kind }: AppIdentity) =>
@@ -84,6 +84,8 @@ function told(refusal: Refusal): string {
       return 'this application can be looked at and not used; tell the person what is to be done there'
     case 'cut-off':
       return 'it was stopped before it began; nothing was done'
+    case 'locked':
+      return 'the person stopped everything on this desktop from the menu bar. Only they can take that off: do not try again and do not work around it. Go on with something else, or say what is left and stop'
     case 'away':
       return ABSENT[refusal.because]
   }

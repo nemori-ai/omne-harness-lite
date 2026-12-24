@@ -1,4 +1,5 @@
 export * from './eyes.ts'
+export * from './guard.ts'
 export * from './hands.ts'
 export * from './helper.ts'
 export * from './host-device.ts'

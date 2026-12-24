@@ -59,6 +59,11 @@ final class TellingApplication: NSApplication {
     } else if argument("front") == "yes" {
       window.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
+      // Once nobody has touched the machine for long the system refuses this too, and takes the other way for a wish.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        guard !NSApp.isActive else { return }
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
+      }
     } else {
       window.orderFrontRegardless()
     }

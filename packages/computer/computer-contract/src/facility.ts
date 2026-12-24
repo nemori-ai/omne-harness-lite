@@ -20,7 +20,6 @@ import type {
 
 type Asked<P, Input = unknown> = FacilityRequest<P> & Readonly<Input>
 type Told<T> = Promise<FacilityResult<Answer<T>>>
-/** What the person allowed this call for. The desktop checks it again against the application itself. */
 export type Allowed = Readonly<{ app: string; class: AppClass; site: string | null }>
 
 /** What can be seen of the applications of this machine, and done in them without disturbing the person. */
@@ -55,6 +54,8 @@ export interface DesktopFacility<P> {
       { allowed: Allowed; window: WindowRef; steps: readonly ActStep[]; look: boolean }
     >,
   ): Told<ActReport>
+  /** Stops what this scope has under way, between two keys, and answers once no more of it comes. */
+  stop(request: Asked<P>): Told<Readonly<{ stopped: number }>>
   /** Brings up what the system asks before it gives a permission. Only a person's own click leads here. */
   guide(
     request: Asked<P, { permissions: readonly Permission[] }>,
@@ -75,6 +76,7 @@ export const desktopFacility: FacilityDescriptor<'desktop'> = describeFacility('
   read: 'guarded',
   shot: 'guarded',
   act: 'guarded',
+  stop: 'guarded',
   guide: 'guarded',
   done: 'guarded',
 })

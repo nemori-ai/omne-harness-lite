@@ -227,7 +227,12 @@ async function acted(args: Arguments, desktop: Desktop, context: Context): Promi
   if (typeof steps === 'string') return { text: notSteps(subject, steps), frame: null, missing: [] }
   const look = args.flag('look')
   const input = { allowed: allowedOf(args, context), window: args.text('window'), steps, look }
-  const answer = await desktop.act(input)
+  // Nobody waits for it any more: what is left of it is not done.
+  const stop = () => void desktop.stop({}).catch(() => undefined)
+  context.signal.addEventListener('abort', stop, { once: true })
+  const answer = await desktop
+    .act(input)
+    .finally(() => context.signal.removeEventListener('abort', stop))
   const failed = undone(answer, subject, ACT_UNKNOWN)
   if (failed !== undefined) return { text: failed, frame: null, missing: [] }
   const report = (answer as { value: Extract<Told<ActReport>, { kind: 'given' }> }).value.value

@@ -3,11 +3,20 @@ import ApplicationServices
 
 /// Why nothing of a step was sent.
 enum Unable: String, Error {
-  case stale, halted
+  case stale, halted, locked
   case noSuchKey = "no-such-key"
   /// The application is the one the person is at: whatever is sent to it lands among what they do.
   case personUsing = "person-using"
   case notTheKeyWindow = "not-the-key-window"
+}
+extension Unable {
+  init?(_ verdict: Stops.Verdict) {
+    switch verdict {
+    case .goes: return nil
+    case .halted: self = .halted
+    case .locked: self = .locked
+    }
+  }
 }
 /// A step that was stopped after a part of it was sent.
 struct BrokenOff: Error {}
@@ -43,7 +52,7 @@ struct Hand {
 
   /// Before every key and every press: whether it may still go, and nobody is there.
   private func go() throws {
-    guard stops.stands(batch) else { throw Unable.halted }
+    if let kept = Unable(stops.verdict(batch)) { throw kept }
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier != window.run.pid else { throw Unable.personUsing }
   }
 

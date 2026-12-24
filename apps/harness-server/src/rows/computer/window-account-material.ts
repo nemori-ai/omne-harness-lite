@@ -13,6 +13,7 @@ export const WINDOW_ACCOUNT_MIGRATION = {
 }
 export const TERM_TABLE = 'computer_term'
 export const WINDOW_TABLE = 'computer_windows'
+export const LOCK_TABLE = 'computer_locks'
 export const COMPUTER_DOMAIN = {
   scope: { kind: 'system' as const },
   transactionDomain: 'system.computer',
@@ -29,10 +30,18 @@ export const windowAccountFactSchema = z.discriminatedUnion('do', [
     window: z.string().min(1),
     owner: z.string().min(1).nullable(),
   }),
+  /** `owed`: the scopes still to be told of it; null: the lock is off. */
+  z.strictObject({
+    do: z.literal('lock'),
+    term: z.int().min(1),
+    lock: z.string().min(1),
+    owed: z.array(z.string().min(1)).nullable(),
+  }),
 ])
 export const takenSchema = z.strictObject({
   term: z.int().min(1),
   windows: z.array(z.tuple([z.string(), z.string()])),
+  locks: z.array(z.tuple([z.string(), z.array(z.string())])),
 })
 export const keptSchema = z.strictObject({ kept: z.boolean() })
 
@@ -55,7 +64,7 @@ export function computerStorageMaterials(): Pick<
         ...WINDOW_ACCOUNT,
         moduleUrl: participant.moduleUrl,
         codeDigest: participant.digest,
-        ownedTables: [TERM_TABLE, WINDOW_TABLE],
+        ownedTables: [TERM_TABLE, WINDOW_TABLE, LOCK_TABLE],
         readTables: [],
         requiresFacts: [],
         providesFacts: [],

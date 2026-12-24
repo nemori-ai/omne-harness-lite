@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { fixtureTenant } from '../../entry/support.ts'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
-import { A, again, B, desktop, doing, open, round, WEB } from './support.ts'
+import { A, again, B, desktop, doing, doingAndHearing, open, round, WEB } from './support.ts'
 
 const stranger = tenantCodec.encode(fixtureTenant('b'))
 if (!stranger.ok) throw new Error('the tenant has no text')
@@ -49,7 +49,7 @@ describe(
         const options = {
           script: doing,
           permission: 'auto_permission',
-          hostDevices: { computer: { helper: played.app } },
+          hostDevices: { computer: { helper: played.app, stopped: played.stopped } },
         }
         const exitCode = await onReleaseTree(options, async tree => {
           const listed = await round(tree, [{ command: 'apps', params: {} }])
@@ -90,7 +90,7 @@ describe(
         const options = {
           script: doing,
           permission: 'auto_permission',
-          hostDevices: { computer: { helper: played.app, exclusions } },
+          hostDevices: { computer: { helper: played.app, stopped: played.stopped, exclusions } },
         }
         const exitCode = await onReleaseTree(options, async tree => {
           const { session, results } = await round(tree, [
@@ -128,7 +128,7 @@ describe(
         const options = {
           script: doing,
           permission: 'auto_permission',
-          hostDevices: { computer: { helper: played.app } },
+          hostDevices: { computer: { helper: played.app, stopped: played.stopped } },
         }
         const capture = { tool: 'Screen', command: 'capture', params: {} }
         const frames = () => played.asked().filter(ask => ask.startsWith('frame'))
@@ -177,7 +177,7 @@ describe(
         const options = {
           script: doing,
           permission: 'auto_permission',
-          hostDevices: { computer: { helper: played.app } },
+          hostDevices: { computer: { helper: played.app, stopped: played.stopped } },
         }
         const act = (window: string) => ({
           command: 'act',
@@ -226,6 +226,52 @@ describe(
     )
 
     it(
+      'is stopped from the menu bar: the session hears it in the Run at work, nothing is asked or done until the person takes it off',
+      slow,
+      async () => {
+        const played = desktop()
+        const heard: string[] = []
+        const options = {
+          script: doingAndHearing(heard),
+          permission: 'bypass-permissions',
+          hostDevices: { computer: { helper: played.app, stopped: played.stopped } },
+        }
+        const exitCode = await onReleaseTree(options, async tree => {
+          const { session, results } = await round(tree, [open('Notes')])
+          expect(results[0]).toContain('window=')
+          const window = /window=(w\S+)/u.exec(results[0]!)![1]!
+          const fill = (text: string) => ({ do: 'fill', on: `${window}:a`, text })
+          const act = (...texts: string[]) => ({
+            command: 'act',
+            params: { app: 'Notes', window, steps: texts.map(fill) },
+          })
+          const stopped = await again(tree, session, [
+            act('STOPPED HERE', 'never'),
+            // The Run is still at work when the word of the stop comes.
+            { tool: 'Shell', command: 'execute', intent: 'wait', params: { script: 'sleep 8' } },
+          ])
+          expect(stopped[1]).toMatch(/^stopped Computer act .*\n(.*\n)*step 2 not done/u)
+          expect(stopped[1]).toContain('only they can let it go on')
+          const word = 'The person stopped everything you do in the applications'
+          expect(heard.at(-1)!.split(word)).toHaveLength(2)
+          const refused = await again(tree, session, [open('Notes'), act('never')], { rounds: 3 })
+          for (const answer of refused.slice(-2))
+            expect(answer).toMatch(
+              /^rejected reason=locked limited-by="the person at the machine"/u,
+            )
+          expect(await tree.cards({ sessionRef: session })).toEqual([])
+          expect(played.asked().filter(ask => ask === 'act key.notes type')).toHaveLength(1)
+
+          played.lift()
+          await expect
+            .poll(async () => (await round(tree, [open('Notes')])).results[0], { timeout: 120_000 })
+            .toContain('City')
+        })
+        expect(exitCode).toBe(0)
+      },
+    )
+
+    it(
       'gives a picture where there is no structure, and the call that names the wrong kind learns the right one',
       slow,
       async () => {
@@ -233,7 +279,7 @@ describe(
         const options = {
           script: doing,
           permission: 'bypass-permissions',
-          hostDevices: { computer: { helper: played.app } },
+          hostDevices: { computer: { helper: played.app, stopped: played.stopped } },
         }
         const exitCode = await onReleaseTree(options, async tree => {
           const { results } = await round(tree, [open('Paint'), open('Surf'), open('Notes')])

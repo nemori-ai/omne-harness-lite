@@ -40,12 +40,13 @@ export type Refusal =
   | Readonly<{ why: 'held' }>
   | Readonly<{ why: 'too-many-windows' }>
   /** `others`: they have its turn; `dialog`: it waits for an answer to a question another session brought up; `keys`: nobody
-   * knows whether one is still down; `record`: whose the window is could not be written down. */
+   * knows whether one is still down; `record`: what must be written down first cannot be. */
   | Readonly<{ why: 'busy'; with: 'others' | 'dialog' | 'keys' | 'record' }>
   /** What became of the last steps in this window is not known, or it was out of sight since. */
   | Readonly<{ why: 'look-first' }>
   | Readonly<{ why: 'look-only' }>
   | Readonly<{ why: 'cut-off' }>
+  | Readonly<{ why: 'locked' }>
   | Readonly<{ why: 'away'; because: Absence }>
 
 export type Answer<T> =
@@ -86,6 +87,7 @@ export function limitOf(refusal: Refusal): Limit {
     case 'look-only':
       return { by: 'product', changeable: false }
     case 'cut-off':
+    case 'locked':
       return { by: 'person', changeable: true }
     case 'person-here':
       return { by: 'person', changeable: true }

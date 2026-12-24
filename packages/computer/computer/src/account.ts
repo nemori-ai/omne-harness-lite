@@ -1,0 +1,12 @@
+/** What must outlive this process, on a disk: whose each window is, and the locks, each with the scopes still to be told of it.
+ * A write by one who no longer keeps it is refused. */
+export type Kept = Readonly<{
+  windows: Readonly<Record<string, string>>
+  locks: Readonly<Record<string, readonly string[]>>
+}>
+export interface DesktopAccount {
+  read(): Promise<Kept | undefined>
+  window(window: string, owner: string | null): Promise<boolean>
+  /** Null: the lock is off. */
+  lock(lock: string, owed: readonly string[] | null): Promise<boolean>
+}

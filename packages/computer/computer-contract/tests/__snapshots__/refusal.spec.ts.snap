@@ -91,6 +91,13 @@ exports[`limitOf > says who keeps the agent from it: 'held' 1`] = `
 }
 `;
 
+exports[`limitOf > says who keeps the agent from it: 'locked' 1`] = `
+{
+  "by": "person",
+  "changeable": true,
+}
+`;
+
 exports[`limitOf > says who keeps the agent from it: 'look-first' 1`] = `
 {
   "by": "nobody",

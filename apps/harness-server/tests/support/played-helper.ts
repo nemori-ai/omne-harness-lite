@@ -31,7 +31,16 @@ const say = line => socket.write(JSON.stringify(line) + '\\n')
 socket.on('close', () => process.exit(0))
 socket.on('error', () => process.exit(0))
 say({ event: 'ready', protocol: 4, token: given('token') })
+const marks = new Set()
+setInterval(() => {
+  const { lifts } = JSON.parse(readFileSync(desktop, 'utf8') || '{}')
+  if (lifts && marks.size > 0) say({ event: 'lift', locks: [...marks] })
+}, 200)
 const answers = {
+  shows: () => null,
+  mark: ({ lock }) => void marks.add(lock) ?? null,
+  unbox: () => null,
+  clear: ({ lock }) => void marks.delete(lock) ?? null,
   readiness: () => ({ kind: 'ready', missing: [] }),
   apps: (_, apps) => apps.map(({ facts, run }) => ({ app: facts, run })),
   windows: ({ run }, apps) => {
@@ -58,6 +67,12 @@ const answers = {
   act: ({ window, step }, apps, picture) => {
     const app = apps.find(each => each.facts.key === window)
     if (!app) return { kind: 'refused', why: 'gone' }
+    if (marks.size > 0) return { kind: 'refused', why: 'locked' }
+    // The person stops it while this is written.
+    if (step.text === 'STOPPED HERE') {
+      marks.add('all-1')
+      say({ event: 'pressed', lock: 'all-1' })
+    }
     if (step.do === 'click') app.elements = app.clicked?.[step.element] ?? app.elements
     if (step.do === 'type')
       app.elements = app.elements.map(one => (one.id === step.element ? { ...one, value: step.text } : one))
@@ -73,7 +88,7 @@ socket.on('data', chunk => {
   for (const line of lines) {
     const ask = JSON.parse(line)
     const { apps, picture } = JSON.parse(readFileSync(desktop, 'utf8'))
-    appendFileSync(log, [ask.do, ask.window, ask.step?.do, ...(ask.windows ?? [])].filter(Boolean).join(' ') + '\\n')
+    appendFileSync(log, [ask.do, ask.window, ask.step?.do, ...(Array.isArray(ask.windows) ? ask.windows : [])].filter(Boolean).join(' ') + '\\n')
     if (ask.do === 'picture' || ask.do === 'frame') {
       const bytes = Buffer.from(picture.base64, 'base64')
       say({ ask: ask.ask, answer: { width: picture.width, height: picture.height }, bytes: bytes.length })
@@ -116,11 +131,12 @@ export function playedHelper(
   chmodSync(join(programs, 'played'), 0o755)
   const { png, width, height } = picture
   const shown = { base64: Buffer.from(png).toString('base64'), width, height }
-  const show = (apps: readonly PlayedApp[]) =>
-    writeFileSync(desktop, JSON.stringify({ apps, picture: shown }))
+  const show = (apps: readonly PlayedApp[], more: object = {}) =>
+    writeFileSync(desktop, JSON.stringify({ apps, picture: shown, ...more }))
   show([])
   return {
     app,
+    stopped: join(place, 'stopped.json'),
     show,
     asked: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []),
   }

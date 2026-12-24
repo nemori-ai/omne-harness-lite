@@ -232,7 +232,9 @@ function devicePart(devices: readonly HostDevice[]) {
     released: async (original: OriginalAcquisition) =>
       settlementOf(
         await Promise.all(
-          devices.map(device => device.release(original.tenant, original.scope.ref)),
+          devices
+            .filter(({ heldByScope }) => heldByScope !== true)
+            .map(device => device.release(original.tenant, original.scope.ref)),
         ),
       ),
     holdings: (devices.length === 0

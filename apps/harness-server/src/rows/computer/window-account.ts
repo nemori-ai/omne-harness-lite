@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import type { HoldAccount } from '@omne-harness/computer'
+import type { DesktopAccount } from '@omne-harness/computer'
 import {
   combinationManifest,
   manifestDigest,
@@ -40,7 +40,7 @@ type Facts = z.infer<typeof windowAccountFactSchema>
 export function windowAccount(
   storage: () => SqlStorage | undefined,
   warn: (why: string) => void,
-): HoldAccount {
+): DesktopAccount {
   let binding: ReturnType<typeof registered> | undefined
   let term: number | undefined
   async function commit(facts: Facts): Promise<unknown> {
@@ -69,23 +69,26 @@ export function windowAccount(
       warn(`the account of the windows failed: ${String(error)}`)
       return undefined
     })
+  async function write(facts: (term: number) => Facts): Promise<boolean> {
+    if (term === undefined) return false
+    const kept = keptSchema.safeParse(await asked(facts(term)))
+    return kept.success && kept.data.kept
+  }
   return {
     async read() {
       const taken = takenSchema.safeParse(await asked({ do: 'take' }))
       if (!taken.success) return undefined
       term = taken.data.term
-      return Object.fromEntries(taken.data.windows)
+      const { windows, locks } = taken.data
+      return { windows: Object.fromEntries(windows), locks: Object.fromEntries(locks) }
     },
-    async write(window, owner) {
-      if (term === undefined) return false
-      const kept = keptSchema.safeParse(await asked({ do: 'keep', term, window, owner }))
-      return kept.success && kept.data.kept
-    },
+    window: (window, owner) => write(at => ({ do: 'keep', term: at, window, owner })),
+    lock: (lock, owed) => write(at => ({ do: 'lock', term: at, lock, owed: owed && [...owed] })),
   }
 }
 
 /** The storage of this tree, while it is there; one account for each who comes to hold the desktop. */
-export function windowAccountsOf(ctx: Context): () => HoldAccount {
+export function windowAccountsOf(ctx: Context): () => DesktopAccount {
   let storage: SqlStorage | undefined
   ctx.inject([storageKey], child => {
     child.effect(() => {

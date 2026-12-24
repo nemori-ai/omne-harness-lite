@@ -3,6 +3,7 @@
 import AppKit
 
 private let protocolVersion = 4
+private let trial = Bundle.main.bundleIdentifier == trialBundle
 private enum Exit: Int32 {
   case disconnected = 0
   case arguments = 64
@@ -37,10 +38,12 @@ private struct Unknown: Error {}
   private let apps = AppBook()
   private let lanes = Lanes()
   private let stops: Stops
+  private let menu: StopMenu
   private let windows: WindowBook
 
-  init(_ channel: Channel, _ stops: Stops) {
+  init(_ channel: Channel, _ stops: Stops, _ box: LockBox) {
     (self.channel, self.stops) = (channel, stops)
+    menu = StopMenu(stops, box) { channel.send($0) }
     windows = WindowBook(lanes) { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }
     // Read once ahead of being asked: the first reading waits for the disk, the later ones do not.
     Task.detached { [apps] in _ = apps.all() }
@@ -102,6 +105,13 @@ private struct Unknown: Error {}
       }
       return (["width": taken.width, "height": taken.height], taken.png)
     case "act": return (try await act(ask), nil)
+    case "shows": menu.shows(windows: ask["windows"] as? Int ?? 0, apps: ask["apps"] as? [String] ?? [])
+    case "mark": menu.mark(word("lock"))
+    case "unbox": menu.unbox(word("lock"))
+    case "clear": menu.clear(word("lock"))
+    // What the person does in the menu, for a test to do: the program in use does not hear it.
+    case "press" where trial: menu.stopAll()
+    case "lift" where trial: menu.liftAll()
     case "screens": return (screens(), nil)
     case "shown": return (await Task.detached { [apps] in Sent(shown(apps)) }.value.told, nil)
     case "frame":
@@ -114,6 +124,7 @@ private struct Unknown: Error {}
       return (["run": started.run.name, "cameForward": started.cameForward], nil)
     default: throw Unknown()
     }
+    return (NSNull(), nil)
   }
 
   private func act(_ ask: [String: Any]) async throws -> [String: Any] {
@@ -122,7 +133,7 @@ private struct Unknown: Error {}
     let told = Sent([step])
     do {
       return try await windows.ask(ask["window"] as? String ?? "") { [stops] window in
-        guard stops.begins(batch) else { throw Unable.halted }
+        if let kept = Unable(stops.begins(batch)) { throw kept }
         defer { stops.ends(batch) }
         var hand = Hand(window, batch: batch, stops: stops)
         return ["kind": "sent", "kept": try hand.take(told.told[0])]
@@ -145,7 +156,9 @@ limitEveryQuestion()
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let stops = Stops()
-let helper = MainActor.assumeIsolated { Helper(channel, stops) }
+let box = LockBox(argument("box"))
+let boxed = box.all
+let helper = MainActor.assumeIsolated { Helper(channel, stops, box) }
 
 /// Taken on the thread that listens: a stop waits for no answer of an application, and for nothing the main thread does.
 @Sendable private func halted(_ line: Data) -> Bool {
@@ -164,6 +177,9 @@ channel.listen(
     guard !halted(line) else { return }
     DispatchQueue.main.async { MainActor.assumeIsolated { helper.heard(line) } }
   },
-  closed: { Exit.disconnected.now() })
-channel.send(["event": "ready", "protocol": protocolVersion, "token": token])
+  closed: {
+    stops.endsAll(within: 3)
+    Exit.disconnected.now()
+  })
+channel.send(["event": "ready", "protocol": protocolVersion, "token": token, "boxed": boxed])
 app.run()

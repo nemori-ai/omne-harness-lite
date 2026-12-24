@@ -1,7 +1,8 @@
 import type { DesktopScreen } from '@omne-harness/computer-contract'
 import type { DesktopHands, HandAnswer, HandStep } from './hands.ts'
 import { HandsLost } from './hands.ts'
-import type { HoldAccount } from './holds.ts'
+import type { DesktopAccount, Kept } from './account.ts'
+import type { DesktopGuard, GuardEvent } from './guard.ts'
 import type { Timers } from './timers.ts'
 import type { AppFacts, DesktopEyes, Readiness, SeenElement, ShownWindow } from './eyes.ts'
 
@@ -224,17 +225,76 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
   return hands
 }
 
-export function memoryAccount(
-  rows: Record<string, string> = {},
-): HoldAccount & { rows: typeof rows } {
+export function memoryAccount(windows: Record<string, string> = {}): DesktopAccount & {
+  windows: typeof windows
+  locks: Record<string, readonly string[]>
+} {
+  const locks: Record<string, readonly string[]> = {}
   return {
-    rows,
-    read: async () => ({ ...rows }),
-    async write(window, owner) {
-      if (owner === null) delete rows[window]
-      else rows[window] = owner
+    windows,
+    locks,
+    read: async (): Promise<Kept> => ({ windows: { ...windows }, locks: { ...locks } }),
+    async window(window, owner) {
+      if (owner === null) delete windows[window]
+      else windows[window] = owner
       return true
     },
+    async lock(lock, owed) {
+      if (owed === null) delete locks[lock]
+      else locks[lock] = owed
+      return true
+    },
+  }
+}
+
+/** A stop on paper: tests press it, lift it, and take the helper away and back. */
+export type ScriptedGuard = DesktopGuard & {
+  readonly marks: Set<string>
+  readonly box: Set<string>
+  shown: Readonly<{ windows: number; apps: readonly string[] }>
+  press(lock: string): void
+  lift(): void
+  lose(): void
+  come(): void
+}
+export function scriptedGuard(): ScriptedGuard {
+  let hear: (event: GuardEvent) => void = () => {}
+  const [marks, box] = [new Set<string>(), new Set<string>()]
+  let there = false
+  const come = () => {
+    there = true
+    for (const lock of box) marks.add(lock)
+    hear({ kind: 'here', boxed: [...box] })
+  }
+  return {
+    marks,
+    box,
+    shown: { windows: 0, apps: [] },
+    listen: heard => void (hear = heard),
+    boxed: async () => box.size > 0,
+    start: async () => come(),
+    mark: async lock => void marks.add(lock),
+    unbox: async lock => void box.delete(lock),
+    async clear(lock) {
+      box.delete(lock)
+      marks.delete(lock)
+    },
+    shows(use) {
+      this.shown = use
+    },
+    press(lock) {
+      if (!there) come()
+      box.add(lock)
+      marks.add(lock)
+      hear({ kind: 'pressed', lock })
+    },
+    lift: () => hear({ kind: 'lift', locks: [...marks] }),
+    lose() {
+      there = false
+      marks.clear()
+      hear({ kind: 'lost' })
+    },
+    come,
   }
 }
 
@@ -245,7 +305,6 @@ export function quickTimers(): Timers {
     now: () => now,
     after(ms, then) {
       let on = true
-      // What is waited for long is a limit, and no test reaches one unless it says so.
       if (ms <= 1000)
         setImmediate(() => {
           if (!on) return
@@ -260,6 +319,8 @@ export function quickTimers(): Timers {
 /** What a desktop needs to act, for a test that is about something else or wants the parts by themselves. */
 export const scriptedActing = (desktop: ScriptedDesktop) => ({
   hands: scriptedHands(desktop),
+  guard: scriptedGuard(),
   account: memoryAccount(),
+  tell: async () => true,
   timers: quickTimers(),
 })

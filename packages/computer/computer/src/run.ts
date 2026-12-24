@@ -51,7 +51,7 @@ const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
   click: { onUnseen: false, unseenIsFine: false },
   press: { onUnseen: false, unseenIsFine: false },
 }
-const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted'>, StepRefusal>> = {
+const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRefusal>> = {
   gone: 'closed',
   stale: 'stale',
   'no-such-key': 'no-such-key',
@@ -62,14 +62,9 @@ const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted'>, StepRefusal>> = {
 }
 const LOOK_EVERY_MS = 100
 
-export type Under = {
-  readonly scope: string
-  readonly name: string
-  cut: (why: Cut) => void
-}
 type Tools = Readonly<{ hands: DesktopHands; timers: Timers; policy: ActingPolicy }>
 
-export class Run implements Under {
+export class Run {
   readonly scope: string
   readonly name: string
   lost = false
@@ -179,10 +174,12 @@ export class Run implements Under {
       return { end: 'unknown' }
     }
     if (answer.kind === 'broken-off') return { end: 'unknown' }
-    if (answer.kind === 'refused')
-      return answer.why === 'halted'
+    if (answer.kind === 'refused') {
+      if (answer.why === 'locked') this.cut('locked')
+      return answer.why === 'halted' || answer.why === 'locked'
         ? { end: 'not-done' }
         : { end: 'refused', why: REFUSED[answer.why] }
+    }
     const proof = answer.kept ? 'typed' : await this.proof(before, way)
     if (answer.kept) {
       const after = await this.order.look()

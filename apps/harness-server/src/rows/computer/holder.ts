@@ -3,14 +3,15 @@ import type { Context } from '@deepseek-ai/cordis'
 import {
   Desktop,
   desktopOwner,
-  type DesktopEyes,
-  type DesktopHands,
+  systemTimers,
+  type DesktopAccount,
   type Exclusion,
-  type HoldAccount,
+  type TellStopped,
   type TenantSays,
 } from '@omne-harness/computer'
 import {
   answerDesktop,
+  type OpenDesktop,
   type DesktopCall,
   type DesktopHolder,
   type DesktopReply,
@@ -35,12 +36,14 @@ export const DESKTOP_TOPIC = 'computer.desktop'
 /** Longer than the longest question: a person who is asked for a permission of the system has two minutes. */
 export const DESKTOP_ASK_MS = 200_000
 
+const RISE_AGAIN_MS = 5_000
+
 type Asking = Readonly<{ tenant: string; call: DesktopCall }>
 
 export type OfferedDesktop = Readonly<{
-  /** Opens the eyes and the hands of this machine; `close` ends both. Only the holder does. */
-  open(): Readonly<{ eyes: DesktopEyes; hands: DesktopHands; close: () => Promise<void> }>
-  account(): HoldAccount
+  open(): OpenDesktop
+  account(): DesktopAccount
+  tell: TellStopped
   tenant: string | undefined
   /** What the assembly keeps the agent from, and what the tenant says of it. */
   given: readonly Exclusion[]
@@ -77,15 +80,16 @@ function holdHere(
 ) {
   let held: Readonly<{ desktop: Desktop; close: () => Promise<void> }> | undefined
   const letGo = () => {
+    held?.desktop.end()
     void held?.close()
     held = undefined
   }
   const take = () => {
-    const { eyes, hands, close } = offered.open()
+    const { close, ...parts } = offered.open()
     const desktop = new Desktop({
-      eyes,
-      hands,
+      ...parts,
       account: offered.account(),
+      tell: offered.tell,
       owner: desktopOwner(offered.tenant, tenants),
       given: offered.given,
       tenant: offered.says,
@@ -93,6 +97,10 @@ function holdHere(
       mark: randomBytes(3).toString('hex'),
     })
     return { desktop, close }
+  }
+  const rise = async (desktop: Desktop): Promise<void> => {
+    if (held?.desktop !== desktop || (await desktop.begin())) return
+    systemTimers.after(RISE_AGAIN_MS, () => void rise(desktop))
   }
   const handle = locality.body<Asking, unknown>(DESKTOP_TOPIC, () => ({ kind: 'system' }), {
     async answer({ tenant, call }) {
@@ -109,7 +117,12 @@ function holdHere(
       if (unit.kind === 'system') letGo()
     },
   })
+  // What the person stopped stands again as soon as there is a holder, before any session asks for anything.
+  const job = locality.systemJob('computer.stops', reason => {
+    if (reason === 'gained') void rise((held ??= take()).desktop)
+  })
   const withdraw = () => {
+    job.withdraw()
     handle.withdraw()
     letGo()
   }

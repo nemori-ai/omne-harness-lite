@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs'
-import { release } from 'node:os'
-import type { DesktopEyes, DesktopHands } from '@omne-harness/computer'
+import { homedir, release } from 'node:os'
+import { join } from 'node:path'
+import type { DesktopEyes, DesktopGuard, DesktopHands } from '@omne-harness/computer'
 import type { HostPrerequisite } from '@omne-harness/execution-environment-contract'
 import { helperEyes } from './eyes.ts'
+import { helperGuard } from './guard.ts'
 import { helperHands } from './hands.ts'
 import { Helper, launchBySystem } from './helper.ts'
 
@@ -25,14 +27,44 @@ const noHands: DesktopHands = {
   halt: async () => undefined,
 }
 
+const nothing = async () => undefined
+const noGuard: DesktopGuard = {
+  listen: () => undefined,
+  boxed: async () => false,
+  start: nothing,
+  mark: nothing,
+  unbox: nothing,
+  clear: nothing,
+  shows: () => undefined,
+}
+
+/** One for the machine, like the lock of the helper: whoever starts it next finds what the person stopped. */
+const boxIn = (home: string) => join(home, 'Library/Application Support/omne-computer/stopped.json')
+
+export type OpenDesktop = Readonly<{
+  eyes: DesktopEyes
+  hands: DesktopHands
+  guard: DesktopGuard
+  close: () => Promise<void>
+}>
 export function openDesktop(
-  { app, log }: Readonly<{ app: string; log?: (line: string) => void }>,
+  {
+    app,
+    box = boxIn(homedir()),
+    log,
+  }: Readonly<{ app: string; box?: string; log?: (line: string) => void }>,
   machine: Machine = HERE,
-): Readonly<{ eyes: DesktopEyes; hands: DesktopHands; close: () => Promise<void> }> {
+): OpenDesktop {
   if (!supported(machine))
-    return { eyes: noEyes as DesktopEyes, hands: noHands, close: async () => undefined }
-  const helper = new Helper({ launch: launchBySystem(app), ...(log === undefined ? {} : { log }) })
-  return { eyes: helperEyes(helper), hands: helperHands(helper), close: () => helper.close() }
+    return { eyes: noEyes as DesktopEyes, hands: noHands, guard: noGuard, close: nothing }
+  const launch = launchBySystem(app, box)
+  const helper = new Helper({ launch, ...(log === undefined ? {} : { log }) })
+  return {
+    eyes: helperEyes(helper),
+    hands: helperHands(helper),
+    guard: helperGuard(helper, box),
+    close: () => helper.close(),
+  }
 }
 
 export const desktopPrerequisites = async (

@@ -80,6 +80,31 @@ describe('what the agent reads of an act', () => {
   })
 })
 
+describe('a stop', () => {
+  it('of the call ends what it has under way between two steps', async () => {
+    const { of, window } = await opened()
+    const nobody = new AbortController()
+    of.hands.next = () => {
+      nobody.abort()
+      return { kind: 'sent', kept: true }
+    }
+    const fill = { do: 'fill', on: `${window}:b`, text: 'x' }
+    const params = { app: 'Notes', window, steps: [fill, fill] }
+    await of.call('act', params, { signal: nobody.signal }).catch(() => undefined)
+    expect(of.hands.did).toHaveLength(1)
+    expect(of.hands.halted).toEqual(['b1'])
+  })
+
+  it('of the person is told before anybody is asked to allow anything', async () => {
+    const { of } = await opened()
+    of.guard.press('l1')
+    expect(await answerBefore(of.directory, TENANT, 'open', { app: 'Notes' })).toMatch(
+      /^rejected reason=locked limited-by="the person at the machine" can-change=yes/u,
+    )
+    expect((await of.call('apps')).text).toMatch(/^done Computer apps/u)
+  })
+})
+
 describe('the report', () => {
   const item = (at: number, name = 'n'): ElementInfo => ({
     ref: `w:${String(at)}`,

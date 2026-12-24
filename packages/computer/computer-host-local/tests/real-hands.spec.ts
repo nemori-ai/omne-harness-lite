@@ -3,7 +3,7 @@
 import { join } from 'node:path'
 import { Desktop, systemTimers } from '@omne-harness/computer'
 import type { ActStep, Allowed } from '@omne-harness/computer-contract'
-import { memoryAccount } from '@omne-harness/computer/testing'
+import { memoryAccount, scriptedGuard } from '@omne-harness/computer/testing'
 import { countKeys, judgeSeat } from '@omne-harness/computer-testbed'
 import { SUBJECT } from '@omne-harness/computer-testbed/apps'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
@@ -24,7 +24,9 @@ describe('acting in a window behind that of the person', { skip: !MAY_USE_THE_SC
       const desktop = new Desktop({
         eyes: helperEyes(helper),
         hands: helperHands(helper),
+        guard: scriptedGuard(),
         account: memoryAccount(),
+        tell: async () => true,
         timers: systemTimers,
         owner: async () => 'mine',
         given: [],

@@ -89,6 +89,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     read: input => given(desktop.read('mine', 's', input)),
     shot: input => given(desktop.shot('mine', 's', input)),
     act: input => given(desktop.act('mine', 's', input)),
+    stop: () => given(desktop.stop('mine', 's')),
     guide: ({ permissions }: never) => given(desktop.guide('mine', permissions)),
     done: ({ window }: never) => given(desktop.done('mine', 's', window)),
   }
@@ -119,7 +120,11 @@ export function world(apps: ScriptedApp[] = [notes()]) {
   async function call(
     command: string,
     params: Readonly<Record<string, unknown>> = {},
-    { answers, canAsk = true }: Readonly<{ answers?: string; canAsk?: boolean }> = {},
+    {
+      answers,
+      canAsk = true,
+      signal = new AbortController().signal,
+    }: Readonly<{ answers?: string; canAsk?: boolean; signal?: AbortSignal }> = {},
   ) {
     const registration = readToolRegistration(made())
     if (registration?.kind !== 'commands') throw new Error('Expected commands')
@@ -138,7 +143,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
         authorWaitHistoryBytes: 65536,
         authorWaitHistoryItems: 100,
       },
-      signal: new AbortController().signal,
+      signal,
       process: null,
       waits: null,
     })
@@ -184,7 +189,16 @@ export function world(apps: ScriptedApp[] = [notes()]) {
       throw new Error('Expected a result')
     return { ...shownIn(segment.ok.value), card }
   }
-  return { paper, hands: acting.hands, desktop, listed, directory, stored, call }
+  return {
+    paper,
+    hands: acting.hands,
+    guard: acting.guard,
+    desktop,
+    listed,
+    directory,
+    stored,
+    call,
+  }
 }
 
 function shownIn(result: unknown) {

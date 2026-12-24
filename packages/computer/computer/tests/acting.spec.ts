@@ -1,6 +1,6 @@
 import type { ActStep, Allowed, Answer } from '@omne-harness/computer-contract'
 import { describe, expect, it } from 'vitest'
-import { Desktop, type HandStep } from '../src/index.ts'
+import { DEFAULT_ACTING_POLICY, Desktop, type HandStep } from '../src/index.ts'
 import {
   appFacts,
   memoryAccount,
@@ -61,6 +61,9 @@ function world(apps: ScriptedApp[] = [sheet()], rows: Record<string, string> = {
 const valueOf = <T>(answer: Answer<T>): T => {
   if (answer.kind === 'refused') throw new Error(answer.refusal.why)
   return answer.value
+}
+const until = async (so: () => boolean) => {
+  while (!so()) await new Promise(setImmediate)
 }
 const whyOf = (answer: Answer<unknown>) => (answer.kind === 'given' ? 'given' : answer.refusal.why)
 const click = (on: string): ActStep => ({ do: 'click', on, times: 1, held: [] })
@@ -178,9 +181,9 @@ describe('whose window it is', () => {
   it('is on the disk before the first key goes to it', async () => {
     const { account, hands, open, act } = world()
     const ref = await open()
-    expect(account.rows).toEqual({})
+    expect(account.windows).toEqual({})
     hands.next = () => {
-      expect(account.rows).toEqual({ [KEY]: 's' })
+      expect(account.windows).toEqual({ [KEY]: 's' })
       return { kind: 'sent', kept: false }
     }
     await act(ref, [click(`${ref}:b`)])
@@ -206,14 +209,28 @@ describe('whose window it is', () => {
     expect(whyOf(await act(mine, [save], 's', next))).toBe('given')
   })
 
-  it('is nobody to act in while it cannot be written down', async () => {
-    const { hands, make, open, act } = world()
-    const account = { read: async () => undefined, write: async () => false }
-    const unread = make('n', { account })
-    const ref = await open('s', unread)
-    expect(await act(ref, [save], 's', unread)).toMatchObject({
+  it('is nobody to look into or act in while it is not known what the person stopped, and is once that can be read', async () => {
+    const { hands, make, account } = world()
+    let there = false
+    const read = async () => (there ? account.read() : undefined)
+    const unread = make('n', { account: { ...account, read } })
+    const asked = { allowed: SHEET, window: null }
+    expect(await unread.open(TENANT, 's', asked)).toMatchObject({
       refusal: { why: 'busy', with: 'record' },
     })
+    expect(whyOf(await unread.apps(TENANT))).toBe('busy')
+    there = true
+    expect(whyOf(await unread.open(TENANT, 's', asked))).toBe('given')
+    expect(hands.did).toEqual([])
+  })
+
+  it('is nobody to act in while it cannot be written down', async () => {
+    const { hands, make, open, act, account } = world()
+    const policy = { acting: { ...DEFAULT_ACTING_POLICY, recordMs: 500 } }
+    const deaf = make('n', { account: { ...account, window: async () => false }, policy })
+    const ref = await open('s', deaf)
+    const acting = act(ref, [save], 's', deaf)
+    expect(await acting).toMatchObject({ refusal: { why: 'busy', with: 'record' } })
     expect(hands.did).toEqual([])
   })
 
@@ -230,15 +247,17 @@ describe('whose window it is', () => {
     })
     const acting = act(ref, [click(`${ref}:b`), save])
     await begun
-    desktop.release('s')
+    const released = desktop.release('s')
+    await until(() => hands.halted.length > 0)
     expect(hands.halted).toEqual(['b1'])
-    expect(account.rows).toEqual({ [KEY]: 's' })
+    expect(account.windows).toEqual({ [KEY]: 's' })
     answered!()
     expect(valueOf(await acting)).toMatchObject({
       steps: [{ end: 'sent' }, { end: 'not-done' }],
       stopped: 'closed',
     })
-    expect(account.rows).toEqual({})
+    expect(await released).toBe(true)
+    expect(account.windows).toEqual({})
   })
 })
 

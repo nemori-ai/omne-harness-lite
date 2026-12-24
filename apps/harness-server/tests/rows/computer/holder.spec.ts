@@ -4,6 +4,7 @@ import {
   memoryAccount,
   scriptedDesktop,
   scriptedEyes,
+  scriptedGuard,
   scriptedHands,
   seen,
   type ScriptedApp,
@@ -57,7 +58,9 @@ type Named = Readonly<{ tenant?: string; registered?: readonly string[]; deadlin
 async function workers(count: number, { tenant, registered = [], deadlineMs = 500 }: Named) {
   const paper = scriptedDesktop([notes()])
   const hands = scriptedHands(paper)
-  const rows: Record<string, string> = {}
+  const guard = scriptedGuard()
+  const account = memoryAccount()
+  const told: string[] = []
   const said = new Map<string, readonly ListChange[] | undefined>()
   let system: number | undefined
   const all = Array.from({ length: count }, () => ({
@@ -124,12 +127,17 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
             return {
               eyes: scriptedEyes(paper),
               hands,
+              guard,
               async close() {
                 worker.eyes -= 1
               },
             }
           },
-          account: () => memoryAccount(rows),
+          account: () => account,
+          tell: async (scope, lock) => {
+            told.push(`${scope} ${lock}`)
+            return true
+          },
           tenant,
           given: [],
           says: { changes: async tenant => said.get(tenant) ?? [], denied: async () => [] },
@@ -148,7 +156,9 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
     all,
     paper,
     hands,
-    rows,
+    guard,
+    account,
+    told,
     said,
     facility,
     async kill(at: number) {
@@ -201,7 +211,7 @@ describe('the desktop of a machine', () => {
   })
 
   it('keeps a window for the session that acted in it when another worker comes to hold the desktop', async () => {
-    const { all, facility, hands, rows, kill } = await workers(2, { tenant: textOf(MINE) })
+    const { all, facility, hands, account, kill } = await workers(2, { tenant: textOf(MINE) })
     const input = { ...request, allowed: ALLOWED }
     const act = async (at: number, scope: string) => {
       const opened = await facility(at, MINE, scope).open({ ...input, window: null })
@@ -216,13 +226,46 @@ describe('the desktop of a machine', () => {
       return facility(at, MINE, scope).act({ ...input, window, steps: [step], look: false })
     }
     expect(valueOf<ActReport>(await act(0, 's')).steps).toEqual([{ end: 'done', proof: 'typed' }])
-    expect(Object.keys(rows)).toEqual(['notes#1|n7'])
+    expect(Object.keys(account.windows)).toEqual(['notes#1|n7'])
     const holding = all.findIndex(({ eyes }) => eyes === 1)
     await kill(holding)
     const other = 1 - holding
     expect(await act(other, 'another')).toMatchObject({ value: { refusal: { why: 'held' } } })
     expect(valueOf<ActReport>(await act(other, 's')).stopped).toBeNull()
     expect(hands.did).toHaveLength(2)
+  })
+
+  it('stands stopped as soon as another worker comes to hold it, before anybody asks', async () => {
+    const { all, facility, guard, account, told, kill } = await workers(2, { tenant: textOf(MINE) })
+    const input = { ...request, allowed: ALLOWED, window: null }
+    const opened = await facility(1).open(input)
+    const { window } = valueOf<{ window: { window: string } }>(opened).window
+    const step = {
+      do: 'fill',
+      on: `${window}:a`,
+      text: 'x',
+      where: 'all',
+      finish: 'leave',
+    } as const
+    await facility(1).act({ ...input, window, steps: [step], look: false })
+    guard.press('l1')
+    await expect.poll(() => told).toEqual([`${JSON.stringify([textOf(MINE), 's'])} l1`])
+    guard.marks.clear()
+    const holding = all.findIndex(({ eyes }) => eyes === 1)
+    await kill(holding)
+    const other = 1 - holding
+    await facility(other).apps(request)
+    await expect.poll(() => [...guard.marks]).toEqual(['l1'])
+    for (const answer of [
+      await facility(other).open(input),
+      await facility(other).act({ ...input, window, steps: [step], look: false }),
+    ])
+      expect(answer).toMatchObject({ value: { refusal: { why: 'locked' } } })
+    const screen = desktopScreen(all[other]!.holder, MINE)
+    await expect(screen.capture({ screen: '1', region: null })).rejects.toThrow('locked')
+    guard.lift()
+    await expect.poll(() => account.locks).toEqual({})
+    expect(valueOf(await facility(other).open(input))).toMatchObject({ app: 'Notes' })
   })
 
   it('lets go of the one desktop as soon as another worker may have it, asked or not', async () => {
@@ -279,6 +322,7 @@ describe('the desktop of a machine', () => {
         await theirs.read({ ...input, what: 'text', scope: null, cursor: null }),
         await theirs.shot({ ...input, scope: null, longSide: 100 }),
         await theirs.act({ ...input, steps: [], look: false }),
+        await theirs.stop(request),
         await theirs.guide({ ...request, permissions: ['accessibility'] }),
         await theirs.done({ ...request, window: null }),
       ]

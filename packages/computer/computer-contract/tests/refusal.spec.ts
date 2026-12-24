@@ -26,6 +26,7 @@ const EVERY: { readonly [W in Refusal['why']]: Extract<Refusal, { why: W }> } = 
   'look-first': { why: 'look-first' },
   'look-only': { why: 'look-only' },
   'cut-off': { why: 'cut-off' },
+  locked: { why: 'locked' },
   away: { why: 'away', because: 'locked' },
 }
 

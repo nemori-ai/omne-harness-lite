@@ -2,12 +2,12 @@ import { stepTurn, TURN_START, type NoTurn, type TurnEvent, type TurnState } fro
 import type { Cut } from './batch.ts'
 import type { DesktopHands } from './hands.ts'
 import type { Holds } from './holds.ts'
-import { Run, type Acted, type ActingPolicy, type Order, type Under } from './run.ts'
+import { Run, type Acted, type ActingPolicy, type Order } from './run.ts'
 import type { Timers } from './timers.ts'
 
 export type NotActed = Readonly<{
   kind: 'not-acted'
-  why: 'held' | 'full' | 'look-first' | 'closed' | 'no-record' | 'halted' | NoTurn
+  why: 'held' | 'full' | 'look-first' | 'closed' | 'no-record' | 'halted' | 'locked' | NoTurn
 }>
 
 const no = (why: NotActed['why']): NotActed => ({ kind: 'not-acted', why })
@@ -20,26 +20,37 @@ export class Acting {
   private readonly policy: ActingPolicy
   private readonly turns = new Map<string, TurnState>()
   private readonly waiting = new Map<number, (why: NoTurn | 'start') => void>()
-  private readonly under = new Map<number, Under>()
+  private readonly under = new Map<number, Readonly<{ run: Run; over: Promise<void> }>>()
+  private readonly locked: () => boolean
   private batches = 0
 
   constructor(
-    deps: Readonly<{ hands: DesktopHands; holds: Holds; timers: Timers; policy: ActingPolicy }>,
+    deps: Readonly<{
+      hands: DesktopHands
+      holds: Holds
+      timers: Timers
+      policy: ActingPolicy
+      locked: () => boolean
+    }>,
   ) {
+    this.locked = deps.locked
     this.hands = deps.hands
     this.holds = deps.holds
     this.timers = deps.timers
     this.policy = deps.policy
   }
 
-  /** Ends what a scope has under way or waiting, between two keys. */
-  cut(scope: string, why: Cut): void {
-    for (const one of this.under.values()) if (one.scope === scope) one.cut(why)
+  /** Ends what a scope has under way or waiting, or all there is, between two keys; `over` once no more of it comes. */
+  cut(scope: string | null, why: Cut) {
+    const cut = [...this.under.values()].filter(one => scope === null || one.run.scope === scope)
+    for (const { run } of cut) run.cut(why)
+    return { scopes: cut.map(({ run }) => run.scope), over: Promise.all(cut.map(one => one.over)) }
   }
 
   async act(order: Order, seenBefore: boolean): Promise<Acted | NotActed> {
     const taken = await this.take(order, seenBefore)
     if (taken !== undefined) return taken
+    if (this.locked()) return no('locked')
     this.batches += 1
     const batch = this.batches
     const run = new Run(order, `b${String(batch)}`, {
@@ -47,19 +58,22 @@ export class Acting {
       timers: this.timers,
       policy: this.policy,
     })
-    this.under.set(batch, run)
+    let ended: () => void = () => {}
+    this.under.set(batch, { run, over: new Promise<void>(resolve => (ended = resolve)) })
     try {
       const turn = await this.turn(order, batch, run)
-      if (turn !== undefined) return no(turn)
+      const stopped = this.locked() ? 'locked' : run.isCut ? 'halted' : undefined
+      if (turn !== undefined) return no(stopped ?? turn)
       // While it waited the window may have been let go of, or another come to know it less well.
       const may = this.holds.may(order.window, order.scope)
-      if (may !== 'yes' || run.isCut) {
+      if (may !== 'yes' || stopped !== undefined) {
         this.turned(order.run, { kind: 'over', batch, dialog: false, keysTaken: true })
-        return no(run.isCut ? 'halted' : may === 'yes' || may === 'not-kept' ? 'no-record' : may)
+        return no(stopped ?? (may === 'yes' || may === 'not-kept' ? 'no-record' : may))
       }
       return await this.carryOut(order, batch, run)
     } finally {
       this.under.delete(batch)
+      ended()
     }
   }
 
@@ -82,7 +96,6 @@ export class Acting {
 
   private async take(order: Order, seenBefore: boolean): Promise<NotActed | undefined> {
     const { window, scope } = order
-    if (!(await this.holds.ready())) return no('no-record')
     const before = this.holds.may(window, scope)
     if (before === 'held') return no('held')
     if (before === 'closed') {
