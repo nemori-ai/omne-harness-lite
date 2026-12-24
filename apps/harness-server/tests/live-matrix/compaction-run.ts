@@ -4,10 +4,12 @@
 // It exits 0 when the session reached the compactions asked for with no summary call and a handoff to a successor,
 // 1 when it did not reach one of them or stopped at the budget, 2 when it could not run.
 import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createProtocolDriver, type UsageRecord } from '../support/matrix/protocol-driver.ts'
+import { lastReplyText } from './measure.ts'
 import { keyUsage, startServer, until } from './server.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -16,8 +18,13 @@ const ACCOUNTS_BOUND_MS = 60_000
 const ANCHOR = 'ORIGINAL-ANCHOR-zebraquill'
 // The growth of a turn comes from a tool result read inside its Run, after the input batch is no longer
 // taken or pending: a compaction then has nothing protected, which a handoff needs.
-const PADDING = 'memo '.repeat(6_000)
-const PADDING_FILE = 'memo.txt'
+// Each turn reads a file of its own for the code on its last line: asked for the same file again and again, a model
+// stops reading it and the history stops growing.
+const PADDING = `${'memo '.repeat(20)}\n`.repeat(300)
+const memoOf = (turn: number) => ({
+  file: `memo-${String(turn)}.txt`,
+  code: randomBytes(4).toString('hex'),
+})
 // Answers of a busy server that a repeated read, or a repeated setting of the same value, gets past.
 const PASSING: ReadonlySet<string> = new Set(['unknown', 'uncertain', 'basis-unavailable'])
 const PASSING_BOUND_MS = 120_000
@@ -126,7 +133,6 @@ async function main(): Promise<number> {
     }))
     if (selected.outcome !== 'succeeded')
       throw new Error(`select-model ${options.model} answered ${selected.outcome}`)
-    writeFileSync(join(server.workspace, PADDING_FILE), PADDING)
     const historyOf = async (id: string) => {
       const read = await passed('the history', () => driver.readHistory(id))
       if (read.outcome !== 'succeeded') throw new Error(`read-history answered ${read.outcome}`)
@@ -187,17 +193,23 @@ async function main(): Promise<number> {
       const chain = await chainOf()
       const current = chain.at(-1)!
       const endedBefore = countOf(await historyOf(current), 'run.terminal')
+      const memo = memoOf(turns + 1)
+      writeFileSync(join(server.workspace, memo.file), `${PADDING}编号：${memo.code}\n`)
       const sentence =
         turns === 0
           ? `${ANCHOR}: 请记住这条红线要求：所有回答只用中文，并且每次都提到「${ANCHOR}」。只回复「好」。`
-          : `第 ${String(turns + 1)} 步：先调用 Files 工具读取工作区里的 ${PADDING_FILE}（command 用 read，path 用 ${PADDING_FILE}），拿到结果后只回复「好」。`
+          : `第 ${String(turns + 1)} 步：用 Files 工具把工作区里的 ${memo.file} 从头读到尾，然后回复它最后一行的编号。`
       const sent = await driver.send(current, sentence)
       // Unknown is not sent again: the end of its Run in the history tells that the input was taken.
       if (sent !== 'succeeded' && sent !== 'unknown') throw new Error(`send-input answered ${sent}`)
       await settled(endedBefore)
       turns += 1
       // The account of a turn comes after its Run ends: wait for more model calls than before, each with a cost.
-      const before = countOf(await historyOf(current), 'run.terminal')
+      const ended = await historyOf(current)
+      const before = countOf(ended, 'run.terminal')
+      const reply = lastReplyText(ended)
+      const keptRule = reply.includes(ANCHOR)
+      const rightCode = turns === 1 || reply.includes(memo.code)
       const beforeCalls = seen
       const accounted = await until(
         'the accounts of the turn',
@@ -229,9 +241,18 @@ async function main(): Promise<number> {
         tokens === null || windowTokens === null
           ? null
           : Number((Number(tokens) / Number(windowTokens)).toFixed(4))
-      turnsLog.push({ turn: turns, compactions, handoffs, spent, tokens, share })
+      turnsLog.push({
+        turn: turns,
+        compactions,
+        handoffs,
+        spent,
+        tokens,
+        share,
+        keptRule,
+        rightCode,
+      })
       console.log(
-        `turn ${String(turns)}: compactions ${String(compactions)}, handoffs ${String(handoffs)}, share ${String(share)}, spent ${spent.toFixed(4)} USD`,
+        `turn ${String(turns)}: compactions ${String(compactions)}, handoffs ${String(handoffs)}, share ${String(share)}, rule ${String(keptRule)}, code ${String(rightCode)}, spent ${spent.toFixed(4)} USD`,
       )
       if (spent > options.budgetUsd) break
     }
