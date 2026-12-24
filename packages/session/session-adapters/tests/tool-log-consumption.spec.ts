@@ -295,17 +295,18 @@ describe('a Tool received entry becomes one entries-channel Session batch', () =
     const fileTouches = {
       ...place,
       files: [
-        { kind: 'read', path: 'a', version, stamp },
+        { kind: 'read', atMs: 1, path: 'a', version, stamp },
         {
           kind: 'written',
+          atMs: 2,
           path: 'b',
           before: 'absent',
           version,
           stamp,
           lines: { places: [], more: 1 },
         },
-        { kind: 'moved', from: 'b', path: 'c', isDirectory: false, stamp },
-        { kind: 'removed', path: 'a', isDirectory: false, before: version },
+        { kind: 'moved', atMs: 3, from: 'b', path: 'c', isDirectory: false, stamp },
+        { kind: 'removed', atMs: 4, path: 'a', isDirectory: false, before: version },
       ],
     } as const
     const touched = materialOf(s.access.tenant, draft, value => {
@@ -322,15 +323,27 @@ describe('a Tool received entry becomes one entries-channel Session batch', () =
       fileTouches: {
         ...place,
         files: [
-          { kind: 'seen', path: 'a', version, stamp },
-          { kind: 'seen', path: 'b', version, stamp },
-          { kind: 'moved', from: 'b', path: 'c', isDirectory: false, version: null, stamp },
-          { kind: 'gone', path: 'a', isDirectory: false },
+          { kind: 'seen', atMs: 1, path: 'a', version, stamp },
+          { kind: 'seen', atMs: 2, path: 'b', version, stamp },
+          {
+            kind: 'moved',
+            atMs: 3,
+            from: 'b',
+            path: 'c',
+            isDirectory: false,
+            version: null,
+            stamp,
+          },
+          { kind: 'gone', atMs: 4, path: 'a', isDirectory: false },
         ],
       },
     })
     const work = ok(await s.backend.transactions.readWork(s.access))
-    expect(work.touchedFiles).toEqual([{ ...place, path: 'c', version, stamp }])
+    expect(work.touchedFiles).toEqual([
+      { ...place, kind: 'gone', atMs: 3, path: 'b', isDirectory: false },
+      { ...place, kind: 'seen', atMs: 3, path: 'c', version, stamp },
+      { ...place, kind: 'gone', atMs: 4, path: 'a', isDirectory: false },
+    ])
   })
 
   it('a result without an account gives no account link: no report is not zero', async () => {

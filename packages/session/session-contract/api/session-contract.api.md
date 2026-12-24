@@ -2573,6 +2573,11 @@ export type ProducerFact = Readonly<{
     producer: ProducerRef;
     source: DurableEvidence;
 }> | Readonly<{
+    kind: 'files-touched';
+    producer: ProducerRef;
+    source: DurableEvidence;
+    fileTouches: import('./touched-files.ts').SessionFileTouches;
+}> | Readonly<{
     kind: 'release';
     consumption: ConsumptionId;
     result: ProducedResult;
@@ -4857,8 +4862,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:32dbcdfc1b64e5c9e9f7eb8dd64ddb8ac66dd6f6b0f58c215074e26e99986272";
-export declare const SESSION_RELEASE_DIGEST = "sha256:32dbcdfc1b64e5c9e9f7eb8dd64ddb8ac66dd6f6b0f58c215074e26e99986272";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:84cd731539ae8ef71c9d757eee742f97553b6b4d293667ae6ac25591b636af6e";
+export declare const SESSION_RELEASE_DIGEST = "sha256:84cd731539ae8ef71c9d757eee742f97553b6b4d293667ae6ac25591b636af6e";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6012,30 +6017,37 @@ export type FileMark = Readonly<{
     }> | null;
 }>;
 export type FileTouch = Readonly<{
-    kind: 'seen';
+    atMs: number;
     path: string;
+}> & (Readonly<{
+    kind: 'seen';
 } & FileMark> | Readonly<{
     kind: 'moved';
     from: string;
-    path: string;
     isDirectory: boolean;
 } & FileMark> | Readonly<{
     kind: 'gone';
-    path: string;
     isDirectory: boolean;
-}>;
-export type SessionFileTouches = Readonly<{
+}>);
+type InInstance = Readonly<{
     workspace: string;
     instance: string;
+}>;
+export type SessionFileTouches = InInstance & Readonly<{
     files: readonly FileTouch[];
 }>;
-export type TouchedFile = Readonly<{
-    workspace: string;
-    instance: string;
+export type TouchedFile = InInstance & Readonly<{
     path: string;
-}> & FileMark;
+    atMs: number;
+}> & (Readonly<{
+    kind: 'seen';
+} & FileMark> | Readonly<{
+    kind: 'gone';
+    isDirectory: boolean;
+}>);
 export declare const TOUCHED_FILES = 1000;
-export declare function touchedFilesAfter(before: readonly TouchedFile[], { workspace, instance, files }: SessionFileTouches): readonly TouchedFile[];
+export declare function touchedFilesAfter(before: readonly TouchedFile[], { files, ...place }: SessionFileTouches): readonly TouchedFile[];
+export {};
 ```
 
 ## 声明文件 `uninterpreted-calls.d.ts`

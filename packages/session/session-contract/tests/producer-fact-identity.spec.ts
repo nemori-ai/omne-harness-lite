@@ -10,6 +10,7 @@ const KINDS = [
   'agent-exit',
   'execution',
   'account',
+  'files-touched',
   'release',
   'cascade',
   'routed-input',
@@ -67,6 +68,15 @@ function factOf(kind: Kind, pick: (n: number) => number): { fact: ProducerFact; 
         pick(2) === 0 ? { kind: 'model', call: `c${a}` } : { kind: 'tool', call: `c${a}` }
       const key = [producer.kind, a, source.record, source.revision]
       return { fact: { kind, producer, source } as ProducerFact, key }
+    }
+    case 'files-touched': {
+      const producer = { kind: 'tool', call: `c${a}` } as const
+      const files = [{ kind: 'gone', path: `p${b}`, atMs: b, isDirectory: false }] as const
+      const fileTouches = { workspace: 'w', instance: 'i', files }
+      return {
+        fact: { kind, producer, source, fileTouches },
+        key: [a, source.record, source.revision],
+      }
     }
     case 'release': {
       const result = {

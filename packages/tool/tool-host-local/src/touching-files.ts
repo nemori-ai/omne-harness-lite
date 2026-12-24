@@ -10,6 +10,9 @@ type Condition = Readonly<{
   expectedVersion?: string | null
 }>
 
+const seenAtMs = () =>
+  /* wall-clock: observation-time -- Puts what several calls did with one file in order. */ Date.now()
+
 function lookingAt(files: Files) {
   const stamped = new Map<string, Looked>()
 
@@ -65,20 +68,27 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
   return Object.freeze({
     ...files,
     async read(request) {
+      const atMs = seenAtMs()
       const result = await files.read(request)
       if (result.kind !== 'done') return result
       const { path, offsetBytes = 0 } = request
       const { version } = result.value
       touches.page(path, offsetBytes, result.value)
-      touches.read(path, result.verifiedDirectories ?? [], version, await stampOf(path, version))
+      touches.read(path, result.verifiedDirectories ?? [], {
+        atMs,
+        version,
+        stamp: await stampOf(path, version),
+      })
       return result
     },
     async write(request) {
       const { path, bytes, mode } = request
       const old = mode === 'create' ? 'absent' : await before(path, request)
       const result = await files.write(request)
+      const atMs = seenAtMs()
       if (result.kind === 'done')
         touches.written(path, result.verifiedDirectories ?? [], {
+          atMs,
           before: old,
           bytes,
           stamp: await stampOf(path, result.value.version),
@@ -89,26 +99,28 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
       const there = await lookedAt(request.path)
       const result = await files.remove(request)
       if (result.kind === 'done')
-        touches.removed(
-          request.path,
-          result.verifiedDirectories ?? [],
-          there?.isDirectory ?? request.recursive,
-        )
+        touches.removed(request.path, result.verifiedDirectories ?? [], {
+          atMs: seenAtMs(),
+          isDirectory: there?.isDirectory ?? request.recursive,
+        })
       return result
     },
     async move(request) {
       const result = await files.move(request)
+      const atMs = seenAtMs()
       if (result.kind !== 'done') return result
       const to = request.target.path
       const { isDirectory = false, stamp = null } = (await lookedAt(to)) ?? {}
-      const found = { isDirectory, stamp }
+      const found = { atMs, isDirectory, stamp }
       touches.moved({ from: request.path, to }, result.verifiedDirectories ?? [], found)
       return result
     },
     async copy(request) {
       const result = await files.copy(request)
+      const atMs = seenAtMs()
       if (result.kind === 'done')
         touches.written(request.target.path, result.verifiedDirectories ?? [], {
+          atMs,
           before: request.replace ? null : 'absent',
           bytes: null,
           stamp: await stampOf(request.target.path),
@@ -119,10 +131,12 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
       const olds = new Map<string, Awaited<ReturnType<typeof before>>>()
       for (const entry of request.entries) olds.set(entry.path, await before(entry.path, entry))
       const result = await files.commitBatch(request)
+      const atMs = seenAtMs()
       if (result.kind !== 'done') return result
       for (const { path, bytes } of request.entries)
         if (result.value.published.includes(path))
           touches.written(path, result.verifiedDirectories ?? [], {
+            atMs,
             before: olds.get(path) ?? null,
             bytes,
             stamp: await stampOf(path),

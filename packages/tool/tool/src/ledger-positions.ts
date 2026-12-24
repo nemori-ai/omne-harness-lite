@@ -24,7 +24,7 @@ type Answer<T> = Decision<T>
 type Registration = Pick<ProgramPosition, 'ordinal' | 'child' | 'admission' | 'target'>
 type Retention = Pick<
   Extract<ProgramPosition, { state: 'retained' }>,
-  'result' | 'terminal' | 'effect' | 'media' | 'fileTouches'
+  'result' | 'terminal' | 'effect' | 'media'
 >
 
 const reply = <T>(outcome: Outcome<T, ToolFailure>): Answer<T> => ({ kind: 'reply', outcome })
@@ -150,7 +150,7 @@ export function decideRetain(
     }
     case 'retained': {
       if (position.result === given.result) return kept(position)
-      const { media: _media, fileTouches: _touches, ...base } = position
+      const { media: _media, ...base } = position
       return stored({ ...base, ...given, late: true })
     }
     case 'registered':
@@ -344,7 +344,6 @@ export function createToolPositions<P>(input: ToolPositionsInput<P>): ToolChildr
           terminal: input.terminal,
           effect: input.effect,
           ...(input.media === undefined || input.media.length === 0 ? {} : { media: input.media }),
-          ...(input.fileTouches === undefined ? {} : { fileTouches: input.fileTouches }),
         }),
       ),
     seal: input => write(input, decideSeal),

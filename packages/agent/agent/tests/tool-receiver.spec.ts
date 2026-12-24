@@ -911,10 +911,11 @@ describe('the files a received tool result says were touched', () => {
 
   it('come through whole, and with a file that is told wrong nothing does', async () => {
     const s = await setup()
-    const file = { kind: 'removed', path: 'a.ts', isDirectory: false, before: null }
+    const file = { kind: 'removed', atMs: 1, path: 'a.ts', isDirectory: false, before: null }
     const span = { start: 0, count: 1 }
     const written = {
       kind: 'written',
+      atMs: 2,
       path: 'b.ts',
       before: 'absent',
       version: `sha256:${'a'.repeat(64)}`,

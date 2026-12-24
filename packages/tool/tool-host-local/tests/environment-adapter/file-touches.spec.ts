@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
 import {
@@ -14,7 +14,7 @@ import {
 import { createHostFiles, hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { isToolFileTouches } from '@omne-harness/tool-contract/provider'
 import { createAuthorEnvironment } from '../../src/author-environment.ts'
-import { fileTouchesOf, joinedTouches, withoutLines } from '../../src/file-touches.ts'
+import { fileTouchesOf } from '../../src/file-touches.ts'
 import { callId, principalA, tenantA } from '../coordinator-values.ts'
 
 let base: string
@@ -35,9 +35,14 @@ const workspace = (() => {
   return parsed.value
 })()
 
-function call(scope: FilesScope = { read: root, write: root }, isAttached = true) {
+function call(
+  scope: FilesScope = { read: root, write: root },
+  isAttached = true,
+  around: (files: EnvironmentFacilities['files']) => EnvironmentFacilities['files'] = files =>
+    files,
+) {
   const setAside = { stateDirectory: base, retainedBytes: 1_000_000, keepMs: 1_000_000 }
-  const files = createHostFiles(scope, undefined, setAside)
+  const files = around(createHostFiles(scope, undefined, setAside))
   const facilities: Partial<EnvironmentFacilities> = { files }
   const lease = {
     placement: { binding: { kind: 'host_machine' } },
@@ -71,10 +76,11 @@ const stampOf = async (path: string) => {
 }
 const span = (start: number, count: number) => ({ start, count })
 
+/** Without the times, which are told apart below. */
 function filesOf(environment: unknown) {
   const told = fileTouchesOf(environment)
   if (told !== undefined) expect(isToolFileTouches(told)).toBe(true)
-  return told?.files
+  return told?.files.map(({ atMs: _atMs, ...file }) => file)
 }
 
 it('tells what was read, with its version when all of it was, and as it was then', async () => {
@@ -181,26 +187,39 @@ it('tells nothing of files outside the workspace, whichever way they were reache
   expect(filesOf(alone)).toBeUndefined()
 })
 
-it('puts the files of a call and of those its program made together, of one instance', () => {
-  const read = (path: string) => ({ kind: 'read', path, version: null, stamp: null }) as const
-  const of = (instance: string, ...paths: string[]) => ({
-    workspace: 'wsp_1',
-    instance,
-    files: paths.map(read),
-  })
-  expect(joinedTouches([undefined, of('a', 'x', 'y'), of('b', 'z'), of('a', 'x')])).toEqual(
-    of('a', 'y', 'x'),
+it('puts a read at when it began and a change at when it was done', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: 1_000 })
+  onTestFinished(() => void vi.useRealTimers())
+  const took: Record<string, readonly [began: number, ended: number]> = {}
+  const own = call(
+    undefined,
+    true,
+    files =>
+      Object.fromEntries(
+        Object.entries(files).map(([name, operation]) => [
+          name,
+          async (request: never) => {
+            const began = Date.now()
+            const answer: unknown = await (operation as (given: never) => Promise<unknown>)(request)
+            vi.setSystemTime(Date.now() + 10)
+            took[name] = [began, Date.now()]
+            return answer
+          },
+        ]),
+      ) as unknown as typeof files,
   )
-  expect(joinedTouches([undefined])).toBeUndefined()
-  const written = {
-    kind: 'written',
-    path: 'x',
-    before: null,
-    version: null,
-    stamp: null,
-    lines: { places: [], more: 1 },
-  } as const
-  expect(withoutLines({ ...of('a'), files: [written] }).files).toEqual([
-    { ...written, lines: null },
-  ])
+  const path = at('src/cart.ts')
+  const { files } = own
+  const last = () => fileTouchesOf(own)?.files.at(-1)?.atMs
+  await files.read({ path })
+  expect(last()).toBe(took['read']?.[0])
+  for (const [name, request] of [
+    ['write', () => files.write({ path, bytes: text('1\n'), mode: 'replace' })],
+    ['copy', () => files.copy({ path, target: { path: at('c.ts') }, replace: false })],
+    ['move', () => files.move({ path: at('c.ts'), target: { path: at('d.ts') }, replace: false })],
+    ['remove', () => files.remove({ path: at('d.ts'), recursive: false })],
+  ] as const) {
+    await request()
+    expect(last(), name).toBe(took[name]?.[1])
+  }
 })

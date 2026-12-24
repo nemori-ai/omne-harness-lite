@@ -58,11 +58,6 @@ const linesTold = (lines: LineChanges) =>
     0,
   )
 
-export const withoutLines = (touches: ToolFileTouches): ToolFileTouches => ({
-  ...touches,
-  files: touches.files.map(file => (file.kind === 'written' ? { ...file, lines: null } : file)),
-})
-
 /** The last ones, and of the reads of one file only the last. */
 function latest(files: readonly ToolFileTouch[]): readonly ToolFileTouch[] {
   const read = new Set<string>()
@@ -75,24 +70,50 @@ function latest(files: readonly ToolFileTouch[]): readonly ToolFileTouch[] {
   return kept.slice(0, FILE_TOUCH_LIMIT).reverse()
 }
 
-/** Those of one instance: a call and the calls it made are pinned to the same one. */
-export function joinedTouches(
-  all: readonly (ToolFileTouches | undefined)[],
-): ToolFileTouches | undefined {
-  const [first, ...rest] = all.filter(each => each !== undefined)
-  if (first === undefined) return undefined
-  const same = rest.filter(
-    each => each.workspace === first.workspace && each.instance === first.instance,
-  )
-  return { ...first, files: latest([first, ...same].flatMap(each => each.files)) }
+/** What was read of each file, page by page, once it was read to its end. */
+function createKnownContents() {
+  const readings = new Map<string, Reading>()
+  const known = new Map<string, KnownContent>()
+  return {
+    known,
+    page(
+      path: string,
+      offset: number,
+      page: Readonly<{ version: string; bytes: Uint8Array; eof: boolean }>,
+    ): void {
+      const current = readings.get(path)
+      const isNext = current?.version === page.version && current.next === offset
+      if (offset !== 0 && !isNext) return
+      const reading: Reading =
+        offset === 0 || current === undefined
+          ? { version: page.version, hash: createHash('sha256'), next: 0, held: [], bytes: 0 }
+          : current
+      reading.hash.update(page.bytes)
+      reading.next += page.bytes.byteLength
+      reading.bytes += page.bytes.byteLength
+      if (reading.bytes > COMPARED_BYTES) reading.held = null
+      else reading.held?.push(page.bytes)
+      if (!page.eof) {
+        readings.set(path, reading)
+        return
+      }
+      readings.delete(path)
+      known.set(path, {
+        digest: `sha256:${reading.hash.digest('hex')}`,
+        version: page.version,
+        bytes: reading.held === null ? null : Buffer.concat(reading.held),
+      })
+    },
+  }
 }
+
+type Done = Readonly<{ atMs: number; stamp: FileStamp | null }>
 
 export type FileTouches = ReturnType<typeof createFileTouches>
 
 export function createFileTouches(pinned: ToolCallDirectory | undefined) {
   const root = pinned?.workspace == null ? undefined : pinned.path
-  const readings = new Map<string, Reading>()
-  const known = new Map<string, KnownContent>()
+  const { known, page } = createKnownContents()
   const files: ToolFileTouch[] = []
   let textLines = 0
 
@@ -122,42 +143,19 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
   return {
     enabled: root !== undefined,
     known: (path: string) => known.get(path),
+    page,
 
-    page(
+    read(
       path: string,
-      offset: number,
-      page: Readonly<{ version: string; bytes: Uint8Array; eof: boolean }>,
+      opened: readonly string[],
+      { atMs, version, stamp }: Done & Readonly<{ version: string }>,
     ): void {
-      const current = readings.get(path)
-      const isNext = current?.version === page.version && current.next === offset
-      if (offset !== 0 && !isNext) return
-      const reading: Reading =
-        offset === 0 || current === undefined
-          ? { version: page.version, hash: createHash('sha256'), next: 0, held: [], bytes: 0 }
-          : current
-      reading.hash.update(page.bytes)
-      reading.next += page.bytes.byteLength
-      reading.bytes += page.bytes.byteLength
-      if (reading.bytes > COMPARED_BYTES) reading.held = null
-      else reading.held?.push(page.bytes)
-      if (!page.eof) {
-        readings.set(path, reading)
-        return
-      }
-      readings.delete(path)
-      known.set(path, {
-        digest: `sha256:${reading.hash.digest('hex')}`,
-        version: page.version,
-        bytes: reading.held === null ? null : Buffer.concat(reading.held),
-      })
-    },
-
-    read(path: string, opened: readonly string[], version: string, stamp: FileStamp | null): void {
       const at = placed(path, opened)
       if (at === undefined) return
       const content = known.get(path)
       files.push({
         kind: 'read',
+        atMs,
         path: at,
         version: content?.version === version ? content.digest : null,
         stamp,
@@ -170,13 +168,13 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       change: Readonly<{
         before: KnownContent | FileContentDigest | 'absent' | null
         bytes: Uint8Array | null
-        stamp: FileStamp | null
-      }>,
+      }> &
+        Done,
     ): void {
       known.delete(path)
       const at = placed(path, opened)
       if (at === undefined) return
-      const { before, bytes, stamp } = change
+      const { atMs, before, bytes, stamp } = change
       const old =
         before === 'absent'
           ? new Uint8Array()
@@ -185,6 +183,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
             : null
       files.push({
         kind: 'written',
+        atMs,
         path: at,
         before: typeof before === 'object' && before !== null ? before.digest : before,
         version: bytes === null ? null : digestOf(bytes),
@@ -196,7 +195,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
     moved(
       move: Readonly<{ from: string; to: string }>,
       opened: readonly string[],
-      found: Readonly<{ isDirectory: boolean; stamp: FileStamp | null }>,
+      found: Readonly<{ isDirectory: boolean }> & Done,
     ): void {
       const [from, to] = [placed(move.from, opened), placed(move.to, opened)]
       known.delete(move.from)
@@ -204,10 +203,17 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       if (from !== undefined && to !== undefined)
         files.push({ kind: 'moved', from, path: to, ...found })
       else if (from !== undefined)
-        files.push({ kind: 'removed', path: from, isDirectory: found.isDirectory, before: null })
+        files.push({
+          kind: 'removed',
+          atMs: found.atMs,
+          path: from,
+          isDirectory: found.isDirectory,
+          before: null,
+        })
       else if (to !== undefined && !found.isDirectory)
         files.push({
           kind: 'written',
+          atMs: found.atMs,
           path: to,
           before: null,
           version: null,
@@ -216,11 +222,15 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
         })
     },
 
-    removed(path: string, opened: readonly string[], isDirectory: boolean): void {
+    removed(
+      path: string,
+      opened: readonly string[],
+      { atMs, isDirectory }: Readonly<{ atMs: number; isDirectory: boolean }>,
+    ): void {
       const at = placed(path, opened)
       const before = known.get(path)?.digest ?? null
       known.delete(path)
-      if (at !== undefined) files.push({ kind: 'removed', path: at, isDirectory, before })
+      if (at !== undefined) files.push({ kind: 'removed', atMs, path: at, isDirectory, before })
     },
 
     receipt(): ToolFileTouches | undefined {
@@ -245,18 +255,3 @@ export const fileTouchesOf = (environment: unknown): ToolFileTouches | undefined
   typeof environment === 'object' && environment !== null
     ? observed.get(environment)?.receipt()
     : undefined
-
-type OfChildren = (mayHaveEarlier: boolean) => Promise<readonly ToolFileTouches[]>
-const ofChildren = new WeakMap<object, OfChildren>()
-
-/** What the calls did that a program has made, those of its earlier segments among them, once it is over. */
-export const rememberChildTouches = (context: object, touches: OfChildren): void =>
-  void ofChildren.set(context, touches)
-
-export const childTouchesOf = async (
-  context: object,
-  mayHaveEarlier: boolean,
-): Promise<readonly ToolFileTouches[]> =>
-  (await ofChildren
-    .get(context)?.(mayHaveEarlier)
-    .catch(() => undefined)) ?? []

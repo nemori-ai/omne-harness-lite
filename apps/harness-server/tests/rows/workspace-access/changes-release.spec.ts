@@ -10,7 +10,12 @@ import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/co
 import { expect, it, onTestFinished } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { savedClients, tenantOf } from '../../support/protocol-clients.ts'
-import { onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
+import {
+  onReleaseTree,
+  pollUntil,
+  toolCallsByRequest,
+  unsettledExecutions,
+} from '../../support/release-tree.ts'
 import { watchedFiles } from '../../support/watched-files.ts'
 import { registered, run, sessionIn } from '../../support/workspace-guidance.ts'
 
@@ -141,12 +146,82 @@ it(
 
       const work = await tree.work(session)
       if ('failure' in work) throw new Error(JSON.stringify(work.failure))
-      const files = { workspace, instance, stamp: expect.anything() as unknown }
+      const [stamp, atMs] = [expect.anything() as unknown, expect.any(Number) as unknown]
+      const files = { kind: 'seen', workspace, instance, stamp, atMs }
       expect(work.ok.touchedFiles).toEqual([
         { ...files, path: 'src/cart.ts', version: sha(after) },
         { ...files, path: 'readme.md', version: sha('read me\n') },
         { ...files, path: 'new.md', version: sha('new\n') },
       ])
+    })
+  },
+)
+
+it(
+  'a session knows what a program in the background read as soon as it read it, and keeps what it wrote itself since',
+  { tags: ['slow'], timeout: 360_000 },
+  async () => {
+    const root = join(realpathSync(mkdtempSync(join(tmpdir(), 'workspace-changes-'))), 'shop')
+    onTestFinished(() => rmSync(join(root, '..'), { recursive: true, force: true }))
+    mkdirSync(root, { recursive: true })
+    writeFileSync(join(root, 'cart.ts'), 'a\n')
+    const untilThere = (name: string) => `while [ ! -f ${name} ]; do sleep 0.1; done`
+    const calls = [
+      {
+        tool: 'Code',
+        arguments: {
+          command: 'execute',
+          intent: 'read one, then wait',
+          code: `await Files.read({ path: "cart.ts" }); await Shell.execute({ script: ${JSON.stringify(untilThere('go'))} }); return { ok: true }`,
+          run_in_background: true,
+        },
+      },
+      {
+        tool: 'Shell',
+        arguments: {
+          command: 'execute',
+          intent: 'wait',
+          params: { script: untilThere('looked') },
+        },
+      },
+      {
+        tool: 'Files',
+        arguments: {
+          command: 'edit',
+          intent: 'change it',
+          params: { path: 'cart.ts', old_text: 'a', new_text: 'b' },
+        },
+      },
+    ]
+    let asked = 0
+    const script = toolCallsByRequest(() => {
+      const call = calls[asked]
+      asked++
+      return call === undefined
+        ? []
+        : [{ id: `call_${asked}`, tool: call.tool, arguments: JSON.stringify(call.arguments) }]
+    })
+    await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
+      const session = await sessionIn(tree, root)
+      const versions = async () => {
+        const work = await tree.work(session)
+        if ('failure' in work) throw new Error(JSON.stringify(work.failure))
+        const files = work.ok.touchedFiles ?? []
+        return files.map(file => (file.kind === 'seen' ? [file.path, file.version] : [file.path]))
+      }
+      const ended = run(tree, session)
+      await expect.poll(versions, { timeout: 60_000 }).toEqual([['cart.ts', sha('a\n')]])
+      writeFileSync(join(root, 'looked'), '')
+      await ended
+      expect(await versions()).toEqual([['cart.ts', sha('b\n')]])
+
+      writeFileSync(join(root, 'go'), '')
+      await pollUntil(
+        'the program to end',
+        async () => unsettledExecutions(tree.storageRoot, session),
+        count => count === 0,
+      )
+      expect(await versions()).toEqual([['cart.ts', sha('b\n')]])
     })
   },
 )

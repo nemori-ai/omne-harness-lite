@@ -188,6 +188,7 @@ function factElements(fact: ProducerFact): unknown {
       return { kind: fact.kind, advance: fact.advance }
     case 'execution':
     case 'account':
+    case 'files-touched':
       return {
         kind: fact.kind,
         producer: fact.producer,

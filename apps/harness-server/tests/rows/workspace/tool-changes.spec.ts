@@ -46,10 +46,10 @@ it('records what a call changed in its instance, by the call and under who made 
   const stamp = null
   const lines = { places: [], more: 1 }
   const { recorded, why } = await told([
-    { kind: 'read', path: 'a', version: digest, stamp },
-    { kind: 'written', path: 'a', before: 'absent', version: digest, stamp, lines },
-    { kind: 'moved', from: 'a', path: 'b', isDirectory: false, stamp },
-    { kind: 'removed', path: 'c', isDirectory: true, before: null },
+    { kind: 'read', atMs: 1, path: 'a', version: digest, stamp },
+    { kind: 'written', atMs: 1, path: 'a', before: 'absent', version: digest, stamp, lines },
+    { kind: 'moved', atMs: 1, from: 'a', path: 'b', isDirectory: false, stamp },
+    { kind: 'removed', atMs: 1, path: 'c', isDirectory: true, before: null },
   ])
   expect(why).toBeNull()
   expect(recorded).toEqual([
@@ -72,9 +72,9 @@ it('records what a call changed in its instance, by the call and under who made 
 })
 
 it('records nothing of a call that only read, and says why a change was not recorded', async () => {
-  const read = await told([{ kind: 'read', path: 'a', version: null, stamp: null }])
+  const read = await told([{ kind: 'read', atMs: 1, path: 'a', version: null, stamp: null }])
   expect(read).toEqual({ recorded: [], why: null })
-  const removed = { kind: 'removed', path: 'c', isDirectory: false, before: null } as const
+  const removed = { kind: 'removed', atMs: 1, path: 'c', isDirectory: false, before: null } as const
   const refused = await told([removed], { kind: 'refused', reason: 'no-instance' })
   expect(refused.why).toBe('no-instance')
   const down = await told([removed], { kind: 'unavailable', diagnostic: 'store' })

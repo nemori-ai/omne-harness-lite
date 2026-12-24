@@ -2,7 +2,6 @@ import type { ContentReference, MediaFacts } from '@omne-harness/content-block'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ToolExecutionContext, ToolExecutionScope } from './author-context.ts'
 import type { FixedToolRequest, ToolDefinition, ToolInvokeRequest } from './definitions.ts'
-import type { ToolFileTouches } from './file-touches.ts'
 import type { ToolStartRecord } from './ports.ts'
 import type {
   Adoption,
@@ -54,7 +53,6 @@ export type ProgramPosition = Readonly<{
         effect: Effect
         late: boolean
         media?: readonly PositionMedium[]
-        fileTouches?: ToolFileTouches
       }>
   )
 
@@ -100,7 +98,6 @@ export interface ToolChildren<P> {
         terminal: ToolTerminal
         effect: Effect
         media?: readonly PositionMedium[]
-        fileTouches?: ToolFileTouches
       }>,
   ): Reply<ProgramPosition>
   seal(input: CallAccess<P>): Reply<ProgramTable>

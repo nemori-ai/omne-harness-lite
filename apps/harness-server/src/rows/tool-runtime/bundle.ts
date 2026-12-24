@@ -30,6 +30,7 @@ import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
 import { toolCrossing } from './crossing.ts'
 import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
 import { slotStandings } from '../../slot-standing.ts'
+import { filesTouchedBySession } from './files-touched.ts'
 import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { callSettledIn } from '../workspace/file-news.ts'
@@ -129,6 +130,7 @@ function inputFor(
     principalCodec: releasePrincipalCodec,
     definitions: releaseCurrentDefinitions(root),
     commitAttempts: config.configuration.ledgerCommitAttempts,
+    filesTouched: filesTouchedBySession(root),
     forwarding: {
       authority: () => root.get(toolStartAuthorityKey, false),
       isParent: request => isReleaseToolsRequest(releaseOf(root), request),
