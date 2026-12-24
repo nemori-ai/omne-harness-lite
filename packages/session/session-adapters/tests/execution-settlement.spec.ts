@@ -609,7 +609,7 @@ describe('the Session acknowledges an execution once it has received all of it',
     expect(head.acknowledged).toBe(head.emitted)
   })
 
-  it('a block two executions of one session both name is stored for each: every block the open items of the second name is its own or shared', async () => {
+  it('the first message, which two executions of one session both name, is stored once: every block the open items of the second name is its own or shared', async () => {
     const s = await scene('blocks-per-execution')
     ok(await s.view.loopJournal.openLoop(s.openInput))
     const sibling = await nextRun(s, 2)
@@ -623,14 +623,20 @@ describe('the Session acknowledges an execution once it has received all of it',
       )
     const first = own(s.execution)
     const second = own(sibling.execution)
-    expect([...second].some(digest => first.has(digest))).toBe(true)
     const shared = new Set(select('SELECT digest FROM sl_blob').map(row => String(row[0])))
+    const message = String(
+      select('SELECT digest, payload FROM sl_blob').find(([, payload]) =>
+        unpackText(payload as Uint8Array).includes('input input-1'),
+      )?.[0],
+    )
+    expect(shared.has(message)).toBe(true)
+    expect(first.has(message) || second.has(message)).toBe(false)
     const named = new Set<string>()
     for (const [body] of select(
       `SELECT body FROM er_item WHERE execution = '${sibling.execution}' AND open = 1`,
     ))
       refsIn(JSON.parse(unpackText(body as Uint8Array)) as unknown, named)
-    expect(named.size).toBeGreaterThan(0)
+    expect([...named].map(blobRowDigest)).toContain(message)
     for (const digest of named)
       expect(second.has(blobRowDigest(digest)) || shared.has(blobRowDigest(digest)), digest).toBe(
         true,
