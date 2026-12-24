@@ -533,3 +533,18 @@ describe('a compaction call that settles', () => {
     ])
   })
 })
+
+describe('a compaction whose hint never comes', () => {
+  it('is quiet only while its task is under way, and is seen to have ended without the hint', async () => {
+    const options: Parameters<typeof fixture>[0] = { query: 'unknown', inspect: 'pending' }
+    const f = fixture(options)
+    expect(await f.steps.holds()).toBeNull()
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(await f.steps.holds()).toBe(true)
+    Object.assign(options, { inspect: 'away' })
+    expect(await f.steps.holds()).toBe(false)
+    Object.assign(options, { inspect: undefined })
+    expect(await f.steps.holds()).toBe(false)
+    expect(f.told).toHaveLength(1)
+  })
+})
