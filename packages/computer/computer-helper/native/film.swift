@@ -10,6 +10,17 @@ private let atRest = 7
 /// After a second without one, only one picture in four is compared with the one before.
 private let (asleep, naps) = (60, 4)
 
+/// The windows the system lets be taken, as it told of them before: it takes a while to tell of all.
+@MainActor private enum Shareable {
+  private static var known: [CGWindowID: SCWindow] = [:]
+  static func window(_ number: CGWindowID) async throws -> SCWindow? {
+    if let window = known[number] { return window }
+    let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+    known = Dictionary(content.windows.map { ($0.windowID, $0) }, uniquingKeysWith: { first, _ in first })
+    return known[number]
+  }
+}
+
 /// Everything here happens on one queue, on which the system also brings the pictures.
 final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
   let id: String
@@ -28,15 +39,16 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   private var wantsKey = true
   private var unchanged = 0
   private var over = false
+  private var rests = false
 
   init(_ window: Window, pixels: Double, send: @escaping @Sendable ([String: Any], Data?) -> Void) {
     (id, number, self.pixels, self.send) = (window.id, window.number, pixels, send)
   }
 
   func begin() async throws {
-    let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-    guard let window = content.windows.first(where: { $0.windowID == number }) else { throw Refused.gone }
+    guard let window = try await Shareable.window(number) else { throw Refused.gone }
     let made = SCStream(filter: SCContentFilter(desktopIndependentWindow: window), configuration: queue.sync { fitted() }, delegate: self)
+    queue.async { [self] in warms() }
     try made.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
     try await made.startCapture()
     let late = queue.sync { () -> Bool in
@@ -48,6 +60,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   /// Whoever watches starts anew: the next picture stands on its own.
   func look(pixels: Double) {
     queue.async { [self] in
+      rests = false
       (wantsKey, owed, flying) = (true, true, [])
       if pixels != self.pixels {
         self.pixels = pixels
@@ -62,9 +75,8 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
       settles()
     }
   }
-  func end() {
-    queue.async { [self] in close() }
-  }
+  func rest() { queue.async { [self] in rests = true } }
+  func end() { queue.async { [self] in close() } }
 
   private func close() {
     over = true
@@ -134,7 +146,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   }
 
   private func settles() {
-    guard owed, flying.count < inFlight, let last else { return }
+    guard owed, !rests, flying.count < inFlight, let last else { return }
     owed = false
     encode(last)
   }
@@ -166,6 +178,17 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   }
 
   private var encoding = (0, 0)
+  /// The first picture takes an encoder far longer than any after it: it has one nobody sees while the stream starts.
+  private func warms() {
+    prepare(size.width, size.height)
+    var blank: CVPixelBuffer?
+    let backed = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
+    CVPixelBufferCreate(nil, size.width, size.height, kCVPixelFormatType_32BGRA, backed, &blank)
+    guard let encoder, let blank else { return }
+    VTCompressionSessionEncodeFrame(
+      encoder, imageBuffer: blank, presentationTimeStamp: .zero, duration: .invalid, frameProperties: nil, infoFlagsOut: nil
+    ) { _, _, _ in }
+  }
   private func prepare(_ width: Int, _ height: Int) {
     if let encoder { VTCompressionSessionInvalidate(encoder) }
     (encoder, encoding, wantsKey) = (nil, (width, height), true)

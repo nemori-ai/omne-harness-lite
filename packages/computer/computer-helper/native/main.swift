@@ -128,7 +128,8 @@ private struct Unknown: Error {}
     case "watch": try await watch(word("window"), pixels: ask["pixels"] as? Double ?? 1)
     case "unwatch":
       watched.remove(word("window"))
-      films.removeValue(forKey: word("window"))?.end()
+      films[word("window")]?.rest()
+      ends(word("window"))
     case "seen": films[word("window")]?.seen(ask["number"] as? Int ?? 0)
     case "present": return (["came": try await present(word("window"))], nil)
     case "act": return (try await act(ask), nil)
@@ -163,10 +164,19 @@ private struct Unknown: Error {}
     return (NSNull(), nil)
   }
 
+  /// Whoever goes from one window to the next comes back often, and while one stream ends the system starts no other.
+  private func ends(_ id: String) {
+    guard let film = films[id] else { return }
+    Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(1500))
+      guard films[id] === film, !watched.contains(id) else { return }
+      films.removeValue(forKey: id)?.end()
+    }
+  }
   private func watch(_ id: String, pixels: Double) async throws {
-    if let film = films[id] { return film.look(pixels: pixels) }
     guard CGPreflightScreenCaptureAccess() else { throw Refused.withheld }
     watched.insert(id)
+    if let film = films[id] { return film.look(pixels: pixels) }
     let window = try await windows.ask(id) { $0 }
     guard watched.contains(id) else { return }
     if let film = films[id] { return film.look(pixels: pixels) }
