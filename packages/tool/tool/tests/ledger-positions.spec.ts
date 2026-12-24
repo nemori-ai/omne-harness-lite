@@ -118,6 +118,22 @@ describe('the position table of a program (TL-65 to TL-68)', () => {
     expect(none).not.toHaveProperty('media')
   })
 
+  it('keeps the files a result says were touched with it, and those of a later one instead', async () => {
+    const { children } = await world()
+    ok(await children.register(at(1)))
+    ok(await children.handOff({ ...parent, ordinal: 1 }))
+    const touching = (path: string) => ({
+      workspace: 'w',
+      instance: 'i',
+      files: [{ kind: 'removed' as const, path, isDirectory: false, before: null }],
+    })
+    const first = { ...retained(1), fileTouches: touching('a') }
+    expect(ok(await children.retain(first))).toMatchObject({ fileTouches: touching('a') })
+    const later = { ...retained(1, 'result-2'), fileTouches: touching('b') }
+    expect(ok(await children.retain(later))).toMatchObject({ fileTouches: touching('b') })
+    expect(ok(await children.retain(retained(1, 'result-3')))).not.toHaveProperty('fileTouches')
+  })
+
   it('retains nothing that was not handed off', async () => {
     const { children } = await world()
     ok(await children.register(at(1)))

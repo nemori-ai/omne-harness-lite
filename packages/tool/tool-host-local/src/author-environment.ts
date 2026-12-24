@@ -1,6 +1,8 @@
 import { requestOf } from './author-requests.ts'
 import { boundFiles } from './author-files.ts'
 import { directoryObserver, rememberDirectoryObserver } from './directory-visits.ts'
+import { touchingFiles } from './touching-files.ts'
+import { createFileTouches, rememberFileTouches, type FileTouches } from './file-touches.ts'
 import type {
   CommandFacility,
   CommandRetention,
@@ -100,20 +102,20 @@ export type AuthorEnvironmentInput<P> = Readonly<{
   /** The provider that stores products, taken anew at each put; absent while none is installed. */
   media: () => ToolMediaStore<P> | undefined
   reader?: (media: ToolMediaSink) => ToolMediaReader
-  reportDirectoryVisits?: boolean
+  observe?: Readonly<{ directories?: boolean; files?: boolean }>
   directory?: ToolCallDirectory
 }>
 
 /** The default directory of the author is the directory pinned in the request: one pinned value. */
 export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue {
-  const observer = directoryObserver(
-    input.reportDirectoryVisits && input.lease.placement.binding.kind === 'host_machine'
-      ? input.directory
-      : undefined,
-  )
+  const { observe } = input
+  const pinnedHere =
+    input.lease.placement.binding.kind === 'host_machine' ? input.directory : undefined
+  const observer = directoryObserver(observe?.directories ? pinnedHere : undefined)
+  const touches = createFileTouches(observe?.files ? pinnedHere : undefined)
   const media = productSink(input)
   const value = {
-    ...boundFacilities(input, observer),
+    ...boundFacilities(input, observer, touches),
     media,
     ...(input.reader === undefined ? {} : { reader: input.reader(media) }),
     device: <K extends FacilityKey>(descriptor: FacilityDescriptor<K>) =>
@@ -130,6 +132,7 @@ export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): To
           ...(pinned.files === undefined ? {} : { scope: pinned.files }),
         })
   rememberDirectoryObserver(environment, observer)
+  rememberFileTouches(environment, touches)
   return environment
 }
 
@@ -232,6 +235,7 @@ function boundProgram<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue
 function boundFacilities<P>(
   input: AuthorEnvironmentInput<P>,
   observer: ReturnType<typeof directoryObserver>,
+  touches: FileTouches,
 ): Omit<ToolEnvironmentValue, 'media' | 'device' | 'program'> {
   const base = () => requestOf(input)
   const absent = (requestId: string): FacilityResult<never> => ({
@@ -239,7 +243,10 @@ function boundFacilities<P>(
     requestId,
     reason: 'unavailable',
   })
-  const files = boundFiles(input, observer)
+  const files = touchingFiles(
+    boundFiles(input, observer, observer.enabled || touches.enabled),
+    touches,
+  )
 
   type RetentionRequest<O extends keyof CommandRetention<unknown>> = BusinessRequest<
     Parameters<NonNullable<CommandRetention<unknown>[O]>>[0]

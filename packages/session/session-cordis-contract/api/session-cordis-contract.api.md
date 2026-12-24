@@ -96,6 +96,8 @@
 - `ExecutionStatus` · 包 `@omne-harness/session-contract`
 - `ExternalCompletion` · 包 `@omne-harness/session-contract`
 - `FORK_SETTLED_WINDOW` · 包 `@omne-harness/session-contract`
+- `FileMark` · 包 `@omne-harness/session-contract`
+- `FileTouch` · 包 `@omne-harness/session-contract`
 - `ForkFacts` · 包 `@omne-harness/session-contract`
 - `ForkPoint` · 包 `@omne-harness/session-contract`
 - `ForkPointJudgment` · 包 `@omne-harness/session-contract`
@@ -293,6 +295,7 @@
 - `SessionFactBoundary` · 包 `@omne-harness/session-contract`
 - `SessionFactKind` · 包 `@omne-harness/session-contract`
 - `SessionFailure` · 包 `@omne-harness/session-contract`
+- `SessionFileTouches` · 包 `@omne-harness/session-contract`
 - `SessionFork` · 包 `@omne-harness/session-contract`
 - `SessionFrozen` · 包 `@omne-harness/session-contract`
 - `SessionHistory` · 包 `@omne-harness/session-contract`
@@ -373,6 +376,7 @@
 - `TodoMutationReceipt` · 包 `@omne-harness/session-contract`
 - `TodoPage` · 包 `@omne-harness/session-contract`
 - `TodoPageCursor` · 包 `@omne-harness/session-contract`
+- `TouchedFile` · 包 `@omne-harness/session-contract`
 - `UNKNOWN_MODEL_PROVENANCE` · 包 `@omne-harness/session-contract`
 - `UnarchivedLifecycle` · 包 `@omne-harness/session-contract`
 - `Utterance` · 包 `@omne-harness/session-contract`

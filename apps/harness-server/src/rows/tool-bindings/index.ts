@@ -29,6 +29,7 @@ import {
 } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
 import { webPortEntry } from './web-port.ts'
+import { toolChangesRecorded } from '../workspace/tool-changes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { createReleaseAvailability } from './availability.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
@@ -265,6 +266,7 @@ const bindingsPlugin: Plugin.Object = {
       authority: startAuthorityProxy(ctx, outboundGateOf(ctx)),
       scope: bundleScope(ctx),
       settle: bundleSettle(ctx),
+      filesTouched: toolChangesRecorded(ctx),
       children: () => holder.bundle?.value.children(),
       capability: releaseCapability(ctx, {
         tools,

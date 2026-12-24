@@ -116,6 +116,7 @@ export {
 } from './wait-contract.ts'
 export { createDefaultParameterCodec, judgeToolArguments } from './parameter-codec.ts'
 export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-codec.ts'
+export { FILE_TOUCH_LIMIT, isToolFileTouches } from './file-touches.ts'
 export { renderToolResult } from './result-rendering.ts'
 export { projectToolResult } from './result-projection.ts'
 export type {

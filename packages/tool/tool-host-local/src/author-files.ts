@@ -12,8 +12,9 @@ import type { directoryObserver } from './directory-visits.ts'
 export function boundFiles<P>(
   input: AuthorEnvironmentInput<P>,
   observer: ReturnType<typeof directoryObserver>,
+  observesDirectories = observer.enabled,
 ): ToolEnvironmentValue['files'] {
-  const observation = observer.enabled ? { observeDirectory: true as const } : {}
+  const observation = observesDirectories ? { observeDirectory: true as const } : {}
   const name = (
     operation: keyof FileSystemFacility<P>,
     path: string,

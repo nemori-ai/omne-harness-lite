@@ -583,3 +583,4 @@ export {
   type UtteranceResolver,
   type UtteranceResolverRegistry,
 } from './utterance-resolver.ts'
+export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts'

@@ -230,9 +230,13 @@ describe('the files of a workspace over workspace/v1', () => {
         const script = 'echo changed > src/cart.ts'
         await worked(tree, at, plan([command('Shell', 'execute', { script }, 'test call')]))
         await watch.after(written, 'the command')
-        expect(watch.frames.every(frame => JSON.stringify(frame) === '{"kind":"changed"}')).toBe(
-          true,
+        // What a file tool did is told by name; what a command did, only that something may have changed.
+        const byName = { files: ['src/coupon.ts'], moved: [], by: { kind: 'named', name: 'agent' } }
+        const told = watch.frames.filter(
+          frame => (frame as { change?: object }).change !== undefined,
         )
+        expect(told).toEqual([{ kind: 'changed', change: byName }])
+        expect(watch.frames.at(-1)).toEqual({ kind: 'changed' })
         expect(await aside.quiet()).toBe(1)
         // Opened again, it says so at once: what happened in between is read, not told.
         const again = watchedFiles(client, at)

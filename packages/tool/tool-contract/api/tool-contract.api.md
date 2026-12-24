@@ -31,6 +31,8 @@
 - `DurableEvidence` · 包 `@omne-harness/exchange-refs`
 - `Effect` · `results.d.ts`
 - `ExternalResponse` · `records.d.ts`
+- `FileContentDigest` · `file-touches.d.ts`
+- `FileStamp` · `file-touches.d.ts`
 - `FillValue` · `fill-value.d.ts`
 - `FixedToolRequest` · `definitions.d.ts`
 - `ForegroundReturn` · `operations.d.ts`
@@ -124,6 +126,8 @@
 - `ToolEnvironmentDeclaration` · `definitions.d.ts`
 - `ToolExecutionRef` · `execution.d.ts`
 - `ToolFailure` · `results.d.ts`
+- `ToolFileTouch` · `file-touches.d.ts`
+- `ToolFileTouches` · `file-touches.d.ts`
 - `ToolFixedReadArguments` · `tools-protocol.d.ts`
 - `ToolForwardIntent` · `forwarding.d.ts`
 - `ToolGate` · `definitions.d.ts`
@@ -262,6 +266,7 @@
 - `DEFAULT_RELEASE_DETAIL_POLICY` · `release-detail.d.ts`
 - `DrainState` · `records.d.ts`
 - `ExternalOperationResolution` · `records.d.ts`
+- `FILE_TOUCH_LIMIT` · `file-touches.d.ts`
 - `FactBatch` · `records.d.ts`
 - `FactProgress` · `records.d.ts`
 - `FactReceipt` · `records.d.ts`
@@ -513,6 +518,7 @@
 - `isProgramCall` · `program-call.d.ts`
 - `isProgramName` · `program-signature.d.ts`
 - `isProgramSettled` · `program.d.ts`
+- `isToolFileTouches` · `file-touches.d.ts`
 - `isToolSourcePrefix` · `entry-source.d.ts`
 - `isToolSourceSuspension` · `entry-source.d.ts`
 - `judgeCommittedToolResult` · `result-policy.d.ts`
@@ -2638,6 +2644,50 @@ export interface ToolCommands<P, B extends ContentBlock> {
 }
 ```
 
+## 声明文件 `file-touches.d.ts`
+
+```ts
+import { type LineChanges } from '@omne-harness/line-changes';
+import { type Check } from './shape.ts';
+export type FileContentDigest = `sha256:${string}`;
+export type FileStamp = Readonly<{
+    sizeBytes: number;
+    modifiedMs: number;
+}>;
+export type ToolFileTouch = Readonly<{
+    kind: 'read';
+    path: string;
+    version: FileContentDigest | null;
+    stamp: FileStamp | null;
+}> | Readonly<{
+    kind: 'written';
+    path: string;
+    before: FileContentDigest | 'absent' | null;
+    version: FileContentDigest | null;
+    stamp: FileStamp | null;
+    lines: LineChanges | null;
+}> | Readonly<{
+    kind: 'moved';
+    from: string;
+    path: string;
+    isDirectory: boolean;
+    stamp: FileStamp | null;
+}> | Readonly<{
+    kind: 'removed';
+    path: string;
+    isDirectory: boolean;
+    before: FileContentDigest | null;
+}>;
+export type ToolFileTouches = Readonly<{
+    workspace: string;
+    instance: string;
+    files: readonly ToolFileTouch[];
+}>;
+export declare const FILE_TOUCH_LIMIT = 1000;
+export declare const fileTouches: Check<ToolFileTouches>;
+export declare const isToolFileTouches: (value: unknown) => value is ToolFileTouches;
+```
+
 ## 声明文件 `fill-value.d.ts`
 
 ```ts
@@ -2858,6 +2908,7 @@ export { declaredReturn } from './return-description.ts';
 export { unmetConditions } from './conditions.ts';
 export { readSecretReference, secretReference, startsAsSecretReference, type SecretReference, type SecretReferenceParts, } from './secret-reference.ts';
 export type { FillValue } from './fill-value.ts';
+export type { FileContentDigest, FileStamp, ToolFileTouch, ToolFileTouches, } from './file-touches.ts';
 ```
 
 ## 声明文件 `json-tree.d.ts`
@@ -3559,6 +3610,7 @@ import type { ContentReference, MediaFacts } from '@omne-harness/content-block';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { ToolExecutionContext, ToolExecutionScope } from './author-context.ts';
 import type { FixedToolRequest, ToolDefinition, ToolInvokeRequest } from './definitions.ts';
+import type { ToolFileTouches } from './file-touches.ts';
 import type { ToolStartRecord } from './ports.ts';
 import type { Adoption, CallAccess, ToolCallId, ToolOperationId, ToolResultVersion } from './identity.ts';
 import type { ProgramFunction } from './program-signature.ts';
@@ -3604,6 +3656,7 @@ export type ProgramPosition = Readonly<{
     effect: Effect;
     late: boolean;
     media?: readonly PositionMedium[];
+    fileTouches?: ToolFileTouches;
 }>);
 export type ProgramFence = Readonly<{
     reach: 'foreground' | 'all';
@@ -3642,6 +3695,7 @@ export interface ToolChildren<P> {
         terminal: ToolTerminal;
         effect: Effect;
         media?: readonly PositionMedium[];
+        fileTouches?: ToolFileTouches;
     }>): Reply<ProgramPosition>;
     seal(input: CallAccess<P>): Reply<ProgramTable>;
     close(input: CallAccess<P> & Pick<ProgramFence, 'reach' | 'cause'>): Reply<ProgramTable>;
@@ -3765,6 +3819,7 @@ export { defineCommandTool, defineFunctionTool, defineToolOperation } from './re
 export { defineToolWaitContract, WAIT_REQUEST_MAX_BYTES, WAIT_RESPONSE_MAX_BYTES, } from './wait-contract.ts';
 export { createDefaultParameterCodec, judgeToolArguments } from './parameter-codec.ts';
 export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-codec.ts';
+export { FILE_TOUCH_LIMIT, isToolFileTouches } from './file-touches.ts';
 export { renderToolResult } from './result-rendering.ts';
 export { projectToolResult } from './result-projection.ts';
 export type { ToolAssetVersion, ToolGovernance, ToolImplementationFacts, ToolValueSchema, } from './definitions.ts';
@@ -4689,6 +4744,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import type { Outcome } from '@omne-harness/operation-result';
 import type { ToolCallLabel } from './call-label.ts';
 import type { ToolSchemaIdentity } from './definitions.ts';
+import type { ToolFileTouches } from './file-touches.ts';
 import type { Adoption, ConsumerRef, DurableEvidence, ToolBodyId, ToolCallId, ToolDeliveryId, ToolInstanceId, ToolOperationId, ToolResultVersion, ToolRevision, ToolWaitId } from './identity.ts';
 import type { ForegroundReturn } from './operations.ts';
 import type { ControlRecord, PhysicalExecution, QueuePosition, ToolTiming } from './records.ts';
@@ -4703,6 +4759,7 @@ export type ToolDirectoryVisit = Readonly<{
 export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     content: readonly B[];
     directoryVisit?: ToolDirectoryVisit;
+    fileTouches?: ToolFileTouches;
     ephemeralGroup?: string;
     data: ToolResultData;
     original: Readonly<{

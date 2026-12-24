@@ -49,8 +49,9 @@ type StartInput<P, E> = Omit<Parameters<ToolExecutorBinding<P, E>['start']>[0], 
   Readonly<{ start: Start }>
 type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, ToolPrimitiveFailure>
 import { directoryVisitOf } from './directory-visits.ts'
+import { childTouchesOf, fileTouchesOf, joinedTouches } from './file-touches.ts'
 import { personWaitEnded, personWaitOf } from './program-source.ts'
-import type { ToolDirectoryVisit } from '@omne-harness/tool-contract'
+import type { ToolDirectoryVisit, ToolFileTouches } from '@omne-harness/tool-contract'
 
 type Final = Extract<ToolExecutionFact, { kind: 'final' }>
 
@@ -93,6 +94,8 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
         operation: ToolOperationSlot
         arguments: unknown
         directoryVisit?: ToolDirectoryVisit | undefined
+        /** What this call and the calls its program made did with files. */
+        fileTouches?: ToolFileTouches | undefined
         outcome:
           | Readonly<{ kind: 'returned'; value: unknown }>
           | Readonly<{ kind: 'failed'; reason: string }>
@@ -100,6 +103,11 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
         execution: LocalAuthorExecution
       }>,
   ): Reply<Final>
+  /** What this call itself did with files, whatever becomes of its result. Nobody waits for the listener. */
+  filesTouched?(
+    call: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
+    touches: ToolFileTouches,
+  ): void
 }>
 
 type SuspendedSegment = Readonly<{
@@ -184,6 +192,28 @@ function noted<P>(
 ): ToolExecutionScope {
   noteCallFacts(scope.context, facts)
   return facts.request.invocation.kind === 'programmatic' ? markProgramCall(scope) : scope
+}
+
+type Ended<E> = Readonly<{
+  environment: E
+  operation: ToolOperationSlot
+  scope: ToolExecutionScope | undefined
+}>
+
+/** What the host saw of a call that is over. The files its program touched come with its own. */
+async function observedOf<P, E, B extends ContentBlock>(
+  { filesTouched }: Pick<LocalToolBindingsInput<P, E, B>, 'filesTouched'>,
+  call: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
+  { environment, operation, scope }: Ended<E>,
+) {
+  const own = fileTouchesOf(environment)
+  if (own !== undefined) filesTouched?.(call, own)
+  const isSegmented = operation.segments !== null
+  const ofProgram = scope === undefined ? [] : await childTouchesOf(scope.context, isSegmented)
+  return {
+    directoryVisit: directoryVisitOf(environment),
+    fileTouches: joinedTouches([own, ...ofProgram]),
+  }
 }
 
 type Suspended = Extract<AuthorSegment<Uint8Array, unknown>, { kind: 'suspended' }>
@@ -386,7 +416,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       ...input,
       operation,
       arguments: parsed,
-      directoryVisit: directoryVisitOf(environment),
+      ...(await observedOf(dependencies, input, { environment, operation, scope })),
       outcome,
       closing,
       execution,
@@ -440,7 +470,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       ...input,
       operation,
       arguments: parsed,
-      directoryVisit: directoryVisitOf(environment),
+      ...(await observedOf(dependencies, input, { environment, operation, scope })),
       outcome,
       closing: closing ?? Promise.resolve(succeed(undefined)),
       execution,

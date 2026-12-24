@@ -13,11 +13,7 @@ import {
   type ToolStartAuthority,
 } from '@omne-harness/tool-contract/provider'
 import { completedFinal, createMemoryToolStartAuthority } from '@omne-harness/tool-contract/testing'
-import {
-  createLocalToolBindings,
-  createLocalToolCatalog,
-  type LocalToolBindingsInput,
-} from '@omne-harness/tool-host-local'
+import { createLocalToolCatalog, type LocalToolBindingsInput } from '@omne-harness/tool-host-local'
 import {
   authorAccess,
   authorAuthority,
@@ -34,6 +30,8 @@ import {
   scriptedVerifier,
   tenantB,
 } from './binding-values.ts'
+import { createLocalToolBindings } from '../src/executor-binding.ts'
+import { rememberFileTouches, type FileTouches } from '../src/file-touches.ts'
 import { localAuthorEvidence } from '../src/live-author-execution.ts'
 import {
   adoption,
@@ -77,6 +75,7 @@ async function harness(
   let consumed = 0
   const authority = createMemoryToolStartAuthority<string>()
   const settlements: Settlement[] = []
+  const touched: unknown[] = []
   const closes: string[] = []
   const make = () =>
     createLocalToolBindings({
@@ -116,6 +115,7 @@ async function harness(
         settlements.push(input)
         return settleWith === undefined ? succeed(completedFinal()) : settleWith(input)
       },
+      filesTouched: ({ call }, touches) => void touched.push([call, touches]),
     })
   const bindings = make()
   const resolve = async (fixedRequest = fixed, call = 'first', over = bindings) =>
@@ -145,12 +145,36 @@ async function harness(
     resolve,
     input,
     settlements,
+    touched,
     closes,
     consumed: () => consumed,
     authority,
     rebuild: make,
   }
 }
+
+describe('the files a call touched', () => {
+  it('are told once it is over, to whoever listens and with its result, and not when it touched none', async () => {
+    const fixture = await harness(authorModule(async () => 'done'))
+    const touches = {
+      workspace: 'wsp_1',
+      instance: 'wsi_1',
+      files: [{ kind: 'removed' as const, path: 'a.ts', isDirectory: false, before: null }],
+    }
+    const environment = {}
+    rememberFileTouches(environment, { receipt: () => touches } as unknown as FileTouches)
+    for (const [call, given] of [
+      ['first', environment],
+      ['second', {}],
+    ] as const) {
+      const binding = await fixture.resolve(fixture.fixed, call)
+      unbox(await binding.start(await fixture.input(fixture.fixed, call), given))
+    }
+    await expect.poll(() => fixture.settlements).toHaveLength(2)
+    expect(fixture.settlements.map(settled => settled.fileTouches)).toEqual([touches, undefined])
+    expect(fixture.touched).toEqual([['first', touches]])
+  })
+})
 
 describe('author binding registration ownership', () => {
   it('preserves reserved and active pins when rejecting invalid start inputs', async () => {

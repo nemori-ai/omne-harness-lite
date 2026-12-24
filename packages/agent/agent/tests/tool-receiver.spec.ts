@@ -900,6 +900,39 @@ it.each(['retry', 'recover'] as const)(
   },
 )
 
+describe('the files a received tool result says were touched', () => {
+  const materialWith = (base: ToolDelivery<ContentBlock>, fileTouches: unknown) => {
+    if (base.kind !== 'result') throw new Error('result delivery required')
+    return toolDeliveryMaterial(access, {
+      ...base,
+      value: { ...base.value, fileTouches } as typeof base.value,
+    })
+  }
+
+  it('come through whole, and with a file that is told wrong nothing does', async () => {
+    const s = await setup()
+    const file = { kind: 'removed', path: 'a.ts', isDirectory: false, before: null }
+    const span = { start: 0, count: 1 }
+    const written = {
+      kind: 'written',
+      path: 'b.ts',
+      before: 'absent',
+      version: `sha256:${'a'.repeat(64)}`,
+      stamp: { sizeBytes: 2, modifiedMs: 1.5 },
+      lines: {
+        places: [{ before: span, after: span, text: { removed: [], added: ['b'] } }],
+        more: 0,
+      },
+    }
+    const touches = { workspace: 'w', instance: 'i', files: [file, written] }
+    expect(
+      decodeAgentToolDeliveryMaterial(materialWith(s.delivery, touches))?.delivery,
+    ).toMatchObject({ value: { fileTouches: touches } })
+    const wrong = { ...touches, files: [{ ...file, path: '../a.ts' }] }
+    expect(decodeAgentToolDeliveryMaterial(materialWith(s.delivery, wrong))).toBeNull()
+  })
+})
+
 describe('received tool result ephemeralGroup boundary', () => {
   const materialWithGroup = (base: ToolDelivery<ContentBlock>, group: unknown) => {
     if (base.kind !== 'result') throw new Error('result delivery required')

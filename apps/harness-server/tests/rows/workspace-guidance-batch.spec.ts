@@ -96,7 +96,7 @@ async function fixture(rooted: boolean) {
         facilities: ['files'],
       },
       media: () => undefined,
-      reportDirectoryVisits: true,
+      observe: { directories: true },
       directory: {
         path: root,
         files: scope,

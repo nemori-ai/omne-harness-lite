@@ -36,6 +36,14 @@ export type RuntimeAuthorExecution = Pick<
   'scope' | 'settle'
 >
 
+const observedOf = ({
+  directoryVisit,
+  fileTouches,
+}: Parameters<RuntimeAuthorExecution['settle']>[0]) => ({
+  ...(directoryVisit === undefined ? {} : { directoryVisit }),
+  ...(fileTouches === undefined ? {} : { fileTouches }),
+})
+
 function interruption(call: Parameters<RuntimeAuthorExecution['settle']>[0]): ToolTerminal | null {
   if (!call.execution.signal.aborted) return null
   const control: unknown = call.execution.signal.reason
@@ -387,7 +395,7 @@ export function createRuntimeAuthorExecution(
             ...final,
             result: {
               ...final.result,
-              ...(call.directoryVisit === undefined ? {} : { directoryVisit: call.directoryVisit }),
+              ...observedOf(call),
             },
             effect: {
               kind: 'unknown',

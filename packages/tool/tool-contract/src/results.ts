@@ -8,6 +8,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { ToolCallLabel } from './call-label.ts'
 import type { ToolSchemaIdentity } from './definitions.ts'
+import type { ToolFileTouches } from './file-touches.ts'
 import type {
   Adoption,
   ConsumerRef,
@@ -35,6 +36,7 @@ export type ToolDirectoryVisit = Readonly<{
 export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
   content: readonly B[]
   directoryVisit?: ToolDirectoryVisit
+  fileTouches?: ToolFileTouches
   ephemeralGroup?: string
   data: ToolResultData
   original:

@@ -1,3 +1,4 @@
+import { touchedFilesAfter } from './touched-files.ts'
 import { applyWorkspaceVisit } from './workspace-visit.ts'
 import { validateResult } from './call-state.ts'
 import { evidenceFields } from './session-validation.ts'
@@ -130,6 +131,8 @@ export function applyProducerFact(
     )
       return 'final delivery without its original binding'
     if (fact.directoryVisit !== undefined) applyWorkspaceVisit(draft, call.id, fact.directoryVisit)
+    if (fact.fileTouches !== undefined)
+      draft.touchedFiles = touchedFilesAfter(draft.touchedFiles ?? [], fact.fileTouches)
     draft.consumptions = draft.consumptions.map(item =>
       item.id === call.id ? { ...item, delivered: fact.source } : item,
     )

@@ -33,6 +33,7 @@ import type {
   SessionTransactionPort,
   WorkSnapshot,
   ProducerRef,
+  FileTouch,
   SessionCallBinding,
 } from '@omne-harness/session-contract'
 import { sessionKey, sessionTransactionsKey } from '@omne-harness/session-cordis-contract/cordis'
@@ -41,6 +42,8 @@ import {
   resolveToolInvocationRef,
   type ToolCallId,
   type ToolDelivery,
+  type ToolFileTouch,
+  type ToolFileTouches,
 } from '@omne-harness/tool-contract'
 import { backgroundReminder } from './background-reminder.ts'
 import { canonical } from '../testing/canonical.ts'
@@ -221,6 +224,29 @@ const agentAction = (consumer: ToolEntry['consumer']) =>
 const awaitedOf = (consumer: ToolEntry['consumer']) =>
   agentAction(consumer) && awaitsOutcome(consumer.position) ? { awaitedBy: consumer.work } : {}
 
+const NOT_TOLD = { version: null, stamp: null } as const
+
+function fileTouch(touch: ToolFileTouch): FileTouch {
+  switch (touch.kind) {
+    case 'read':
+    case 'written':
+      return { kind: 'seen', path: touch.path, version: touch.version, stamp: touch.stamp }
+    case 'moved': {
+      const { from, path, isDirectory, stamp } = touch
+      return { kind: 'moved', from, path, isDirectory, ...NOT_TOLD, stamp }
+    }
+    case 'removed':
+      return { kind: 'gone', path: touch.path, isDirectory: touch.isDirectory }
+  }
+}
+
+/** The lines that were changed stay with the call: the session keeps which files, and as what it knew them last. */
+const sessionFileTouches = ({ workspace, instance, files }: ToolFileTouches) => ({
+  workspace,
+  instance,
+  files: files.map(fileTouch),
+})
+
 // The result of a call whose placeholder the channel holds is also its background outcome; Tool
 // releases a placeholder before it pushes the result, so the placeholder comes first.
 function interpretationOf(
@@ -257,6 +283,9 @@ function interpretationOf(
                   ...(backgrounded ? {} : { batch }),
                 },
               }),
+          ...(delivery.value.fileTouches === undefined
+            ? {}
+            : { fileTouches: sessionFileTouches(delivery.value.fileTouches) }),
         },
         ...(delivery.account === null ? [] : [account]),
         ...(backgrounded

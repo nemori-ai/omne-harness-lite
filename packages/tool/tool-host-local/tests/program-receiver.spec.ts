@@ -218,6 +218,23 @@ describe('the receiver of a program position (TL-73)', () => {
     ])
   })
 
+  it('the position keeps which files the call touched, not the lines it changed', async () => {
+    const w = await world()
+    const file = {
+      kind: 'written',
+      path: 'a.ts',
+      before: 'absent',
+      version: null,
+      stamp: null,
+      lines: { places: [], more: 1 },
+    }
+    const place = { workspace: 'wsp_1', instance: 'wsi_1' }
+    const value = { ...result.value, fileTouches: { ...place, files: [file] } }
+    ok(await w.push({ ...result, value } as unknown as typeof result))
+    const kept = { ...place, files: [{ ...file, lines: null }] }
+    expect(w.log).toEqual([['retain', expect.objectContaining({ fileTouches: kept })]])
+  })
+
   it('a placeholder only moves the position to the background and does not answer the program', async () => {
     const w = await world()
     const gone = new AbortController()

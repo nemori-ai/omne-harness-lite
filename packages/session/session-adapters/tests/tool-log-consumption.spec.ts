@@ -286,6 +286,53 @@ describe('a Tool received entry becomes one entries-channel Session batch', () =
     ).toBe(true)
   })
 
+  it('the files a result says were touched go with its execution, without the lines that changed', async () => {
+    const s = await toolScene('touched')
+    const { material: _material, ...draft } = s.result
+    const stamp = { sizeBytes: 3, modifiedMs: 1 }
+    const version = `sha256:${'a'.repeat(64)}` as const
+    const place = { workspace: 'wsp_1', instance: 'wsi_1' }
+    const fileTouches = {
+      ...place,
+      files: [
+        { kind: 'read', path: 'a', version, stamp },
+        {
+          kind: 'written',
+          path: 'b',
+          before: 'absent',
+          version,
+          stamp,
+          lines: { places: [], more: 1 },
+        },
+        { kind: 'moved', from: 'b', path: 'c', isDirectory: false, stamp },
+        { kind: 'removed', path: 'a', isDirectory: false, before: version },
+      ],
+    } as const
+    const touched = materialOf(s.access.tenant, draft, value => {
+      const { delivery } = value as { delivery: { value: object } }
+      return withDelivery(value, { value: { ...delivery.value, fileTouches } })
+    })
+    await receive(s, s.result, 'touched', touched)
+    const f = await assembled(s)
+
+    ok(await f.consume())
+
+    expect(f.commits[0]?.observation.items[0]?.interpretation[0]).toMatchObject({
+      kind: 'execution',
+      fileTouches: {
+        ...place,
+        files: [
+          { kind: 'seen', path: 'a', version, stamp },
+          { kind: 'seen', path: 'b', version, stamp },
+          { kind: 'moved', from: 'b', path: 'c', isDirectory: false, version: null, stamp },
+          { kind: 'gone', path: 'a', isDirectory: false },
+        ],
+      },
+    })
+    const work = ok(await s.backend.transactions.readWork(s.access))
+    expect(work.touchedFiles).toEqual([{ ...place, path: 'c', version, stamp }])
+  })
+
   it('a result without an account gives no account link: no report is not zero', async () => {
     const s = await toolScene('no-account')
     await receive(s, resultEntry(s.account, false), 'unreported')

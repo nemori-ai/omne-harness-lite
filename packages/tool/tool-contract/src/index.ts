@@ -253,3 +253,9 @@ export {
   type SecretReferenceParts,
 } from './secret-reference.ts'
 export type { FillValue } from './fill-value.ts'
+export type {
+  FileContentDigest,
+  FileStamp,
+  ToolFileTouch,
+  ToolFileTouches,
+} from './file-touches.ts'

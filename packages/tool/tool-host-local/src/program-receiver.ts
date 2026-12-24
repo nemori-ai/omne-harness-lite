@@ -13,6 +13,7 @@ import {
   type ToolTerminal,
 } from '@omne-harness/tool-contract'
 import type { PositionMedium, ToolChildren } from '@omne-harness/tool-contract/provider'
+import { withoutLines } from './file-touches.ts'
 import { readIssued, sourceKey } from './invocation-forwarding.ts'
 import type { LocalInvocationSourceInput } from './invocation-source.ts'
 import { programPositionOf, TOOL_PROGRAM_OWNER } from './program-source.ts'
@@ -140,12 +141,14 @@ export function createProgramReceiver<P, B extends ContentBlock>(
     const { terminal, effect } = delivery
     const result = delivery.key.result
     const media = mediaOf(delivery.value.content)
+    const { fileTouches } = delivery.value
     const kept = await children.retain({
       ...at,
       result,
       terminal,
       effect,
       ...(media.length === 0 ? {} : { media }),
+      ...(fileTouches === undefined ? {} : { fileTouches: withoutLines(fileTouches) }),
     })
     if ('failure' in kept) return retainedFailure(kept.failure)
     const data = structuredClone(delivery.value.data)

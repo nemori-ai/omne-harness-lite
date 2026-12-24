@@ -32,6 +32,7 @@ import {
 import type { ContentBlock } from '@omne-harness/content-block'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import type { LocalToolBindingRegistry } from './bindings.ts'
+import { rememberChildTouches } from './file-touches.ts'
 import { operationOf, readCallArguments } from './executor-binding.ts'
 import type { LocalInvocationSource } from './invocation-source.ts'
 import type { ProgramArrival } from './program-receiver.ts'
@@ -420,6 +421,23 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
         pause: pauseOf(signal, input.retryMs),
       }
       const calls: Calls = new Map()
+      const table = async (): Reply<ProgramTable> => {
+        const { principal, tenant, call } = parent
+        const children = input.children()
+        return children === undefined
+          ? fail(ended('The position table is absent.'))
+          : children.table({ principal, tenant, call })
+      }
+      rememberChildTouches(scope.context, async mayHaveEarlier => {
+        const made = calls.size > 0 || mayHaveEarlier ? await table() : null
+        return made === null || 'failure' in made
+          ? []
+          : made.ok.positions.flatMap(position =>
+              position.state === 'retained' && position.fileTouches !== undefined
+                ? [position.fileTouches]
+                : [],
+            )
+      })
       const value: ProgramTools = {
         functions: names =>
           signal.aborted
@@ -443,13 +461,7 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
           return answer
         },
         settle: () => settle(run, calls),
-        table: async () => {
-          const { principal, tenant, call } = parent
-          const children = input.children()
-          return children === undefined
-            ? fail(ended('The position table is absent.'))
-            : children.table({ principal, tenant, call })
-        },
+        table,
         abandon: () => abandon(run),
       }
       return attachProgramTools(scope, {
