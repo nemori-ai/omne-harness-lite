@@ -5,6 +5,8 @@ import {
   tenant,
   workspaceCodec,
 } from '@omne-harness/legal-identity'
+import { directoryInForce } from '@omne-harness/session-adapters/cordis'
+import { drbDirectoryTargetsOf, drbWorkspacesOf } from '../../../src/rows/drb-session/targets.ts'
 import {
   heldOf,
   selectionsOf,
@@ -63,7 +65,7 @@ function ports(
 }
 
 describe('the selection of a session that stands at a DRB', () => {
-  const drb = { drb: 'drb_1', basis: 'in-use@2' }
+  const drb = { drb: 'drb_00000001', basis: 'in-use@2' }
   const work = {
     ok: { creation: { workspace: null, workspaceAttachment: null, drb }, changes: [], revision: 3 },
   }
@@ -74,10 +76,16 @@ describe('the selection of a session that stands at a DRB', () => {
       { member: 'm1', directory: '/srv/notes', files: { read: '/srv/notes', write: '/srv/notes' } },
       { member: 'm2', directory: '/srv/blog', files: { read: '/srv/blog', write: '/srv/blog' } },
     ]
-    const held = { state: 'drb', drb: 'drb_1', roots, directory: '/srv/notes', files } as const
+    const held = {
+      state: 'drb',
+      drb: 'drb_00000001',
+      roots,
+      directory: '/srv/notes',
+      files,
+    } as const
     const attached = [
       { workspace: written('notes'), standing: { state: 'usable', directory: '/srv/notes' } },
-      { workspace: written('blog'), standing: { state: 'unread', reason: 'no-answer' } },
+      { workspace: written('blog'), standing: { state: 'usable', directory: '/srv/blog' } },
     ] as const
     const now = ports(work, held as never, attached)
     expect(await now.read()).toEqual({
@@ -94,21 +102,93 @@ describe('the selection of a session that stands at a DRB', () => {
       },
       revision: '3',
     })
-    expect(now.asked.at(-1)).toBe('drb_1')
+    expect(now.asked.at(-1)).toBe('drb_00000001')
+  })
+
+  it('lists every workspace DRB has attached while one of them does not answer, and gives no directory for the whole', async () => {
+    const id = (n: number) => String(n).repeat(26)
+    const member = (n: number, gave: string) => ({
+      from: [`m${String(n)}`],
+      ref: {
+        kind: 'workspace',
+        identity: `wsp_${id(n)}`,
+        scope: { instance: `wsi_${id(n)}` },
+      },
+      role: { name: `role ${String(n)}`, purpose: '' },
+      gave,
+    })
+    const answers = async (...gave: readonly string[]) => {
+      const members = gave.map((each, index) => member(index + 1, each))
+      const roots = members
+        .filter(each => each.gave === 'something')
+        .map(({ from }) => ({
+          from,
+          directory: `/srv/${from[0]!}`,
+          scope: { read: `/srv/${from[0]!}`, write: `/srv/${from[0]!}` },
+        }))
+      const value = { state: 'usable', revision: 2, members, roots }
+      const services = { selection: { of: async () => ({ kind: 'done', value }) } } as never
+      return selectionsOf({
+        readWork: async () => work as never,
+        directories: () => ({
+          inForce: input =>
+            directoryInForce(
+              {
+                defaultDirectory: '/srv/default',
+                targets: () => undefined,
+                drbTargets: () => drbDirectoryTargetsOf(() => services),
+              },
+              input,
+            ),
+        }),
+        drbWorkspaces: ({ principal, tenant }, drb) =>
+          drbWorkspacesOf(() => services, { principal, tenant, drb }),
+      }).read(ACCESS)
+    }
+    const usable = (n: number) => ({
+      workspace: { workspace: `wsp_${id(n)}`, name: `m${String(n)}`, writable: true },
+      standing: { state: 'usable', directory: `/srv/m${String(n)}` },
+    })
+    expect(await answers('something', 'no-answer', 'something')).toMatchObject({
+      kind: 'read',
+      selection: { kind: 'drb', ...drb },
+      directory: { state: 'unread', reason: 'no-answer' },
+      attached: [
+        usable(1),
+        {
+          workspace: { workspace: `wsp_${id(2)}`, name: 'role 2', unread: true },
+          standing: { state: 'unread', reason: 'no-answer' },
+        },
+        usable(3),
+      ],
+      revision: '3',
+    })
+    expect(await answers('something', 'something')).toMatchObject({
+      directory: { state: 'drb', directory: '/srv/m1' },
+      attached: [usable(1), usable(2)],
+    })
   })
 
   it('is unavailable while DRB cannot tell what it has attached: that is not none', async () => {
-    const held = { state: 'drb', drb: 'drb_1', roots: [], directory: '/srv/notes', files: {} }
-    const silent = selectionsOf({
-      readWork: async () => work as never,
-      directories: () => ({ inForce: async () => held as never }),
-      drbWorkspaces: async () => undefined,
-    })
-    expect(await silent.read(ACCESS)).toEqual({ kind: 'unavailable' })
+    const held = {
+      state: 'drb',
+      drb: 'drb_00000001',
+      roots: [],
+      directory: '/srv/notes',
+      files: {},
+    }
+    for (const now of [held, { unavailable: 'the DRB provider is not installed' }]) {
+      const silent = selectionsOf({
+        readWork: async () => work as never,
+        directories: () => ({ inForce: async () => now as never }),
+        drbWorkspaces: async () => undefined,
+      })
+      expect(await silent.read(ACCESS)).toEqual({ kind: 'unavailable' })
+    }
   })
 
   it('is selected but unusable, with the reason, when the DRB is not in use: what it had attached is what was last written down', async () => {
-    const held = { state: 'unusable', drb: 'drb_1', reason: 'released' } as const
+    const held = { state: 'unusable', drb: 'drb_00000001', reason: 'released' } as const
     const creation = { ...work.ok.creation, attached: [written('notes')] }
     expect(await ports({ ok: { ...work.ok, creation } }, held as never).read()).toEqual({
       kind: 'read',

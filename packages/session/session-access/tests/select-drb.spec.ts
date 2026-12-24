@@ -214,6 +214,27 @@ describe('read-resource-selection of a DRB', () => {
     })
   })
 
+  it('answers a DRB whose directory cannot be told now as that DRB without a directory, with why, and the workspaces in it', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const directory = { state: 'unread', reason: 'no-answer' } as const
+    const attached = [
+      { workspace: DRB_ATTACHED[0]!, standing: { state: 'usable', directory: DRB_DIRECTORY } },
+    ] as const
+    world.holdSelection({ kind: 'read', selection, directory, attached, revision: '4' })
+    expect(await read(world, session)).toMatchObject({
+      outcome: 'succeeded',
+      body: {
+        resource: TO_DRB,
+        state: 'drb',
+        directory: null,
+        roots: [],
+        reason: 'no-answer',
+        attached: [{ state: 'usable', directory: DRB_DIRECTORY }],
+      },
+    })
+  })
+
   it('answers a DRB that cannot be used with the reason', async () => {
     const world = createWorld()
     const session = await created(world)

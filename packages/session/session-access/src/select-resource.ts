@@ -165,6 +165,8 @@ function placeOf(
   switch (directory.state) {
     case 'unusable':
       return { state: directory.state, directory: null, roots: [], reason: directory.reason }
+    case 'unread':
+      return { state: 'drb', directory: null, roots: [], reason: directory.reason }
     case 'drb': {
       const roots = directory.roots.map(({ member, directory }) => ({ member, directory }))
       return { state: directory.state, directory: directory.directory, roots, reason: null }

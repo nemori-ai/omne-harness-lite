@@ -37,6 +37,7 @@ export type SelectionPorts = Readonly<{
 type Access = Pick<Parameters<ResourceSelections['read']>[0], 'principal' | 'tenant'>
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
+const UNREAD = Object.freeze({ state: 'unread', reason: 'no-answer' } as const)
 
 function attachedDirectly(
   { workspace, attachment }: Extract<SelectedResource, { kind: 'workspace' }>,
@@ -46,14 +47,14 @@ function attachedDirectly(
   const text = workspaceCodec.encode(workspace)
   if (!text.ok) throw new TypeError('the selected workspace is not a minted workspace')
   const { instance } = attachment
-  const gives = held.state === 'unusable' ? null : held.directory
+  const gives = 'reason' in held ? null : held.directory
   const name =
     attachedWorkspaces(work)[0]?.name ?? (gives === null ? instance : nameOfDirectory(gives))
   return {
     workspace: { workspace: text.value, instance, name, writable: true },
     standing:
-      held.state === 'unusable'
-        ? { state: 'unusable', reason: held.reason }
+      'reason' in held
+        ? { state: held.state, reason: held.reason }
         : { state: 'usable', directory: held.directory },
   }
 }
@@ -85,10 +86,10 @@ export function selectionsOf(ports: SelectionPorts): ResourceSelections {
       if (work === undefined || directories === undefined) return UNAVAILABLE
       if ('failure' in work) return { kind: 'refused', failure: work.failure }
       const { principal, tenant } = access
-      const held = await directories.inForce({ principal, tenant, snapshot: work.ok })
-      if ('unavailable' in held) return UNAVAILABLE
       const selection = selectedResource(work.ok)
-      const directory = heldOf(held)
+      const held = await directories.inForce({ principal, tenant, snapshot: work.ok })
+      if ('unavailable' in held && selection.kind !== 'drb') return UNAVAILABLE
+      const directory = 'unavailable' in held ? UNREAD : heldOf(held)
       const attached = await attachedNow(ports, access, work.ok, selection, directory)
       if (attached === undefined) return UNAVAILABLE
       return {

@@ -156,6 +156,7 @@ export type HeldWorkingDirectory =
       roots: readonly Readonly<{ member: string; directory: string }>[]
     }>
   | Readonly<{ state: 'unusable'; reason: string }>
+  | Readonly<{ state: 'unread'; reason: string }>
 
 export type AttachedNow = Readonly<{
   workspace: AttachedWorkspace
