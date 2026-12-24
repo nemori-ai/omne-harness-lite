@@ -7,11 +7,13 @@ import {
 } from '@omne-harness/pi-ai-transport/family-kit'
 
 const READ = '2026-12-24'
+const TRIED = '2026-12-24'
 const ARK = 'https://docs.byteplus.com/en/docs/ModelArk'
 const image = documented(`${ARK}/image-generation-tutorial`, READ)
 const seedance = documented(`${ARK}/seedance-2-5-prompt-guide`, READ)
 const task = documented(`${ARK}/create-video-generation-task-api`, READ)
 const tutorial = documented(`${ARK}/seedance-2-5-and-2-6`, READ)
+const newest = documented(`${ARK}/seedance-2-6`, READ)
 const sound = documented(`${ARK}/seed-audio-1-5`, READ)
 const script = documented(`${ARK}/seed-audio-1-5-prompt-guide`, READ)
 const images = documented('https://openrouter.ai/api/v1/images/models', READ)
@@ -114,6 +116,104 @@ const seedanceGuide = (
     ],
   }) as const
 
+const seedance26Guide = (
+  given: Readonly<{ cost: readonly GenerationNote[]; notMeasured: string; smallest: string }>,
+) =>
+  ({
+    tasks: [
+      {
+        task: 'text-to-video',
+        parameters: {
+          prompt:
+            '0s-3s: a shop on a rainy night, medium shot, a man in a wet raincoat pushes the door open and asks: {还有热的吗？}\n3s-6s: cut to the till, close-up, the clerk looks up, smiles and answers: {就剩这一碗，给你留着呢。}\n<rain><door bell>. No subtitles, no BGM.',
+          durationSeconds: 6,
+          resolution: '720p',
+          aspectRatio: '16:9',
+          audio: true,
+        },
+      },
+      {
+        task: 'frames-to-video',
+        parameters: {
+          prompt: 'The lights of the shop go out one by one. Fixed camera, nobody, only rain.',
+          durationSeconds: 4,
+          resolution: '720p',
+          firstFrame: 1,
+          lastFrame: 1,
+        },
+      },
+      {
+        task: 'references-to-video',
+        parameters: {
+          prompt:
+            'Image 1 is Lin, Image 2 is the shop. 0s-2s: wide, Lin steps out of the shop of Image 2. 2s-4s: cut to her close-up, she says: {老周，伞忘了。} No subtitles, no BGM.',
+          durationSeconds: 4,
+          resolution: '720p',
+          aspectRatio: '16:9',
+          images: 2,
+        },
+      },
+    ],
+    media: {
+      firstFrame: [
+        measured(
+          TRIED,
+          'The film opens on it and takes its shape: an aspectRatio beside it was not followed.',
+        ),
+      ],
+      lastFrame: [measured(TRIED, 'The film ended on it. Make it the shape of the first.')],
+      images: [
+        newest(
+          'People, places, props or looks. The prompt names them Image 1, Image 2 in the order given and says what each is for.',
+        ),
+        measured(TRIED, 'A face, its clothes and the words of a sign were kept over a cut.'),
+      ],
+    },
+    own: {
+      'x-format': [
+        measured(
+          TRIED,
+          'mov came in 4:4:4 colour with unpacked sound: for a film to be cut or graded. Without it, mp4.',
+        ),
+      ],
+    },
+    leftOut: [videos('Sound is made unless audio is false.')],
+    prompt: [
+      task(
+        'Keep it under 1,000 English words or 500 Chinese characters: past that the model drops details.',
+      ),
+      measured(
+        TRIED,
+        'One film holds several shots: two, each with its time and its Chinese line, came with the cut in place, both lines word for word, each from its own speaker.',
+      ),
+      newest(
+        'Marks: {speech}, <sound effect>, (music), 【subtitle】. Before a line that is not Chinese, name its language.',
+      ),
+      seedance('Times in whole seconds, without gaps. Say what must not be: "no subtitles".'),
+    ],
+    pitfalls: [
+      measured(
+        TRIED,
+        'A photographic face is refused at once, free, even one another model made. A face made by Seedream 5.5 and sent unchanged, within 30 days, is taken.',
+      ),
+      measured(
+        TRIED,
+        'A film can fail at its end because its sound is like a protected work, free of charge: say which sounds you want, or "no BGM".',
+      ),
+      measured(
+        TRIED,
+        'Films and recordings are taken only at a public address, so not here: to change a film, go on with it or speak in a given voice, meta/muse-video-2 takes them.',
+      ),
+      measured(TRIED, given.smallest),
+      newest('Past 720p the film is 10-bit H.265, which some players do not open.'),
+    ],
+    cost: given.cost,
+    notMeasured: [
+      videos(given.notMeasured),
+      measured(TRIED, 'How close the lips are to the words was not judged.'),
+    ],
+  }) as const
+
 export const BYTEDANCE_GUIDES: GenerationGuides = {
   'bytedance-seed/seedream-5-5': {
     tasks: [
@@ -186,6 +286,30 @@ export const BYTEDANCE_GUIDES: GenerationGuides = {
         '0.000007 USD a video token: worked out, about 0.07 USD a second at 480p and 0.15 at 720p.',
       ),
     ],
+  }),
+  'bytedance/seedance-2.6': seedance26Guide({
+    smallest:
+      'No 480p: draft with bytedance/seedance-2.6-flash at 720p, which reads the same prompt.',
+    cost: [
+      measured(
+        TRIED,
+        '720p cost 0.255 USD a second, 4K 1.02, in any shape; 4 to 6 seconds took 2 to 4 minutes.',
+      ),
+      videos('1080p: worked out, 0.62 USD a second.'),
+    ],
+    notMeasured:
+      'Lengths past 6 seconds, 1080p, the ratios beside 16:9 and 1:1 and more than 2 images are of the public list; lastFrame, x-format and audio off were tried on the Flash.',
+  }),
+  'bytedance/seedance-2.6-flash': seedance26Guide({
+    smallest: '480p is refused: 720p is the smallest.',
+    cost: [
+      measured(
+        TRIED,
+        '720p cost 0.10 USD a second, 1080p 0.21, in any shape, with sound or without; 4 to 6 seconds took 1 to 4 minutes.',
+      ),
+    ],
+    notMeasured:
+      'Lengths past 6 seconds, the ratios beside 16:9 and 1:1 and more than 2 images are of the public list; no call has tried them.',
   }),
   'bytedance-seed/seed-tts-3-0': {
     tasks: [

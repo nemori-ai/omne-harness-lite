@@ -346,7 +346,9 @@ describe('the readings a provider keeps of its own reads, commits and queries', 
   })
 
   it('counts as many commits as the WAL of the domain gained commit frames, whatever else went on', async () => {
-    const { storage, control } = await readyProvider(workspace, built, {}, 1)
+    // After a checkpoint the next commit starts the WAL over and overwrites the frames counted before.
+    const noCheckpoint = { checkpointIntervalMs: 600_000 }
+    const { storage, control } = await readyProvider(workspace, built, noCheckpoint, 1)
     const frames = commitFrames(workspace.storageRoot, DOMAIN)
     const counted = control.readings().commits[0]?.committed ?? 0
     for (const key of ['a', 'b', 'c', 'd', 'e']) await storage.commit(commitOf(built, key))

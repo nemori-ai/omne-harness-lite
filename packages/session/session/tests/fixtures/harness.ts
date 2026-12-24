@@ -82,7 +82,7 @@ export function policy(request: SessionAccessRequest<string>): SessionAccessScri
   return tenantEquals(request.access.tenant, own) ? allowed : { kind: 'denied' }
 }
 
-export type ViewCall = Readonly<{ method: string; bound: string }>
+export type ViewCall = Readonly<{ method: string; bound: string; kinds?: readonly string[] }>
 
 type CommitInput = Parameters<SessionTransactionPort<string>['commit']>[0]
 type CommitAnswer = Promise<Outcome<unknown, SessionFailure>>
@@ -163,7 +163,7 @@ export async function harness(options: HarnessOptions) {
             return view.history.readCompactionContext(input)
           },
           begin: input => {
-            log('history.begin')
+            calls.push({ method: 'history.begin', bound, kinds: input.kinds })
             return view.history.begin(input)
           },
           next: input => {

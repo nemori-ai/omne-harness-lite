@@ -29,7 +29,7 @@
   "seed-back": "the seed that was used comes back only for a call that gave none; give one to repeat a film",
   "smaller": "a smaller file of the same sound; mp3 and wav are offered",
   "several": "several products of different kinds from one call are of the next batch",
-  "silent-refused": "measured 2026-12-16: the upstream refuses a film without sound",
+  "silent-refused": "measured 2026-12-16 and 2026-12-24: the upstream refuses a film without sound",
   "sound-only": "the sound is the recording that is given",
   "transcript": "measured 2026-12-16: the words come out right without the transcript of the recording",
   "turns": "lines of several speakers need a value of their own shape: of the next batch; until then make each line apart",
@@ -37,7 +37,8 @@
   "watermark": "the product has no mark when nothing is asked, which is what a film wants",
   "wav-broken": "measured 2026-12-05 on this interface: the wav is streamed and its sizes read 0xFFFFFFFF, which editors refuse; mp3 is asked for",
   "wav-comes": "the answer is a wav without asking",
-  "words-back": "only the song is taken; the title and the plan beside it are of the next batch"
+  "words-back": "only the song is taken; the title and the plan beside it are of the next batch",
+  "kind-of-work": "it tells changing a given film from going on with it; no film is taken for this model here"
  },
  "interfaces": {
   "videos": {
@@ -2089,6 +2090,249 @@
      "no": "smaller"
     }
    }
+  },
+  "bytedance/seedance-2.6": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "size": {
+     "no": "same"
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "frame_images.first_frame": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "frame_images.last_frame": {
+     "open": [
+      "lastFrame"
+     ]
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    },
+    "input_references.audio": {
+     "no": "address"
+    },
+    "provider.options.seed.watermark": {
+     "no": "watermark"
+    },
+    "provider.options.byteplus.watermark": {
+     "no": "watermark"
+    },
+    "provider.options.seed.omni_reference_task_type": {
+     "no": "kind-of-work"
+    },
+    "provider.options.byteplus.omni_reference_task_type": {
+     "no": "kind-of-work"
+    },
+    "provider.options.seed.output_format": {
+     "open": [
+      "x-format"
+     ]
+    },
+    "provider.options.byteplus.output_format": {
+     "open": [
+      "x-format"
+     ]
+    }
+   },
+   "outputs": {},
+   "values": {
+    "duration=-1": {
+     "no": "default"
+    }
+   }
+  },
+  "bytedance/seedance-2.6-flash": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "size": {
+     "no": "same"
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "frame_images.first_frame": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "frame_images.last_frame": {
+     "open": [
+      "lastFrame"
+     ]
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    },
+    "input_references.audio": {
+     "no": "address"
+    },
+    "provider.options.seed.watermark": {
+     "no": "watermark"
+    },
+    "provider.options.byteplus.watermark": {
+     "no": "watermark"
+    },
+    "provider.options.seed.omni_reference_task_type": {
+     "no": "kind-of-work"
+    },
+    "provider.options.byteplus.omni_reference_task_type": {
+     "no": "kind-of-work"
+    },
+    "provider.options.seed.output_format": {
+     "open": [
+      "x-format"
+     ]
+    },
+    "provider.options.byteplus.output_format": {
+     "open": [
+      "x-format"
+     ]
+    }
+   },
+   "outputs": {},
+   "values": {
+    "duration=-1": {
+     "no": "default"
+    }
+   }
+  },
+  "meta/muse-video-2": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "task": {
+     "open": [
+      "sourceVideo",
+      "x-task"
+     ]
+    },
+    "generate_audio": {
+     "no": "silent-refused"
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "open": [
+      "sourceVideo",
+      "videos"
+     ]
+    },
+    "input_references.audio": {
+     "open": [
+      "audios"
+     ]
+    }
+   },
+   "outputs": {},
+   "values": {
+    "task=edit": {
+     "no": "same"
+    },
+    "task=generate": {
+     "no": "same"
+    }
+   }
+  },
+  "meta/muse-image-2": {
+   "inputs": {
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "output_format": {
+     "no": "as-made"
+    },
+    "n": {
+     "open": [
+      "count"
+     ]
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    }
+   },
+   "outputs": {}
   }
  }
 }

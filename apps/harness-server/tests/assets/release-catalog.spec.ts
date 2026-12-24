@@ -6,6 +6,7 @@ import {
   releaseProvider,
   releaseProviders,
 } from '../../src/assets/model-providers.ts'
+import { RELEASE_ENABLED_MODELS } from '../../src/assets/release-models.ts'
 
 // The release default, written out here, not derived: of each tier of each publisher, the newest
 // generation of its chat models, except the pro and prime tiers.
@@ -41,13 +42,28 @@ const ENABLED = [
 const DECISIONS = ['openai/gpt-6-luna-decisions', 'typesafe/jev-1.13', 'typesafe/jev-1.14']
 
 // One generation model of each kind: the ByteDance Seed ones the owner named (2026-12-05), and the one
-// the voice converter of the release asks.
+// the voice converter of the release asks; beside them those the owner named on 2026-12-24 and 2026-12-25.
 const GENERATION = [
   'bytedance-seed/seedream-5-5',
+  'meta/muse-image-2',
+  'openai/gpt-image-2.6-flare',
   'bytedance/seedance-2.5',
+  'bytedance/seedance-2.6',
+  'bytedance/seedance-2.6-flash',
+  'meta/muse-video-2',
+  'alibaba/happywan',
   'bytedance-seed/seed-tts-3-0',
   'bytedance-seed/seed-audio-1-5',
+  'google/lyria-4',
   'qwen/qwen3-asr-0.6b',
+]
+// Those of them that only fal.ai serves: on from the start, and usable once the tenant gives its key.
+const FROM_FAL = [
+  'alibaba/happy-wan/reference-to-video',
+  'alibaba/happy-wan/edit-video',
+  'alibaba/happy-wan/extend-video',
+  'kling/v4.5-preview/text-to-video',
+  'kling/v4.5-preview/image-to-video',
 ]
 
 const INPUT = {
@@ -102,11 +118,17 @@ describe('the release provider carries its model catalog (C1, C4)', () => {
     expect(triples).toContain('openai decisions gpt-6-luna')
   })
 
-  it('enables by default exactly the chat models of the release default, every decisions model and one generation model of each kind', () => {
-    const enabled = releaseProvider('openrouter')
-      ?.body.models.filter(entry => entry.enabled)
-      .map(entry => entry.model)
-    expect([...(enabled ?? [])].sort()).toEqual([...ENABLED, ...DECISIONS, ...GENERATION].sort())
+  it('enables by default exactly the chat models of the release default, every decisions model and the named generation models', () => {
+    const enabled = (provider: string) =>
+      releaseProvider(provider)
+        ?.body.models.filter(entry => entry.enabled)
+        .map(entry => entry.model)
+        .sort()
+    expect(enabled('openrouter')).toEqual([...ENABLED, ...DECISIONS, ...GENERATION].sort())
+    expect(enabled('fal')).toEqual([...FROM_FAL].sort())
+    expect(RELEASE_ENABLED_MODELS).toEqual(
+      new Set([...ENABLED, ...DECISIONS, ...GENERATION, ...FROM_FAL]),
+    )
   })
 
   it('enables the initial model of every agent definition the release configures (I-7)', () => {
