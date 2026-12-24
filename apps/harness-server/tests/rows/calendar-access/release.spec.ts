@@ -71,7 +71,9 @@ describe('calendar and calendar-access rows', () => {
           listedItems.map(item => `${item.owner.providerId}/${item.owner.definitionId}`),
         )
         expect([...groups].sort()).toEqual([
+          'agent/cache-warmth',
           'calendar/environment',
+          'context/compact-before-rewrite',
           'goal/judge',
           'session/intake',
           'workspace/change-keeping',
