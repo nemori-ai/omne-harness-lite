@@ -10,6 +10,7 @@ import {
   askCommandNames,
   askStateAdoption,
   askStateSchema,
+  tooMuch,
   type AskArguments,
   type AskCommandEntry,
 } from './ask-protocol.ts'
@@ -65,25 +66,12 @@ export const askExecutor: CheckpointedToolExecutor<AskArguments, string, null> =
       args,
       remembering ? await rememberedFor(args.destination, context) : undefined,
     )
-    if ('failure' in batch)
-      return fail({
-        kind: 'invalid',
-        problems: [{ at: 'the questions', got: null, takes: batch.failure }],
-      })
+    if ('failure' in batch) return fail({ kind: 'invalid', problems: batch.failure })
     if (batch.ok.cards.length === 0 && 'form' in batch.ok.state)
       return succeed({ kind: 'completed', value: rememberedResult(batch.ok.state.form) })
     const state = encoder.encode(JSON.stringify(batch.ok.state))
     if (state.byteLength > ASK_STATE_MAX_BYTES)
-      return fail({
-        kind: 'invalid',
-        problems: [
-          {
-            at: 'the questions',
-            got: `${String(state.byteLength)} bytes`,
-            takes: `at most ${String(ASK_STATE_MAX_BYTES)} bytes in all; ask fewer, or shorter ones`,
-          },
-        ],
-      })
+      return fail({ kind: 'invalid', problems: tooMuch(args, state.byteLength) })
     return succeed({
       kind: 'suspended',
       state,

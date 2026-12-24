@@ -43,7 +43,6 @@ import {
   imageBudgetFields,
   imageBudgetOf,
   limitField,
-  PICTURE_REFUSALS,
   pictureResult,
   type PictureAnswer,
 } from '@omne-harness/tool-definitions/authoring'
@@ -397,11 +396,11 @@ const describeAct: ToolReleaseDescriber<Arguments> = async input => {
 type Limits = Readonly<{ longSide: number; budget: ImageBudget }>
 async function framed(frame: PageFrame, limits: Limits, signal: AbortSignal) {
   const picture = await openImage({ bytes: frame.image.bytes, budget: limits.budget, signal })
-  if (picture.kind !== 'opened') return PICTURE_REFUSALS[picture.reason]
+  if (picture.kind !== 'opened') return picture.reason
   try {
     const { orientedWidth: width, orientedHeight: height } = picture.declaration
     return Math.max(width, height) > limits.longSide
-      ? 'damaged'
+      ? 'larger than asked'
       : { bytes: picture.verifiedBytes, width, height }
   } finally {
     await picture.handle.close()
@@ -432,7 +431,7 @@ async function shoot(
   const image = await framed(value, limits, execution.signal)
   if (typeof image === 'string')
     return refuse(
-      image === PICTURE_REFUSALS.cancelled
+      image === 'cancelled'
         ? STOPPED
         : unusable(`the browser gave a picture that cannot be used (${image})`),
     )

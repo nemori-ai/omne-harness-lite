@@ -173,9 +173,9 @@ describe('a definition that keeps an MCP endpoint resident, on the release tree'
             )
           ).slice(first.length)
           const [gone, words, params, extra, echo] = changed
-          expect(gone).toMatch(/did not start: the endpoint does not offer this action now/u)
+          expect(gone).toMatch(/did not run: the endpoint does not offer this action now/u)
           expect(words).toContain('words answered w')
-          expect(params).toMatch(/did not start: the definition of the action changed/u)
+          expect(params).toMatch(/changed nothing: the definition of the action changed/u)
           expect(extra).toMatch(/unknown|command/iu)
           expect(echo).toContain('echo answered two')
           expect(peer.calls.map(call => call.action)).toEqual(['echo', 'words', 'echo'])
@@ -195,7 +195,9 @@ describe('a definition that keeps an MCP endpoint resident, on the release tree'
               ),
             )
           ).slice(first.length + changed.length)
-          expect(asked[0]).toBe('ERROR: denied')
+          expect(asked[0]).toBe(
+            'Tools execute did not run: mcp__docs is one of the tools in your own list. Sending it again will not help. Instead: call mcp__docs itself, with the same command and arguments.',
+          )
           expect(asked[1]).not.toContain('mcp__docs')
           expect(peer.calls.map(call => call.action)).toEqual(['echo', 'words', 'echo'])
 

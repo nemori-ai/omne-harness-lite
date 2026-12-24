@@ -463,7 +463,12 @@ describe('the local binding of a checkpointed author', () => {
       const batches = await drain(live)
       expect(batches.flatMap(batch => batch.events).some(e => e.fact.kind === 'wait')).toBe(false)
       expect(settlements).toMatchObject([
-        { outcome: { kind: 'failed', reason: expect.stringContaining(`broke inside: ${reason}`) } },
+        {
+          outcome: {
+            kind: 'failed',
+            failure: { message: expect.stringContaining(`broke inside: ${reason}`) },
+          },
+        },
       ])
     }
   })
@@ -581,9 +586,11 @@ describe('the local binding of a checkpointed author: where a segment ends badly
       {
         outcome: {
           kind: 'failed',
-          reason: expect.stringContaining(
-            'broke inside: the segment state exceeds the declared checkpoint size',
-          ),
+          failure: {
+            message: expect.stringContaining(
+              'broke inside: the segment state exceeds the declared checkpoint size',
+            ),
+          },
         },
       },
     ])
@@ -647,9 +654,13 @@ describe('the local binding of a checkpointed author: where a segment ends badly
       {
         outcome: {
           kind: 'failed',
-          reason: expect.stringContaining(
-            'did not run: the author gave up. Sending it again will not help.',
-          ),
+          failure: {
+            kind: 'unsupported',
+            effect: 'none',
+            message: expect.stringContaining(
+              'did not run: the author gave up. Sending it again will not help.',
+            ),
+          },
         },
       },
     ])
@@ -665,7 +676,7 @@ describe('the local binding of a checkpointed author: where a segment ends badly
       {
         outcome: {
           kind: 'failed',
-          reason: expect.stringContaining('broke inside: the scope would not close.'),
+          failure: { message: expect.stringContaining('broke inside: the scope would not close.') },
         },
       },
     ])
@@ -679,9 +690,11 @@ describe('the local binding of a checkpointed author: where a segment ends badly
       {
         outcome: {
           kind: 'failed',
-          reason: expect.stringContaining(
-            'broke inside: segment threw. This is a fault of the tool',
-          ),
+          failure: {
+            message: expect.stringContaining(
+              'broke inside: segment threw. This is a fault of the tool',
+            ),
+          },
         },
       },
     ])
@@ -691,7 +704,12 @@ describe('the local binding of a checkpointed author: where a segment ends badly
     await drain((await scopeless.start()).live)
     expect(scopeless.closes).toEqual([])
     expect(scopeless.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: expect.stringContaining('broke inside: no scope.') } },
+      {
+        outcome: {
+          kind: 'failed',
+          failure: { message: expect.stringContaining('broke inside: no scope.') },
+        },
+      },
     ])
   })
 })
@@ -787,9 +805,11 @@ describe('the local binding of a checkpointed author: the reason a segment fails
       {
         outcome: {
           kind: 'failed',
-          reason: expect.stringContaining(
-            'broke inside: the segment waits for an Ask it did not declare',
-          ),
+          failure: {
+            message: expect.stringContaining(
+              'broke inside: the segment waits for an Ask it did not declare',
+            ),
+          },
         },
       },
     ])
@@ -800,7 +820,12 @@ describe('the local binding of a checkpointed author: the reason a segment fails
     await drain((await start()).live)
     expect(closes).toEqual(['failed'])
     expect(settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: expect.stringContaining('broke inside: plain text') } },
+      {
+        outcome: {
+          kind: 'failed',
+          failure: { message: expect.stringContaining('broke inside: plain text') },
+        },
+      },
     ])
   })
 
@@ -812,9 +837,11 @@ describe('the local binding of a checkpointed author: the reason a segment fails
       {
         outcome: {
           kind: 'failed',
-          reason: expect.stringContaining(
-            'broke inside: the start cannot name the wait of its segment',
-          ),
+          failure: {
+            message: expect.stringContaining(
+              'broke inside: the start cannot name the wait of its segment',
+            ),
+          },
         },
       },
     ])
@@ -1095,7 +1122,7 @@ describe('TL-87 the wait on a person of a call a program made', () => {
       const { live } = await start()
       expect(waited(await drain(live))).toBe(false)
       expect(settlements).toMatchObject([
-        { outcome: { kind: 'failed', reason: expect.stringContaining(reason) } },
+        { outcome: { kind: 'failed', failure: { message: expect.stringContaining(reason) } } },
       ])
     }
     const { start, settlements } = await harness(() => Promise.resolve(suspended()), { position })
@@ -1104,9 +1131,11 @@ describe('TL-87 the wait on a person of a call a program made', () => {
       {
         outcome: {
           kind: 'failed',
-          reason: expect.stringContaining(
-            'broke inside: the position table of the program is absent',
-          ),
+          failure: {
+            message: expect.stringContaining(
+              'broke inside: the position table of the program is absent',
+            ),
+          },
         },
       },
     ])

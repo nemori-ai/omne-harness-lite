@@ -4,7 +4,7 @@ import { bounded, TextWindow } from '../src/text.ts'
 
 function verify(text: string, output: string, maximum: number) {
   expect(Buffer.byteLength(output)).toBeLessThanOrEqual(maximum)
-  const marker = /\n\[tool truncated bytes (\d+)\.\.(\d+) of (\d+)\]\n/u.exec(output)
+  const marker = /\n\[bytes (\d+) to (\d+) of (\d+) are not shown here\]\n/u.exec(output)
   if (marker === null) throw new Error('The output has no byte-range marker')
   const head = output.slice(0, marker.index)
   const tail = output.slice(marker.index + marker[0].length)

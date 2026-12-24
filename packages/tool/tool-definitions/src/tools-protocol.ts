@@ -1,5 +1,5 @@
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import type {
   InspectArguments,
   ParameterContract,
@@ -8,11 +8,13 @@ import type {
   ToolsReadArguments,
 } from '@omne-harness/tool-contract'
 import {
-  createDefaultParameterCodec,
   decodeToolInvocationRef,
   describedAdoption,
+  given,
   type ParameterCodec,
 } from '@omne-harness/tool-contract/provider'
+
+import { argumentsReader, oneProblem, refused, type ReadArguments } from './argument-check.ts'
 
 export const toolsProtocol = describedAdoption({
   owner: '@omne-harness/tool-definitions',
@@ -109,121 +111,88 @@ export function toolsParameterContract(command: (typeof toolsCommands)[number]):
   if (parsed.kind !== 'ok') throw new TypeError('Tools schema is not bounded JSON')
   return { schema: parsed.value, vocabulary: toolsProtocol, descriptions: [] }
 }
-const invalid = () => fail({ kind: 'invalid' as const, reason: 'invalid-tools-parameters' })
-const text = (value: JsonValue | undefined, empty = false) =>
-  value?.kind === 'string' && (empty || value.value.length > 0) ? value.value : undefined
-const nullableText = (value: JsonValue | undefined) => (value?.kind === 'null' ? null : text(value))
-
-function fields(value: JsonValue, required: readonly string[], optional: readonly string[] = []) {
-  if (value.kind !== 'object') return null
-  const map = new Map(value.entries.map(entry => [entry.key, entry.value]))
-  return required.some(key => !map.has(key)) ||
-    [...map.keys()].some(key => !required.includes(key) && !optional.includes(key))
-    ? null
-    : map
-}
-
-function isFixedReadKind(kind: string | undefined): kind is 'result' | 'body' | 'attachment' {
-  return kind === 'result' || kind === 'body' || kind === 'attachment'
-}
-
-function parseSlotRead(
-  kind: string | undefined,
-  reference: string,
-  after: string | null,
-): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
-  if ((kind !== 'invocation' && kind !== 'forwarding') || after !== null) return invalid()
-  const decoded = decodeToolInvocationRef(reference)
-  return 'failure' in decoded
-    ? invalid()
-    : succeed({ kind: 'read_result', arguments: { kind, reference: decoded.ok, after: null } })
-}
-
-function parseRead(
-  value: JsonValue,
-): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
-  const map = fields(value, ['kind', 'reference'], ['after'])
-  if (map === null) return invalid()
-  const kind = text(map.get('kind')),
-    reference = text(map.get('reference')),
-    after = map.has('after') ? nullableText(map.get('after')) : null
-  if (reference === undefined || after === undefined) return invalid()
-  if (isFixedReadKind(kind))
-    return succeed({ kind: 'read_result', arguments: { kind, reference, after } })
-  return parseSlotRead(kind, reference, after)
-}
-
-const NO_ARGUMENTS: JsonValue = Object.freeze({ kind: 'object', entries: Object.freeze([]) })
-
+const REFERENCE_KINDS = ['result', 'body', 'attachment', 'invocation', 'forwarding'] as const
+type ReadKind = (typeof REFERENCE_KINDS)[number]
 /** How many tools a search reads when it gives no limit. */
 const SEARCH_PAGE = 10
+const NO_ARGUMENTS: JsonValue = Object.freeze({ kind: 'object', entries: Object.freeze([]) })
 
-function pageSize(count: JsonValue | undefined): number | undefined {
-  const limit = count?.kind === 'number' ? Number(count.lexeme) : NaN
-  return Number.isSafeInteger(limit) && limit >= 1 ? limit : undefined
+type Fields = Readonly<{
+  command?: string | null
+  name?: string
+  query?: string
+  after?: string | null
+  limit?: number
+  programmable?: boolean
+  kind?: ReadKind
+  reference?: string
+}>
+type Parsed = ReturnType<ParameterCodec<ParsedToolsCommand>['parse']>
+
+const wrong = (at: string, got: unknown, takes: string) =>
+  fail(refused(oneProblem(at, given(got), takes)))
+
+function parsedRead({ kind = 'result', reference = '', after = null }: Fields): Parsed {
+  if (kind === 'result' || kind === 'body' || kind === 'attachment')
+    return succeed({ kind: 'read_result', arguments: { kind, reference, after } })
+  if (after !== null)
+    return wrong('after', after, `it does not go with kind "${kind}"; leave it out`)
+  const decoded = decodeToolInvocationRef(reference)
+  return 'failure' in decoded
+    ? wrong(
+        'reference',
+        reference,
+        'it is not a reference of that kind; copy it whole from the answer that gave it',
+      )
+    : succeed({ kind: 'read_result', arguments: { kind, reference: decoded.ok, after } })
 }
 
-function narrowing(value: JsonValue | undefined): { programmable?: true } | undefined {
-  if (value === undefined) return {}
-  if (value.kind !== 'boolean') return undefined
-  return value.value ? { programmable: true } : {}
+const argumentsIn = (value: JsonValue): JsonValue =>
+  (value.kind === 'object'
+    ? value.entries.find(entry => entry.key === 'arguments')?.value
+    : undefined) ?? NO_ARGUMENTS
+
+/** The schema of the command held already, so a required field is there. */
+function typed(name: ToolsCommandName, { json, plain }: ReadArguments): Parsed {
+  const fields = plain as Fields
+  const { command = null, name: target = '', query = '', after = null } = fields
+  switch (name) {
+    case 'help':
+      return succeed({ kind: 'help', command })
+    case 'search': {
+      const only = fields.programmable === true ? { programmable: true as const } : {}
+      const limit = fields.limit ?? SEARCH_PAGE
+      return succeed({ kind: 'search', arguments: { query, after, limit, ...only } })
+    }
+    case 'inspect':
+      return succeed({ kind: 'inspect', arguments: { name: target, command } })
+    case 'execute':
+      return succeed({
+        kind: 'execute',
+        arguments: { name: target, command, arguments: argumentsIn(json) },
+      })
+    case 'read_result':
+      return parsedRead(fields)
+  }
 }
 
-function parseSearch(
-  value: JsonValue,
-): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
-  const map = fields(value, ['query'], ['after', 'limit', 'programmable'])
-  if (map === null) return invalid()
-  const query = text(map.get('query'), true),
-    after = map.has('after') ? nullableText(map.get('after')) : null,
-    limit = map.has('limit') ? pageSize(map.get('limit')) : SEARCH_PAGE,
-    only = narrowing(map.get('programmable'))
-  return query === undefined || after === undefined || limit === undefined || only === undefined
-    ? invalid()
-    : succeed({ kind: 'search', arguments: { query, after, limit, ...only } })
-}
-
-function parseHelp(
-  value: JsonValue,
-): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
-  const map = fields(value, [], ['command'])
-  if (map === null || (map.has('command') && text(map.get('command')) === undefined))
-    return invalid()
-  return succeed({ kind: 'help', command: text(map.get('command')) ?? null })
-}
-
-function parseTargetCommand(
-  name: 'inspect' | 'execute',
-  value: JsonValue,
-): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
-  const map = fields(value, ['name'], name === 'inspect' ? ['command'] : ['command', 'arguments'])
-  if (map === null) return invalid()
-  const target = text(map.get('name')),
-    command = map.has('command') ? nullableText(map.get('command')) : null
-  if (target === undefined || command === undefined) return invalid()
-  if (name === 'inspect') return succeed({ kind: 'inspect', arguments: { name: target, command } })
-  const args = map.get('arguments') ?? NO_ARGUMENTS
-  return succeed({ kind: 'execute', arguments: { name: target, command, arguments: args } })
-}
-
-function parseCommand(
-  name: ToolsCommandName,
-  value: JsonValue,
-): Outcome<ParsedToolsCommand, { kind: 'invalid'; reason: string }> {
-  if (name === 'read_result') return parseRead(value)
-  if (name === 'help') return parseHelp(value)
-  if (name === 'search') return parseSearch(value)
-  return parseTargetCommand(name, value)
-}
-
+/** The kinds of read_result share their fields, so one flat schema tells each fault where it is. */
+const READ_SCHEMA = object(
+  { kind: { enum: REFERENCE_KINDS }, reference: string, after: nullableString },
+  ['kind', 'reference'],
+)
 export function toolsParameterCodec(name: ToolsCommandName): ParameterCodec<ParsedToolsCommand> {
-  const base = createDefaultParameterCodec(toolsArgumentLimits)
-  if ('failure' in base) throw new TypeError('Invalid Tools argument budget')
+  const command = toolsCommands.find(one => one.name === name)
+  if (command === undefined) throw new TypeError(`Tools has no command ${name}`)
+  const read = argumentsReader(
+    toolsArgumentLimits,
+    name === 'read_result' ? READ_SCHEMA : command.schema,
+  )
   return {
     adoption: toolsProtocol,
     parse(input) {
-      const parsed = base.ok.parse(input)
-      return 'failure' in parsed ? parsed : parseCommand(name, parsed.ok)
+      const answer = read(input)
+      return 'failure' in answer ? answer : typed(name, answer.ok)
     },
   }
 }

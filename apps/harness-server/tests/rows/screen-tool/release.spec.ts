@@ -204,7 +204,7 @@ describe('Screen on the release tree, over a machine with two screens (C20)', ()
           const session = await emptySession(tree)
           const { entries, results } = await called(tree, session, 'Screen capture gone')
           expect(results).toEqual([
-            'rejected reason=notFound screen="gone" is not a screen of this machine; list them with screens',
+            'Screen capture did not run: one thing to correct. screen: it is not a screen of this machine; Screen screens lists them; you gave "gone".',
           ])
           expect(picturesOf(entries)).toEqual([])
         },
@@ -217,7 +217,7 @@ describe('Screen on the release tree, over a machine with two screens (C20)', ()
           const { entries, results } = await called(tree, session, 'Screen capture')
           expect(results).toHaveLength(1)
           expect(results[0]).toMatch(
-            /^rejected reason=notAuthorized the system has not permitted reading the screen/u,
+            /^Screen capture did not run: the system has not permitted reading the screen\. Ask the person: /u,
           )
           expect(picturesOf(entries)).toEqual([])
         },

@@ -42,20 +42,23 @@ function suffix(text: string, maximum: number): string {
   }
   return text.slice(start)
 }
+const truncated = (start: number, end: number, total: number) =>
+  `\n[bytes ${start} to ${end} of ${total} are not shown here]\n`
+
 function truncateText(headText: string, tailText: string, total: number, maximum: number): string {
-  let reserve = utf8Length(`\n[tool truncated bytes 0..${total} of ${total}]\n`)
+  let reserve = utf8Length(truncated(0, total, total))
   while (reserve < maximum) {
     const budget = maximum - reserve
     const head = prefix(headText, Math.ceil(budget / 2))
     const tail = suffix(tailText, Math.floor(budget / 2))
     const start = utf8Length(head)
     const end = total - utf8Length(tail)
-    const output = `${head}\n[tool truncated bytes ${start}..${end} of ${total}]\n${tail}`
+    const output = `${head}${truncated(start, end, total)}${tail}`
     const excess = utf8Length(output) - maximum
     if (excess <= 0) return output
     reserve += excess
   }
-  return prefix('[tool truncated]', maximum)
+  return prefix('[text cut]', maximum)
 }
 export function bounded(text: string, maximum: number): string {
   const total = utf8Length(text)
@@ -90,6 +93,9 @@ export class TextWindow {
       this.tailBytes = utf8Length(this.tail)
     }
   }
+  get bytes(): number {
+    return this.total
+  }
   /** Everything appended, or null when it did not all fit the window. */
   whole(): string | null {
     return this.total <= this.maximum ? this.head : null
@@ -102,10 +108,11 @@ export class TextWindow {
 export function identityText(value: FileIdentity): string {
   return `version=${JSON.stringify(value.version)} object=${JSON.stringify(value.object)} handle=${JSON.stringify(value.handle)}`
 }
-export function confirmation<T>(result: FacilityResult<T>, render: (value: T) => string): string {
-  return result.kind === 'done'
-    ? `done request=${JSON.stringify(result.requestId)}\n${render(result.value)}`
-    : `${result.kind} request=${JSON.stringify(result.requestId)}${result.kind === 'rejected' ? ` reason=${result.reason}` : ''}`
+export type Done<T> = Extract<FacilityResult<T>, { kind: 'done' }>
+export type Undone = Exclude<FacilityResult<unknown>, { kind: 'done' }>
+
+export function confirmation<T>(result: Done<T>, render: (value: T) => string): string {
+  return `done request=${JSON.stringify(result.requestId)}\n${render(result.value)}`
 }
 function lines(text: string, marker: string): string {
   if (text.length === 0) return ''

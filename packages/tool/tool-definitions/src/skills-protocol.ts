@@ -1,4 +1,4 @@
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import { succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import { describedAdoption, type ParameterCodec } from '@omne-harness/tool-contract/provider'
 import { contract, parameterCodec, type Arguments, type Command } from './protocol.ts'
@@ -141,7 +141,7 @@ export const skillsCommands: readonly SkillsCommand[] = skillsCommandNames.map(s
 export const skillsContract = (name: SkillsCommandName): ParameterContract =>
   contract(skillsCommand(name))
 
-type Parsed = Outcome<SkillsArguments, Readonly<{ kind: 'incomplete' | 'invalid'; reason: string }>>
+type Parsed = ReturnType<ParameterCodec<SkillsArguments>['parse']>
 
 function typed(name: SkillsCommandName, args: Arguments): Parsed {
   switch (name) {

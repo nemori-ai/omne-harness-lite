@@ -12,9 +12,11 @@ import type {
   ToolReturnDeclaration,
 } from '@omne-harness/tool-contract'
 import {
+  ToolCallError,
   defineToolOperation,
   describedAdoption,
   isProgramCall,
+  type CallFailure,
   type CheckpointedToolExecutor,
   type ParameterCodec,
   type ToolExecutionContext,
@@ -35,16 +37,12 @@ export type ProgramSide =
   | Readonly<{ kind: 'closed' }>
 
 /** What a command answers: the text a reader gets and, when the answer has one, the value a program gets. */
-export type Answer = Readonly<{
-  text: string
-  data?: unknown
-  failure?: import('@omne-harness/tool-contract').ProgramCallFailure
-  ephemeralGroup?: string
-}>
+export type Given = Readonly<{ text: string; data?: unknown; ephemeralGroup?: string }>
+export type Failed = Readonly<{ failure: CallFailure }>
+export type Answer = Given | Failed
 
 /** The most one value handed to a program may take as JSON text. */
 export const PROGRAM_DATA_MAX_BYTES = 8 * 1024 * 1024
-const FAILURE_MESSAGE_MAX_BYTES = 8192
 
 const programContract = describedAdoption({
   owner: '@omne-harness/tool-definitions',
@@ -121,7 +119,7 @@ function answerReturns(
   }
 }
 
-function isAnswer(value: unknown): value is Answer {
+function isGiven(value: unknown): value is Given {
   return (
     typeof value === 'object' && value !== null && typeof Reflect.get(value, 'text') === 'string'
   )
@@ -129,7 +127,7 @@ function isAnswer(value: unknown): value is Answer {
 
 function answerParts(name: string, side: Data, maximum: number) {
   const identity = declared(name, side).schema
-  const program: ToolProgramOutput<Answer> = {
+  const program: ToolProgramOutput<Given> = {
     kind: 'json',
     adoption: programContract,
     schema: {
@@ -144,20 +142,19 @@ function answerParts(name: string, side: Data, maximum: number) {
           }),
       }),
     },
-    failure: value => value.failure,
     encode: value => succeed(value.data === undefined ? null : toJson(value.data)),
   }
   return {
     codec: {
       adoption: answerCodec,
       encode: (value: unknown) =>
-        isAnswer(value)
+        isGiven(value)
           ? succeed(new TextEncoder().encode(JSON.stringify(value)))
           : fail({ reason: 'answer-required' }),
       decode: (bytes: Uint8Array) => {
         try {
           const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-          return isAnswer(value) ? succeed(value) : fail({ reason: 'answer-required' })
+          return isGiven(value) ? succeed(value) : fail({ reason: 'answer-required' })
         } catch {
           return fail({ reason: 'invalid-answer' })
         }
@@ -166,12 +163,12 @@ function answerParts(name: string, side: Data, maximum: number) {
     output: {
       adoption: answerCodec,
       check: ({ value }: { value: unknown }) =>
-        isAnswer(value) && utf8Length(value.text) <= maximum
+        isGiven(value) && utf8Length(value.text) <= maximum
           ? succeed(value)
           : fail({ reason: 'bounded-answer-required' }),
     },
-    renderer: { render: (value: Answer) => succeed(value.text) },
-    ephemeralGroup: (value: Answer) => value.ephemeralGroup,
+    renderer: { render: (value: Given) => succeed(value.text) },
+    ephemeralGroup: (value: Given) => value.ephemeralGroup,
     program,
   }
 }
@@ -237,23 +234,16 @@ export function commandOperation<A, E>(
     ...(spec.releaseTarget === undefined ? {} : { releaseTarget: spec.releaseTarget }),
   }
   const bound = async (args: A, environment: E, execution: ToolExecutionContext) => {
-    const { text, data, failure, ephemeralGroup } = await run(args, environment, execution)
+    const answer = await run(args, environment, execution)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
+    const { text, data, ephemeralGroup } = answer
     const shown = bounded(text, maximum)
     const group = ephemeralGroup === undefined ? {} : { ephemeralGroup }
-    if (failure !== undefined)
-      return {
-        text: shown,
-        failure: {
-          ...failure,
-          message: bounded(failure.message, Math.min(maximum, FAILURE_MESSAGE_MAX_BYTES)),
-        },
-        ...group,
-      }
     const given = side?.kind === 'value' || isProgramCall(execution) ? data : undefined
     return given === undefined ? { text: shown, ...group } : { text: shown, data: given, ...group }
   }
   if (valued(side))
-    return defineToolOperation<A, Answer, E, ToolMessageContentBlock, Declared>({
+    return defineToolOperation<A, Given, E, ToolMessageContentBlock, Declared>({
       parameters,
       ...release,
       returns: answerReturns(entry, side),

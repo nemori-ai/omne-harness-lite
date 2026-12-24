@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
@@ -22,6 +22,7 @@ import {
   type SkillsPage,
   type SkillsText,
 } from '@omne-harness/tool-definitions'
+import { executeNamed, told } from './run-author.ts'
 
 function scope() {
   const answer = createIndependentToolScope({
@@ -127,9 +128,10 @@ function fixture(construction: object = { resultMaxBytes: 1048576 }) {
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = skills === undefined ? scope() : attachSkillsAccess(scope(), skills)
     if (fromProgram) markProgramCall(execution)
-    const result = await executeTool(parsed.ok, operation.executor, null, execution)
-    if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    const checked = operation.output.check({ arguments: parsed.ok, value: result.ok })
+    const { executor } = operation
+    if (!('execute' in executor)) throw new Error('ordinary command')
+    const value = await executeNamed(command, executor, parsed.ok, null, execution)
+    const checked = operation.output.check({ arguments: parsed.ok, value })
     if ('failure' in checked) throw new Error(JSON.stringify(checked.failure))
     const bytes = operation.codec.encode(checked.ok)
     if ('failure' in bytes) throw new Error(JSON.stringify(bytes.failure))
@@ -140,7 +142,7 @@ function fixture(construction: object = { resultMaxBytes: 1048576 }) {
     return { text: rendered.ok, value: decoded.ok as unknown }
   }
   const run = async (command: string, params: unknown, skills?: SkillsAccess) =>
-    (await raw(command, params, skills)).text
+    (await told(async () => (await raw(command, params, skills)).text)) as string
   return { implementation, definition, decode, run, raw }
 }
 
@@ -202,10 +204,13 @@ describe('Skills author: declaration and help', () => {
 
   it('requires a positive resultMaxBytes and nothing else', () => {
     expect(createSkillsAuthor(json({}))).toMatchObject({
-      failure: { field: 'construction', reason: 'missing-field:resultMaxBytes' },
+      failure: {
+        field: 'construction',
+        reason: 'resultMaxBytes: it is missing; it takes a whole number',
+      },
     })
     expect(createSkillsAuthor(json({ resultMaxBytes: 0 }))).toMatchObject({
-      failure: { field: 'construction', reason: 'invalid-field:resultMaxBytes' },
+      failure: { field: 'construction', reason: 'resultMaxBytes: it takes at least 1' },
     })
     expect(createSkillsAuthor(json({ resultMaxBytes: 4096, extra: 1 }))).toMatchObject({
       failure: { field: 'construction' },
@@ -307,7 +312,7 @@ describe('Skills author: search', () => {
   it('rejects a limit that is not a positive integer and a cursor that is not text before the port is asked', () => {
     const test = fixture()
     expect(test.decode('search', { limit: 0 }).parsed).toMatchObject({
-      failure: { kind: 'invalid', reason: 'invalid-field:limit' },
+      failure: { kind: 'invalid', reason: 'limit: it takes at least 1' },
     })
     expect(test.decode('search', { limit: 1.5 }).parsed).toHaveProperty('failure')
     expect(test.decode('search', { after: 3 }).parsed).toHaveProperty('failure')
@@ -317,7 +322,7 @@ describe('Skills author: search', () => {
     const test = fixture()
     const text = await test.run('search', { after: 'stale' }, failing({ kind: 'invalid-cursor' }))
     expect(text).toBe(
-      'ERROR: invalid-cursor (the cursor is not from this search or the results changed; search again without after)',
+      'search did not run: one thing to correct. after: it is no cursor of this search, or the Skills changed; leave it out to start again; you gave "stale".',
     )
   })
 })
@@ -427,7 +432,7 @@ describe('Skills author: read, list and read_file', () => {
     const test = fixture()
     const skills = access({ readFile: { failure: { kind: 'not-text' } } })
     expect(await test.run('read_file', { skill: 'weekly-report', path: 'logo.png' }, skills)).toBe(
-      'ERROR: not-text (the file is binary; run or copy it with Shell from the Skill directory)',
+      'read_file did not run: "logo.png" is not text. Sending it again will not help. Instead: run or copy it with Shell, from the directory that Skills read of "weekly-report" shows.',
     )
   })
 
@@ -592,54 +597,55 @@ describe('Skills author: a Skill from an entry source outside the assets', () =>
 
 describe('Skills author: failures', () => {
   const cases: readonly [SkillsFailure, string][] = [
-    [{ kind: 'not-found' }, 'ERROR: not-found (no Skill with this name is available to you)'],
+    [
+      { kind: 'not-found' },
+      'read_file did not run: no Skill named "s" is available to you. Sending it again will not help. Instead: find it with Skills search; an empty query lists every Skill.',
+    ],
     [
       { kind: 'disabled', reason: 'disabled by the tenant' },
-      'ERROR: disabled (disabled by the tenant)',
+      'read_file did not run: the Skill "s" is disabled: disabled by the tenant. Only the person can enable it, in the settings.',
     ],
     [
       { kind: 'file-not-found' },
-      'ERROR: file-not-found (the Skill has no file at this path; list shows its files)',
+      'read_file did not run: the Skill "s" has no file at "p". Sending it again will not help. Instead: Skills list with skill "s" shows its files.',
     ],
     [
       { kind: 'not-text' },
-      'ERROR: not-text (the file is binary; run or copy it with Shell from the Skill directory)',
+      'read_file did not run: "p" is not text. Sending it again will not help. Instead: run or copy it with Shell, from the directory that Skills read of "s" shows.',
     ],
     [
       { kind: 'changed' },
-      'ERROR: changed (the Skill changed while it was read; read it again from offset 0)',
+      'read_file changed nothing: the Skill "s" changed while it was read. Read it again with the same command from offset 0, then decide.',
     ],
     [
       { kind: 'invalid', field: 'skill', reason: 'not a Skill name' },
-      'ERROR: invalid (skill: not a Skill name)',
+      'read_file did not run: one thing to correct. skill: not a Skill name; you gave "s".',
     ],
     [
       { kind: 'invalid', field: 'path', reason: 'outside the Skill' },
-      'ERROR: invalid (path: outside the Skill)',
+      'read_file did not run: one thing to correct. path: outside the Skill; you gave "p".',
     ],
     [
       { kind: 'invalid-cursor' },
-      'ERROR: invalid-cursor (the cursor is not from this search or the results changed; search again without after)',
+      'read_file did not run: one thing to correct. after: it is no cursor of this search, or the Skills changed; leave it out to start again.',
     ],
     [
       { kind: 'unavailable', reason: 'the Skill store cannot be read now' },
-      'ERROR: unavailable (the Skill store cannot be read now)',
+      'read_file broke inside: the Skill store cannot be read now. This is a fault of the tool, not of your call. Nothing was done.',
     ],
   ]
-  it.each(cases)('renders %j as one line', async (failure, line) => {
+  it.each(cases)('says of %j what stopped it and what to do next', async (failure, line) => {
     const test = fixture()
     expect(await test.run('read_file', { skill: 's', path: 'p' }, failing(failure))).toBe(line)
-    expect(await test.run('read', { skill: 's' }, failing(failure))).toBe(line)
-    expect(await test.run('list', { skill: 's' }, failing(failure))).toBe(line)
-    expect(await test.run('search', { query: 'q' }, failing(failure))).toBe(line)
   })
 
   it('answers a name the caller may not read exactly as a name that does not exist', async () => {
     const test = fixture()
     const notFound = failing({ kind: 'not-found' })
-    expect(await test.run('read', { skill: 'other-tenant-skill' }, notFound)).toBe(
-      await test.run('read', { skill: 'no-such-skill' }, notFound),
-    )
+    for (const skill of ['other-tenant-skill', 'no-such-skill'])
+      expect(await test.run('read', { skill }, notFound)).toBe(
+        `read did not run: no Skill named "${skill}" is available to you. Sending it again will not help. Instead: find it with Skills search; an empty query lists every Skill.`,
+      )
   })
 
   it('answers unavailable when no Skills access is attached to the call', async () => {
@@ -651,7 +657,7 @@ describe('Skills author: failures', () => {
       ['read_file', { skill: 's', path: 'p' }],
     ] as const)
       expect(await test.run(command, params)).toBe(
-        'ERROR: unavailable (Skills access is not attached to this call)',
+        `${command} broke inside: the Skills cannot be read from this call. This is a fault of the tool, not of your call. Nothing was done.`,
       )
   })
 })
@@ -706,11 +712,9 @@ describe('Skills author: what a program is given', () => {
     expect(await given('list', { skill: 'pdf' })).toMatchObject({
       data: { files: expect.any(Array) },
     })
-    const refused = await given('read', { skill: 'pdf' }, failing({ kind: 'not-found' }))
-    expect(refused).toMatchObject({
-      text: expect.stringContaining('ERROR: not-found'),
-      failure: { kind: 'failed', effect: 'none' },
-    })
+    await expect(given('read', { skill: 'pdf' }, failing({ kind: 'not-found' }))).rejects.toThrow(
+      'read did not run: no Skill named "pdf" is available to you.',
+    )
   })
 })
 

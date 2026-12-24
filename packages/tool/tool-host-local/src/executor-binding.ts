@@ -5,6 +5,7 @@ import { canonicalDigest } from '@omne-harness/tool'
 import type {
   DurableEvidence,
   FixedToolRequest,
+  ProgramCallFailure,
   Reply,
   ToolCatalog,
   ToolOperationId,
@@ -45,6 +46,7 @@ import {
   localAuthorEvidence,
   type LocalAuthorExecution,
 } from './live-author-execution.ts'
+import { argumentsFailure, programFailureOf, stopped } from './program-failure.ts'
 import { segmentWait } from './segment-operations.ts'
 
 type Start = ToolStartRecord
@@ -98,7 +100,7 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
         directoryVisit?: ToolDirectoryVisit | undefined
         outcome:
           | Readonly<{ kind: 'returned'; value: unknown }>
-          | Readonly<{ kind: 'failed'; reason: string }>
+          | Readonly<{ kind: 'failed'; failure: ProgramCallFailure }>
         closing: ReturnType<ToolExecutionScope['finish']>
         execution: LocalAuthorExecution
       }>,
@@ -164,18 +166,20 @@ function faultOf(error: unknown): CallFailure {
   const [line = ''] = (error instanceof Error ? error.message : String(error)).split('\n')
   return { kind: 'fault', what: line.slice(0, FAULT_MAX) || 'it gave no reason', effect: 'unknown' }
 }
-
-/** What the caller reads of a call that ended in a throw: a failure the author named, or a fault of the tool. */
+/** What the caller reads of a call that ended in a throw: a failure the author named, a stop, or a fault of the tool. */
 function failureTold(
   { availability, command }: Pick<FixedToolRequest, 'availability' | 'command'>,
+  { signal }: LocalAuthorExecution,
   error: unknown,
-): string {
-  if (error instanceof ArgumentsRefused) return error.message
+): Readonly<{ kind: 'failed'; failure: ProgramCallFailure }> {
+  if (error instanceof ArgumentsRefused)
+    return { kind: 'failed', failure: argumentsFailure(error.message) }
   const { name } = availability.definition
-  return callFailureText(
-    command === null ? name : `${name} ${command}`,
-    error instanceof ToolCallError ? error.failure : faultOf(error),
-  )
+  const subject = command === null ? name : `${name} ${command}`
+  const thrown = signal.aborted ? stopped(subject) : faultOf(error)
+  const failure = error instanceof ToolCallError ? error.failure : thrown
+  const text = callFailureText(subject, failure)
+  return { kind: 'failed', failure: programFailureOf(failure, text) }
 }
 
 function waitSchemasOf(contract: AuthorWait['contract']) {
@@ -411,7 +415,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       outcome = { kind: 'returned', value }
       closing = closeScope(scope, 'returned')
     } catch (error) {
-      outcome = { kind: 'failed', reason: failureTold(input.request, error) }
+      outcome = failureTold(input.request, execution, error)
       if (scope !== undefined) closing = closeScope(scope, 'failed')
     }
     const settled = await dependencies.settle({
@@ -462,7 +466,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       outcome = { kind: 'returned', value: segment.ok.value }
     } catch (error) {
       if (scope !== undefined) closing ??= closeScope(scope, 'failed')
-      outcome = { kind: 'failed', reason: failureTold(input.request, error) }
+      outcome = failureTold(input.request, execution, error)
     }
     attempt.segment = { kind: 'completed' }
     const settled = await dependencies.settle({

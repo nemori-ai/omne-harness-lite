@@ -1,19 +1,16 @@
-import type { FacilityResult } from '@omne-harness/execution-environment-contract'
-import type { FilesAuthorEnvironment } from './environment.ts'
-import { facilityFailure } from './files-edits.ts'
+import type { CallFailure } from '@omne-harness/tool-contract/provider'
+import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
 import type { Answer } from './program-side.ts'
-import { confirmation, identityText, writeEffectOf } from './text.ts'
+import { confirmation, identityText, writeEffectOf, type Undone } from './text.ts'
 
-type Files = FilesAuthorEnvironment['files']
-type Refused = Exclude<FacilityResult<unknown>, { kind: 'done' }>
 type Whole =
   | Readonly<{ kind: 'read'; bytes: Uint8Array; version: string }>
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'changed' }>
-  | Readonly<{ kind: 'refused'; result: Refused }>
+  | Readonly<{ kind: 'refused'; result: Undone }>
 
 /** The whole file as it is, page by page; a page of another version means it changed under the read. */
-async function readWhole(files: Files, path: string, pageBytes: number): Promise<Whole> {
+async function readWhole({ files, path }: FileAsk, pageBytes: number): Promise<Whole> {
   const pages: Uint8Array[] = []
   let version: string | undefined
   let offset = 0
@@ -30,32 +27,36 @@ async function readWhole(files: Files, path: string, pageBytes: number): Promise
   }
 }
 
-const refusedAnswer = (result: Refused): Answer => {
-  const text = confirmation(result, () => '')
-  return { text, failure: facilityFailure(result, text) }
-}
-
-const changedAnswer = (header: string): Answer => {
-  const text = `rejected reason=changed ${header} the file changed between the read and the write; nothing was written: read it again, then append`
-  return { text, failure: { kind: 'failed', effect: 'none', message: text } }
-}
+const changed = (ask: FileAsk): CallFailure => ({
+  kind: 'stale',
+  why: `${namedPath(ask.path, ask.directory)} changed between the read and the write`,
+  now: null,
+  read: 'Files read',
+})
+const neverThere = (ask: FileAsk, version: string): CallFailure => ({
+  kind: 'stale',
+  why: `${namedPath(ask.path, ask.directory)} is not there, so it has no version ${JSON.stringify(version)}`,
+  now: 'nothing is there; append without expected_version makes the file',
+  read: 'Files info',
+})
 
 export type AppendRequest = Readonly<{
-  path: string
+  ask: FileAsk
   header: string
   text: string
-  expectedVersion: string | undefined
   pageBytes: number
   parents: () => Promise<Answer | undefined>
 }>
 
 /** Appends by reading the whole file and replacing it on the version read; a missing file is created. */
-export async function appendText(files: Files, request: AppendRequest): Promise<Answer> {
-  const { path, header, expectedVersion } = request
-  const now = await readWhole(files, path, request.pageBytes)
-  if (now.kind === 'refused') return refusedAnswer(now.result)
-  if (now.kind === 'changed' || (now.kind === 'absent' && expectedVersion !== undefined))
-    return changedAnswer(header)
+export async function appendText(request: AppendRequest): Promise<Answer> {
+  const { ask, header } = request
+  const { files, path, expectedVersion } = ask
+  const now = await readWhole(ask, request.pageBytes)
+  if (now.kind === 'refused') return { failure: await fileFailure(now.result, ask) }
+  if (now.kind === 'changed') return { failure: changed(ask) }
+  if (now.kind === 'absent' && expectedVersion !== undefined)
+    return { failure: neverThere(ask, expectedVersion) }
   const part = new TextEncoder().encode(request.text)
   if (now.kind === 'absent') {
     const unmade = await request.parents()
@@ -67,8 +68,13 @@ export async function appendText(files: Files, request: AppendRequest): Promise<
       ? { path, bytes, mode: 'replace', expectedVersion: expectedVersion ?? now.version }
       : { path, bytes, mode: 'create' },
   )
-  if (written.kind === 'rejected' && written.reason === 'conflict') return changedAnswer(header)
-  if (written.kind !== 'done') return refusedAnswer(written)
+  if (written.kind !== 'done')
+    return {
+      failure: await fileFailure(written, {
+        ...ask,
+        act: now.kind === 'read' ? 'replace' : 'create',
+      }),
+    }
   const effect = writeEffectOf(written.value)
   const text = confirmation(
     written,

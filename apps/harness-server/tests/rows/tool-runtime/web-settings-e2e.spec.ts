@@ -354,7 +354,7 @@ function filesBelow(root: string, skip: (path: string) => boolean): string[] {
 }
 
 const text = (value: string) => value as SecretText
-const unconfiguredLine = 'unconfigured reason='
+const unconfiguredLine = 'Web search did not run: searching needs a key'
 
 const exaView = (own: string, official: string) => ({
   owner: { kind: 'asset', category: 'web-search', name: WEB_ASSET },

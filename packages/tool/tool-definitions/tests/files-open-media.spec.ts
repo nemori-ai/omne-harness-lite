@@ -5,7 +5,14 @@ import { toolUsageOf, type ToolMessageContentBlock } from '@omne-harness/tool-co
 import { writeJsonText } from '@omne-harness/json-text'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
 import { filesConstruction, filesFixture, productOf, readerDouble } from './fixtures/files.ts'
-import { runRaw, value } from './run-author.ts'
+import { runBlocks, value } from './run-author.ts'
+
+const STOPPED = 'Stopped: the call was asked to stop before it did its work.'
+const LATE = 'reading took too long; ask for a shorter interval'
+const AN_INTERVAL =
+  'open did not run: one thing to correct. start_seconds and end_seconds: an interval is read only from a video; leave these fields out.'
+const NOT_KEPT =
+  'open did not run: nothing is kept under this reference. Sending it again will not help. Instead: copy the reference whole from the receipt that gave it, digest included, or open the file by its path.'
 
 type Result = ToolResult<ToolMessageContentBlock>
 
@@ -38,8 +45,7 @@ function setup(options: Readonly<{ reader?: boolean; limits?: Record<string, num
       ? fixture.environment
       : { ...fixture.environment, reader: double.reader }
   const author = value(createFilesAuthor(filesConstruction(options.limits)))
-  const open = async (args: Record<string, unknown>) =>
-    (await runRaw(author, 'open', args, environment)) as Result
+  const open = (args: Record<string, unknown>) => runBlocks(author, 'open', args, environment)
   return { fixture, double, open }
 }
 
@@ -70,7 +76,7 @@ describe('Files open by path, as T3 has it', () => {
   it('a recording over the limit of open, without storing it', async () => {
     const { fixture, open } = await setup({ limits: { openMaxBytes: WAV.byteLength - 1 } })
     expect(shape(await open({ path: '/w/talk.wav' }))).toEqual([
-      `rejected reason=over-budget path="/w/talk.wav" the recording is larger than ${String(WAV.byteLength - 1)} bytes`,
+      `open did not run: "/w/talk.wav" is larger than ${String(WAV.byteLength - 1)} bytes, the most that is opened. Sending it again will not help. Instead: make a smaller copy with Shell and open that.`,
     ])
     expect(fixture.puts).toEqual([])
   })
@@ -99,24 +105,22 @@ describe('Files open by path, as T3 has it', () => {
 
   it('a video with an interval on a server that reads no video: no-decoder, and nothing is stored', async () => {
     const { fixture, open } = await setup({ reader: false })
-    expect(shape(await open({ path: '/w/cut.mp4', ...INTERVAL }))[0]).toMatch(
-      /^unavailable reason=no-decoder /u,
+    expect(shape(await open({ path: '/w/cut.mp4', ...INTERVAL }))[0]).toBe(
+      'open did not run: this server reads no video. Sending it again will not help. Instead: the person who runs the server can set OMNE_FFMPEG and OMNE_FFPROBE; tell them.',
     )
     expect(fixture.puts).toEqual([])
   })
 
   it('an interval of a recording: refused, since only a video has one', async () => {
     const { fixture, open } = await setup()
-    expect(shape(await open({ path: '/w/talk.wav', ...INTERVAL }))).toEqual([
-      'rejected reason=invalid path="/w/talk.wav" an interval is read only from a video',
-    ])
+    expect(shape(await open({ path: '/w/talk.wav', ...INTERVAL }))).toEqual([AN_INTERVAL])
     expect(fixture.puts).toEqual([])
   })
 
   it('a file of another kind: not-media, naming what open takes', async () => {
     const { fixture, open } = await setup()
     expect(shape(await open({ path: '/w/notes.txt' }))).toEqual([
-      'rejected reason=not-media path="/w/notes.txt" open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos',
+      'open did not run: "/w/notes.txt" is not a kind of file that is opened: open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos. Sending it again will not help. Instead: Files read shows a text.',
     ])
     expect(fixture.puts).toEqual([])
   })
@@ -157,8 +161,8 @@ describe('Files open by content reference, as T3 has it', () => {
 
   it.each([{}, INTERVAL])('a video on a server that reads no video: no-decoder', async interval => {
     const { open } = await setup({ reader: false })
-    expect(shape(await open({ ref: REF('video/webm'), ...interval }))[0]).toMatch(
-      /^unavailable reason=no-decoder /u,
+    expect(shape(await open({ ref: REF('video/webm'), ...interval }))[0]).toBe(
+      'open did not run: this server reads no video. Sending it again will not help. Instead: the person who runs the server can set OMNE_FFMPEG and OMNE_FFPROBE; tell them.',
     )
   })
 
@@ -178,9 +182,7 @@ describe('Files open by content reference, as T3 has it', () => {
       ),
     )
     expect(new Set(answers.map(each => JSON.stringify(each)))).toEqual(
-      new Set([
-        JSON.stringify(['rejected reason=not-found there is no such medium of this tenant']),
-      ]),
+      new Set([JSON.stringify([NOT_KEPT])]),
     )
   })
 
@@ -191,7 +193,7 @@ describe('Files open by content reference, as T3 has it', () => {
       fail({ kind: 'unavailable', operation: 'hold', reason: 'no provider' }),
     )
     expect(shape(await open({ ref: REF('audio/mpeg', 'k-down') }))).toEqual([
-      'unavailable the medium was not held: no provider',
+      'open broke inside: the medium could not be read: no provider. This is a fault of the tool, not of your call. Nothing was done.',
     ])
   })
 
@@ -214,21 +216,19 @@ describe('Files open by content reference, as T3 has it', () => {
 
   it('a medium of another type: not-media', async () => {
     const { open } = await setup()
-    expect(shape(await open({ ref: REF('application/zip') }))[0]).toMatch(
-      /^rejected reason=not-media the medium is application\/zip; open takes /u,
+    expect(shape(await open({ ref: REF('application/zip') }))[0]).toBe(
+      'open did not run: the medium is application/zip, and that is not opened: open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos. Sending it again will not help. Instead: Files save writes it to a file, for programs to work on.',
     )
   })
 
   it('an interval of a picture: refused, since only a video has one', async () => {
     const { open } = await setup()
-    expect(shape(await open({ ref: REF('image/webp'), ...INTERVAL }))).toEqual([
-      'rejected reason=invalid an interval is read only from a video',
-    ])
+    expect(shape(await open({ ref: REF('image/webp'), ...INTERVAL }))).toEqual([AN_INTERVAL])
   })
 })
 
 describe('what open answers for the reader and for arguments it cannot take', () => {
-  it('writes a refusal of the reader as status, reason and detail; a cancelled read as cancelled', async () => {
+  it('says what the reader refused of the interval; a cancelled read as stopped', async () => {
     const { double, open } = await setup()
     double.answers.read = fail({
       status: 'rejected',
@@ -238,31 +238,31 @@ describe('what open answers for the reader and for arguments it cannot take', ()
     double.answers.describe = fail({ status: 'cancelled', reason: 'cancelled', detail: '' })
     const ref = REF('video/mp4')
     expect(shape(await open({ ref, ...INTERVAL }))).toEqual([
-      'rejected reason=outside the video is 12 seconds long',
+      'open did not run: one thing to correct. the interval: the video is 12 seconds long.',
     ])
-    expect(shape(await open({ ref }))).toEqual(['cancelled'])
+    expect(shape(await open({ ref }))).toEqual([STOPPED])
   })
 
   it.each([
     [
       'both a path and a ref',
       { path: '/w/cut.mp4', ref: REF('video/mp4') },
-      'give exactly one of path and ref',
+      'path and ref: one of the two says what to open; you gave both.',
     ],
-    ['neither', {}, 'give exactly one of path and ref'],
+    ['neither', {}, 'path and ref: one of the two says what to open; you gave neither.'],
     [
       'a start without an end',
       { ref: REF('video/mp4'), start_seconds: 1 },
-      'start_seconds and end_seconds go together',
+      'end_seconds: it is missing; an interval of a video takes start and end.',
     ],
     [
       'frames without an interval',
       { ref: REF('video/mp4'), frames: { fps: 1 } },
-      'start_seconds and end_seconds go together',
+      'start_seconds: it is missing; an interval of a video takes start and end.',
     ],
   ])('%s: invalid, and nothing is read', async (_what, args, words) => {
     const { double, fixture, open } = await setup()
-    expect(shape(await open(args))[0]).toMatch(new RegExp(`^rejected reason=invalid ${words}`, 'u'))
+    expect(shape(await open(args))[0]).toBe(`open did not run: one thing to correct. ${words}`)
     expect(double.asked).toEqual([])
     expect(fixture.puts).toEqual([])
   })
@@ -278,9 +278,7 @@ describe('what open reads as a picture, a recording or a video', () => {
     ['/w/talk.mp3', 'recording'],
   ])('%s is a %s: an interval of it is refused', async path => {
     const { open } = await setup()
-    expect(shape(await open({ path, ...INTERVAL }))).toEqual([
-      `rejected reason=invalid path="${path}" an interval is read only from a video`,
-    ])
+    expect(shape(await open({ path, ...INTERVAL }))).toEqual([AN_INTERVAL])
   })
 
   it.each([
@@ -298,9 +296,7 @@ describe('what open reads as a picture, a recording or a video', () => {
     'a reference of %s is a picture or a recording: an interval of it is refused',
     async type => {
       const { open } = await setup()
-      expect(shape(await open({ ref: REF(type), ...INTERVAL }))).toEqual([
-        'rejected reason=invalid an interval is read only from a video',
-      ])
+      expect(shape(await open({ ref: REF(type), ...INTERVAL }))).toEqual([AN_INTERVAL])
     },
   )
 
@@ -314,30 +310,101 @@ describe('what open reads as a picture, a recording or a video', () => {
 describe('the arguments open parses, as structure only', () => {
   const ref = REF('video/mp4')
   it.each([
-    ['no modality', { modalities: [] }],
-    ['a modality nobody knows', { modalities: ['smell'] }],
-    ['three modalities', { modalities: ['frames', 'audio', 'frames'] }],
-    ['a modality that is a number', { modalities: [1] }],
-    ['frame options that are words', { frames: 'fast' }],
-    ['frame options without a rate', { frames: {} }],
-    ['a rate that is words', { frames: { fps: '2' } }],
-    ['a frame option nobody knows', { frames: { fps: 1, quality: 3 } }],
-    ['a size without a height', { frames: { fps: 1, size: { width: 2 } } }],
-    ['a size with a third side', { frames: { fps: 1, size: { width: 2, height: 2, depth: 2 } } }],
-    ['a height that is words', { frames: { fps: 1, size: { width: 2, height: '2' } } }],
-    ['a crop with three sides', { frames: { fps: 1, crop: { x: 0, y: 0, width: 2 } } }],
-    ['a start that is words', { start_seconds: '1', end_seconds: 3 }],
-    ['modalities that are no list', { modalities: 'frames' }],
-    ['a known modality beside a number', { modalities: ['frames', 1] }],
-    ['a known modality beside one nobody knows', { modalities: ['frames', 'smell'] }],
-    ['a size that is no object', { frames: { fps: 1, size: 2 } }],
+    [
+      'no modality',
+      { modalities: [] },
+      'modalities: it takes at least 1 items; you gave a list of 0.',
+    ],
+    [
+      'a modality nobody knows',
+      { modalities: ['smell'] },
+      'modalities[0]: it takes one of "frames", "audio"; you gave "smell".',
+    ],
+    [
+      'three modalities',
+      { modalities: ['frames', 'audio', 'frames'] },
+      'modalities: it takes at most 2 items; you gave a list of 3.',
+    ],
+    [
+      'a modality that is a number',
+      { modalities: [1] },
+      'modalities[0]: it takes one of "frames", "audio"; you gave 1.',
+    ],
+    [
+      'frame options that are words',
+      { frames: 'fast' },
+      'frames: it takes an object; you gave "fast".',
+    ],
+    [
+      'frame options without a rate',
+      { frames: {} },
+      'frames.fps: it is missing; it takes a number.',
+    ],
+    [
+      'a rate that is words',
+      { frames: { fps: '2' } },
+      'frames.fps: it takes a number; you gave "2".',
+    ],
+    [
+      'a frame option nobody knows',
+      { frames: { fps: 1, quality: 3 } },
+      'frames.quality: there is no such field here; leave it out.',
+    ],
+    [
+      'a size without a height',
+      { frames: { fps: 1, size: { width: 2 } } },
+      'frames.size.height: it is missing; it takes a whole number.',
+    ],
+    [
+      'a size with a third side',
+      { frames: { fps: 1, size: { width: 2, height: 2, depth: 2 } } },
+      'frames.size.depth: there is no such field here; leave it out.',
+    ],
+    [
+      'a height that is words',
+      { frames: { fps: 1, size: { width: 2, height: '2' } } },
+      'frames.size.height: it takes a whole number; you gave "2".',
+    ],
+    [
+      'a crop with three sides',
+      { frames: { fps: 1, crop: { x: 0, y: 0, width: 2 } } },
+      'frames.crop.height: it is missing; it takes a whole number.',
+    ],
+    [
+      'a start that is words',
+      { start_seconds: '1', end_seconds: 3 },
+      'start_seconds: it takes a number; you gave "1".',
+    ],
+    [
+      'modalities that are no list',
+      { modalities: 'frames' },
+      'modalities: it takes a list; you gave "frames".',
+    ],
+    [
+      'a known modality beside a number',
+      { modalities: ['frames', 1] },
+      'modalities[1]: it takes one of "frames", "audio"; you gave 1.',
+    ],
+    [
+      'a known modality beside one nobody knows',
+      { modalities: ['frames', 'smell'] },
+      'modalities[1]: it takes one of "frames", "audio"; you gave "smell".',
+    ],
+    [
+      'a size that is no object',
+      { frames: { fps: 1, size: 2 } },
+      'frames.size: it takes an object; you gave 2.',
+    ],
     [
       'an unknown frame option shaped like a crop',
       { frames: { fps: 1, area: { x: 0, y: 0, width: 1, height: 1 } } },
+      'frames.area: there is no such field here; leave it out.',
     ],
-  ])('refuses %s before it runs', async (what, args) => {
+  ])('refuses %s before it runs', async (what, args, told) => {
     const { double, open } = await setup()
-    await expect(open({ ref, ...INTERVAL, ...args }), what).rejects.toThrow(/invalid-field/u)
+    expect(shape(await open({ ref, ...INTERVAL, ...args }))[0], what).toBe(
+      `open did not run: one thing to correct. ${told}`,
+    )
     expect(double.asked).toEqual([])
   })
 
@@ -362,10 +429,12 @@ describe('the arguments open parses, as structure only', () => {
     ])
   })
 
-  it('leaves the values to the reader: a rate past thirty reaches it', async () => {
+  it('refuses a rate past thirty before the reader is asked', async () => {
     const { double, open } = await setup()
-    await open({ ref, ...INTERVAL, frames: { fps: 99 } })
-    expect(double.asked).toHaveLength(1)
+    expect(shape(await open({ ref, ...INTERVAL, frames: { fps: 99 } }))[0]).toBe(
+      'open did not run: one thing to correct. frames.fps: it takes at most 30; you gave 99.',
+    )
+    expect(double.asked).toEqual([])
   })
 
   it.each([
@@ -373,8 +442,8 @@ describe('the arguments open parses, as structure only', () => {
     ['modalities without an interval', { modalities: ['audio'] }],
   ])('%s: invalid, and nothing is read', async (_what, args) => {
     const { double, open } = await setup()
-    expect(shape(await open({ ref, ...args }))[0]).toMatch(
-      /^rejected reason=invalid start_seconds/u,
+    expect(shape(await open({ ref, ...args }))[0]).toBe(
+      'open did not run: one thing to correct. start_seconds: it is missing; an interval of a video takes start and end.',
     )
     expect(double.asked).toEqual([])
   })
@@ -438,18 +507,20 @@ describe('the arguments open parses, as structure only', () => {
 })
 
 describe('the rest of what open answers', () => {
-  it('writes a refusal with no detail as status and reason alone', async () => {
+  it('passes on what to ask instead when the reading took too long', async () => {
     const { double, open } = await setup()
-    double.answers.describe = fail({ status: 'unavailable', reason: 'timeout', detail: '' })
-    expect(shape(await open({ ref: REF('video/mp4') }))).toEqual(['unavailable reason=timeout'])
+    double.answers.describe = fail({ status: 'unavailable', reason: 'timeout', detail: LATE })
+    expect(shape(await open({ ref: REF('video/mp4') }))).toEqual([
+      'open did not run: reading took too long; ask for a shorter interval. Sending it again will not help.',
+    ])
   })
 
   it.each([
     [
       { kind: 'unknown', operation: 'hold', reason: 'no answer' },
-      'unknown whether the medium is held is not known: no answer',
+      'open broke inside: the medium could not be read: no answer. This is a fault of the tool, not of your call. Nothing was done.',
     ],
-    [{ kind: 'cancelled', reason: 'stopped' }, 'cancelled'],
+    [{ kind: 'cancelled', reason: 'stopped' }, STOPPED],
   ] as const)('says what the store answered a hold: %o', async (failure, line) => {
     const { fixture, open } = await setup()
     fixture.held.set('k-said', fail(failure))

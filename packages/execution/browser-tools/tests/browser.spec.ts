@@ -1184,7 +1184,7 @@ describe('a picture', () => {
       { ...scripted, shot: input => scripted.shot({ ...input, longSide: 4096 }) },
       250,
     )
-    expect(text).toContain('the browser gave a picture that cannot be used (damaged)')
+    expect(text).toContain('the browser gave a picture that cannot be used (larger than asked)')
     expect(stored).toEqual([])
   })
 

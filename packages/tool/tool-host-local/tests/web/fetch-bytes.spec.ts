@@ -75,14 +75,17 @@ describe('Web fetch of bytes: the same addresses, redirects, time and refusals a
     expect(fixture.seen.length).toBe(before)
   })
 
-  it('follows up to maxRedirects hops; one more is redirect-limit; a non-http target is invalid-url', async () => {
+  it('follows up to maxRedirects hops; one more is redirect-limit; a non-http target is bad-redirect', async () => {
     const landed = await bytesOf('/redirect/5')
     expect([landed.finalUrl, Buffer.from(landed.bytes).toString()]).toEqual([
       fixture.url('/redirect/0'),
       'landed',
     ])
     expect(await failure(fixture.url('/redirect/6'))).toEqual({ kind: 'redirect-limit' })
-    expect(await failure(fixture.url('/to-ftp'))).toEqual({ kind: 'invalid-url' })
+    expect(await failure(fixture.url('/to-ftp'))).toEqual({
+      kind: 'bad-redirect',
+      to: 'ftp://files.test/x',
+    })
     expect(await failure(fixture.url('/no-location'))).toEqual({ kind: 'upstream', status: 302 })
   })
 

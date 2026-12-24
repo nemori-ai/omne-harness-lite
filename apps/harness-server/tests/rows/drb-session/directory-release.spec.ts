@@ -212,7 +212,9 @@ describe('a session that selected a DRB works in the roots its members give', ()
         expect(read(join(first, 'relative.txt'))).toBe('in the directory')
         expect(existsSync(join(outside, 'x.txt'))).toBe(false)
         const x = JSON.stringify(join(outside, 'x.txt'))
-        expect(one.answers).toContain(`reason=outsideScope path=${x} effect=write`)
+        expect(one.answers).toContain(
+          `${x} is outside the files of this session, which may write only under `,
+        )
         const two = await step(readFile(join(first, 'a.txt')), readFile(join(second, 'b.txt')))
         expect(two.answers).toContain('in the first')
         expect(two.answers).toContain('in the second')

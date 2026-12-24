@@ -97,7 +97,7 @@ describe('a definition that keeps a published Skill resident, on the release tre
           const fourth = toolResults(await runs(4))
             .slice(first.length)
             .join('\n')
-          expect(fourth).toMatch(/ERROR: disabled/u)
+          expect(fourth).toMatch(/Skills read did not run: the Skill "tidy-notes" is disabled: /u)
 
           // Removed: what it held may go, and the prompt keeps the line the session took.
           const gone = await ask([

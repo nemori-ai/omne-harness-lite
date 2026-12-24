@@ -16,12 +16,13 @@ import {
 import {
   PROGRAM_FAILURE,
   describedAdoption,
+  type CallFailure,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
 import { createAuthor, type CommandGates } from './author.ts'
-import type { Answer } from './program-side.ts'
+import type { Answer, Failed } from './program-side.ts'
 import { callsSummary, type AnsweredFailure } from './code-summary.ts'
 import { givenProgram, loadProgram, pickedSource } from './code-source.ts'
 import { codeCommands } from './commands.ts'
@@ -36,7 +37,7 @@ import {
   STAGING_MAX_BYTES,
   STAGING_START_AFTER_MS,
 } from './shell-staging.ts'
-import { confirmation, EXTERNAL_DATA } from './text.ts'
+import { EXTERNAL_DATA, type Undone } from './text.ts'
 
 type Limits = ProgramLimits & Readonly<{ inFlight: number; sourceBytes: number }>
 
@@ -98,7 +99,9 @@ const limitsLine = (limits: Limits) =>
 
 const DECLARED = `declare class ${PROGRAM_FAILURE} extends Error { kind: string; tool: string; command: string | null; effect: "none" | "occurred" | "unknown" }\ndeclare const input: unknown`
 
-const NOT_ATTACHED = 'program calls are not attached to this call'
+const broken = (what: string): Failed => ({ failure: { kind: 'fault', what, effect: 'none' } })
+const reported = (text: string): Failed => ({ failure: { kind: 'reported', text } })
+const NOT_ATTACHED = broken('programs cannot run in this call')
 const FIND = 'Tools tells which tools a program can call: search with programmable set to true.'
 const FIELDS =
   '\nIf a field was not there: Tools inspect with the tool name shows what each function resolves to.'
@@ -107,10 +110,8 @@ const namesIn = (source: string): readonly string[] => [
   ...new Set(source.match(/[A-Za-z_$][A-Za-z0-9_$]*/gu) ?? []),
 ]
 
-async function helpText(execution: ToolExecutionContext, limits: Limits) {
-  return programToolsOf(execution) === undefined
-    ? `rejected reason=unavailable Code help: ${NOT_ATTACHED}`
-    : `done Code help\n${RULES}\n\n${BACKGROUND}\n\n${limitsLine(limits)}\n\n${FINDING}\n${DECLARED}`
+async function helpText(limits: Limits) {
+  return `done Code help\n${RULES}\n\n${BACKGROUND}\n\n${limitsLine(limits)}\n\n${FINDING}\n${DECLARED}`
 }
 
 /** What the program receives for one call: the value, or an error it can catch by its kind. */
@@ -123,7 +124,7 @@ function answerOf(entry: string, answer: ProgramCallAnswer): ProgramAnswer {
   return {
     kind: 'failure',
     name: PROGRAM_FAILURE,
-    message: `${entry}: ${message}`,
+    message: message.startsWith(`${tool} `) ? message : `${entry}: ${message}`,
     properties: [
       { key: 'kind', value: text(kind) },
       { key: 'tool', value: text(tool) },
@@ -133,6 +134,7 @@ function answerOf(entry: string, answer: ProgramCallAnswer): ProgramAnswer {
   }
 }
 
+const CALLS_UNREAD = 'what became of its calls could not be read'
 const NOTE = 'Calls that completed keep their effects. The program is not rerun.'
 
 const NOT_IN_PROGRAMS =
@@ -183,9 +185,19 @@ function hint(message: string, code: string): string {
     : ''
 }
 
+const exceeded = (
+  limits: ProgramLimits,
+): Readonly<Record<Extract<ProgramOutcome, { kind: 'exceeded' }>['limit'], string>> => ({
+  'compute-time': `a program may compute for ${String(limits.computeMs / 1000)} s, waiting for a call not counted. Do less in one program, or move heavy work to a script run with Shell.`,
+  memory: `a program may use ${String(Math.floor(limits.memoryBytes / 1_048_576))} MiB of memory. Keep less at once: read and count in parts.`,
+  calls: `a program may make ${String(limits.calls)} calls. Split the work over several programs.`,
+  output: `a program may return and print ${String(limits.outputBytes)} bytes. Return only what you need, or write the rest to a file.`,
+})
+
 function failed(
   outcome: Exclude<ProgramOutcome, { kind: 'returned' }>,
   { source: code, entries }: Prepared,
+  limits: ProgramLimits,
 ): string {
   switch (outcome.kind) {
     case 'syntax':
@@ -193,9 +205,9 @@ function failed(
     case 'threw':
       return `Code execute failed kind=threw${at(outcome.line)}\n${outcome.name}: ${outcome.message}${unnamed(outcome, code, entries)}\n${NOTE}${consoleOf(outcome.console)}`
     case 'exceeded':
-      return `Code execute failed kind=exceeded limit=${outcome.limit}\n${NOTE}${consoleOf(outcome.console)}`
+      return `Code execute failed kind=exceeded limit=${outcome.limit}: ${exceeded(limits)[outcome.limit]}\n${NOTE}${consoleOf(outcome.console)}`
     case 'aborted':
-      return `Code execute failed kind=aborted\n${NOTE}${consoleOf(outcome.console)}`
+      return `Code execute was stopped before the program ended.\n${NOTE}${consoleOf(outcome.console)}`
     case 'invalid-output':
       return `Code execute failed kind=invalid-output at=${outcome.path}\nThe returned value must be JSON: no undefined in arrays, functions, Map, Set, NaN, BigInt or cycles.\n${NOTE}${consoleOf(outcome.console)}`
   }
@@ -274,12 +286,14 @@ const emptyInputNote = (input: JsonValue | undefined, code: string): string =>
   input?.kind === 'string' && input.value === '' && /\binput\b/u.test(code) ? EMPTY_INPUT : ''
 
 type Entries = readonly ProgramFunction['entry'][]
-type Picked = Exclude<ReturnType<typeof pickedSource>, string>
+type Picked = Exclude<ReturnType<typeof pickedSource>, Failed>
 type Prepared = Readonly<{
   source: string
   from: string
   entries: Entries
 }>
+
+const NO_FUNCTIONS = broken('the tools a program can call could not be read')
 
 async function sourceOf(
   picked: Picked,
@@ -290,7 +304,7 @@ async function sourceOf(
   if ('code' in picked) return givenProgram(picked.code, sourceBytes)
   const reader = await tools.functions(['Files'])
   return 'failure' in reader
-    ? `rejected reason=unavailable Code execute: ${reader.failure.kind}`
+    ? NO_FUNCTIONS
     : loadProgram(picked.path, tools, reader.ok, sourceBytes, failures)
 }
 
@@ -299,18 +313,25 @@ async function prepared(
   tools: ProgramTools,
   sourceBytes: number,
   failures: Answered['failures'],
-): Promise<Prepared | string> {
+): Promise<Prepared | Failed> {
   const program = await sourceOf(picked, tools, sourceBytes, failures)
-  if (typeof program === 'string') return program
-  if ('refusal' in program) throw new Error(program.refusal)
+  if ('failure' in program) return program
   const { source, from } = program
   const named = await tools.functions(namesIn(source))
-  if ('failure' in named) {
-    const text = `rejected reason=unavailable Code execute: ${named.failure.kind}`
-    if (from === '') return text
-    throw new Error(`${text}${fileOf(from)}`)
-  }
+  if ('failure' in named) return NO_FUNCTIONS
   return { source, from, entries: named.ok.map(one => one.entry) }
+}
+
+function notStarted(refused: Undone): CallFailure {
+  if (refused.kind === 'rejected' && refused.reason === 'capacity')
+    return {
+      kind: 'busy',
+      why: 'as many programs run on this machine as are allowed at once',
+      again: 'later',
+    }
+  return refused.kind === 'unknown'
+    ? { kind: 'unknown', what: 'the program started', look: null }
+    : { kind: 'fault', what: 'this machine cannot run a program now', effect: 'none' }
 }
 
 async function execute(
@@ -318,14 +339,14 @@ async function execute(
   environment: CodeAuthorEnvironment,
   execution: ToolExecutionContext,
   { inFlight, sourceBytes, ...limits }: Limits,
-): Promise<string | Answer> {
+): Promise<Answer> {
   const picked = pickedSource(args)
-  if (typeof picked === 'string') return picked
+  if ('failure' in picked) return picked
   const tools = programToolsOf(execution)
-  if (tools === undefined) return `rejected reason=unavailable Code execute: ${NOT_ATTACHED}`
+  if (tools === undefined) return NOT_ATTACHED
   const seen: Answered = { failures: new Map(), external: false }
   const ready = await prepared(picked, tools, sourceBytes, seen.failures)
-  if (typeof ready === 'string') return ready
+  if ('failure' in ready) return ready
   const { source, from } = ready
   const handle = Promise.withResolvers<ProgramRun>()
   const input = args.fields.get('input')
@@ -348,29 +369,31 @@ async function execute(
   })
   if (started.kind !== 'done') {
     await stage.finish()
-    return `Code execute: ${confirmation(started, () => '')}`
+    return { failure: notStarted(started) }
   }
   handle.resolve(started.value)
   const outcome = await outcomeOf(started.value, execution.signal)
   await stage.finish()
-  if (outcome.kind === 'syntax') throw new Error(`${failed(outcome, ready)}${fileOf(from)}`)
+  if (outcome.kind === 'syntax') return reported(`${failed(outcome, ready, limits)}${fileOf(from)}`)
   const ending = outcome.kind === 'aborted' ? 'stopped' : 'failed'
   const calls = await closed(tools, seen, outcome.kind === 'returned' ? 'returned' : ending)
   if (outcome.kind !== 'returned') {
-    const tail = 'ok' in calls ? calls.ok : `calls: unknown (${calls.failure.kind})`
-    throw new Error(`${failed(outcome, ready)}${emptyInputNote(input, source)}\n${from}${tail}`)
+    const tail = 'ok' in calls ? calls.ok : CALLS_UNREAD
+    return reported(
+      `${failed(outcome, ready, limits)}${emptyInputNote(input, source)}\n${from}${tail}`,
+    )
   }
   if ('failure' in calls)
-    throw new Error(
-      `Code execute: the calls of the program could not be settled (${calls.failure.kind}). ${NOTE}`,
+    return reported(
+      `Code execute: the program ended, but its result is not given, because ${CALLS_UNREAD}. ${NOTE} Check what they did before you run it again.`,
     )
   const text = `done Code execute\n${inputNote(input)}${from}${shown(outcome, seen.external)}\n${calls.ok}`
   return valued(text, outcome.value)
 }
 
 // The value goes beside the text: a caller that is no reader takes it without parsing the text.
-const valued = (text: string, value: JsonValue | undefined): string | Answer =>
-  value === undefined ? text : { text, data: JSON.parse(writeJsonText(value)) as unknown }
+const valued = (text: string, value: JsonValue | undefined): Answer =>
+  value === undefined ? { text } : { text, data: JSON.parse(writeJsonText(value)) as unknown }
 
 export function createCodeAuthor(
   construction: JsonValue,
@@ -417,7 +440,7 @@ export function createCodeAuthor(
         layers: ['stateless_sandbox'],
         settings: codeSettings,
         gates: CODE_GATES,
-        help: (_args, _environment, execution) => helpText(execution, limits),
+        help: () => helpText(limits),
       },
     ),
   )
