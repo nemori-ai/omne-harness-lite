@@ -78,7 +78,6 @@ function SideTabs({
   )
 }
 
-/** Until the person chooses: `home` whenever there is one, else where it once stood, else first on `preferred`. */
 export function SidePanel({
   entries,
   home,
