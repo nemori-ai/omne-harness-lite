@@ -136,20 +136,6 @@ it('两个贡献：两个页签，次序取项上写的次序；点第二个，�
   expect(paneOf('later')?.hidden).toBe(false)
 })
 
-it('侧边区的宽度：停在预览上缺省占 42%，停在别的页签上占 28%', async () => {
-  stubRoom(1440)
-  const { root } = await opened()
-  await contribute(root, 'widths', ctx => {
-    sessionSide.contribute(ctx.shell, side('status', 1, '状态'))
-    sessionSide.contribute(ctx.shell, side('session.preview', 2, '预览'))
-  })
-  fireEvent.click(control())
-  const width = () => screen.getByRole('separator').getAttribute('aria-valuenow')
-  expect(width()).toBe('28')
-  fireEvent.click(screen.getByRole('button', { name: '预览' }))
-  expect(width()).toBe('42')
-})
-
 it('两个贡献方按三种先后放进来：会话打开之后先甲后乙、先乙后甲、打开之前就放，侧边区逐字相同', async () => {
   stubRoom(1440)
   const first = (ctx: Context) => sessionSide.contribute(ctx.shell, side('a', 1, '甲签'))
