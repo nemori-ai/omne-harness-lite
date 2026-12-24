@@ -78,8 +78,7 @@ function seenIn(place: Element): Seen | null {
   }
 }
 
-/** Where each passage of the first text stands in the second, or null where it is gone. */
-function placesIn(
+function placeAfter(
   before: readonly string[],
   after: readonly string[],
 ): (at: number) => number | null {
@@ -102,7 +101,7 @@ function hold(place: Element, seen: Seen): Seen | null {
   const now = passagesIn(place)
   if (now.length === words.length && now.every((each, at) => each.words === words[at]))
     return scroller.scrollTop === scrolled ? seen : null
-  const placeOf = placesIn(
+  const placeOf = placeAfter(
     words,
     now.map(each => each.words),
   )
