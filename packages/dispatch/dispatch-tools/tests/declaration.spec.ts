@@ -264,7 +264,14 @@ describe('the Agents declaration', () => {
       expect(decode('dispatch', { ...nameless, mode }, 'do it')).toEqual({
         failure: {
           kind: 'invalid',
-          reason: 'agent: only a spawn may leave agent out; see targets',
+          reason: 'arguments',
+          problems: [
+            {
+              at: 'agent',
+              got: null,
+              takes: 'it is missing; only a spawn may leave it out; Agents targets lists them',
+            },
+          ],
         },
       })
   })
@@ -291,7 +298,7 @@ describe('the Agents declaration', () => {
     if (definition.kind !== 'commands') throw new Error('commands')
     expect(commandGuide(definition, 'dispatch')).toContain('"instruction"')
     const guide = commandGuide(definition)
-    for (const part of ['delegate', 'spawn', 'handoff', 'reminder', 'unknown'])
+    for (const part of ['delegate', 'spawn', 'handoff', 'reminder', 'not known'])
       expect(guide).toContain(part)
   })
 

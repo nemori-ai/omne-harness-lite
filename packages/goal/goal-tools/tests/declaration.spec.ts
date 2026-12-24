@@ -118,10 +118,13 @@ describe('the Goal declaration', () => {
     expect(decode('propose', { changes })).toMatchObject({ ok: { params: { changes } } })
     for (const params of [{}, { body: DRAFT, changes }])
       expect(decode('propose', params)).toMatchObject({
-        failure: { kind: 'invalid', reason: expect.stringContaining('not both and not neither') },
+        failure: {
+          kind: 'invalid',
+          problems: [{ takes: expect.stringContaining('not both and not neither') }],
+        },
       })
     expect(decode('propose', { body: { ...DRAFT, mood: 'good' } })).toMatchObject({
-      failure: { kind: 'invalid', reason: expect.stringContaining('body') },
+      failure: { kind: 'invalid', problems: [{ at: expect.stringContaining('body') }] },
     })
     expect(decode('show', { session: 'another' })).toMatchObject({ failure: { kind: 'invalid' } })
     expect(decode('track', { notes: ['a'] })).toMatchObject({ ok: { command: 'track' } })
@@ -131,13 +134,13 @@ describe('the Goal declaration', () => {
 
 describe('the executor and the bound of a result', () => {
   const context = { signal: new AbortController().signal } as never
-  it('a completed call returns its text; a failed one throws its reason; propose does not run through it', async () => {
+  it('a completed call returns its text; a failed one throws its failure; propose does not run through it', async () => {
     expect(await goalExecutor.execute({ command: 'help', params: {} }, null, context)).toContain(
       'done Goal help',
     )
     await expect(
       goalExecutor.execute({ command: 'show', params: {} }, null, context),
-    ).rejects.toThrow('the goal services are not attached to this call')
+    ).rejects.toMatchObject({ failure: { kind: 'closed' } })
     await expect(
       goalExecutor.execute({ command: 'propose', params: {} } as never, null, context),
     ).rejects.toThrow('propose runs through its checkpoint executor')

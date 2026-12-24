@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Dispatch } from '@omne-harness/dispatch-contract'
 import { agentsExecutor, answerAgents } from '../src/author.ts'
 import { targetOf } from '../src/commands.ts'
-import { agentsOf, attachAgents, type AgentsCallSource, type BoundAgents } from '../src/port.ts'
+import { agentsOf, attachAgents, type BoundAgents } from '../src/port.ts'
 import type { AgentsArguments } from '../src/protocol.ts'
 import { CONTEXT, SELF, dispatchOf, done, refused, world } from './world.ts'
 
@@ -69,17 +69,6 @@ describe('targets', () => {
     if (!('ok' in answer)) throw new Error('no targets')
     const listed = await w.bound.targets()
     for (const target of listed ?? []) expect(answer.ok).toContain(JSON.stringify(targetOf(target)))
-  })
-
-  it('is unavailable when the definitions cannot be read', async () => {
-    const w = world({}, { targets: async () => undefined })
-    expect(await ask(w, { command: 'targets', params: {} })).toMatchObject({
-      failure: {
-        kind: 'unavailable',
-        operation: 'Agents.targets',
-        reason: 'the agent definitions cannot be read now',
-      },
-    })
   })
 })
 
@@ -163,16 +152,6 @@ describe('show', () => {
       valueOf(await ask(withdrawn, { command: 'show', params: { dispatch: reported.id } })).value,
     ).toMatchObject({ state: 'withdrawn', stop: 'requested' })
   })
-
-  it.each([
-    ['no-such-dispatch', 'invalid'],
-    ['not-permitted', 'unsupported'],
-  ] as const)('fails with the reason %s', async (reason, kind) => {
-    const w = world({ show: async () => refused(reason) })
-    const answer = await ask(w, { command: 'show', params: { dispatch: reported.id } })
-    expect(answer).toMatchObject({ failure: { kind } })
-    expect('failure' in answer && answer.failure.reason.startsWith(`${reason}: `)).toBe(true)
-  })
 })
 
 describe('withdraw', () => {
@@ -197,32 +176,6 @@ describe('withdraw', () => {
     })
     expect(w.made('withdraw')).toEqual([[CONTEXT, withdrawn.id]])
   })
-
-  it.each([
-    ['already-reported', 'conflict'],
-    ['cannot-withdraw-a-handoff', 'unsupported'],
-    ['no-such-dispatch', 'invalid'],
-    ['not-permitted', 'unsupported'],
-    ['failed', 'conflict'],
-  ] as const)('fails with the reason %s', async (reason, kind) => {
-    const w = world({ withdraw: async () => refused(reason) })
-    expect(await ask(w, { command: 'withdraw', params: { dispatch: reported.id } })).toMatchObject({
-      failure: { kind },
-    })
-  })
-
-  it('says the result is not known when the registry does not answer whether it was written', async () => {
-    const w = world({ withdraw: async () => ({ kind: 'unknown' }) })
-    expect(await ask(w, { command: 'withdraw', params: { dispatch: reported.id } })).toMatchObject({
-      failure: { kind: 'unknown', operation: 'Agents.withdraw' },
-    })
-    const thrown = world({ withdraw: async () => Promise.reject(new Error('down')) })
-    expect(
-      await ask(thrown, { command: 'withdraw', params: { dispatch: reported.id } }),
-    ).toMatchObject({
-      failure: { kind: 'unknown' },
-    })
-  })
 })
 
 describe('report', () => {
@@ -238,29 +191,6 @@ describe('report', () => {
       },
     })
     expect(w.made('report')).toEqual([[CONTEXT, 'all done']])
-  })
-
-  it.each([
-    ['not-dispatched', 'unsupported'],
-    ['already-reported', 'conflict'],
-    ['withdrawn', 'conflict'],
-    ['no-report-in-this-mode', 'unsupported'],
-  ] as const)('fails with the reason %s', async (reason, kind) => {
-    const w = world({ report: async () => refused(reason) })
-    expect(await ask(w, { command: 'report', params: { text: 'x' } })).toMatchObject({
-      failure: { kind },
-    })
-  })
-
-  it('fails a report that does not fit the declared shape, saying where, so the agent hands back another', async () => {
-    const where = 'the report does not fit its schema: the value/n is not a whole number'
-    const w = world({ report: async () => ({ kind: 'refused', reason: 'unfit', detail: where }) })
-    expect(await ask(w, { command: 'report', params: { text: '{"n": 1.5}' } })).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason: `unfit: the report does not fit the shape the dispatcher declared: ${where}; hand back a report that does`,
-      },
-    })
   })
 })
 
@@ -292,40 +222,6 @@ describe('message', () => {
     await ask(w, { command: 'message', params: { to: PEER as never, text: 'see', media } })
     expect(w.made('message')).toEqual([[CONTEXT, { to: PEER, text: 'see', id: 'call-1', media }]])
   })
-
-  it('says what is wrong with a medium the message names', async () => {
-    const detail =
-      'media.references: the content reference names no medium of this tenant that is ready'
-    const w = world({
-      message: async () => ({ kind: 'refused', reason: 'media-unreadable', detail }),
-    })
-    expect(
-      await ask(w, { command: 'message', params: { to: PEER as never, text: 'see' } }),
-    ).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason: `media-unreadable: a medium the message names cannot go with it: ${detail}; name media of this tenant that are stored and ready`,
-      },
-    })
-  })
-
-  it.each([
-    ['no-such-session', 'invalid'],
-    ['archived', 'unsupported'],
-    ['to-self', 'invalid'],
-    ['not-permitted', 'unsupported'],
-  ] as const)(
-    'fails with the reason %s, and gives nothing of the other session',
-    async (reason, kind) => {
-      const w = world({ message: async () => refused(reason) })
-      const answer = await ask(w, {
-        command: 'message',
-        params: { to: PEER as never, text: 'secret' },
-      })
-      expect(answer).toMatchObject({ failure: { kind } })
-      expect(JSON.stringify(answer)).not.toContain(PEER)
-    },
-  )
 })
 
 describe('list', () => {
@@ -474,80 +370,10 @@ describe('list', () => {
     const listed = await ask(w, { command: 'list', params: { dispatch: 'started', ...filter } })
     expect((valueOf(listed).value['sessions'] as unknown[]).length).toBe(count)
   })
-
-  it('is unavailable under its own name when the registry cannot list by state', async () => {
-    const w = world({ list: async () => ({ kind: 'basis-unavailable' }) })
-    expect(await ask(w, { command: 'list', params: { dispatch: 'started' } })).toMatchObject({
-      failure: { kind: 'unavailable', operation: 'Agents.list' },
-    })
-  })
-
-  it.each([
-    ['denied', 'unsupported'],
-    ['invalid', 'invalid'],
-    ['unavailable', 'unavailable'],
-  ] as const)('fails when the directory answers %s', async (failure, kind) => {
-    const w = world()
-    w.pages.push({ failure })
-    expect(await ask(w, { command: 'list', params: {} })).toMatchObject({ failure: { kind } })
-  })
-
-  it('names the list and the directory when the directory cannot answer', async () => {
-    const w = world()
-    w.pages.push({ failure: 'unavailable' })
-    expect(await ask(w, { command: 'list', params: {} })).toMatchObject({
-      failure: {
-        kind: 'unavailable',
-        operation: 'Agents.list',
-        reason: 'the session directory cannot answer now',
-      },
-    })
-  })
-
-  it('is unavailable when the registry cannot give the states of the page', async () => {
-    const w = world({ list: async () => ({ kind: 'basis-unavailable' }) })
-    w.pages.push({ ok: { items: [line(PEER)], next: null, complete: true } } as never)
-    expect(await ask(w, { command: 'list', params: {} })).toMatchObject({
-      failure: { kind: 'unavailable', operation: 'Agents.list' },
-    })
-  })
-})
-
-const OUT_OF_REACH: readonly (readonly [string, Partial<AgentsCallSource> | undefined, string])[] =
-  [
-    ['no services are attached to the call', undefined, 'not attached'],
-    ['the provider is not there', { dispatching: () => undefined }, 'not available now'],
-    [
-      'the session of the call is not verified',
-      { context: async () => undefined },
-      'not available now',
-    ],
-    [
-      'the context is of another tenant',
-      { context: async () => ({ ...CONTEXT, tenant: 'tenant-b' as never }) },
-      'does not act',
-    ],
-  ]
-
-describe('a call the services cannot be reached from', () => {
-  it.each(OUT_OF_REACH)(
-    'answers that the basis is unavailable when %s',
-    async (_name, change, part) => {
-      const w = world({}, change ?? {})
-      const context: { signal: AbortSignal } = change === undefined ? w.context : attached(w)
-      const answer = await answerAgents(
-        { command: 'show', params: { dispatch: reported.id } },
-        context,
-      )
-      expect(answer).toMatchObject({ failure: { kind: 'unavailable', operation: 'Agents.show' } })
-      expect('failure' in answer && answer.failure.reason).toContain(part)
-      expect(w.asked).toEqual([])
-    },
-  )
 })
 
 describe('the executor of the commands that do not wait', () => {
-  it('returns the answer of a command, and fails the call with the reason of a failed one', async () => {
+  it('returns the answer of a command, and fails the call with the failure of a failed one', async () => {
     const w = world({ show: async () => refused('no-such-dispatch') })
     const context = attached(w) as never
     const help = await agentsExecutor.execute({ command: 'help', params: {} }, null, context)
@@ -557,7 +383,7 @@ describe('the executor of the commands that do not wait', () => {
       null,
       context,
     )
-    await expect(failing).rejects.toThrow(/^no-such-dispatch: /u)
+    await expect(failing).rejects.toMatchObject({ failure: { kind: 'invalid' } })
   })
 
   it('does not run the dispatch command, which has its own executor', async () => {

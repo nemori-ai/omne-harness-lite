@@ -14,6 +14,7 @@ import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
   type ParameterCodec,
@@ -95,7 +96,7 @@ const shapes = {
     })
     .refine(({ mode, agent }) => mode === 'spawn' || agent !== undefined, {
       path: ['agent'],
-      message: 'only a spawn may leave agent out; see targets',
+      message: 'only a spawn may leave it out; Agents targets lists them',
     }),
   show: z.strictObject({ dispatch: dispatchIdSchema }),
   withdraw: z.strictObject({ dispatch: dispatchIdSchema }),
@@ -170,12 +171,11 @@ export function commandCodec<A>(
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const parsed = shape.safeParse(JSON.parse(writeJsonText(read.ok)))
+      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const parsed = shape.safeParse(value)
       if (!parsed.success) {
-        const problems = parsed.error.issues.map(({ path, message }) =>
-          path.length === 0 ? message : `${path.join('.')}: ${message}`,
-        )
-        return fail({ kind: 'invalid', reason: problems.join('; ') })
+        const problems = argumentProblems(parsed.error.issues, value)
+        return fail({ kind: 'invalid', reason: 'arguments', problems })
       }
       return succeed({ command: name, params: parsed.data } as A)
     },

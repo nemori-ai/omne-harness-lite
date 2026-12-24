@@ -7,27 +7,21 @@ const input = { title: 'poster', purpose: 'p', scope: '', members: [drafts], req
 describe('a limit met through the tool is told by the domain: the limit, what was given and what to do next', () => {
   it('a title too long, on create and on adjust', async () => {
     const a = caller(domain())
-    const long = {
-      kind: 'invalid',
-      reason:
-        'refused too-long: the title has 121 characters; it holds at most 120. Next: shorten the title; what does not fit goes in the purpose.',
-    }
-    expect(await a.failure('create', { ...input, title: 'x'.repeat(121) })).toEqual(long)
+    const long = (command: string, facts = '') =>
+      `DRB ${command} did not run: the title has 121 characters; it holds at most 120${facts}. Sending it again will not help. Instead: shorten the title; what does not fit goes in the purpose.`
+    expect(await a.failure('create', { ...input, title: 'x'.repeat(121) })).toBe(long('create'))
     const id = await a.make('poster', [drafts])
-    expect(await a.failure('adjust', { drb: id, revision: 1, title: 'x'.repeat(121) })).toEqual({
-      ...long,
-      reason: `${long.reason} Detail: {"current":1}`,
-    })
+    expect(await a.failure('adjust', { drb: id, revision: 1, title: 'x'.repeat(121) })).toBe(
+      long('adjust', ' (current 1)'),
+    )
   })
 
   it('more members than a DRB holds', async () => {
     const a = caller(domain())
     const members = Array.from({ length: 65 }, (_, at) => member(`m${String(at)}`, dir('/drafts')))
-    expect(await a.failure('create', { ...input, members })).toEqual({
-      kind: 'invalid',
-      reason:
-        'refused too-many-members: a DRB holds at most 64 members; this would be 65. Next: put some of them into a DRB of their own and hold that DRB as one member.',
-    })
+    expect(await a.failure('create', { ...input, members })).toBe(
+      'DRB create did not run: a DRB holds at most 64 members; this would be 65. Sending it again will not help. Instead: put some of them into a DRB of their own and hold that DRB as one member.',
+    )
   })
 })
 

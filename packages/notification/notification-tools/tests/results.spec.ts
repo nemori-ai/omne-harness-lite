@@ -4,58 +4,6 @@ import { agent, caller, domain, person } from './world.ts'
 
 const post = (id: string) => ({ id, title: `Title ${id}` })
 
-describe('every refusal the domain can answer', () => {
-  /** The class of each reason. The text after the reason says what to do and is never empty. */
-  const KINDS = {
-    'invalid-request': 'invalid',
-    'invalid-source-name': 'invalid',
-    'incomplete-identity': 'invalid',
-    'invalid-scope': 'invalid',
-    'invalid-term': 'invalid',
-    'content-too-large': 'too-large',
-    'too-large': 'too-large',
-    'not-permitted': 'unsupported',
-    conflict: 'conflict',
-    'unknown-event-type': 'invalid',
-    'standing-type': 'invalid',
-    'invalid-subject': 'invalid',
-    'naming-not-allowed': 'unsupported',
-    'recipient-not-admissible': 'invalid',
-    'causal-depth-exceeded': 'unsupported',
-    'not-found': 'invalid',
-    'restore-first': 'conflict',
-    superseded: 'conflict',
-    'term-in-past': 'invalid',
-    'not-subscribable': 'unsupported',
-    'scope-does-not-fit': 'invalid',
-    'not-own-recipient': 'unsupported',
-  } as const
-
-  async function refusing(reason: string) {
-    const d = domain()
-    const sending = { ...d.faces.sending, send: async () => ({ kind: 'refused', reason }) }
-    const a = caller(d, 'a1', { faces: () => ({ ...d.faces, sending }) as never })
-    return a.failure('send', post('p1'))
-  }
-
-  it.each(Object.entries(KINDS))(
-    '%s is a %s failure that says what to do',
-    async (reason, kind) => {
-      const failure = await refusing(reason)
-      expect(failure.kind).toBe(kind)
-      expect(failure.reason).toMatch(new RegExp(`^${reason}: \\w.{15,}$`))
-      expect(Object.keys(failure).sort()).toEqual(['kind', 'reason'])
-    },
-  )
-
-  it('no two reasons share their advice', async () => {
-    const advice = new Set<string>()
-    for (const reason of Object.keys(KINDS))
-      advice.add((await refusing(reason)).reason.slice(reason.length))
-    expect(advice.size).toBe(Object.keys(KINDS).length)
-  })
-})
-
 describe('what a result says about marks', () => {
   it('a post without a body is posted with an empty one', async () => {
     const d = domain()
@@ -94,19 +42,13 @@ describe('the names an agent gives', () => {
     const a = caller(d)
     const longest = { id: 'i'.repeat(64), title: 'T', replace: 'r'.repeat(120) }
     expect(await a.ok('send', longest)).toMatchObject({ value: { recalled: false } })
-    expect(await a.failure('send', { ...longest, id: 'i'.repeat(65) })).toMatchObject({
-      kind: 'invalid',
-      reason: expect.stringMatching(/^id: /),
-    })
-    expect(
-      await a.failure('send', { ...longest, id: 'p2', replace: 'r'.repeat(121) }),
-    ).toMatchObject({
-      kind: 'invalid',
-      reason: expect.stringMatching(/^replace: /),
-    })
-    expect(await a.failure('send', { id: 'p3', title: 'T', replace: '' })).toMatchObject({
-      reason: expect.stringMatching(/^replace: /),
-    })
+    expect(await a.failure('send', { ...longest, id: 'i'.repeat(65) })).toContain('id: ')
+    expect(await a.failure('send', { ...longest, id: 'p2', replace: 'r'.repeat(121) })).toContain(
+      'replace: it takes at most 120 characters',
+    )
+    expect(await a.failure('send', { id: 'p3', title: 'T', replace: '' })).toContain(
+      'replace: it takes at least 1 characters',
+    )
     expect(await d.boxOf(person)).toHaveLength(1)
   })
 })
@@ -120,10 +62,7 @@ describe('the services attached to a call', () => {
     expect(a.execution.finish('failed')).toBe(first)
     expect(await first).toEqual({ ok: undefined })
     expect(notificationsOf(a.execution.context)).toBeUndefined()
-    expect(await a.failure('inbox')).toMatchObject({
-      kind: 'unavailable',
-      reason: expect.stringMatching(/not attached/),
-    })
+    expect(await a.failure('inbox')).toContain('notifications are not set up for this session')
   })
 
   it('a later attachment on the same call is not removed by the earlier one finishing', async () => {

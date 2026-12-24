@@ -94,15 +94,13 @@ describe('the author of Notifications', () => {
 
       You act as yourself: a post is from you, and inbox, read, done, dismiss, restore, snooze and subscriptions are about your own inbox. A post goes to the owner; other agents get it only if they subscribed to you.
 
-      Give every post an id of your own. After a failure that says unknown, send the same command with the same id: a post that was accepted is recalled, not posted twice.
+      Give every post an id of your own. The same id with the same words is one post, however often you send it.
 
       A notification is named by its source and event, as inbox lists them. Done and dismiss both resolve it; restore takes either back.
 
       Subscribe sets one subscription: level off, weak or strong; scope all, one subject or a subject prefix; term standing, once or until an instant; filter narrows it to events whose attributes meet every condition, each attribute name to { equals: value } or { in: [values] }. See sources for the subject and the attributes each event type takes. Unsubscribe names the same scope and filter.
 
-      Strategy decides when your notifications reach you as an input; nothing in your inbox is lost by it. Read it with show, change the params it returned, and give them back with set. The params of notification.tiered: strong (now, or a batch), batches (name, schedule, boundMs), assign (source, type, scope to a batch), quiet (weekdays, from, to, breakthrough), holdWhenBusy, rate, remind, debounceMs.
-
-      A failure starts with its reason, then says what to do."
+      Strategy decides when your notifications reach you as an input; nothing in your inbox is lost by it. Read it with show, change the params it returned, and give them back with set. The params of notification.tiered: strong (now, or a batch), batches (name, schedule, boundMs), assign (source, type, scope to a batch), quiet (weekdays, from, to, breakthrough), holdWhenBusy, rate, remind, debounceMs."
     `)
   })
 
@@ -152,10 +150,10 @@ describe('the schema of a command', () => {
 describe('the parameters of a command', () => {
   const parse = (text: string, complete = true) =>
     notificationsParameterCodec('send').parse({ original: text, effective: text, complete })
-  const reasonOf = (params: unknown) => {
+  const placesOf = (params: unknown) => {
     const parsed = parse(JSON.stringify(params))
     if (!('failure' in parsed)) throw new Error('expected a failure')
-    return parsed.failure
+    return parsed.failure.problems?.map(({ at }) => at)
   }
 
   it('are refused when they are not JSON', () => {
@@ -166,17 +164,12 @@ describe('the parameters of a command', () => {
   })
 
   it('name the field that is wrong, with its path, and every problem at once', () => {
-    expect(reasonOf({ id: 'p1', title: '' })).toEqual({
-      kind: 'invalid',
-      reason: expect.stringMatching(/^title: \S/),
-    })
-    expect(reasonOf({ id: 'p1', title: 'T', locator: { kind: '', ref: 'r' } }).reason).toMatch(
-      /^locator\.kind: \S/,
-    )
-    expect(reasonOf({ id: 'p1', title: 'T', emitter: 'a2' }).reason).toBe(
-      'Unrecognized key: "emitter"',
-    )
-    expect(reasonOf({ id: 'bad id', title: '' }).reason).toMatch(/^id: .+; title: .+$/)
+    expect(placesOf({ id: 'p1', title: '' })).toEqual(['title'])
+    expect(placesOf({ id: 'p1', title: 'T', locator: { kind: '', ref: 'r' } })).toEqual([
+      'locator.kind',
+    ])
+    expect(placesOf({ id: 'p1', title: 'T', emitter: 'a2' })).toEqual(['emitter'])
+    expect(placesOf({ id: 'bad id', title: '' })).toEqual(['id', 'title'])
   })
 })
 
@@ -199,11 +192,11 @@ describe('a filter written wrong', () => {
     ['an unknown condition', { is: 't-42' }],
   ])('as %s, says the right form with its own attribute', (_kind, condition) => {
     const key = { source: base.source, type: base.type }
-    expect(parse('subscribe', { ...base, filter: { thread: condition } })).toEqual({
-      failure: { kind: 'invalid', reason: `filter.thread: ${HINT}` },
+    expect(parse('subscribe', { ...base, filter: { thread: condition } })).toMatchObject({
+      failure: { kind: 'invalid', problems: [{ at: 'filter.thread', takes: HINT }] },
     })
-    expect(parse('unsubscribe', { ...key, filter: { thread: condition } })).toEqual({
-      failure: { kind: 'invalid', reason: `filter.thread: ${HINT}` },
+    expect(parse('unsubscribe', { ...key, filter: { thread: condition } })).toMatchObject({
+      failure: { kind: 'invalid', problems: [{ at: 'filter.thread', takes: HINT }] },
     })
   })
 
@@ -215,27 +208,26 @@ describe('a filter written wrong', () => {
   })
 
   it('leaves another field two deep, a name of an attribute that is not one, and a filter that is not an object, as they were', () => {
-    const reasonOf = (params: object) => {
+    const problemOf = (params: object) => {
       const parsed = parse('subscribe', { ...base, ...params })
       if (!('failure' in parsed)) throw new Error('expected a failure')
-      return parsed.failure.reason
+      return parsed.failure.problems?.[0]
     }
-    expect(reasonOf({ scope: { kind: 'somewhere' } })).toBe(
-      "scope.kind: Invalid discriminator value. Expected 'all' | 'subject' | 'subject-prefix'",
-    )
-    expect(reasonOf({ filter: { Thread: { equals: 'a' } } })).toBe(
-      'filter.Thread: Invalid key in record',
-    )
-    const wrong = parse('subscribe', { ...base, filter: 'thread' })
-    if (!('failure' in wrong)) throw new Error('expected a failure')
-    expect(wrong.failure.reason).toMatch(/^filter: /u)
-    expect(wrong.failure.reason).not.toContain('a condition is')
+    expect(problemOf({ scope: { kind: 'somewhere' } })).toMatchObject({ at: 'scope.kind' })
+    expect(problemOf({ filter: { Thread: { equals: 'a' } } })).toMatchObject({
+      at: 'filter.Thread',
+      takes: 'Invalid key in record',
+    })
+    expect(problemOf({ filter: 'thread' })).toMatchObject({
+      at: 'filter',
+      takes: 'it takes an object',
+    })
   })
 
   it('leaves the other refusals as they were', () => {
     const parsed = parse('subscribe', { ...base, level: 'loud' })
-    if (!('failure' in parsed)) throw new Error('expected a failure')
-    expect(parsed.failure.reason).toMatch(/^level: /)
-    expect(parsed.failure.reason).not.toContain('a condition is')
+    expect(parsed).toMatchObject({
+      failure: { problems: [{ at: 'level', takes: 'it takes one of "off", "weak", "strong"' }] },
+    })
   })
 })
