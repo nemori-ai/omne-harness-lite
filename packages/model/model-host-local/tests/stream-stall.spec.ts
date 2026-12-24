@@ -39,7 +39,17 @@ const CASE_TIMEOUT_MS = 30_000
 const recorded = readLabFixture(LAB_OPENAI)
 const FIRST_EVENT = recorded.stream.slice(0, recorded.stream.indexOf('\n\n') + 2)
 
-type Gateway = 'silent' | 'silent-once' | 'stops-after-first-event'
+type Gateway =
+  | 'silent'
+  | 'silent-once'
+  | 'stops-after-first-event'
+  | 'fails-late-once'
+  | 'ends-late-once'
+  | 'fails-late-after-content'
+/** Longer than a batch waits, shorter than the stall: the facts so far are saved while the body is open. */
+const PAST_A_BATCH_MS = 250
+const UPSTREAM_ERROR =
+  'data: {"error":{"code":502,"message":"Provider returned an empty response"}}\n\n'
 let gateway: Gateway = 'silent'
 const RETRY = { maxAttempts: 2, maxElapsedMs: 30_000, delaysMs: [0], jitter: 0 }
 
@@ -60,8 +70,22 @@ beforeAll(async () => {
         res.writeHead(200, { 'content-type': 'text/event-stream' }).end(recorded.stream)
       return
     }
+    const first = server.requests.length <= answeredBefore + 1
+    if (gateway === 'fails-late-once' || gateway === 'ends-late-once') {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      if (!first) {
+        res.end(recorded.stream)
+        return
+      }
+      res.write(': waiting\n\n')
+      const last = gateway === 'fails-late-once' ? UPSTREAM_ERROR : ''
+      setTimeout(() => res.end(last), PAST_A_BATCH_MS)
+      return
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     res.write(FIRST_EVENT)
+    if (gateway === 'fails-late-after-content')
+      setTimeout(() => res.end(UPSTREAM_ERROR), PAST_A_BATCH_MS)
   })
 })
 afterAll(async () => {
@@ -198,6 +222,51 @@ describe('a gateway that stops sending, through the assembled local send path', 
       if (recovery.state.phase !== 'settled') throw new Error('the call did not settle')
       expect(recovery.state.settlement.termination).toEqual(ended[0]?.termination)
       expect(dispatches[0]?.terminal).toEqual(ended[0]?.termination)
+    },
+  )
+
+  it.each([
+    ['fails-late-once', 'upstream-unavailable'],
+    ['ends-late-once', 'stream-lost'],
+  ] as const)(
+    'a stream that opens, shows nothing past a batch and then fails (%s) is sent again in the same call and completes',
+    { tags: ['slow'], timeout: CASE_TIMEOUT_MS },
+    async (mode, cause) => {
+      const { local, driven, recovery, dispatches, requests } = await stalledCall(
+        `late-${mode}`,
+        mode,
+      )
+
+      expect(driven).toEqual({ ok: undefined })
+      expect(dispatches[0]).toMatchObject({
+        firstContent: 'none-proven',
+        terminal: { kind: 'failed', fault: { cause } },
+      })
+      expect(requests).toHaveLength(2)
+      expect(recovery.state).toMatchObject({
+        phase: 'settled',
+        settlement: { termination: { kind: 'completed' } },
+        attempts: { allowed: 2, made: 2 },
+      })
+      const text = local.facts.flatMap(fact => (fact.kind === 'block-delta' ? [fact.delta] : []))
+      expect(text.join('')).toContain('visible answer')
+    },
+  )
+
+  it(
+    'a stream that fails late after content is not sent again',
+    { tags: ['slow'], timeout: CASE_TIMEOUT_MS },
+    async () => {
+      const { dispatches, requests } = await stalledCall(
+        'late-after-content',
+        'fails-late-after-content',
+      )
+      expect(requests).toHaveLength(1)
+      expect(dispatches).toHaveLength(1)
+      expect(dispatches[0]).toMatchObject({
+        firstContent: 'observed',
+        terminal: { kind: 'failed', fault: { cause: 'upstream-unavailable' } },
+      })
     },
   )
 

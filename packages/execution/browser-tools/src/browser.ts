@@ -486,8 +486,8 @@ async function onTabAnswer<T>(
   tab: string | null,
   attempt: () => Promise<FacilityResult<T>>,
   render: (value: T) => string,
-  dataOf: (value: T) => unknown,
   groupOf: () => string | undefined,
+  dataOf?: (value: T) => unknown,
 ): Promise<Answer> {
   const got = await onTab(run, tab, attempt)
   if ('failure' in got) return got
@@ -495,7 +495,7 @@ async function onTabAnswer<T>(
   const group = groupOf()
   return {
     text: [`${head}${got.note}`, ...rest].join('\n'),
-    data: dataOf(got.value),
+    ...(dataOf === undefined ? {} : { data: dataOf(got.value) }),
     ...(group === undefined ? {} : { ephemeralGroup: group }),
   }
 }
@@ -507,24 +507,6 @@ async function identityOf(execution: ToolExecutionContext): Promise<BrowserIdent
   return chosen ?? 'session'
 }
 
-const openData = (page: PageBrief) => ({
-  tab: page.tab,
-  url: page.url,
-  title: page.title,
-  outline: page.outline,
-  more: page.more,
-  challenge: page.challenge,
-  stopped: page.stopped === true,
-  viewport: page.viewport ?? null,
-  events: page.events,
-})
-const readData = (page: ReadPage) => ({
-  tab: page.tab,
-  what: page.what,
-  content: page.content,
-  cursor: page.cursor,
-  ...(page.nodes === undefined ? {} : { nodes: page.nodes }),
-})
 const actData = (report: ActReport, steps: number) => ({
   tab: report.tab,
   url: report.url,
@@ -539,15 +521,6 @@ const actData = (report: ActReport, steps: number) => ({
   viewport: report.viewport ?? null,
   textChanges: report.textChanges ?? [],
   events: report.events,
-})
-const tabsData = (tabs: readonly TabInfo[]) => ({
-  tabs: tabs.map(each => ({
-    tab: each.tab,
-    url: each.url,
-    title: each.title,
-    holder: each.hold.holder,
-    locked: each.hold.locked,
-  })),
 })
 const limitOf = (args: Arguments): number | undefined => {
   const raw = args.fields.get('limit')
@@ -574,7 +547,6 @@ async function runOpen(run: Run): Promise<Answer> {
         ...(tab === null ? { identity: await identityOf(execution) } : {}),
       }),
     page => pageText(page, `done Browser open tab=${page.tab}`),
-    openData,
     () => browserEphemeralGroup('open', { tab, go }),
   )
 }
@@ -589,7 +561,6 @@ async function runFind(run: Run): Promise<Answer> {
     tab,
     () => browser.find({ tab, query, role }),
     found => matchesText(found, query),
-    found => ({ tab: found.tab, items: found.items, more: found.more }),
     () => browserEphemeralGroup('find', { tab }),
   )
 }
@@ -606,7 +577,6 @@ async function runRead(run: Run): Promise<Answer> {
     tab,
     () => browser.read({ tab, what, scope, cursor, ...(limit === undefined ? {} : { limit }) }),
     readText,
-    readData,
     () => browserEphemeralGroup('read', { tab, what, scope, cursor }),
   )
 }
@@ -622,8 +592,8 @@ async function runAct(run: Run): Promise<Answer> {
     tab,
     () => browser.act({ tab, steps, ...(expect === undefined ? {} : { expect }) }),
     report => actText(report, steps.length),
-    report => actData(report, steps.length),
     () => browserEphemeralGroup('act', { tab }),
+    report => actData(report, steps.length),
   )
 }
 
@@ -635,7 +605,6 @@ async function runTabs(run: Run): Promise<Answer> {
     close,
     () => browser.tabs({ close }),
     tabsText,
-    tabsData,
     () => browserEphemeralGroup('tabs', { close }),
   )
 }

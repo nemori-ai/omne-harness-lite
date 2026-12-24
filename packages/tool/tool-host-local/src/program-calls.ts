@@ -239,17 +239,32 @@ async function admitted<P>(
       continue
     }
     if (verdict.kind === 'asks') {
-      const marked = asking ? null : await mark()
-      if (marked === null || 'failure' in marked) await run.pause()
-      else if ('kind' in marked.ok) run.relation.moved()
-      else if (marked.ok.state === 'registered' && marked.ok.asking === true) asking = true
-      else await run.pause()
+      if (asking) await run.pause()
+      else asking = await markedAsking(run, mark)
       continue
     }
     if (verdict.kind !== 'unanswerable') return verdict
     await run.pause()
   }
   return null
+}
+
+async function markedAsking<P>(
+  run: Running<P>,
+  mark: () => ReturnType<ToolChildren<P>['asking']>,
+): Promise<boolean> {
+  const marked = await mark()
+  if ('failure' in marked) {
+    await run.pause()
+    return false
+  }
+  if ('kind' in marked.ok) {
+    run.relation.moved()
+    return false
+  }
+  if (marked.ok.state === 'registered' && marked.ok.asking === true) return true
+  await run.pause()
+  return false
 }
 
 type Ports<P> = Readonly<{

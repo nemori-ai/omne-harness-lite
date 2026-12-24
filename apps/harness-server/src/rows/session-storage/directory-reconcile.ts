@@ -108,6 +108,26 @@ export function reconcileOps(
 
 type Read = (domain: DomainRef, handler: string, input: JsonValue) => Promise<JsonValue>
 
+const readOf =
+  (storage: SqlStorage): Read =>
+  async (domain, handler, input) => {
+    const result = await storage.read({
+      domain,
+      handler,
+      protocol: PROTOCOL,
+      requestKey: randomUUID(),
+      input,
+    })
+    return result.kind === 'read' ? result.output : null
+  }
+
+export const sessionUnsettled = (
+  storage: SqlStorage,
+  domain: DomainRef,
+  tenant: string,
+  session: string,
+): Promise<boolean | null> => unsettledOf(readOf(storage), domain, tenant, session)
+
 async function indexedExecutions(
   read: Read,
   domain: DomainRef,
@@ -172,16 +192,7 @@ export function createDirectoryReconciler(
   let closed = false
   let running = false
 
-  async function read(domain: DomainRef, handler: string, input: JsonValue): Promise<JsonValue> {
-    const result = await options.storage.read({
-      domain,
-      handler,
-      protocol: PROTOCOL,
-      requestKey: randomUUID(),
-      input,
-    })
-    return result.kind === 'read' ? result.output : null
-  }
+  const read = readOf(options.storage)
 
   async function expectedOf(
     tenant: string,

@@ -90,13 +90,29 @@ export function deployment(dir) {
   }
   const omne = argv => run(cliBin(), argv)
 
-  /** Deploys the server and the CLI of this tree into install/: production dependencies only, outside the tree. */
+  const treeHead = () =>
+    spawnSync('git', ['rev-parse', 'HEAD'], { cwd: TREE, encoding: 'utf8' }).stdout.trim()
+
+  /**
+   * Deploys the server and the CLI of this tree into install/: production dependencies only, outside the tree.
+   * An install root that is there already is used only when it was deployed from this head: a run never says it is of
+   * a newer head than what it runs. One made by hand, such as links to the tree, says nothing of its head.
+   */
   function install() {
+    const head = treeHead()
     for (const [member, target] of [
       ['@omne-harness/harness-server', 'server'],
       ['@omne-harness/cli', 'cli'],
     ]) {
-      if (existsSync(join(installRoot(), target))) continue
+      const stamp = join(installRoot(), `${target}.head`)
+      if (existsSync(join(installRoot(), target))) {
+        const was = existsSync(stamp) ? readFileSync(stamp, 'utf8').trim() : head
+        if (was !== head)
+          throw new Error(
+            `${join(installRoot(), target)} was deployed from ${was}, this tree is at ${head}: remove it or name another install root`,
+          )
+        continue
+      }
       const done = spawnSync(
         'pnpm',
         ['--filter', member, 'deploy', '--prod', join(installRoot(), target)],
@@ -109,11 +125,8 @@ export function deployment(dir) {
       writeFileSync(file(`install-${target}.log`), `${done.stdout}${done.stderr}`)
       if (done.status !== 0)
         throw new Error(`deploy of ${member} failed: see install-${target}.log`)
+      writeFileSync(stamp, head)
     }
-    const head = spawnSync('git', ['rev-parse', 'HEAD'], {
-      cwd: TREE,
-      encoding: 'utf8',
-    }).stdout.trim()
     writeFileSync(file('head'), head)
     return head
   }
@@ -228,7 +241,8 @@ export function deployment(dir) {
           file('person.credential'),
         )
         writeFileSync(file(`${verb}.log`), `exit ${String(done.status)}\n${done.stderr}`)
-        if (done.status !== 0) throw new Error(`${verb} failed: see ${verb}.log`)
+        if (done.status !== 0)
+          throw new Error(`${verb} failed: ${String(done.stderr).trim().slice(0, 300)}`)
       }
       step(`部署起来了：头 ${head.slice(0, 9)}，端口 ${port()}，进程 ${String(started.pid)}`)
       return started

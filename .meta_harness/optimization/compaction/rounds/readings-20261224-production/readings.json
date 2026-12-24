@@ -1,0 +1,672 @@
+{
+  "sources": {
+    "beam.jsonl": "f0706d7a7d30b862068f87fcad018a7955768855113aa58eff0b1d3b258ac69c",
+    "real.jsonl": "d3afbe3dd7e57b8e2589ebb94568e6b5662a927a4bf7cecceeb085ba1d09da58",
+    "longbench.jsonl": "f22d2c7b223dbe7343c78ec5eb3b927945bd9b62a79e29b61fdf48015f7ee622",
+    "code.jsonl": "61791e16cdb2431e7107a0a74e38184673f307c99cfe85d2d84ccbc2bb2e4f17",
+    "recall.jsonl": "2620879cb761cb685d2696ec5dce17444ec8dd31d344f9e7d1285e777254c9ce"
+  },
+  "suites": {
+    "real": {
+      "samples": 93,
+      "medianKiloTokens": 797,
+      "answers": 552,
+      "score": {
+        "before": 94.2,
+        "after": 95.8
+      },
+      "difference": {
+        "points": 1.6,
+        "samples": 93,
+        "low": -0.2,
+        "high": 3.6
+      },
+      "models": {
+        "deepseek": {
+          "answers": 276,
+          "score": {
+            "before": 94.6,
+            "after": 96.4
+          },
+          "difference": {
+            "points": 1.8,
+            "samples": 93,
+            "low": -0.7,
+            "high": 4.4
+          }
+        },
+        "luna": {
+          "answers": 276,
+          "score": {
+            "before": 93.8,
+            "after": 95.3
+          },
+          "difference": {
+            "points": 1.4,
+            "samples": 93,
+            "low": -1.1,
+            "high": 4.0
+          }
+        }
+      },
+      "history": {
+        "before": {
+          "compactions": {
+            "median": 4,
+            "most": 31
+          },
+          "handedOff": 15,
+          "lookupsPerAnswer": 1.0,
+          "usdPerAnswer": 0.0037,
+          "medianSeconds": 5.4
+        },
+        "after": {
+          "compactions": {
+            "median": 4,
+            "most": 32
+          },
+          "handedOff": 1,
+          "lookupsPerAnswer": 1.0,
+          "usdPerAnswer": 0.0042,
+          "medianSeconds": 4.8
+        }
+      }
+    },
+    "beam-100K": {
+      "samples": 2,
+      "medianKiloTokens": 181.0,
+      "answers": 40,
+      "score": {
+        "before": 55.0,
+        "after": 65.0
+      },
+      "difference": {
+        "points": 10.0,
+        "samples": 2
+      },
+      "models": {
+        "deepseek": {
+          "answers": 20,
+          "score": {
+            "before": 65.0,
+            "after": 70.0
+          },
+          "difference": {
+            "points": 5.0,
+            "samples": 2
+          }
+        },
+        "luna": {
+          "answers": 20,
+          "score": {
+            "before": 45.0,
+            "after": 60.0
+          },
+          "difference": {
+            "points": 15.0,
+            "samples": 2
+          }
+        }
+      },
+      "history": {
+        "before": {
+          "compactions": {
+            "median": 1.0,
+            "most": 1
+          },
+          "handedOff": 0,
+          "lookupsPerAnswer": 0.8,
+          "usdPerAnswer": 0.0016,
+          "medianSeconds": 7.2
+        },
+        "after": {
+          "compactions": {
+            "median": 1.0,
+            "most": 1
+          },
+          "handedOff": 0,
+          "lookupsPerAnswer": 0.3,
+          "usdPerAnswer": 0.0021,
+          "medianSeconds": 7.8
+        }
+      }
+    },
+    "beam-500K": {
+      "samples": 35,
+      "medianKiloTokens": 474,
+      "answers": 700,
+      "score": {
+        "before": 59.3,
+        "after": 59.9
+      },
+      "difference": {
+        "points": 0.6,
+        "samples": 35,
+        "low": -2.1,
+        "high": 3.3
+      },
+      "models": {
+        "deepseek": {
+          "answers": 350,
+          "score": {
+            "before": 63.1,
+            "after": 66.3
+          },
+          "difference": {
+            "points": 3.1,
+            "samples": 35,
+            "low": 0.0,
+            "high": 6.6
+          }
+        },
+        "luna": {
+          "answers": 350,
+          "score": {
+            "before": 55.4,
+            "after": 53.4
+          },
+          "difference": {
+            "points": -2.0,
+            "samples": 35,
+            "low": -6.6,
+            "high": 2.3
+          }
+        }
+      },
+      "history": {
+        "before": {
+          "compactions": {
+            "median": 3,
+            "most": 5
+          },
+          "handedOff": 0,
+          "lookupsPerAnswer": 0.8,
+          "usdPerAnswer": 0.003,
+          "medianSeconds": 8.1
+        },
+        "after": {
+          "compactions": {
+            "median": 6,
+            "most": 12
+          },
+          "handedOff": 0,
+          "lookupsPerAnswer": 0.6,
+          "usdPerAnswer": 0.0035,
+          "medianSeconds": 7.9
+        }
+      }
+    },
+    "beam-1M": {
+      "samples": 35,
+      "medianKiloTokens": 981,
+      "answers": 700,
+      "score": {
+        "before": 52.6,
+        "after": 55.7
+      },
+      "difference": {
+        "points": 3.1,
+        "samples": 35,
+        "low": -0.3,
+        "high": 6.7
+      },
+      "models": {
+        "deepseek": {
+          "answers": 350,
+          "score": {
+            "before": 59.1,
+            "after": 61.1
+          },
+          "difference": {
+            "points": 2.0,
+            "samples": 35,
+            "low": -2.0,
+            "high": 6.3
+          }
+        },
+        "luna": {
+          "answers": 350,
+          "score": {
+            "before": 46.0,
+            "after": 50.3
+          },
+          "difference": {
+            "points": 4.3,
+            "samples": 35,
+            "low": -0.9,
+            "high": 9.4
+          }
+        }
+      },
+      "history": {
+        "before": {
+          "compactions": {
+            "median": 8,
+            "most": 12
+          },
+          "handedOff": 18,
+          "lookupsPerAnswer": 2.2,
+          "usdPerAnswer": 0.0046,
+          "medianSeconds": 7.2
+        },
+        "after": {
+          "compactions": {
+            "median": 16,
+            "most": 24
+          },
+          "handedOff": 5,
+          "lookupsPerAnswer": 1.0,
+          "usdPerAnswer": 0.0035,
+          "medianSeconds": 3.2
+        }
+      }
+    },
+    "beam-10M": {
+      "samples": 10,
+      "medianKiloTokens": 10596.0,
+      "answers": 200,
+      "score": {
+        "before": 35.0,
+        "after": 31.5
+      },
+      "difference": {
+        "points": -3.5,
+        "samples": 10,
+        "low": -7.5,
+        "high": 0.5
+      },
+      "models": {
+        "deepseek": {
+          "answers": 100,
+          "score": {
+            "before": 39.0,
+            "after": 37.0
+          },
+          "difference": {
+            "points": -2.0,
+            "samples": 10,
+            "low": -7.0,
+            "high": 3.0
+          }
+        },
+        "luna": {
+          "answers": 100,
+          "score": {
+            "before": 31.0,
+            "after": 26.0
+          },
+          "difference": {
+            "points": -5.0,
+            "samples": 10,
+            "low": -10.0,
+            "high": 0.0
+          }
+        }
+      },
+      "history": {
+        "before": {
+          "compactions": {
+            "median": 95.0,
+            "most": 120
+          },
+          "handedOff": 10,
+          "lookupsPerAnswer": 8.1,
+          "usdPerAnswer": 0.013,
+          "medianSeconds": 17.9
+        },
+        "after": {
+          "compactions": {
+            "median": 186.5,
+            "most": 243
+          },
+          "handedOff": 10,
+          "lookupsPerAnswer": 7.0,
+          "usdPerAnswer": 0.0115,
+          "medianSeconds": 21.1
+        }
+      }
+    },
+    "longbench": {
+      "samples": 133,
+      "medianKiloTokens": 368,
+      "answers": 266,
+      "score": {
+        "before": 64.7,
+        "after": 61.3
+      },
+      "difference": {
+        "points": -3.4,
+        "samples": 133,
+        "low": -7.5,
+        "high": 1.1
+      },
+      "models": {
+        "deepseek": {
+          "answers": 133,
+          "score": {
+            "before": 70.7,
+            "after": 66.2
+          },
+          "difference": {
+            "points": -4.5,
+            "samples": 133,
+            "low": -10.5,
+            "high": 1.5
+          }
+        },
+        "luna": {
+          "answers": 133,
+          "score": {
+            "before": 58.6,
+            "after": 56.4
+          },
+          "difference": {
+            "points": -2.3,
+            "samples": 133,
+            "low": -9.8,
+            "high": 4.5
+          }
+        }
+      },
+      "history": {
+        "before": {
+          "compactions": {
+            "median": 2,
+            "most": 37
+          },
+          "handedOff": 7,
+          "lookupsPerAnswer": 1.9,
+          "usdPerAnswer": 0.0066,
+          "medianSeconds": 5.0
+        },
+        "after": {
+          "compactions": {
+            "median": 2,
+            "most": 38
+          },
+          "handedOff": 7,
+          "lookupsPerAnswer": 1.9,
+          "usdPerAnswer": 0.0079,
+          "medianSeconds": 5.3
+        }
+      }
+    }
+  },
+  "uncompacted": {
+    "beam": {
+      "samples": 41,
+      "answers": 410,
+      "score": {
+        "full": 59.8,
+        "before": 62.4,
+        "after": 64.6
+      },
+      "difference": {
+        "before": {
+          "points": 2.7,
+          "samples": 41,
+          "low": -0.7,
+          "high": 6.1
+        },
+        "after": {
+          "points": 4.9,
+          "samples": 41,
+          "low": 2.2,
+          "high": 7.6
+        }
+      }
+    },
+    "longbench": {
+      "samples": 100,
+      "answers": 100,
+      "score": {
+        "full": 68.0,
+        "before": 66.0,
+        "after": 60.0
+      },
+      "difference": {
+        "before": {
+          "points": -2.0,
+          "samples": 100,
+          "low": -9.0,
+          "high": 6.0
+        },
+        "after": {
+          "points": -8.0,
+          "samples": 100,
+          "low": -17.0,
+          "high": 1.0
+        }
+      }
+    }
+  },
+  "afterSource": {
+    "beam-500K": {
+      "0-5": {
+        "answers": 162,
+        "score": {
+          "before": 60.5,
+          "after": 65.4
+        }
+      },
+      "6-15": {
+        "answers": 396,
+        "score": {
+          "before": 66.9,
+          "after": 65.4
+        }
+      }
+    },
+    "beam-1M": {
+      "0-5": {
+        "answers": 82,
+        "score": {
+          "before": 46.3,
+          "after": 52.4
+        }
+      },
+      "6-15": {
+        "answers": 266,
+        "score": {
+          "before": 57.9,
+          "after": 63.2
+        }
+      },
+      "16-50": {
+        "answers": 210,
+        "score": {
+          "before": 54.3,
+          "after": 61.9
+        }
+      }
+    },
+    "beam-10M": {
+      "6-15": {
+        "answers": 2,
+        "score": {
+          "before": 100,
+          "after": 100
+        }
+      },
+      "16-50": {
+        "answers": 20,
+        "score": {
+          "before": 60.0,
+          "after": 65.0
+        }
+      },
+      "51-100": {
+        "answers": 40,
+        "score": {
+          "before": 35.0,
+          "after": 27.5
+        }
+      },
+      "101+": {
+        "answers": 94,
+        "score": {
+          "before": 28.7,
+          "after": 24.5
+        }
+      }
+    }
+  },
+  "kinds": {
+    "beam-500K": {
+      "wrong": 281,
+      "wrongWithoutLookup": 219,
+      "kinds": {
+        "abstention": {
+          "score": 72.9,
+          "looked": 71.4
+        },
+        "contradiction_resolution": {
+          "score": 71.4,
+          "looked": 27.1
+        },
+        "event_ordering": {
+          "score": 1.4,
+          "looked": 8.6
+        },
+        "information_extraction": {
+          "score": 81.4,
+          "looked": 14.3
+        },
+        "instruction_following": {
+          "score": 65.7,
+          "looked": 15.7
+        },
+        "knowledge_update": {
+          "score": 58.6,
+          "looked": 12.9
+        },
+        "multi_session_reasoning": {
+          "score": 50.0,
+          "looked": 32.9
+        },
+        "preference_following": {
+          "score": 71.4,
+          "looked": 0
+        },
+        "summarization": {
+          "score": 64.3,
+          "looked": 14.3
+        },
+        "temporal_reasoning": {
+          "score": 61.4,
+          "looked": 21.4
+        }
+      }
+    },
+    "beam-1M": {
+      "wrong": 310,
+      "wrongWithoutLookup": 211,
+      "kinds": {
+        "abstention": {
+          "score": 67.1,
+          "looked": 70.0
+        },
+        "contradiction_resolution": {
+          "score": 54.3,
+          "looked": 37.1
+        },
+        "event_ordering": {
+          "score": 1.4,
+          "looked": 10.0
+        },
+        "information_extraction": {
+          "score": 77.1,
+          "looked": 24.3
+        },
+        "instruction_following": {
+          "score": 80.0,
+          "looked": 11.4
+        },
+        "knowledge_update": {
+          "score": 67.1,
+          "looked": 24.3
+        },
+        "multi_session_reasoning": {
+          "score": 44.3,
+          "looked": 35.7
+        },
+        "preference_following": {
+          "score": 55.7,
+          "looked": 1.4
+        },
+        "summarization": {
+          "score": 51.4,
+          "looked": 14.3
+        },
+        "temporal_reasoning": {
+          "score": 58.6,
+          "looked": 45.7
+        }
+      }
+    },
+    "beam-10M": {
+      "wrong": 137,
+      "wrongWithoutLookup": 34,
+      "kinds": {
+        "abstention": {
+          "score": 50.0,
+          "looked": 75.0
+        },
+        "contradiction_resolution": {
+          "score": 25.0,
+          "looked": 95.0
+        },
+        "event_ordering": {
+          "score": 5.0,
+          "looked": 100
+        },
+        "information_extraction": {
+          "score": 55.0,
+          "looked": 95.0
+        },
+        "instruction_following": {
+          "score": 40.0,
+          "looked": 15.0
+        },
+        "knowledge_update": {
+          "score": 55.0,
+          "looked": 100
+        },
+        "multi_session_reasoning": {
+          "score": 5.0,
+          "looked": 100
+        },
+        "preference_following": {
+          "score": 5.0,
+          "looked": 5.0
+        },
+        "summarization": {
+          "score": 40.0,
+          "looked": 95.0
+        },
+        "temporal_reasoning": {
+          "score": 35.0,
+          "looked": 100
+        }
+      }
+    }
+  },
+  "counted": {
+    "code": {
+      "samples": 16,
+      "score": {
+        "before": 72.8,
+        "after": 72.8
+      },
+      "meanCompactions": 1
+    },
+    "recall": {
+      "samples": 7,
+      "score": {
+        "before": 25.6,
+        "after": 26.9
+      },
+      "meanCompactions": 1.4
+    }
+  }
+}

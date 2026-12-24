@@ -238,6 +238,7 @@
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopDefinitions` · `loop-ports.d.ts`
+- `LoopDenial` · `loop-act.d.ts`
 - `LoopDetachedStanding` · `loop-standing.d.ts`
 - `LoopDroppedBlock` · `loop-record-shape.d.ts`
 - `LoopEffectTarget` · `loop-record-shape.d.ts`
@@ -2622,6 +2623,7 @@ export type LoopAdmissionAnswer = Readonly<{
     notice: string | null;
     releaseTarget?: string;
 }>;
+export type LoopDenial = DenialCategory | 'undecided-now' | 'beside' | 'extension' | 'asked-again' | null;
 export type LoopVerdict = Readonly<{
     kind: 'allowed';
     concurrent: boolean;
@@ -2631,7 +2633,7 @@ export type LoopVerdict = Readonly<{
     kind: 'denied';
     by: string;
     reason: string;
-    category: DenialCategory | null;
+    category: LoopDenial;
     admission: LoopAdmissionAnswer | null;
 }>;
 export type LoopSlot = Readonly<{
@@ -4623,6 +4625,7 @@ export type AdmissionDecision = Readonly<{
 }> | Readonly<{
     kind: 'undecidable';
     diagnostic: string;
+    passing?: true;
 }>;
 export interface ActionAdmission<P> {
     admit(input: Access<P> & Readonly<{

@@ -84,7 +84,6 @@ class ProductBridge:
             for slug, p in init["profiles"].items()
         }
         self.sessions_declaration: dict = init["sessionsTool"]
-        self.default_instruction: str = init["defaultInstructionText"]
         self.default_configuration: dict = init["defaultConfiguration"]
 
     def __enter__(self) -> "ProductBridge":
@@ -182,7 +181,6 @@ class ProductBridge:
         fixed_frame_tokens: int,
         up_to_index: int | None = None,
         instruction_tokens: int = 120,
-        retain_percent: int | None = None,
         custom_retained: list[str] | None = None,
         custom_cover_to: str | None = None,
     ) -> dict:
@@ -194,8 +192,6 @@ class ProductBridge:
         }
         if up_to_index is not None:
             payload["upToIndex"] = up_to_index
-        if retain_percent is not None:
-            payload["retainPercent"] = retain_percent
         if custom_retained is not None:
             payload["customRetained"] = custom_retained
         if custom_cover_to is not None:

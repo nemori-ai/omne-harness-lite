@@ -217,6 +217,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
         'b4  stopping  build the front end  Shell execute · pnpm build  [stop accepted by user: not needed]  | step 3/7',
         'b5  running  build the front end  Shell execute · pnpm build',
         '    It goes the cheap way.',
+        'You are woken when a call ends. With nothing else to do, end your turn.',
       ].join('\n'),
     )
   })
@@ -236,10 +237,10 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
     }))
     const bound = { ...port({}), output }
     expect(await test.run('output', { id: 'b2' }, bound)).toBe(
-      'done BkgToolCalls output\nb2 running\none\ntwo\nnext: 8 (open; pass it as after to read only what is new)',
+      'done BkgToolCalls output\nb2 running\none\ntwo\nnext: 8 (open; pass it as after to read only what is new)\nYou are woken when it ends. With nothing else to do, end your turn.',
     )
     expect(await test.run('output', { id: 'b2', after: '8' }, bound)).toBe(
-      'done BkgToolCalls output\nb2 running\nthree\nnext: 14 (open; pass it as after to read only what is new)',
+      'done BkgToolCalls output\nb2 running\nthree\nnext: 14 (open; pass it as after to read only what is new)\nYou are woken when it ends. With nothing else to do, end your turn.',
     )
     expect(output.mock.calls.map(([input]) => input)).toEqual([
       { id: 'b2', after: null },
@@ -251,7 +252,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
     [
       'queued, no output yet',
       { id: 'b1', status: 'queued', output: { kind: 'none' } },
-      'b1 queued\nNo output body: the call has written no output that can be read.',
+      'b1 queued\nNo output body: the call has written no output that can be read.\nYou are woken when it ends. With nothing else to do, end your turn.',
     ],
     [
       'ended, sealed',
