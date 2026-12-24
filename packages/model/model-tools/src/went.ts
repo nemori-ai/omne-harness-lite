@@ -21,13 +21,14 @@ function costOf(record: DispatchRecord): string {
   return said.length === 0 ? NOT_KNOWN : said.join(' + ')
 }
 
-/** What a chat read of a kept opening and what it left there, in tokens; what the upstream does not report is said so. */
+/** What a chat read of a kept opening and what it left there, in tokens; what the upstream does not report is left out. */
 function cachedOf(record: DispatchRecord): string {
-  const counted = (name: string): string => {
+  const counted = (word: string, name: string): string[] => {
     const item = record.account?.usage.find(each => each.name === name)
-    return item?.state === 'known' ? `${item.lexeme} tokens` : 'not reported'
+    return item?.state === 'known' ? [`${word}: ${item.lexeme} tokens`] : []
   }
-  return `; cache read: ${counted('cache-read')}, written: ${counted('cache-write')}`
+  const said = [...counted('cache read', 'cache-read'), ...counted('cache written', 'cache-write')]
+  return said.length === 0 ? '' : `; ${said.join(', ')}`
 }
 
 const took = (records: readonly DispatchRecord[]): string => {

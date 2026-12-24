@@ -28,7 +28,7 @@ const batch = (from: number, to: number, over: object = {}) =>
 const ofDecide = (records: readonly DispatchRecord[]) => wentOf(records, 'decide')
 
 describe('what a finished question says of the way it went', () => {
-  it('a chat says what it read of a kept opening and what it left, and what is not reported as that', () => {
+  it('a chat says what it read of a kept opening and what it left, and nothing where nothing is reported', () => {
     const counted = (name: string, lexeme: string | null) =>
       lexeme === null
         ? { name, state: 'unknown', unit: 'token' }
@@ -36,15 +36,13 @@ describe('what a finished question says of the way it went', () => {
     const said = (...usage: readonly object[]) =>
       wentOf([dispatch(0, 5, { account: { ...known('0.0012'), usage } })], 'chat')
     expect(said(counted('cache-read', '1536'), counted('cache-write', '0'))).toBe(
-      'It went as a normal request and took 5 s; cost: 0.0012 openrouter-credit; cache read: 1536 tokens, written: 0 tokens.',
+      'It went as a normal request and took 5 s; cost: 0.0012 openrouter-credit; cache read: 1536 tokens, cache written: 0 tokens.',
     )
-    expect(said(counted('cache-read', '0'), counted('cache-write', null))).toContain(
-      'cache read: 0 tokens, written: not reported.',
+    expect(said(counted('cache-read', '0'), counted('cache-write', null))).toMatch(
+      /; cache read: 0 tokens\.$/u,
     )
-    expect(said()).toContain('cache read: not reported, written: not reported.')
-    expect(wentOf([dispatch(0, 5, { account: null })], 'chat')).toContain(
-      'cache read: not reported',
-    )
+    expect(said()).not.toContain('cache')
+    expect(wentOf([dispatch(0, 5, { account: null })], 'chat')).not.toContain('cache')
   })
 
   it('one way: which it was, how long it took and what it cost', () => {
