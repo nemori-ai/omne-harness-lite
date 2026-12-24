@@ -27,7 +27,7 @@ import { parseArgs } from 'node:util'
 import { benchDistribution } from '../../../authoring/bench/distribution.mjs'
 import { fence } from '../../../authoring/bench/fence.mjs'
 import { usageOf } from '../../../authoring/bench/usage.mjs'
-import { callsOf, filesIn, picturesIn, traceOf } from './evidence.mjs'
+import { callsOf, filesIn, partsIn, picturesIn, traceOf } from './evidence.mjs'
 import { PROTOCOLS } from './protocols.mjs'
 import { begins, ends, mayRun, NOT_RUN, standingOf } from './record.ts'
 import { finalStateIn, realScore } from './score.mjs'
@@ -218,34 +218,20 @@ async function all() {
   process.exit(0)
 }
 
-const FINAL = 'browser-bench-read-the-final-state'
-/** The state of a REAL site is in the storage of the session's own browser: a program of the product reads it there,
- * after the run, asked for by a script and not by the model. */
-const finalScript = url => {
-  const id = `${FINAL.replaceAll('-', '_')}_1`
-  const code = `const { tab } = await Browser.open({ url: ${JSON.stringify(url)} });
-await Browser.act({ tab, steps: [{ do: "wait", text: "finalstate" }] });
-let cursor = null, at = 0;
-do {
-  const part = await Browser.read({ tab, what: "text", limit: 64000, ...(cursor === null ? {} : { cursor }) });
-  await Files.write({ path: ".final-state.txt", text: part.content, mode: at === 0 ? "replace" : "append" });
-  cursor = part.cursor; at += 1;
-} while (cursor !== null);
-return at;`
+const PART = 12_000
+const MOST_PARTS = 400
+/** The state of a REAL site is in the storage of the session's own browser: after the run the product opens it there in a
+ * tab of its own and reads it part by part, asked for by a script and not by the model. A cursor is the place in the
+ * text, so the script can name the next one itself. */
+const say = (mark, calls) => {
+  const id = at => `${mark}_${String(at)}`
+  const call = at => ({ call: [{ id: id(at), tool: 'Browser', arguments: calls[at] }] })
+  const after = Object.fromEntries(
+    calls.map((_, at) => [id(at), at + 1 < calls.length ? call(at + 1) : { say: 'Read.' }]),
+  )
   return {
-    steps: [
-      {
-        when: { has: [FINAL], lacks: [id] },
-        call: [
-          {
-            id,
-            tool: 'Code',
-            arguments: { command: 'execute', intent: 'Read the final state.', code },
-          },
-        ],
-      },
-      { when: { has: [id], lacks: [] }, say: 'Read.' },
-    ],
+    steps: [{ when: { has: [mark], lacks: [id(0)] }, ...call(0) }],
+    follow: { prefix: `${mark}_`, after },
     provider: [],
   }
 }
@@ -413,16 +399,41 @@ async function one(task) {
   process.exit(0)
 
   async function scoreOfState({ evals }, url) {
-    writeFileSync(d.file('script.json'), JSON.stringify(finalScript(url)))
-    const kept = join(fenced.workspace, '.final-state.txt')
-    const runs = ended().length
-    d.say('task', FINAL)
-    for (let waited = 0; waited < 120 && ended().length <= runs; waited += 1) await sleep(1500)
-    writeFileSync(d.file('final-state.history.json'), d.history('task', { json: true }))
-    if (!existsSync(kept)) throw new Error('the final state was not read')
-    const state = finalStateIn(readFileSync(kept, 'utf8'))
+    const scripted = async (mark, calls) => {
+      const from = JSON.parse(d.history('task', { json: true })).body.entries.length
+      const runs = ended().length
+      writeFileSync(d.file('script.json'), JSON.stringify(say(mark, calls)))
+      d.say('task', mark)
+      for (let waited = 0; waited < 400 && ended().length <= runs; waited += 1) await sleep(1500)
+      return JSON.parse(d.history('task', { json: true })).body.entries.slice(from)
+    }
+    await scripted('finalstateopen', [{ command: 'open', params: { url } }])
+    const session = d.read('task.id').trim()
+    const { tabs } = asked(['list-browser-tabs', '--session', session])
+    const tab = tabs.find(each => each.url.replace(/\/$/u, '') === url)?.tab
+    if (tab === undefined) throw new Error('the final state was not opened')
+    const parts = []
+    for (let round = 0; parts.at(-1)?.last !== true && parts.length < MOST_PARTS; round += 1) {
+      const begins = parts.length
+      const reads = Array.from({ length: 25 }, (_, at) => ({
+        command: 'read',
+        params: {
+          tab,
+          what: 'text',
+          limit: PART,
+          ...(begins + at === 0 ? {} : { cursor: String((begins + at) * PART) }),
+        },
+      }))
+      const read = partsIn(await scripted(`finalstateread${String(round)}`, reads))
+      if (read.length === 0) throw new Error('the final state was not read')
+      const end = read.findIndex(({ last }) => last)
+      parts.push(...(end < 0 ? read : read.slice(0, end + 1)))
+    }
+    const text = parts.map(({ content }) => content).join('')
+    writeFileSync(d.file('final-state.txt'), text)
+    const state = finalStateIn(text)
     if (state === null)
-      throw new Error(`the final state is no JSON (${String(statSync(kept).size)} bytes)`)
+      throw new Error(`the final state is no JSON (${String(text.length)} characters)`)
     writeFileSync(d.file('final-state.json'), JSON.stringify(state))
     writeFileSync(d.file('check.py'), evals[0].script_source)
     const checked = spawnSync('python3', ['-I', d.file('check.py'), d.file('final-state.json')], {

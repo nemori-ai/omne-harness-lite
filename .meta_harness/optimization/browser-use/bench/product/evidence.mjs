@@ -63,6 +63,19 @@ export function traceOf(entries, most = 12_000) {
   return { said, trace: steps.join('\n') }
 }
 
+/** The texts that `Browser read` gave, in order, without what the tool says around them. */
+export function partsIn(entries) {
+  return messagesOf(entries).flatMap(({ role, blocks = [] }) => {
+    const said = role === 'tool' ? textsOf(blocks).join('\n') : ''
+    if (!/^done Browser read /u.test(said)) return []
+    const [head] = said.split('\n', 1)
+    const inside = /\[external data begins[^\]]*\]\n([\s\S]*)\n\[external data ends\]/u.exec(
+      said,
+    )?.[1]
+    return inside === undefined ? [] : [{ content: inside, last: !/\bcursor=/u.test(head) }]
+  })
+}
+
 /** The calls the model itself made, by tool and command. */
 export function callsOf(entries) {
   const count = {}
