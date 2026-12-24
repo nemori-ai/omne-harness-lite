@@ -4,6 +4,7 @@ import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
   type ParameterCodec,
@@ -76,9 +77,12 @@ export function jobsParameterCodec(name: JobsCommandName): ParameterCodec<JobsAr
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const parsed = shapes[name].safeParse(JSON.parse(writeJsonText(read.ok)))
-      if (!parsed.success)
-        return fail({ kind: 'invalid', reason: parsed.error.issues[0]?.message ?? 'invalid' })
+      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const parsed = shapes[name].safeParse(value)
+      if (!parsed.success) {
+        const problems = argumentProblems(parsed.error.issues, value)
+        return fail({ kind: 'invalid', reason: 'arguments', problems })
+      }
       return succeed({ command: name, params: parsed.data } as JobsArguments)
     },
   }

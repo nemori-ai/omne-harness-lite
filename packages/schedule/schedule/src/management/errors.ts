@@ -5,6 +5,7 @@ export function managementError(
   code: ScheduleDomainError['code'],
   message: string,
   retryable = false,
+  details: ScheduleDomainError['details'] = {},
 ): ScheduleDomainError {
-  return { code, message, retryable, requestId, details: {} }
+  return { code, message, retryable, requestId, details }
 }
