@@ -136,6 +136,24 @@ describe('the ledger of what the user said', () => {
     expect(readBack(text).leftOut).toMatchObject({ said: 0, first: 0, last: 0 })
   })
 
+  it('counts what the system sent as it counts what was said, within the same room', () => {
+    const before = { ...NOTHING_LEFT_OUT, sent: 5 }
+    const mixed = Array.from({ length: 80 }, (_, at) =>
+      item(
+        at + 1,
+        at % 2 === 0 ? `Rule ${at}.` : `${SENT_MARK} report ${at} ${'done '.repeat(30)}`,
+      ),
+    )
+    const text = buildUserLedger(mixed, before, 1500)
+    const { ledger, leftOut } = readBack(text)
+    const sent = [...ledger.values()].filter(({ text: line }) => line.startsWith(SENT_MARK))
+    expect(estimateTokens(text)).toBeLessThanOrEqual(1500)
+    expect(ledger.size - sent.length).toBe(40)
+    expect(sent.length).toBeGreaterThan(5)
+    expect(leftOut).toEqual({ ...before, sent: 5 + 40 - sent.length })
+    expect(sent.at(-1)?.ordinal).toBe(80)
+  })
+
   it('says nothing of a gap where there is none', () => {
     expect(buildUserLedger([item(1, 'all of it')], NOTHING_LEFT_OUT, 800)).not.toContain('Left out')
   })

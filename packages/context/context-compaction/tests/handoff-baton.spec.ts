@@ -140,6 +140,13 @@ describe('what a session that takes over begins with', () => {
     ).toBe(true)
   })
 
+  it('leaves out the reminder of how things stand, which the next session is told anew', async () => {
+    const reminder = entry('stand', 899, reminderMessage('Standing: the workspace is /repo.'))
+    const text = await handedOver([...session(edits(40)), reminder])
+    expect(text.slice(text.indexOf('## Latest Messages'))).toContain('I have begun')
+    expect(text).not.toContain('Standing: the workspace')
+  })
+
   it('names what was changed before them, and neither what was read nor what was found', async () => {
     const text = await handedOver(session(edits(200)))
     const before = text.slice(0, text.indexOf('## Latest Messages'))
@@ -227,6 +234,22 @@ describe('what a session that takes over begins with', () => {
     expect(spokenIn(await foldAfter(['Go on.']))).toContain(`> > ${REQUEST}`)
     expect(spokenIn(await foldAfter(['[Request interrupted by user]']))).toContain(`> > ${REQUEST}`)
     expect(spokenIn(await foldAfter(['One.', 'Two.', 'Three.']))).not.toContain(REQUEST)
+  })
+
+  it('does not quote in a compaction what the compaction leaves in the history as it was', async () => {
+    const old = `Make the header red. ${'It must not be blue anywhere. '.repeat(500)}`
+    const entries = [
+      entry('old', 1, userMessage(old)),
+      ...work(60, 2),
+      entry('new', 90, userMessage('Then print it.')),
+      entry('done', 91, assistantMessage('Printing.')),
+    ]
+    const { outcome } = await runCompaction(makeInput({ entries, window: WINDOW }).request, {})
+    if (outcome?.kind !== 'completed') throw new Error(JSON.stringify(outcome))
+    expect(outcome.message.retained).toContain('new')
+    expect(outcome.message.retained).not.toContain('old')
+    expect(spokenIn(textOf({ outcome }))).toContain('> > Make the header red.')
+    expect(textOf({ outcome })).not.toContain('Then print it.')
   })
 
   it('has the newest statement last, also one a compaction folded beside an older one it left', async () => {

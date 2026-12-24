@@ -11,6 +11,7 @@ import {
   statementsIn,
   type Statement,
 } from '../src/folded-recent.ts'
+import { changesOf } from '../src/folded-spine.ts'
 import { estimateTokens } from '../src/folded-text.ts'
 import { assistantMessage, entry, makeInput, toolMessage, userMessage } from './folded-fixture.ts'
 
@@ -200,5 +201,31 @@ describe('how a baton shares its room', () => {
 
   it('has no map where there is no room worth one', () => {
     expect(measured(9000, 9000, 9000, 1000).map).toBe(0)
+  })
+})
+
+it('takes from the spine what changed something or failed, and drops reads, findings and what was replaced', () => {
+  const of = (ordinal: number, kind: 'assistant' | 'receipt', line: string) => ({
+    ordinal,
+    kind,
+    signal: 1,
+    tokens: 1,
+    line: `[e${ordinal} ${line}`,
+  })
+  const kept = changesOf([
+    of(1, 'receipt', 'ACT]: Edited a.ts | ok'),
+    of(12, 'receipt', 'ACT]: Read/Search x4: a.ts'),
+    of(3, 'receipt', 'ACT]: Edited b.ts superseded-by=e9'),
+    of(4, 'assistant', 'ASST]: The cause is in a.ts. | outcome: a guess'),
+    of(5, 'assistant', 'ASST [->Shell]]: Tests next. | outcome: exit code 1'),
+    of(6, 'assistant', 'ASST [->Files]]: Reading on.'),
+  ])
+  expect(kept.map(({ line }) => line)).toEqual([
+    '[e1 ACT]: Edited a.ts | ok',
+    '[e5 ACT]: exit code 1',
+  ])
+  expect(kept[1]).toMatchObject({
+    kind: 'receipt',
+    tokens: estimateTokens(kept[1]?.line ?? '') + 1,
   })
 })
