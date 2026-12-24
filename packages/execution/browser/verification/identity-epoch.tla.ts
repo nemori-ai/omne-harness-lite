@@ -61,7 +61,7 @@ export const doExported = (which: 0 | 1, failed: 0 | 1) => {
   const pending = exports[which]
   if (pending === undefined || !take()) return
   exports = exports.filter((_, at) => at !== which)
-  if (failed === 1) apply({ kind: 'keep-failed', epoch: pending.epoch, driver: pending.driver })
+  if (failed === 1) apply({ kind: 'not-kept', driver: pending.driver })
 }
 
 export const doEnded = () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
+import type { ReleaseTargetReading } from '@omne-harness/tool-contract'
 import { testingSourceEntry } from '@omne-harness/tool-contract/testing'
 import {
   createProgramFunctions,
@@ -18,6 +19,7 @@ const portsOf = (world: World, over: Partial<ProgramRequestPorts> = {}): Program
   view: () => world.view,
   operatorSettings: () => ({}),
   tenantSettings: async () => succeed({}),
+  details: () => undefined,
   ...over,
 })
 const codeParent = (world: World) => ({ ...world.parent, request: world.request('Code') })
@@ -134,6 +136,52 @@ describe('the trusted source of the request of a program call', () => {
       expect(await unset(codeParent(world), run)).toMatchObject({
         failure: { kind: 'unavailable', dependency: 'program-target' },
       })
+    }))
+})
+
+describe('where a program call lands', () => {
+  const search = { name: 'Web', command: 'search', arguments: tree({ query: 'boats' }) }
+  const landing = (answer: ReleaseTargetReading) => {
+    const asked: unknown[] = []
+    const target = async (input: unknown) => (asked.push(input), answer)
+    return { asked, details: () => ({ describe: async () => ({ kind: 'none' }) as const, target }) }
+  }
+
+  it('is read before its release, by the reader the release asks, and fixed in the request', () =>
+    onWorld(async world => {
+      const rows = [{ label: '接收地址', value: 'https://search.example' }] as const
+      const at = landing({ kind: 'target', key: 'https://search.example', rows })
+      const prepare = createProgramTargetRequests(portsOf(world, { details: at.details }))
+      const made = await prepare(codeParent(world), search)
+      if ('failure' in made) throw new Error(JSON.stringify(made))
+      expect(made.ok.releaseTarget).toBe('https://search.example')
+      expect(at.asked).toEqual([
+        expect.objectContaining({
+          tenant: world.tenant,
+          command: 'search',
+          effectiveArguments: made.ok.arguments.effective,
+        }),
+      ])
+      await prepare(codeParent(world), read)
+      expect(at.asked).toHaveLength(1)
+    }))
+
+  it('is absent when the call lands nowhere, and the call is not made when it cannot be read', () =>
+    onWorld(async world => {
+      const none = portsOf(world, { details: landing({ kind: 'none' }).details })
+      const made = await createProgramTargetRequests(none)(codeParent(world), search)
+      if ('failure' in made) throw new Error(JSON.stringify(made))
+      expect(made.ok).not.toHaveProperty('releaseTarget')
+      const cut = landing({ kind: 'unavailable', reason: 'timeout' })
+      for (const [over, diagnostic] of [
+        [{ details: cut.details }, 'timeout'],
+        [{}, 'The release target reader is unavailable.'],
+      ] as const)
+        expect(
+          await createProgramTargetRequests(portsOf(world, over))(codeParent(world), search),
+        ).toEqual({
+          failure: { kind: 'unavailable', dependency: 'program-target', diagnostic },
+        })
     }))
 })
 

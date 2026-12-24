@@ -9,6 +9,7 @@ import {
   AGENT_HOLD,
   epochAfter,
   givenBackHold,
+  keptHold,
   lapsing,
   lockedHold,
   operable,
@@ -216,12 +217,14 @@ export class PersonSide<T extends HeldTab> {
     await this.#toldOfLapse(tab, token)
   }
 
-  /** The card is closed first; while it cannot be, the tab stays with the person. */
+  /** The card is closed first; while it cannot be, or the person comes just then, the tab stays with them. */
   async #cardLapsed(tab: T, token: string): Promise<void> {
+    const { personAt } = tab
     const closed = await this.#toldOfLapse(tab, token)
     if (!lapsing(tab.hold) || tab.hold.token !== token) return
-    if (closed) this.#backTo(tab, NOTHING_OWED)
-    else this.#count(tab, this.#retryMs)
+    if (!closed) this.#count(tab, this.#retryMs)
+    else if (tab.personAt === personAt) this.#backTo(tab, NOTHING_OWED)
+    else this.move(tab, keptHold(tab.hold))
   }
 
   #backTo(tab: T, word: Word): void {

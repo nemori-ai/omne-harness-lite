@@ -9,7 +9,7 @@ Branches for one (task, model):
 
 The evaluation window is W = H / 0.95 + F (problem.md, 评测时的窗口), with H and F in the model's own
 tokens as the provider reports them (H = prompt(full) - prompt(none)). The anchor's retention is the
-shipped planner (anchor_plan.ts), given per-message token estimates scaled to the measured H. The summary
+planner the product had then, given per-message token estimates scaled to the measured H. The summary
 request follows the default provider: first the main loop's request with the instruction appended (same
 prefix, so the cache reads it), then, if that attempt fails, only the material not retained with tool
 texts cut to 64 KiB; three attempts at most. The compacted history must stay under 15% of W (invariant 5);
@@ -226,11 +226,8 @@ def grade(runs: Path, grader: str, items: list[dict], purpose: str = "judge") ->
 
 
 def plan(tasks_tokens: list[dict]) -> dict:
-    """Retained indices per id from the shipped planner."""
-    lines = "".join(json.dumps(t) + "\n" for t in tasks_tokens)
-    run = subprocess.run(["node", "--conditions=source", "--experimental-strip-types", "--no-warnings", str(HERE / "anchor_plan.ts")],
-                         input=lines, capture_output=True, text=True, check=True, cwd=REPO)
-    return {r["id"]: r for r in map(json.loads, run.stdout.splitlines())}
+    """The r01 anchor's planner left the product when r03 was adopted: its runs are archived, not made again."""
+    raise SystemExit("the r01 anchor is no longer in the product; measure what ships with the strategy `shipped` (multiepoch_eval.py, scale_eval.py)")
 
 
 def trimmed(messages: list[dict]) -> list[dict]:
