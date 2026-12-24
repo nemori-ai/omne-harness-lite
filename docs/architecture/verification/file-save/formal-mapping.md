@@ -2,7 +2,7 @@
 
 本页说明 [FileDraft.tla](FileDraft.tla) 守住什么，动作对应[文件画法规格](../../../../packages/file-view/SPEC.md#草稿与保存)里的哪些格，每份配置预期得到什么。运行：`./run-tlc.sh [日志目录]`。
 
-模型只说明有限范围内的设计性质，不证明源码精化。
+模型只说明有限范围内的设计性质，不证明源码精化。同样的性质另有一份直接走源码里那个归约的有界模型，放在 `packages/file-view/file-view-contract/verification/`，由 `pnpm run check:model` 跑。
 
 ## 为什么是这一处
 
