@@ -449,7 +449,10 @@ it('tells a history that moved on, a body that is gone and a body that is anothe
         }),
       }).read({ ...s.access, reference })
     expect(await readWith(null)).toEqual({ failure: { kind: 'reclaimed' } })
-    expect(await readWith('{"role":"user"}')).toHaveProperty('failure.kind', 'invalid')
+    const another = { ...value.history.entries[0]!.message, id: `msg_${'9'.repeat(22)}` }
+    expect(await readWith(JSON.stringify(another))).toEqual({
+      failure: expect.objectContaining({ reason: 'a frozen body differs from its digest' }),
+    })
     ok(await createSqlCompactionInputs(options(s)).read({ ...s.access, reference }))
   } finally {
     await s.close()
