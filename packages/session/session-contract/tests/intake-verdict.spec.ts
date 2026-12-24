@@ -47,7 +47,9 @@ function logged(s: Scene, kind: SessionEntry['kind']): SessionEntry[] {
 const verdicts = (s: Scene, kind: SessionEntry['kind']) =>
   logged(s, kind).map(entry => ('verdict' in entry ? entry.verdict : undefined))
 
-const cardDecision = (name: string): SessionCommand => ({
+type Accept = Extract<SessionCommand, { kind: 'accept' }>
+
+const cardDecision = (name: string): Accept => ({
   kind: 'accept',
   input: {
     tenant: null as never,
@@ -68,7 +70,8 @@ describe('the verdict that let an intake through is recorded with it (SE-55)', (
     await s.create()
     await s.accept('person')
     const card = cardDecision('card')
-    succeeded(await s.commit({ ...card, input: { ...card.input, ...s.base } } as never), 'card')
+    const routed: Accept = { ...card, input: { ...card.input, ...s.base } }
+    succeeded(await s.commit(routed), 'card')
     expect(verdicts(s, 'intake.routed')).toEqual([LET_THROUGH, LET_THROUGH])
   })
 
