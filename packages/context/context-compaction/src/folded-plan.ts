@@ -6,7 +6,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { Message, RecordEntryRef } from '@omne-harness/message'
 import { succeed } from '@omne-harness/operation-result'
-import type { StateFoldedWzConfiguration } from './default-configuration.ts'
+import { retainPercentOf, type StateFoldedWzConfiguration } from './default-configuration.ts'
 import {
   foldEntryOf,
   genreOf,
@@ -435,10 +435,7 @@ export async function planFoldedCompaction(
   const { covered, genre } = prepareCovered(input, refs)
   const { units, error } = unitsOf(covered, input)
   if (error !== null) return succeed(error)
-  const retainPercent =
-    genre === 'dialogue'
-      ? configuration.dialogueRetainPercent
-      : configuration.trajectoryRetainPercent
+  const retainPercent = retainPercentOf(configuration, genre)
   const forcedTokens = await measureForced(
     units,
     input,

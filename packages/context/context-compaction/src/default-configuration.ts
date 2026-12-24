@@ -17,6 +17,13 @@ export const DEFAULT_COMPACTION_CONFIGURATION: StateFoldedWzConfiguration = Obje
   handoffDistortionThreshold: 0.05,
 })
 
+/** The part of the window that messages kept as they were may take. */
+export const retainPercentOf = (
+  configuration: StateFoldedWzConfiguration,
+  genre: 'dialogue' | 'trajectory',
+): number =>
+  genre === 'dialogue' ? configuration.dialogueRetainPercent : configuration.trajectoryRetainPercent
+
 const KEYS = [
   'trajectoryRetainPercent',
   'dialogueRetainPercent',

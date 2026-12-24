@@ -266,12 +266,12 @@ describe('state-folded-wz default executor', () => {
     expect(text).toContain('Do not change the deployment region eu-west-1.')
   })
 
-  it('emits a budgeted same-session message and advises handoff with an isomorphic baton', async () => {
+  it('emits a budgeted same-session message and advises handoff with a baton under the same ceiling', async () => {
     const origin = 'ref_origin_0'
     const priorText = [
       '[OMNE_WZ_SPINE_V3]',
       '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
-      '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+      '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
       '### session="ses_0"',
       'e1: Never touch /etc/hosts and keep sk-alpha intact.',
     ].join('\n')
@@ -424,7 +424,7 @@ describe('state-folded-wz default executor', () => {
     const priorText = [
       '[OMNE_WZ_SPINE_V3]',
       '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
-      '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+      '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
       '### session="ses_0"',
       'e1: Never touch /etc/hosts and keep sk-alpha intact.',
     ].join('\n')
@@ -640,7 +640,7 @@ describe('state-folded-wz default executor', () => {
       const priorText = [
         '[OMNE_WZ_SPINE_V3]',
         `[OMNE_FOLD_META epoch=${epoch} inv=${epoch * 1200} mut=400 dup=1]`,
-        '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+        '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
         '### session="ses_0"',
         'e1: Never touch /etc/hosts and keep sk-alpha intact.',
       ].join('\n')
