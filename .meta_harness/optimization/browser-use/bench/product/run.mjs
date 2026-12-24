@@ -220,7 +220,7 @@ async function all() {
   process.exit(0)
 }
 
-const PART = 12_000
+const PART = 30_000
 const MOST_PARTS = 400
 /** The state of a REAL site is in the storage of the session's own browser: after the run the product opens it there in a
  * tab of its own and reads it part by part, asked for by a script and not by the model. A cursor is the place in the

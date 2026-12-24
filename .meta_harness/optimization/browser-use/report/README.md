@@ -4,20 +4,21 @@
 
 ---
 
-## 1. 系统现行生产架构（已全部清理并合入主干）
+## 1. 系统现行的样子
 
-1. **工具层（`packages/tool/tool-contract`、`packages/tool/tool-definitions`）**：
-   - `Browser` 单工具 9 动词 + 7 动作原语（`click`/`hover`/`fill`/`select`/`press`/`wait`/`scroll`），`steps.items` 深度-2 完整同构（`2,824 B ≤ 2,900 B`），核心动词经 `external: true` 开放给 `Code` 编程面。
-   - **原生多模态统一归口 `Files.open`（零新增顶级工具）**：支持静态图片（PNG/JPEG/WebP）、音频（WAV/MP3）、**PDF 文档（`application/pdf`）**与视频（MP4/M4V/MOV/WebM）；PDF 经 `ToolMediaSink` 保管，原生支持 PDF 的模型直接读取原件，其余模型经 `media-engine-pdf` 自动取得文本表示。
-2. **领域层（`packages/execution/browser`）**：
-   - 主区域优先排序 + 海量链接页表单前置 + 双月日历月份上下文 + 下拉选项预览置于 `states`（`options=[...]`，保持 `name` 严格符合 `browser-conformance` 契约）+ `structureOf` 安全 `<a href>`（240B，主 `outline` 零膨胀）+ 7 语种登录 `100%`。
-   - **零模块级全局可变状态**：移除 `setOutlineOperator` 与 `setBrowserDecisionOracle`，`BrowserDecisionOracle` 改为 `createBrowserInstance({ ..., decisions })` 实例级注入（`apps/harness-server` `OfferedBrowser` 透传按租户供给口）。
-3. **本地宿主与隐身席位层（`packages/execution/browser-host-local`、`apps/agent-browser`、`apps/harness-server`）**：
-   - 单 IPC `probeElement()`、`StaticText` 父节点委托、同源子 `iframe` 坐标投影与跨帧文本合并、`<img alt>` 内联、受界无过拟合 `interactiveElements`（400 节点上限）、以及抗同步抛错与 `>1.5s` 长轮询防卡死的 `MutationObserver + fetch/XHR` 自适应 `settle()`。
-   - **已彻底删除未装配的死代码**：移除 `raw-cdp-bypass.ts`、`outlineDirect`、`sendRawCdp` 与跨租户 `queryDom`。
-   - **可选鉴权上游/住宅代理**：`BrowserProxyConfig` / `browser.proxy` / `settings.browserProxy`（协议白名单、拒控制字符、Fail-Closed），经私有 IPC 下发（`ps` 零密码泄漏），Electron 全 `omne:*` 分区生效且 `forget()` 释放，`app.on('login')` 静默应答代理 `407` 并封口网站 `401` 系统弹窗。
-4. **配套官方 Skill（`packages/skills/skill-host-local/skills/browser-use/SKILL.md` v6）**：
-   - `irreplaceable: false`（非浏览任务零常驻税），100% 对齐真实生产工具契约。
+承诺归各自的规格，这里只说课题改动落在哪几处。2026-12-24 按源码逐条核过。
+
+| 层 | 现行做法 | 源头 |
+| --- | --- | --- |
+| 工具 | `Browser` 一个工具，九个命令：`help`、`open`、`find`、`read`、`act`、`shot`、`tabs`、`handoff`、`signin`。`act` 一次交 1 到 20 步，步的种类是点、悬停、填、选、按键、等、滚 | [`commands.ts`](../../../../packages/execution/browser-tools/src/commands.ts) |
+| 给 `Code` 的面 | 只开放 `act`：一段程序可以在几个标签上同时做同样的几步。别的命令只能由模型直接调 | [服务端规格](../../../../apps/harness-server/SPEC.md) |
+| 上下文 | 对同一页较早的观察带分组键，压缩上下文时折叠 | 同上 `commands.ts` |
+| PDF | 归 `Files.open`，不另设工具 | [`files-open.ts`](../../../../packages/tool/tool-definitions/src/files-open.ts) |
+| 找元素 | 先按字面找；没有结果或分不清时，可以交给一个小模型重排候选。重排经 Model 组件发出，取不到就用字面结果 | [`decision-oracle.ts`](../../../../packages/execution/browser/src/decision-oracle.ts) |
+| 动作何时算完 | 看这个文档还在不在读入、等网络，静了多久；画面还没画出来不算静 | [`page.ts`](../../../../packages/execution/browser-host-local/src/page.ts) |
+| 宿主程序 | 独立的 macOS 应用，用系统自带的 WebKit，网页开在从不上屏的窗口里，不开网络端口 | [Agent Browser 规格](../../../../apps/agent-browser/SPEC.md) |
+| 上游代理 | 可选。口令经私有通道下发，不出现在进程参数里 | [`proxy.ts`](../../../../packages/execution/browser-host-local/src/proxy.ts) |
+| Skill | `browser-use`，不常驻，用到时才读 | [`SKILL.md`](../../../../packages/execution/browser-tools/skills/browser-use/SKILL.md) |
 
 ---
 
@@ -27,9 +28,8 @@
 
 ---
 
-## 3. 工程质量与门禁验证（当前生产集成提交）
+## 3. 工程验证
 
-- 全仓构建 `301/301`、类型检查 `301/301`、`lint:rules` 0 违反、`lint:oxlint` 0 错误、`check:docs`、`check:agents`、`check:tool-release`（`28` 工具 `688` 产物摘要一致）全绿。
-- 成员单测：`@omne-harness/browser`（`158/158`）、`@omne-harness/browser-host-local` 快层（`116/116`）& 真宿主慢层 `real-host.spec.ts`（**`53/53`**，含全部 24 条契约合规 + 真包 `407` 鉴权代理 & `ps` 零泄漏）、`@omne-harness/tool-definitions`（`791/791`，含 `Files.open` PDF 路径与引用测试）、`@omne-harness/skill-host-local`（`177/177`）、`@omne-harness/harness-server` `execution-host`（`67/67`）& `operator-defaults`（`58/58`）全绿。
+以合入时的检查为准，见各轮记录与 PR。本页不写用例个数：它们每次合入都变。
 
 返回 [课题入口](../README.md)。
