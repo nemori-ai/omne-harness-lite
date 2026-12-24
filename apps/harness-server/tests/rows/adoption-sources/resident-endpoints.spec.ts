@@ -11,6 +11,7 @@ import type {
 import { describedAdoption } from '@omne-harness/tool-contract/provider'
 import { jsonOf } from '../../../src/rows/adoption-sources/json.ts'
 import { decide, type ResidentTool } from '@omne-harness/session-contract'
+import { testingIntakeGuards } from '@omne-harness/session-contract/testing'
 import { testingSourceEntry } from '@omne-harness/tool-contract/testing'
 import { AdoptionSourcesImpl } from '../../../src/rows/adoption-sources/sources.ts'
 import { plannedResidents } from '../../../src/rows/adoption-sources/residents.ts'
@@ -132,7 +133,9 @@ describe('a definition that keeps MCP endpoints resident: what the creation adop
     expect(initial['residentBindings']).toEqual([])
     expect(reported).toEqual([])
     expect(asked).toEqual([{ access, name: 'mcp__docs' }])
-    const decision = decide(null, command, guards, null, { compaction: null })
+    const decision = decide(null, command, [...guards, ...testingIntakeGuards(command)], null, {
+      compaction: null,
+    })
     if (decision.kind !== 'entries') throw new Error(JSON.stringify(decision))
     expect(
       decision.entries.filter(entry => entry.kind === 'session.tool-resident-admitted'),

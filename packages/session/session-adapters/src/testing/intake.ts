@@ -71,7 +71,7 @@ export function admittedGuards(
   const subject = { kind: 'member' } as const
   return withIntakeTerms(
     guards,
-    prepareIntakeTerms(command, { subject, sources: registry, derived }),
+    prepareIntakeTerms(command, { subject, sources: registry, derived, access: 'allowed' }),
   )
 }
 

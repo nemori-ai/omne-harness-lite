@@ -13,6 +13,7 @@ it('exports exactly the declared root runtime surface', () => {
     'INGRESS_FAMILIES',
     'INITIALIZATION_PROTOCOL',
     'INPUT_FATE_KINDS',
+    'INTAKE_ACCESS_VERDICT_ABSENT',
     'INTAKE_BUDGET_REQUIRED',
     'INTAKE_GUARD_OWNER',
     'LOOP_SELECTION_BLOCK',

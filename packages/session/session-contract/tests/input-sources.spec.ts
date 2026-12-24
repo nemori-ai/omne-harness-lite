@@ -90,6 +90,17 @@ describe('admitSource: subject kind x accepted subject x wake rule', () => {
       screened: true,
     })
   })
+
+  it('the component that acted for a member changes none of the values (SE-55)', () => {
+    for (const wake of ['always', 'never', 'as-requested'] as const)
+      for (const request of [{}, { wake: false }]) {
+        const bare = admitSource(declaration(FROM_MEMBER, wake), MEMBER, request)
+        for (const actor of ['server-entry', 'other-entry'])
+          expect(
+            admitSource(declaration(FROM_MEMBER, wake), { kind: 'member', actor }, request),
+          ).toEqual(bare)
+      }
+  })
 })
 
 describe('input source names and the registry', () => {
@@ -314,6 +325,73 @@ describe('intake terms are computed where the command is committed', () => {
     expect(admitDerivedOf({}, 'background-stop', {})).toBeNull()
     expect(admitDerivedOf({ 'background-stop': outcome }, 'background-stop', {})).toMatchObject({
       name: 'probe.task',
+    })
+  })
+
+  describe('the verdict that let an intake through is prepared with its terms (SE-55)', () => {
+    const allowed = { ...basis, access: 'allowed' } as const
+    const verdict = { access: 'allowed', subject: PROBE }
+    const card = {
+      kind: 'card-decision',
+      card: value.origin,
+      decision: value.origin,
+      destination: value.origin,
+    }
+    const create = (initial: typeof value | null) =>
+      ({ kind: 'create', input: { ...base, creation: { initial } } }) as never
+    const interrupt = { kind: 'interrupt', input: { ...base, urgent: value } } as never
+
+    it('an accept, a create and an interrupt get the verdict of the check they are bound to', () => {
+      expect(prepareIntakeTerms(accept, allowed)).toMatchObject({
+        source: { kind: 'admitted' },
+        verdict,
+      })
+      const routed = { kind: 'accept', input: { ...base, value: card } } as never
+      expect(prepareIntakeTerms(routed, allowed)).toEqual({ verdict })
+      expect(prepareIntakeTerms(create(null), allowed)).toEqual({ verdict })
+      expect(prepareIntakeTerms(create(value), allowed)).toMatchObject({ verdict })
+      expect(prepareIntakeTerms(interrupt, allowed)).toMatchObject({ verdict })
+      expect(prepareIntakeTerms(routed, { ...allowed, subject: undefined })).toEqual({
+        verdict: { access: 'allowed', subject: null },
+      })
+    })
+
+    it('no check bound, no verdict; no other command gets one', () => {
+      expect(prepareIntakeTerms(accept, basis)).not.toHaveProperty('verdict')
+      expect(prepareIntakeTerms(create(null), basis)).toBeNull()
+      const stop = { kind: 'stopCall', input: { ...base, producer: { kind: 'tool', call: 'c' } } }
+      expect(prepareIntakeTerms(stop as never, allowed)).toEqual({
+        derived: { 'background-stop': outcome },
+      })
+      expect(prepareIntakeTerms({ kind: 'recordIdle', input: base } as never, allowed)).toBeNull()
+    })
+
+    it('a verdict a caller brought is dropped with its guard', () => {
+      const forged = withIntakeTerms([], { verdict: { access: 'allowed', subject: MEMBER } })
+      expect(withIntakeTerms(forged, null)).toEqual([])
+    })
+
+    it('reads a verdict only in its exact shape', () => {
+      const read = (verdict: unknown) =>
+        intakeTermsOf(withIntakeTerms([], { verdict: verdict as never }))
+      for (const good of [
+        verdict,
+        { access: 'allowed', subject: null },
+        { access: 'allowed', subject: MEMBER },
+        { access: 'allowed', subject: { kind: 'member', actor: 'server-entry' } },
+      ])
+        expect(read(good), JSON.stringify(good)).toEqual({ verdict: good })
+      for (const bad of [
+        null,
+        { access: 'denied', subject: MEMBER },
+        { subject: MEMBER },
+        { access: 'allowed' },
+        { access: 'allowed', subject: { kind: 'member', actor: '' } },
+        { access: 'allowed', subject: { kind: 'member', actor: 7 } },
+        { access: 'allowed', subject: { kind: 'system', component: '' } },
+        { access: 'allowed', subject: { kind: 'owner' } },
+      ])
+        expect(read(bad), JSON.stringify(bad)).toBeNull()
     })
   })
 })

@@ -424,7 +424,7 @@ export {
   heldBack,
 } from './intake.ts'
 export { deliveryReads } from './decide-delivery.ts'
-export { MAX_INPUT_SAID_BYTES } from './decide-intake.ts'
+export { INTAKE_ACCESS_VERDICT_ABSENT, MAX_INPUT_SAID_BYTES } from './decide-intake.ts'
 export {
   archiveCollapse,
   backgroundCalls,
@@ -466,6 +466,7 @@ export {
   type InputSourceRegistry,
   type InputSources,
   type IntakeBasis,
+  type IntakeAccessVerdict,
   type IntakeSubject,
   type SourceTerms,
   type IntakeTerms,

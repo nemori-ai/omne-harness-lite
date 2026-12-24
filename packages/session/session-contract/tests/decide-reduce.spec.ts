@@ -243,7 +243,7 @@ const workspaceAttachment = { instance: 'host-1:/srv/work', basis: 'git:4f2a9c1'
 function decisionOf(
   command: SessionCommand,
   previous: WorkSnapshot | null = null,
-  guards = initializationGuards(command, previous),
+  guards = [...initializationGuards(command, previous), ...testingIntakeGuards(command)],
 ) {
   return decide(previous, command, guards, null, { compaction: null, ingress: HOLDS_NOTHING })
 }
@@ -1597,6 +1597,7 @@ describe('an input accepted with a reselection of the loop (SE-49)', () => {
           subject: { kind: 'member' },
           sources: registry,
           derived: testingDerivedInputs(registry),
+          access: 'allowed',
         }),
       )
     const leg = { ...ordinaryInput('leg'), source: LEG_SOURCE }
