@@ -1,7 +1,9 @@
 import { existsSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { BrowserBackend, BrowserDriver, SeatTrip } from '@omne-harness/browser'
 import { HostDriver } from './driver.ts'
+import { FileRoom } from './file-room.ts'
 import { HostProcess } from './host-process.ts'
 import { HOST_PROTOCOL, type HostProxy } from './host-protocol.ts'
 import type { SeatProbe } from './macos-seat.ts'
@@ -14,6 +16,8 @@ export type BrowserHostConfig = {
   /** The executable inside the host's app bundle. */
   readonly executable: string
   readonly stateDirectory: string
+  /** Where what a person downloads is saved; the downloads of whoever runs the server unless given. */
+  readonly downloads?: string | undefined
   readonly proxy?: BrowserProxyConfig | undefined
 }
 
@@ -119,7 +123,9 @@ export class MacosBrowserBackend implements BrowserBackend {
       {
         trip: which => trip(which, true),
         page: (target, happened) => driver?.heard(target, happened),
-        window: target => driver?.hidden(target),
+        live: (target, news) => driver?.told(target, news),
+        picture: (target, picture) => driver?.told(target, { kind: 'picture', picture }),
+        opened: (target, by) => driver?.opened(target, by),
         cookies: identity => driver?.cookiesChanged(identity),
         storage: identity => driver?.storageChanged(identity),
         log: line => log(`browser host: ${line}`),
@@ -139,7 +145,8 @@ export class MacosBrowserBackend implements BrowserBackend {
     }
     const proxyError = await this.#applyProxy(started, checked.proxy)
     if (proxyError !== undefined) return { unavailable: proxyError }
-    driver = new HostDriver(started)
+    const downloads = this.#config.downloads ?? join(homedir(), 'Downloads')
+    driver = new HostDriver(started, new FileRoom(join(started.data, 'picked'), downloads))
     const unwatch = mark.watch(which => trip(which, false))
     void started.ended.then(unwatch)
     return driver

@@ -186,7 +186,14 @@ export const SESSION_POLICY = Object.freeze({
     member('SS:606，SCC maintainer「空闲取证」，DA4 §4.1'),
     deny(NOT_IN_MATRIX_A2),
   ),
-  interrupt: row(member('SW:263 J-SW06 插队，SS:613'), deny(NO_SOURCE), deny(OUTSIDE_MATRIX)),
+  interrupt: row(
+    member('SW:263 J-SW06 插队，SS:613'),
+    deny(NO_SOURCE),
+    matrix(
+      'session-interrupt',
+      '产品正文「交给人操作」：人接管、锁住或关掉 agent 正在用的一页时，浏览器立刻告诉开这一页的会话',
+    ),
+  ),
   cancelRun: row(
     member('SW:265 J-SW06，PC:453 `cancel-run`，SS:588'),
     member('SS:588，DA4 §4.1'),

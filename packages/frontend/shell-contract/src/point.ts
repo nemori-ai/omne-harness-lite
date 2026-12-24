@@ -14,6 +14,7 @@ export type PointItem<S> = Readonly<{
   id: string
   order: number
   label?: string
+  fills?: true
   render: (props: PointProps<S>) => ReactNode
 }>
 

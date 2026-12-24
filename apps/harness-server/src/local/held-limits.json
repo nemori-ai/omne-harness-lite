@@ -587,7 +587,7 @@
       "field": "browserDeviceConfig.tabsPerTenant",
       "holds": "一个租户浏览器同时开着的标签：从新标签被受理到标签关闭或浏览器进程结束占一个",
       "taken": "开新标签前 `packages/execution/browser/src/instance.ts#if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)`",
-      "returned": "关闭标签 `packages/execution/browser/src/instance.ts#this.open_.delete(tab.id)`；闲置超过 `tabIdleMs` 的 agent 标签由 `reclaimIdle` 关闭并归还；作用域释放时 `release` 关闭本作用域的标签；浏览器进程结束或实例停止时 `packages/execution/browser/src/instance.ts#this.open_.clear()`；进程退出时随进程清空",
+      "returned": "关闭标签 `packages/execution/browser/src/instance.ts#this.open_.delete(tab.id)`；闲置超过 `tabIdleMs` 的 agent 标签由 `reclaimIdle` 关闭并归还；作用域释放时 `release` 关闭本作用域的标签；浏览器进程结束或实例停止时逐个 `packages/execution/browser/src/instance.ts#for (const tab of this.open_.values()) this.taken(tab)`；进程退出时随进程清空",
       "whenFull": "答 capacity（`packages/execution/browser/src/instance.ts#return rejected('capacity')`），工具回执提示先关一个标签",
       "guard": "`apps/harness-server/tests/rows/execution-host/browser-seat.spec.ts#applies the configured tab limit and read maximum to every tenant browser`"
     }

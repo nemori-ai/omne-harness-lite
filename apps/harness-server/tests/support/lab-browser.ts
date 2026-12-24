@@ -57,14 +57,14 @@ export async function serveTestSite() {
 
 export type BrowserReply = Readonly<{ status: number; outcome: string; body: Record<string, any> }>
 
-/** One call of `browser/v1/<operation>` as the tenant the release tree logged in for. */
+/** One call of `browser/v2/<operation>` as the tenant the release tree logged in for. */
 export async function browserApi(
   tree: Pick<ReleaseTree, 'port' | 'home'>,
   operation: string,
   body: Record<string, unknown>,
 ): Promise<BrowserReply> {
   const response = await fetch(
-    `http://127.0.0.1:${String(tree.port)}/api/browser/v1/${operation}`,
+    `http://127.0.0.1:${String(tree.port)}/api/browser/v2/${operation}`,
     {
       method: 'POST',
       headers: {

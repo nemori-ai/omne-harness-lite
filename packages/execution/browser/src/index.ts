@@ -1,5 +1,6 @@
 export {
   DEFAULT_BROWSER_POLICY,
+  Stopped,
   type BrowserBackend,
   type BrowserCookie,
   type BrowserDriver,
@@ -19,21 +20,22 @@ export {
   type Timers,
   type TreeNode,
 } from './backend.ts'
-export {
-  createBrowserInstance,
-  type BrowserInstance,
-  type ElementName,
-  type InstanceAnswer,
-  type SecretAnswer,
-  type SecretResolver,
-  type InstanceRefusal,
-  type Knowing,
-  type Shown,
-  type CardAnswer,
-  type GivenBack,
-  type TabPicture,
-  type TabWhere,
-} from './instance.ts'
+export { type HoldCard } from './hold.ts'
+export { createBrowserInstance } from './instance.ts'
+export type {
+  BrowserInstance,
+  ElementName,
+  InstanceAnswer,
+  SecretAnswer,
+  SecretResolver,
+  InstanceRefusal,
+  Knowing,
+  SeenTab,
+  TabWhere,
+} from './instance-types.ts'
+export type * from './live.ts'
+export type { TabSight, ViewRoom } from './page-watch.ts'
+export type { GivenBack, Lapse, OnLapse, PersonUse, Turned } from './person-side.ts'
 export { facilityResultOf, instanceFacility } from './facility.ts'
 export { keptSites, siteOf, type KeptSite, type SiteUse } from './sites.ts'
 export { QUIET_MS, type TenantIdentityKeep } from './tenant-identity.ts'

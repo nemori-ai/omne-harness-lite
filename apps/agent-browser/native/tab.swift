@@ -5,46 +5,68 @@ let pageSize = NSSize(width: 1280, height: 800)
 
 enum Arrival: String { case arrived, failed, unknown }
 
+/// Whom a tab tells: what its page did by itself, and what whoever watches it is shown.
 struct Notices {
   let page: (String, [String: Any]) -> Void
-  let hiddenByPerson: (String) -> Void
+  let live: (String, [String: Any]) -> Void
+  /// A page opened a window: the tab of it, or nil when there is no room.
+  let opened: (Tab, WKWebViewConfiguration) -> Tab?
 }
 
 struct Refused: Error {}
 
-/// One page of the agent. Its view sits in a window nobody sees, and moves to a real one only while the person has it.
+/// One page. Its view sits in a window nobody sees: the person sees its pictures and gives their input as commands.
 @MainActor final class Tab: NSObject {
   static let world = WKContentWorld.world(name: "omne")
+  /// Pixels of the picture to a pixel of the page.
+  static let fineness = 2.0
   private static let loadLimit = Duration.seconds(30)
 
   let target = UUID().uuidString
   let identityName: String
   let identity: Identity
   let web: WKWebView
+  private let isOpened: Bool
   private let notices: Notices
   private let unseen = UnseenWindow(size: pageSize)
   /// What the two scripts beside the page call the word that seals it; no page is told.
   private let sealing = "omne-\(UUID().uuidString)"
-  private var seen: NSWindow?
-  private var popups: [NSWindow] = []
-  private var frames: [String: (view: WKWebView, frame: WKFrameInfo)] = [:]
+  private var frames: [String: WKFrameInfo] = [:]
   private var seeds: [String: [String: String]] = [:]
   private var loading: (id: Int, settle: (Arrival) -> Void)?
   private var loads = 0
   private var departing: WKNavigation?
   private var reported: String?
-  private var watching: NSKeyValueObservation?
+  private var watching: [NSKeyValueObservation] = []
+  private var told = ""
+  var eye: Eye?
+  private var pictured = 0
+  /// The person has their hands in the page: what would open on a screen is asked of them.
+  private(set) var isAttended = false
+  /// The questions of the page the person has not answered yet.
+  private var asks: [Int: (([String: Any])?) -> Void] = [:]
+  private var asked = 0
+  private var pressed: NSPoint?
+  /// Where the pointer of the person is, in the page.
+  private var pointer = NSPoint.zero
+  private var written = Pasteboard.writes
+  private var copying: Task<Void, Never>?
+  private var using: Task<Bool, Never>?
+  fileprivate var saving: [ObjectIdentifier: String] = [:]
 
-  var isShown: Bool { seen?.contentView === web }
   /// Whether the page is on its way to another that has not come yet.
   var isLeaving: Bool { departing != nil }
-  var windows: [NSWindow] { (seen.map { [$0] } ?? []) + popups }
 
-  init(identityName: String, identity: Identity, notices: Notices) {
+  /// `opened`: what the engine gives for a window another page opens; the two pages then know each other.
+  init(
+    identityName: String, identity: Identity, notices: Notices, opened: WKWebViewConfiguration? = nil
+  ) {
     self.identityName = identityName
     self.identity = identity
     self.notices = notices
-    let configuration = WKWebViewConfiguration()
+    isOpened = opened != nil
+    let configuration = opened ?? WKWebViewConfiguration()
+    configuration.userContentController = WKUserContentController()
     configuration.websiteDataStore = identity.store
     configuration.applicationNameForUserAgent = Engine.name
     configuration.mediaTypesRequiringUserActionForPlayback = .all
@@ -54,30 +76,27 @@ struct Refused: Error {}
     web = WKWebView(frame: NSRect(origin: .zero, size: pageSize), configuration: configuration)
     super.init()
     web.configuration.userContentController.add(Relay(self), contentWorld: Self.world, name: "omne")
-    adopt(web)
+    web.uiDelegate = self
+    web.navigationDelegate = self
+    Engine.silence(web)
+    Engine.draw(web, at: Self.fineness)
+    // The input method of the person composes where they type, so none of this machine's does it again here.
+    web.inputContext?.allowedInputSourceLocales = [NSAllRomanInputSourcesLocaleIdentifier]
     installScripts()
-    seat()
-    watching = web.observe(\.url) { [weak self] _, _ in
-      MainActor.assumeIsolated { self?.urlChanged() }
-    }
-  }
-
-  private func adopt(_ view: WKWebView) {
-    view.uiDelegate = self
-    view.navigationDelegate = self
-    Engine.silence(view)
-  }
-
-  private func seat() {
-    web.frame = NSRect(origin: .zero, size: pageSize)
     unseen.contentView = web
     unseen.makeFirstResponder(web)
+    let changed: () -> Void = { [weak self] in MainActor.assumeIsolated { self?.tellFace() } }
+    watching = [
+      web.observe(\.url) { [weak self] _, _ in MainActor.assumeIsolated { self?.urlChanged() } },
+      web.observe(\.title) { _, _ in changed() }, web.observe(\.isLoading) { _, _ in changed() },
+      web.observe(\.canGoBack) { _, _ in changed() }, web.observe(\.canGoForward) { _, _ in changed() },
+    ]
   }
 
   private func installScripts() {
     let controller = web.configuration.userContentController
     controller.removeAllUserScripts()
-    let state: [String: Any] = ["sealed": !isShown, "sealing": sealing, "seeds": seeds]
+    let state: [String: Any] = ["sealed": !isAttended, "sealing": sealing, "seeds": seeds]
     let data = try? JSONSerialization.data(withJSONObject: state)
     let json = data.flatMap { String(data: $0, encoding: .utf8) } ?? "undefined"
     let source = "globalThis.__omneStart = \(json);\n\(Scripts.isolated)"
@@ -90,12 +109,27 @@ struct Refused: Error {}
         source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: Self.world))
   }
 
+  /// Where the page is and its title, as it says itself; the view hears of either a moment later.
+  func facts() async -> [String: Any] {
+    let said = await Engine.within(.milliseconds(300)) { [web] in
+      let body = "return [location.href, document.title]"
+      return try? await web.callAsyncJavaScript(body, in: nil, contentWorld: Self.world) as? [String]
+    }
+    let known = said.flatMap { $0 } ?? [web.url?.absoluteString ?? "", web.title ?? ""]
+    return ["url": known[0], "title": known[1]]
+  }
+
+  func halt() {
+    web.stopLoading()
+    settle(.unknown)
+  }
+
   func close() {
     settle(.failed)
-    watching = nil
-    closePopups()
-    seen?.orderOut(nil)
-    seen = nil
+    withdrawAsks()
+    copying?.cancel()
+    watch(nil)
+    watching = []
     web.configuration.userContentController.removeAllScriptMessageHandlers()
     web.uiDelegate = nil
     web.navigationDelegate = nil
@@ -151,8 +185,8 @@ struct Refused: Error {}
   func ask(_ method: String, _ args: [Any], in document: String?) async throws -> Any {
     var frame: WKFrameInfo?
     if let document {
-      guard let known = frames[document], known.view === web else { throw Refused() }
-      frame = known.frame
+      guard let known = frames[document] else { throw Refused() }
+      frame = known
     }
     let body = "return JSON.stringify([await globalThis.__omne[method](...args)])"
     let value = try await web.callAsyncJavaScript(
@@ -172,8 +206,13 @@ struct Refused: Error {}
     case "click":
       Input.click(web, point)
       await Engine.pressesTaken(web)
-    case "text": Input.type(web, fields["text"] as? String ?? "")
-    case "key": return Input.press(web, fields["key"] as? String ?? "")
+    case "text":
+      Input.type(web, fields["text"] as? String ?? "")
+      await Engine.inputTaken(web)
+    case "key":
+      let known = Input.press(web, fields["key"] as? String ?? "")
+      if known { await Engine.inputTaken(web) }
+      return known
     default: throw Refused()
     }
     return true
@@ -209,8 +248,8 @@ struct Refused: Error {}
   // MARK: the login state a page keeps
 
   func capture() async {
-    for (view, frame) in frames.values where isWeb(frame.request.url) {
-      let taken = try? await view.callAsyncJavaScript(
+    for frame in frames.values where isWeb(frame.request.url) {
+      let taken = try? await web.callAsyncJavaScript(
         "return JSON.stringify(globalThis.__omne.storage())", arguments: [:], in: frame,
         contentWorld: Self.world)
       if let text = taken as? String { recordStorage(text, frame) }
@@ -226,7 +265,7 @@ struct Refused: Error {}
   }
 
   func plantSeeds() {
-    for frame in frames.values.map(\.frame) {
+    for frame in frames.values {
       if let origin = originOf(frame.request.url) { stage(origin) }
     }
   }
@@ -235,73 +274,209 @@ struct Refused: Error {}
     guard let seed = identity.takeSeed(origin) else { return }
     seeds[origin] = seed
     installScripts()
-    for (view, frame) in frames.values where originOf(frame.request.url) == origin {
-      view.callAsyncJavaScript(
+    for frame in frames.values where originOf(frame.request.url) == origin {
+      web.callAsyncJavaScript(
         "globalThis.__omne.fill(seed)", arguments: ["seed": seed], in: frame, in: Self.world)
     }
   }
 
-  // MARK: the window the person has
+  // MARK: what the person does and sees
 
-  func show() {
-    let window = seen ?? makeSeen()
-    if window.contentView !== web {
-      unseen.contentView = NSView()
-      window.contentView = web
+  /// Whoever watches sees what is told here; the driver keeps the last of each for one who comes later.
+  private func live(_ news: [String: Any]) { notices.live(target, news) }
+
+  func tellFace(again: Bool = false) {
+    let face: [String: Any] = [
+      "url": String((web.url?.absoluteString ?? "").prefix(Limits.url)),
+      "title": String((web.title ?? "").prefix(Limits.title)), "loading": web.isLoading,
+      "back": web.canGoBack, "forward": web.canGoForward, "width": web.bounds.width,
+      "height": web.bounds.height,
+    ]
+    let text = "\(face.sorted { $0.key < $1.key })"
+    guard again || text != told else { return }
+    told = text
+    live(["kind": "face", "face": face])
+    eye?.nudge()
+  }
+
+  /// `width`: how many pixels wide whoever watches sees the page; nil when nobody does.
+  func watch(_ width: Double?, by pictures: Pictures? = nil) {
+    guard let width, let pictures else {
+      pictured = eye?.number ?? pictured
+      eye?.close()
+      eye = nil
+      return
     }
-    setSealed(false)
-    if window.isMiniaturized { window.deminiaturize(nil) }
-    window.title = web.title ?? ""
-    window.makeKeyAndOrderFront(nil)
-    window.makeFirstResponder(web)
+    tellFace(again: true)
+    if let eye {
+      if eye.width != width { eye.width = width }
+      eye.refresh()
+    } else {
+      eye = Eye(web, target: target, width: width, pictures: pictures, after: pictured)
+    }
   }
 
-  private func makeSeen() -> NSWindow {
-    let window = NSWindow(
-      contentRect: NSRect(origin: .zero, size: pageSize),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-    window.isReleasedWhenClosed = false
-    window.collectionBehavior = [.fullScreenNone]
-    window.delegate = self
-    window.center()
-    seen = window
-    return window
+  func resize(_ fields: [String: Any]) throws {
+    guard let width = fields["width"] as? Double, let height = fields["height"] as? Double,
+      width >= 320, height >= 240, width <= 4096, height <= 4096
+    else { throw Refused() }
+    let size = NSSize(width: width.rounded(), height: height.rounded())
+    guard size != web.bounds.size else { return }
+    unseen.setContentSize(size)
+    web.frame = NSRect(origin: .zero, size: size)
+    tellFace()
   }
 
-  /// Back out of sight. False when the person did not have it.
-  func hide() -> Bool {
-    guard isShown, let window = seen else { return false }
-    closePopups()
-    window.contentView = NSView()
-    window.orderOut(nil)
-    seat()
-    setSealed(true)
-    Task { await capture() }
-    return true
-  }
-
-  private func setSealed(_ sealed: Bool) {
+  func attend(_ attended: Bool) {
+    guard attended != isAttended else { return }
+    isAttended = attended
+    if !attended {
+      withdrawAsks()
+      if let pressed { release(at: pressed, "left", [], 1) }
+      Task { await capture() }
+    }
     installScripts()
-    for (view, frame) in frames.values {
-      view.callAsyncJavaScript(
-        "globalThis.__omne.seal(sealed)", arguments: ["sealed": sealed], in: frame, in: Self.world)
+    for frame in frames.values {
+      web.callAsyncJavaScript(
+        "globalThis.__omne.seal(sealed)", arguments: ["sealed": !attended], in: frame, in: Self.world)
     }
   }
 
-  private func closePopups() {
-    for popup in popups { discard(popup) }
-    popups = []
+  /// One batch after another. A press is taken by the page before what follows it, which may be meant for what it chose.
+  func use(_ inputs: [[String: Any]]) async throws {
+    let before = using
+    let batch = Task {
+      await before?.value
+      do {
+        for input in inputs {
+          guard isAttended else { return false }
+          try use(input)
+          if input["act"] as? String == "up" { await Engine.inputTaken(web) }
+          eye?.nudge()
+        }
+        return true
+      } catch { return false }
+    }
+    using = batch
+    guard await batch.value else { throw Refused() }
+    lookForCopied()
   }
 
-  private func discard(_ popup: NSWindow) {
-    if let view = popup.contentView as? WKWebView {
-      view.uiDelegate = nil
-      view.navigationDelegate = nil
-      frames = frames.filter { $0.value.view !== view }
+  private func use(_ input: [String: Any]) throws {
+    let text = input["text"] as? String ?? ""
+    let flags = Key.flags(input["held"] as? [String] ?? [])
+    let button = input["button"] as? String ?? "left"
+    let clicks = input["clicks"] as? Int ?? 1
+    if let fx = input["fx"] as? Double, let fy = input["fy"] as? Double {
+      pointer = NSPoint(x: fx * web.bounds.width, y: fy * web.bounds.height)
     }
-    popup.delegate = nil
-    popup.contentView = nil
-    popup.orderOut(nil)
+    switch input["act"] as? String {
+    case "move":
+      if pressed == nil { return Input.move(web, pointer) }
+      pressed = pointer
+      if let drag = Input.mouse(.leftMouseDragged, web, pointer, clicks: 1, flags: flags) {
+        web.mouseDragged(with: drag)
+      }
+    case "down":
+      Input.move(web, pointer)
+      let type: NSEvent.EventType = button == "right" ? .rightMouseDown : .leftMouseDown
+      guard let down = Input.mouse(type, web, pointer, clicks: clicks, flags: flags) else { return }
+      if button == "right" { return web.rightMouseDown(with: down) }
+      pressed = pointer
+      web.mouseDown(with: down)
+    case "up": release(at: pointer, button, flags, clicks)
+    case "wheel":
+      let delta = NSPoint(x: input["dx"] as? Double ?? 0, y: input["dy"] as? Double ?? 0)
+      Input.scroll(web, pointer, by: delta, flags: flags)
+    case "key": _ = Input.press(web, input["key"] as? String ?? "")
+    case "text": Input.type(web, text)
+    case "compose": Input.compose(web, text)
+    case "paste":
+      Input.paste(web, text)
+      written = Pasteboard.writes
+    case "visit":
+      guard let url = URL(string: input["url"] as? String ?? "") else { throw Refused() }
+      web.load(URLRequest(url: url))
+    case "back": web.goBack()
+    case "forward": web.goForward()
+    case "reload": web.reload()
+    case "stop": web.stopLoading()
+    default: throw Refused()
+    }
+  }
+
+  private func release(at point: NSPoint, _ button: String, _ flags: NSEvent.ModifierFlags, _ clicks: Int) {
+    let right = button == "right"
+    guard right || pressed != nil else { return }
+    let type: NSEvent.EventType = right ? .rightMouseUp : .leftMouseUp
+    guard let up = Input.mouse(type, web, point, clicks: clicks, flags: flags, pressed: false) else {
+      return
+    }
+    if right { return web.rightMouseUp(with: up) }
+    pressed = nil
+    web.mouseUp(with: up)
+  }
+
+  /// A page copies by itself or on a key, and later than the input it answers.
+  private func lookForCopied() {
+    copying?.cancel()
+    copying = Task { [weak self] in
+      for _ in 0..<60 {
+        try? await Task.sleep(for: .milliseconds(25))
+        guard let self, !Task.isCancelled else { return }
+        let writes = Pasteboard.writes
+        guard writes != self.written, let text = Pasteboard.text, !text.isEmpty else { continue }
+        self.written = writes
+        self.live(["kind": "copied", "text": String(text.prefix(Limits.copied))])
+      }
+    }
+  }
+
+  // MARK: what the page asks of the person
+
+  private func ask(_ question: [String: Any], _ answered: @escaping ([String: Any]?) -> Void) {
+    guard isAttended else { return answered(nil) }
+    asked += 1
+    asks[asked] = answered
+    live(["kind": "asked", "ask": asked, "question": question])
+  }
+
+  private func ask(_ question: [String: Any]) async -> [String: Any]? {
+    await withCheckedContinuation { waiting in ask(question) { waiting.resume(returning: $0) } }
+  }
+
+  func answer(_ ask: Int, _ answer: [String: Any]?) {
+    guard let answered = asks.removeValue(forKey: ask) else { return }
+    answered(answer)
+    live(["kind": "settled", "ask": ask])
+    eye?.nudge()
+  }
+
+  private func withdrawAsks() {
+    for ask in asks.keys { answer(ask, nil) }
+  }
+
+  /// What the script beside a page saw: a place in a frame is told in the page around it, by where the pointer is in both.
+  private func besidePage(_ kind: String, _ fields: [String: Any], _ frame: WKFrameInfo) {
+    guard isAttended || kind == "cursor" else { return }
+    var told = fields
+    if let place = fields["place"] as? [String: Double], let at = fields["at"] as? [String: Double] {
+      var shift = NSPoint.zero
+      if !frame.isMainFrame { shift = NSPoint(x: pointer.x - (at["x"] ?? 0), y: pointer.y - (at["y"] ?? 0)) }
+      told["place"] = [
+        "x": (place["x"] ?? 0) + shift.x, "y": (place["y"] ?? 0) + shift.y,
+        "width": place["width"] ?? 0, "height": place["height"] ?? 0,
+      ]
+    }
+    told["at"] = nil
+    guard kind == "ask" else { return live(told) }
+    told["kind"] = fields["what"]
+    told["what"] = nil
+    ask(told) { [weak self] answer in
+      self?.web.callAsyncJavaScript(
+        "globalThis.__omne.answered(answer)", arguments: ["answer": answer ?? NSNull()], in: frame,
+        in: Self.world)
+    }
   }
 
   // MARK: what a page tells
@@ -314,6 +489,7 @@ struct Refused: Error {}
 
   private func urlChanged() {
     if !web.isLoading { reportURL() }
+    tellFace()
   }
 
   private func reportURL() {
@@ -323,18 +499,15 @@ struct Refused: Error {}
   }
 
   fileprivate func heard(_ message: WKScriptMessage) {
-    guard
-      let view = message.webView, let fields = message.body as? [String: Any],
-      let kind = fields["kind"] as? String
-    else { return }
-    let main = view === web && message.frameInfo.isMainFrame
+    guard let fields = message.body as? [String: Any], let kind = fields["kind"] as? String else {
+      return
+    }
+    let main = message.frameInfo.isMainFrame
     if kind == "hello" || kind == "ready" || kind == "active" { identity.touched() }
     switch kind {
     case "hello":
-      if main { frames = frames.filter { $0.value.view !== web } }
-      if let document = fields["document"] as? String {
-        frames[document] = (view, message.frameInfo)
-      }
+      if main { frames = [:] }
+      if let document = fields["document"] as? String { frames[document] = message.frameInfo }
     case "bye":
       if let document = fields["document"] as? String { frames[document] = nil }
     case "ready": if main { settle(.arrived) }
@@ -343,6 +516,7 @@ struct Refused: Error {}
     case "copy-refused", "chooser-refused": tell(["kind": kind])
     case "permission-refused":
       tell(["kind": kind, "permission": String((fields["permission"] as? String ?? "").prefix(64))])
+    case "cursor", "caret", "ask": besidePage(kind, fields, message.frameInfo)
     default: break
     }
   }
@@ -354,24 +528,6 @@ final class Relay: NSObject, WKScriptMessageHandler {
   init(_ tab: Tab) { self.tab = tab }
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
     MainActor.assumeIsolated { tab?.heard(message) }
-  }
-}
-
-extension Tab: NSWindowDelegate {
-  func windowShouldClose(_ window: NSWindow) -> Bool {
-    if window === seen { return putAwayByPerson() }
-    popups.removeAll { $0 === window }
-    discard(window)
-    return false
-  }
-
-  func windowDidMiniaturize(_ notification: Notification) {
-    if notification.object as? NSWindow === seen { _ = putAwayByPerson() }
-  }
-
-  private func putAwayByPerson() -> Bool {
-    if hide() { notices.hiddenByPerson(target) }
-    return false
   }
 }
 
@@ -397,7 +553,7 @@ extension Tab: WKNavigationDelegate {
   }
 
   private func downloads(_ url: URL?) -> WKNavigationActionPolicy {
-    if isShown { return .download }
+    if isAttended { return .download }
     tellRefused("download-refused", url)
     return .cancel
   }
@@ -413,7 +569,8 @@ extension Tab: WKNavigationDelegate {
   }
 
   func webView(_ view: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-    if view === web { departing = navigation }
+    departing = navigation
+    withdrawAsks()
   }
 
   private func departed(_ navigation: WKNavigation!) {
@@ -422,19 +579,21 @@ extension Tab: WKNavigationDelegate {
 
   func webView(_ view: WKWebView, didCommit navigation: WKNavigation!) {
     departed(navigation)
-    if view === web { reportURL() }
+    reportURL()
   }
 
   func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
     identity.touched()
-    if view === web { settle(.arrived) }
+    settle(.arrived)
   }
 
   func webView(
     _ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error
   ) {
     departed(navigation)
-    if view === web && (error as NSError).code != NSURLErrorCancelled { settle(.failed) }
+    guard (error as NSError).code != NSURLErrorCancelled else { return }
+    settle(.failed)
+    live(["kind": "failed", "why": error.localizedDescription])
   }
 
   /// Certificates of a server are the system's to judge; nothing of the person's keychain answers anything.
@@ -462,12 +621,24 @@ extension Tab: WKDownloadDelegate {
   func download(
     _ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String
   ) async -> URL? {
-    guard isShown, let seen else { return nil }
-    let panel = NSSavePanel()
-    panel.nameFieldStringValue = suggestedFilename
-    guard await panel.beginSheetModal(for: seen) == .OK, let url = panel.url else { return nil }
-    try? FileManager.default.removeItem(at: url)
-    return url
+    let name = String(suggestedFilename.prefix(Limits.name))
+    let answer = await ask([
+      "kind": "download", "name": name, "bytes": max(0, response.expectedContentLength),
+      "url": String((response.url?.absoluteString ?? "").prefix(Limits.url)),
+    ])
+    guard let path = answer?["path"] as? String else { return nil }
+    saving[ObjectIdentifier(download)] = path
+    return URL(fileURLWithPath: path)
+  }
+
+  func downloadDidFinish(_ download: WKDownload) { tellSaved(download, true) }
+  func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+    tellSaved(download, false)
+  }
+
+  private func tellSaved(_ download: WKDownload, _ whole: Bool) {
+    guard let path = saving.removeValue(forKey: ObjectIdentifier(download)) else { return }
+    live(["kind": "saved", "path": path, "whole": whole])
   }
 }
 
@@ -477,31 +648,29 @@ extension Tab: WKUIDelegate {
     for action: WKNavigationAction, windowFeatures: WKWindowFeatures
   ) -> WKWebView? {
     let url = action.request.url
-    guard isShown, isWeb(url) || url == nil || url?.scheme == "about" || url?.absoluteString == ""
+    guard
+      isAttended, isWeb(url) || url == nil || url?.scheme == "about" || url?.absoluteString == "",
+      let tab = notices.opened(self, configuration)
     else {
       tellRefused("window-refused", url)
       return nil
     }
-    let popup = WKWebView(
-      frame: NSRect(x: 0, y: 0, width: 560, height: 700), configuration: configuration)
-    adopt(popup)
-    let window = NSWindow(
-      contentRect: popup.frame, styleMask: [.titled, .closable, .resizable], backing: .buffered,
-      defer: false)
-    window.isReleasedWhenClosed = false
-    window.collectionBehavior = [.fullScreenNone]
-    window.contentView = popup
-    window.delegate = self
-    window.center()
-    popups.append(window)
-    window.makeKeyAndOrderFront(nil)
-    return popup
+    return tab.web
   }
 
-  func webViewDidClose(_ view: WKWebView) {
-    guard let window = popups.first(where: { $0.contentView === view }) else { return }
-    popups.removeAll { $0 === window }
-    discard(window)
+  /// A page closes only what a page opened.
+  func webViewDidClose(_ view: WKWebView) { if isOpened { live(["kind": "closed"]) } }
+
+  /// While the person does not have the page nobody is asked, and the agent is told.
+  private func asking(_ kind: String, _ message: String, _ given: String = "") async -> [String: Any]? {
+    guard isAttended else {
+      dialog(message)
+      return nil
+    }
+    return await ask([
+      "kind": kind, "message": String(message.prefix(Limits.message)),
+      "given": String(given.prefix(Limits.message)),
+    ])
   }
 
   private func dialog(_ message: String) {
@@ -511,22 +680,30 @@ extension Tab: WKUIDelegate {
   func webView(
     _ view: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
     initiatedByFrame frame: WKFrameInfo
-  ) async { dialog(message) }
+  ) async { _ = await asking("alert", message) }
 
   func webView(
     _ view: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
     initiatedByFrame frame: WKFrameInfo
   ) async -> Bool {
-    dialog(message)
-    return false
+    await asking("confirm", message) != nil
+  }
+
+  /// A page that would keep what is half filled in: the agent leaves, the person is asked.
+  @objc(_webView:runBeforeUnloadConfirmPanelWithMessage:initiatedByFrame:completionHandler:)
+  func leave(
+    _ view: WKWebView, _ message: String, _ frame: WKFrameInfo, _ leaves: @escaping (Bool) -> Void
+  ) {
+    guard isAttended else { return leaves(true) }
+    ask(["kind": "leave"]) { leaves($0 != nil) }
   }
 
   func webView(
     _ view: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
     initiatedByFrame frame: WKFrameInfo
   ) async -> String? {
-    dialog(prompt)
-    return nil
+    let answer = await asking("prompt", prompt, defaultText ?? "")
+    return answer.map { $0["text"] as? String ?? "" }
   }
 
   func webView(
@@ -541,13 +718,14 @@ extension Tab: WKUIDelegate {
     _ view: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
     initiatedByFrame frame: WKFrameInfo
   ) async -> [URL]? {
-    guard isShown, let seen else {
+    guard isAttended else {
       tell(["kind": "chooser-refused"])
       return nil
     }
-    let panel = NSOpenPanel()
-    panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-    panel.canChooseDirectories = parameters.allowsDirectories
-    return await panel.beginSheetModal(for: seen) == .OK ? panel.urls : nil
+    let answer = await ask([
+      "kind": "files", "several": parameters.allowsMultipleSelection,
+      "directories": parameters.allowsDirectories,
+    ])
+    return (answer?["paths"] as? [String])?.map { URL(fileURLWithPath: $0) }
   }
 }

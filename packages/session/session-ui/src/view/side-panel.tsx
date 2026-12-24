@@ -115,7 +115,12 @@ export function SidePanel({
         data-initial-focus
       >
         {entries.map(entry => (
-          <div key={entry.id} data-side-pane={entry.id} hidden={entry.id !== active.id}>
+          <div
+            key={entry.id}
+            data-side-pane={entry.id}
+            data-fills={entry.fills}
+            hidden={entry.id !== active.id}
+          >
             {entry.node}
           </div>
         ))}
@@ -135,7 +140,7 @@ export function SidePanel({
         inert={!open}
         aria-label={LABEL}
       >
-        {open && <SideDivider controls={frame?.sideId} preview={active.id === 'session.preview'} />}
+        {open && <SideDivider controls={frame?.sideId} wide={active.fills === true} />}
         <div className="omne-session-side-sheet">{contents}</div>
       </aside>
     )

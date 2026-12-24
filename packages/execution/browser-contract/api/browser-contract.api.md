@@ -36,8 +36,9 @@
 - `SignInFieldName` · `facility.d.ts`
 - `StepOutcome` · `facility.d.ts`
 - `StepRefusal` · `facility.d.ts`
-- `TabHold` · `facility.d.ts`
+- `TabHold` · `hold.d.ts`
 - `TabInfo` · `facility.d.ts`
+- `barredHold` · `hold.d.ts`
 - `browserBlockSchema` · `blocks.d.ts`
 - `browserBlockValueOf` · `blocks.d.ts`
 - `browserFacility` · `facility.d.ts`
@@ -45,6 +46,11 @@
 - `executionBrowserBlock` · `blocks.d.ts`
 - `isSignInSubmit` · `facility.d.ts`
 - `signInFieldOf` · `facility.d.ts`
+
+## 入口 `./hold` · `hold.d.ts`
+
+- `TabHold` · `hold.d.ts`
+- `barredHold` · `hold.d.ts`
 
 ## 入口 `./testing` · `testing/index.d.ts`
 
@@ -67,7 +73,8 @@
 ## 声明文件 `blocks.d.ts`
 
 ```ts
-import type { BrowserTabId, TabHold } from './facility.ts';
+import type { BrowserTabId } from './facility.ts';
+import type { TabHold } from './hold.ts';
 export declare const BROWSER_BLOCK_KEY = "execution.browser";
 export declare const BROWSER_BLOCK_TITLE_CHARS = 80;
 export declare const BROWSER_BLOCK_URL_CHARS = 2048;
@@ -76,7 +83,7 @@ export type BrowserBlockTab = {
     readonly url: string;
     readonly title: string;
     readonly holder: 'agent' | 'person';
-    readonly window?: 'hidden' | 'shown';
+    readonly locked?: true;
 };
 export type BrowserBlockValue = {
     readonly tabs: readonly BrowserBlockTab[];
@@ -182,8 +189,8 @@ export declare const BROWSER_BLOCK_SCHEMA_JSON: Readonly<{
                     holder: {
                         enum: string[];
                     };
-                    window: {
-                        enum: string[];
+                    locked: {
+                        const: boolean;
                     };
                 };
             };
@@ -203,6 +210,7 @@ export declare const BROWSER_BLOCK_SCHEMA_JSON: Readonly<{
 ## 声明文件 `facility.d.ts`
 
 ```ts
+import type { TabHold } from './hold.ts';
 import { type FacilityDescriptor, type FacilityRequest, type FacilityResult } from '@omne-harness/execution-environment-contract';
 import type { FillValue } from '@omne-harness/tool-contract';
 export type BrowserTabId = string;
@@ -267,7 +275,7 @@ export type BrowserStep = {
     readonly direction?: ScrollDirection;
     readonly on?: BrowserTarget;
 };
-export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared' | 'moved' | 'wrong-destination' | 'no-secret' | 'no-shot' | 'off-shot';
+export type StepRefusal = 'not-found' | 'ambiguous' | 'stale' | 'obscured' | 'disabled' | 'unsuitable' | 'not-appeared' | 'moved' | 'wrong-destination' | 'no-secret' | 'no-shot' | 'off-shot' | 'stopped';
 export type OutlineItem = {
     readonly ref: ElementRef;
     readonly role: string;
@@ -319,6 +327,7 @@ export type PageBrief = {
     readonly more: number;
     readonly events: readonly PageEvent[];
     readonly challenge: PageChallenge | null;
+    readonly stopped?: true;
     readonly viewport?: PageViewport;
 };
 export type Matches = {
@@ -352,6 +361,7 @@ export type ActReport = {
     readonly challenge: PageChallenge | null;
     readonly canvas: boolean;
     readonly unchanged: boolean;
+    readonly stopped?: true;
     readonly viewport?: PageViewport;
     readonly textChanges?: readonly string[];
 };
@@ -365,18 +375,6 @@ export type PageFrame = {
     };
     readonly takenAt: string;
 };
-export type TabHold = {
-    readonly holder: 'agent';
-} | ({
-    readonly holder: 'person';
-    readonly window: 'hidden' | 'shown';
-} & ({
-    readonly why: 'card';
-    readonly token: string;
-} | {
-    readonly why: 'person';
-    readonly token: string | null;
-}));
 export type TabInfo = {
     readonly tab: BrowserTabId;
     readonly url: string;
@@ -424,10 +422,12 @@ export interface BrowserFacility<P> {
     give(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
         readonly token: string;
+        readonly returnAfterMs: number | null;
     }): Promise<FacilityResult<PageBrief>>;
     takeBack(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
         readonly token: string;
+        readonly answered: boolean;
     }): Promise<FacilityResult<PageBrief>>;
     signInFacts(request: FacilityRequest<P> & {
         readonly tab: BrowserTabId;
@@ -441,12 +441,33 @@ declare module '@omne-harness/execution-environment-contract' {
 export declare const browserFacility: FacilityDescriptor<'browser'>;
 ```
 
+## 声明文件 `hold.d.ts`
+
+```ts
+export type TabHold = {
+    readonly holder: 'agent';
+    readonly locked: boolean;
+} | ({
+    readonly holder: 'person';
+    readonly locked: boolean;
+    readonly operating: boolean;
+} & ({
+    readonly why: 'card';
+    readonly token: string;
+} | {
+    readonly why: 'person';
+    readonly token: string | null;
+}));
+export declare const barredHold: (hold: TabHold) => boolean;
+```
+
 ## 声明文件 `index.d.ts`
 
 ```ts
 export { browserFacility, isSignInSubmit, PASSWORD_MASK, signInFieldOf } from './facility.ts';
 export { BROWSER_BLOCK_KEY, BROWSER_BLOCK_SCHEMA_JSON, BROWSER_BLOCK_TITLE_CHARS, BROWSER_BLOCK_URL_CHARS, browserBlockSchema, browserBlockValueOf, executionBrowserBindings, executionBrowserBlock, type BrowserBlockTab, type BrowserBlockValue, } from './blocks.ts';
-export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, PageViewport, ReadNode, ReadPage, ScrollDirection, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabHold, TabInfo, } from './facility.ts';
+export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, PageViewport, ReadNode, ReadPage, ScrollDirection, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabInfo, } from './facility.ts';
+export { barredHold, type TabHold } from './hold.ts';
 ```
 
 ## 声明文件 `testing/browser-conformance.d.ts`

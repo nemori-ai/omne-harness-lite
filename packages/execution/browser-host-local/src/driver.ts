@@ -3,9 +3,11 @@ import type {
   BrowserDriver,
   BrowserStorageOrigin,
   DriverPage,
+  PageNews,
   ScopeKey,
 } from '@omne-harness/browser'
 import type { PageEvent } from '@omne-harness/browser-contract'
+import type { FileRoom } from './file-room.ts'
 import type { HostProcess } from './host-process.ts'
 import type { HostCommand, HostReply } from './host-protocol.ts'
 import { HostPage } from './page.ts'
@@ -19,12 +21,15 @@ export type HostAsk = <C extends HostCommand>(
 export class HostDriver implements BrowserDriver {
   readonly ended: Promise<void>
   readonly #host: HostProcess
+  readonly #files: FileRoom
   readonly #pages = new Map<string, HostPage>()
+  #opened: Parameters<BrowserDriver['onOpened']>[0] | undefined
   readonly #cookies: ((identity: ScopeKey) => void)[] = []
   readonly #storage: ((identity: ScopeKey) => void)[] = []
 
-  constructor(host: HostProcess) {
+  constructor(host: HostProcess, files: FileRoom) {
     this.#host = host
+    this.#files = files
     this.ended = host.ended.then(() => {})
   }
 
@@ -33,9 +38,20 @@ export class HostDriver implements BrowserDriver {
     this.#pages.get(target)?.heard(happened)
   }
 
-  /** The person hid the shown window of a page themselves. */
-  hidden(target: string): void {
-    this.#pages.get(target)?.hiddenByPerson()
+  told(target: string, news: PageNews): void {
+    this.#pages.get(target)?.told(news)
+  }
+
+  opened(target: string, by: string): void {
+    const opener = this.#pages.get(by)
+    let gate: (() => boolean) | undefined
+    const page = this.#page(target, () => gate?.() ?? false)
+    if (opener !== undefined) gate = this.#opened?.(opener, page)
+    if (gate === undefined) void page.close().catch(() => undefined)
+  }
+
+  onOpened(listener: Parameters<BrowserDriver['onOpened']>[0]): void {
+    this.#opened = listener
   }
 
   cookiesChanged(identity: ScopeKey): void {
@@ -53,9 +69,15 @@ export class HostDriver implements BrowserDriver {
     return answer as Extract<HostReply, { readonly to: (typeof command)['do'] }>
   }
 
-  async open(identity: ScopeKey): Promise<DriverPage> {
+  async open(identity: ScopeKey, gate: () => boolean): Promise<DriverPage> {
     const { target } = await this.#ask({ do: 'open', identity })
-    const page = new HostPage(target, this.#ask, () => this.#pages.delete(target))
+    return this.#page(target, gate)
+  }
+
+  #page(target: string, gate: () => boolean): HostPage {
+    const page = new HostPage(target, this.#ask, this.#files, gate, () =>
+      this.#pages.delete(target),
+    )
     this.#pages.set(target, page)
     return page
   }

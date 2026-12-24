@@ -1,47 +1,44 @@
-import type {
-  ActReport,
-  BrowserDestination,
-  BrowserIdentity,
-  BrowserStep,
-  BrowserTabId,
-  BrowserTarget,
-  ElementRef,
-  FillValue,
-  Matches,
-  OutlineItem,
-  PageBrief,
-  PageEvent,
-  PageFrame,
-  ReadPage,
-  SignInFacts,
-  StepOutcome,
-  TabHold,
-  TabInfo,
-} from '@omne-harness/browser-contract'
-import type {
-  BrowserBackend,
-  BrowserPolicy,
-  DocumentId,
-  DriverAction,
-  DriverPage,
-  NodeId,
-  Point,
-  ProcessLease,
-  ScopeKey,
-  Timers,
-  TreeNode,
-} from './backend.ts'
-import { attendedPages, typedOn, type Typed } from './attended.ts'
-import type { BrowserDecisionOracle } from './decision-oracle.ts'
 import {
-  AGENT_HOLD,
-  givenBackHold,
-  givenHold,
-  hiddenHold,
-  personHiddenHold,
-  shownHold,
-  takenBackHold,
-} from './hold.ts'
+  barredHold,
+  type ActReport,
+  type BrowserDestination,
+  type BrowserIdentity,
+  type BrowserStep,
+  type BrowserTabId,
+  type BrowserTarget,
+  type ElementRef,
+  type FillValue,
+  type OutlineItem,
+  type PageBrief,
+  type PageEvent,
+  type SignInFacts,
+  type StepOutcome,
+  type TabHold,
+} from '@omne-harness/browser-contract'
+import {
+  Stopped,
+  type BrowserPolicy,
+  type DriverAction,
+  type DriverPage,
+  type NodeId,
+  type Point,
+  type ScopeKey,
+  type Timers,
+  type TreeNode,
+} from './backend.ts'
+import { attendedPages, typedOn } from './attended.ts'
+import type { BrowserDecisionOracle } from './decision-oracle.ts'
+import { AGENT_HOLD, givenHold, inHand, takenBackHold, takenHold } from './hold.ts'
+import type {
+  BrowserInstance,
+  ElementName,
+  InstanceAnswer,
+  InstanceOptions,
+  SecretResolver,
+  TabInput,
+} from './instance-types.ts'
+import { PageWatch, type ViewRoom } from './page-watch.ts'
+import { PersonSide } from './person-side.ts'
 import {
   changesBetween,
   itemOf,
@@ -56,150 +53,30 @@ import {
   textChangesBetween,
   type RefFor,
 } from './outline.ts'
-import { idleReclaimable, nextIdleAt, type CapacityTab } from './capacity.ts'
+import { idleReclaimable, nextIdleAt } from './capacity.ts'
+import {
+  done,
+  rejected,
+  UNKNOWN,
+  heldAnswer,
+  USED,
+  unread,
+  stoppedStep,
+  MOVED,
+  refused,
+  NO_SECRET,
+} from './instance-answers.ts'
+import { NOTHING_OWED } from './word.ts'
+import { capacityOf, type Shot, type Tab } from './tab.ts'
 import { BrowserProcess, quietly } from './process.ts'
 import { cursorIndexOf, originOf, stepOutcomeOf, webAddress } from './outcomes.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
-import {
-  sessionIdentity,
-  TENANT_IDENTITY,
-  TenantIdentity,
-  type TenantIdentityKeep,
-} from './tenant-identity.ts'
+import { sessionIdentity, TENANT_IDENTITY, TenantIdentity } from './tenant-identity.ts'
 
-export type InstanceRefusal =
-  | 'notFound'
-  | 'closed'
-  | 'conflict'
-  | 'busy'
-  | 'capacity'
-  | 'unavailable'
-  | 'invalidInput'
-export type InstanceAnswer<T> =
-  | { readonly kind: 'done'; readonly value: T }
-  | { readonly kind: 'rejected'; readonly reason: InstanceRefusal; readonly why?: string }
-  | { readonly kind: 'unknown' }
-
-type TabInput = { readonly tab: BrowserTabId }
-export type Knowing = 'yes' | 'no' | 'unknown'
-export type Shown = 'shown' | 'not-present' | 'not-found' | 'failed'
-export type CardAnswer = Readonly<{ token: string; waits: Knowing }>
-export type GivenBack = 'returned' | 'card-waits' | 'not-found' | Readonly<{ ask: string }>
-export type TabPicture = Readonly<{ info: TabInfo; frame: PageFrame }>
-export type ElementName = Readonly<{ role: string; name: string }>
-export type TabWhere = Readonly<{ site: string; elements: readonly (ElementName | null)[] }>
-export interface BrowserInstance {
-  open(
-    scope: ScopeKey,
-    input: {
-      readonly tab: BrowserTabId | null
-      readonly destination: BrowserDestination
-      readonly identity?: BrowserIdentity
-    },
-  ): Promise<InstanceAnswer<PageBrief>>
-  find(
-    scope: ScopeKey,
-    input: TabInput & { readonly query: string; readonly role: string | null },
-  ): Promise<InstanceAnswer<Matches>>
-  read(
-    scope: ScopeKey,
-    input: TabInput & {
-      readonly what: 'text' | 'structure'
-      readonly scope: ElementRef | null
-      readonly cursor: string | null
-      readonly limit?: number
-    },
-  ): Promise<InstanceAnswer<ReadPage>>
-  act(
-    scope: ScopeKey,
-    input: TabInput & { readonly steps: readonly BrowserStep[]; readonly expect?: string },
-  ): Promise<InstanceAnswer<ActReport>>
-  shot(
-    scope: ScopeKey,
-    input: TabInput & { readonly scope: ElementRef | null; readonly longSide: number },
-  ): Promise<InstanceAnswer<PageFrame>>
-  tabs(
-    scope: ScopeKey,
-    input: { readonly close: BrowserTabId | null },
-  ): Promise<InstanceAnswer<readonly TabInfo[]>>
-  give(
-    scope: ScopeKey,
-    input: TabInput & { readonly token: string },
-  ): Promise<InstanceAnswer<PageBrief>>
-  takeBack(
-    scope: ScopeKey,
-    input: TabInput & { readonly token: string },
-  ): Promise<InstanceAnswer<PageBrief>>
-  signInFacts(scope: ScopeKey, input: TabInput): Promise<InstanceAnswer<SignInFacts>>
-  show(tab: BrowserTabId, present: Knowing): Promise<Shown>
-  hide(tab: BrowserTabId): Promise<'hidden' | 'not-found'>
-  /** A tab held for a card goes back only with an answer about that very card, asked for first. */
-  giveBack(tab: BrowserTabId, card: CardAnswer | null): Promise<GivenBack>
-  picture(tab: BrowserTabId): Promise<TabPicture | 'not-found'>
-  onChange(listener: () => void): () => void
-  release(scope: ScopeKey): Promise<void>
-  clearTenantIdentity(): Promise<'cleared' | 'unavailable'>
-  /** The holder lets go of the tenant: the process stops and the instance answers no more. */
-  stop(): Promise<void>
-  /** Where a tab is now and what each reference names there, null if gone; undefined if unknown. */
-  where(tab: BrowserTabId, refs: readonly ElementRef[]): Promise<TabWhere | undefined>
-}
-
-type Tab = {
-  readonly id: BrowserTabId
-  hold: TabHold
-  touched: number
-  readonly secretly: Set<NodeId>
-  /** The origin remembered values were typed into, while every page read since has had a sign-in form. */
-  autofilled: string | undefined
-  readonly identity: BrowserIdentity
-  typed: Typed | undefined
-  notes: PageEvent[]
-  readonly scope: ScopeKey
-  readonly page: DriverPage
-  document: DocumentId | undefined
-  serial: number
-  shot: Shot | null
-  waiting: number
-  chain: Promise<unknown>
-}
-
-const capacityOf = (tab: Tab): CapacityTab => ({
-  id: tab.id,
-  scope: tab.scope,
-  holder: tab.hold.holder,
-  touched: tab.touched,
-  waiting: tab.waiting,
-})
-type Shot = Readonly<{ width: number; height: number }>
 type TabUse = 'changes' | 'reads'
 const CANVAS_SHARE = 0.35
-
-const done = <T>(value: T): InstanceAnswer<T> => ({ kind: 'done', value })
-const rejected = (reason: InstanceRefusal, why?: string): InstanceAnswer<never> =>
-  why === undefined ? { kind: 'rejected', reason } : { kind: 'rejected', reason, why }
-const UNKNOWN: InstanceAnswer<never> = { kind: 'unknown' }
-const AGENT: TabHold = AGENT_HOLD
-const HELD = rejected('conflict', 'the person has the tab')
-const USED: PageEvent = { kind: 'person-used' }
-const PERSON_PICTURE_SIDE = 1280
-const MOVED: StepOutcome = { kind: 'refused', reason: 'moved', candidates: [] }
-const refused = (reason: SecretRefusal | 'no-shot' | 'off-shot' | 'unsuitable'): StepOutcome => ({
-  kind: 'refused',
-  reason,
-  candidates: [],
-})
-
-type SecretRefusal = 'wrong-destination' | 'no-secret'
-export type SecretAnswer =
-  | { readonly kind: 'secret'; readonly text: string; readonly remembered: boolean }
-  | { readonly kind: 'refused'; readonly reason: SecretRefusal }
-export type SecretResolver = (input: {
-  readonly scope: ScopeKey
-  readonly reference: string
-  readonly destination: string
-}) => Promise<SecretAnswer>
-const NO_SECRET: SecretAnswer = { kind: 'refused', reason: 'no-secret' }
+/** Between two things an agent does in a page it thinks; longer than this, it is not at work there. */
+const RESTS_AFTER_MS = 2_000
 
 class TabbedInstance implements BrowserInstance {
   private readonly open_ = new Map<BrowserTabId, Tab>()
@@ -214,11 +91,12 @@ class TabbedInstance implements BrowserInstance {
   private readonly decisions: BrowserDecisionOracle | undefined
   private readonly listeners = new Set<() => void>()
   private readonly timers: Timers
+  readonly person: PersonSide<Tab>
   private idleSweep: (() => void) | undefined
   private idleAt: number | undefined
   private opened = 0
 
-  constructor(options: Parameters<typeof createBrowserInstance>[0]) {
+  constructor(options: InstanceOptions) {
     this.policy = options.policy
     this.clock = options.clock
     this.incarnation = options.incarnation
@@ -231,6 +109,16 @@ class TabbedInstance implements BrowserInstance {
       },
     }
     this.timers = timers
+    this.person = new PersonSide<Tab>({
+      tabOf: id => this.personTab(id),
+      used: tab => this.used(tab),
+      moved: tab => {
+        this.touched(tab)
+        this.changed()
+      },
+      timers,
+      retryMs: options.policy.lapseRetryMs,
+    })
     this.tenant = new TenantIdentity(options.tenantIdentity, timers, {
       attended: () => attendedPages(this.open_.values()),
       kept: () => this.changed(),
@@ -243,7 +131,7 @@ class TabbedInstance implements BrowserInstance {
       quiet: () => this.open_.size === 0 && this.pending.size === 0,
       ended: () => {
         this.cancelSweep()
-        this.open_.clear()
+        for (const tab of this.open_.values()) this.taken(tab)
         this.pending.clear()
         this.tenant.ended()
         this.changed()
@@ -287,11 +175,10 @@ class TabbedInstance implements BrowserInstance {
     const tab = this.tabFor(scope, id)
     if (!('page' in tab)) return Promise.resolve(tab)
     return this.turn(tab, lost, use, each =>
-      each.hold.holder === 'person' ? Promise.resolve(HELD) : work(each),
+      barredHold(each.hold) ? Promise.resolve(heldAnswer(each.hold)) : work(each),
     )
   }
 
-  /** One operation at a time on a tab, in the order they came. */
   private async turn<T>(
     tab: Tab,
     lost: 'closed' | 'unknown',
@@ -299,11 +186,14 @@ class TabbedInstance implements BrowserInstance {
     work: (tab: Tab) => Promise<InstanceAnswer<T>>,
   ): Promise<InstanceAnswer<T>> {
     tab.waiting += 1
+    this.atWork(tab)
     const turn = tab.chain.then(async (): Promise<InstanceAnswer<T>> => {
       if (this.open_.get(tab.id) !== tab) return rejected('closed')
+      tab.turnEpoch = tab.epoch
       try {
         return await work(tab)
-      } catch {
+      } catch (error) {
+        if (error instanceof Stopped) return heldAnswer(tab.hold)
         return lost === 'closed' ? rejected('closed') : UNKNOWN
       }
     })
@@ -312,26 +202,48 @@ class TabbedInstance implements BrowserInstance {
       return await turn
     } finally {
       tab.waiting -= 1
-      tab.touched = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
-      this.scheduleSweep()
+      if (tab.waiting === 0) this.restsSoon(tab)
+      this.touched(tab)
       this.process.considerIdle()
       if (use === 'changes') this.changed()
     }
+  }
+
+  private atWork(tab: Tab): void {
+    tab.rests?.()
+    if (tab.rests === null) this.changed()
+    tab.rests = () => undefined
+  }
+
+  private restsSoon(tab: Tab): void {
+    tab.rests = this.timers.after(RESTS_AFTER_MS, () => {
+      tab.rests = null
+      if (this.open_.get(tab.id) === tab) this.changed()
+    })
   }
 
   private changed(): void {
     for (const listener of this.listeners) listener()
   }
 
-  private watchHidden(tab: Tab): void {
-    tab.page.onHidden(() => {
-      tab.hold = personHiddenHold(tab.hold)
-      this.changed()
-    })
-  }
-
   private drain(tab: Tab): readonly PageEvent[] {
     return [...tab.notes.splice(0), ...tab.page.drain()]
+  }
+
+  private used(tab: Tab): void {
+    this.drain(tab)
+    tab.notes.push(USED)
+    this.spendShot(tab)
+  }
+
+  private async facts(tab: Tab) {
+    tab.known = await tab.page.facts()
+    return tab.known
+  }
+
+  private briefUnread(tab: Tab): PageBrief {
+    const nothing = { outline: [], more: 0, events: [], challenge: null }
+    return { tab: tab.id, ...tab.known, ...nothing, stopped: true }
   }
 
   private personTab(id: BrowserTabId): Tab | undefined {
@@ -384,7 +296,7 @@ class TabbedInstance implements BrowserInstance {
     await this.refresh(tab)
     const outline = outlineOf(await this.treeOf(tab), this.refFor(tab), this.policy.outlineBytes)
     const [{ url, title }, challenge, viewport] = await Promise.all([
-      tab.page.facts(),
+      this.facts(tab),
       tab.page.challenge(),
       tab.page.viewport ? tab.page.viewport().catch(() => null) : Promise.resolve(null),
     ])
@@ -405,7 +317,13 @@ class TabbedInstance implements BrowserInstance {
     destination: BrowserDestination,
   ): Promise<InstanceAnswer<PageBrief>> {
     this.spendShot(tab)
-    return (await tab.page.go(destination)) === 'unknown' ? UNKNOWN : done(await this.brief(tab))
+    if ((await tab.page.go(destination)) === 'unknown') return UNKNOWN
+    try {
+      return done(await this.brief(tab))
+    } catch (error) {
+      if (!(error instanceof Stopped)) throw error
+      return done(this.briefUnread(tab))
+    }
   }
 
   private async placed(
@@ -525,11 +443,7 @@ class TabbedInstance implements BrowserInstance {
     return outcome
   }
 
-  private async openNew(
-    scope: ScopeKey,
-    url: string,
-    identity: BrowserIdentity,
-  ): Promise<InstanceAnswer<PageBrief>> {
+  private async roomFor(scope: ScopeKey, identity: BrowserIdentity) {
     const up = await this.process.ensureUp()
     if (typeof up === 'string') return this.refusalFor(scope) ?? rejected(up)
     if (identity === 'tenant' && (await this.tenant.ready(up.driver)) === 'unavailable')
@@ -541,43 +455,150 @@ class TabbedInstance implements BrowserInstance {
     if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant) await this.reclaimIdle()
     if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)
       return rejected('capacity')
+    // Taken in the same breath as the room was found: another open waits for neither.
     this.opened += 1
     const id = tabIdOf(this.incarnation, up.generation, this.opened)
     this.pending.set(id, scope)
+    return { up, id }
+  }
+
+  private async placeFor(
+    scope: ScopeKey,
+    identity: BrowserIdentity,
+    hold: TabHold,
+    returnAfterMs: number | null,
+  ): Promise<Tab | InstanceAnswer<never>> {
+    const room = await this.roomFor(scope, identity)
+    if (!('up' in room)) return room
+    const { up, id } = room
     this.process.considerIdle()
+    up.driver.onOpened((opener, page) => this.adoptOpened(opener, page))
     const named = identity === 'tenant' ? TENANT_IDENTITY : sessionIdentity(scope)
-    const page = await up.driver.open(named).catch(() => undefined)
+    let made: Tab | undefined
+    const gate = () => made !== undefined && inHand(made)
+    const page = await up.driver.open(named, gate).catch(() => undefined)
     this.pending.delete(id)
     const late =
-      page === undefined || this.process.current() !== up
+      this.process.current() !== up
         ? rejected('closed', 'the browser process ended')
         : this.refusalFor(scope)
     if (page === undefined || late !== undefined) {
       if (page !== undefined) void quietly(page.close())
       this.process.considerIdle()
-      return late ?? rejected('closed')
+      return late ?? rejected('closed', 'the browser process ended')
     }
-    const made: Tab = {
-      id,
-      hold: AGENT,
+    made = this.keepTab({ id, scope, identity, page, returnAfterMs }, hold)
+    return made
+  }
+
+  private keepTab(
+    of: Pick<Tab, 'id' | 'scope' | 'identity' | 'page' | 'returnAfterMs'>,
+    hold: TabHold,
+  ): Tab {
+    const tab: Tab = {
+      ...of,
+      hold: AGENT_HOLD,
+      epoch: 0,
+      turnEpoch: 0,
+      personAt: 0,
+      word: NOTHING_OWED,
+      lapse: undefined,
+      attended: false,
+      batches: [],
+      watch: new PageWatch(of.page, () => this.touched(tab)),
+      known: { url: '', title: '' },
       touched: /* wall-clock: operation-timing -- idle time of a tab */ Date.now(),
       secretly: new Set(),
       autofilled: undefined,
-      identity,
       typed: undefined,
       notes: [],
-      scope,
-      page,
       document: undefined,
       serial: 0,
       shot: null,
       waiting: 0,
+      rests: null,
       chain: Promise.resolve(),
     }
-    this.watchHidden(made)
-    this.open_.set(id, made)
+    this.open_.set(of.id, tab)
+    of.page.onNews(news => {
+      if (news.kind === 'closed') return this.discard(tab)
+      tab.watch.tell(news)
+      if (news.kind === 'face') this.changed()
+    })
+    this.person.move(tab, hold)
+    return tab
+  }
+
+  /** A window a page opened for the person: a tab beside it, in their hands too. None when there is no room. */
+  private adoptOpened(opener: DriverPage, page: DriverPage): (() => boolean) | undefined {
+    const by = [...this.open_.values()].find(tab => tab.page === opener)
+    const up = this.process.current()
+    if (by === undefined || up === undefined || !by.attended) return undefined
+    if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant) return undefined
+    this.opened += 1
+    const { scope, identity, returnAfterMs } = by
+    const id = tabIdOf(this.incarnation, up.generation, this.opened)
+    const { hold } = takenHold(AGENT_HOLD)
+    const tab = this.keepTab({ id, scope, identity, page, returnAfterMs }, hold)
+    tab.attended = true
+    return () => inHand(tab)
+  }
+
+  private touched(tab: Tab): void {
+    tab.touched = /* wall-clock: operation-timing -- idle time of a tab */ Date.now()
     this.scheduleSweep()
-    return this.onTab(scope, id, 'unknown', 'changes', tab => this.navigate(tab, { url }))
+  }
+
+  private taken(tab: Tab): void {
+    this.open_.delete(tab.id)
+    tab.rests?.()
+    this.person.drop(tab)
+  }
+
+  private discard(tab: Tab): void {
+    this.taken(tab)
+    void quietly(tab.page.close())
+    this.changed()
+    this.scheduleSweep()
+    this.process.considerIdle()
+  }
+
+  private async openNew(
+    scope: ScopeKey,
+    url: string,
+    identity: BrowserIdentity,
+  ): Promise<InstanceAnswer<PageBrief>> {
+    const made = await this.placeFor(scope, identity, AGENT_HOLD, null)
+    if (!('page' in made)) return made
+    made.known = { url, title: '' }
+    return this.onTab(scope, made.id, 'unknown', 'changes', tab => this.navigate(tab, { url }))
+  }
+
+  async openForPerson(
+    scope: ScopeKey,
+    { url, identity, returnAfterMs }: Parameters<BrowserInstance['openForPerson']>[1],
+  ): Promise<InstanceAnswer<BrowserTabId>> {
+    if (url !== null && !webAddress(url)) return rejected('invalidInput')
+    const refused = this.refusalFor(scope)
+    if (refused !== undefined) return refused
+    const { hold } = takenHold(AGENT_HOLD)
+    const made = await this.placeFor(scope, identity, hold, returnAfterMs)
+    if (!('page' in made)) return made
+    await this.person.take(made.id, returnAfterMs)
+    if (url !== null) await quietly(made.page.use([{ act: 'visit', url }]))
+    return done(made.id)
+  }
+
+  async closeForPerson(id: BrowserTabId) {
+    const tab = this.personTab(id)
+    if (tab === undefined) return 'not-found'
+    const notice = barredHold(tab.hold) ? null : `${tab.id}/closed`
+    this.discard(tab)
+    return { scope: tab.scope, notice }
+  }
+
+  watch(id: BrowserTabId, room: ViewRoom, signal: AbortSignal) {
+    return this.personTab(id)?.watch.watch(room, signal)
   }
 
   async open(
@@ -673,7 +694,11 @@ class TabbedInstance implements BrowserInstance {
         outcomes.push(MOVED)
         break
       }
-      const outcome = await this.stepOn(each, step, shot)
+      if (!inHand(each)) {
+        outcomes.push(refused('stopped'))
+        break
+      }
+      const outcome = await this.stepOn(each, step, shot).catch(stoppedStep)
       shot = null
       outcomes.push(outcome)
       if (outcome.kind !== 'done') break
@@ -687,37 +712,60 @@ class TabbedInstance implements BrowserInstance {
       await this.refresh(each)
       const serial = each.serial
       const before = await this.treeOf(each)
+      const { url, title } = await this.facts(each)
       const outcomes = await this.runSteps(each, steps, expect, this.spendShot(each))
-      await this.refresh(each)
-      const after = await this.treeOf(each)
-      const changes = changesBetween(before, after, this.refFor(each), this.policy.changeBytes)
-      const [{ url, title }, challenge, canvasShare, viewport] = await Promise.all([
-        each.page.facts(),
-        each.page.challenge(),
-        each.page.canvasShare(),
-        each.page.viewport ? each.page.viewport().catch(() => null) : Promise.resolve(null),
-      ])
-      const textChanges = textChangesBetween(before, after)
-      const scrolled = steps.some(step => step.do === 'scroll')
-      return done({
-        tab: each.id,
-        url,
-        title,
-        outcomes,
-        appeared: changes.appeared,
-        gone: changes.gone,
-        events: this.drain(each),
-        challenge,
-        canvas: canvasShare >= CANVAS_SHARE,
-        unchanged:
-          !scrolled &&
-          outcomes.every(o => o.kind === 'done') &&
-          each.serial === serial &&
-          sameTree(before, after),
-        ...(viewport === null ? {} : { viewport }),
-        ...(textChanges.length === 0 ? {} : { textChanges }),
-      })
+      try {
+        const scrolled = steps.some(step => step.do === 'scroll')
+        return done(await this.reportOf(each, outcomes, { before, serial, scrolled }))
+      } catch (error) {
+        if (!(error instanceof Stopped)) throw error
+        const nothing = { appeared: [], gone: 0, events: [], challenge: null, canvas: false }
+        return done({
+          tab: each.id,
+          url,
+          title,
+          outcomes,
+          ...nothing,
+          unchanged: false,
+          stopped: true as const,
+        })
+      }
     })
+  }
+
+  private async reportOf(
+    each: Tab,
+    outcomes: readonly StepOutcome[],
+    was: Readonly<{ before: readonly TreeNode[]; serial: number; scrolled: boolean }>,
+  ): Promise<ActReport> {
+    await this.refresh(each)
+    const after = await this.treeOf(each)
+    const changes = changesBetween(was.before, after, this.refFor(each), this.policy.changeBytes)
+    const [{ url, title }, challenge, canvasShare, viewport] = await Promise.all([
+      this.facts(each),
+      each.page.challenge(),
+      each.page.canvasShare(),
+      each.page.viewport ? each.page.viewport().catch(() => null) : Promise.resolve(null),
+    ])
+    const textChanges = textChangesBetween(was.before, after)
+    return {
+      tab: each.id,
+      url,
+      title,
+      outcomes,
+      appeared: changes.appeared,
+      gone: changes.gone,
+      events: this.drain(each),
+      challenge,
+      canvas: canvasShare >= CANVAS_SHARE,
+      unchanged:
+        !was.scrolled &&
+        outcomes.every(o => o.kind === 'done') &&
+        each.serial === was.serial &&
+        sameTree(was.before, after),
+      ...(viewport === null ? {} : { viewport }),
+      ...(textChanges.length === 0 ? {} : { textChanges }),
+    }
   }
 
   async shot(
@@ -743,7 +791,7 @@ class TabbedInstance implements BrowserInstance {
   async tabs(scope: ScopeKey, { close }: Parameters<BrowserInstance['tabs']>[1]) {
     if (close !== null) {
       const closed = await this.onTab(scope, close, 'closed', 'changes', async each => {
-        this.open_.delete(each.id)
+        this.taken(each)
         await each.page.close()
         return done(null)
       })
@@ -754,8 +802,8 @@ class TabbedInstance implements BrowserInstance {
     const mine = [...this.open_.values()].filter(each => each.scope === scope)
     const facts = await Promise.all(
       mine.map(each =>
-        each.page.facts().then(
-          ({ url, title }) => ({ tab: each.id, url, title, hold: each.hold }),
+        (barredHold(each.hold) ? Promise.resolve(each.known) : this.facts(each)).then(
+          at => ({ tab: each.id, ...at, hold: each.hold }),
           () => undefined,
         ),
       ),
@@ -764,31 +812,52 @@ class TabbedInstance implements BrowserInstance {
     return done(facts.filter(each => each !== undefined))
   }
 
-  async give(scope: ScopeKey, { tab, token }: Parameters<BrowserInstance['give']>[1]) {
+  async list() {
+    const tabs = await Promise.all(
+      [...this.open_.values()].map(async each => {
+        const at = await each.page.facts().catch(() => undefined)
+        const { id, hold, scope } = each
+        const busy = each.rests !== null && !barredHold(hold)
+        return at === undefined ? undefined : { tab: id, ...at, hold, scope, busy }
+      }),
+    )
+    return tabs.filter(each => each !== undefined)
+  }
+
+  async give(
+    scope: ScopeKey,
+    { tab, token, returnAfterMs }: Parameters<BrowserInstance['give']>[1],
+  ) {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
     return this.turn(found, 'unknown', 'changes', async each => {
+      if (givenHold(each.hold, token).kind === 'conflict') return heldAnswer(each.hold)
+      const brief = inHand(each) ? await this.brief(each).catch(unread) : null
       const given = givenHold(each.hold, token)
-      if (given.kind === 'conflict') return HELD
-      each.hold = given.hold
-      return done(await this.brief(each))
+      if (given.kind === 'conflict') return heldAnswer(each.hold)
+      each.returnAfterMs = returnAfterMs
+      this.person.move(each, given.hold)
+      return done(brief ?? this.briefUnread(each))
     })
   }
 
-  async takeBack(scope: ScopeKey, { tab, token }: Parameters<BrowserInstance['takeBack']>[1]) {
+  async takeBack(
+    scope: ScopeKey,
+    { tab, token, answered }: Parameters<BrowserInstance['takeBack']>[1],
+  ) {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
     return this.turn(found, 'unknown', 'changes', async each => {
-      const taken = takenBackHold(each.hold, token)
-      if (taken.kind === 'conflict')
-        return rejected('conflict', 'the tab is held for another hand-off')
+      const taken = takenBackHold(each.hold, { token, answered })
+      if (taken.kind === 'conflict') return heldAnswer(each.hold)
       if (taken.kind === 'moved') {
-        if (taken.hide) await each.page.hide()
-        each.hold = taken.hold
-        each.notes.push(USED)
-        this.spendShot(each)
+        this.person.move(each, taken.hold)
+        if (taken.hold.holder === 'person') return heldAnswer(taken.hold)
+        this.used(each)
+        each.word = NOTHING_OWED
       }
-      return done(await this.brief(each))
+      const brief = inHand(each) ? await this.brief(each).catch(unread) : null
+      return done(brief ?? this.briefUnread(each))
     })
   }
 
@@ -813,72 +882,6 @@ class TabbedInstance implements BrowserInstance {
     })
   }
 
-  async show(id: BrowserTabId, present: Knowing): Promise<Shown> {
-    const tab = this.personTab(id)
-    if (tab === undefined) return 'not-found'
-    if (present !== 'yes') return 'not-present'
-    const answer = await this.turn(tab, 'closed', 'changes', async each => {
-      const before = each.hold
-      const { held, shown } = shownHold(before)
-      each.hold = held
-      if (await each.page.show().catch(() => false)) {
-        each.hold = shown
-        return done('shown' as const)
-      }
-      each.hold = before
-      return done('failed' as const)
-    })
-    return answer.kind === 'done' ? answer.value : 'not-found'
-  }
-
-  async hide(id: BrowserTabId) {
-    const tab = this.personTab(id)
-    if (tab === undefined) return 'not-found' as const
-    const answer = await this.turn(tab, 'closed', 'changes', async each => {
-      const hidden = hiddenHold(each.hold)
-      if (hidden.hide) await each.page.hide()
-      each.hold = hidden.hold
-      return done('hidden' as const)
-    })
-    return answer.kind === 'done' ? answer.value : 'not-found'
-  }
-
-  async giveBack(id: BrowserTabId, card: CardAnswer | null): Promise<GivenBack> {
-    const tab = this.personTab(id)
-    if (tab === undefined) return 'not-found'
-    const answer = await this.turn(
-      tab,
-      'closed',
-      'changes',
-      async (each): Promise<InstanceAnswer<GivenBack>> => {
-        const back = givenBackHold(each.hold, card)
-        if (back.kind === 'ask') return done({ ask: back.token })
-        if (back.kind === 'card-waits') return done('card-waits')
-        if (back.hide) await each.page.hide()
-        each.hold = back.hold
-        if (back.used) {
-          each.notes.push(USED)
-          this.spendShot(each)
-        }
-        return done('returned')
-      },
-    )
-    return answer.kind === 'done' ? answer.value : 'not-found'
-  }
-
-  async picture(id: BrowserTabId): Promise<TabPicture | 'not-found'> {
-    const tab = this.personTab(id)
-    if (tab === undefined) return 'not-found'
-    const answer = await this.turn(tab, 'closed', 'reads', async each => {
-      const { width, height, bytes } = await each.page.picture(null, PERSON_PICTURE_SIDE)
-      const { url, title } = await each.page.facts()
-      const image = { width, height, mediaType: 'image/png' as const, bytes }
-      const frame = { tab: each.id, image, takenAt: this.clock() }
-      return done({ info: { tab: each.id, url, title, hold: each.hold }, frame })
-    })
-    return answer.kind === 'done' ? answer.value : 'not-found'
-  }
-
   onChange(listener: () => void): () => void {
     this.listeners.add(listener)
     return () => {
@@ -890,7 +893,7 @@ class TabbedInstance implements BrowserInstance {
     this.released.add(scope)
     for (const tab of this.open_.values())
       if (tab.scope === scope) {
-        this.open_.delete(tab.id)
+        this.taken(tab)
         void quietly(tab.page.close())
       }
     this.changed()
@@ -906,7 +909,7 @@ class TabbedInstance implements BrowserInstance {
     const closing: Tab[] = []
     for (const tab of this.open_.values()) {
       if (!idleReclaimable(capacityOf(tab), now, this.policy.tabIdleMs)) continue
-      this.open_.delete(tab.id)
+      this.taken(tab)
       closing.push(tab)
     }
     await Promise.all(closing.map(tab => quietly(tab.page.close())))
@@ -978,17 +981,6 @@ class TabbedInstance implements BrowserInstance {
   }
 }
 
-export function createBrowserInstance(options: {
-  readonly backend: BrowserBackend
-  readonly lease: ProcessLease
-  readonly policy: BrowserPolicy
-  readonly timers?: Timers
-  /** When a picture was taken, as the deployment's clock reads it. */
-  readonly clock: () => string
-  readonly incarnation: string
-  readonly secrets: SecretResolver
-  readonly tenantIdentity: TenantIdentityKeep
-  readonly decisions?: BrowserDecisionOracle | undefined
-}): BrowserInstance {
+export function createBrowserInstance(options: InstanceOptions): BrowserInstance {
   return new TabbedInstance(options)
 }

@@ -541,6 +541,9 @@ importers:
 
   apps/agent-browser:
     devDependencies:
+      '@omne-harness/browser':
+        specifier: workspace:*
+        version: link:../../packages/execution/browser
       '@omne-harness/browser-contract':
         specifier: workspace:*
         version: link:../../packages/execution/browser-contract
@@ -4809,6 +4812,9 @@ importers:
       '@omne-harness/access-cordis-contract':
         specifier: workspace:*
         version: link:../../access/access-cordis-contract
+      '@omne-harness/browser':
+        specifier: workspace:*
+        version: link:../browser
       '@omne-harness/browser-contract':
         specifier: workspace:*
         version: link:../browser-contract

@@ -23,7 +23,7 @@ import {
   type PersonStanding,
 } from '../src/index.ts'
 import { writeJsonText } from '@omne-harness/json-text'
-import { browserSettings } from '../src/browser-keeping.ts'
+import { browserSettings, returnAfterMsOf } from '../src/browser-keeping.ts'
 import { value } from './run-author.ts'
 
 const USER = 'secret-ref:browser:dXNlcg'
@@ -132,6 +132,7 @@ async function world(
     },
     personAnswers: async () => keeping?.person ?? 'can-ask',
     identity: async () => 'session',
+    returnAfterMs: async () => null,
   }
   const attached = (target?: string) => {
     const kept = keeping === null ? scope() : attachBrowserKeeping(scope(), port)
@@ -268,7 +269,9 @@ describe('signin with what the tenant remembered', () => {
 
   it('says what the browser answered when the facts or the typing do not come back done', async () => {
     const held = await world('/login', { names: ['username', 'password'] })
-    await held.environment.device(browserFacility).give({ tab: held.tab, token: 'card-1' })
+    await held.environment
+      .device(browserFacility)
+      .give({ tab: held.tab, token: 'card-1', returnAfterMs: null })
     expect(completed(await held.first())).toMatch(/^rejected reason=conflict /)
     const unknown = await world('/login', { names: ['username', 'password'] }, () => ({
       act: async () => ({ kind: 'unknown', requestId: 'r' }),
@@ -518,13 +521,20 @@ describe('signin asks the person on a form card', () => {
   })
 })
 
-describe('the setting of a shared login', () => {
-  it('is one boolean of the tenant, and each session keeps its own login state until it is set', () => {
+describe('the settings of the browser', () => {
+  it('are whether sessions share a login state, and after how many minutes an untouched tab comes back', () => {
     expect(JSON.parse(writeJsonText(browserSettings.schema.schema))).toEqual({
       type: 'object',
       additionalProperties: false,
-      properties: { sharedLogin: { type: 'boolean' } },
+      properties: {
+        sharedLogin: { type: 'boolean' },
+        returnAfterMinutes: { type: 'integer', minimum: 0, maximum: 1_440 },
+      },
     })
-    expect(JSON.parse(writeJsonText(browserSettings.defaults))).toEqual({ sharedLogin: false })
+    expect(JSON.parse(writeJsonText(browserSettings.defaults))).toEqual({
+      sharedLogin: false,
+      returnAfterMinutes: 30,
+    })
+    expect([returnAfterMsOf(0), returnAfterMsOf(30)]).toEqual([null, 1_800_000])
   })
 })

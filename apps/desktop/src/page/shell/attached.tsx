@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react'
-import type { AttachedItem, AttachedLayout, ShellSlots } from '@omne-harness/shell-contract'
+import {
+  attachedEntry,
+  type AttachedItem,
+  type AttachedLayout,
+  type ShellSlots,
+} from '@omne-harness/shell-contract'
 import { useSlot, useWatched } from './hooks.ts'
 import { Item } from './item.tsx'
 import type { Watched } from './state.ts'
@@ -40,9 +45,5 @@ export type ArrangedProps = AttachedProps & Readonly<{ layout: AttachedLayout }>
 
 export function Arranged(props: ArrangedProps) {
   const anchored = useAnchored(props)
-  return (
-    <>
-      {props.layout(anchored.map(({ item, node }) => ({ id: item.id, label: item.label, node })))}
-    </>
-  )
+  return <>{props.layout(anchored.map(({ item, node }) => attachedEntry(item, node)))}</>
 }
