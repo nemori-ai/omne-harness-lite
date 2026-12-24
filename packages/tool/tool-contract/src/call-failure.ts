@@ -13,6 +13,7 @@ export type CallFailure =
   | Readonly<{ kind: 'busy'; why: string; again: 'now' | 'later' }>
   | Readonly<{ kind: 'refused'; by: string; words: string; next: string | null }>
   | Readonly<{ kind: 'unknown'; what: string; look: string | null }>
+  | Readonly<{ kind: 'resend'; what: string }>
   | Readonly<{ kind: 'ungiven'; why: string; read: string | null }>
   /** A failure with a form of its own, such as the error of a program with its console: `text` answers for itself what happened, what stands and what to do. */
   | Readonly<{ kind: 'reported'; text: string }>
@@ -79,6 +80,11 @@ function told(failure: Exclude<CallFailure, { kind: 'reported' }>): readonly str
         failure.look === null
           ? 'Nothing here can tell, and sending it again may do it twice.'
           : `Look with ${failure.look} before you send it again.`,
+      ]
+    case 'resend':
+      return [
+        `: whether ${failure.what} is not known.`,
+        'Send the same call again, unchanged: what took effect is recalled, not done twice.',
       ]
     case 'ungiven':
       return [

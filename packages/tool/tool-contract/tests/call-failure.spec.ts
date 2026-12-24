@@ -65,6 +65,10 @@ describe('what a caller reads of a failed call', () => {
       'Files write: whether the message was sent is not known. Nothing here can tell, and sending it again may do it twice.',
     ],
     [
+      { kind: 'resend', what: 'the goal was set' },
+      'Files write: whether the goal was set is not known. Send the same call again, unchanged: what took effect is recalled, not done twice.',
+    ],
+    [
       { kind: 'ungiven', why: 'it has 9 MiB, at most 1', read: 'Tools read_result' },
       'Files write ran to its end and its effects stand, but its result cannot be given: it has 9 MiB, at most 1. Do not send it again; read it with Tools read_result.',
     ],
@@ -81,11 +85,11 @@ describe('what a caller reads of a failed call', () => {
   )
 
   it('never invites another call where another call can do it twice or can never pass', () => {
-    const invites = /send the same call again/u
+    const invites = /send the same call again/iu
     for (const [failure, text] of table)
       expect([failure.kind, invites.test(text)]).toEqual([
         failure.kind,
-        failure.kind === 'needs' || failure.kind === 'busy',
+        ['needs', 'busy', 'resend'].includes(failure.kind),
       ])
   })
 
