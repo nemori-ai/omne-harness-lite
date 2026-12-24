@@ -541,7 +541,10 @@ function sessionMatrixRequest(
 
 function intakeSubjectOf(principal: unknown): IntakeSubject | undefined {
   const who = classify(principal)
-  if (who?.column === 'login') return { kind: 'member' }
+  if (who?.column === 'login') {
+    const actor = who.principal.actor.component
+    return actor === '' ? { kind: 'member' } : { kind: 'member', actor }
+  }
   if (who?.column === 'system') return { kind: 'system', component: who.principal.component }
   return undefined
 }
