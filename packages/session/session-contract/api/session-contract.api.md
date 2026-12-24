@@ -4013,6 +4013,7 @@ import type { Message } from '@omne-harness/message';
 import type { ModelProvenance } from './values.ts';
 export declare const UNKNOWN_MODEL_PROVENANCE = "@omne-harness/session-contract/unknown-model-provenance";
 export declare const DELIVERED_PROVENANCE = "@omne-harness/session-contract/delivered-input";
+export declare function deliveredProvenance(message: Pick<Message, 'blocks'>): readonly ModelProvenance[];
 export declare function placedProvenance(kind: string, message: Pick<Message, 'role' | 'blocks'>): readonly ModelProvenance[] | undefined;
 export declare const wasDelivered: (row: Readonly<{
     message: Pick<Message, 'role'>;
@@ -4850,8 +4851,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:4ff71d4aed2d15057a018f37f932ac64e79417a2097de21b4f6b8dbfaf5cea35";
-export declare const SESSION_RELEASE_DIGEST = "sha256:4ff71d4aed2d15057a018f37f932ac64e79417a2097de21b4f6b8dbfaf5cea35";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:32dbcdfc1b64e5c9e9f7eb8dd64ddb8ac66dd6f6b0f58c215074e26e99986272";
+export declare const SESSION_RELEASE_DIGEST = "sha256:32dbcdfc1b64e5c9e9f7eb8dd64ddb8ac66dd6f6b0f58c215074e26e99986272";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
