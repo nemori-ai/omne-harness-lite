@@ -90,7 +90,6 @@ export const MAPPING_ENTRY_SCHEMA = Object.freeze({
   digest: 'harness-server:definition-mapping-entry/2',
 })
 
-type Facts = GuardCommand['facts']
 type Prepared = Awaited<ReturnType<SessionAdoptionSource['prepare']>>
 type CreateCommand = Extract<AdoptionEvidenceCommand, { kind: 'create' }>
 
