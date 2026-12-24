@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import type { ComputerPrincipals, DesktopPeople, Reach } from '@omne-harness/computer-access'
+import { OFFICIAL_SKILLS as COMPUTER_SKILLS } from '@omne-harness/computer-tools'
 import { createComputerAccessPlugin } from '@omne-harness/computer-access/cordis'
 import type { Answer } from '@omne-harness/computer-contract'
 import type { DesktopCall } from '@omne-harness/computer-host-local'
@@ -13,6 +14,7 @@ import { COMPUTER_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { sessionScopesOf } from '../session-access/scope-places.ts'
+import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { handOverCardsOf } from '../tool-hitl/hand-over-cards.ts'
 import { computerInputSource, offerTelling } from './agent-notices.ts'
 import { desktopHolderOf } from './holder.ts'
@@ -81,7 +83,8 @@ export const computerAccessRow = defineRow({
   plugin: {
     ...plugin,
     inject: INJECTS,
-    apply(ctx: Context, config: unknown) {
+    async apply(ctx: Context, config: unknown) {
+      await bringOfficialSkills(ctx, 'computer-official-skills', COMPUTER_SKILLS)
       installRowGrant(ctx, COMPUTER_COMPONENT)
       ctx.inject([sessionInputSourcesKey], child => {
         child[sessionInputSourcesKey].register(computerInputSource(COMPUTER_COMPONENT))
