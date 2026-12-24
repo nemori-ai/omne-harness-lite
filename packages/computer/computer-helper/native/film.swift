@@ -7,6 +7,8 @@ import VideoToolbox
 private let inFlight = 3
 /// So many pictures without a change, and what motion left coarse is sent once more, fine.
 private let atRest = 7
+/// After a second without one, only one picture in four is compared with the one before.
+private let (asleep, naps) = (60, 4)
 
 /// Everything here happens on one queue, on which the system also brings the pictures.
 final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
@@ -107,12 +109,21 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     guard !over, let notes = all?.first, notes[.status] as? Int == SCFrameStatus.complete.rawValue, let picture = sample.imageBuffer
     else { return }
     if let content = notes[.contentRect].flatMap({ CGRect(dictionaryRepresentation: $0 as! CFDictionary) }) { fits(content) }
-    // At rest the system brings the same picture again and again.
-    let changed = last == nil || (notes[.dirtyRects] as? [Any])?.isEmpty != true
+    // At rest the system brings the same picture again and again, and says of each that all of it changed.
+    if unchanged > asleep, unchanged % naps != 0 { return unchanged += 1 }
+    let changed = last.map { !same($0, picture) } ?? true
     unchanged = changed ? 0 : unchanged + 1
     last = picture
     if changed || unchanged == atRest { owed = true }
     settles()
+  }
+  private func same(_ one: CVPixelBuffer, _ other: CVPixelBuffer) -> Bool {
+    let (row, height) = (CVPixelBufferGetBytesPerRow(one), CVPixelBufferGetHeight(one))
+    guard row == CVPixelBufferGetBytesPerRow(other), height == CVPixelBufferGetHeight(other) else { return false }
+    for each in [one, other] { CVPixelBufferLockBaseAddress(each, .readOnly) }
+    defer { for each in [one, other] { CVPixelBufferUnlockBaseAddress(each, .readOnly) } }
+    guard let a = CVPixelBufferGetBaseAddress(one), let b = CVPixelBufferGetBaseAddress(other) else { return false }
+    return memcmp(a, b, row * height) == 0
   }
   /// What is drawn no longer fills the picture once the window has another shape.
   private func fits(_ content: CGRect) {
