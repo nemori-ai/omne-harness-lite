@@ -66,6 +66,8 @@ const TOPICS = {
   ],
   'browser-use': () => [
     ['scoring and accounting', '', node('--test', 'bench/product/product.test.mjs')],
+    ['the model of the accounting', '', node(join(TREE, 'scripts/check-tla-ts.mjs'), ...['record', 'bad-record'].map(name =>
+      join(AREA, `browser-use/bench/product/verification/${name}.tla.ts`)))],
     ['the browser on the sandbox', '', node('bench/stage0/run_stage0.mjs', '--tree', TREE, '--out', join(work, 'stage0.json'))],
   ],
   'computer-use': data => [
