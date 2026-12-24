@@ -55,6 +55,7 @@ computer.session | 会话里的电脑 | 这个会话正在用的窗口，和 age
 computer.session.hold | 在谁手里 | 这扇窗现在归谁，接管、交还、做不了、熔断、锁住与解锁 | computer.session | tokens style | agent 用着这台机器上的应用时 | computer-ui
 computer.session.stage | 窗口的画面 | 窗口现在的样子，只能看；动手要去那扇窗里 | computer.session | tokens style | agent 用着这台机器上的应用时 | computer-ui
 computer.session.window | 一扇窗 | 窗口的名字，在谁手里，是不是派出的 agent 在用 | computer.session | tokens style | agent 用着这台机器上的应用时 | computer-ui
+computer.ways-off | 停用的做法 | 碰过人的前台、键盘或窗口次序而停用的做法，各在哪个应用，重新启用 | computer.keep-out | tokens style | 有停用的做法时 | computer-ui
 computer.window-card | 交给你的那扇窗 | 卡片上那扇窗的标题与应用，去看这扇窗 | human-intervention.paper.card.detail | tokens style | agent 把一扇窗交给人时，那张卡打开着 | computer-ui
 drb.hand | 交给会话 | 选一个会话，让它用这份 DRB | drb.reading | tokens style | 打开一份在用的之后 | drb-ui
 drb.list | DRB 列表 | 在用的或已释放的 DRB，按词找 | drb.page | tokens style | 一直在 | drb-ui

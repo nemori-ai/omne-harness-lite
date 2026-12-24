@@ -1,5 +1,6 @@
 import type { ComputerWindowView } from '@omne-harness/computer-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
+import { FOR_PERSON } from '@omne-harness/shell-contract'
 import {
   drawnOn,
   DropdownMenu,
@@ -187,7 +188,7 @@ export function LiveWindow({
         link={looking ? link : 'live'}
         label={`窗口的画面：${name}`}
         words={STAGE}
-        picture={{ onPointerDown: nudge }}
+        picture={{ ...FOR_PERSON, onPointerDown: nudge }}
         {...computerStage.props}
       >
         {veil === null || over ? null : (

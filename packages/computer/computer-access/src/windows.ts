@@ -12,13 +12,13 @@ export const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const
 export const DENIED = Object.freeze({ outcome: 'denied' as const })
 const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
 const EMPTY = Object.freeze({})
-const DONE = Object.freeze({ outcome: 'succeeded' as const, body: EMPTY })
+export const DONE = Object.freeze({ outcome: 'succeeded' as const, body: EMPTY })
 const NOT_FOUND = Object.freeze({ outcome: 'not-found' as const, body: EMPTY })
 const conflict = <const R extends string>(reason: R) =>
   ({ outcome: 'conflict', body: { reason } }) as const
 
 type Operations = AccessContribution<ComputerProtocol>['operations']
-type OfWindows = Exclude<keyof Operations, 'read-keep-out'>
+type OfWindows = Exclude<keyof Operations, 'read-keep-out' | 'list-ways-off' | 'reopen-way'>
 export type Ready = Readonly<{ principal: Principal; people: DesktopPeople }>
 export type WindowsInput = Readonly<{
   prepare: (

@@ -26,6 +26,15 @@ export const computerDenied = definePart({
   when: '有选过「始终禁止」的应用时',
 })
 
+export const computerWaysOff = definePart({
+  name: 'computer.ways-off',
+  label: '停用的做法',
+  summary: '碰过人的前台、键盘或窗口次序而停用的做法，各在哪个应用，重新启用',
+  within: 'computer.keep-out',
+  depths: ['tokens', 'style'],
+  when: '有停用的做法时',
+})
+
 export const computerWindowCard = definePart({
   name: 'computer.window-card',
   label: '交给你的那扇窗',
@@ -75,6 +84,7 @@ export const computerParts = [
   computerKeepOut,
   computerKeepOutRow,
   computerDenied,
+  computerWaysOff,
   computerWindowCard,
   computerSession,
   computerWindow,

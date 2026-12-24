@@ -1,6 +1,5 @@
-/** One window of one run of an application. Closed and opened again, it is another. */
+/** One window of one run of an application, and one element as one look at it found it. Closed and opened again, it is another. */
 export type WindowRef = string
-/** One element as one look at one window found it. */
 export type ElementRef = string
 
 export type WindowInfo = Readonly<{

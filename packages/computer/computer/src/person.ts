@@ -11,9 +11,11 @@ import type {
 } from '@omne-harness/computer-contract'
 import type { DesktopEyes } from './eyes.ts'
 import type { DesktopGuard } from './guard.ts'
-import { keyOf, runOf, seenNow, type Keeper } from './keeper.ts'
+import type { Keeper } from './keeper.ts'
+import { keyOf, runOf, seenNow } from './seen-window.ts'
 import type { Timers } from './timers.ts'
 import { Watching } from './watching.ts'
+import { WithPerson } from './with-person.ts'
 
 type PersonDid = Answer<null>
 type Refused = Extract<Answer<never>, { kind: 'refused' }>
@@ -43,6 +45,7 @@ export class PersonSide {
   private readonly keeper: Keeper
   private readonly kept: Parts['kept']
   private readonly watching: Watching
+  private readonly theirs: WithPerson
   private hears: () => void = () => {}
   private told = ''
 
@@ -57,9 +60,20 @@ export class PersonSide {
       holdOf: window => holdView(keeper, window),
       closed: window => keeper.closed(window),
     })
+    this.theirs = new WithPerson({
+      eyes,
+      timers,
+      windows: () =>
+        keeper.sides.windows.flatMap(([window, { hold }]) =>
+          hold.holder === 'person' ? [window] : [],
+        ),
+      touched: window => keeper.sides.touched(window),
+      closed: window => keeper.closed(window),
+    })
     keeper.onClosed = window => this.watching.closed(window)
     keeper.onChange = () => {
       this.watching.changed()
+      this.theirs.changed()
       const standing = this.standing()
       if (standing === this.told) return
       this.told = standing
@@ -170,10 +184,8 @@ export class PersonSide {
     return kept ?? given(null)
   }
   end(): void {
+    this.theirs.end()
     this.watching.end()
-  }
-  touched(window: string): void {
-    this.keeper.sides.touched(window)
   }
   private async personAt(tenant: string, window: string | undefined) {
     const kept = await this.kept(tenant)

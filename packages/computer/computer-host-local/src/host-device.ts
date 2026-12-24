@@ -31,9 +31,11 @@ type Input<O extends Operation> = Omit<
 export type DesktopCall =
   | { [O in Operation]: Readonly<{ op: O; scope: string; input: Input<O> }> }[Operation]
   | Readonly<{ op: 'release'; scope: string }>
+  | Readonly<{ op: 'standing'; scope: string }>
   | Readonly<{ op: 'identify'; app: string; window: WindowRef | null }>
   | Readonly<{ op: 'names'; window: WindowRef; elements: readonly ElementRef[] }>
-  | Readonly<{ op: 'screens' | 'keep-out' | 'person-desktop' }>
+  | Readonly<{ op: 'screens' | 'keep-out' | 'ways-off' | 'person-desktop' }>
+  | Readonly<{ op: 'reopen'; way: string; app: string | null }>
   | Readonly<{ op: 'take'; window: string; returnAfterMs: number | null }>
   | Readonly<{ op: 'lock' | 'unlock'; at: LockAt }>
   | Readonly<{ op: 'give-back'; window: string; did: HandedBack['did'] }>
@@ -111,6 +113,10 @@ async function perform(
       return desktop.screenPicture(tenant, call.input)
     case 'keep-out':
       return desktop.keepOut(tenant)
+    case 'ways-off':
+      return desktop.waysOff(tenant)
+    case 'reopen':
+      return desktop.reopen(tenant, call.way, call.app)
     case 'person-desktop':
       return personDesktop(await desktop.person.windows(tenant), tenant)
     case 'take':
@@ -152,6 +158,8 @@ async function perform(
       return desktop.stop(tenant, scope)
     case 'guide':
       return desktop.guide(tenant, call.input.permissions)
+    case 'standing':
+      return desktop.standing(tenant, scope)
     case 'done':
       return desktop.done(tenant, scope, call.input.window)
   }

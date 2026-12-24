@@ -78,6 +78,7 @@ const answers = {
   },
   site: ({ window }, apps) => apps.find(each => each.facts.key === window)?.site ?? null,
   ping: () => null,
+  whereabouts: () => null,
   screens: (_, __, { width, height }) => [
     { id: 'played', name: 'Played', primary: true, pixels: { width, height }, scale: 1, origin: { x: 0, y: 0 } },
   ],

@@ -67,6 +67,9 @@ describe('the account of the windows and the locks', () => {
       locks: { l1: ['s'] },
       ways: ['native pick'],
     })
+    expect(await first.way('native pick', null)).toBe(false)
+    expect(await second.way('page click', 'order')).toBe(true)
+    expect(await second.way('page click', null)).toBe(true)
     expect(await second.lock('l1', [])).toBe(true)
     expect(await second.lock('l2', ['s', 't'])).toBe(true)
     expect(await second.lock('l1', null)).toBe(true)

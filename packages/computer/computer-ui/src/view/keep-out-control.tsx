@@ -31,6 +31,7 @@ import {
   type Entry,
 } from '../model/keep-out.ts'
 import { computerDenied, computerKeepOut, computerKeepOutRow } from '../parts.ts'
+import { WaysOff } from './ways-off.tsx'
 
 /** What the settings page hands the control of one setting. */
 export type KeepOutSubject = Readonly<{
@@ -106,6 +107,7 @@ export function KeepOutControl({ client, tenant, subject, openDenied }: Props) {
           </>
         )}
       </ReadBlock>
+      <WaysOff client={client} tenant={tenant} disabled={subject.disabled} />
     </div>
   )
 }

@@ -34,6 +34,12 @@ const keepOut = object({
   lookOnly: { rule: array(object(named)), optional: true, since: 2 },
 })
 
+const waysOff = object({
+  ways: {
+    rule: array(object({ way: { rule: text }, app: { rule: object(named), optional: true } })),
+  },
+})
+
 const hold = oneOf(
   object({ holder: { rule: literal('agent') }, locked: { rule: boolean } }),
   object({
@@ -114,6 +120,17 @@ export const computerProtocol = defineProtocol({
         ),
       },
     },
+    'list-ways-off': {
+      ...read,
+      since: 3,
+      body: ruleCodec(object({ tenant })),
+      outcomes: { succeeded: ruleCodec(waysOff) },
+    },
+    'reopen-way': {
+      ...commit,
+      body: ruleCodec(object({ tenant, way: { rule: text }, app: { rule: text, optional: true } })),
+      outcomes: { succeeded: none, conflict: refused('another-tenant') },
+    },
     'list-windows': {
       ...read,
       since: 3,
@@ -160,6 +177,7 @@ export const computerProtocol = defineProtocol({
 
 export type ComputerProtocol = typeof computerProtocol
 export type KeepOutAnswer = RuleValue<typeof keepOut>
+export type ComputerWayOff = RuleValue<typeof waysOff>['ways'][number]
 export type ComputerWindowView = RuleValue<typeof windowView>
 export type ComputerHoldView = RuleValue<typeof hold>
 export type ComputerSight = RuleValue<typeof sight>

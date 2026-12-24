@@ -121,6 +121,7 @@ it('declares its parts, and draws every other list as the row would', async () =
     ['computer.session.hold', 'computer.session'],
     ['computer.session.stage', 'computer.session'],
     ['computer.session.window', 'computer.session'],
+    ['computer.ways-off', 'computer.keep-out'],
     ['computer.window-card', 'human-intervention.paper.card.detail'],
   ])
 })

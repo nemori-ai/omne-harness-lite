@@ -11,6 +11,9 @@ import type { ReactNode } from 'react'
 export const PARTS_POINT = 'shell.parts'
 export const PART_ATTRIBUTE = 'data-omne-part'
 export const DRAWN_BY_ATTRIBUTE = 'data-omne-drawn-by'
+/** Worn by what is drawn for the person alone, such as a live picture of something they work in: a picture of the page
+ *  taken for an agent has that place painted over. */
+export const FOR_PERSON = Object.freeze({ 'data-omne-for-person': '' })
 
 export type PartProps = Readonly<{
   [PART_ATTRIBUTE]: string

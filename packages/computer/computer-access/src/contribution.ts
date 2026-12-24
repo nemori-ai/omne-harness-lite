@@ -7,7 +7,15 @@ import type { KeepOutView } from '@omne-harness/computer-contract'
 import type { ComputerProtocol, KeepOutAnswer } from '@omne-harness/computer-protocol'
 import type { ComputerPrincipals, DesktopPeople, HandoffCards, WindowSessions } from './ports.ts'
 import { windowSights } from './sights.ts'
-import { DENIED, UNAVAILABLE, windowOperations, type WindowsInput } from './windows.ts'
+import {
+  DENIED,
+  DONE,
+  reached,
+  UNAVAILABLE,
+  undone,
+  windowOperations,
+  type WindowsInput,
+} from './windows.ts'
 
 export type ComputerContributionInput = Readonly<{
   principals: ComputerPrincipals
@@ -51,6 +59,20 @@ export function createComputerContribution(
   return {
     operations: {
       ...windowOperations({ prepare, sessions: input.sessions, cards: input.cards }),
+      async 'list-ways-off'(call, { tenant }) {
+        const ready = await prepare(call.principal, tenant)
+        if ('outcome' in ready) return ready
+        const reach = await reached(() => ready.people.waysOff(tenant))
+        if (reach.kind !== 'answered' || reach.answer.kind !== 'given') return UNAVAILABLE
+        const ways = reach.answer.value.map(({ way, app }) => ({ way, ...(app && { app }) }))
+        return { outcome: 'succeeded', body: { ways } }
+      },
+      async 'reopen-way'(call, { tenant, way, app = null }) {
+        const ready = await prepare(call.principal, tenant)
+        if ('outcome' in ready) return ready
+        const not = undone(await reached(() => ready.people.reopen(tenant, way, app)))
+        return not === undefined ? DONE : not.outcome === 'not-found' ? UNAVAILABLE : not
+      },
       async 'read-keep-out'(call, { tenant }) {
         const ready = await prepare(call.principal, tenant)
         if ('outcome' in ready) return ready

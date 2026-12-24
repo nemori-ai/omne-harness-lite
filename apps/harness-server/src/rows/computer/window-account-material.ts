@@ -81,7 +81,7 @@ export const windowAccountFactSchema = z.discriminatedUnion('do', [
     do: z.literal('way'),
     term: z.int().min(1),
     way: z.string().min(1),
-    touched: z.string(),
+    touched: z.string().nullable(),
   }),
 ])
 export const takenSchema = z.strictObject({

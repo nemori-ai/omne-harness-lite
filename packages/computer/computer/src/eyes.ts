@@ -36,6 +36,8 @@ export type SeenWindow = Readonly<{
   document: string | null
 }>
 
+export type Whereabouts = Readonly<{ run: string; number: string; idleMs: number }> | null
+
 export type FileFacts = Readonly<{
   path: string
   id: string
@@ -96,6 +98,7 @@ export interface DesktopEyes {
   guide(permissions: readonly Permission[]): Promise<readonly Permission[]>
   apps(): Promise<readonly AppRun[]>
   windows(run: string): Promise<readonly SeenWindow[] | 'gone' | 'withheld' | 'no-answer'>
+  whereabouts(): Promise<Whereabouts>
   site(window: string): Promise<string | null>
   look(window: string, under: string | null): Promise<Look>
   picture(window: string, under: string | null, longSide: number): Promise<Picture | PictureKept>

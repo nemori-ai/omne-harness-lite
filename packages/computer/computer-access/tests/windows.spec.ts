@@ -359,3 +359,43 @@ describe('observe-window', () => {
     expect((await open({ watch: throws })).answer).toMatchObject({ outcome: 'basis-unavailable' })
   })
 })
+
+describe('the ways that are off', () => {
+  const app = { key: 'key.notes', name: 'Notes' }
+  const waysOff = async () =>
+    given([
+      { way: 'native pick', app },
+      { way: 'page click', app: null },
+    ])
+
+  it('are told each with its application, or as off everywhere', async () => {
+    const { ask } = world({ people: { waysOff } })
+    expect(await ask('list-ways-off', {})).toEqual({
+      outcome: 'succeeded',
+      body: { ways: [{ way: 'native pick', app }, { way: 'page click' }] },
+    })
+    const closed = world({ people: { waysOff: async () => refused({ why: 'closed' }) } })
+    expect(await closed.ask('list-ways-off', {})).toEqual({ outcome: 'basis-unavailable' })
+    const denied = world({ login: 'denied', people: { waysOff } })
+    expect(await denied.ask('list-ways-off', {})).toEqual({ outcome: 'denied' })
+  })
+
+  it('are opened again in one application or everywhere, and nobody says so who does not know it', async () => {
+    const asked: unknown[] = []
+    const reopen = async (_tenant: unknown, ...of: unknown[]) => (asked.push(of), given(null))
+    const { ask } = world({ people: { reopen } })
+    const done = { outcome: 'succeeded', body: {} }
+    expect(await ask('reopen-way', { way: 'native pick', app: app.key })).toEqual(done)
+    expect(await ask('reopen-way', { way: 'page click' })).toEqual(done)
+    expect(asked).toEqual([
+      ['native pick', app.key],
+      ['page click', null],
+    ])
+    const body = { way: 'page click' }
+    const lost = world({ people: { reopen: throws } })
+    expect(await lost.ask('reopen-way', body)).toEqual({ outcome: 'unknown' })
+    const closed = world({ people: { reopen: async () => refused({ why: 'closed' }) } })
+    expect(await closed.ask('reopen-way', body)).toEqual({ outcome: 'basis-unavailable' })
+    expect(await world({ login: 'denied' }).ask('reopen-way', body)).toEqual({ outcome: 'denied' })
+  })
+})

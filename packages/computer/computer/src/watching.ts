@@ -9,7 +9,7 @@ import {
 } from '@omne-harness/audience'
 import type { PersonHoldView, WindowSight, WindowSights } from '@omne-harness/computer-contract'
 import type { DesktopEyes } from './eyes.ts'
-import { seenNow } from './keeper.ts'
+import { seenNow } from './seen-window.ts'
 import type { LiveNews } from './live.ts'
 import type { Timers } from './timers.ts'
 

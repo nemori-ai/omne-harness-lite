@@ -1,3 +1,4 @@
+import { FOR_PERSON } from '@omne-harness/shell-contract'
 import type { BrowserInput } from '@omne-harness/browser-protocol'
 import {
   AgentMark,
@@ -165,6 +166,7 @@ export function PageStage({
       label={face === null ? '网页的画面' : `网页的画面：${face.title || face.url}`}
       words={WORDS}
       picture={{
+        ...FOR_PERSON,
         style: { cursor: mine ? state.cursor : 'default' },
         onContextMenu: event => event.preventDefault(),
         ...pointer,

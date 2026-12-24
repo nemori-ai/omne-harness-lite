@@ -6,6 +6,7 @@ import type {
   PictureKept,
   Readiness,
   ShownWindow,
+  Whereabouts,
 } from '@omne-harness/computer'
 import type { DesktopScreen, Permission } from '@omne-harness/computer-contract'
 import { helperLive } from './live.ts'
@@ -66,6 +67,7 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       (await askApp('windows', { run }, waits.briefMs)).answer as Awaited<
         ReturnType<DesktopEyes['windows']>
       >,
+    whereabouts: () => ask<Whereabouts>('whereabouts', {}, waits.briefMs),
     async site(window) {
       const { answer } = await askApp('site', { window }, waits.lookMs)
       return answer === 'no-answer' ? null : (answer as string | null)

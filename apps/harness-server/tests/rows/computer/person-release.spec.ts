@@ -5,7 +5,10 @@ import { spawnSync } from 'node:child_process'
 import { dirname } from 'node:path'
 import { expect, it } from 'vitest'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
+import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { observed } from '../../support/observed.ts'
+import { blockIn } from '../../support/reminder-blocks.ts'
 import { PLAYED_PICTURE } from '../../support/played-helper.ts'
 import {
   onReleaseTree,
@@ -45,14 +48,24 @@ it(
   { skip, tags: ['slow'], timeout: 480_000 },
   async () => {
     const played = desktop()
+    const requests: Asked[] = []
+    const script: GatewayScript = request => {
+      requests.push(request.asked)
+      return doing(request)
+    }
+    /** What the model was last told it has of the desktop. */
+    const standing = () => blockIn(requests.at(-1), 'computer.windows')
     const options = {
-      script: doing,
+      script,
       permission: 'bypass-permissions',
       hostDevices: { computer: { helper: played.app, stopped: played.stopped } },
     }
     const exitCode = await onReleaseTree(options, async tree => {
       const { session, results } = await round(tree, [open('Notes')])
       const ref = /window=(w\S+)/u.exec(results[0]!)![1]!
+      expect(() => blockIn(requests[0], 'computer.windows')).toThrow('carries no computer.windows')
+      const notes = { window: ref, app: 'Notes' }
+      expect(standing()).toEqual({ value: { windows: [{ ...notes, with: 'you' }] } })
       const listed = async () => {
         const answer = await ask(tree, 'list-windows', { session })
         expect(answer).toMatchObject({ outcome: 'succeeded', body: { unplaced: 0 } })
@@ -98,6 +111,7 @@ it(
         { command: 'read', params: { app: 'Notes', window: ref } },
       ])
       expect(barred).toContain('reason=with-person')
+      expect(standing()).toEqual({ value: { windows: [{ ...notes, with: 'the person' }] } })
       expect(await ask(tree, 'lock-window', { window })).toEqual(DONE)
       expect((await listed())[0]!['hold']).toMatchObject({ holder: 'person', locked: true })
       expect(await ask(tree, 'return-window', { window, did: 'done' })).toEqual(DONE)

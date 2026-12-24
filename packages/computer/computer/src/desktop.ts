@@ -4,6 +4,7 @@ import {
   type ActStep,
   type Allowed,
   type Answer,
+  type DesktopStanding,
   type AppIdentity,
   type AppInfo,
   type AppPlace,
@@ -23,6 +24,7 @@ import {
   type ScreenPart,
   type ScreenPicture,
   type Spot,
+  type WayOff,
   type WindowBrief,
   type WindowFrame,
   type WindowNames,
@@ -35,7 +37,8 @@ import type { Difference, Sight } from './changes.ts'
 import type { DesktopEyes, Look, NotStarted, Picture, PictureKept, SeenWindow } from './eyes.ts'
 import type { DesktopHands, HandSpot } from './hands.ts'
 import type { DesktopGuard } from './guard.ts'
-import { Keeper, keyOf, type CloseCard, type Done } from './keeper.ts'
+import { Keeper, type CloseCard, type Done } from './keeper.ts'
+import { keyOf } from './seen-window.ts'
 import { PersonSide } from './person.ts'
 import { runsWhenOpened } from './files.ts'
 import { keepOutView, letInBy, listFor } from './list.ts'
@@ -113,9 +116,9 @@ export type DesktopOptions = Readonly<{
   policy?: Partial<DesktopPolicy>
 }>
 
-type Held = {
+type Of = Readonly<{ run: string; app: string }>
+type Held = Of & {
   readonly ref: WindowRef
-  readonly run: string
   readonly id: string
   readonly key: string
   look: number
@@ -200,6 +203,21 @@ export class Desktop {
     return mine
       .filter(held => (window === undefined ? held.run === run : held.key === window))
       .map(({ ref }) => ref)
+  }
+
+  async standing(tenant: string, scope: string): Promise<Answer<DesktopStanding>> {
+    const kept = await this.kept(tenant)
+    if (kept !== undefined) return kept
+    const theirs = new Set(
+      this.keeper.windows().flatMap(([window, owner]) => (owner === scope ? [window] : [])),
+    )
+    const mine = [...(this.scopes.get(scope)?.values() ?? [])].filter(({ key }) => theirs.has(key))
+    const windows = mine.map(({ ref, app, run, key }) => {
+      const by = this.keeper.keptBy({ run, window: key })
+      const holder = this.keeper.sides.of(key)?.hold.holder ?? 'agent'
+      return { window: ref, app, holder, locked: by === 'app' || by === 'window' ? by : null }
+    })
+    return given({ stopped: this.keeper.keptBy({}) === 'all', windows })
   }
 
   begin(): Promise<boolean> {
@@ -293,17 +311,18 @@ export class Desktop {
     taken: Taken,
     call: Call,
   ): Promise<Answer<WindowBrief>> {
-    const window = taken.window ?? (await this.chosen(scope, taken.run, input.window))
+    const of = { run: taken.run, app: known.run.app.name }
+    const window = taken.window ?? (await this.chosen(scope, of, input.window))
     if ('kind' in window) return this.stopped(call) ?? window
     const seen = await this.eyes.look(window.id, null)
     // The file itself is what was allowed, whatever address a window that shows it gives it.
     const isFile = taken.file !== undefined && window.document === taken.file
     const at = { run: taken.run, id: window.id, key: keyOf(taken.run, window) }
     const other = isFile ? undefined : await this.keptBack(known, at, input.allowed)
-    if (this.keeper.keptBy({ run: at.run, window: at.key })) this.hold(scope, taken.run, window)
+    if (this.keeper.keptBy({ run: at.run, window: at.key })) this.hold(scope, of, window)
     const stopped = this.stopped(call, at) ?? lookLost(seen) ?? other
     if (stopped !== undefined) return stopped
-    const held = this.hold(scope, taken.run, window)
+    const held = this.hold(scope, of, window)
     return this.brief(known, held, window, seen as Seen, taken.launch, tenant)
   }
 
@@ -431,7 +450,7 @@ export class Desktop {
       changed: told,
       gone: seen.gone.length,
       more: appeared.length + changed.length - shown.length - told.length,
-      windows: seen.windows.map(window => infoOf(this.hold(scope, held.run, window).ref, window)),
+      windows: seen.windows.map(window => infoOf(this.hold(scope, held, window).ref, window)),
     }
   }
 
@@ -460,8 +479,29 @@ export class Desktop {
     const screen = (await this.eyes.screens()).find(({ id }) => id === input.screen)
     if (screen === undefined) return refused({ why: 'closed' })
     const part = input.part ?? { x: 0, y: 0, ...screen.pixels }
-    const taken = await pictureOfScreen(this.eyes, { screen, part }, { listed, denied })
+    const taken = await pictureOfScreen(
+      this.eyes,
+      { screen, part },
+      {
+        listed,
+        denied,
+        theirs: ({ run, number }) => this.keeper.hides(run, keyOf(run, { number })),
+      },
+    )
     return this.stopped() ?? (taken === 'gone' ? refused({ why: 'closed' }) : given(taken))
+  }
+
+  async waysOff(tenant: string): Promise<Answer<readonly WayOff[]>> {
+    const kept = (await this.away(tenant, [], 'locked-or-not')) ?? (await this.kept(tenant))
+    if (kept !== undefined) return kept
+    return given(this.keeper.off.listed((await this.eyes.apps()).map(({ app }) => app)))
+  }
+  async reopen(tenant: string, way: string, app: string | null): Promise<Answer<null>> {
+    const kept = await this.kept(tenant)
+    if (kept !== undefined) return kept
+    return (await this.keeper.off.reopen(way, app))
+      ? given(null)
+      : refused({ why: 'busy', with: 'record' })
   }
 
   async keepOut(tenant: string): Promise<Answer<KeepOutView>> {
@@ -671,8 +711,8 @@ export class Desktop {
     }
   }
 
-  private async chosen(scope: string, run: string, wanted: WindowRef | null) {
-    const windows = await this.eyes.windows(run)
+  private async chosen(scope: string, of: Of, wanted: WindowRef | null) {
+    const windows = await this.eyes.windows(of.run)
     if (windows === 'withheld') return refused({ why: 'app-withheld' })
     if (windows === 'no-answer') return refused({ why: 'not-answering' })
     if (windows === 'gone' || windows.length === 0) return refused({ why: 'no-window' })
@@ -682,11 +722,11 @@ export class Desktop {
     }
     const [only, ...others] = windows
     if (others.length === 0) return only!
-    const infos = windows.map(window => infoOf(this.hold(scope, run, window).ref, window))
+    const infos = windows.map(window => infoOf(this.hold(scope, of, window).ref, window))
     return refused({ why: 'many-windows', windows: infos })
   }
 
-  private hold(scope: string, run: string, { id, number }: SeenWindow): Held {
+  private hold(scope: string, { run, app }: Of, { id, number }: SeenWindow): Held {
     const mine = this.scopes.get(scope) ?? new Map<WindowRef, Held>()
     const known = [...mine.values()].find(held => held.run === run && held.id === id)
     if (known !== undefined) return known
@@ -698,6 +738,7 @@ export class Desktop {
     const held: Held = {
       ref: `w${this.options.mark}-${(this.minted += 1)}`,
       run,
+      app,
       id,
       key: keyOf(run, { number }),
       look: 0,

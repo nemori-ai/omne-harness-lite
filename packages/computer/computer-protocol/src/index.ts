@@ -4,6 +4,7 @@ export {
   type ComputerHoldView,
   type ComputerProtocol,
   type ComputerSight,
+  type ComputerWayOff,
   type ComputerWindows,
   type ComputerWindowView,
   type KeepOutAnswer,

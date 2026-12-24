@@ -181,12 +181,14 @@ describe('a window the person takes over', () => {
   })
 
   it('goes back by itself once nobody touched it for the time the tenant set, and not before', async () => {
-    const { desktop, time, begun, read } = world()
+    const { desktop, time, paper, begun, read } = world()
     const { window, key } = await begun()
     await desktop.person.take('mine', key, 30 * MINUTE)
     await time.pass(29 * MINUTE)
     expect(await read(window)).toEqual(WITH_PERSON)
-    desktop.person.touched(key)
+    paper.personAt = { run: 'sheet#1', number: 'n7', idleMs: 4_000 }
+    await time.pass(MINUTE / 2)
+    paper.personAt = { run: 'mail#1', number: 'n9', idleMs: 0 }
     await time.pass(29 * MINUTE)
     expect(await read(window)).toEqual(WITH_PERSON)
     await time.pass(2 * MINUTE)
@@ -208,6 +210,78 @@ describe('a window the person takes over', () => {
     expect(await read(window)).toEqual(WITH_PERSON)
     await time.pass(2 * MINUTE)
     expect(await read(window)).toBe('read')
+  })
+
+  it('goes back all the same where the person is in it and does nothing', async () => {
+    const { desktop, time, paper, begun, read } = world()
+    const { window, key } = await begun()
+    await desktop.person.take('mine', key, 30 * MINUTE)
+    paper.personAt = { run: 'sheet#1', number: 'n7', idleMs: 20 * MINUTE }
+    await time.pass(29 * MINUTE)
+    await time.pass(2 * MINUTE)
+    expect(await read(window)).toBe('read')
+  })
+
+  it('is let go of once they closed it, though nobody asks', async () => {
+    const { desktop, time, paper, account, begun } = world()
+    const { key } = await begun()
+    await desktop.person.take('mine', key, null)
+    paper.apps[0]!.hangs = true
+    await time.pass(MINUTE)
+    expect(Object.keys(account.sides)).toEqual([key])
+    paper.apps[0]!.hangs = false
+    paper.apps[0]!.windows = []
+    await time.pass(MINUTE)
+    expect([account.windows, account.sides]).toEqual([{}, {}])
+  })
+
+  it('is not in a picture of the screen, nor is what came up in its application since, nor one that is locked', async () => {
+    const { desktop, paper, eyes, begun, open } = world()
+    const { key } = await begun()
+    await open('Mail', 't')
+    const drawn = async () => {
+      const answer = await desktop.screenPicture('mine', { screen: '1', part: null })
+      if (answer.kind === 'refused') return answer.refusal
+      return [new TextDecoder().decode(answer.value.png), answer.value.leftOut]
+    }
+    expect(await drawn()).toEqual(['n7 n9', 0])
+    await desktop.person.take('mine', key, null)
+    paper.apps[0]!.windows.push({ id: '8', title: 'Save as', elements: [] })
+    expect(await drawn()).toEqual(['n9', 2])
+    await desktop.person.lock('mine', { app: 'mail#1' })
+    expect(await drawn()).toEqual(['', 3])
+    await desktop.person.unlock('mine', { app: 'mail#1' })
+    await desktop.person.giveBack('mine', key, 'done')
+    expect(await drawn()).toEqual(['n7 n8 n9', 0])
+
+    const { frame } = eyes
+    eyes.frame = async (...asked) => {
+      eyes.frame = frame
+      const taken = await frame(...asked)
+      await desktop.person.take('mine', key, null)
+      return taken
+    }
+    expect(await drawn()).toEqual(['n9', 2])
+  })
+
+  it('is told to its agent as it stands, without a question to any application', async () => {
+    const { desktop, paper, begun, open } = world()
+    const { window, key } = await begun()
+    const mail = await open('Mail', 't')
+    const asked = paper.asked.length
+    const standing = async (scope: string) => {
+      const answer = await desktop.standing('mine', scope)
+      return answer.kind === 'given' ? answer.value : answer.refusal
+    }
+    const sheet = { window, app: 'Sheet', holder: 'agent', locked: null }
+    expect(await standing('s')).toEqual({ stopped: false, windows: [sheet] })
+    expect(await standing('nobody')).toEqual({ stopped: false, windows: [] })
+    await desktop.person.take('mine', key, null)
+    await desktop.person.lock('mine', { app: 'mail#1' })
+    expect(await standing('s')).toMatchObject({ windows: [{ ...sheet, holder: 'person' }] })
+    expect(await standing('t')).toMatchObject({ windows: [{ window: mail, locked: 'app' }] })
+    expect(paper.asked).toHaveLength(asked)
+    expect(await desktop.standing('theirs', 's')).toMatchObject({ kind: 'refused' })
   })
 
   it('is not let go of for having rested, and stands with the next one who keeps the account', async () => {
@@ -343,6 +417,45 @@ describe('whoever asks', () => {
 })
 
 describe('what the person sees of the desktop', () => {
+  it('has the ways that are off, each where it is, and opens one again there or everywhere', async () => {
+    const { desktop, account, paper, begun, make } = world()
+    const row = (way: string, app: string, version = '1', system = 'paper') =>
+      JSON.stringify([way, system, `key.${app}`, version])
+    const off = {
+      [row('native pick', 'sheet')]: 'front',
+      [row('native pick', 'sheet', '0')]: 'front',
+      [row('page click', 'mail')]: 'order',
+      [row('page click', 'gone')]: 'order',
+      [row('native key', 'mail', '0')]: 'front',
+      [row('native drag', 'mail', '1', 'older')]: 'front',
+    }
+    Object.assign(account.ways, off)
+    await begun()
+    const listed = async (on = desktop) => {
+      const answer = await on.waysOff('mine')
+      return answer.kind === 'given' ? answer.value : answer.refusal
+    }
+    const sheet = { way: 'native pick', app: { key: 'key.sheet', name: 'Sheet' } }
+    const everywhere = { way: 'page click', app: null }
+    expect(await listed()).toEqual([sheet, everywhere])
+    expect(await desktop.reopen('mine', 'native pick', 'key.sheet')).toMatchObject({
+      kind: 'given',
+    })
+    expect(await listed()).toEqual([everywhere])
+    expect(await desktop.reopen('mine', 'page click', null)).toMatchObject({ kind: 'given' })
+    expect(await listed()).toEqual([])
+    expect(Object.keys(account.ways)).toHaveLength(2)
+    expect(await listed(make('n'))).toEqual([])
+    account.ways[row('page key', 'sheet')] = 'front'
+    account.way = async () => false
+    const next = make('o')
+    expect(await next.reopen('mine', 'page key', null)).toMatchObject({ kind: 'refused' })
+    expect(await listed(next)).toHaveLength(1)
+    expect(paper.apps).toHaveLength(2)
+    expect(await desktop.waysOff('theirs')).toMatchObject({ kind: 'refused' })
+    expect(await desktop.reopen('theirs', 'page key', null)).toMatchObject({ kind: 'refused' })
+  })
+
   const seenBy = async (desktop: Desktop) => {
     const answer = await desktop.person.windows('mine')
     if (answer.kind !== 'given') throw new Error(answer.refusal.why)

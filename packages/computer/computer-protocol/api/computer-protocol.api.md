@@ -9,6 +9,7 @@
 - `ComputerHoldView` · `computer-protocol.d.ts`
 - `ComputerProtocol` · `computer-protocol.d.ts`
 - `ComputerSight` · `computer-protocol.d.ts`
+- `ComputerWayOff` · `computer-protocol.d.ts`
 - `ComputerWindowView` · `computer-protocol.d.ts`
 - `ComputerWindows` · `computer-protocol.d.ts`
 - `KEEP_OUT_SETTING` · `computer-protocol.d.ts`
@@ -124,6 +125,44 @@ declare const keepOut: {
             };
             readonly optional: true;
             readonly since: 2;
+        };
+    };
+};
+declare const waysOff: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly ways: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly way: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly app: {
+                            readonly rule: {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly key: {
+                                        readonly rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly name: {
+                                        readonly rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                };
+                            };
+                            readonly optional: true;
+                        };
+                    };
+                };
+            };
         };
     };
 };
@@ -584,6 +623,52 @@ export declare const computerProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'list-ways-off': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly ways: readonly {
+                        readonly app?: {
+                            readonly key: string;
+                            readonly name: string;
+                        };
+                        readonly way: string;
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'reopen-way': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "another-tenant";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly app?: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly way: string;
+            }>;
+        };
         readonly 'list-windows': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
@@ -851,6 +936,7 @@ export declare const computerProtocol: {
 };
 export type ComputerProtocol = typeof computerProtocol;
 export type KeepOutAnswer = RuleValue<typeof keepOut>;
+export type ComputerWayOff = RuleValue<typeof waysOff>['ways'][number];
 export type ComputerWindowView = RuleValue<typeof windowView>;
 export type ComputerHoldView = RuleValue<typeof hold>;
 export type ComputerSight = RuleValue<typeof sight>;
@@ -865,5 +951,5 @@ export {};
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { computerProtocol, KEEP_OUT_SETTING, type ComputerHoldView, type ComputerProtocol, type ComputerSight, type ComputerWindows, type ComputerWindowView, type KeepOutAnswer, } from './computer-protocol.ts';
+export { computerProtocol, KEEP_OUT_SETTING, type ComputerHoldView, type ComputerProtocol, type ComputerSight, type ComputerWayOff, type ComputerWindows, type ComputerWindowView, type KeepOutAnswer, } from './computer-protocol.ts';
 ```

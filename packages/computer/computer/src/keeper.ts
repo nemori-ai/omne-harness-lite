@@ -1,20 +1,19 @@
 import type { DesktopAccount } from './account.ts'
 import { Acting, type Call, type Somewhere } from './acting.ts'
 import { AppLocks, isAppLock } from './app-locks.ts'
-import type { DesktopEyes, SeenWindow } from './eyes.ts'
 import type { DesktopGuard } from './guard.ts'
 import type { DesktopHands } from './hands.ts'
 import { Holds } from './holds.ts'
 import type { ActingPolicy } from './run.ts'
 import { WaysOff } from './seat.ts'
 import { Sides, type Heard, type KeptSide } from './sides.ts'
+import { runOf } from './seen-window.ts'
 import { StopLocks } from './stop.ts'
 import type { Timers } from './timers.ts'
 import type { Handover, WordKind } from '@omne-harness/handover'
 
 const REST_LOOK_MS = 60_000
-/** Between two steps an agent thinks: it is not said each time that it stopped. */
-const USED_MS = 3_000
+const SHOWN_AS_USED_MS = 3_000
 
 export type KeeperPolicy = ActingPolicy &
   Readonly<{
@@ -38,21 +37,6 @@ type Parts = Readonly<{
   policy: KeeperPolicy
 }>
 export type KeptBy = 'all' | 'app' | 'window' | 'with-person'
-
-export const runOf = (window: string): string => window.slice(0, window.lastIndexOf('|'))
-export const keyOf = (run: string, { number }: Pick<SeenWindow, 'number'>): string =>
-  `${run}|${String(number)}`
-/** A window as it is now. `unsure`: its application does not say, so nothing is known of it, and least of all that it closed. */
-export async function seenNow(
-  eyes: Pick<DesktopEyes, 'windows'>,
-  window: string,
-): Promise<SeenWindow | 'gone' | 'unsure'> {
-  const run = runOf(window)
-  const all = await eyes.windows(run).catch(() => 'no-answer' as const)
-  if (all === 'no-answer' || all === 'withheld') return 'unsure'
-  const seen = all === 'gone' ? undefined : all.find(one => keyOf(run, one) === window)
-  return seen ?? 'gone'
-}
 
 export class Keeper {
   readonly holds: Holds
@@ -151,6 +135,14 @@ export class Keeper {
     const why = window === undefined ? undefined : this.sides.why(window)
     return why === 'locked' ? 'window' : why
   }
+  /** From a picture of the screen. What came up in an application since the person has a window there is taken for theirs. */
+  hides(run: string, window: string): boolean {
+    if (this.keptBy({ run, window }) !== undefined) return true
+    const theirs = this.sides.windows.some(
+      ([one, { hold }]) => hold.holder === 'person' && runOf(one) === run,
+    )
+    return theirs && this.ownerOf(window) === undefined
+  }
   turnOf(window: string): number {
     return this.sides.of(window)?.turn ?? 0
   }
@@ -224,7 +216,7 @@ export class Keeper {
       this.using.delete(window)
       this.onChange()
     }
-    this.using.set(window, this.parts.timers.after(USED_MS, over))
+    this.using.set(window, this.parts.timers.after(SHOWN_AS_USED_MS, over))
     if (before === undefined) this.onChange()
   }
   busy(window: string): boolean {

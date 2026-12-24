@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:4e00ad8020270d2a57d06467edf281c9e4b12a28a0426506b9a0ac97f65e5bd6",
     "2": "sha256:4b66ee0c6383760d9f8a2b40f2435a0b8353b7f78b581ecbca2ebd32e8bb3f9b",
-    "3": "sha256:7e509377b7c68bd98385488b486e5fc99284677734eb92623c5ed9b6cef1e84c"
+    "3": "sha256:dede5ee13e8ba1d1c7cff3e808b748fdb7fa4756e268a1406ac4a9f302b16fe3"
   },
   "major": 1,
   "name": "computer",
@@ -212,6 +212,66 @@
       }
     },
     "operations": {
+      "list-ways-off": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "ways": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "app": {
+                        "optional": true,
+                        "rule": {
+                          "fields": {
+                            "key": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "name": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        }
+                      },
+                      "way": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 3
+      },
       "list-windows": {
         "body": {
           "fields": {
@@ -733,6 +793,57 @@
             },
             "kind": "object"
           }
+        },
+        "since": 3
+      },
+      "reopen-way": {
+        "body": {
+          "fields": {
+            "app": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "way": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "another-tenant"
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {},
+            "kind": "object"
+          },
+          "unknown": true
         },
         "since": 3
       },

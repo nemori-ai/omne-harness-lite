@@ -521,6 +521,8 @@ system
           computer-ui#1  [effective]
         computer.session.window
           computer-ui#1  [effective]
+        computer.ways-off
+          computer-ui#1  [effective]
         computer.window-card
           computer-ui#1  [effective]
         drb.hand

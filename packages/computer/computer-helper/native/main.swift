@@ -102,6 +102,7 @@ private struct Unknown: Error {}
     case "windows":
       guard let run = Run(name: word("run")) else { throw Refused.gone }
       return (try await windows.windows(of: run), nil)
+    case "whereabouts": return (whereabouts() as Any? ?? NSNull(), nil)
     case "site":
       return (await site(word("window")) as Any? ?? NSNull(), nil)
     case "look":

@@ -14,6 +14,7 @@ import type {
   Readiness,
   SeenElement,
   ShownWindow,
+  Whereabouts,
 } from './eyes.ts'
 
 export type ScriptedWindow = {
@@ -49,6 +50,7 @@ export type ScriptedDesktop = {
   files: Record<string, FileFacts>
   /** What comes between the question to start or to hand over and the system: whatever stops it answers `halted`. */
   opening: ((batch: string) => Promise<'halted' | void>) | undefined
+  personAt: Whereabouts
   readonly asked: string[]
 }
 
@@ -106,6 +108,7 @@ export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
     around: [],
     files: {},
     opening: undefined,
+    personAt: null,
     asked: [],
   }
 }
@@ -189,6 +192,7 @@ export function scriptedEyes(
         number: `n${id}`,
       }))
     },
+    whereabouts: async () => desktop.personAt,
     async site(id) {
       note(`site ${id}`)
       const found = holding(id)
@@ -331,7 +335,8 @@ export function memoryAccount(windows: Record<string, string> = {}): DesktopAcco
       ways: Object.keys(ways),
     }),
     async way(way, touched) {
-      ways[way] = touched
+      if (touched === null) delete ways[way]
+      else ways[way] = touched
       return true
     },
     async window(window, owner) {

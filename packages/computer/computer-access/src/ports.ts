@@ -5,6 +5,7 @@ import type {
   KeepOutView,
   LockAt,
   PersonDesktop,
+  WayOff,
   WindowSights,
 } from '@omne-harness/computer-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -24,6 +25,8 @@ export type Reach<T> =
 
 export interface DesktopPeople {
   keepOut(tenant: TenantId): Promise<Reach<KeepOutView>>
+  waysOff(tenant: TenantId): Promise<Reach<readonly WayOff[]>>
+  reopen(tenant: TenantId, way: string, app: string | null): Promise<Reach<null>>
   windows(tenant: TenantId): Promise<Reach<PersonDesktop>>
   take(tenant: TenantId, window: string, returnAfterMs: number | null): Promise<Reach<null>>
   lock(tenant: TenantId, at: LockAt): Promise<Reach<null>>

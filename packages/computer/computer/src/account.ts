@@ -16,5 +16,6 @@ export interface DesktopAccount {
   side(window: string, side: KeptSide | null): Promise<boolean>
   /** Null: the lock is off. */
   lock(lock: string, owed: readonly string[] | null): Promise<boolean>
-  way(way: string, touched: string): Promise<boolean>
+  /** Null: it may be used again. */
+  way(way: string, touched: string | null): Promise<boolean>
 }

@@ -99,6 +99,17 @@ final class Window: @unchecked Sendable {
   }
 }
 
+/// The window the person is at, and how long they have touched nothing: by hand or from afar. What this helper sends goes to
+/// one process alone, and is not among what is counted here.
+func whereabouts() -> [String: Any]? {
+  let pid = frontPid()
+  guard let run = NSRunningApplication(processIdentifier: pid).flatMap({ Run($0) }),
+    let window = inOrder().first(where: { $0.pid == pid }), let any = CGEventType(rawValue: ~0)
+  else { return nil }
+  let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
+  return ["run": run.name, "number": named(window.id, of: pid), "idleMs": Int(idle * 1000)]
+}
+
 final class WindowBook: @unchecked Sendable {
   private let lock = NSLock()
   private var known: [String: Window] = [:]

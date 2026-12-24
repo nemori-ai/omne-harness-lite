@@ -60,15 +60,31 @@ describe('computer/v1', () => {
   })
 
   it('has everything of the windows since revision 3, and each thing done to one is a commit', () => {
-    const { 'list-windows': list, 'read-window': one, 'read-keep-out': _, ...changes } = operations
+    const {
+      'list-windows': list,
+      'read-window': one,
+      'list-ways-off': ways,
+      'reopen-way': reopen,
+      'read-keep-out': _,
+      ...changes
+    } = operations
     expect(Object.keys(changes).sort()).toEqual(Object.keys(CHANGES).sort())
-    for (const each of [list, one]) expect([each.since, each.effect]).toEqual([3, 'read'])
-    for (const each of Object.values(changes))
+    for (const each of [list, one, ways]) expect([each.since, each.effect]).toEqual([3, 'read'])
+    for (const each of [reopen, ...Object.values(changes)])
       expect([each.since, each.effect, each.identity]).toEqual([3, 'commit', 'login'])
     const watch = observations['observe-desktop']
     expect(watch.since).toBe(3)
     expectRoundTrip(watch.open, { tenant })
     expectRoundTrip(watch.frame, { kind: 'changed' })
+  })
+
+  it('tells which ways are off, and opens one again in an application or everywhere', () => {
+    const { 'list-ways-off': list, 'reopen-way': reopen } = operations
+    const off = { way: 'native pick', app: { key: 'k', name: 'Numbers' } }
+    expectRoundTrip(list.outcomes.succeeded, { ways: [off, { way: 'page click' }] })
+    for (const body of [{ way: 'page click' }, { way: 'native pick', app: 'k' }])
+      expectRoundTrip(reopen.body, { tenant, ...body })
+    expect(readSample(reopen.body, { tenant }).ok).toBe(false)
   })
 
   it('shows one window: whose it is, what it is called, and pictures as bytes', () => {
