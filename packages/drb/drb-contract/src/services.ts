@@ -150,7 +150,13 @@ export type DeriveInput = Omit<CreateInput, 'members'> &
     add: readonly NewMember[]
   }>
 export type Created = Readonly<{ drb: Drb; recalled: boolean; members: readonly MemberView[] }>
-export type ListQuery = Readonly<{ state: 'open' | 'released'; text: string; limit: number }>
+export type ListQuery = Readonly<{
+  state: 'open' | 'released'
+  text: string
+  limit: number
+  unnamed?: true
+}>
+export type Listed = Readonly<{ drbs: readonly Drb[]; unnamed: number }>
 
 export type DoInput = Readonly<{
   drb: DrbId
@@ -187,7 +193,7 @@ export type Selection =
 export interface DrbManage {
   kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>
   show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>>
-  list(asker: Asker, query: ListQuery): Promise<Outcome<readonly Drb[]>>
+  list(asker: Asker, query: ListQuery): Promise<Outcome<Listed>>
   create(asker: Asker, by: Actor, input: CreateInput): Promise<Outcome<Created>>
   derive(asker: Asker, by: Actor, input: DeriveInput): Promise<Outcome<Created>>
   adjust(

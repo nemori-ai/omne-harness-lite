@@ -105,7 +105,7 @@ describe('following a DRB and its members, on the release tree', () => {
         expect(made).toContain('done DRB create')
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
 
         const one = await a.step(drbCall('subscribe', { member: 'coder' }))
         expect(one).toContain('done DRB subscribe')

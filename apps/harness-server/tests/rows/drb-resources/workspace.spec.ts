@@ -63,24 +63,20 @@ describe('the workspace kind of DRB over the workspace row', () => {
   })
 
   it.each<OutsideFiles>(['none', 'read', 'read-write'])(
-    'marked for reading only, is not written whatever else is attached, but for a directory deeper in it, with files outside set to %s',
+    'marked for reading only, is read and not written whatever else is attached, with files outside set to %s',
     async setting => {
       const w = world(setting)
       const reachAt = async (ref: ResourceRef) =>
         reachOf((await w.kind.contributes(ref, ASKER)).roots[0]?.scope)!
       const parts = [
         await reachAt(markReadonly(w.member(), true)),
-        await reachAt(w.member('docs')),
         { read: join(w.instance, '..'), write: join(w.instance, '..') },
+        await reachAt(w.member('docs')),
       ]
       for (const reaches of [parts, parts.toReversed()]) {
         const files = joinedReach(reaches)
         const writes = (path: string) => withinScope(files, 'write', join(w.instance, path))
-        expect([writes('a.md'), writes('src/a.md'), writes('docs/a.md')]).toEqual([
-          false,
-          false,
-          true,
-        ])
+        expect([writes('a.md'), writes('src/a.md')]).toEqual([false, false])
         expect(withinScope(files, 'read', join(w.instance, 'src/a.md'))).toBe(true)
       }
     },

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { directoryKind } from '@omne-harness/drb/testing'
-import type { DrbServices } from '@omne-harness/drb-contract'
-import { SESSION, caller, dir, domain, member, type Domain } from './world.ts'
+import { directoryKind, storeOnlyFor } from '@omne-harness/drb/testing'
+import type { DrbId, DrbServices } from '@omne-harness/drb-contract'
+import { SESSION, TENANT, caller, dir, domain, member, type Domain } from './world.ts'
 
 const FIRST = 'drb_00000001'
+const ONLY = 'drb_onlyforone' as DrbId
 const NOT_FOUND = 'refused not-found: no such DRB. Next: find lists the DRBs of this tenant.'
 const NO_CONSUMERS = 'cannot be answered now: nothing adapts the port "consumers" of DRB now'
 const drafts = member('files', dir('/drafts'))
@@ -175,6 +176,24 @@ describe('find', () => {
     expect(await a.ok('find', { state: 'released' })).toEqual({
       head: 'done DRB find',
       value: { drbs: [], more: false },
+    })
+  })
+
+  it('leaves out those only for one session and says how many, and shows them by their roles when asked', async () => {
+    const { d, a, id } = await oneDrb()
+    const part = (name: string) => ({ ref: dir(`/${name}`), role: { name, purpose: '' } })
+    const members = [part('files'), part('notes')]
+    await storeOnlyFor(d.store, TENANT, ONLY, 'session-9', members)
+    const found = async (params: object) => {
+      const { drbs, ...rest } = (await a.ok('find', params)).value as {
+        drbs: { drb: string; title: string; onlyFor?: string }[]
+      }
+      return { drbs: drbs.map(each => [each.drb, each.title, each.onlyFor]), ...rest }
+    }
+    expect(await found({})).toEqual({ drbs: [[id, 'poster', undefined]], more: false, unnamed: 1 })
+    expect(await found({ unnamed: true, text: 'notes' })).toEqual({
+      drbs: [[ONLY, 'files、notes', 'session-9']],
+      more: false,
     })
   })
 

@@ -1,7 +1,8 @@
-import { feedKey, intentKey, touchedAt, wantedKey } from '@omne-harness/drb-contract'
+import { feedKey, intentKey, titleOf, touchedAt, wantedKey } from '@omne-harness/drb-contract'
 import type {
   Feed,
   Intent,
+  Listed,
   ListQuery,
   OutboxItem,
   PendingSettle,
@@ -124,10 +125,21 @@ export function memoryTxn(facts: TenantFacts): DrbTxn {
 }
 
 const matches = (drb: Drb, { state, text }: ListQuery) => {
-  const { title, purpose, scope } = drb.definition
+  const { purpose, scope } = drb.definition
   const words = text.toLowerCase().split(/\s+/u).filter(Boolean)
-  const hay = `${title}\n${purpose}\n${scope}`.toLowerCase()
+  const hay = `${titleOf(drb.definition)}\n${purpose}\n${scope}`.toLowerCase()
   return drb.life.state === state && words.every(word => hay.includes(word))
+}
+
+function listIn(facts: TenantFacts, query: ListQuery): Listed {
+  const found = [...facts.drbs.values()]
+    .filter(drb => matches(drb, query))
+    .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))
+  const named = found.filter(drb => drb.definition.onlyFor === undefined)
+  if (query.state === 'released') return { drbs: named.slice(0, query.limit), unnamed: 0 }
+  return query.unnamed === true
+    ? { drbs: found.slice(0, query.limit), unnamed: 0 }
+    : { drbs: named.slice(0, query.limit), unnamed: found.length - named.length }
 }
 
 export type MemoryStore = DrbStore &
@@ -197,12 +209,12 @@ export function createMemoryStore(): MemoryStore {
       read(tenant, txn => ({ intents: txn.intents(), feeds: txn.feeds(), written: txn.written() })),
     get: (tenant, id) => read(tenant, txn => txn.drb(id)),
     live: tenant => read(tenant, txn => txn.live()),
-    list: (tenant, query) =>
+    list: (tenant, query) => read(tenant, (_txn, facts) => listIn(facts, query)),
+    onlyFor: (tenant, consumer) =>
       read(tenant, (_txn, facts) =>
-        [...facts.drbs.values()]
-          .filter(drb => matches(drb, query))
-          .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))
-          .slice(0, query.limit),
+        [...facts.drbs.values()].filter(
+          drb => drb.life.state === 'open' && drb.definition.onlyFor === consumer,
+        ),
       ),
     records: (tenant, drb, after, limit) => read(tenant, txn => txn.records(drb, after, limit)),
     touched: (tenant, drb) =>

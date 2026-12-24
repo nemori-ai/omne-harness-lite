@@ -53,13 +53,14 @@ const life = oneOf(
     by: { rule: actor },
   }),
 )
-/** A deleted DRB keeps its identity with an emptied definition, so its title may be empty. */
+/** What it is shown as: a title, or for one only for a session the roles of its members; empty when it is deleted. */
 const drb = object({
   id: { rule: text },
   definition: {
     rule: object({
       revision: { rule: positive },
       title: { rule: string },
+      onlyFor: { rule: text, optional: true, since: 5 },
       purpose: { rule: string },
       scope: { rule: string },
       members: { rule: atMost(MEMBERS, member) },
@@ -325,6 +326,7 @@ export const drbProtocol = defineProtocol({
           state: { rule: literal('open', 'released') },
           text: { rule: string },
           limit: { rule: pageLimit },
+          unnamed: { rule: boolean, optional: true, since: 5 },
         }),
       ),
       outcomes: {
@@ -332,6 +334,7 @@ export const drbProtocol = defineProtocol({
           object({
             drbs: { rule: array(drb) },
             more: { rule: boolean, optional: true, since: 3 },
+            unnamed: { rule: count, optional: true, since: 5 },
           }),
         ),
         invalid: refusal,

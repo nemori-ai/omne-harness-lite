@@ -88,7 +88,7 @@ async function subscribedAndUsing(
   const services = tree.scope.get(drbKey) as DrbServices
   const listed = await services.manage.list(askerOf(tree), { state: 'open', text: '', limit: 10 })
   if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-  const id = listed.value[0]!.id
+  const id = listed.value.drbs[0]!.id
   expect(await a.step(drbCall('subscribe', {}))).toContain('done DRB subscribe')
   expect(await b.step(drbCall('use', { drb: id }))).toContain('done DRB use')
   if (then.bSubscribes)

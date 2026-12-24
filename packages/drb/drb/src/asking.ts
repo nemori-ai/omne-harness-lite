@@ -5,6 +5,7 @@ import {
   innerAvailability,
   NO_CONTRIBUTION,
   standingOf,
+  titleOf,
   type Asker,
   type Availability,
   type ChangesAnswer,
@@ -106,7 +107,7 @@ function innerKind(live: ReadonlyMap<DrbId, Drb>): Pick<Asking, 'resolve' | 'ava
       const drb = of(ref)
       return drb === undefined
         ? { state: 'not-found' }
-        : { state: 'found', title: drb.definition.title, describe: drb.definition.purpose }
+        : { state: 'found', title: titleOf(drb.definition), describe: drb.definition.purpose }
     },
     availability: async ref => innerAvailability(standingOf(of(ref))),
   }

@@ -127,7 +127,7 @@ describe('S-DRB18: where a handoff went is read from the session it was handed t
         expect(made).toContain('done DRB create')
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
 
         /** A session that uses the DRB and is held by a card of its own work: nothing it is sent is taken meanwhile. */
         const held = async (file: string) => {

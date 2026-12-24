@@ -14,7 +14,7 @@ import type {
   PortRead,
   RecordRead,
 } from '@omne-harness/drb-contract'
-import { pageOf, selectedDrb } from '@omne-harness/drb-contract'
+import { pageOf, selectedDrb, titleOf } from '@omne-harness/drb-contract'
 import type { DrbCallSource } from './port.ts'
 import type { ArgumentsOf, DrbCommandName } from './protocol.ts'
 import { completed, reading, refusedText, unavailable, writing, type Answer } from './results.ts'
@@ -84,7 +84,8 @@ const memberOf = (view: MemberView) => ({
 
 const headOf = (drb: Drb) => ({
   drb: drb.id,
-  title: drb.definition.title,
+  title: titleOf(drb.definition),
+  ...(drb.definition.onlyFor === undefined ? {} : { onlyFor: drb.definition.onlyFor }),
   purpose: drb.definition.purpose,
   scope: drb.definition.scope,
   revision: drb.definition.revision,
@@ -140,13 +141,19 @@ const doOperation: Handler<'do'> = async (ready, params) => {
 
 const find: Handler<'find'> = (ready, params) => {
   const limit = params.limit ?? 20
-  const query = { state: params.state ?? 'open', text: params.text ?? '', limit: limit + 1 }
+  const query = {
+    state: params.state ?? 'open',
+    text: params.text ?? '',
+    limit: limit + 1,
+    ...(params.unnamed === true ? { unnamed: true as const } : {}),
+  }
   return reading(
     'find',
     () => ready.services.manage.list(ready.asker, query),
     found => {
-      const { items, more } = pageOf(found, limit)
-      return { drbs: items.map(drb => ({ ...headOf(drb), state: drb.life.state })), more }
+      const { items, more } = pageOf(found.drbs, limit)
+      const drbs = items.map(drb => ({ ...headOf(drb), state: drb.life.state }))
+      return found.unnamed === 0 ? { drbs, more } : { drbs, more, unnamed: found.unnamed }
     },
   )
 }

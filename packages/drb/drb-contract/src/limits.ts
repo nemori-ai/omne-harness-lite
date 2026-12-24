@@ -10,6 +10,7 @@ import {
 
 export type Described = Readonly<{
   title: string
+  onlyFor?: string | undefined
   purpose: string
   scope: string
   members: readonly Readonly<{ ref: ResourceRef; role: Role }>[]
@@ -60,9 +61,9 @@ function memberProblem(
 
 /** Why a definition does not fit: the limit, what was given and what to do next. Null when it fits. The tool, the protocol and a program all get this one answer, before anything is kept. */
 export function definitionProblem(described: Described): LimitRefusal | null {
-  const { title, purpose, scope, members, sleep } = described
+  const { title, onlyFor, purpose, scope, members, sleep } = described
   const L = DEFINITION_LIMITS
-  if (title === '')
+  if (title === '' && onlyFor === undefined)
     return refusal(
       'empty',
       'the title is empty',

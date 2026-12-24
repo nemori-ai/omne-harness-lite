@@ -160,7 +160,7 @@ describe('an agent works with a DRB through the DRB tool', () => {
         expect(made.answers).toContain('done DRB create')
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
         const selected = await ok(tree, ['read-resource-selection', '--session', session])
         expect(selected.body['resource']).toEqual({ kind: 'drb', drb: id })
 
@@ -562,7 +562,7 @@ describe('S-DRB10: the gate of an agent releasing a DRB is asked of a person at 
         const asker = { tenant: drbTenantOf(of)!, principal: who }
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
         const impact = await services.close.impact(asker, id, 'release')
         if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
         await send([drbCall('release', { drb: id, basis: impact.value.basis })])
@@ -606,7 +606,7 @@ describe('S-DRB11: an operation still running when its DRB is released', () => {
         const asker = { tenant: drbTenantOf(tenant)!, principal }
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
         const impact = await services.close.impact(asker, id, 'release')
         if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
         const person = { kind: 'person', principal: 'owner' } as const

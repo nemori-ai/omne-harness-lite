@@ -4,6 +4,7 @@ import { z } from 'zod'
 import {
   allPendingOf,
   listOf,
+  onlyForOf,
   sqlTxn,
   touchedOf,
   usedByOf,
@@ -21,6 +22,7 @@ const READS = {
   get: (port: SqlPort, id: never) => sqlTxn(port).drb(id),
   live: (port: SqlPort) => sqlTxn(port).live(),
   list: listOf,
+  onlyFor: onlyForOf,
   records: (port: SqlPort, drb: never, after: number, limit: number) =>
     sqlTxn(port).records(drb, after, limit),
   touched: touchedOf,

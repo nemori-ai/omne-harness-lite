@@ -72,7 +72,7 @@ describe('waking a DRB, on the release tree', () => {
         expect(made).toContain('done DRB create')
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
         expect(await a.step(drbCall('subscribe', {}))).toContain('"following":1')
 
         const person = { kind: 'person', principal: 'owner' } as const

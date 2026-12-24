@@ -10,6 +10,7 @@ import {
   reachedFrom,
   refusal,
   standingOf,
+  titleOf,
   type Actor,
   type Asker,
   type Drb,
@@ -232,6 +233,9 @@ async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<Settl
   return done({ settled, left })
 }
 
+const shownAs = (drb: Drb | null | undefined) =>
+  drb === null || drb === undefined ? '' : titleOf(drb.definition)
+
 async function unsettled(
   deps: DrbDependencies,
   asker: Asker,
@@ -254,7 +258,7 @@ async function unsettled(
   return done(
     [...found].map(([drb, { roles, since }]) => ({
       drb,
-      title: holders.get(drb)?.definition.title || drb,
+      title: shownAs(holders.get(drb)) || drb,
       roles: [...roles],
       since,
     })),

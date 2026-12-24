@@ -1,5 +1,6 @@
 import { admit, standingOf } from './lifecycle.ts'
 import { definitionProblem, type LimitRefusal } from './limits.ts'
+import { namingOf, UNNAMED_MEMBER } from './naming.ts'
 import {
   DRB_KIND,
   refusal,
@@ -35,7 +36,15 @@ export type PlacedChange = Omit<Change, 'add'> &
   Readonly<{ add?: readonly Placed<NonNullable<Change['add']>[number]>[] }>
 
 export type AdjustRefusal =
-  | Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle'>
+  | Refusal<
+      | 'not-found'
+      | 'released'
+      | 'stale-revision'
+      | 'unknown-member'
+      | 'cycle'
+      | 'unnamed-member'
+      | 'only-for-another'
+    >
   | LimitRefusal
 export type AdjustResult =
   | Readonly<{ kind: 'adjusted'; drb: Drb; added: readonly MemberId[]; touchesGraph: boolean }>
@@ -98,6 +107,7 @@ function addMembers(
     const { ref } = member
     if (ref.kind === DRB_KIND) {
       const inner = ref.identity as DrbId
+      if (tenant.get(inner)?.definition.onlyFor !== undefined) return refuse(UNNAMED_MEMBER)
       const back = inner === self ? [self] : pathBetween(tenant, inner, self)
       if (back !== null) {
         const through = [self, ...back]
@@ -167,9 +177,10 @@ export function decideAdjust(
     addMembers(tenant, id, draft, change.add ?? []) ??
     moveAndRename(draft, change)
   if (refused !== null) return refused
+  const naming = change.title === undefined ? namingOf(definition) : { title: change.title }
   const next: Definition = {
+    ...naming,
     revision: definition.revision + 1,
-    title: change.title ?? definition.title,
     purpose: change.purpose ?? definition.purpose,
     scope: change.scope ?? definition.scope,
     members: draft.members,

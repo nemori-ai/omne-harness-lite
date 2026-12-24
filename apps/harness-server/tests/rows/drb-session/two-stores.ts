@@ -7,7 +7,6 @@ import { kindsOf } from '@omne-harness/drb/testing'
 import {
   type Actor,
   type Asker,
-  type Drb,
   type DrbId,
   type DrbServices,
   type Instant,
@@ -330,9 +329,14 @@ export async function openTwoStores(root: string) {
       if ('failure' in work) throw new Error(JSON.stringify(work.failure))
       const { selection } = work.ok
       const selects = selection.kind === 'drb' ? selection.drb : null
-      const read = await services.manage.list(ASKER, { state: 'open', text: '', limit: 100 })
+      const read = await services.manage.list(ASKER, {
+        state: 'open',
+        text: '',
+        limit: 100,
+        unnamed: true,
+      })
       if (read.kind !== 'done') throw new Error(JSON.stringify(read))
-      const open = read.value.map((each: Drb) => each.id)
+      const open = read.value.drbs.map(each => each.id)
       return { selects, open, unused: open.filter(id => id !== selects) }
     },
     async close() {

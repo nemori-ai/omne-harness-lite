@@ -7,6 +7,7 @@ import type {
   CreateInput,
   DeriveInput,
   Created,
+  Listed,
   ListQuery,
   PortRead,
   Consumer,
@@ -19,6 +20,7 @@ import {
   intentKey,
   refusal,
   standingOf,
+  titleOf,
   DRB_KIND,
   type Actor,
   type Asker,
@@ -263,7 +265,7 @@ export function createManage(deps: DrbDependencies) {
       return viewOf(deps, asker, read.value as Drb)
     },
 
-    async list(asker: Asker, query: ListQuery): Promise<Outcome<readonly Drb[]>> {
+    async list(asker: Asker, query: ListQuery): Promise<Outcome<Listed>> {
       const read = await store.list(asker.tenant, query)
       return read.kind === 'unavailable' ? unread(read) : done(read.value)
     },
@@ -302,7 +304,7 @@ export function createManage(deps: DrbDependencies) {
         ? [
             {
               ref: { kind: DRB_KIND, identity: from.id },
-              role: { name: from.definition.title, purpose: 'what this was derived from' },
+              role: { name: titleOf(from.definition), purpose: 'what this was derived from' },
             },
           ]
         : []

@@ -124,11 +124,13 @@ function manageHandlers(input: DrbContributionInput) {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
     const { state, text, limit } = body
+    const query = { state, text, limit: limit + 1 }
+    const asked = body.unnamed === true ? { ...query, unnamed: true as const } : query
     const listed = await reading(
-      () => ready.faces.manage.list(ready.asker, { state, text, limit: limit + 1 }),
+      () => ready.faces.manage.list(ready.asker, asked),
       found => {
-        const { items, more } = pageOf(found, limit)
-        return succeeded({ drbs: items.map(drbOf), more })
+        const { items, more } = pageOf(found.drbs, limit)
+        return succeeded({ drbs: items.map(drbOf), more, unnamed: found.unnamed })
       },
     )
     return listed.outcome === 'not-found' ? { outcome: 'invalid', body: listed.body } : listed

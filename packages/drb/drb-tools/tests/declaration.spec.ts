@@ -54,7 +54,7 @@ describe('the DRB declaration', () => {
     const line = (name: string) => menu.find(item => item.startsWith(`${name} `))
     expect(line('show')).toMatch(/^show \{drb\?\} - /)
     expect(line('do')).toMatch(/^do \{operation, input\?, request\?, drb\?\} - /)
-    expect(line('find')).toMatch(/^find \{text\?, state\?=open\|released, limit\?\} - /)
+    expect(line('find')).toMatch(/^find \{text\?, state\?=open\|released, limit\?, unnamed\?\} - /)
     expect(line('create')).toMatch(
       /^create \{title, purpose, scope, members, request, sleep\?, use\?\} - /,
     )

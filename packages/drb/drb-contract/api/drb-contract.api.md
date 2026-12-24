@@ -75,6 +75,7 @@
 - `Life` · `values.d.ts`
 - `LimitRefusal` · `limits.d.ts`
 - `ListQuery` · `services.d.ts`
+- `Listed` · `services.d.ts`
 - `MEMBER_LIMIT` · `values.d.ts`
 - `Member` · `values.d.ts`
 - `MemberAvailability` · `aggregate.d.ts`
@@ -83,6 +84,7 @@
 - `MemberPath` · `values.d.ts`
 - `MemberView` · `services.d.ts`
 - `NO_CONTRIBUTION` · `resource.d.ts`
+- `Naming` · `values.d.ts`
 - `NewMember` · `services.d.ts`
 - `NoteInput` · `services.d.ts`
 - `Noted` · `services.d.ts`
@@ -127,6 +129,7 @@
 - `Target` · `subscriptions.d.ts`
 - `Tenant` · `adjust.d.ts`
 - `TenantId` · `values.d.ts`
+- `UNNAMED_MEMBER` · `naming.d.ts`
 - `Unsettled` · `services.d.ts`
 - `Wanted` · `subscriptions.d.ts`
 - `Watching` · `resource-answers.d.ts`
@@ -134,6 +137,7 @@
 - `actorSchema` · `values.d.ts`
 - `admit` · `lifecycle.d.ts`
 - `aggregate` · `aggregate.d.ts`
+- `barredFrom` · `naming.d.ts`
 - `bindDirectoryPath` · `bind.d.ts`
 - `canonicalImpact` · `release.d.ts`
 - `canonicalIntent` · `record.d.ts`
@@ -161,6 +165,7 @@
 - `memberAt` · `derive.d.ts`
 - `memberIdSchema` · `values.d.ts`
 - `memberSchema` · `values.d.ts`
+- `namingOf` · `naming.d.ts`
 - `outersOf` · `adjust.d.ts`
 - `pageOf` · `limits.d.ts`
 - `pathBetween` · `adjust.d.ts`
@@ -180,6 +185,7 @@
 - `subscriptionsOf` · `resource-answers.d.ts`
 - `targetKey` · `subscriptions.d.ts`
 - `tenantIdSchema` · `values.d.ts`
+- `titleOf` · `naming.d.ts`
 - `touchedAt` · `idle.d.ts`
 - `wantedKey` · `subscriptions.d.ts`
 - `watchedBySubject` · `resource-answers.d.ts`
@@ -227,7 +233,7 @@ export type PlacedMember = Placed<Readonly<{
 export type PlacedChange = Omit<Change, 'add'> & Readonly<{
     add?: readonly Placed<NonNullable<Change['add']>[number]>[];
 }>;
-export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle'> | LimitRefusal;
+export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle' | 'unnamed-member' | 'only-for-another'> | LimitRefusal;
 export type AdjustResult = Readonly<{
     kind: 'adjusted';
     drb: Drb;
@@ -343,6 +349,7 @@ export * from './directory.ts';
 export * from './idle.ts';
 export * from './lifecycle.ts';
 export * from './limits.ts';
+export * from './naming.ts';
 export type * from './ports.ts';
 export { selectedDrb } from './ports.ts';
 export * from './record.ts';
@@ -378,6 +385,7 @@ export declare function admit(operation: Operation, standing: Standing): Admissi
 import { type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
 export type Described = Readonly<{
     title: string;
+    onlyFor?: string | undefined;
     purpose: string;
     scope: string;
     members: readonly Readonly<{
@@ -392,6 +400,21 @@ export declare function pageOf<T>(read: readonly T[], limit: number): Readonly<{
     items: readonly T[];
     more: boolean;
 }>;
+```
+
+## 声明文件 `naming.d.ts`
+
+```ts
+import { type Actor, type Definition, type Drb, type Naming, type Refusal } from './values.ts';
+export declare const namingOf: ({ title, onlyFor }: Naming) => Naming;
+export declare function titleOf({ title, onlyFor, members }: Naming & Pick<Definition, 'members'>): string;
+export declare const UNNAMED_MEMBER: Readonly<{
+    code: "unnamed-member";
+    reason: string;
+    next: string;
+    detail?: Readonly<Record<string, import("./values.ts").Json>>;
+}>;
+export declare function barredFrom(drb: Drb | undefined, by: Actor): Refusal<'only-for-another'> | null;
 ```
 
 ## 声明文件 `ports.d.ts`
@@ -876,6 +899,11 @@ export type ListQuery = Readonly<{
     state: 'open' | 'released';
     text: string;
     limit: number;
+    unnamed?: true;
+}>;
+export type Listed = Readonly<{
+    drbs: readonly Drb[];
+    unnamed: number;
 }>;
 export type DoInput = Readonly<{
     drb: DrbId;
@@ -923,7 +951,7 @@ export type Selection = (Derived & Readonly<{
 export interface DrbManage {
     kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>;
     show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>>;
-    list(asker: Asker, query: ListQuery): Promise<Outcome<readonly Drb[]>>;
+    list(asker: Asker, query: ListQuery): Promise<Outcome<Listed>>;
     create(asker: Asker, by: Actor, input: CreateInput): Promise<Outcome<Created>>;
     derive(asker: Asker, by: Actor, input: DeriveInput): Promise<Outcome<Created>>;
     adjust(asker: Asker, by: Actor, id: DrbId, expected: number, change: Change): Promise<Outcome<Readonly<{
@@ -1188,35 +1216,75 @@ export declare const sleepPolicySchema: z.ZodDiscriminatedUnion<[
     }, z.core.$strict>>
 ], "kind">;
 export type SleepPolicy = z.infer<typeof sleepPolicySchema>;
-export declare const definitionSchema: z.ZodReadonly<z.ZodObject<{
-    revision: z.ZodNumber;
-    title: z.ZodString;
-    purpose: z.ZodString;
-    scope: z.ZodString;
-    members: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
-        id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
-        ref: z.ZodReadonly<z.ZodObject<{
-            kind: z.ZodString;
-            identity: z.ZodString;
-            scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
-        }, z.core.$strict>>;
-        role: z.ZodReadonly<z.ZodObject<{
-            name: z.ZodString;
-            purpose: z.ZodString;
-        }, z.core.$strict>>;
-        directory: z.ZodExactOptional<z.ZodLiteral<true>>;
-    }, z.core.$strict>>>>;
-    sleep: z.ZodDiscriminatedUnion<[
-        z.ZodReadonly<z.ZodObject<{
-            kind: z.ZodLiteral<"never">;
-            reason: z.ZodString;
-        }, z.core.$strict>>,
-        z.ZodReadonly<z.ZodObject<{
-            kind: z.ZodLiteral<"idle">;
-            afterMinutes: z.ZodNumber;
-        }, z.core.$strict>>
-    ], "kind">;
-}, z.core.$strict>>;
+export type Naming = Readonly<{
+    title: string;
+    onlyFor?: never;
+}> | Readonly<{
+    title: '';
+    onlyFor: string;
+}>;
+export declare const definitionSchema: z.ZodUnion<readonly [
+    z.ZodReadonly<z.ZodObject<{
+        revision: z.ZodNumber;
+        purpose: z.ZodString;
+        scope: z.ZodString;
+        members: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+            id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+            ref: z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodString;
+                identity: z.ZodString;
+                scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+            }, z.core.$strict>>;
+            role: z.ZodReadonly<z.ZodObject<{
+                name: z.ZodString;
+                purpose: z.ZodString;
+            }, z.core.$strict>>;
+            directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+        }, z.core.$strict>>>>;
+        sleep: z.ZodDiscriminatedUnion<[
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"never">;
+                reason: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"idle">;
+                afterMinutes: z.ZodNumber;
+            }, z.core.$strict>>
+        ], "kind">;
+        title: z.ZodString;
+        onlyFor: z.ZodExactOptional<z.ZodNever>;
+    }, z.core.$strict>>,
+    z.ZodReadonly<z.ZodObject<{
+        revision: z.ZodNumber;
+        purpose: z.ZodString;
+        scope: z.ZodString;
+        members: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+            id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+            ref: z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodString;
+                identity: z.ZodString;
+                scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+            }, z.core.$strict>>;
+            role: z.ZodReadonly<z.ZodObject<{
+                name: z.ZodString;
+                purpose: z.ZodString;
+            }, z.core.$strict>>;
+            directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+        }, z.core.$strict>>>>;
+        sleep: z.ZodDiscriminatedUnion<[
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"never">;
+                reason: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"idle">;
+                afterMinutes: z.ZodNumber;
+            }, z.core.$strict>>
+        ], "kind">;
+        title: z.ZodLiteral<"">;
+        onlyFor: z.ZodString;
+    }, z.core.$strict>>
+]>;
 export type Definition = z.infer<typeof definitionSchema>;
 export declare const actorSchema: z.ZodDiscriminatedUnion<[
     z.ZodReadonly<z.ZodObject<{
@@ -1285,35 +1353,98 @@ export type Life = z.infer<typeof lifeSchema>;
 export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
     id: z.ZodType<DrbId, unknown, z.core.$ZodTypeInternals<DrbId, unknown>>;
     tenant: z.ZodType<TenantId, unknown, z.core.$ZodTypeInternals<TenantId, unknown>>;
-    definition: z.ZodReadonly<z.ZodObject<{
-        revision: z.ZodNumber;
-        purpose: z.ZodString;
-        scope: z.ZodString;
-        members: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
-            id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
-            ref: z.ZodReadonly<z.ZodObject<{
-                kind: z.ZodString;
-                identity: z.ZodString;
-                scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
-            }, z.core.$strict>>;
-            role: z.ZodReadonly<z.ZodObject<{
-                name: z.ZodString;
-                purpose: z.ZodString;
-            }, z.core.$strict>>;
-            directory: z.ZodExactOptional<z.ZodLiteral<true>>;
-        }, z.core.$strict>>>>;
-        sleep: z.ZodDiscriminatedUnion<[
-            z.ZodReadonly<z.ZodObject<{
-                kind: z.ZodLiteral<"never">;
-                reason: z.ZodString;
-            }, z.core.$strict>>,
-            z.ZodReadonly<z.ZodObject<{
-                kind: z.ZodLiteral<"idle">;
-                afterMinutes: z.ZodNumber;
-            }, z.core.$strict>>
-        ], "kind">;
-        title: z.ZodString;
-    }, z.core.$strict>>;
+    definition: z.ZodUnion<readonly [
+        z.ZodReadonly<z.ZodObject<{
+            revision: z.ZodNumber;
+            purpose: z.ZodString;
+            scope: z.ZodString;
+            members: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+                ref: z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>;
+                role: z.ZodReadonly<z.ZodObject<{
+                    name: z.ZodString;
+                    purpose: z.ZodString;
+                }, z.core.$strict>>;
+                directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+            }, z.core.$strict>>>>;
+            sleep: z.ZodDiscriminatedUnion<[
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"never">;
+                    reason: z.ZodString;
+                }, z.core.$strict>>,
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"idle">;
+                    afterMinutes: z.ZodNumber;
+                }, z.core.$strict>>
+            ], "kind">;
+            title: z.ZodString;
+            onlyFor: z.ZodExactOptional<z.ZodNever>;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            revision: z.ZodNumber;
+            purpose: z.ZodString;
+            scope: z.ZodString;
+            members: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+                ref: z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>;
+                role: z.ZodReadonly<z.ZodObject<{
+                    name: z.ZodString;
+                    purpose: z.ZodString;
+                }, z.core.$strict>>;
+                directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+            }, z.core.$strict>>>>;
+            sleep: z.ZodDiscriminatedUnion<[
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"never">;
+                    reason: z.ZodString;
+                }, z.core.$strict>>,
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"idle">;
+                    afterMinutes: z.ZodNumber;
+                }, z.core.$strict>>
+            ], "kind">;
+            title: z.ZodLiteral<"">;
+            onlyFor: z.ZodString;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            revision: z.ZodNumber;
+            purpose: z.ZodString;
+            scope: z.ZodString;
+            members: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+                ref: z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>;
+                role: z.ZodReadonly<z.ZodObject<{
+                    name: z.ZodString;
+                    purpose: z.ZodString;
+                }, z.core.$strict>>;
+                directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+            }, z.core.$strict>>>>;
+            sleep: z.ZodDiscriminatedUnion<[
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"never">;
+                    reason: z.ZodString;
+                }, z.core.$strict>>,
+                z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodLiteral<"idle">;
+                    afterMinutes: z.ZodNumber;
+                }, z.core.$strict>>
+            ], "kind">;
+            title: z.ZodLiteral<"">;
+            onlyFor: z.ZodExactOptional<z.ZodNever>;
+        }, z.core.$strict>>
+    ]>;
     minted: z.ZodNumber;
     createdBy: z.ZodDiscriminatedUnion<[
         z.ZodReadonly<z.ZodObject<{

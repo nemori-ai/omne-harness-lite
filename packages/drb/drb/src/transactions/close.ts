@@ -1,5 +1,6 @@
 import type { PendingSettle } from '@omne-harness/drb-contract'
 import {
+  barredFrom,
   decideClose,
   holdersOf,
   outersOf,
@@ -10,6 +11,7 @@ import {
   type DrbId,
   type Instant,
   type MemberId,
+  type Refusal,
   type SettleEvent,
 } from '@omne-harness/drb-contract'
 import { graphOf, type DrbTxn } from '../txn.ts'
@@ -31,6 +33,7 @@ export type CloseResult =
   | Readonly<{ kind: 'closed'; drb: Drb; before: Drb; wasOpen: boolean; holders: readonly DrbId[] }>
   | Readonly<{ kind: 'already' }>
   | Extract<Decision, { kind: 'refused' }>
+  | Readonly<{ kind: 'refused'; refusal: Refusal<'only-for-another'>; basis?: never }>
 
 const RECORD_PAGE = 1000
 
@@ -42,6 +45,8 @@ function operationSince(txn: DrbTxn, drb: DrbId, seenSeq: number): boolean {
 export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   const { action, id, confirmed, seenSeq, by, at } = command
   const drb = txn.drb(id) ?? undefined
+  const barred = barredFrom(drb, by)
+  if (barred !== null) return { kind: 'refused', refusal: barred }
   const stale = drb?.life.state === 'open' && operationSince(txn, id, seenSeq)
   const decision = decideClose(
     action,
@@ -90,7 +95,8 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
     txn.putDrb(released)
     return { kind: 'closed', drb: released, before: open, wasOpen, holders }
   }
-  const emptied = { ...open.definition, title: '', purpose: '', scope: '', members: [] }
+  const { sleep } = open.definition
+  const emptied = { revision, title: '', purpose: '', scope: '', members: [], sleep }
   const deleted: Drb = { ...open, definition: emptied, life, updatedAt: at }
   txn.dropRecords(id)
   txn.dropAdoptions(id)

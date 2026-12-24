@@ -4,10 +4,12 @@ import {
   feedKey,
   instantSchema,
   intentKey,
+  titleOf,
   wantedKey,
   type Drb,
   type DrbId,
   type Instant,
+  type Listed,
   type ListQuery,
   type PendingSettle,
   type RecordEntry,
@@ -48,22 +50,60 @@ function rows<T>(port: SqlPort, schema: z.ZodType<T>, sql: string, params: reado
 const one = <T>(found: readonly T[]): T | null => found[0] ?? null
 
 const hayOf = ({ definition }: Drb) =>
-  `${definition.title}\n${definition.purpose}\n${definition.scope}`.toLowerCase()
+  `${titleOf(definition)}\n${definition.purpose}\n${definition.scope}`.toLowerCase()
 
-/** The list of one state, the latest first; every word must be in the title, the purpose or the scope. */
-export function listStatement(query: ListQuery): Readonly<{ sql: string; params: SqlValue[] }> {
-  const words = query.text.toLowerCase().split(/\s+/u).filter(Boolean)
-  const where = ['state = ?', ...words.map(() => 'instr(hay, ?) > 0')].join(' AND ')
+const PUT_DRB =
+  'INSERT INTO drb_drbs (id, state, updated_at, hay, only_for, record) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at, hay = excluded.hay, only_for = excluded.only_for, record = excluded.record'
+const rowOf = (drb: Drb): SqlValue[] => [
+  drb.id,
+  drb.life.state,
+  drb.updatedAt,
+  hayOf(drb),
+  drb.definition.onlyFor ?? null,
+  JSON.stringify(drb),
+]
+
+type Statement = Readonly<{ sql: string; params: SqlValue[] }>
+
+function matching({ state, text }: ListQuery): Statement {
+  const words = text.toLowerCase().split(/\s+/u).filter(Boolean)
   return {
-    sql: `SELECT record FROM drb_drbs WHERE ${where} ORDER BY updated_at DESC, rowid ASC LIMIT ?`,
-    params: [query.state, ...words, Math.max(0, Math.min(query.limit, ROW_LIMIT))],
+    sql: ['state = ?', ...words.map(() => 'instr(hay, ?) > 0')].join(' AND '),
+    params: [state, ...words],
   }
 }
 
-export function listOf(port: SqlPort, query: ListQuery): Drb[] {
-  const { sql, params } = listStatement(query)
-  return port.execute(sql, params).rows.map(row => parsed(drbSchema, row[0]))
+/** The list of one state, the latest first. A DRB only for one consumer is given only while in use, to who asks for those too. */
+export function listStatement(query: ListQuery): Statement {
+  const { sql, params } = matching(query)
+  const named = query.unnamed === true && query.state === 'open' ? '' : ' AND only_for IS NULL'
+  return {
+    sql: `SELECT record FROM drb_drbs WHERE ${sql}${named} ORDER BY updated_at DESC, rowid ASC LIMIT ?`,
+    params: [...params, Math.max(0, Math.min(query.limit, ROW_LIMIT))],
+  }
 }
+
+export function unnamedStatement(query: ListQuery): Statement {
+  const { sql, params } = matching(query)
+  return {
+    sql: `SELECT count(*) FROM drb_drbs WHERE only_for IS NOT NULL AND ${sql} LIMIT 1`,
+    params,
+  }
+}
+
+export function listOf(port: SqlPort, query: ListQuery): Listed {
+  const { sql, params } = listStatement(query)
+  const drbs = port.execute(sql, params).rows.map(row => parsed(drbSchema, row[0]))
+  if (query.unnamed === true || query.state !== 'open') return { drbs, unnamed: 0 }
+  const left = unnamedStatement(query)
+  const [row] = port.execute(left.sql, left.params).rows
+  return { drbs, unnamed: Number(count.parse(row?.[0])) }
+}
+
+export const ONLY_FOR =
+  "SELECT record FROM drb_drbs WHERE only_for = ? AND state = 'open' ORDER BY rowid"
+export const onlyForOf = (port: SqlPort, consumer: string): Drb[] =>
+  rows(port, drbSchema, ONLY_FOR, [consumer])
 
 /** The operations of a record with what became of the call of each: the call, `none`, or null while not known. */
 export function operationsOf(entries: readonly RecordEntry[]): OperationEntry[] {
@@ -115,10 +155,7 @@ export function sqlTxn(port: SqlPort): DrbTxn {
   return {
     drb: id => one(rows(port, drbSchema, 'SELECT record FROM drb_drbs WHERE id = ?', [id])),
     putDrb(drb) {
-      port.execute(
-        'INSERT INTO drb_drbs (id, state, updated_at, hay, record) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at, hay = excluded.hay, record = excluded.record',
-        [drb.id, drb.life.state, drb.updatedAt, hayOf(drb), JSON.stringify(drb)],
-      )
+      port.execute(PUT_DRB, rowOf(drb))
     },
     live: () =>
       rows(

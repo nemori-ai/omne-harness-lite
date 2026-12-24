@@ -1,11 +1,14 @@
 import {
   admit,
+  barredFrom,
   decideAdjust,
   decideRequest,
   definitionProblem,
+  namingOf,
   refusal,
   standingOf,
   DRB_KIND,
+  UNNAMED_MEMBER,
   type Actor,
   type AdjustResult,
   type Drb,
@@ -13,6 +16,7 @@ import {
   type Instant,
   type LimitRefusal,
   type MemberId,
+  type Naming,
   type PlacedChange,
   type PlacedMember,
   type Refusal,
@@ -25,7 +29,6 @@ import { oweSubscriptions } from './subscribe.ts'
 export type CreateCommand = Readonly<{
   id: DrbId
   tenant: TenantId
-  title: string
   purpose: string
   scope: string
   members: readonly PlacedMember[]
@@ -35,8 +38,11 @@ export type CreateCommand = Readonly<{
   at: Instant
   request: string
   intent: string
-}>
-export type CreateRefusal = Refusal<'request-conflict' | 'not-found'> | LimitRefusal
+}> &
+  Naming
+export type CreateRefusal =
+  | Refusal<'request-conflict' | 'not-found' | 'unnamed-member'>
+  | LimitRefusal
 export type CreateResult =
   | Readonly<{ kind: 'created' | 'recalled'; drb: Drb }>
   | Readonly<{ kind: 'refused'; refusal: CreateRefusal }>
@@ -67,6 +73,9 @@ export function createDrb(txn: DrbTxn, command: CreateCommand): CreateResult {
       ? refuse(refusal('not-found', 'the DRB this request made is gone', 'use a new request key'))
       : { kind: 'recalled', drb: made }
   }
+  const inner = command.members.filter(({ ref }) => ref.kind === DRB_KIND)
+  if (inner.some(({ ref }) => txn.drb(ref.identity as DrbId)?.definition.onlyFor !== undefined))
+    return refuse(UNNAMED_MEMBER)
   const unfit = definitionProblem(command)
   if (unfit !== null) return refuse(unfit)
   if (derivedFrom !== null) {
@@ -77,11 +86,11 @@ export function createDrb(txn: DrbTxn, command: CreateCommand): CreateResult {
     id: `m${String(index + 1)}` as MemberId,
     ...member,
   }))
-  const { tenant, title, purpose, scope, sleep } = command
+  const { tenant, purpose, scope, sleep } = command
   const drb: Drb = {
     id,
     tenant,
-    definition: { revision: 1, title, purpose, scope, members, sleep },
+    definition: { ...namingOf(command), revision: 1, purpose, scope, members, sleep },
     minted: members.length,
     createdBy: by,
     derivedFrom,
@@ -90,7 +99,7 @@ export function createDrb(txn: DrbTxn, command: CreateCommand): CreateResult {
     updatedAt: at,
   }
   txn.putDrb(drb)
-  if (members.some(member => member.ref.kind === DRB_KIND)) txn.bumpGraph()
+  if (inner.length > 0) txn.bumpGraph()
   txn.appendRecord(id, at, by, { kind: derivedFrom === null ? 'created' : 'derived', revision: 1 })
   txn.putRequest(TENANT_REQUESTS, request, { intent, result: id })
   return { kind: 'created', drb }
@@ -108,6 +117,8 @@ export type AdjustCommand = Readonly<{
 export function adjustDrb(txn: DrbTxn, command: AdjustCommand): AdjustResult {
   const { id, expected, change, by, at } = command
   const tenant = new Map(txn.live().map(drb => [drb.id, drb]))
+  const barred = barredFrom(tenant.get(id), by)
+  if (barred !== null) return { kind: 'refused', refusal: barred }
   const result = decideAdjust(tenant, id, expected, change, at)
   if (result.kind !== 'adjusted') return result
   txn.putDrb(result.drb)

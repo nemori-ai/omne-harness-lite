@@ -271,7 +271,7 @@ describe('reading', () => {
     expect(bad.map(each => readSample(operations.create.outcomes.succeeded, each).ok)).toEqual(
       Array(4).fill(false),
     )
-    expect(revisionOf(drbProtocol)).toBe(4)
+    expect(revisionOf(drbProtocol)).toBe(5)
   })
 
   it('from revision 3 carries what a waking found of each member, apart from the entries, in show and in history', () => {
@@ -358,6 +358,14 @@ describe('reading', () => {
     expect(readSample(operations.show.outcomes.succeeded, { ...VIEW, follows: [odd] }).ok).toBe(
       false,
     )
+  })
+
+  it('from revision 5 a list gives those only for one session when asked, and says how many it left out', () => {
+    const body = { tenant, state: 'open', text: '', limit: 10 }
+    expectRoundTrip(operations.list.body, { ...body, unnamed: true })
+    expect(readSample(operations.list.body, { ...body, unnamed: 'yes' }).ok).toBe(false)
+    const only = { ...drb, definition: { ...drb.definition, title: 'a、b', onlyFor: 'ses_1' } }
+    expectRoundTrip(operations.list.outcomes.succeeded, { drbs: [only], more: false, unnamed: 2 })
   })
 
   it('from revision 2 leaves a remark on a DRB or a member under an optional request key, and reads it back in the record', () => {

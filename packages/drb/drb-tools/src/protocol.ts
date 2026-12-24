@@ -117,6 +117,10 @@ const shapes = {
     text: z.string().max(200).optional(),
     state: z.enum(['open', 'released']).optional(),
     limit: z.int().min(1).max(100).optional(),
+    unnamed: z
+      .boolean()
+      .optional()
+      .describe('Also those with no title, each only for one session; left out, they are counted.'),
   }),
   create: z.strictObject({
     title,

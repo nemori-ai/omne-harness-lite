@@ -2,6 +2,7 @@ import type {
   Feed,
   Instant,
   Intent,
+  Listed,
   ListQuery,
   OutboxItem,
   PendingSettle,
@@ -54,7 +55,8 @@ export interface DrbStore {
   get(tenant: TenantId, id: DrbId): Promise<StoreRead<Drb | null>>
   /** Every DRB of the tenant that is not deleted: what the member graph and a derivation are read from. */
   live(tenant: TenantId): Promise<StoreRead<readonly Drb[]>>
-  list(tenant: TenantId, query: ListQuery): Promise<StoreRead<readonly Drb[]>>
+  list(tenant: TenantId, query: ListQuery): Promise<StoreRead<Listed>>
+  onlyFor(tenant: TenantId, consumer: string): Promise<StoreRead<readonly Drb[]>>
   records(
     tenant: TenantId,
     drb: DrbId,

@@ -5,6 +5,7 @@ import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
 import consumers from '../../src/storage/migration-consumers.ts'
 import follow from '../../src/storage/migration-follow.ts'
+import onlyFor from '../../src/storage/migration-only-for.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 import { storeOver } from '../../src/storage/store.ts'
@@ -29,6 +30,18 @@ export function portOf(db: DatabaseSync) {
   }
 }
 
+/** What a read of the storage worker is given: it takes no statement without a limit. */
+function readPortOf(db: DatabaseSync) {
+  const port = portOf(db)
+  return {
+    ...port,
+    execute(sql: string, params: readonly SqlValue[]) {
+      if (!/\blimit\b/iu.test(sql)) throw new Error('statement has no LIMIT')
+      return port.execute(sql, params)
+    },
+  }
+}
+
 /** The participant, the read handler and the migration on node:sqlite in the test process: one database per tenant, one transaction per commit. What the storage worker runs, without the worker. */
 export function createInProcessStore(): DrbStore {
   const databases = new Map<string, DatabaseSync>()
@@ -39,6 +52,7 @@ export function createInProcessStore(): DrbStore {
       migration.up(portOf(db))
       consumers.up(portOf(db))
       follow.up(portOf(db))
+      onlyFor.up(portOf(db))
       databases.set(tenant, db)
     }
     return db
@@ -59,7 +73,7 @@ export function createInProcessStore(): DrbStore {
     },
     async read(tenant, name, args) {
       try {
-        const outcome = reader.read(json({ read: name, args }), portOf(open(tenant)))
+        const outcome = reader.read(json({ read: name, args }), readPortOf(open(tenant)))
         return outcome.kind === 'read'
           ? { kind: 'read', value: json(outcome.output) as never }
           : { kind: 'unavailable' }

@@ -641,7 +641,7 @@ describe('using, handing over and ending a DRB', () => {
     expect(await refusedAs(close.release(ASKER, bad, id, 'any'))).toBe('invalid-actor')
     expect(await refusedAs(close.sleep(ASKER, bad, id))).toBe('invalid-actor')
     const listed = valueOf(await manage.list(ASKER, { state: 'open', text: '', limit: 10 }))
-    expect(listed.map(each => each.id)).toEqual([id])
+    expect(listed.drbs.map(each => each.id)).toEqual([id])
     expect(w.ports.calls).toEqual([])
   })
 

@@ -22,6 +22,7 @@ export const HANDLER = 'drb.repository'
 export const MIGRATION = { owner: PARTICIPANT, id: 'drb-1' }
 export const CONSUMERS_MIGRATION = { owner: PARTICIPANT, id: 'drb-2' }
 export const FOLLOW_MIGRATION = { owner: PARTICIPANT, id: 'drb-3' }
+export const ONLY_FOR_MIGRATION = { owner: PARTICIPANT, id: 'drb-4' }
 export const TABLES = [
   'drb_drbs',
   'drb_records',

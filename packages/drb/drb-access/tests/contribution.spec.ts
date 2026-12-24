@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { SESSION_SIDE } from '@omne-harness/drb/testing'
+import { SESSION_SIDE, storeOnlyFor } from '@omne-harness/drb/testing'
+import type { DrbId, TenantId } from '@omne-harness/drb-contract'
 import { drbProtocol } from '@omne-harness/drb-protocol'
 import { CUT, OTHER, PERSON, TENANT, dir, role, world, type Name } from './fixtures/world.ts'
 
@@ -118,7 +119,7 @@ describe('managing, through the real services', () => {
     })
     expect(listed).toEqual({
       outcome: 'succeeded',
-      body: { drbs: [made.body.drb], more: false },
+      body: { drbs: [made.body.drb], more: false, unnamed: 0 },
     })
     const first = await w.call('list', { tenant: TENANT, state: 'open', text: '', limit: 1 })
     expect([first.body.drbs.length, first.body.more]).toEqual([1, false])
@@ -130,6 +131,22 @@ describe('managing, through the real services', () => {
     ])
     expect(shown.body.recent).toEqual([
       { seq: 1, at: at(1), by: person, what: { kind: 'created', revision: 1 } },
+    ])
+  })
+
+  it('leaves out those only for one session and says how many; asked for, one is shown by its roles and for whom it is', async () => {
+    const w = world()
+    const members = [
+      { ref: dir('/site'), role: role('site') },
+      { ref: dir('/docs'), role: role('docs') },
+    ]
+    await storeOnlyFor(w.store, TENANT as TenantId, 'drb_onlyforone' as DrbId, 'session-1', members)
+    const body = { tenant: TENANT, state: 'open', text: '', limit: 10 }
+    expect((await w.call('list', body)).body).toEqual({ drbs: [], more: false, unnamed: 1 })
+    const all = (await w.call('list', { ...body, unnamed: true })).body
+    expect([all.unnamed, all.drbs.map((each: any) => each.definition)]).toEqual([
+      0,
+      [expect.objectContaining({ title: 'site、docs', onlyFor: 'session-1' })],
     ])
   })
 

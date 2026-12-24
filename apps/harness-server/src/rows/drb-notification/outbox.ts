@@ -1,10 +1,11 @@
-import type {
-  Actor,
-  DrbId,
-  DrbServices,
-  Member,
-  OutboxItem,
-  TenantId as DrbTenantId,
+import {
+  titleOf,
+  type Actor,
+  type DrbId,
+  type DrbServices,
+  type Member,
+  type OutboxItem,
+  type TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
 import {
   tenantIdSchema,
@@ -50,7 +51,7 @@ async function factsOf(services: DrbServices, tenant: DrbTenantId, drb: DrbId): 
   if (shown?.kind !== 'done') return { title: drb, by: null }
   const { definition, life } = shown.value.drb
   return {
-    title: definition.title === '' ? drb : definition.title,
+    title: titleOf(definition) || drb,
     by: life.state === 'open' ? null : life.by,
   }
 }

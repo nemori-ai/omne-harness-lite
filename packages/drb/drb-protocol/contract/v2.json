@@ -3,11 +3,12 @@
     "1": "sha256:01d4d8b8fa5c1392d61a314ed025bc6de04c1b45ca4fadff01a5f94e92bbaf60",
     "2": "sha256:8b2c95878c6d82cf8a9017d67db0bbf7039735b374168dfff0a305014fe9c550",
     "3": "sha256:a7f586c836e3686d79f0cb807a8d892c6530d4fef1ea6505f5ccb01704ef0e36",
-    "4": "sha256:295f98337825a918008779e26a746443964682b23c4e4a01c6f52954cc13a856"
+    "4": "sha256:295f98337825a918008779e26a746443964682b23c4e4a01c6f52954cc13a856",
+    "5": "sha256:e1980c13c27c0129ff757222a939bb88564c0199c001ba26bf72a31abb58cf3b"
   },
   "major": 2,
   "name": "drbs",
-  "revision": 4,
+  "revision": 5,
   "rules": {
     "observations": {
       "changed": {
@@ -455,6 +456,13 @@
                               "kind": "array",
                               "max": 64
                             }
+                          },
+                          "onlyFor": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "text"
+                            },
+                            "since": 5
                           },
                           "purpose": {
                             "rule": {
@@ -980,6 +988,13 @@
                               "kind": "array",
                               "max": 64
                             }
+                          },
+                          "onlyFor": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "text"
+                            },
+                            "since": 5
                           },
                           "purpose": {
                             "rule": {
@@ -1850,6 +1865,13 @@
                               "kind": "array",
                               "max": 64
                             }
+                          },
+                          "onlyFor": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "text"
+                            },
+                            "since": 5
                           },
                           "purpose": {
                             "rule": {
@@ -2778,6 +2800,13 @@
                               "max": 64
                             }
                           },
+                          "onlyFor": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "text"
+                            },
+                            "since": 5
+                          },
                           "purpose": {
                             "rule": {
                               "kind": "string"
@@ -3378,6 +3407,13 @@
                               "kind": "array",
                               "max": 64
                             }
+                          },
+                          "onlyFor": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "text"
+                            },
+                            "since": 5
                           },
                           "purpose": {
                             "rule": {
@@ -4248,6 +4284,13 @@
                               "kind": "array",
                               "max": 64
                             }
+                          },
+                          "onlyFor": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "text"
+                            },
+                            "since": 5
                           },
                           "purpose": {
                             "rule": {
@@ -6397,6 +6440,13 @@
               "rule": {
                 "kind": "string"
               }
+            },
+            "unnamed": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 5
             }
           },
           "kind": "object"
@@ -6570,6 +6620,13 @@
                                 "kind": "array",
                                 "max": 64
                               }
+                            },
+                            "onlyFor": {
+                              "optional": true,
+                              "rule": {
+                                "kind": "text"
+                              },
+                              "since": 5
                             },
                             "purpose": {
                               "rule": {
@@ -6804,6 +6861,13 @@
                   "kind": "boolean"
                 },
                 "since": 3
+              },
+              "unnamed": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 5
               }
             },
             "kind": "object"
@@ -7156,6 +7220,13 @@
                               "kind": "array",
                               "max": 64
                             }
+                          },
+                          "onlyFor": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "text"
+                            },
+                            "since": 5
                           },
                           "purpose": {
                             "rule": {
@@ -7636,6 +7707,13 @@
                               "kind": "array",
                               "max": 64
                             }
+                          },
+                          "onlyFor": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "text"
+                            },
+                            "since": 5
                           },
                           "purpose": {
                             "rule": {

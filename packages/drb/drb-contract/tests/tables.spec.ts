@@ -299,7 +299,7 @@ describe('members and what they answer', () => {
   it('holds a deleted DRB with its emptied definition, and asks a title of a definition that is given', () => {
     const open = drb('a', [workspace('w1')])
     const emptied = { ...open.definition, title: '', purpose: '', scope: '', members: [] }
-    expect(drbSchema.safeParse({ ...open, definition: emptied }).success).toBe(true)
+    expect(drbSchema.safeParse({ ...open, life: DELETED, definition: emptied }).success).toBe(true)
     expect(definitionSchema.safeParse(emptied).success).toBe(false)
     expect(definitionSchema.safeParse(open.definition).success).toBe(true)
   })

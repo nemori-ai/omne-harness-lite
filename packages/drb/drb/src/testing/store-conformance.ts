@@ -9,6 +9,7 @@ import {
   type Instant,
   type Intent,
   type MemberId,
+  type Naming,
   type PendingSettle,
   type ResourceRef,
   type SettleEvent,
@@ -49,7 +50,7 @@ function value<T>(read: StoreRead<T>): T {
 const creation = (
   name: string,
   refs: readonly ResourceRef[] = [],
-  more: Partial<CreateCommand> = {},
+  more: Partial<Omit<CreateCommand, keyof Naming>> & Readonly<{ title?: string }> = {},
 ): CreateCommand => ({
   id: id(name),
   tenant: T1,
@@ -222,7 +223,10 @@ export const storeConformance: readonly StoreCase[] = [
       committed(await store.create(T1, creation('a')))
       assert.equal(value(await store.get(T2, id('a'))), null)
       assert.deepEqual(value(await store.live(T2)), [])
-      assert.deepEqual(value(await store.list(T2, { state: 'open', text: '', limit: 10 })), [])
+      assert.deepEqual(value(await store.list(T2, { state: 'open', text: '', limit: 10 })), {
+        drbs: [],
+        unnamed: 0,
+      })
       assert.deepEqual(value(await store.records(T2, id('a'), 0, 10)), [])
       const foreign = committed(
         await store.adjust(T2, {
@@ -441,7 +445,7 @@ export const storeConformance: readonly StoreCase[] = [
       assert.equal(left.kind, 'noted')
       assert.deepEqual(
         value(await store.list(T1, { state: 'released', text: '', limit: 10 }))
-          .map(drb => drb.id)
+          .drbs.map(drb => drb.id)
           .sort(),
         [id('a'), id('gone')],
       )
@@ -609,6 +613,47 @@ export const storeConformance: readonly StoreCase[] = [
     },
   },
   {
+    name: 'a DRB only for one consumer is left out of the list and counted, found by the roles it is shown as, given to who asks for those too, and read by the consumer it is for',
+    async run(create) {
+      const store = await create()
+      const only = (name: string, consumer: string, minute: number, more: object = {}) =>
+        ({
+          ...creation(name, [dir('/w1')], { at: at(minute), ...more }),
+          title: '',
+          onlyFor: consumer,
+        }) as CreateCommand
+      committed(await store.create(T1, creation('a', [], { title: 'Member one', at: at(1) })))
+      committed(await store.create(T1, only('b', 'session-1', 2)))
+      committed(await store.create(T1, only('c', 'session-2', 3, { purpose: 'compare' })))
+      const list = async (more: Partial<Parameters<typeof store.list>[1]> = {}) => {
+        const query = { state: 'open', text: '', limit: 10, ...more } as const
+        const { drbs, unnamed } = value(await store.list(T1, query))
+        return [drbs.map(drb => drb.id), unnamed]
+      }
+      const role = value(await store.get(T1, id('b')))?.definition.members[0]?.role.name ?? ''
+      assert.deepEqual(await list(), [[id('a')], 2])
+      assert.deepEqual(await list({ limit: 0 }), [[], 2])
+      assert.deepEqual(await list({ text: 'COMPARE' }), [[], 1])
+      assert.deepEqual(await list({ text: role }), [[], 2])
+      assert.deepEqual(await list({ unnamed: true }), [[id('c'), id('b'), id('a')], 0])
+      assert.deepEqual(await list({ unnamed: true, limit: 2 }), [[id('c'), id('b')], 0])
+      const mine = async (consumer: string, tenant = T1) =>
+        value(await store.onlyFor(tenant, consumer)).map(drb => drb.id)
+      assert.deepEqual(await mine('session-1'), [id('b')])
+      assert.deepEqual(await mine('session-3'), [])
+      assert.deepEqual(await mine('session-1', T2), [])
+      const named = { id: id('b'), expected: 1, change: { title: 'Both' }, by: PERSON, at: at(4) }
+      committed(await store.adjust(T1, named))
+      assert.deepEqual(await mine('session-1'), [])
+      assert.deepEqual(await list(), [[id('b'), id('a')], 1])
+      committed(await store.close(T1, closing('c')))
+      assert.deepEqual(await mine('session-2'), [])
+      assert.deepEqual(await list(), [[id('b'), id('a')], 0])
+      for (const unnamed of [{}, { unnamed: true }] as const)
+        assert.deepEqual(await list({ state: 'released', ...unnamed }), [[], 0])
+    },
+  },
+  {
     name: 'what a member has not finished is kept until it is dropped; the list is by state and words, the latest first, the record by position',
     async run(create) {
       const store = await create()
@@ -621,7 +666,7 @@ export const storeConformance: readonly StoreCase[] = [
       )
       committed(await store.create(T1, creation('c', [], { title: 'Other', at: at(3) })))
       const list = async (text: string, limit = 10) =>
-        value(await store.list(T1, { state: 'open', text, limit })).map(drb => drb.id)
+        value(await store.list(T1, { state: 'open', text, limit })).drbs.map(drb => drb.id)
       assert.deepEqual(await list(''), [id('c'), id('b'), id('a')])
       assert.deepEqual(await list('SPRING'), [id('b'), id('a')])
       assert.deepEqual(await list('spring campaign'), [id('a')])

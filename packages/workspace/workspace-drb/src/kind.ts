@@ -56,7 +56,6 @@ const NOT_FOUND = 'no such workspace instance, or you may not see it'
 const WRITTEN =
   'a workspace instance, or one directory under it: identity is the workspace id, scope names the instance and may name a directory relative to its root; readonly: true makes it one to read and not to write, keeps: true one that only keeps versions (nothing in it is created or changed any other way), never both: {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
 
-/** What a member is for, or null when its marks name no use: each is written as true, and one leaves no room for the other. */
 function useOf(keeps: Json | undefined, readonly: Json | undefined): MemberUse | null {
   if (keeps === undefined && readonly === undefined) return 'edits'
   if (keeps === true && readonly === undefined) return 'keeps'
@@ -84,7 +83,6 @@ function rootOf(verified: string, directory: string | null): string {
   return bound.path
 }
 
-/** The root of a member. One to read is closed to writing, also for what another member may write, unless that one goes deeper. */
 function rootFor(directory: string, use: MemberUse, { read, write }: FileReach): DirectoryRoot {
   const reads = read === undefined ? {} : { read }
   const head = { directory, name: basename(directory) || directory }

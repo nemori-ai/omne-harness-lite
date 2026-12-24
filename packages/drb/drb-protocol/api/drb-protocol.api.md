@@ -111,6 +111,13 @@ declare const drb: {
                             readonly kind: 'string';
                         };
                     };
+                    readonly onlyFor: {
+                        readonly rule: {
+                            readonly kind: 'text';
+                        };
+                        readonly optional: true;
+                        readonly since: 5;
+                    };
                     readonly purpose: {
                         rule: {
                             readonly kind: 'string';
@@ -1857,6 +1864,13 @@ declare const view: {
                                     rule: {
                                         readonly kind: 'string';
                                     };
+                                };
+                                readonly onlyFor: {
+                                    readonly rule: {
+                                        readonly kind: 'text';
+                                    };
+                                    readonly optional: true;
+                                    readonly since: 5;
                                 };
                                 readonly purpose: {
                                     rule: {
@@ -4172,6 +4186,7 @@ export declare const drbProtocol: {
                                     readonly purpose: string;
                                 };
                             }[];
+                            readonly onlyFor?: string;
                             readonly purpose: string;
                             readonly revision: number;
                             readonly scope: string;
@@ -4211,6 +4226,7 @@ export declare const drbProtocol: {
                         readonly updatedAt: import("@omne-harness/utc-instant").Instant;
                     }[];
                     readonly more?: boolean;
+                    readonly unnamed?: number;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly code: string;
@@ -4234,6 +4250,7 @@ export declare const drbProtocol: {
                 readonly state: "open" | "released";
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly text: string;
+                readonly unnamed?: boolean;
             }>;
         };
         readonly show: {
@@ -4288,6 +4305,7 @@ export declare const drbProtocol: {
                                     readonly purpose: string;
                                 };
                             }[];
+                            readonly onlyFor?: string;
                             readonly purpose: string;
                             readonly revision: number;
                             readonly scope: string;
@@ -4816,6 +4834,7 @@ export declare const drbProtocol: {
                                     readonly purpose: string;
                                 };
                             }[];
+                            readonly onlyFor?: string;
                             readonly purpose: string;
                             readonly revision: number;
                             readonly scope: string;
@@ -4964,6 +4983,7 @@ export declare const drbProtocol: {
                                     readonly purpose: string;
                                 };
                             }[];
+                            readonly onlyFor?: string;
                             readonly purpose: string;
                             readonly revision: number;
                             readonly scope: string;
@@ -5167,6 +5187,7 @@ export declare const drbProtocol: {
                                     readonly purpose: string;
                                 };
                             }[];
+                            readonly onlyFor?: string;
                             readonly purpose: string;
                             readonly revision: number;
                             readonly scope: string;
@@ -5315,6 +5336,7 @@ export declare const drbProtocol: {
                                     readonly purpose: string;
                                 };
                             }[];
+                            readonly onlyFor?: string;
                             readonly purpose: string;
                             readonly revision: number;
                             readonly scope: string;
@@ -5533,6 +5555,7 @@ export declare const drbProtocol: {
                                     readonly purpose: string;
                                 };
                             }[];
+                            readonly onlyFor?: string;
                             readonly purpose: string;
                             readonly revision: number;
                             readonly scope: string;
@@ -6080,6 +6103,7 @@ export declare const drbProtocol: {
                                     readonly purpose: string;
                                 };
                             }[];
+                            readonly onlyFor?: string;
                             readonly purpose: string;
                             readonly revision: number;
                             readonly scope: string;
@@ -6182,6 +6206,7 @@ export declare const drbProtocol: {
                                     readonly purpose: string;
                                 };
                             }[];
+                            readonly onlyFor?: string;
                             readonly purpose: string;
                             readonly revision: number;
                             readonly scope: string;

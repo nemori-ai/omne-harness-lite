@@ -71,7 +71,6 @@ export type Settled =
 export interface ResourceKind {
   readonly title: string
   readonly reference: string
-  /** Its members give directories: one of them can be the main workspace. A kind that leaves it out gives none. */
   readonly directory?: true
   resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>
   availability(ref: ResourceRef, asker: Asker): Promise<Availability>

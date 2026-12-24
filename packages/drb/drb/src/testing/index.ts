@@ -16,3 +16,4 @@ export {
   type TenantFacts,
 } from './memory-store.ts'
 export { storeConformance, type StoreCase } from './store-conformance.ts'
+export { storeOnlyFor } from './only-for.ts'

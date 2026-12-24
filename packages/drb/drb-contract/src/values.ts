@@ -72,7 +72,6 @@ export const memberSchema = z
     id: memberIdSchema,
     ref: resourceRefSchema,
     role: roleSchema,
-    /** Its kind gives directories, as the kind said when the member was added. */
     directory: z.literal(true).exactOptional(),
   })
   .readonly()
@@ -86,23 +85,27 @@ export const sleepPolicySchema = z.discriminatedUnion('kind', [
 ])
 export type SleepPolicy = z.infer<typeof sleepPolicySchema>
 
-export const definitionSchema = z
-  .strictObject({
-    revision: z.number().int().min(1),
-    title: z.string().min(1).max(L.title),
-    purpose: z.string().max(L.purpose),
-    scope: z.string().max(L.scope),
-    members: z.array(memberSchema).max(MEMBER_LIMIT).readonly(),
-    sleep: sleepPolicySchema,
-  })
-  .readonly()
-export type Definition = z.infer<typeof definitionSchema>
-const heldDefinitionSchema = definitionSchema
-  .unwrap()
-  .extend({ title: z.string().max(L.title) })
-  .readonly()
-
 const ref = z.string().min(1).max(500)
+export type Naming =
+  | Readonly<{ title: string; onlyFor?: never }>
+  | Readonly<{ title: ''; onlyFor: string }>
+const described = z.strictObject({
+  revision: z.number().int().min(1),
+  purpose: z.string().max(L.purpose),
+  scope: z.string().max(L.scope),
+  members: z.array(memberSchema).max(MEMBER_LIMIT).readonly(),
+  sleep: sleepPolicySchema,
+})
+const unnamed = z.literal('')
+const forNobody = z.never().exactOptional()
+const titled = described
+  .extend({ title: z.string().min(1).max(L.title), onlyFor: forNobody })
+  .readonly()
+const onlyForOne = described.extend({ title: unnamed, onlyFor: ref }).readonly()
+const emptied = described.extend({ title: unnamed, onlyFor: forNobody }).readonly()
+export const definitionSchema = z.union([titled, onlyForOne])
+export type Definition = z.infer<typeof definitionSchema>
+
 export const actorSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('person'), principal: ref }).readonly(),
   z.strictObject({ kind: z.literal('agent'), principal: ref, consumer: ref }).readonly(),
@@ -121,8 +124,8 @@ export const drbSchema = z
   .strictObject({
     id: drbIdSchema,
     tenant: tenantIdSchema,
-    /** A deleted DRB keeps its identity with an emptied definition, so the title it holds may be empty. */
-    definition: heldDefinitionSchema,
+    /** A deleted DRB, and only a deleted one, keeps its identity with an emptied definition. */
+    definition: z.union([titled, onlyForOne, emptied]),
     minted: z.number().int().min(0),
     createdBy: actorSchema,
     derivedFrom: z
@@ -132,6 +135,10 @@ export const drbSchema = z
     life: lifeSchema,
     createdAt: instantSchema,
     updatedAt: instantSchema,
+  })
+  .refine(({ definition: { title, onlyFor }, life }) => {
+    const neither = title === '' && onlyFor === undefined
+    return neither === (life.state === 'deleted')
   })
   .readonly()
 export type Drb = z.infer<typeof drbSchema>

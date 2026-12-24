@@ -6,7 +6,7 @@ import {
 } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
-import { lastKnownOf, subscriptionsOf, watchingOf } from '@omne-harness/drb-contract'
+import { lastKnownOf, subscriptionsOf, titleOf, watchingOf } from '@omne-harness/drb-contract'
 import type {
   Actor,
   Availability,
@@ -112,7 +112,8 @@ export function drbOf(drb: Drb): DrbBody {
     id: drb.id,
     definition: {
       revision: definition.revision,
-      title: definition.title,
+      title: titleOf(definition),
+      ...(definition.onlyFor === undefined ? {} : { onlyFor: definition.onlyFor }),
       purpose: definition.purpose,
       scope: definition.scope,
       members: definition.members.map(member => ({

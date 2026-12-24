@@ -263,7 +263,6 @@ const versioning = (root: string, now: () => string): readonly OperationSpec[] =
   },
 ]
 
-/** What a workspace member is for: to edit, only to keep versions in, or only to read. */
 export type MemberUse = 'edits' | 'keeps' | 'reads'
 export type FileOptions = Readonly<{ use: MemberUse; now(): string }>
 
