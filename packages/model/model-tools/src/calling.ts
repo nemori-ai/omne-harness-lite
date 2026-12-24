@@ -1,29 +1,31 @@
+import { askedDispatches, type ModelFailure, type ModelRuntime } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   AuthorSegment,
   CheckpointedToolExecutor,
-  ToolPrimitiveFailure,
+  CallFailure,
   ToolSegmentContext,
 } from '@omne-harness/tool-contract/provider'
 import { describedAdoption } from '@omne-harness/tool-contract/provider'
 import { z } from 'zod'
-import { callWait, callWaitRequest } from './contract.ts'
+import { callWait, callWaitRequest, fitted } from './contract.ts'
+import { comesLater, failureOf, FREE, stoppedText, type Asked, type Tries } from './failing.ts'
 import { requestOf } from './forming.ts'
-import { generated, type Generated } from './generating.ts'
+import { generated, lostHere, type Generated } from './generating.ts'
 import { identitiesOf, modelCallOf } from './identities.ts'
-import { failureText } from './outcome.ts'
+import { NOT_CONNECTED } from './listing.ts'
 import { modelsOf, type ModelsCallSource } from './port.ts'
 import { said, type Said } from './program.ts'
 import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
-import { NOW, refused, unavailable, type Refusal } from './refusals.ts'
 import { wentOf } from './went.ts'
 
-type Segment<R = Said> = Outcome<AuthorSegment<Uint8Array, R>, ToolPrimitiveFailure>
+type Segment<R = Said> = Outcome<AuthorSegment<Uint8Array, R>, CallFailure>
 type CallArgs = ArgumentsOf<'chat' | 'decide'>
 
 const LIMIT =
   'the model stopped at its output limit before it finished; maxOutputTokens counts its reasoning too, so ask again with a higher one'
 const EMPTY = 'the model finished and gave no text'
+const CUT = 'what it gave is longer than a result carries and was cut'
 
 /** What the call ends with when its wait is closed before the Model call ended. */
 export const CALL_CLOSED_RESULT =
@@ -63,51 +65,117 @@ function stateOf(checkpoint: Uint8Array) {
 
 export type WaitAnswer = z.output<typeof answerSchema>
 
-export function unfinished(
-  model: string,
-  answer: WaitAnswer,
-  went: string | null = null,
-): Refusal | null {
-  const way = went === null ? '' : ` ${went}`
-  if (answer.outcome === 'failed')
-    return refused(
-      `the call to ${model} failed: ${failureText(answer.fault ?? { cause: 'unknown', diagnostic: '' })}${way}`,
-    )
-  if (answer.outcome === 'interrupted')
-    return refused(`the call to ${model} was stopped before it finished.${way}`)
-  return null
+export function unfinished(asked: Asked, answer: WaitAnswer, tries: Tries): CallFailure | null {
+  if (answer.outcome === 'completed') return null
+  return answer.outcome === 'failed'
+    ? failureOf(asked, answer.fault, tries)
+    : { kind: 'reported', text: stoppedText(asked, tries) }
 }
 
-/** The answer of the wait as the result of the call: what the Model call gave, or why it gave nothing. */
-function ended(
-  purpose: 'chat' | 'decide',
+const bytesOf = (text: string): number => Buffer.byteLength(text)
+
+function chatted(
   model: string,
-  answer: WaitAnswer,
+  reply: string,
+  notes: Readonly<Record<string, string>>,
   byProgram: boolean,
-  went: string | null,
+  maximum: number,
+): Said {
+  const head = `done Models chat ${model}`
+  const whole = said(head, { model, reply, ...notes }, byProgram)
+  if (bytesOf(whole.text) <= maximum) return whole
+  const cut = { ...notes, truncated: CUT }
+  const room = maximum - bytesOf(said(head, { model, reply: '', ...cut }, byProgram).text)
+  return said(head, { model, reply: fitted(reply, room), ...cut }, byProgram)
+}
+
+function notSeen(tries: Tries): Readonly<Record<string, string>> {
+  const left = askedDispatches(tries ?? []).at(-1)?.materialization?.receipt.omitted?.length ?? 0
+  return left === 0
+    ? {}
+    : {
+        notSeen: `${String(left)} of the media did not fit and were left out, the first ones: the model answered without them. Ask about them in another call.`,
+      }
+}
+
+function ended(
+  { purpose, model }: Readonly<{ purpose: 'chat' | 'decide'; model: string }>,
+  answer: WaitAnswer,
+  tries: Tries,
+  byProgram: boolean,
+  maximum: number,
 ): Segment {
-  const stopped = unfinished(model, answer, went)
-  if (stopped !== null) return stopped
+  const stopped = unfinished({ command: purpose, model }, answer, tries)
+  if (stopped !== null) return fail(stopped)
   const content = answer.content ?? ''
-  const cut = {
+  const went = tries === null ? null : wentOf(tries, purpose)
+  const notes = {
     ...(went === null ? {} : { went }),
-    ...(answer.truncated
-      ? { truncated: 'what it gave is longer than a result carries and was cut' }
-      : {}),
+    ...notSeen(tries),
+    ...(answer.truncated ? { truncated: CUT } : {}),
     ...(answer.limit
       ? { limit: LIMIT }
       : content === '' && purpose === 'chat'
         ? { empty: EMPTY }
         : {}),
   }
-  const data =
-    purpose === 'decide'
-      ? { model, answers: JSON.parse(content) as unknown, ...cut }
-      : { model, reply: content, ...cut }
-  return succeed({
-    kind: 'completed',
-    value: said(`done Models ${purpose} ${model}`, data, byProgram),
-  })
+  if (purpose === 'chat')
+    return succeed({
+      kind: 'completed',
+      value: chatted(model, content, notes, byProgram, maximum),
+    })
+  const answers = readAnswers(content)
+  if (answers === undefined) return lostHere('omne cannot read the answers the model gave')
+  const value = said(`done Models decide ${model}`, { model, answers, ...notes }, byProgram)
+  return bytesOf(value.text) <= maximum
+    ? succeed({ kind: 'completed', value })
+    : lostHere(
+        `its answers take ${String(bytesOf(value.text))} bytes and one result holds ${String(maximum)}`,
+      )
+}
+
+function readAnswers(content: string): unknown {
+  try {
+    return JSON.parse(content)
+  } catch {
+    return undefined
+  }
+}
+
+type Ids = ReturnType<typeof identitiesOf>
+type Admitted = Awaited<ReturnType<ModelRuntime<unknown>['calls']['admit']>> | undefined
+
+/** Why Model did not take a call; null once it did, though its answer was lost on the way. */
+async function untaken(
+  source: ModelsCallSource,
+  calls: Pick<ModelRuntime<unknown>['calls'], 'inspect'>,
+  { reference }: Ids,
+  { command }: ArgumentsOf<CallCommand>,
+  admitted: Admitted,
+): Promise<CallFailure | null> {
+  if (admitted !== undefined && 'ok' in admitted) return null
+  const failure = admitted?.failure
+  if (failure !== undefined && !UNSETTLED.has(failure.kind)) return notTaken(failure)
+  if (failure?.kind === 'unavailable' && failure.dependency === 'model-capacity')
+    return { kind: 'busy', why: `${FULL}; ${FREE}`, again: 'later' }
+  const { principal, tenant } = source
+  const known = await calls.inspect({ principal, tenant, reference }).catch(() => undefined)
+  if (known === undefined || 'failure' in known)
+    return comesLater(command, 'whether omne took this call is not known.')
+  return known.ok.kind === 'found'
+    ? null
+    : { kind: 'busy', why: `Model could not take the call; ${FREE}`, again: 'later' }
+}
+
+/** Answers that do not say whether the call was taken: Model is asked for it by its reference. */
+const UNSETTLED: ReadonlySet<ModelFailure['kind']> = new Set(['commit-unknown', 'unavailable'])
+const FULL = 'this tenant has as many model calls open as it may have'
+
+function notTaken(failure: ModelFailure): CallFailure {
+  if (failure.kind === 'denied')
+    return { kind: 'denied', why: `you may not make this call; ${FREE}`, change: null }
+  const at = failure.kind === 'invalid' ? `${failure.field}: ${failure.reason}` : failure.kind
+  return { kind: 'fault', what: `Model did not take what omne wrote (${at})`, effect: 'none' }
 }
 
 async function begin(
@@ -115,14 +183,17 @@ async function begin(
   context: ToolSegmentContext,
 ): Promise<Segment<never>> {
   const source = modelsOf(context)
-  const runtime = source?.runtime()
-  if (source === undefined || runtime === undefined)
-    return unavailable(`the models of this tenant cannot be reached from this call now. ${NOW}`)
+  if (source === undefined) return fail(NOT_CONNECTED)
+  const runtime = source.runtime()
   const session = await source.session().catch(() => undefined)
-  if (session === undefined)
-    return unavailable(`the session of this call cannot be read now. ${NOW}`)
+  if (runtime === undefined || session === undefined)
+    return fail({
+      kind: 'busy',
+      why: `${runtime === undefined ? 'Model' : 'the session of this call'} cannot be reached at this moment; ${FREE}`,
+      again: 'later',
+    })
   const request = await requestOf(source, args)
-  if ('failure' in request) return request.failure
+  if ('failure' in request) return request
   const ids = identitiesOf(source.tenant, session, source.call, args.command)
   const admitted = await runtime.calls
     .admit({
@@ -134,13 +205,8 @@ async function begin(
       consumer: ids.consumer,
     })
     .catch(() => undefined)
-  if (admitted === undefined || ('failure' in admitted && admitted.failure.kind === 'unavailable'))
-    return unavailable(`Model has no room for the call now. ${NOW}`)
-  if ('failure' in admitted) {
-    const { failure } = admitted
-    const at = failure.kind === 'invalid' ? ` at ${failure.field}: ${failure.reason}` : ''
-    return refused(`Model refused the call: ${failure.kind}${at}.`)
-  }
+  const refused = await untaken(source, runtime.calls, ids, args, admitted)
+  if (refused !== null) return fail(refused)
   return succeed({
     kind: 'suspended',
     state: encoder.encode(
@@ -156,22 +222,22 @@ async function begin(
   })
 }
 
-type Resumed = Readonly<{ state: z.output<typeof stateSchema>; answer: WaitAnswer }>
+type State<C> = Readonly<{ call: string; model: string; purpose: C }>
+type Resumed<C> = Readonly<{ state: State<C>; answer: WaitAnswer }>
+type Resuming = Parameters<CheckpointedToolExecutor<unknown, unknown, null>['resume']>[0]
 
-function resumed(
-  checkpoint: Uint8Array,
-  response: Parameters<CheckpointedToolExecutor<unknown, unknown, null>['resume']>[0]['response'],
-): Outcome<Resumed, ToolPrimitiveFailure> {
-  const state = stateOf(checkpoint)
-  if (state === undefined)
-    return fail({ kind: 'invalid', reason: 'the kept state of the Models call is not readable' })
+function resumed<C extends CallCommand>(
+  { checkpoint: kept, response }: Resuming,
+  commands: readonly C[],
+): Outcome<Resumed<C>, CallFailure> {
+  const state = stateOf(kept)
+  const purpose = commands.find(command => command === state?.purpose)
   const answer = response.kind === 'answer' ? answerSchema.safeParse(response.value) : undefined
-  if (answer?.success !== true || answer.data.call !== state.call)
-    return fail({
-      kind: 'invalid',
-      reason: 'the answer of the wait is not the end of the Model call of this call',
-    })
-  return succeed({ state, answer: answer.data })
+  if (state === undefined || purpose === undefined)
+    return lostHere('omne cannot read what it kept of this call')
+  return answer?.success !== true || answer.data.call !== state.call
+    ? lostHere('what came back is not the end of the call this one made')
+    : succeed({ state: { ...state, purpose }, answer: answer.data })
 }
 
 const checkpoint = {
@@ -180,11 +246,8 @@ const checkpoint = {
   maxBytes: STATE_MAX_BYTES,
 }
 
-/** How the Model call of this call went, as Model kept it; null when that cannot be read now: the answer does not wait for it. */
-async function wayOf(
-  source: ModelsCallSource | undefined,
-  purpose: string,
-): Promise<string | null> {
+/** The dispatches of the Model call of this call; null when they cannot be read now: no answer waits for them. */
+async function triesOf(source: ModelsCallSource | undefined): Promise<Tries> {
   if (source === undefined) return null
   const { principal, tenant } = source
   const { call } = modelCallOf(tenant, source.call)
@@ -192,24 +255,21 @@ async function wayOf(
     .runtime()
     ?.calls.dispatches({ principal, tenant, call })
     .catch(() => undefined)
-  return read === undefined || 'failure' in read ? null : wentOf(read.ok, purpose)
+  return read === undefined || 'failure' in read ? null : read.ok
 }
 
 /** chat and decide run in two segments: they make the Model call and suspend, then take what it gave. */
-export const callExecutor: CheckpointedToolExecutor<CallArgs, Said, null> = {
+export const callExecutor = (maximum: number): CheckpointedToolExecutor<CallArgs, Said, null> => ({
   checkpoint,
   initial: (args, _environment, context) => begin(args, context),
-  async resume({ checkpoint: kept, response }, _environment, context) {
-    const read = resumed(kept, response)
+  async resume(input, _environment, context) {
+    const read = resumed(input, ['chat', 'decide'])
     if ('failure' in read) return read
     const { state, answer } = read.ok
-    if (state.purpose === 'generate')
-      return fail({ kind: 'invalid', reason: 'the kept state is of another command' })
     const source = modelsOf(context)
-    const went = await wayOf(source, state.purpose)
-    return ended(state.purpose, state.model, answer, source?.byProgram === true, went)
+    return ended(state, answer, await triesOf(source), source?.byProgram === true, maximum)
   },
-}
+})
 
 /** generate runs the same two segments; what it gave is held for this call and shown to the person. */
 export const generateExecutor: CheckpointedToolExecutor<
@@ -219,17 +279,17 @@ export const generateExecutor: CheckpointedToolExecutor<
 > = {
   checkpoint,
   initial: (args, _environment, context) => begin(args, context),
-  async resume({ checkpoint: kept, response }, _environment, context) {
-    const read = resumed(kept, response)
+  async resume(input, _environment, context) {
+    const read = resumed(input, ['generate'])
     if ('failure' in read) return read
     const { state, answer } = read.ok
-    if (state.purpose !== 'generate')
-      return fail({ kind: 'invalid', reason: 'the kept state is of another command' })
-    const stopped = unfinished(state.model, answer)
-    if (stopped !== null) return stopped
     const source = modelsOf(context)
-    if (source === undefined)
-      return unavailable(`the models of this tenant cannot be reached from this call now. ${NOW}`)
-    return generated(source, state.model, answer.content)
+    const asked = { command: state.purpose, model: state.model }
+    const stopped =
+      answer.outcome === 'completed' ? null : unfinished(asked, answer, await triesOf(source))
+    if (stopped !== null) return fail(stopped)
+    return source === undefined
+      ? lostHere('the models of this tenant are no longer connected to this call')
+      : generated(source, state.model, answer.content)
   },
 }

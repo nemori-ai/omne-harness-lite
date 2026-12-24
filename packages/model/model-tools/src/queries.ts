@@ -1,32 +1,22 @@
 import {
-  chatNeedOf,
   KIND_TRAITS,
   supportedReasoningEfforts,
   type GenerationGuide,
-  type ModelFailure,
-  type ModelNeed,
   type ModelProfileDefinition,
   type ProfileKind,
-  type ProfileResolution,
 } from '@omne-harness/model-contract'
-import {
-  supplyOf,
-  type ModelChoices,
-  type ModelSupply,
-} from '@omne-harness/model-contract/provider'
+import { supplyOf, type ModelSupply } from '@omne-harness/model-contract/provider'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import type { CallFailure } from '@omne-harness/tool-contract/provider'
+import { listed, resolved, resolvedOf, type Resolved } from './listing.ts'
+import { modelRefused } from './naming.ts'
 import type { ModelsCallSource } from './port.ts'
 import { SEARCHABLE_KINDS, type ArgumentsOf } from './protocol.ts'
 import { generationCard } from './card.ts'
 import { valuesPage } from './values.ts'
 
 /** The text a reader gets and the value a program gets; the text is a head line and the JSON of the value. */
-export type Answer = Outcome<
-  Readonly<{ head: string; data: unknown }>,
-  Readonly<{ reason: string }>
->
-type Kind = (typeof SEARCHABLE_KINDS)[number]
-type Resolved = Extract<ProfileResolution, { kind: 'resolved' }>
+export type Answer = Outcome<Readonly<{ head: string; data: unknown }>, CallFailure>
 
 const KEY = {
   available: 'available',
@@ -36,47 +26,22 @@ const KEY = {
 } as const
 const PRICE = 'not known before a call; its cost is recorded after it'
 const NOT_STARTED = 'a live call is started by a live loop, not by Models'
-const UNAVAILABLE = 'the model list cannot be read now. Try again later.'
-const DENIED = 'you may not read the model list of this tenant.'
-
-function needOf(source: ModelsCallSource, kind: Kind): ModelNeed {
-  return kind === 'llm'
-    ? chatNeedOf(source.requirement)
-    : { kind, source: source.requirement.source }
-}
-
-async function listed(
-  source: ModelsCallSource,
-  kind: Kind,
-): Promise<Outcome<ModelChoices, ModelFailure> | undefined> {
-  const profiles = source.profiles()
-  if (profiles === undefined) return undefined
-  try {
-    return await profiles.list({
-      principal: source.principal,
-      tenant: source.tenant,
-      selected: null,
-      required: needOf(source, kind),
-    })
-  } catch {
-    return undefined
-  }
-}
-
-const refusal = (failure: ModelFailure | undefined) =>
-  fail({ reason: failure?.kind === 'denied' ? DENIED : UNAVAILABLE })
 
 /** One model as a list shows it: the same facts a person's model list gives, and its provider. */
 function lineOf(resolution: Resolved) {
   const { identity, definition } = resolution.profile
-  const reasons = resolution.reasons.filter(reason => reason !== 'not-enabled')
+  const keyless = resolution.credential === 'missing'
+  const reasons = [
+    ...resolution.reasons.filter(reason => reason !== 'not-enabled'),
+    ...(keyless ? ['no-key'] : []),
+  ]
   return {
     model: identity.route,
     provider: definition.suppliers[0].provider,
     kind: definition.kind,
     input: [...definition.input],
     output: [...definition.output],
-    usable: resolution.selectable,
+    usable: resolution.selectable && !keyless,
     ...(reasons.length === 0 ? {} : { why: reasons }),
     enabled: !resolution.reasons.includes('not-enabled'),
     key: KEY[resolution.credential],
@@ -111,9 +76,6 @@ function supplyLine(supply: ModelSupply) {
 const holds = (held: readonly string[], asked: readonly string[] | undefined) =>
   asked === undefined || asked.every(item => held.includes(item))
 
-const resolvedOf = (choices: ModelChoices) =>
-  choices.choices.filter((choice): choice is Resolved => choice.kind === 'resolved')
-
 export async function searchModels(
   source: ModelsCallSource,
   params: ArgumentsOf<'search'>['params'],
@@ -123,7 +85,7 @@ export async function searchModels(
   const supply: Record<string, ReturnType<typeof supplyLine>> = {}
   for (const kind of kinds) {
     const read = await listed(source, kind)
-    if (read === undefined || 'failure' in read) return refusal(read?.failure)
+    if ('failure' in read) return read
     supply[kind] = supplyLine(supplyOf(read))
     for (const resolution of resolvedOf(read.ok)) {
       const { definition } = resolution.profile
@@ -141,7 +103,7 @@ export async function listProviders(source: ModelsCallSource): Promise<Answer> {
   >()
   for (const kind of SEARCHABLE_KINDS) {
     const read = await listed(source, kind)
-    if (read === undefined || 'failure' in read) return refusal(read?.failure)
+    if ('failure' in read) return read
     for (const resolution of resolvedOf(read.ok)) {
       const line = lineOf(resolution)
       const entry = providers.get(line.provider) ?? {
@@ -191,24 +153,12 @@ export async function inspectModel(
   source: ModelsCallSource,
   params: ArgumentsOf<'inspect'>['params'],
 ): Promise<Answer> {
-  const profiles = source.profiles()
-  if (profiles === undefined) return fail({ reason: UNAVAILABLE })
   const paged = [params.values, params.after, params.limit].some(each => each !== undefined)
   const kinds = params.kind === undefined ? SEARCHABLE_KINDS : [params.kind]
   const found = []
   for (const kind of kinds) {
-    let resolution: Outcome<ProfileResolution, ModelFailure>
-    try {
-      resolution = await profiles.resolve({
-        principal: source.principal,
-        tenant: source.tenant,
-        route: params.model,
-        required: needOf(source, kind),
-      })
-    } catch {
-      return fail({ reason: UNAVAILABLE })
-    }
-    if ('failure' in resolution) return refusal(resolution.failure)
+    const resolution = await resolved(source, kind, params.model)
+    if ('failure' in resolution) return resolution
     if (resolution.ok.kind !== 'resolved') continue
     const { definition } = resolution.ok.profile
     if (paged) {
@@ -224,9 +174,6 @@ export async function inspectModel(
       ...factsOf(definition, resolution.ok.guide),
     })
   }
-  if (found.length === 0)
-    return fail({
-      reason: `no model is named ${params.model}${params.kind === undefined ? '' : ` among the ${params.kind} models`}. Use search to list the models.`,
-    })
+  if (found.length === 0) return fail(await modelRefused(source, params.model, params.kind))
   return succeed({ head: `done Models inspect ${params.model}`, data: { models: found } })
 }
