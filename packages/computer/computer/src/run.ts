@@ -227,35 +227,39 @@ export class Run {
     const cell = cellOf(way, before.elements)
     if (this.tools.off.off(this.order.app, cell)) return { end: 'refused', why: 'no-quiet-way' }
     this.cells[number] = cell
-    let answer: HandAnswer
+    const answer = await this.sent(number, way)
+    if (answer.kind === 'sent') return this.came(before, way, answer.kept)
+    if (answer.kind === 'already') return { end: 'done', proof: 'already' }
+    if (answer.why === 'locked') this.cut('locked')
+    if (answer.kind === 'broken-off') {
+      if (answer.why === 'person-using') this.cut('person')
+      return { end: 'unknown' }
+    }
+    return answer.why === 'halted' || answer.why === 'locked'
+      ? { end: 'not-done' }
+      : refusedBy(answer)
+  }
+
+  private async sent(number: number, way: Way): Promise<HandAnswer> {
+    const { id: window } = this.order
     try {
-      const { id: window } = this.order
-      answer = await this.tools.hands.act({ window, batch: this.name, number, step: way.step })
+      return await this.tools.hands.act({ window, batch: this.name, number, step: way.step })
     } catch (error) {
       this.lost = error instanceof HandsLost && error.gone
       // One that only did not answer in time may still do it: it is stopped before anybody else has the window.
       if (!this.lost) await this.tools.hands.halt(this.name).catch(() => void (this.lost = true))
-      return { end: 'unknown' }
+      return { kind: 'broken-off', why: null }
     }
-    if (answer.kind === 'broken-off') {
-      if (answer.why === 'locked') this.cut('locked')
-      if (answer.why === 'person-using') this.cut('person')
-      return { end: 'unknown' }
+  }
+
+  private async came(before: Sight, way: Way, kept: boolean): Promise<StepReport> {
+    if (!kept) {
+      const proof = await this.proof(before, way)
+      return proof === null ? { end: 'sent' } : { end: 'done', proof }
     }
-    if (answer.kind === 'refused') {
-      if (answer.why === 'locked') this.cut('locked')
-      return answer.why === 'halted' || answer.why === 'locked'
-        ? { end: 'not-done' }
-        : refusedBy(answer)
-    }
-    if (answer.kind === 'already') return { end: 'done', proof: 'already' }
-    const read = way.step.do === 'type' ? 'typed' : 'itself'
-    const proof = answer.kept ? read : await this.proof(before, way)
-    if (answer.kept) {
-      const after = await this.look()
-      if (typeof after === 'object') this.sight = after
-    }
-    return proof === null ? { end: 'sent' } : { end: 'done', proof }
+    const after = await this.look()
+    if (typeof after === 'object') this.sight = after
+    return { end: 'done', proof: way.step.do === 'type' ? 'typed' : 'itself' }
   }
 
   private async proof(before: Sight, way: Way): Promise<Proof | null> {
