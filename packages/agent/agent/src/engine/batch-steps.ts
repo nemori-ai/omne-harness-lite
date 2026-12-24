@@ -33,6 +33,7 @@ import { fixedRequestOf, toolPlaceholderProduced } from '../tool-calls.ts'
 import {
   answeredCandidate,
   deniedCandidate,
+  factsOf,
   placeholderCandidate,
   toolResultCandidate,
   uncheckedCandidate,
@@ -225,9 +226,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     const candidate = toolResultCandidate(host.execution, proposed.ok.act, {
       content: content.ok,
       terminal: delivery.terminal,
-      ...(delivery.value.ephemeralGroup === undefined
-        ? {}
-        : { group: delivery.value.ephemeralGroup }),
+      ...factsOf(delivery.value, act.verdict),
     })
     const id = act.action
     const place = { id: `${id}/after_action`, action: id, position: 'after_action' } as const
@@ -342,9 +341,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     const message = toolResultCandidate(host.execution, action, {
       content: content.ok,
       terminal: delivery.terminal,
-      ...(delivery.value.ephemeralGroup === undefined
-        ? {}
-        : { group: delivery.value.ephemeralGroup }),
+      ...factsOf(delivery.value, act.verdict),
     })
     const outcome = { kind: 'executed', result, terminal: delivery.terminal } as const
     const told = { kind: 'tool-result', action: act.action, call: result.producer.call, result }

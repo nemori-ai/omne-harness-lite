@@ -45,11 +45,6 @@ export const afterCompaction = (diagnostic: string): CannotFit => ({
   diagnostic,
 })
 
-export function windowTokensOf(input: CompactionInput): number {
-  const provided = input.target.profile.profile.definition.context.window.provided
-  return Number(BigInt(provided))
-}
-
 export function messagesOf(refs: readonly RecordEntryRef[], input: CompactionInput): Message[] {
   const byRef = new Map(input.history.entries.map(entry => [entry.ref, entry] as const))
   return refs.flatMap(ref => byRef.get(ref)?.represented ?? [])
@@ -409,11 +404,21 @@ export async function shrinkToBudget(
   return measuredTokens
 }
 
+export type PlanRoom = Readonly<{
+  /** The tokens the kept messages and the folded text may take together. */
+  available: number
+  /** How much of its configured part the kept messages take, from 1 down. */
+  kept: number
+}>
+/** Protected messages stay even where they take more than the part of the kept ones, up to this much of the room. */
+const PROTECTED_MOST = 0.85
+
+/** Plans what stays as it is within the room; protected messages come first. */
 export async function planFoldedCompaction(
   input: CompactionInput,
   measure: (messages: readonly Message[]) => CompactionReply<bigint>,
   configuration: StateFoldedWzConfiguration,
-  retainScale = 1,
+  { available, kept: share }: PlanRoom,
 ): Promise<Awaited<CompactionReply<FoldedPlan | CannotFit>>> {
   const history = input.history
   const refs = coverablePrefix(history)
@@ -426,14 +431,21 @@ export async function planFoldedCompaction(
   const { covered, genre } = prepareCovered(input, refs)
   const { units, error } = unitsOf(covered, input)
   if (error !== null) return succeed(error)
-  const windowTokens = windowTokensOf(input)
   const retainPercent =
     genre === 'dialogue'
       ? configuration.dialogueRetainPercent
       : configuration.trajectoryRetainPercent
-  const targetBudget = Math.max(0, Math.floor((windowTokens * retainPercent * retainScale) / 100))
-  const forcedTokens = await measureForced(units, input, measure, targetBudget)
+  const forcedTokens = await measureForced(
+    units,
+    input,
+    measure,
+    Math.max(0, Math.floor(available * PROTECTED_MOST)),
+  )
   if (typeof forcedTokens !== 'bigint') return forcedTokens
+  const targetBudget = Math.max(
+    Number(forcedTokens),
+    Math.floor((available * share * retainPercent) / configuration.postCompactionMaxPercent),
+  )
   const kept = selectByDensity(units, targetBudget, genre)
   const measuredTokens = await shrinkToBudget(units, input, measure, kept, targetBudget)
   if (typeof measuredTokens !== 'bigint') return measuredTokens

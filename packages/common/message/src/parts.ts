@@ -43,12 +43,19 @@ export type UnparsedToolCallPart = Readonly<{
   raw: string
 }>
 
+export const TOOL_RESULT_OUTCOMES = ['failed', 'stopped', 'denied', 'background'] as const
+export type ToolResultOutcome = (typeof TOOL_RESULT_OUTCOMES)[number]
+
 export type ToolResultPart = Readonly<{
   kind: 'tool_result'
   id: BlockId
   visibility: Visibility
   callId: string
   group?: string
+  /** How the call ended where it did not complete; absent, it completed or nothing is known of it. */
+  outcome?: ToolResultOutcome
+  /** The call only read: it changed nothing. */
+  readOnly?: true
 }>
 
 export type MessageContentBlock = Exclude<ContentBlock, ThinkingContentBlock>
@@ -61,7 +68,17 @@ export type MessagePart = ContentBlock | ToolPart | ReasoningStatePart
 
 type ToolKind = ToolPart['kind']
 const REASONING_STATE_KIND = 'reasoning_state'
-type ToolField = 'id' | 'visibility' | 'callId' | 'name' | 'arguments' | 'partial' | 'raw' | 'group'
+type ToolField =
+  | 'id'
+  | 'visibility'
+  | 'callId'
+  | 'name'
+  | 'arguments'
+  | 'partial'
+  | 'raw'
+  | 'group'
+  | 'outcome'
+  | 'readOnly'
 
 export type PartRejection =
   | 'extra'
@@ -98,7 +115,7 @@ function reject(rejected: PartRejection): PartJudgment {
 }
 
 const TOOL_OPTIONAL_FIELDS: Readonly<Partial<Record<ToolKind, readonly ToolField[]>>> = {
-  tool_result: ['group'],
+  tool_result: ['group', 'outcome', 'readOnly'],
 }
 const GROUP_CHARS = 128
 function hasControl(value: string): boolean {
@@ -150,6 +167,9 @@ function judgeUnparsed(value: Record<string, unknown>, base: Base): PartJudgment
   return { ok: { kind: 'tool_call_unparsed', ...base, name: value.name, raw: value.raw } }
 }
 
+const isOutcome = (value: unknown): value is ToolResultOutcome =>
+  TOOL_RESULT_OUTCOMES.some(known => known === value)
+
 type Base = Readonly<{ id: BlockId; visibility: Visibility; callId: string }>
 
 function judgeToolPart(kind: ToolKind, value: Record<string, unknown>): PartJudgment {
@@ -169,7 +189,18 @@ function judgeToolPart(kind: ToolKind, value: Record<string, unknown>): PartJudg
     case 'tool_result': {
       const group = judgeGroup(value.group)
       if (group === 'group') return reject('group')
-      return { ok: { kind, ...base, ...(group === undefined ? {} : { group }) } }
+      const { outcome, readOnly } = value
+      if (outcome !== undefined && !isOutcome(outcome)) return reject('outcome')
+      if (readOnly !== undefined && readOnly !== true) return reject('readOnly')
+      return {
+        ok: {
+          kind,
+          ...base,
+          ...(group === undefined ? {} : { group }),
+          ...(outcome === undefined ? {} : { outcome }),
+          ...(readOnly === undefined ? {} : { readOnly }),
+        },
+      }
     }
   }
 }

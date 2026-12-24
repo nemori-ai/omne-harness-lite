@@ -1,0 +1,73 @@
+import type { Action, AgentExecutionId } from '@omne-harness/agent-contract'
+import type { ToolTerminal } from '@omne-harness/tool-contract'
+import { describe, expect, it } from 'vitest'
+import {
+  answeredCandidate,
+  deniedCandidate,
+  factsOf,
+  placeholderCandidate,
+  toolResultCandidate,
+  uncheckedCandidate,
+} from '../src/tool-messages.ts'
+
+const execution = 'exec_1' as AgentExecutionId
+const actionWith = (judgment: object) =>
+  ({ id: 'act_1', original: { callId: 'call_1' }, judgment }) as unknown as Action
+const action = actionWith({ kind: 'allowed' })
+const marker = (message: { blocks: readonly unknown[] }) =>
+  message.blocks[0] as Readonly<{ outcome?: string; readOnly?: true }>
+const ended = (terminal: ToolTerminal, refused?: boolean) =>
+  marker(
+    toolResultCandidate(execution, action, {
+      content: [],
+      terminal,
+      ...(refused === undefined ? {} : { refused }),
+    }),
+  ).outcome
+
+describe('what the message of a call keeps of how it ended', () => {
+  it('names each ending that is not a completion, and leaves a completion unnamed', () => {
+    const terminal = (kind: string) => ({ kind }) as unknown as ToolTerminal
+    expect(ended(terminal('completed'))).toBeUndefined()
+    expect(ended(terminal('completed'), true)).toBe('failed')
+    for (const kind of ['failed', 'unavailable', 'no-response'])
+      expect(ended(terminal(kind))).toBe('failed')
+    expect(ended(terminal('interrupted'))).toBe('stopped')
+  })
+
+  it('names the calls that did not run, and the ones still running', () => {
+    const denial = { category: 'rule', words: null } as const
+    expect(marker(deniedCandidate(execution, action, denial)).outcome).toBe('denied')
+    expect(marker(uncheckedCandidate(execution, action)).outcome).toBe('denied')
+    expect(marker(answeredCandidate(execution, action, 'no such command')).outcome).toBe('failed')
+    const launched: Parameters<typeof placeholderCandidate>[2] = {
+      source: { kind: 'launched', by: 'request' },
+      label: { intent: null, tool: 'Shell', command: null, preview: '' },
+    }
+    expect(marker(placeholderCandidate(execution, action, launched)).outcome).toBe('background')
+  })
+
+  it('tells that a call only read where the release marked it so', () => {
+    const value = { data: { kind: 'none' } } as unknown as Parameters<typeof factsOf>[0]
+    const readOnly = (verdict: object | null) => {
+      const facts = factsOf(value, verdict as Parameters<typeof factsOf>[1])
+      const given = { content: [], terminal: { kind: 'completed' }, ...facts } as const
+      return marker(toolResultCandidate(execution, action, given)).readOnly
+    }
+    expect(readOnly({ kind: 'allowed', concurrent: true })).toBe(true)
+    expect(readOnly({ kind: 'allowed', concurrent: false })).toBeUndefined()
+    expect(readOnly({ kind: 'denied' })).toBeUndefined()
+    expect(readOnly(null)).toBeUndefined()
+  })
+
+  it('takes from a result its group and that the tool could not do what it was asked', () => {
+    const value = (data: object, ephemeralGroup?: string) =>
+      ({ data, ephemeralGroup }) as unknown as Parameters<typeof factsOf>[0]
+    expect(factsOf(value({ kind: 'none' }))).toEqual({})
+    expect(factsOf(value({ kind: 'json', value: null }, 'g'))).toEqual({ group: 'g' })
+    const failure = { kind: 'invalid', effect: 'none', message: 'conflict' }
+    expect(factsOf(value({ kind: 'none', failure }))).toEqual({ refused: true })
+    const tooLarge = { kind: 'limit', effect: 'unknown', message: 'done exit=0' }
+    expect(factsOf(value({ kind: 'none', failure: tooLarge }))).toEqual({})
+  })
+})

@@ -1368,7 +1368,8 @@
               "toHuman": true,
               "toModel": true
             },
-            "callId": "call-read"
+            "callId": "call-read",
+            "outcome": "stopped"
           },
           {
             "kind": "text",
@@ -2174,7 +2175,8 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "callId": "call-read"
+                "callId": "call-read",
+                "outcome": "denied"
               },
               {
                 "kind": "text",
@@ -2267,7 +2269,8 @@
             "visibility": {
               "toHuman": true,
               "toModel": true
-            }
+            },
+            "outcome": "denied"
           },
           {
             "kind": "text",
@@ -2733,7 +2736,8 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "callId": "call-read"
+                "callId": "call-read",
+                "outcome": "denied"
               },
               {
                 "kind": "text",
@@ -2881,7 +2885,8 @@
             "visibility": {
               "toHuman": true,
               "toModel": true
-            }
+            },
+            "outcome": "denied"
           },
           {
             "kind": "text",
@@ -3063,7 +3068,8 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "callId": "call-read"
+                "callId": "call-read",
+                "outcome": "denied"
               },
               {
                 "kind": "text",
@@ -3211,7 +3217,8 @@
             "visibility": {
               "toHuman": true,
               "toModel": true
-            }
+            },
+            "outcome": "denied"
           },
           {
             "kind": "text",
@@ -3429,7 +3436,8 @@
               "toHuman": true,
               "toModel": true
             },
-            "callId": "call-read"
+            "callId": "call-read",
+            "outcome": "stopped"
           },
           {
             "kind": "text",
@@ -3624,7 +3632,8 @@
               "toHuman": true,
               "toModel": true
             },
-            "callId": "call-read"
+            "callId": "call-read",
+            "outcome": "failed"
           },
           {
             "kind": "text",
@@ -3794,7 +3803,8 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "callId": "call-read"
+                "callId": "call-read",
+                "outcome": "background"
               },
               {
                 "kind": "text",
@@ -3802,7 +3812,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "The call tcall_w2_0 moved to the background on request. It is still running, and this message is not its result. Its outcome will arrive later as a system reminder that names call tcall_w2_0. Do not call it again to get the outcome."
+                "text": "This call moved to the background: a new message came in before it ended. It is the same call, still running; nothing was sent again, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again."
               }
             ]
           },
@@ -3900,11 +3910,12 @@
             "visibility": {
               "toHuman": true,
               "toModel": true
-            }
+            },
+            "outcome": "background"
           },
           {
             "kind": "text",
-            "text": "The call tcall_w2_0 moved to the background on request. It is still running, and this message is not its result. Its outcome will arrive later as a system reminder that names call tcall_w2_0. Do not call it again to get the outcome.",
+            "text": "This call moved to the background: a new message came in before it ended. It is the same call, still running; nothing was sent again, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again.",
             "visibility": {
               "toHuman": true,
               "toModel": true
@@ -5980,7 +5991,8 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "callId": "call-build"
+                "callId": "call-build",
+                "outcome": "background"
               },
               {
                 "kind": "text",
@@ -5988,7 +6000,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "The call tcall_w2_0 started in the background. It is still running, and this message is not its result. Its outcome will arrive later as a system reminder that names call tcall_w2_0. Do not call it again to get the outcome."
+                "text": "This call started in the background, as you asked with run_in_background. It is still running, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again."
               }
             ]
           }
@@ -6093,7 +6105,8 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "callId": "call-build"
+                "callId": "call-build",
+                "outcome": "background"
               },
               {
                 "kind": "text",
@@ -6101,7 +6114,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "The call tcall_w2_0 started in the background. It is still running, and this message is not its result. Its outcome will arrive later as a system reminder that names call tcall_w2_0. Do not call it again to get the outcome."
+                "text": "This call started in the background, as you asked with run_in_background. It is still running, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again."
               }
             ]
           },
@@ -6228,11 +6241,12 @@
             "visibility": {
               "toHuman": true,
               "toModel": true
-            }
+            },
+            "outcome": "background"
           },
           {
             "kind": "text",
-            "text": "The call tcall_w2_0 started in the background. It is still running, and this message is not its result. Its outcome will arrive later as a system reminder that names call tcall_w2_0. Do not call it again to get the outcome.",
+            "text": "This call started in the background, as you asked with run_in_background. It is still running, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again.",
             "visibility": {
               "toHuman": true,
               "toModel": true

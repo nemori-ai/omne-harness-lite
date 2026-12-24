@@ -47,6 +47,7 @@ export function serializedCompaction(
   const state = async (value: Parameters<typeof encodeCompactionTaskState>[0]) =>
     ok(decodeCompactionTaskState(await round('state', ok(encodeCompactionTaskState(value)))))
   const remote: ContextCompaction<string> = {
+    settled: input => service.settled({ ...access(input), ref: input.ref }),
     async admit(input) {
       if (lose === 'admit-unapplied' && !disconnected) {
         disconnected = true

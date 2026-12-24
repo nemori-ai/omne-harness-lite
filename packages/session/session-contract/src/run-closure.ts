@@ -51,7 +51,13 @@ function closingMessage(terminal: RunTerminal, callId: string): Message {
     id,
     role: 'tool',
     blocks: [
-      { kind: 'tool_result', id: `${callId}/result`, visibility, callId },
+      {
+        kind: 'tool_result',
+        id: `${callId}/result`,
+        visibility,
+        callId,
+        outcome: terminal.outcome === 'cancelled' ? 'stopped' : 'failed',
+      },
       {
         kind: 'text',
         id: `${callId}/run-ended`,
