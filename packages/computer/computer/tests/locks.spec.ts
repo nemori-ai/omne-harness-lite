@@ -69,6 +69,12 @@ describe('the locks on everything', () => {
     expect(Object.keys(state.locks)).toEqual(['m'])
     expect(mayServe(state)).toBe('locked')
   })
+  it('keeps one that was pressed before the disk was read', () => {
+    const early = run([{ kind: 'helper-here', boxed: [] }, of('pressed')])
+    const { state } = run([{ kind: 'read', locks: ['m'], boxed: false }], early.state)
+    expect(Object.keys(state.locks).toSorted()).toEqual(['l', 'm'])
+    expect(mayServe(state)).toBe('locked')
+  })
   it('tries one that did not start again, but not one that has come since', () => {
     const { state } = run([{ kind: 'read', locks: ['l'], boxed: false }])
     expect(run([{ kind: 'not-started' }], state).effects).toEqual([{ do: 'start-helper' }])

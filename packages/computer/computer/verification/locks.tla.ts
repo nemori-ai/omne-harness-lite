@@ -65,7 +65,7 @@ export const doRead = () => {
   if (!state.read && take()) apply({ kind: 'read', locks: disk, boxed: box.length > 0 })
 }
 export const doHelperComes = () => {
-  if (alive || !state.read || !take()) return
+  if (alive || !take()) return
   alive = true
   starting = false
   marks = box

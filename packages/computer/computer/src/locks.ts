@@ -124,9 +124,14 @@ export function stepLocks(state: LockState, event: LockEvent): Step {
   switch (event.kind) {
     case 'read': {
       if (state.read) return still(state)
-      const kept: Lock = { account: 'kept', mark: 'none', going: false }
-      const locks = Object.fromEntries(event.locks.map(lock => [lock, kept]))
-      return wanted({ ...state, read: true, locks }, event.boxed)
+      // One may have been pressed already, in a helper that came for another reason.
+      const known = event.locks.filter(lock => state.locks[lock] === undefined)
+      const mark = state.helper === 'here' ? 'sent' : 'none'
+      const kept: Lock = { account: 'kept', mark, going: false }
+      const locks = { ...state.locks, ...Object.fromEntries(known.map(lock => [lock, kept])) }
+      const { state: next, effects } = wanted({ ...state, read: true, locks }, event.boxed)
+      const marks = mark === 'sent' ? known.map(lock => ({ do: 'mark', lock }) as const) : []
+      return { state: next, effects: [...effects, ...marks] }
     }
     case 'helper-here':
       return helperHere(state, event.boxed)
