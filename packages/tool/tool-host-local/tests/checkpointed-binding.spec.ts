@@ -655,7 +655,7 @@ describe('the local binding of a checkpointed author: where a segment ends badly
         outcome: {
           kind: 'failed',
           failure: {
-            kind: 'unsupported',
+            kind: 'failed',
             effect: 'none',
             message: expect.stringContaining(
               'did not run: the author gave up. Sending it again will not help.',

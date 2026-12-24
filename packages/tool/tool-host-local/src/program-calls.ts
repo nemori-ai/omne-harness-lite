@@ -66,10 +66,14 @@ const failed = (
   effect: ProgramCallFailure['effect'],
   message: string,
 ): ProgramCallAnswer => ({ kind: 'failure', failure: { kind, effect, message } })
-const told = (entry: string, failure: CallFailure): ProgramCallAnswer => ({
-  kind: 'failure',
-  failure: programFailureOf(failure, callFailureText(entry.replace('.', ' '), failure)),
-})
+// A call this side closes never reached its tool: `unsupported`. One its author closes ran and `failed`.
+function told(entry: string, failure: CallFailure): ProgramCallAnswer {
+  const said = programFailureOf(failure, callFailureText(entry.replace('.', ' '), failure))
+  return {
+    kind: 'failure',
+    failure: failure.kind === 'closed' ? { ...said, kind: 'unsupported' } : said,
+  }
+}
 const absent = (entry: string, what: string) =>
   told(entry, {
     kind: 'fault',

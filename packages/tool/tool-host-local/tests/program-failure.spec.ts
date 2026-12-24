@@ -11,7 +11,7 @@ const told: Readonly<Record<Kind, readonly [CallFailure, string, string]>> = {
     'none',
   ],
   needs: [{ kind: 'needs', why, first: 'do it' }, 'failed', 'none'],
-  closed: [{ kind: 'closed', why, instead: null }, 'unsupported', 'none'],
+  closed: [{ kind: 'closed', why, instead: null }, 'failed', 'none'],
   stale: [{ kind: 'stale', why, now: null, read: 'Files read' }, 'failed', 'none'],
   denied: [{ kind: 'denied', why, change: null }, 'denied', 'none'],
   busy: [{ kind: 'busy', why, again: 'now' }, 'unavailable', 'none'],

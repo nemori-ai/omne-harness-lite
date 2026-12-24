@@ -9,13 +9,12 @@ function toldOf(failure: CallFailure): Told {
   switch (failure.kind) {
     case 'invalid':
       return { kind: 'invalid', effect: 'none' }
-    case 'closed':
-      return { kind: 'unsupported', effect: 'none' }
     case 'denied':
       return { kind: 'denied', effect: 'none' }
     case 'busy':
       return { kind: 'unavailable', effect: 'none' }
     case 'needs':
+    case 'closed':
     case 'stale':
       return { kind: 'failed', effect: 'none' }
     case 'refused':

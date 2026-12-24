@@ -201,7 +201,7 @@ describe('S-DRB04: an operation through the DRB passes the gate of the action it
         await send([sending('mail-2')])
         const denied = await ended()
         expect([denied, await tree.cards({ sessionRef: session, states: ['pending'] })]).toEqual([
-          'DRB do: the tool behind this member refused it. Its words: permission-policy. the gate of the tool itself decides this.\nThe tool reported that this call failed; the text above says why.',
+          'DRB do: the tool behind this member refused it. Its words: mcp__mail send_reply did not run: a rule does not allow it. Nothing in this call changes that: take another way, or tell the person. The gate of that tool decides this, not the DRB.\nThe tool reported that this call failed; the text above says why.',
           [],
         ])
         expect(peer.mail.sent()).toEqual([])
