@@ -34,23 +34,23 @@ PAIRS = (("after", "before"), ("index", "after"), ("after", "research"))
 MODELS = {"deepseek-v4.1-flash": "DeepSeek V4.1 Flash", "claude-haiku-5.5": "Claude Haiku 5.5", "gpt-6-luna": "GPT-6 Luna"}
 BATCHES = {
     "small-high": {
-        "s1_mrcb_real_high": "自建真实长会话",
-        "s2_beam_high": "BEAM",
-        "s3_longmemeval_high": "LongMemEval-S",
-        "s4_browsecomp_plus_high": "BrowseComp-Plus",
+        "own_real_sessions": "自建真实长会话",
+        "beam": "BEAM",
+        "longmemeval": "LongMemEval-S",
+        "browsecomp_plus": "BrowseComp-Plus",
     },
     "small-plain": {
-        "m1": "Compact-Bench 召回",
-        "m6": "Compact-Bench 改代码",
-        "m2": "自建埋点会话",
-        "m3": "LongBench v2",
-        "m4a": "BEAM",
-        "m4b": "LongMemEval-S",
-        "m5": "BrowseComp-Plus",
-        "m8a": "自建压力会话",
-        "m8b": "自建真实长会话",
+        "compact_bench_recall": "Compact-Bench 召回",
+        "compact_bench_coding": "Compact-Bench 改代码",
+        "own_planted_facts": "自建埋点会话",
+        "longbench_v2": "LongBench v2",
+        "beam": "BEAM",
+        "longmemeval": "LongMemEval-S",
+        "browsecomp_plus": "BrowseComp-Plus",
+        "own_stress_sessions": "自建压力会话",
+        "own_real_sessions": "自建真实长会话",
     },
-    "large-high": {"s2_beam_high": "BEAM", "s3_longmemeval_high": "LongMemEval-S"},
+    "large-high": {"beam": "BEAM", "longmemeval": "LongMemEval-S"},
 }
 UNLIKE = {"small-plain"}  # its suites score in different ways, so they have no total
 SESSION_KEYS = ("session_id", "chat_id", "question_id", "query_id", "instance_id", "task_id", "sample_id")

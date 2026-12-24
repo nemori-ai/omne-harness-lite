@@ -514,10 +514,10 @@ def public_suites(readings: dict) -> str:
         ("research", "研究实现", "var(--s3)"),
     ]
     names = {
-        "s1_mrcb_real_high": "自建真实长会话",
-        "s2_beam_high": "BEAM",
-        "s3_longmemeval_high": "LongMemEval-S",
-        "s4_browsecomp_plus_high": "BrowseComp-Plus",
+        "own_real_sessions": "自建真实长会话",
+        "beam": "BEAM",
+        "longmemeval": "LongMemEval-S",
+        "browsecomp_plus": "BrowseComp-Plus",
     }
     panels = [
         (24, "A · 窗口 3.2 万，每段会话约压 14 次", readings["batches"]["small-high"]),

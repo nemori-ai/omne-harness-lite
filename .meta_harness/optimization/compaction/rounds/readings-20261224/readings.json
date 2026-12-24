@@ -2,7 +2,7 @@
   "batches": {
     "small-high": {
       "suites": {
-        "s1_mrcb_real_high": {
+        "own_real_sessions": {
           "answers": 426,
           "score": {
             "before": 88.3,
@@ -31,7 +31,7 @@
             }
           }
         },
-        "s2_beam_high": {
+        "beam": {
           "answers": 180,
           "score": {
             "before": 55.6,
@@ -54,7 +54,7 @@
             }
           }
         },
-        "s3_longmemeval_high": {
+        "longmemeval": {
           "answers": 180,
           "score": {
             "before": 81.1,
@@ -83,7 +83,7 @@
             }
           }
         },
-        "s4_browsecomp_plus_high": {
+        "browsecomp_plus": {
           "answers": 105,
           "score": {
             "before": 85.7,
@@ -246,7 +246,7 @@
     },
     "small-plain": {
       "suites": {
-        "m1": {
+        "compact_bench_recall": {
           "answers": 146,
           "score": {
             "before": 24.8,
@@ -275,7 +275,7 @@
             }
           }
         },
-        "m6": {
+        "compact_bench_coding": {
           "answers": 40,
           "score": {
             "before": 62.5,
@@ -304,7 +304,7 @@
             }
           }
         },
-        "m2": {
+        "own_planted_facts": {
           "answers": 192,
           "score": {
             "before": 100.0,
@@ -333,7 +333,7 @@
             }
           }
         },
-        "m3": {
+        "longbench_v2": {
           "answers": 80,
           "score": {
             "before": 16.2,
@@ -362,7 +362,7 @@
             }
           }
         },
-        "m4a": {
+        "beam": {
           "answers": 120,
           "score": {
             "before": 43.3,
@@ -385,7 +385,7 @@
             }
           }
         },
-        "m4b": {
+        "longmemeval": {
           "answers": 120,
           "score": {
             "before": 79.2,
@@ -414,7 +414,7 @@
             }
           }
         },
-        "m5": {
+        "browsecomp_plus": {
           "answers": 70,
           "score": {
             "before": 57.1,
@@ -443,7 +443,7 @@
             }
           }
         },
-        "m8a": {
+        "own_stress_sessions": {
           "answers": 144,
           "score": {
             "before": 89.6,
@@ -472,7 +472,7 @@
             }
           }
         },
-        "m8b": {
+        "own_real_sessions": {
           "answers": 284,
           "score": {
             "before": 79.9,
@@ -517,7 +517,7 @@
     },
     "large-high": {
       "suites": {
-        "s2_beam_high": {
+        "beam": {
           "answers": 360,
           "score": {
             "before": 50.3,
@@ -546,7 +546,7 @@
             }
           }
         },
-        "s3_longmemeval_high": {
+        "longmemeval": {
           "answers": 180,
           "score": {
             "before": 78.9,
@@ -709,20 +709,20 @@
     }
   },
   "sources": {
-    "small-high/s1_mrcb_real_high.jsonl": "3afba89db8952b177b8c91485636cc7369d7466088cb41401945329c68eb8526",
-    "small-high/s2_beam_high.jsonl": "1b062c2e4f608622affc2ef474e36c4ba54cb1a98ef01791adaceb7b1810e176",
-    "small-high/s3_longmemeval_high.jsonl": "3d87e74dc168fafa3d0e7c7f00f1343e37709ae7ac6d364c12fe0355a16c5c6f",
-    "small-high/s4_browsecomp_plus_high.jsonl": "96ee175223d57d59506eff5e0459a655424067f5c9ddde742c4e29be954ec732",
-    "small-plain/m1.jsonl": "4a71c4304bc8ae6daec53f4059d592483902b9bf40722cce43dd78bd66a45d98",
-    "small-plain/m6.jsonl": "fb1d6cf95ed5a6c578810e568c67b0de832d1228ee6fe528cd90b4ee26932e6c",
-    "small-plain/m2.jsonl": "10255192c5cdb4cc27b0a1984b784201806f7c392beb98aef0b6363504372139",
-    "small-plain/m3.jsonl": "ef524949be3fe821592537b2277af089b5a33b1680bf1f64591ea63f4b4a1167",
-    "small-plain/m4a.jsonl": "c9e16b5dd407580fbd32941c65dce0a97e9051b900f6c838827dbe33cb653261",
-    "small-plain/m4b.jsonl": "c4357ef8a10155c767468fc0dc3d5884e9c6ab6fc643832c35befd3d948404fc",
-    "small-plain/m5.jsonl": "592a4453d86bf9edf66e9c0597ad0bbab02ec940d42cedce50be891ee2c3a768",
-    "small-plain/m8a.jsonl": "d08b11680d9b807303211616ccf14dfa243c6654165c94111596b7fdd9b24468",
-    "small-plain/m8b.jsonl": "b5cce67ce3fe731d937a2718723dee98f39ceffef72d89ee15fd82278d78c406",
-    "large-high/s2_beam_high.jsonl": "bc1461d8620e73323fe0378fd0914d5f31227b9aba3a6e8bf7077f9c48f58d81",
-    "large-high/s3_longmemeval_high.jsonl": "79f357cb09da8bae1495c2f4f1b58dfa196b2e8138da19f4a0bfd298090b964d"
+    "small-high/own_real_sessions.jsonl": "3afba89db8952b177b8c91485636cc7369d7466088cb41401945329c68eb8526",
+    "small-high/beam.jsonl": "1b062c2e4f608622affc2ef474e36c4ba54cb1a98ef01791adaceb7b1810e176",
+    "small-high/longmemeval.jsonl": "3d87e74dc168fafa3d0e7c7f00f1343e37709ae7ac6d364c12fe0355a16c5c6f",
+    "small-high/browsecomp_plus.jsonl": "96ee175223d57d59506eff5e0459a655424067f5c9ddde742c4e29be954ec732",
+    "small-plain/compact_bench_recall.jsonl": "4a71c4304bc8ae6daec53f4059d592483902b9bf40722cce43dd78bd66a45d98",
+    "small-plain/compact_bench_coding.jsonl": "fb1d6cf95ed5a6c578810e568c67b0de832d1228ee6fe528cd90b4ee26932e6c",
+    "small-plain/own_planted_facts.jsonl": "10255192c5cdb4cc27b0a1984b784201806f7c392beb98aef0b6363504372139",
+    "small-plain/longbench_v2.jsonl": "ef524949be3fe821592537b2277af089b5a33b1680bf1f64591ea63f4b4a1167",
+    "small-plain/beam.jsonl": "c9e16b5dd407580fbd32941c65dce0a97e9051b900f6c838827dbe33cb653261",
+    "small-plain/longmemeval.jsonl": "c4357ef8a10155c767468fc0dc3d5884e9c6ab6fc643832c35befd3d948404fc",
+    "small-plain/browsecomp_plus.jsonl": "592a4453d86bf9edf66e9c0597ad0bbab02ec940d42cedce50be891ee2c3a768",
+    "small-plain/own_stress_sessions.jsonl": "d08b11680d9b807303211616ccf14dfa243c6654165c94111596b7fdd9b24468",
+    "small-plain/own_real_sessions.jsonl": "b5cce67ce3fe731d937a2718723dee98f39ceffef72d89ee15fd82278d78c406",
+    "large-high/beam.jsonl": "bc1461d8620e73323fe0378fd0914d5f31227b9aba3a6e8bf7077f9c48f58d81",
+    "large-high/longmemeval.jsonl": "79f357cb09da8bae1495c2f4f1b58dfa196b2e8138da19f4a0bfd298090b964d"
   }
 }
