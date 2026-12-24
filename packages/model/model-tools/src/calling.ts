@@ -181,7 +181,10 @@ const checkpoint = {
 }
 
 /** How the Model call of this call went, as Model kept it; null when that cannot be read now: the answer does not wait for it. */
-async function wayOf(source: ModelsCallSource | undefined): Promise<string | null> {
+async function wayOf(
+  source: ModelsCallSource | undefined,
+  purpose: string,
+): Promise<string | null> {
   if (source === undefined) return null
   const { principal, tenant } = source
   const { call } = modelCallOf(tenant, source.call)
@@ -189,7 +192,7 @@ async function wayOf(source: ModelsCallSource | undefined): Promise<string | nul
     .runtime()
     ?.calls.dispatches({ principal, tenant, call })
     .catch(() => undefined)
-  return read === undefined || 'failure' in read ? null : wentOf(read.ok)
+  return read === undefined || 'failure' in read ? null : wentOf(read.ok, purpose)
 }
 
 /** chat and decide run in two segments: they make the Model call and suspend, then take what it gave. */
@@ -203,7 +206,7 @@ export const callExecutor: CheckpointedToolExecutor<CallArgs, Said, null> = {
     if (state.purpose === 'generate')
       return fail({ kind: 'invalid', reason: 'the kept state is of another command' })
     const source = modelsOf(context)
-    const went = await wayOf(source)
+    const went = await wayOf(source, state.purpose)
     return ended(state.purpose, state.model, answer, source?.byProgram === true, went)
   },
 }

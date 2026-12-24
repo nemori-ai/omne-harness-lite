@@ -13,11 +13,6 @@ import type { WorkspaceOutsideFilesService } from '../workspace-outside-files/se
 
 export const sessionWorkingDirectoryKey = 'sessionWorkingDirectory'
 
-type Sources = StepDirectoryPorts<unknown> &
-  Readonly<{
-    /** What the row settles before the working directory of a step: the blocks other domains supply to the scope. */
-    before?(input: StepDirectoryInput<unknown>): Promise<void>
-  }>
 type InForceInput = Pick<StepDirectoryInput<unknown>, 'principal' | 'tenant' | 'snapshot'>
 
 declare module '@deepseek-ai/cordis' {
@@ -37,13 +32,10 @@ export class SessionWorkingDirectory extends Service implements StepDirectory<un
   /** The directory a step beginning on this snapshot stands at, worked out as the step does. */
   readonly inForce: (input: InForceInput) => ReturnType<typeof directoryInForce<unknown>>
 
-  constructor(ctx: Context, sources: Sources) {
+  constructor(ctx: Context, sources: StepDirectoryPorts<unknown>) {
     super(ctx, sessionWorkingDirectoryKey)
     const step = createStepDirectory<unknown>(sources)
-    this.refresh = async input => {
-      await sources.before?.(input)
-      return step.refresh(input)
-    }
+    this.refresh = step.refresh
     this.qualifyHistory = step.qualifyHistory
     this.inspectHistory = step.inspectHistory
     this.inForce = input => directoryInForce(sources, input)

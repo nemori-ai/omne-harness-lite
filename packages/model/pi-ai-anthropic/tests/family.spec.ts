@@ -125,11 +125,7 @@ describe('acquire', () => {
       { ...supplier.adoption, digest: '0'.repeat(64) },
     ])
       expect(await contributions.acquire({ ...supplier, adoption }, live())).toEqual({
-        failure: {
-          kind: 'unavailable',
-          dependency: LAB_OWNER,
-          diagnostic: 'adoption-not-installed',
-        },
+        failure: { kind: 'invalid', field: 'supplier.adoption', reason: 'not-installed' },
       })
   })
 

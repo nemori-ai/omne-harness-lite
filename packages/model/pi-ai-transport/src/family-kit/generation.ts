@@ -1,6 +1,7 @@
 import {
   generationInputOf,
   type Adoption,
+  type GenerationValueRule,
   type ModelProfileDefinition,
 } from '@omne-harness/model-contract'
 import type { GenerationEndpoint } from '../config.ts'
@@ -22,6 +23,38 @@ export type GenerationRecord = PiModelRecordHead &
 
 /** Twice the longest video measured locally (Seedance 2.5, 27 minutes), rounded up to an hour. */
 export const VIDEO_DEADLINE_MS = '3600000'
+
+const UNSTATED_TEXT_LENGTH = '65536'
+
+export const wordsParameter = (
+  name: 'prompt' | 'text' | 'negativePrompt' | 'lyrics' | `x-${string}`,
+  required: boolean,
+  maxLength: string = UNSTATED_TEXT_LENGTH,
+) => ({ name, required, value: { kind: 'text', maxLength } }) as const
+
+/** A seed whose upstream states no range: the integers every one of them is known to hold. */
+export const SEED_PARAMETER = {
+  name: 'seed',
+  required: false,
+  value: { kind: 'integer', min: '0', max: '2147483647' },
+} as const
+
+export const ownParameter = <V extends GenerationValueRule>(name: `x-${string}`, value: V) =>
+  ({ name, required: false, value }) as const
+
+export const speedParameter = (min: string, max: string) =>
+  ownParameter('x-speed', { kind: 'decimal', min, max })
+
+// Grown by a third in base64 they leave 220 KB of 32 MiB, the request ceiling of a deployment that says nothing, for the words.
+const INLINE_BYTES = '25000000'
+
+const inlineOf = ({ wire }: GenerationRecordData['generation']) =>
+  Object.values(wire).some(field => field?.media !== undefined && field.media.delivery !== 'upload')
+    ? { inlineBytes: INLINE_BYTES }
+    : {}
+
+export const notMeasured = (read: string, what: string, ...sources: readonly string[]): string =>
+  `Not measured, read ${read} at ${sources.join(' and ')}: ${what}`
 
 /** A family of generation records on one interface. A record is data: binding one holds no resource. */
 export function defineGenerationFamily(
@@ -64,6 +97,8 @@ export function officialGenerationProfilesOf(
       retryPolicy: input.retryPolicy,
       maxProducts: record.generation.maxProducts,
       parameters: record.generation.parameters,
+      ...inlineOf(record.generation),
+      ...(record.generation.rules === undefined ? {} : { rules: record.generation.rules }),
       ...(record.generation.usage === undefined ? {} : { usageUnit: record.generation.usage.unit }),
       ...(record.generation.deadlineMs === undefined
         ? {}

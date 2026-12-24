@@ -61,6 +61,7 @@
     "@omne-harness/call-account": "workspace:*",
     "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/model-storage-sql": "workspace:*",
+    "@omne-harness/model-tools": "workspace:*",
     "@omne-harness/settings-local": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",

@@ -391,8 +391,10 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'sessionScopeLookup',
       'sessionModesInstallation',
       'sessionWorkingDirectory',
+      'sessionContextBlocks',
     ],
     injects: [
+      'dynamis',
       'sessionWorkPrincipals',
       'sessionModesPrincipals',
       'principalVerifier',

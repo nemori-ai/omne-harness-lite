@@ -108,16 +108,17 @@ describe('transaction permission interpretation', () => {
     },
   )
 
-  it('fails closed on missing required constraints and unavailable sources', () => {
+  it('tells a basis that could not be read now from one nobody supplied', () => {
     const input = permissionFixture()
-    input.current.evaluation.requiredConstraintIds = ['agent-bound']
-    expect(interpretPermission(input).kind).toBe('unavailable')
-    input.current.evaluation.requiredConstraintIds = []
-    input.current.evaluation.sources.organization = {
-      kind: 'unavailable',
-      sourceRef: 'organization',
-    }
-    expect(interpretPermission(input).kind).toBe('unavailable')
+    const { evaluation } = input.current
+    evaluation.requiredConstraintIds = ['agent-bound']
+    expect(interpretPermission(input)).toEqual({ kind: 'unavailable', reason: 'material' })
+    evaluation.constraints = [{ id: 'agent-bound', kind: 'unavailable', sourceRef: 'agent' }]
+    expect(interpretPermission(input)).toEqual({ kind: 'unavailable', reason: 'source' })
+    evaluation.requiredConstraintIds = []
+    evaluation.constraints = []
+    evaluation.sources.organization = { kind: 'unavailable', sourceRef: 'organization' }
+    expect(interpretPermission(input)).toEqual({ kind: 'unavailable', reason: 'source' })
   })
 
   it('retains known prohibition despite another unavailable source', () => {
