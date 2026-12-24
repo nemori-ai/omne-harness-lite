@@ -1,5 +1,5 @@
 // @module-tag slow
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import type { SessionCommand } from '@omne-harness/session-contract'
 import {
   adoptedInitializationFixture,
@@ -44,7 +44,12 @@ const LONG = 'A line of the work so far, as it was said.\n'.repeat(16_000)
 it('creates a session with a first message as long as an input may be, and keeps that message', async () => {
   const a = await openRealApp({ config: { maxResponseBytes: 1_048_576 } })
   apps.push(a)
+  const commit = vi.spyOn(a.storage, 'commit')
   expect(await creating(a, LONG)).toHaveProperty('ok')
+  const sent = commit.mock.calls.flatMap(([request]) => request.commands)
+  const line = JSON.stringify(LONG.slice(0, 40)).slice(1, -1)
+  const carrying = sent.filter(command => JSON.stringify(command).includes(line))
+  expect(carrying.map(({ participant }) => participant)).toEqual(['execution-record'])
   const work = await a.port.readWork(a.access(TENANT_A, 'session-1'))
   expect(work).toMatchObject({ ok: { pending: ['in-1'] } })
   const read = await a.port.readInput({
