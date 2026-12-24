@@ -10,6 +10,9 @@ import { HtmlPreview, RUN_LIMIT } from '../src/view/html-preview.tsx'
 import { mountReadingCopy } from '../src/view/reading-copy.ts'
 import { memorySource, previewed, TENANT } from './fixtures/memory-source.ts'
 
+Object.assign(Element.prototype, {
+  animate: () => ({ cancel: () => undefined, finished: Promise.resolve() }),
+})
 afterEach(cleanup)
 const encode = (value: string) => new TextEncoder().encode(value)
 /** What the owner of a file offers when it can be kept. */
