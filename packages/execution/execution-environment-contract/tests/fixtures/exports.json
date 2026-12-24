@@ -805,6 +805,11 @@
               "pending": false
             },
             {
+              "name": "nameGlob",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "fileEffects",
               "kind": "value",
               "pending": false
@@ -1482,22 +1487,13 @@
     {
       "module": "@omne-harness/runtime-context-contract",
       "interface": "ContextBlocks",
-      "members": [
-        "execution.placement",
-        "execution.host-facts"
-      ],
+      "members": ["execution.placement", "execution.host-facts"],
       "pending": false
     },
     {
       "module": "../facility.ts",
       "interface": "EnvironmentFacilities",
-      "members": [
-        "files",
-        "command",
-        "terminal",
-        "screen",
-        "program"
-      ],
+      "members": ["files", "command", "terminal", "screen", "program"],
       "pending": false
     }
   ]

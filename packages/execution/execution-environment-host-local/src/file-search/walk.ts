@@ -39,6 +39,7 @@ export type SearchAsked = Readonly<{
   recursive: boolean
   exclude: ReadonlySet<string>
   ignoreFiles: readonly string[]
+  ignoreAbove: readonly IgnoreLayer[]
   after: FileSearchPosition | undefined
   outside(path: string): boolean
   limits: Readonly<{ hits: number; entries: number; timeMs: number; fileBytes: number }>
@@ -86,7 +87,7 @@ class Walk {
     const stopped = await this.within(
       start,
       '',
-      [],
+      this.asked.ignoreAbove,
       after && { rest: after.path.split('/'), line: after.line },
     )
     const end: FileSearchEnd =
@@ -148,7 +149,10 @@ class Walk {
       if (!directory.names.includes(name)) continue
       const bytes = await directory.read(name, RULE_FILE_BYTES)
       if (typeof bytes !== 'string')
-        layers.push({ base, rules: parseIgnoreRules(new TextDecoder().decode(bytes)) })
+        layers.push({
+          below: path => path.slice(base.length),
+          rules: parseIgnoreRules(new TextDecoder().decode(bytes)),
+        })
       else if (bytes !== 'gone' && tell) this.skip('rulesUnread', base + name)
     }
     return layers

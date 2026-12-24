@@ -3,18 +3,25 @@ import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { typeLookup } from '@omne-harness/workspace'
 import type {
   WorkspaceCatalog,
+  WorkspaceFileNews,
+  WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
   WorkspaceSources,
 } from '@omne-harness/workspace-contract'
 import {
   WorkspaceCatalogService,
+  WorkspaceContentsService,
   WorkspaceGovernanceService,
   WorkspaceInstancesService,
   WorkspaceSourcesService,
   workspaceTypesKey,
 } from '@omne-harness/workspace-cordis-contract/cordis'
-import { createWorkspaceLocalApplication, type WorkspaceLocalOptions } from './application.ts'
+import {
+  createWorkspaceLocalApplication,
+  type WorkspaceLocalApplication,
+  type WorkspaceLocalOptions,
+} from './application.ts'
 
 /** What the assembly gives: everything but the storage, which is injected, and the types, read on the point. */
 export type WorkspaceLocalConfiguration = Omit<WorkspaceLocalOptions<unknown>, 'sql' | 'types'> &
@@ -78,6 +85,24 @@ class LocalSources extends WorkspaceSourcesService {
   }
 }
 
+type Contents = Pick<WorkspaceLocalApplication<unknown>, 'files' | 'fileNews'>
+
+class LocalContents extends WorkspaceContentsService {
+  readonly list: WorkspaceFiles<unknown>['list']
+  readonly look: WorkspaceFiles<unknown>['look']
+  readonly read: WorkspaceFiles<unknown>['read']
+  readonly find: WorkspaceFiles<unknown>['find']
+  readonly news: WorkspaceFileNews
+  constructor(ctx: Context, { files, fileNews }: Contents) {
+    super(ctx)
+    this.list = files.list
+    this.look = files.look
+    this.read = files.read
+    this.find = files.find
+    this.news = fileNews
+  }
+}
+
 export function createWorkspaceLocalPlugin() {
   return {
     name: 'workspace-local',
@@ -93,6 +118,7 @@ export function createWorkspaceLocalPlugin() {
         ctx.plugin(LocalInstances, application.instances),
         ctx.plugin(LocalCatalog, application.catalog),
         ctx.plugin(LocalSources, application.sources),
+        ctx.plugin(LocalContents, application),
       ]
       await Promise.all(bound.map(fiber => fiber.await()))
     },

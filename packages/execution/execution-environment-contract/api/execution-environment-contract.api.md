@@ -195,6 +195,7 @@
 - `judgeRequirement` · `judge.d.ts`
 - `managedResourceSchema` · `operation-schemas.d.ts`
 - `matchProviders` · `judge.d.ts`
+- `nameGlob` · `facilities/files.d.ts`
 - `observeRetainedParamsSchema` · `operation-schemas.d.ts`
 - `observeRetainedResultSchema` · `operation-schemas.d.ts`
 - `operationSchemas` · `operation-schemas.d.ts`
@@ -884,6 +885,7 @@ export type FileSearchPattern = {
     readonly by: 'regex';
     readonly regex: string;
 };
+export declare function nameGlob(partOrGlob: string): string;
 export type FileSearchPosition = {
     readonly path: string;
     readonly line?: number;
@@ -894,6 +896,10 @@ export type FileSearchRequest<P> = FileRequest<P> & {
     readonly recursive: boolean;
     readonly excludeDirectories?: readonly string[];
     readonly ignoreFiles?: readonly string[];
+    readonly ignoreAbove?: readonly {
+        readonly start: string;
+        readonly text: string;
+    }[];
     readonly after?: FileSearchPosition;
     readonly limit?: number;
 };
@@ -1421,7 +1427,7 @@ export { describeFacility } from './facility.ts';
 export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOperation, FacilityReason, FacilityRequest, FacilityResult, } from './facility.ts';
 export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';
 export type { FileEffect, FileRoots, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
-export { filesFacility } from './facilities/files.ts';
+export { filesFacility, nameGlob } from './facilities/files.ts';
 export type { FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileEntry, FileIdentity, FileInformation, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
 export type { BetweenSegments, CommandFacility, CommandOutcome, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';

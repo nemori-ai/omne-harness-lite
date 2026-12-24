@@ -8,8 +8,11 @@ type IgnoreRule = Readonly<{
   matches: Glob
 }>
 
-/** The rules of the files of one directory, in the order they are written. `base` is empty or ends with a slash. */
-export type IgnoreLayer = Readonly<{ base: string; rules: readonly IgnoreRule[] }>
+/** The rules of the files of one directory, in the order they are written; `below` puts a path below that directory. */
+export type IgnoreLayer = Readonly<{
+  below(path: string): string
+  rules: readonly IgnoreRule[]
+}>
 
 /** An escaped space at the end is kept, as git keeps it. */
 function withoutTrailingSpaces(line: string): string {
@@ -45,8 +48,8 @@ export function isIgnored(
   layers: readonly IgnoreLayer[],
   entry: Readonly<{ path: string; name: string; directory: boolean }>,
 ): boolean {
-  for (const { base, rules } of layers.toReversed()) {
-    const below = entry.path.slice(base.length)
+  for (const { below: placed, rules } of layers.toReversed()) {
+    const below = placed(entry.path)
     const decided = rules.findLast(
       rule =>
         (entry.directory || !rule.directoryOnly) &&
@@ -55,4 +58,27 @@ export function isIgnored(
     if (decided !== undefined) return !decided.negated
   }
   return false
+}
+
+export type IgnoreFile = Readonly<{ directory: string; text: string }>
+
+/** Whether git would leave a path out, by the ignore files of a tree, the highest first; the top directory is ''. What is in a directory left out is left out too. */
+export function ignoredPaths(
+  files: readonly IgnoreFile[],
+): (path: string, directory: boolean) => boolean {
+  const layers = files.map(({ directory, text }) => {
+    const base = directory === '' ? '' : `${directory}/`
+    return { base, below: (path: string) => path.slice(base.length), rules: parseIgnoreRules(text) }
+  })
+  return (path, directory) => {
+    const names = path.split('/')
+    return names.some((name, index) => {
+      const at = names.slice(0, index + 1).join('/')
+      const entry = { path: at, name, directory: directory || index < names.length - 1 }
+      return isIgnored(
+        layers.filter(({ base }) => at.startsWith(base)),
+        entry,
+      )
+    })
+  }
 }

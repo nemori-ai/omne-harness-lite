@@ -4,6 +4,7 @@ import {
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
 import type { HostFilesLimits } from '../host-file-tree.ts'
+import { parseIgnoreRules } from './ignore-rules.ts'
 import { isEntryName } from './names.ts'
 import { compilePattern } from './pattern.ts'
 import { isSearchPosition, type SearchAsked } from './walk.ts'
@@ -51,6 +52,10 @@ export function searchAsked(
     recursive: request.recursive,
     exclude: new Set(request.excludeDirectories),
     ignoreFiles: [...(request.ignoreFiles ?? [])],
+    ignoreAbove: (request.ignoreAbove ?? []).map(({ start, text }) => ({
+      below: path => `${start}/${path}`,
+      rules: parseIgnoreRules(text),
+    })),
     after,
     outside: outsideReads(scope, request.path),
     limits: {

@@ -6,6 +6,7 @@ import { combinationManifest, manifestDigest, type SqlStorage } from '@omne-harn
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import {
   workspaceCatalogKey,
+  workspaceContentsKey,
   workspaceGovernanceKey,
   workspaceInstancesKey,
   workspaceSourcesKey,
@@ -23,9 +24,11 @@ import {
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import { workspaceOutsideFilesSettings } from '@omne-harness/workspace-local'
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
+import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
+import { createHostContents } from './contents.ts'
 
 /** The name of this node. A position belongs to at most one active instance of a node. */
 export const workspaceConfig = z.strictObject({ node: z.string().min(1) })
@@ -50,6 +53,7 @@ export const workspaceRow = defineRow({
       workspaceInstancesKey,
       workspaceCatalogKey,
       workspaceSourcesKey,
+      workspaceContentsKey,
       workspaceTypesKey,
     ],
     injects: [storageKey, dynamisKey],
@@ -75,6 +79,7 @@ export const workspaceRow = defineRow({
         standing: () => ctx.get(tenantStandingKey) as TenantStandingSource | undefined,
       }),
       sources: { files: localSourceFiles, digests: assetDigests },
+      contents: createHostContents(() => runTimeOf(ctx).now()),
     })
     await provider.await()
     // The workspace declares the setting; the assembly hands it to the independent settings point.

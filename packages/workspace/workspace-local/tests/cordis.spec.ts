@@ -11,6 +11,7 @@ import { StorageService } from '@omne-harness/sql-contract/cordis'
 import { operationId } from '@omne-harness/workspace-contract'
 import {
   workspaceCatalogKey,
+  workspaceContentsKey,
   workspaceGovernanceKey,
   workspaceInstancesKey,
   workspaceSourcesKey,
@@ -43,10 +44,22 @@ const KEYS = [
   workspaceInstancesKey,
   workspaceCatalogKey,
   workspaceSourcesKey,
+  workspaceContentsKey,
 ]
 const sources = {
   files: localSourceFiles,
   digests: { file: () => 'f', package: () => 'p' },
+}
+const absent = async () => ({ kind: 'absent' }) as const
+const looked: string[] = []
+const contents = {
+  list: absent,
+  look: async ({ root, path }: { root: string; path: string }) => {
+    looked.push(`${root}:${path}`)
+    return absent()
+  },
+  read: absent,
+  find: absent,
 }
 const ALICE = fakeAccess(1)
 
@@ -68,6 +81,7 @@ it('starts when the storage is there, binds every face, and reads the types on t
       authority: fakeAuthority(),
       node: 'node-1',
       sources,
+      contents,
     })
     for (const key of KEYS) expect(ctx.get(key)).toBeUndefined()
     await ctx.plugin(FixtureStorage, world.storage).await()
@@ -95,6 +109,12 @@ it('starts when the storage is there, binds every face, and reads the types on t
       attachment: { basis: 'unpinned' },
     })
     expect(readdirSync(address)).toEqual(['README.md'])
+    const files = ctx.get(workspaceContentsKey)!
+    expect(await files.look(ALICE, { ...made.value, path: 'README.md' })).toEqual(await absent())
+    expect(await files.look(fakeAccess(2), { ...made.value, path: 'README.md' })).toEqual({
+      kind: 'not-permitted',
+    })
+    expect(looked).toEqual([`${address}:README.md`])
 
     await contributor.dispose()
     expect(await ctx.get(workspaceInstancesKey)!.verify(ALICE, made.value)).toEqual({
@@ -133,6 +153,7 @@ it('refuses an empty node name', async () => {
       authority: fakeAuthority(),
       node: '',
       sources,
+      contents,
     })
     await expect(local.await()).rejects.toThrow(/node name/)
   } finally {

@@ -4,6 +4,8 @@ import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/co
 import type {
   ManagementType,
   WorkspaceCatalog,
+  WorkspaceFileNews,
+  WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
   WorkspaceSources,
@@ -75,6 +77,23 @@ export abstract class WorkspaceSourcesService extends Service implements Workspa
   abstract readonly open: WorkspaceSources<unknown>['open']
 }
 export const workspaceSourcesKey = WorkspaceSourcesService.provide
+
+/** @owner packages/workspace/workspace-cordis-contract */
+export abstract class WorkspaceContentsService extends Service implements WorkspaceFiles<unknown> {
+  static readonly provide = 'workspaceContents'
+
+  constructor(ctx: Context) {
+    super(ctx, WorkspaceContentsService.provide)
+  }
+
+  abstract readonly list: WorkspaceFiles<unknown>['list']
+  abstract readonly look: WorkspaceFiles<unknown>['look']
+  abstract readonly read: WorkspaceFiles<unknown>['read']
+  abstract readonly find: WorkspaceFiles<unknown>['find']
+  /** What is told here is heard in this process only; the assembly carries it to the others. */
+  abstract readonly news: WorkspaceFileNews
+}
+export const workspaceContentsKey = WorkspaceContentsService.provide
 
 export const WORKSPACE_TYPES_POINT = 'workspace.types'
 
@@ -221,6 +240,7 @@ declare module '@deepseek-ai/cordis' {
     workspaceInstances: WorkspaceInstancesService
     workspaceCatalog: WorkspaceCatalogService
     workspaceSources: WorkspaceSourcesService
+    workspaceContents: WorkspaceContentsService
     workspaceTypes: WorkspaceTypesService
   }
 }

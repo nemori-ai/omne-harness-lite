@@ -31,6 +31,7 @@ const asked = (overrides: Partial<SearchAsked>): SearchAsked => ({
   recursive: true,
   exclude: new Set(),
   ignoreFiles: [],
+  ignoreAbove: [],
   after: undefined,
   outside: () => false,
   limits: { hits: 100, entries: 100, timeMs: 10, fileBytes: 1000 },

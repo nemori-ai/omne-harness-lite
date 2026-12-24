@@ -85,6 +85,10 @@ export type FileSearchPattern =
   | { readonly by: 'text'; readonly text: string }
   | { readonly by: 'regex'; readonly regex: string }
 
+export function nameGlob(partOrGlob: string): string {
+  return /[*?[{/]/u.test(partOrGlob) ? partOrGlob : `*${partOrGlob.replaceAll('\\', '\\\\')}*`
+}
+
 /** The last entry looked at, by its path below the start, and the last line in a file not read to its end. */
 export type FileSearchPosition = { readonly path: string; readonly line?: number }
 
@@ -93,8 +97,9 @@ export type FileSearchRequest<P> = FileRequest<P> & {
   readonly ignoreCase?: boolean
   readonly recursive: boolean
   readonly excludeDirectories?: readonly string[]
-  /** The names of files written as a .gitignore is, read in each directory searched. */
   readonly ignoreFiles?: readonly string[]
+  /** What such files say in the directories above the start, the highest first; `start` is the start below each. */
+  readonly ignoreAbove?: readonly { readonly start: string; readonly text: string }[]
   readonly after?: FileSearchPosition
   readonly limit?: number
 }

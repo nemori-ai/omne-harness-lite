@@ -1,8 +1,9 @@
-import type {
-  FacilityResult,
-  FileSearchPattern,
-  FileSearchPosition,
-  FileSkips,
+import {
+  nameGlob,
+  type FacilityResult,
+  type FileSearchPattern,
+  type FileSearchPosition,
+  type FileSkips,
 } from '@omne-harness/execution-environment-contract'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import { facilityFailure } from './files-edits.ts'
@@ -68,11 +69,6 @@ export async function listEntries(files: Files, args: Arguments, header: string)
     ),
     data: { entries, next: value.next ?? null, skipped: value.skipped },
   }
-}
-
-/** A name without a wildcard is part of a name, as it is in every other search a person or a model knows. */
-function nameGlob(pattern: string): string {
-  return /[*?[{/]/u.test(pattern) ? pattern : `*${pattern.replaceAll('\\', '\\\\')}*`
 }
 
 function patternOf(args: Arguments): FileSearchPattern {

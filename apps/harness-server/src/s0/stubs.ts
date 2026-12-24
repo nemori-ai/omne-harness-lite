@@ -331,6 +331,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'workspaceInstances',
       'workspaceCatalog',
       'workspaceSources',
+      'workspaceContents',
       'workspaceTypes',
     ],
     injects: ['storage', 'dynamis'],

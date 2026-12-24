@@ -740,7 +740,7 @@ flowchart LR
 | `media-converters` | 无 |
 | `media-engine-transcribe` | 无 |
 | `media-engine-pdf` | 无 |
-| `workspace` | `ABOUT_THE_NODE`（固定的／进程／—） |
+| `workspace` | `ABOUT_THE_NODE`（固定的／进程／—）；`known`（进程自己的／进程／—） |
 | `usage` | 无 |
 | `usage-adapters` | 无 |
 | `session-provider` | `cursors`（进程自己的／进程／—）；`inputs`（进程自己的／进程／—）；`operations`（进程自己的／进程／—）；`tenants`（进程自己的／进程／—） |
