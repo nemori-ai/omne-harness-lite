@@ -11,71 +11,73 @@ function generator(seed: number) {
   }
 }
 
-function fact(index: number, ended: boolean): TransportFact {
-  return ended
-    ? { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } }
-    : { kind: 'block-delta', index: '0', delta: `d${index}` }
+function fact(index: number, kind: 'plain' | 'content' | 'ended'): TransportFact {
+  if (kind === 'ended') return { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } }
+  return { kind: 'block-delta', index: String(index), delta: kind === 'content' ? 'd' : '' }
 }
 
 it('P and Q hold for random orders of yield, body claim, proof and replay', () => {
   let proofs = 0
+  let late = 0
   for (let seed = 1; seed <= 4000; seed++) {
     const next = generator(seed)
     const record = createReceiveRecord()
     const yielded: TransportFact[] = []
-    const proven: TransportFact[] = []
-    let sinceProof: TransportFact[] = []
+    const asked: TransportFact[] = []
     let bodyRead = false
     let ended = false
     let voided = false
-    let last: { window: string; batch: TransportFact[] } | null = null
+    let deferred = false
+    let last: { window: string; batch: TransportFact[]; answer: boolean } | null = null
     let windows = 0
     for (let step = 0; step < 24; step++) {
       const action = next(10)
       if (action < 4 && !ended) {
-        const made = fact(yielded.length, next(6) === 0)
+        const drawn = next(24)
+        const made = fact(yielded.length, drawn < 4 ? 'ended' : drawn === 4 ? 'content' : 'plain')
         if (made.kind === 'ended') ended = true
         record.yielded(made)
         yielded.push(made)
-        if (!voided) sinceProof.push(made)
       } else if (action === 4) {
         record.bodyClaimed()
         bodyRead = true
       } else if (action < 8) {
-        const shape = next(5)
+        const since = yielded.slice(asked.length)
+        const shape = next(12)
         const batch =
-          shape < 2
-            ? [...sinceProof]
-            : shape === 2
-              ? sinceProof.slice(1)
-              : shape === 3
-                ? [...sinceProof, fact(999, false)]
-                : sinceProof.slice(0, -1)
+          shape < 8
+            ? since
+            : shape < 10
+              ? since.slice(0, -1)
+              : shape === 10
+                ? since.slice(1)
+                : [...since, fact(999, 'plain')]
         const window = `w${++windows}`
         const answer = record.prove(window, batch)
-        const expected = !voided && isDeepStrictEqual(batch, sinceProof) && (!bodyRead || ended)
-        expect(answer, `seed ${seed} step ${step}`).toBe(expected)
+        if (!isDeepStrictEqual(since.slice(0, batch.length), batch)) voided = true
+        const whole = batch.length === since.length
+        const provable = whole && (!bodyRead || ended)
+        if (!provable && batch.some(one => one.kind === 'block-delta' && one.delta !== ''))
+          voided = true
+        expect(answer, `seed ${seed} step ${step}`).toBe(!voided && provable)
+        if (!voided) {
+          asked.push(...batch)
+          last = { window, batch, answer }
+        }
         if (answer) {
           proofs++
-          proven.push(...batch)
-          expect(proven, `seed ${seed} step ${step}: P`).toEqual(yielded)
+          if (deferred) late++
+          expect(asked, `seed ${seed} step ${step}: P`).toEqual(yielded)
           expect(!bodyRead || ended, `seed ${seed} step ${step}: Q`).toBe(true)
-          last = { window, batch }
-          sinceProof = []
-        } else {
-          voided = true
-          sinceProof = []
-        }
+        } else deferred = true
       } else if (last !== null) {
-        const same = next(3) !== 0
-        const answer = record.prove(last.window, same ? last.batch : [fact(998, false)])
-        expect(answer, `seed ${seed} step ${step}: replay`).toBe(!voided && same)
-        if (!answer) {
-          voided = true
-          sinceProof = []
-        }
+        const same = next(6) !== 0
+        const answer = record.prove(last.window, same ? last.batch : [fact(998, 'plain')])
+        if (!same) voided = true
+        expect(answer, `seed ${seed} step ${step}: replay`).toBe(!voided && last.answer)
       }
     }
   }
   expect(proofs).toBeGreaterThan(1000)
+  expect(late).toBeGreaterThan(200)
 })

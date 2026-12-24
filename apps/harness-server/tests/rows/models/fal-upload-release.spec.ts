@@ -107,7 +107,7 @@ describe('editing a video through the fal store on the release tree (C3, C7, C8)
               command: 'generate',
               params: {
                 model: EDITOR,
-                parameters: { videos: clip, prompt: 'make the sky blue', resolution: '480p' },
+                parameters: { sourceVideo: clip, prompt: 'make the sky blue', resolution: '480p' },
               },
               intent: 'edit the clip',
             },

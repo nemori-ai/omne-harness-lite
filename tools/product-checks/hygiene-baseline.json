@@ -154,7 +154,7 @@
       },
       "packages/assets/settings/src/tenant-settings.ts": {
         "count": 1,
-        "longest": 202
+        "longest": 183
       },
       "packages/common/json-text/src/read.ts": {
         "count": 1,
@@ -398,7 +398,7 @@
       },
       "packages/model/model/src/commands/commands.ts": {
         "count": 2,
-        "longest": 401
+        "longest": 396
       },
       "packages/model/model/src/commands/initial.ts": {
         "count": 1,

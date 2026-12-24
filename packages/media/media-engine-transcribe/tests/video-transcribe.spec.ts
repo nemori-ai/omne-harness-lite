@@ -48,7 +48,7 @@ describe('the engine video.transcribe', () => {
       },
     ])
     expect(w.prepared[0]?.parameters).toEqual({
-      audios: [referenceOf('staged-1', 'audio/wav', 8)],
+      sourceAudio: [referenceOf('staged-1', 'audio/wav', 8)],
       language: 'en',
     })
   })

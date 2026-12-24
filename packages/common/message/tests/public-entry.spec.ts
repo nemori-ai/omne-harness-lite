@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest'
 import { LOG_MESSAGE_ROLES, messageIdEquals, parseMessageId } from '@omne-harness/message'
 
+const rootEntry = await import('@omne-harness/message')
+
 const BODY = 'abcdefghijklmnopqrstuv'
 const OTHER = 'abcdefghijklmnopqrstuw'
 
-it('exports the six log roles and does not export a mint function', async () => {
+it('exports the six log roles and does not export a mint function', () => {
   expect([...LOG_MESSAGE_ROLES]).toEqual([
     'user',
     'assistant',
@@ -13,7 +15,7 @@ it('exports the six log roles and does not export a mint function', async () => 
     'system_reminder',
     'compaction',
   ])
-  const root = (await import('@omne-harness/message')) as Record<string, unknown>
+  const root = rootEntry as Record<string, unknown>
   expect(root.mintMessageId).toBeUndefined()
 })
 
@@ -38,8 +40,8 @@ it('compares parsed ids by exact text', () => {
   expect(messageIdEquals(left.value, right.value)).toBe(false)
 })
 
-it('exports exactly the message runtime names, with no mint function and no part helper', async () => {
-  const root = (await import('@omne-harness/message')) as Record<string, unknown>
+it('exports exactly the message runtime names, with no mint function and no part helper', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'LOG_MESSAGE_ROLES',
     'REPLAY_PREFIX_MAX_LENGTH',

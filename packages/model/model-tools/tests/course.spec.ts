@@ -40,6 +40,7 @@ describe('how a question is settled to go out', () => {
     { storage: 'media', key: 'k', mediaType: 'image/png', bytes: '1', digest: 'sha256:1' },
   ]
   const pictured = { command: 'chat', params: { ...chat.params, media } } as const
+  const opened = { command: 'chat', params: { ...chat.params, opening: { media } } } as const
   const decide = { command: 'decide', params: { model: 'm', ask: {} } } as never
   const on = new Map<string, unknown>([
     ['batchFirst', true],
@@ -67,6 +68,7 @@ describe('how a question is settled to go out', () => {
     const normal = (why: string) => ({ kind: 'normal', why })
     expect(await settle(chat, on, false)).toEqual({ course: normal('model'), asked: [model] })
     expect(await settle(pictured, on)).toEqual({ course: normal('media'), asked: [model] })
+    expect(await settle(opened, on)).toEqual({ course: normal('media'), asked: [model] })
     expect(await settle(pictured, on, false)).toEqual({ course: normal('model'), asked: [model] })
     expect(await settle(chat, on, null)).toEqual({ course: normal('plain'), asked: [model] })
     const off = new Map([...on, ['batchFirst', false]])

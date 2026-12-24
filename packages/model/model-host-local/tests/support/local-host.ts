@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import { testExecutor } from './executor.ts'
 import { join } from 'node:path'
 import { accountCodec, organizationCodec, tenant, tenantEquals } from '@omne-harness/legal-identity'
@@ -16,7 +17,11 @@ import {
   type LlmModelRequest,
   type ModelFailure,
 } from '@omne-harness/model-contract'
-import { type ModelSendBoundary, type TransportFact } from '@omne-harness/model-contract/provider'
+import type {
+  ModelClock,
+  ModelSendBoundary,
+  TransportFact,
+} from '@omne-harness/model-contract/provider'
 import { anthropicTokenizerResources, createAnthropicFamily } from '@omne-harness/pi-ai-anthropic'
 import { createOpenAiFamily, openAiTokenizerResources } from '@omne-harness/pi-ai-openai'
 import { composeFamilies, type ProxyConfig } from '@omne-harness/pi-ai-transport'
@@ -159,6 +164,15 @@ export type Gateway = Readonly<{
   connectTimeoutMs?: number
 }>
 
+/** Real time: a batch of facts is saved when its wait is over, as in the product. */
+const CLOCK: ModelClock = {
+  now: () => new Date().toISOString(),
+  waitUntil: (instant, signal) =>
+    delay(Math.max(0, Date.parse(instant) - Date.now()), 'elapsed' as const, { signal }).catch(
+      () => 'cancelled' as const,
+    ),
+}
+
 export function assembleLocalHost(input: LocalHostInput) {
   const { request, label, gateway } = input
   const scope = tenantOf('5')
@@ -240,7 +254,7 @@ export function assembleLocalHost(input: LocalHostInput) {
     providers: ['openrouter'],
   })
   const host = assembleLocalModel({
-    clock: { now: () => new Date().toISOString() },
+    clock: CLOCK,
     ...(input.requestDisclosure === undefined
       ? {}
       : { requestDisclosure: input.requestDisclosure }),
@@ -282,11 +296,11 @@ export function assembleLocalHost(input: LocalHostInput) {
           adoption: request.retryPolicy,
           policy: input.retry,
           replayResend: { max: 1 },
-          clock: memory.dependencies.clock,
+          clock: CLOCK,
           random: () => 0,
         })
   const provider = createModelRuntime(
-    { ...memory.dependencies, send: sent.boundary, retry },
+    { ...memory.dependencies, clock: CLOCK, send: sent.boundary, retry },
     CONFIGURATION,
   )
   const access = { principal, tenant: scope }

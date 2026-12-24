@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports the attribution of falls, the provenance of versions and their directories, nothing of Cordis', async () => {
-  const root = (await import('@omne-harness/assembly-cordis')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/assembly-cordis')
+
+it('the root entry exports the attribution of falls, the provenance of versions and their directories, nothing of Cordis', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'MANIFEST_FILE',
     'POINTER_FILE',

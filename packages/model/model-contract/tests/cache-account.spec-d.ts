@@ -30,7 +30,7 @@ it('an assembled input states its chain with no default, over the content the ru
     'followUp' | 'change' | 'continues'
   >()
   expectTypeOf<AssembledModelInput['followUp']>().toEqualTypeOf<FollowUp>()
-  expectTypeOf<FollowUp>().toEqualTypeOf<'expected' | 'none'>()
+  expectTypeOf<FollowUp>().toEqualTypeOf<'expected' | 'opening' | 'none'>()
   expectTypeOf<AssembledModelInput['change']>().toEqualTypeOf<DeclaredChange>()
   expectTypeOf<DeclaredChange>().toEqualTypeOf<
     'none' | 'system-prompt' | 'tool-set' | 'compaction' | 'extension' | 'withdrawn' | 'media-heard'

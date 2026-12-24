@@ -6,22 +6,18 @@ import {
   type JsonValue,
 } from '@omne-harness/json-text'
 import type { NeedBinding, SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract'
-import {
-  createSessionBlockPlugin,
-  type SessionBlockPluginInput,
-} from '@omne-harness/session-adapters/cordis'
 import type { Adoption, SessionAccess } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { describeCall } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import { contentDigest } from '../agent-adoptions/definition-mappings.ts'
-import type { SessionScopeBlock } from './modes.ts'
 import { RECENT_TOOL_CALLS_KEY, recentToolCallsProducer } from './recent-tool-calls-producer.ts'
 
 const text = z.string().min(1)
 const RECENT_LIMIT = 12
 const TARGET_MAX = 60
 const PAGE_BYTES = 65_536
+const PAGES = 2
 const CALL_KINDS = ['message.assistant', 'message.tool']
 const ARGUMENT_LIMITS = {
   maxBytes: 4 * PAGE_BYTES,
@@ -115,7 +111,7 @@ const blocksOf = (entry: unknown): readonly Block[] =>
 function collectAsked(blocks: readonly Block[], asked: Map<string, Summary>): void {
   for (const block of blocks) {
     if (
-      block.kind === 'tool_call' &&
+      (block.kind === 'tool_call' || block.kind === 'tool_call_unparsed') &&
       typeof block.callId === 'string' &&
       typeof block.name === 'string'
     )
@@ -135,15 +131,22 @@ function matchAnswered(
 
 /** Extracts the latest answered tool calls in chronological order, capped at 12. */
 export function recentToolCallsIn(entries: readonly unknown[]): readonly RecentToolCallItem[] {
+  return answeredIn(entries).calls
+}
+
+/** The latest answered calls, and whether a result was read whose call lies further back. */
+function answeredIn(entries: readonly unknown[]) {
   const asked = new Map<string, Summary>()
   const answered: RecentToolCallItem[] = []
+  let unpaired = false
   for (const entry of entries) {
     const blocks = blocksOf(entry)
     collectAsked(blocks, asked)
     const item = matchAnswered(blocks, asked)
     if (item !== null) answered.push(item)
+    else if (blocks[0]?.kind === 'tool_result') unpaired = true
   }
-  return answered.slice(-RECENT_LIMIT)
+  return { calls: answered.slice(-RECENT_LIMIT), unpaired }
 }
 
 function decodePage(entries: readonly Readonly<{ kind: string; payload: JsonValue }>[]): unknown[] {
@@ -161,41 +164,31 @@ export async function recentToolCallsOf(
     | SessionService
     | undefined
   if (service === undefined) return undefined
-  const first = await service.history.begin({
+  let page = await service.history.begin({
     ...access,
     kinds: CALL_KINDS,
     from: null,
     direction: 'backward',
     pageBytes: PAGE_BYTES,
   })
-  if (!('ok' in first)) return undefined
-  const newer = decodePage(first.ok.entries)
-  const fromFirst = recentToolCallsIn(newer)
-  if (first.ok.exhausted || first.ok.next === null || fromFirst.length >= RECENT_LIMIT)
-    return { calls: fromFirst }
-  const second = await service.history.next({ ...access, cursor: first.ok.next })
-  if (!('ok' in second)) return undefined
-  return { calls: recentToolCallsIn([...decodePage(second.ok.entries), ...newer]) }
-}
-
-type Coordinator = SessionBlockPluginInput<
-  typeof RECENT_TOOL_CALLS_KEY,
-  RecentToolCalls
->['coordinator']
-
-export function recentToolCallsScopeBlock(
-  ctx: Context,
-  coordinator: Coordinator,
-): SessionScopeBlock {
-  return {
-    plugin: (tenant, principal) =>
-      createSessionBlockPlugin({
-        name: 'session-recent-tool-calls-block',
-        block: recentToolCallsBlock,
-        tenant,
-        principal,
-        coordinator,
-        value: access => recentToolCallsOf(ctx, access),
-      }),
+  let entries: unknown[] = []
+  for (let read = 1; ; read += 1) {
+    if (!('ok' in page)) return undefined
+    entries = [...decodePage(page.ok.entries), ...entries]
+    const { calls, unpaired } = answeredIn(entries)
+    if (
+      page.ok.exhausted ||
+      page.ok.next === null ||
+      calls.length >= RECENT_LIMIT ||
+      (read >= PAGES && !unpaired)
+    )
+      return { calls }
+    page = await service.history.next({ ...access, cursor: page.ok.next })
   }
 }
+
+/** The block as the release puts it on `session.context-blocks`. */
+export const recentToolCallsSessionBlock = (ctx: Context) => ({
+  born: recentToolCallsBlock,
+  read: (access: SessionAccess<unknown>) => recentToolCallsOf(ctx, access),
+})

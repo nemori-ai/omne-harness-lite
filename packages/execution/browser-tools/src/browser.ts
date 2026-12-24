@@ -52,7 +52,7 @@ import {
   parseConstruction,
   type Arguments,
 } from '@omne-harness/tool-definitions/authoring'
-import { EXTERNAL_DATA } from '@omne-harness/tool-definitions/authoring'
+import { externalData } from '@omne-harness/tool-definitions/authoring'
 import { everyStepDone } from './steps.ts'
 import { releaseTargetOf } from '@omne-harness/tool-definitions/authoring'
 import {
@@ -112,8 +112,7 @@ function eventLine(event: PageEvent): string {
       return '- a person had this page; read it again before acting on it'
   }
 }
-const external = (lines: readonly string[]) =>
-  [EXTERNAL_DATA.begin, ...lines, EXTERNAL_DATA.end].join('\n')
+const external = (lines: readonly string[]) => externalData(lines.join('\n'))
 const events = (list: readonly PageEvent[]) =>
   list.length === 0 ? [] : ['page events:', ...list.map(eventLine)]
 

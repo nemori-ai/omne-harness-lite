@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 
-it('the public entries export the registry, its ports and the test doubles', async () => {
-  const root = (await import('@omne-harness/goal')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/goal')
+const testingEntry = await import('@omne-harness/goal/testing')
+
+it('the public entries export the registry, its ports and the test doubles', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     ['ask', 'changedIn', 'clearClosure', 'closureOf', 'commitGoal', 'createGoals'].concat([
       'decideCommand',
@@ -13,6 +16,6 @@ it('the public entries export the registry, its ports and the test doubles', asy
       'withClosure',
     ]),
   )
-  const testing = (await import('@omne-harness/goal/testing')) as Record<string, unknown>
+  const testing = testingEntry as Record<string, unknown>
   expect(Object.keys(testing)).toContain('storeConformance')
 })

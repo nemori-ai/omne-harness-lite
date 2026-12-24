@@ -299,7 +299,7 @@ export function createRuntimeAuthorExecution(
       const executionFailure =
         call.outcome.kind === 'failed'
           ? call.outcome.reason
-          : 'failure' in closed.outcome
+          : 'failure' in closed.outcome && closed.interrupted === null
             ? closed.outcome.failure.reason
             : null
       let projected:

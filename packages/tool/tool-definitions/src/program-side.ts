@@ -5,13 +5,16 @@ import { canonicalDigest } from '@omne-harness/tool'
 import type {
   Adoption,
   ParameterContract,
+  ProgramCallFailure,
   ToolProgramAccess,
   ToolProgramDeclaration,
   ToolReleaseDescriber,
   ToolReleaseTargeter,
+  ToolResult,
   ToolReturnDeclaration,
 } from '@omne-harness/tool-contract'
 import {
+  callContextOf,
   defineToolOperation,
   describedAdoption,
   isProgramCall,
@@ -22,6 +25,7 @@ import {
   type ToolOperation,
   type ToolOperationParameters,
   type ToolProgramOutput,
+  type ToolSegmentContext,
   type ToolWaitContract,
 } from '@omne-harness/tool-contract/provider'
 import { adoption as vocabulary, tree } from './protocol.ts'
@@ -38,7 +42,7 @@ export type ProgramSide =
 export type Answer = Readonly<{
   text: string
   data?: unknown
-  failure?: import('@omne-harness/tool-contract').ProgramCallFailure
+  failure?: ProgramCallFailure
   ephemeralGroup?: string
 }>
 
@@ -128,7 +132,7 @@ function isAnswer(value: unknown): value is Answer {
   )
 }
 
-function programOutput(name: string, side: Data): ToolProgramOutput<Answer> {
+function programOf(name: string, side: Data) {
   const identity = declared(name, side).schema
   return {
     kind: 'json',
@@ -145,6 +149,42 @@ function programOutput(name: string, side: Data): ToolProgramOutput<Answer> {
           }),
       }),
     },
+  } as const
+}
+
+const shortly = (failure: ProgramCallFailure, maximum: number): ProgramCallFailure => ({
+  ...failure,
+  message: bounded(failure.message, Math.min(maximum, FAILURE_MESSAGE_MAX_BYTES)),
+})
+
+export type BlocksAnswer = Readonly<{
+  result: ToolResult<ToolMessageContentBlock>
+  data?: unknown
+  failure?: ProgramCallFailure
+}>
+
+export function blocksSide(name: string, side: ProgramSide | undefined, maximum: number) {
+  if (side === undefined || side.kind === 'closed') return undefined
+  const { contract, schema } = declared(name, side)
+  return {
+    returns: declared(name, side),
+    program: programOf(name, side),
+    given(
+      { result, data, failure }: BlocksAnswer,
+      call: ToolExecutionContext | ToolSegmentContext,
+    ) {
+      if (!isProgramCall(callContextOf(call) as ToolExecutionContext)) return result
+      if (failure !== undefined)
+        return { ...result, data: { kind: 'none', failure: shortly(failure, maximum) } } as const
+      if (data === undefined) return result
+      return { ...result, data: { kind: 'json', contract, schema, value: toJson(data) } } as const
+    },
+  }
+}
+
+function programOutput(name: string, side: Data): ToolProgramOutput<Answer> {
+  return {
+    ...programOf(name, side),
     failure: value => value.failure,
     encode: value => succeed(value.data === undefined ? null : toJson(value.data)),
   }
@@ -249,10 +289,7 @@ export function commandOperation<A, E>(
     if (failure !== undefined)
       return {
         text: shown,
-        failure: {
-          ...failure,
-          message: bounded(failure.message, Math.min(maximum, FAILURE_MESSAGE_MAX_BYTES)),
-        },
+        failure: shortly(failure, maximum),
         ...group,
       }
     const given = side?.kind === 'value' || isProgramCall(execution) ? data : undefined

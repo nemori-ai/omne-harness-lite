@@ -100,6 +100,16 @@ it('gives no value when the facility refuses, so that a program sees a failure',
   expect(read.text).toMatch(/^rejected /)
   expect('data' in read).toBe(false)
   expect(read).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
+  const nowhere = {
+    ...fixture.environment,
+    files: {
+      ...fixture.environment.files,
+      read: async () => ({ kind: 'unresolved', requestId: 'fixture' }) as const,
+    },
+  }
+  const unresolved = await runForProgram(author(fixture), 'read', { path: '/gone.txt' }, nowhere)
+  expect(unresolved.text).toMatch(/^unresolved /)
+  expect(unresolved).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
   const environment = {
     ...fixture.environment,
     files: {

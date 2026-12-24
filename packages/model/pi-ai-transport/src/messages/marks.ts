@@ -34,6 +34,11 @@ export function cacheMarks(
   followUp: FollowUp,
 ): readonly number[] {
   const start = layout.tools + layout.system
+  if (followUp === 'opening') {
+    const [first, second] = layout.turns
+    const opening = second === undefined ? start : start + (first?.parts ?? 0)
+    return opening > 0 ? [opening] : []
+  }
   const length = layout.turns.reduce((sum, turn) => sum + turn.parts, start)
   const held = new Set(belief?.held ?? [])
   const live = (at: number): boolean => followUp === 'expected' || held.has(at)

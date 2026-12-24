@@ -403,17 +403,30 @@ it('preserves legal sealed thinking, voice, image and file values without readin
   expect((await f.read()).page.parts).toEqual(parts)
 })
 
-it('settles a sealed reasoning state as the real Model does, whole and without trims', async () => {
-  const f = await setup()
-  const state = judgePart({
+it.each([
+  {
     kind: 'reasoning_state',
     id: 'rs',
     visibility: { toHuman: false, toModel: true },
     payload: { kind: 'string', value: 'sealed' },
     pairs: [],
-  })
-  if ('rejected' in state || state.ok.kind !== 'reasoning_state')
-    throw new Error('reasoning state fixture')
+  },
+  {
+    kind: 'tool_call_unparsed',
+    id: 'cut',
+    visibility: { toHuman: true, toModel: true },
+    callId: 'call-1',
+    name: 'read',
+    raw: '{"path":',
+  },
+])('settles a sealed $kind as the real Model does, whole and without trims', async block => {
+  const f = await setup()
+  const state = judgePart(block)
+  if (
+    'rejected' in state ||
+    (state.ok.kind !== 'reasoning_state' && state.ok.kind !== 'tool_call_unparsed')
+  )
+    throw new Error('sealed block fixture')
   const parts: ResultPart[] = [{ kind: 'sealed', block: state.ok, trims: [] }]
   f.settle(parts, 100000)
   expect((await f.read()).page.parts).toEqual(parts)

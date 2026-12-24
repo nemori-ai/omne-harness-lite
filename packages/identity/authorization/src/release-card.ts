@@ -27,6 +27,7 @@ export type ReleaseCardLanding =
 
 /** What the card is about: the action as the system resolved it, never text the model wrote. */
 export type ReleaseCardAction = Readonly<{
+  title?: string
   tool: string
   command: string | null
   preview: string
@@ -123,7 +124,7 @@ export function releaseCard(action: ReleaseCardAction, offer: ReleaseOffer): Rel
   }
   const [first, ...rest] = RELEASE_OPTIONS
   return {
-    title: `要执行 ${call}，放行吗？`,
+    title: `${action.title ?? `要执行 ${call}`}，放行吗？`,
     target,
     gateTitle: action.gateTitle,
     arguments: argumentsOf(action.effectiveArguments),

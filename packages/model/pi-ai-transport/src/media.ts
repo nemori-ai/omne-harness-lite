@@ -277,7 +277,7 @@ export function generationInputs(
     if (typeof value !== 'object' || declared?.kind !== 'media' || wire === undefined) continue
     const edge = { maxWidth: IMAGE_EDGE, maxHeight: IMAGE_EDGE }
     const image = declared.modality === 'image' ? edge : null
-    const limits = { mediaTypes: wire.mediaTypes, maxBytes: Number(declared.maxBytes), image }
+    const limits = { mediaTypes: declared.mediaTypes, maxBytes: Number(declared.maxBytes), image }
     for (const reference of value)
       if (!inputs.has(referenceKey(reference)))
         inputs.set(referenceKey(reference), { reference, limits })

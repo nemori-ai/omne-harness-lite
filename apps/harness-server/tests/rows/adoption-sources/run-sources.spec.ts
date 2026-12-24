@@ -80,6 +80,7 @@ function world(read: RunSourcesPorts['readWork'], adopt?: WorkspaceSources<unkno
     atPoint: () => undefined,
     effectOf: () => undefined,
     portraitOf: () => undefined,
+    elsewhereOf: () => undefined,
   }
   const adopted: unknown[] = []
   const reported: string[] = []

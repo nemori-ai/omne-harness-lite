@@ -2,12 +2,14 @@ import { readOwnJson } from '../own-json.ts'
 import { createHash } from 'node:crypto'
 import type { ContentReference } from '@omne-harness/content-block'
 import { writeJsonText, type JsonLimits } from '@omne-harness/json-text'
-import type {
-  GenerationMediaOutput,
-  GenerationParameter,
-  ModelFault,
-  Supplier,
-  TransportFailure,
+import {
+  generationPairs,
+  type GenerationMediaOutput,
+  type GenerationParameter,
+  type GenerationParameterDeclaration,
+  type ModelFault,
+  type Supplier,
+  type TransportFailure,
 } from '@omne-harness/model-contract'
 import type { CallAccountReport, SentFact } from '@omne-harness/model-contract/provider'
 import { plainDecimal } from '../chat-completions/decimal.ts'
@@ -16,6 +18,7 @@ import { PROTOCOLS } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
 import type {
   GenerationMediaWire,
+  GenerationWireField,
   PiGenerationBinding,
   PiMaterializedMedia,
   PiResponseDecoder,
@@ -24,7 +27,7 @@ import { referenceKey } from '../media-fit.ts'
 import type { Outcome } from '@omne-harness/operation-result'
 import { recordAdoption, type PiModelRecordHead } from '../family-table.ts'
 import { inHand } from '../product-files.ts'
-import type { PiRequestSend } from '../send.ts'
+import type { PiMadeFile, PiRequestSend, PiUploads } from '../send.ts'
 import type { GenerationRecordData } from './record.ts'
 import { transcriptDecoderOf } from './transcript.ts'
 
@@ -65,9 +68,15 @@ const NOT_DECLARED: TransportFailure = Object.freeze({
   reason: 'not-on-the-wire',
 })
 
-type WireEntry = string | Readonly<Record<string, string | Readonly<Record<string, string>>>>
-type WireValue = string | number | boolean | WireEntry | readonly WireEntry[]
-type Wire = Readonly<Record<string, WireValue>>
+type WireValue =
+  | string
+  | number
+  | boolean
+  | readonly WireValue[]
+  | Readonly<{ [field: string]: WireValue }>
+type WireEntry = string | Readonly<Record<string, WireValue>>
+type WireObject = Record<string, WireValue>
+type Wire = Readonly<WireObject>
 const MEDIA_NOT_READ: TransportFailure = Object.freeze({
   kind: 'invalid',
   field: 'request/parameters',
@@ -80,10 +89,7 @@ export function answeredWhole(
 ): boolean {
   return (
     binding.framing === 'whole' ||
-    parameters.some(
-      ({ name, value }) =>
-        typeof value === 'object' && binding.wire[name]?.media?.framing === 'whole',
-    )
+    parameters.some(({ name }) => binding.wire[name]?.framing === 'whole')
   )
 }
 
@@ -100,7 +106,7 @@ function soundOf(wire: GenerationMediaWire, read: PiMaterializedMedia): WireEntr
 }
 
 function entryOf(wire: GenerationMediaWire, location: string): WireEntry {
-  const kind = wire.entry ?? 'image_url'
+  const kind = wire.entry
   if (kind === 'address' || kind === 'sound') return location
   if (kind === 'input_audio') return { type: kind, input_audio: { data: location } }
   return {
@@ -139,13 +145,88 @@ function entriesOf(
 export function uploadsOf(
   binding: Pick<PiGenerationBinding, 'wire'>,
   parameters: readonly GenerationParameter[],
-): readonly ContentReference[] | null {
-  if (!Object.values(binding.wire).some(wire => wire?.media?.delivery === 'upload')) return null
+): Pick<PiUploads, 'media' | 'made'> | null {
+  const puts = (wire: GenerationWireField | undefined) =>
+    wire?.media?.delivery === 'upload' || wire?.file !== undefined
+  if (!Object.values(binding.wire).some(puts)) return null
   const uploads = new Map<string, ContentReference>()
-  for (const { name, value } of parameters)
-    if (typeof value === 'object' && binding.wire[name]?.media?.delivery === 'upload')
+  const made: PiMadeFile[] = []
+  for (const { name, value } of parameters) {
+    const wire = binding.wire[name]
+    if (typeof value === 'object' && wire?.media?.delivery === 'upload')
       for (const reference of value) uploads.set(referenceKey(reference), reference)
-  return [...uploads.values()]
+    if (typeof value === 'string' && wire?.file !== undefined) made.push(fileOf(wire.file, value))
+  }
+  return { media: [...uploads.values()], made }
+}
+
+type Said = Readonly<{ text: string } | { media: readonly WireEntry[] }>
+
+function holderOf(body: WireObject, within: readonly string[] = []): WireObject {
+  let holder = body
+  for (const name of within) {
+    const next = (holder[name] ?? {}) as WireObject
+    holder[name] = next
+    holder = next
+  }
+  return holder
+}
+
+function mediaWritten(
+  listed: WireValue | undefined,
+  entries: readonly WireEntry[],
+  wire: GenerationMediaWire,
+): WireValue {
+  const [first] = entries
+  return wire.single === true && entries.length === 1 && first !== undefined
+    ? first
+    : [...(Array.isArray(listed) ? listed : []), ...entries]
+}
+
+function saidOf(field: GenerationWireField, value: string | boolean | readonly WireEntry[]): Said {
+  if (typeof value === 'object')
+    return { media: value.map(sound => ({ type: 'input_audio', input_audio: sound }) as WireEntry) }
+  return { text: field.lead === undefined ? String(value) : `${field.lead}\n${String(value)}` }
+}
+
+function messageOf(binding: PiGenerationBinding, said: ReadonlyMap<string, Said>): WireValue {
+  const parts = binding.parameters.flatMap(({ name }) => said.get(name) ?? [])
+  const text = parts.flatMap(part => ('text' in part ? [part.text] : [])).join('\n\n')
+  const media = parts.flatMap(part => ('media' in part ? part.media : []))
+  return media.length === 0 ? text : [{ type: 'text', text }, ...media]
+}
+
+const NUMERIC: ReadonlySet<string> = new Set(['integer', 'decimal'])
+
+function fileOf({ mediaType }: Readonly<{ mediaType: string }>, text: string): PiMadeFile {
+  const bytes = new TextEncoder().encode(text)
+  const digest = `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+  const reference = {
+    storage: 'request',
+    key: digest,
+    mediaType,
+    bytes: String(bytes.byteLength),
+    digest,
+  }
+  return { reference, mime: mediaType, bytes }
+}
+
+function plainWritten(
+  field: GenerationWireField,
+  declared: GenerationParameterDeclaration,
+  value: string | boolean,
+): WireValue {
+  if (field.pairs !== undefined) {
+    const [one, other] = field.pairs
+    return (generationPairs(String(value)) ?? []).map(pair => ({
+      [one]: pair[0],
+      [other]: pair[1],
+    }))
+  }
+  if (field.file !== undefined) return uploadToken(fileOf(field.file, String(value)).reference)
+  const written = typeof value === 'string' ? (field.values?.[value] ?? value) : value
+  const numeric = field.numeric === true || NUMERIC.has(declared.value.kind)
+  return numeric && typeof written === 'string' ? Number(written) : written
 }
 
 function bodyOf(
@@ -153,44 +234,41 @@ function bodyOf(
   parameters: readonly GenerationParameter[],
   media: ReadonlyMap<string, PiMaterializedMedia>,
 ): Outcome<Wire, TransportFailure> {
-  const body: Record<string, WireValue> = {
+  const body: WireObject = {
     ...binding.fixed,
     ...(binding.endpoint === 'queue' ? {} : { model: binding.supplier.model }),
   }
-  const said = new Map<string, string>()
-  for (const { name, value } of parameters) {
+  const said = new Map<string, Said>()
+  for (const { name, value: given } of parameters) {
     const field = binding.wire[name]
     const declared = binding.parameters.find(each => each.name === name)
     if (field === undefined || declared === undefined) return { failure: NOT_DECLARED }
-    if (binding.endpoint === 'completions-media' && field.field === 'content') {
-      if (typeof value === 'object') return { failure: NOT_DECLARED }
-      said.set(name, field.lead === undefined ? String(value) : `${field.lead}\n${String(value)}`)
-      continue
-    }
-    if (typeof value === 'object') {
+    let value: string | boolean | readonly WireEntry[]
+    if (typeof given === 'object') {
       if (field.media === undefined) return { failure: NOT_DECLARED }
-      const entries = entriesOf(value, field.media, media)
+      const entries = entriesOf(given, field.media, media)
       if (!('ok' in entries)) return entries
-      const [first] = entries.ok
-      if (field.media.single === true && entries.ok.length === 1 && first !== undefined) {
-        body[field.field] = first
-        continue
-      }
-      const listed = body[field.field]
-      body[field.field] = [...(Array.isArray(listed) ? listed : []), ...entries.ok]
+      value = entries.ok
+    } else value = given
+    if (value !== false) Object.assign(body, field.sets)
+    if (binding.endpoint === 'completions-media' && field.field === 'content') {
+      said.set(name, saidOf(field, value))
       continue
     }
-    const written = typeof value === 'string' ? (field.values?.[value] ?? value) : value
-    body[field.field] =
-      (field.numeric === true || declared.value.kind === 'integer') && typeof written === 'string'
-        ? Number(written)
-        : written
+    for (const within of field.alsoWithin === undefined
+      ? [field.within]
+      : [field.within, field.alsoWithin]) {
+      const holder = holderOf(body, within)
+      holder[field.field] =
+        typeof value === 'object' && field.media !== undefined
+          ? mediaWritten(holder[field.field], value, field.media)
+          : plainWritten(field, declared, value as string | boolean)
+    }
   }
   if (binding.endpoint === 'images' && !answeredWhole(binding, parameters)) body['stream'] = true
   if (binding.endpoint === 'completions-media') {
-    const parts = binding.parameters.flatMap(({ name }) => said.get(name) ?? [])
     body['stream'] = true
-    body['messages'] = [{ role: 'user', content: parts.join('\n\n') }]
+    body['messages'] = [{ role: 'user', content: messageOf(binding, said) }]
   }
   return { ok: body }
 }
@@ -441,6 +519,9 @@ function mediaDecoderOf(
   }
 }
 
+const productsOf = (parameters: readonly GenerationParameter[]): number =>
+  Number(parameters.find(({ name }) => name === 'count')?.value ?? 1)
+
 /** How one generation is written for a binding, and how its events are read back; the frames bound a product. */
 export function generationCodec(
   binding: PiGenerationBinding,
@@ -450,8 +531,9 @@ export function generationCodec(
 ): Pick<PiRequestSend, 'encode' | 'createDecoder' | 'frameLimits' | 'framing' | 'uploads'> {
   const whole = answeredWhole(binding, parameters)
   const uploads = uploadsOf(binding, parameters)
-  // Base64 grows a product by a third; the rest of an event is small beside it.
+  // Base64 grows a product by a third; the rest of an event is small beside it. A whole answer holds every product.
   const encoded = 4 * Math.ceil(limits.maxProductBytes / 3)
+  const products = whole ? encoded * productsOf(parameters) : encoded
   return {
     encode(media) {
       const body = bodyOf(
@@ -468,7 +550,7 @@ export function generationCodec(
       return { ok: { body: read.value, diagnostics: [], replayPrefix: '', carried: [] } }
     },
     ...(whole ? { framing: 'whole' as const } : {}),
-    ...(uploads === null ? {} : { uploads: { media: uploads, deadlineMs } }),
+    ...(uploads === null ? {} : { uploads: { ...uploads, deadlineMs } }),
     createDecoder: accounting => {
       const framing = PROTOCOLS[binding.endpoint].framing
       if (binding.endpoint === 'transcriptions') return transcriptDecoderOf(accounting)
@@ -480,8 +562,8 @@ export function generationCodec(
       return decoderOf(binding, accounting, whole)
     },
     frameLimits: {
-      maxEventBytes: encoded + 65_536,
-      json: { ...limits.json, maxBytes: encoded + 65_536, maxStringLength: encoded },
+      maxEventBytes: products + 65_536,
+      json: { ...limits.json, maxBytes: products + 65_536, maxStringLength: encoded },
     },
   }
 }

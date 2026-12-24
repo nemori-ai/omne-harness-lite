@@ -3,6 +3,9 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+const rootEntry = await import('@omne-harness/telemetry-cordis-contract')
+const cordisEntry = await import('@omne-harness/telemetry-cordis-contract/cordis')
+
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const IMPORT_SPECIFIER =
   /(?:^|[\s;])(?:import|export)\s*(?:type\s+)?(?:[^'";]*?\s+from\s*)?['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g
@@ -28,19 +31,16 @@ function reach(entry: string): string[] {
 }
 
 describe('public entries', () => {
-  it('the root entry exports no value: the Cordis definition lives at ./cordis', async () => {
-    const root = (await import('@omne-harness/telemetry-cordis-contract')) as Record<
-      string,
-      unknown
-    >
+  it('the root entry exports no value: the Cordis definition lives at ./cordis', () => {
+    const root = rootEntry as Record<string, unknown>
 
     expect(Object.keys(root)).toEqual([])
     expect(reach('index.js')).toEqual([])
     expect(reach('index.d.ts')).toEqual([])
   })
 
-  it('the cordis entry exports the service definition and its key', async () => {
-    const cordis = await import('@omne-harness/telemetry-cordis-contract/cordis')
+  it('the cordis entry exports the service definition and its key', () => {
+    const cordis = cordisEntry
 
     expect(Object.keys(cordis).sort()).toEqual(['TelemetryService', 'telemetryKey'])
     expect(cordis.telemetryKey).toBe('telemetry')

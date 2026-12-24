@@ -48,11 +48,11 @@ describe('a Skill that needs a tool this session does not have, on the release t
           [skills('search', { query: 'meeting notes web page' })],
           [skills('read', { skill: 'browse-notes' })],
         )
-        // The needs come only from .omne/skill.json: naming Browser shows the declaration was published.
+        // The needs come only from .omne/skill.json: naming Fax shows the declaration was published.
         expect(found).toContain(
-          'browse-notes [needs: Browser] - Reads meeting notes from a web page. MARK-BROWSE-NOTES',
+          'browse-notes [needs: Fax] - Reads meeting notes from a web page. MARK-BROWSE-NOTES',
         )
-        expect(found).toMatch(/\nsource=tenant version=\S+ missing-tools=Browser\n/u)
+        expect(found).toMatch(/\nsource=tenant version=\S+ missing-tools=Fax\n/u)
         expect(found).toContain('Open the page with Browser, then list the decisions.')
       })
     },

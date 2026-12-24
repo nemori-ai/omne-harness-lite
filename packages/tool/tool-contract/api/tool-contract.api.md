@@ -1669,7 +1669,7 @@ export type CommandTable = Pick<Extract<ToolDefinition, {
 }>, 'name' | 'encoding' | 'commands' | 'guide'>;
 export type CommandShape = Readonly<{
     encoding: CommandCallEncoding;
-    commands: readonly Pick<ToolCommandDeclaration, 'name' | 'background'>[];
+    commands: readonly Pick<ToolCommandDeclaration, 'name' | 'background' | 'parameters'>[];
 }>;
 export type CommandCall = Readonly<{
     command: string;
@@ -1689,6 +1689,9 @@ export type CommandCallRejection = Readonly<{
     command: string;
 }> | Readonly<{
     kind: 'extra-field';
+    field: string;
+}> | Readonly<{
+    kind: 'field-conflict';
     field: string;
 }> | Readonly<{
     kind: 'params-not-object';
@@ -4373,6 +4376,7 @@ export type ReleaseRow = Readonly<{
     value: string | readonly string[];
 }>;
 export type ReleaseDescription = Readonly<{
+    title?: string;
     rows: readonly ReleaseRow[];
     typed?: JsonValue;
 }>;
@@ -4383,6 +4387,7 @@ export type ToolReleaseDescriber<A> = (input: Readonly<{
     signal: AbortSignal;
 }>) => Promise<ReleaseDescription>;
 export type ReleaseDetail = Readonly<{
+    title?: string;
     rows: readonly [
         ReleaseRow,
         ...ReleaseRow[]
@@ -4433,6 +4438,7 @@ export interface ToolReleaseDetails<P> {
 }
 export type ReleaseDetailPolicy = Readonly<{
     timeoutMs: number;
+    maxTitle: number;
     maxRows: number;
     maxLabel: number;
     maxText: number;

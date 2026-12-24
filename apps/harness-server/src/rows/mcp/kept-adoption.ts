@@ -14,13 +14,10 @@ export type AdoptionStamp = (tenant: TenantId, tenantRef: string) => string | un
 /** The endpoints a tenant holds now: a cheap read, made at each call. */
 export type HeldRefs = (tenant: TenantId) => Promise<Outcome<readonly EndpointRef[], 'unknown'>>
 
-/** The settings of all the endpoints of a tenant in one read, by endpoint name; `unknown` when not read whole. */
-export type TenantEndpointSettings = (
-  tenant: TenantId,
-) => Promise<ReadonlyMap<string, Items> | 'unknown'>
+/** The settings of one endpoint of a tenant, read for it alone; `unknown` when not read whole. */
+export type EndpointSettings = (tenant: TenantId, endpoint: string) => Promise<Items | 'unknown'>
 
 const KEPT_MAX = 512
-const NO_ITEMS: Items = new Map()
 
 type Kept<T> = Map<string, Readonly<{ stamp: string; value: T }>>
 
@@ -79,23 +76,25 @@ export function keptAdoption(
   return { endpoint, endpoints }
 }
 
-// One read of a tenant serves every endpoint of it until the stamp moves; one that could not be made is not kept.
+// Each endpoint's settings are kept until the tenant's stamp moves; a read that could not be made is not kept.
 export function keptSettings(
-  read: TenantEndpointSettings,
+  read: EndpointSettings,
   stampOf: AdoptionStamp,
 ): EndpointFacts['settings'] {
-  const kept: Kept<Promise<ReadonlyMap<string, Items> | 'unknown'>> = new Map()
-  const reading = (tenant: TenantId) => read(tenant).catch(() => 'unknown' as const)
+  const kept: Kept<Map<string, Promise<Items | 'unknown'>>> = new Map()
+  const reading = (tenant: TenantId, endpoint: string) =>
+    read(tenant, endpoint).catch(() => 'unknown' as const)
 
   return async (tenant, endpoint) => {
-    const made = keptFor(kept, stampOf, tenant, key => {
-      const value = reading(tenant)
-      void value.then(answer => {
-        if (answer === 'unknown' && kept.get(key)?.value === value) kept.delete(key)
-      })
-      return value
+    const reads = keptFor(kept, stampOf, tenant, () => new Map())
+    if (reads === undefined) return reading(tenant, endpoint)
+    const have = reads.get(endpoint)
+    if (have !== undefined) return have
+    const value = reading(tenant, endpoint)
+    reads.set(endpoint, value)
+    void value.then(answer => {
+      if (answer === 'unknown' && reads.get(endpoint) === value) reads.delete(endpoint)
     })
-    const all = await (made ?? reading(tenant))
-    return all === 'unknown' ? 'unknown' : (all.get(endpoint) ?? NO_ITEMS)
+    return value
   }
 }

@@ -158,6 +158,8 @@ describe('browserCommands declaration', () => {
           {
             name: 'steps',
             kind: 'steps',
+            // Its whole shape is compared where the declaration is.
+            step: expect.objectContaining({ required: ['do'] }),
             required: true,
             description:
               'A list of steps: {do:"click"|"hover",on}, {do:"fill",on,text}, {do:"select",on,option}, {do:"press",key}, {do:"wait",text} or {do:"scroll",direction:"up"|"down"|"top"|"bottom",on?}; on is {ref}, {role,name}, or {x,y} (pixel of last whole-page shot, first step only).',

@@ -8,8 +8,20 @@ import { isLiveSend, sendOf } from '../src/send.ts'
 import { LIMITS, REQUEST } from './support/test-family.ts'
 
 const MODEL = 'lab/edit'
-const RULE = { kind: 'media', modality: 'image', max: '3', maxBytes: '1048576' } as const
-const FRAME = { kind: 'media', modality: 'image', max: '1', maxBytes: '1048576' } as const
+const RULE = {
+  kind: 'media',
+  modality: 'image',
+  max: '3',
+  maxBytes: '1048576',
+  mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+} as const
+const FRAME = {
+  kind: 'media',
+  modality: 'image',
+  max: '1',
+  maxBytes: '1048576',
+  mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+} as const
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
 const RECORD = {
   name: MODEL,
@@ -27,12 +39,12 @@ const RECORD = {
     ],
     wire: {
       prompt: { field: 'prompt' },
-      images: { field: 'input_references', media: { mediaTypes: [...TYPES] } },
+      images: { field: 'input_references', media: { entry: 'image_url' } },
       firstFrame: {
         field: 'frame_images',
-        media: { mediaTypes: [...TYPES], frame: 'first_frame' },
+        media: { entry: 'image_url', frame: 'first_frame' },
       },
-      lastFrame: { field: 'frame_images', media: { mediaTypes: [...TYPES], frame: 'last_frame' } },
+      lastFrame: { field: 'frame_images', media: { entry: 'image_url', frame: 'last_frame' } },
     },
   },
 } as const

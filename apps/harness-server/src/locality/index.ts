@@ -167,13 +167,17 @@ function makeTenantJob(ports: LocalityPorts, key: string, run: JobRun): HeldJob 
   }
 }
 
-function makeSystemJob(ports: LocalityPorts, run: SystemJobRun): HeldSystemJob {
+function makeSystemJob(
+  ports: LocalityPorts,
+  run: SystemJobRun,
+  lost: () => void = () => undefined,
+): HeldSystemJob {
   let active = false
   const checkAndFire = async (reason: JobReason): Promise<void> => {
     const mine = await ports.system().catch(() => false)
     if (!mine) {
       active = false
-      return
+      return invokeSafely(lost)
     }
     const effective: JobReason = !active && reason !== 'woken' ? 'gained' : reason
     active = true
@@ -276,7 +280,7 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     },
     caughtUp,
     job: (key, run) => makeTenantJob(ports, key, run),
-    systemJob: (_key, run) => makeSystemJob(ports, run),
+    systemJob: (_key, run, lost) => makeSystemJob(ports, run, lost),
     signal: (_name, source) => makeSignal(ports, source),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),
     onUnitDrop(listener: (unit: UnitRef) => void): () => void {
@@ -330,8 +334,8 @@ export class LocalityService extends Service implements Locality {
     return this.runtime.job(key, run)
   }
 
-  systemJob(key: string, run: SystemJobRun): HeldSystemJob {
-    return this.runtime.systemJob(key, run)
+  systemJob(key: string, run: SystemJobRun, lost?: () => void): HeldSystemJob {
+    return this.runtime.systemJob(key, run, lost)
   }
 
   signal(name: string, source?: DomainRef): Signal {

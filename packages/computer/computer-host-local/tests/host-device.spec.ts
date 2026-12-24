@@ -1,5 +1,10 @@
 import { Desktop } from '@omne-harness/computer'
-import { scriptedDesktop, scriptedEyes, type ScriptedDesktop } from '@omne-harness/computer/testing'
+import {
+  scriptedActing,
+  scriptedDesktop,
+  scriptedEyes,
+  type ScriptedDesktop,
+} from '@omne-harness/computer/testing'
 import type { DesktopFacility } from '@omne-harness/computer-contract'
 import type { FacilityRequest } from '@omne-harness/execution-environment-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -47,6 +52,7 @@ function world(play: Play) {
     startMs: 50,
   })
   const desktop = new Desktop({
+    ...scriptedActing(scriptedDesktop([])),
     eyes,
     owner: async () => 'mine',
     given: [],
@@ -71,7 +77,9 @@ function over(holder: DesktopHolder) {
 
 it('keeps what a scope holds with the tenant it holds it for', async () => {
   const released: string[] = []
-  const desktop = { release: (scope: string) => void released.push(scope) } as unknown as Desktop
+  const desktop = {
+    release: async (scope: string) => released.push(scope) > 0,
+  } as unknown as Desktop
   for (const tenant of ['mine', 'theirs'])
     await answerDesktop(desktop, tenant, { op: 'release', scope: 's' })
   expect(new Set(released).size).toBe(2)
@@ -99,6 +107,7 @@ describe('when the helper goes while it is asked', () => {
         ask.do === play ? 'gone' : { answer: { kind: 'ready', missing: [] } },
       )
       const desktop = new Desktop({
+        ...scriptedActing(scriptedDesktop([])),
         eyes: helperEyes(helper),
         owner: async () => 'mine',
         given: [],
@@ -133,7 +142,9 @@ describe('the screens through whoever holds the desktop', () => {
     const paper = scriptedDesktop([])
     change(paper)
     const desktop = new Desktop({
+      ...scriptedActing(scriptedDesktop([])),
       eyes: scriptedEyes(paper),
+      ...scriptedActing(paper),
       owner: async () => 'mine',
       given: [],
       tenant: NOTHING_SAID,
@@ -180,11 +191,15 @@ describe('every operation of the facility', () => {
       apps: { answer: [{ app: NOTES, run: 'r#1' }] },
       windows: { answer: [window] },
       look: { answer: { kind: 'seen', elements: [element], complete: true, building: false } },
-      picture: { answer: { width: 2, height: 1 }, bytes: new Uint8Array([7]) },
+      picture: {
+        answer: { width: 2, height: 1, part: { x: 0, y: 0, width: 2, height: 1 }, window: [2, 1] },
+        bytes: new Uint8Array([7]),
+      },
       guide: { answer: [] },
     }
     const { helper } = played(ask => answers[ask.do]!)
     const desktop = new Desktop({
+      ...scriptedActing(scriptedDesktop([])),
       eyes: helperEyes(helper),
       owner: async () => 'mine',
       given: [],
@@ -223,6 +238,7 @@ describe('every operation of the facility', () => {
   it('throws what is neither a helper gone nor a start in doubt: that is a fault and no answer', async () => {
     const { helper } = played(() => ({ failed: 'failed' }))
     const desktop = new Desktop({
+      ...scriptedActing(scriptedDesktop([])),
       eyes: helperEyes(helper),
       owner: async () => 'mine',
       given: [],
@@ -261,8 +277,35 @@ describe('the desktop as a device', () => {
     ])
   })
 
+  it('says of a stop whether it stopped, could not be brought, or is not known to have, and the same of steps', async () => {
+    const steps = [{ do: 'press', key: 'escape', held: [] }] as const
+    const act = {
+      allowed: { app: 'Notes', class: 'ordinary', site: null },
+      window: 'w',
+      steps,
+      look: false,
+    } as const
+    const stopped = { kind: 'given', value: { stopped: 1 } } as const
+    for (const [reply, told] of [
+      [
+        { kind: 'answered', answer: stopped },
+        { kind: 'done', value: stopped },
+      ],
+      [{ kind: 'unavailable' }, { kind: 'rejected', reason: 'unavailable' }],
+      [{ kind: 'unknown' }, { kind: 'unknown' }],
+    ] as const) {
+      const { facility, request } = answering(reply)
+      expect(await facility.stop(request)).toMatchObject(told)
+      expect(await facility.act({ ...request, ...act })).toMatchObject(told)
+    }
+  })
+
   it.each([
-    ['unavailable', { kind: 'rejected', requestId: 'r', reason: 'unavailable' }, undefined],
+    [
+      'unavailable',
+      { kind: 'rejected', requestId: 'r', reason: 'unavailable' },
+      { kind: 'unknown' },
+    ],
     ['unknown', { kind: 'unknown', requestId: 'r' }, { kind: 'unknown' }],
   ] as const)('passes on a holder that is %s', async (kind, result, released) => {
     const { device, facility, request, directory } = answering({ kind })

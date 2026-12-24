@@ -423,6 +423,7 @@ export type HostDevice = Readonly<{
     descriptor: FacilityDescriptor<FacilityKey>;
     facility(tenant: TenantId, scope: string): EnvironmentFacilities[FacilityKey];
     release(tenant: TenantId, scope: string): Promise<AcquisitionSettlement | undefined>;
+    readonly heldByScope?: true;
     prerequisites(): Promise<HostPrerequisite>;
 }>;
 ```

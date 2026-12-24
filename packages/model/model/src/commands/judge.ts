@@ -454,6 +454,10 @@ function head(block: ModelBlock) {
     const { arguments: _arguments, ...value } = block
     return value
   }
+  if (block.kind === 'tool_call_unparsed') {
+    const { raw: _raw, ...value } = block
+    return { ...value, kind: 'tool_call' }
+  }
   if ('inline' in block) {
     const { inline: _inline, ...value } = block
     return value
@@ -461,6 +465,8 @@ function head(block: ModelBlock) {
   return { kind: block.kind, id: block.id, visibility: block.visibility }
 }
 function toolArgumentsFailure(block: ModelBlock, value: string): ModelFailure | null {
+  if (block.kind === 'tool_call_unparsed')
+    return block.raw === value ? null : invalid('block', 'tool-arguments')
   if (block.kind !== 'tool_call') return null
   const parsed = readJsonText(value, {
     maxBytes: Math.max(Buffer.byteLength(value), 1),
@@ -474,6 +480,8 @@ function toolArgumentsFailure(block: ModelBlock, value: string): ModelFailure | 
     ? invalid('block', 'tool-arguments')
     : null
 }
+const isCall = (block: ModelBlock): boolean =>
+  block.kind === 'tool_call' || block.kind === 'tool_call_unparsed'
 export function sealed(
   block: ModelBlock,
   prior: VisibleBlock | undefined,
@@ -487,8 +495,8 @@ export function sealed(
     { step: 'open', index: '0', mode: prior?.mode ?? 'replace', head: head(block) },
   ]
   if (prior?.kind === 'growing') {
-    const expectedKind = prior.content === 'tool-arguments' ? 'tool_call' : prior.content
-    if (block.kind !== expectedKind || (trimmed && block.kind === 'tool_call'))
+    const calls = prior.content === 'tool-arguments'
+    if (calls ? trimmed || !isCall(block) : block.kind !== prior.content)
       return invalid('block', 'seal-kind-or-trim')
     const failure = toolArgumentsFailure(block, prior.value)
     if (failure) return failure
@@ -520,13 +528,16 @@ function completionBlockSteps(
   const body =
     block.kind === 'text' || block.kind === 'thinking'
       ? block.text
-      : 'inline' in block
-        ? block.inline
-        : null
+      : block.kind === 'tool_call_unparsed'
+        ? block.raw
+        : 'inline' in block
+          ? block.inline
+          : null
   if (
     body !== null &&
     (block.kind === 'text' ||
       block.kind === 'thinking' ||
+      block.kind === 'tool_call_unparsed' ||
       (block.kind === 'voice' && dispatch.nextSeq.get(visible.index) !== '0'))
   )
     steps.push({ step: 'fill', index, seq: '0', chunk: body })

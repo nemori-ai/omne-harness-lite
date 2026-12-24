@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { PlacedMark, WireLayer, WirePrefix, WireRelation } from '@omne-harness/model-contract'
+import type {
+  LayerMark,
+  PlacedMark,
+  WireLayer,
+  WirePrefix,
+  WireRelation,
+} from '@omne-harness/model-contract'
 import type { ContinuedPrefix } from '@omne-harness/model-contract/provider'
 
 export type ContinuedMarks = Readonly<{ prefix: WirePrefix; live: readonly PlacedMark[] }>
@@ -17,8 +23,7 @@ export function continuedMarks(
   return { prefix: continued.prefix, live }
 }
 
-// A request keeps in its fingerprint the marks of the requests before it that it still begins with and believes
-// live, so that a later rewrite inside the history can stand on the last of them. The count is bounded.
+// How many live marks of earlier requests a fingerprint keeps, for a rewrite in the history to stand on.
 export const KEPT_MARKS = 16
 
 export function withCarried(
@@ -36,6 +41,8 @@ export function withCarried(
 
 export type WireBlocks = Readonly<{
   summary: WirePrefix
+  /** The end of the opening: the tools, the system and, of several messages, the first. */
+  opening: LayerMark
   digestAt(blocks: number): string | null
   bytesAt(blocks: number): string | null
 }>
@@ -92,12 +99,15 @@ function isInstruction(message: JsonValue): boolean {
   return role?.kind === 'string' && (role.value === 'system' || role.value === 'developer')
 }
 
-function layersOf(body: JsonValue): Readonly<Record<WireLayer, readonly Block[]>> | null {
+type Layers = Readonly<Record<WireLayer, readonly Block[]>> & Readonly<{ opening: number }>
+
+function layersOf(body: JsonValue): Layers | null {
   const history = member(body, 'messages') ?? member(body, 'input')
   if (history?.kind !== 'array') return null
   const stated = member(body, 'system') ?? member(body, 'instructions')
   const leading = history.items.findIndex(message => !isInstruction(message))
   const first = leading === -1 ? history.items.length : leading
+  const several = history.items.length > first + 1
   return {
     tools: itemsOf(member(body, 'tools')).map(tool => blockOf(tool)),
     system: [
@@ -107,6 +117,7 @@ function layersOf(body: JsonValue): Readonly<Record<WireLayer, readonly Block[]>
       ...history.items.slice(0, first).flatMap(messageBlocks),
     ],
     history: history.items.slice(first).flatMap(messageBlocks),
+    opening: several ? history.items.slice(first, first + 1).flatMap(messageBlocks).length : 0,
   }
 }
 
@@ -125,15 +136,17 @@ export function wireBlocks(body: JsonValue): WireBlocks | null {
   }
   const digestAt = (count: number): string | null => digests[count] ?? null
   const at = (count: number) => ({ blocks: count, digest: digests[count] ?? START })
+  const system = layers.tools.length + layers.system.length
   return {
     summary: {
       blocks: blocks.length,
       whole: digests[blocks.length] ?? START,
       tools: at(layers.tools.length),
-      system: at(layers.tools.length + layers.system.length),
+      system: at(system),
       marks,
       bytes: String(bytes[blocks.length] ?? 0),
     },
+    opening: at(system + layers.opening),
     digestAt,
     bytesAt: count => (digestAt(count) === null ? null : String(bytes[count] ?? 0)),
   }

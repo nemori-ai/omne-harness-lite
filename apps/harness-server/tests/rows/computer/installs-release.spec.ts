@@ -48,7 +48,9 @@ describe('Computer, Screen and Browser installed in every way', { skip: !browsab
         ...(has('Browser') ? { hostBrowser: BROWSER_HOST } : {}),
         hostDevices: {
           ...(has('Screen') ? {} : { screen: false }),
-          ...(has('Computer') ? { computer: { helper: played.app, exclusions } } : {}),
+          ...(has('Computer')
+            ? { computer: { helper: played.app, stopped: played.stopped, exclusions } }
+            : {}),
         },
       }
       try {

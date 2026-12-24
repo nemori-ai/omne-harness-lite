@@ -1,12 +1,15 @@
 import { expect, it } from 'vitest'
 
-it('exports nothing on the root: the root does not know Cordis', async () => {
-  const root = (await import('@omne-harness/goal-cordis-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/goal-cordis-contract')
+const cordisEntry = await import('@omne-harness/goal-cordis-contract/cordis')
+
+it('exports nothing on the root: the root does not know Cordis', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual([])
 })
 
-it('exports the three service definitions and their keys on the cordis entry', async () => {
-  const cordis = await import('@omne-harness/goal-cordis-contract/cordis')
+it('exports the three service definitions and their keys on the cordis entry', () => {
+  const cordis = cordisEntry
   expect(Object.keys(cordis).sort()).toEqual([
     'GoalCheckingService',
     'GoalReconcilingService',

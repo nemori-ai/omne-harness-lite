@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the public entry exports the tool module, its port, the propose executor and the protocol', async () => {
-  const root = (await import('@omne-harness/goal-tools')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/goal-tools')
+
+it('the public entry exports the tool module, its port, the propose executor and the protocol', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'EXAMINING_CONDITIONS',
     'GOAL_GATES',

@@ -97,7 +97,8 @@ export interface Locality {
   view(name: string, source: ViewSource): TenantViewHandle
   caughtUp(tenant: string): Promise<void>
   job(key: string, run: JobRun): HeldJob
-  systemJob(key: string, run: SystemJobRun): HeldSystemJob
+  /** `lost`: whenever this process is seen not to have the system unit, so that what it holds by it is let go of. */
+  systemJob(key: string, run: SystemJobRun, lost?: () => void): HeldSystemJob
   /** Told of each tenant another process committed for; with a system domain as its source, of every tenant at each commit there. */
   signal(name: string, source?: DomainRef): Signal
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R>

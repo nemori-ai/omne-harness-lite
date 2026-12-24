@@ -112,7 +112,7 @@ function contractProblem(contract: Readonly<Record<string, unknown>>): string | 
   return effect?.state === 'breach' ? effect.detail : undefined
 }
 
-function officialHosts(registry: Registry): ReadonlySet<string> {
+export function officialHosts(registry: Registry): ReadonlySet<string> {
   const listing = list<Contract>(registry, CATALOG, null, deployment)
   const names = listing.kind === 'read' ? listing.items.map(({ entry }) => entry.key) : []
   return new Set([CATALOG, ...names].map(name => name.slice(0, name.indexOf('.'))))

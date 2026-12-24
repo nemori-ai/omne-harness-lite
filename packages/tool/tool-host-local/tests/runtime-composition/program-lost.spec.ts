@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { DurableEvidence, ProgramTools } from '@omne-harness/tool-contract'
+import { CONVERGES_MS } from './fixture.ts'
 import { programWorld } from './program-fixture.ts'
 
 type World = Awaited<ReturnType<typeof programWorld>>
@@ -45,7 +46,7 @@ it('CM-11 when the host of a program is gone the program is not run again: its c
           const found = await taken.lookup(reference)
           return found.kind === 'found' ? found.state.phase : found.kind
         },
-        { timeout: 5000 },
+        { timeout: CONVERGES_MS },
       )
       .toBe('settled')
     const parent = await taken.lookup(reference)
@@ -66,7 +67,7 @@ it('CM-11 when the host of a program is gone the program is not run again: its c
             one.state,
             one.state === 'retained' ? one.terminal.kind : '',
           ]),
-        { timeout: 5000 },
+        { timeout: CONVERGES_MS },
       )
       .toEqual([
         [1, 'retained', 'completed'],

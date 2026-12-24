@@ -642,6 +642,42 @@ describe('where a call lands, read through the one opening every command has', (
     }
   })
 
+  it('keeps the answer of the person while its target is only slow to read, and gives it its effect once it is read', async () => {
+    let [slow, granted] = [false, false]
+    const w = await world({
+      rules: rules('Web'),
+      writer: true,
+      express: async () => {
+        granted = true
+        return 'written'
+      },
+      decide: () =>
+        granted
+          ? { kind: 'allow', evidence, release: VERDICT_RELEASE }
+          : {
+              kind: 'ask',
+              evidence,
+              gate: { ...gate, capabilityId: 'tool.Web', enforcementKey: 'tool.fetch' },
+            },
+      target: async () =>
+        slow
+          ? { kind: 'unavailable', reason: 'timeout' }
+          : { kind: 'target', key: 'A', rows: [{ label: '搜索配置', value: 'Fixture' }] },
+    })
+    try {
+      const ask = await w.admit('Web', search)
+      if (ask.kind !== 'need-decision') throw new Error(JSON.stringify(ask))
+      const decision = { ...chose('allow-once'), questionDetail: ask.card.detail }
+      slow = true
+      expect(await w.admit('Web', search, { decision })).toMatchObject({ kind: 'unavailable' })
+      expect(granted).toBe(false)
+      slow = false
+      expect(await w.admit('Web', search, { decision })).toMatchObject({ kind: 'allow' })
+    } finally {
+      await w.forward.close()
+    }
+  })
+
   it('reads no target for a command not declared to land on one', async () => {
     let asked = 0
     const w = await world({

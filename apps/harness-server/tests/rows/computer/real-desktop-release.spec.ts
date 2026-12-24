@@ -14,7 +14,7 @@ import { again, doing, open, round } from './support.ts'
 
 const HELPER = join(
   import.meta.dirname,
-  '../../../../../packages/computer/computer-helper/dist/trial/OMNE Trial Helper.app',
+  '../../../../../packages/computer/computer-helper/out/trial/OMNE Trial Helper.app',
 )
 const SECRET = 'hunter-7f3a91c2'
 
@@ -32,7 +32,7 @@ it(
     const options = {
       script,
       permission: 'bypass-permissions',
-      hostDevices: { computer: { helper: HELPER } },
+      hostDevices: { computer: { helper: HELPER, stopped: join(stage.directory, 'stopped.json') } },
     }
     try {
       const exitCode = await onReleaseTree(options, async tree => {

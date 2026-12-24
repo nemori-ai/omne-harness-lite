@@ -11,6 +11,7 @@ import {
   ChoiceList,
   ChoiceRow,
   CloseIcon,
+  EditIcon,
   DirectorySearch,
   IconButton,
   OpenIcon,
@@ -72,7 +73,8 @@ function useKeepOut(client: ComputerClient, tenant: TenantId) {
 export function KeepOutControl({ client, tenant, subject, openDenied }: Props) {
   const [read, again] = useKeepOut(client, tenant)
   const changes = changesIn(subject.value)
-  const entries = entriesOf(changes, read.kind === 'read' ? read.value.given : undefined)
+  const told = read.kind === 'read' ? read.value : undefined
+  const entries = entriesOf(changes, told?.given, told?.lookOnly)
   const change = (next: readonly Change[]) => subject.change(valueOf(next))
   const press = ({ key, name, by, letIn }: Entry) =>
     change(
@@ -115,6 +117,13 @@ export function KeepOutControl({ client, tenant, subject, openDenied }: Props) {
 }
 
 const ACTION = { remove: '移出名单', letIn: '放开', back: '放回名单' } as const
+const LOOKED = { letIn: '许它动手', back: '改回只看' } as const
+const SOURCE: Readonly<Record<Entry['by'], readonly [kept: string, letIn: string]>> = {
+  you: ['你加的', '你加的'],
+  assembly: ['装配为分工给的', '装配为分工给的，你放开了'],
+  product: ['银行、券商一类，缺省只看不动', '银行、券商一类，你许它动手了'],
+  unread: ['你放开了', '你放开了'],
+}
 
 function Row({
   entry,
@@ -123,7 +132,8 @@ function Row({
 }: Readonly<{ entry: Entry; disabled: boolean; onPress: () => void }>) {
   const { name, by, letIn } = entry
   const action = by === 'you' ? 'remove' : letIn ? 'back' : 'letIn'
-  const source = by === 'you' ? '你加的' : letIn ? '装配为分工给的，你放开了' : '装配为分工给的'
+  const Icon = action === 'back' ? UndoIcon : by === 'product' ? EditIcon : CloseIcon
+  const label = by === 'product' ? LOOKED[letIn ? 'back' : 'letIn'] : ACTION[action]
   return (
     <li
       className="computer-keep-out-row"
@@ -132,15 +142,15 @@ function Row({
     >
       <span className="computer-keep-out-text">
         <span className="computer-keep-out-name">{name}</span>
-        <span className="computer-keep-out-source">{source}</span>
+        <span className="computer-keep-out-source">{SOURCE[by][letIn ? 1 : 0]}</span>
       </span>
       <IconButton
-        label={`${ACTION[action]}：${name}`}
+        label={`${label}：${name}`}
         size="icon-compact"
         disabled={disabled}
         onClick={onPress}
       >
-        {action === 'back' ? <UndoIcon aria-hidden="true" /> : <CloseIcon aria-hidden="true" />}
+        <Icon aria-hidden="true" />
       </IconButton>
     </li>
   )

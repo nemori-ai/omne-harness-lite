@@ -15,6 +15,7 @@ const LISTS = [
   'apps/harness-server/src/release-plugins.ts',
   'apps/harness-server/src/rows/host-devices.ts',
   'apps/harness-server/src/rows/host-facilities.ts',
+  'apps/harness-server/src/rows/storage/production-catalog.ts',
   'apps/harness-server/src/rows/tool-companions.ts',
   'apps/harness-server/src/rows/tool-host/index.ts',
 ]

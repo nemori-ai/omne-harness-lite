@@ -118,6 +118,7 @@ describe('the events of a live call become inputs of the live source (C216)', ()
       source: { name: LIVE, wakes: true },
       said: EVENT,
     })
+    expect(added[1]).not.toHaveProperty('verdict')
     const after = await c.s.read()
     expect(after.pending).toContain(input)
     expect(after.quietInputs ?? []).not.toContain(input)
