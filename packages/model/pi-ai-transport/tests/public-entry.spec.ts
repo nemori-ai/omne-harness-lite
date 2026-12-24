@@ -53,6 +53,7 @@ it('the subpath entry testing exports the fixture check, the reasoning round tri
     'dropResidueMember',
     'fingerprintConfig',
     'fixtureDirectory',
+    'generationBody',
     'generationEncodeProblems',
     'jsonTree',
     'productNameUses',
@@ -69,7 +70,9 @@ it('the subpath entry testing exports the fixture check, the reasoning round tri
 it('the subpath entry family-kit exports what every gateway family declares with', async () => {
   const kit: object = await import('@omne-harness/pi-ai-transport/family-kit')
   expect(Object.keys(kit).toSorted()).toEqual([
+    'NO_LENGTH',
     'O200K_PROXY_TOKENIZER',
+    'SEED_PARAMETER',
     'VIDEO_DEADLINE_MS',
     'arr',
     'byteLimitOf',
@@ -83,16 +86,22 @@ it('the subpath entry family-kit exports what every gateway family declares with
     'defineGatewayFamily',
     'defineGenerationFamily',
     'defineLiveFamily',
+    'documented',
+    'measured',
     'memberOf',
+    'notMeasured',
     'obj',
     'officialDecisionsProfilesOf',
     'officialGenerationProfilesOf',
     'officialLiveProfilesOf',
     'officialProfilesOf',
     'optionalImageBytes',
+    'ownParameter',
     'requestLimitsOf',
+    'speedParameter',
     'str',
     'tileImageTokens',
+    'wordsParameter',
   ])
 })
 

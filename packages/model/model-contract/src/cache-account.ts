@@ -1,7 +1,7 @@
 import type { MessageId } from '@omne-harness/message'
 import type { Adoption, ModelCallId } from './root.ts'
 
-export type FollowUp = 'expected' | 'none'
+export type FollowUp = 'expected' | 'opening' | 'none'
 export const DECLARED_CHANGES = [
   'none',
   'system-prompt',
@@ -54,6 +54,7 @@ export type WireRelation =
   | Readonly<{ kind: 'diverges'; layer: WireLayer; kept: number; keptBytes: string }>
 export type WireRecord = Readonly<{
   prefix: WirePrefix
+  opening?: LayerMark
   relation: WireRelation
   own?: readonly OwnChange[]
   kept?: string | null

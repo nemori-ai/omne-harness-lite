@@ -64,6 +64,7 @@ const modalities = z.preprocess(
 )
 const model = z.string().min(1).max(200)
 const text = z.string().min(1).max(TEXT_CEILING)
+const MEDIA_CEILING = 64
 /** A medium as a content reference: the JSON a Models answer or a canvas identifier writes. */
 const reference = z.strictObject({
   storage: z.string().min(1).max(200),
@@ -121,13 +122,30 @@ const shapes = {
     input: modalities.optional(),
     output: modalities.optional(),
   }),
-  inspect: z.strictObject({ model, kind: z.enum(SEARCHABLE_KINDS).optional() }),
+  inspect: z.strictObject({
+    model,
+    kind: z.enum(SEARCHABLE_KINDS).optional(),
+    values: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe('Lists the values one parameter takes, page by page, instead of the whole card.'),
+    after: z.string().min(1).max(200).optional().describe('The last value of the page before.'),
+    limit: z.int().min(1).max(200).optional(),
+  }),
   generate: z.strictObject({
     model,
     parameters: z
       .record(
         z.string().min(1).max(64),
-        z.union([text, z.number(), z.boolean(), reference, z.array(reference).min(1).max(16)]),
+        z.union([
+          text,
+          z.number(),
+          z.boolean(),
+          reference,
+          z.array(reference).min(1).max(MEDIA_CEILING),
+        ]),
       )
       .describe(
         'Each parameter by its name, as inspect of the model declares them; prompt is one. A media parameter takes a content reference or a list of them.',
@@ -138,6 +156,19 @@ const shapes = {
     prompt: text,
     system: text.optional(),
     media: z.array(reference).min(1).max(8).optional(),
+    opening: z
+      .strictObject({
+        text: text.optional(),
+        media: z.array(reference).min(1).max(8).optional(),
+        again: z
+          .boolean()
+          .optional()
+          .describe(
+            'true when at least two more calls with this same opening, model and system come within the hour; with fewer it can cost more than it saves.',
+          ),
+      })
+      .optional()
+      .describe('What this call shares, word for word, with others; it goes before prompt.'),
     maxOutputTokens: z.int().min(1).max(1_000_000).optional(),
     reasoningEffort: z
       .enum(REASONING_EFFORTS)

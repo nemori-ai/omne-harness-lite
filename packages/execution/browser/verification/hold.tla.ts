@@ -3,6 +3,7 @@ import {
   AGENT_HOLD,
   givenBackHold,
   givenHold,
+  keptHold,
   lapsing,
   lockedHold,
   operable,
@@ -54,6 +55,7 @@ export const doTake = () => {
   if (tokenOf(next) !== tokenOf(hold)) bad = true
   hold = next
   pressed = true
+  touched = true
 }
 
 export const doLock = () => {
@@ -82,9 +84,28 @@ export const doGiveBack = (card: 0 | 1 | 2) => {
   pressed = false
 }
 
-/** What time or a dead card would do: the lock stays, and nobody but the person takes it off. */
+/** The card of a tab nobody touched is being closed; what the person does meanwhile comes in between. */
+let closing: string | null = null
+let touched = false
+
+export const doCloseCard = () => {
+  if (closing !== null || !lapsing(hold) || hold.token === null) return
+  closing = hold.token
+  touched = false
+}
+
+export const doCardClosed = (closed: 0 | 1) => {
+  const token = closing
+  closing = null
+  if (token === null || !lapsing(hold) || hold.token !== token || closed === 0) return
+  hold = touched ? keptHold(hold) : AGENT_HOLD
+  if (touched && (hold.holder === 'agent' || tokenOf(hold) !== null)) bad = true
+  if (hold.holder === 'agent') pressed = false
+}
+
+/** What time does to a tab without a card: the lock stays, and nobody but the person takes it off. */
 export const doLapse = () => {
-  if (!lapsing(hold)) return
+  if (!lapsing(hold) || hold.token !== null) return
   if (hold.locked) bad = true
   hold = AGENT_HOLD
   pressed = false
@@ -93,3 +114,6 @@ export const doLapse = () => {
 export const invHoldTransitions = () => !bad
 export const invOnlyAfterPressing = () => !operable(hold) || pressed
 export const invLockShutsBoth = () => !hold.locked || (barredHold(hold) && !operable(hold))
+/** Time never takes the tab out of the hands of a person who came while its card was being closed. */
+export const invStaysWithWhoCame = () =>
+  closing !== null || !touched || !pressed || hold.holder === 'person'

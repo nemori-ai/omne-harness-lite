@@ -134,7 +134,13 @@ describe('the body of a generation', () => {
   const IMAGES = {
     name: 'images',
     required: false,
-    value: { kind: 'media', modality: 'image', max: '1', maxBytes: '1024' },
+    value: {
+      kind: 'media',
+      modality: 'image',
+      max: '1',
+      maxBytes: '1024',
+      mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+    },
   }
   const STRAY = {
     storage: 'media',
@@ -492,8 +498,20 @@ describe('a record whose answer is one product', () => {
 })
 
 describe('a generation that gives images', () => {
-  const IMAGE_RULE = { kind: 'media', modality: 'image', max: '16', maxBytes: '10485760' } as const
-  const FRAME_RULE = { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' } as const
+  const IMAGE_RULE = {
+    kind: 'media',
+    modality: 'image',
+    max: '16',
+    maxBytes: '10485760',
+    mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+  } as const
+  const FRAME_RULE = {
+    kind: 'media',
+    modality: 'image',
+    max: '1',
+    maxBytes: '10485760',
+    mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+  } as const
   const EDITS = {
     ...RECORD,
     generation: {
@@ -506,7 +524,8 @@ describe('a generation that gives images', () => {
         ...RECORD.generation.wire,
         images: {
           field: 'input_references',
-          media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'], framing: 'whole' },
+          media: { entry: 'image_url' },
+          framing: 'whole',
         },
       },
     },
@@ -525,11 +544,11 @@ describe('a generation that gives images', () => {
         prompt: { field: 'prompt' },
         firstFrame: {
           field: 'frame_images',
-          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'first_frame' },
+          media: { entry: 'image_url', frame: 'first_frame' },
         },
         lastFrame: {
           field: 'frame_images',
-          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'last_frame' },
+          media: { entry: 'image_url', frame: 'last_frame' },
         },
       },
     },

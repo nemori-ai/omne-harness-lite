@@ -1,8 +1,10 @@
+import { generationBody } from '@omne-harness/pi-ai-transport/testing'
 import { expect, it } from 'vitest'
 import * as root from '@omne-harness/pi-ai-google'
 
 it('the root entry exports the family factory, the profiles and the records', () => {
   expect(Object.keys(root).toSorted()).toEqual([
+    'GOOGLE_GUIDES',
     'GOOGLE_RECORDS',
     'GOOGLE_SONG_RECORDS',
     'GOOGLE_SPEECH_RECORDS',
@@ -52,12 +54,57 @@ it('offers the Google speech model as a voice profile', () => {
   expect(profile?.suppliers[0]?.model).toBe('google/gemini-3.8-flash-tts')
 })
 
-it('offers Lyria 4 as a voice profile that takes words', () => {
+it('offers Lyria 4 as a voice profile that takes words and a recording', () => {
   const [profile] = root.officialGoogleSongProfiles({
     retryPolicy: { owner: 'test', name: 'retry', revision: '1', digest: 'f'.repeat(64) },
   })
   expect(profile?.kind).toBe('generation')
   expect(profile?.output).toEqual(['voice'])
-  expect(profile?.input).toEqual(['text'])
+  expect(profile?.input).toEqual(['text', 'voice'])
   expect(profile?.suppliers[0]?.model).toBe('google/lyria-4')
+})
+
+it('nests the negative prompt of Veo where its provider reads it, beside the two frames', async () => {
+  const frame = (type: string) => ({
+    type: 'image_url',
+    image_url: { url: 'data:image/png;base64,AAAA' },
+    frame_type: type,
+  })
+  expect(
+    await generationBody(root.createGoogleVideoFamily(), 'google/veo-3.1-lite', {
+      prompt: 'a boat',
+      negativePrompt: 'text',
+      durationSeconds: '8',
+      resolution: '1080p',
+      firstFrame: 1,
+      lastFrame: 1,
+      seed: 5,
+    }),
+  ).toEqual({
+    model: 'google/veo-3.1-lite',
+    prompt: 'a boat',
+    provider: { options: { 'google-vertex': { parameters: { negativePrompt: 'text' } } } },
+    duration: 8,
+    resolution: '1080p',
+    frame_images: [frame('first_frame'), frame('last_frame')],
+    seed: 5,
+  })
+})
+
+it('gives Lyria a recording as a part of the message after the words', async () => {
+  const body = await generationBody(root.createGoogleSongFamily(), 'google/lyria-4', {
+    prompt: 'build on this',
+    audios: 1,
+  })
+  expect(body).toMatchObject({
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'build on this' },
+          { type: 'input_audio', input_audio: { data: 'AAAA', format: 'mp3' } },
+        ],
+      },
+    ],
+  })
 })

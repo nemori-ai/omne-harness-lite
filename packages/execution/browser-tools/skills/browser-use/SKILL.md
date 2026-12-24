@@ -9,12 +9,13 @@ Use these rules when working with `Browser` alongside `Web`, `Code`, `Files`, `S
 
 ## 1. Choose the Right Tool Before Opening a Tab
 - **Static public pages or plain JSON/docs**: call `Web` (`command: "fetch"`) directly, or batch parallel fetches inside `Code` (`command: "execute"` with `Promise.all`). Do not launch `Browser` when no JavaScript rendering, login state, or DOM interaction is required.
-- **Cross-page extraction, counting, filtering, or arithmetic**: collect raw page text with `Browser` (or call `Browser.open` / `Browser.read` inside `Code` when scraping paginated tables), then compute totals, averages, and diffs in `Code` or `Shell`. Never do multi-row arithmetic in prose.
+- **Cross-page extraction, counting, filtering, or arithmetic**: collect raw page text with `Browser` `read`, then compute totals, averages, and diffs in `Code` or `Shell`. Never do multi-row arithmetic in prose.
 
 ## 2. Native `scroll`, `hover` & Causal / Side-Effect Batching
 - **Hover-revealed controls**: when row icons, dropdown menus, or tooltips appear only on mouse hover (e.g., email rows, action menus, code-review lines), issue `{"do": "hover", "on": {"ref": "..."}}` first and read the newly `appeared:` controls before clicking them.
 - **Below-the-fold & lazy-loaded feeds**: check the `viewport=y-y2/totalHeight px` line in receipts. When more content lies below (`y2 < totalHeight`) or lazy sections mount on scroll, issue `{"do": "scroll", "direction": "down"}` (or `"bottom"` / `"up"` / `"top"`, or target a scrollable container with `on: {ref}`). Prefer `scroll` over taking repeated screenshots.
 - **Batch independent steps on the current page** into a single `Browser` `act` call (up to 20 steps): form inputs, dropdown selects, checkboxes, and the button that triggers the transition.
+- **The same steps on several tabs**: call `Browser.act({ tab, steps })` inside `Code`, one call per tab with `Promise.all`. It is the only `Browser` command a program can call: open the tabs and find the elements first, target them by `{role, name}` when the pages are alike, and read each returned `done`, `appeared` and `textChanges`.
 - **Split at causal boundaries**:
   - Stop the batch at any step that navigates to a new document, re-renders a filtered table (making old row `ref`s stale), opens a confirmation dialog, or generates dynamic values/codes; read `appeared:` and `text changed:` in the receipt before continuing.
   - When a control triggers an async same-page update, append a `wait` step for the expected marker or inspect `text changed:` rather than clicking blindly after `why: no change`.

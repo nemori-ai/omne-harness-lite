@@ -64,7 +64,6 @@ import {
   recordSendState,
   closeForSettlement,
   takeOver,
-  mergeReceiveWindow,
   nextDispatch,
   reduceFacts,
   type ModelCommandCore,
@@ -75,6 +74,12 @@ import { readInstant } from './instants.ts'
 import type { Applied, CallDocument, DispatchDocument, Draft } from './types.ts'
 import { initialRunPort, type BoundCommandAccess } from './initial.ts'
 import { handoffQuestion, provenHandoff, readHandoffProof } from './handoff-evidence.ts'
+import {
+  closeReceiveWindow,
+  NOT_SENT_PROOF,
+  receiveProofOf,
+  type ReceiveProof,
+} from './receive-proof.ts'
 import { controlCommands, settledState } from './control.ts'
 import { custodyCommands } from './custody.ts'
 import { lateFactProof } from './late-evidence.ts'
@@ -527,8 +532,9 @@ export function dispatchCommands<P>(
     call: CallDocument,
     dispatch: DispatchDocument,
     input: Parameters<ModelCommands<P>['preserve']>[0],
-  ): Outcome<boolean, ModelFailure> {
-    if (completesNotSentWindow(call, dispatch, input.window, input.facts)) return { ok: true }
+  ): Outcome<ReceiveProof, ModelFailure> {
+    if (completesNotSentWindow(call, dispatch, input.window, input.facts))
+      return { ok: NOT_SENT_PROOF }
     const adapter = core.adapter(call)
     if ('kind' in adapter) return { failure: adapter }
     const context = evidenceContext(input.tenant, call)
@@ -543,13 +549,7 @@ export function dispatchCommands<P>(
         batchDigest,
       }),
     )
-    const proven =
-      'ok' in complete &&
-      complete.ok.window === input.window &&
-      complete.ok.batchDigest === batchDigest &&
-      complete.ok.paused === true &&
-      complete.ok.noPrefetch === true
-    return { ok: proven }
+    return { ok: receiveProofOf(complete, input.window, batchDigest) }
   }
   function retryProof(call: CallDocument, input: Parameters<ModelCommands<P>['decideRetry']>[0]) {
     const adapter = core.adapter(call)
@@ -684,7 +684,7 @@ export function dispatchCommands<P>(
               if (failure) return { failure }
               const completed = receiveCompletion(call, dispatch, input)
               if ('failure' in completed) return completed
-              mergeReceiveWindow(call, dispatch, input.window, completed.ok)
+              closeReceiveWindow(call, dispatch, input.window, completed.ok)
               call.cursor = cursor(String(BigInt(call.cursor) + 1n))
               bump(call)
               const snapshot: Snapshot = {

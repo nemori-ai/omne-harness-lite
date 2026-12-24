@@ -40,7 +40,7 @@ describe('the engine voice.transcribe', () => {
         tenant: TENANT,
         principal: PRINCIPAL,
         model: 'openai/whisper-large-v3-turbo',
-        parameters: { audios: [referenceOf('medium-1', 'audio/wav', 8)], language: 'zh' },
+        parameters: { sourceAudio: [referenceOf('medium-1', 'audio/wav', 8)], language: 'zh' },
         source: TRANSCRIPTION_SOURCE,
       },
     ])
@@ -60,7 +60,9 @@ describe('the engine voice.transcribe', () => {
       model: 'qwen/qwen3-asr-0.6b',
       principal: 'the engine itself',
     })
-    expect(w.prepared[0]?.parameters).toEqual({ audios: [referenceOf('medium-1', 'audio/wav', 8)] })
+    expect(w.prepared[0]?.parameters).toEqual({
+      sourceAudio: [referenceOf('medium-1', 'audio/wav', 8)],
+    })
     expect(w.only().consumer).toMatchObject({ work: 'no-session' })
   })
 

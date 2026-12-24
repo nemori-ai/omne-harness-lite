@@ -3,6 +3,8 @@ export type IdentityState<D> = Readonly<{
   epoch: number
   driver: D | null
   loaded: 'none' | 'pending' | 'ready'
+  /** The browser has the identity: a load brings nothing into it again. */
+  inPlace: boolean
   dirty: boolean
 }>
 
@@ -10,6 +12,7 @@ export const identityStart = <D>(): IdentityState<D> => ({
   epoch: 0,
   driver: null,
   loaded: 'none',
+  inPlace: false,
   dirty: false,
 })
 
@@ -18,9 +21,10 @@ export type IdentityEvent<D> =
   | { readonly kind: 'loaded'; readonly epoch: number; readonly driver: D; readonly ok: boolean }
   | { readonly kind: 'changed'; readonly driver: D }
   | { readonly kind: 'keep' }
-  | { readonly kind: 'keep-failed'; readonly epoch: number; readonly driver: D }
+  | { readonly kind: 'not-kept'; readonly driver: D }
   | { readonly kind: 'ended' }
   | { readonly kind: 'clear' }
+  | { readonly kind: 'cleared' }
 
 export type IdentityEffect<D> =
   | { readonly do: 'none' }
@@ -46,7 +50,7 @@ export function stepIdentity<D>(state: IdentityState<D>, event: IdentityEvent<D>
       if (state.driver !== event.driver) {
         const epoch = state.epoch + 1
         return {
-          state: { epoch, driver: event.driver, loaded: 'pending', dirty: false },
+          state: { epoch, driver: event.driver, loaded: 'pending', inPlace: false, dirty: false },
           effect: { do: 'load', epoch, driver: event.driver, watch: true },
         }
       }
@@ -60,7 +64,7 @@ export function stepIdentity<D>(state: IdentityState<D>, event: IdentityEvent<D>
       if (!isCurrent(state, event.epoch, event.driver) || state.loaded !== 'pending')
         return { state, effect: { do: 'settle', answer: 'unavailable' } }
       return {
-        state: { ...state, loaded: event.ok ? 'ready' : 'none' },
+        state: { ...state, loaded: event.ok ? 'ready' : 'none', inPlace: event.ok },
         effect: { do: 'settle', answer: event.ok ? 'ready' : 'unavailable' },
       }
     case 'changed':
@@ -73,21 +77,29 @@ export function stepIdentity<D>(state: IdentityState<D>, event: IdentityEvent<D>
         state: { ...state, dirty: false },
         effect: { do: 'export', epoch: state.epoch, driver: state.driver },
       }
-    case 'keep-failed':
-      return isCurrent(state, event.epoch, event.driver)
+    case 'not-kept':
+      return state.driver === event.driver
         ? { state: { ...state, dirty: true }, effect: NONE }
         : { state, effect: NONE }
     case 'ended':
       return {
-        state: { epoch: state.epoch + 1, driver: null, loaded: 'none', dirty: false },
+        state: {
+          epoch: state.epoch + 1,
+          driver: null,
+          loaded: 'none',
+          inPlace: false,
+          dirty: false,
+        },
         effect: NONE,
       }
     case 'clear': {
       const epoch = state.epoch + 1
       return {
-        state: { ...state, epoch, loaded: 'none', dirty: false },
+        state: { ...state, epoch, loaded: 'none' },
         effect: { do: 'clear', epoch },
       }
     }
+    case 'cleared':
+      return { state: { ...state, inPlace: false, dirty: false }, effect: NONE }
   }
 }

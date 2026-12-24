@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import { createRuntimeContextAuthority } from '../../src/entry/runtime-context-trust.ts'
-import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
+import { decodeScopeRef, type ContextBlockKey } from '@omne-harness/runtime-context-contract'
 import type { SessionId } from '@omne-harness/session-contract'
 import {
   sessionModesPrincipals,
@@ -53,6 +53,17 @@ it('allows the issued tenant modes producer to register only its own publication
   expect(await authority.producer(principal, { ...action, key: directory.key })).toEqual({
     kind: 'refused',
   })
+  // A contributed block has its own producer, and none under a key the release declares.
+  const contributed = (key: ContextBlockKey) => ({
+    ...action,
+    key,
+    producer: { producer: `@omne-harness/session-adapters/session.contributed-block/${key}` },
+  })
+  expect(await authority.producer(principal, contributed('notes.focus'))).toMatchObject({
+    kind: 'authorized',
+  })
+  for (const key of ['session.modes', 'goal.examining', directory.key] as const)
+    expect(await authority.producer(principal, contributed(key))).toEqual({ kind: 'refused' })
 })
 
 it('issues the narrow modes role and supplies with the confirmed Session work principal', async () => {

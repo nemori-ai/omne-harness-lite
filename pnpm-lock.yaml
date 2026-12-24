@@ -7810,6 +7810,9 @@ importers:
       '@omne-harness/model-storage-sql':
         specifier: workspace:*
         version: link:../model-storage-sql
+      '@omne-harness/model-tools':
+        specifier: workspace:*
+        version: link:../model-tools
       '@omne-harness/settings-local':
         specifier: workspace:*
         version: link:../../assets/settings-local

@@ -193,21 +193,21 @@ export async function sendFixture(
     delivered,
     releaseFailures,
     counts: () => ({ starts, pulls, returns, acquired, valueMatches, receivedSignal }),
-    async additionalDemand() {
+    async additionalDemand(name = 'second') {
       const next = {
         ...admit,
         call: unbox(
-          (await import('@omne-harness/model-contract')).decodeModelCallId('mcall_second'),
+          (await import('@omne-harness/model-contract')).decodeModelCallId(`mcall_${name}`),
         ),
-        operation: op('admit-second'),
+        operation: op(`admit-${name}`),
       }
       unbox(await provider.runtime.calls.admit(next))
       expect(
         await provider.driver.drive(
           {
             ...next,
-            operation: op('claim-second'),
-            instance: instance('second'),
+            operation: op(`claim-${name}`),
+            instance: instance(name),
             continuity: proof(next.call),
           },
           signal(),

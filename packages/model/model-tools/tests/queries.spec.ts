@@ -203,13 +203,136 @@ describe('Models providers and inspect', () => {
           price: 'not known before a call; its cost is recorded after it',
           products: 'image',
           maxProducts: '4',
-          parameters: [
-            { name: 'prompt', required: true, kind: 'text', maxLength: '32000' },
-            { name: 'quality', required: false, kind: 'choice', values: ['low', 'high'] },
-          ],
+          parameters: {
+            prompt: 'required, text, up to 32000 characters',
+            quality: 'one of low, high',
+          },
+          guide:
+            'there is no usage guide for this model: what is declared here is all that is known of it.',
         },
       ],
     })
+  })
+
+  it('gives the card of a guided model: the tasks to copy, each note with its basis, and what is not known', async () => {
+    const world = createWorld()
+    const at = 'https://a.example/video'
+    const read = (says: string) => ({ says, basis: { kind: 'documented', on: '2026-12-24', at } })
+    const tried = (says: string) => ({ says, basis: { kind: 'measured', on: '2026-12-05' } })
+    const image = { kind: 'media', modality: 'image', max: '3', maxBytes: '9', mediaTypes: [] }
+    const guide = {
+      tasks: [
+        { task: 'text-to-video', parameters: { prompt: 'rain' } },
+        { task: 'references-to-video', parameters: { prompt: 'the boat of Image 1', images: 1 } },
+      ],
+      media: { images: [read('Named Image 1 in the prompt.')] },
+      leftOut: [],
+      prompt: [read('Shots by time.')],
+      pitfalls: [],
+      cost: [tried('4 seconds cost 0.4 USD.')],
+      notMeasured: [read('images: no call has tried them.')],
+      notFound: ['How long a prompt may be.'],
+    }
+    world.state.profiles = [
+      resolved('generation', 'a/film', { guide } as never, {
+        output: ['video'],
+        maxProducts: '1',
+        parameters: [
+          { name: 'prompt', required: true, value: { kind: 'text', maxLength: '99' } },
+          { name: 'firstFrame', required: false, value: { ...image, max: '1' } },
+          { name: 'images', required: false, value: image },
+        ],
+        rules: [{ kind: 'apart', one: ['firstFrame'], other: ['images'] }],
+      }),
+    ]
+    const ask = async (args: ModelsArguments) =>
+      (valueOf((await run(world.source(), args)).text).models as Record<string, unknown>[])[0]
+    expect(await ask({ command: 'search', params: { kind: 'generation' } })).toMatchObject({
+      tasks: ['text-to-video', 'references-to-video'],
+    })
+    const card = await ask({ command: 'inspect', params: { model: 'a/film' } })
+    expect(card).toMatchObject({
+      parameters: {
+        prompt: 'required, text, up to 99 characters',
+        firstFrame: 'one picture, any type',
+        images: 'up to 3 pictures, any type',
+      },
+      rules: ['firstFrame cannot be given together with images'],
+      tasks: [
+        { task: 'text-to-video', parameters: { prompt: 'rain' } },
+        {
+          task: 'references-to-video',
+          parameters: { prompt: 'the boat of Image 1', images: ['<images reference 1>'] },
+        },
+      ],
+      media: { images: ['Named Image 1 in the prompt. [1]'] },
+      prompt: ['Shots by time. [1]'],
+      cost: ['4 seconds cost 0.4 USD. (measured 2026-12-05)'],
+      notMeasured: ['images: no call has tried them. [1]'],
+      notFound: ['How long a prompt may be.'],
+      sources: [`[1] ${at} (read 2026-12-24)`],
+    })
+    for (const absent of ['price', 'guide', 'leftOut', 'pitfalls'])
+      expect(card).not.toHaveProperty(absent)
+  })
+
+  const VOICES = Array.from({ length: 250 }, (_, index) => `voice-${String(index)}`)
+  const speaker = () => {
+    const world = createWorld()
+    const parameters = [
+      { name: 'text', required: true, value: { kind: 'text', maxLength: '100' } },
+      { name: 'voice', required: false, value: { kind: 'choice', values: VOICES } },
+    ]
+    world.state.profiles = [
+      resolved('generation', 'a/speak', {}, { output: ['voice'], parameters }),
+    ]
+    return world
+  }
+
+  it('gives a long list of values by its start and its length, and the rest page by page', async () => {
+    const world = speaker()
+    const inspect = async (params: Record<string, unknown>) =>
+      valueOf(
+        (
+          await run(world.source(), {
+            command: 'inspect',
+            params: { model: 'a/speak', kind: 'generation', ...params },
+          } as never)
+        ).text,
+      )
+    const card = (await inspect({})).models as { parameters: Record<string, string> }[]
+    expect(card[0]?.parameters['voice']).toBe(
+      `one of 250 values: ${VOICES.slice(0, 12).join(', ')}; for the rest inspect with values: "voice" and after: "voice-11"`,
+    )
+    const read: unknown[] = []
+    for (let after: string | undefined; ;) {
+      const page = await inspect({ values: 'voice', ...(after === undefined ? {} : { after }) })
+      expect(page).toMatchObject({ model: 'a/speak', parameter: 'voice', of: 250 })
+      read.push(...(page.values as unknown[]))
+      if (page.next === undefined) break
+      after = page.next as string
+    }
+    expect(read).toEqual(VOICES)
+    expect(await inspect({ values: 'voice', after: 'voice-3', limit: 2 })).toMatchObject({
+      values: ['voice-4', 'voice-5'],
+      next: 'voice-5',
+    })
+  })
+
+  it('refuses a page of a parameter that has no list, and one after a value it does not have', async () => {
+    const world = speaker()
+    const ask = (params: Record<string, unknown>) =>
+      run(world.source(), {
+        command: 'inspect',
+        params: { model: 'a/speak', ...params },
+      } as never)
+    await expect(ask({ values: 'text' })).rejects.toThrow(
+      'a/speak has no list of values for text; it has one for voice.',
+    )
+    await expect(ask({ values: 'voice', after: 'nobody' })).rejects.toThrow(
+      'voice of a/speak has no value nobody to go on after.',
+    )
+    await expect(ask({ after: 'voice-1' })).rejects.toThrow('after and limit go with values')
   })
 
   it('says no model has that name when none resolves', async () => {

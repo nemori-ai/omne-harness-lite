@@ -10,6 +10,13 @@ import {
   TENANT_BLOCKS_EXAMPLE,
   TENANT_BLOCKS_POINT,
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
+import {
+  SESSION_BLOCK_BYTES,
+  SESSION_CONTEXT_BLOCKS_EXAMPLE,
+  SESSION_CONTEXT_BLOCKS_POINT,
+  SESSION_CONTEXT_BLOCKS_TRIAL,
+  type SessionContextBlock,
+} from '@omne-harness/session-cordis-contract/cordis'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { tenantText } from '../../entry/tenant-scope.ts'
 
@@ -57,6 +64,15 @@ function pluginBlock(
   return { declaration, supply: ({ tenant }) => read(tenantText(tenant), plugin, from) }
 }
 
+function nameUnder(plugin: string, key: string): string {
+  const name = key.startsWith(`${plugin}.`) ? key.slice(plugin.length + 1) : ''
+  if (name === '')
+    throw new TypeError(
+      `the key of a block of a plugin starts with the plugin's name and a dot: ${plugin}.<name>`,
+    )
+  return name
+}
+
 function dataBlock(
   given: Readonly<Record<string, unknown>>,
   key: string,
@@ -65,11 +81,7 @@ function dataBlock(
 ): unknown {
   if (given['key'] !== undefined && given['key'] !== key)
     throw new TypeError(`the key of the block is not the key of its member ${JSON.stringify(key)}`)
-  const name = key.startsWith(`${plugin}.`) ? key.slice(plugin.length + 1) : ''
-  if (name === '')
-    throw new TypeError(
-      `the key of a block of a plugin starts with the plugin's name and a dot: ${plugin}.<name>`,
-    )
+  const name = nameUnder(plugin, key)
   if (given['summary'] !== undefined && typeof given['summary'] !== 'string')
     throw new TypeError('summary is one sentence of what the block holds')
   const { from } = given
@@ -134,5 +146,45 @@ export const blockFormEntry = (read: ValueRead) => ({
     gives: BLOCKS_GIVES,
     example: TENANT_BLOCKS_EXAMPLE,
     trial: 'Publish it, then start a run: the block is in the context the request is built from.',
+  },
+})
+
+/** A block the model of a session is kept told: data that names where the plugin keeps its value for each session. */
+export function sessionBlockForm(read: ValueRead): GuestForm {
+  return (given, { key, plugin }): SessionContextBlock => {
+    if (!isRecord(given) || Object.keys(given).some(field => field !== 'from'))
+      throw new TypeError(
+        'this point takes data { from } and no code: it is read before each step of every session, so the code of the plugin keeps the value in the port storage when it changes',
+      )
+    nameUnder(plugin, key)
+    const { from } = given
+    if (typeof from !== 'string' || from === '')
+      throw new TypeError(
+        'from is the first part of the key in the port storage, before /<session>',
+      )
+    return {
+      async read({ tenant, session }) {
+        const answer = await read(tenantText(tenant), plugin, `${from}/${session}`)
+        if (answer.kind === 'value') return answer.value
+        return answer.kind === 'none' ? null : undefined
+      },
+    }
+  }
+}
+
+export const SESSION_BLOCK_GIVES = `data { from: "<text>" } and no code. The key of the member starts with the name of your plugin and a dot. The value for a session is what your plugin keeps in the port storage under <from>/<session>, <session> being the session your command, tool or protocol is called for: put it there when it changes, delete it when there is none. The host reads it before each step and tells the model: in full the first time and after a compaction, and otherwise only when it changed. At most ${SESSION_BLOCK_BYTES} bytes of JSON; over that, or while the storage cannot answer, the model is told that it cannot be read.`
+
+export const sessionBlockFormEntry = (read: ValueRead) => ({
+  point: GUEST_FORMS_POINT,
+  key: SESSION_CONTEXT_BLOCKS_POINT,
+  id: '',
+  scope: [],
+  rank: 0,
+  digest: `${SESSION_CONTEXT_BLOCKS_POINT}@plugin-storage`,
+  item: {
+    form: sessionBlockForm(read),
+    gives: SESSION_BLOCK_GIVES,
+    example: SESSION_CONTEXT_BLOCKS_EXAMPLE,
+    trial: SESSION_CONTEXT_BLOCKS_TRIAL,
   },
 })

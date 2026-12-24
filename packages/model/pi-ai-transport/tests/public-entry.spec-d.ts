@@ -69,9 +69,9 @@ it('a binding fixes supplier and adoption and owns its release', () => {
   expectTypeOf<PiFamilyBinding['release']>().returns.toEqualTypeOf<Promise<void>>()
 })
 
-it('acquire selects one supplier under a cancel signal', () => {
+it('acquire selects one supplier under a cancel signal, by its adoption or by the name of its record', () => {
   expectTypeOf<PiFamilyContributions['acquire']>().parameters.toEqualTypeOf<
-    [Supplier, AbortSignal]
+    [Supplier, AbortSignal, ('adoption' | 'name' | undefined)?]
   >()
   expectTypeOf<PiFamilyContributions['acquire']>().returns.toEqualTypeOf<
     Promise<Outcome<PiFamilyBinding, TransportFailure>>
