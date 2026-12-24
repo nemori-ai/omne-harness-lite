@@ -108,7 +108,9 @@ describe('the Canvas tool on the release tree', () => {
         })
 
         const forged = await settled(tree, await tree.startSession('canvas: forged'), 'forged')
-        expect(forged).toContain('Canvas place: Unrecognized keys: "by", "tenant", "session"')
+        expect(forged).toContain(
+          'Canvas place did not run: 3 things to correct. by: there is no such',
+        )
         expect(await itemsOf(tree)).toHaveLength(1)
 
         const looked = await settled(tree, await tree.startSession('canvas: look'), 'look')
