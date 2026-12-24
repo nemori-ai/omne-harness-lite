@@ -17,6 +17,13 @@ export function inPage(elements: readonly SeenElement[], id: string): boolean {
   return false
 }
 
+const WRITES_WITH_CMD: ReadonlySet<string> = new Set(['a', 'v', 'x', 'z'])
+/** Whether a key writes or takes away where the keyboard is, and does not only move or send. */
+function writes({ key, held }: Extract<ActStep, { do: 'press' }>): boolean {
+  if (held.includes('cmd')) return WRITES_WITH_CMD.has(key)
+  return [...key].length === 1 || ['space', 'delete', 'forward-delete'].includes(key)
+}
+
 export type Way = Readonly<{ step: HandStep; at: string | null; wrote: boolean }>
 
 /** How a step goes: the way that is known not to disturb the person, or why it cannot go at all. */
@@ -26,6 +33,10 @@ export function wayOf(
   elements: readonly SeenElement[],
 ): Way | StepRefusal {
   if (step.do === 'press') {
+    const inPassword = elements.some(
+      ({ role, states }) => role === 'password field' && states.includes('focused'),
+    )
+    if (inPassword && writes(step)) return 'unfit'
     const turn = !elements.some(({ role }) => role === 'web area')
     return { step: { do: 'key', key: step.key, held: step.held, turn }, at: null, wrote: false }
   }

@@ -1,11 +1,13 @@
 /** Which scope has which window. A window outlives whoever keeps this account, so it is also on a disk: written before the
  * first key goes to it, one write at a time, and read back by the next one who keeps it. */
+type NotKnown = undefined
 export type Hold = Readonly<{
   owner: string | null
-  disk: string | null
+  disk: string | null | NotKnown
   wire: Readonly<{ to: string | null }> | null
   seen: boolean
   busy: boolean
+  going: boolean
   usedAt: number
 }>
 export type HoldState = Readonly<{
@@ -27,7 +29,7 @@ export type HoldEvent =
   | Readonly<{ kind: 'leave'; scope: string }>
   | Readonly<{ kind: 'let-go'; scope: string; window: string }>
   | Readonly<{ kind: 'idle'; before: number }>
-  | Readonly<{ kind: 'helper-lost' | 'orphan-gone' }>
+  | Readonly<{ kind: 'helper-lost' | 'orphan-gone' | 'stopped' }>
 
 export type NoWindow = 'unread' | 'held' | 'full' | 'closed'
 export type HoldEffect =
@@ -41,6 +43,7 @@ export const HOLD_START: HoldState = { read: false, orphan: true, windows: {}, l
 export const WINDOWS_A_SCOPE = 16
 
 const still = (state: HoldState): Step => ({ state, effects: [] })
+const FREE = { owner: null, wire: null, seen: false, busy: false, going: false } as const
 const refuse = (state: HoldState, window: string, why: NoWindow): Step => ({
   state,
   effects: [{ do: 'refuse', window, why }],
@@ -68,12 +71,15 @@ function each(state: HoldState, windows: readonly string[], change: (hold: Hold)
   }
   return step
 }
-const freed = (hold: Hold): Hold => ({ ...hold, owner: null, seen: false })
+const freed = (hold: Hold): Hold => ({ ...hold, owner: null, seen: false, going: false })
 
 /** A scope has left once no key of it can come any more; until then its windows are not free for anybody else. */
 function leavers(from: Step): Step {
-  let step = from
-  for (const scope of from.state.leaving) {
+  const going = Object.entries(from.state.windows).filter(([, one]) => one.going && !one.busy)
+  const gone = from.state.orphan ? [] : going.map(([window]) => window)
+  const { state, effects } = each(from.state, gone, freed)
+  let step: Step = { state, effects: [...from.effects, ...effects] }
+  for (const scope of state.leaving) {
     const mine = of(step.state, scope)
     if (mine.some(([, { busy, wire }]) => busy || wire !== null)) continue
     if (mine.length > 0 && step.state.orphan) continue
@@ -98,10 +104,10 @@ function open(state: HoldState, window: string, scope: string, now: number): Ste
     return refuse(state, window, 'held')
   if (hold?.owner !== scope && of(state, scope).length >= WINDOWS_A_SCOPE)
     return refuse(state, window, 'full')
-  const free: Hold = { owner: null, disk: null, wire: null, seen: false, busy: false, usedAt: now }
   const { state: next, effects } = kept(state, window, {
-    ...(hold ?? free),
+    ...(hold ?? { ...FREE, disk: null }),
     owner: scope,
+    going: false,
     usedAt: now,
   })
   return { state: next, effects: [...effects, { do: 'opened', window }] }
@@ -115,7 +121,9 @@ function ofWindow(state: HoldState, hold: Hold, event: Extract<HoldEvent, { wind
         ? still(state)
         : kept(state, window, { ...hold, disk: hold.wire.to, wire: null })
     case 'not-written':
-      return hold.wire === null ? still(state) : kept(state, window, { ...hold, wire: null }, true)
+      return hold.wire === null
+        ? still(state)
+        : kept(state, window, { ...hold, disk: undefined, wire: null }, true)
     case 'looked':
       return still(put(state, window, { ...hold, seen: hold.owner !== null }))
     case 'begun':
@@ -132,9 +140,9 @@ function ofWindow(state: HoldState, hold: Hold, event: Extract<HoldEvent, { wind
     case 'closed':
       return kept(state, window, { ...freed(hold), busy: false })
     case 'let-go':
-      return hold.owner !== event.scope || hold.busy || state.orphan
-        ? still(state)
-        : kept(state, window, freed(hold))
+      return still(
+        hold.owner === event.scope ? put(state, window, { ...hold, going: true }) : state,
+      )
     case 'open':
       return open(state, window, event.scope, event.now)
   }
@@ -143,11 +151,16 @@ function ofWindow(state: HoldState, hold: Hold, event: Extract<HoldEvent, { wind
 function read(state: HoldState, rows: Readonly<Record<string, string>>, now: number): Step {
   if (state.read) return still(state)
   const windows = Object.entries(rows).map(([window, owner]) => {
-    const hold: Hold = { owner, disk: owner, wire: null, seen: false, busy: false, usedAt: now }
+    const hold: Hold = { ...FREE, owner, disk: owner, usedAt: now }
     return [window, hold] as const
   })
   return leavers(still({ ...state, read: true, windows: Object.fromEntries(windows) }))
 }
+
+const unseen = (state: HoldState): HoldState['windows'] =>
+  Object.fromEntries(
+    Object.entries(state.windows).map(([window, hold]) => [window, { ...hold, seen: false }]),
+  )
 
 function idle(state: HoldState, before: number): Step {
   if (state.orphan) return still(state)
@@ -176,11 +189,13 @@ export function stepHold(state: HoldState, event: HoldEvent): Step {
       return idle(state, event.before)
     case 'orphan-gone':
       return leavers(still({ ...state, orphan: false }))
+    case 'stopped':
+      return still({ ...state, windows: unseen(state) })
     case 'helper-lost': {
-      const unseen = Object.entries(state.windows).map(
-        ([window, hold]) => [window, { ...hold, seen: false, busy: false }] as const,
+      const resting = Object.entries(unseen(state)).map(
+        ([window, hold]) => [window, { ...hold, busy: false }] as const,
       )
-      return still({ ...state, orphan: true, windows: Object.fromEntries(unseen) })
+      return still({ ...state, orphan: true, windows: Object.fromEntries(resting) })
     }
     case 'open':
       return open(state, event.window, event.scope, event.now)
@@ -200,6 +215,7 @@ export function mayAct(
   if (hold?.owner === undefined || hold.owner === null || state.leaving.includes(scope))
     return 'closed'
   if (hold.owner !== scope) return 'held'
+  if (hold.going) return 'closed'
   if (!hold.seen) return 'look-first'
   return hold.disk === scope && hold.wire === null && !state.orphan ? 'yes' : 'not-kept'
 }

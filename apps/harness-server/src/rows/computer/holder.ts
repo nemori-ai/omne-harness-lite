@@ -117,10 +117,12 @@ function holdHere(
       if (unit.kind === 'system') letGo()
     },
   })
-  // What the person stopped stands again as soon as there is a holder, before any session asks for anything.
-  const job = locality.systemJob('computer.stops', reason => {
-    if (reason === 'gained') void rise((held ??= take()).desktop)
-  })
+  // A stop stands again before any session asks. Who is no longer the holder lets go unasked: its helper keeps the next out.
+  const job = locality.systemJob(
+    'computer.stops',
+    () => void rise((held ??= take()).desktop),
+    letGo,
+  )
   const withdraw = () => {
     job.withdraw()
     handle.withdraw()

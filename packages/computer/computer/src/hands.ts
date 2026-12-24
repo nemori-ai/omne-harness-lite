@@ -34,7 +34,7 @@ export type HandAnswer =
   | Readonly<{ kind: 'sent'; kept: boolean }>
   | Readonly<{ kind: 'refused'; why: HandRefusal }>
   /** It was stopped after a part of it was sent. */
-  | Readonly<{ kind: 'broken-off' }>
+  | Readonly<{ kind: 'broken-off'; why: 'person-using' | 'halted' | 'locked' | null }>
 
 export class HandsLost extends Error {
   readonly gone: boolean

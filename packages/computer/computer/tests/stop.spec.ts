@@ -34,7 +34,7 @@ function world() {
   const [guard, account, hands] = [scriptedGuard(), memoryAccount(), scriptedHands(paper)]
   const told: string[] = []
   const hears = { now: true }
-  const make = (mark = 'm') =>
+  const make = (mark = 'm', more: object = {}) =>
     new Desktop({
       eyes: scriptedEyes(paper),
       hands,
@@ -50,6 +50,7 @@ function world() {
       tenant: { changes: async () => [], denied: async () => [] },
       now: () => '',
       mark,
+      ...more,
     })
   const desktop = make()
   const open = async (on = desktop, scope = 's') => {
@@ -93,8 +94,19 @@ describe('a stop from the menu bar', () => {
     guard.lift()
     await settled()
     expect([account.locks, guard.marks.size]).toEqual([{}, 0])
+    expect(await act(window)).toBe('look-first')
+    expect(await open()).toBe(window)
     expect(await act(window)).toMatchObject({ stopped: null })
     expect(told).toEqual(['s l1'])
+  })
+
+  it('has every window looked at again, also one that was only looked at before', async () => {
+    const { guard, open, act } = world()
+    const window = await open()
+    guard.press('l1')
+    guard.lift()
+    await settled()
+    expect(await act(window)).toBe('look-first')
   })
 
   it('is known from the hands themselves when they are quicker than the word of it', async () => {
@@ -108,11 +120,12 @@ describe('a stop from the menu bar', () => {
   })
 
   it('stands before anything is asked of the next holder, and is marked again in a helper that comes', async () => {
-    const { guard, account, hands, make, open } = world()
+    const { guard, account, hands, desktop, make, open } = world()
     await open()
     guard.press('l1')
     await settled()
-    guard.marks.clear()
+    desktop.end()
+    guard.lose()
     const next = make('n')
     expect(await next.begin()).toBe(true)
     await settled()
@@ -164,6 +177,145 @@ describe('a stop from the menu bar', () => {
     await settled()
     expect(await open()).not.toBe('locked')
     expect([fails, account.locks]).toEqual([-1, {}])
+  })
+})
+
+describe('what is under way when the person stops everything', () => {
+  it('gives nothing it took: no outline, no text and no picture', async () => {
+    const { paper, guard, open, desktop } = world()
+    const window = await open()
+    const wanted = { allowed: ALLOWED, window } as const
+    const looks = [
+      () => desktop.open('mine', 't', { allowed: ALLOWED, window: null }),
+      () => desktop.find('mine', 's', { ...wanted, query: 'march', role: null }),
+      () => desktop.read('mine', 's', { ...wanted, what: 'text', scope: null, cursor: null }),
+      () => desktop.shot('mine', 's', { ...wanted, scope: null, longSide: 100 }),
+      () => desktop.names('mine', window, [`${window}:a`]),
+    ]
+    for (const [at, look] of looks.entries()) {
+      const going = look()
+      await new Promise<void>(done => {
+        const { push } = paper.asked
+        paper.asked.push = what => {
+          guard.press(`l${String(at)}`)
+          paper.asked.push = push
+          done()
+          return push.call(paper.asked, what)
+        }
+      })
+      expect(await going).toMatchObject({ refusal: { why: 'locked' } })
+      guard.lift()
+      await settled()
+    }
+  })
+
+  it('takes no further look at the window of a batch, and no picture of it', async () => {
+    const { paper, guard, hands, open, desktop } = world()
+    const window = await open()
+    let looks = 0
+    hands.next = () => {
+      guard.press('l1')
+      looks = paper.asked.length
+      return { kind: 'broken-off', why: 'locked' }
+    }
+    const steps = [{ do: 'press', key: 'a', held: [] }] as const
+    const input = { allowed: ALLOWED, window, steps, look: true }
+    expect(await desktop.act('mine', 's', input)).toMatchObject({
+      value: { stopped: 'locked', change: null, frame: null },
+    })
+    expect(paper.asked.length).toBe(looks)
+  })
+})
+
+describe('a helper that does not start', () => {
+  const waiting = () => {
+    const due: (() => void)[] = []
+    const after = (_: number, then: () => void) => {
+      due.push(then)
+      return () => undefined
+    }
+    return { due, timers: { now: () => 0, after } }
+  }
+  it('is tried again, unless one has come meanwhile', async () => {
+    const { guard, account, make } = world()
+    account.locks['l1'] = []
+    const { due, timers } = waiting()
+    const { start } = guard
+    let starts = 0
+    guard.start = async () => {
+      starts += 1
+      throw new Error('it did not come')
+    }
+    const desktop = make('n', { timers })
+    await desktop.begin()
+    await settled()
+    due.splice(0).forEach(then => then())
+    await settled()
+    expect(starts).toBe(2)
+    guard.start = start
+    guard.come()
+    await settled()
+    due.splice(0).forEach(then => then())
+    await settled()
+    guard.lift()
+    await settled()
+    expect(account.locks).toEqual({})
+  })
+  it('is not wanted any more by one who gave the desktop to another', async () => {
+    const { guard, account, desktop, open } = world()
+    account.locks['l1'] = []
+    await open()
+    await settled()
+    let starts = 0
+    guard.start = async () => void (starts += 1)
+    desktop.end()
+    guard.lose()
+    await settled()
+    expect(starts).toBe(0)
+  })
+})
+
+describe('a call that is not a batch yet', () => {
+  /** The disk answers only when it is told to, so the act waits before its first key. */
+  const slow = async () => {
+    const made = world()
+    const window = await made.open()
+    const { window: write } = made.account
+    let let_: () => void = () => {}
+    const gate = new Promise<void>(done => (let_ = done))
+    made.account.window = async (at, owner) => {
+      await gate
+      return write(at, owner)
+    }
+    const acting = made.act(window)
+    await settled()
+    return { ...made, window, acting, go: () => let_() }
+  }
+  it('is stopped with its session, and sends nothing after that was answered', async () => {
+    const { desktop, hands, acting, go } = await slow()
+    const stopping = desktop.stop('mine', 's')
+    go()
+    expect(await stopping).toEqual({ kind: 'given', value: { stopped: 1 } })
+    expect(await acting).toBe('cut-off')
+    expect(hands.did).toEqual([])
+  })
+  it('does not take a window for a session that is over', async () => {
+    const { paper, account, hands, desktop, make, act } = world()
+    const eyes = scriptedEyes(paper)
+    let go: () => void = () => {}
+    let gate = Promise.resolve()
+    const slowly = make('n', { eyes: { ...eyes, apps: () => gate.then(eyes.apps) } })
+    const opened = await slowly.open('mine', 's', { allowed: ALLOWED, window: null })
+    if (opened.kind === 'refused') throw new Error(opened.refusal.why)
+    gate = new Promise(done => (go = done))
+    const acting = act(opened.value.window.window, slowly)
+    await settled()
+    const leaving = slowly.release('s')
+    go()
+    expect(await leaving).toBe(true)
+    expect(await acting).toBe('closed')
+    expect([hands.did, account.windows]).toEqual([[], {}])
+    expect(desktop).toBeDefined()
   })
 })
 

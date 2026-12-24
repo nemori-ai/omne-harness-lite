@@ -232,7 +232,10 @@ describe('what the person is asked', () => {
   it('sees the name the call gave where nobody can tell which application it is', async () => {
     const of = world([])
     expect(await describeUse('open')(input(of, 'Nobody'))).toEqual({
-      rows: [{ label: '应用', value: 'Nobody' }],
+      rows: [
+        { label: '应用', value: 'Nobody' },
+        { label: '要做的', value: DOING.open },
+      ],
     })
     expect(await appTarget(input(of, 'Nobody'))).toMatchObject({ kind: 'unavailable' })
   })

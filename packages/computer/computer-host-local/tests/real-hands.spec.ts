@@ -1,17 +1,11 @@
 /** @module-tag slow */
 // Slow: writes, presses and saves in a window behind the one the person types in, and asks that window what it got.
-import { join } from 'node:path'
-import { Desktop, systemTimers } from '@omne-harness/computer'
-import type { ActStep, Allowed } from '@omne-harness/computer-contract'
-import { memoryAccount, scriptedGuard } from '@omne-harness/computer/testing'
+import type { ActStep } from '@omne-harness/computer-contract'
 import { countKeys, judgeSeat } from '@omne-harness/computer-testbed'
-import { SUBJECT } from '@omne-harness/computer-testbed/apps'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { describe, expect, it } from 'vitest'
-import { Helper, helperEyes, helperHands, launchBySystem } from '../src/index.ts'
+import { APP, realDesktop } from './real-desktop.ts'
 
-const TRIAL = join(import.meta.dirname, '../../computer-helper/dist/trial/OMNE Trial Helper.app')
-const APP: Allowed = { app: SUBJECT.name, class: 'ordinary', site: null }
 type Holds = Readonly<Record<string, unknown>>
 
 describe('acting in a window behind that of the person', { skip: !MAY_USE_THE_SCREEN }, () => {
@@ -20,20 +14,7 @@ describe('acting in a window behind that of the person', { skip: !MAY_USE_THE_SC
     { timeout: 60_000 },
     async () => {
       const stage = new Stage()
-      const helper = new Helper({ launch: launchBySystem(TRIAL) })
-      const desktop = new Desktop({
-        eyes: helperEyes(helper),
-        hands: helperHands(helper),
-        guard: scriptedGuard(),
-        account: memoryAccount(),
-        tell: async () => true,
-        timers: systemTimers,
-        owner: async () => 'mine',
-        given: [],
-        tenant: { changes: async () => [], denied: async () => [] },
-        now: () => '',
-        mark: 'm',
-      })
+      const { helper, desktop } = realDesktop()
       try {
         const subject = await stage.subject({ trial: 'subject', seconds: 50, left: 340, top: 120 })
         const { pid, window } = await stage.person({

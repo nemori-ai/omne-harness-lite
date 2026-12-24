@@ -32,7 +32,7 @@ it(
     const options = {
       script,
       permission: 'bypass-permissions',
-      hostDevices: { computer: { helper: HELPER } },
+      hostDevices: { computer: { helper: HELPER, stopped: join(stage.directory, 'stopped.json') } },
     }
     try {
       const exitCode = await onReleaseTree(options, async tree => {

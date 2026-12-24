@@ -99,4 +99,8 @@ export type WindowNames = Readonly<{
   title: string
   elements: readonly (Pick<ElementInfo, 'role' | 'name'> | null)[]
 }>
-export type AppPlace = Readonly<{ site: string | null; running: boolean }>
+export type AppPlace = Readonly<{
+  site: string | null
+  running: boolean
+  standing: AppInfo['standing']
+}>

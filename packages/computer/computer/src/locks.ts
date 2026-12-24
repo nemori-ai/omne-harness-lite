@@ -16,6 +16,7 @@ export type LockEvent =
   | Readonly<{ kind: 'read'; locks: readonly string[]; boxed: boolean }>
   | Readonly<{ kind: 'helper-lost'; boxed: boolean }>
   | Readonly<{ kind: 'helper-here'; boxed: readonly string[] }>
+  | Readonly<{ kind: 'not-started' }>
   | Readonly<{
       kind: 'pressed' | 'written' | 'not-written' | 'stands' | 'cleared' | 'erased' | 'not-erased'
       lock: string
@@ -129,6 +130,10 @@ export function stepLocks(state: LockState, event: LockEvent): Step {
     }
     case 'helper-here':
       return helperHere(state, event.boxed)
+    case 'not-started':
+      return state.helper === 'starting'
+        ? { state, effects: [{ do: 'start-helper' }] }
+        : still(state)
     case 'helper-lost': {
       const unmarked = Object.entries(state.locks).map(([lock, value]) => {
         const mark = value.account === 'erasing' ? value.mark : 'none'

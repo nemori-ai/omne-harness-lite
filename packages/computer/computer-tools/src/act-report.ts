@@ -7,7 +7,7 @@ import type {
   StepReport,
   Stopped,
 } from '@omne-harness/computer-contract'
-import { EXTERNAL_DATA } from '@omne-harness/tool-definitions/authoring'
+import { externalData } from '@omne-harness/tool-definitions/authoring'
 
 export const REPORT_BYTES = 8192
 const LONGEST = 240
@@ -21,7 +21,7 @@ const SEEN: Readonly<Record<Proof, string>> = {
 const REFUSED: Readonly<Record<StepRefusal, string>> = {
   stale: 'nothing in the window has this reference now; look again with find',
   disabled: 'it is greyed out now; something else has to be done first',
-  unfit: 'text cannot be written into it; a password is for the person to type',
+  unfit: 'text cannot be written there; a password is for the person to type, whole or key by key',
   'no-such-key':
     'no key has this name; letters, digits, return, tab, space, delete, escape, arrows, home, end, page-up, page-down, f1 to f12',
   'no-quiet-way':
@@ -29,6 +29,7 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
   'person-using': 'the person is in this application now; do something else and come back',
   closed: 'the window is gone',
   'not-answering': 'the application does not answer now; wait a little, then look',
+  withheld: 'the system does not let omne act in applications now; tell the person',
 }
 const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   unknown:
@@ -40,9 +41,10 @@ const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   cancelled: 'it was cancelled',
   overdue: 'it took too long; look, then go on from there',
   closed: 'the window was let go of',
+  helper: 'the program that does the steps went and came back; look, then go on from there',
 }
 
-const quote = (text: string) => {
+export const quote = (text: string) => {
   const letters = [...text]
   const cut = letters.length <= LONGEST ? text : `${letters.slice(0, LONGEST).join('')}…`
   return JSON.stringify(cut)
@@ -102,7 +104,7 @@ function changeLines(change: Change, room: number): readonly string[] {
     }
   }
   return [
-    ...(lines.length === 0 ? [] : [EXTERNAL_DATA.begin, ...lines, EXTERNAL_DATA.end]),
+    ...(lines.length === 0 ? [] : [externalData(lines.join('\n'))]),
     ...(unlisted === 0
       ? []
       : [`${String(unlisted)} more changed and are not listed: look with find or read`]),

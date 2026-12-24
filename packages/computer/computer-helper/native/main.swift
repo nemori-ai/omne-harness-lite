@@ -62,8 +62,8 @@ private struct Unknown: Error {}
         channel.send(["ask": id, "answer": refused.rawValue])
       } catch let unable as Unable {
         channel.send(["ask": id, "answer": ["kind": "refused", "why": unable.rawValue]])
-      } catch is BrokenOff {
-        channel.send(["ask": id, "answer": ["kind": "broken-off"]])
+      } catch let broken as BrokenOff {
+        channel.send(["ask": id, "answer": ["kind": "broken-off", "why": broken.why as Any? ?? NSNull()]])
       } catch let refused as StartRefused {
         channel.send(["ask": id, "answer": refused.rawValue])
       } catch is Unknown {
@@ -120,7 +120,7 @@ private struct Unknown: Error {}
       return (["width": taken.width, "height": taken.height], taken.png)
     case "start":
       guard let app = apps.facts(key: word("app")) else { throw StartRefused.failed }
-      let started = try await start(app, lanes, waitMs: ask["waitMs"] as? Double ?? 0)
+      let started = try await start(app, lanes, stops, waitMs: ask["waitMs"] as? Double ?? 0)
       return (["run": started.run.name, "cameForward": started.cameForward], nil)
     default: throw Unknown()
     }

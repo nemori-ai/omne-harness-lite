@@ -7,7 +7,7 @@ export type StepNeed = Readonly<{
 export type Outcome = 'done' | 'sent' | 'refused' | 'unknown'
 /** `not-done`: it never came to it. Why, the end of the batch says. */
 export type StepEnd = Outcome | 'not-done'
-export type Cut = 'locked' | 'person' | 'cancelled' | 'overdue' | 'closed'
+export type Cut = 'locked' | 'person' | 'cancelled' | 'overdue' | 'closed' | 'helper'
 export type Ending = Cut | 'refused' | 'unknown' | 'unseen' | null
 
 export type BatchState = Readonly<{
@@ -56,7 +56,7 @@ function onward(state: BatchState): Step {
 
 function settled(state: BatchState, outcome: Outcome): Step {
   const after = { ...state, asked: false, ends: [...state.ends, outcome] }
-  if (outcome === 'unknown') return end(after, 'unknown')
+  if (outcome === 'unknown') return end(after, state.cut ?? 'unknown')
   if (outcome === 'refused') return end(after, state.cut ?? 'refused')
   return onward(after)
 }

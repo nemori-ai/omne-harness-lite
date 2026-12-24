@@ -66,6 +66,7 @@ export class StopLocks {
     for (const effect of effects) this.follow(effect)
   }
   private follow(effect: LockEffect): void {
+    if (this.over) return
     const { guard, account } = this.deps
     switch (effect.do) {
       case 'cut':
@@ -73,7 +74,7 @@ export class StopLocks {
       case 'start-helper':
         return void guard
           .start()
-          .catch(() => this.later(START_AGAIN_MS, () => this.heard({ kind: 'lost' })))
+          .catch(() => this.later(START_AGAIN_MS, () => this.apply({ kind: 'not-started' })))
       case 'write':
         this.owed.set(effect.lock, this.owed.get(effect.lock) ?? this.cut.scopes)
         return void this.written(

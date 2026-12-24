@@ -56,15 +56,20 @@ export const doEnded = (how: 'sure' | 'unsure') => {
   types = null
   apply({ kind: 'ended', window, how, now })
 }
-export const doWriteSettles = (window: Window, well: boolean) => {
+/** `unsaid`: it was made, and the answer to it was lost. */
+export const doWriteSettles = (window: Window, how: 'well' | 'not' | 'unsaid') => {
   if (!(window in onTheWay) || !take()) return
   const { [window]: owner, ...others } = onTheWay
   onTheWay = others
-  if (well) {
+  if (how !== 'not') {
     const { [window]: _, ...rest } = disk
     disk = owner === null || owner === undefined ? rest : { ...rest, [window]: owner }
   }
-  apply({ kind: well ? 'written' : 'not-written', window })
+  apply({ kind: how === 'well' ? 'written' : 'not-written', window })
+}
+export const doPersonStopsAndLetsGoOn = () => {
+  if (Object.values(state.windows).some(({ seen }) => seen) && types === null && take())
+    apply({ kind: 'stopped' })
 }
 export const doIdle = () => {
   if (take()) apply({ kind: 'idle', before: now })
@@ -111,6 +116,12 @@ export const invNothingOnTheDiskIsForgotten = () =>
   !state.read ||
   (Object.keys(disk) as Window[]).every(
     window => window in onTheWay || state.windows[window]?.owner === disk[window],
+  )
+/** What nobody has and nothing is on its way for is on no disk either: else the next holder would keep others out of it. */
+export const invWhatNobodyHasIsOnNoDisk = () =>
+  !state.read ||
+  (Object.keys(disk) as Window[]).every(
+    window => window in onTheWay || state.windows[window] !== undefined,
   )
 export const invWhatIsActedInWasLookedAt = () =>
   types === null || !types.ours || state.windows[types.window]?.seen === true

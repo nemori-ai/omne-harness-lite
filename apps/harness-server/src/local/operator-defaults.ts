@@ -707,6 +707,7 @@ const WEB_ELSEWHERE = {
 
 const executionHost = (
   stateDirectory: string,
+  path: ReturnType<typeof pathsOf>,
   {
     browserHost,
     browserProxy,
@@ -728,6 +729,7 @@ const executionHost = (
     : {
         computer: {
           helper: computerHelper,
+          stopped: path.join(stateDirectory, 'computer-stopped.json'),
           ...(computerTenant === undefined ? {} : { tenant: computerTenant }),
           exclusions: browserHost === undefined ? [] : [WEB_ELSEWHERE],
         },
@@ -866,7 +868,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
-    ['execution-host', executionHost(locations.hostFilesDir, settings)],
+    ['execution-host', executionHost(locations.hostFilesDir, path, settings)],
     [
       'loop-extension',
       {

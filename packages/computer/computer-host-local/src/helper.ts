@@ -149,6 +149,7 @@ export class Helper {
   private starting: Promise<Line> | undefined
   private idle: NodeJS.Timeout | undefined
   private kept = false
+  private over = false
   private hears: (event: HelperEvent) => void = () => undefined
 
   constructor(options: HelperOptions) {
@@ -164,7 +165,6 @@ export class Helper {
   async begin(): Promise<void> {
     if (!this.here) await this.started()
   }
-  /** While it is kept it does not go for want of questions. */
   keep(kept: boolean): void {
     this.kept = kept
     if (this.line !== undefined) this.rest(this.line)
@@ -187,12 +187,15 @@ export class Helper {
     this.idle = setTimeout(() => line.end('nobody asked it anything for long'), idleMs).unref()
   }
 
+  /** For good: whoever is asked after this has no helper, and starts none. */
   async close(): Promise<void> {
+    this.over = true
     await this.starting?.catch(() => undefined)
     this.line?.end('closed')
   }
 
-  private started(): Promise<Line> {
+  private async started(): Promise<Line> {
+    if (this.over) throw new HelperLost('closed')
     this.starting ??= this.start()
       .then(line => (this.line = line))
       .finally(() => (this.starting = undefined))

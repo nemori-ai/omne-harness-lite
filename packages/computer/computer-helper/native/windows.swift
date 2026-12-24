@@ -131,6 +131,8 @@ final class WindowBook: @unchecked Sendable {
         "id": window.id, "title": try text(element, kAXTitleAttribute) ?? "", "width": Int(size.width),
         "height": Int(size.height), "onScreen": shown.contains(window.number),
         "number": named(window.number, of: run.pid),
+        // It asks something, and its application takes nothing else before that is answered.
+        "asks": try attribute(element, kAXModalAttribute) as? Bool ?? false,
       ]
     }
   }

@@ -25,6 +25,7 @@ export const STEP_REFUSALS = [
   'person-using',
   'closed',
   'not-answering',
+  'withheld',
 ] as const
 export type StepRefusal = (typeof STEP_REFUSALS)[number]
 
@@ -46,6 +47,7 @@ export type Stopped =
   | 'cancelled'
   | 'overdue'
   | 'closed'
+  | 'helper'
 
 export type Change = Readonly<{
   appeared: readonly ElementInfo[]

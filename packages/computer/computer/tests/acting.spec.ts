@@ -177,7 +177,143 @@ describe('a batch of steps', () => {
   })
 })
 
+describe('a look that fails', () => {
+  const failing = () => {
+    const made = world()
+    const eyes = scriptedEyes(made.paper)
+    const falls = { now: false }
+    const look: typeof eyes.look = async (id, under) => {
+      if (falls.now) throw new Error('it did not come')
+      return eyes.look(id, under)
+    }
+    return { ...made, falls, shaky: made.make('m', { eyes: { ...eyes, look } }) }
+  }
+  it('leaves what was sent told as sent, and the application free for the next', async () => {
+    const { hands, falls, shaky, open, act } = failing()
+    const ref = await open('s', shaky)
+    hands.next = () => {
+      falls.now = true
+      return { kind: 'sent', kept: false }
+    }
+    expect(valueOf(await act(ref, [click(`${ref}:b`), save], 's', shaky))).toMatchObject({
+      steps: [{ end: 'sent' }, { end: 'not-done' }],
+      stopped: 'unseen',
+      change: null,
+    })
+    falls.now = false
+    hands.next = undefined
+    expect(whyOf(await act(ref, [save], 's', shaky))).toBe('given')
+  })
+  it('before the first step does nothing, and does not say that the window is gone', async () => {
+    const { hands, falls, shaky, open, act } = failing()
+    const ref = await open('s', shaky)
+    falls.now = true
+    expect(valueOf(await act(ref, [save], 's', shaky)).steps).toEqual([
+      { end: 'refused', why: 'not-answering' },
+    ])
+    expect(hands.did).toEqual([])
+  })
+  it('is no reason to think a step was not done when the hands themselves fail', async () => {
+    const { hands, open, act } = world()
+    const ref = await open()
+    hands.next = () => {
+      throw new Error('it cannot be read')
+    }
+    expect(valueOf(await act(ref, [save])).steps).toEqual([{ end: 'unknown' }])
+    hands.next = undefined
+    await open()
+    expect(whyOf(await act(ref, [save]))).toBe('given')
+  })
+})
+
+describe('what is no evidence', () => {
+  it('is an element that a look cut short did not come to', async () => {
+    const { window, hands, open, act } = world()
+    const ref = await open()
+    window.complete = false
+    hands.next = () => {
+      window.elements = [...window.elements.slice(0, 2), seen('x', 'button', 'Late')]
+      return { kind: 'sent', kept: false }
+    }
+    expect(valueOf(await act(ref, [click(`${ref}:b`)])).steps).toEqual([{ end: 'sent' }])
+  })
+  it('is one that goes where others went by themselves just before', async () => {
+    const { paper, hands, window, make, open, act } = world()
+    const eyes = scriptedEyes(paper)
+    let looks = 0
+    const look: typeof eyes.look = async (id, under) => {
+      looks += 1
+      if (looks > 2) window.elements = window.elements.slice(0, Math.max(2, 7 - looks))
+      return eyes.look(id, under)
+    }
+    const melting = make('m', { eyes: { ...eyes, look } })
+    const ref = await open('s', melting)
+    hands.next = () => ({ kind: 'sent', kept: false })
+    expect(valueOf(await act(ref, [click(`${ref}:b`)], 's', melting)).steps).toEqual([
+      { end: 'sent' },
+    ])
+  })
+  it('is given when one of a whole window goes after the step', async () => {
+    const { window, hands, open, act } = world()
+    const ref = await open()
+    hands.next = () => {
+      window.elements = window.elements.slice(0, 4)
+      return { kind: 'sent', kept: false }
+    }
+    expect(valueOf(await act(ref, [click(`${ref}:b`)])).steps).toEqual([
+      { end: 'done', proof: 'elsewhere' },
+    ])
+  })
+})
+
+describe('a password', () => {
+  it.each([
+    ['a', []],
+    ['delete', []],
+    ['v', ['cmd']],
+  ] as const)('is not typed key by key either: %s %j', async (key, held) => {
+    const { window, hands, open, act } = world()
+    window.elements = window.elements.map(one =>
+      one.id === 'p' ? { ...one, states: ['focused'] } : one,
+    )
+    const ref = await open()
+    const step: ActStep = { do: 'press', key, held }
+    expect(valueOf(await act(ref, [step])).steps).toEqual([{ end: 'refused', why: 'unfit' }])
+    expect(hands.did).toEqual([])
+    expect(valueOf(await act(ref, [{ ...step, key: 'return', held: [] }])).steps).toEqual([
+      { end: 'sent' },
+    ])
+  })
+})
+
+describe('a window that is let go of', () => {
+  it('is free once nobody can be typing in it any more, though the helper fell just before', async () => {
+    const { guard, hands, desktop, account, open, act } = world()
+    const [mine, theirs] = [await open('s'), await open('other')]
+    await act(mine, [save])
+    hands.next = () => {
+      guard.lose()
+      return 'lost'
+    }
+    await act(mine, [save])
+    hands.next = undefined
+    expect(await desktop.done(TENANT, 's', null)).toMatchObject({ value: { released: 1 } })
+    await open('other')
+    expect(whyOf(await act(theirs, [save], 'other'))).toBe('given')
+    expect(account.windows).toEqual({ [KEY]: 'other' })
+  })
+})
+
 describe('whose window it is', () => {
+  it('asks for no helper to let go of nothing', async () => {
+    const { paper, make } = world()
+    const eyes = scriptedEyes(paper)
+    let asked = 0
+    const readiness = async () => ((asked += 1), eyes.readiness())
+    expect(await make('n', { eyes: { ...eyes, readiness } }).release('nobody')).toBe(true)
+    expect(asked).toBe(0)
+  })
+
   it('is on the disk before the first key goes to it', async () => {
     const { account, hands, open, act } = world()
     const ref = await open()
@@ -306,6 +442,91 @@ describe('applications that are only looked at', () => {
     const ref = await open()
     expect(whyOf(await act(ref, [save]))).toBe('look-only')
     expect(hands.did).toEqual([])
+  })
+})
+
+describe('the person at the same application', () => {
+  it.each([
+    ['before the step', { kind: 'refused', why: 'person-using' }, 'refused', 'refused'],
+    ['in the middle of it', { kind: 'broken-off', why: 'person-using' }, 'unknown', 'person'],
+  ] as const)(
+    'is given way to %s, and the window is looked at again first',
+    async (_, said, end, why) => {
+      const { hands, open, act } = world()
+      const ref = await open()
+      hands.next = () => said
+      const report = valueOf(await act(ref, [click(`${ref}:b`), save]))
+      expect(report.steps.map(step => step.end)).toEqual([end, 'not-done'])
+      expect(report.stopped).toBe(why)
+      hands.next = undefined
+      expect(whyOf(await act(ref, [save]))).toBe('look-first')
+      await open()
+      expect(whyOf(await act(ref, [save]))).toBe('given')
+    },
+  )
+})
+
+describe('a question an application asks', () => {
+  const asking = async () => {
+    const all = world()
+    const app = all.paper.apps[0]!
+    const ref = await all.open()
+    all.hands.next = () => {
+      app.windows.push({
+        id: '9',
+        title: 'Save as',
+        asks: true,
+        elements: [seen('y', 'button', 'OK')],
+      })
+      return { kind: 'sent', kept: false }
+    }
+    await all.act(ref, [click(`${ref}:b`)])
+    all.hands.next = undefined
+    app.windows.push({ id: '8', title: 'Other', elements: [seen('z', 'button', 'Go')] })
+    const theirs = async () => {
+      const listed = await all.desktop.open(TENANT, 'other', { allowed: SHEET, window: null })
+      if (listed.kind !== 'refused' || listed.refusal.why !== 'many-windows') throw new Error()
+      const { window } = listed.refusal.windows.find(({ title }) => title === 'Other')!
+      await all.desktop.open(TENANT, 'other', { allowed: SHEET, window })
+      return whyOf(await all.act(window, [click(`${window}:z`)], 'other'))
+    }
+    return { ...all, app, ref, theirs }
+  }
+
+  it('keeps the application for whoever brought it up, who can answer it', async () => {
+    const { desktop, theirs, act, app } = await asking()
+    expect(await theirs()).toBe('busy')
+    const listed = await desktop.open(TENANT, 's', { allowed: SHEET, window: null })
+    if (listed.kind !== 'refused' || listed.refusal.why !== 'many-windows') throw new Error()
+    const { window } = listed.refusal.windows.find(({ title }) => title === 'Save as')!
+    await desktop.open(TENANT, 's', { allowed: SHEET, window })
+    expect(whyOf(await act(window, [click(`${window}:y`)]))).toBe('given')
+    expect(await theirs()).toBe('busy')
+    app.windows = app.windows.filter(({ id }) => id !== '9')
+    expect(await theirs()).toBe('given')
+  })
+
+  it.each([
+    ['once the person answered it', 'answered'],
+    ['once whoever brought it up is gone', 'gone'],
+  ])('is nobody’s any more %s', async (_, how) => {
+    const { desktop, theirs, app } = await asking()
+    if (how === 'gone') await desktop.release('s')
+    else app.windows = app.windows.filter(({ id }) => id !== '9')
+    expect(await theirs()).toBe('given')
+  })
+
+  it('that was there before is not of the making of whoever comes later', async () => {
+    const { paper, open, act } = world()
+    const app = paper.apps[0]!
+    const ref = await open()
+    app.windows.push({ id: '9', title: 'Update?', asks: true, elements: [] })
+    await act(ref, [save])
+    const mine = app.windows.shift()!
+    app.windows = [{ ...mine, id: '8' }]
+    const theirs = await open('other')
+    app.windows.push({ id: '9', title: 'Update?', asks: true, elements: [] })
+    expect(whyOf(await act(theirs, [save], 'other'))).toBe('given')
   })
 })
 

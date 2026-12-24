@@ -25,7 +25,8 @@ beforeAll(async () => {
   if (made.kind !== 'created') throw new Error(JSON.stringify(made))
   undo.unshift(() => made.control.close({ initiator: 'disposal' }))
   storage = made.storage
-})
+  // The whole schema of the product is laid out here.
+}, 60_000)
 afterAll(async () => {
   for (const each of undo) await each()
 })

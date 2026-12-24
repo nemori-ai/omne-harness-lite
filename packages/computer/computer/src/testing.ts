@@ -14,6 +14,7 @@ export type ScriptedWindow = {
   onScreen?: boolean
   complete?: boolean
   building?: boolean
+  asks?: boolean
 }
 export type ScriptedApp = {
   facts: AppFacts
@@ -122,12 +123,13 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       if (app === undefined) return 'gone'
       if (app.withheld === true) return 'withheld'
       if (app.hangs === true) return 'no-answer'
-      return app.windows.map(({ id, title, onScreen = true }) => ({
+      return app.windows.map(({ id, title, onScreen = true, asks = false }) => ({
         id,
         title,
         width: 800,
         height: 600,
         onScreen,
+        asks,
         number: `n${id}`,
       }))
     },
@@ -272,7 +274,9 @@ export function scriptedGuard(): ScriptedGuard {
     shown: { windows: 0, apps: [] },
     listen: heard => void (hear = heard),
     boxed: async () => box.size > 0,
-    start: async () => come(),
+    start: async () => {
+      if (!there) come()
+    },
     mark: async lock => void marks.add(lock),
     unbox: async lock => void box.delete(lock),
     async clear(lock) {

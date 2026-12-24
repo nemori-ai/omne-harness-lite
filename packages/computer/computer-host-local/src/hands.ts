@@ -31,6 +31,8 @@ export function helperHands(helper: Helper, waits: HandWaits = DEFAULT_HAND_WAIT
       }
     },
     async halt(batch) {
+      // One that is gone sends no key any more, and need not come back to say so.
+      if (!helper.here) return
       await helper.ask('halt', { batch }, waits.haltMs)
     },
   }

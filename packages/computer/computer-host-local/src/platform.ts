@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
-import { homedir, release } from 'node:os'
-import { join } from 'node:path'
+import { release } from 'node:os'
 import type { DesktopEyes, DesktopGuard, DesktopHands } from '@omne-harness/computer'
 import type { HostPrerequisite } from '@omne-harness/execution-environment-contract'
 import { helperEyes } from './eyes.ts'
@@ -38,9 +37,6 @@ const noGuard: DesktopGuard = {
   shows: () => undefined,
 }
 
-/** One for the machine, like the lock of the helper: whoever starts it next finds what the person stopped. */
-const boxIn = (home: string) => join(home, 'Library/Application Support/omne-computer/stopped.json')
-
 export type OpenDesktop = Readonly<{
   eyes: DesktopEyes
   hands: DesktopHands
@@ -48,11 +44,7 @@ export type OpenDesktop = Readonly<{
   close: () => Promise<void>
 }>
 export function openDesktop(
-  {
-    app,
-    box = boxIn(homedir()),
-    log,
-  }: Readonly<{ app: string; box?: string; log?: (line: string) => void }>,
+  { app, box, log }: Readonly<{ app: string; box: string; log?: (line: string) => void }>,
   machine: Machine = HERE,
 ): OpenDesktop {
   if (!supported(machine))

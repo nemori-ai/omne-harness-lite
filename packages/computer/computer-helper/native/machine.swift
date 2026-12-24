@@ -69,7 +69,7 @@ struct Started {
   let run: Run
   let cameForward: Bool
 }
-enum StartRefused: String, Error { case personHere = "person-here", failed }
+enum StartRefused: String, Error { case personHere = "person-here", failed, locked }
 
 private final class Flag: @unchecked Sendable {
   private let lock = NSLock()
@@ -79,12 +79,14 @@ private final class Flag: @unchecked Sendable {
 }
 
 /// Starts an application behind what the person has, once their hands rest, and sends it back if it comes forward.
-@MainActor func start(_ app: AppFacts, _ lanes: Lanes, waitMs: Double, restSeconds: Double = 2) async throws -> Started {
+@MainActor func start(_ app: AppFacts, _ lanes: Lanes, _ stops: Stops, waitMs: Double, restSeconds: Double = 2) async throws -> Started {
   let patience = ProcessInfo.processInfo.systemUptime + waitMs / 1000
   while handsRestedFor() < restSeconds {
     guard ProcessInfo.processInfo.systemUptime < patience else { throw StartRefused.personHere }
     try? await Task.sleep(for: .milliseconds(100))
+    guard stops.marks.isEmpty else { throw StartRefused.locked }
   }
+  guard stops.marks.isEmpty else { throw StartRefused.locked }
   let before = NSWorkspace.shared.frontmostApplication
   let quietly = NSWorkspace.OpenConfiguration()
   quietly.activates = false

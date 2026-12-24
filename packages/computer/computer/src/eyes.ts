@@ -23,6 +23,7 @@ export type AppFacts = Readonly<{
 export type AppRun = Readonly<{ app: AppFacts; run: string | null }>
 
 export type SeenWindow = Readonly<{
+  asks?: boolean
   /** Never given to another window, not even once these eyes were opened anew. */
   id: string
   title: string
@@ -95,5 +96,5 @@ export interface DesktopEyes {
   start(
     app: AppKey,
     waitMs: number,
-  ): Promise<Readonly<{ run: string; cameForward: boolean }> | 'person-here' | 'failed'>
+  ): Promise<Readonly<{ run: string; cameForward: boolean }> | 'person-here' | 'failed' | 'locked'>
 }

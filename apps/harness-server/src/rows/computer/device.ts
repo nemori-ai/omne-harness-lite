@@ -27,11 +27,8 @@ export const computerDeviceConfig = z
   .strictObject({
     /** The app of the native helper. */
     helper: z.string().refine(value => isAbsolute(value)),
-    /** Where the helper keeps a stop of the person that nobody else has written down; one place for the machine. */
-    stopped: z
-      .string()
-      .refine(value => isAbsolute(value))
-      .optional(),
+    /** Where the helper keeps a stop nobody else has written down. Of this deployment alone. */
+    stopped: z.string().refine(value => isAbsolute(value)),
     /** The tenant the desktop of this machine is for; without one, the only tenant there is. */
     tenant: z.string().min(1).optional(),
     /** What the assembly keeps the agent from, each with what to do instead. */
@@ -59,12 +56,7 @@ export const computerDeviceSource: HostDeviceSource = {
     }
     const log = (line: string) => logger.info('%s', line)
     const holder = offerDesktop(ctx, {
-      open: () =>
-        openDesktop({
-          app: config.helper,
-          ...(config.stopped === undefined ? {} : { box: config.stopped }),
-          log,
-        }),
+      open: () => openDesktop({ app: config.helper, box: config.stopped, log }),
       account: windowAccountsOf(ctx),
       tell: tellingOf(ctx),
       tenant: config.tenant,

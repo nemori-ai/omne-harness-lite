@@ -4,9 +4,10 @@ import {
   type AppIdentity,
   type Permission,
   type Refusal,
+  type WindowInfo,
 } from '@omne-harness/computer-contract'
-
-const quote = (text: string) => JSON.stringify(text)
+import { externalData } from '@omne-harness/tool-definitions/authoring'
+import { quote } from './act-report.ts'
 
 export const PERMISSION_WORDS: Readonly<Record<Permission, string>> = {
   accessibility: 'Accessibility',
@@ -38,14 +39,17 @@ const BUSY: Readonly<Record<Extract<Refusal, { why: 'busy' }>['with'], string>> 
 const appLine = ({ name, key, class: kind }: AppIdentity) =>
   `- app=${quote(key)} name=${quote(name)} kind=${kind}`
 
+const windowLine = ({ window, title, width, height }: WindowInfo) =>
+  `- window=${window} ${quote(title)} ${String(width)}x${String(height)}`
+
 function told(refusal: Refusal): string {
   switch (refusal.why) {
     case 'no-such-app':
       return `there is no such application${refusal.near.length === 0 ? '' : `; near names: ${refusal.near.map(quote).join(', ')}`}; apps lists them`
     case 'many-apps':
-      return `several applications have this name; name one by its app:\n${refusal.apps.map(appLine).join('\n')}`
+      return `several applications have this name; name one by its app:\n${externalData(refusal.apps.map(appLine).join('\n'))}`
     case 'many-windows':
-      return `it has several windows; open one with window:\n${refusal.windows.map(each => `- window=${each.window} ${quote(each.title)} ${String(each.width)}x${String(each.height)}`).join('\n')}`
+      return `it has several windows; open one with window:\n${externalData(refusal.windows.map(windowLine).join('\n'))}`
     case 'other-class':
       return `${quote(refusal.app.name)} is of the kind ${refusal.app.class}; call again with kind=${refusal.app.class}`
     case 'other-site':

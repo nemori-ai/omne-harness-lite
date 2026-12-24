@@ -4,6 +4,8 @@ import type { SeenElement, SeenWindow } from './eyes.ts'
 export type Sight = Readonly<{
   elements: readonly SeenElement[]
   windows: readonly SeenWindow[]
+  /** False: the look was cut short, and what is not in it may be there. */
+  complete: boolean
 }>
 
 const facts = ({ role, name, value, states }: SeenElement) =>
@@ -18,7 +20,7 @@ const withoutFocus = (one: SeenElement): SeenElement => ({
 export type Difference = Readonly<{
   appeared: readonly SeenElement[]
   changed: readonly SeenElement[]
-  gone: number
+  gone: readonly string[]
   windows: readonly SeenWindow[]
   windowsGone: number
 }>
@@ -33,7 +35,7 @@ export function difference(before: Sight, after: Sight): Difference {
       const was = old.get(one.id)
       return was !== undefined && facts(withoutFocus(was)) !== facts(withoutFocus(one))
     }),
-    gone: before.elements.filter(({ id }) => !now.has(id)).length,
+    gone: before.elements.flatMap(({ id }) => (now.has(id) ? [] : [id])),
     windows: after.windows.filter(({ id }) => !had.has(id)),
     windowsGone: before.windows.filter(({ id }) => !has.has(id)).length,
   }
@@ -45,5 +47,5 @@ export function proofOf(seen: Difference, at: string | null, wrote: boolean): Pr
   if (seen.windows.length > 0 || seen.windowsGone > 0) return 'window'
   if (!wrote && seen.changed.some(({ id }) => id === at)) return 'itself'
   const elsewhere = seen.changed.some(({ id }) => id !== at) || seen.appeared.length > 0
-  return elsewhere || seen.gone > 0 ? 'elsewhere' : null
+  return elsewhere || seen.gone.length > 0 ? 'elsewhere' : null
 }

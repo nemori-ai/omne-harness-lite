@@ -19,7 +19,7 @@ extension Unable {
   }
 }
 /// A step that was stopped after a part of it was sent.
-struct BrokenOff: Error {}
+struct BrokenOff: Error { let why: String? }
 
 /// Carries out one step in one window. Runs in the lane of the application, so nothing is read in between.
 struct Hand {
@@ -46,7 +46,8 @@ struct Hand {
       return false
     } catch where sent {
       // An application that stopped answering half way took a part of it as well.
-      throw BrokenOff()
+      let why = error as? Unable
+      throw BrokenOff(why: [.personUsing, .halted, .locked].contains(why) ? why?.rawValue : nil)
     }
   }
 
@@ -124,7 +125,10 @@ struct Hand {
     let aim = try aim()
     let held = CGEventFlags(rawValue: UInt64(flags(step["held"] as? [String] ?? []).rawValue))
     try go()
-    try turned(step, aim) { strike(key.code, held, key.text, aim) }
+    try turned(step, aim) {
+      try go()
+      strike(key.code, held, key.text, aim)
+    }
   }
   private mutating func strike(_ code: CGKeyCode, _ held: CGEventFlags = [], _ text: String? = nil, _ aim: Aim) {
     sent = true
@@ -145,13 +149,17 @@ struct Hand {
     try turned(step, aim) {
       try enter(field, aim, web: step["turn"] as? Bool != true)
       try choose(field, after ? NSRange(location: before.utf16.count, length: 0) : NSRange(location: 0, length: before.utf16.count))
-      if words.isEmpty, !after, !before.isEmpty { strike(51, [], nil, aim) }
+      if words.isEmpty, !after, !before.isEmpty {
+        try go()
+        strike(51, [], nil, aim)
+      }
       for character in words {
         try go()
         // A line break written as a letter is taken for one by few applications.
         if character.isNewline { strike(36, [], nil, aim) } else { strike(0, [], String(character), aim) }
       }
-      guard finish != "stay" else { return }
+      // A tab leaves a field of one line; in a text of many it would be one more letter.
+      guard finish == "enter" || finish == "leave" && !manyLines else { return }
       try go()
       strike(finish == "enter" ? 36 : 48, [], nil, aim)
     }

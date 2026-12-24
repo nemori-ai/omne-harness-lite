@@ -38,6 +38,8 @@ export async function answerBefore(
   const identified = await directory.identify(tenant, params.app, null)
   if (identified.kind === 'refused') return refusalText(identified.refusal, subject)
   const { value: app } = identified
+  if (command === 'act' && app.standing === 'look-only')
+    return refusalText({ why: 'look-only' }, subject)
   if (app.class === (params.kind ?? 'ordinary')) return null
   return refusalText({ why: 'other-class', app }, subject)
 }
@@ -84,10 +86,16 @@ const HELD_AS: Readonly<Record<string, string>> = {
 }
 const heldOf = (held: readonly string[]) => held.map(each => HELD_AS[each]!).join('')
 
+/** Long enough to know it by; a longer one is of the application's own making and must not push out what is done to it. */
+const NAME = 40
+const inShort = (name: string) => {
+  const letters = [...name]
+  return JSON.stringify(letters.length > NAME ? `${letters.slice(0, NAME).join('')}…` : name)
+}
 type Named = WindowNames['elements'][number] | undefined
 function called(ref: string, named: Named): string {
   if (named === undefined) return `元素 ${ref}`
-  return named === null ? '已经不在窗口里的元素' : `${named.role} ${JSON.stringify(named.name)}`
+  return named === null ? '已经不在窗口里的元素' : `${named.role} ${inShort(named.name)}`
 }
 function stepRow(step: ActStep, named: Named): string {
   switch (step.do) {
@@ -96,12 +104,28 @@ function stepRow(step: ActStep, named: Named): string {
       return `${held}${step.times === 2 ? '双击' : '点'} ${called(step.on, named)}`
     }
     case 'fill': {
-      const into = `在 ${called(step.on, named)} 里${step.where === 'all' ? '填' : '接着写'} `
-      return `${into}${JSON.stringify(step.text)}${step.finish === 'enter' ? '，再按回车' : ''}`
+      const does = `${step.where === 'all' ? '填' : '接着写'}${step.finish === 'enter' ? '好再按回车' : ''}`
+      // What is written comes last: only the end of it may be cut.
+      return `在 ${called(step.on, named)} 里${does}：${JSON.stringify(step.text)}`
     }
     case 'press':
       return `按 ${heldOf(step.held)}${step.key}`
   }
+}
+
+const NAMES_MS = 1_200
+/** The names are a help to the person and not what they decide on: a window slow to tell them does not keep the steps back. */
+async function namesOf(input: Reading, refs: readonly string[]): Promise<WindowNames | undefined> {
+  const asked = appDirectoryOf(input.signal)?.names(
+    input.tenant,
+    input.arguments.text('window'),
+    refs,
+  )
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<undefined>(done => (timer = setTimeout(() => done(undefined), NAMES_MS)))
+  const names = await Promise.race([asked?.catch(() => undefined), late])
+  clearTimeout(timer)
+  return names?.kind === 'given' ? names.value : undefined
 }
 
 /** Every step a person allows is on the card, in the words the window itself has for what is touched. */
@@ -110,9 +134,7 @@ async function whatIsDone(command: string, input: Reading) {
   const steps = stepsOf(input.arguments.fields.get('steps'))
   if (typeof steps === 'string') return [{ label: '步骤', value: steps }]
   const refs = steps.flatMap(step => (step.do === 'press' ? [] : [step.on]))
-  const window = input.arguments.text('window')
-  const names = await appDirectoryOf(input.signal)?.names(input.tenant, window, refs)
-  const known = names?.kind === 'given' ? names.value : undefined
+  const known = await namesOf(input, refs)
   const rows = steps.map(step =>
     stepRow(step, step.do === 'press' ? null : known?.elements[refs.indexOf(step.on)]),
   )
@@ -125,16 +147,16 @@ async function whatIsDone(command: string, input: Reading) {
 export const describeUse =
   (command: string): ToolReleaseDescriber<Arguments> =>
   async input => {
-    const identified = await identify(input)
+    const [identified, done] = await Promise.all([identify(input), whatIsDone(command, input)])
     if (identified?.kind !== 'given')
-      return { rows: [{ label: '应用', value: input.arguments.text('app') }] }
+      return { rows: [{ label: '应用', value: input.arguments.text('app') }, ...done] }
     const app = identified.value
     const warning = WARNING[app.class]
     return {
       rows: [
         { label: '应用', value: app.name },
         ...(app.class === 'web' ? [{ label: '网站', value: app.site ?? '读不出' }] : []),
-        ...(await whatIsDone(command, input)),
+        ...done,
         ...(warning === undefined ? [] : [{ label: '留意', value: warning }]),
         ...(app.running
           ? []

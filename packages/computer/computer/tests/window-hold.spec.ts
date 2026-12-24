@@ -56,6 +56,30 @@ describe('which scope has which window', () => {
     expect(mayAct(kept.state, 'w', 'a')).toBe('look-first')
   })
 
+  it('knows nothing of the disk once a write may have got through or not, and writes until it does', () => {
+    const lost = run([...ready, open('a', 'w'), { kind: 'let-go', scope: 'a', window: 'w' }])
+    const again = run([{ kind: 'not-written', window: 'w' }], lost.state)
+    expect(again.last).toEqual({ do: 'write', window: 'w', owner: null, again: true })
+    expect(run([{ kind: 'written', window: 'w' }], again.state).state.windows).toEqual({})
+  })
+
+  it('has every window looked at anew once the person stopped all', () => {
+    const { state } = run([...ready, ...has('a', 'w'), { kind: 'stopped' }])
+    expect(mayAct(state, 'w', 'a')).toBe('look-first')
+  })
+
+  it('remembers that a window was let go of while it could not be yet', () => {
+    const busy = run([...ready, ...has('a', 'w'), { kind: 'begun', window: 'w' }])
+    const going = run([{ kind: 'let-go', scope: 'a', window: 'w' }], busy.state)
+    expect(mayAct(going.state, 'w', 'a')).toBe('closed')
+    expect(run([open('b', 'w')], going.state).last).toMatchObject({ why: 'held' })
+    const lost = run([{ kind: 'ended', window: 'w', how: 'lost', now: 1 }], going.state)
+    expect(lost.effects).toEqual([])
+    expect(run([{ kind: 'orphan-gone' }], lost.state).last).toMatchObject({ owner: null })
+    const back = run([open('a', 'w')], lost.state)
+    expect(run([{ kind: 'orphan-gone' }], back.state).effects).toEqual([])
+  })
+
   it('writes again what did not get through', () => {
     const { last, state } = run([...ready, open('a', 'w'), { kind: 'not-written', window: 'w' }])
     expect(last).toEqual({ do: 'write', window: 'w', owner: 'a', again: true })
@@ -153,7 +177,7 @@ const event: fc.Arbitrary<HoldEvent> = fc.oneof(
   fc.record({ kind: fc.constant('leave' as const), scope }),
   fc.record({ kind: fc.constant('idle' as const), before: fc.nat(9) }),
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('orphan-gone' as const) }) },
-  fc.record({ kind: fc.constant('helper-lost' as const) }),
+  fc.record({ kind: fc.constantFrom('helper-lost' as const, 'stopped' as const) }),
 )
 
 describe('three scopes at three windows, in any order', () => {

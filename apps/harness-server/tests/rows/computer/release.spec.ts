@@ -203,7 +203,7 @@ describe(
             reply(card) {
               expect(card).toMatchObject({ kind: 'release', detail: { state: 'given' } })
               const shown = JSON.stringify(card)
-              expect(shown).toContain('在 text field \\"City\\" 里填 \\"Porto\\"')
+              expect(shown).toContain('在 text field \\"City\\" 里填：\\"Porto\\"')
               expect(shown).toContain('点 button \\"Save\\"')
               return 'allow-always'
             },

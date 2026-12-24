@@ -1,6 +1,6 @@
-import { seen } from '@omne-harness/computer/testing'
-import type { ActReport, ElementInfo, Stopped } from '@omne-harness/computer-contract'
-import { describe, expect, it } from 'vitest'
+import { appFacts, seen } from '@omne-harness/computer/testing'
+import type { ActReport, AppDirectory, ElementInfo, Stopped } from '@omne-harness/computer-contract'
+import { describe, expect, it, vi } from 'vitest'
 import { actText, REPORT_BYTES } from '../src/act-report.ts'
 import { answerBefore, describeUse, lendAppDirectory } from '../src/index.ts'
 import { notes, TENANT, world } from './support.ts'
@@ -15,6 +15,7 @@ const sheet = () => ({
         seen('b', 'text field', 'City', 'Lisbon'),
         seen('c', 'button', 'Save'),
         seen('d', 'static text', 'State', 'changed'),
+        seen('e', 'text field', 'N'.repeat(300)),
       ],
     },
   ],
@@ -81,6 +82,13 @@ describe('what the agent reads of an act', () => {
 })
 
 describe('a stop', () => {
+  it('that came before the call did leaves nothing to do', async () => {
+    const { of, window } = await opened()
+    const params = { app: 'Notes', window, steps: [{ do: 'fill', on: `${window}:b`, text: 'x' }] }
+    await of.call('act', params, { signal: AbortSignal.abort() }).catch(() => undefined)
+    expect(of.hands.did).toEqual([])
+  })
+
   it('of the call ends what it has under way between two steps', async () => {
     const { of, window } = await opened()
     const nobody = new AbortController()
@@ -136,18 +144,24 @@ describe('the report', () => {
     )
   })
 
-  it.each(['unknown', 'unseen', 'locked', 'person', 'cancelled', 'overdue', 'closed'] as const)(
-    'says why the rest was not done: %s',
-    stopped => {
-      const text = actText(report({ steps: [{ end: 'not-done' }], stopped }), false)
-      expect(text).toMatch(/\nwhy: .{12,}/u)
-    },
-  )
+  it.each([
+    'unknown',
+    'unseen',
+    'locked',
+    'person',
+    'cancelled',
+    'overdue',
+    'closed',
+    'helper',
+  ] as const)('says why the rest was not done: %s', stopped => {
+    const text = actText(report({ steps: [{ end: 'not-done' }], stopped }), false)
+    expect(text).toMatch(/\nwhy: .{12,}/u)
+  })
 
   it('leaves the reason to the step that was refused', () => {
     const steps = [{ end: 'refused', why: 'unfit' }] as const
     const text = actText(report({ steps, stopped: 'refused' as Stopped }), false)
-    expect(text).toContain('step 1 refused reason=unfit: text cannot be written into it')
+    expect(text).toContain('step 1 refused reason=unfit: text cannot be written there')
     expect(text).not.toContain('why:')
   })
 
@@ -183,10 +197,10 @@ describe('the report', () => {
 })
 
 describe('the card of an act', () => {
-  const cardOf = async (steps: unknown, window?: string) => {
+  const cardOf = async (steps: unknown, window?: string, names?: AppDirectory['names']) => {
     const { of, window: at } = await opened()
     const { signal } = new AbortController()
-    lendAppDirectory(signal, of.directory)
+    lendAppDirectory(signal, names === undefined ? of.directory : { ...of.directory, names })
     const { tree } = await import('@omne-harness/tool-definitions/authoring')
     const written = JSON.parse(JSON.stringify(steps).replaceAll('W:', `${at}:`)) as unknown
     const named = (name: string) => (name === 'app' ? 'Notes' : (window ?? at))
@@ -219,8 +233,8 @@ describe('the card of an act', () => {
       [
         '步骤',
         [
-          '在 text field "City" 里填 "Porto"，再按回车',
-          '在 text field "City" 里接着写 "!"',
+          '在 text field "City" 里填好再按回车："Porto"',
+          '在 text field "City" 里接着写："!"',
           '点 button "Save"',
           '按住 ⌘⇧ 双击 button "Save"',
           '点 已经不在窗口里的元素',
@@ -228,6 +242,27 @@ describe('the card of an act', () => {
         ],
       ],
     ])
+  })
+
+  it('never loses the return key or what is written to a long name or a long text', async () => {
+    const rows = await cardOf(
+      [{ do: 'fill', on: 'W:e', text: 'x'.repeat(400), finish: 'enter' }],
+      undefined,
+    )
+    const [step] = rows.find(([label]) => label === '步骤')![1] as readonly string[]
+    expect(step).toMatch(/^在 text field "N{40}…" 里填好再按回车："x{40}/u)
+    expect(step).toMatch(/共 \d+ 字）$/u)
+  })
+
+  it('has the steps on it also when the window is slow to tell its names', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const card = cardOf([{ do: 'click', on: 'x:1' }], undefined, () => new Promise(() => {}))
+      await vi.advanceTimersByTimeAsync(1_500)
+      expect(await card).toContainEqual(['步骤', ['点 元素 x:1']])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('names what is touched by its reference while the window cannot be asked', async () => {
@@ -252,5 +287,12 @@ describe('an act that could not be done', () => {
       answerBefore(of.directory, TENANT, 'act', { app: 'Notes', steps })
     expect(await before([{ do: 'press', key: 'cmd+s' }])).toBeNull()
     expect(await before([])).toContain('steps is a list of 1 to 20 steps')
+    const looked = world([{ ...sheet(), facts: appFacts('Notes', { runsScripts: true }) }])
+    const steps = [{ do: 'press', key: 'cmd+s' }]
+    const asking = { app: 'Notes', steps }
+    expect(await answerBefore(looked.directory, TENANT, 'act', asking)).toMatch(
+      /^rejected reason=look-only/u,
+    )
+    expect(await answerBefore(looked.directory, TENANT, 'read', asking)).toBeNull()
   })
 })

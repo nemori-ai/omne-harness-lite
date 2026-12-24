@@ -43,7 +43,6 @@ export type Acted = Readonly<{
   steps: readonly StepReport[]
   stopped: Ending
   seen: Difference | null
-  /** The window is stopped by a question of its application, and takes nothing else until that is answered. */
   dialog: boolean
 }>
 const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
@@ -57,12 +56,17 @@ const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRe
   'no-such-key': 'no-such-key',
   'person-using': 'person-using',
   'not-the-key-window': 'no-quiet-way',
-  withheld: 'closed',
+  withheld: 'withheld',
   'no-answer': 'not-answering',
 }
 const LOOK_EVERY_MS = 100
 
-type Tools = Readonly<{ hands: DesktopHands; timers: Timers; policy: ActingPolicy }>
+type Tools = Readonly<{
+  hands: DesktopHands
+  timers: Timers
+  policy: ActingPolicy
+  hadDialog: boolean
+}>
 
 export class Run {
   readonly scope: string
@@ -78,6 +82,8 @@ export class Run {
   private sight: Sight | undefined
   private first: Sight | undefined
   private restless: ReadonlySet<string> = new Set()
+  private shifting = false
+  private unseen: StepRefusal = 'not-answering'
 
   constructor(order: Order, name: string, tools: Tools) {
     this.order = order
@@ -96,6 +102,11 @@ export class Run {
     if (this.apply({ kind: 'cut', why }).some(effect => effect.do === 'halt'))
       this.halting = this.tools.hands.halt(this.name).catch(() => undefined)
   }
+  /** Nothing is looked at once the person stopped it, nor asked of a helper that took the answers with it. */
+  private async look(): Promise<Sight | 'gone' | 'unread'> {
+    const { cut } = this.state
+    return this.lost || cut === 'locked' || cut === 'helper' ? 'unread' : this.order.look()
+  }
   private apply(event: BatchEvent) {
     const { state, effects } = stepBatch(this.state, event)
     this.state = state
@@ -108,26 +119,39 @@ export class Run {
       await this.settle()
       const stopped = await this.steps()
       await this.halting
-      const after = await this.order.look()
+      const after = await this.look()
       if (typeof after === 'object') this.sight = after
       const seen =
         this.first === undefined || typeof after === 'string' ? null : difference(this.first, after)
-      const dialog = after !== 'gone' && this.sight?.elements.some(({ role }) => role === 'sheet')
-      return { kind: 'acted', steps: this.told(), stopped, seen, dialog: dialog === true }
+      const dialog = after !== 'gone' && this.sight !== undefined && this.asks(this.sight)
+      return { kind: 'acted', steps: this.told(), stopped, seen, dialog }
     } finally {
       cancel()
     }
   }
+  /** A question in this window, or in one that came up under this batch; one that was there before is not of its making. */
+  private asks({ elements, windows }: Sight): boolean {
+    const before = new Set(this.first?.windows.map(({ id }) => id))
+    const { hadDialog } = this.tools
+    return (
+      elements.some(({ role }) => role === 'sheet') ||
+      windows.some(({ id, asks }) => asks === true && (hadDialog || !before.has(id)))
+    )
+  }
   /** Looks twice: what changes in between changes by itself, like a clock, and is no answer to anything we do. */
   private async settle(): Promise<void> {
-    const once = await this.order.look()
+    const once = await this.look()
     await this.pause(LOOK_EVERY_MS)
-    const again = await this.order.look()
-    if (typeof again === 'string') return
+    const again = await this.look()
+    if (typeof again === 'string') {
+      if (again === 'gone') this.unseen = 'closed'
+      return
+    }
     this.first = this.sight = again
     if (typeof once === 'string') return
-    const { changed, appeared } = difference(once, again)
+    const { changed, appeared, gone } = difference(once, again)
     this.restless = new Set([...changed, ...appeared].map(({ id }) => id))
+    this.shifting = appeared.length + gone.length > 0
   }
   private pause(ms: number): Promise<void> {
     return new Promise(done => void this.tools.timers.after(ms, done))
@@ -157,7 +181,7 @@ export class Run {
 
   private async step(number: number): Promise<StepReport> {
     const before = this.sight
-    if (before === undefined) return { end: 'refused', why: 'closed' }
+    if (before === undefined) return { end: 'refused', why: this.unseen }
     const at = this.order.at[number]
     if (at === undefined) return { end: 'refused', why: 'stale' }
     const way = wayOf(this.order.steps[number]!, at, before.elements)
@@ -167,13 +191,16 @@ export class Run {
       const { id: window } = this.order
       answer = await this.tools.hands.act({ window, batch: this.name, number, step: way.step })
     } catch (error) {
-      if (!(error instanceof HandsLost)) throw error
-      this.lost = error.gone
+      this.lost = error instanceof HandsLost && error.gone
       // One that only did not answer in time may still do it: it is stopped before anybody else has the window.
-      if (!error.gone) await this.tools.hands.halt(this.name).catch(() => void (this.lost = true))
+      if (!this.lost) await this.tools.hands.halt(this.name).catch(() => void (this.lost = true))
       return { end: 'unknown' }
     }
-    if (answer.kind === 'broken-off') return { end: 'unknown' }
+    if (answer.kind === 'broken-off') {
+      if (answer.why === 'locked') this.cut('locked')
+      if (answer.why === 'person-using') this.cut('person')
+      return { end: 'unknown' }
+    }
     if (answer.kind === 'refused') {
       if (answer.why === 'locked') this.cut('locked')
       return answer.why === 'halted' || answer.why === 'locked'
@@ -182,18 +209,17 @@ export class Run {
     }
     const proof = answer.kept ? 'typed' : await this.proof(before, way)
     if (answer.kept) {
-      const after = await this.order.look()
+      const after = await this.look()
       if (typeof after === 'object') this.sight = after
     }
     return proof === null ? { end: 'sent' } : { end: 'done', proof }
   }
 
-  /** Looks until the application did something by itself, or had time enough to. */
   private async proof(before: Sight, way: Way): Promise<Proof | null> {
     const until = this.tools.timers.now() + this.tools.policy.settleMs
     for (;;) {
       await this.pause(LOOK_EVERY_MS)
-      const after = await this.order.look()
+      const after = await this.look()
       if (after === 'gone') return 'window'
       if (after === 'unread') {
         if (this.tools.timers.now() >= until) return null
@@ -202,10 +228,12 @@ export class Run {
       this.sight = after
       const seen = difference(before, after)
       const steady = (one: Readonly<{ id: string }>) => !this.restless.has(one.id)
+      const whole = before.complete && after.complete && !this.shifting
       const own = {
         ...seen,
         changed: seen.changed.filter(steady),
-        appeared: seen.appeared.filter(steady),
+        appeared: whole ? seen.appeared.filter(steady) : [],
+        gone: whole ? seen.gone : [],
       }
       const proof = proofOf(own, way.at, way.wrote)
       if (proof !== null || this.tools.timers.now() >= until) return proof

@@ -15,6 +15,8 @@ let disk: readonly Lock[] = []
 let box: readonly Lock[] = []
 let marks: readonly Lock[] = []
 let alive = false
+/** A start was asked for, and what came of it is not said yet. */
+let starting = false
 let writing: readonly Lock[] = []
 let erasing: readonly Lock[] = []
 /** What the person was told: it is on; and what they took off, and heard that it is off. */
@@ -24,12 +26,13 @@ let serves = false
 let bad = ''
 let steps = 0
 let falls = 0
+let late = 0
 
 const without = (all: readonly Lock[], lock: Lock) => all.filter(each => each !== lock)
 const adding = (all: readonly Lock[], lock: Lock) => [...without(all, lock), lock]
 function world(effect: LockEffect) {
   if (effect.do === 'cut') return void (serves = false)
-  if (effect.do === 'start-helper') return
+  if (effect.do === 'start-helper') return void (starting = true)
   const lock = effect.lock as Lock
   if (effect.do === 'write') writing = adding(writing, lock)
   if (effect.do === 'erase') erasing = adding(erasing, lock)
@@ -64,8 +67,16 @@ export const doRead = () => {
 export const doHelperComes = () => {
   if (alive || !state.read || !take()) return
   alive = true
+  starting = false
   marks = box
   apply({ kind: 'helper-here', boxed: box })
+}
+/** Said late: one may have come by then, started for another reason. */
+export const doStartFails = () => {
+  if (!state.read || late >= 1 || !(starting || alive) || !take()) return
+  late += 1
+  starting = false
+  apply({ kind: 'not-started' })
 }
 /** From the menu bar: on its own disk first, then it stops, then the person is told, and then the holder. */
 export const doPress = (lock: Lock) => {
@@ -99,7 +110,7 @@ export const doEraseSettles = (lock: Lock, well: boolean) => {
 export const doHelperFalls = () => {
   if (!alive || falls >= 1 || !take()) return
   falls += 1
-  alive = false
+  alive = starting = false
   marks = []
   serves = false
   apply({ kind: 'helper-lost', boxed: box.length > 0 })
@@ -107,7 +118,7 @@ export const doHelperFalls = () => {
 export const doAnotherTakesOver = () => {
   if (falls >= 1 || !take()) return
   falls += 1
-  alive = false
+  alive = starting = false
   marks = []
   serves = false
   writing = []
@@ -132,4 +143,4 @@ export const invTheHelperStopsForEveryLockItWasGiven = () =>
     return known === undefined || known.going || marks.includes(lock)
   })
 export const invThereIsAlwaysAMenuToTakeItOffFrom = () =>
-  !state.read || on.length === 0 || state.helper !== 'none'
+  !state.read || on.length === 0 || (alive ? state.helper === 'here' : starting)

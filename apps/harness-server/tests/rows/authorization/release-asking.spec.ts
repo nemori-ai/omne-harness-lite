@@ -237,6 +237,10 @@ describe('the card for an action a person must release', () => {
       state: 'given',
       rows: [site],
     })
+    // The person has to see that the rest is missing: where it lands alone would look complete.
+    expect((await questionOf({ kind: 'unavailable', reason: 'timeout' }, target)).detail).toEqual({
+      state: 'unavailable',
+    })
     expect((await questionOf({ kind: 'detail', rows }, target)).detail).toEqual({
       state: 'given',
       rows: [...rows, site],

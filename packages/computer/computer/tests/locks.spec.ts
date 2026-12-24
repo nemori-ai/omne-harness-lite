@@ -69,6 +69,14 @@ describe('the locks on everything', () => {
     expect(Object.keys(state.locks)).toEqual(['m'])
     expect(mayServe(state)).toBe('locked')
   })
+  it('tries one that did not start again, but not one that has come since', () => {
+    const { state } = run([{ kind: 'read', locks: ['l'], boxed: false }])
+    expect(run([{ kind: 'not-started' }], state).effects).toEqual([{ do: 'start-helper' }])
+    const here = run([{ kind: 'helper-here', boxed: [] }], state)
+    const after = run([{ kind: 'not-started' }], here.state)
+    expect(after.effects).toEqual([])
+    expect(run([lift], after.state).effects).toEqual([{ do: 'clear', lock: 'l' }])
+  })
   it('starts a helper wherever there is a lock, for its menu is where it is taken off', () => {
     const read = run([{ kind: 'read', locks: ['l'], boxed: false }])
     expect(read.effects).toEqual([{ do: 'start-helper' }])

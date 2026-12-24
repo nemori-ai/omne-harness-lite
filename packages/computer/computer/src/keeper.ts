@@ -11,7 +11,6 @@ const REST_LOOK_MS = 60_000
 
 export type KeeperPolicy = ActingPolicy &
   Readonly<{
-    /** A window nothing was done in for so long is anybody's again. */
     restMs: number
     releaseMs: number
   }>
@@ -33,6 +32,9 @@ export class Keeper {
   private readonly apps = new Map<string, string>()
   private reading: Promise<boolean> | undefined
   private resting = false
+  private over = false
+  /** How often the person stopped everything: what was seen before the last time is not known to be so still. */
+  stops = 0
 
   constructor(parts: Parts) {
     const { hands, guard, account, tell, timers, policy } = parts
@@ -42,13 +44,20 @@ export class Keeper {
     const locked = () => this.locks.may !== 'yes'
     this.acting = new Acting({ hands, holds, timers, policy, locked })
     const cut = () => {
+      this.stops += 1
       const { scopes, over } = this.acting.cut(null, 'locked')
+      holds.apply({ kind: 'stopped' })
       const all = new Set([...scopes, ...holds.all.map(([, scope]) => scope)])
       return { scopes: [...all], over }
     }
     this.locks = new StopLocks({ account, guard, timers, cut, tell })
     guard.listen(event => {
-      if (event.kind === 'lost') holds.apply({ kind: 'helper-lost' })
+      if (this.over) return
+      if (event.kind === 'lost') {
+        // A batch between two steps would not notice, and go on where others may be by then.
+        this.acting.cut(null, 'helper')
+        holds.apply({ kind: 'helper-lost' })
+      }
       void this.locks.heard(event)
     })
   }
@@ -74,9 +83,9 @@ export class Keeper {
     return true
   }
 
-  /** Another keeps all this from now on. */
   end(): void {
-    this.holds.over = this.locks.over = true
+    this.over = this.holds.over = this.locks.over = true
+    this.acting.cut(null, 'helper')
   }
 
   names(run: string, app: string): void {
@@ -89,7 +98,8 @@ export class Keeper {
     if (!(await this.begin())) return false
     const leaving = this.holds.left(scope, this.parts.policy.releaseMs)
     // What the helper of before may still do is known only by taking its place.
-    if (this.holds.orphan && (await replaced())) this.holds.apply({ kind: 'orphan-gone' })
+    const has = this.holds.all.some(([, owner]) => owner === scope)
+    if (has && this.holds.orphan && (await replaced())) this.holds.apply({ kind: 'orphan-gone' })
     return leaving
   }
 
