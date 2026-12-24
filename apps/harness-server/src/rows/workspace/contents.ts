@@ -38,7 +38,7 @@ import {
   versionDigest,
   type KnownVersions,
 } from './content-version.ts'
-import { meet, refused, unavailable, type Met, type Unread } from './contents-place.ts'
+import { meet, refused, unavailable, unreadOf, type Met, type Unread } from './contents-place.ts'
 
 const RULES = '.gitignore'
 const RULES_MOST_BYTES = 256 * 1024
@@ -74,9 +74,9 @@ async function steady<T>(
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const met = await meet(at)
     if (met.kind !== 'met') return met
-    // What was there a moment ago may be gone when its token is asked for, which throws.
-    const answer = await run(met).catch(() => CHANGING)
-    if (answer.kind !== 'changing') return answer
+    const answer = await run(met).catch(unreadOf)
+    // It was there a moment ago: looked at again, it is gone for good or was only replaced.
+    if (answer.kind !== 'changing' && answer.kind !== 'absent') return answer
   }
   return unavailable('changing')
 }

@@ -1,13 +1,15 @@
 import { expect, it } from 'vitest'
 
-it('the root entry gives the page, the list of instances and the commits, without Cordis', async () => {
+it('the root entry gives the page, the list of instances, the commits and the watch over files, without Cordis', async () => {
   const root = (await import('@omne-harness/workspace-ui')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'REGISTER_HINT',
+    'StaleNotice',
     'WorkspacesPage',
     'commit',
     'createWorkspaceChoices',
     'recheck',
+    'watchFiles',
   ])
 })
 

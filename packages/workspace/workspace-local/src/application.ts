@@ -5,6 +5,7 @@ import {
   createGovernance,
   createInstances,
   createSources,
+  type FileNewsFeed,
   type TypeLookup,
   type WorkspaceAuthority,
 } from '@omne-harness/workspace'
@@ -13,7 +14,6 @@ import type {
   SourceFiles,
   WorkspaceCatalog,
   WorkspaceContents,
-  WorkspaceFileNews,
   WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
@@ -41,7 +41,7 @@ export type WorkspaceLocalApplication<P> = Readonly<{
   catalog: WorkspaceCatalog<P>
   sources: WorkspaceSources<P>
   files: WorkspaceFiles<P>
-  fileNews: WorkspaceFileNews
+  fileNews: FileNewsFeed
 }>
 
 /** The workspace rules over SQL storage. It holds no fact of its own: every one is in the store. */

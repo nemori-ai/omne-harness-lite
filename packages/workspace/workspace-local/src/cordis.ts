@@ -113,6 +113,7 @@ export function createWorkspaceLocalPlugin() {
         sql: { ...config.sql, storage: ctx.storage },
         types: typeLookup(() => ctx.get(workspaceTypesKey)?.current() ?? []),
       })
+      ctx.effect(() => () => application.fileNews.close(), 'workspace-local.file-news')
       const bound = [
         ctx.plugin(LocalGovernance, application.governance),
         ctx.plugin(LocalInstances, application.instances),

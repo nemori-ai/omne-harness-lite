@@ -18,15 +18,14 @@ export const unavailable = (diagnostic: string) => ({ kind: 'unavailable', diagn
 
 const codeOf = (error: unknown): string => String((error as NodeJS.ErrnoException).code)
 
-async function statAt(path: string): Promise<BigIntStats | Unread> {
-  try {
-    return await lstat(path, { bigint: true })
-  } catch (error) {
-    const code = codeOf(error)
-    if (code === 'ENOENT' || code === 'ENOTDIR') return ABSENT
-    return code === 'EACCES' || code === 'EPERM' ? refused('no-access') : unavailable(code)
-  }
+export function unreadOf(error: unknown): Unread {
+  const code = codeOf(error)
+  if (code === 'ENOENT' || code === 'ENOTDIR') return ABSENT
+  return code === 'EACCES' || code === 'EPERM' ? refused('no-access') : unavailable(code)
 }
+
+const statAt = (path: string): Promise<BigIntStats | Unread> =>
+  lstat(path, { bigint: true }).catch(unreadOf)
 
 const isUnread = (found: BigIntStats | Unread): found is Unread => 'kind' in found
 

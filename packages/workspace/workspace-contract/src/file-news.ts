@@ -14,7 +14,13 @@ export type FileChange = Readonly<{
 /** That files may have changed, and what is known of it. Hearing nothing does not mean that nothing changed. */
 export type FileNews = Readonly<{ instance: InstanceId; change: FileChange | null }>
 
+export type FileNewsListener = Readonly<{
+  changed(change: FileChange | null): void
+  /** There is nothing more to hear here: what tells of the files is gone. */
+  closed(): void
+}>
+
 export interface WorkspaceFileNews {
   tell(news: FileNews): void
-  subscribe(instance: InstanceId, listener: (change: FileChange | null) => void): () => void
+  subscribe(instance: InstanceId, listener: FileNewsListener): () => void
 }

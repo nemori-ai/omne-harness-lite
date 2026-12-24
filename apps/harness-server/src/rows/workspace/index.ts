@@ -29,6 +29,7 @@ import { defineRow } from '../../row.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
 import { createHostContents } from './contents.ts'
+import { offerFileNews } from './file-news.ts'
 
 /** The name of this node. A position belongs to at most one active instance of a node. */
 export const workspaceConfig = z.strictObject({ node: z.string().min(1) })
@@ -82,6 +83,7 @@ export const workspaceRow = defineRow({
       contents: createHostContents(() => runTimeOf(ctx).now()),
     })
     await provider.await()
+    offerFileNews(ctx)
     // The workspace declares the setting; the assembly hands it to the independent settings point.
     ctx.plugin(
       independentSettingsPlugin('workspace-outside-files-settings', workspaceOutsideFilesSettings),

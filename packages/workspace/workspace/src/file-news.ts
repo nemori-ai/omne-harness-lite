@@ -1,28 +1,43 @@
-import type { InstanceId, WorkspaceFileNews } from '@omne-harness/workspace-contract'
+import type {
+  FileNewsListener,
+  InstanceId,
+  WorkspaceFileNews,
+} from '@omne-harness/workspace-contract'
 
-type Listener = Parameters<WorkspaceFileNews['subscribe']>[1]
+/** One listener that fails does not keep the news from the others. */
+function each(
+  listeners: Iterable<FileNewsListener>,
+  run: (listener: FileNewsListener) => void,
+): void {
+  for (const listener of listeners)
+    try {
+      run(listener)
+    } catch {}
+}
+
+export type FileNewsFeed = WorkspaceFileNews & Readonly<{ close(): void }>
 
 /** Tells whoever listens in this process. It keeps nothing: what nobody listened to is gone. */
-export function createFileNews(): WorkspaceFileNews {
-  const listeners = new Map<InstanceId, Set<Listener>>()
+export function createFileNews(): FileNewsFeed {
+  const listening = new Map<InstanceId, Set<FileNewsListener>>()
   return {
     tell({ instance, change }) {
-      for (const listener of listeners.get(instance) ?? [])
-        try {
-          listener(change)
-        } catch {
-          // One listener that fails does not keep the news from the others.
-        }
+      each(listening.get(instance) ?? [], listener => listener.changed(change))
     },
     subscribe(instance, listener) {
-      const held = listeners.get(instance) ?? new Set<Listener>()
-      const own: Listener = change => listener(change)
+      const held = listening.get(instance) ?? new Set<FileNewsListener>()
+      const own = { ...listener }
       held.add(own)
-      listeners.set(instance, held)
+      listening.set(instance, held)
       return () => {
         held.delete(own)
-        if (held.size === 0 && listeners.get(instance) === held) listeners.delete(instance)
+        if (held.size === 0 && listening.get(instance) === held) listening.delete(instance)
       }
+    },
+    close() {
+      const left = [...listening.values()].flatMap(held => [...held])
+      listening.clear()
+      each(left, listener => listener.closed())
     },
   }
 }

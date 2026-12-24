@@ -8,7 +8,10 @@ const CHANGE: FileChange = { files: ['x' as RelativePath], moved: [], by: null }
 it('tells each listener of the instance, with what is known of the change', () => {
   const news = createFileNews()
   const heard: unknown[] = []
-  const listener = (change: FileChange | null) => void heard.push(change)
+  const listener = {
+    changed: (change: FileChange | null) => void heard.push(change),
+    closed: () => void heard.push('closed'),
+  }
   const first = news.subscribe(A, listener)
   const second = news.subscribe(A, listener)
   news.tell({ instance: A, change: CHANGE })
@@ -26,12 +29,21 @@ it('tells each listener of the instance, with what is known of the change', () =
 it('goes on to the others when one listener fails or leaves while it is told', () => {
   const news = createFileNews()
   const heard: string[] = []
-  const leave = news.subscribe(A, () => {
-    leave()
-    throw new Error('broken')
+  const leave = news.subscribe(A, {
+    changed() {
+      leave()
+      throw new Error('broken')
+    },
+    closed: () => void heard.push('never'),
   })
-  news.subscribe(A, () => void heard.push('second'))
+  news.subscribe(A, {
+    changed: () => void heard.push('second'),
+    closed: () => void heard.push('closed'),
+  })
   news.tell({ instance: A, change: null })
   news.tell({ instance: A, change: null })
   expect(heard).toEqual(['second', 'second'])
+  news.close()
+  news.tell({ instance: A, change: null })
+  expect(heard).toEqual(['second', 'second', 'closed'])
 })
