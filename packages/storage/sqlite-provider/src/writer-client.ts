@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads'
+import { threadEntry } from './worker-code.ts'
 import type { StatementDelta } from './worker/statements.ts'
 import type {
   WalState,
@@ -25,9 +26,6 @@ export async function observeReply<T>(
     clearTimeout(observation)
   }
 }
-
-const WRITER_EXTENSION = import.meta.url.endsWith('.ts') ? 'ts' : 'js'
-const WRITER_URL = new URL(`./worker/writer.${WRITER_EXTENSION}`, import.meta.url)
 
 type Waiter = Readonly<{
   resolve(reply: unknown): void
@@ -62,7 +60,8 @@ export class WriterClient {
       ...env,
       closingFlag: this.closingFlag.buffer as SharedArrayBuffer,
     }
-    this.worker = new Worker(WRITER_URL, { workerData })
+    const { url, argv } = threadEntry('writer', env.catalog.workerCode)
+    this.worker = new Worker(url, { workerData, argv: [...argv] })
     this.worker.on('message', (envelope: WorkerEnvelope | WorkerEvent) => {
       if (envelope.generation !== this.generation) return
       if ('event' in envelope) {
