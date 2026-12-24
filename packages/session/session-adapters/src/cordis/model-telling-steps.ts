@@ -12,6 +12,7 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef } from '@omne-harness/sql-contract'
 import { commitJournal, heardJournal, landedSessionCommand } from '../journal-commit.ts'
+import { createRegistering } from './contributed-commit.ts'
 import { openContextScope, reminderOutcome } from './model-reminder-commit.ts'
 import { workingDirectoryCommand } from './working-directory-commit.ts'
 import type { Book, ModelTellingPorts, Told } from './model-telling.ts'
@@ -82,6 +83,8 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
     return outcome
   }
 
+  const register = createRegistering(ports, commit)
+
   async function submitGuidance(
     book: B,
     domain: DomainRef,
@@ -147,6 +150,8 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
     const refreshed = await directory.refresh({ principal, tenant, session, scope, snapshot })
     if (refreshed.kind === 'refreshed') return null
     if (refreshed.kind === 'unavailable') return down(refreshed.diagnostic)
+    if (refreshed.kind === 'registration')
+      return register(book, domain, refreshed.changes, snapshot.revision)
     const command = workingDirectoryCommand({
       tenant,
       session,
