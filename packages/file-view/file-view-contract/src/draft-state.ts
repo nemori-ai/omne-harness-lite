@@ -104,7 +104,6 @@ type Watched = Readonly<{
   mergesByLines: boolean
   hasOthersChanges: boolean
   heard: readonly (string | null)[]
-  /** Which lines of the version read last the person saved. */
   savedLines: readonly LineSpan[]
   lastTicket: number
 }>

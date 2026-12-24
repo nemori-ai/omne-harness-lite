@@ -22,7 +22,6 @@ export class DraftShelf implements DraftMarks {
   readonly #sealed = new Set<string>()
   /** Another draft of the same file, left where the file was before: said in words. */
   readonly #left = new Map<string, string>()
-  /** How many places show each file now, with a draft of it or without. */
   readonly #open = new Map<string, number>()
   readonly #holders = new Map<string, object>()
   #marks: ReadonlyMap<string, DraftPlace> = new Map()

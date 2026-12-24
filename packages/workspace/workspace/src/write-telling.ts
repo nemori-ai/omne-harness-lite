@@ -107,7 +107,6 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
     return part.byteLength === bytes ? textOf(part) : null
   }
 
-  /** Why the change is in no record; null when it is in it. */
   async function unrecorded(...asked: Parameters<typeof changes.record>): Promise<string | null> {
     try {
       const recorded = await changes.record(...asked)

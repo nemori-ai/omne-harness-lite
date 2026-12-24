@@ -1,7 +1,6 @@
 import type { FileContent } from './content.ts'
 
 export type SaveRequest = Readonly<{
-  /** Begins with a name that `newSave` gave. */
   id: string
   content: FileContent
   /** The version it was made from: written over that one, and over no other. */

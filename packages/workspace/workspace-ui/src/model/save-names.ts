@@ -1,8 +1,7 @@
 export type WriteName = Readonly<{ id: string; atMs: number }>
 
 /** Names for what is sent to be saved. A name says when it was given, by the clock of the service once that is known to
- * be behind this one. A service that forgot the older ones tells from when on it knows them, and every name given
- * after that is a later one. */
+ * be behind, and later than what a service that forgot the older ones knows of. */
 export class SaveNames {
   readonly #now: () => number
   #forgottenMs = 0

@@ -3,7 +3,6 @@ import type { Access } from '@omne-harness/legal-identity'
 import type { ContentVersion, RelativePath } from './files.ts'
 import type { InstanceAt, NotReached } from './file-writes.ts'
 
-/** One file of a change. Null stands for what whoever made it could not tell. */
 export type ChangedFile =
   | Readonly<{
       kind: 'written'
@@ -33,7 +32,6 @@ export type RecordedChange = Readonly<{
   id: string
   position: ChangePosition
   atMs: number
-  /** Another tenant's is told neither by name nor by reference. */
   by: Readonly<{ kind: 'named' } & ChangeAuthor> | Readonly<{ kind: 'another-participant' }>
   files: readonly ChangedFile[]
 }>

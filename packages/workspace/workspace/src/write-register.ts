@@ -29,7 +29,6 @@ export type WriteRegister = Readonly<{
   fate(tenant: string, write: Pick<NamedWrite, 'key' | 'atMs'>): Promise<WriteFate>
   /** What was done for this tenant until then was done where nobody can be asked. */
   heldSince(tenant: string, sinceMs: number): void
-  /** Keeps nothing of the tenant any more. */
   letGo(tenant: string): void
   settled(): Promise<void>
 }>

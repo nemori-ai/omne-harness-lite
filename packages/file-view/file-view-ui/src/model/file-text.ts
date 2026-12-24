@@ -75,7 +75,6 @@ function lineStarts(text: string): readonly number[] {
   return starts
 }
 
-/** Where each line of the file begins in the drawn text, lines counted as the draft counts them. */
 export function lineOffsets(file: string): readonly number[] {
   const { toDrawn } = drawnText(file)
   return lineStarts(file).map(toDrawn)

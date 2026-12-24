@@ -37,7 +37,6 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   authority: WorkspaceAuthority<P>
   /** The name of this node. One position belongs to at most one active instance of a node. */
   node: string
-  /** How source roots are read, and the digests their versions are made of. */
   sources: Readonly<{ files: SourceFiles; digests: SourceDigests }>
   contents: WorkspaceContents
   copies: CopyStore

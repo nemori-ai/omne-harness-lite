@@ -104,7 +104,6 @@ export type MergeAnswer =
 
 export type OverwrittenPart = FilePart & Readonly<{ path: RelativePath; atMs: number }>
 
-/** Calls on one name have to meet in one place, which is the process that holds the tenant. */
 export interface WorkspaceFileWrites<P> {
   /** A name delivered again gets the same answer, and nothing is done again. `by` is shown to people. */
   write(

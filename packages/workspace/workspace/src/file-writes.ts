@@ -44,7 +44,6 @@ export type FileWrites<P> = WorkspaceFileWrites<P> &
     close(): Promise<void>
   }>
 
-/** How many writes of a tenant can be told of afterwards. */
 const REMEMBERED = 1_000
 const CLOSING = unavailable('closing')
 const BAD_REQUEST = { kind: 'refused', reason: 'bad-request' } as const

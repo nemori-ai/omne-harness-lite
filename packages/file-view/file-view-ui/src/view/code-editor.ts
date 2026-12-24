@@ -134,7 +134,6 @@ export type PersonAt = Readonly<{
 }>
 
 export type EditorHands = Readonly<{
-  /** `was`: the text the splices are by. */
   typed: (splices: readonly Splice[], was: string) => void
   composing: (isComposing: boolean) => void
   openOverlap: (id: number) => void
@@ -154,7 +153,7 @@ export type CodeEditor = TextPlace &
     mark: (marks: CodeMarks) => void
     settle: (person: PersonAt) => void
     /** The editor came to stand lower by this much, or higher where that is below nothing. Its lines stay where they
-     * were on the screen, and the caret in sight. */
+     * were on the screen, with room over the first one if need be. Only the top, when just read, is pushed down. */
     lowered: (by: number) => void
     bringIntoSight: (at: number) => void
     focus: () => void
@@ -255,7 +254,6 @@ function loadLanguage(
 
 const PADDING_PX = 4
 
-/** Room over the first line, for the lines to stay where they are when what stood over the editor is taken away. */
 const roomOver = (height: number): Extension =>
   EditorView.contentAttributes.of({ style: `padding-top: ${String(PADDING_PX + height)}px` })
 
@@ -342,9 +340,8 @@ export function openCode(
     },
     lowered: by => {
       const held = view.scrollDOM.scrollTop - room
-      // Whoever reads from the very top has it pushed down, rather than its first lines covered.
-      const isPushed = by > 0 && held <= 0 && !view.hasFocus
-      const scrolled = isPushed ? Math.min(0, held + by) : held + by
+      const isReadFromTheTop = held <= 0 && !view.hasFocus
+      const scrolled = by > 0 && isReadFromTheTop ? Math.min(0, held + by) : held + by
       const over = Math.max(0, -scrolled)
       if (over !== room) view.dispatch({ effects: overFirst.reconfigure(roomOver(over)) })
       room = over

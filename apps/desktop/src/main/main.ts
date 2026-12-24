@@ -265,7 +265,6 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     .then(() => updates.offer())
     .catch(() => {})
   followPageUpdates(updates, settings, contents)
-
   let window: BrowserWindow | undefined
   const visual = createVisualMirror(app.getPath('userData'), { log })
   const stopLook = followVisualTheme(visual, nativeTheme, () => (window ? [window] : []))
@@ -303,17 +302,13 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   checkCookieKey(log, cookieKey)
   developmentHost?.watchPage(builtinRoot, () => window?.webContents.reloadIgnoringCache())
   followAppEvents(() => window, openMain, install)
-  const beforeQuit = quitInOrder({
-    close: () => closeWindow(window),
-    putAway() {
-      visual.retryPending()
-      widgets?.close()
-      stopLook()
-      return Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)])
-    },
-    quit: () => app.quit(),
+  const close = () => closeWindow(window)
+  quitCleanly(close, () => {
+    visual.retryPending()
+    widgets?.close()
+    stopLook()
+    return Promise.allSettled([forwarding.shutdown(), flushForQuit(appSession.cookies, log)])
   })
-  app.on('before-quit', beforeQuit)
 }
 
 function followAppEvents(
@@ -331,6 +326,10 @@ function followAppEvents(
   app.on('activate', () => {
     if (current() === undefined) open()
   })
+}
+
+function quitCleanly(close: () => Promise<boolean>, putAway: () => Promise<unknown>): void {
+  app.on('before-quit', quitInOrder({ close, putAway, quit: () => app.quit() }))
 }
 
 function start(): void {

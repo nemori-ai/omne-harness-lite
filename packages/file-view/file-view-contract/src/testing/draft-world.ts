@@ -37,8 +37,7 @@ type Wire = Readonly<{ request: SaveRequest }>
 export type SourceMemory = 'all' | 'record' | 'nothing'
 type Asked = Exclude<DraftTodo, { kind: 'show' | 'point-to' | 'save' }>
 
-/** One file in one window, others that write it, and a wire where things get lost. Every line anyone writes is written
- * once, so that a line can be followed. */
+/** One file in one window, others that write it, and a wire that loses things. No line is ever written twice. */
 export class DraftWorld {
   disk: string
   view: string
@@ -172,7 +171,6 @@ export class DraftWorld {
     this.follow(step)
   }
 
-  /** The source takes no save under the name it came with. */
   private rename(at: number): void {
     const [sent] = this.wire.splice(at % Math.max(1, this.wire.length), 1)
     if (sent === undefined) return

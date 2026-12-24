@@ -21,7 +21,6 @@ export type InstanceRecord = Readonly<{
   instance: InstanceId
   workspace: string
   node: string
-  /** Unique among the active instances of a node. */
   occupancy: string
   address: string
   material: Json

@@ -29,7 +29,6 @@ export type StoreAnswer<T> =
 /** A read either returns the facts or says it could not read. It never answers empty instead. */
 export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
-/** A workspace as one tenant sees it: the workspace and that tenant's relation with it. */
 export type Membership = Readonly<{ workspace: WorkspaceRecord; relation: Relation }>
 
 /** A membership with the workspace's active instances, read at one moment. */
@@ -44,7 +43,6 @@ export type ChangesQuery = Readonly<{
 
 export type StoredChanges = Readonly<{
   changes: readonly ChangeRecord[]
-  /** How far they were read, past those whose time is over too. */
   position: number
   latest: number
   /** The last position up to there that has nothing to read any more. */
