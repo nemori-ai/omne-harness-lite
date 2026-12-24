@@ -35,8 +35,8 @@ function optionsOf(args: readonly string[]): Options {
   let budgetUsd = Number.NaN
   let out: string | undefined
   let model = 'moonshotai/kimi-k2.7-code'
-  // Above the provider's post-compaction cap (13.8%): the frozen goal is the trigger line, so a lower one cannot fit.
-  let triggerPercent = '20'
+  // Above what is left after a compaction, 13.8% of history and the static prefix: a lower line has every step compact.
+  let triggerPercent = '30'
   let compactions = 10
   let turns = 60
   for (let index = 0; index < args.length; index += 1) {

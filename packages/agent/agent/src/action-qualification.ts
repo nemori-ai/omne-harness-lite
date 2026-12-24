@@ -2,9 +2,11 @@ import {
   admissionPassageOf,
   foldLoopRecord,
   loopNamedCallOf,
+  nestedPositionOf,
   type LoopAct,
   type LoopData,
   type Access,
+  type ActionId,
   type ActionToolCall,
   type ActionQualification,
   type ActionQualificationRequest,
@@ -16,6 +18,7 @@ import {
   type LoopRecordRead,
   type LoopRecordView,
   type NestedActionTarget,
+  type Reply,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
@@ -46,6 +49,18 @@ export type AgentActionQualificationSources<P> = Readonly<{
     | Pick<NonNullable<Dependencies<P>['namedCalls']>, 'gate' | 'live' | 'decisions'>
     | undefined
   loops: Pick<AgentLoopJournal<P>, 'loadLoop'>
+  positions?: NestedPositions<P> | undefined
+}>
+export type NestedPositions<P> = Readonly<{
+  awaits(
+    input: Access<P> &
+      Readonly<{
+        parent: ConsumerRef
+        ordinal: number
+        definition: ToolDefinition
+        effectiveArguments: string
+      }>,
+  ): Reply<boolean>
 }>
 const unavailable = (): Outcome<never, Failure> =>
   fail({
@@ -119,6 +134,43 @@ async function qualifyNested<P>(
   return 'failure' in described ? described : observed(input, fixed, read)
 }
 
+async function qualifyDetached<P>(
+  sources: AgentActionQualificationSources<P>,
+  input: ActionQualificationRequest<P>,
+  fixed: Fixed<P>,
+  record: Readonly<{ read: LoopRecordRead; view: LoopRecordView }>,
+  place: Readonly<{ parent: ActionId; ordinal: number }>,
+): Promise<Outcome<ActionQualification, Failure>> {
+  const { read, view } = record
+  const parent = view.acts.find(act => act.action === place.parent)
+  const passage = admissionPassageOf(input.action)
+  if (!parent?.sent || parent.slot?.kind !== 'background') return denied()
+  if (!('ok' in passage) || passage.ok !== input.passage) return denied()
+  const { name } = fixed.original
+  const original = originalOf(input.action, {
+    definition: fixed.definition,
+    name,
+    command: null,
+    arguments: fixed.effectiveArguments,
+  })
+  if (original === null || !same(original, fixed.original)) return denied()
+  if (sources.positions === undefined) return unavailable()
+  const consumer = loopConsumer(input.execution, input.action)
+  const described = await qualifyTool(sources.toolRequests, input, consumer, original)
+  if ('failure' in described) return described
+  const { principal, tenant, execution, effectiveArguments } = input
+  const held = await sources.positions.awaits({
+    principal,
+    tenant,
+    parent: loopConsumer(execution, place.parent),
+    ordinal: place.ordinal,
+    definition: described.ok,
+    effectiveArguments,
+  })
+  if ('failure' in held) return held
+  return held.ok ? observed(input, fixed, read) : denied()
+}
+
 // The action is one of a batch the loop record asked and judged no verdict for yet, a tool the decider called for
 // itself, or a program's action at a position under a parent still out, not answered yet.
 type Proposed<P> = (
@@ -175,6 +227,7 @@ const judgedNow = <P>(
   const passage = admissionPassageOf(input.action)
   return (
     view.state.kind === 'open' &&
+    input.advance !== null &&
     same(read.executionAttachment, input.advance) &&
     'ok' in passage &&
     passage.ok === input.passage
@@ -229,6 +282,9 @@ async function qualifyLoop<P>(
   const nested = view.nested.find(item => item.action === input.action)
   if (live && nested !== undefined)
     return qualifyNested(sources, input, fixed, { read: read.ok, view }, nested)
+  const detached = input.advance === null ? nestedPositionOf(input.action) : null
+  if (detached !== null)
+    return qualifyDetached(sources, input, fixed, { read: read.ok, view }, detached)
   const found = askedOf(view, input.action)
   if (!live || found === undefined) return denied()
   const { act, asked } = found

@@ -9,6 +9,7 @@ import { unitNamed } from '../../route-request.ts'
 import { unitActivity, unitKeyOf } from '../../unit-activity.ts'
 import { UNIT_WATCHING_KEY, unitWatchingOf, type UnitWatching } from '../../unit-gate.ts'
 import type { OwnerDomains } from './owner-domains.ts'
+import { sessionUnitHeld } from './unit-holds.ts'
 
 const tellsDaemon =
   process.send === undefined
@@ -25,6 +26,7 @@ export function bindUnitLetGo(
   storage: SqlStorage,
   sessionOf: OwnerDomains['sessionOf'],
   tell: ((units: readonly string[]) => void) | null = tellsDaemon,
+  atRest: typeof sessionAtRest = sessionAtRest,
 ): void {
   const { letGo } = unitsOf(storage)
   const sessionOfDomain = (domain: DomainRef) => {
@@ -41,8 +43,12 @@ export function bindUnitLetGo(
     },
     may: async domain => {
       const named = sessionOfDomain(domain)
-      if (named === undefined) return false
-      if ((await sessionAtRest(storage, domain, named.session)) !== true) return false
+      if (
+        named === undefined ||
+        sessionUnitHeld(named) ||
+        (await atRest(storage, domain, named.session)) !== true
+      )
+        return false
       const locality = ctx.get(localityKey, false) as Locality | undefined
       locality?.dropUnit({ kind: 'session', tenant: named.tenant, session: named.session })
       return true

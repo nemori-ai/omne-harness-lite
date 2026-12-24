@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { HistoryEntry } from '@omne-harness/session-contract'
 import { blobDigest, canonicalText } from '../src/codec.ts'
+import { frozenHistoryClaim } from '../src/frozen-history.ts'
 import { modelViewPrefix } from '../src/model-view-identity.ts'
 import checkCompactionInput from '../src/worker/check-compaction-input.ts'
 import { maintainModelView, writeEntries } from '../src/worker/commit-write.ts'
 import { readCompactionWindow } from '../src/worker/compaction-window.ts'
 import { forkFacts, viewOf } from '../src/worker/fork.ts'
-import readEntryMessage from '../src/worker/read-entry-message.ts'
+import readFrozenMessages from '../src/worker/read-frozen-messages.ts'
 import readModelView from '../src/worker/read-model-view.ts'
 import { tree } from './fixtures/session-scenario.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
@@ -272,8 +273,9 @@ describe('each of the two compacts for itself', () => {
 })
 
 describe('an original of the prefix is read where it was written', () => {
-  const read = (port: ReturnType<typeof scene>['port'], entry: string, epoch: string | null) => {
-    const out = readEntryMessage.read({ tenant: 't', session: 'c', entry, epoch }, port as never)
+  const read = (port: ReturnType<typeof scene>['port'], entry: string) => {
+    const input = { tenant: 't', session: 'c', entries: [entry], frozenEpoch: current }
+    const out = readFrozenMessages.read(input, port as never)
     return out.kind === 'read' ? out.output : out
   }
   const current = `${modelViewPrefix('t', 'c')}epoch:0`
@@ -281,13 +283,9 @@ describe('an original of the prefix is read where it was written', () => {
   it('reads an entry of the source for a row of the prefix, and its own for a row of its own', () => {
     const s = scene()
     try {
-      expect(read(s.port, '20', current)).toMatchObject({
-        kind: 'message',
-        message: expect.anything(),
-      })
-      expect(JSON.stringify(read(s.port, '20', current))).toContain('asks k1')
-      expect(JSON.stringify(read(s.port, '60', current))).toContain('asks k3')
-      expect(JSON.stringify(read(s.port, '10', null))).toContain('the first words')
+      expect(JSON.stringify(read(s.port, '20'))).toContain('asks k1')
+      expect(JSON.stringify(read(s.port, '60'))).toContain('asks k3')
+      expect(JSON.stringify(read(s.port, '10'))).toContain('the first words')
     } finally {
       s.db.close()
     }
@@ -296,9 +294,13 @@ describe('an original of the prefix is read where it was written', () => {
   it('has no original for an entry the source wrote after the point, or for none at all', () => {
     const s = scene()
     try {
-      expect(read(s.port, '40', current)).toEqual({ kind: 'absent' })
-      expect(read(s.port, '99', current)).toEqual({ kind: 'absent' })
-      expect(read(s.port, '20', `${modelViewPrefix('t', 'c')}epoch:7`)).toEqual({ kind: 'changed' })
+      const none = (entry: string) => ({
+        kind: 'messages',
+        messages: [{ entry, payload: null }],
+        rest: [],
+      })
+      expect(read(s.port, '40')).toEqual(none('40'))
+      expect(read(s.port, '99')).toEqual(none('99'))
     } finally {
       s.db.close()
     }
@@ -329,12 +331,32 @@ describe('a frozen input of a forked session is checked against its whole view',
       }
       const check = (value: object) =>
         checkCompactionInput.read(
-          { tenant: 't', session: 'c', history: value } as never,
+          { tenant: 't', session: 'c', ...frozenHistoryClaim(value as never) } as never,
           s.port as never,
         )
       expect(check(history)).toEqual({ kind: 'read', output: { kind: 'verified' } })
-      expect(check({ ...history, entries: history.entries.slice(1) })).toMatchObject({
-        output: { kind: 'invalid' },
+      const [first, ...others] = history.entries
+      const wrong = {
+        entries: others,
+        origin: '20',
+        upper: '20',
+        base: { kind: 'elsewhere' },
+        logOrder: history.logOrder.slice(1),
+        barriers: [...history.barriers, '20'],
+        protected: [...history.protected, '20'],
+      }
+      for (const [field, value] of Object.entries(wrong))
+        expect(check({ ...history, [field]: value }), field).toMatchObject({
+          output: { kind: 'invalid' },
+        })
+      for (const change of [{ ref: '99' }, { sequence: '99' }, { message: first!.ref }])
+        expect(
+          check({ ...history, entries: [{ ...first!, ...change }, ...others] }),
+          JSON.stringify(change),
+        ).toMatchObject({ output: { kind: 'invalid' } })
+      expect(check({ ...history, epoch: `${modelViewPrefix('t', 'c')}epoch:7` })).toEqual({
+        kind: 'read',
+        output: { kind: 'changed' },
       })
     } finally {
       s.db.close()

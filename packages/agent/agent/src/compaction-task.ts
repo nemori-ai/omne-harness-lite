@@ -27,7 +27,6 @@ import type {
   AgentOperationId,
 } from '@omne-harness/agent-contract'
 import {
-  compactionInputText,
   compactionRequestText,
   decodeActionId,
   decodeCompactionOperationId,
@@ -51,7 +50,12 @@ type RetainedCompaction = Readonly<{
   custody: DurableEvidence
   outcome: CompactionOutcome
 }>
-export type ReceivedCompaction = RetainedCompaction & Readonly<{ release: DurableEvidence }>
+export type ReceivedCompaction = RetainedCompaction &
+  Readonly<{
+    release: DurableEvidence
+    /** The result was taken over just now: the record has moved since it was read. */
+    fresh: boolean
+  }>
 /** The compaction service could not be reached; a result not known or a task not settled is not that. */
 type Away = Readonly<{ kind: 'away'; failure: Failure }>
 
@@ -86,18 +90,14 @@ export function invalidCompaction(reason: string): Failure {
   return { kind: 'invalid', field: 'compaction', reason }
 }
 
-export async function beginCompaction<P>(
-  reader: CompactionInputReader<P>,
+/** The task a preparation that needs compaction asks for: the same one each time, from what the preparation says. */
+export function beginCompaction<P>(
   input: Access<P> &
     Readonly<{
       preparation: Extract<Preparation, { kind: 'needs-compaction' }>
       provider: CompactionProviderBinding
     }>,
-): Reply<CompactionState> {
-  const frozen = await reader.read({ ...input, reference: input.preparation.input })
-  if ('failure' in frozen) return frozen
-  if (hash(compactionInputText(frozen.ok)) !== input.preparation.input.digest)
-    return fail(invalid('input', 'frozen compaction input digest mismatch'))
+): CompactionState {
   const key = hash(canonical([input.preparation.id, input.preparation.position, input.provider]))
   const action = identity(decodeActionId(`compaction/${key}`))
   const task = identity(decodeCompactionTaskId(`compaction/${key}`))
@@ -109,10 +109,10 @@ export async function beginCompaction<P>(
       provider: input.provider.adoption,
       consumer,
       preparation: input.preparation.id,
-      input: frozen.ok,
+      input: input.preparation.input,
     }),
   )
-  return succeed({
+  return {
     action,
     task: { authority: ref.authority, task, requestDigest },
     provider: input.provider.adoption,
@@ -123,7 +123,7 @@ export async function beginCompaction<P>(
     received: null,
     transition: null,
     ended: null,
-  })
+  }
 }
 
 type Input<P> = Access<P> &
@@ -142,16 +142,12 @@ async function taskState<P>(
   const inspected = await ports.compaction.inspect({ ...input, ref })
   if ('failure' in inspected) return unreached(inspected.failure)
   if (inspected.ok.kind === 'found') return succeed(inspected.ok.state)
-  const frozen = await ports.compactionInputs.read({ ...input, reference: input.state.input })
-  if ('failure' in frozen) return frozen
-  if (hash(compactionInputText(frozen.ok)) !== input.state.input.digest)
-    return fail(invalid('input', 'frozen compaction input digest mismatch'))
   const request: CompactionRequest = {
     ref,
     provider: input.state.provider,
     consumer: input.state.consumer,
     preparation: input.preparation,
-    input: frozen.ok,
+    input: input.state.input,
   }
   if (hash(compactionRequestText(request)) !== ref.requestDigest)
     return fail(invalid('request', 'original compaction request changed'))
@@ -188,16 +184,26 @@ async function retained<P>(
   })
 }
 
+async function receivedBefore<P>(
+  ports: CompactionConsumerPorts<P>,
+  input: Input<P>,
+): Reply<RetainedCompaction | null> {
+  const existing = await ports.received.query({
+    ...input,
+    operation: operation(input.state, 'received'),
+  })
+  if ('failure' in existing) return existing
+  if (existing.ok.kind === 'committed') return retained(ports, input, existing.ok.value)
+  return existing.ok.kind === 'excluded'
+    ? fail(invalid('received', 'compaction custody was excluded'))
+    : succeed(null)
+}
+
 async function receive<P>(
   ports: CompactionConsumerPorts<P>,
   input: Input<P>,
 ): Reply<RetainedCompaction | Readonly<{ kind: 'pending' }> | Away> {
   const mutation = { ...input, operation: operation(input.state, 'received') }
-  const existing = await ports.received.query(mutation)
-  if ('failure' in existing) return existing
-  if (existing.ok.kind === 'committed') return retained(ports, input, existing.ok.value)
-  if (existing.ok.kind === 'excluded')
-    return fail(invalid('received', 'compaction custody was excluded'))
   const state = await taskState(ports, input)
   if ('failure' in state) return state
   if ('kind' in state.ok) return succeed(state.ok)
@@ -268,7 +274,9 @@ export async function receiveCompaction<P>(
   ports: CompactionConsumerPorts<P>,
   input: Input<P>,
 ): Reply<ReceivedCompaction | Readonly<{ kind: 'pending' }> | Away> {
-  const received = await receive(ports, input)
+  const known = await receivedBefore(ports, input)
+  if ('failure' in known) return known
+  const received = known.ok === null ? await receive(ports, input) : succeed(known.ok)
   if ('failure' in received) return received
   if (received.ok.kind !== 'received') return succeed(received.ok)
   const value = received.ok
@@ -308,7 +316,9 @@ export async function receiveCompaction<P>(
     transfer: { kind: 'none' },
     release: { kind: 'confirmed', receipt: acknowledged.ok.receipt },
   })
-  return 'failure' in released ? released : succeed({ ...value, release: acknowledged.ok.receipt })
+  return 'failure' in released
+    ? released
+    : succeed({ ...value, release: acknowledged.ok.receipt, fresh: known.ok === null })
 }
 
 /** Asks the service to cancel the task; its result, cancelled, is received as any other. */

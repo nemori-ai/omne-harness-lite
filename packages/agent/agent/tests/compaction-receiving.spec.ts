@@ -78,6 +78,7 @@ function fixture() {
   } as const
   const ports: CompactionConsumerPorts<string> = {
     compaction: {
+      settled: async () => undefined,
       admit: async () => {
         throw new Error('must recognize the original task')
       },

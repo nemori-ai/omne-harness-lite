@@ -14,6 +14,7 @@ import {
 import {
   toolInvokeRequestOf,
   type NestedAdmission,
+  type NestedAdmissionInput,
   type PositionExclusion,
   type ProgramParent,
   type ProgramPosition,
@@ -61,6 +62,10 @@ type Over = Partial<{
   arguments: ArgumentsVerdict
   register: Awaited<ReturnType<ToolChildren<unknown>['register']>>
   admit: () => Promise<NestedAdmission>
+  /** The parent call was accepted in the background. */
+  background: boolean
+  /** What the table answers a mark with, in order; the last again once they run out. */
+  marks: readonly Awaited<ReturnType<ToolChildren<unknown>['asking']>>[]
   handOff: ToolFailure
   exclude: ToolFailure
   close: ToolFailure
@@ -86,6 +91,7 @@ function world(over: Over = {}) {
     requestDigest: 'sha256:request',
     target: base.target,
   }
+  let marksAsked = 0
   const children: ToolChildren<unknown> = {
     register: async () => {
       log.push('register')
@@ -99,6 +105,12 @@ function world(over: Over = {}) {
       log.push('handOff')
       return over.handOff === undefined ? succeed(at('handed')) : fail(over.handOff)
     },
+    asking: async () => {
+      log.push('asking')
+      const given = over.marks ?? [succeed({ ...at('registered'), asking: true as const })]
+      return given[Math.min(marksAsked++, given.length - 1)] as (typeof given)[number]
+    },
+    answered: async () => succeed(at('handed')),
     background: async () => succeed(at('handed')),
     retain: async () => succeed(at('handed')),
     stopping: async () => succeed(at('handed')),
@@ -127,6 +139,7 @@ function world(over: Over = {}) {
   const controller = new AbortController()
   if (over.stopped === true) controller.abort()
   const intents: unknown[] = []
+  const asked: NestedAdmissionInput<unknown>[] = []
   const scope = createIndependentToolScope({
     limits: {
       authorBufferBytes: 1024,
@@ -154,7 +167,8 @@ function world(over: Over = {}) {
     children: () => present('children', children),
     admission: () =>
       present('admission', {
-        admit: async () => {
+        admit: async input => {
+          asked.push(input)
           log.push('admit')
           return (await over.admit?.()) ?? { kind: 'allowed' }
         },
@@ -168,13 +182,18 @@ function world(over: Over = {}) {
     checkArguments: async () => over.arguments ?? { kind: 'valid' },
     retryMs: over.retryMs ?? 5,
   })
-  const bound = calls.bind(parent, scope.ok)
+  const accepted =
+    over.background === true
+      ? { ...parent, request: { ...fixed, mode: 'background' as const } }
+      : parent
+  const bound = calls.bind(accepted, scope.ok)
   const tools = programToolsOf(bound.context)
   if (tools === undefined) throw new Error('not attached')
   return {
     tools,
     log,
     intents,
+    asked,
     stop: () => controller.abort(),
     finish: bound.finish,
     call: (argumentsValue: JsonValue = object, entry = 'Echo.say') =>
@@ -557,5 +576,101 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
 
   it.each([0, -1, 1.5, Number.NaN])('refuses a retry interval of %s', retryMs => {
     expect(() => world({ retryMs })).toThrow('retryMs: range')
+  })
+})
+
+describe('TL-88 who the host asks follows the relation of the parent call', () => {
+  const denies = async (): Promise<NestedAdmission> => ({ kind: 'denied', reason: 'not this one' })
+  /** Answers in order, the last answer again once they run out. */
+  const answers = (...given: NestedAdmission[]) => {
+    let next = 0
+    return async () => given[Math.min(next++, given.length - 1)] as NestedAdmission
+  }
+
+  it('asks for the very position and target, with the relation the parent call was accepted in', async () => {
+    const front = world({ admit: denies })
+    expect(failureOf(await front.call())).toEqual(['denied', 'none'])
+    const { adoption: definition, name } = fixed.availability.definition
+    expect(front.asked).toMatchObject([
+      {
+        call: parentCall,
+        ordinal: 1,
+        relation: 'foreground',
+        target: { definition, name, command: fixed.command, arguments: fixed.arguments.effective },
+      },
+    ])
+    const behind = world({ admit: denies, background: true })
+    await behind.call()
+    expect(behind.asked.map(one => one.relation)).toEqual(['background'])
+  })
+
+  it('asks again in the background once it hears the parent moved there, and every later position starts there', async () => {
+    const w = world({ admit: answers({ kind: 'moved' }, { kind: 'denied', reason: 'no' }) })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.relation)).toEqual(['foreground', 'background'])
+    await w.tools.call({ ordinal: 2, entry: 'Echo.say', arguments: object })
+    expect(w.asked.map(one => [one.ordinal, one.relation])).toEqual([
+      [1, 'foreground'],
+      [1, 'background'],
+      [2, 'background'],
+    ])
+  })
+
+  it('goes on asking in the background when it hears moved there too, until it has a conclusion', async () => {
+    const w = world({
+      background: true,
+      admit: answers({ kind: 'moved' }, { kind: 'moved' }, { kind: 'denied', reason: 'no' }),
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.relation)).toEqual(['background', 'background', 'background'])
+  })
+
+  it('TL-87 marks the position before a person is asked, and asks again with the mark', async () => {
+    const w = world({ admit: answers({ kind: 'asks' }, { kind: 'denied', reason: 'no' }) })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => [one.relation, one.asking])).toEqual([
+      ['foreground', false],
+      ['foreground', true],
+    ])
+    expect(w.log.slice(0, 4)).toEqual(['register', 'admit', 'asking', 'admit'])
+  })
+
+  it('TL-87 takes the mark once: an asker that hears again that a person is asked waits and asks with the same mark', async () => {
+    const w = world({
+      admit: answers({ kind: 'asks' }, { kind: 'asks' }, { kind: 'denied', reason: 'no' }),
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.asking)).toEqual([false, true, true])
+    expect(w.log.filter(one => one === 'asking')).toEqual(['asking'])
+  })
+
+  it('TL-87 asks the background instead when the mark finds the parent call there: no person is asked', async () => {
+    const w = world({
+      admit: answers({ kind: 'asks' }, { kind: 'denied', reason: 'nobody' }),
+      marks: [succeed({ kind: 'in-background' })],
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => [one.relation, one.asking])).toEqual([
+      ['foreground', false],
+      ['background', false],
+    ])
+  })
+
+  it('TL-87 asks no person while the mark could not be taken: it asks again unmarked until the table takes it', async () => {
+    const w = world({
+      admit: answers(
+        { kind: 'asks' },
+        { kind: 'asks' },
+        { kind: 'asks' },
+        { kind: 'denied', reason: 'no' },
+      ),
+      marks: [
+        fail(unavailable),
+        succeed(at('registered')),
+        succeed({ ...at('registered'), asking: true }),
+      ],
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.asking)).toEqual([false, false, false, true])
   })
 })

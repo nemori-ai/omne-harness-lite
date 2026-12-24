@@ -31,6 +31,7 @@ import {
   type Mint,
   type Snapshot,
 } from './ledger-decider.ts'
+import { askingBelow } from './ledger-marks.ts'
 import { closingWrites } from './ledger-positions.ts'
 import { LIMIT_OF, TIMERS_OFF, type TimerOrigin } from './ledger-timers.ts'
 import type { PreparedSynthetic, SyntheticDecision } from './ledger-result-preparation.ts'
@@ -431,7 +432,7 @@ function decideBackground(
   mint: Mint,
 ): SyntheticDecision<ControlReceipt> {
   const source = controlSource(call, command, mint)
-  const cell = backgroundCell(snapshot, call)
+  const cell = backgroundCell(snapshot, call, askingBelow(snapshot))
   switch (cell.kind) {
     case 'ended':
       return recorded(

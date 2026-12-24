@@ -6,7 +6,7 @@ export type CompactionSource = 'budget' | 'requested' | 'before-rewrite'
 export type RewriteLine = Readonly<{
   /** How long after the request of the continued call its entry counts as gone, unless it is known to live; 0: disuse alone calls for none. */
   unusedMinutes: number
-  /** The least share of the window, in percent, the request takes. */
+  /** The least share of the window, in percent, the history takes; what stands before it no compaction can make smaller. */
   sharePercent: number
 }>
 
