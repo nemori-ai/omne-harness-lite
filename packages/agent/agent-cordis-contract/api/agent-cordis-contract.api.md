@@ -231,6 +231,7 @@ export declare const agentRequestsKey = "agentRequests";
 export declare abstract class ContextCompactionService<P> extends Service implements ContextCompaction<P> {
     static readonly provide = "agentCompaction";
     constructor(ctx: Context);
+    abstract readonly settled: ContextCompaction<P>['settled'];
     abstract readonly admit: ContextCompaction<P>['admit'];
     abstract readonly inspect: ContextCompaction<P>['inspect'];
     abstract readonly cancel: ContextCompaction<P>['cancel'];

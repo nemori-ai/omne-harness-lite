@@ -39,6 +39,7 @@ import { SEARCH_RANKING } from '../../entry/search-ranking.ts'
 import { createReleaseToolsCapability } from './tools-capability.ts'
 import { toolBindingsConfig } from './config.ts'
 import { createReleaseProgramCalls } from './program-capability.ts'
+import { holdingSessionUnit } from './program-unit-hold.ts'
 import { bindReleaseSkills } from './skills.ts'
 import { bindReleaseTodoItems } from './todo-items.ts'
 import { bindReleaseBackgroundCalls } from './background-calls.ts'
@@ -139,7 +140,11 @@ function boundCapability(ctx: Context, attachments: Attachments): NonNullable<In
       start.kind === 'start' &&
       isReleaseToolRequest(release, input.request, 'Code')
     )
-      return attachments.programs.bind({ ...input, start }, withTools)
+      return holdingSessionUnit(
+        () => toolRuntimeHolder(ctx).verifier(),
+        input,
+        attachments.programs.bind({ ...input, start }, withTools),
+      )
     // DRB do makes one call of the tool an operation names, as a program does.
     const withPrograms =
       attachments.programs !== undefined &&
@@ -265,6 +270,7 @@ const bindingsPlugin: Plugin.Object = {
       authority: startAuthorityProxy(ctx, outboundGateOf(ctx)),
       scope: bundleScope(ctx),
       settle: bundleSettle(ctx),
+      children: () => holder.bundle?.value.children(),
       capability: releaseCapability(ctx, {
         tools,
         web: config.web ?? null,

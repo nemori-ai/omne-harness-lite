@@ -147,6 +147,7 @@ export function createTestToolDependencies<P>(
         store,
         access: input.guards.access,
         commitAttempts: input.configuration.ledgerCommitAttempts,
+        clock: doubles.clock,
         lookup: ledger.reads.lookup,
       }),
       operationIdentities: input.operationIdentities,

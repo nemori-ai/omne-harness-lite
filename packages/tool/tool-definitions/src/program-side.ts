@@ -280,14 +280,14 @@ export function commandOperation<A, E>(
     const { text, data, failure, ephemeralGroup } = await run(args, environment, execution)
     const shown = bounded(text, maximum)
     const group = ephemeralGroup === undefined ? {} : { ephemeralGroup }
-    if (side?.kind !== 'value' && !isProgramCall(execution)) return { text: shown, ...group }
     if (failure !== undefined)
       return {
         text: shown,
         failure: shortly(failure, maximum),
         ...group,
       }
-    return data === undefined ? { text: shown, ...group } : { text: shown, data, ...group }
+    const given = side?.kind === 'value' || isProgramCall(execution) ? data : undefined
+    return given === undefined ? { text: shown, ...group } : { text: shown, data: given, ...group }
   }
   if (valued(side))
     return defineToolOperation<A, Answer, E, ToolMessageContentBlock, Declared>({

@@ -1225,6 +1225,12 @@
           "scenario": "—"
         },
         {
+          "name": "holds",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "inFlight",
           "kind": "进程自己的",
           "scope": "进程",

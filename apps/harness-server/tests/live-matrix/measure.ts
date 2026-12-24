@@ -199,6 +199,18 @@ function finalAnswer(entries: readonly EntryView[]): EntryView | undefined {
   return blocks?.kind === 'array' && blocks.items.some(isVisibleText) ? reply : undefined
 }
 
+/** What the person reads of the last reply. */
+export function lastReplyText(entries: readonly EntryView[]): string {
+  const reply = entries.findLast(entry => entry.kind === 'message.assistant')
+  const blocks = member(member(reply?.payload, 'message'), 'blocks')
+  if (blocks?.kind !== 'array') return ''
+  return blocks.items
+    .filter(isVisibleText)
+    .map(block => member(block, 'text'))
+    .map(text => (text?.kind === 'string' ? text.value : ''))
+    .join('')
+}
+
 /**
  * Pairs each selected route with the Run that answered it: Runs in the order they started and the
  * last completed attempt of each; the history split at each Run's terminal, and the last reply of

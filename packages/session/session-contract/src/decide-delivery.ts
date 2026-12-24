@@ -6,6 +6,7 @@ import type { InputId } from './identity.ts'
 import { inputsToDeliver } from './intake.ts'
 import { foldLive } from './live-fold.ts'
 import { LIVE_CALL_EVIDENCE_OWNER } from './live-heard.ts'
+import { deliveredProvenance } from './model-provenance.ts'
 import { digestOf } from './operations.ts'
 import { judgeAdvance, type DecideReads, type Decision, type EncodedEntry } from './judgments.ts'
 import type { SessionCommand } from './ports.ts'
@@ -69,7 +70,7 @@ export function decideDelivery(
   return entries([...out, ...foldedEntries(snapshot, value.inputs, origin)])
 }
 
-// What live calls said in this batch reaches the model here, folded, right after the deliveries.
+// What live calls said in this batch reaches the model here, folded, right after the deliveries. It is told once, as they are.
 function foldedEntries(
   snapshot: WorkSnapshot,
   inputs: readonly InputId[],
@@ -94,6 +95,7 @@ function foldedEntries(
         admission: null,
         consumption: null,
         participation: null,
+        provenance: deliveredProvenance(message),
       },
       origin,
     ),

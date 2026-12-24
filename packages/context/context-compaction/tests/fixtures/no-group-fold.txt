@@ -5,7 +5,7 @@
 Labels `e<number>` are chronological markers; later positions supersede earlier ones when a value or plan was revised.
 
 Epistemic & Attribution Rules for Session Recall:
-- User-Stated vs Assistant-Suggested: lines under the User-Turn Ledger are what the USER stated, chose, or did; assistant replies often list extra options or examples the user never adopted. Count or attribute only what the user stated or confirmed.
+- User-Stated vs Assistant-Suggested: lines under the User-Turn Ledger are what the USER stated, chose, or did; assistant replies often list extra options or examples the user never adopted. Count or attribute only what the user stated or confirmed. A ledger line that opens with "[sent by the system]" is an input nobody typed: work handed to this session, a report, or how a background call ended.
 - State Updates vs Self-Contradictions: when a mutable metric, schedule, or target evolved over time, report the latest state; HOWEVER, if the user made two mutually incompatible claims about past history, explicitly report BOTH conflicting statements.
 - Whole-Timeline Macro Progression: when asked how a topic, project, or focus evolved in order, synthesize macro-stages spanning the ENTIRE timeline from the earliest entries through the latest retained tail.
 - No Hallucination: if a requested detail or premise was never stated in the session (even after `Sessions` search/read), answer "unknown".
@@ -15,8 +15,9 @@ e1: Find the price on the shop page and tell me the total.
 e6: Now check the second item too.
 
 ## Folded Chronological Milestone Reasoning & Action-Outcome Spine (cold details via Sessions)
-[e2 ACT]: Browser(open)->ok (https://shop.test/list)
-[e4 ASST [->Browser]]: I see the list; reading the first item. | outcome: Browser(read)->ok (https://shop.test/item/1)
+[e2 ACT]: Browser open(https://shop.test/list)->ok (https://shop.test/list)
+[e4 ASST [->Browser read]]: I see the list; reading the first item. | outcome: Browser read(1.1)->ok (https://shop.test/item/1)
+[e7 ACT]: Read/Search x1 (Read(src/app.ts))
 
 ## Whole-Timeline Stratified BM25 Episode Map & Versioned Cold-Log Coordinates
 - e1..e1: [] e1 U:Find the price on the shop page and tell me the total.

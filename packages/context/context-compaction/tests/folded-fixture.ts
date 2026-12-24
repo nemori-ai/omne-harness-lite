@@ -18,10 +18,11 @@ import {
   type Message,
   type RecordEntryRef,
 } from '@omne-harness/message'
-import type {
-  AssembledModelInput,
-  ModelInputMeter,
-  ModelPreparationResources,
+import {
+  judgeToolDeclarations,
+  type AssembledModelInput,
+  type ModelInputMeter,
+  type ModelPreparationResources,
 } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { createContextCompaction } from '../src/provider.ts'
@@ -29,6 +30,8 @@ import type { CompactionRecord, CompactionStore } from '../src/provider.ts'
 import { createDefaultCompactionExecutor } from '../src/default-executor.ts'
 import type { StateFoldedWzConfiguration } from '../src/default-configuration.ts'
 import { compactionRequestDigest } from '../src/evidence.ts'
+import { plainJson } from '../src/folded-entries.ts'
+import { frozen, inputOf, readFrozen } from './frozen-inputs.ts'
 
 export function ok<T>(value: Outcome<T, unknown>): T {
   if ('failure' in value) throw new Error(JSON.stringify(value.failure))
@@ -197,6 +200,7 @@ export type InputOptions = Readonly<{
   goalLimit?: number
   task?: string
   outputId?: Message['id']
+  frame?: CompactionInput['frame']
 }>
 
 export function makeInput(options: InputOptions): {
@@ -237,7 +241,7 @@ export function makeInput(options: InputOptions): {
       ...(options.originChain === undefined ? {} : { originChain: options.originChain }),
       ...(options.canHandoff === undefined ? {} : { canHandoff: options.canHandoff }),
     },
-    frame: { system: [], tools: [] },
+    frame: options.frame ?? { system: [], tools: [] },
     target: {
       profile,
       parameters: [],
@@ -281,13 +285,29 @@ export function makeInput(options: InputOptions): {
       purpose: 'compaction',
     },
     preparation: ok(decodeActionId('preparation-1')),
-    input: resolved,
+    input: frozen(resolved),
   }
   const request: CompactionRequest = {
     ...candidate,
     ref: { ...candidate.ref, requestDigest: compactionRequestDigest(candidate) },
   }
   return { request, input: resolved }
+}
+
+/** A frame shaped as a release hands it on: its schemas are value trees, several times the JSON a model reads. */
+export function releaseFrame(tools = 25): CompactionInput['frame'] {
+  const field = { type: 'string', description: 'What the command works on, relative to the root.' }
+  const properties = Object.fromEntries(
+    Array.from({ length: 40 }, (_, index) => [`field_${index}`, field]),
+  )
+  const judged = judgeToolDeclarations(
+    Array.from({ length: tools }, (_, index) => ({
+      name: `Tool${index}`,
+      description: 'Reads, writes and lists what the command names. '.repeat(12),
+      argumentsSchema: taggedJson({ type: 'object', required: ['field_0'], properties }),
+    })),
+  )
+  return { system: [], tools: ok(judged) }
 }
 
 type CountableAssembled = Pick<AssembledModelInput, 'system' | 'tools' | 'messages'>
@@ -331,7 +351,8 @@ export function countPlainTokens(assembled: CountableAssembled): number {
     total += tokens
   }
   for (const block of assembled.system) if (block.kind === 'text') add(block.text)
-  for (const tool of assembled.tools) add(JSON.stringify(tool))
+  for (const { name, description, argumentsSchema } of assembled.tools)
+    add(JSON.stringify({ name, description, parameters: plainJson(argumentsSchema) }))
   for (const message of assembled.messages) {
     total += 4
     for (const block of message.blocks) {
@@ -463,7 +484,7 @@ export async function runCompaction(
     },
     pending: async () => succeed({ refs: [], next: null }),
   }
-  const meter = createMeter(request.input, {
+  const meter = createMeter(inputOf(request), {
     ...(options.inflation === undefined ? {} : { inflation: options.inflation }),
     ...(options.meterFailure === undefined ? {} : { failure: options.meterFailure }),
     ...(options.onMeasure === undefined ? {} : { onMeasure: options.onMeasure }),
@@ -479,6 +500,7 @@ export async function runCompaction(
     adoption: request.provider,
     store,
     executor,
+    input: readFrozen,
     authorize: async () => succeed(undefined),
     custody: async () => succeed(undefined),
   })

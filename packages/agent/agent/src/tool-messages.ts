@@ -1,7 +1,18 @@
 import { createHash } from 'node:crypto'
-import type { Action, AgentExecutionId, DenialCategory } from '@omne-harness/agent-contract'
+import type {
+  Action,
+  AgentExecutionId,
+  DenialCategory,
+  LoopVerdict,
+} from '@omne-harness/agent-contract'
 import type { BlockId, ContentBlock } from '@omne-harness/content-block'
-import type { BackgroundSource, ToolCallLabel, ToolTerminal } from '@omne-harness/tool-contract'
+import type {
+  BackgroundSource,
+  ToolCallLabel,
+  ToolRenderedResult,
+  ToolTerminal,
+} from '@omne-harness/tool-contract'
+import type { ToolResultOutcome } from '@omne-harness/message'
 import type { Message } from './identities.ts'
 
 type Placeholder = Readonly<{ source: BackgroundSource; label: ToolCallLabel }>
@@ -71,15 +82,15 @@ function toolMessage(
   execution: AgentExecutionId,
   action: Action,
   body: readonly MessageBlock[],
+  facts: Readonly<{ outcome?: ToolResultOutcome; group?: string; readOnly?: true }> = {},
   ending: readonly MessageBlock[] = [],
-  group?: string,
 ): Message {
   const marker = {
     kind: 'tool_result' as const,
     id: `${action.id}/result` as BlockId,
     visibility: VISIBLE,
     callId: action.original.callId,
-    ...(group === undefined ? {} : { group }),
+    ...facts,
   }
   return {
     id: toolMessageId(execution, action),
@@ -110,6 +121,21 @@ function endingOf(action: Action, terminal: ToolTerminal): readonly MessageBlock
   return [{ kind: 'text', id: `${action.id}/${name}` as BlockId, visibility: VISIBLE, text }]
 }
 
+/** What the message of a result keeps of the result besides its text. */
+export function factsOf(
+  value: Pick<ToolRenderedResult<ContentBlock>, 'data' | 'ephemeralGroup'>,
+  verdict: LoopVerdict | null = null,
+): Readonly<{ group?: string; refused?: true; readOnly?: true }> {
+  const failure = value.data.kind === 'none' ? value.data.failure : undefined
+  return {
+    ...(value.ephemeralGroup === undefined ? {} : { group: value.ephemeralGroup }),
+    // Past a limit the call was done, and only its value is too large for a program.
+    ...(failure === undefined || failure.kind === 'limit' ? {} : { refused: true as const }),
+    // A release marks the calls that only read, and those alone, as free to run beside others.
+    ...(verdict?.kind === 'allowed' && verdict.concurrent ? { readOnly: true as const } : {}),
+  }
+}
+
 export function toolResultCandidate(
   execution: AgentExecutionId,
   action: Action,
@@ -117,10 +143,25 @@ export function toolResultCandidate(
     content: readonly ContentBlock[]
     terminal: ToolTerminal
     group?: string
+    /** The tool completed the call by answering that it could not do it. */
+    refused?: boolean
+    readOnly?: true
   }>,
 ): Message {
   const body = delivery.content.filter((block): block is MessageBlock => block.kind !== 'thinking')
-  return toolMessage(execution, action, body, endingOf(action, delivery.terminal), delivery.group)
+  const { terminal, group, refused, readOnly } = delivery
+  const outcome: ToolResultOutcome | undefined =
+    terminal.kind === 'interrupted'
+      ? 'stopped'
+      : terminal.kind !== 'completed' || refused === true
+        ? 'failed'
+        : undefined
+  const facts = {
+    ...(outcome === undefined ? {} : { outcome }),
+    ...(group === undefined ? {} : { group }),
+    ...(readOnly === undefined ? {} : { readOnly }),
+  } as const
+  return toolMessage(execution, action, body, facts, endingOf(action, terminal))
 }
 
 export function placeholderCandidate(
@@ -128,25 +169,35 @@ export function placeholderCandidate(
   action: Action,
   placeholder: Placeholder,
 ): Message {
-  return toolMessage(execution, action, [
-    {
-      kind: 'text',
-      id: `${action.id}/placeholder` as BlockId,
-      visibility: VISIBLE,
-      text: placeholderText(placeholder),
-    },
-  ])
+  return toolMessage(
+    execution,
+    action,
+    [
+      {
+        kind: 'text',
+        id: `${action.id}/placeholder` as BlockId,
+        visibility: VISIBLE,
+        text: placeholderText(placeholder),
+      },
+    ],
+    { outcome: 'background' },
+  )
 }
 
 export function uncheckedCandidate(execution: AgentExecutionId, action: Action): Message {
-  return toolMessage(execution, action, [
-    {
-      kind: 'text',
-      id: `${action.id}/denied` as BlockId,
-      visibility: VISIBLE,
-      text: 'The tool call did not run: its permission could not be decided in this deployment. No rule and no person refused it. Making the same call again will not change this.',
-    },
-  ])
+  return toolMessage(
+    execution,
+    action,
+    [
+      {
+        kind: 'text',
+        id: `${action.id}/denied` as BlockId,
+        visibility: VISIBLE,
+        text: 'The tool call did not run: its permission could not be decided in this deployment. No rule and no person refused it. Making the same call again will not change this.',
+      },
+    ],
+    { outcome: 'denied' },
+  )
 }
 
 const DENIALS: Readonly<Record<DenialCategory, string>> = {
@@ -177,15 +228,20 @@ export function deniedCandidate(
           },
         ]
       : []
-  return toolMessage(execution, action, [
-    {
-      kind: 'text',
-      id: `${action.id}/denied` as BlockId,
-      visibility: VISIBLE,
-      text: DENIALS[denial.category],
-    },
-    ...words,
-  ])
+  return toolMessage(
+    execution,
+    action,
+    [
+      {
+        kind: 'text',
+        id: `${action.id}/denied` as BlockId,
+        visibility: VISIBLE,
+        text: DENIALS[denial.category],
+      },
+      ...words,
+    ],
+    { outcome: 'denied' },
+  )
 }
 
 export function answeredCandidate(
@@ -193,7 +249,10 @@ export function answeredCandidate(
   action: Action,
   text: string,
 ): Message {
-  return toolMessage(execution, action, [
-    { kind: 'text', id: `${action.id}/answer` as BlockId, visibility: VISIBLE, text },
-  ])
+  return toolMessage(
+    execution,
+    action,
+    [{ kind: 'text', id: `${action.id}/answer` as BlockId, visibility: VISIBLE, text }],
+    { outcome: 'failed' },
+  )
 }

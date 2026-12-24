@@ -51,7 +51,7 @@ it('the two variants carry text, not a value tree', () => {
   >()
 })
 
-it('ToolResultPart is a marker without content or status', () => {
+it('ToolResultPart is a marker without content: it tells how the call ended only where it did not complete', () => {
   expectTypeOf<ToolResultPart>().toEqualTypeOf<
     Readonly<{
       kind: 'tool_result'
@@ -59,6 +59,8 @@ it('ToolResultPart is a marker without content or status', () => {
       visibility: Visibility
       callId: string
       group?: string
+      outcome?: 'failed' | 'stopped' | 'denied' | 'background'
+      readOnly?: true
     }>
   >()
 })

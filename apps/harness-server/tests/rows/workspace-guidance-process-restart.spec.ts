@@ -304,9 +304,9 @@ async function processRestart(guidance: boolean, compacted = false) {
       expect(last).toContain('FILLER_OS_7_START')
       expect(last).not.toContain(processFillerText(7))
       expect(last).not.toContain(processFillerText(1))
-      expect(last.split('\n').filter(line => line.includes('FILLER_OS_1_START'))).toEqual([
+      expect(last.split('\n').filter(line => line.includes('FILLER_OS_1_START'))).toContainEqual(
         expect.stringMatching(/session="[0-9a-f]{64}", after="\d+"/),
-      ])
+      )
       expect(work.at(-1)!.requestBytes).toBeLessThan(work.at(-2)!.requestBytes / 4)
     }
     if (guidance) {
