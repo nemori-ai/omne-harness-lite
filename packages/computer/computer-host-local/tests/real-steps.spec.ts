@@ -159,11 +159,35 @@ const CASES: readonly Case[] = [
     1,
   ],
   [
+    'the keys of a command',
+    () => [{ do: 'press', key: 'j', held: ['cmd'] }],
+    [{ end: expect.stringMatching(/done|sent/u) }],
+    one => one['marked'],
+    2,
+  ],
+  [
+    'pick for the words chosen elsewhere',
+    ref => [
+      { do: 'fill', on: ref('text area', '', 0), text: 'a coat', where: 'all', finish: 'stay' },
+      { do: 'pick', on: ref('pop up button', '', 1), option: 'Red' },
+    ],
+    [DONE, { end: 'sent' }],
+    one => [one['dyed'], one['area']],
+    ['Plain', 'a coat'],
+  ],
+  [
+    'write where the keyboard was before that',
+    () => [{ do: 'press', key: 's', held: ['shift'] }],
+    [DONE],
+    one => one['area'],
+    'a coatS',
+  ],
+  [
     'a command that is not there',
     () => [{ do: 'menu', path: ['File', 'Fly'] }],
     [{ end: 'refused', why: 'no-such-choice', has: ['Mark', 'Stamp'] }],
     one => one['marked'],
-    1,
+    2,
   ],
   [
     'what would open a menu',

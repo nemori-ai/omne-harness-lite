@@ -20,7 +20,7 @@ private final class Stamped: NSWindow {
   func applicationWillFinishLaunching(_: Notification) {
     if argument("documents") == "yes" { _ = Papers() }
     let (bar, file, own) = (NSMenu(), NSMenu(title: "File"), NSMenu())
-    let mark = NSMenuItem(title: "Mark", action: #selector(mark), keyEquivalent: "")
+    let mark = NSMenuItem(title: "Mark", action: #selector(mark), keyEquivalent: "j")
     mark.target = self
     file.addItem(mark)
     file.addItem(NSMenuItem(title: "Stamp", action: #selector(Stamped.stamp), keyEquivalent: ""))

@@ -195,6 +195,7 @@ let downs = DownBox(argument("box"))
 /// What a trial writes over is not what the person copied.
 private let clipboard = trial ? NSPasteboard(name: NSPasteboard.Name("test.computer-testbed")) : .general
 let seat = SeatWatch(clipboard) { channel.send($0) }
+MainActor.assumeIsolated { Layout.now.follow() }
 let helper = MainActor.assumeIsolated { Helper(channel, stops, box, seat, downs) }
 
 /// Taken on the thread that listens: a stop waits for no answer of an application, and for nothing the main thread does.
