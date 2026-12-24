@@ -107,8 +107,8 @@ describe('a DRB that holds a workspace instance, on the release tree', () => {
 
         const away = await create(workspace, instance, ['away'])
         await ok(tree, ['select-resource', '--session', session, '--drb', away])
-        const out = await tree.cli(['read-resource-selection', '--session', session])
-        expect(JSON.parse(out.stdout)).toMatchObject({ outcome: 'basis-unavailable' })
+        const out = await ok(tree, ['read-resource-selection', '--session', session])
+        expect(out.body).toMatchObject({ state: 'drb', directory: null, reason: 'no-answer' })
       })
       expect(exitCode).toBe(0)
     },
