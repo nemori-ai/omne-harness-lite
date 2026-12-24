@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 
-it('exports the SQL materials, the store, the application and the policy on the root', async () => {
-  const root = (await import('@omne-harness/dispatch-local')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/dispatch-local')
+const cordisEntry = await import('@omne-harness/dispatch-local/cordis')
+
+it('exports the SQL materials, the store, the application and the policy on the root', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'DispatchPolicyError',
     'createDispatchLocalApplication',
@@ -12,7 +15,7 @@ it('exports the SQL materials, the store, the application and the policy on the 
   ])
 })
 
-it('exports the provider plugin on the cordis entry, and nothing else', async () => {
-  const cordis = (await import('@omne-harness/dispatch-local/cordis')) as Record<string, unknown>
+it('exports the provider plugin on the cordis entry, and nothing else', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createDispatchLocalPlugin'])
 })

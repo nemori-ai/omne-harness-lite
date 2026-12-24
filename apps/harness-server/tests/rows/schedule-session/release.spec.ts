@@ -526,7 +526,7 @@ describe('agent work in a session that exists, on the release tree', () => {
   )
 
   it(
-    'a session that does not exist, or that is archived, fails the Job with the reason, and no session is created in its place',
+    'a Job started for a session that does not exist, or that is archived, is refused with the reason, and no session is created in its place',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const chat = toolCallsByRequest(() => [])
@@ -542,24 +542,31 @@ describe('agent work in a session that exists, on the release tree', () => {
             const archived = String((bodyOf(made) as { session: string }).session)
             await tree.archive(archived)
             const before = succeeded(await tree.cli(['list-sessions']))
-            const gone = await jobOf(
-              tree,
-              await startIn(tree, 'no-such-session', 'e-2'),
-              job => job['state'] === 'concluded',
-            )
-            expect([gone['outcome'], gone['reason']]).toEqual([
-              'failed',
-              'the session does not exist',
-            ])
-            const closed = await jobOf(
-              tree,
-              await startIn(tree, archived, 'e-3'),
-              job => job['state'] === 'concluded',
-            )
-            expect([closed['outcome'], closed['reason']]).toEqual([
-              'failed',
-              'the session takes no work any more',
-            ])
+            const refusedIn = async (sessionRef: string, startId: string) => {
+              const work = fileOf(
+                tree,
+                `${startId}.json`,
+                workOf(DRAFT, { mode: 'existing', sessionRef }),
+              )
+              return (
+                await tree.cli([
+                  'schedule',
+                  'start-job',
+                  '--work-file',
+                  work,
+                  '--start-id',
+                  startId,
+                ])
+              ).result
+            }
+            expect(await refusedIn('no-such-session', 'e-2')).toMatchObject({
+              outcome: 'invalid',
+              body: { code: 'invalid_input', reason: 'the session does not exist' },
+            })
+            expect(await refusedIn(archived, 'e-3')).toMatchObject({
+              outcome: 'invalid',
+              body: { code: 'invalid_input', reason: 'the session takes no work any more' },
+            })
             const after = succeeded(await tree.cli(['list-sessions']))
             expect(sessionsIn(after)).toEqual(sessionsIn(before))
           },

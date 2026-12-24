@@ -7,8 +7,13 @@ import {
 } from '@omne-harness/pi-ai-transport/family-kit'
 
 const READ = '2026-12-24'
+const TRIED = '2026-12-24'
 const flux = documented('https://docs.bfl.ml/guides/prompting_video_omni_reference.md', READ)
 const fluxLimits = documented('https://docs.bfl.ml/flux_3_1/flux31_video_overview.md', READ)
+const muse = documented('https://dev.meta.ai/docs/muse-video.md', READ)
+const museSkill = documented('https://dev.meta.ai/docs/skills/muse-video-2-guide.md', READ)
+const museImage = documented('https://dev.meta.ai/docs/muse-image.md', READ)
+const images = documented('https://openrouter.ai/api/v1/images/models', READ)
 const videos = documented('https://openrouter.ai/api/v1/videos/models', READ)
 const heygen = documented('https://developers.heygen.com/docs/models/avatar-6.md', READ)
 const speech = documented('https://openrouter.ai/api/v1/audio/speech/models', READ)
@@ -59,6 +64,185 @@ const router = documented('https://openrouter.ai/docs/guides/overview/multimodal
 const TEXT = 'The last train leaves at nine.'
 
 export const STUDIOS_GUIDES: GenerationGuides = {
+  'meta/muse-image-2': {
+    tasks: [
+      {
+        task: 'text-to-image',
+        parameters: {
+          prompt:
+            'A corner shop on a rainy night, eye level, realistic film still. On its glass door a handwritten sign in red reads "热汤面 十二元".',
+          aspectRatio: '16:9',
+          resolution: '1K',
+        },
+      },
+      {
+        task: 'edit-image',
+        parameters: {
+          prompt:
+            'The woman from @Image1 stands behind the glass door of the shop in @Image2. Keep her face and clothes; keep the shop and the words on its door.',
+          images: 2,
+          aspectRatio: '16:9',
+          resolution: '2K',
+        },
+      },
+    ],
+    media: {
+      images: [
+        museImage(
+          'The picture to change, or several to put together. The prompt names them @Image1, @Image2 in the order given, capital I and no space, and says what each is for.',
+        ),
+      ],
+    },
+    leftOut: [
+      measured(
+        TRIED,
+        'Without aspectRatio and resolution the model picks: 1792x1344 for a scene; a change of one picture kept its shape and doubled its size.',
+      ),
+    ],
+    prompt: [
+      measured(TRIED, 'Words to be written go in quotes: a Chinese sign came right in both tries.'),
+      museImage(
+        'Say subject, setting, style and framing, where the light comes from and what it does to skin and cloth.',
+      ),
+    ],
+    pitfalls: [
+      measured(
+        TRIED,
+        'A change may take away what the prompt does not name: asked only to put out the lights, it took a sign off the door. Say what stays.',
+      ),
+      measured(
+        TRIED,
+        'resolution is a tier: 1K at 16:9 is 1024x576, 2K is 2048x1152, 4K is 2848x1600, too small for a 4K film.',
+      ),
+      measured(
+        TRIED,
+        'A famous person named in the prompt is refused, free. The faces it makes are refused by Seedance: make those with Seedream 5.5.',
+      ),
+    ],
+    cost: [
+      measured(
+        TRIED,
+        '0.01 USD a picture, whatever its size and however many are given. 6 to 10 seconds; changes took 24 to 64.',
+      ),
+    ],
+    notFound: [NO_LENGTH],
+    notMeasured: [
+      images(
+        'More than 2 pictures at once, given or made, and the ratios beside 16:9, 3:4 and 4:1 are of the public list; no call has tried them.',
+      ),
+    ],
+  },
+  'meta/muse-video-2': {
+    tasks: [
+      {
+        task: 'text-to-video',
+        parameters: {
+          prompt:
+            'A shop on a rainy night. Shot 1 (0-3s), medium: a man in a wet raincoat comes in and asks in Mandarin: "还有热的吗？" Shot 2 (3-6s), close-up at the till: the clerk smiles and answers in Mandarin: "就剩这一碗，给你留着呢。" No music, no subtitles.',
+          durationSeconds: 6,
+          aspectRatio: '16:9',
+        },
+      },
+      {
+        task: 'references-to-video',
+        parameters: {
+          prompt:
+            'Lin from @Image1 stands before the shop in @Image2 and says in the voice of @Audio1: "今天的雨真大。" The camera moves as in @Video1.',
+          durationSeconds: 4,
+          images: 2,
+          audios: 1,
+          videos: 1,
+        },
+      },
+      {
+        task: 'edit-video',
+        parameters: {
+          prompt: 'Restyle @Video1 as a watercolour.',
+          durationSeconds: 6,
+          sourceVideo: 1,
+        },
+      },
+      {
+        task: 'extend-video',
+        parameters: {
+          prompt:
+            'Continue seamlessly from the previous video. Zhou from @Image1 says in Mandarin: "好，听你的。"',
+          durationSeconds: 4,
+          sourceVideo: 1,
+          'x-task': 'extend',
+          images: 1,
+        },
+      },
+    ],
+    media: {
+      sourceVideo: [
+        measured(
+          TRIED,
+          'The film to change, @Video1; its lines were spoken again. Its size must be one of 1280x720, 720x1280, 960x720, 720x960, 720x720, 1680x720.',
+        ),
+        muse(
+          'Any film given: 24 frames a second, 4 seconds or more, 30 in all. A Seedance film at 720p fits at 16:9 and 9:16 only.',
+        ),
+      ],
+      videos: [
+        muse('Films to take a move, a dance or a look from: @Video1, …, after sourceVideo.'),
+      ],
+      images: [
+        measured(
+          TRIED,
+          'People, places, props: @Image1, …. "Opens on @Image1", "ends as @Image2" made them first and last frame.',
+        ),
+      ],
+      audios: [
+        museSkill(
+          'A voice (10 to 12 seconds; no words about how it sounds) or a song: @Audio1, …. To have it as it is, end with "Copy the audio from @Audio1 as is.", but not beside x-task.',
+        ),
+      ],
+    },
+    own: {
+      'x-task': [
+        measured(
+          TRIED,
+          'extend goes on from sourceVideo, called "the previous video": only the new part comes back. Give its people as images again.',
+        ),
+      ],
+    },
+    leftOut: [
+      muse('aspectRatio is 16:9.'),
+      measured(TRIED, 'Sound is always made, and there is no seed.'),
+      measured(
+        TRIED,
+        'A change is as long as durationSeconds, not as its film: 6 seconds asked at 4 came back hurried.',
+      ),
+    ],
+    prompt: [
+      measured(
+        TRIED,
+        'One film holds several shots with their times; two Chinese lines came word for word, each from its own speaker.',
+      ),
+      museSkill(
+        'Only what is seen and heard; who speaks, the line in quotes, once. Best at about 10 seconds. "No speech", "no music" if so.',
+      ),
+    ],
+    pitfalls: [
+      measured(TRIED, 'Photographic faces that models made are taken.'),
+      muse('Stars, politicians and film characters are refused, named or shown.'),
+      measured(TRIED, 'A sign in the back lost its words when the film was gone on with.'),
+      muse('Meta keeps what is given and made for 30 days.'),
+    ],
+    cost: [
+      measured(
+        TRIED,
+        '0.08 USD a second made, and as much a second of film given; pictures and recordings are free. 24 to 56 seconds.',
+      ),
+    ],
+    notFound: [NO_LENGTH],
+    notMeasured: [
+      videos(
+        'videos, WAV, lengths past 6 seconds, the ratios beside 16:9, how like a voice is to its recording, and how close the lips are to the words.',
+      ),
+    ],
+  },
   'black-forest-labs/flux-3-1-video': {
     tasks: [
       {

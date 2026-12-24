@@ -21,7 +21,12 @@ export function facilityFailure(
   message: string,
   readOnly = false,
 ): ProgramCallFailure {
-  const kind = result.kind === 'rejected' ? (REJECTED_KIND[result.reason] ?? 'failed') : 'unknown'
+  const kind =
+    result.kind === 'rejected'
+      ? (REJECTED_KIND[result.reason] ?? 'failed')
+      : result.kind === 'unresolved'
+        ? 'failed'
+        : 'unknown'
   const effect = kind === 'unknown' && !readOnly ? 'unknown' : 'none'
   return { kind, effect, message }
 }

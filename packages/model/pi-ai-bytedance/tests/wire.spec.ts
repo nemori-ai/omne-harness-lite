@@ -27,6 +27,33 @@ it('writes the references of a Seedance film as pictures, with its length and it
   })
 })
 
+it('writes the two frames of a Seedance 2.6 film, silent, as mov for either provider', async () => {
+  const frame = (frame_type: string) => ({
+    type: 'image_url',
+    image_url: { url: `data:image/png;base64,${THREE_BYTES}` },
+    frame_type,
+  })
+  expect(
+    await generationBody(videos, 'bytedance/seedance-2.6', {
+      prompt: 'the lights go out',
+      durationSeconds: 4,
+      resolution: '4K',
+      audio: false,
+      firstFrame: 1,
+      lastFrame: 1,
+      'x-format': 'mov',
+    }),
+  ).toEqual({
+    model: 'bytedance/seedance-2.6',
+    prompt: 'the lights go out',
+    duration: 4,
+    resolution: '4K',
+    generate_audio: false,
+    frame_images: [frame('first_frame'), frame('last_frame')],
+    provider: { options: { seed: { output_format: 'mov' }, byteplus: { output_format: 'mov' } } },
+  })
+})
+
 it('writes the picture of Seed Audio beside nothing else, in the list its recordings go in', async () => {
   expect(
     await generationBody(speech, 'bytedance-seed/seed-audio-1-5', { prompt: 'say hi', images: 1 }),

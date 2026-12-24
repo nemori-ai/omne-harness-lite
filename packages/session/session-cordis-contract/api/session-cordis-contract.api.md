@@ -110,6 +110,7 @@
 - `INGRESS_FAMILIES` · 包 `@omne-harness/session-contract`
 - `INITIALIZATION_PROTOCOL` · 包 `@omne-harness/session-contract`
 - `INPUT_FATE_KINDS` · 包 `@omne-harness/session-contract`
+- `INTAKE_ACCESS_VERDICT_ABSENT` · 包 `@omne-harness/session-contract`
 - `INTAKE_BUDGET_REQUIRED` · 包 `@omne-harness/session-contract`
 - `INTAKE_GUARD_OWNER` · 包 `@omne-harness/session-contract`
 - `IdleCoverage` · 包 `@omne-harness/session-contract`
@@ -145,6 +146,7 @@
 - `InputSourceRegistry` · 包 `@omne-harness/session-contract`
 - `InputSources` · 包 `@omne-harness/session-contract`
 - `InputWithdrawal` · 包 `@omne-harness/session-contract`
+- `IntakeAccessVerdict` · 包 `@omne-harness/session-contract`
 - `IntakeBasis` · 包 `@omne-harness/session-contract`
 - `IntakeBlockRefusal` · 包 `@omne-harness/session-contract`
 - `IntakeProcessor` · 包 `@omne-harness/session-contract`
@@ -398,7 +400,6 @@
 - `bindingOf` · 包 `@omne-harness/session-contract`
 - `boundCall` · 包 `@omne-harness/session-contract`
 - `boundConsumptions` · 包 `@omne-harness/session-contract`
-- `boundCreation` · 包 `@omne-harness/session-contract`
 - `bringsOrigin` · 包 `@omne-harness/session-contract`
 - `budgetTermsOf` · 包 `@omne-harness/session-contract`
 - `callKeysIn` · 包 `@omne-harness/session-contract`
@@ -456,6 +457,7 @@
 - `ingressLookup` · 包 `@omne-harness/session-contract`
 - `ingressOperations` · 包 `@omne-harness/session-contract`
 - `ingressReads` · 包 `@omne-harness/session-contract`
+- `initializationCommandInput` · 包 `@omne-harness/session-contract`
 - `initializationRegistrationCommit` · 包 `@omne-harness/session-contract`
 - `inputFateOfRows` · 包 `@omne-harness/session-contract`
 - `inputSourceName` · 包 `@omne-harness/session-contract`

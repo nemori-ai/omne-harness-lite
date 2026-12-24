@@ -926,9 +926,55 @@ describe('the names a person sees, on the lines of an impact and of where it is 
   })
 })
 
+describe('a plugin that puts on a point it declares itself', () => {
+  const rules = {
+    name: 'draw.pieces',
+    title: '画件',
+    arity: 'keyed-one',
+    binding: 'run',
+    item: { kind: 'data', fields: { code: 'string' } },
+  }
+  const told = (data: unknown, declared: unknown = rules) =>
+    lines(
+      pluginImpact({
+        name: 'draw',
+        change: 'publish',
+        manifest: manifest(
+          'draw',
+          [],
+          [
+            { point: 'dynamis.points', key: 'draw.pieces', data: declared },
+            { point: 'draw.pieces', key: 'chart', data },
+          ],
+        ),
+        held: [],
+        points: POINTS,
+      }),
+    ).filter(each => each.includes('draw.pieces / chart'))
+
+  it('tells of the member as the loader will take it: by the rules the package itself declares', () => {
+    expect(told({ code: 'x' })).toEqual(['+ draw.pieces / chart   → in effect'])
+    expect(told({ url: 'x' })[0]).toContain('the item lacks code (string)')
+  })
+
+  it('a declaration nothing can be judged by, or one closed to tenants, does not count as in effect', () => {
+    expect(told({ code: 'x' }, { name: 'draw.pieces' })[0]).toMatch(/^!.*is not a point now/u)
+    const only = { only: 'deployment', why: 'it is the deployment', note: 'ask the operator' }
+    expect(told({ code: 'x' }, { ...rules, scopes: only })[0]).toMatch(
+      /^!.*would not be in effect/u,
+    )
+  })
+})
+
 describe('disabling a plugin that declares a point', () => {
   it('names each other plugin that puts on that point: it waits until the point is back', () => {
-    const rules = { name: 'atlas.sources', title: '主题的来源' }
+    const rules = {
+      name: 'atlas.sources',
+      title: '主题的来源',
+      arity: 'keyed-list',
+      binding: 'run',
+      item: { kind: 'data', fields: { url: 'string' } },
+    }
     const atlas = manifest(
       'atlas',
       [],

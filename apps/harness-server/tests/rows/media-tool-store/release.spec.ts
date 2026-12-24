@@ -22,7 +22,7 @@ import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { storedTexts } from '../../support/stored-texts.ts'
 import { lastSpelledAt } from '../../support/tools-flow.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
-import { WITH_PROFILES_THAT_TAKE_WORDS_ONLY } from '../session-access/words-only-route.ts'
+import { SEES, withRouteReadingWordsOnly } from '../session-access/words-only-route.ts'
 
 const PNG = noisePng(64, 48)
 const base64Of = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
@@ -223,22 +223,33 @@ describe('Files open on the release tree (C19)', () => {
   )
 })
 
-describe('when the picture cannot be taken, open is unavailable in its place and other commands go on (C19, C22)', () => {
+describe('when the picture cannot be taken, other commands go on (C19, C22)', () => {
   it(
-    'a session whose model takes words only: open answers why and does not run; read runs',
+    'a session whose model takes words only: open runs and keeps the picture, the next request has a note in its place; read runs',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const { received, script } = calling()
-      const options = { script, ...bypass, ...WITH_PROFILES_THAT_TAKE_WORDS_ONLY }
+      const options = { script, model: SEES, ...bypass, ...withRouteReadingWordsOnly(SEES) }
       const exitCode = await onReleaseTree(options, async tree => {
         const session = await emptySession(tree)
         placed(tree, 'shot.png', PNG)
         placed(tree, 'note.txt', 'a note in words')
         const opened = await called(tree, session, 'open shot.png')
-        expect(opened.results).toEqual([
-          'Files: the command "open" is not available now (output-incompatible). The model of this session does not take what the command returns. Continue without it.',
-        ])
-        expect(picturesOf(opened.entries)).toEqual([])
+        expect(opened.results).toHaveLength(1)
+        expect(opened.results[0]).toMatch(
+          new RegExp(
+            `^done Files open path="shot.png" resolved_path=".*" media_type=image/png width=64 height=48 bytes=${String(PNG.byteLength)}$`,
+            'u',
+          ),
+        )
+        expect(picturesOf(opened.entries)).toHaveLength(1)
+        expect(
+          received
+            .at(-1)
+            ?.asked.mentions(
+              'that came back here is left out: this model does not take images; a model that does sees it.]',
+            ),
+        ).toBe(true)
         const read = await called(tree, session, 'read note.txt', 2)
         expect(read.results.at(-1)).toContain('a note in words')
         expect(received.flatMap(request => sentPictures(request.asked))).toEqual([])

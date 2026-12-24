@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('exports the close protocol and the pure parts of the process-level assembly', async () => {
-  const root = (await import('@omne-harness/assembly')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/assembly')
+
+it('exports the close protocol and the pure parts of the process-level assembly', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'LeaseId',
     'admitCall',

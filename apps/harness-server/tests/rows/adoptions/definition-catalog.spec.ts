@@ -210,6 +210,32 @@ it('a definition a tenant holds under the name of an official one does not take 
   expect(seenByB).toContain(first.name)
 })
 
+it('answers for one name what the whole list gives for it, without reading the other names', async () => {
+  const [first] = (mappingConfig() as { mappings: readonly { name: string }[] }).mappings
+  if (first === undefined) throw new Error('the table lists nothing')
+  const mine = {
+    asset: 'tenant/AgentDefinition/own',
+    version: 'v1',
+    disabled: false,
+    immutable: false,
+    replaceLocked: false,
+  }
+  const holds = {
+    [refOf(fixtureTenant('a'))]: [{ category: 'AgentDefinition', name: first.name, item: mine }],
+  }
+  for (const options of [{ holds }, { unregistered: [refOf(fixtureTenant('a'))] }]) {
+    const { catalog } = await treeOf(mappingConfig(), options)
+    const listed = (await catalog.visibleTo(fixtureTenant('a'))) ?? []
+    for (const name of [...listed.map(entry => entry.name), 'nobody'])
+      expect(await catalog.listingOf(fixtureTenant('a'), name)).toEqual(
+        listed.find(entry => entry.name === name) ?? null,
+      )
+  }
+  const a = refOf(fixtureTenant('a'))
+  const closed = await treeOf(mappingConfig(), { closed: [a] })
+  expect(await closed.catalog.listingOf(fixtureTenant('a'), first.name)).toBeUndefined()
+})
+
 it('sorts what a tenant holds as a session made by each name would read it: usable, held and unusable with why, or not held at all', async () => {
   const definition = { name: 'reviewer', type: 'non-master', summary: 'Reviews.' }
   const lookups: Readonly<Record<string, DefinitionLookup>> = {

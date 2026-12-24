@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
-it('exports no runtime value from the root, so no predicate or constructor leaks in', async () => {
-  const root = (await import('@omne-harness/exchange-refs')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/exchange-refs')
+
+it('exports no runtime value from the root, so no predicate or constructor leaks in', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual([])
 })
 

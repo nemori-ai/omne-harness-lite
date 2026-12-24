@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('exports the tool module, its executors, the port of a call and the protocol', async () => {
-  const root = (await import('@omne-harness/dispatch-tools')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/dispatch-tools')
+
+it('exports the tool module, its executors, the port of a call and the protocol', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'DISPATCH_CLOSED_RESULT',
     'LIST_RELATIONS',

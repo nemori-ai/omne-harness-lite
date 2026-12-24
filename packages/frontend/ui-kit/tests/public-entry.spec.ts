@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
 
+const rootEntry = await import('../src/index.ts')
+
 const ICONS = [
   'AboutIcon',
   'AddIcon',
@@ -285,7 +287,7 @@ const REST = [
   'watchInkLook',
 ]
 
-it('the root entry exports the controls, patterns, charts, Prose, icons, motion, theme and size controllers', async () => {
-  const root = (await import('../src/index.ts')) as Record<string, unknown>
+it('the root entry exports the controls, patterns, charts, Prose, icons, motion, theme and size controllers', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([...ICONS, ...REST].sort())
 })

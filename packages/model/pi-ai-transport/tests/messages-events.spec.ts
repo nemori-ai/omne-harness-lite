@@ -272,19 +272,23 @@ describe('what the decoder refuses', () => {
       'content-after-finish',
     ],
     ['an end marker frame', [{ kind: 'end-marker' } as const], 'unexpected-end-marker'],
-    [
-      'tool arguments that are not JSON',
-      [
-        START,
-        block(0, { type: 'tool_use', id: 't', name: 'lookup' }),
-        delta(0, { type: 'input_json_delta', partial_json: '{' }),
-        stop(0),
-        finish('tool_use'),
-      ],
-      'tool-arguments-invalid',
-    ],
   ] as const)('refuses %s', (_case, frames, diagnostic) => {
     expect(run(frames as readonly PiProtocolFrame[]).fault).toEqual(protocol(diagnostic))
+  })
+
+  it('gives a call whose arguments are not JSON as the text it came with', () => {
+    const { facts, fault } = run([
+      START,
+      block(0, { type: 'tool_use', id: 't', name: 'lookup' }),
+      delta(0, { type: 'input_json_delta', partial_json: '{' }),
+      stop(0),
+      finish('tool_use'),
+      frame({ type: 'message_stop' }),
+    ])
+    expect(fault).toBeNull()
+    expect(facts.filter(fact => fact.kind === 'block-seal')).toMatchObject([
+      { block: { kind: 'tool_call_unparsed', callId: 't', name: 'lookup', raw: '{' } },
+    ])
   })
 
   it('refuses a frame after the decoder ended, and a second end', () => {

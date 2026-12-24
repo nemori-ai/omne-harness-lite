@@ -15,6 +15,7 @@ import {
   succeeded,
   refused,
   initializationFixtureGuard,
+  testingIntakeGuards,
 } from '@omne-harness/session-contract/testing'
 import {
   initializationScenario,
@@ -170,7 +171,8 @@ it.each<readonly [string, (facts: InitializationGuardFacts) => unknown]>([
     protocol: INITIALIZATION_PROTOCOL,
     facts: toJsonValue(edit(s.facts())),
   }
-  expect(decide(null, s.command, [guard], null, { compaction: null })).toMatchObject({
+  const guards = [guard, ...testingIntakeGuards(s.command)]
+  expect(decide(null, s.command, guards, null, { compaction: null })).toMatchObject({
     kind: 'rejected',
     failure: { kind: 'invalid' },
   })
@@ -185,7 +187,10 @@ it.each(['owner', 'name', 'revision', 'digest'] as const)(
       decide(
         null,
         s.command,
-        [{ ...guard, protocol: { ...guard.protocol, [key]: 'other' } }],
+        [
+          { ...guard, protocol: { ...guard.protocol, [key]: 'other' } },
+          ...testingIntakeGuards(s.command),
+        ],
         null,
         { compaction: null },
       ),
@@ -255,7 +260,10 @@ it('rejects duplicate registration identities, wrong scope, changed input, unsaf
     const decision = decide(
       null,
       s.command,
-      [initializationFixtureGuard(s.facts(s.command, null, [a, bad]))],
+      [
+        initializationFixtureGuard(s.facts(s.command, null, [a, bad])),
+        ...testingIntakeGuards(s.command),
+      ],
       null,
       { compaction: null },
     )
@@ -609,7 +617,10 @@ it('does not count a repeated resident definition as new actual adoption', () =>
     decide(
       null,
       s.command,
-      [initializationFixtureGuard(s.facts(s.command, null, [outcome]))],
+      [
+        initializationFixtureGuard(s.facts(s.command, null, [outcome])),
+        ...testingIntakeGuards(s.command),
+      ],
       null,
       { compaction: null },
     ),

@@ -1,3 +1,5 @@
+// @module-tag slow
+// Slow: each case paints and reads back whole pictures pixel by pixel: heavy CPU, seconds a case.
 import { crc32, deflateSync, inflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { HAND, strokeSpine } from '../src/icons/brush.ts'

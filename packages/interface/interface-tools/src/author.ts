@@ -44,10 +44,10 @@ const GATES: readonly ToolGate[] = [
 
 const GUIDE = [
   'AppView look takes a picture of one page of this app, as it would be drawn for this tenant in the mode you name, in a place nobody sees: the page the person is on, what they typed and their own choices do not change. It needs the desktop app to be open; when it is not, it says so and gives no picture.',
-  'The ids of the pages are the keys on shell.pages: OmneExtensionPoints show shell.pages lists them, a page a plugin brings among them. Not giving a mode is the light theme, the standard text size, the built-in look, 1280 by 800.',
+  'A page is named by its id, never by its title: OmneExtensionPoints show shell.pages lists the ids, a page a plugin brings among them, and a look at an id no page has answers no-page with every page there is. subject opens a page on one thing, as that page reads it, such as the id of a session. Not giving a mode is the light theme, the standard text size, the built-in look, 1280 by 800.',
   'The line after the picture names the page and the mode. When the app cannot draw it, the line says why: no-page, no-skin, bad-mode, not-settled (the page did not finish drawing in time) or unsupported.',
   'AppView inspect reads what the person sees right now, in the window they use: each part drawn with its text and its box, and any dialog, alert or menu open on top. AppView shot is a picture of that window now; with part, of that part only. Neither changes the page, the focus or what the person typed.',
-  'AppView act tries out UI drawn by a plugin this tenant holds, on the same offscreen page: up to 20 steps (click, type, key), each naming a data-omne-part. The code in that part runs for real, while the window the person uses does not move. If any step lands on built-in or restyled UI, the whole tryout is refused with reason=not-yours and zero steps run; if a part is not drawn, it answers reason=not-drawn and lists the drawn parts; if a handler throws, the thrown message is reported; if the outcome is unavailable after sending, do not repeat act blindly—look first.',
+  'AppView act tries out UI drawn by a plugin this tenant holds, on the same offscreen page: up to 20 steps (click, type, key), each naming a data-omne-part. The code in that part runs for real, while the window the person uses does not move. A part may hold a page of its own, such as something a tool drew in the conversation: look and inspect list it under the part with its text, its controls and any failure of its script, and a step works one of those controls when it names it in control (type sets a slider or a field). Such a page can take a moment to answer; wait_for waits for parts, not for what is in such a page. If any step lands on built-in or restyled UI, the whole tryout is refused with reason=not-yours and zero steps run; if a part is not drawn, it answers reason=not-drawn and lists the drawn parts; if a handler throws, or no control has the name given, the picture still comes with a line saying so; if the outcome is unavailable after sending, do not repeat act blindly—look first.',
   'Every command takes part, to keep to one part and what is in it, and wait_for (with wait_text and wait, in seconds), to wait until a part is drawn before answering; when it does not come in time, the answer says so and shows what was drawn then.',
 ].join('\n\n')
 
@@ -95,13 +95,23 @@ const subjectOf = (asked: LookAsked): string => {
   return `page=${JSON.stringify(asked.page)}${subject} theme=${theme} size=${size}${skin} viewport=${String(width)}x${String(height)}${steps}`
 }
 
-function cannotLine(looked: Extract<Looked, { kind: 'cannot' }>, subject: string): string {
+function cannotLine(
+  looked: Extract<Looked, { kind: 'cannot' }>,
+  subject: string,
+  controlled: boolean,
+): string {
   if (looked.tryout === 'not-yours')
     return `rejected reason=not-yours ${subject} act only touches parts drawn by a plugin this tenant holds; built-in or restyled parts can only be inspected`
   if (looked.tryout === 'not-drawn') {
     const listed =
       looked.parts === undefined || looked.parts.length === 0 ? 'none' : looked.parts.join(', ')
-    return `rejected reason=not-drawn ${subject} that part is not drawn on this page now (drawn parts: ${listed})`
+    return controlled
+      ? `rejected reason=not-drawn ${subject} no page drawn inside that part answers for controls now (parts holding such a page: ${listed})`
+      : `rejected reason=not-drawn ${subject} that part is not drawn on this page now (drawn parts: ${listed})`
+  }
+  if (looked.reason === 'no-page' && looked.pages !== undefined) {
+    const listed = looked.pages.map(({ id, title }) => `${id} (${title})`).join(', ')
+    return `rejected reason=no-page ${subject} no page has that id; the pages now: ${listed || 'none'}`
   }
   return `rejected reason=${looked.reason} ${subject}`
 }
@@ -109,8 +119,10 @@ function cannotLine(looked: Extract<Looked, { kind: 'cannot' }>, subject: string
 function offscreenRefusal(
   command: OffscreenCommand,
   looked: Exclude<Looked, { kind: 'image' }>,
-  subject: string,
+  asked: LookAsked,
 ): ToolResult<ToolMessageContentBlock> {
+  const subject = subjectOf(asked)
+  const controlled = asked.steps?.some(step => step.control !== undefined) === true
   if (looked.kind === 'client-absent')
     return resultOf(
       `unavailable reason=client-absent ${subject} no desktop app of this tenant is open; ask the person to open it`,
@@ -125,14 +137,14 @@ function offscreenRefusal(
     return resultOf(`unavailable reason=${looked.why} ${subject} ${tail}`, undefined, command)
   }
   if (looked.kind === 'cancelled') return resultOf(`cancelled ${subject}`, undefined, command)
-  return resultOf(cannotLine(looked, subject), undefined, command)
+  return resultOf(cannotLine(looked, subject, controlled), undefined, command)
 }
 
 function imageReadLines(
   asked: LookAsked,
   image: Extract<Looked, { kind: 'image' }>['image'],
 ): readonly string[] {
-  const thrown = image.threw === undefined ? [] : [`handler threw: ${image.threw}`]
+  const thrown = image.threw === undefined ? [] : [`while the steps ran: ${image.threw}`]
   const { structure } = image
   if (structure === undefined) return thrown
   const met = structure.parts.some(each => each.part === asked.until?.part)
@@ -149,7 +161,7 @@ async function answered(
   signal: AbortSignal,
 ): Promise<ToolResult<ToolMessageContentBlock>> {
   const subject = subjectOf(asked)
-  if (looked.kind !== 'image') return offscreenRefusal(command, looked, subject)
+  if (looked.kind !== 'image') return offscreenRefusal(command, looked, asked)
   const picture = await open({ bytes: looked.image.bytes, budget, signal })
   if (picture.kind !== 'opened')
     return resultOf(
@@ -455,9 +467,9 @@ export const appViewToolModule: ToolImplementationModule<null, ToolMessageConten
   executor: describedAdoption({
     owner: '@omne-harness/interface-tools',
     name: APP_VIEW,
-    revision: '3',
+    revision: '5',
     changes:
-      'Three read-only commands (look, inspect, shot) and act for interface tryout inside parts drawn by plugins this tenant holds; pictures are kept as products of the call.',
+      'Three read-only commands (look, inspect, shot) and act for interface tryout inside parts drawn by plugins this tenant holds, and on the controls of a page drawn inside such a part; pictures are kept as products of the call.',
   }),
   createAuthor: createAppViewAuthor,
 }

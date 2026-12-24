@@ -90,7 +90,16 @@ describe('command call encodings', () => {
       expect(reject('{"command":')).toMatchObject({ failure: { kind: 'unreadable' } })
       if (encoding === 'wrapped') {
         expect(reject(`{"command":"${names[0]}","path":"a"}`)).toEqual({
+          ok: { command: names[0], intent: null, params: json('{"path":"a"}') },
+        })
+        expect(reject(`{"command":"${names[0]}","mode":"a"}`)).toEqual({
+          failure: { kind: 'extra-field', field: 'mode' },
+        })
+        expect(reject(`{"command":"${names[1]}","path":"a"}`)).toEqual({
           failure: { kind: 'extra-field', field: 'path' },
+        })
+        expect(reject(`{"command":"${names[0]}","params":{"path":"a"},"path":"b"}`)).toEqual({
+          failure: { kind: 'field-conflict', field: 'path' },
         })
         expect(reject(`{"command":"${names[0]}","params":[]}`)).toEqual({
           failure: { kind: 'params-not-object' },
@@ -432,6 +441,9 @@ describe('the exact texts of a call', () => {
     expect(first({ kind: 'command-unknown', command: 'x' })).toBe('files: there is no command "x".')
     expect(first({ kind: 'extra-field', field: 'path' })).toBe(
       'files: "path" is not a call field; put command fields in "params".',
+    )
+    expect(first({ kind: 'field-conflict', field: 'path' })).toBe(
+      'files: "path" is given both inside and outside "params"; give it once, inside "params".',
     )
     expect(first({ kind: 'params-not-object' })).toBe('files: "params" is not a JSON object.')
     expect(first({ kind: 'command-mismatch', command: 'read', admitted: 'shell' })).toBe(

@@ -1,3 +1,5 @@
+// @module-tag slow
+// Slow: each case draws whole strokes pixel by pixel: heavy CPU, seconds a case.
 // @vitest-environment happy-dom
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

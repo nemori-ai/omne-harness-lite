@@ -623,16 +623,16 @@ describe('sessionAccessCheck: members and branches', () => {
 })
 
 describe('sessionAccessCheck: the subject kind of an allowed answer (SE-28)', () => {
-  it('names a member for a login principal, on an intake and on any other allowed operation', async () => {
+  it('names a member and the component acting for them for a login principal, on an intake and on any other allowed operation', async () => {
     const w = world()
     const login = w.login()
     expect(await w.session.check(mutate(login, 'accept', ordinaryValue))).toMatchObject({
       kind: 'allowed',
-      subject: { kind: 'member' },
+      subject: { kind: 'member', actor: 'sessionWorkPrincipals' },
     })
     expect(await w.session.check(mutate(login, 'create'))).toMatchObject({
       kind: 'allowed',
-      subject: { kind: 'member' },
+      subject: { kind: 'member', actor: 'sessionWorkPrincipals' },
     })
   })
 

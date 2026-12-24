@@ -521,7 +521,10 @@ async function commitAllowed<P>(
   const message = handedMessage(command)
   let facts: FactCommandV2
   try {
-    const terms = prepareIntakeTerms(command, intakeBasisOf(context, allowed.subject, budget))
+    const terms = prepareIntakeTerms(command, {
+      ...intakeBasisOf(context, allowed.subject, budget),
+      access: 'allowed',
+    })
     const guards = withIntakeTerms(input.guards, terms)
     const body = message?.digest ?? null
     const base = sessionCommandFacts(command, guards, context.intakeLimits, null, body)
