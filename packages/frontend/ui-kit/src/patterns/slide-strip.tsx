@@ -20,19 +20,17 @@ function bringInSight(swiper: Strip, at: InSight): void {
   if (item === undefined) return
   const room = swiper.el.getBoundingClientRect()
   const fade = Number.parseFloat(getComputedStyle(swiper.wrapperEl).paddingInlineEnd) || 0
-  const short = at === 0 ? 0 : fade
   const move =
-    item.left < room.left + short
-      ? room.left + short - item.left
+    item.left < room.left + fade
+      ? room.left + fade - item.left
       : item.right > room.right - fade
         ? room.right - fade - item.right
         : 0
-  if (move === 0) return
   const to = Math.max(
     swiper.maxTranslate(),
     Math.min(swiper.minTranslate(), swiper.translate + move),
   )
-  swiper.translateTo(to, SETTLE_MS)
+  if (to !== swiper.translate) swiper.translateTo(to, SETTLE_MS)
 }
 
 function holdAtEdge(swiper: Strip): void {
@@ -83,14 +81,17 @@ export function SlideStrip({
     if (mark['moreBefore'] !== before) mark['moreBefore'] = before
     if (mark['moreAfter'] !== after) mark['moreAfter'] = after
   }
+  const settle = (swiper: Strip): void => {
+    if (at !== undefined && at !== -1) bringInSight(swiper, at)
+    look(swiper)
+  }
   const items = Children.toArray(children)
   const count = items.length
   useEffect(() => {
     const swiper = strip.current
     if (swiper === null || swiper.destroyed) return
     swiper.update()
-    if (at !== undefined && at !== -1) bringInSight(swiper, at)
-    look(swiper)
+    settle(swiper)
   }, [at, count])
   return (
     <Swiper
@@ -106,7 +107,7 @@ export function SlideStrip({
       watchOverflow
       observer
       observeSlideChildren
-      onObserverUpdate={look}
+      onObserverUpdate={settle}
       onSwiper={swiper => {
         strip.current = swiper
         setElement(swiper.el)
@@ -114,7 +115,7 @@ export function SlideStrip({
       }}
       onProgress={look}
       onSliderMove={holdAtEdge}
-      onResize={look}
+      onResize={settle}
     >
       {items.map((item, index) => (
         <SwiperSlide
