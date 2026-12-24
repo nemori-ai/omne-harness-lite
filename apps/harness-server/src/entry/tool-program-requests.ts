@@ -30,13 +30,14 @@ import type { DomainAnswers } from '../rows/tool-companions.ts'
 export type ProgramRequestPorts = ForwardRequestPorts &
   ToolSettingReads &
   Readonly<{
-    details?: () => ToolReleaseDetails<unknown> | undefined
+    details: () => ToolReleaseDetails<unknown> | undefined
     answeredByDomain?: DomainAnswers
     /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
     courseOf?: CallCourses
   }>
 
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
+const NOWHERE = { kind: 'none' } as const
 const unavailable = (diagnostic: string) =>
   fail({ kind: 'unavailable' as const, dependency: 'program-target', diagnostic })
 
@@ -55,10 +56,10 @@ type Asked = Parameters<ToolReleaseDetails<unknown>['describe']>[0]
 /** Read before the person is asked: an answer about another target than this one is not for this call. */
 async function landingOf(ports: ProgramRequestPorts, asked: Asked): Promise<ReleaseTargetReading> {
   const { definition } = asked.availability
-  if (!landsOnTarget(definition, asked.command)) return { kind: 'none' }
-  const read = ports.details?.()?.target
+  if (landsOnTarget(definition, asked.command).target !== true) return NOWHERE
+  const read = ports.details()?.target
   if (read === undefined)
-    return { kind: 'unavailable', reason: 'Nobody can read what this call lands on.' }
+    return { kind: 'unavailable', reason: 'The release target reader is unavailable.' }
   for (let again = LANDING_READS_WHILE_IT_STARTS - 1; ; again -= 1) {
     const reading = await read(asked)
     if (reading.kind !== 'unavailable' || reading.reason !== 'timeout' || again === 0)
@@ -103,17 +104,16 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
       return fail({ kind: 'unavailable' as const, dependency: name, diagnostic: answer })
     const { context, workspace, resources, scope, requesterScope, consumer, directory } =
       parent.request
-    const landing = await landingOf(ports, {
+    const lands = await landingOf(ports, {
       principal,
       tenant,
       availability,
       command,
       effectiveArguments: effective,
     })
-    if (landing.kind === 'unavailable') return unavailable(landing.reason)
-    const releaseTarget = landing.kind === 'target' ? landing.key : undefined
+    if (lands.kind === 'unavailable') return unavailable(lands.reason)
     return succeed({
-      ...(releaseTarget === undefined ? {} : { releaseTarget }),
+      ...(lands.kind === 'target' ? { releaseTarget: lands.key } : {}),
       ...(course === undefined ? {} : { course }),
       ...(directory === undefined ? {} : { directory }),
       availability: toolAvailabilityReference(availability),

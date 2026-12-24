@@ -5,6 +5,7 @@ const text = { type: 'string' }
 const integer = { type: 'integer' }
 const flag = { type: 'boolean' }
 const closed = { kind: 'closed' }
+const observes = { kind: 'closed', grouped: true }
 const data = (required: readonly string[], properties: object) => ({
   kind: 'data',
   external: true,
@@ -38,18 +39,6 @@ const events = {
     properties: { kind: text, url: text, message: text, permission: text },
   },
 }
-const node = {
-  type: 'object',
-  required: ['ref', 'role', 'name', 'value', 'states', 'depth'],
-  properties: {
-    ref: { type: ['string', 'null'] },
-    role: text,
-    name: text,
-    value: { type: ['string', 'null'] },
-    states: { type: 'array', items: text },
-    depth: integer,
-  },
-}
 const tab = {
   name: 'tab',
   kind: 'string',
@@ -63,17 +52,7 @@ describe('browserCommands declaration', () => {
       {
         name: 'open',
         summary: 'Open url or go back/forward/reload; returns page outline.',
-        program: data(['tab', 'url', 'title', 'outline', 'more', 'viewport', 'events'], {
-          tab: text,
-          url: text,
-          title: text,
-          outline: { type: 'array', items: item },
-          more: integer,
-          challenge: { type: ['string', 'null'] },
-          stopped: flag,
-          viewport,
-          events,
-        }),
+        program: observes,
         fields: [
           { name: 'url', kind: 'string', description: 'An http or https address. Give url or go.' },
           {
@@ -93,11 +72,7 @@ describe('browserCommands declaration', () => {
         name: 'find',
         readOnly: true,
         summary: 'Find elements by name words (optional role); returns refs.',
-        program: data(['tab', 'items', 'more'], {
-          tab: text,
-          items: { type: 'array', items: item },
-          more: integer,
-        }),
+        program: observes,
         fields: [
           tab,
           {
@@ -118,13 +93,7 @@ describe('browserCommands declaration', () => {
         name: 'read',
         readOnly: true,
         summary: 'Read text or structure (with ref= on controls) via cursor:"str".',
-        program: data(['tab', 'what', 'content', 'cursor'], {
-          tab: text,
-          what: text,
-          content: text,
-          cursor: { type: ['string', 'null'] },
-          nodes: { type: 'array', items: node },
-        }),
+        program: observes,
         fields: [
           tab,
           {
@@ -210,22 +179,7 @@ describe('browserCommands declaration', () => {
       {
         name: 'tabs',
         summary: 'List session tabs (closing close first if given).',
-        program: data(['tabs'], {
-          tabs: {
-            type: 'array',
-            items: {
-              type: 'object',
-              required: ['tab', 'url', 'title', 'holder', 'locked'],
-              properties: {
-                tab: text,
-                url: text,
-                title: text,
-                holder: { enum: ['agent', 'person'] },
-                locked: flag,
-              },
-            },
-          },
-        }),
+        program: observes,
         fields: [{ name: 'close', kind: 'string', description: 'A tab to close first.' }],
       },
       {

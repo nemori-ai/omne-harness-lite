@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import type { ModelCommandsEvidence } from '@omne-harness/model/commands'
+import { carriesContent, type ModelCommandsEvidence } from '@omne-harness/model/commands'
 import type { ModelFailure } from '@omne-harness/model-contract'
 import type {
   ActorRef,
@@ -29,7 +29,7 @@ const UNPROVEN = Object.freeze({
   diagnostic: 'receive-window-unproven',
 } satisfies ModelFailure)
 
-type Proven = Readonly<{ window: string; batch: readonly TransportFact[] }>
+type Asked = Readonly<{ window: string; batch: readonly TransportFact[]; proven: boolean }>
 
 // The rules and why they prove that no content was handed out: verification/proofs/receive-evidence.md
 export function createReceiveRecord(): ReceiveRecord {
@@ -37,7 +37,7 @@ export function createReceiveRecord(): ReceiveRecord {
   let bodyRead = false
   let ended = false
   let voided = false
-  let last: Proven | null = null
+  let last: Asked | null = null
 
   function refuse(): false {
     voided = true
@@ -56,11 +56,15 @@ export function createReceiveRecord(): ReceiveRecord {
     },
     prove(window, batch) {
       if (voided) return false
-      if (last?.window === window) return isDeepStrictEqual(last.batch, batch) || refuse()
-      if ((bodyRead && !ended) || !isDeepStrictEqual(tail, batch)) return refuse()
-      last = { window, batch: tail }
-      tail = []
-      return true
+      if (last?.window === window)
+        return isDeepStrictEqual(last.batch, batch) ? last.proven : refuse()
+      const asked = tail.slice(0, batch.length)
+      if (!isDeepStrictEqual(asked, batch)) return refuse()
+      const proven = tail.length === batch.length && (!bodyRead || ended)
+      if (!proven && batch.some(carriesContent)) return refuse()
+      tail = tail.slice(batch.length)
+      last = { window, batch: asked, proven }
+      return proven
     },
   }
 }
@@ -82,6 +86,7 @@ export function receiveRecords(options: ReceiveEvidenceOptions) {
           batchDigest: input.batchDigest,
           paused: true as const,
           noPrefetch: true as const,
+          sinceStart: true as const,
         },
       }
     },

@@ -2467,15 +2467,15 @@ export type NamedCallProduct = Readonly<{
     kind: 'text';
     text: string;
 }> | Readonly<{
-    kind: Referring['kind'];
+    kind: Extract<ContentBlock, {
+        ref: ContentReference;
+    }>['kind'];
     ref: ContentReference;
-    facts: Referring['facts'];
-}>;
-type Referring = Extract<ContentBlock, {
-    ref: ContentReference;
+    facts: Extract<ContentBlock, {
+        ref: ContentReference;
+    }>['facts'];
 }>;
 export declare function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[];
-export {};
 ```
 
 ## 声明文件 `output-schema.d.ts`

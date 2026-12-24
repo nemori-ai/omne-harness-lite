@@ -2,6 +2,8 @@ import type { Command, Field } from '@omne-harness/tool-definitions/authoring'
 
 type Data = Readonly<{ kind: 'data'; external: boolean; schema: object }>
 const CLOSED = { kind: 'closed' } as const
+/** Closed to programs too; an older observation of the same page folds away when the context is compacted. */
+const OBSERVES = { kind: 'closed', grouped: true } as const
 const integer = { type: 'integer' }
 const text = { type: 'string' }
 const flag = { type: 'boolean' }
@@ -90,33 +92,11 @@ const BROWSER_EVENTS_SCHEMA = {
     properties: { kind: text, url: text, message: text, permission: text },
   },
 }
-const BROWSER_NODE_SCHEMA = {
-  type: 'object',
-  required: ['ref', 'role', 'name', 'value', 'states', 'depth'],
-  properties: {
-    ref: { type: ['string', 'null'] },
-    role: text,
-    name: text,
-    value: { type: ['string', 'null'] },
-    states: { type: 'array', items: text },
-    depth: integer,
-  },
-}
 export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'open',
     summary: 'Open url or go back/forward/reload; returns page outline.',
-    program: browserData(['tab', 'url', 'title', 'outline', 'more', 'viewport', 'events'], {
-      tab: text,
-      url: text,
-      title: text,
-      outline: { type: 'array', items: BROWSER_ITEM_SCHEMA },
-      more: integer,
-      challenge: { type: ['string', 'null'] },
-      stopped: flag,
-      viewport: BROWSER_VIEWPORT_SCHEMA,
-      events: BROWSER_EVENTS_SCHEMA,
-    }),
+    program: OBSERVES,
     fields: [
       { name: 'url', kind: 'string', description: 'An http or https address. Give url or go.' },
       {
@@ -132,11 +112,7 @@ export const browserCommands: readonly Command[] = withHelp([
     name: 'find',
     readOnly: true,
     summary: 'Find elements by name words (optional role); returns refs.',
-    program: browserData(['tab', 'items', 'more'], {
-      tab: text,
-      items: { type: 'array', items: BROWSER_ITEM_SCHEMA },
-      more: integer,
-    }),
+    program: OBSERVES,
     fields: [
       TAB_FIELD,
       {
@@ -157,13 +133,7 @@ export const browserCommands: readonly Command[] = withHelp([
     name: 'read',
     readOnly: true,
     summary: 'Read text or structure (with ref= on controls) via cursor:"str".',
-    program: browserData(['tab', 'what', 'content', 'cursor'], {
-      tab: text,
-      what: text,
-      content: text,
-      cursor: { type: ['string', 'null'] },
-      nodes: { type: 'array', items: BROWSER_NODE_SCHEMA },
-    }),
+    program: OBSERVES,
     fields: [
       TAB_FIELD,
       {
@@ -248,22 +218,7 @@ export const browserCommands: readonly Command[] = withHelp([
   {
     name: 'tabs',
     summary: 'List session tabs (closing close first if given).',
-    program: browserData(['tabs'], {
-      tabs: {
-        type: 'array',
-        items: {
-          type: 'object',
-          required: ['tab', 'url', 'title', 'holder', 'locked'],
-          properties: {
-            tab: text,
-            url: text,
-            title: text,
-            holder: { enum: ['agent', 'person'] },
-            locked: flag,
-          },
-        },
-      },
-    }),
+    program: OBSERVES,
     fields: [{ name: 'close', kind: 'string', description: 'A tab to close first.' }],
   },
   {

@@ -112,12 +112,12 @@ export function createToolCallLabeling(
 
 type Definition = Extract<ToolAvailability, { kind: 'available' }>['definition']
 
-export function landsOnTarget(definition: Definition, command: string | null): boolean {
+export function landsOnTarget(definition: Definition, command: string | null): { target?: true } {
   const declared =
     definition.kind === 'commands'
       ? definition.commands.find(entry => entry.name === command)
       : undefined
-  return declared?.release?.target === true
+  return declared?.release?.target === true ? { target: true } : {}
 }
 
 async function judgedDefinition(ports: ForwardRequestPorts, input: Input) {
@@ -183,7 +183,7 @@ export function createToolActionResolution(
           kind: 'own',
           gate: own,
           ...(capability === undefined ? {} : { capability }),
-          ...(landsOnTarget(definition, called.command) ? { target: true as const } : {}),
+          ...landsOnTarget(definition, called.command),
         })
       }
       if (!released) return unavailable('Tools is not available as released')
@@ -233,7 +233,7 @@ async function carriedAction(
       command: intent.command,
       effectiveArguments: resolved.ok.effective,
       gate: gateOf(target, targetCall.command, resolved.ok.effective),
-      ...(landsOnTarget(target, targetCall.command) ? { target: true as const } : {}),
+      ...landsOnTarget(target, targetCall.command),
     },
   })
 }

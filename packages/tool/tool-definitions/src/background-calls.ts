@@ -202,15 +202,36 @@ export function listLine(item: BackgroundCallItem): string {
   return `${item.id}  ${item.status}  ${item.intent ?? '(no intent)'}  ${item.action}${stop}${last}${note}`
 }
 
+const COMING: ReadonlySet<BackgroundOutputView['status']> = new Set([
+  'queued',
+  'running',
+  'stopping',
+  'ended-pending',
+])
+const wakes = (what: string) =>
+  `\nYou are woken when ${what} ends. With nothing else to do, end your turn.`
+
+function nextOf(status: BackgroundOutputView['status']): string {
+  if (status === 'ended')
+    return '\nThe call ended; its outcome is in a system reminder. Do not call it again to get it.'
+  return COMING.has(status) ? wakes('it') : ''
+}
+
+function listText(items: readonly BackgroundCallItem[]): string {
+  if (items.length === 0) return 'No calls in the background.'
+  const coming = items.some(item => COMING.has(item.status)) ? wakes('a call') : ''
+  return `${items.map(listLine).join('\n')}${coming}`
+}
+
 function pagedOutputText(
   head: string,
   text: string,
   kind: 'open' | 'sealed',
   next: string,
-  ended: string,
+  after: string,
   maxBytes: number,
 ): string {
-  const tail = `\nnext: ${next} (${kind}; pass it as after to read only what is new)${ended}`
+  const tail = `\nnext: ${next} (${kind}; pass it as after to read only what is new)${after}`
   const full = `${head}\n${text}${tail}`
   if (utf8Length(full) <= maxBytes) return full
   const bodyBudget = maxBytes - utf8Length(`${head}\n`) - utf8Length(tail)
@@ -219,22 +240,19 @@ function pagedOutputText(
 
 function outputText(view: BackgroundOutputView, maxBytes: number): string {
   const head = `${view.id} ${view.status}`
-  const ended =
-    view.status === 'ended'
-      ? '\nThe call ended; its outcome is in a system reminder. Do not call it again to get it.'
-      : ''
+  const after = nextOf(view.status)
   switch (view.output.kind) {
     case 'none':
-      return `${head}\nNo output body: the call has written no output that can be read.${ended}`
+      return `${head}\nNo output body: the call has written no output that can be read.${after}`
     case 'unreadable':
-      return `${head}\nThe output cannot be read now: ${view.output.reason}${ended}`
+      return `${head}\nThe output cannot be read now: ${view.output.reason}${after}`
     default:
       return pagedOutputText(
         head,
         view.output.text,
         view.output.kind,
         view.output.next,
-        ended,
+        after,
         maxBytes,
       )
   }
@@ -255,9 +273,7 @@ async function executeBound(
 ): Promise<string> {
   switch (args.kind) {
     case 'list':
-      return answerText('list', await calls.list(), items =>
-        items.length === 0 ? 'No calls in the background.' : items.map(listLine).join('\n'),
-      )
+      return answerText('list', await calls.list(), listText)
     case 'output': {
       const budget = Math.max(0, maximum - OUTPUT_PREFIX_BYTES)
       return answerText('output', await calls.output({ id: args.id, after: args.after }), view =>

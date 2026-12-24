@@ -105,7 +105,11 @@ anchor: 联调轨道 50ba16e359（2026-12-10）上的锚点提供者（已换下
 
 ## 数据
 
-数据集在私有数据仓库 nemori-ai/omne-harness-benchmarks 的 `compaction/`，本目录的 [data-pin.json](data-pin.json) 钉住用的那一版。取数、换机器怎样拉、额度与提交约定，见那个仓库的 README；分布表、许可类别、标注做法与已知偏差，见那边的数据集卡 `compaction/README.md`。
+数据跟着研究仓库 [omne-context-engineering-research](https://github.com/nemori-ai/omne-context-engineering-research) 的 `datasets/long-horizon-sessions`，不另存一份。[data-pin.json](data-pin.json) 写明跟哪个分支（`main`）；`node ../protocol/tools/pinned-data.mjs compaction` 取分支上最新的一版，把每个文件链进一个目录，印出目录的位置。研究仓库的数据一进 `main`，下一次取数就用上。
+
+- **私有来源**：`claude-code-multiepoch` 是团队自己的会话，研究仓库不收，从私有数据仓库钉住的提交补进来。
+- **封存的留出集不解开**，留出集的探针也不带进来。
+- **用的是哪一版**：目录里的 `from.json` 记着两边的提交，结果要连它一起存。重跑旧结果时用 `OMNE_RESEARCH_COMMIT=<提交>`。
 
 - **数据集（v3，2026-12-16 升级，钉扎 `f2fbdd3899`）**：**1,350 条**（`diagnostic` 24、`tuning` 804、`holdout` 522；原 1,326 条切片归属 100% 单调保持，`peteromallet/my-dataclaw-data` 整源封存不碰）。在 v2 的 34 个公开免登录源（含 `≥60 万` 148 条、`≥85 万` 103 条）之上，新增团队自有本机真实多轮与多会话接续源 **`claude-code-multiepoch`（24 条，单条 `1.01M` 至 `12.65M` `o200k_base` token，含 17 条单会话超长多轮轨迹与 7 条跨 2–5 会话真实接续链，共 152 道跨阶段引文校验里程碑探针）**，全部剥离顶层及工具载荷内嵌的宿主旧摘要与内部思考块，完成密钥、令牌、域名、邮箱与裸用户名标识确定性脱敏，且按同一工作线归并 `family` 切入 `tuning`（17 条）与 `holdout`（7 条）零跨片重叠。全集 `≥60 万` token 增至 **172 条**、`≥85 万` **127 条**、`≥100 万` **61 条**，单条在百万窗口最高自然触发 **17–18 轮**链式压缩、在 50 万窗口最高触发 **37–39 轮**链式压缩。
 - **怎样挑的**：先保留固定诊断片，再为 `≥60 万` 超长样本预留名额，其余名额按子领域与来源平分（每场景至多 180 条、单源单子领域至多 90 条、每家族至多 1 条）；规则在 [bench/select.py](bench/select.py) 与 [bench/local_cc_sessions.py](bench/local_cc_sessions.py)。

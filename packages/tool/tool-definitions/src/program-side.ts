@@ -32,11 +32,11 @@ import { adoption as vocabulary, tree } from './protocol.ts'
 import { textBody, textReturns } from './returns.ts'
 import { bounded, utf8Length } from './text.ts'
 
-/** How one command faces a program: it gives a value of `schema`, or is closed. `value`: closed, and its answer has a value every caller is given. */
+/** How one command faces a program: it gives a value of `schema`, or is closed. `value`: closed, and its answer has a value every caller is given. `grouped`: closed, and its answer may name the group it folds with. */
 export type ProgramSide =
   | Readonly<{ kind: 'data'; schema: object; external: boolean; unless?: readonly string[] }>
   | Readonly<{ kind: 'value'; schema: object; external: boolean }>
-  | Readonly<{ kind: 'closed' }>
+  | Readonly<{ kind: 'closed'; grouped?: true }>
 
 /** What a command answers: the text a reader gets and, when the answer has one, the value a program gets. */
 export type Answer = Readonly<{
@@ -83,8 +83,9 @@ function toJson(value: unknown): JsonValue {
 }
 
 type Data = Exclude<ProgramSide, { kind: 'closed' }>
-const valued = (side: ProgramSide | undefined): side is Data =>
-  side !== undefined && side.kind !== 'closed'
+type Kept = Data | Readonly<{ kind: 'closed'; grouped: true }>
+const kept = (side: ProgramSide | undefined): side is Kept =>
+  side !== undefined && (side.kind !== 'closed' || side.grouped === true)
 const idOf = (name: string) => `@omne-harness/tool-definitions/program/${name}`
 
 function declared(name: string, side: Data): Extract<ToolProgramDeclaration, { kind: 'json' }> {
@@ -105,9 +106,9 @@ function declared(name: string, side: Data): Extract<ToolProgramDeclaration, { k
 
 function answerReturns(
   name: string,
-  side: Data,
+  side: Kept,
 ): Extract<ToolReturnDeclaration, { kind: 'ordinary' }> {
-  const id = side.kind === 'value' ? 'answer-output' : `${idOf(name)}/answer`
+  const id = side.kind === 'data' ? `${idOf(name)}/answer` : 'answer-output'
   const document = { type: 'object', required: ['text'], properties: { text: { type: 'string' } } }
   return {
     kind: 'ordinary',
@@ -119,7 +120,7 @@ function answerReturns(
         definition: { schema: tree(document), vocabulary, descriptions: [] },
       },
     },
-    program: declared(name, side),
+    program: side.kind === 'closed' ? { kind: 'none' } : declared(name, side),
     body: textBody,
     offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
   }
@@ -163,7 +164,7 @@ export type BlocksAnswer = Readonly<{
 }>
 
 export function blocksSide(name: string, side: ProgramSide | undefined, maximum: number) {
-  if (!valued(side)) return undefined
+  if (side === undefined || side.kind === 'closed') return undefined
   const { contract, schema } = declared(name, side)
   return {
     returns: declared(name, side),
@@ -181,12 +182,17 @@ export function blocksSide(name: string, side: ProgramSide | undefined, maximum:
   }
 }
 
-function answerParts(name: string, side: Data, maximum: number) {
-  const program: ToolProgramOutput<Answer> = {
+function programOutput(name: string, side: Data): ToolProgramOutput<Answer> {
+  return {
     ...programOf(name, side),
     failure: value => value.failure,
     encode: value => succeed(value.data === undefined ? null : toJson(value.data)),
   }
+}
+
+function answerParts(name: string, side: Kept, maximum: number) {
+  const program: ToolProgramOutput<Answer> =
+    side.kind === 'closed' ? { kind: 'none' } : programOutput(name, side)
   return {
     codec: {
       adoption: answerCodec,
@@ -259,7 +265,7 @@ export type CommandOperationSpec<A, E> = Readonly<{
 }>
 
 export function commandReturns(entry: string, text: Adoption, side: ProgramSide | undefined) {
-  return valued(side) ? answerReturns(entry, side) : textReturns(text)
+  return kept(side) ? answerReturns(entry, side) : textReturns(text)
 }
 
 /** One command as an operation: its text is bounded; a command with a value keeps the value whole. */
@@ -289,7 +295,7 @@ export function commandOperation<A, E>(
     const given = side?.kind === 'value' || isProgramCall(execution) ? data : undefined
     return given === undefined ? { text: shown, ...group } : { text: shown, data: given, ...group }
   }
-  if (valued(side))
+  if (kept(side))
     return defineToolOperation<A, Answer, E, ToolMessageContentBlock, Declared>({
       parameters,
       ...release,

@@ -84,6 +84,11 @@ declare const Models: {
   decide(params: { model: string; ask: { state: string | unknown[] | Record<string, unknown>; questions: Record<string, { type: "noul"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria?: { true?: string | unknown[] | Record<string, unknown> | null; false?: string | unknown[] | Record<string, unknown> | null } } | { type: "choice"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria: Record<string, string | unknown[] | Record<string, unknown> | null> } | { type: "score"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria: (string | unknown[] | Record<string, unknown>)[] }> }; run_in_background?: boolean }): Promise<Record<string, unknown>>
 }
 
+declare const Browser: {
+  /** Run 1-20 steps: {do:"click"|"hover",on}, {do:"fill",on,text:"str"}, {do:"select",on,option:"str"}, {do:"press",key}, {do:"wait",text}, {do:"scroll",direction:"down"|"up"|"top"|"bottom",on?}; on:{ref}|{role,name}|{x,y}. Batch to nav/irreversible. */
+  act(params: { tab: string; steps: { do: "click" | "hover" | "fill" | "select" | "press" | "wait" | "scroll"; on?: { ref?: string; role?: string; name?: string; x?: number; y?: number }; text?: string; option?: string; key?: string; direction?: "up" | "down" | "top" | "bottom" }[] }): Promise<{ tab: string; url: string; title: string; done: boolean; appeared: { ref: string; role: string; name: string; states: string[] }[]; gone: number; unchanged: boolean; canvas?: boolean; stopped?: boolean; challenge?: string | null; viewport: { y: number; height: number; totalHeight: number } | null; textChanges: string[]; events: { kind: string; url?: string; message?: string; permission?: string }[] }>
+}
+
 declare const Computer: {
   /** List applications: running or not, kind, what may be done with each. */
   apps(params: Record<string, unknown>): Promise<{ apps: { app: string; name: string; kind: string; running: boolean; standing: string }[] }>

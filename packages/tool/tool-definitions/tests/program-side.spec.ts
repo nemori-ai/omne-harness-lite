@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import { codeToolModule, createFilesAuthor, createWebAuthor } from '@omne-harness/tool-definitions'
-import { tree } from '../src/protocol.ts'
+import { commandReturns } from '../src/program-side.ts'
+import { adoption, tree } from '../src/protocol.ts'
 import { filesConstruction } from './fixtures/files.ts'
 import { value } from './run-author.ts'
 
@@ -157,4 +158,14 @@ it('a command closed to programs can still declare the value of its answer: Code
   expect(shape.commands.find(command => command.name === 'execute')?.program).toEqual({
     kind: 'closed',
   })
+})
+
+it('keeps the answer whole of a command closed to programs that groups it, and gives a program no value', () => {
+  const returns = commandReturns('Probe.look', adoption, { kind: 'closed', grouped: true })
+  if (returns.kind !== 'ordinary') throw new Error('ordinary')
+  expect(returns.program).toEqual({ kind: 'none' })
+  expect(returns.value.value.identity.id).toBe('answer-output')
+  const plain = commandReturns('Probe.look', adoption, { kind: 'closed' })
+  expect(plain).toEqual(commandReturns('Probe.look', adoption, undefined))
+  expect(plain).not.toEqual(returns)
 })
