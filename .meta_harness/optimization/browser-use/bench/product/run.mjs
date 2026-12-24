@@ -30,7 +30,7 @@ import { usageOf } from '../../../authoring/bench/usage.mjs'
 import { callsOf, filesIn, partsIn, picturesIn, traceOf } from './evidence.mjs'
 import { PROTOCOLS } from './protocols.mjs'
 import { begins, ends, mayRun, NOT_RUN, standingOf } from './record.ts'
-import { finalStateIn, realScore } from './score.mjs'
+import { finalStateIn, realScore, tooBroken } from './score.mjs'
 import { gatewayKey, readTasks } from './tasks.mjs'
 
 const HERE = import.meta.dirname
@@ -163,9 +163,11 @@ async function all() {
     TMPDIR: process.env.TMPDIR ?? '/tmp',
   }
   const queue = tasks.filter(({ id }) => mayRun(ledger[id] ?? NOT_RUN))
+  const broken = () =>
+    tooBroken(tasks.filter(task => !protocol.gone(task)).map(({ id }) => ledger[id]))
   const worker = async () => {
     for (let task = queue.shift(); task !== undefined; task = queue.shift()) {
-      while (mayRun(ledger[task.id] ?? NOT_RUN) && spent < most) {
+      while (mayRun(ledger[task.id] ?? NOT_RUN) && spent < most && !broken()) {
         put(task.id, begins(ledger[task.id] ?? NOT_RUN))
         const dir = join(OUT, task.id)
         // What an attempt that broke left is why it broke: it is kept beside the one that takes its place.
@@ -214,6 +216,8 @@ async function all() {
     }
   }
   await Promise.all(Array.from({ length: Number(opt.parallel) }, worker))
+  if (broken())
+    console.log('stopped: more than 5% of the tasks broke; find out why before going on')
   if (spent >= most) console.log(`stopped at $${spent.toFixed(2)} of $${String(most)}`)
   const standing = standingOf(tasks.map(({ id }) => ledger[id] ?? NOT_RUN))
   console.log(

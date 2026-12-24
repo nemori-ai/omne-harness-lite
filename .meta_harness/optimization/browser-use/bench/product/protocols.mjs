@@ -14,6 +14,8 @@ export const PROTOCOLS = {
     words: task => `${task.goal}\n\nThe web app is at ${task.start_url} . ${REAL_APPENDIX}`,
     needs: task => task.start_url,
     finalState: task => `${task.start_url.replace(/\/$/u, '')}/finish`,
+    // Its deployment answers 404: those 10 tasks break for everyone, and stay in the denominator.
+    gone: task => task.website === 'zilloft',
     judge: null,
   },
   // ljang0/odysseys2-benchmark: 100 tasks, 982 requirements. BrowserCode: 60 minutes, high effort.
@@ -23,6 +25,7 @@ export const PROTOCOLS = {
     words: task => `${task.instruction}${task.start_url ? `\n\nStart at ${task.start_url} .` : ''}`,
     needs: () => null,
     finalState: () => null,
+    gone: () => false,
     judge: { model: 'openai/gpt-5.6-luna', effort: 'xhigh' },
   },
   // MinorJerry/WebVoyager: 643 tasks. The words are the task's; the dates of stays and flights are moved (score.mjs).
@@ -32,6 +35,7 @@ export const PROTOCOLS = {
     words: task => `${task.ques}\n\nUse the website ${task.web} to get the answer.`,
     needs: () => null,
     finalState: () => null,
+    gone: () => false,
     judge: { model: 'google/gemini-4-neon', effort: 'high' },
   },
 }

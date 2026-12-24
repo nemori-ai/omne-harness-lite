@@ -47,6 +47,13 @@ export function odysseysScore(rubric, judged) {
   }
 }
 
+/** Whether a run is to stop and be looked into: over 5% of the tasks it has ended ended broken. Under 20 says nothing. */
+export function tooBroken(logs) {
+  const ended = logs.filter(log => log?.end === 'scored' || log?.end === 'environment')
+  const broke = ended.filter(({ end }) => end === 'environment').length
+  return ended.length >= 20 && broke > ended.length * 0.05
+}
+
 /** Wilson's interval for a share of tasks done, 95% by default. */
 export function wilson(done, of, z = 1.959964) {
   if (of === 0) return [0, 1]

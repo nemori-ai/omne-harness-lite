@@ -3,6 +3,8 @@
 // usage: node judge.mjs --bench <odysseys2|webvoyager> --tasks <file> --runs <dir> --out <judged.jsonl>
 //          [--prompt <file>]   the publisher's judge prompt (Odysseys2: judge-prompt.txt, WebVoyager: auto_eval.py)
 //          [--swap yes]        a control: each run is judged on the answer and evidence of another task; none may pass
+//          [--sample <n>]      only n of the runs, the same ones every time
+import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -114,6 +116,23 @@ export function questionFor(bench, task, evidence) {
   ]
 }
 
+/** The same tasks every time and no one's choice: those whose names hash lowest. */
+export function sampleOf(tasks, count) {
+  const lot = ({ id }) => createHash('sha256').update(id).digest('hex')
+  const drawn = new Set(
+    tasks
+      .map(task => [lot(task), task.id])
+      .sort()
+      .slice(0, count)
+      .map(([, id]) => id),
+  )
+  return tasks.filter(({ id }) => drawn.has(id))
+}
+
+/** The task half the list away: the next one is often the same site with much the same question. */
+export const farFrom = (task, tasks) =>
+  tasks[(tasks.indexOf(task) + Math.max(1, Math.floor(tasks.length / 2))) % tasks.length]
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -123,6 +142,7 @@ async function main() {
       out: { type: 'string' },
       prompt: { type: 'string' },
       swap: { type: 'string' },
+      sample: { type: 'string' },
     },
   })
   const judge = PROTOCOLS[values.bench]?.judge
@@ -132,6 +152,7 @@ async function main() {
   if (!system) throw new Error(`no judge prompt in ${values.prompt}`)
   const tasks = readTasks(values.bench, values.tasks)
   const ran = tasks.filter(({ id }) => existsSync(join(values.runs, id, 'evidence.json')))
+  const asked = values.sample ? sampleOf(ran, Number(values.sample)) : ran
   if (!existsSync(values.out)) writeFileSync(values.out, '')
   const done = new Set(
     readFileSync(values.out, 'utf8')
@@ -140,8 +161,8 @@ async function main() {
       .map(line => JSON.parse(line).id),
   )
   const key = gatewayKey()
-  const queue = ran.flatMap((task, at) =>
-    done.has(task.id) ? [] : [{ task, from: values.swap ? ran[(at + 1) % ran.length] : task }],
+  const queue = asked.flatMap(task =>
+    done.has(task.id) ? [] : [{ task, from: values.swap ? farFrom(task, ran) : task }],
   )
   const seat = async () => {
     for (let next = queue.shift(); next !== undefined; next = queue.shift()) {

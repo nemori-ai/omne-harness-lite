@@ -5,9 +5,11 @@ import {
   finalStateIn,
   odysseysScore,
   realScore,
+  tooBroken,
   voyagerScore,
   wilson,
 } from './score.mjs'
+import { farFrom, sampleOf } from './judge.mjs'
 import { begins, ends, mayRun, NOT_RUN, standingOf } from './record.ts'
 
 test('a checker that crashed or said nothing gives no verdict, not a failure of the agent', () => {
@@ -90,4 +92,29 @@ test('a day to book moves past today, by whole years and as one; a year that is 
 test('the interval holds the share and is wide on few tasks', () => {
   const [low, high] = wilson(68, 120)
   assert.ok(low < 68 / 120 && high > 68 / 120 && high - low > 0.15)
+})
+
+test('a control draws the same tasks every time and answers each with a task far from it', () => {
+  const tasks = Array.from({ length: 40 }, (_, at) => ({ id: `site${Math.floor(at / 10)}--${at}` }))
+  const drawn = sampleOf(tasks, 7).map(({ id }) => id)
+  assert.equal(new Set(drawn).size, 7)
+  assert.deepEqual(
+    sampleOf([...tasks].reverse(), 7)
+      .map(({ id }) => id)
+      .sort(),
+    [...drawn].sort(),
+  )
+  for (const task of tasks)
+    assert.notEqual(farFrom(task, tasks).id.split('--')[0], task.id.split('--')[0])
+})
+
+test('a run stops when more than one ended task in twenty broke, and not on its first few', () => {
+  const logs = (scored, broke) => [
+    ...Array.from({ length: scored }, () => ({ end: 'scored' })),
+    ...Array.from({ length: broke }, () => ({ end: 'environment' })),
+    undefined,
+  ]
+  assert.equal(tooBroken(logs(0, 3)), false)
+  assert.equal(tooBroken(logs(19, 1)), false)
+  assert.equal(tooBroken(logs(18, 2)), true)
 })
