@@ -19,14 +19,17 @@ import {
   type TextEdit,
 } from '../index.ts'
 import { endOf, linesOf } from '../lines.ts'
+import type { StepDraft } from './broken-steps.ts'
 
 export type WorldRules = Readonly<{
   merge: (request: MergeRequest) => MergeAnswer | Promise<MergeAnswer>
   isConditional: boolean
   isApart?: boolean
+  step?: StepDraft
 }>
 
 const versionOf = (text: string) => `v:${text}`
+const pressOf = (id: string) => id.slice(0, id.lastIndexOf('/'))
 
 type Wire = Readonly<{ request: SaveRequest }>
 /** What the source tells of a save by. `nothing`: it stopped after the write and before the record of it. */
@@ -51,6 +54,7 @@ export class DraftWorld {
   private readonly outcomes = new Map<string, SaveAnswer>()
   private readonly aside = new Map<string, string>()
   private readonly refused = new Set<string>()
+  private readonly turnedAway = new Map<string, string>()
   private count = 0
 
   constructor(text: string, rules: WorldRules) {
@@ -97,7 +101,7 @@ export class DraftWorld {
   step(event: DraftEvent): void {
     const isByPerson = ['typed', 'discard', 'put-back', 'composing'].includes(event.kind)
     const isHeld = this.state.isComposing && !isByPerson
-    const next = stepDraft(this.state, event)
+    const next = (this.rules.step ?? stepDraft)(this.state, event)
     if (isHeld && next.todo.some(({ kind }) => kind === 'show'))
       throw new Error(`the draft moved under a character being composed, by ${event.kind}`)
     this.follow(next)
@@ -172,7 +176,10 @@ export class DraftWorld {
     if (this.refused.has(id)) throw new Error('a save came after it was given up')
     const put = content as string
     const isOver = this.rules.isConditional && versionOf(this.disk) !== expected
-    if (isOver) return this.reply(id, { kind: 'conflict' })
+    if (isOver) {
+      this.turnedAway.set(pressOf(id), expected)
+      return this.reply(id, { kind: 'conflict', version: versionOf(this.disk) })
+    }
     let aside: SetAside | undefined
     // What was set aside comes back as the person's draft, and another may have written there meanwhile.
     if (raced && !this.rules.isApart) {
@@ -221,6 +228,15 @@ export class DraftWorld {
       : { kind: 'forgotten' }
   }
 
+  private sent(request: SaveRequest): void {
+    if (this.state.isComposing) throw new Error('a save took a character that is being composed')
+    if (this.turnedAway.get(pressOf(request.id)) === request.expected)
+      throw new Error('a save is made again from the version it was turned away with')
+    this.wire.push({ request })
+  }
+
+  /** Without all its memory the source has not caught up with the file either. Never both of one save: only the content
+   * tells then what came of it. */
   async work(at: number, memory: SourceMemory): Promise<void> {
     const [todo] = this.todo.splice(at % Math.max(1, this.todo.length), 1)
     switch (todo?.kind) {
@@ -230,7 +246,13 @@ export class DraftWorld {
         return this.step({
           kind: 'looked',
           ticket: todo.ticket,
-          answer: { kind: 'found', now: { content: this.disk, version: versionOf(this.disk) } },
+          answer: {
+            kind: 'found',
+            now:
+              memory !== 'all' && this.state.kind !== 'unsure'
+                ? this.state.read
+                : { content: this.disk, version: versionOf(this.disk) },
+          },
         })
       case 'read-aside':
         return this.step({
@@ -260,7 +282,7 @@ export class DraftWorld {
       if (each.kind === 'show') {
         if (each.from !== this.view) throw new Error('the view shows something else')
         this.view = applied(this.view, textEdits(each.from, each.to as string))
-      } else if (each.kind === 'save') this.wire.push(each)
+      } else if (each.kind === 'save') this.sent(each.request)
       else if (each.kind !== 'point-to') this.todo.push(each)
     const { said } = state.notes
     if (said?.kind === 'set-aside') this.told.add(said.aside.id)
@@ -325,7 +347,7 @@ function isAccounted(state: FileDraft, aside: string | null, told: ReadonlySet<s
   return (
     step.kind === 'sending' ||
     step.kind === 'reading-aside' ||
-    (step.kind !== 'looking' && step.incoming.kind === 'aside')
+    (step.kind !== 'looking' && step.kind !== 'composing' && step.incoming.kind === 'aside')
   )
 }
 

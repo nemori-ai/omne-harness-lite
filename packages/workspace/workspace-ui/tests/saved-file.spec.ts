@@ -60,14 +60,40 @@ describe('a file of a workspace that is saved', () => {
   })
 
   it('is known as it stands now before a save is told that it met another version', async () => {
-    const { fake, source, save, pass } = await opened()
+    const { fake, source, news, save, pass } = await opened()
     const before = source.facts().version
     fake.write(CART, 'theirs\n')
     const saving = save('mine\n', before)
     await settle()
     pass()
-    expect(await saving).toEqual({ kind: 'conflict' })
+    const met = { kind: 'conflict', version: versionOf('theirs\n') }
+    expect(await saving).toEqual(met)
     expect(source.facts().version).toBe(versionOf('theirs\n'))
+    expect(news).toEqual([{ kind: 'changed' }])
+    const read = await source.read()
+    expect(read.kind === 'read' && new TextDecoder().decode(read.bytes)).toBe('theirs\n')
+  })
+
+  it('is looked at anew too when the answer that it met another version was lost', async () => {
+    const { fake, source, access, pass } = await opened()
+    const before = source.facts().version
+    fake.write(CART, 'theirs\n')
+    fake.writing.lose = 'answer'
+    const now = access()
+    const id = `${now.newSave()}/1`
+    expect(await now.save({ id, content: 'mine\n', expected: before })).toEqual({ kind: 'unknown' })
+    const told = now.outcomeOf(id)
+    await settle()
+    pass()
+    expect(await told).toEqual({ kind: 'conflict', version: versionOf('theirs\n') })
+    expect(source.facts().version).toBe(versionOf('theirs\n'))
+  })
+
+  it('that is not there any more met no version, and is known to be gone', async () => {
+    const { fake, source, save } = await opened()
+    fake.remove(CART)
+    expect(await save('mine\n')).toEqual({ kind: 'conflict', version: '' })
+    expect(await source.read()).toEqual({ kind: 'gone' })
   })
 
   it('gives back what another wrote at that very moment', async () => {

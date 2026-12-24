@@ -1,11 +1,25 @@
-/** Keeps drafts on this device, by the identity of their source. What is given back is what was put, copied. */
+/** Keeps drafts on this device, each under a key. What is given back is what was put, copied. */
 export type DeviceDrafts = Readonly<{
   /** Nothing kept answers undefined. Rejects when this device cannot say. */
-  read: (identity: string) => Promise<unknown>
-  write: (identity: string, draft: unknown) => Promise<void>
-  remove: (identity: string) => Promise<void>
+  read: (key: string) => Promise<unknown>
+  write: (key: string, draft: unknown) => Promise<void>
+  remove: (key: string) => Promise<void>
   identities: () => Promise<readonly string[]>
 }>
+
+/** What one person has of them. Nobody finds, changes or counts the drafts of another. */
+export function draftsOf(device: DeviceDrafts, person: string): DeviceDrafts {
+  const own = JSON.stringify([person])
+  return {
+    read: identity => device.read(own + identity),
+    write: (identity, draft) => device.write(own + identity, draft),
+    remove: identity => device.remove(own + identity),
+    identities: async () =>
+      (await device.identities())
+        .filter(key => key.startsWith(own))
+        .map(key => key.slice(own.length)),
+  }
+}
 
 const STORE = 'drafts'
 
@@ -50,9 +64,9 @@ export function databaseDrafts(factory: IDBFactory, name: string): DeviceDrafts 
     return committed(transaction)
   }
   return {
-    read: identity => reading(store => store.get(identity)),
-    write: (identity, draft) => writing(store => store.put(draft, identity)),
-    remove: identity => writing(store => store.delete(identity)),
+    read: key => reading(store => store.get(key)),
+    write: (key, draft) => writing(store => store.put(draft, key)),
+    remove: key => writing(store => store.delete(key)),
     identities: async () => (await reading(store => store.getAllKeys())).map(String),
   }
 }

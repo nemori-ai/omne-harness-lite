@@ -8,11 +8,11 @@ export type DraftMarks = Readonly<{
   /** The same map until something in it changes. */
   read: () => ReadonlyMap<string, DraftPlace>
   watch: (listener: () => void) => () => void
-  /** Not while the file is open, which sees to it itself, nor to where another draft is. */
+  /** Not while either file is open, which sees to it itself, nor to where another draft is. */
   relocate: (from: string, to: string) => Promise<void>
 }>
 
-/** The drafts of this device, and those it does not take. One write at a time for each file, always of the latest. */
+/** The drafts of one person, on the device or only here. One write at a time for each file; one holder of each draft. */
 export class DraftShelf implements DraftMarks {
   readonly #device: DeviceDrafts | undefined
   readonly #listeners = new Set<() => void>()
@@ -22,7 +22,9 @@ export class DraftShelf implements DraftMarks {
   readonly #sealed = new Set<string>()
   /** Another draft of the same file, left where the file was before: said in words. */
   readonly #left = new Map<string, string>()
-  readonly #held = new Map<string, number>()
+  /** How many places show each file now, with a draft of it or without. */
+  readonly #open = new Map<string, number>()
+  readonly #holders = new Map<string, object>()
   #marks: ReadonlyMap<string, DraftPlace> = new Map()
 
   constructor(device?: DeviceDrafts) {
@@ -41,6 +43,27 @@ export class DraftShelf implements DraftMarks {
   readonly watch = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
     return () => this.#listeners.delete(listener)
+  }
+
+  take(identity: string, holder: object): boolean {
+    if (this.#holders.has(identity)) return this.has(identity, holder)
+    this.#holders.set(identity, holder)
+    this.#tell()
+    return true
+  }
+
+  leave(identity: string, holder: object): void {
+    if (!this.has(identity, holder)) return
+    this.#holders.delete(identity)
+    this.#tell()
+  }
+
+  has(identity: string, holder: object): boolean {
+    return this.#holders.get(identity) === holder
+  }
+
+  isElsewhere(identity: string, holder: object): boolean {
+    return this.#holders.has(identity) && !this.has(identity, holder)
   }
 
   async find(identity: string): Promise<unknown> {
@@ -70,18 +93,19 @@ export class DraftShelf implements DraftMarks {
   }
 
   hold(identity: string): () => void {
-    this.#held.set(identity, (this.#held.get(identity) ?? 0) + 1)
+    this.#open.set(identity, (this.#open.get(identity) ?? 0) + 1)
     return () => {
-      const left = (this.#held.get(identity) ?? 1) - 1
-      if (left === 0) this.#held.delete(identity)
-      else this.#held.set(identity, left)
+      const left = (this.#open.get(identity) ?? 1) - 1
+      if (left === 0) this.#open.delete(identity)
+      else this.#open.set(identity, left)
     }
   }
 
   readonly relocate = async (from: string, to: string): Promise<void> => {
-    if (this.#held.has(from)) return
+    const isOpen = (): boolean => this.#open.has(from) || this.#open.has(to)
+    if (isOpen()) return
     const [draft, there] = [await this.find(from), await this.find(to)]
-    if (draft === undefined || there !== undefined || this.#held.has(from)) return
+    if (draft === undefined || there !== undefined || isOpen()) return
     this.keep(to, draft as StoredDraft)
     this.keep(from, null)
   }
@@ -133,6 +157,10 @@ export class DraftShelf implements DraftMarks {
     if (place === null) marks.delete(identity)
     else marks.set(identity, place)
     this.#marks = marks
+    this.#tell()
+  }
+
+  #tell(): void {
     for (const listener of this.#listeners) listener()
   }
 }

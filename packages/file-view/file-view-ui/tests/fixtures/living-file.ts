@@ -34,6 +34,8 @@ export class LivingFile {
   readonly #given = new Set<string>()
   #content: FileContent
   #facts: SourceFacts
+  /** What stands there, whether the facts have caught up with it or not. */
+  #stands: Pick<SourceFacts, 'bytes' | 'version'>
   #aside: FileContent = ''
   #isGone = false
   #late: { text: string; by: string } | null = null
@@ -41,6 +43,7 @@ export class LivingFile {
   private constructor(content: FileContent, facts: SourceFacts) {
     this.#content = content
     this.#facts = facts
+    this.#stands = facts
     this.identity = JSON.stringify(['living', facts.origin])
   }
 
@@ -73,7 +76,10 @@ export class LivingFile {
     facts: () => this.#facts,
     read: async () => {
       await this.#turn()
-      return this.#isGone ? { kind: 'gone' } : { kind: 'read', bytes: bytesOf(this.#content) }
+      if (this.#isGone) return { kind: 'gone' }
+      return this.#facts.version === this.#stands.version
+        ? { kind: 'read', bytes: bytesOf(this.#content) }
+        : { kind: 'changed' }
     },
     watch: listener => {
       this.#listeners.add(listener)
@@ -94,6 +100,15 @@ export class LivingFile {
 
   /** Someone else writes the file, and nobody is told: the next save finds out. */
   readonly writeUnheard = (content: FileContent): Promise<void> => this.#put(content)
+
+  /** Someone else writes the file, and the source itself has not noticed yet. */
+  readonly writeUnnoticed = (content: FileContent): Promise<void> => this.#place(content)
+
+  /** The source has noticed what stands there, and tells. */
+  notice(by?: string): void {
+    this.#facts = { ...this.#facts, ...this.#stands }
+    this.tell(by)
+  }
 
   tell(by?: string): void {
     this.#say({ kind: 'changed', ...(by !== undefined && { by }) })
@@ -132,12 +147,17 @@ export class LivingFile {
     for (const listener of this.#listeners) listener(news)
   }
 
-  async #put(content: FileContent): Promise<void> {
+  async #place(content: FileContent): Promise<void> {
     const bytes = bytesOf(content)
     const version = await digestOf(bytes)
     this.#content = content
     this.#isGone = false
-    this.#facts = { ...this.#facts, bytes: bytes.byteLength, version }
+    this.#stands = { bytes: bytes.byteLength, version }
+  }
+
+  async #put(content: FileContent): Promise<void> {
+    await this.#place(content)
+    this.#facts = { ...this.#facts, ...this.#stands }
   }
 
   async #turn(): Promise<void> {
@@ -175,7 +195,8 @@ export class LivingFile {
     if (this.#given.has(request.id)) throw new Error('a save came after it was given up')
     this.saves.push(request)
     if (how === 'refused') return { kind: 'refused', reason: '磁盘满了' }
-    if (this.#facts.version !== request.expected) return { kind: 'conflict' }
+    const { version: standing } = this.#stands
+    if (standing !== request.expected) return { kind: 'conflict', version: standing }
     if (how === 'raced') this.#aside = this.#late?.text ?? ''
     await this.#put(request.content)
     const { version } = this.#facts

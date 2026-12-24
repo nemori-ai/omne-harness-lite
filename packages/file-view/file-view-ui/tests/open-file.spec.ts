@@ -1,7 +1,7 @@
 import { shownContent, type FileContent, type FileDraft } from '@omne-harness/file-view-contract'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceDrafts } from '../src/model/device-drafts.ts'
-import { FileDesk } from '../src/model/file-desk.ts'
+import { FileDesk, type SignedIn } from '../src/model/file-desk.ts'
 import { noteOf, statusOf } from '../src/model/file-words.ts'
 import { OpenFile, type OpenedFile } from '../src/model/open-file.ts'
 import { LivingFile } from './fixtures/living-file.ts'
@@ -15,6 +15,11 @@ const memory = (kept = new Map<string, unknown>()): DeviceDrafts => ({
   identities: async () => [...kept.keys()],
 })
 
+const ANN = { get: () => 'ann', subscribe: () => () => undefined }
+const deskOf = (kept = new Map<string, unknown>(), person: SignedIn = ANN) =>
+  new FileDesk({ drafts: memory(kept), person })
+const keyOf = ({ identity }: LivingFile, person = 'ann') => JSON.stringify([person]) + identity
+
 const stops: (() => void)[] = []
 afterEach(() => {
   vi.useRealTimers()
@@ -22,16 +27,17 @@ afterEach(() => {
 })
 
 /** A file open in one window, and a place that shows what it is told to and nothing else. */
-async function opened(living: LivingFile, desk = new FileDesk({ drafts: memory() })) {
+async function opened(living: LivingFile, desk = deskOf()) {
   const moved = vi.fn()
   const file = new OpenFile({
     source: living.source(),
-    shelf: desk.drafts,
+    shelf: desk.shelf(),
     mostWrites: desk.mostWrites,
     moved,
   })
   file.want(true)
-  stops.push(file.start())
+  const stop = file.start()
+  stops.push(stop)
   const open = (): OpenedFile => {
     const { content } = file.read()
     if (content.kind !== 'open') throw new Error(content.kind)
@@ -49,6 +55,7 @@ async function opened(living: LivingFile, desk = new FileDesk({ drafts: memory()
   const state = (): FileDraft => open().state
   return {
     file,
+    stop,
     moved,
     open,
     state,
@@ -63,7 +70,7 @@ async function opened(living: LivingFile, desk = new FileDesk({ drafts: memory()
     },
     status: () => {
       const { source } = file.read()
-      return statusOf(state(), desk.drafts.read().get(source.identity))?.text ?? null
+      return statusOf(state(), desk.marks.read().get(source.identity))?.text ?? null
     },
     until: (kind: FileDraft['kind']) => vi.waitFor(() => expect(state().kind).toBe(kind)),
     reads: (text: string) => vi.waitFor(() => expect(shownContent(state())).toBe(text)),
@@ -99,6 +106,90 @@ describe('one open file', () => {
     await at.until('clean')
     expect(living.disk).toBe(CART.replace('six', 'mine').replace('one', 'theirs'))
     expect(living.saves).toHaveLength(2)
+  })
+
+  it('a save turned away waits until its source has the version it met, and is not made from the old one meanwhile', async () => {
+    const living = await LivingFile.of('a.ts', CART)
+    const at = await opened(living)
+    at.type(CART.replace('six', 'mine'))
+    await living.writeUnnoticed(CART.replace('one', 'theirs'))
+    at.file.save()
+    await vi.waitFor(() => expect(living.saves).toHaveLength(1))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect([at.state().kind, at.said(), living.saves.length]).toEqual(['saving', null, 1])
+    living.become({ remark: '别的事' })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(living.saves).toHaveLength(1)
+    living.notice('agent')
+    await at.until('clean')
+    expect(living.disk).toBe(CART.replace('six', 'mine').replace('one', 'theirs'))
+    expect(living.saves).toHaveLength(2)
+  })
+
+  it('a save turned away goes on at once when its source told of the change before the answer came', async () => {
+    const living = await LivingFile.of('a.ts', CART)
+    const at = await opened(living)
+    at.type(CART.replace('six', 'mine'))
+    living.held = []
+    at.file.save()
+    await living.write(CART.replace('one', 'theirs'), 'agent')
+    expect(at.state().kind).toBe('saving')
+    living.release()
+    await at.until('clean')
+    expect(living.disk).toBe(CART.replace('six', 'mine').replace('one', 'theirs'))
+    expect(living.saves).toHaveLength(2)
+  })
+
+  it('says that it did not save when the source never has the version the save met, and takes it in when it does', async () => {
+    const living = await LivingFile.of('a.ts', CART)
+    const at = await opened(living)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    at.type(CART.replace('six', 'mine'))
+    await living.writeUnnoticed(CART.replace('one', 'theirs'))
+    at.file.save()
+    for (let turn = 0; turn < 50; turn += 1) await new Promise(resolve => setImmediate(resolve))
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(at.state().kind).toBe('drafted')
+    expect(at.said()).toBe('没有存上：别人刚改过，还没有读到改成了什么')
+    vi.useRealTimers()
+    living.notice('agent')
+    await at.reads(CART.replace('six', 'mine').replace('one', 'theirs'))
+    expect(at.said()).toBe('agent 刚改了第 1 行，不碰你这一处')
+    expect(living.saves).toHaveLength(1)
+  })
+
+  it('does not say that it is saved once that is not so', async () => {
+    const living = await LivingFile.of('a.ts', CART)
+    const at = await opened(living)
+    const save = async (): Promise<void> => {
+      at.type(CART.replace('six', 'mine'))
+      at.file.save()
+      await at.until('clean')
+      expect(at.status()).toBe('存上了')
+    }
+    await save()
+    await living.write(CART.replace('six', 'over'), 'agent')
+    await at.reads(CART.replace('six', 'over'))
+    expect([at.status(), at.said()]).toEqual([null, '你存的第 6 行被改掉了'])
+    await save()
+    living.vanish()
+    await vi.waitFor(() => expect(at.said()).toBe('这个文件不在了，可能改了名'))
+    expect(at.status()).toBeNull()
+  })
+
+  it('tells of what others took out as well as of what they changed', async () => {
+    const living = await LivingFile.of('a.ts', CART)
+    const at = await opened(living)
+    await living.write('one\nfour\nfive\nSIX\nseven\n', 'agent')
+    await vi.waitFor(() => expect(at.said()).toBe('agent 刚改了第 4 行，删了第 1 行后面的 2 行'))
+    await living.write('four\nfive\nSIX\nseven\n', 'agent')
+    await vi.waitFor(() => expect(at.said()).toBe('agent 刚删了开头的 1 行'))
+    const lines = Array.from({ length: 20 }, (_, each) => String(each))
+    await living.write(`${lines.join('\n')}\n`)
+    const odd = lines.map((each, order) => (order % 3 === 0 ? 'X' : each))
+    await at.reads(String(living.disk))
+    await living.write(`${odd.join('\n')}\n`, 'agent')
+    await vi.waitFor(() => expect(at.said()).toBe('agent 刚改了第 1、4、7、10、13 行，一共 7 处'))
   })
 
   it('asks only at the lines both changed, and the rest of what others did stays whichever side is taken', async () => {
@@ -137,6 +228,7 @@ describe('one open file', () => {
     await vi.waitFor(() => expect(living.asked).toHaveLength(2))
     await at.until('drafted')
     expect(living.disk).toBe(CART.replace('six', 'mine'))
+    expect(at.said()).toBe('没有存上，可以再存一次')
   })
 
   it('while there is no word of a save it is asked for again, later each time, and says so', async () => {
@@ -206,12 +298,12 @@ describe('one open file', () => {
   it('a draft is there when the file is opened again, merged with what others did meanwhile', async () => {
     const kept = new Map<string, unknown>()
     const living = await LivingFile.of('a.ts', CART)
-    const before = await opened(living, new FileDesk({ drafts: memory(kept) }))
+    const before = await opened(living, deskOf(kept))
     before.type(CART.replace('six', 'mine'))
     await vi.waitFor(() => expect(kept.size).toBe(1))
     stops.splice(0).forEach(stop => stop())
     await living.write(CART.replace('one', 'theirs'), 'agent')
-    const again = await opened(living, new FileDesk({ drafts: memory(kept) }))
+    const again = await opened(living, deskOf(kept))
     await again.reads(CART.replace('six', 'mine').replace('one', 'theirs'))
     again.file.discard()
     expect(again.shown()).toBe(living.disk)
@@ -221,52 +313,165 @@ describe('one open file', () => {
   it('closed while a save was on its way, it asks what became of it when it is opened again', async () => {
     const kept = new Map<string, unknown>()
     const living = await LivingFile.of('a.ts', CART)
-    const before = await opened(living, new FileDesk({ drafts: memory(kept) }))
+    const before = await opened(living, deskOf(kept))
     before.type(CART.replace('six', 'mine'))
     living.held = []
     before.file.save()
     await vi.waitFor(() =>
-      expect(kept.get(living.identity)).toHaveProperty('sent.put', CART.replace('six', 'mine')),
+      expect(kept.get(keyOf(living))).toHaveProperty('sent.put', CART.replace('six', 'mine')),
     )
     stops.splice(0).forEach(stop => stop())
     living.release()
     await vi.waitFor(() => expect(living.saves).toHaveLength(1))
-    const again = await opened(living, new FileDesk({ drafts: memory(kept) }))
+    const again = await opened(living, deskOf(kept))
     await again.until('clean')
     expect(living.asked).toEqual([living.saves[0]?.id])
     expect(living.saves).toHaveLength(1)
   })
 
+  it('is typed in at one place at a time: the other says so, and goes on when that one saved or was closed', async () => {
+    const desk = deskOf()
+    const living = await LivingFile.of('a.ts', CART)
+    const [one, other] = [await opened(living, desk), await opened(living, desk)]
+    one.type(CART.replace('six', 'mine'))
+    expect(other.said()).toBe('这个文件正在另一处改着，那边存上或关掉之后，这里就能改')
+    other.file.type(CART.replace('one', 'lost?'))
+    expect(shownContent(other.state())).toBe(CART)
+    await living.write(CART.replace('two', 'theirs'), 'agent')
+    await other.reads(CART.replace('two', 'theirs'))
+    await one.reads(CART.replace('six', 'mine').replace('two', 'theirs'))
+    expect(desk.marks.read().get(living.identity)).toBe('on-device')
+    one.file.save()
+    await one.until('clean')
+    await other.reads(String(living.disk))
+    await vi.waitFor(() => expect(other.open().isTypedElsewhere).toBe(false))
+    other.type(CART.replace('one', 'now here'))
+    expect(one.open().isTypedElsewhere).toBe(true)
+    other.stop()
+    await one.until('drafted')
+    expect(shownContent(one.state())).toBe(CART.replace('one', 'now here'))
+    expect([one.shown(), one.open().isTypedElsewhere]).toEqual([
+      CART.replace('one', 'now here'),
+      false,
+    ])
+  })
+
+  it('has the draft another place left while the file was still being read here', async () => {
+    const desk = deskOf()
+    const living = await LivingFile.of('a.ts', CART)
+    const one = await opened(living, desk)
+    living.held = []
+    const here = opened(living, desk)
+    await vi.waitFor(() => expect(living.held).toHaveLength(1))
+    one.type(CART.replace('six', 'mine'))
+    one.stop()
+    living.release()
+    expect(shownContent((await here).state())).toBe(CART.replace('six', 'mine'))
+  })
+
+  it('news that comes just as the other place is closed takes nothing of the draft it left', async () => {
+    const desk = deskOf()
+    const living = await LivingFile.of('a.ts', CART)
+    const [one, other] = [await opened(living, desk), await opened(living, desk)]
+    one.type(CART.replace('six', 'mine'))
+    one.stop()
+    living.tell()
+    await other.reads(CART.replace('six', 'mine'))
+    expect(desk.marks.read().get(living.identity)).toBe('on-device')
+  })
+
+  it('opened where another place has the draft, it shows the file as it is and leaves that draft alone', async () => {
+    const [kept, living] = [new Map<string, unknown>(), await LivingFile.of('a.ts', CART)]
+    const desk = deskOf(kept)
+    const one = await opened(living, desk)
+    one.type('mine\n')
+    const other = await opened(living, desk)
+    expect([shownContent(other.state()), other.open().isTypedElsewhere]).toEqual([CART, true])
+    await living.write(`${CART}more\n`)
+    await other.reads(`${CART}more\n`)
+    other.stop()
+    await vi.waitFor(() => expect(kept.get(keyOf(living))).toHaveProperty('draft', 'mine\n'))
+  })
+
+  it('whoever signs in next finds nothing of the draft of another, and that one finds it again', async () => {
+    const kept = new Map<string, unknown>()
+    const living = await LivingFile.of('a.ts', CART)
+    let person: string | undefined = 'ann'
+    const listeners = new Set<() => void>()
+    const signIn = (next: string | undefined): void => {
+      person = next
+      for (const listener of listeners) listener()
+    }
+    const desk = deskOf(kept, {
+      get: () => person,
+      subscribe: listener => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+    })
+    const heard = vi.fn()
+    desk.marks.watch(heard)
+    const hers = await opened(living, desk)
+    hers.type('secret of ann\n')
+    await vi.waitFor(() => expect([...kept.keys()]).toEqual([keyOf(living)]))
+    hers.stop()
+    signIn(undefined)
+    signIn('ben')
+    heard.mockClear()
+    expect(desk.marks.read().size).toBe(0)
+    const his = await opened(living, desk)
+    expect([his.state().kind, shownContent(his.state())]).toEqual(['clean', CART])
+    his.type('of ben\n')
+    expect(heard).toHaveBeenCalled()
+    his.file.discard()
+    await vi.waitFor(() => expect([...kept.keys()]).toEqual([keyOf(living)]))
+    his.stop()
+    signIn('ann')
+    expect(desk.marks.read().get(living.identity)).toBe('on-device')
+    const again = new FileDesk({ drafts: memory(kept), person: ANN })
+    await vi.waitFor(() => expect(again.marks.read().get(living.identity)).toBe('on-device'))
+    expect(shownContent((await opened(living, again)).state())).toBe('secret of ann\n')
+  })
+
+  it('keeps no draft on the device while nobody is signed in', async () => {
+    const kept = new Map<string, unknown>()
+    const desk = new FileDesk({ drafts: memory(kept) })
+    const at = await opened(await LivingFile.of('a.ts', CART), desk)
+    at.type('mine\n')
+    expect(at.status()).toBe('没存的改动只在这个窗口里')
+    expect(kept.size).toBe(0)
+  })
+
   it('leaves alone a draft it cannot read, says so, and keeps the next one only here until that is given up', async () => {
     const strange = { format: 7, lines: ['x'] }
     const living = await LivingFile.of('a.ts', CART)
-    const kept = new Map<string, unknown>([[living.identity, strange]])
-    const at = await opened(living, new FileDesk({ drafts: memory(kept) }))
+    const kept = new Map<string, unknown>([[keyOf(living), strange]])
+    const at = await opened(living, deskOf(kept))
     expect(at.said()).toContain('这里读不懂，留着没动')
     at.type('mine\n')
     expect(at.status()).toBe('没存的改动只在这个窗口里')
-    expect(kept.get(living.identity)).toEqual(strange)
+    expect(kept.get(keyOf(living))).toEqual(strange)
     await at.file.giveUpUnreadable()
-    await vi.waitFor(() => expect(kept.get(living.identity)).toHaveProperty('draft', 'mine\n'))
+    await vi.waitFor(() => expect(kept.get(keyOf(living))).toHaveProperty('draft', 'mine\n'))
     expect([at.said(), at.status()]).toEqual([null, null])
   })
 
   it('goes with a file that moved, draft and all, and saves it there', async () => {
     const kept = new Map<string, unknown>()
     const [here, there] = [await LivingFile.of('a.ts', CART), await LivingFile.of('b.ts', CART)]
-    const at = await opened(here, new FileDesk({ drafts: memory(kept) }))
+    const at = await opened(here, deskOf(kept))
     at.type(CART.replace('six', 'mine'))
     here.move(there)
     await vi.waitFor(() => expect(at.moved).toHaveBeenCalledTimes(1))
     expect(at.file.read().source.identity).toBe(there.identity)
-    await vi.waitFor(() => expect([...kept.keys()]).toEqual([there.identity]))
+    await vi.waitFor(() => expect([...kept.keys()]).toEqual([keyOf(there)]))
     at.file.save()
     await at.until('clean')
     expect([here.disk, there.disk]).toEqual([CART, CART.replace('six', 'mine')])
   })
 
   it('stays where it is when the file moved to where another draft is, and each tells of the other', async () => {
-    const desk = new FileDesk({ drafts: memory() })
+    const desk = deskOf()
     const [here, there] = [await LivingFile.of('a.ts', CART), await LivingFile.of('b.ts', CART)]
     const other = await opened(there, desk)
     other.type(CART.replace('one', 'the other draft'))
@@ -305,7 +510,7 @@ describe('one open file', () => {
     expect([at.state().kind, at.said(), at.status()]).toEqual(['clean', null, '存上了'])
   })
 
-  it('nothing moves under a character being composed; what waited comes in once it is there', async () => {
+  it('nothing moves under a character being composed, and none is saved half done; what waited comes in once it is there', async () => {
     const living = await LivingFile.of('a.ts', CART)
     const at = await opened(living)
     at.type(CART.replace('six', 'n'))
@@ -314,9 +519,12 @@ describe('one open file', () => {
     await living.write(CART.replace('one', 'theirs'), 'agent')
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(at.shown()).toBe(CART.replace('six', 'ni'))
+    at.file.save()
     at.type(CART.replace('six', '你'))
+    expect(living.saves).toEqual([])
     at.file.compose(false)
-    await at.reads(CART.replace('six', '你').replace('one', 'theirs'))
+    await at.until('clean')
+    expect(living.disk).toBe(CART.replace('six', '你').replace('one', 'theirs'))
   })
 
   it('takes no save while its source takes none, and saves again once it does', async () => {

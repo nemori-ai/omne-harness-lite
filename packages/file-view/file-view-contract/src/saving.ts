@@ -13,7 +13,8 @@ export type SetAside = Readonly<{ id: string }>
 
 export type SettledSave =
   | Readonly<{ kind: 'saved'; version: string; aside?: SetAside }>
-  | Readonly<{ kind: 'conflict' }>
+  /** Nothing was written: `version` stands there now. The facts and the news of it may come earlier or later. */
+  | Readonly<{ kind: 'conflict'; version: string }>
   | Readonly<{ kind: 'refused'; reason: string }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 

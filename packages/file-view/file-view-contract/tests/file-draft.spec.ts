@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { ownLines, reopened, storedDraft, wayToKeep, type SourceAccess } from '../src/index.ts'
+import {
+  ownLines,
+  reopened,
+  storedDraft,
+  wayToKeep,
+  type LineSpan,
+  type SourceAccess,
+  type TakenOut,
+} from '../src/index.ts'
 import { mergeByLines } from '../src/testing/index.ts'
 import { DraftWindow, version } from './fixtures/draft-window.ts'
 
@@ -10,6 +18,15 @@ const apart = () => opened().type('a\nB\nc\nd\ne\n').becomes('a\nb\nc\nX\ne\n', 
 /** Both changed the second line. */
 const clashing = () => opened().type('a\nB\nc\nd\ne\n').becomes('a\nX\nc\nd\ne\n', 'agent')
 const line = (start: number, count = 1) => ({ start, count })
+const others = (
+  by: string | null,
+  lines: readonly LineSpan[],
+  takenOut: readonly TakenOut[] = [],
+) => ({
+  by,
+  lines,
+  takenOut,
+})
 
 describe('a file nobody changed here', () => {
   it('has nothing to save', () => {
@@ -20,12 +37,20 @@ describe('a file nobody changed here', () => {
     const window = opened().becomes('a\nb\nc\nX\ne\nf\n', 'agent')
     expect(window.state.kind).toBe('clean')
     expect(window.shown).toBe('a\nb\nc\nX\ne\nf\n')
-    expect(window.state.notes.others).toEqual([{ by: 'agent', lines: [line(3), line(5)] }])
+    expect(window.state.notes.others).toEqual([others('agent', [line(3), line(5)])])
   })
 
   it('keeps the marks of the last change only', () => {
     const window = opened().becomes('X\nb\nc\nd\ne\n', 'agent').becomes('X\nb\nc\nd\nY\n')
-    expect(window.state.notes.others).toEqual([{ by: null, lines: [line(4)] }])
+    expect(window.state.notes.others).toEqual([others(null, [line(4)])])
+  })
+
+  it('says where others took lines out and how many, beside what they changed', () => {
+    const window = opened().becomes('a\nX\ne\n', 'agent').becomes('X\ne\n')
+    expect(window.state.notes.others).toEqual([others(null, [], [{ after: 0, count: 1 }])])
+    expect(opened().becomes('a\nc\nd\nX\n', 'agent').state.notes.others).toEqual([
+      others('agent', [line(3)], [{ after: 1, count: 1 }]),
+    ])
   })
 
   it('does not guess who it was when several are named before it is read', () => {
@@ -35,7 +60,7 @@ describe('a file nobody changed here', () => {
     window.isSlow = false
     window.goOn()
     window.goOn()
-    expect(window.state.notes.others).toEqual([{ by: null, lines: [line(0), line(4)] }])
+    expect(window.state.notes.others).toEqual([others(null, [line(0), line(4)])])
   })
 
   it('stays as it is while the file cannot be read, and is read again at the next news', () => {
@@ -66,8 +91,8 @@ describe('a draft', () => {
     expect(window.shown).toBe('a\nB\nc\nX\nY\n')
     expect(ownLines(window.state)).toEqual([line(1)])
     expect(window.state.notes.others).toEqual([
-      { by: 'agent', lines: [line(3)] },
-      { by: 'ann', lines: [line(4)] },
+      others('agent', [line(3)]),
+      others('ann', [line(4)]),
     ])
   })
 
@@ -79,8 +104,16 @@ describe('a draft', () => {
 
   it('has the marks of others stand where their lines stand while the person types', () => {
     const window = apart().type('a\nB\nnew\nc\nX\ne\n')
-    expect(window.state.notes.others).toEqual([{ by: 'agent', lines: [line(4)] }])
+    expect(window.state.notes.others).toEqual([others('agent', [line(4)])])
     window.type('a\nB\nnew\nc\nmine\ne\n')
+    expect(window.state.notes.others).toEqual([])
+  })
+
+  it('has the place where others took lines out stand with the lines around it, until it is typed over', () => {
+    const window = opened().type('a\nb\nc\nd\nE\n').becomes('a\nc\nd\ne\n', 'agent')
+    window.type('new\na\nc\nd\nE\n')
+    expect(window.state.notes.others).toEqual([others('agent', [], [{ after: 2, count: 1 }])])
+    window.type('new\nE\n')
     expect(window.state.notes.others).toEqual([])
   })
 
@@ -133,7 +166,7 @@ describe('an overlap', () => {
     expect(window.overlaps).toMatchObject([
       { was: 'b\n', draft: line(1), now: line(1), by: 'agent' },
     ])
-    expect(window.state.notes.others).toEqual([{ by: 'agent', lines: [line(3)] }])
+    expect(window.state.notes.others).toEqual([others('agent', [line(3)])])
     expect(window.waits).toEqual([])
   })
 
@@ -288,6 +321,39 @@ describe('a save', () => {
     expect(window.sent).toEqual([{ id: 'p/1', content: 'a\nB\nc\nd\ne\n', expected: `v:${FILE}` }])
   })
 
+  it('waits for the character being composed, whatever led to it, and then takes all of it', () => {
+    const composing = (isComposing: boolean) => ({ kind: 'composing', isComposing }) as const
+    const window = typed().do(composing(true)).type('a\nBni\nc\nd\ne\n').press()
+    expect([window.state.kind, window.sent]).toEqual(['saving', []])
+    window.type('a\nB你\nc\nd\ne\n')
+    expect(window.sent).toEqual([])
+    window.becomes('a\nb\nc\nX\ne\n')
+    expect([window.shown, window.sent]).toEqual(['a\nB你\nc\nd\ne\n', []])
+    window.do(composing(false))
+    expect(window.sent).toMatchObject([{ content: 'a\nB你\nc\nX\ne\n' }])
+    const other = clashing().press().do(composing(true)).choose('draft')
+    expect(other.sent).toEqual([])
+    expect(other.do(composing(false)).sent).toHaveLength(1)
+  })
+
+  it('is let go while it waits for a character that comes to nothing', () => {
+    const window = opened().do({ kind: 'composing', isComposing: true })
+    window.type('a\nbn\nc\nd\ne\n').press().type(FILE)
+    expect(window.do({ kind: 'composing', isComposing: false }).sent).toEqual([])
+    expect(window.state.kind).toBe('clean')
+  })
+
+  it('is not said to be there any more once those lines are changed or the file is gone', () => {
+    const over = apart().press().saves().becomes('a\nX\nc\nX\ne\n', 'agent')
+    expect([over.state.notes.lost.length, over.said]).toEqual([1, null])
+    expect(apart().press().saves().becomes('a\nB\nc\nY\ne\n').said).not.toBeNull()
+    expect(typed().press().saves().becomes(Uint8Array.of(0xff)).said).toBeNull()
+    const gone = typed().press().saves()
+    gone.isSlow = true
+    gone.becomes('').do({ kind: 'looked', ticket: 1, answer: { kind: 'gone' } })
+    expect(gone.said).toBeNull()
+  })
+
   it('says it is saved until the person types on', () => {
     const window = typed().press().saves()
     expect(window.state.kind).toBe('clean')
@@ -315,17 +381,36 @@ describe('a save', () => {
   it('merges and goes on by itself when the file changed elsewhere', () => {
     const window = typed().press()
     window.file = 'a\nb\nc\nX\ne\n'
-    window.answer({ kind: 'conflict' })
+    window.conflicts()
     expect(window.sent).toMatchObject([
       { id: 'p/2', content: 'a\nB\nc\nX\ne\n', expected: 'v:a\nb\nc\nX\ne\n' },
     ])
     expect(window.saves().said).toEqual({ kind: 'saved', withOthers: true })
   })
 
+  it('is not made again from the version that did not do, and says so when no other can be read', () => {
+    const window = typed().press()
+    window.isLate = true
+    window.conflicts()
+    expect([window.state.kind, window.sent]).toEqual(['drafted', []])
+    expect(window.said).toEqual({ kind: 'not-caught-up' })
+    window.isLate = false
+    window.becomes('a\nb\nc\nX\ne\n', 'agent')
+    expect([window.shown, window.said, window.sent]).toEqual(['a\nB\nc\nX\ne\n', null, []])
+  })
+
+  it('still knows it was in the way when there is news of something else before it is read', () => {
+    const window = typed().press()
+    window.isSlow = true
+    window.conflicts().do({ kind: 'heard' })
+    const looks = window.waits.filter(each => each.kind === 'look')
+    expect(looks).toMatchObject([{ met: 'v:new' }, { met: 'v:new' }])
+  })
+
   it('stops at an overlap, shows it, and goes on after the choice', () => {
     const window = typed().press()
     window.file = 'a\nX\nc\nd\ne\n'
-    window.answer({ kind: 'conflict' })
+    window.conflicts()
     expect(window.state.kind).toBe('overlapping')
     expect(window.waits).toMatchObject([{ kind: 'point-to' }])
     expect(window.choose('draft').sent).toMatchObject([{ id: 'p/2' }])
@@ -335,7 +420,7 @@ describe('a save', () => {
     const window = typed().press(2)
     for (const file of ['a\nb\nc\nd\nX\n', 'a\nb\nc\nd\nY\n']) {
       window.file = file
-      window.answer({ kind: 'conflict' })
+      window.conflicts()
     }
     expect(window.state.kind).toBe('drafted')
     expect(window.sent).toEqual([])
@@ -349,7 +434,7 @@ describe('a save', () => {
     window.waits = window.waits.filter(({ kind }) => kind !== 'look')
     window.do({ kind: 'answered', id: 'p/1', answer: { kind: 'saved', version: 'v:1' } })
     expect(window.shown).toBe('a\nB\nc\nX\ne\n')
-    expect(window.state.notes.others).toEqual([{ by: 'agent', lines: [line(3)] }])
+    expect(window.state.notes.others).toEqual([others('agent', [line(3)])])
   })
 
   it.each(['refused', 'unavailable'] as const)('says why it was %s, and keeps the draft', kind => {
@@ -362,7 +447,7 @@ describe('a save', () => {
   it('says so when the file cannot be read to merge with', () => {
     const window = typed().press()
     window.isSlow = true
-    window.answer({ kind: 'conflict' })
+    window.conflicts()
     window.do({ kind: 'looked', ticket: 1, answer: { kind: 'unreadable', reason: '断了' } })
     expect(window.state.kind).toBe('drafted')
     expect(window.said).toEqual({ kind: 'not-read', reason: '断了' })
@@ -391,9 +476,9 @@ describe('a save nobody heard of again', () => {
   it('goes on like any other when it met another version', () => {
     const window = unsure()
     window.file = 'a\nb\nc\nX\ne\n'
-    expect(window.outcome({ kind: 'conflict' }).sent).toMatchObject([
-      { id: 'p/2', content: 'a\nB\nc\nX\ne\n' },
-    ])
+    expect(
+      window.outcome({ kind: 'conflict', version: version(window.file).version }).sent,
+    ).toMatchObject([{ id: 'p/2', content: 'a\nB\nc\nX\ne\n' }])
   })
 
   it('was not saved when it never came, and is not sent again unasked', () => {
@@ -403,12 +488,15 @@ describe('a save nobody heard of again', () => {
     expect(window.state.kind).toBe('drafted')
     expect(window.shown).toBe('a\nB\nc\nX\ne\n')
     expect(window.sent).toEqual([])
+    expect(window.said).toEqual({ kind: 'not-there' })
+    expect(window.press().saves().said).toEqual({ kind: 'saved', withOthers: true })
   })
 
   it('is sent again when the person pressed save meanwhile', () => {
     const window = unsure().do({ kind: 'press', press: 'q', mostWrites: 3 })
     window.waits = window.waits.slice(0, 1)
     expect(window.outcome({ kind: 'never-arrived' }).sent).toMatchObject([{ id: 'q/1' }])
+    expect(window.said).toBeNull()
   })
 
   it('was saved when the file says all of it, though the source knows no more', () => {
@@ -416,6 +504,24 @@ describe('a save nobody heard of again', () => {
     window.file = 'a\nB\nc\nd\ne\n'
     expect(window.outcome({ kind: 'forgotten' }).state.kind).toBe('clean')
     expect(window.said).toEqual({ kind: 'saved', withOthers: false })
+  })
+
+  it('was not saved when the file has nothing of it and the source knows no more', () => {
+    expect(unsure().outcome({ kind: 'forgotten' })).toMatchObject({
+      said: { kind: 'not-there' },
+      state: { kind: 'drafted' },
+    })
+    const window = unsure()
+    window.file = 'a\nb\nc\nX\ne\n'
+    expect(window.outcome({ kind: 'forgotten' }).said).toEqual({ kind: 'not-there' })
+  })
+
+  it('is not said to be missing when all of it is there, and the draft is what was typed since', () => {
+    const window = new DraftWindow('1\n2\n3\n4\n5\n').type('A\n2\n3\n4\n5\n').press()
+    window.answer({ kind: 'unknown' }).type('A\n2\n3\n4\nmine\n')
+    window.file = 'A\n2\nX\n4\n5\n'
+    window.outcome({ kind: 'forgotten' })
+    expect([window.shown, window.said]).toEqual(['A\n2\nX\n4\nmine\n', null])
   })
 
   it('counts as saved where the file has its lines, when the source knows no more', () => {
@@ -500,6 +606,16 @@ describe('lines the person saved', () => {
     expect(window.state).toMatchObject({ kind: 'drafted', notes: { lost: [] } })
   })
 
+  it('are shown beside what the file says there now, not what the person types', () => {
+    const window = saved().becomes('a\nX\nc\nd\ne\n', 'agent').type('n\na\nX!\nc\nd\ne\n')
+    expect(window.state.notes.lost).toMatchObject([{ draft: line(2), now: line(1) }])
+    window.becomes('m\na\nX\nc\nd\ne\n')
+    expect(window.state.notes.lost).toMatchObject([{ now: line(2) }])
+    expect(saved().becomes('a\nX\nc\nd\ne\n').becomes('a\nB\nc\nd\ne\n').state.notes.lost).toEqual(
+      [],
+    )
+  })
+
   it('are put back alone when others changed the lines around them too', () => {
     const window = saved().becomes('A\nX\nC\nd\ne\n')
     const [lost] = window.state.notes.lost
@@ -581,7 +697,7 @@ describe('an answer nothing waits for any more', () => {
     const { state } = opened().type('a\nB\nc\nd\ne\n').press().saves()
     const window = opened()
     window.state = state
-    window.do({ kind: 'answered', id: 'p/1', answer: { kind: 'conflict' } })
+    window.do({ kind: 'answered', id: 'p/1', answer: { kind: 'conflict', version: 'v:x' } })
     window.do({ kind: 'outcome', id: 'p/1', outcome: { kind: 'forgotten' } })
     window.do({ kind: 'looked', ticket: 9, answer: { kind: 'gone' } })
     window.do({ kind: 'merged', ticket: 9, answer: mergeByLines({ base: '', draft: '', now: '' }) })

@@ -28,7 +28,7 @@ import {
   scrollPastEnd,
 } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
-import { changeBetween, indentOf, type Splice } from '../model/file-text.ts'
+import { indentOf, type Splice } from '../model/file-text.ts'
 import { drawNow, heldPlace, hold } from './held-place.ts'
 import { codeMarks, freshLines, markLines, type CodeMarks } from './code-marks.ts'
 
@@ -61,6 +61,12 @@ const LOOK = EditorView.theme({
     lineHeight: 'var(--omne-leading-wrapped)',
     overflow: 'auto',
   },
+  '.cm-line': { padding: '0 var(--spacing)' },
+  '.cm-lineNumbers .cm-gutterElement': {
+    minWidth: 'calc(2ch + 2 * var(--spacing))',
+    padding: '0 var(--spacing)',
+  },
+  '.cm-foldGutter': { width: '1em' },
   '.cm-gutters': {
     color: 'var(--omne-ink-faint)',
     backgroundColor: 'transparent',
@@ -121,28 +127,38 @@ const WHOLE = {
   },
 }
 
-export type TypingPlace = Readonly<{ from: number; to: number; scrollTop: number }>
+/** Where the person was in a text. `eye`: the text at `at` stood with its middle at `y` of the window. */
+export type PersonAt = Readonly<{
+  selection: Readonly<{ from: number; to: number }> | null
+  eye: Readonly<{ at: number; y: number }> | null
+}>
 
 export type EditorHands = Readonly<{
-  typed: (splices: readonly Splice[]) => void
+  /** `was`: the text the splices are by. */
+  typed: (splices: readonly Splice[], was: string) => void
   composing: (isComposing: boolean) => void
   openOverlap: (id: number) => void
 }>
 
-export type CodeEditor = Readonly<{
-  wrap: (on: boolean) => void
-  speak: (name: string, language: string) => void
-  allow: (isEditable: boolean) => void
+export type TextPlace = Readonly<{
+  text: () => string
   /** Puts in what others did. The person's caret stays with its text, and the line they look at stays where it is. */
   apply: (splices: readonly Splice[], how: Readonly<{ isOwn: boolean }>) => void
-  mark: (marks: CodeMarks) => void
-  /** The editor came to stand lower by this much: its lines stay where they were, and the caret in sight. */
-  lowered: (by: number) => void
-  bringIntoSight: (at: number) => void
-  focus: () => void
-  turnInto: (text: string) => void
-  destroy: () => void
 }>
+
+export type CodeEditor = TextPlace &
+  Readonly<{
+    wrap: (on: boolean) => void
+    speak: (name: string, language: string) => void
+    allow: (isEditable: boolean) => void
+    mark: (marks: CodeMarks) => void
+    settle: (person: PersonAt) => void
+    /** The editor came to stand lower by this much: its lines stay where they were, and the caret in sight. */
+    lowered: (by: number) => void
+    bringIntoSight: (at: number) => void
+    focus: () => void
+    destroy: () => void
+  }>
 
 export type OpenedCode = Readonly<{
   text: string
@@ -150,15 +166,18 @@ export type OpenedCode = Readonly<{
   language: string
   wrapped: boolean
   isEditable?: boolean
-  typing?: TypingPlace | null
 }>
 
 const isShown = Annotation.define<true>()
 
+const NO_CARET = EditorView.theme({ '.cm-cursorLayer': { display: 'none' } })
+
 const editing = (isEditable: boolean): Extension => [
   EditorState.readOnly.of(!isEditable),
   EditorView.editable.of(isEditable),
-  isEditable ? highlightActiveLine() : EditorView.contentAttributes.of({ tabindex: '0' }),
+  isEditable
+    ? highlightActiveLine()
+    : [EditorView.contentAttributes.of({ tabindex: '0' }), NO_CARET],
 ]
 
 function handed({ typed, composing }: EditorHands): Extension {
@@ -170,7 +189,7 @@ function handed({ typed, composing }: EditorHands): Extension {
       update.changes.iterChanges((from, to, _start, _end, insert) =>
         splices.push({ from, to, insert: insert.toString() }),
       )
-      typed(splices)
+      typed(splices, update.startState.doc.toString())
     }),
     EditorView.domEventHandlers({
       compositionstart: () => {
@@ -210,7 +229,7 @@ function applied(view: EditorView, splices: readonly Splice[], isOwn: boolean): 
     annotations: [isShown.of(true), Transaction.addToHistory.of(isOwn)],
     effects: isOwn ? [] : freshLines(changes),
   })
-  if (held !== null) hold(view, { at: follow(held.at), top: held.top })
+  if (held !== null) hold(view, { at: follow(held.at), y: held.y })
 }
 
 function loadLanguage(
@@ -256,13 +275,12 @@ export function openCode(
 ): CodeEditor {
   const [language, label] = [new Compartment(), new Compartment()]
   const [wrapping, access] = [new Compartment(), new Compartment()]
-  const { text, name, wrapped, isEditable = false, typing = null } = code
+  const { text, name, wrapped, isEditable = false } = code
   const wrap = (on: boolean) => (on ? EditorView.lineWrapping : [])
   const view = new EditorView({
     parent,
     state: EditorState.create({
       doc: text,
-      ...(typing !== null && { selection: { anchor: typing.from, head: typing.to } }),
       extensions: [
         BASE,
         label.of(labelled(name)),
@@ -289,11 +307,8 @@ export function openCode(
   })
   let spoken = { name, language: code.language }
   let forget = loadLanguage(view, spoken, language)
-  if (typing !== null) {
-    view.focus()
-    view.scrollDOM.scrollTop = typing.scrollTop
-  }
   return {
+    text: () => view.state.doc.toString(),
     wrap: on => view.dispatch({ effects: wrapping.reconfigure(wrap(on)) }),
     speak: (called, inLanguage) => {
       if (called === spoken.name && inLanguage === spoken.language) return
@@ -307,6 +322,13 @@ export function openCode(
     mark: marks => {
       view.dispatch({ effects: markLines(marks) })
       view.requestMeasure()
+    },
+    settle: ({ selection, eye }) => {
+      if (selection !== null) {
+        view.dispatch({ selection: { anchor: selection.from, head: selection.to } })
+        view.focus()
+      }
+      if (eye !== null) hold(view, eye)
     },
     lowered: by => {
       // Whoever reads from the very top has it pushed down, rather than its first lines covered.
@@ -322,7 +344,6 @@ export function openCode(
       view.dispatch({ effects: EditorView.scrollIntoView(at, { yMargin: height / 3 }) })
     },
     focus: () => view.focus(),
-    turnInto: now => view.dispatch({ changes: changeBetween(view.state.doc.toString(), now) }),
     destroy: () => {
       forget()
       view.destroy()

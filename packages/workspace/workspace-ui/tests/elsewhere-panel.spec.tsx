@@ -51,7 +51,7 @@ it('begins with where the file was, its name chosen, so that typing gives it ano
 })
 
 it('says beside the path why it was not put there, and Escape gives it up', async () => {
-  const { answer } = await asked({ kind: 'conflict' }, [])
+  const { answer } = await asked({ kind: 'conflict', version: null }, [])
   expect(screen.queryByRole('combobox')).toBeNull()
   await press('存在这里')
   expect(screen.getByRole('status').textContent).toBe('src/cart.ts 已经有了，换个名字')

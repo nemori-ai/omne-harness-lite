@@ -24,7 +24,8 @@ export const fileViewerKey = serviceKey<FileViewer>('file-view.viewer')
 export type FileViewUiOptions = FileViewHost &
   Readonly<{
     maxBytes?: number
-    /** Where drafts are kept on this device. Without it they last as long as the window. */
+    /** Where drafts are kept on this device, apart for each person who signs in. Without it they last as long as the
+     * window. */
     drafts?: DeviceDrafts
     /** Whoever keeps what a person set. Without it, or while it is not there, the defaults hold. */
     settings?: ServiceKey<SettingsKeeper>
@@ -55,11 +56,11 @@ export function createFileViewUiModule({
     apply(shell, { keeper }, provide) {
       const limit = maxBytes === undefined ? {} : { maxBytes }
       const { mostWrites, stop } = followSettings(keeper, shell.scope)
-      const desk = new FileDesk({ drafts, mostWrites })
+      const desk = new FileDesk({ drafts, mostWrites, person: shell.scope })
       contributeSave(shell, desk)
       provide(fileViewerKey, {
         draw: file => <FileView {...file} host={host} desk={desk} {...limit} />,
-        drafts: desk.drafts,
+        drafts: desk.marks,
       })
       return stop
     },

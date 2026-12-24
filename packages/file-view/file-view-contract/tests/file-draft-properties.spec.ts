@@ -1,8 +1,10 @@
 import fc from 'fast-check'
 import { expect, it } from 'vitest'
 import {
+  asksOnceMerged,
   brokenBy,
   DRAFT_ACTS,
+  givesUpInSilence,
   mergeByLines,
   settlingFor,
   type DraftAct,
@@ -41,6 +43,9 @@ it('keeps what the person typed, lets nothing unseen vanish, asks only where bot
     'merging',
     'waiting',
     'asking',
+    'composing',
+    'not-there',
+    'not-caught-up',
     'comparing',
     'saved',
     'set-aside',
@@ -75,6 +80,16 @@ it.each<[string, WorldRules, RegExp]>([
     'a source that writes over whatever is there',
     { ...RULES, isConditional: false },
     /nobody saw/u,
+  ],
+  [
+    'a draft that takes silence for a failed save',
+    { ...RULES, step: givesUpInSilence },
+    /behind the back/u,
+  ],
+  [
+    'a draft that asks where the two sides went together',
+    { ...RULES, isApart: true, step: asksOnceMerged },
+    /both kept apart/u,
   ],
 ])('finds out %s', async (_what, rules, said) => {
   const found = await fc.check(

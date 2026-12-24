@@ -1,5 +1,4 @@
 import {
-  shownContent,
   type FileContent,
   type FileDraft,
   type LostLines,
@@ -9,27 +8,18 @@ import { CopyButton, InlineNotice, LoadingState } from '@omne-harness/ui-kit'
 import { useEffect, useState } from 'react'
 import type { FileNote } from '../model/file-words.ts'
 import type { OpenFile } from '../model/open-file.ts'
+import { linesIn, readable } from './draft-marks.ts'
 import { TwoVersions, Version } from './two-versions.tsx'
-
-const linesOfText = (text: string): readonly string[] => text.split(/(?<=\n)/u)
 
 function LostVersions({
   file,
   state,
   lost,
 }: Readonly<{ file: OpenFile; state: FileDraft; lost: LostLines }>) {
-  const content = shownContent(state)
-  const { start, count } = lost.draft
-  const now =
-    typeof content === 'string'
-      ? linesOfText(content)
-          .slice(start, start + count)
-          .join('')
-      : ''
   return (
     <TwoVersions
       mine={lost.mine}
-      now={now}
+      now={linesIn(readable(state.read.content), lost.now)}
       by={lost.by}
       acts={[
         { label: '放回去', run: () => file.putBack(lost.id) },

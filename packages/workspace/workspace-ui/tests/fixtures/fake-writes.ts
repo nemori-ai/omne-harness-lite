@@ -16,7 +16,13 @@ type Given =
   | Readonly<{ kind: 'parts'; count: number; version: string }>
 type Role = 'content' | 'base' | 'left' | 'right'
 type Answer = Readonly<{ outcome: string; body?: unknown }>
-type End = Readonly<{ kind: string; version?: string; overwritten?: string | null }>
+type End = Readonly<{
+  kind: string
+  version?: string
+  overwritten?: string | null
+  path?: string
+  present?: string | null
+}>
 type Put = Readonly<{ kind: 'put'; content: Given; over: string | null }>
 
 const textOf = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
@@ -75,7 +81,10 @@ export function fakeWrites(held: Map<string, unknown>) {
     )
       return { outcome: 'not-found', body: { what: 'path' } }
     const present = typeof there === 'string' ? versionOf(there) : null
-    if (present !== over) return { outcome: 'conflict', body: { path, present } }
+    if (present !== over) {
+      fates.set(id, { kind: 'conflict', path, present })
+      return { outcome: 'conflict', body: { path, present } }
+    }
     const put = read(id, 'content', content)
     const { race } = state
     state.race = null

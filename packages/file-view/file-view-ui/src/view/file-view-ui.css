@@ -33,25 +33,32 @@
     font-family: var(--omne-font-mono);
     font-size: var(--omne-text-caption);
   }
-  /* Stands where the lines of the editor will. */
+  /* Its lines stand and break where those of the editor will, with the room its scrollbar takes. */
   .omne-code-plain {
     display: flex;
     flex: 1 1 0;
     min-height: 0;
     padding-block-start: var(--spacing);
-    padding-inline-start: calc(var(--omne-space-page) + var(--omne-space-inline) + var(--spacing));
+    font-family: var(--omne-font-mono);
+    font-size: var(--omne-text-caption);
   }
   .omne-code-plain > [data-slot='textarea'] {
     min-height: 0;
     padding: 0;
+    padding-inline-end: var(--spacing);
     border: 0;
+    border-radius: 0;
     resize: none;
     field-sizing: fixed;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+    word-break: break-word;
     color: var(--omne-code-ink);
     background: transparent;
     caret-color: var(--omne-accent);
-    font-family: var(--omne-font-mono);
-    font-size: var(--omne-text-caption);
+    font: inherit;
     line-height: var(--omne-leading-wrapped);
   }
   .omne-code-plain[data-wrapped='false'] > [data-slot='textarea'] {
@@ -169,6 +176,10 @@
     align-items: center;
     min-height: var(--omne-control-height);
   }
+  /* The ring of a control over it is drawn whole. */
+  .omne-preview-bar + [data-inline-notice] {
+    margin-block-start: var(--omne-ring-room);
+  }
   .omne-preview-bar[data-narrow='true'] {
     gap: var(--spacing);
   }
@@ -251,6 +262,18 @@
   .omne-code-sign[data-side='both'] {
     background: var(--omne-caution-ink);
   }
+  /* Between two lines, as nothing stands there any more. */
+  .omne-code-signs .cm-gutterElement {
+    position: relative;
+  }
+  .omne-code-sign[data-side='gone'] {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: calc(var(--omne-rule-width) / -2);
+    margin: 0;
+    width: auto;
+    height: var(--omne-rule-width);
+  }
   .cm-line {
     transition: background-color var(--omne-motion-layout) var(--omne-motion-ease);
   }
@@ -310,6 +333,8 @@
     overflow: auto;
     color: var(--omne-code-ink);
     background: var(--omne-surface-panel);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     font-style: normal;
     line-height: var(--omne-leading-wrapped);
   }

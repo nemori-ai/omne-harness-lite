@@ -15,7 +15,9 @@ type Fate = Extract<
 /** What became of a write. Only `written` and `unknown` may have changed the file; a reason is words for a person. */
 export type Written =
   | Readonly<{ kind: 'written'; version: string; overwritten: string | null }>
-  | Readonly<{ kind: 'conflict' | 'absent' | 'denied' }>
+  /** `version`: of the file that stands there; null when what stands there is none. */
+  | Readonly<{ kind: 'conflict'; version: string | null }>
+  | Readonly<{ kind: 'absent' | 'denied' }>
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'refused' | 'unavailable'; reason: string }>
 
@@ -76,7 +78,8 @@ export function endOf(end: Extract<Fate, { kind: 'ended' }>['end']): WriteFate {
     case 'unknown':
       return { kind: 'forgotten' }
     case 'conflict':
+      return { kind: 'conflict', version: end.present }
     case 'absent':
-      return { kind: end.kind }
+      return { kind: 'absent' }
   }
 }

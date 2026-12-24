@@ -2,6 +2,7 @@ import type { DraftEvent, DraftStep } from '../src/draft-events.ts'
 import type { FileDraft } from '../src/draft-state.ts'
 import { shownContent } from '../src/draft-work.ts'
 import { chooseSide, openedFile, stepDraft } from '../src/file-draft.ts'
+import type { StepDraft } from '../src/testing/broken-steps.ts'
 import type { SaveAnswer, SaveRequest } from '../src/saving.ts'
 import { mergeOfTwo, placeIn, withPlace } from './two-places.ts'
 
@@ -13,6 +14,9 @@ export const bounds = {
   /** An overlap is settled for the draft without a word. */
   settles: false,
 }
+
+/** How the draft goes on. A model that has to fail puts a broken one here. */
+export const reducer: { step: StepDraft } = { step: stepDraft }
 
 const ORIGINAL = '0\n=\n0\n'
 const OTHERS = ['a', 'b']
@@ -47,13 +51,13 @@ function follow(first: DraftStep) {
     for (const each of todo) {
       if (each.kind === 'save') wire = [...wire, each.request]
       if (each.kind === 'look')
-        next = stepDraft(come, {
+        next = reducer.step(come, {
           kind: 'looked',
           ticket: each.ticket,
           answer: { kind: 'found', now: { content: disk, version: disk } },
         })
       if (each.kind === 'merge')
-        next = stepDraft(come, {
+        next = reducer.step(come, {
           kind: 'merged',
           ticket: each.ticket,
           answer: mergeOfTwo(each.request, bounds.settles),
@@ -69,7 +73,7 @@ function follow(first: DraftStep) {
     lastTicket: state.kind === 'overlapping' ? state.lastTicket : 0,
   }
 }
-const step = (event: DraftEvent) => follow(stepDraft(state, event))
+const step = (event: DraftEvent) => follow(reducer.step(state, event))
 
 function write(place: number) {
   if (writes >= bounds.writes) return
@@ -101,7 +105,7 @@ export const saveArrives = () => {
   if (save === undefined) return
   wire = rest
   if (save.expected !== disk) {
-    reply = { id: save.id, answer: { kind: 'conflict' } }
+    reply = { id: save.id, answer: { kind: 'conflict', version: disk } }
     return
   }
   const put = String(save.content)

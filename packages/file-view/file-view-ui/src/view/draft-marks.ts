@@ -13,15 +13,30 @@ import {
   type Splice,
 } from '../model/file-text.ts'
 import type { CodeMarks, MarkedLines } from './code-marks.ts'
+import type { TextPlace } from './code-editor.ts'
 
 /** Text as well as it can be read: what is not UTF-8 is only looked at. */
 export const readable = (content: FileContent): string =>
   typeof content === 'string' ? content : new TextDecoder().decode(content)
 
-export const editsBetween = (from: FileContent, to: FileContent): readonly Splice[] =>
+const editsBetween = (from: FileContent, to: FileContent): readonly Splice[] =>
   typeof from === 'string' && typeof to === 'string'
     ? drawnEdits(from, to)
     : [changeBetween(drawnText(readable(from)).text, drawnText(readable(to)).text)]
+
+const drawnOf = (content: FileContent): string => drawnText(readable(content)).text
+
+/** Draws the draft as it became. A place that did not show it as it was is set right as a whole. */
+export function redraw(
+  place: TextPlace,
+  { from, to }: Readonly<{ from: FileContent; to: FileContent }>,
+  isOwn: boolean,
+): void {
+  const text = place.text()
+  const splices =
+    text === drawnOf(from) ? editsBetween(from, to) : [changeBetween(text, drawnOf(to))]
+  place.apply(splices, { isOwn })
+}
 
 export const linesIn = (text: string, { start, count }: LineSpan): string => {
   const lines = text.split('\n')
@@ -47,10 +62,17 @@ export function marksOf(state: FileDraft, open: number | null, card: HTMLElement
       ({ draft }) =>
         span.start >= draft.start + draft.count || span.start + span.count <= draft.start,
     )
+  const isBeside = (after: number): boolean =>
+    overlaps.every(({ draft }) => after < draft.start || after > draft.start + draft.count)
   return {
     mine: ownLines(state).filter(isApart).map(placed),
     others: state.notes.others.flatMap(({ by, lines }) =>
       lines.filter(isApart).map(span => ({ ...placed(span), by })),
+    ),
+    takenOut: state.notes.others.flatMap(({ takenOut }) =>
+      takenOut
+        .filter(({ after }) => isBeside(after))
+        .map(({ after }) => starts[Math.min(after, starts.length - 1)] ?? 0),
     ),
     overlaps: overlaps.map(({ id, by, draft }) => ({
       ...placed(draft),

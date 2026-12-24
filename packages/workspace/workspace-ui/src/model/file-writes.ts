@@ -59,7 +59,7 @@ export function fileWrites(client: Client, names: SaveNames): FileWrites {
             return said(version === null ? UNKNOWN : { kind: 'written', version, overwritten })
           }
           case 'conflict':
-            return said({ kind: 'conflict' })
+            return said({ kind: 'conflict', version: answer.body.present })
           case 'limited':
             return said(FULL[answer.body.what])
           case 'not-committed':

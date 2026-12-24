@@ -63,7 +63,11 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
   let hasUnread = false
   let stop: (() => void) | undefined
   const standing = new FileStanding(
-    { name, origin, writable: savingOf(file, { reads, writes }, sending) },
+    {
+      name,
+      origin,
+      writable: savingOf(file, { reads, writes }, { sending, lookAgain: () => lookAgain() }),
+    },
     given.first,
   )
 
@@ -94,16 +98,14 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
     adopt(part, names.take())
   })
 
-  function sending(): (saved: SavedThere) => Promise<void> {
+  function sending(): (saved: SavedThere) => void {
     const nothingWritten = names.saving()
-    return async ({ written, content, expected }) => {
+    return ({ written, content, expected }) => {
       if (written.kind !== 'written') nothingWritten()
       else if (standing.seen.version === expected) {
         standing.see({ version: written.version, bytes: bytesOf(content).byteLength })
         standing.settle()
       }
-      const looked = lookAgain()
-      if (written.kind === 'conflict' || written.kind === 'absent') await looked
       if (written.kind !== 'denied') return
       standing.shut = NO_WRITING
       tell({ kind: 'changed' })

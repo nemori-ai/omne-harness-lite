@@ -1,12 +1,12 @@
 import { languageOf } from '@omne-harness/file-kind'
 import { shownContent, type FileDraft } from '@omne-harness/file-view-contract'
-import { CopyButton, IconButton, UndoIcon, WrapIcon } from '@omne-harness/ui-kit'
+import { CopyButton, DeleteIcon, IconButton, WrapIcon } from '@omne-harness/ui-kit'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { createPortal } from 'react-dom'
-import { drawnText, typedInto } from '../model/file-text.ts'
+import { createPortal, flushSync } from 'react-dom'
+import { changeBetween, drawnText, splicesAfter, typedInto } from '../model/file-text.ts'
 import type { OpenFile } from '../model/open-file.ts'
-import type { CodeEditor, EditorHands } from './code-editor.ts'
-import { editsBetween, linesIn, marksOf, readable } from './draft-marks.ts'
+import type { CodeEditor, EditorHands, TextPlace } from './code-editor.ts'
+import { linesIn, marksOf, readable, redraw } from './draft-marks.ts'
 import { usePlainField, type Code, type PlainField } from './plain-field.tsx'
 import { PreviewTools } from './preview-tools.tsx'
 import { TwoVersions } from './two-versions.tsx'
@@ -26,20 +26,37 @@ const drawnNow = (file: OpenFile): string => {
   return content.kind === 'open' ? drawnText(readable(shownContent(content.state))).text : ''
 }
 
-function handsOn(file: OpenFile, openOverlap: (id: number) => void): EditorHands {
+/** What is typed goes into the draft, and only by what the draft says: a place that shows something else is set right. */
+function handsOn(
+  file: OpenFile,
+  { place, openOverlap }: Readonly<{ place: () => TextPlace; openOverlap: (id: number) => void }>,
+): EditorHands {
   return {
-    typed: splices => {
+    typed: (splices, was) => {
       const { content } = file.read()
       if (content.kind !== 'open') return
       const before = shownContent(content.state)
-      if (typeof before === 'string') file.type(typedInto(before, splices))
+      if (typeof before !== 'string') return
+      const { text } = drawnText(before)
+      const isSame = was === text
+      const typed = typedInto(
+        before,
+        isSame ? splices : splicesAfter(changeBetween(was, text), splices),
+      )
+      file.type(typed)
+      const { content: after } = file.read()
+      const isTaken = after.kind === 'open' && shownContent(after.state) === typed
+      if (isSame && isTaken) return
+      const [shown, drawn] = [place().text(), drawnNow(file)]
+      if (shown !== drawn) place().apply([changeBetween(shown, drawn)], { isOwn: false })
     },
     composing: file.compose,
     openOverlap,
   }
 }
 
-/** The editor, once it has loaded; it takes over from the plain field where the person is in it. */
+/** The editor, once it has loaded. It takes over from the plain field in one go, where the person is in it: whatever
+ * comes next finds the editor in its place. */
 function useEditor(
   file: OpenFile,
   { plain, hands, code }: Readonly<{ plain: PlainField; hands: EditorHands; code: Code }>,
@@ -58,10 +75,11 @@ function useEditor(
         latest.current.plain.whenSettled(() => {
           if (!live || place.current === null) return
           const now = latest.current
-          const text = drawnNow(file)
-          const typing = now.plain.typing()
-          opened = openCode(place.current, { ...now.code, text, typing }, now.hands)
-          setEditor(opened)
+          const person = now.plain.person()
+          const code = openCode(place.current, { ...now.code, text: drawnNow(file) }, now.hands)
+          opened = code
+          flushSync(() => setEditor(code))
+          code.settle(person)
         }),
       () => undefined,
     )
@@ -128,15 +146,26 @@ function OpenOverlap({
 function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraft; code: Code }>) {
   const [open, setOpen] = useState<number | null>(null)
   const [sought, seek] = useState<Readonly<{ overlap: number }> | null>(null)
-  const hands = useMemo(() => handsOn(file, id => setOpen(now => (now === id ? null : id))), [file])
+  const typedIn = useRef<TextPlace>(null)
+  const hands = useMemo(
+    () =>
+      handsOn(file, {
+        place: () => typedIn.current ?? plain,
+        openOverlap: id => setOpen(now => (now === id ? null : id)),
+      }),
+    [file],
+  )
   const plain = usePlainField(hands)
   const { place, editor } = useEditor(file, { plain, hands, code })
+  useLayoutEffect(() => {
+    typedIn.current = editor
+  }, [editor])
   const text = useMemo(() => drawnNow(file), [file, editor])
   const card = useMemo(newCard, [open])
   useLayoutEffect(
     () =>
       file.attach({
-        show: (from, to, isOwn) => (editor ?? plain).apply(editsBetween(from, to), { isOwn }),
+        show: (from, to, isOwn) => redraw(editor ?? plain, { from, to }, isOwn),
         pointTo: overlap => {
           setOpen(overlap)
           seek({ overlap })
@@ -162,11 +191,11 @@ function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraf
     above.current = offsetTop
     if (by !== 0) editor?.lowered(by)
   })
-  const isWhole = state.kind === 'overlapping' && state.overlaps.kind === 'whole'
+  const hasNoLines = state.kind === 'overlapping' && state.overlaps.kind === 'whole'
   const sides = <OpenOverlap file={file} state={state} open={open} chosen={() => editor?.focus()} />
   return (
     <>
-      {isWhole ? sides : createPortal(sides, card)}
+      {hasNoLines || editor === null ? sides : createPortal(sides, card)}
       <div ref={place} className="omne-media-code-reader" />
       {editor === null ? plain.draw(text, code) : null}
     </>
@@ -190,7 +219,7 @@ export function EditedText({
       <PreviewTools>
         {state.kind === 'clean' ? null : (
           <IconButton label="不要没存的改动" size="icon-compact" onClick={file.discard}>
-            <UndoIcon aria-hidden="true" />
+            <DeleteIcon aria-hidden="true" />
           </IconButton>
         )}
         <IconButton

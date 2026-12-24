@@ -25,7 +25,8 @@ export type DraftEvent =
   | Readonly<{ kind: 'let-be' }>
 
 export type DraftTodo =
-  | Readonly<{ kind: 'look'; ticket: number }>
+  /** `met`: a save was turned away for this version, so what was read last is no answer until the source has another. */
+  | Readonly<{ kind: 'look'; ticket: number; met: string | null }>
   | Readonly<{ kind: 'read-aside'; ticket: number; aside: SetAside }>
   | Readonly<{ kind: 'merge'; ticket: number; request: MergeRequest }>
   | Readonly<{ kind: 'save'; request: SaveRequest }>

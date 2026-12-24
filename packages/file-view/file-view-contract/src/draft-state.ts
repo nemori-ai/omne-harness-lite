@@ -26,7 +26,8 @@ export type SaveRun = Readonly<{
 
 export type Sent = Readonly<{ id: string; put: FileContent }>
 
-export type Looking = Readonly<{ kind: 'looking'; ticket: number }>
+/** `met`: the version a save was turned away for. What was read last is not what stands there. */
+export type Looking = Readonly<{ kind: 'looking'; ticket: number; met: string | null }>
 
 export type UnsettledSave = Sent & Readonly<{ run: SaveRun; before: FileVersion }>
 
@@ -61,17 +62,24 @@ export type Catching = Looking | TakingIn
 export type Said =
   | Readonly<{ kind: 'saved'; withOthers: boolean }>
   | Readonly<{ kind: 'refused' | 'unavailable' | 'not-read'; reason: string }>
-  | Readonly<{ kind: 'keeps-changing' }>
+  /** `not-there`: the save did not come to the file. `not-caught-up`: what it met could not be read yet. */
+  | Readonly<{ kind: 'keeps-changing' | 'not-there' | 'not-caught-up' }>
   | Readonly<{ kind: 'set-aside'; aside: SetAside; lines: readonly LineSpan[] }>
 
-/** One change made by others, by the lines of the draft. A span of no lines is where some were taken out. */
-export type OthersChange = Readonly<{ by: string | null; lines: readonly LineSpan[] }>
+export type TakenOut = Readonly<{ after: number; count: number }>
+
+export type OthersChange = Readonly<{
+  by: string | null
+  lines: readonly LineSpan[]
+  takenOut: readonly TakenOut[]
+}>
 
 export type LostLines = Readonly<{
   id: number
   saved: LineSpan
   mine: string
   draft: LineSpan
+  now: LineSpan
   by: string | null
 }>
 
@@ -116,6 +124,7 @@ export type SavingFile = Watched &
     run: SaveRun
     step:
       | Catching
+      | Readonly<{ kind: 'composing' }>
       | (Sent & Readonly<{ kind: 'sending' }>)
       | Readonly<{ kind: 'reading-aside'; ticket: number; of: AsideSave }>
   }>

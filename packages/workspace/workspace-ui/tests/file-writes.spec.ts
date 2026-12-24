@@ -21,8 +21,9 @@ it('a content is written over the version it was made from, and over no other', 
   const mine = { kind: 'written', version: versionOf('mine'), overwritten: null }
   expect(await writes.put(cart, names.next(), 'mine', over)).toEqual(mine)
   expect(fake.held('src/cart.ts')).toBe('mine')
-  expect(await writes.put(cart, names.next(), 'again', over)).toEqual({ kind: 'conflict' })
-  expect(await writes.put(cart, names.next(), 'new', null)).toEqual({ kind: 'conflict' })
+  const met = { kind: 'conflict', version: versionOf('mine') }
+  expect(await writes.put(cart, names.next(), 'again', over)).toEqual(met)
+  expect(await writes.put(cart, names.next(), 'new', null)).toEqual(met)
   expect(fake.held('src/cart.ts')).toBe('mine')
 })
 

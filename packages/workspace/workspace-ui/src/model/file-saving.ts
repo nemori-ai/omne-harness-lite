@@ -3,7 +3,13 @@ import { PART_BYTES, readParts } from './file-parts.ts'
 import { unreadable, type FileAt, type FileReads } from './file-reads.ts'
 import type { FileWrites } from './file-writes.ts'
 import { NO_WRITING } from './words.ts'
-import type { Written } from './write-ends.ts'
+import type { WriteFate, Written } from './write-ends.ts'
+
+/** Not a version of anything: looking again finds out that it is not there. */
+const NO_FILE = ''
+
+const hasMetAnother = ({ kind }: Written | WriteFate): boolean =>
+  kind === 'conflict' || kind === 'absent'
 
 export type SavedThere = Readonly<{ written: Written; content: FileContent; expected: string }>
 
@@ -13,10 +19,10 @@ function settledOf(written: Exclude<Written, { kind: 'unknown' }>): SettledSave 
       const { version, overwritten } = written
       return { kind: 'saved', version, ...(overwritten !== null && { aside: { id: overwritten } }) }
     }
-    // Reading it again finds out that it is not there.
-    case 'absent':
     case 'conflict':
-      return { kind: 'conflict' }
+      return { kind: 'conflict', version: written.version ?? NO_FILE }
+    case 'absent':
+      return { kind: 'conflict', version: NO_FILE }
     case 'denied':
       return { kind: 'refused', reason: NO_WRITING }
     case 'refused':
@@ -25,12 +31,17 @@ function settledOf(written: Exclude<Written, { kind: 'unknown' }>): SettledSave 
   }
 }
 
-/** How a file is saved. `sending` hears of a save as it begins, and what it gives back of what became of it: the draft
- * is told only after that is over. */
+export type SeenAnew = Readonly<{
+  /** Hears of a save as it begins, and what it gives back of what became of it. */
+  sending: () => (saved: SavedThere) => void
+  lookAgain: () => Promise<void>
+}>
+
+/** How a file is saved. The draft is told that it met another version only once that one was looked at. */
 export function savingOf(
   file: FileAt,
   { reads, writes }: Readonly<{ reads: FileReads; writes: FileWrites }>,
-  sending: () => (saved: SavedThere) => Promise<void>,
+  { sending, lookAgain }: SeenAnew,
 ): SourceAccess {
   return {
     kind: 'writable',
@@ -39,11 +50,14 @@ export function savingOf(
       const settle = sending()
       const written = await writes.put(file, id, content, expected)
       if (written.kind === 'unknown') return written
-      await settle({ written, content, expected })
+      settle({ written, content, expected })
+      const looked = lookAgain()
+      if (hasMetAnother(written)) await looked
       return settledOf(written)
     },
     async outcomeOf(id) {
       const fate = await writes.fate(file.at, id)
+      if (hasMetAnother(fate)) await lookAgain()
       switch (fate.kind) {
         case 'never-seen':
           return { kind: 'never-arrived' }

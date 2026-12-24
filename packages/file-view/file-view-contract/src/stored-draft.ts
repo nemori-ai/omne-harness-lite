@@ -24,6 +24,7 @@ function openSave(state: FileDraft): UnsettledSave | null {
   switch (step?.kind) {
     case undefined:
     case 'looking':
+    case 'composing':
       return null
     case 'sending':
       return state.kind === 'saving'

@@ -3,7 +3,6 @@ import {
   shownContent,
   wayToKeep,
   type FileContent,
-  type FileDraft,
   type FileSource,
   type SourceFacts,
 } from '@omne-harness/file-view-contract'
@@ -23,6 +22,7 @@ import {
 import type { FileViewHost } from '../host.ts'
 import { FileDesk } from '../model/file-desk.ts'
 import { noteOf, NOT_UTF8, statusOf } from '../model/file-words.ts'
+import type { DraftShelf } from '../model/draft-shelf.ts'
 import { OpenFile, type OpenedFile } from '../model/open-file.ts'
 import { isFileLink } from '../model/preview-document.ts'
 import { sizeWords } from '../model/size-words.ts'
@@ -72,29 +72,31 @@ function useFollow(source: FileSource, openWeb: ShownFile['openWeb']) {
   return { said, follow }
 }
 
-type Held = Readonly<{ asked: FileSource; file: OpenFile; id: number }>
+type Held = Readonly<{ asked: FileSource; shelf: DraftShelf; file: OpenFile; id: number }>
 
-/** The open file of a source. It stays the same one when the file moved and its new source is what is asked for. */
+/** The open file of a source. It stays the same one when the file moved, and never when another person signed in. */
 function useOpenFile(source: FileSource, desk: FileDesk, moved: ShownFile['moved']): Held {
   const tell = useRef(moved)
   useLayoutEffect(() => {
     tell.current = moved
   })
+  const shelf = useSyncExternalStore(desk.watchShelf, desk.shelf)
   const opened = (id: number): Held => ({
     asked: source,
+    shelf,
     id,
     file: new OpenFile({
       source,
-      shelf: desk.drafts,
+      shelf,
       mostWrites: desk.mostWrites,
       moved: to => tell.current?.(to),
     }),
   })
   const [held, hold] = useState(() => opened(0))
   let now = held
-  if (source !== held.asked) {
+  if (source !== held.asked || shelf !== held.shelf) {
     const known = [held.asked.identity, held.file.read().source.identity]
-    const isSame = known.includes(source.identity)
+    const isSame = shelf === held.shelf && known.includes(source.identity)
     now = isSame ? { ...held, asked: source } : opened(held.id + 1)
     hold(now)
   }
@@ -103,14 +105,24 @@ function useOpenFile(source: FileSource, desk: FileDesk, moved: ShownFile['moved
   return now
 }
 
-function accessOf(state: FileDraft, facts: SourceFacts) {
+/** Whether the person can type here, and why they cannot save what they typed. */
+function accessOf({ state, isTypedElsewhere }: OpenedFile, { access }: SourceFacts) {
   const isText = typeof shownContent(state) === 'string'
-  const reason = !isText ? NOT_UTF8 : facts.access.kind === 'read-only' ? facts.access.reason : null
-  return { reason, isEditable: isText && (reason === null || state.kind !== 'clean') }
+  const reason = !isText
+    ? NOT_UTF8
+    : access.kind === 'read-only'
+      ? access.reason
+      : isTypedElsewhere
+        ? '正在另一处改着'
+        : null
+  const isEditable = isText && !isTypedElsewhere && (reason === null || state.kind !== 'clean')
+  return { reason, isEditable }
 }
 
-function keepingOf(file: OpenFile, { state, elsewhere }: OpenedFile): Keeping | null {
+function keepingOf(file: OpenFile, opened: OpenedFile): Keeping | null {
+  const { state, elsewhere, isTypedElsewhere } = opened
   const { source } = file.read()
+  if (isTypedElsewhere) return null
   const way = wayToKeep(state, source)
   if (way === 'elsewhere')
     return { kind: way, isAsking: elsewhere.isAsking, run: () => void file.saveElsewhere() }
@@ -129,7 +141,7 @@ function KeepingPlace({
   opened,
   facts,
 }: Readonly<{ file: OpenFile; opened: OpenedFile; facts: SourceFacts }>) {
-  const { reason } = accessOf(opened.state, facts)
+  const { reason } = accessOf(opened, facts)
   const keeping = keepingOf(file, opened)
   return (
     <>
@@ -161,7 +173,7 @@ function OpenedBody({ chosen: { previewer, mediaType }, file, opened, given }: B
   if (previewer.view === 'text') {
     if (isBinary(shownContent(state), previewer.mayBeBinary))
       return previewer.mayBeBinary ? <NoPreview /> : <p role="status">文件无法解码。</p>
-    const { isEditable } = accessOf(state, given.facts)
+    const { isEditable } = accessOf(opened, given.facts)
     return <EditedText file={file} state={state} name={given.facts.name} isEditable={isEditable} />
   }
   const { view: View, opening } = previewer
@@ -204,7 +216,7 @@ export function FileView({
   const { file, id } = useOpenFile(asked, desk, moved)
   const { source, content } = useSyncExternalStore(file.watch, file.read)
   const facts = useSyncExternalStore(source.watch, source.facts)
-  const places = useSyncExternalStore(desk.drafts.watch, desk.drafts.read)
+  const places = useSyncExternalStore(desk.marks.watch, desk.marks.read)
   const chosen = previewerOf(facts.mediaType ?? UNKNOWN_TYPE, facts.bytes, facts.name)
   const isOver = facts.bytes > maxBytes
   const isWanted = chosen !== undefined && !isOver
