@@ -74,6 +74,26 @@ export const DEFAULT_RELEASE_DETAIL_POLICY: ReleaseDetailPolicy = Object.freeze(
 const MAX_TARGET_KEY = 2048
 
 const codePoints = (value: string) => [...value].length
+
+/** A list as rows a card takes: nothing of it is left out, and what is cut of one entry says how long it was. */
+export function releaseRowsOf(
+  label: string,
+  entries: readonly string[],
+  { maxItems, maxItem }: ReleaseDetailPolicy = DEFAULT_RELEASE_DETAIL_POLICY,
+): readonly ReleaseRow[] {
+  const cut = (entry: string) => {
+    const length = codePoints(entry)
+    if (length <= maxItem) return entry
+    const end = `…（共 ${String(length)} 字）`
+    return `${[...entry].slice(0, maxItem - codePoints(end)).join('')}${end}`
+  }
+  if (entries.length <= maxItems) return [{ label, value: entries.map(cut) }]
+  return Array.from({ length: Math.ceil(entries.length / maxItems) }, (_, at) => {
+    const from = at * maxItems
+    const part = entries.slice(from, from + maxItems).map(cut)
+    return { label: `${label} ${String(from + 1)} 到 ${String(from + part.length)}`, value: part }
+  })
+}
 const fits = (value: unknown, max: number): value is string =>
   typeof value === 'string' &&
   value.isWellFormed() &&

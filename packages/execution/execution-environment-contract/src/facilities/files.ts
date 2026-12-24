@@ -110,7 +110,7 @@ export type FileSkips = {
   readonly first: readonly string[]
 }
 
-/** With a slash, a glob or a part is about the path below the start. A part is as written, or a glob when it has a star. */
+/** With a slash, a glob or a part is about the path below the start. In a part a star is any text, the rest as written. */
 export type FileSearchPattern =
   | { readonly by: 'name'; readonly glob: string }
   | { readonly by: 'part'; readonly part: string }
@@ -151,6 +151,13 @@ export type FileSearchEnd =
       readonly stopped: 'hits' | 'entries' | 'time'
     }
 
+export type FileSearchRejection = {
+  readonly kind: 'rejected'
+  readonly requestId: string
+  readonly reason: 'invalidInput'
+  readonly pattern?: 'tooLarge'
+}
+
 export interface FileSystemFacility<P> {
   read(
     request: FileRequest<P> & { readonly offsetBytes?: number; readonly limitBytes?: number },
@@ -189,12 +196,13 @@ export interface FileSystemFacility<P> {
     }>
   >
   search(request: FileSearchRequest<P>): Promise<
-    FacilityResult<{
-      readonly root: FileIdentity
-      readonly hits: readonly FileSearchHit[]
-      readonly skipped: readonly FileSkips[]
-      readonly end: FileSearchEnd
-    }>
+    | FacilityResult<{
+        readonly root: FileIdentity
+        readonly hits: readonly FileSearchHit[]
+        readonly skipped: readonly FileSkips[]
+        readonly end: FileSearchEnd
+      }>
+    | FileSearchRejection
   >
   mkdir(
     request: FileRequest<P> & { readonly parents: boolean },

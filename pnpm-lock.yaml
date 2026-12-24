@@ -471,7 +471,7 @@ catalogs:
 packageExtensionsChecksum: sha256-3MGTjzmjlgnhjcqVqzjDdnL5Y1xWwi2kaTEc0nFiVqM=
 
 patchedDependencies:
-  '@earendil-works/pi-codemode@1.6.0': f9e35b5b0d088e944675b34a63f53a04e29185dac89ee5b5f3054ac1a83cef52
+  '@earendil-works/pi-codemode@1.6.0': dd056b176e29d03ce4ec2563876b5e84d4228cae13b7a2470809374eef0c8bae
   app-builder-lib@26.18.0: e1c1032b7cb7a5f233441ce9cb54ce05b5bb15e35d6964ea93fd7095793d6488
   rrule@2.8.1: 5568cd08bde38550aa34fc6e170d3d9551381935a845e2b8a1ec9a37d6298fd6
 
@@ -550,6 +550,9 @@ importers:
 
   apps/agent-browser:
     devDependencies:
+      '@omne-harness/browser':
+        specifier: workspace:*
+        version: link:../../packages/execution/browser
       '@omne-harness/browser-contract':
         specifier: workspace:*
         version: link:../../packages/execution/browser-contract
@@ -695,6 +698,12 @@ importers:
       '@omne-harness/client-assembly':
         specifier: workspace:*
         version: link:../../packages/access/client-assembly
+      '@omne-harness/computer-protocol':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer-protocol
+      '@omne-harness/computer-ui':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer-ui
       '@omne-harness/drb-protocol':
         specifier: workspace:*
         version: link:../../packages/drb/drb-protocol
@@ -1050,12 +1059,18 @@ importers:
       '@omne-harness/computer':
         specifier: workspace:*
         version: link:../../packages/computer/computer
+      '@omne-harness/computer-access':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer-access
       '@omne-harness/computer-contract':
         specifier: workspace:*
         version: link:../../packages/computer/computer-contract
       '@omne-harness/computer-host-local':
         specifier: workspace:*
         version: link:../../packages/computer/computer-host-local
+      '@omne-harness/computer-protocol':
+        specifier: workspace:*
+        version: link:../../packages/computer/computer-protocol
       '@omne-harness/computer-tools':
         specifier: workspace:*
         version: link:../../packages/computer/computer-tools
@@ -3626,6 +3641,40 @@ importers:
         specifier: 'catalog:'
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/computer/computer-access:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@omne-harness/access-cordis-contract':
+        specifier: workspace:*
+        version: link:../../access/access-cordis-contract
+      '@omne-harness/computer-contract':
+        specifier: workspace:*
+        version: link:../computer-contract
+      '@omne-harness/computer-protocol':
+        specifier: workspace:*
+        version: link:../computer-protocol
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+    devDependencies:
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/public-contract':
+        specifier: workspace:*
+        version: link:../../access/public-contract
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/computer/computer-contract:
     dependencies:
       '@omne-harness/execution-environment-contract':
@@ -3677,6 +3726,9 @@ importers:
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
+      '@omne-harness/screen':
+        specifier: workspace:*
+        version: link:../../execution/screen
     devDependencies:
       '@omne-harness/computer-testbed':
         specifier: workspace:*
@@ -3687,6 +3739,25 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/computer/computer-protocol:
+    dependencies:
+      '@omne-harness/public-contract':
+        specifier: workspace:*
+        version: link:../../access/public-contract
+    devDependencies:
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -3751,6 +3822,61 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/computer/computer-ui:
+    dependencies:
+      '@omne-harness/computer-protocol':
+        specifier: workspace:*
+        version: link:../computer-protocol
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/public-contract':
+        specifier: workspace:*
+        version: link:../../access/public-contract
+      '@omne-harness/sdk':
+        specifier: workspace:*
+        version: link:../../access/sdk
+      '@omne-harness/shell-contract':
+        specifier: workspace:*
+        version: link:../../frontend/shell-contract
+      '@omne-harness/ui-kit':
+        specifier: workspace:*
+        version: link:../../frontend/ui-kit
+      react:
+        specifier: 'catalog:'
+        version: 19.3.0
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.0(react@19.3.0)
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@testing-library/dom':
+        specifier: 'catalog:'
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: 'catalog:'
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.0)
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -3857,6 +3983,9 @@ importers:
       '@omne-harness/sql-contract':
         specifier: workspace:*
         version: link:../../storage/sql-contract
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
     devDependencies:
       '@omne-harness/sqlite-provider':
         specifier: workspace:*
@@ -4710,6 +4839,9 @@ importers:
       '@omne-harness/access-cordis-contract':
         specifier: workspace:*
         version: link:../../access/access-cordis-contract
+      '@omne-harness/browser':
+        specifier: workspace:*
+        version: link:../browser
       '@omne-harness/browser-contract':
         specifier: workspace:*
         version: link:../browser-contract
@@ -5092,7 +5224,7 @@ importers:
     dependencies:
       '@earendil-works/pi-codemode':
         specifier: 'catalog:'
-        version: 1.6.0(patch_hash=f9e35b5b0d088e944675b34a63f53a04e29185dac89ee5b5f3054ac1a83cef52)
+        version: 1.6.0(patch_hash=dd056b176e29d03ce4ec2563876b5e84d4228cae13b7a2470809374eef0c8bae)
       '@omne-harness/execution-environment-contract':
         specifier: workspace:*
         version: link:../execution-environment-contract
@@ -19620,7 +19752,7 @@ snapshots:
 
   '@deepseek-ai/cosmokit@1.9.0': {}
 
-  '@earendil-works/pi-codemode@1.6.0(patch_hash=f9e35b5b0d088e944675b34a63f53a04e29185dac89ee5b5f3054ac1a83cef52)':
+  '@earendil-works/pi-codemode@1.6.0(patch_hash=dd056b176e29d03ce4ec2563876b5e84d4228cae13b7a2470809374eef0c8bae)':
     dependencies:
       quickjs-wasi: 3.6.2
 

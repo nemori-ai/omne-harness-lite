@@ -7,6 +7,7 @@ import {
   type Placement,
   type ProviderAcquireInput,
 } from '@omne-harness/execution-environment-contract'
+import type { BrowserInstance } from '@omne-harness/browser'
 import { type BrowserFacility } from '@omne-harness/browser-contract'
 import {
   createHostFilesDomain,
@@ -15,9 +16,11 @@ import {
 import {
   browserTabWhere,
   createBrowserFacility,
+  personalAnswer,
   personBrowser,
   releaseBrowserScope,
   type BrowserSeat,
+  type PersonCall,
   type SeatAnswer,
   type SeatCall,
   browserDevice,
@@ -66,8 +69,8 @@ const everyOperation = (facility: BrowserFacility<unknown>) =>
     ['act', () => facility.act({ ...request(), tab: 't1', steps: [{ do: 'press', key: 'Tab' }] })],
     ['shot', () => facility.shot({ ...request(), tab: 't1', scope: null, longSide: 800 })],
     ['tabs', () => facility.tabs({ ...request(), close: null })],
-    ['give', () => facility.give({ ...request(), tab: 't1', token: 'k1' })],
-    ['takeBack', () => facility.takeBack({ ...request(), tab: 't1', token: 'k1' })],
+    ['give', () => facility.give({ ...request(), tab: 't1', token: 'k1', returnAfterMs: null })],
+    ['takeBack', () => facility.takeBack({ ...request(), tab: 't1', token: 'k1', answered: true })],
     ['signInFacts', () => facility.signInFacts({ ...request(), tab: 't1' })],
   ] as const
 
@@ -121,10 +124,21 @@ describe('the browser facility of one acquisition reaches the browser only throu
         },
       },
       { tenant, call: { op: 'tabs', scope: 'scope-browser', input: { close: null } } },
-      { tenant, call: { op: 'give', scope: 'scope-browser', input: { tab: 't1', token: 'k1' } } },
       {
         tenant,
-        call: { op: 'takeBack', scope: 'scope-browser', input: { tab: 't1', token: 'k1' } },
+        call: {
+          op: 'give',
+          scope: 'scope-browser',
+          input: { tab: 't1', token: 'k1', returnAfterMs: null },
+        },
+      },
+      {
+        tenant,
+        call: {
+          op: 'takeBack',
+          scope: 'scope-browser',
+          input: { tab: 't1', token: 'k1', answered: true },
+        },
       },
       { tenant, call: { op: 'signInFacts', scope: 'scope-browser', input: { tab: 't1' } } },
     ])
@@ -229,138 +243,128 @@ describe('where a tab of the tenant is', () => {
 })
 
 describe("what the person asks of a tenant's browser", () => {
-  const frame = {
-    tab: 't1',
-    image: { width: 4, height: 3, mediaType: 'image/png', bytes: new Uint8Array([1, 2]) },
-    takenAt: '2026-12-18T00:00:00.000Z',
-  }
-  const info = { tab: 't1', url: 'http://s/', title: 'S', hold: { holder: 'agent' } }
   const listed = [
-    { tab: 't1', url: 'http://s/', title: 'S', hold: { holder: 'agent' } },
     {
-      tab: 't2',
-      url: 'http://s/2',
-      title: '',
-      hold: { holder: 'person', window: 'shown', why: 'card', token: 'k' },
+      tab: 't1',
+      scope: 's1',
+      url: 'http://s/',
+      title: 'S',
+      busy: true,
+      hold: { holder: 'agent', locked: false },
     },
   ]
-  const reach = (answer: unknown) => async (ask: (seat: BrowserSeat) => Promise<unknown>) => {
+  const cut = { scope: 's1', notice: 't1/1/taken' }
+  const batch = { by: 'panel', number: 1, inputs: [{ act: 'key', key: 'a' }] } as const
+  const part = { ask: 3, file: 0, name: 'a', part: 1, bytes: new Uint8Array([1]) }
+  const opening = { url: 'http://s/', identity: 'tenant', returnAfterMs: 5 } as const
+  type Ask = (person: ReturnType<typeof personBrowser>) => Promise<unknown>
+  const reach = async (answer: unknown, ask: Ask) => {
     const { seat, asked } = seatAnswering(() => ({ kind: 'answered', answer }))
-    return { got: await ask(seat), asked: asked.map(each => each.call) }
+    return { got: await ask(personBrowser(seat)), asked: asked.map(each => each.call) }
   }
 
-  it.each([
+  it.each<[string, unknown, Ask, unknown]>([
+    ['every tab', listed, person => person.list(tenant), { kind: 'list' }],
     [
-      'the tabs of a scope',
-      listed,
-      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
-      { kind: 'tabs', scope: 's1' },
+      'a tab opened',
+      { kind: 'done', value: 't2' },
+      person => person.open(tenant, 's1', opening),
+      { kind: 'open', scope: 's1', input: opening },
     ],
     [
-      'a shown window',
-      'shown',
-      (seat: BrowserSeat) => personBrowser(seat).show(tenant, 't1', 'yes'),
-      { kind: 'show', tab: 't1', present: 'yes' },
+      'a tab there is no room for',
+      { kind: 'rejected', reason: 'capacity' },
+      person => person.open(tenant, 's1', opening),
+      { kind: 'open', scope: 's1', input: opening },
     ],
     [
-      'a person not there',
-      'not-present',
-      (seat: BrowserSeat) => personBrowser(seat).show(tenant, 't1', 'no'),
-      { kind: 'show', tab: 't1', present: 'no' },
+      'an open nobody knows of',
+      { kind: 'unknown' },
+      person => person.open(tenant, 's1', opening),
+      { kind: 'open', scope: 's1', input: opening },
     ],
     [
-      'a hidden window',
-      'hidden',
-      (seat: BrowserSeat) => personBrowser(seat).hide(tenant, 't1'),
-      { kind: 'hide', tab: 't1' },
+      'a tab taken over',
+      cut,
+      person => person.take(tenant, 't1', 9),
+      { kind: 'take', tab: 't1', returnAfterMs: 9 },
+    ],
+    ['a tab locked', cut, person => person.lock(tenant, 't1'), { kind: 'lock', tab: 't1' }],
+    ['a tab closed', cut, person => person.close(tenant, 't1'), { kind: 'close', tab: 't1' }],
+    ['no such tab', 'not-found', person => person.lock(tenant, 't1'), { kind: 'lock', tab: 't1' }],
+    [
+      'a tab unlocked',
+      'unlocked',
+      person => person.unlock(tenant, 't1'),
+      { kind: 'unlock', tab: 't1' },
+    ],
+    [
+      'an agent to be told',
+      'noted',
+      person => person.heard(tenant, 't1', 'n', true),
+      { kind: 'heard', tab: 't1', notice: 'n', interrupted: true },
     ],
     [
       'the card to ask about',
-      { ask: 'k' },
-      (seat: BrowserSeat) => personBrowser(seat).giveBack(tenant, 't1', null),
+      { kind: 'ask', token: 'k' },
+      person => person.giveBack(tenant, 't1', null),
       { kind: 'giveBack', tab: 't1', card: null },
     ],
     [
       'a card that waits',
-      'card-waits',
-      (seat: BrowserSeat) =>
-        personBrowser(seat).giveBack(tenant, 't1', { token: 'k', waits: 'yes' }),
+      { kind: 'card-waits' },
+      person => person.giveBack(tenant, 't1', { token: 'k', waits: 'yes' }),
       { kind: 'giveBack', tab: 't1', card: { token: 'k', waits: 'yes' } },
     ],
     [
-      'a picture',
-      { info, frame },
-      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
-      { kind: 'picture', tab: 't1' },
+      'a tab given back',
+      { kind: 'returned', ...cut },
+      person => person.giveBack(tenant, 't1', null),
+      { kind: 'giveBack', tab: 't1', card: null },
     ],
     [
-      'no such tab',
-      'not-found',
-      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
-      { kind: 'picture', tab: 't1' },
+      'input that did not get in',
+      'not-operating',
+      person => person.use(tenant, 't1', batch),
+      { kind: 'use', tab: 't1', batch },
     ],
-  ] as const)(
-    'asks the holder by the tenant alone and reads %s',
-    async (_name, answer, ask, call) => {
-      const { got, asked } = await reach(answer)(ask)
-      expect(got).toEqual({ kind: 'answered', value: answer })
-      expect(asked).toEqual([{ op: 'person', call }])
-    },
-  )
+    [
+      'a part of a file out of its order',
+      'not-in-order',
+      person => person.handFile(tenant, 't1', part),
+      { kind: 'handFile', tab: 't1', part },
+    ],
+    [
+      'an answer',
+      'done',
+      person => person.answer(tenant, 't1', 3, { text: 'x' }),
+      { kind: 'answer', tab: 't1', ask: 3, answer: { text: 'x' } },
+    ],
+    [
+      'a login state cleared',
+      'cleared',
+      person => person.clearIdentity(tenant),
+      { kind: 'clearIdentity' },
+    ],
+  ])('asks the holder by the tenant alone and reads %s', async (_name, answer, ask, call) => {
+    const { got, asked } = await reach(answer, ask)
+    expect(got).toEqual({ kind: 'answered', value: answer })
+    expect(asked).toEqual([{ op: 'person', call }])
+  })
 
-  it.each([
-    [
-      'tabs that are not a list',
-      'shown',
-      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
-    ],
-    [
-      'a tab with no hold',
-      [{ tab: 't1', url: 'u', title: 't' }],
-      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
-    ],
-    [
-      'a show answered as a hide',
-      'hidden',
-      (seat: BrowserSeat) => personBrowser(seat).show(tenant, 't1', 'yes'),
-    ],
-    [
-      'a card with no token',
-      { ask: 1 },
-      (seat: BrowserSeat) => personBrowser(seat).giveBack(tenant, 't1', null),
-    ],
-    [
-      'a picture without bytes',
-      { info, frame: { ...frame, image: { ...frame.image, bytes: [1] } } },
-      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
-    ],
-    [
-      'a picture of no tab',
-      { info: { tab: 't1' }, frame },
-      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
-    ],
-    [
-      'a tab with no address',
-      [{ ...info, url: null }],
-      (seat: BrowserSeat) => personBrowser(seat).tabs(tenant, 's1'),
-    ],
-    [
-      'a picture that is not a PNG',
-      { info, frame: { ...frame, image: { ...frame.image, mediaType: 'image/jpeg' } } },
-      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
-    ],
-    [
-      'a picture with no width',
-      { info, frame: { ...frame, image: { ...frame.image, width: '4' } } },
-      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
-    ],
-    [
-      'a picture taken at no time',
-      { info, frame: { ...frame, takenAt: 0 } },
-      (seat: BrowserSeat) => personBrowser(seat).picture(tenant, 't1'),
-    ],
-  ] as const)('takes %s as not known', async (_name, answer, ask) => {
-    expect((await reach(answer)(ask)).got).toEqual({ kind: 'unknown' })
+  it.each<[string, unknown, Ask]>([
+    ['tabs that are not a list', 'shown', person => person.list(tenant)],
+    ['a tab with no hold', [{ ...listed[0], hold: undefined }], person => person.list(tenant)],
+    ['a tab of no scope', [{ ...listed[0], scope: 1 }], person => person.list(tenant)],
+    ['a tab with no address', [{ ...listed[0], url: null }], person => person.list(tenant)],
+    ['a tab opened under no name', { kind: 'done' }, person => person.open(tenant, 's', opening)],
+    ['a lock answered as an unlock', 'unlocked', person => person.lock(tenant, 't1')],
+    ['a turn with no word of a notice', { scope: 's' }, person => person.take(tenant, 't1', null)],
+    ['a card with no token', { kind: 'ask' }, person => person.giveBack(tenant, 't1', null)],
+    ['a return to nobody', { kind: 'returned' }, person => person.giveBack(tenant, 't1', null)],
+    ['input answered as a lock', cut, person => person.use(tenant, 't1', batch)],
+  ])('takes %s as not known', async (_name, answer, ask) => {
+    expect((await reach(answer, ask)).got).toEqual({ kind: 'unknown' })
   })
 
   it.each([
@@ -369,7 +373,55 @@ describe("what the person asks of a tenant's browser", () => {
     [{ kind: 'unknown' }, { kind: 'unknown' }],
   ] as const)('passes on a seat that answered %o', async (answer, reached) => {
     const { seat } = seatAnswering(() => answer)
-    expect(await personBrowser(seat).hide(tenant, 't1')).toEqual(reached)
+    expect(await personBrowser(seat).lock(tenant, 't1')).toEqual(reached)
+  })
+
+  it('has the holder do each to the instance it has, and nothing else', async () => {
+    const calls: unknown[] = []
+    const did =
+      (name: string) =>
+      (...given: unknown[]) => {
+        calls.push([name, ...given])
+        return name
+      }
+    const instance = {
+      list: did('list'),
+      openForPerson: did('open'),
+      closeForPerson: did('close'),
+      clearTenantIdentity: did('clear'),
+      person: {
+        take: did('take'),
+        lock: did('lock'),
+        unlock: did('unlock'),
+        heard: did('heard'),
+        giveBack: did('giveBack'),
+        use: did('use'),
+        answer: did('answer'),
+        handFile: did('handFile'),
+      },
+    } as unknown as BrowserInstance
+    const card = { token: 'k', waits: 'no' } as const
+    const asked: [PersonCall, unknown, unknown[]][] = [
+      [{ kind: 'list' }, 'list', []],
+      [{ kind: 'open', scope: 's', input: opening }, 'open', ['s', opening]],
+      [{ kind: 'close', tab: 't' }, 'close', ['t']],
+      [{ kind: 'take', tab: 't', returnAfterMs: 1 }, 'take', ['t', 1]],
+      [{ kind: 'lock', tab: 't' }, 'lock', ['t']],
+      [{ kind: 'unlock', tab: 't' }, 'unlock', ['t']],
+      [{ kind: 'giveBack', tab: 't', card }, 'giveBack', ['t', card]],
+      [{ kind: 'use', tab: 't', batch }, 'use', ['t', batch]],
+      [{ kind: 'handFile', tab: 't', part }, 'handFile', ['t', part]],
+      [{ kind: 'answer', tab: 't', ask: 2, answer: null }, 'answer', ['t', 2, null]],
+      [{ kind: 'clearIdentity' }, 'clear', []],
+    ]
+    for (const [call, name, given] of asked) {
+      expect(await personalAnswer(instance, call)).toBe(name)
+      expect(calls.splice(0)).toEqual([[name, ...given]])
+    }
+    expect(
+      await personalAnswer(instance, { kind: 'heard', tab: 't', notice: 'n', interrupted: true }),
+    ).toBe('noted')
+    expect(calls).toEqual([['heard', 't', 'n', true]])
   })
 })
 

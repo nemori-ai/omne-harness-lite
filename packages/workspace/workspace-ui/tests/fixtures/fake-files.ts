@@ -216,16 +216,16 @@ async function* ended(end: unknown) {
   return end
 }
 
-/** As the server judges what a person typed: as it stands in the name, and as a glob too when it has a star. */
+/** As the server judges what a person typed: as it stands in the name, or with any text in the place of each star. */
 function namedBy(wanted: string): (path: string) => boolean {
   const star = wanted
     .split('*')
     .map(part => part.replaceAll(/[\\^$.|?+()[\]{}]/gu, '\\$&'))
-    .join('[^/]*')
-  const glob = wanted.includes('*') ? new RegExp(`^${star}$`, 'u') : null
+    .join('.*')
+  const starred = wanted.includes('*') ? new RegExp(`^${star}$`, 'su') : null
   return path => {
     const name = wanted.includes('/') ? path : (path.split('/').at(-1) ?? '')
-    return name.includes(wanted) || (glob?.test(name) ?? false)
+    return name.includes(wanted) || (starred?.test(name) ?? false)
   }
 }
 

@@ -9,7 +9,14 @@ import type {
   ObjectToken,
 } from '@omne-harness/execution-environment-contract'
 import { reject } from '../host-paths.ts'
-import { isListPosition, outsideReads, pageLimit, searchAsked, type SearchBounds } from './ask.ts'
+import {
+  isListPosition,
+  outsideReads,
+  pageLimit,
+  rejectSearch,
+  searchAsked,
+  type SearchBounds,
+} from './ask.ts'
 import { byBytes, childPath } from './names.ts'
 import { createSkips } from './skips.ts'
 import { walkSearch, type SearchedDirectory } from './walk.ts'
@@ -234,7 +241,7 @@ export function createPagedTree(
       const request = copied(original)
       const { requestId } = request
       const asked = searchAsked(original, options)
-      if (asked === undefined) return reject(requestId, 'invalidInput')
+      if (typeof asked === 'string') return rejectSearch(requestId, asked)
       const start = await wholeDirectory(native, request)
       if (start.kind === 'unresolved') return reject(requestId, 'notFound')
       if (start.kind !== 'listed') return start

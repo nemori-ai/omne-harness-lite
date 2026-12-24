@@ -383,6 +383,14 @@ const probe = defineProtocol({
       body: empty,
       outcomes: { succeeded: empty },
     },
+    enter: {
+      identity: 'none',
+      effect: 'commit',
+      limit: 'small',
+      body: empty,
+      outcomes: { succeeded: empty },
+      carriesCredential: true,
+    },
     secret: {
       identity: 'login',
       effect: 'commit',
@@ -419,11 +427,12 @@ const tellsWeather = (server: FakeServer) =>
   )
 
 describe('清单之外的目标：这份登录的租户自己的协议（DT-64）', () => {
-  it('目标六种乘有没有登录：只有服务端的答复里有、请求又带着登录时，才带登录证明与行事租户转发', async () => {
+  it('目标七种乘有没有登录：只有服务端的答复里有、请求又带着登录时，才带登录证明与行事租户转发', async () => {
     const targets = {
       '在清单里，不要身份': call('probe', 'open'),
       '在清单里，要行事租户': call('probe', 'mine'),
-      '在清单里，标了携带凭据': call('probe', 'secret'),
+      '在清单里，换取登录的': call('probe', 'enter'),
+      '在清单里，登录之后交秘密的': call('probe', 'secret'),
       '不在清单里，在答复里': call('weather', 'look'),
       '不在清单里，不在答复里': call('notes', 'look'),
       '不在清单里，读不出': call('weather', 'look'),
@@ -446,13 +455,15 @@ describe('清单之外的目标：这份登录的租户自己的协议（DT-64�
     expect(outcomes).toEqual({
       '在清单里，不要身份，没带登录': [{}],
       '在清单里，要行事租户，没带登录': [{}],
-      '在清单里，标了携带凭据，没带登录': '没发出',
+      '在清单里，换取登录的，没带登录': '没发出',
+      '在清单里，登录之后交秘密的，没带登录': [{}],
       '不在清单里，在答复里，没带登录': '没发出',
       '不在清单里，不在答复里，没带登录': '没发出',
       '不在清单里，读不出，没带登录': '没发出',
       '在清单里，不要身份，带着登录': [{}],
       '在清单里，要行事租户，带着登录': [both],
-      '在清单里，标了携带凭据，带着登录': '没发出',
+      '在清单里，换取登录的，带着登录': '没发出',
+      '在清单里，登录之后交秘密的，带着登录': [{ proof: PROOF_SENTINEL }],
       '不在清单里，在答复里，带着登录': [both],
       '不在清单里，不在答复里，带着登录': '没发出',
       '不在清单里，读不出，带着登录': '没发出',

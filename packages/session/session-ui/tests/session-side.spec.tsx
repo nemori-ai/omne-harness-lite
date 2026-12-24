@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { Context } from '@deepseek-ai/cordis'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { providedOn } from '@omne-harness/shell-contract/testing'
 import { moveRegion } from '@omne-harness/ui-kit'
 import { createPortal } from 'react-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -10,6 +11,7 @@ import {
   SESSION_SIDE,
   sessionDock,
   sessionSide,
+  sessionSideOpenerKey,
 } from '../src/cordis.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
@@ -132,20 +134,6 @@ it('两个贡献：两个页签，次序取项上写的次序；点第二个，�
   fireEvent.click(screen.getByRole('button', { name: '后' }))
   expect(paneOf('earlier')?.hidden).toBe(true)
   expect(paneOf('later')?.hidden).toBe(false)
-})
-
-it('侧边区的宽度：停在预览上缺省占 42%，停在别的页签上占 28%', async () => {
-  stubRoom(1440)
-  const { root } = await opened()
-  await contribute(root, 'widths', ctx => {
-    sessionSide.contribute(ctx.shell, side('status', 1, '状态'))
-    sessionSide.contribute(ctx.shell, side('session.preview', 2, '预览'))
-  })
-  fireEvent.click(control())
-  const width = () => screen.getByRole('separator').getAttribute('aria-valuenow')
-  expect(width()).toBe('28')
-  fireEvent.click(screen.getByRole('button', { name: '预览' }))
-  expect(width()).toBe('42')
 })
 
 it('两个贡献方按三种先后放进来：会话打开之后先甲后乙、先乙后甲、打开之前就放，侧边区逐字相同', async () => {
@@ -608,20 +596,6 @@ it('没有选过时侧边区开在有东西在跑的那一项；换页签再换�
   expect(body().scrollTop).toBe(120)
 })
 
-it('占满高度的一项写在它那一格上，宿主据此让它自己滚', () => {
-  render(
-    <SidePanel
-      entries={[
-        { id: 'files', label: '文件', fills: true, node: <p>树</p> },
-        { id: 'goal', label: '目标', node: <p>目标</p> },
-      ]}
-    />,
-  )
-  const fills = (id: string) =>
-    document.querySelector(`[data-side-pane="${id}"]`)?.hasAttribute('data-side-fills')
-  expect([fills('files'), fills('goal')]).toEqual([true, false])
-})
-
 it('页签放在能左右拖的一条里，收起钮在这一条外面', async () => {
   stubRoom(1440)
   const { root } = await opened()
@@ -918,4 +892,48 @@ it('对每种宽度和匹配变化的短序列，人的收起只在本会话有�
   } finally {
     page.remove()
   }
+})
+
+it('别的界面模块点名一个会话与一个页签：那个会话打开后侧边区展开并停在那个页签；收起之后再点名一次照样展开', async () => {
+  stubRoom(1440)
+  const { root, fake, shell } = await opened([
+    ['ses_a', '甲'],
+    ['ses_b', '乙'],
+  ])
+  await contribute(root, 'two', ctx => {
+    sessionSide.contribute(ctx.shell, side('first', 1))
+    sessionSide.contribute(ctx.shell, side('named', 2))
+  })
+  const opener = providedOn(shell, sessionSideOpenerKey)!
+  act(() => opener.open('ses_b', 'named'))
+  await settle()
+  expect(shell.navigated.at(-1)).toBe('conversation')
+  expect(shell.subjects.at(-1)).toBe(conversationTarget('ses_b').subject)
+  expect(folded()).toBe(true)
+  await openFromList(fake, '乙', 'ses_b')
+  expect(folded()).toBe(false)
+  expect(paneOf('named')?.hidden).toBe(false)
+  expect(screen.getByTestId('named').textContent).toContain('ses_b')
+  fireEvent.click(screen.getByRole('button', { name: '收起侧边区' }))
+  expect(folded()).toBe(true)
+  act(() => opener.open('ses_b', 'named'))
+  await settle()
+  expect(folded()).toBe(false)
+  expect(paneOf('named')?.hidden).toBe(false)
+})
+
+it('铺满的一项占满侧边区，缺省更宽；别的项照旧', async () => {
+  stubRoom(1440)
+  const { root } = await opened()
+  await contribute(root, 'two', ctx => {
+    sessionSide.contribute(ctx.shell, side('plain', 1))
+    sessionSide.contribute(ctx.shell, { ...side('whole', 2), fills: true })
+  })
+  fireEvent.click(control())
+  const share = () => screen.getByRole('separator').getAttribute('aria-valuenow')
+  expect(paneOf('plain')?.hasAttribute('data-fills')).toBe(false)
+  expect(share()).toBe('28')
+  fireEvent.click(screen.getByRole('button', { name: 'whole' }))
+  expect(paneOf('whole')?.dataset['fills']).toBe('true')
+  expect(share()).toBe('42')
 })

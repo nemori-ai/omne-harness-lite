@@ -179,7 +179,8 @@ allowBuilds:
 
 # node-pty 的 spawn-helper 执行位由 scripts/prepare-native.mjs 补，不经 pnpm 补丁（pnpm 12 应用只改模式的补丁会损坏文件）。
 # app-builder-lib 的补丁：NSIS 安装包初始化时不在安装目录里建东西，并在选定安装范围、完成提权之后才调用 apps/desktop/nsis/installer.nsh 的安装目录检查。
-# pi-codemode 的补丁：它发布的清单里每个导出带一个 source 条件，指向没有发布的 src；依赖检查按 source 解析，会判成不可解析。补丁只删这六行。
+# pi-codemode 的补丁两处。一，它发布的清单里每个导出带一个 source 条件，指向没有发布的 src；依赖检查按 source 解析，会判成不可解析：补丁删这六行。
+# 二，宿主逐条收到脚本的输出，却只在结局里交出：补丁给一次运行加回调 onOutput，收到一条就交一条，程序设施靠它逐行交出日志。
 patchedDependencies:
   '@earendil-works/pi-codemode@1.6.0': patches/@earendil-works__pi-codemode@1.6.0.patch
   app-builder-lib@26.18.0: patches/app-builder-lib-nsis-destination.patch

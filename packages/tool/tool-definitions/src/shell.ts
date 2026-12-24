@@ -1,6 +1,5 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { ToolSettingsDeclaration } from '@omne-harness/tool-contract'
 import {
   describedAdoption,
   type ToolExecutionContext,
@@ -11,14 +10,14 @@ import { createAuthor, type CommandGates } from './author.ts'
 import { shellCommands } from './commands.ts'
 import type { ShellAuthorEnvironment } from './environment.ts'
 import { resultMaximumField } from './files.ts'
-import { facilityFailure } from './files-edits.ts'
 import {
-  adoption as vocabulary,
-  parseConstruction,
-  tree,
-  type Arguments,
-  type Field,
-} from './protocol.ts'
+  BACKGROUND_AFTER_DEFAULT_MS,
+  BACKGROUND_AFTER_SETTING,
+  FOREGROUND_SETTING,
+  foregroundSettings,
+} from './foreground-settings.ts'
+import { facilityFailure } from './files-edits.ts'
+import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer } from './program-side.ts'
 import { collectProcess } from './shell-output.ts'
 import { isPosixShell, precheck } from './shell-precheck.ts'
@@ -52,66 +51,19 @@ const constructionFields: readonly Field[] = [
     description: 'Explicit initial environment. The host environment is never inherited.',
   },
 ]
-/** The setting the request source reads before admission: when a call that may go to the background moves there. */
-export const SHELL_BACKGROUND_AFTER_SETTING = 'backgroundAfterMs'
-/** The setting the request source reads before admission: how long the foreground waits at most. */
-export const SHELL_FOREGROUND_SETTING = 'foregroundMs'
-export const SHELL_BACKGROUND_AFTER_DEFAULT_MS = 60_000
+export const SHELL_BACKGROUND_AFTER_SETTING = BACKGROUND_AFTER_SETTING
+export const SHELL_FOREGROUND_SETTING = FOREGROUND_SETTING
+export const SHELL_BACKGROUND_AFTER_DEFAULT_MS = BACKGROUND_AFTER_DEFAULT_MS
 
-const shellSettings: ToolSettingsDeclaration = {
-  schema: {
-    vocabulary,
-    schema: tree({
-      type: 'object',
-      additionalProperties: false,
-      properties: {
-        [SHELL_BACKGROUND_AFTER_SETTING]: { type: 'integer', minimum: 0 },
-        [SHELL_FOREGROUND_SETTING]: { type: 'integer', minimum: 1 },
-      },
-    }),
-    descriptions: [
-      {
-        path: SHELL_BACKGROUND_AFTER_SETTING,
-        text: 'Milliseconds a one-shot execute waits in the foreground before it moves to the background. Only a call that may go to the background moves.',
-      },
-      {
-        path: SHELL_FOREGROUND_SETTING,
-        text: 'Milliseconds the foreground waits for any execute at most. Absent means no limit.',
-      },
-    ],
-  },
-  defaults: tree({ [SHELL_BACKGROUND_AFTER_SETTING]: SHELL_BACKGROUND_AFTER_DEFAULT_MS }),
-  items: [
-    {
-      path: [SHELL_BACKGROUND_AFTER_SETTING],
-      category: 'preference',
-      sensitive: false,
-      presentation: {
-        title: 'Move to background after',
-        description:
-          'How long a one-shot command waits in the foreground before it moves to the background by itself.',
-        impact: 'The next call reads the new value; a call already admitted keeps its own.',
-        clear: 'The default of one minute applies again.',
-        adoption: 'next-read',
-        unit: 'ms',
-      },
-    },
-    {
-      path: [SHELL_FOREGROUND_SETTING],
-      category: 'preference',
-      sensitive: false,
-      presentation: {
-        title: 'Foreground time limit',
-        description:
-          'How long the foreground waits for any Shell execute at most. When it passes, the call that may go to the background moves there; any other call ends as interrupted.',
-        impact: 'The next call reads the new value; a call already admitted keeps its own.',
-        clear: 'The foreground waits without a limit again.',
-        adoption: 'next-read',
-        unit: 'ms',
-      },
-    },
-  ],
-}
+const shellSettings = foregroundSettings({
+  after:
+    'Milliseconds a one-shot execute waits in the foreground before it moves to the background. Only a call that may go to the background moves.',
+  limit: 'Milliseconds the foreground waits for any execute at most. Absent means no limit.',
+  afterItem:
+    'How long a one-shot command waits in the foreground before it moves to the background by itself.',
+  limitItem:
+    'How long the foreground waits for any Shell execute at most. When it passes, the call that may go to the background moves there; any other call ends as interrupted.',
+})
 
 const BACKGROUND_LINES = shellCommands
   .flatMap(command =>

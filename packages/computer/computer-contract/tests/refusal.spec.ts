@@ -14,6 +14,8 @@ const EVERY: { readonly [W in Refusal['why']]: Extract<Refusal, { why: W }> } = 
   'person-here': { why: 'person-here' },
   'no-window': { why: 'no-window' },
   'not-on-screen': { why: 'not-on-screen' },
+  'not-answering': { why: 'not-answering' },
+  'passwords-unsure': { why: 'passwords-unsure' },
   closed: { why: 'closed' },
   stale: { why: 'stale' },
   'needs-permission': { why: 'needs-permission', missing: ['accessibility'] },

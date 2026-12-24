@@ -272,8 +272,30 @@ describe.each(Object.entries(TREES))('a directory %s', (way, tree) => {
     expect(await typed('what?')).toEqual(['what?.md'])
     expect(await typed('a*b')).toEqual(['a*b'])
     expect(await typed('*.ts*')).toEqual(['[id]/page.tsx', '[slug].tsx', 'sub/Slug.ts'])
-    expect(await typed('[s*')).toEqual([])
+    expect(await typed('[s*')).toEqual(['[slug].tsx'])
+    expect(await typed('*[SLUG].tsx')).toEqual(['[slug].tsx'])
+    expect(await typed('a{b*')).toEqual(['a{b.txt'])
+    expect(await typed('wh*t?.*')).toEqual(['what?.md'])
+    expect(await typed('*b*b*')).toEqual([])
+    expect(await typed('[id]/*')).toEqual(['[id]/page.tsx'])
     expect(await typed('sub/s')).toEqual(['sub/Slug.ts'])
+  })
+
+  it('refuses an expression that is too large once its counts are written out, and says that it is', async () => {
+    const root = await directory()
+    await put(root, { 'a.txt': 'export const total = 1' })
+    const at = { ...(await request(root)), recursive: true }
+    const search = (regex: string, trees = tree()) =>
+      trees.search({ ...at, pattern: { by: 'regex', regex } })
+    const tooLarge = { kind: 'rejected', reason: 'invalidInput', pattern: 'tooLarge' }
+    expect(await search('(.?){1000}[QZ]')).toMatchObject(tooLarge)
+    expect(await search('total|'.repeat(100))).toMatchObject(tooLarge)
+    expect(await search('(')).not.toHaveProperty('pattern')
+    const wider = { searchExpressionLength: 1000, searchExpressionSize: 5000 }
+    expect(await search('(.?){1000}[QZ]', tree({ limits: wider }))).toMatchObject({ kind: 'done' })
+    expect(await search('total|'.repeat(100), tree({ limits: wider }))).toMatchObject({
+      kind: 'done',
+    })
   })
 
   it('answers an expression that would run for ever elsewhere', async () => {

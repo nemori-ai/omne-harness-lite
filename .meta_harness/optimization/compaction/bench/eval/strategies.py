@@ -372,37 +372,25 @@ def run_product_summary_call(
     return SummaryDraft(text=None, summary_tokens=0, attempts=tuple(attempts), outcome="exhausted")
 
 
-class ShippedDefaultAnchorStrategy:
-    name = "anchor"
+class ShippedStrategy:
+    """What the product does now: its own executor plans and writes in one go, with no model call."""
+
+    name = "shipped"
+
+    def __init__(self) -> None:
+        self._text: dict[tuple[str, int], str] = {}
 
     def plan_epoch(self, ctx: EpochContext) -> ValidatedPlan:
-        return _to_validated(
-            ctx.bridge.plan_epoch(
-                ctx.sandbox_id,
-                fixed_frame_tokens=ctx.fixed_frame_tokens,
-                up_to_index=ctx.up_to_index,
-            )
+        raw = ctx.bridge.plan_epoch(
+            ctx.sandbox_id, fixed_frame_tokens=ctx.fixed_frame_tokens, up_to_index=ctx.up_to_index
         )
+        if raw["kind"] == "planned":
+            self._text[(ctx.sandbox_id, ctx.epoch)] = raw["shippedText"]
+        return _to_validated(raw)
 
     def build_summary(self, ctx: EpochContext, plan: ValidatedPlan, runs_dir: Path | None, replica: str) -> SummaryDraft:
-        return run_product_summary_call(ctx, plan, ctx.bridge.default_instruction, runs_dir, replica)
-
-
-class GuardedTailAnchorStrategy:
-    name = "anchor-10pct"
-
-    def plan_epoch(self, ctx: EpochContext) -> ValidatedPlan:
-        return _to_validated(
-            ctx.bridge.plan_epoch(
-                ctx.sandbox_id,
-                fixed_frame_tokens=ctx.fixed_frame_tokens,
-                up_to_index=ctx.up_to_index,
-                retain_percent=10,
-            )
-        )
-
-    def build_summary(self, ctx: EpochContext, plan: ValidatedPlan, runs_dir: Path | None, replica: str) -> SummaryDraft:
-        return run_product_summary_call(ctx, plan, ctx.bridge.default_instruction, runs_dir, replica)
+        text = self._text.pop((ctx.sandbox_id, ctx.epoch))
+        return SummaryDraft(text=text, summary_tokens=count_o200k(text), attempts=(), outcome="completed")
 
 
 class ToolEvictionPointerStrategy:
@@ -543,8 +531,7 @@ class PureObservationMaskingStrategy:
 
 
 STRATEGIES: dict[str, CompactionStrategy] = {
-    "anchor": ShippedDefaultAnchorStrategy(),
-    "anchor-10pct": GuardedTailAnchorStrategy(),
+    "shipped": ShippedStrategy(),
     "tool-evict-pointer": ToolEvictionPointerStrategy(),
     "obs-mask-pointer": PureObservationMaskingStrategy(),
 }

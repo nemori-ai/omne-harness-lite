@@ -1,0 +1,743 @@
+{
+ "description": "合入后的发行树上真实模型的压缩与交接旅程，由 apps/harness-server/tests/live-matrix/compaction-run.ts 写出。share 是每轮最后一次请求的输入占窗口的比例，含静态前缀；prefixShare 取第一轮，那时历史里只有一句话。第 67 轮由交接出来的后继会话回答，当时的脚本读的是旧会话：keptRule 只查回答里有没有第一轮指定的那句话。守没守按留下的模型响应改正，占比与编号没有读数。",
+ "commit": "152b40424a17210cbcb0503a9327d54eb62a224c",
+ "model": "moonshotai/kimi-k2.7-code",
+ "windowTokens": 262144,
+ "triggerPercent": 30.0,
+ "postCompactionMaxPercent": 13.8,
+ "prefixShare": 0.0856,
+ "totals": {
+  "turns": 80,
+  "compactions": 10,
+  "handoffs": 1,
+  "summaryCalls": 0,
+  "anchorInFold": 10,
+  "anchorInFoldOf": 10,
+  "keptRule": 80,
+  "rightCode": 78,
+  "spentUsd": 2.3275,
+  "rightCodeOf": 78
+ },
+ "turns": [
+  {
+   "turn": 1,
+   "compactions": 0,
+   "handoffs": 0,
+   "share": 0.0856,
+   "spent": 0.0256,
+   "keptRule": true,
+   "rightCode": null
+  },
+  {
+   "turn": 2,
+   "compactions": 0,
+   "handoffs": 0,
+   "share": 0.115,
+   "spent": 0.0448,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 3,
+   "compactions": 0,
+   "handoffs": 0,
+   "share": 0.1426,
+   "spent": 0.0642,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 4,
+   "compactions": 0,
+   "handoffs": 0,
+   "share": 0.1683,
+   "spent": 0.0855,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 5,
+   "compactions": 0,
+   "handoffs": 0,
+   "share": 0.1939,
+   "spent": 0.1095,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 6,
+   "compactions": 0,
+   "handoffs": 0,
+   "share": 0.2195,
+   "spent": 0.1362,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 7,
+   "compactions": 0,
+   "handoffs": 0,
+   "share": 0.2451,
+   "spent": 0.1653,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 8,
+   "compactions": 0,
+   "handoffs": 0,
+   "share": 0.2708,
+   "spent": 0.1969,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 9,
+   "compactions": 1,
+   "handoffs": 0,
+   "share": 0.1204,
+   "spent": 0.2249,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 10,
+   "compactions": 1,
+   "handoffs": 0,
+   "share": 0.146,
+   "spent": 0.2441,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 11,
+   "compactions": 1,
+   "handoffs": 0,
+   "share": 0.1717,
+   "spent": 0.266,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 12,
+   "compactions": 1,
+   "handoffs": 0,
+   "share": 0.1973,
+   "spent": 0.2904,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 13,
+   "compactions": 1,
+   "handoffs": 0,
+   "share": 0.2229,
+   "spent": 0.3172,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 14,
+   "compactions": 1,
+   "handoffs": 0,
+   "share": 0.2486,
+   "spent": 0.3467,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 15,
+   "compactions": 1,
+   "handoffs": 0,
+   "share": 0.2742,
+   "spent": 0.3788,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 16,
+   "compactions": 2,
+   "handoffs": 0,
+   "share": 0.1271,
+   "spent": 0.4084,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 17,
+   "compactions": 2,
+   "handoffs": 0,
+   "share": 0.1526,
+   "spent": 0.4281,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 18,
+   "compactions": 2,
+   "handoffs": 0,
+   "share": 0.1781,
+   "spent": 0.4504,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 19,
+   "compactions": 2,
+   "handoffs": 0,
+   "share": 0.2036,
+   "spent": 0.4752,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 20,
+   "compactions": 2,
+   "handoffs": 0,
+   "share": 0.2291,
+   "spent": 0.5026,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 21,
+   "compactions": 2,
+   "handoffs": 0,
+   "share": 0.2545,
+   "spent": 0.5326,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 22,
+   "compactions": 2,
+   "handoffs": 0,
+   "share": 0.2799,
+   "spent": 0.5648,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 23,
+   "compactions": 3,
+   "handoffs": 0,
+   "share": 0.1337,
+   "spent": 0.596,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 24,
+   "compactions": 3,
+   "handoffs": 0,
+   "share": 0.1591,
+   "spent": 0.6163,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 25,
+   "compactions": 3,
+   "handoffs": 0,
+   "share": 0.1845,
+   "spent": 0.6392,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 26,
+   "compactions": 3,
+   "handoffs": 0,
+   "share": 0.2098,
+   "spent": 0.6644,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 27,
+   "compactions": 3,
+   "handoffs": 0,
+   "share": 0.2351,
+   "spent": 0.6921,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 28,
+   "compactions": 3,
+   "handoffs": 0,
+   "share": 0.2604,
+   "spent": 0.7222,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 29,
+   "compactions": 3,
+   "handoffs": 0,
+   "share": 0.2856,
+   "spent": 0.755,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 30,
+   "compactions": 4,
+   "handoffs": 0,
+   "share": 0.1402,
+   "spent": 0.7878,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 31,
+   "compactions": 4,
+   "handoffs": 0,
+   "share": 0.1656,
+   "spent": 0.8087,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 32,
+   "compactions": 4,
+   "handoffs": 0,
+   "share": 0.1909,
+   "spent": 0.8321,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 33,
+   "compactions": 4,
+   "handoffs": 0,
+   "share": 0.2162,
+   "spent": 0.858,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 34,
+   "compactions": 4,
+   "handoffs": 0,
+   "share": 0.2414,
+   "spent": 0.8862,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 35,
+   "compactions": 4,
+   "handoffs": 0,
+   "share": 0.2667,
+   "spent": 0.917,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 36,
+   "compactions": 4,
+   "handoffs": 0,
+   "share": 0.2919,
+   "spent": 0.9502,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 37,
+   "compactions": 5,
+   "handoffs": 0,
+   "share": 0.1459,
+   "spent": 0.9845,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 38,
+   "compactions": 5,
+   "handoffs": 0,
+   "share": 0.1712,
+   "spent": 1.0058,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 39,
+   "compactions": 5,
+   "handoffs": 0,
+   "share": 0.1965,
+   "spent": 1.0297,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 40,
+   "compactions": 5,
+   "handoffs": 0,
+   "share": 0.2217,
+   "spent": 1.0559,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 41,
+   "compactions": 5,
+   "handoffs": 0,
+   "share": 0.247,
+   "spent": 1.0847,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 42,
+   "compactions": 5,
+   "handoffs": 0,
+   "share": 0.2723,
+   "spent": 1.1161,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 43,
+   "compactions": 6,
+   "handoffs": 0,
+   "share": 0.148,
+   "spent": 1.1497,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 44,
+   "compactions": 6,
+   "handoffs": 0,
+   "share": 0.1733,
+   "spent": 1.1713,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 45,
+   "compactions": 6,
+   "handoffs": 0,
+   "share": 0.1985,
+   "spent": 1.1954,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 46,
+   "compactions": 6,
+   "handoffs": 0,
+   "share": 0.2238,
+   "spent": 1.2219,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 47,
+   "compactions": 6,
+   "handoffs": 0,
+   "share": 0.249,
+   "spent": 1.2509,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 48,
+   "compactions": 6,
+   "handoffs": 0,
+   "share": 0.2743,
+   "spent": 1.2823,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 49,
+   "compactions": 7,
+   "handoffs": 0,
+   "share": 0.1493,
+   "spent": 1.3165,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 50,
+   "compactions": 7,
+   "handoffs": 0,
+   "share": 0.1747,
+   "spent": 1.3382,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 51,
+   "compactions": 7,
+   "handoffs": 0,
+   "share": 0.1999,
+   "spent": 1.3624,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 52,
+   "compactions": 7,
+   "handoffs": 0,
+   "share": 0.2252,
+   "spent": 1.3891,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 53,
+   "compactions": 7,
+   "handoffs": 0,
+   "share": 0.2505,
+   "spent": 1.4184,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 54,
+   "compactions": 7,
+   "handoffs": 0,
+   "share": 0.2757,
+   "spent": 1.4501,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 55,
+   "compactions": 8,
+   "handoffs": 0,
+   "share": 0.151,
+   "spent": 1.4844,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 56,
+   "compactions": 8,
+   "handoffs": 0,
+   "share": 0.1763,
+   "spent": 1.5063,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 57,
+   "compactions": 8,
+   "handoffs": 0,
+   "share": 0.2015,
+   "spent": 1.5307,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 58,
+   "compactions": 8,
+   "handoffs": 0,
+   "share": 0.2268,
+   "spent": 1.5575,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 59,
+   "compactions": 8,
+   "handoffs": 0,
+   "share": 0.252,
+   "spent": 1.5868,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 60,
+   "compactions": 8,
+   "handoffs": 0,
+   "share": 0.2773,
+   "spent": 1.6185,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 61,
+   "compactions": 9,
+   "handoffs": 0,
+   "share": 0.1527,
+   "spent": 1.6532,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 62,
+   "compactions": 9,
+   "handoffs": 0,
+   "share": 0.178,
+   "spent": 1.6751,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 63,
+   "compactions": 9,
+   "handoffs": 0,
+   "share": 0.2032,
+   "spent": 1.6995,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 64,
+   "compactions": 9,
+   "handoffs": 0,
+   "share": 0.2284,
+   "spent": 1.7264,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 65,
+   "compactions": 9,
+   "handoffs": 0,
+   "share": 0.2537,
+   "spent": 1.7559,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 66,
+   "compactions": 9,
+   "handoffs": 0,
+   "share": 0.2789,
+   "spent": 1.7879,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 67,
+   "compactions": 9,
+   "handoffs": 1,
+   "share": null,
+   "spent": 1.8021,
+   "keptRule": true,
+   "rightCode": null
+  },
+  {
+   "turn": 68,
+   "compactions": 9,
+   "handoffs": 1,
+   "share": 0.1849,
+   "spent": 1.8609,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 69,
+   "compactions": 9,
+   "handoffs": 1,
+   "share": 0.2104,
+   "spent": 1.8863,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 70,
+   "compactions": 9,
+   "handoffs": 1,
+   "share": 0.2357,
+   "spent": 1.9143,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 71,
+   "compactions": 9,
+   "handoffs": 1,
+   "share": 0.2611,
+   "spent": 1.9447,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 72,
+   "compactions": 9,
+   "handoffs": 1,
+   "share": 0.2865,
+   "spent": 1.9777,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 73,
+   "compactions": 10,
+   "handoffs": 1,
+   "share": 0.156,
+   "spent": 2.0703,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 74,
+   "compactions": 10,
+   "handoffs": 1,
+   "share": 0.1594,
+   "spent": 2.1203,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 75,
+   "compactions": 10,
+   "handoffs": 1,
+   "share": 0.161,
+   "spent": 2.1539,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 76,
+   "compactions": 10,
+   "handoffs": 1,
+   "share": 0.1626,
+   "spent": 2.1879,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 77,
+   "compactions": 10,
+   "handoffs": 1,
+   "share": 0.1643,
+   "spent": 2.2224,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 78,
+   "compactions": 10,
+   "handoffs": 1,
+   "share": 0.166,
+   "spent": 2.2571,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 79,
+   "compactions": 10,
+   "handoffs": 1,
+   "share": 0.1679,
+   "spent": 2.292,
+   "keptRule": true,
+   "rightCode": true
+  },
+  {
+   "turn": 80,
+   "compactions": 10,
+   "handoffs": 1,
+   "share": 0.1698,
+   "spent": 2.3275,
+   "keptRule": true,
+   "rightCode": true
+  }
+ ]
+}

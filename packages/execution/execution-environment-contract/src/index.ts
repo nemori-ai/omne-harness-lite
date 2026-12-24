@@ -55,6 +55,7 @@ export type {
   FileSearchHit,
   FileSearchPattern,
   FileSearchPosition,
+  FileSearchRejection,
   FileSearchRequest,
   FileSkipReason,
   FileSkips,

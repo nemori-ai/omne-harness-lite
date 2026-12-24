@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import type { SettingsViewRequest } from '@omne-harness/settings'
 import { holdingValuesOf } from '../../../src/rows/governance/tenant-settings-service.ts'
+import { setValuesIn } from '../../../src/rows/governance/tenant-settings-write.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const TENANT = fixtureTenant('a')
@@ -42,54 +42,68 @@ const source = (id: string, values: Readonly<Record<string, number>>) => ({
     locked: false,
   })),
 })
-const heldWith = (...sources: readonly ReturnType<typeof source>[]) => ({
-  completeness: 'complete',
-  views: [
-    { target: { kind: 'asset', holdingRef: HOLDING, scopeRef }, definition, state: { sources } },
-  ],
-})
+const setIn = (...sources: readonly ReturnType<typeof source>[]) =>
+  setValuesIn({ definition, sources } as never)
 
-function reading(answer: unknown) {
-  const asked: SettingsViewRequest[] = []
+type Holding = Readonly<{ kind: 'absent' }> | Readonly<{ kind: 'holding'; holding: object }>
+const HELD: Holding = {
+  kind: 'holding',
+  holding: { state: 'held', category: 'tool', name: 'Shell' },
+}
+const REMOVED: Holding = {
+  kind: 'holding',
+  holding: { state: 'removed', category: 'tool', name: 'Shell' },
+}
+
+function reading(holding: Holding, answer: unknown) {
+  const asked: unknown[] = []
   const settings = {
-    async read(request: SettingsViewRequest) {
-      asked.push(request)
+    async valuesOf(target: unknown) {
+      asked.push(target)
       if (answer instanceof Error) throw answer
       return answer
     },
   }
   const values = holdingValuesOf({
-    host: { settings: async () => (answer === undefined ? undefined : settings) as never },
-    scope: { deploymentId: 'deployment' },
+    host: {
+      assets: async () => ({ readHolding: async () => holding }) as never,
+      settings: async () => (answer === undefined ? undefined : settings) as never,
+    },
   })
   return { asked, values: () => values(TENANT, HOLDING) }
 }
 
 describe('what is set for one holding', () => {
-  it('is one read of that holding: the last layer that set an item gives it, and a default is no value', async () => {
-    const { asked, values } = reading(
-      heldWith(
-        source('organization', { after: 30, foreground: 40 }),
-        source('tenant', { after: 5 }),
-      ),
-    )
-    expect(await values()).toEqual({ after: 5, foreground: 40 })
-    expect(asked.map(request => request.targets)).toEqual([
-      [{ kind: 'asset', holdingRef: HOLDING, scopeRef }],
-    ])
+  it('is from the last layer that set an item, and a default is no value', () => {
+    expect(
+      setIn(source('organization', { after: 30, foreground: 40 }), source('tenant', { after: 5 })),
+    ).toEqual({ after: 5, foreground: 40 })
   })
 
-  it('is empty where the tenant does not hold it', async () => {
-    expect(await reading({ completeness: 'complete', views: [] }).values()).toEqual({})
+  it('is not known where a value does not fit its item', () => {
+    expect(setIn(source('tenant', { gone: 1 }))).toBe('unknown')
+  })
+
+  it('is one read of that holding', async () => {
+    const { asked, values } = reading(HELD, { after: 5 })
+    expect(await values()).toEqual({ after: 5 })
+    expect(asked).toEqual([{ kind: 'asset', holdingRef: HOLDING, scopeRef }])
+  })
+
+  it.each([
+    ['never held it', { kind: 'absent' } as const],
+    ['removed it', REMOVED],
+  ])('is empty where the tenant %s, and nothing is read', async (_case, holding) => {
+    const { asked, values } = reading(holding, { after: 5 })
+    expect(await values()).toEqual({})
+    expect(asked).toEqual([])
   })
 
   it.each([
     ['the settings are not open', undefined],
-    ['the read is refused', { kind: 'rejected', reason: 'unavailable' }],
-    ['the read is not whole', { ...heldWith(), completeness: 'partial' }],
-    ['a value does not fit its item', heldWith(source('tenant', { gone: 1 }))],
+    ['the read does not tell', 'unknown'],
     ['the read throws', new Error('closed')],
   ])('is not known where %s', async (_case, answer) => {
-    expect(await reading(answer).values()).toBe('unknown')
+    expect(await reading(HELD, answer).values()).toBe('unknown')
   })
 })

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
@@ -13,6 +13,11 @@ import {
   type PairingWitness,
   type RecordEntryRef,
 } from '../../../../../packages/common/message/dist/index.js'
+import {
+  makeInput,
+  runCompaction,
+} from '../../../../../packages/context/context-compaction/tests/folded-fixture.ts'
+import { estimateTokens } from '../../../../../packages/context/context-compaction/dist/folded-text.js'
 import { DEFAULT_COMPACTION_CONFIGURATION } from '../../../../../packages/context/context-compaction/dist/default-configuration.js'
 import {
   judgeBudget,
@@ -71,10 +76,6 @@ const REPO = resolve(HERE, '../../../../..')
 const PROFILES_JSON = resolve(
   REPO,
   'packages/model/model-host-local/tests/fixtures/official-profiles.json',
-)
-const DEFAULT_PREP_TS = resolve(
-  REPO,
-  'packages/context/context-compaction/src/default-preparation.ts',
 )
 
 const JSON_LIMITS = {
@@ -152,17 +153,6 @@ type StoredRow = {
   tokens: number
   message: Message
   historyEntry: HistoryEntry
-}
-
-function readDefaultInstructionText(): string | null {
-  if (!existsSync(DEFAULT_PREP_TS)) return null
-  const src = readFileSync(DEFAULT_PREP_TS, 'utf8')
-  const chunk = src.split('const instructionText =', 2)[1]?.split('\n\n', 2)[0] ?? ''
-  const parts = [...chunk.matchAll(/'([^']*)'/gu)].map(m => m[1])
-  const text = parts.join('')
-  if (text.length === 0)
-    throw new Error('Unable to extract instructionText from default-preparation.ts')
-  return text
 }
 
 function loadProfilesMap(
@@ -720,7 +710,6 @@ class SandboxInstance {
     upToIndex?: number
     fixedFrameTokens: number
     instructionTokens?: number
-    retainPercent?: number
     customRetained?: readonly string[]
     customCoverTo?: string
   }) {
@@ -741,63 +730,47 @@ class SandboxInstance {
 
     let coverTo: RecordEntryRef
     let retained: readonly RecordEntryRef[]
-    let trimmedCount = 0
+    let shippedText: string | null = null
 
     if (options.customRetained !== undefined) {
       coverTo = (options.customCoverTo ?? (windowRows.at(-1)!.position as string)) as RecordEntryRef
       retained = options.customRetained as readonly RecordEntryRef[]
     } else {
-      const cfg = {
-        ...DEFAULT_COMPACTION_CONFIGURATION,
-        ...(options.retainPercent !== undefined ? { retainPercent: options.retainPercent } : {}),
-      }
-      const input = {
-        outputMessageId: paddedMsgId('draftsummary'),
-        history: {
-          origin,
-          upper: windowRows.at(-1)!.position,
-          epoch: String(this.epochCounter),
-          base,
-          entries: windowRows.map((r, idx) => ({
-            ref: r.position,
-            sequence: String(idx + 1),
-            message: r.message,
-            represented: [r.message],
-          })),
-          logOrder: windowRows.map(r => r.position),
-          barriers: [],
-          protected: [],
-        },
-        target: {
-          profile: {
-            profile: {
-              definition: {
-                context: { window: { provided: String(this.profile.windowTokens) } },
-              },
-            },
-          },
-        },
-      }
-      const measure = async (refs: readonly RecordEntryRef[]) => ({
-        ok: String(refs.reduce((s, ref) => s + (this.byPos.get(ref as string)?.tokens ?? 0), 0)),
+      // What the product does by default, run by its own executor: the plan and the text come from it together.
+      const { request } = makeInput({
+        entries: windowRows.map((r, idx) => ({
+          ref: r.position,
+          sequence: String(idx + 1),
+          message: r.message,
+        })),
+        origin,
+        base,
+        window: this.profile.windowTokens,
       })
-      const { planDefaultCompaction } =
-        await import('../../../../../packages/context/context-compaction/dist/default-plan.js')
-      const planned = await planDefaultCompaction(input as never, measure as never, cfg)
-      if ('failure' in planned) {
-        return { kind: 'failure' as const, reason: JSON.stringify(planned.failure), retained: [] }
-      }
-      if (planned.ok.kind !== 'planned') {
+      // Measured tokens of the recording, as the meter of the model would tell them; a text made here is estimated.
+      const measured = new Map(windowRows.map(r => [r.message.id, r.tokens] as const))
+      const { outcome, failure } = await runCompaction(request, {
+        count: ({ messages }) =>
+          messages.reduce(
+            (sum, message) =>
+              sum + (measured.get(message.id) ?? estimateTokens(JSON.stringify(message.blocks))),
+            options.fixedFrameTokens,
+          ),
+      })
+      if (outcome === null)
+        return { kind: 'failure' as const, reason: JSON.stringify(failure), retained: [] }
+      if (outcome.kind !== 'completed')
         return {
-          kind: planned.ok.kind,
-          reason: planned.ok.reason,
-          diagnostic: planned.ok.diagnostic,
+          kind: outcome.kind,
+          reason: 'reason' in outcome ? String(outcome.reason) : outcome.kind,
+          diagnostic: 'diagnostic' in outcome ? outcome.diagnostic : null,
           retained: [] as string[],
         }
-      }
-      coverTo = planned.ok.coverTo
-      retained = planned.ok.retained
-      trimmedCount = planned.ok.trimmed.length
+      coverTo = outcome.message.covers.to
+      retained = outcome.message.retained
+      shippedText = outcome.message.blocks
+        .flatMap(block => (block.kind === 'text' ? [block.text] : []))
+        .join('\n')
     }
 
     const endIdx = windowRows.findIndex(r => r.position === coverTo)
@@ -856,7 +829,7 @@ class SandboxInstance {
       activeTokens,
       retainedTokens,
       originalSummaryFits,
-      trimmedCount,
+      shippedText,
       roomForSummaryUnderGuard: Math.max(0, this.profile.researchGuardTokens - retainedTokens),
       roomForSummaryInWindow: Math.max(
         0,
@@ -1300,7 +1273,6 @@ async function dispatch(req: Record<string, any>): Promise<Record<string, unknow
       ok: true,
       profiles: cachedProfiles,
       sessionsTool: runtime.declaration,
-      defaultInstructionText: readDefaultInstructionText(),
       defaultConfiguration: DEFAULT_COMPACTION_CONFIGURATION,
     }
   }
@@ -1341,7 +1313,6 @@ async function dispatch(req: Record<string, any>): Promise<Record<string, unknow
       fixedFrameTokens: Number(req['fixedFrameTokens'] ?? 0),
       instructionTokens:
         req['instructionTokens'] !== undefined ? Number(req['instructionTokens']) : undefined,
-      retainPercent: req['retainPercent'] !== undefined ? Number(req['retainPercent']) : undefined,
       customRetained: req['customRetained'],
       customCoverTo: req['customCoverTo'],
     })

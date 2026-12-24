@@ -123,7 +123,8 @@ export function sessionsPort(deps: SessionsPortDeps): PortFactory<PortCaller> {
 }
 
 type Work = SessionService['work']
-type IntakeOp = 'accept' | 'readInputFate'
+type Management = SessionService['management']
+type IntakeOp = 'accept' | 'readInputFate' | 'interrupt' | 'stopCall'
 
 export const SESSION_INTAKE_TOPIC = 'session.intake'
 
@@ -140,6 +141,16 @@ function heldOf(ctx: Context): { calls: SessionCalls<IntakeOp> | undefined } {
 const workOf = (ctx: Context): (() => Work | undefined) => {
   const intake = ctx.intercept(sessionKey, { caller: 'intake' })
   return () => (intake.get(sessionKey, false) as SessionService | undefined)?.work
+}
+
+const managementOf = (ctx: Context): (() => Management | undefined) => {
+  const intake = ctx.intercept(sessionKey, { caller: 'intake' })
+  return () => (intake.get(sessionKey, false) as SessionService | undefined)?.management
+}
+
+const coordinatorOf = (ctx: Context): (() => Work | undefined) => {
+  const coordinator = ctx.intercept(sessionKey, { caller: 'coordinator' })
+  return () => (coordinator.get(sessionKey, false) as SessionService | undefined)?.work
 }
 
 const isOutcome = (value: unknown): boolean =>
@@ -163,6 +174,8 @@ const OWNER = '@omne-harness/session-input-sources'
 export function answerSessionIntake(ctx: Context): void {
   const slot = heldOf(ctx)
   const work = workOf(ctx)
+  const management = managementOf(ctx)
+  const coordinator = coordinatorOf(ctx)
   const away = {
     failure: { kind: 'unavailable', owner: OWNER, diagnostic: 'Session is not here now' },
   }
@@ -177,6 +190,8 @@ export function answerSessionIntake(ctx: Context): void {
         ops: {
           accept: async input => work()?.accept(input as never) ?? away,
           readInputFate: async input => work()?.readInputFate(input as never) ?? away,
+          interrupt: async input => management()?.interrupt(input as never) ?? away,
+          stopCall: async input => coordinator()?.stopCall(input as never) ?? away,
         },
       })
       slot.calls = calls
@@ -205,6 +220,51 @@ export function sessionsPortDeps(ctx: Context): SessionsPortDeps {
         )
     },
   }
+}
+
+type Committing<I, R> = (input: I) => R
+type Interrupt = Committing<
+  Parameters<Management['interrupt']>[0],
+  ReturnType<Management['interrupt']>
+>
+type StopCall = Committing<Parameters<Work['stopCall']>[0], ReturnType<Work['stopCall']>>
+
+function heldCommit<I extends Readonly<{ session: string; operation: string }>, R>(
+  ctx: Context,
+  op: IntakeOp,
+  here: () => Committing<I, Promise<R>> | undefined,
+): Committing<I, Promise<R>> | undefined {
+  const face = here()
+  if (face === undefined) return undefined
+  const calls = heldOf(ctx).calls
+  if (calls === undefined) return face
+  return request =>
+    viaHolder(calls, op, request, said => {
+      const { diagnostic = 'unknown' } = said
+      const failure =
+        said.kind === 'unknown'
+          ? { kind: 'commit-unknown', operation: request.operation }
+          : { kind: 'unavailable', owner: OWNER, diagnostic }
+      return { failure } as R
+    })
+}
+
+export function interruptOf(ctx: Context): () => Interrupt | undefined {
+  const management = managementOf(ctx)
+  return () =>
+    heldCommit(ctx, 'interrupt', () => {
+      const face = management()
+      return face === undefined ? undefined : input => face.interrupt(input)
+    })
+}
+
+export function stopCallOf(ctx: Context): () => StopCall | undefined {
+  const coordinator = coordinatorOf(ctx)
+  return () =>
+    heldCommit(ctx, 'stopCall', () => {
+      const work = coordinator()
+      return work === undefined ? undefined : input => work.stopCall(input)
+    })
 }
 
 /** Where an input is now, as the intake caller class reads it where the session is held; undefined while Session is not there. It is not lent to plugins. */

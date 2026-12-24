@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { fileReads } from '../src/model/file-reads.ts'
 import { FileSearch, type FoundFile } from '../src/model/file-search.ts'
 import { rootsOf } from '../src/model/file-tree.ts'
+import type { WatchInstance } from '../src/model/shared-watch.ts'
 import { fakeFiles, place, settle, tenant } from './fixtures/fake-files.ts'
 
 const idle = async () => {
@@ -13,6 +14,16 @@ function setup(files: Parameters<typeof fakeFiles>[0], places: readonly object[]
   const fake = fakeFiles(files)
   const search = new FileSearch(fileReads(fake.client), rootsOf(tenant, places as never))
   return { fake, search }
+}
+
+function watched() {
+  const listeners = new Set<Parameters<WatchInstance>[1]>()
+  const watch: WatchInstance = (_at, listener) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+  const tell = () => listeners.forEach(listener => listener.heard(null))
+  return { watch, tell, listeners }
 }
 
 it('looks for names and for content: names that begin with it first, lines under their file', async () => {
@@ -113,4 +124,41 @@ it('a name is found by its own signs as it is typed, and by a star', async () =>
   expect(await named('[slug')).toEqual(['app/[slug].tsx'])
   expect(await named('a{b')).toEqual(['app/a{b.txt'])
   expect(await named('*.tsx')).toEqual(['app/[slug].tsx'])
+  expect(await named('[slug]*')).toEqual(['app/[slug].tsx'])
+  expect(await named('a*b')).toEqual([])
+})
+
+it('what could not be looked through is looked through again once the server is back, and only that', async () => {
+  const { fake, search } = setup({ 'one.md': 'one' })
+  const { watch, tell, listeners } = watched()
+  const stop = search.watch(watch)
+  let lost = true
+  fake.refuse('find-files', body => lost && (body['pattern'] as { by: string }).by === 'text')
+  search.ask('one')
+  await idle()
+  expect(search.found.failures).toHaveLength(1)
+  lost = false
+  tell()
+  await idle()
+  const { names, contents, failures } = search.found
+  expect([paths(names), paths(contents), failures]).toEqual([['one.md'], ['one.md'], []])
+  tell()
+  await idle()
+  expect(fake.paths('find-files')).toHaveLength(3)
+  stop()
+  expect(listeners.size).toBe(0)
+})
+
+it('the word that the server is back counts though the lost request ends only after it', async () => {
+  const { fake, search } = setup({ 'one.md': 'one' })
+  const { watch, tell } = watched()
+  search.watch(watch)
+  let lost = true
+  fake.refuse('find-files', () => lost)
+  search.ask('one')
+  tell()
+  lost = false
+  await idle()
+  expect(search.found).toMatchObject({ failures: [], looking: false })
+  expect(paths(search.found.names)).toEqual(['one.md'])
 })

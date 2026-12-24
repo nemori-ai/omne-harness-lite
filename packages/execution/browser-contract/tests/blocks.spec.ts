@@ -19,13 +19,13 @@ describe('the execution.browser block value', () => {
           tab: '1.1.1',
           url: 'https://shop.test/cart',
           title: 'Cart',
-          hold: { holder: 'agent' },
+          hold: { holder: 'agent', locked: false },
         },
         {
           tab: '1.1.2',
           url: 'https://shop.test/help',
           title: 'Help',
-          hold: { holder: 'person', window: 'shown', why: 'person', token: null },
+          hold: { holder: 'person', locked: true, operating: true, why: 'person', token: null },
         },
       ],
       8,
@@ -38,7 +38,7 @@ describe('the execution.browser block value', () => {
           url: 'https://shop.test/help',
           title: 'Help',
           holder: 'person',
-          window: 'shown',
+          locked: true,
         },
       ],
       used: 2,
@@ -52,7 +52,7 @@ describe('the execution.browser block value', () => {
     const longTitle = 't'.repeat(200)
     const longUrl = `https://shop.test/${'u'.repeat(4000)}`
     const value = browserBlockValueOf(
-      [{ tab: '1.1.1', url: longUrl, title: longTitle, hold: { holder: 'agent' } }],
+      [{ tab: '1.1.1', url: longUrl, title: longTitle, hold: { holder: 'agent', locked: false } }],
       8,
     )
     expect(Array.from(value.tabs[0]?.title ?? '')).toHaveLength(BROWSER_BLOCK_TITLE_CHARS)
@@ -68,7 +68,13 @@ describe('the execution.browser block value', () => {
           tab: '1.1.1',
           url: 'https://shop.test/form',
           title: 'Profile',
-          hold: { holder: 'person', window: 'hidden', why: 'card', token: 'secret-token' },
+          hold: {
+            holder: 'person',
+            locked: false,
+            operating: false,
+            why: 'card',
+            token: 'secret-token',
+          },
         },
       ],
       2,
@@ -76,13 +82,7 @@ describe('the execution.browser block value', () => {
     const text = JSON.stringify(value)
     expect(text).not.toContain('secret-token')
     expect(text).not.toContain('why')
-    expect(Object.keys(value.tabs[0] ?? {}).sort()).toEqual([
-      'holder',
-      'tab',
-      'title',
-      'url',
-      'window',
-    ])
+    expect(Object.keys(value.tabs[0] ?? {}).sort()).toEqual(['holder', 'tab', 'title', 'url'])
   })
 
   it('accepts only the exact value shape', () => {
@@ -102,14 +102,13 @@ describe('the execution.browser block value', () => {
       },
       { tabs: [{ tab: '1', url: 'u', title: 't'.repeat(81), holder: 'agent' }], used: 1, limit: 8 },
       { tabs: [{ tab: '1', url: 'u', title: 't', holder: 'nobody' }], used: 1, limit: 8 },
-      { tabs: [{ tab: '1', url: 'u', title: 't', holder: 'person' }], used: 1, limit: 8 },
       {
-        tabs: [{ tab: '1', url: 'u', title: 't', holder: 'agent', window: 'shown' }],
+        tabs: [{ tab: '1', url: 'u', title: 't', holder: 'agent', locked: false }],
         used: 1,
         limit: 8,
       },
       {
-        tabs: [{ tab: '1', url: 'u', title: 't', holder: 'person', window: 'shown', why: 'x' }],
+        tabs: [{ tab: '1', url: 'u', title: 't', holder: 'person', locked: true, why: 'x' }],
         used: 1,
         limit: 8,
       },

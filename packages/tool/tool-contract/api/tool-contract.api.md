@@ -12,6 +12,7 @@
 - `Attachment` · `results.d.ts`
 - `BackgroundSource` · `operations.d.ts`
 - `COMMAND_CALL_MAX_BYTES` · `command-call.d.ts`
+- `CallDescription` · `call-description.d.ts`
 - `CallOutput` · `body-reads.d.ts`
 - `ClockSegment` · `records.d.ts`
 - `CommandCall` · `command-call.d.ts`
@@ -207,6 +208,7 @@
 - `decodeResidentKey` · `resident-key.d.ts`
 - `decodeToolCallId` · `identity.d.ts`
 - `decodeToolOperationId` · `identity.d.ts`
+- `describeCall` · `call-description.d.ts`
 - `describeCommandCallRejection` · `command-call.d.ts`
 - `encodeResidentKey` · `resident-key.d.ts`
 - `encodeToolInvocationRef` · `reference.d.ts`
@@ -218,6 +220,7 @@
 - `projectResidentReferences` · `resident-key.d.ts`
 - `readSecretReference` · `secret-reference.d.ts`
 - `readToolOperationRef` · `reference.d.ts`
+- `releaseRowsOf` · `release-detail.d.ts`
 - `residentToolFacts` · `resident-key.d.ts`
 - `resolveToolInvocationRef` · `reference.d.ts`
 - `resolveToolOperationRef` · `reference.d.ts`
@@ -1547,6 +1550,17 @@ export interface ToolBodyWrites<P> {
 }
 ```
 
+## 声明文件 `call-description.d.ts`
+
+```ts
+import type { JsonValue } from '@omne-harness/json-text';
+export type CallDescription = Readonly<{
+    tool: string;
+    target: string | null;
+}>;
+export declare function describeCall(name: string, given: JsonValue): CallDescription;
+```
+
 ## 声明文件 `call-directory.d.ts`
 
 ```ts
@@ -2824,10 +2838,12 @@ export { decodeResidentKey, encodeResidentKey, projectResidentReferences, reside
 export type { ResidentHolderPage, ResidentKeyFailure, ResidentReferencesPage, } from './resident-key.ts';
 export { COMMAND_CALL_MAX_BYTES, commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
 export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandShape, CommandTable, IntentFault, } from './command-call.ts';
+export { describeCall, type CallDescription } from './call-description.ts';
 export { callLabel } from './call-label.ts';
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts';
 export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts';
 export { isReadOnlyCall } from './read-only.ts';
+export { releaseRowsOf } from './release-detail.ts';
 export type { ReleaseDescription, ReleaseDetail, ReleaseDetailAnswer, ReleaseDetailPolicy, ReleaseRow, ReleaseTarget, ReleaseTargetReading, ToolReleaseDescriber, ToolReleaseDetails, ToolReleaseTargeter, } from './release-detail.ts';
 export type { ToolActionGate } from './gates.ts';
 export type { ToolCallLabel } from './call-label.ts';
@@ -3572,10 +3588,12 @@ export type ProgramPosition = Readonly<{
     target: PositionTarget;
 }> & (Readonly<{
     state: 'registered';
+    asking?: true;
 }> | Readonly<{
     state: 'handed';
     background: boolean;
     stop?: PositionStop;
+    asking?: true;
 }> | Readonly<{
     state: 'excluded';
     exclusion: PositionExclusion;
@@ -3614,6 +3632,10 @@ export interface ToolChildren<P> {
         exclusion: PositionExclusion;
     }>): Reply<ProgramPosition>;
     handOff(input: CallAccess<P> & At): Reply<ProgramPosition>;
+    asking(input: CallAccess<P> & At): Reply<ProgramPosition | Readonly<{
+        kind: 'in-background';
+    }>>;
+    answered(input: CallAccess<P> & At): Reply<ProgramPosition>;
     background(input: CallAccess<P> & At): Reply<ProgramPosition>;
     retain(input: CallAccess<P> & At & Readonly<{
         result: ToolResultVersion;
@@ -3643,6 +3665,8 @@ export type NestedAdmissionInput<P> = ProgramParent<P> & At & Readonly<{
         command: string | null;
         arguments: string;
     }>;
+    relation: 'foreground' | 'background';
+    asking: boolean;
 }>;
 export type NestedAdmission = Readonly<{
     kind: 'allowed';
@@ -3653,6 +3677,10 @@ export type NestedAdmission = Readonly<{
 }> | Readonly<{
     kind: 'unanswerable';
     diagnostic: string;
+}> | Readonly<{
+    kind: 'moved';
+}> | Readonly<{
+    kind: 'asks';
 }>;
 export interface ProgramActionAdmission<P> {
     admit(input: NestedAdmissionInput<P>, signal: AbortSignal): Promise<NestedAdmission>;
@@ -4413,6 +4441,7 @@ export type ReleaseDetailPolicy = Readonly<{
     maxTypedBytes: number;
 }>;
 export declare const DEFAULT_RELEASE_DETAIL_POLICY: ReleaseDetailPolicy;
+export declare function releaseRowsOf(label: string, entries: readonly string[], { maxItems, maxItem }?: ReleaseDetailPolicy): readonly ReleaseRow[];
 export declare function judgeReleaseDescription(value: unknown, declared: ToolCommandReleaseDetail | undefined, policy: ReleaseDetailPolicy): Outcome<ReleaseDetail, string>;
 export declare function judgeReleaseTarget(value: unknown, policy: ReleaseDetailPolicy): Outcome<ReleaseTargetReading, string>;
 ```

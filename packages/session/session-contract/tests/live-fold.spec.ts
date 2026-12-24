@@ -1,3 +1,4 @@
+import { wasDelivered } from '../src/model-provenance.ts'
 import fc from 'fast-check'
 import type { Message } from '@omne-harness/message'
 import { describe, expect, it } from 'vitest'
@@ -192,6 +193,8 @@ describe('what the model view holds of a live call (Session SPEC: when an input 
       ],
       ['system_reminder', [`Live call ${b}, frames 1-1:`, '[5-40] model: on it'].join('\n')],
     ])
+    // What was said aloud came as an input: a compaction keeps it, unlike what tells of the state of things.
+    expect(added.map(row => wasDelivered(row as never))).toEqual([true, true])
     expect(added.map(row => row.message.blocks.map(block => block.visibility))).toEqual([
       [{ toHuman: false, toModel: true }],
       [{ toHuman: false, toModel: true }],

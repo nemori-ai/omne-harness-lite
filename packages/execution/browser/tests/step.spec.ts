@@ -14,12 +14,24 @@ import {
 
 type Driver = 'd1' | 'd2'
 
-const ID: IdentityState<Driver> = { epoch: 3, driver: 'd1', loaded: 'ready', dirty: false }
-const PENDING: IdentityState<Driver> = { ...ID, loaded: 'pending' }
+const ID: IdentityState<Driver> = {
+  epoch: 3,
+  driver: 'd1',
+  loaded: 'ready',
+  inPlace: true,
+  dirty: false,
+}
+const PENDING: IdentityState<Driver> = { ...ID, loaded: 'pending', inPlace: false }
 
 describe('stepIdentity over the generation table', () => {
   it('starts empty and says which result is current', () => {
-    expect(identityStart()).toEqual({ epoch: 0, driver: null, loaded: 'none', dirty: false })
+    expect(identityStart()).toEqual({
+      epoch: 0,
+      driver: null,
+      loaded: 'none',
+      inPlace: false,
+      dirty: false,
+    })
     expect(isCurrent(ID, 3, 'd1')).toBe(true)
     expect(isCurrent(ID, 3, 'd2')).toBe(false)
     expect(isCurrent(ID, 4, 'd1')).toBe(false)
@@ -27,11 +39,11 @@ describe('stepIdentity over the generation table', () => {
 
   it('loads a new driver under a new generation and joins the one already loading', () => {
     expect(stepIdentity(identityStart<Driver>(), { kind: 'ready', driver: 'd1' })).toEqual({
-      state: { epoch: 1, driver: 'd1', loaded: 'pending', dirty: false },
+      state: { epoch: 1, driver: 'd1', loaded: 'pending', inPlace: false, dirty: false },
       effect: { do: 'load', epoch: 1, driver: 'd1', watch: true },
     })
     expect(stepIdentity(ID, { kind: 'ready', driver: 'd2' })).toEqual({
-      state: { epoch: 4, driver: 'd2', loaded: 'pending', dirty: false },
+      state: { epoch: 4, driver: 'd2', loaded: 'pending', inPlace: false, dirty: false },
       effect: { do: 'load', epoch: 4, driver: 'd2', watch: true },
     })
     expect(stepIdentity(PENDING, { kind: 'ready', driver: 'd1' })).toEqual({
@@ -54,7 +66,7 @@ describe('stepIdentity over the generation table', () => {
       effect: { do: 'settle', answer: 'ready' },
     })
     expect(stepIdentity(PENDING, { kind: 'loaded', epoch: 3, driver: 'd1', ok: false })).toEqual({
-      state: { ...ID, loaded: 'none' },
+      state: { ...ID, loaded: 'none', inPlace: false },
       effect: { do: 'settle', answer: 'unavailable' },
     })
     for (const event of [
@@ -99,24 +111,33 @@ describe('stepIdentity over the generation table', () => {
     })
   })
 
-  it('puts dirty back on a failed export of the current generation only', () => {
-    expect(stepIdentity(ID, { kind: 'keep-failed', epoch: 3, driver: 'd1' })).toEqual({
+  it('puts dirty back when what a browser had was not kept, for that browser only', () => {
+    expect(stepIdentity(ID, { kind: 'not-kept', driver: 'd1' })).toEqual({
       state: { ...ID, dirty: true },
       effect: { do: 'none' },
     })
-    expect(stepIdentity(ID, { kind: 'keep-failed', epoch: 2, driver: 'd1' })).toEqual({
+    expect(stepIdentity(ID, { kind: 'not-kept', driver: 'd2' })).toEqual({
       state: ID,
+      effect: { do: 'none' },
+    })
+  })
+
+  it('has the identity out of the browser only once it was cleared there', () => {
+    const asked = stepIdentity(ID, { kind: 'clear' }).state
+    expect(asked.inPlace).toBe(true)
+    expect(stepIdentity({ ...asked, dirty: true }, { kind: 'cleared' })).toEqual({
+      state: { ...asked, inPlace: false, dirty: false },
       effect: { do: 'none' },
     })
   })
 
   it('ends and clears under a new generation, keeping the driver on clear', () => {
     expect(stepIdentity({ ...ID, dirty: true }, { kind: 'ended' })).toEqual({
-      state: { epoch: 4, driver: null, loaded: 'none', dirty: false },
+      state: { epoch: 4, driver: null, loaded: 'none', inPlace: false, dirty: false },
       effect: { do: 'none' },
     })
     expect(stepIdentity({ ...ID, dirty: true }, { kind: 'clear' })).toEqual({
-      state: { ...ID, epoch: 4, loaded: 'none', dirty: false },
+      state: { ...ID, epoch: 4, loaded: 'none', dirty: true },
       effect: { do: 'clear', epoch: 4 },
     })
   })

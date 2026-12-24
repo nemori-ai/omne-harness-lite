@@ -39,6 +39,7 @@
     "check:calendar-release": "node scripts/calendar-release.mjs check",
     "matrix": "node tests/matrix/run.ts",
     "crash-matrix": "node tests/matrix/crash-run.ts",
+    "live-compaction": "node tests/live-matrix/compaction-run.ts",
     "live-journey": "node tests/live-matrix/journey-run.ts",
     "live-matrix": "node tests/live-matrix/run.ts"
   },
@@ -88,8 +89,10 @@
     "@omne-harness/canvas-protocol": "workspace:*",
     "@omne-harness/canvas-tools": "workspace:*",
     "@omne-harness/computer": "workspace:*",
+    "@omne-harness/computer-access": "workspace:*",
     "@omne-harness/computer-contract": "workspace:*",
     "@omne-harness/computer-host-local": "workspace:*",
+    "@omne-harness/computer-protocol": "workspace:*",
     "@omne-harness/computer-tools": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/context-compaction": "workspace:*",

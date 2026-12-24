@@ -6,18 +6,15 @@ const parsed = parseInstant('2026-12-18T00:00:00Z')
 if (!parsed.ok) throw new Error('the instant of the case')
 const AT = parsed.value
 
-const agentTab = { tab: 't1', url: 'http://site.test/', title: 'Site', hold: { holder: 'agent' } }
+const site = { url: 'http://site.test/', title: 'Site', scope: 'scope-1', busy: true }
+const agentTab = { tab: 't1', ...site, hold: { holder: 'agent', locked: false } } as const
 const cardTab = {
   tab: 't2',
-  url: 'http://site.test/2',
-  title: '',
-  hold: { holder: 'person', window: 'shown', why: 'card', token: 'k' },
+  ...site,
+  hold: { holder: 'person', locked: true, operating: false, why: 'card', token: 'k' },
 } as const
-const frame = {
-  tab: 't1',
-  image: { width: 4, height: 3, mediaType: 'image/png', bytes: new Uint8Array([1, 2, 3]) },
-  takenAt: '2026-12-18T00:00:00.000Z',
-} as const
+const turned = (notice: string | null) => reach({ scope: 'scope-1', notice })
+const told = (agent: string) => ({ outcome: 'succeeded', body: { agent } })
 const NOT_FOUND = { outcome: 'not-found', body: {} }
 const DONE = { outcome: 'succeeded', body: {} }
 const conflict = (reason: string) => ({ outcome: 'conflict', body: { reason } })
@@ -60,208 +57,355 @@ describe('the first three steps', () => {
 })
 
 describe('list-tabs', () => {
-  it('answers an unavailable basis while the sessions are not reached, and asks no browser', async () => {
+  it('answers an unavailable basis while the sessions are not reached', async () => {
     const w = world()
     w.state.scope = 'not-there'
+    w.answers('list', reach([agentTab]))
     expect(await w.call('list-tabs', SAMPLES['list-tabs'])).toEqual({
       outcome: 'basis-unavailable',
     })
-    expect(w.state.asked).toEqual([])
   })
 
-  it('reads the scope of the session as the principal, and lists its tabs without the token of a card', async () => {
+  it('lists the tabs of the session and of those it sent out, each by the session that opened it, and no other', async () => {
     const w = world()
-    w.answers('tabs', reach([agentTab, cardTab] as never))
+    const child = 'b'.repeat(64)
+    w.state.places = new Map<string, { session: string } | 'elsewhere' | 'unknown'>([
+      ['scope-1', { session: SESSION }],
+      ['scope-2', { session: child }],
+      ['scope-3', 'elsewhere'],
+      ['scope-4', 'unknown'],
+    ])
+    const at = (tab: string, scope: string) => ({ ...agentTab, tab, scope })
+    w.answers(
+      'list',
+      reach([
+        agentTab,
+        cardTab,
+        at('t3', 'scope-2'),
+        at('t4', 'scope-3'),
+        at('t5', 'scope-4'),
+        at('t6', 'scope-5'),
+      ]),
+    )
+    const shown = { url: 'http://site.test/', title: 'Site', busy: true }
     expect(await w.call('list-tabs', SAMPLES['list-tabs'])).toEqual({
       outcome: 'succeeded',
       body: {
         tabs: [
-          { tab: 't1', url: 'http://site.test/', title: 'Site', holder: 'agent' },
+          { tab: 't1', ...shown, session: SESSION, hold: { holder: 'agent', locked: false } },
           {
             tab: 't2',
-            url: 'http://site.test/2',
-            title: '',
-            holder: 'person',
-            window: 'shown',
-            why: 'card',
+            ...shown,
+            session: SESSION,
+            hold: { holder: 'person', locked: true, operating: false, why: 'card' },
           },
+          { tab: 't3', ...shown, session: child, hold: { holder: 'agent', locked: false } },
         ],
+        unplaced: 2,
       },
     })
     expect(w.state.scoped).toEqual([{ principal: w.principal, session: SESSION }])
-    expect(w.state.asked).toMatchObject([{ op: 'tabs', args: [expect.anything(), 'scope-1'] }])
   })
 
   it.each([
-    ['a session of another tenant, or none', { kind: 'denied' }, { outcome: 'denied' }],
-    ['a session that cannot be read', { kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
-    ['a read of the session that throws', 'throws', { outcome: 'basis-unavailable' }],
-    [
-      'a session whose scope ended',
-      { kind: 'ended' },
-      { outcome: 'succeeded', body: { tabs: [] } },
-    ],
-  ] as const)('answers %s without asking the browser', async (_name, scope, answer) => {
+    ['denied', 'denied'],
+    ['unavailable', 'basis-unavailable'],
+    ['throws', 'basis-unavailable'],
+  ] as const)('answers sessions read as %s with %s', async (placing, outcome) => {
+    const w = world()
+    w.state.placing = placing
+    w.answers('list', reach([agentTab]))
+    expect(await w.call('list-tabs', SAMPLES['list-tabs'])).toEqual({ outcome })
+  })
+
+  it.each([
+    [{ kind: 'absent' }, { outcome: 'succeeded', body: { tabs: [], unplaced: 0 } }],
+    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+    [{ kind: 'unknown' }, { outcome: 'basis-unavailable' }],
+    [THROWS, { outcome: 'basis-unavailable' }],
+  ] as const)('answers a browser that answered %o as %o', async (reached, answer) => {
+    const w = world()
+    w.answers('list', reached)
+    expect(await w.call('list-tabs', SAMPLES['list-tabs'])).toEqual(answer)
+  })
+})
+
+describe('read-tab', () => {
+  it('answers the tab and the session that opened it', async () => {
+    const w = world()
+    w.answers('list', reach([cardTab, agentTab]))
+    expect(await w.call('read-tab', SAMPLES['read-tab'])).toEqual({
+      outcome: 'succeeded',
+      body: {
+        tab: 't1',
+        url: 'http://site.test/',
+        title: 'Site',
+        busy: true,
+        session: SESSION,
+        hold: { holder: 'agent', locked: false },
+      },
+    })
+  })
+
+  it.each([
+    [reach([cardTab]), { outcome: 'not-found', body: {} }],
+    [{ kind: 'absent' }, { outcome: 'not-found', body: {} }],
+    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+    [{ kind: 'unknown' }, { outcome: 'basis-unavailable' }],
+    [THROWS, { outcome: 'basis-unavailable' }],
+  ] as const)('answers a browser that answered %o as %o', async (reached, answer) => {
+    const w = world()
+    w.answers('list', reached as never)
+    expect(await w.call('read-tab', SAMPLES['read-tab'])).toEqual(answer)
+  })
+
+  it('does not name a tab whose session it cannot tell', async () => {
+    for (const told of ['throws', 'placed'] as const) {
+      const w = world()
+      w.state.placing = told
+      w.state.places = new Map([['scope-1', 'unknown']])
+      w.answers('list', reach([agentTab]))
+      expect(await w.call('read-tab', SAMPLES['read-tab'])).toEqual({
+        outcome: 'basis-unavailable',
+      })
+    }
+  })
+})
+
+describe('open-tab', () => {
+  it('opens in the scope of the session, as the tenant set it, at the address or blank', async () => {
+    const w = world()
+    w.answers('open', reach({ kind: 'done', value: 't9' }), reach({ kind: 'done', value: 't8' }))
+    expect(await w.call('open-tab', SAMPLES['open-tab'])).toEqual({
+      outcome: 'succeeded',
+      body: { tab: 't9' },
+    })
+    await w.call('open-tab', { session: SESSION })
+    const chosen = { identity: 'tenant', returnAfterMs: 60_000 }
+    expect(w.state.asked.map(each => each.args.slice(1))).toEqual([
+      ['scope-1', { ...chosen, url: 'https://site.test/' }],
+      ['scope-1', { ...chosen, url: null }],
+    ])
+  })
+
+  it.each([
+    [reach({ kind: 'rejected', reason: 'capacity' }), conflict('no-room')],
+    [reach({ kind: 'rejected', reason: 'invalidInput' }), { outcome: 'invalid', body: {} }],
+    [reach({ kind: 'rejected', reason: 'unavailable' }), { outcome: 'basis-unavailable' }],
+    [reach({ kind: 'unknown' }), { outcome: 'unknown' }],
+    [{ kind: 'unknown' }, { outcome: 'unknown' }],
+    [{ kind: 'absent' }, { outcome: 'basis-unavailable' }],
+    [THROWS, { outcome: 'unknown' }],
+  ] as const)('answers a browser that answered %o as %o', async (reached, answer) => {
+    const w = world()
+    w.answers('open', reached as never)
+    expect(await w.call('open-tab', SAMPLES['open-tab'])).toEqual(answer)
+  })
+
+  it.each([
+    [{ kind: 'denied' }, { outcome: 'denied' }],
+    [{ kind: 'ended' }, conflict('session-ended')],
+    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+    ['throws', { outcome: 'basis-unavailable' }],
+    ['not-there', { outcome: 'basis-unavailable' }],
+  ] as const)('opens nothing for a session read as %o', async (scope, answer) => {
     const w = world()
     w.state.scope = scope
-    expect(await w.call('list-tabs', SAMPLES['list-tabs'])).toEqual(answer)
+    expect(await w.call('open-tab', SAMPLES['open-tab'])).toEqual(answer)
     expect(w.state.asked).toEqual([])
   })
 
-  it.each([
-    [{ kind: 'absent' }, { outcome: 'succeeded', body: { tabs: [] } }],
-    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
-    [{ kind: 'unknown' }, { outcome: 'basis-unavailable' }],
-  ] as const)('answers a browser that answered %o as %o', async (reached, answer) => {
+  it('opens and takes nothing while the settings cannot be read', async () => {
     const w = world()
-    w.answers('tabs', reached)
-    expect(await w.call('list-tabs', SAMPLES['list-tabs'])).toEqual(answer)
+    w.state.returnAfterMs = 'throws'
+    expect(await w.call('open-tab', SAMPLES['open-tab'])).toEqual({ outcome: 'basis-unavailable' })
+    expect(await w.call('take-tab', { tab: 't1' })).toEqual({ outcome: 'unknown' })
+    expect(w.state.asked).toEqual([])
   })
 })
 
-describe('show-tab', () => {
-  it.each([
-    ['shown', DONE],
-    ['not-present', conflict('not-present')],
-    ['failed', conflict('failed')],
-    ['not-found', NOT_FOUND],
-  ] as const)('answers a browser that says %s', async (said, answer) => {
+describe('taking a tab over, locking and closing it', () => {
+  const TURNS = [
+    ['take-tab', 'take', 'taken'],
+    ['lock-tab', 'lock', 'locked'],
+    ['close-tab', 'close', 'closed'],
+  ] as const
+
+  it.each(TURNS)(
+    '%s tells the agent whose tab it was, by the name of the turn',
+    async (name, op, of) => {
+      const w = world()
+      w.answers(op, turned('n-1'))
+      w.answers('heard', reach('noted'))
+      expect(await w.call(name, { tab: 't1' })).toEqual(told('told'))
+      expect(w.state.notices).toEqual([{ name: 'n-1', scope: 'scope-1', tab: 't1', of }])
+      expect(w.state.asked.map(each => each.op)).toEqual(op === 'close' ? [op] : [op, 'heard'])
+      if (op !== 'close') expect(w.state.asked[1]?.args.slice(1)).toEqual(['t1', 'n-1', true])
+    },
+  )
+
+  it.each(TURNS)('%s with nothing to tell tells nobody', async (name, op) => {
     const w = world()
-    w.answers('show', reach(said))
-    expect(await w.call('show-tab', SAMPLES['show-tab'])).toEqual(answer)
+    w.answers(op, turned(null))
+    expect(await w.call(name, { tab: 't1' })).toEqual(told('not-needed'))
+    expect(w.state.notices).toEqual([])
   })
 
-  it('hands on whether the person is there, and takes nobody to answer it as not known', async () => {
-    const w = world()
-    w.answers('show', reach('shown'), reach('not-present'))
-    await w.call('show-tab', SAMPLES['show-tab'])
-    w.state.present = undefined
-    await w.call('show-tab', SAMPLES['show-tab'])
-    expect(w.state.asked.map(each => each.args[2])).toEqual(['yes', 'unknown'])
+  it('is done though the agent could not be told, says so, and is not marked as heard', async () => {
+    for (const heard of ['not-told', 'throws', 'not-there'] as const) {
+      const w = world()
+      w.state.heard = heard
+      w.answers('take', turned('n-1'))
+      expect(await w.call('take-tab', { tab: 't1' })).toEqual(told('not-told'))
+      expect(w.state.asked.map(each => each.op)).toEqual(['take'])
+    }
   })
 
-  it.each([
-    [{ kind: 'absent' }, NOT_FOUND],
-    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
-    [{ kind: 'unknown' }, { outcome: 'unknown' }],
-  ] as const)('answers a browser that answered %o as %o', async (reached, answer) => {
+  it('marks an agent that was not at work as heard, and as having nothing to go on with', async () => {
     const w = world()
-    w.answers('show', reached)
-    expect(await w.call('show-tab', SAMPLES['show-tab'])).toEqual(answer)
+    w.state.heard = 'idle'
+    w.answers('take', turned('n-1'))
+    w.answers('heard', THROWS)
+    expect(await w.call('take-tab', { tab: 't1' })).toEqual(told('not-needed'))
+    expect(w.state.asked[1]?.args).toEqual([expect.anything(), 't1', 'n-1', false])
   })
-})
 
-describe('hide-tab', () => {
-  it.each([
-    [reach('hidden' as const), DONE],
-    [reach('not-found' as const), NOT_FOUND],
-    [{ kind: 'absent' } as const, NOT_FOUND],
-    [{ kind: 'unknown' } as const, { outcome: 'unknown' }],
-  ])('answers %o as %o', async (reached, answer) => {
+  it.each(TURNS)('%s answers no tab, and a browser that did not answer', async (name, op) => {
+    for (const [reached, answer] of [
+      [reach('not-found'), NOT_FOUND],
+      [{ kind: 'absent' }, NOT_FOUND],
+      [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+      [{ kind: 'unknown' }, { outcome: 'unknown' }],
+      [THROWS, { outcome: 'unknown' }],
+    ] as const) {
+      const w = world()
+      w.answers(op, reached as never)
+      expect(await w.call(name, { tab: 't1' })).toEqual(answer)
+    }
+  })
+
+  it('unlocks without a word to the agent', async () => {
     const w = world()
-    w.answers('hide', reached)
-    expect(await w.call('hide-tab', SAMPLES['hide-tab'])).toEqual(answer)
+    w.answers('unlock', reach('unlocked'), reach('not-found'), { kind: 'unknown' })
+    expect(await w.call('unlock-tab', { tab: 't1' })).toEqual(DONE)
+    expect(await w.call('unlock-tab', { tab: 't1' })).toEqual(NOT_FOUND)
+    expect(await w.call('unlock-tab', { tab: 't1' })).toEqual({ outcome: 'unknown' })
+    expect(w.state.notices).toEqual([])
   })
 })
 
 describe('return-tab', () => {
-  it('gives back a tab the person took without asking about any card', async () => {
-    const w = world()
-    w.answers('giveBack', reach('returned'))
-    expect(await w.call('return-tab', SAMPLES['return-tab'])).toEqual(DONE)
-    expect(w.state.cards).toEqual([])
-    expect(w.state.asked.map(each => each.args[2])).toEqual([null])
-  })
+  const ask = reach({ kind: 'ask', token: 'k' } as const)
+  const returned = (notice: string | null) =>
+    reach({ kind: 'returned', scope: 'scope-1', notice } as const)
 
-  it('asks whether the card the holder names still waits, and gives back with that card and its answer', async () => {
-    const w = world()
-    w.answers('giveBack', reach({ ask: 'k' }), reach('returned'))
-    expect(await w.call('return-tab', SAMPLES['return-tab'])).toEqual(DONE)
-    expect(w.state.cards).toEqual(['k'])
-    expect(w.state.asked.map(each => each.args[2])).toEqual([null, { token: 'k', waits: 'no' }])
-  })
-
-  it.each([
-    ['the card still waits', 'yes', reach('card-waits' as const)],
-    ['the runtime cannot tell', 'throws', reach('card-waits' as const)],
-    ['a new card took the tab in between', 'no', reach({ ask: 'k2' })],
-  ] as const)('keeps the tab with the person when %s', async (_name, waits, then) => {
-    const w = world()
-    w.state.waits = waits
-    w.answers('giveBack', reach({ ask: 'k' }), then)
-    expect(await w.call('return-tab', SAMPLES['return-tab'])).toEqual(conflict('card-waits'))
-    expect(w.state.asked.at(-1)?.args[2]).toEqual({
-      token: 'k',
-      waits: waits === 'throws' ? 'unknown' : waits,
-    })
-  })
-
-  it('answers not found for a tab not there, and not known when the second ask got no answer', async () => {
-    const w = world()
-    w.answers('giveBack', { kind: 'absent' }, reach('not-found'), reach({ ask: 'k' }), {
-      kind: 'unknown',
-    })
-    expect(await w.call('return-tab', SAMPLES['return-tab'])).toEqual(NOT_FOUND)
-    expect(await w.call('return-tab', SAMPLES['return-tab'])).toEqual(NOT_FOUND)
-    expect(await w.call('return-tab', SAMPLES['return-tab'])).toEqual({ outcome: 'unknown' })
-  })
-})
-
-describe('read-tab-picture', () => {
-  it('gives the picture as bytes with its size and when it was taken', async () => {
-    const w = world()
-    w.answers('picture', reach({ info: cardTab, frame } as never))
-    expect(await w.call('read-tab-picture', SAMPLES['read-tab-picture'])).toEqual({
-      outcome: 'succeeded',
-      body: {
-        tab: {
-          tab: 't2',
-          url: 'http://site.test/2',
-          title: '',
-          holder: 'person',
-          window: 'shown',
-          why: 'card',
-        },
-        picture: { bytes: 'AQID', width: 4, height: 3, takenAt: '2026-12-18T00:00:00.000Z' },
-      },
-    })
-  })
-
-  it.each([
-    [reach('not-found' as const), NOT_FOUND],
-    [{ kind: 'absent' } as const, NOT_FOUND],
-    [{ kind: 'unknown' } as const, { outcome: 'basis-unavailable' }],
-    [
-      reach({ info: agentTab, frame: { ...frame, takenAt: 'yesterday' } } as never),
-      { outcome: 'basis-unavailable' },
-    ],
-  ])('answers %o as %o', async (reached, answer) => {
-    const w = world()
-    w.answers('picture', reached)
-    expect(await w.call('read-tab-picture', SAMPLES['read-tab-picture'])).toEqual(answer)
-  })
-})
-
-describe('a call of the browser that throws', () => {
-  it.each([
-    ['list-tabs', 'tabs', 'basis-unavailable'],
-    ['read-tab-picture', 'picture', 'basis-unavailable'],
-    ['show-tab', 'show', 'unknown'],
-    ['hide-tab', 'hide', 'unknown'],
-    ['return-tab', 'giveBack', 'unknown'],
-  ] as const)(
-    '%s answers %s: a read was not made, a commit may have been done',
-    async (name, op, outcome) => {
+  it('answers the card the tab was given with, for the login who gives it back, and leaves the rest to its call', async () => {
+    for (const did of ['done', 'cannot']) {
       const w = world()
-      w.answers(op, THROWS)
-      expect(await w.call(name, SAMPLES[name])).toEqual({ outcome })
-    },
-  )
+      w.answers('giveBack', ask)
+      expect(await w.call('return-tab', { tab: 't1', did })).toEqual(told('told'))
+      expect(w.state.cards).toEqual([{ token: 'k', did }])
+      expect(w.state.asked).toHaveLength(1)
+      expect(w.state.notices).toEqual([])
+    }
+  })
 
-  it('return-tab answers not known when the ask with the card throws', async () => {
+  it('gives back a tab whose card is gone, and one with no card, and wakes an agent that was cut off', async () => {
     const w = world()
-    w.answers('giveBack', reach({ ask: 'k' }), THROWS)
-    expect(await w.call('return-tab', SAMPLES['return-tab'])).toEqual({ outcome: 'unknown' })
+    w.state.card = 'gone'
+    w.state.heard = 'woken'
+    w.answers('giveBack', ask, returned('n-2'))
+    w.answers('heard', reach('noted'))
+    expect(await w.call('return-tab', { tab: 't1', did: 'done' })).toEqual(told('told'))
+    expect(w.state.asked[1]?.args.slice(1)).toEqual(['t1', { token: 'k', waits: 'no' }])
+    expect(w.state.notices).toMatchObject([{ name: 'n-2', of: 'returned' }])
+    expect(w.state.asked[2]?.args.slice(1)).toEqual(['t1', 'n-2', false])
+    w.answers('giveBack', returned(null))
+    expect(await w.call('return-tab', { tab: 't1', did: 'done' })).toEqual(told('not-needed'))
+  })
+
+  it('keeps the tab with the person while nobody knows whether the card took the answer', async () => {
+    for (const [card, answer] of [
+      ['waits', conflict('card-waits')],
+      ['unknown', { outcome: 'unknown' }],
+      ['throws', { outcome: 'unknown' }],
+      ['not-there', { outcome: 'unknown' }],
+    ] as const) {
+      const w = world()
+      w.state.card = card
+      w.answers('giveBack', ask)
+      expect(await w.call('return-tab', { tab: 't1', did: 'done' })).toEqual(answer)
+      expect(w.state.asked).toHaveLength(1)
+    }
+  })
+
+  it('answers no tab, a card that came meanwhile, and a browser that did not answer', async () => {
+    const w = world()
+    w.state.card = 'gone'
+    const back = () => w.call('return-tab', { tab: 't1', did: 'done' })
+    w.answers('giveBack', reach('not-found'), ask, reach({ kind: 'card-waits' }), ask, THROWS)
+    expect(await back()).toEqual(NOT_FOUND)
+    expect(await back()).toEqual(conflict('card-waits'))
+    expect(await back()).toEqual({ outcome: 'unknown' })
+    w.answers('giveBack', { kind: 'absent' })
+    expect(await back()).toEqual(NOT_FOUND)
+  })
+})
+
+describe('the hands of the person', () => {
+  it('hands on input with points as shares of the view and the wheel as one way each', async () => {
+    const w = world()
+    w.answers('use', reach('done'))
+    const at = { x: 2500, y: 20_000 }
+    const inputs = [
+      { act: 'move', at, held: ['Shift'] },
+      { act: 'down', at, button: 'left', clicks: 2 },
+      { act: 'wheel', at, up: 30, right: 4 },
+      { act: 'visit', url: 'https://site.test/' },
+    ]
+    expect(await w.call('use-tab', { tab: 't1', by: 'p', number: 3, inputs })).toEqual(DONE)
+    const point = { fx: 0.25, fy: 1 }
+    expect(w.state.asked[0]?.args[2]).toEqual({
+      by: 'p',
+      number: 3,
+      inputs: [
+        { act: 'move', ...point, held: ['Shift'] },
+        { act: 'down', button: 'left', clicks: 2, ...point },
+        { act: 'wheel', dx: 4, dy: -30, ...point },
+        { act: 'visit', url: 'https://site.test/' },
+      ],
+    })
+  })
+
+  it('hands on an answer, and none as a no', async () => {
+    const w = world()
+    w.answers('answer', reach('done'), reach('done'))
+    await w.call('answer-tab', { tab: 't1', ask: 2, answer: { option: 1, text: 'x' } })
+    await w.call('answer-tab', { tab: 't1', ask: 3 })
+    expect(w.state.asked.map(each => each.args.slice(1))).toEqual([
+      ['t1', 2, { index: 1, text: 'x' }],
+      ['t1', 3, null],
+    ])
+  })
+
+  it.each([
+    ['use-tab', 'use', 'done', DONE],
+    ['use-tab', 'use', 'invalid', { outcome: 'invalid', body: {} }],
+    ['use-tab', 'use', 'not-found', NOT_FOUND],
+    ['use-tab', 'use', 'not-operating', conflict('not-operating')],
+    ['answer-tab', 'answer', 'not-found', NOT_FOUND],
+    ['answer-tab', 'answer', 'not-operating', conflict('not-operating')],
+    ['hand-file', 'handFile', 'taken', DONE],
+    ['hand-file', 'handFile', 'not-found', NOT_FOUND],
+    ['hand-file', 'handFile', 'not-in-order', conflict('not-in-order')],
+    ['hand-file', 'handFile', 'too-large', conflict('too-large')],
+    ['hand-file', 'handFile', 'not-operating', conflict('not-operating')],
+  ] as const)('%s: the browser %s says %s', async (name, op, says, answer) => {
+    const w = world()
+    w.answers(op, reach(says) as never)
+    expect(await w.call(name, SAMPLES[name])).toEqual(answer)
+    w.answers(op, THROWS)
+    expect(await w.call(name, SAMPLES[name])).toEqual({ outcome: 'unknown' })
   })
 })
 

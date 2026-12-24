@@ -19,6 +19,9 @@ export type Draft = Readonly<{
 }>
 
 type Offered = Pick<DraftOffer, 'attachments' | 'ready'>
+/** The attachments of words taken back: the store offers them itself, as nobody holds their files any more. */
+const NONE: readonly UserAttachment[] = Object.freeze([])
+const GIVEN_BACK = 'session.given-back'
 type Held = { view: Draft; sources: Map<string, Offered> }
 
 export class ComposerDraftStore implements ComposerDrafts {
@@ -64,6 +67,19 @@ export class ComposerDraftStore implements ComposerDrafts {
     }
     for (const listener of this.#listeners) listener()
   }
+
+  readonly givenBack = (session: string): readonly UserAttachment[] =>
+    this.#of(session).sources.get(GIVEN_BACK)?.attachments ?? NONE
+
+  /** Attaches again what words taken back carried; an empty list takes it off. */
+  readonly giveBack = (session: string, attachments: readonly UserAttachment[]): void =>
+    this.offer({
+      session,
+      draft: this.read(session).draft,
+      source: GIVEN_BACK,
+      attachments,
+      ready: true,
+    })
 
   /** The attachments of the message being sent; what is written next is another draft. */
   readonly take = (session: string): readonly UserAttachment[] => {

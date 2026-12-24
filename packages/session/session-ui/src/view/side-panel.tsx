@@ -148,7 +148,7 @@ export function SidePanel({
           <div
             key={entry.id}
             data-side-pane={entry.id}
-            data-side-fills={entry.fills}
+            data-fills={entry.fills}
             hidden={entry.id !== active.id}
           >
             {entry.node}
@@ -170,7 +170,7 @@ export function SidePanel({
         inert={!open}
         aria-label={LABEL}
       >
-        {open && <SideDivider controls={frame?.sideId} preview={active.id === 'session.preview'} />}
+        {open && <SideDivider controls={frame?.sideId} wide={active.fills === true} />}
         <div className="omne-session-side-sheet">{contents}</div>
       </aside>
     )

@@ -40,6 +40,7 @@ import {
 import { MODEL_OUTPUT_TOKEN_BUDGET_BLOCK } from '../rows/model-profiles/output-token-budget-block.ts'
 import {
   EXECUTION_BROWSER_BLOCK,
+  EXECUTION_BROWSER_BLOCK_BEFORE_LOCK,
   executionBrowserBindings,
   executionBrowserBlock,
 } from '../rows/browser/live-block.ts'
@@ -140,6 +141,11 @@ const ADOPTED: readonly DeclaredContextBlocks[] = [
   },
   {
     definition: EXECUTION_BROWSER_BLOCK,
+    bindings: executionBrowserBindings,
+    declarations: [],
+  },
+  {
+    definition: EXECUTION_BROWSER_BLOCK_BEFORE_LOCK,
     bindings: executionBrowserBindings,
     declarations: [],
   },

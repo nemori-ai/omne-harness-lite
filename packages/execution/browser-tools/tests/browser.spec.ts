@@ -23,7 +23,9 @@ import { toolDeclarationOf, type ToolResult } from '@omne-harness/tool-contract'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
   commandAddedModalities,
+  DEFAULT_RELEASE_DETAIL_POLICY,
   deriveDefinition,
+  judgeReleaseDescription,
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
 import { attachReleaseTarget } from '@omne-harness/tool-definitions'
@@ -36,7 +38,7 @@ import {
   type BrowserWhere,
 } from '../src/index.ts'
 import { browserEphemeralGroup } from '../src/ephemeral-group.ts'
-import { run, runForProgram, runRaw, value } from './run-author.ts'
+import { run, runAnswer, runForProgram, runRaw, value } from './run-author.ts'
 
 /** This double is handed a product in one piece; pages are for publishing files. */
 const piece = (bytes: Uint8Array | AsyncIterable<Uint8Array>): Uint8Array => {
@@ -491,6 +493,21 @@ describe('the release detail', () => {
     })
   })
 
+  it('writes the most steps an act may have, each with the longest text, as a card takes them, the last one too', async () => {
+    const steps = Array.from({ length: 20 }, (_, at) => ({
+      do: 'fill',
+      on: { role: 'textbox', name: `Name ${String(at + 1)}` },
+      text: 'x'.repeat(5000),
+    }))
+    const detail = await describeOf('act')({ tab: '1.1', steps })
+    expect(judgeReleaseDescription(detail, undefined, DEFAULT_RELEASE_DETAIL_POLICY)).toEqual({
+      ok: detail,
+    })
+    expect(detail.rows.map(({ label }) => label)).toEqual(['网站', '步骤 1 到 12', '步骤 13 到 20'])
+    expect(detail.rows[2]!.value).toHaveLength(8)
+    expect(detail.rows[2]!.value[7]).toMatch(/^在 textbox "Name 20" 里填 "x+…（共 50\d\d 字）$/u)
+  })
+
   it('writes where a tab goes back from, says it does not know the site of a text that is no address, and forgets a detached source', async () => {
     const signal = new AbortController().signal
     const detach = attachBrowserReleaseSource(signal, async ({ tab }) =>
@@ -704,6 +721,36 @@ const press = (n: number) => Array.from({ length: n }, () => ({ do: 'press', key
 const SAVE: OutlineItem = { ref: '1.1~1~5', role: 'button', name: 'Save', states: [] }
 
 describe('every line the model reads', () => {
+  it('says how far a stopped act got, what was last known, and that the page was not read', async () => {
+    const stopped = reportOf(
+      [{ kind: 'done' }, { kind: 'refused', reason: 'stopped', candidates: [] }],
+      { stopped: true },
+    )
+    const { call } = world(
+      answering({
+        act: async ({ requestId }) => ({ kind: 'done', requestId, value: stopped }),
+        open: async ({ requestId }) => ({
+          kind: 'done',
+          requestId,
+          value: { ...BRIEF, outline: [], more: 0, events: [], stopped: true },
+        }),
+      }),
+    )
+    const acted = (await call('act', { tab: '1.1', steps: press(3) })).split('\n')
+    expect(acted[0]).toBe('failed Browser act tab=1.1 stopped at step 2 of 3')
+    expect(acted.slice(2, 6)).toEqual([
+      'last known url=https://shop.test/cart title="Cart"',
+      'step 1 done',
+      'step 2 refused reason=stopped',
+      'why: the person stopped you here; do not repeat it, and look at the page anew once it is yours again',
+    ])
+    expect(acted.at(-1)).toMatch(/the page was not read$/u)
+    expect(acted.join()).not.toContain('gone')
+    const opened = (await call('open', { url: 'https://shop.test/' })).split('\n')
+    expect(opened.at(-1)).toMatch(/the page was not read$/u)
+    expect(opened.join()).not.toContain('outline')
+  })
+
   it('outlines a page, says how much it left out, and lists what the page tried to do by itself', async () => {
     const { call } = world(
       answering({ open: async ({ requestId }) => ({ kind: 'done', requestId, value: BRIEF }) }),
@@ -873,7 +920,12 @@ describe('every line the model reads', () => {
           kind: 'done',
           requestId,
           value: [
-            { tab: '1.1', url: 'https://shop.test/', title: 'Shop', hold: { holder: 'agent' } },
+            {
+              tab: '1.1',
+              url: 'https://shop.test/',
+              title: 'Shop',
+              hold: { holder: 'agent', locked: false },
+            },
           ],
         }),
       }),
@@ -1232,18 +1284,20 @@ describe('the program side of a browser call', () => {
       url: fc.constantFrom('https://shop.test/', 'https://shop.test/help'),
       title: fc.constantFrom('Shop', 'Help'),
       hold: fc.oneof(
-        fc.constant({ holder: 'agent' as const }),
-        fc.constant({
-          holder: 'person' as const,
-          window: 'hidden' as const,
-          why: 'card' as const,
-          token: 't1',
+        fc.record({ holder: fc.constant('agent' as const), locked: fc.boolean() }),
+        fc.record({
+          holder: fc.constant('person' as const),
+          locked: fc.boolean(),
+          operating: fc.boolean(),
+          why: fc.constant('card' as const),
+          token: fc.constant('t1'),
         }),
-        fc.constant({
-          holder: 'person' as const,
-          window: 'shown' as const,
-          why: 'person' as const,
-          token: null,
+        fc.record({
+          holder: fc.constant('person' as const),
+          locked: fc.boolean(),
+          operating: fc.constant(true),
+          why: fc.constant('person' as const),
+          token: fc.constant(null),
         }),
       ),
     }),
@@ -1294,7 +1348,7 @@ describe('the program side of a browser call', () => {
     })),
   )
 
-  it('returns the same facts as the text, as data a program reads (property)', async () => {
+  it('gives a program what an act came to, as the text says it, and nothing of the other commands (property)', async () => {
     const distinct = new Set<string>()
     const generated = { open: 0, act: 0, tabs: 0, read: 0 }
     await fc.assert(
@@ -1325,18 +1379,9 @@ describe('the program side of a browser call', () => {
           )
           generated[command] += 1
           if (command === 'open') {
-            const answer = await runForProgram(author, 'open', { url: brief.url }, environment)
-            expect(answer.data).toEqual({
-              tab: brief.tab,
-              url: brief.url,
-              title: brief.title,
-              outline: brief.outline,
-              more: brief.more,
-              challenge: brief.challenge,
-              viewport: brief.viewport ?? null,
-              events: brief.events,
-            })
-            const data = answer.data as PageBrief
+            const answer = await runAnswer(author, 'open', { url: brief.url }, environment)
+            expect(answer.data).toBeUndefined()
+            const data = brief
             expect(answer.text.split('\n')[0]).toBe(`done Browser open tab=${data.tab}`)
             const payload = payloadOf(answer.text)
             expect(payload).toContain(`url=${data.url} title=${JSON.stringify(data.title)}`)
@@ -1378,6 +1423,7 @@ describe('the program side of a browser call', () => {
               unchanged: report.unchanged,
               canvas: report.canvas,
               challenge: report.challenge,
+              stopped: false,
               viewport: report.viewport ?? null,
               textChanges: report.textChanges ?? [],
               events: report.events,
@@ -1418,25 +1464,9 @@ describe('the program side of a browser call', () => {
             expect(at === -1 ? 0 : payloadLines.length - at - 1).toBe(data.events.length)
             distinct.add(JSON.stringify({ command, report, data, text: answer.text }))
           } else if (command === 'tabs') {
-            const answer = await runForProgram(author, 'tabs', {}, environment)
-            const data = answer.data as {
-              tabs: readonly {
-                tab: string
-                url: string
-                title: string
-                holder: string
-                window: string | null
-              }[]
-            }
-            expect(data).toEqual({
-              tabs: tabs.map(each => ({
-                tab: each.tab,
-                url: each.url,
-                title: each.title,
-                holder: each.hold.holder,
-                window: each.hold.holder === 'person' ? each.hold.window : null,
-              })),
-            })
+            const answer = await runAnswer(author, 'tabs', {}, environment)
+            expect(answer.data).toBeUndefined()
+            const data = { tabs }
             expect(answer.text.split('\n')[0]).toBe(
               `done Browser tabs count=${String(tabs.length)}`,
             )
@@ -1447,12 +1477,7 @@ describe('the program side of a browser call', () => {
               expect(lines).toHaveLength(data.tabs.length)
               data.tabs.forEach((each, index) => {
                 const hold = tabs[index]?.hold
-                const shown =
-                  hold?.holder === 'person' && hold.window === 'shown'
-                    ? ' with=person shown'
-                    : hold?.holder === 'person'
-                      ? ' with=person'
-                      : ''
+                const shown = `${hold?.holder === 'person' ? ' with=person' : ''}${hold?.locked === true ? ' locked' : ''}`
                 expect(lines[index]).toBe(
                   `- tab=${each.tab} url=${each.url} title=${JSON.stringify(each.title)}${shown}`,
                 )
@@ -1460,20 +1485,14 @@ describe('the program side of a browser call', () => {
             }
             distinct.add(JSON.stringify({ command, tabs, data, text: answer.text }))
           } else {
-            const answer = await runForProgram(
+            const answer = await runAnswer(
               author,
               'read',
               { tab: '1.1', what: page.what },
               environment,
             )
-            const data = answer.data as ReadPage
-            expect(data).toEqual({
-              tab: page.tab,
-              what: page.what,
-              content: page.content,
-              cursor: page.cursor,
-              ...(page.what === 'structure' ? { nodes: page.nodes } : {}),
-            })
+            expect(answer.data).toBeUndefined()
+            const data: ReadPage = page
             expect(answer.text.split('\n')[0]).toBe(
               `done Browser read tab=1.1 what=${data.what}${data.cursor === null ? '' : ` cursor=${data.cursor}`}`,
             )

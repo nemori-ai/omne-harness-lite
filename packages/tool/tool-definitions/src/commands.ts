@@ -498,7 +498,14 @@ export const codeCommands: readonly Command[] = [
         description:
           'Optional JSON value, given as the value itself (an object as an object, not as a string that holds JSON). The program reads it as the constant input.',
       },
+      {
+        name: 'run_in_background',
+        kind: 'boolean',
+        description:
+          'true starts the program in the background and returns a placeholder at once; its outcome comes back later as a system reminder.',
+      },
     ],
+    background: { unless: [] },
   },
   {
     name: 'help',

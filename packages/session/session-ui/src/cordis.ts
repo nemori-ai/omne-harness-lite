@@ -10,9 +10,11 @@ export {
   sessionPreviewKey,
   sessionResourcesKey,
   sessionRunsEndedKey,
+  sessionSideOpenerKey,
   sessionUiModule,
   type PassedOnCall,
   type PassedOnReader,
+  type SessionSideOpener,
   type SessionUiOptions,
 } from './module.tsx'
 export type {

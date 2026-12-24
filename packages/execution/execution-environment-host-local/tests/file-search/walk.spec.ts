@@ -1,5 +1,7 @@
+import { RE2JS } from 're2js'
 import { expect, it } from 'vitest'
 import { compilePattern } from '../../src/file-search/pattern.ts'
+import { hostFilesLimits } from '../../src/host-file-tree.ts'
 import { walkSearch, type SearchAsked, type SearchedDirectory } from '../../src/file-search/walk.ts'
 
 type Held = Readonly<{ [name: string]: string | Held }>
@@ -25,9 +27,17 @@ function memory(held: Held): SearchedDirectory & { open(): number } {
   return { ...directory(held), open: () => open }
 }
 
+const bounds = hostFilesLimits()
+const compiled = (pattern: Parameters<typeof compilePattern>[0]): SearchAsked['pattern'] => {
+  const { searchExpressionLength: length, searchExpressionSize: size } = bounds
+  const made = compilePattern(pattern, false, { length, size })
+  if (typeof made === 'string') throw new Error(made)
+  return made
+}
+
 const asked = (overrides: Partial<SearchAsked>): SearchAsked => ({
   path: '/w',
-  pattern: compilePattern({ by: 'text', text: 'needle' }, false)!,
+  pattern: compiled({ by: 'text', text: 'needle' }),
   recursive: true,
   exclude: new Set(),
   ignoreFiles: [],
@@ -79,7 +89,7 @@ it('stops inside a file when its time ends there, and goes on at the next line',
 it('its time ends between long lines too, and a line too long for the expression is told of once', async () => {
   const long = 'x'.repeat(30_000)
   const text = [long, 'y'.repeat(300_000), long, long, 'needle', 'y'.repeat(300_000)].join('\n')
-  const pattern = compilePattern({ by: 'regex', regex: '[mn]eedle' }, false)!
+  const pattern = compiled({ by: 'regex', regex: '[mn]eedle' })
   let after: SearchAsked['after']
   const lines: (number | undefined)[] = []
   let told = 0
@@ -103,6 +113,22 @@ it('its time ends between long lines too, and a line too long for the expression
   expect([lines, told]).toEqual([[5], 2])
 })
 
+it('does no more than its share of work in a turn, however short the lines and large the expression', async () => {
+  const share = 2 ** 19
+  for (const regex of ['totals+', '(.?){100}Q', '(.?){250}Q'])
+    for (const line of ['export const total = 1', '']) {
+      let clock = 0
+      const limits = { hits: 100, entries: 100, timeMs: 10, fileBytes: 1e6 }
+      const pattern = compiled({ by: 'regex', regex })
+      const once = asked({ pattern, limits, now: () => (clock += 10) })
+      const { end } = await walkSearch(memory({ a: `${line}\n`.repeat(3000) }), once)
+      const lines = end.kind === 'more' ? (end.after.line ?? 0) : 0
+      const work = lines * (line.length + 1) * RE2JS.compile(regex).programSize()
+      expect(work).toBeLessThanOrEqual(share)
+      expect(lines === 2048 || work > share / 2).toBe(true)
+    }
+})
+
 it('neither finds nor enters what is outside the scope, by going on inside it too, and tells once', async () => {
   const outside = (path: string) => path === '/w/b' || path === '/w/a'
   const found = await walkSearch(memory(TREE), asked({ outside }))
@@ -120,7 +146,7 @@ it('tells that it could not read the rules of a directory, and searches it witho
   }
   const found = await walkSearch(
     start,
-    asked({ ignoreFiles: ['.ignore'], pattern: compilePattern({ by: 'name', glob: 'a' }, false)! }),
+    asked({ ignoreFiles: ['.ignore'], pattern: compiled({ by: 'name', glob: 'a' }) }),
   )
   expect(found.hits.map(hit => hit.path)).toEqual(['/w/a'])
   expect(found.skipped).toEqual([{ why: 'rulesUnread', count: 1, first: ['/w/.ignore'] }])

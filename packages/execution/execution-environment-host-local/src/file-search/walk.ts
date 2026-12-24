@@ -15,6 +15,8 @@ import { createSkips } from './skips.ts'
 
 const RULE_FILE_BYTES = 256 * 1024
 const LINES_PER_TURN = 2048
+/** Some tens of milliseconds of the worst expression. A line that is more work than this is not looked through. */
+const STEPS_PER_TURN = 2 ** 19
 
 /** What is gone since its name was read is not told of. */
 export type Unread =
@@ -248,10 +250,11 @@ class Walk {
     }
     const text = new TextDecoder().decode(bytes)
     if (!pattern.mayHold(text)) return undefined
-    let [number, lines, characters] = [0, 0, 0]
+    let [number, lines, steps] = [0, 0, 0]
     for (const line of linesOf(text)) {
-      const due = lines >= LINES_PER_TURN || characters >= pattern.longest
-      if (due) [lines, characters] = [0, 0]
+      const more = pattern.steps(line)
+      const due = lines >= LINES_PER_TURN || steps + more > STEPS_PER_TURN
+      if (due) [lines, steps] = [0, 0]
       const stopped = number > done ? await this.stopBeforeLine(due) : undefined
       if (stopped !== undefined) {
         this.position = { path, line: number }
@@ -260,11 +263,11 @@ class Walk {
       number++
       if (number <= done) continue
       lines++
-      if (line.length > pattern.longest) {
+      if (more > STEPS_PER_TURN) {
         this.skip('longLine', path)
         continue
       }
-      characters += line.length
+      steps += more
       const at = pattern.find(line)
       if (at >= 0) this.hit(path, found, { number, excerpt: excerptOf(line, at) })
     }

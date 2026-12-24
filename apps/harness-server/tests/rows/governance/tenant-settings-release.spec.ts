@@ -44,6 +44,10 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Canvas/lock:deny',
         'Canvas/read:auto',
         'Code/run:auto',
+        'Computer/careful:ask',
+        'Computer/list:auto',
+        'Computer/use:ask',
+        'Computer/web:ask',
         'DRB/delete:ask',
         'DRB/release:ask',
         'DynamicWorkflow/read:auto',
@@ -86,6 +90,7 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'TodoItems/invoke:auto',
         'Tools/discover:auto',
         'Tools/forward:auto',
+        'Usage/invoke:auto',
         'Web/fetch:ask',
         'Web/read:auto',
       ])

@@ -1,7 +1,9 @@
 import { isAbsolute } from 'node:path'
+import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import {
   desktopDevice,
   desktopPrerequisites,
+  desktopScreen,
   openDesktopEyes,
 } from '@omne-harness/computer-host-local'
 import { z } from 'zod'
@@ -9,6 +11,7 @@ import { ConfigError } from '../../config-schema.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import type { HostDeviceSource } from '../execution-host/device-source.ts'
 import { offerDesktop } from './holder.ts'
+import { keepOutDefinition, tenantSaysOf } from './tenant-says.ts'
 
 const exclusion = z.strictObject({
   what: z.union([
@@ -51,9 +54,16 @@ export const computerDeviceSource: HostDeviceSource = {
     const holder = offerDesktop(ctx, {
       open: () => openDesktopEyes({ app: config.helper, log }),
       tenant: config.tenant,
-      listed: config.exclusions.map(each => ({ ...each, by: 'assembly' })),
+      given: config.exclusions.map(each => ({ ...each, by: 'assembly' })),
+      says: tenantSaysOf(ctx),
       clock: () => instantTextOf(ctx, 'computer'),
     })
-    return desktopDevice(holder, () => desktopPrerequisites(config.helper))
+    ctx.plugin(independentSettingsPlugin('computer-keep-out-settings', keepOutDefinition))
+    const prerequisites = () => desktopPrerequisites(config.helper)
+    const device = desktopDevice(holder, prerequisites)
+    // Where the helper cannot run, the pictures of the system stay as they are.
+    return (await prerequisites()) === 'satisfied'
+      ? { device, screens: { of: tenant => desktopScreen(holder, tenant), prerequisites } }
+      : { device }
   },
 }

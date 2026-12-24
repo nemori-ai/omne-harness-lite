@@ -86,6 +86,7 @@ export type FileRefusal =
   | 'bad-path'
   | 'bad-request'
   | 'not-a-pattern'
+  | 'pattern-too-large'
   | 'not-a-directory'
   | 'not-a-file'
   | 'is-link'

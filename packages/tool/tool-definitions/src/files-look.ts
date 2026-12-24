@@ -19,6 +19,17 @@ const refusedAnswer = (result: Exclude<FacilityResult<never>, { kind: 'done' }>)
   return { text, failure: facilityFailure(result, text, true) }
 }
 
+const TOO_LARGE =
+  'the expression is too large to run once its counted repeats ({n}, {n,m}) are written out: count less, or look for a part of it'
+
+type NotSearched = Exclude<Awaited<ReturnType<Files['search']>>, { kind: 'done' }>
+
+function refusedSearch(result: NotSearched): Answer {
+  if (!('pattern' in result)) return refusedAnswer(result)
+  const text = `${confirmation(result, () => '')}\n${TOO_LARGE}`
+  return { text, failure: facilityFailure(result, text, true) }
+}
+
 const limitOf = (args: Arguments) => (args.has('limit') ? { limit: args.number('limit', 1) } : {})
 
 /** Left out on purpose; for any other reason the paths are worth a look. */
@@ -117,7 +128,7 @@ export async function findEntries(files: Files, args: Arguments, header: string)
     ...(after !== undefined && { after: positionOf(after) }),
     ...limitOf(args),
   })
-  if (found.kind !== 'done') return refusedAnswer(found)
+  if (found.kind !== 'done') return refusedSearch(found)
   const { hits, skipped, end } = found.value
   return {
     text: confirmation(found, value => foundText(header, args.text('match'), value)),

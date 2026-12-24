@@ -267,6 +267,7 @@ export function createFaces<P>(
     listTodos: value => reads.session(caller, 'listTodos', value, view => listTodos(view, value)),
     accept: mutation('accept'),
     withdrawInput: mutation('withdrawInput'),
+    takeBackInput: mutation('takeBackInput'),
     ...snapshotReads(reads, caller, dependencies.callStates),
     readCall: value =>
       reads.session(caller, 'readWork', value, view =>

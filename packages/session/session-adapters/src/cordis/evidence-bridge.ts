@@ -120,6 +120,7 @@ const PERSON_DECLARATIONS: ReadonlySet<string> = new Set([
   'workspace',
   'loop',
   'title',
+  'pinned',
 ])
 
 export class SessionEvidenceBridgeProvider<P = unknown> extends SessionEvidenceBridgeService<P> {

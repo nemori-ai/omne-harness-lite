@@ -1,6 +1,6 @@
 <svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" width="960" height="430" role="img" aria-labelledby="prod-title prod-desc">
-  <title id="prod-title">编译发行树上真实模型逐轮的上下文占比：12 次零模型压缩与 1 次自适应交接</title>
-  <desc id="prod-desc">型号 moonshotai/kimi-k2.7-code，窗口 262144 token，触发线 20%。51 轮里压缩 12 次、交接 1 次、摘要模型调用 0 次；每次压缩后占比回到 13.8% 上限以内。</desc>
+  <title id="prod-title">编译发行树上真实模型逐轮的上下文占比：10 次零模型压缩与 1 次自适应交接</title>
+  <desc id="prod-desc">型号 moonshotai/kimi-k2.7-code，窗口 262144 token，触发线 30%。80 轮里压缩 10 次、交接 1 次、摘要模型调用 0 次；每次压缩后占比都低于静态前缀加压后上限的 22.4%。</desc>
   <style>
     .viz { --surface: #fcfcfb; --card: #f5f4ef; --ink1: #0b0b0b; --ink2: #52514e; --muted: #898781; --grid: #e6e4df; --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; }
     @media (prefers-color-scheme: dark) {
@@ -17,96 +17,131 @@
   </style>
   <rect class="bg" x="0" y="0" width="960" height="430" rx="8" />
   <text class="title" x="24" y="30">真实模型逐轮的上下文占比：涨到触发线就折叠，折叠后回到上限以内</text>
-  <text class="sub" x="24" y="50">moonshotai/kimi-k2.7-code · 窗口 262,144 token · 51 轮、12 次压缩、1 次交接、摘要模型调用 0 次 · 花费 $1.08</text>
-  <text class="note" x="24" y="68">纵轴：每轮最后一次模型请求的输入占窗口的比例。竖线标出压缩发生的轮次，色带是交接之后的后继会话。</text>
-  <rect x="752.0" y="96" width="112.0" height="260" fill="var(--s1)" opacity="0.07" />
-  <line class="grid" x1="64" y1="356.0" x2="864" y2="356.0" />
+  <text class="sub" x="24" y="50">moonshotai/kimi-k2.7-code · 窗口 262,144 token · 80 轮、10 次压缩、1 次交接、摘要模型调用 0 次 · 花费 $2.33</text>
+  <text class="note" x="24" y="68">纵轴：每轮最后一次请求的输入占窗口的比例。底部灰带是压缩动不了的静态前缀，短竖线是压缩的轮次，蓝带是交接之后的后继会话。</text>
+  <rect x="714.0" y="104" width="128.0" height="252" fill="var(--s1)" opacity="0.07" />
+  <rect x="64" y="288.6" width="778" height="67.4" fill="var(--card)" />
+  <line class="grid" x1="64" y1="356.0" x2="842" y2="356.0" />
   <text class="axis" x="56" y="360.0" text-anchor="end">0%</text>
-  <line class="grid" x1="64" y1="296.9" x2="864" y2="296.9" />
-  <text class="axis" x="56" y="300.9" text-anchor="end">5%</text>
-  <line class="grid" x1="64" y1="237.8" x2="864" y2="237.8" />
-  <text class="axis" x="56" y="241.8" text-anchor="end">10%</text>
-  <line class="grid" x1="64" y1="178.7" x2="864" y2="178.7" />
-  <text class="axis" x="56" y="182.7" text-anchor="end">15%</text>
-  <line class="grid" x1="64" y1="119.6" x2="864" y2="119.6" />
-  <text class="axis" x="56" y="123.6" text-anchor="end">20%</text>
+  <line class="grid" x1="64" y1="316.6" x2="842" y2="316.6" />
+  <text class="axis" x="56" y="320.6" text-anchor="end">5%</text>
+  <line class="grid" x1="64" y1="277.2" x2="842" y2="277.2" />
+  <text class="axis" x="56" y="281.2" text-anchor="end">10%</text>
+  <line class="grid" x1="64" y1="237.9" x2="842" y2="237.9" />
+  <text class="axis" x="56" y="241.9" text-anchor="end">15%</text>
+  <line class="grid" x1="64" y1="198.5" x2="842" y2="198.5" />
+  <text class="axis" x="56" y="202.5" text-anchor="end">20%</text>
+  <line class="grid" x1="64" y1="159.1" x2="842" y2="159.1" />
+  <text class="axis" x="56" y="163.1" text-anchor="end">25%</text>
+  <line class="grid" x1="64" y1="119.8" x2="842" y2="119.8" />
+  <text class="axis" x="56" y="123.8" text-anchor="end">30%</text>
   <text class="axis" x="64.0" y="374" text-anchor="middle">1</text>
-  <text class="axis" x="208.0" y="374" text-anchor="middle">10</text>
-  <text class="axis" x="368.0" y="374" text-anchor="middle">20</text>
-  <text class="axis" x="528.0" y="374" text-anchor="middle">30</text>
-  <text class="axis" x="688.0" y="374" text-anchor="middle">40</text>
-  <text class="axis" x="864.0" y="374" text-anchor="middle">51</text>
-  <text class="axis" x="464.0" y="392" text-anchor="middle">轮次</text>
-  <line x1="64" y1="119.6" x2="864" y2="119.6" stroke="var(--s2)" stroke-width="1.5" stroke-dasharray="6,4" />
-  <text class="axis" x="870" y="123.6">触发线 20%</text>
-  <line x1="64" y1="178.7" x2="864" y2="178.7" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2,3" />
-  <text class="axis" x="870" y="182.7">研究守线 15%</text>
-  <line x1="64" y1="192.9" x2="864" y2="192.9" stroke="var(--s3)" stroke-width="1.5" stroke-dasharray="4,3" />
-  <text class="axis" x="870" y="196.9">压后上限 13.8%</text>
-  <line x1="144.0" y1="346" x2="144.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="208.0" y1="346" x2="208.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="272.0" y1="346" x2="272.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="336.0" y1="346" x2="336.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="400.0" y1="346" x2="400.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="464.0" y1="346" x2="464.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="512.0" y1="346" x2="512.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="576.0" y1="346" x2="576.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="624.0" y1="346" x2="624.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="688.0" y1="346" x2="688.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="800.0" y1="346" x2="800.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <line x1="864.0" y1="346" x2="864.0" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
-  <polyline fill="none" stroke="var(--s1)" stroke-width="2" points="64.0,261.1 80.0,232.0 96.0,203.1 112.0,174.5 128.0,145.9 144.0,227.9 160.0,199.3 176.0,170.7 192.0,142.2 208.0,226.9 224.0,198.1 240.0,169.6 256.0,141.0 272.0,226.1 288.0,197.5 304.0,168.9 320.0,140.3 336.0,225.4 352.0,196.7 368.0,168.1 384.0,139.6 400.0,224.7 416.0,195.9 432.0,167.4 448.0,138.8 464.0,195.0 480.0,166.4 496.0,138.0 512.0,223.4 528.0,193.5 544.0,165.0 560.0,136.5 576.0,194.6 592.0,164.0 608.0,135.1 624.0,222.1 640.0,189.4 656.0,160.8 672.0,132.3 688.0,221.4 704.0,192.8 720.0,164.3 736.0,135.7" />
-  <polyline fill="none" stroke="var(--s1)" stroke-width="2" points="768.0,178.0 784.0,149.3 800.0,227.3 816.0,198.1 832.0,169.5 848.0,141.0 864.0,226.7" />
-  <circle cx="64.0" cy="261.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="80.0" cy="232.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="96.0" cy="203.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="112.0" cy="174.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="128.0" cy="145.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="144.0" cy="227.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="160.0" cy="199.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="176.0" cy="170.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="192.0" cy="142.2" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="208.0" cy="226.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="224.0" cy="198.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="240.0" cy="169.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="256.0" cy="141.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="272.0" cy="226.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="288.0" cy="197.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="304.0" cy="168.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="320.0" cy="140.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="336.0" cy="225.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="352.0" cy="196.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="368.0" cy="168.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="384.0" cy="139.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="400.0" cy="224.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="416.0" cy="195.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="432.0" cy="167.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="448.0" cy="138.8" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="464.0" cy="195.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="480.0" cy="166.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="496.0" cy="138.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="512.0" cy="223.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="528.0" cy="193.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="544.0" cy="165.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="560.0" cy="136.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="576.0" cy="194.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="592.0" cy="164.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="608.0" cy="135.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="624.0" cy="222.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="640.0" cy="189.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="656.0" cy="160.8" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="672.0" cy="132.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="688.0" cy="221.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="704.0" cy="192.8" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="720.0" cy="164.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="736.0" cy="135.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="768.0" cy="178.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="784.0" cy="149.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="800.0" cy="227.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="816.0" cy="198.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="832.0" cy="169.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="848.0" cy="141.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <circle cx="864.0" cy="226.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
-  <text class="lbl" x="744.0" y="112" text-anchor="end">第 44 轮交接到「交接而来」的后继会话 →</text>
-  <text class="note" x="64" y="414">压前最高 18.9% · 压后最高 13.7% · 12/12 次折叠保留了首轮红线原话 · 数据：rounds/r03/production-run.json</text>
+  <text class="axis" x="152.6" y="374" text-anchor="middle">10</text>
+  <text class="axis" x="251.1" y="374" text-anchor="middle">20</text>
+  <text class="axis" x="349.6" y="374" text-anchor="middle">30</text>
+  <text class="axis" x="448.1" y="374" text-anchor="middle">40</text>
+  <text class="axis" x="546.6" y="374" text-anchor="middle">50</text>
+  <text class="axis" x="645.0" y="374" text-anchor="middle">60</text>
+  <text class="axis" x="743.5" y="374" text-anchor="middle">70</text>
+  <text class="axis" x="842.0" y="374" text-anchor="middle">80</text>
+  <text class="axis" x="453.0" y="392" text-anchor="middle">轮次</text>
+  <line x1="64" y1="119.8" x2="842" y2="119.8" stroke="var(--s2)" stroke-width="1.5" stroke-dasharray="6,4" />
+  <text class="axis" x="848" y="123.8">触发线 30%</text>
+  <line x1="64" y1="179.9" x2="842" y2="179.9" stroke="var(--s3)" stroke-width="1.5" stroke-dasharray="4,3" />
+  <text class="axis" x="848" y="183.9">前缀 + 上限 22.4%</text>
+  <line x1="64" y1="288.6" x2="842" y2="288.6" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2,3" />
+  <text class="axis" x="848" y="292.6">静态前缀 8.6%</text>
+  <line x1="142.8" y1="346" x2="142.8" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <line x1="211.7" y1="346" x2="211.7" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <line x1="280.7" y1="346" x2="280.7" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <line x1="349.6" y1="346" x2="349.6" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <line x1="418.5" y1="346" x2="418.5" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <line x1="477.6" y1="346" x2="477.6" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <line x1="536.7" y1="346" x2="536.7" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <line x1="595.8" y1="346" x2="595.8" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <line x1="654.9" y1="346" x2="654.9" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <line x1="773.1" y1="346" x2="773.1" y2="356" stroke="var(--ink2)" stroke-width="1.5" />
+  <polyline fill="none" stroke="var(--s1)" stroke-width="2" points="64.0,288.6 73.8,265.4 83.7,243.7 93.5,223.5 103.4,203.3 113.2,183.1 123.1,163.0 132.9,142.7 142.8,261.2 152.6,241.0 162.5,220.8 172.3,200.6 182.2,180.5 192.0,160.2 201.9,140.1 211.7,255.9 221.6,235.8 231.4,215.7 241.3,195.7 251.1,175.6 261.0,155.6 270.8,135.6 280.7,250.7 290.5,230.7 300.4,210.7 310.2,190.8 320.1,170.9 329.9,150.9 339.7,131.1 349.6,245.6 359.4,225.6 369.3,205.7 379.1,185.7 389.0,165.9 398.8,146.0 408.7,126.1 418.5,241.1 428.4,221.2 438.2,201.3 448.1,181.4 457.9,161.5 467.8,141.6 477.6,239.5 487.5,219.5 497.3,199.7 507.2,179.8 517.0,159.9 526.9,140.0 536.7,238.4 546.6,218.4 556.4,198.6 566.3,178.7 576.1,158.7 585.9,138.9 595.8,237.1 605.6,217.2 615.5,197.3 625.3,177.4 635.2,157.6 645.0,137.6 654.9,235.7 664.7,215.8 674.6,196.0 684.4,176.1 694.3,156.2 704.1,136.4" />
+  <polyline fill="none" stroke="var(--s1)" stroke-width="2" points="723.8,210.4 733.7,190.3 743.5,170.4 753.4,150.4 763.2,130.4 773.1,233.1 782.9,230.5 792.8,229.2 802.6,228.0 812.5,226.6 822.3,225.3 832.2,223.8 842.0,222.3" />
+  <circle cx="64.0" cy="288.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="73.8" cy="265.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="83.7" cy="243.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="93.5" cy="223.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="103.4" cy="203.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="113.2" cy="183.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="123.1" cy="163.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="132.9" cy="142.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="142.8" cy="261.2" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="152.6" cy="241.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="162.5" cy="220.8" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="172.3" cy="200.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="182.2" cy="180.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="192.0" cy="160.2" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="201.9" cy="140.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="211.7" cy="255.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="221.6" cy="235.8" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="231.4" cy="215.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="241.3" cy="195.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="251.1" cy="175.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="261.0" cy="155.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="270.8" cy="135.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="280.7" cy="250.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="290.5" cy="230.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="300.4" cy="210.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="310.2" cy="190.8" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="320.1" cy="170.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="329.9" cy="150.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="339.7" cy="131.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="349.6" cy="245.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="359.4" cy="225.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="369.3" cy="205.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="379.1" cy="185.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="389.0" cy="165.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="398.8" cy="146.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="408.7" cy="126.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="418.5" cy="241.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="428.4" cy="221.2" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="438.2" cy="201.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="448.1" cy="181.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="457.9" cy="161.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="467.8" cy="141.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="477.6" cy="239.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="487.5" cy="219.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="497.3" cy="199.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="507.2" cy="179.8" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="517.0" cy="159.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="526.9" cy="140.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="536.7" cy="238.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="546.6" cy="218.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="556.4" cy="198.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="566.3" cy="178.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="576.1" cy="158.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="585.9" cy="138.9" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="595.8" cy="237.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="605.6" cy="217.2" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="615.5" cy="197.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="625.3" cy="177.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="635.2" cy="157.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="645.0" cy="137.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="654.9" cy="235.7" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="664.7" cy="215.8" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="674.6" cy="196.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="684.4" cy="176.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="694.3" cy="156.2" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="704.1" cy="136.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="723.8" cy="210.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="733.7" cy="190.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="743.5" cy="170.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="753.4" cy="150.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="763.2" cy="130.4" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="773.1" cy="233.1" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="782.9" cy="230.5" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="792.8" cy="229.2" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="802.6" cy="228.0" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="812.5" cy="226.6" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="822.3" cy="225.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="832.2" cy="223.8" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <circle cx="842.0" cy="222.3" r="2.6" fill="var(--s1)" stroke="var(--surface)" stroke-width="1" />
+  <text class="lbl" x="706.0" y="96" text-anchor="end">第 67 轮交接到「交接而来」的后继会话 →</text>
+  <text class="note" x="64" y="414">压前最高 29.2% · 压后最高 15.6% · 10/10 次折叠保留了首轮红线原话 · 80/80 轮回答带上第一轮指定的那句话</text>
 </svg>

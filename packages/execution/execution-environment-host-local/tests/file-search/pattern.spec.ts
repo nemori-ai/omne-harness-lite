@@ -1,9 +1,13 @@
 import { expect, it } from 'vitest'
 import { compilePattern } from '../../src/file-search/pattern.ts'
+import { hostFilesLimits } from '../../src/host-file-tree.ts'
+
+const limits = hostFilesLimits()
+const most = { length: limits.searchExpressionLength, size: limits.searchExpressionSize }
 
 const lineOf = (text: string) => {
-  const pattern = compilePattern({ by: 'text', text }, true)
-  if (pattern?.kind !== 'line') throw new Error('not about lines')
+  const pattern = compilePattern({ by: 'text', text }, true, most)
+  if (typeof pattern === 'string' || pattern.kind !== 'line') throw new Error('not about lines')
   return pattern
 }
 

@@ -303,8 +303,14 @@ function interpretReading(
 
 type Evaluation = Extract<PermissionBasisReading, { kind: 'current' }>['evaluation']
 
-// The verdict belongs to the gate: its revision rests on the settings, not on the action that asked.
-function gateRevision({ target: _asked, ...settings }: Evaluation): string {
+// It rests on what is declared and set: not on who asked, nor on the counters every start of the server moves.
+function gateRevision(evaluation: Evaluation): string {
+  const {
+    target: _asked,
+    adoptionRevision: _adopted,
+    targetRevision: _counted,
+    ...settings
+  } = evaluation
   return digestOf(settings)
 }
 

@@ -265,6 +265,11 @@
               "pending": false
             },
             {
+              "name": "FileSearchRejection",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "FileSearchRequest",
               "kind": "type",
               "pending": false

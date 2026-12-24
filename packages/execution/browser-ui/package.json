@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "UI module of browser/v1: the page a hand-off card shows, and the tabs of a session beside it",
+  "description": "UI module of browser/v2: the live browser of a session, the page a hand-off card is about, and what the browser keeps",
   "engines": {
     "node": ">=24"
   },

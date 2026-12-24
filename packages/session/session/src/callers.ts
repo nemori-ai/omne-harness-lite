@@ -25,6 +25,7 @@ const ADMITTED: Readonly<Record<FaceOperation, readonly SessionCallerClass[]>> =
   listTodos: [C],
   accept: [I],
   withdrawInput: [I],
+  takeBackInput: [I],
   readWork: [C, M],
   readCurrentScope: [C, M],
   readWaiting: [I],
@@ -77,6 +78,7 @@ const ADMITTED: Readonly<Record<FaceOperation, readonly SessionCallerClass[]>> =
   'history.since': [R],
   'history.readEntry': [R],
   'history.readModelView': [R],
+  'history.readCompactionInput': [R],
   'history.readCompactionContext': [R],
   'history.readAdoptedRequest': [R],
 }

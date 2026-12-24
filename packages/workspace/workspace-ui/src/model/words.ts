@@ -21,6 +21,7 @@ export const REASONS: Readonly<Partial<Record<string, string>>> = {
   'no-access': '服务没有读它的权限',
   'too-large': '它太大了，读不过来',
   'not-a-pattern': '这样写不能找',
+  'pattern-too-large': '这条表达式太大，找不过来',
 }
 
 export const reasonWords = (reason: string): string => REASONS[reason] ?? '现在读不了'

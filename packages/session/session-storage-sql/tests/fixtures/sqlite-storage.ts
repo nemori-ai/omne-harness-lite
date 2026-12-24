@@ -6,7 +6,7 @@ import callLeftPositionMigration from '../../src/worker/call-left-position-migra
 import forkMigration from '../../src/worker/fork-migration.ts'
 import modelViewShapeMigration from '../../src/worker/model-view-shape-migration.ts'
 import compactionIndexMigration from '../../src/worker/compaction-index-migration.ts'
-import readEntryMessage from '../../src/worker/read-entry-message.ts'
+import readFrozenMessages from '../../src/worker/read-frozen-messages.ts'
 import readCompactionContext from '../../src/worker/read-compaction-context.ts'
 import readCurrentScope from '../../src/worker/read-current-scope.ts'
 import checkCompactionInput from '../../src/worker/check-compaction-input.ts'
@@ -106,6 +106,8 @@ import sessionDirectory from '../../src/worker/session-directory.ts'
 import directoryCacheMigration from '../../src/worker/directory-cache-migration.ts'
 import directorySeqMigration from '../../src/worker/directory-seq-migration.ts'
 import directoryNamedMigration from '../../src/worker/directory-named-migration.ts'
+import cachePinnedMigration from '../../src/worker/cache-pinned-migration.ts'
+import directoryPinnedMigration from '../../src/worker/directory-pinned-migration.ts'
 import readArchivedSessions from '../../src/worker/read-archived-sessions.ts'
 import readSessionList from '../../src/worker/read-session-list.ts'
 import readScopeOwner from '../../src/worker/read-scope-owner.ts'
@@ -114,7 +116,7 @@ import statePartMigration from '../../src/worker/state-part-migration.ts'
 const HANDLERS: readonly ReadHandlerModule[] = [
   checkCompactionInput,
   readCompactionContext,
-  readEntryMessage,
+  readFrozenMessages,
   readPermissionMode,
   readPermissionCurrent,
   readWork,
@@ -182,6 +184,8 @@ const MIGRATIONS: readonly MigrationModule[] = [
   directoryCacheMigration,
   directorySeqMigration,
   directoryNamedMigration,
+  cachePinnedMigration,
+  directoryPinnedMigration,
   preadmissionMigration,
   admissionAttemptMigration,
   statePartMigration,

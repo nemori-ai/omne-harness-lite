@@ -1,4 +1,10 @@
-import { isListPosition, outsideReads, pageLimit, searchAsked } from './file-search/ask.ts'
+import {
+  isListPosition,
+  outsideReads,
+  pageLimit,
+  rejectSearch,
+  searchAsked,
+} from './file-search/ask.ts'
 import { descriptorDirectory, entryNames, unreadOf } from './file-search/descriptor-directory.ts'
 import { byBytes, childPath } from './file-search/names.ts'
 import { createSkips } from './file-search/skips.ts'
@@ -63,6 +69,9 @@ export type HostFilesLimits = Readonly<{
   writeWaitMs: number
   overwrittenRetainedBytes: number
   overwrittenKeepMs: number
+  /** An expression to look for lines by: how many characters it has, and how many instructions it compiles to. */
+  searchExpressionLength: number
+  searchExpressionSize: number
 }>
 
 export const defaultHostFilesLimits: HostFilesLimits = Object.freeze({
@@ -73,6 +82,8 @@ export const defaultHostFilesLimits: HostFilesLimits = Object.freeze({
   writeWaitMs: 10_000,
   overwrittenRetainedBytes: 256 * 1024 * 1024,
   overwrittenKeepMs: 14 * 24 * 60 * 60 * 1000,
+  searchExpressionLength: 512,
+  searchExpressionSize: 1024,
 })
 
 export function hostFilesLimits(overrides: Partial<HostFilesLimits> = {}): HostFilesLimits {
@@ -334,7 +345,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     const early = await begin('search', request)
     if (early !== undefined) return early
     const asked = searchAsked(request, env)
-    if (asked === undefined) return reject(requestId, 'invalidInput')
+    if (typeof asked === 'string') return rejectSearch(requestId, asked)
     const opened = await paths('read').openDirectory(request.path, 'target')
     if (!opened.ok) return failed(requestId, opened.failure, 'notFound')
     const start = opened.value

@@ -28,6 +28,13 @@ exports[`limitOf > says who can end an absence: helper 1`] = `
 }
 `;
 
+exports[`limitOf > says who can end an absence: list-unread 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
 exports[`limitOf > says who can end an absence: locked 1`] = `
 {
   "by": "person",
@@ -98,6 +105,13 @@ exports[`limitOf > says who keeps the agent from it: 'no-window' 1`] = `
 }
 `;
 
+exports[`limitOf > says who keeps the agent from it: 'not-answering' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
 exports[`limitOf > says who keeps the agent from it: 'not-on-screen' 1`] = `
 {
   "by": "nobody",
@@ -127,6 +141,13 @@ exports[`limitOf > says who keeps the agent from it: 'other-class' 1`] = `
 `;
 
 exports[`limitOf > says who keeps the agent from it: 'other-site' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'passwords-unsure' 1`] = `
 {
   "by": "nobody",
   "changeable": false,

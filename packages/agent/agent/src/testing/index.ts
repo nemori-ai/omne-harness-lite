@@ -233,6 +233,7 @@ export function createTestAgentDependencies<P>(
       conditions: controls.conditions.port,
       requests: controls.requests.port,
       compaction: {
+        settled: () => new Promise(() => undefined),
         admit: async () =>
           fail({ kind: 'unavailable', dependency: 'test-compaction', diagnostic: 'not scripted' }),
         inspect: async () =>
