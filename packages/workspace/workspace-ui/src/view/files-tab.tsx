@@ -15,6 +15,7 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react'
+import { moveDrafts, movedPath, type DraftMarks, type Move } from '../model/file-drafts.ts'
 import type { FileReads } from '../model/file-reads.ts'
 import { FileSearch } from '../model/file-search.ts'
 import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
@@ -35,6 +36,7 @@ export type FilesKit = Readonly<{
   reads: FileReads
   watch: WatchInstance
   open: FileOpener
+  drafts: DraftMarks
   memory: TreeMemory
 }>
 
@@ -160,18 +162,22 @@ function Files({
   roots,
   through,
 }: Readonly<{ kit: FilesKit; roots: readonly FileRoot[]; through: string | null }>) {
-  const { reads, watch, memory } = kit
-  const [tree] = useState(() => new FileTree(reads, memory, roots))
+  const { reads, watch, drafts, memory } = kit
+  const [tree] = useState(() => new FileTree(reads, memory, roots, drafts))
   const [search] = useState(() => new FileSearch(reads, roots))
   const [asked, setAsked] = useState('')
   const [reveal, setReveal] = useState<string | null>(null)
-  const { press: open, opening, selected, said } = useOpening(kit.open, roots.length > 1)
+  const { press: open, opening, selected, said, follow } = useOpening(kit.open, roots.length > 1)
   const [element, seen] = useSeen()
   useEffect(() => {
     if (!seen) return undefined
-    const stops = [tree.watch(watch), search.watch(watch)]
+    const moved = (root: FileRoot, move: Move): void => {
+      follow(root, move)
+      moveDrafts(drafts, root.at, move)
+    }
+    const stops = [tree.watch(watch, moved), search.watch(watch)]
     return () => stops.forEach(stop => stop())
-  }, [tree, search, watch, seen])
+  }, [tree, search, watch, seen, drafts, follow])
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
 
   const shut = roots.length === 1 ? (roots[0]?.shut ?? null) : null
@@ -202,6 +208,7 @@ function Files({
           {asked.trim() === '' ? (
             <FileTreeView
               tree={tree}
+              drafts={drafts}
               memory={memory}
               selected={selected}
               opening={opening}
@@ -238,7 +245,13 @@ function useOpening(opener: FileOpener, several: boolean) {
     },
     [opener, several],
   )
-  return { press, opening, selected, said }
+  const follow = useCallback((root: FileRoot, move: Move): void => {
+    setSelected(at => {
+      const to = at === null || at.root !== root.key ? null : movedPath(at.path, move)
+      return to === null ? at : { root: root.key, path: to }
+    })
+  }, [])
+  return { press, opening, selected, said, follow }
 }
 
 /** The field above the tree. The focus stays in it: the arrows move through what was found, Enter opens it. */

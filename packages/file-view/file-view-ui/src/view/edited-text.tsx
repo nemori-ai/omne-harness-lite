@@ -78,6 +78,10 @@ function useEditor(
   return { place, editor }
 }
 
+/** What the person asked for opens over the text and pushes it down: nothing is held in its place for that. */
+const askedHeight = (sheet: Element): number =>
+  sheet.parentElement?.querySelector<HTMLElement>(':scope > .omne-file-asked')?.offsetHeight ?? 0
+
 const newCard = (): HTMLElement => {
   const card = document.createElement('div')
   card.className = 'omne-code-card'
@@ -150,7 +154,10 @@ function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraf
   }, [editor, marks, sought])
   const above = useRef<number | null>(null)
   useLayoutEffect(() => {
-    const offsetTop = place.current?.parentElement?.offsetTop ?? 0
+    const sheet = place.current?.parentElement
+    // Put away in a tab it stands nowhere, and is where it was once it is back.
+    if (sheet?.offsetParent == null) return
+    const offsetTop = sheet.offsetTop - askedHeight(sheet)
     const by = editor === null ? 0 : offsetTop - (above.current ?? offsetTop)
     above.current = offsetTop
     if (by !== 0) editor?.lowered(by)

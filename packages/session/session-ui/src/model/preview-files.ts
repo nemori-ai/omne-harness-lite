@@ -17,8 +17,19 @@ export type FileSources = Readonly<{
   ) => PreviewFile | null
 }>
 
+/** Which files have changes that are not saved. `only-here`: this device did not take them, and only this window has them. */
+export type DraftMarks = Readonly<{
+  /** By the identity of their source. The same map until something in it changes. */
+  read: () => ReadonlyMap<string, 'on-device' | 'only-here'>
+  watch: (listener: () => void) => () => void
+}>
+
 export type FileViewer = Readonly<{
-  draw: (file: PreviewFile & Readonly<{ openWeb: (url: string) => void }>) => ReactNode
+  draw: (
+    file: PreviewFile &
+      Readonly<{ openWeb: (url: string) => void; moved: (to: FileSource) => void }>,
+  ) => ReactNode
+  drafts: DraftMarks
 }>
 
 /** Shows a file in the preview of one session, whoever the file is from; not once a person has left that session. */

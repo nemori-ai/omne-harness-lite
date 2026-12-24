@@ -260,7 +260,7 @@ export function FileView({
         keeping={isTyped ? <KeepingPlace file={file} opened={opened} facts={facts} /> : null}
       />
       {note === null ? null : <FileNotice file={file} note={note} state={opened?.state ?? null} />}
-      {ask}
+      {ask === undefined ? null : <div className="omne-file-asked">{ask}</div>}
       {said === null ? null : <p role="status">{said}</p>}
       <OriginalKeptContext.Provider value={keeps}>
         <PreviewOwnsSaveContext.Provider value={setOwnsSave}>

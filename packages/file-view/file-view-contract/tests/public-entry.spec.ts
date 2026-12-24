@@ -8,10 +8,14 @@ it('is the shape of a file source and the steps of a draft, and depends on nothi
   )
   expect(manifest).toMatchObject({ dependencies: {} })
   expect(Object.keys(entry).toSorted()).toEqual([
+    'FILE_VIEW_PROVIDER',
+    'MOST_WRITES_ITEM',
     'bytesOf',
     'chooseSide',
     'contentOf',
     'digestOf',
+    'fileSavingSettings',
+    'mostWritesOf',
     'openedFile',
     'ownLines',
     'reopened',

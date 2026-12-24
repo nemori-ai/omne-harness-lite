@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { FilePlace } from '../ports.ts'
 import { ElsewhereAsk, type PlaceChoice } from './elsewhere-ask.ts'
 import { PART_BYTES } from './file-parts.ts'
+import { identityOf } from './file-identity.ts'
 import type { FileReads } from './file-reads.ts'
 import { lookAt, workspaceFileSource, type FirstLook } from './file-source.ts'
 import { nameOf, type FileRoot } from './file-tree.ts'
@@ -55,12 +56,19 @@ export function createFileOpener(
     /** The instances of a tenant a file can be put in. */
     choices: (tenant: TenantId) => Promise<readonly PlaceChoice[]>
     drawAsk: (ask: ElsewhereAsk) => ReactNode
+    /** A file that is gone is opened all the same while a draft of it is left. */
+    hasDraft: (identity: string) => boolean
   }>,
 ): FileOpener {
-  const { reads, writes, watch, place, after, choices, drawAsk } = given
+  const { reads, writes, watch, place, after, choices, drawAsk, hasDraft } = given
   let latest = 0
 
-  function sourceOf(within: Within, path: string, first: FirstLook, ask: ElsewhereAsk): FileSource {
+  function sourceOf(
+    within: Within,
+    path: string,
+    first: FirstLook | 'gone',
+    ask: ElsewhereAsk,
+  ): FileSource {
     const file = { at: within.at, path }
     const openBeside = async (href: string): Promise<BesideAnswer> => {
       const beside = linkedPath(path, href)
@@ -111,10 +119,12 @@ export function createFileOpener(
     if (open === null) return notOpened('现在没有打开的会话')
     const answer = await lookAt(reads, { at: within.at, path }, PART_BYTES)
     if (mine !== latest) return { kind: 'overtaken' }
-    if (answer.kind !== 'read')
+    const isLeft = answer.kind === 'gone' && hasDraft(identityOf({ at: within.at, path }))
+    if (answer.kind !== 'read' && !isLeft)
       return notOpened(answer.kind === 'gone' ? '它已经不在了' : answer.reason)
     const ask = askFor(within)
-    const source = sourceOf(within, path, answer.value, ask)
+    const first = answer.kind === 'read' ? answer.value : 'gone'
+    const source = sourceOf(within, path, first, ask)
     const isShown = open({ source, ask: drawAsk(ask) }) === 'opened'
     return { kind: isShown ? 'opened' : 'overtaken' }
   }

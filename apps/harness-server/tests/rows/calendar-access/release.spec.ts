@@ -74,6 +74,7 @@ describe('calendar and calendar-access rows', () => {
           'agent/cache-warmth',
           'calendar/environment',
           'context/compact-before-rewrite',
+          'file-view/saving',
           'goal/judge',
           'session/intake',
           'workspace/change-keeping',

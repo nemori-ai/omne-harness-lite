@@ -12,6 +12,7 @@ import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { useMemo, useSyncExternalStore } from 'react'
 import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from './model/choices.ts'
+import { draftsOf, type DraftMarks } from './model/file-drafts.ts'
 import { fileReads } from './model/file-reads.ts'
 import { fileWrites } from './model/file-writes.ts'
 import { createFileOpener } from './model/open-file.ts'
@@ -38,6 +39,8 @@ export type SessionFiles = Readonly<{
   side: PointSink<Readonly<{ session: string }>>
   attached: ServiceKey<AttachedReader>
   place: ServiceKey<FilePlace>
+  /** Tells which files have a draft here. */
+  viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
 }>
 
 export type WorkspaceUiOptions = Readonly<{
@@ -74,12 +77,14 @@ function filesBesideSession(
     attached: Reader<AttachedReader>
     place: Reader<FilePlace>
     choices: WorkspaceChoices
+    viewer: Reader<Readonly<{ drafts: DraftMarks }>>
     store: WorkspaceUiOptions['store']
   }>,
 ): void {
   const reads = fileReads(client)
   const watch = sharedFileWatch(client)
   const writes = fileWrites(client, new SaveNames(now))
+  const drafts = draftsOf(given.viewer)
   const open = createFileOpener({
     reads,
     writes,
@@ -88,8 +93,9 @@ function filesBesideSession(
     place: () => given.place.get(),
     choices: tenant => writablePlaces(given.choices, tenant),
     drawAsk: ask => <ElsewherePanel ask={ask} />,
+    hasDraft: identity => drafts.read().has(identity),
   })
-  const kit = { reads, watch, open, memory: treeMemory(given.store) }
+  const kit = { reads, watch, open, drafts, memory: treeMemory(given.store) }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
     order: WORKSPACE_FILES_ORDER,
@@ -117,8 +123,9 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
       workspace: needProtocol<ClientOf<WorkspaceProtocol>>(workspaceProtocol),
       attached: needPoint(files?.attached, { optional: true }),
       place: needPoint(files?.place, { optional: true }),
+      viewer: needPoint(files?.viewer, { optional: true }),
     },
-    apply(shell, { workspace: client, attached, place }, provide) {
+    apply(shell, { workspace: client, attached, place, viewer }, provide) {
       for (const part of workspaceParts) part.declare(shell)
       const choices = createWorkspaceChoices(client)
       provide(workspaceChoicesKey, choices)
@@ -133,6 +140,12 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
           ),
       })
       if (files !== undefined)
-        filesBesideSession(shell, client, files.side, { attached, place, choices, store })
+        filesBesideSession(shell, client, files.side, {
+          attached,
+          place,
+          choices,
+          viewer,
+          store,
+        })
     },
   })

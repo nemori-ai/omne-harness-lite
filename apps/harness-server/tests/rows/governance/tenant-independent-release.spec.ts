@@ -90,6 +90,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: '3' }, source: 'default' },
         ],
         [
+          'file-view/saving/most-writes',
+          '保存打开的文件',
+          { value: { kind: 'set', value: 3 }, source: 'default' },
+        ],
+        [
           'goal/judge/model',
           '目标的判定',
           { value: { kind: 'set', value: 'openai/gpt-6-luna-decisions' }, source: 'default' },

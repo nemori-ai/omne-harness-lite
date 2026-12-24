@@ -1,10 +1,9 @@
+import { mostWritesOf } from '@omne-harness/file-view-contract'
 import type { DeviceDrafts } from './device-drafts.ts'
 import { DraftShelf } from './draft-shelf.ts'
 
 /** A file somewhere on the screen that can be saved. */
 export type SavableFile = Readonly<{ isInSight: () => boolean; save: () => void }>
-
-const MOST_WRITES = 3
 
 /** What the files shown in one window have in common. */
 export class FileDesk {
@@ -15,7 +14,7 @@ export class FileDesk {
 
   constructor({
     drafts,
-    mostWrites = () => MOST_WRITES,
+    mostWrites = () => mostWritesOf(undefined),
   }: Readonly<{
     drafts?: DeviceDrafts | undefined
     mostWrites?: (() => number) | undefined

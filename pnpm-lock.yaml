@@ -1152,6 +1152,9 @@ importers:
       '@omne-harness/execution-environment-program':
         specifier: workspace:*
         version: link:../../packages/execution/execution-environment-program
+      '@omne-harness/file-view-contract':
+        specifier: workspace:*
+        version: link:../../packages/file-view/file-view-contract
       '@omne-harness/goal':
         specifier: workspace:*
         version: link:../../packages/goal/goal

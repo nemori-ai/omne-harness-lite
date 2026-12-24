@@ -9,6 +9,7 @@ export function PreviewTabStrip({
   choose,
   close,
   opener,
+  drafts,
 }: Readonly<{
   id: string
   state: PreviewTabs
@@ -16,6 +17,8 @@ export function PreviewTabStrip({
   choose: (key: string) => void
   close: (key: string) => void
   opener: RefObject<HTMLButtonElement | null>
+  /** The tabs with changes that are not saved. */
+  drafts: ReadonlySet<string>
 }>) {
   const strip = useRef<HTMLElement>(null)
   const refocus = useRef(false)
@@ -86,6 +89,9 @@ export function PreviewTabStrip({
               <FileIcon aria-hidden="true" />
             )}
             <span id={`${id}-title-${index}`}>{title(tab)}</span>
+            {drafts.has(tab.key) ? (
+              <span className="omne-preview-draft" role="img" aria-label="有没存的改动" />
+            ) : null}
           </Button>
           <IconButton
             id={`${id}-close-${index}`}

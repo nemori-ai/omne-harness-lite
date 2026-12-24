@@ -866,6 +866,8 @@ system
           usage-ui#1  [effective]
         workspace.detail
           workspace-ui#1  [effective]
+        workspace.elsewhere
+          workspace-ui#1  [effective]
         workspace.file
           workspace-ui#1  [effective]
         workspace.files

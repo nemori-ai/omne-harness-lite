@@ -75,6 +75,7 @@ export class OpenFile {
   /** Of the time between a start and a stop: an answer that comes for an earlier one is of no use. */
   #life: object | null = null
   #unwatch: () => void = () => undefined
+  #letGo: () => void = () => undefined
   #isWanted = false
   #isReading = false
   #hasNews = false
@@ -108,6 +109,7 @@ export class OpenFile {
       if (this.#life !== life) return
       this.#life = null
       this.#unwatch()
+      this.#letGo()
       clearTimeout(this.#asking)
     }
   }
@@ -190,7 +192,9 @@ export class OpenFile {
 
   #follow(source: FileSource): void {
     this.#unwatch()
+    this.#letGo()
     this.#unwatch = source.watch(news => this.#hear(news))
+    this.#letGo = this.#shelf.hold(source.identity)
   }
 
   #hear(news: SourceNews): void {

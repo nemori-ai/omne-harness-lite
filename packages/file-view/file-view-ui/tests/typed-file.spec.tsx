@@ -196,3 +196,20 @@ it('the key that saves reaches the file in sight, and no file where none can be 
   cleanup()
   expect(desk.inSight()).toBeUndefined()
 })
+
+it('what another wrote at the very moment of a save can be looked at beside the file, and put away again', async () => {
+  const living = await LivingFile.of('src/tax.ts', 'tax\nfree\n')
+  await shown(living)
+  type('mine\nfree\n')
+  living.race('theirs\nfree\n', 'agent')
+  await act(async () => fireEvent.click(keep()))
+  await waitFor(() =>
+    expect(screen.getByText('存上了，第 1 行别人同一时刻也改了，他那一份没有丢')).not.toBeNull(),
+  )
+  expect(living.disk).toBe('mine\nfree\n')
+  await act(async () => fireEvent.click(button('看被盖掉的那一份')))
+  const aside = screen.getByRole('group', { name: '被盖掉的那一份' })
+  expect(aside.querySelector('pre')?.textContent).toBe('theirs\nfree')
+  await act(async () => fireEvent.click(button('收起')))
+  expect(screen.queryByRole('group', { name: '被盖掉的那一份' })).toBeNull()
+})

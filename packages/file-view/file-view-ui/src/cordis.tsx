@@ -1,10 +1,11 @@
-import { serviceKey } from '@omne-harness/shell-contract'
+import { needPoint, serviceKey, type ServiceKey } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ReactNode } from 'react'
 import type { FileViewHost } from './host.ts'
 import type { DeviceDrafts } from './model/device-drafts.ts'
 import type { DraftMarks } from './model/draft-shelf.ts'
 import { FileDesk } from './model/file-desk.ts'
+import { followSettings, type SettingsKeeper } from './model/saving-settings.ts'
 import { FileView, type ShownFile } from './view/file-view.tsx'
 
 export type { FileViewHost, PdfData, PrintDocument, RunDocument } from './host.ts'
@@ -25,8 +26,8 @@ export type FileViewUiOptions = FileViewHost &
     maxBytes?: number
     /** Where drafts are kept on this device. Without it they last as long as the window. */
     drafts?: DeviceDrafts
-    /** How often one press of save may write anew while others keep changing the file. */
-    mostWrites?: () => number
+    /** Whoever keeps what a person set. Without it, or while it is not there, the defaults hold. */
+    settings?: ServiceKey<SettingsKeeper>
   }>
 
 const contributeSave = (shell: ShellService, desk: FileDesk): void => {
@@ -45,20 +46,22 @@ const contributeSave = (shell: ShellService, desk: FileDesk): void => {
 export function createFileViewUiModule({
   maxBytes,
   drafts,
-  mostWrites,
+  settings,
   ...host
 }: FileViewUiOptions = {}) {
   return defineUiModule({
     name: 'file-view-ui',
-    needs: {},
-    apply(shell, _needs, provide) {
+    needs: { keeper: needPoint(settings, { optional: true }) },
+    apply(shell, { keeper }, provide) {
       const limit = maxBytes === undefined ? {} : { maxBytes }
+      const { mostWrites, stop } = followSettings(keeper, shell.scope)
       const desk = new FileDesk({ drafts, mostWrites })
       contributeSave(shell, desk)
       provide(fileViewerKey, {
         draw: file => <FileView {...file} host={host} desk={desk} {...limit} />,
         drafts: desk.drafts,
       })
+      return stop
     },
   })
 }

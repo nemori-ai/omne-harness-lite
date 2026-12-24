@@ -13,6 +13,7 @@ import {
 import type { WorkspaceFileChangeBody } from '@omne-harness/workspace-protocol'
 import { authorOf, changeAt, ChangeNames } from './change-names.ts'
 import { PART_BYTES, readParts } from './file-parts.ts'
+import { identityOf } from './file-identity.ts'
 import type { Answered, FileAt, FileReads, ReadPart } from './file-reads.ts'
 import type { FileWrites, Written } from './file-writes.ts'
 import { oneAtATime } from './one-at-a-time.ts'
@@ -31,7 +32,8 @@ export type WorkspaceFile = Readonly<{
   file: FileAt
   name: string
   origin: string
-  first: FirstLook
+  /** `gone`: only a draft of it is left. */
+  first: FirstLook | 'gone'
   /** The same file at another path of its workspace; null when it is not there either. */
   movedTo: (path: string) => Promise<FileSource | null>
 }> &
@@ -84,11 +86,11 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
   const mediaType = kindOf(extensionOf(name))?.mediaType
   const listeners = new Set<(news: SourceNews) => void>()
   const names = new ChangeNames()
-  let first: ReadPart | null = given.first.part
-  let seen: Seen = given.first.part
-  let shut = given.first.shut
+  let first: ReadPart | null = given.first === 'gone' ? null : given.first.part
+  let seen: Seen = first ?? { version: '', bytes: 0 }
+  let shut = given.first === 'gone' ? null : given.first.shut
   let behind: string | null = null
-  let lost: Lost | null = null
+  let lost: Lost | null = given.first === 'gone' ? { kind: 'gone' } : null
   let unread = false
   let stop: (() => void) | undefined
   let named: (() => void) | undefined
@@ -219,9 +221,11 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
   }
 
   const readRange = async ({ from, to }: FileRange): Promise<SourceRead> => {
+    if (lost?.kind === 'gone') await lookAgain()
+    if (lost?.kind === 'gone') return lost
     const { version } = facts
     const read = await readParts({ from, to, version }, async (at, limit) =>
-      at === 0 && first !== null && lost === null && first.part.byteLength >= limit
+      at === 0 && first !== null && first.part.byteLength >= limit
         ? { kind: 'read', value: { ...first, part: first.part.subarray(0, limit) } }
         : reads.read(file, at, limit),
     )
@@ -235,7 +239,7 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
   }
 
   return {
-    identity: JSON.stringify(['workspace', file.at.workspace, file.at.instance, file.path]),
+    identity: identityOf(file),
     facts: () => facts,
     read: (range = { from: 0, to: facts.bytes }) =>
       readRange({ from: range.from, to: Math.min(range.to, facts.bytes) }),

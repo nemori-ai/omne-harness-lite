@@ -401,7 +401,12 @@ function pageModules(
       modelChoice: sessionModelChoiceKey,
     }),
     createWorkspaceUiModule({
-      files: { side: sessionSide, attached: sessionResourcesKey, place: sessionPreviewKey },
+      files: {
+        side: sessionSide,
+        attached: sessionResourcesKey,
+        place: sessionPreviewKey,
+        viewer: fileViewerKey,
+      },
       store,
     }),
     createDrbUiModule({
@@ -416,7 +421,7 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
-    createFileViewUiModule(fileViewHost()),
+    createFileViewUiModule({ ...fileViewHost(), settings: assetGovernanceKey }),
     createMediaUiModule({
       screen: hostScreen(),
       ...saving(),

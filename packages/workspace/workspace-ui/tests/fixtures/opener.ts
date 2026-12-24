@@ -1,4 +1,5 @@
 import type { ElsewhereAsk, PlaceChoice } from '../../src/model/elsewhere-ask.ts'
+import type { DraftMarks } from '../../src/model/file-drafts.ts'
 import { fileReads } from '../../src/model/file-reads.ts'
 import { fileWrites } from '../../src/model/file-writes.ts'
 import { createFileOpener } from '../../src/model/open-file.ts'
@@ -14,6 +15,7 @@ export function openerOf(
     place: () => FilePlace
     choices?: readonly PlaceChoice[]
     drawAsk?: (ask: ElsewhereAsk) => null
+    drafts?: DraftMarks
   }>,
 ) {
   const clock = { now: 1_000 }
@@ -32,6 +34,7 @@ export function openerOf(
     },
     choices: async () => given.choices ?? [],
     drawAsk: given.drawAsk ?? (() => null),
+    hasDraft: identity => given.drafts?.read().has(identity) ?? false,
   })
   return {
     open,

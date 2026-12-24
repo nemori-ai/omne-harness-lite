@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
+import { fileSavingSettings } from '@omne-harness/file-view-contract'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { principalVerifierKey, tenantStandingKey } from '@omne-harness/identity/cordis'
@@ -23,6 +24,7 @@ import {
   workspacePersistenceParticipant,
   type WorkspaceBinding,
 } from '@omne-harness/workspace-local'
+import { SettingDefinitionsSchema } from '@omne-harness/settings'
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import {
   workspaceChangeKeepingSettings,
@@ -121,7 +123,7 @@ export const workspaceRow = defineRow({
     })
     await provider.await()
     offerFileNews(ctx)
-    // The workspace declares the settings; the assembly hands them to the independent settings point.
+    // Whoever has a setting declares it; the assembly hands it to the independent settings point.
     ctx.plugin(
       independentSettingsPlugin('workspace-outside-files-settings', workspaceOutsideFilesSettings),
     )
@@ -129,6 +131,12 @@ export const workspaceRow = defineRow({
       independentSettingsPlugin(
         'workspace-change-keeping-settings',
         workspaceChangeKeepingSettings,
+      ),
+    )
+    ctx.plugin(
+      independentSettingsPlugin(
+        'file-view-saving-settings',
+        SettingDefinitionsSchema.parse(fileSavingSettings),
       ),
     )
     ctx.inject([workspaceTypesKey], child => {

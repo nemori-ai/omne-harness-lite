@@ -158,6 +158,14 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
+  .workspace-file-draft {
+    flex: none;
+    width: calc(var(--spacing) * 1.5);
+    height: calc(var(--spacing) * 1.5);
+    margin-inline-end: var(--spacing);
+    border-radius: var(--omne-radius-pill);
+    background: var(--omne-accent);
+  }
   .workspace-elsewhere {
     display: flex;
     flex: none;

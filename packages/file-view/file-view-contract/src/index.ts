@@ -30,6 +30,12 @@ export type {
   SourceNews,
   SourceRead,
 } from './source.ts'
+export {
+  FILE_VIEW_PROVIDER,
+  fileSavingSettings,
+  MOST_WRITES_ITEM,
+  mostWritesOf,
+} from './saving-settings.ts'
 export { reopened, storedDraft, type StoredDraft } from './stored-draft.ts'
 export { wayToKeep, type WayToKeep } from './way-to-keep.ts'
 export { textEdits, type TextEdit, type TextPosition } from './text-edits.ts'

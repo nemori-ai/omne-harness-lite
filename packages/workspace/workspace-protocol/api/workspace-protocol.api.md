@@ -9,6 +9,7 @@
 - `WorkspaceFileChangeBody` · `workspace-protocol.d.ts`
 - `WorkspaceFileEntryBody` · `workspace-protocol.d.ts`
 - `WorkspaceFileHitBody` · `workspace-protocol.d.ts`
+- `WorkspaceFileLookBody` · `workspace-protocol.d.ts`
 - `WorkspaceInstanceBody` · `workspace-protocol.d.ts`
 - `WorkspaceProtocol` · `workspace-protocol.d.ts`
 - `WorkspaceSummaryBody` · `workspace-protocol.d.ts`
@@ -18,7 +19,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { workspaceProtocol, type WorkspaceFileChangeBody, type WorkspaceFileEntryBody, type WorkspaceFileHitBody, type WorkspaceInstanceBody, type WorkspaceProtocol, type WorkspaceSummaryBody, type WorkspaceViewBody, } from './workspace-protocol.ts';
+export { workspaceProtocol, type WorkspaceFileChangeBody, type WorkspaceFileEntryBody, type WorkspaceFileHitBody, type WorkspaceFileLookBody, type WorkspaceInstanceBody, type WorkspaceProtocol, type WorkspaceSummaryBody, type WorkspaceViewBody, } from './workspace-protocol.ts';
 ```
 
 ## 声明文件 `workspace-protocol.d.ts`
@@ -365,6 +366,176 @@ declare const hit: {
             };
         };
     };
+};
+declare const looked: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "file"
+                        ];
+                    };
+                };
+                readonly bytes: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                };
+                readonly modifiedMs: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                };
+                readonly ignored: {
+                    readonly rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly saving: {
+                    readonly rule: {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "offered"
+                                            ];
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "absent"
+                                            ];
+                                        };
+                                    };
+                                    readonly why: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "platform",
+                                                "file-system",
+                                                "nowhere-to-keep",
+                                                "no-access",
+                                                "too-large",
+                                                "shared"
+                                            ];
+                                        };
+                                    };
+                                };
+                            }
+                        ];
+                    };
+                    readonly optional: true;
+                    readonly since: 3;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "directory"
+                        ];
+                    };
+                };
+                readonly modifiedMs: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                };
+                readonly ignored: {
+                    readonly rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly saving: {
+                    readonly rule: {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "offered"
+                                            ];
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "absent"
+                                            ];
+                                        };
+                                    };
+                                    readonly why: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "platform",
+                                                "file-system",
+                                                "nowhere-to-keep",
+                                                "no-access",
+                                                "too-large",
+                                                "shared"
+                                            ];
+                                        };
+                                    };
+                                };
+                            }
+                        ];
+                    };
+                    readonly optional: true;
+                    readonly since: 3;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "link"
+                        ];
+                    };
+                };
+                readonly ignored: {
+                    readonly rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+            };
+        }
+    ];
 };
 declare const change: {
     readonly kind: 'object';
@@ -1503,6 +1674,7 @@ export type WorkspaceProtocol = typeof workspaceProtocol;
 export type WorkspaceSummaryBody = RuleValue<typeof summary>;
 export type WorkspaceViewBody = RuleValue<typeof view>;
 export type WorkspaceInstanceBody = RuleValue<typeof instance>;
+export type WorkspaceFileLookBody = RuleValue<typeof looked>;
 export type WorkspaceFileEntryBody = RuleValue<typeof fileEntry>;
 export type WorkspaceFileHitBody = RuleValue<typeof hit>;
 export type WorkspaceFileChangeBody = RuleValue<typeof change>;

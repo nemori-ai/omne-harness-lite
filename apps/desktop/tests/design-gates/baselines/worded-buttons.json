@@ -184,6 +184,12 @@
     "packages/session/session-ui/src/view/preview-tab-strip.tsx | {title(tab)}": {
       "name": 1
     },
+    "packages/session/session-ui/src/view/preview.tsx | 先不关": {
+      "commit": 1
+    },
+    "packages/session/session-ui/src/view/preview.tsx | 关掉标签": {
+      "commit": 1
+    },
     "packages/session/session-ui/src/view/preview.tsx | 回到 {titleOf(lastFile)}": {
       "name": 1
     },
@@ -192,6 +198,12 @@
     },
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {
       "name": 1
+    },
+    "packages/workspace/workspace-ui/src/view/elsewhere-panel.tsx | 不存了": {
+      "commit": 1
+    },
+    "packages/workspace/workspace-ui/src/view/elsewhere-panel.tsx | 在存/存在这里": {
+      "commit": 1
     },
     "packages/workspace/workspace-ui/src/view/file-found-view.tsx | 也找被忽略的": {
       "choice": 1

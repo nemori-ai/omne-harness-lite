@@ -118,7 +118,12 @@ export function noteOf(
       lost: first,
     }
   if (said?.kind === 'set-aside')
-    return { text: saidWords(said), tone: 'caution', act: 'see-aside', aside: said.aside }
+    return {
+      text: `${state.kind === 'clean' ? '存上了，' : ''}${saidWords(said)}`,
+      tone: 'caution',
+      act: 'see-aside',
+      aside: said.aside,
+    }
   if (said !== null && said.kind !== 'saved')
     return say(saidWords(said), said.kind === 'refused' ? 'danger' : 'caution')
   if (state.kind === 'overlapping') {

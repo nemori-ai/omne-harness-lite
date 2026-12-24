@@ -172,6 +172,13 @@
   .omne-preview-bar[data-narrow='true'] {
     gap: var(--spacing);
   }
+  .omne-preview-bar ~ [data-inline-notice] {
+    flex: none;
+    margin-block-end: var(--spacing);
+  }
+  .omne-file-asked {
+    flex: none;
+  }
   /* The origin gives way before the name does. */
   .omne-preview-name {
     display: flex;

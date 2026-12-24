@@ -15,7 +15,7 @@ import {
   stateFrame,
   toolCallBlock,
 } from './fixtures/frames.ts'
-import { blockOf, blockSources } from './fixtures/preview-files.ts'
+import { blockOf, blockSources, testDrafts } from './fixtures/preview-files.ts'
 import { stubRoom } from './fixtures/room.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 
@@ -29,7 +29,7 @@ afterEach(() => {
 /** What the assembly hands the session to see files with. */
 function seeing(root: Context, draw: (file: Parameters<FileViewer['draw']>[0]) => ReactNode) {
   providerOf(root, TAKEN.fileSources).attach(blockSources)
-  providerOf(root, TAKEN.fileViewer).attach({ draw })
+  providerOf(root, TAKEN.fileViewer).attach({ draw, drafts: testDrafts() })
 }
 const settle = () =>
   act(async () => {

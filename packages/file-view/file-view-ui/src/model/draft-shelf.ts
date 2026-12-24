@@ -8,6 +8,9 @@ export type DraftMarks = Readonly<{
   /** The same map until something in it changes. */
   read: () => ReadonlyMap<string, DraftPlace>
   watch: (listener: () => void) => () => void
+  /** The file is at another source now. The draft stays where it is while the file is open, which sees to it itself, or
+   * while there is another one there. */
+  relocate: (from: string, to: string) => Promise<void>
 }>
 
 /** The drafts of this device, and those it does not take. One write at a time for each file, always of the latest. */
@@ -21,6 +24,7 @@ export class DraftShelf implements DraftMarks {
   readonly #sealed = new Set<string>()
   /** Another draft of the same file, left where the file was before: said in words. */
   readonly #left = new Map<string, string>()
+  readonly #held = new Map<string, number>()
   #marks: ReadonlyMap<string, DraftPlace> = new Map()
 
   constructor(device?: DeviceDrafts) {
@@ -65,6 +69,24 @@ export class DraftShelf implements DraftMarks {
     if (draft === null) this.#mark(identity, null)
     else if (!this.#marks.has(identity)) this.#mark(identity, 'on-device')
     void this.#write(identity, this.#device)
+  }
+
+  /** A file is open: its draft is not taken elsewhere behind its back. */
+  hold(identity: string): () => void {
+    this.#held.set(identity, (this.#held.get(identity) ?? 0) + 1)
+    return () => {
+      const left = (this.#held.get(identity) ?? 1) - 1
+      if (left === 0) this.#held.delete(identity)
+      else this.#held.set(identity, left)
+    }
+  }
+
+  readonly relocate = async (from: string, to: string): Promise<void> => {
+    if (this.#held.has(from)) return
+    const [draft, there] = [await this.find(from), await this.find(to)]
+    if (draft === undefined || there !== undefined || this.#held.has(from)) return
+    this.keep(to, draft as StoredDraft)
+    this.keep(from, null)
   }
 
   seal(identity: string): void {

@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import type { FileSource } from '@omne-harness/file-view-contract'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_DRAFTS, type DraftMarks } from '../src/model/file-drafts.ts'
 import { treeMemory } from '../src/model/tree-memory.ts'
 import type { Attached, AttachedReader } from '../src/ports.ts'
 import { FilesTab } from '../src/view/files-tab.tsx'
@@ -32,10 +33,12 @@ function setup(
   files: Parameters<typeof fakeFiles>[0],
   now: Attached = attachedTo(place()),
   memory = treeMemory(),
+  drafts: DraftMarks = NO_DRAFTS,
 ) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
   const { reads, watch, open, pass } = openerOf(fake, {
+    drafts,
     place: () => ({
       here:
         () =>
@@ -55,7 +58,7 @@ function setup(
   }
   const view = render(
     <FilesTab
-      kit={{ reads, watch, open, memory }}
+      kit={{ reads, watch, open, drafts, memory }}
       attached={attached}
       scope={TENANT}
       tenant={tenant}
@@ -420,4 +423,63 @@ it('a DRB: its workspaces, that it has none, and why it cannot be used', async (
   expect(screen.getByText('结算改版里没有工作区。')).toBeTruthy()
   become(drb([], '这份 DRB 不在用'))
   expect(screen.getByRole('alert').textContent).toBe('结算改版用不了：这份 DRB 不在用。')
+})
+
+describe('files with a draft', () => {
+  const identity = (path: string) => JSON.stringify(['workspace', 'wsp_1', 'wsi_1', path])
+  function marks(...paths: readonly string[]) {
+    const listeners = new Set<() => void>()
+    let now: ReadonlyMap<string, unknown> = new Map(
+      paths.map(path => [identity(path), 'on-device']),
+    )
+    const relocate = vi.fn(async (from: string, to: string) => {
+      const next = new Map(now)
+      if (next.delete(from)) next.set(to, 'on-device')
+      now = next
+      for (const listener of listeners) listener()
+    })
+    const watch = (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    }
+    return { read: () => now, watch, relocate }
+  }
+  const drafted = () =>
+    [...document.querySelectorAll('[role=treeitem]')]
+      .filter(each => within(each as HTMLElement).queryByRole('img', { name: '有没存的改动' }))
+      .map(each => each.querySelector('.workspace-file-name')?.textContent)
+
+  it('have a dot, and one that is gone keeps a row that says so and opens', async () => {
+    const drafts = marks('src/cart.ts', 'src/old.ts', 'lib/deep/gone.ts', 'elsewhere/../x')
+    const { shown } = setup({ 'src/cart.ts': 'a', 'src/tax.ts': 'b' }, undefined, undefined, drafts)
+    await idle()
+    fireEvent.click(row('src'))
+    await idle()
+    expect(drafted()).toEqual(['cart.ts', 'old.ts', 'lib/deep/gone.ts', 'elsewhere/../x'])
+    expect(row('old.ts').textContent).toContain('文件没了，草稿还在')
+    fireEvent.click(row('old.ts'))
+    await idle()
+    expect(shown[0]!.facts()).toMatchObject({ name: 'old.ts', origin: 'src/old.ts' })
+    expect(await shown[0]!.read()).toEqual({ kind: 'gone' })
+    expect(row('old.ts').getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('go on having it where they went, and the row chosen and the directory open go along', async () => {
+    const drafts = marks('src/cart.ts')
+    const { fake } = setup({ 'src/cart.ts': 'a' }, undefined, undefined, drafts)
+    await idle()
+    fireEvent.click(row('src'))
+    await idle()
+    fireEvent.click(row('cart.ts'))
+    await idle()
+    fake.remove('src/cart.ts')
+    fake.write('lib/cart.ts', 'a')
+    const moved = [{ from: 'src', to: 'lib' }]
+    act(() => fake.tell({ files: ['src', 'lib'], moved, by: { kind: 'named', name: 'agent' } }))
+    await idle()
+    expect(rows()).toEqual(['lib', 'cart.ts'])
+    expect(drafted()).toEqual(['cart.ts'])
+    expect(row('cart.ts').getAttribute('aria-selected')).toBe('true')
+    expect(drafts.relocate).toHaveBeenCalledTimes(1)
+  })
 })

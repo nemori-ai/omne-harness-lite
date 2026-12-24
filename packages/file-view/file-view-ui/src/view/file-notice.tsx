@@ -57,7 +57,7 @@ function AsideVersion({ file, aside }: Readonly<{ file: OpenFile; aside: SetAsid
       <p role="status">{content === null ? '现在读不到那一份' : '那一份不是文字，没法在这里看'}</p>
     )
   return (
-    <div className="omne-two-versions" role="group" aria-label="被盖掉的那一份">
+    <div className="omne-two-versions">
       <Version name="被盖掉的那一份" text={content} />
       <div className="omne-two-versions-acts">
         <CopyButton
