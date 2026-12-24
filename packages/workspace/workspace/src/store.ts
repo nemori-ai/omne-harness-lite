@@ -12,7 +12,11 @@ import type {
   DissociateResult,
 } from './transactions/instances.ts'
 import type { RegisterCommand, RegisterResult } from './transactions/register.ts'
-import type { RecordChangeCommand, RecordChangeResult } from './transactions/changes.ts'
+import type {
+  RecordChangeCommand,
+  RecordChangeResult,
+  UnrecordedChange,
+} from './transactions/changes.ts'
 import type { AdoptCommand, AdoptResult, StoredAdoption } from './transactions/sources.ts'
 import type { ChangeRecord, InstanceRecord, OperationRecord, WorkspaceRecord } from './txn.ts'
 
@@ -40,7 +44,10 @@ export type ChangesQuery = Readonly<{
 
 export type StoredChanges = Readonly<{
   changes: readonly ChangeRecord[]
+  /** How far they were read, past those whose time is over too. */
+  position: number
   latest: number
+  /** The last position up to there that has nothing to read any more. */
   forgotten: number
 }>
 
@@ -53,6 +60,7 @@ export interface WorkspaceStore {
   destroy(command: DestroyCommand): Promise<StoreAnswer<DestroyResult>>
   adopt(command: AdoptCommand): Promise<StoreAnswer<AdoptResult>>
   recordChange(command: RecordChangeCommand): Promise<StoreAnswer<RecordChangeResult>>
+  noteUnrecorded(command: UnrecordedChange): Promise<StoreAnswer<RecordChangeResult>>
 
   /** Null without a relation, whether or not the workspace exists. */
   state(tenant: string, workspace: string): Promise<StoreRead<WorkspaceState | null>>

@@ -125,6 +125,7 @@ export function world() {
     copies: { mergeFile: async () => edits.merged },
     news,
     changes: recording,
+    diagnose: () => undefined,
     now: () => clock.now,
     parts: { heldBytes: 4, keepMs: 1_000, after: () => () => undefined },
   })

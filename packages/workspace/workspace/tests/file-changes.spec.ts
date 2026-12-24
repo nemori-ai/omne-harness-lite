@@ -157,9 +157,35 @@ it('says why a change was not recorded, and then tells nobody of it', async () =
     })
   store.fail('lost')
   expect(await changes.record(ALICE, AT, made('a'))).toMatchObject({ kind: 'unavailable' })
+  expect(heard).toEqual([])
   store.fail('unreadable')
   expect(await changes.since(ALICE, AT, 0)).toMatchObject({ kind: 'unavailable' })
-  expect(heard).toEqual([])
+})
+
+it('one that could not be recorded is missing for whoever reads on, once the store can be reached again', async () => {
+  const { changes, store, heard } = await setup()
+  await changes.record(ALICE, AT, made('a'))
+  store.fail('rolled-back')
+  expect(await changes.record(ALICE, AT, made('b'))).toMatchObject({ kind: 'unavailable' })
+  expect(await changes.since(ALICE, AT, 1)).toMatchObject({ changes: [], isWhole: false })
+  store.fail('none')
+  heard.length = 0
+  expect(await changes.since(BOB, AT, 1)).toMatchObject({ position: 2, isWhole: false })
+  expect(heard).toEqual([INSTANCE])
+  expect(await changes.since(ALICE, AT, 2)).toMatchObject({ isWhole: true })
+  await changes.missed(ALICE, AT)
+  expect(await changes.since(ALICE, AT, 2)).toMatchObject({ position: 3, isWhole: false })
+})
+
+it('one that could not be recorded is noted with the next that is', async () => {
+  const { changes, store } = await setup()
+  store.fail('rolled-back')
+  await changes.record(ALICE, AT, made('a'))
+  store.fail('none')
+  await changes.record(ALICE, AT, made('b'))
+  const seen = await changes.since(ALICE, AT, 0)
+  expect(seen).toMatchObject({ changes: [{ id: 'b' }], position: 1, isAll: false, isWhole: false })
+  expect(await changes.since(ALICE, AT, 1)).toMatchObject({ position: 2, isWhole: false })
 })
 
 it('drops the lines before the places, and the places before the files, of a change too large to keep', async () => {

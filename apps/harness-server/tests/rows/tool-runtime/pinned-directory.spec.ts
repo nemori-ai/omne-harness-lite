@@ -145,7 +145,7 @@ describe('the fence of a call is the directory pinned in its own request', () =>
       workspaces: workspaces as never,
       commitAttempts: 1,
       schemaProvider: () => null,
-      settledIn: (tenant, instance) => settled.push([tenant, instance]),
+      settledIn: instance => settled.push(instance),
     })
     const bind = (call: string, directory: ToolCallDirectory | undefined, environment = {}) =>
       input.plan.binding({
@@ -203,7 +203,7 @@ describe('the fence of a call is the directory pinned in its own request', () =>
     expect(w.settled).toEqual([])
     for (const call of ['call-blog', 'call-blog', 'call-shop', 'call-idle'])
       for (const settle of w.holder.settled) settle(callKeyOf(TENANT, call))
-    expect(w.settled).toEqual([[TENANT, pinned.workspace?.instance]])
+    expect(w.settled).toEqual([pinned.workspace?.instance])
   })
 
   it('names a host object only inside the directory of its call, and only for the work principal of a session', async () => {

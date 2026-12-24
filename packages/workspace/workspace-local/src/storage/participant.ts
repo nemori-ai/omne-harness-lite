@@ -4,6 +4,7 @@ import {
   changeRelation,
   destroyWorkspace,
   dissociateInstance,
+  noteUnrecorded,
   recordChange,
   registerWorkspace,
   type WorkspaceTxn,
@@ -22,6 +23,7 @@ const RUN: Record<ScriptName, (txn: WorkspaceTxn, command: never) => unknown> = 
   destroy: destroyWorkspace,
   adopt: adoptSources,
   'record-change': recordChange,
+  'note-unrecorded': noteUnrecorded,
 }
 
 export default {

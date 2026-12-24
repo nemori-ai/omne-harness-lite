@@ -130,8 +130,10 @@ function workersOf(names: readonly string[], holder: string | null) {
       news: { tell: () => undefined },
       changes: {
         record: async () => ({ kind: 'recorded', position: 1 }),
+        missed: async () => undefined,
         madeAs: async () => ({ kind: 'not-recorded' }),
       },
+      diagnose: () => undefined,
       now: () => world.now,
       parts: { heldBytes: 1_000, keepMs: 1_000, after: () => () => undefined },
     })

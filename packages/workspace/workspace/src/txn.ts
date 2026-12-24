@@ -103,5 +103,7 @@ export interface WorkspaceTxn {
   changeHead(instance: string): ChangeHead
   change(tenant: string, id: string): ChangeRecord | null
   insertChange(record: ChangeRecord): void
+  /** Uses up a position that nothing is read at. */
+  skipChange(instance: string, position: number): void
   forgetChanges(atMs: number, most: number): void
 }

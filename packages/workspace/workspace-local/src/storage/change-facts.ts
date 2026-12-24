@@ -32,7 +32,10 @@ function headOf(port: SqlPort, instance: string): ChangeHead {
 
 export const changeFacts = (
   port: SqlPort,
-): Pick<WorkspaceTxn, 'changeHead' | 'change' | 'insertChange' | 'forgetChanges'> => ({
+): Pick<
+  WorkspaceTxn,
+  'changeHead' | 'change' | 'insertChange' | 'skipChange' | 'forgetChanges'
+> => ({
   changeHead: instance => headOf(port, instance),
   change(tenant, id) {
     const [row] = select(port, `${CHANGE} WHERE tenant = ? AND id = ?`, [tenant, id])
@@ -57,6 +60,12 @@ export const changeFacts = (
     port.execute(
       `INSERT INTO ${CHANGE_HEADS_TABLE} (instance, latest, forgotten) VALUES (?, ?, 0) ON CONFLICT(instance) DO UPDATE SET latest = excluded.latest`,
       [instance, position],
+    )
+  },
+  skipChange(instance, position) {
+    port.execute(
+      `INSERT INTO ${CHANGE_HEADS_TABLE} (instance, latest, forgotten) VALUES (?, ?, ?) ON CONFLICT(instance) DO UPDATE SET latest = excluded.latest, forgotten = excluded.forgotten`,
+      [instance, position, position],
     )
   },
   forgetChanges(atMs, most) {
@@ -88,26 +97,26 @@ export function storedChange(
   return found === null || found.expiresAtMs <= Number(atMs) ? null : found
 }
 
+/** It costs what the page asked for costs, however many are kept. */
 export function storedChanges(
   port: SqlPort,
   instance: string,
   ...numbers: string[]
 ): StoredChanges {
   const [after = 0, limit = 0, atMs = 0] = numbers.map(Number)
-  const changes = port
-    .execute(
-      `${CHANGE} WHERE instance = ? AND position > ? AND expires_ms > ? ORDER BY position LIMIT ?`,
-      [instance, after, atMs, limit],
-    )
+  const page = port
+    .execute(`${CHANGE} WHERE instance = ? AND position > ? ORDER BY position LIMIT ?`, [
+      instance,
+      after,
+      limit,
+    ])
     .rows.map(changeOf)
-  const head = headOf(port, instance)
-  const [over] = port.execute(
-    `SELECT position FROM ${CHANGES_TABLE} WHERE instance = ? AND expires_ms <= ? ORDER BY position DESC LIMIT 1`,
-    [instance, atMs],
-  ).rows
+  const isOver = ({ expiresAtMs }: ChangeRecord): boolean => expiresAtMs <= atMs
+  const { latest, forgotten } = headOf(port, instance)
   return {
-    changes,
-    latest: head.latest,
-    forgotten: Math.max(head.forgotten, over === undefined ? 0 : count(over[0])),
+    changes: page.filter(change => !isOver(change)),
+    position: page.at(-1)?.position ?? latest,
+    latest,
+    forgotten: Math.max(forgotten, page.findLast(isOver)?.position ?? 0),
   }
 }

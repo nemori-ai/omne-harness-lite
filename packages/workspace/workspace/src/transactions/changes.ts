@@ -13,6 +13,8 @@ export type RecordChangeCommand = Readonly<{
   overwritten: string | null
 }>
 
+export type UnrecordedChange = Pick<RecordChangeCommand, 'tenant' | 'workspace' | 'instance'>
+
 export type RecordChangeResult =
   | Readonly<{ kind: 'recorded'; position: number }>
   | Readonly<{ kind: 'no-instance' }>
@@ -29,5 +31,16 @@ export function recordChange(txn: WorkspaceTxn, command: RecordChangeCommand): R
   txn.forgetChanges(change.atMs, FORGOTTEN_AT_ONCE)
   const position = txn.changeHead(change.instance).latest + 1
   txn.insertChange({ ...change, position })
+  return { kind: 'recorded', position }
+}
+
+/** Files may have been changed and no record tells of it: whoever reads on over this position learns that one is missing. */
+export function noteUnrecorded(
+  txn: WorkspaceTxn,
+  { workspace, instance }: UnrecordedChange,
+): RecordChangeResult {
+  if (txn.instance(instance)?.workspace !== workspace) return { kind: 'no-instance' }
+  const position = txn.changeHead(instance).latest + 1
+  txn.skipChange(instance, position)
   return { kind: 'recorded', position }
 }

@@ -19,7 +19,7 @@ import {
   hostObjectToken,
   hostSegmentsBelowRoot,
 } from '@omne-harness/execution-environment-host-local'
-import { access, tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { access, tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
 import { canonicalDigest } from '@omne-harness/tool'
@@ -57,7 +57,7 @@ export type ReleaseEnvironmentOptions = Readonly<{
   commitAttempts: number
   schemaProvider: () => SchemaProvider | null
   warn?(text: string): void
-  settledIn?(tenant: TenantId, instance: InstanceId): void
+  settledIn?(instance: InstanceId): void
 }>
 
 const unavailable = (dependency: string, diagnostic: string) =>
@@ -280,28 +280,29 @@ async function fenceOf(
   return succeed(directory.ok === null ? null : pinnedFiles(directory.ok))
 }
 
-type Place = Readonly<{ tenant: TenantId; instance: InstanceId }>
-
-function placeOf({ tenant, request }: Preparation): Place | null {
-  const instance = instanceId(request.directory?.workspace?.instance)
-  return instance === null ? null : { tenant, instance }
-}
+const placeOf = ({ request }: Preparation): InstanceId | null =>
+  instanceId(request.directory?.workspace?.instance)
 
 /** The live origins of calls: the call each belongs to, and the files scope it is fenced into. */
 function createFences() {
   const origins = new Map<OriginRef, string>()
   const scopes = new Map<OriginRef, FilesScope>()
-  const places = new Map<string, Place>()
+  const places = new Map<string, InstanceId>()
   return {
     origins,
     scopeOf: (origin: OriginRef): FilesScope | undefined => scopes.get(origin),
-    admit(origin: OriginRef, call: string, scope: FilesScope | null, place: Place | null): void {
+    admit(
+      origin: OriginRef,
+      call: string,
+      scope: FilesScope | null,
+      place: InstanceId | null,
+    ): void {
       origins.set(origin, call)
       if (scope === null) return
       scopes.set(origin, scope)
       if (place !== null) places.set(call, place)
     },
-    settle(call: string): Place | undefined {
+    settle(call: string): InstanceId | undefined {
       const place = places.get(call)
       places.delete(call)
       for (const [origin, owner] of origins)
@@ -460,7 +461,7 @@ export function createReleaseEnvironment(
 
   holder.settled.add(call => {
     const place = fences.settle(call)
-    if (place !== undefined) options.settledIn?.(place.tenant, place.instance)
+    if (place !== undefined) options.settledIn?.(place)
     for (const [key, entry] of ledgerViews) if (entry.call === call) ledgerViews.delete(key)
   })
   holder.residents.set('origins', () => fences.origins.size)

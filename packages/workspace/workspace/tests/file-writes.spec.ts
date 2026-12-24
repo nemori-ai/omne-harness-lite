@@ -55,6 +55,8 @@ function setup(options: Options = {}) {
   const due: { atMs: number; run: () => void }[] = []
   const done: unknown[] = []
   const told: FileNews[] = []
+  const found: string[] = []
+  const missed: InstanceAt[] = []
   const recorded: { place: InstanceAt; change: MadeChange; tenant: unknown }[] = []
   const merged: { answer: FileMerge; asked: unknown[] } = {
     answer: { kind: 'not-lines' },
@@ -85,6 +87,7 @@ function setup(options: Options = {}) {
         },
       },
       news: { tell: news => void told.push(news) },
+      diagnose: each => void found.push(each),
       changes: {
         async record({ tenant }, place, change) {
           if (options.stopsBeforeRecording) return new Promise<never>(() => undefined)
@@ -92,6 +95,7 @@ function setup(options: Options = {}) {
           recorded.push({ tenant, place, change })
           return { kind: 'recorded', position: recorded.length }
         },
+        missed: async (_, place) => void missed.push(place),
         async madeAs({ tenant }, _, id) {
           if (options.isUnreadable?.()) return { kind: 'unavailable', diagnostic: 'store' }
           const made = recorded.find(each => each.tenant === tenant && each.change.id === id)
@@ -117,7 +121,7 @@ function setup(options: Options = {}) {
   }
   const writes = make()
   clock.now = NOW
-  return { writes, make, clock, pass, done, told, recorded, merged, due }
+  return { writes, make, clock, pass, done, told, found, missed, recorded, merged, due }
 }
 
 let names = 0
@@ -171,6 +175,7 @@ describe('a write', () => {
     const broken = setup({ written: () => Promise.reject(new Error('gone')) })
     expect(await broken.writes.write(ALICE, cart, name(), put(), '你')).toEqual({ kind: 'unknown' })
     expect(broken.told).toEqual([{ instance: INSTANCE, change: null }])
+    expect([broken.missed.length, refused.missed.length, broken.found]).toEqual([1, 0, []])
   })
 
   it('is refused for a path or a name that is none, and nowhere touches the root', async () => {
@@ -237,6 +242,16 @@ describe('the record of a write', () => {
       }),
     ])
     expect(told).toEqual([])
+  })
+
+  it('that could not be made is told of with the reason, and so is the change', async () => {
+    const { writes, found, told } = setup()
+    const named = name()
+    expect(await writes.write(ALICE, cart, named, put(), '你')).toEqual(WRITTEN)
+    expect(found).toEqual([`the write ${named.id} to ${INSTANCE} was made and not recorded: store`])
+    expect(told).toHaveLength(1)
+    await writes.write(ALICE, cart, name(), { kind: 'make-directory' }, '你')
+    expect([found.length, told.length]).toEqual([1, 2])
   })
 
   it('has no lines where the content before is not the one written over, or is no text', async () => {

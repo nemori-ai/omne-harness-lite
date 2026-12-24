@@ -49,7 +49,8 @@ export type ChangesSince =
       changes: readonly RecordedChange[]
       position: ChangePosition
       isAll: boolean
-      /** False when some after the position asked from are no longer kept: what they changed is to be compared. */
+      /** False when some after the position asked from are no longer kept, or never were recorded: what they changed is
+       * to be compared. */
       isWhole: boolean
     }>
   | NotReached
@@ -62,6 +63,8 @@ export type ChangeFound =
 export interface WorkspaceFileChanges<P> {
   /** For whoever made the change, once it is made. It asks for no permission: the files are changed already. */
   record(access: Access<P>, at: InstanceAt, change: MadeChange): Promise<ChangeRecorded>
+  /** Files of it may have changed, and no record tells of it: from then on whoever reads on is told that it is not whole. */
+  missed(access: Access<P>, at: InstanceAt): Promise<void>
   madeAs(access: Access<P>, at: InstanceAt, id: string): Promise<ChangeFound>
   /** Without `after` it tells of none, only where to ask from. */
   since(

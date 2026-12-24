@@ -76,6 +76,7 @@ const writing = {
   clock: { now: () => clock.now, after: () => () => undefined },
   parts: { heldBytes: 1, keepMs: 1 },
   keepChangesMs: async () => 1,
+  diagnose: () => undefined,
 }
 const ALICE = fakeAccess(1)
 

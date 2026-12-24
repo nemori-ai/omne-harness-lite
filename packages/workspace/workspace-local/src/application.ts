@@ -16,6 +16,7 @@ import {
 } from '@omne-harness/workspace'
 import type {
   CopyStore,
+  InstanceId,
   SourceDigests,
   SourceFiles,
   WorkspaceCatalog,
@@ -46,6 +47,9 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   parts: Omit<FileWritesDependencies<P>['parts'], 'after'>
   /** Takes the calls on a write to the one process that answers for the tenant; without it that is this one. */
   atHolder?: (here: FileWrites<P>) => WorkspaceFileWrites<P>
+  /** Tells whoever listens in the other processes that files of an instance may have changed. */
+  tellElsewhere?: (instance: InstanceId) => void
+  diagnose: FileWritesDependencies<P>['diagnose']
   /** The management types there for the tenant who asks. */
   types: TypeLookup
 }>
@@ -74,7 +78,7 @@ export function createWorkspaceLocalApplication<P>(
     node: options.node,
   }
   const instances = createInstances(deps)
-  const { contents, copies, clock, parts, atHolder = here => here } = options
+  const { contents, copies, clock, parts, atHolder = here => here, tellElsewhere } = options
   const { store } = deps
   const fileNews = createFileNews((instance, after) =>
     store.changes({
@@ -95,8 +99,14 @@ export function createWorkspaceLocalApplication<P>(
     instances,
     contents,
     copies,
-    news: fileNews,
+    news: {
+      tell(news) {
+        fileNews.tell(news)
+        tellElsewhere?.(news.instance)
+      },
+    },
     changes: fileChanges,
+    diagnose: options.diagnose,
     now: clock.now,
     parts: { ...parts, after: clock.after },
   })

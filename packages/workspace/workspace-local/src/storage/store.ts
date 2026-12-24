@@ -76,6 +76,7 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
     destroy: command => commit('destroy', command),
     adopt: command => commit('adopt', command),
     recordChange: command => commit('record-change', command),
+    noteUnrecorded: command => commit('note-unrecorded', command),
     state: (tenant, workspace) => read('state', tenant, workspace),
     memberships: tenant => read('memberships', tenant),
     operation: (tenant, operation) => read('operation', tenant, operation),

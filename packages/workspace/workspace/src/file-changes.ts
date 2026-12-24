@@ -4,6 +4,7 @@ import {
   type ChangedFile,
   type ChangesSince,
   type InstanceAt,
+  type InstanceId,
   type MadeChange,
   type RecordedChange,
   type WorkspaceFileChanges,
@@ -12,11 +13,12 @@ import {
 import type { FileNewsFeed } from './file-news.ts'
 import { tenantText, unavailable, workspaceText } from './gate.ts'
 import type { WorkspaceStore } from './store.ts'
+import type { UnrecordedChange } from './transactions/changes.ts'
 import type { ChangeRecord } from './txn.ts'
 
 export type FileChangesDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
-  store: Pick<WorkspaceStore, 'recordChange' | 'change' | 'changes'>
+  store: Pick<WorkspaceStore, 'recordChange' | 'noteUnrecorded' | 'change' | 'changes'>
   news: Pick<FileNewsFeed, 'recorded'>
   now: () => number
   /** How long the changes made for this tenant are kept. */
@@ -64,28 +66,57 @@ const told = (
 
 export function createFileChanges<P>(deps: FileChangesDependencies<P>): WorkspaceFileChanges<P> {
   const { instances, store, news, now } = deps
+  /** What could not be noted either. It is noted as soon as the store can be reached from here again. */
+  const owed = new Map<string, UnrecordedChange>()
+
+  async function note(change: UnrecordedChange, instance: InstanceId): Promise<void> {
+    owed.set(instance, change)
+    if ((await store.noteUnrecorded(change)).kind !== 'committed') return
+    owed.delete(instance)
+    news.recorded(instance)
+  }
+  async function noteOwed(instance: InstanceId): Promise<void> {
+    const change = owed.get(instance)
+    if (change !== undefined) await note(change, instance)
+  }
+  const placeOf = (access: Access<P>, at: InstanceAt): UnrecordedChange | null => {
+    const [tenant, workspace] = [tenantText(access), workspaceText(at.workspace)]
+    return tenant === null || workspace === null
+      ? null
+      : { tenant, workspace, instance: at.instance }
+  }
+
   return {
-    async record(access: Access<P>, { workspace, instance }: InstanceAt, change) {
-      const tenant = tenantText(access)
-      const ofWorkspace = workspaceText(workspace)
-      if (tenant === null || ofWorkspace === null || !isChange(change))
-        return { kind: 'refused', reason: 'bad-request' }
+    async record(access: Access<P>, at: InstanceAt, change) {
+      const place = placeOf(access, at)
+      if (place === null || !isChange(change)) return { kind: 'refused', reason: 'bad-request' }
       const atMs = now()
-      const answer = await store.recordChange({
-        tenant,
-        workspace: ofWorkspace,
-        instance,
-        id: change.id,
-        by: change.by,
-        files: fitting(change.files),
-        overwritten: change.overwritten ?? null,
-        atMs,
-        expiresAtMs: atMs + (await deps.keepMs(access.tenant)),
-      })
-      if (answer.kind !== 'committed') return unavailable('store')
+      const answer = await deps.keepMs(access.tenant).then(
+        keepMs =>
+          store.recordChange({
+            ...place,
+            id: change.id,
+            by: change.by,
+            files: fitting(change.files),
+            overwritten: change.overwritten ?? null,
+            atMs,
+            expiresAtMs: atMs + keepMs,
+          }),
+        () => null,
+      )
+      if (answer?.kind !== 'committed') {
+        await note(place, at.instance)
+        return unavailable('store')
+      }
       if (answer.value.kind === 'no-instance') return { kind: 'refused', reason: 'no-instance' }
-      news.recorded(instance)
+      news.recorded(at.instance)
+      await noteOwed(at.instance)
       return answer.value
+    },
+
+    async missed(access, at) {
+      const place = placeOf(access, at)
+      if (place !== null) await note(place, at.instance)
     },
 
     async madeAs(access, at, id) {
@@ -105,6 +136,7 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): Workspac
       if (verified.kind !== 'attachable') return verified
       const reader = tenantText(access)
       if (reader === null) return { kind: 'not-permitted' }
+      await noteOwed(at.instance)
       const read = await store.changes({
         instance: at.instance,
         after: after ?? Number.MAX_SAFE_INTEGER,
@@ -113,13 +145,13 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): Workspac
       })
       if (read.kind !== 'read') return unavailable('store')
       const { changes, latest, forgotten } = read.value
-      const position = changes.at(-1)?.position ?? Math.max(after ?? 0, latest)
+      const position = Math.max(after ?? 0, read.value.position)
       return {
         kind: 'read',
         changes: changes.map(change => told(change, reader)),
         position,
         isAll: position >= latest,
-        isWhole: after === null || after >= forgotten,
+        isWhole: after === null || (after >= forgotten && !owed.has(at.instance)),
       }
     },
   }

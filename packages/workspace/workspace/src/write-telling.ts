@@ -23,7 +23,9 @@ import { INSTANCE_REPLACED, type Root } from './instance-place.ts'
 export type WriteTellingDependencies<P> = Readonly<{
   contents: Pick<WorkspaceContents, 'read' | 'write'>
   news: Pick<WorkspaceFileNews, 'tell'>
-  changes: Pick<WorkspaceFileChanges<P>, 'record' | 'madeAs'>
+  changes: Pick<WorkspaceFileChanges<P>, 'record' | 'missed' | 'madeAs'>
+  /** Told of a change to the files that no record tells of, and why. */
+  diagnose: (found: string) => void
 }>
 
 export type AskedWrite = Readonly<{ path: RelativePath; to: RelativePath | null }>
@@ -91,7 +93,9 @@ const recordOf = ({ instance }: InstanceAt, { id, atMs }: WriteName) =>
   `write:${digestOf([instance, id, atMs])}`
 
 /** Makes a write, and what it changed is recorded and told of before it is answered. */
-export function createWriteTelling<P>({ contents, news, changes }: WriteTellingDependencies<P>) {
+export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
+  const { contents, news, changes, diagnose } = deps
+
   /** The text a write is about to take the place of; null when there is none to compare with. */
   async function textBefore(at: ContentsAt, write: ContentsWrite): Promise<string | null> {
     if (write.kind !== 'put') return null
@@ -101,6 +105,17 @@ export function createWriteTelling<P>({ contents, news, changes }: WriteTellingD
     if (read?.kind !== 'read' || read.value.version !== write.over) return null
     const { part, bytes } = read.value
     return part.byteLength === bytes ? textOf(part) : null
+  }
+
+  /** Why the change is in no record; null when it is in it. */
+  async function unrecorded(...asked: Parameters<typeof changes.record>): Promise<string | null> {
+    try {
+      const recorded = await changes.record(...asked)
+      if (recorded.kind === 'recorded') return null
+      return recorded.kind === 'refused' ? recorded.reason : recorded.diagnostic
+    } catch (error) {
+      return String(error)
+    }
   }
 
   /** The record tells whoever listens; what has none is told of here. */
@@ -115,10 +130,11 @@ export function createWriteTelling<P>({ contents, news, changes }: WriteTellingD
       by: { reference: PERSON, name: by },
       ...(overwritten !== null && { overwritten }),
     }
-    const recorded =
-      file !== null &&
-      (await changes.record(access, at, { ...made, files: [file] }).catch(() => null))
-    if (recorded && recorded.kind === 'recorded') return
+    if (file !== null) {
+      const why = await unrecorded(access, at, { ...made, files: [file] })
+      if (why === null) return
+      diagnose(`the write ${name.id} to ${at.instance} was made and not recorded: ${why}`)
+    }
     const change = changeOf(asked, { tenant: access.tenant, name: by })
     news.tell({ instance: at.instance, change })
   }
@@ -129,7 +145,10 @@ export function createWriteTelling<P>({ contents, news, changes }: WriteTellingD
     const end = await contents.write(at, write).then(endOf, (): WriteEnd => ({ kind: 'unknown' }))
     if (end.kind === 'written')
       await tell(told, asked, changedFile(asked, write, before), end.overwritten)
-    if (end.kind === 'unknown') news.tell({ instance: told.at.instance, change: null })
+    if (end.kind === 'unknown') {
+      news.tell({ instance: told.at.instance, change: null })
+      await changes.missed(told.access, told.at)
+    }
     return end
   }
 

@@ -66,8 +66,8 @@ export function createFileNews(read: ReadChanges): FileNewsFeed {
         tellAll(held, null)
         return
       }
-      const { changes, latest, forgotten } = found.value
-      held.position = changes.at(-1)?.position ?? latest
+      const { changes, position, latest, forgotten } = found.value
+      held.position = position
       // Whether it missed any before it knew where it stood, or since they were forgotten, cannot be told.
       if (from === null ? held.isBehind : from < forgotten) tellAll(held, null)
       for (const change of changes) tellAll(held, changeOf(change))

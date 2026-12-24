@@ -40,7 +40,7 @@ import { changeKeepingReader } from './change-keeping.ts'
 import { createHostContents } from './contents.ts'
 import { clearStoppedMerges } from './stopped-merges.ts'
 import { writesAtHolder } from './writes-at-holder.ts'
-import { offerFileNews } from './file-news.ts'
+import { offerFileNews, tellElsewhere } from './file-news.ts'
 
 const absolutePath = z.string().refine(isAbsolute)
 const amount = z.number().int().positive().safe()
@@ -120,6 +120,8 @@ export const workspaceRow = defineRow({
       keepChangesMs: changeKeepingReader(() => ctx.get(tenantIndependentSettingsKey, false)),
       parts: sentParts,
       atHolder: writesAtHolder(ctx),
+      tellElsewhere: instance => tellElsewhere(ctx, instance),
+      diagnose: found => logger.warn(found),
     })
     await provider.await()
     offerFileNews(ctx)

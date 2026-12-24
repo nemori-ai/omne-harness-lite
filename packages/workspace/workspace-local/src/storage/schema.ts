@@ -37,5 +37,6 @@ export const SCRIPTS = [
   'destroy',
   'adopt',
   'record-change',
+  'note-unrecorded',
 ] as const
 export type ScriptName = (typeof SCRIPTS)[number]

@@ -13,7 +13,7 @@ const [A, B] = ['a', 'b'] as InstanceId[] as [InstanceId, InstanceId]
 const CHANGE: FileChange = { files: ['x' as RelativePath], moved: [], by: null }
 const nothingRecorded: ReadChanges = async () => ({
   kind: 'read',
-  value: { changes: [], latest: 0, forgotten: 0 },
+  value: { changes: [], position: 0, latest: 0, forgotten: 0 },
 })
 
 const ALICE = fakeAccess(1).tenant
@@ -25,10 +25,12 @@ function recording(page = 10) {
   const kept: ChangeRecord[] = []
   const state = { forgotten: 0, isReadable: true }
   const read: ReadChanges = async (_, after) => {
+    const changes = kept
+      .filter(({ position }) => position > (after ?? Infinity) && position > state.forgotten)
+      .slice(0, page)
     const value: StoredChanges = {
-      changes: kept
-        .filter(({ position }) => position > (after ?? Infinity) && position > state.forgotten)
-        .slice(0, page),
+      changes,
+      position: changes.at(-1)?.position ?? kept.length,
       latest: kept.length,
       forgotten: state.forgotten,
     }
@@ -113,7 +115,12 @@ it('names who did it with the tenant it was done for, and tells of both places o
   }
   const news = createFileNews(async (_, after) => ({
     kind: 'read',
-    value: { changes: after === 0 ? [change] : [], latest: after ?? 0, forgotten: 0 },
+    value: {
+      changes: after === 0 ? [change] : [],
+      position: after === null ? 0 : 1,
+      latest: after ?? 0,
+      forgotten: 0,
+    },
   }))
   const heard: unknown[] = []
   news.subscribe(A, { changed: told => void heard.push(told), closed: () => undefined })

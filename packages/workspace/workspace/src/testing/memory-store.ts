@@ -3,7 +3,7 @@ import type { Membership, StoreAnswer, StoreRead, WorkspaceStore } from '../stor
 import { changeRelation, destroyWorkspace } from '../transactions/governance.ts'
 import { associateInstance, dissociateInstance } from '../transactions/instances.ts'
 import { registerWorkspace } from '../transactions/register.ts'
-import { recordChange } from '../transactions/changes.ts'
+import { noteUnrecorded, recordChange } from '../transactions/changes.ts'
 import { adoptSources } from '../transactions/sources.ts'
 import type {
   AdoptionRecord,
@@ -119,6 +119,9 @@ export function memoryTxn(facts: WorkspaceFacts): WorkspaceTxn {
       const { forgotten } = facts.changeHeads.get(instance) ?? NO_HEAD
       facts.changeHeads.set(instance, { latest: position, forgotten })
     },
+    skipChange(instance, position) {
+      facts.changeHeads.set(instance, { latest: position, forgotten: position })
+    },
     forgetChanges(atMs, most) {
       const over = [...facts.changes.values()]
         .filter(record => record.expiresAtMs <= atMs)
@@ -199,6 +202,7 @@ export function createMemoryStore(): MemoryStore {
     destroy: command => commit(destroyWorkspace, command),
     adopt: command => commit(adoptSources, command),
     recordChange: command => commit(recordChange, command),
+    noteUnrecorded: command => commit(noteUnrecorded, command),
     change: async (tenant, id, atMs) =>
       read(() => {
         const found = memoryTxn(facts).change(tenant, id)
@@ -206,13 +210,14 @@ export function createMemoryStore(): MemoryStore {
       }),
     changes: async ({ instance, after, limit, atMs }) =>
       read(() => {
-        const all = changesOf(facts, instance)
-        const over = all.filter(record => record.expiresAtMs <= atMs)
+        const page = changesOf(facts, instance)
+          .filter(record => record.position > after)
+          .slice(0, limit)
+        const over = page.filter(record => record.expiresAtMs <= atMs)
         const { latest, forgotten } = facts.changeHeads.get(instance) ?? NO_HEAD
         return {
-          changes: all
-            .filter(record => record.position > after && !over.includes(record))
-            .slice(0, limit),
+          changes: page.filter(record => !over.includes(record)),
+          position: page.at(-1)?.position ?? latest,
           latest,
           forgotten: Math.max(forgotten, ...over.map(record => record.position)),
         }

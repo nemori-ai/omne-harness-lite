@@ -1,26 +1,22 @@
 import type { InstanceId } from '@omne-harness/workspace-contract'
-import { tenantCodec } from '@omne-harness/legal-identity'
 import { createFileNews } from '@omne-harness/workspace'
 import { expect, it } from 'vitest'
 import { createBody, type BodyPeers } from '../../../src/locality/index.ts'
 import { carryFileNews } from '../../../src/rows/workspace/file-news.ts'
-import { fixtureTenant } from '../../entry/support.ts'
 
-const TENANT = fixtureTenant('a')
 const INSTANCE = 'wsi_00000000000000000000000001' as InstanceId
 const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
-/** Processes with units of their own; one of them may hold the tenant. */
-function processes(names: readonly string[], holder: { name: string | null; live: boolean }) {
+/** Processes that each tell their own observers, and which of them are said to be there. */
+function processes(names: readonly string[], slots: readonly string[] = names) {
   const answers = new Map<string, Parameters<BodyPeers['answer']>[1]>()
-  const units: unknown[] = []
   const asks: string[] = []
   return Object.fromEntries(
     names.map(name => {
       const heard: string[] = []
       const news = createFileNews(async () => ({
         kind: 'read',
-        value: { changes: [], latest: 0, forgotten: 0 },
+        value: { changes: [], position: 0, latest: 0, forgotten: 0 },
       }))
       news.subscribe(INSTANCE, {
         changed: change => void heard.push(`${name}:${String(change)}`),
@@ -38,46 +34,41 @@ function processes(names: readonly string[], holder: { name: string | null; live
           if (by === undefined) throw new Error('no such process')
           return { kind: 'answered', answer: await by(structuredClone(asking)) }
         },
-        async holderOf(domain) {
-          units.push(domain.scope)
-          return holder.name === null ? null : { owner: holder.name, live: holder.live }
-        },
+        holderOf: async () => null,
       }
-      const drops = new Set<() => void>()
       const carrier = carryFileNews(
-        { body: (topic, of, here) => createBody(() => peers, drops as never, topic, of, here) },
+        {
+          body: (topic, of, here) => createBody(() => peers, new Set(), topic, of, here),
+          slots: () => slots,
+          selfSlot: () => name,
+        },
         () => news,
       )
-      return [name, { ...carrier, heard, units, asks }]
+      return [name, { ...carrier, heard, asks }]
     }),
   )
 }
 
-it('a call that settled in another process is heard where the tenant is held, and where it ran', async () => {
-  const { one, two, three } = processes(['one', 'two', 'three'], { name: 'two', live: true })
-  one!.tell(TENANT, INSTANCE)
+it('what no record tells of is heard in every other process, whoever holds the tenant, and once in each', async () => {
+  const { one, two, three } = processes(['one', 'two', 'three'])
+  one!.elsewhere(INSTANCE)
   await settle()
-  expect([one!.heard, two!.heard, three!.heard]).toEqual([['one:null'], ['two:null'], []])
-  const text = tenantCodec.encode(TENANT)
-  expect(one!.units).toEqual([{ kind: 'tenant', tenant: text.ok && text.value }])
+  expect([one!.heard, two!.heard, three!.heard]).toEqual([[], ['two:null'], ['three:null']])
+  one!.here(INSTANCE)
+  expect(one!.heard).toEqual(['one:null'])
 })
 
-it('a call that settled where the tenant is held goes to no other process', async () => {
-  for (const name of ['one', null]) {
-    const { one, two } = processes(['one', 'two'], { name, live: true })
-    one!.tell(TENANT, INSTANCE)
-    await settle()
-    expect([one!.heard, two!.heard, one!.asks]).toEqual([['one:null'], [], []])
-  }
+it('one that is lost on the way fails nothing, is not sent again, and keeps no other from being told', async () => {
+  const { one, two, three } = processes(['one', 'two', 'three'])
+  two!.withdraw()
+  one!.elsewhere(INSTANCE)
+  await settle()
+  expect([one!.asks, two!.heard, three!.heard]).toEqual([['two', 'three'], [], ['three:null']])
 })
 
-it('one that is lost on the way fails nothing and is not sent again', async () => {
-  const down = processes(['one', 'two'], { name: 'two', live: false })
-  down['one']!.tell(TENANT, INSTANCE)
-  const gone = processes(['one', 'two'], { name: 'two', live: true })
-  gone['two']!.withdraw()
-  gone['one']!.tell(TENANT, INSTANCE)
+it('a process that is alone asks nobody', async () => {
+  const { one } = processes(['one'], [])
+  one!.elsewhere(INSTANCE)
   await settle()
-  expect([down['one']!.asks, down['two']!.heard]).toEqual([[], []])
-  expect([gone['one']!.asks, gone['two']!.heard]).toEqual([['two'], []])
+  expect(one!.asks).toEqual([])
 })

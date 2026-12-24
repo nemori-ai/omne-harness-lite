@@ -545,13 +545,14 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const { workspace: _, ...kept } = changed('a')
       assert.deepEqual(
         read(await store.changes({ instance: instance('1'), after: 0, limit: 1, atMs: 1_000 })),
-        { changes: [{ ...kept, position: 1 }], latest: 2, forgotten: 0 },
+        { changes: [{ ...kept, position: 1 }], position: 1, latest: 2, forgotten: 0 },
       )
-      const none = { latest: 2, forgotten: 0 }
+      const none = { position: 2, latest: 2, forgotten: 0 }
       assert.deepEqual(await changesOf(store, { after: 1 }), { ids: ['c@2'], ...none })
       assert.deepEqual(await changesOf(store, { after: 2 }), { ids: [], ...none })
       assert.deepEqual(await changesOf(store, { instance: instance('9') }), {
         ids: [],
+        position: 0,
         latest: 0,
         forgotten: 0,
       })
@@ -607,17 +608,23 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       committed(await store.register(register()))
       committed(await store.recordChange(changed('a')))
       committed(await store.recordChange(changed('b', { expiresAtMs: 1_500 })))
-      const past = { ids: ['b@2'], latest: 2, forgotten: 1 }
+      const past = { ids: ['b@2'], position: 2, latest: 2, forgotten: 1 }
       assert.deepEqual(await changesOf(store, { atMs: 1_099 }), {
         ids: ['a@1', 'b@2'],
+        position: 2,
         latest: 2,
         forgotten: 0,
       })
       assert.deepEqual(await changesOf(store, { atMs: 1_100 }), past)
+      const first = { ids: [], position: 1, latest: 2, forgotten: 1 }
+      assert.deepEqual(await changesOf(store, { atMs: 1_100, limit: 1 }), first)
+      const next = { ids: ['b@2'], position: 2, latest: 2, forgotten: 0 }
+      assert.deepEqual(await changesOf(store, { atMs: 1_100, after: 1 }), next)
       const late = changed('c', { atMs: 1_100, expiresAtMs: 1_600 })
       assert.deepEqual(committed(await store.recordChange(late)), at(3))
       assert.deepEqual(await changesOf(store, { atMs: 1_000 }), {
         ids: ['b@2', 'c@3'],
+        position: 3,
         latest: 3,
         forgotten: 1,
       })
@@ -627,9 +634,32 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       )
       assert.deepEqual(await changesOf(store, { atMs: 9_100 }), {
         ids: [],
+        position: 4,
         latest: 4,
         forgotten: 4,
       })
+    },
+  },
+  {
+    name: 'a change that could not be recorded takes a position nothing is read at, once for each time it is noted',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      const { tenant, workspace, instance: of } = changed('a')
+      const missed = { tenant, workspace, instance: of }
+      assert.deepEqual(committed(await store.noteUnrecorded(missed)), at(1))
+      committed(await store.recordChange(changed('a')))
+      assert.deepEqual(await changesOf(store), {
+        ids: ['a@2'],
+        position: 2,
+        latest: 2,
+        forgotten: 1,
+      })
+      assert.deepEqual(committed(await store.noteUnrecorded(missed)), at(3))
+      const over = { ids: [], position: 3, latest: 3, forgotten: 3 }
+      assert.deepEqual(await changesOf(store, { after: 2 }), over)
+      const elsewhere = { ...missed, instance: instance('9') }
+      assert.deepEqual(committed(await store.noteUnrecorded(elsewhere)), { kind: 'no-instance' })
     },
   },
   {

@@ -152,7 +152,7 @@ function inputFor(
     commitAttempts: config.configuration.ledgerCommitAttempts,
     schemaProvider: () => holder.schemaProvider,
     warn: text => root.logger('tool-runtime').warn(text),
-    settledIn: (tenant, instance) => callSettledIn(root, tenant, instance),
+    settledIn: instance => callSettledIn(root, instance),
   })
   const decisions = releaseToolDecisions(root)
   const input: LocalToolRuntimeInput = {
