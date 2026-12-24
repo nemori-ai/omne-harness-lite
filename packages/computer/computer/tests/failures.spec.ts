@@ -187,6 +187,16 @@ describe('a stop, where one part of it fails the first time', () => {
     expect([[...guard.marks], account.locks]).toEqual([[], {}])
   })
 
+  it('is fetched from the disk of a helper that fell before it could tell of it', async () => {
+    const { guard, account, open } = world()
+    await open()
+    guard.box.add('l1')
+    guard.lose()
+    await settled()
+    expect([...guard.marks]).toEqual(['l1'])
+    expect([account.locks, await open()]).toEqual([{ l1: [] }, 'locked'])
+  })
+
   it('tells again whom it did not reach, and nobody twice', async () => {
     const told: string[] = []
     const timers = quickTimers()
