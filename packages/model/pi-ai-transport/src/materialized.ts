@@ -191,8 +191,7 @@ export async function materialize(
 const gzipped = promisify(gzip)
 const PUT_TIMEOUT_MS = 30_000
 
-// OpenRouter, 2026-12-24: a compressed body is refused with 413 over 8388608 bytes as written, a plain one is not.
-const COMPRESSED_AT_MOST = 8_388_608
+const GATEWAY_TAKES_GZIPPED_UP_TO = 8_388_608
 
 type Transmitted = Readonly<{ body: Uint8Array; encoding: 'gzip' | null }>
 
@@ -200,7 +199,7 @@ async function transmittedOf(
   route: Pick<CheckedRoute, 'requestEncoding'>,
   body: Uint8Array,
 ): Promise<Transmitted> {
-  if (route.requestEncoding !== 'gzip' || body.byteLength > COMPRESSED_AT_MOST)
+  if (route.requestEncoding !== 'gzip' || body.byteLength > GATEWAY_TAKES_GZIPPED_UP_TO)
     return { body, encoding: null }
   return { body: new Uint8Array(await gzipped(body, { level: 1 })), encoding: 'gzip' }
 }

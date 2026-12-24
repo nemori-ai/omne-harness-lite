@@ -69,10 +69,11 @@ export function interpretPermission(input: {
 
 /** A basis reported as unreadable may be readable a moment later; one nobody supplied, or a missing comparison, stays missing. */
 function isUnreadNow(material: PermissionEvaluation, missingBasis: readonly string[]): boolean {
-  const supplied = new Set(material.constraints.map(constraint => constraint.id))
   return (
     !missingBasis.includes('comparison') &&
-    material.requiredConstraintIds.every(id => supplied.has(id))
+    material.requiredConstraintIds.every(id =>
+      material.constraints.some(constraint => constraint.id === id),
+    )
   )
 }
 
