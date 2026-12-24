@@ -105,9 +105,9 @@ const EXPECTED: Readonly<
   ],
   Computer: [
     ['list', 'auto', ['apps', 'done', 'help']],
-    ['careful', 'ask', ['open', 'find', 'read', 'shot']],
-    ['web', 'ask', ['open', 'find', 'read', 'shot']],
-    ['use', 'ask', ['open', 'find', 'read', 'shot']],
+    ['careful', 'ask', ['open', 'find', 'read', 'shot', 'act']],
+    ['web', 'ask', ['open', 'find', 'read', 'shot', 'act']],
+    ['use', 'ask', ['open', 'find', 'read', 'shot', 'act']],
   ],
   Screen: [
     ['read', 'auto', ['help']],

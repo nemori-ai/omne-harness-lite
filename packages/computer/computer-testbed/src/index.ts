@@ -1,4 +1,7 @@
 export * from './keys.ts'
 export * from './log.ts'
+export * from './readings.ts'
+export * from './rows.ts'
+export * from './tries.ts'
 export * from './truth.ts'
 export * from './verdict.ts'

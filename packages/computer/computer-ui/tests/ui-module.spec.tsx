@@ -123,6 +123,19 @@ it('adds an application by its name, takes it off again, and lets in and puts ba
   expect(changes()).toEqual([])
 })
 
+it('lets one that is only looked at be used, and takes that back', async () => {
+  const { view, changes } = await drawn({
+    outcome: 'succeeded',
+    body: { ...VIEW, lookOnly: [{ key: 'bank', name: 'Bank' }] },
+  })
+  expect(view.container.textContent).toContain('缺省只看不动')
+  fireEvent.click(view.getByRole('button', { name: '许它动手：Bank' }))
+  expect(changes()).toEqual([{ change: 'let-in', key: 'bank', name: 'Bank' }])
+  expect(view.container.textContent).toContain('你许它动手了')
+  fireEvent.click(view.getByRole('button', { name: '改回只看：Bank' }))
+  expect(changes()).toEqual([])
+})
+
 it('tells what was denied for good on a card, and leads to where it is taken back', async () => {
   const { view, shell } = await drawn()
   expect(view.container.textContent).toContain('Diary、Surf 里的 https://a.example')

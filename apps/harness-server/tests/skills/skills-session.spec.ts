@@ -142,6 +142,7 @@ describe('Skills in a real coding session', () => {
         'Calendar',
         'Canvas',
         'Code',
+        'Computer',
         'DRB',
         'DynamicWorkflow',
         'Files',

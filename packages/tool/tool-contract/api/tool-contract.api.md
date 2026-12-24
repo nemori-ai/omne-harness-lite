@@ -4376,6 +4376,7 @@ export type ReleaseRow = Readonly<{
     value: string | readonly string[];
 }>;
 export type ReleaseDescription = Readonly<{
+    title?: string;
     rows: readonly ReleaseRow[];
     typed?: JsonValue;
 }>;
@@ -4386,6 +4387,7 @@ export type ToolReleaseDescriber<A> = (input: Readonly<{
     signal: AbortSignal;
 }>) => Promise<ReleaseDescription>;
 export type ReleaseDetail = Readonly<{
+    title?: string;
     rows: readonly [
         ReleaseRow,
         ...ReleaseRow[]
@@ -4436,6 +4438,7 @@ export interface ToolReleaseDetails<P> {
 }
 export type ReleaseDetailPolicy = Readonly<{
     timeoutMs: number;
+    maxTitle: number;
     maxRows: number;
     maxLabel: number;
     maxText: number;

@@ -111,13 +111,13 @@ it('withdraws a running foreground call: the foreground gets an interrupted fina
     await expect.poll(() => world.signals.get('{"value":"withdrawn"}')?.aborted).toBe(true)
     completions.get('{"value":"withdrawn"}')?.('ended-after-withdraw')
     await expect.poll(() => world.deliveries.length).toBe(2)
-    // The stop reached the execution first, so its real end is the cancellation the executor reports.
+    // The stop reached the execution first: it ends as stopped, with what its author still had to say.
     expect(world.deliveries[1]).toMatchObject({
       kind: 'result',
       relation: 'late',
       terminal: { kind: 'interrupted', cause: { kind: 'control', withdrawn: true } },
       actualTerminal: { kind: 'interrupted' },
-      value: { content: [{ text: 'the execution was cancelled' }] },
+      value: { content: [{ text: 'ended-after-withdraw' }] },
     })
     const found = unbox(await world.api.queries.lookup(world.query(reference)))
     expect(found).toMatchObject({

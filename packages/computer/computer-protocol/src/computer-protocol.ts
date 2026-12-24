@@ -1,6 +1,8 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 
-type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
+type Fields = Readonly<
+  Record<string, { readonly rule: Rule; readonly optional?: true; readonly since?: number }>
+>
 
 const text = { kind: 'text' } as const
 const boolean = { kind: 'boolean' } as const
@@ -22,6 +24,8 @@ const keepOut = object({
     ),
   },
   denied: { rule: array(object({ ...named, site: { rule: text, optional: true } })) },
+  /** Only looked at until the person lets them in. */
+  lookOnly: { rule: array(object(named)), optional: true, since: 2 },
 })
 
 /** What a person sees of the applications an agent keeps out of. The list itself is a setting of the tenant, and is

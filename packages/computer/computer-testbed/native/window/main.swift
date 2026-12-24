@@ -2,14 +2,21 @@
 import AppKit
 
 final class TellingApplication: NSApplication {
+  private var keys = 0
+  private let stallEvery = Int(number("stall-every", 0))
   override func sendEvent(_ event: NSEvent) {
+    defer { if event.type == .keyDown { log.write("handled") } }
     if event.type == .keyDown {
       log.write("key", ["chars": event.characters ?? "", "window": event.windowNumber])
+      keys += 1
+      if stallEvery > 0 && keys % stallEvery == 0 { usleep(UInt32(number("stall-ms", 120)) * 1000) }
     } else if [.scrollWheel, .mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp].contains(event.type) {
       log.write(
         "came",
         ["type": Int(event.type.rawValue), "x": event.locationInWindow.x, "y": event.locationInWindow.y, "window": event.window?.windowNumber ?? 0])
     }
+    // Counted against the keys that went down: one of them left down would go on writing.
+    if event.type == .keyUp { log.write("key-up") }
     super.sendEvent(event)
   }
 }
@@ -54,6 +61,11 @@ final class TellingApplication: NSApplication {
     } else if argument("front") == "yes" {
       window.makeKeyAndOrderFront(nil)
       NSApp.activate(ignoringOtherApps: true)
+      // Once nobody has touched the machine for long the system refuses this too, and takes the other way for a wish.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        guard !NSApp.isActive else { return }
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
+      }
     } else {
       window.orderFrontRegardless()
     }
@@ -113,8 +125,12 @@ final class TellingApplication: NSApplication {
   }
 }
 
+leaveIfOver()
 let app = TellingApplication.shared
-let owner = MainActor.assumeIsolated { Owner() }
+let owner: NSApplicationDelegate = MainActor.assumeIsolated {
+  if argument("trial") == nil { return Owner() as NSApplicationDelegate }
+  return BenchOwner()
+}
 app.delegate = owner
 app.setActivationPolicy(.regular)
 app.run()

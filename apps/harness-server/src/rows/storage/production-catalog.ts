@@ -10,6 +10,7 @@ import { pluginSqlMaterials } from '@omne-harness/plugin-storage-sql'
 import { workspaceSqlMaterials } from '@omne-harness/workspace-local'
 import { loadProductionRelease, type ToolRelease } from '../../entry/tool-release.ts'
 import { calendarStorageMaterials } from '../calendar/authority.ts'
+import { computerStorageMaterials } from '../computer/window-account-material.ts'
 import { scheduleStorageMaterials } from '../schedule/guard.ts'
 import { governanceStorageMaterials } from '../governance/storage-materials.ts'
 import { storageCatalog } from './catalog.ts'
@@ -49,6 +50,7 @@ async function catalogOf(release: Promise<ToolRelease>): Promise<SqlMaterialCata
   const domains = [
     governance,
     calendarStorageMaterials(),
+    computerStorageMaterials(),
     scheduleStorageMaterials(),
     notificationSqlMaterials(),
     dispatchSqlMaterials(),

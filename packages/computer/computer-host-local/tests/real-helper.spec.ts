@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Helper, helperEyes, launchBySystem } from '../src/index.ts'
 import { keepsToThePort } from './conformance.ts'
 
-const TRIAL = join(import.meta.dirname, '../../computer-helper/dist/trial/OMNE Trial Helper.app')
+const TRIAL = join(import.meta.dirname, '../../computer-helper/out/trial/OMNE Trial Helper.app')
 const ending: (() => Promise<void>)[] = []
 afterEach(async () => {
   for (const end of ending.splice(0)) await end()
@@ -174,7 +174,7 @@ describe('the eyes on this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
     if (typeof picture === 'string') throw new Error(picture)
     const shadesOf = (name: string) => {
       const [x, y, width, height] = told.find(one => one.id === name)!.box
-      return shadesIn(picture.bytes, { x, y, width, height })
+      return shadesIn(picture.image.bytes, { x, y, width, height })
     }
     expect(shadesOf('secret')).toHaveLength(1)
     expect(shadesOf('field').length).toBeGreaterThan(3)
@@ -187,7 +187,7 @@ describe('the eyes on this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
     const picture = await eyes.picture(id, null, 760)
     if (typeof picture === 'string') throw new Error(picture)
     const [x, y, width, height] = told.find(one => one.id === 'secret')!.box
-    expect(shadesIn(picture.bytes, { x, y, width, height })).toHaveLength(1)
+    expect(shadesIn(picture.image.bytes, { x, y, width, height })).toHaveLength(1)
   })
 
   it('say of an application that hangs that it does not answer, keep nobody else waiting, and know its window again', async () => {

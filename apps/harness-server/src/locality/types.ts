@@ -96,7 +96,8 @@ export interface Locality {
   view(name: string, source: ViewSource): TenantViewHandle
   caughtUp(tenant: string): Promise<void>
   job(key: string, run: JobRun): HeldJob
-  systemJob(key: string, run: SystemJobRun): HeldSystemJob
+  /** `lost`: whenever this process is seen not to have the system unit, so that what it holds by it is let go of. */
+  systemJob(key: string, run: SystemJobRun, lost?: () => void): HeldSystemJob
   signal(name: string): Signal
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R>
   onUnitDrop(listener: (unit: UnitRef) => void): () => void

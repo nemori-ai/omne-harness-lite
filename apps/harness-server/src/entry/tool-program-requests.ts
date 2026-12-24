@@ -3,6 +3,7 @@ import {
   callLabel,
   type Access,
   type ProgramFunction,
+  type ReleaseTargetReading,
   type Reply,
   type ToolForwardIntent,
   type ToolInvokeRequest,
@@ -20,16 +21,17 @@ import {
   resolveForwardTarget,
   type ForwardRequestPorts,
 } from './tool-forward-requests.ts'
-import { landsOnTarget } from './tool-action-resolution.ts'
 import type { SourcedEntries } from './tool-entry-sources.ts'
+import { landsOnTarget } from './tool-action-resolution.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import type { CallCourses } from '../rows/model-tools/course.ts'
+import type { DomainAnswers } from '../rows/tool-companions.ts'
 
 export type ProgramRequestPorts = ForwardRequestPorts &
   ToolSettingReads &
   Readonly<{
-    /** Reads where a call lands, by the reader its release asks. */
     details: () => ToolReleaseDetails<unknown> | undefined
+    answeredByDomain?: DomainAnswers
     /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
     courseOf?: CallCourses
   }>
@@ -48,6 +50,22 @@ type Parent = Pick<ProgramParent<unknown>, 'principal' | 'tenant' | 'request'>
 export const PROGRAM_PARENTS = ['Code', 'DRB'] as const
 const isCode = (ports: ProgramRequestPorts, parent: Parent): boolean =>
   PROGRAM_PARENTS.some(name => isReleaseToolRequest(ports.release(), parent.request, name))
+
+const LANDING_READS_WHILE_IT_STARTS = 5
+type Asked = Parameters<ToolReleaseDetails<unknown>['describe']>[0]
+/** Read before the person is asked: an answer about another target than this one is not for this call. */
+async function landingOf(ports: ProgramRequestPorts, asked: Asked): Promise<ReleaseTargetReading> {
+  const { definition } = asked.availability
+  if (landsOnTarget(definition, asked.command).target !== true) return NOWHERE
+  const read = ports.details()?.target
+  if (read === undefined)
+    return { kind: 'unavailable', reason: 'The release target reader is unavailable.' }
+  for (let again = LANDING_READS_WHILE_IT_STARTS - 1; ; again -= 1) {
+    const reading = await read(asked)
+    if (reading.kind !== 'unavailable' || reading.reason !== 'timeout' || again === 0)
+      return reading
+  }
+}
 
 /** The trusted source of a program call's request: a listed target, the parent's pins, the target's own limits. */
 export function createProgramTargetRequests(ports: ProgramRequestPorts) {
@@ -79,19 +97,21 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
       intent: said ? PROGRAM_INTENT : null,
       params: intent.arguments.kind === 'object' ? intent.arguments : EMPTY_PARAMS,
     })
+    const params = intent.arguments.kind === 'object' ? intent.arguments : EMPTY_PARAMS
+    const { name } = availability.definition
+    const answer = await ports.answeredByDomain?.({ tenant, tool: name, command, params })
+    if (answer != null)
+      return fail({ kind: 'unavailable' as const, dependency: name, diagnostic: answer })
     const { context, workspace, resources, scope, requesterScope, consumer, directory } =
       parent.request
-    const lands = landsOnTarget(availability.definition, command).target
-      ? await ports.details()?.target?.({
-          principal,
-          tenant,
-          availability,
-          command,
-          effectiveArguments: effective,
-        })
-      : NOWHERE
-    if (lands === undefined || lands.kind === 'unavailable')
-      return unavailable(lands?.reason ?? 'The release target reader is unavailable.')
+    const lands = await landingOf(ports, {
+      principal,
+      tenant,
+      availability,
+      command,
+      effectiveArguments: effective,
+    })
+    if (lands.kind === 'unavailable') return unavailable(lands.reason)
     return succeed({
       ...(lands.kind === 'target' ? { releaseTarget: lands.key } : {}),
       ...(course === undefined ? {} : { course }),

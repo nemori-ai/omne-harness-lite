@@ -88,3 +88,20 @@ declare const Browser: {
   /** Run 1-20 steps: {do:"click"|"hover",on}, {do:"fill",on,text:"str"}, {do:"select",on,option:"str"}, {do:"press",key}, {do:"wait",text}, {do:"scroll",direction:"down"|"up"|"top"|"bottom",on?}; on:{ref}|{role,name}|{x,y}. Batch to nav/irreversible. */
   act(params: { tab: string; steps: { do: "click" | "hover" | "fill" | "select" | "press" | "wait" | "scroll"; on?: { ref?: string; role?: string; name?: string; x?: number; y?: number }; text?: string; option?: string; key?: string; direction?: "up" | "down" | "top" | "bottom" }[] }): Promise<{ tab: string; url: string; title: string; done: boolean; appeared: { ref: string; role: string; name: string; states: string[] }[]; gone: number; unchanged: boolean; canvas?: boolean; stopped?: boolean; challenge?: string | null; viewport: { y: number; height: number; totalHeight: number } | null; textChanges: string[]; events: { kind: string; url?: string; message?: string; permission?: string }[] }>
 }
+
+declare const Computer: {
+  /** List applications: running or not, kind, what may be done with each. */
+  apps(params: Record<string, unknown>): Promise<{ apps: { app: string; name: string; kind: string; running: boolean; standing: string }[] }>
+  /** Take a window of an application, or open a file in it; starts it if needed. Returns an outline. */
+  open(params: { app: string; kind?: "ordinary" | "sensitive" | "web"; window?: string; file?: string }): Promise<{ window: string; title: string; reading: string; outline: { ref: string; role: string; name: string; value: string | null; states: string[]; depth: number }[]; more: number; image: { reference: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; width: number; height: number } | null }>
+  /** Find elements by words in name or value; returns refs. */
+  find(params: { app: string; kind?: "ordinary" | "sensitive" | "web"; window: string; query: string; role?: string }): Promise<{ window: string; items: { ref: string; role: string; name: string; value: string | null; states: string[]; depth: number }[]; more: number }>
+  /** Read text or structure of a window or of one element. */
+  read(params: { app: string; kind?: "ordinary" | "sensitive" | "web"; window: string; what?: "text" | "structure"; scope?: string; cursor?: string }): Promise<{ window: string; content: string; cursor: string | null }>
+  /** Picture of a window or of one element, enlarged. */
+  shot(params: { app: string; kind?: "ordinary" | "sensitive" | "web"; window: string; scope?: string }): Promise<{ window: string; image: { reference: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; width: number; height: number } | null }>
+  /** Run 1-20 steps, each {do, …}: click on,times?,held? | fill on,text,where?,finish? | press key:"cmd+s" | pick on,option | set on,to | select on,text? | menu path:["File","Save"] | scroll on?,by?,pages? | action on,name | window to | drag from,to. on, from, to: a ref; for click, fill, drag also [x,y] in the last picture. Tells what each did and what changed. */
+  act(params: { app: string; kind?: "ordinary" | "sensitive" | "web"; window: string; steps: { do: "click" | "fill" | "press" | "pick" | "set" | "select" | "menu" | "scroll" | "action" | "window" | "drag"; on?: string | unknown[]; times?: 1 | 2; held?: ("cmd" | "shift" | "option" | "control")[]; text?: string; where?: "all" | "end"; finish?: "leave" | "enter" | "stay"; key?: string; option?: string; path?: string[]; by?: "down" | "up" | "left" | "right" | "view"; pages?: number; name?: string; from?: string | unknown[]; to?: string | number | boolean | unknown[] }[]; look?: boolean }): Promise<{ window: string; steps: { end: string; proof: string | null; why: string | null }[]; stopped: string | null; image: { reference: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; width: number; height: number } | null }>
+  /** Let go of a window, or of all of them. They stay open. */
+  done(params: { window?: string }): Promise<{ released: number }>
+}

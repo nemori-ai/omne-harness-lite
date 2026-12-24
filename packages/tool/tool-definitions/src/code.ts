@@ -36,7 +36,7 @@ import {
   STAGING_MAX_BYTES,
   STAGING_START_AFTER_MS,
 } from './shell-staging.ts'
-import { confirmation, EXTERNAL_DATA } from './text.ts'
+import { confirmation, externalData } from './text.ts'
 
 type Limits = ProgramLimits & Readonly<{ inFlight: number; sourceBytes: number }>
 
@@ -249,7 +249,7 @@ function shown(outcome: Extract<ProgramOutcome, { kind: 'returned' }>, external:
   const value =
     outcome.value === undefined ? '(the program returned nothing)' : writeJsonText(outcome.value)
   const body = `result:\n${value}${consoleOf(outcome.console)}`
-  return external ? `${EXTERNAL_DATA.begin}\n${body}\n${EXTERNAL_DATA.end}` : body
+  return external ? externalData(body) : body
 }
 
 const fileOf = (from: string) => (from === '' ? '' : `\n${from.trimEnd()}`)

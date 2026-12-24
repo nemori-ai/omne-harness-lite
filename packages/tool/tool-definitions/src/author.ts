@@ -1,6 +1,4 @@
-import { textBody } from './returns.ts'
 import type { Modality } from '@omne-harness/modality'
-import { createToolMessageResultCodec } from '@omne-harness/tool'
 import {
   bindingKinds,
   environmentNeedAdoption,
@@ -15,19 +13,16 @@ import {
   type ToolProgramAccess,
   type ToolReleaseDescriber,
   type ToolReleaseTargeter,
-  type ToolResult,
   type ToolSettingsDeclaration,
 } from '@omne-harness/tool-contract'
 import {
   commandGuide,
   defineCommandTool,
   defineToolOperation,
-  type CheckpointedToolExecutor,
   type ToolExecutionContext,
   type ToolImplementation,
   type ToolMessageContentBlock,
   type ToolOperation,
-  type ToolWaitContract,
 } from '@omne-harness/tool-contract/provider'
 import {
   adoption,
@@ -37,6 +32,12 @@ import {
   type Arguments,
   type Command,
 } from './protocol.ts'
+import {
+  blocksOf,
+  type CommandInBlocks,
+  type PausingCommand,
+  type StructuredCommand,
+} from './blocks.ts'
 import {
   checkpointedCommandOperation,
   commandOperation,
@@ -64,19 +65,6 @@ function releaseOf(gates: CommandGates, command: string, lands: boolean): ToolCo
   return lands ? { ...under, target: true } : under
 }
 
-/** A command whose result is blocks, not text: what it adds to the tool's modalities, and its body. */
-export type StructuredCommand<E> = Readonly<{ modalities: readonly Modality[] }> &
-  (
-    | Readonly<{
-        execute: (
-          args: Arguments,
-          environment: E,
-          execution: ToolExecutionContext,
-        ) => Promise<ToolResult<ToolMessageContentBlock>>
-      }>
-    | Readonly<{ pausing: PausingCommand<E, ToolResult<ToolMessageContentBlock>> }>
-  )
-
 export type AuthorOptions<E> = Readonly<{
   settings?: ToolSettingsDeclaration | null
   encoding?: CommandCallEncoding
@@ -97,23 +85,6 @@ export type AuthorOptions<E> = Readonly<{
 
 export type CheckpointedCommand<E> = PausingCommand<E, string>
 
-type PausingCommand<E, R> = Readonly<{
-  executor: CheckpointedToolExecutor<Arguments, R, E>
-  waits: readonly ToolWaitContract<unknown, 'ask' | 'resource'>[]
-  conditions?: readonly string[]
-}>
-
-type ResultCodec = ReturnType<typeof createToolMessageResultCodec>
-
-const blocksReturns = (codec: ResultCodec) =>
-  ({
-    kind: 'structured',
-    value: { kind: 'tool-result', contract: codec.adoption },
-    program: { kind: 'none' },
-    body: textBody,
-    offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
-  }) as const
-
 type ReleaseReaders = Readonly<{
   describeRelease?: ToolReleaseDescriber<Arguments>
   releaseTarget?: ToolReleaseTargeter<Arguments>
@@ -121,14 +92,13 @@ type ReleaseReaders = Readonly<{
 
 function structuredOperation<E>(
   command: Command,
-  body: StructuredCommand<E>,
-  codec: ResultCodec,
+  { returns, codec, program, body }: CommandInBlocks<E>,
   readers: ReleaseReaders,
 ) {
   return defineToolOperation({
     parameters: { kind: 'declared', value: contract(command) },
     ...readers,
-    returns: blocksReturns(codec),
+    returns,
     author: {
       kind: 'structured',
       parameters: parameterCodec(command),
@@ -141,7 +111,7 @@ function structuredOperation<E>(
           return 'failure' in encoded ? encoded : codec.decode(encoded.ok)
         },
       },
-      program: { kind: 'none' },
+      program,
       executor: 'pausing' in body ? body.pausing.executor : { execute: body.execute },
     },
   })
@@ -206,7 +176,15 @@ export function createAuthor<E>(
 ): ToolImplementation<E, ToolMessageContentBlock> {
   const { settings = null, gates, structured = {}, encoding = ENCODING, isolation = [] } = options
   const layers = options.layers ?? bindingKinds
-  const codec = createToolMessageResultCodec(maximum)
+  const blocks = new Map(
+    commands.flatMap(command => {
+      const special = structured[command.name]
+      const entry = `${name}.${command.name}`
+      return special === undefined
+        ? []
+        : [[command.name, blocksOf(entry, command, special, maximum)] as const]
+    }),
+  )
   const menu: CommandTable = {
     name,
     encoding,
@@ -214,9 +192,8 @@ export function createAuthor<E>(
     commands: commands.map(command =>
       menuEntry(
         command,
-        structured[command.name] === undefined
-          ? commandReturns(`${name}.${command.name}`, adoption, command.program)
-          : blocksReturns(codec),
+        blocks.get(command.name)?.returns ??
+          commandReturns(`${name}.${command.name}`, adoption, command.program),
       ),
     ),
   }
@@ -254,11 +231,11 @@ export function createAuthor<E>(
     })
   const table: Record<string, TableEntry<E>> = {}
   for (const command of commands) {
-    const special = structured[command.name]
+    const special = blocks.get(command.name)
     const pausing = options.checkpointed?.[command.name]
     const operation =
       special !== undefined
-        ? structuredOperation(command, special, codec, releaseReaders(command.name))
+        ? structuredOperation(command, special, releaseReaders(command.name))
         : pausing !== undefined
           ? paused(command, pausing)
           : plain(command)
@@ -268,10 +245,10 @@ export function createAuthor<E>(
       command,
       operation.ok,
       gates,
-      special?.modalities,
+      structured[command.name]?.modalities,
       lands,
-      special !== undefined && 'pausing' in special
-        ? special.pausing.conditions
+      special !== undefined && 'pausing' in special.body
+        ? special.body.pausing.conditions
         : pausing?.conditions,
     )
   }

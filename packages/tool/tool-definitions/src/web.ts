@@ -30,7 +30,7 @@ import {
   webParameterCodec,
   type WebArguments,
 } from './web-protocol.ts'
-import { EXTERNAL_DATA } from './text.ts'
+import { externalData } from './text.ts'
 
 const ENCODING = 'wrapped' as const
 const WEB_GATES: readonly ToolGate[] = [
@@ -218,12 +218,12 @@ function searchText(query: string, hits: readonly SearchHit[]): string {
     const published = hit.publishedAt === undefined ? '' : `\n   published=${hit.publishedAt}`
     return `${String(index + 1)}. ${hit.title}\n   url=${hit.url}${published}\n   ${hit.excerpt}`
   })
-  return `${head}\n${EXTERNAL_DATA.begin}\n${items.join('\n')}\n${EXTERNAL_DATA.end}`
+  return `${head}\n${externalData(items.join('\n'))}`
 }
 function fetchText(page: FetchedPage): string {
   const head = `done Web fetch url=${page.finalUrl} media_type=${page.mediaType} truncated=${String(page.truncated)}`
   const note = page.truncated ? '\n[the provider cut the page body at its byte limit]' : ''
-  return `${head}${note}\n${EXTERNAL_DATA.begin}\n${page.markdown}\n${EXTERNAL_DATA.end}`
+  return `${head}${note}\n${externalData(page.markdown)}`
 }
 
 async function execute(

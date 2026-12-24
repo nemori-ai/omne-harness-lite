@@ -506,6 +506,7 @@
     {
       "row": "execution-host",
       "names": [
+        "storage",
         "settingsSecretCustody",
         "tenantDomainScannerPrincipal"
       ]
@@ -859,7 +860,9 @@
       "row": "computer-access",
       "names": [
         "principalIssuer",
-        "tenantStanding"
+        "computerPrincipal",
+        "tenantStanding",
+        "sessionWorkPrincipals"
       ]
     },
     {
@@ -3253,6 +3256,12 @@
       "row": "execution-host",
       "states": [
         {
+          "name": "EVENTS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "REFUSALS",
           "kind": "固定的",
           "scope": "进程",
@@ -3290,6 +3299,12 @@
         },
         {
           "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "locks",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

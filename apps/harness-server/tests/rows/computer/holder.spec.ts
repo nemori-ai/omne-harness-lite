@@ -1,12 +1,20 @@
 import { Context } from '@deepseek-ai/cordis'
 import {
   appFacts,
+  memoryAccount,
   scriptedDesktop,
   scriptedEyes,
+  scriptedGuard,
+  scriptedHands,
   seen,
   type ScriptedApp,
 } from '@omne-harness/computer/testing'
-import type { Answer, DesktopFacility, ListChange } from '@omne-harness/computer-contract'
+import type {
+  ActReport,
+  Answer,
+  DesktopFacility,
+  ListChange,
+} from '@omne-harness/computer-contract'
 import {
   appDirectoryAt,
   desktopDevice,
@@ -34,7 +42,7 @@ const ALLOWED = { app: 'Notes', class: 'ordinary', site: null } as const
 const notes = (): ScriptedApp => ({
   facts: appFacts('Notes'),
   run: 'notes#1',
-  windows: [{ id: '7', title: 'Plan', elements: [seen('a', 'field', 'City', 'Lisbon')] }],
+  windows: [{ id: '7', title: 'Plan', elements: [seen('a', 'text field', 'City', 'Lisbon')] }],
 })
 
 const SCANNER = { kind: 'system', component: 'scanner' }
@@ -49,6 +57,10 @@ type Named = Readonly<{ tenant?: string; registered?: readonly string[]; deadlin
 /** Workers over one ledger of who holds the system unit; each would open eyes of its own on the same desktop. */
 async function workers(count: number, { tenant, registered = [], deadlineMs = 500 }: Named) {
   const paper = scriptedDesktop([notes()])
+  const hands = scriptedHands(paper)
+  const guard = scriptedGuard()
+  const account = memoryAccount()
+  const told: string[] = []
   const said = new Map<string, readonly ListChange[] | undefined>()
   let system: number | undefined
   const all = Array.from({ length: count }, () => ({
@@ -59,6 +71,8 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
     holder: undefined as unknown as DesktopHolder,
     handlers: new Map<string, (asking: unknown) => Promise<unknown>>(),
     lose: () => {},
+    /** What the storage says of a commit of the system domain by another, or of having been away. */
+    noticed: (() => {}) as (what: 'commit' | 'resubscribed') => void,
   }))
   for (const [at, worker] of all.entries()) {
     const peers: BodyPeers = {
@@ -83,9 +97,30 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
       system: async () => worker.up && (system ??= at) === at,
       tenants: async () => [],
       stand: () => Promise.reject(new Error('unused')),
-      notices: { subscribe: () => () => undefined },
+      notices: {
+        subscribe(hears) {
+          const before = worker.noticed
+          worker.noticed = what => {
+            before(what)
+            hears(
+              what === 'resubscribed'
+                ? { kind: 'resubscribed' }
+                : {
+                    domain: { scope: { kind: 'system' }, transactionDomain: 'sys' },
+                    generation: 1,
+                    seq: 1,
+                    scopeSeq: 1,
+                  },
+            )
+          }
+          return () => undefined
+        },
+      },
       peers: () => peers,
-      after: () => () => undefined,
+      after(_, run) {
+        run()
+        return () => undefined
+      },
     })
     worker.lose = () => {
       system = undefined
@@ -114,10 +149,18 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
             worker.eyes += 1
             return {
               eyes: scriptedEyes(paper),
+              hands,
+              guard,
               async close() {
                 worker.eyes -= 1
+                guard.lose()
               },
             }
+          },
+          account: () => account,
+          tell: async (scope, lock) => {
+            told.push(`${scope} ${lock}`)
+            return true
           },
           tenant,
           given: [],
@@ -136,8 +179,13 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
   return {
     all,
     paper,
+    hands,
+    guard,
+    account,
+    told,
     said,
     facility,
+    moves: (at: number) => void (system = at),
     async kill(at: number) {
       all[at]!.up = false
       system = undefined
@@ -170,6 +218,27 @@ describe('the desktop of a machine', () => {
     expect(all.map(({ eyes }) => eyes)).toEqual([1, 0, 0])
   })
 
+  it('is let go of by who has it no more, though nobody asks that one anything', async () => {
+    const { all, guard, moves } = await workers(2, { tenant: textOf(MINE) })
+    await expect.poll(() => all.map(({ eyes }) => eyes)).toEqual([1, 0])
+    guard.press('l1')
+    moves(1)
+    all[0]!.noticed('commit')
+    all[1]!.noticed('commit')
+    await expect.poll(() => all.map(({ eyes }) => eyes)).toEqual([0, 1])
+  })
+
+  it('rises again by itself at the same worker once the storage is back', async () => {
+    const { all, facility } = await workers(1, { tenant: textOf(MINE) })
+    await expect.poll(() => all[0]!.eyes).toBe(1)
+    all[0]!.up = false
+    await facility(0).apps(request)
+    expect(all[0]!.eyes).toBe(0)
+    all[0]!.up = true
+    all[0]!.noticed('resubscribed')
+    await expect.poll(() => all[0]!.eyes).toBe(1)
+  })
+
   it('goes on at another worker when its holder falls; the old references are closed', async () => {
     const { all, facility, kill } = await workers(2, { tenant: textOf(MINE) })
     const opened = await facility(1).open({ ...request, allowed: ALLOWED, window: null })
@@ -185,6 +254,64 @@ describe('the desktop of a machine', () => {
     expect(valueOf(await facility(other).open({ ...input, window: null }))).toMatchObject({
       app: 'Notes',
     })
+  })
+
+  it('keeps a window for the session that acted in it when another worker comes to hold the desktop', async () => {
+    const { all, facility, hands, account, kill } = await workers(2, { tenant: textOf(MINE) })
+    const input = { ...request, allowed: ALLOWED }
+    const act = async (at: number, scope: string) => {
+      const opened = await facility(at, MINE, scope).open({ ...input, window: null })
+      const { window } = valueOf<{ window: { window: string } }>(opened).window
+      const step = {
+        do: 'fill',
+        on: `${window}:a`,
+        text: scope,
+        where: 'all',
+        finish: 'leave',
+      } as const
+      return facility(at, MINE, scope).act({ ...input, window, steps: [step], look: false })
+    }
+    expect(valueOf<ActReport>(await act(0, 's')).steps).toEqual([{ end: 'done', proof: 'typed' }])
+    expect(Object.keys(account.windows)).toEqual(['notes#1|n7'])
+    const holding = all.findIndex(({ eyes }) => eyes === 1)
+    await kill(holding)
+    const other = 1 - holding
+    expect(await act(other, 'another')).toMatchObject({ value: { refusal: { why: 'held' } } })
+    expect(valueOf<ActReport>(await act(other, 's')).stopped).toBeNull()
+    expect(hands.did).toHaveLength(2)
+  })
+
+  it('stands stopped as soon as another worker comes to hold it, before anybody asks', async () => {
+    const { all, facility, guard, account, told, kill } = await workers(2, { tenant: textOf(MINE) })
+    const input = { ...request, allowed: ALLOWED, window: null }
+    const opened = await facility(1).open(input)
+    const { window } = valueOf<{ window: { window: string } }>(opened).window
+    const step = {
+      do: 'fill',
+      on: `${window}:a`,
+      text: 'x',
+      where: 'all',
+      finish: 'leave',
+    } as const
+    await facility(1).act({ ...input, window, steps: [step], look: false })
+    guard.press('l1')
+    await expect.poll(() => told).toEqual([`${JSON.stringify([textOf(MINE), 's'])} l1`])
+    const holding = all.findIndex(({ eyes }) => eyes === 1)
+    await kill(holding)
+    const other = 1 - holding
+    // Nobody has asked for anything yet: the menu has to offer to lift it all the same.
+    all[other]!.noticed('commit')
+    await expect.poll(() => [...guard.marks]).toEqual(['l1'])
+    for (const answer of [
+      await facility(other).open(input),
+      await facility(other).act({ ...input, window, steps: [step], look: false }),
+    ])
+      expect(answer).toMatchObject({ value: { refusal: { why: 'locked' } } })
+    const screen = desktopScreen(all[other]!.holder, MINE)
+    await expect(screen.capture({ screen: '1', region: null })).rejects.toThrow('locked')
+    guard.lift()
+    await expect.poll(() => account.locks).toEqual({})
+    expect(valueOf(await facility(other).open(input))).toMatchObject({ app: 'Notes' })
   })
 
   it('lets go of the one desktop as soon as another worker may have it, asked or not', async () => {
@@ -240,6 +367,8 @@ describe('the desktop of a machine', () => {
         await theirs.find({ ...input, query: '', role: null }),
         await theirs.read({ ...input, what: 'text', scope: null, cursor: null }),
         await theirs.shot({ ...input, scope: null, longSide: 100 }),
+        await theirs.act({ ...input, steps: [], look: false }),
+        await theirs.stop(request),
         await theirs.guide({ ...request, permissions: ['accessibility'] }),
         await theirs.done({ ...request, window: null }),
       ]

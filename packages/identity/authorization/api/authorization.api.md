@@ -405,6 +405,7 @@ export type ReleaseCardLanding = Readonly<{
     kind: 'unread';
 }>;
 export type ReleaseCardAction = Readonly<{
+    title?: string;
     tool: string;
     command: string | null;
     preview: string;

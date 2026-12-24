@@ -27,27 +27,32 @@ const limits = {
 export const MOST_STEPS = 20
 export type Field = Readonly<{
   name: string
-  kind:
-    | 'string'
-    | 'text'
-    | 'positive'
-    | 'offset'
-    | 'boolean'
-    | 'env'
-    | 'terminal'
-    | 'reference'
-    | 'edits'
-    | 'strings'
-    | 'json'
-    | 'steps'
-    | 'region'
-    | 'seconds'
-    | 'frames'
   required?: boolean
   choices?: readonly string[]
   default?: string
   description: string
-}>
+}> &
+  Readonly<
+    | {
+        kind:
+          | 'string'
+          | 'text'
+          | 'positive'
+          | 'offset'
+          | 'boolean'
+          | 'env'
+          | 'terminal'
+          | 'reference'
+          | 'edits'
+          | 'strings'
+          | 'json'
+          | 'region'
+          | 'seconds'
+          | 'frames'
+      }
+    /** `step`: the schema of one step, which is the tool's own. */
+    | { kind: 'steps'; step: object }
+  >
 export type Command = Readonly<{
   name: string
   summary: string
@@ -359,35 +364,7 @@ function fieldSchema(field: Field): unknown {
     case 'json':
       return {}
     case 'steps':
-      return {
-        type: 'array',
-        minItems: 1,
-        maxItems: MOST_STEPS,
-        items: {
-          type: 'object',
-          required: ['do'],
-          properties: {
-            do: {
-              type: 'string',
-              enum: ['click', 'hover', 'fill', 'select', 'press', 'wait', 'scroll'],
-            },
-            on: {
-              type: 'object',
-              properties: {
-                ref: { type: 'string' },
-                role: { type: 'string' },
-                name: { type: 'string' },
-                x: { type: 'integer', minimum: 0 },
-                y: { type: 'integer', minimum: 0 },
-              },
-            },
-            text: { type: 'string' },
-            option: { type: 'string' },
-            key: { type: 'string' },
-            direction: { type: 'string', enum: ['up', 'down', 'top', 'bottom'] },
-          },
-        },
-      }
+      return { type: 'array', minItems: 1, maxItems: MOST_STEPS, items: field.step }
     case 'strings':
       if (field.choices !== undefined)
         return {
