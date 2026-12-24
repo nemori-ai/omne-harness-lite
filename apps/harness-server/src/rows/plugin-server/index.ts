@@ -436,6 +436,7 @@ export const pluginServerRow = defineRow({
     const side = createServerSide({ floor, install, present, gone })
     halting = side.halt
     const states = (tenant: string) => side.states(tenant)
+    const wanted = new Map<string, readonly Wanted[]>()
     providePluginServer(
       ctx,
       states,
@@ -444,6 +445,10 @@ export const pluginServerRow = defineRow({
         const plugin = pluginOfFiber(fiber)
         return plugin === undefined ? undefined : membersOf.get(`${tenant}\n${plugin}`)
       },
+      (tenant, point, key) =>
+        wanted
+          .get(tenant)
+          ?.some(({ members }) => members.some(each => each.point === point && each.key === key)),
       (tenant, name) => failures.of(tenant, name),
     )
     const converge = (tenant: string, plugins: readonly HeldPlugin[]): void => {
@@ -452,7 +457,9 @@ export const pluginServerRow = defineRow({
         tenant,
         plugins.map(each => each.name),
       )
-      side.converge(tenant, wantedOf(plugins, 'server'))
+      const listed = wantedOf(plugins, 'server')
+      wanted.set(tenant, listed)
+      side.converge(tenant, listed)
     }
     const following = followTenants({
       async read(tenant) {

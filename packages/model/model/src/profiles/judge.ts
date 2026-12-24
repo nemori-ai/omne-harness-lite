@@ -153,6 +153,7 @@ function resolveChecked<K extends ProfileKind>(
     ...(winner.defaultReasoningEffort === undefined
       ? {}
       : { defaultReasoningEffort: winner.defaultReasoningEffort }),
+    ...(winner.guide === undefined ? {} : { guide: winner.guide }),
   }
 }
 
@@ -175,6 +176,7 @@ function turnedOff<K extends ProfileKind>(
     reasons: [...reasonsOf(winner, required), 'not-enabled'],
     credential: winner.credential,
     shadowed: [],
+    ...(winner.guide === undefined ? {} : { guide: winner.guide }),
   }
 }
 

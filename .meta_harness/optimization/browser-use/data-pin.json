@@ -2,9 +2,9 @@
   "topic": "browser-use",
   "repo": "nemori-ai/omne-harness-benchmarks",
   "path": "browser-use",
-  "commit": "d7928d58ed0e004ed22fc9ab18f86dbc480d36af",
+  "commit": "91ab33ec19b5df86eec20c3263b06c4da9939466",
   "version": "v2.0",
   "scorer_version": "browser-use-v2.0",
-  "pinned_at": "2026-12-20",
-  "notes": "Dataset v2.0 anti-overfitting rebuild (358 unique rows across 5 configs & 17 splits): retired Wave-1 mastered families/tasks, re-tiered difficulty (D1..D4), added hover/scroll/cart-toast/stealth-inj/workbench hard tasks across 7 languages, turned over ~50% holdout, and added sealed OOD fresh splits across all 5 configs (incl. unseen Mind2Web & REAL v2 sites)."
+  "pinned_at": "2026-12-24",
+  "notes": "Dataset v2.0 anti-overfitting rebuild (358 unique rows across 5 configs & 17 splits): retired Wave-1 mastered families/tasks, re-tiered difficulty (D1..D4), added hover/scroll/cart-toast/stealth-inj/workbench hard tasks across 7 languages, turned over ~50% holdout, and added sealed OOD fresh splits across all 5 configs (incl. unseen Mind2Web & REAL v2 sites). full-boards/ holds the three external boards whole (121 + 100 + 643 tasks) as published, with the publishers' judge prompts; for the final run only."
 }

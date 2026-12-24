@@ -28,7 +28,7 @@
     "config"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../tools/artifact-builder/src/identity.ts --app . --dist dist > /dev/null",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/storage-worker.mjs && node ../../tools/artifact-builder/src/identity.ts --app . --dist dist > /dev/null",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:fast": "vitest run --mode fast",
@@ -39,6 +39,7 @@
     "check:calendar-release": "node scripts/calendar-release.mjs check",
     "matrix": "node tests/matrix/run.ts",
     "crash-matrix": "node tests/matrix/crash-run.ts",
+    "live-compaction": "node tests/live-matrix/compaction-run.ts",
     "live-journey": "node tests/live-matrix/journey-run.ts",
     "live-matrix": "node tests/live-matrix/run.ts"
   },
@@ -332,6 +333,7 @@
     "@omne-harness/skill-host-local": "workspace:*",
     "@omne-harness/usage-contract": "workspace:*",
     "@types/node": "catalog:",
+    "esbuild": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

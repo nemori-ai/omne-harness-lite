@@ -44,12 +44,10 @@ import {
   itemOf,
   matchesFor,
   outlineOf,
-  renderStructure,
   sameTree,
   signInFieldsOf,
   signInSubmitOf,
   structureNodesIn,
-  structureNodesOf,
   textChangesBetween,
   type RefFor,
 } from './outline.ts'
@@ -67,7 +65,7 @@ import {
   NO_SECRET,
 } from './instance-answers.ts'
 import { NOTHING_OWED } from './word.ts'
-import { capacityOf, type Shot, type Tab } from './tab.ts'
+import { capacityOf, readingOf, type Shot, type Tab } from './tab.ts'
 import { BrowserProcess, quietly } from './process.ts'
 import { cursorIndexOf, originOf, stepOutcomeOf, webAddress } from './outcomes.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
@@ -190,6 +188,7 @@ class TabbedInstance implements BrowserInstance {
     const turn = tab.chain.then(async (): Promise<InstanceAnswer<T>> => {
       if (this.open_.get(tab.id) !== tab) return rejected('closed')
       tab.turnEpoch = tab.epoch
+      if (use === 'changes') tab.reading = null
       try {
         return await work(tab)
       } catch (error) {
@@ -233,6 +232,7 @@ class TabbedInstance implements BrowserInstance {
   private used(tab: Tab): void {
     this.drain(tab)
     tab.notes.push(USED)
+    tab.reading = null
     this.spendShot(tab)
   }
 
@@ -448,13 +448,13 @@ class TabbedInstance implements BrowserInstance {
     if (typeof up === 'string') return this.refusalFor(scope) ?? rejected(up)
     if (identity === 'tenant' && (await this.tenant.ready(up.driver)) === 'unavailable')
       return rejected('unavailable', 'the login state of the tenant cannot be read')
+    const full = () => this.open_.size + this.pending.size >= this.policy.tabsPerTenant
+    if (full()) await this.reclaimIdle()
     const refused = this.refusalFor(scope)
     if (refused !== undefined) return refused
     if (this.process.current() !== up)
       return rejected('closed', 'the browser process ended while starting')
-    if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant) await this.reclaimIdle()
-    if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)
-      return rejected('capacity')
+    if (full()) return rejected('capacity')
     // Taken in the same breath as the room was found: another open waits for neither.
     this.opened += 1
     const id = tabIdOf(this.incarnation, up.generation, this.opened)
@@ -515,6 +515,7 @@ class TabbedInstance implements BrowserInstance {
       document: undefined,
       serial: 0,
       shot: null,
+      reading: null,
       waiting: 0,
       rests: null,
       chain: Promise.resolve(),
@@ -664,10 +665,13 @@ class TabbedInstance implements BrowserInstance {
       const node = within === null ? null : await this.resolve(each, within)
       if (node === 'stale') return rejected('notFound', 'the element is no longer on the page')
       await this.refresh(each)
-      const nodes =
-        what === 'text' ? null : structureNodesOf(await this.treeOf(each), node, this.refFor(each))
-      const whole = nodes === null ? await each.page.text(node) : renderStructure(nodes)
+      const of = [what, each.serial, node].join('/')
+      const going = cursor !== null && each.reading?.of === of ? each.reading : null
+      const { whole, nodes } =
+        going ??
+        (await readingOf(each, { of, what, node }, this.refFor(each), () => this.treeOf(each)))
       const end = start + size
+      each.reading = end < whole.length ? { of, whole, nodes } : null
       const content = whole.slice(start, end)
       return done({
         tab: each.id,

@@ -12,6 +12,7 @@ import type {
   ProfileScope,
 } from './profile.ts'
 import type { TransportFailure } from './provider-protocol.ts'
+import type { GenerationGuide } from './generation-guide.ts'
 import type { Outcome } from '@omne-harness/operation-result'
 
 export type ModelProfileSnapshot = Readonly<{
@@ -23,6 +24,8 @@ export type ModelProfileSnapshot = Readonly<{
     credential: 'available' | 'missing' | 'unreadable' | 'unavailable'
     /** The effort the tenant set for this model, when the model supports it. */
     defaultReasoningEffort?: ReasoningEffort
+    /** How a generation model is used well; never part of the profile it stands beside. */
+    guide?: GenerationGuide
   }>[]
   source: DurableEvidence
 }>

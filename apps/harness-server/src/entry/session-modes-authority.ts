@@ -1,7 +1,10 @@
 import type { ActingForTenantPrincipal, PrincipalVerifier } from '@omne-harness/identity'
 import { tenantEquals } from '@omne-harness/legal-identity'
 import type { AuthorityDecision, ProducerAction } from '@omne-harness/runtime-context-contract'
-import { sessionModesProducer } from '@omne-harness/session-adapters/cordis'
+import {
+  contributedBlockProducer,
+  sessionModesProducer,
+} from '@omne-harness/session-adapters/cordis'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import { GOAL_EXAMINING_KEY, goalExaminingProducer } from '../rows/goal/examining-producer.ts'
 import {
@@ -12,6 +15,7 @@ import { OUTPUT_TOKEN_BUDGET_KEY } from '@omne-harness/model-contract'
 import { outputTokenBudgetProducer } from '../rows/model-profiles/output-token-budget-producer.ts'
 import { BROWSER_BLOCK_KEY } from '@omne-harness/browser-contract'
 import { browserBlockProducer } from '../rows/browser/live-block.ts'
+import { isReleaseBlock } from '../assembly/context-definitions.ts'
 import { ENTRY_COMPONENTS, SESSION_MODES_WORK } from './principals.ts'
 import type { SessionScopeOwnership, SessionScopeOwnershipSource } from './session-scope-source.ts'
 
@@ -29,6 +33,10 @@ const PRODUCED = new Map<string, string>([
   [OUTPUT_TOKEN_BUDGET_KEY, outputTokenBudgetProducer.producer],
   [BROWSER_BLOCK_KEY, browserBlockProducer.producer],
 ])
+
+/** Who produces a block for a session scope: a contributed one only under a key the release does not declare. */
+const producerOf = (key: ProducerAction['key']): string | undefined =>
+  PRODUCED.get(key) ?? (isReleaseBlock(key) ? undefined : contributedBlockProducer(key).producer)
 
 async function supplyPrincipal(
   sources: SessionModesAuthoritySources,
@@ -67,7 +75,7 @@ export async function decideSessionModesProducer(
     principal.work.owner !== SESSION_MODES_WORK.owner ||
     principal.work.work !== SESSION_MODES_WORK.work ||
     !tenantEquals(principal.tenant, action.tenant) ||
-    PRODUCED.get(action.key) !== action.producer.producer
+    producerOf(action.key) !== action.producer.producer
   )
     return { kind: 'refused' }
   if (action.kind === 'register' || action.kind === 'invalidate-tenant')

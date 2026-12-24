@@ -20,12 +20,12 @@ function valueText(state: BlockState): string {
 const byKey = <T extends { key: string }>(items: readonly T[]): T[] =>
   [...items].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
 
-/** The full reminder of the blocks the model may read; null when none of them has a value. */
+/** The full reminder of the blocks the model may read, which are all it has; null when none of them has a value. */
 export function renderSnapshotReminder(blocks: readonly BlockEntry[]): string | null {
   const shown = byKey(blocks.filter(block => block.state.kind === 'value'))
   if (shown.length === 0) return null
   return [
-    'Runtime context: the current values. They hold from here until a later runtime context reminder changes them.',
+    'Runtime context: the current values. They hold from here until a later runtime context reminder changes them; a block told before and not listed here has no value now.',
     ...shown.flatMap(block => [
       `<block key="${block.key}" revision="${block.revision}">`,
       valueText(block.state),

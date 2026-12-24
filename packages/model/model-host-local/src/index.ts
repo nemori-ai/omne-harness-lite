@@ -26,7 +26,6 @@ export {
 export { createLivePreparation, type LivePreparationOptions } from './live-preparation.ts'
 export {
   createGenerationPreparation,
-  judgeGenerationParameters,
   type GenerationPreparationOptions,
 } from './generation-preparation.ts'
 export { officialProfiles } from './official-profiles.ts'

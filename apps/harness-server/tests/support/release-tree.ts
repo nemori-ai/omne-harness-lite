@@ -1207,7 +1207,7 @@ async function serveOnce(
     }
     const startSession = async (text: string, definition = 'coding') => {
       const created = await cli(['create-session', '--definition', definition])
-      expect(created.status, created.stderr).toBe(0)
+      expect(created.status, created.stderr + created.stdout).toBe(0)
       const session = String(bodyOf(created)['session'])
       const sent = await cli(['send-input', '--session', session, '--text', text])
       expect(sent.status, sent.stderr).toBe(0)

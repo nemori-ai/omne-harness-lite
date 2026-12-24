@@ -90,7 +90,10 @@ export async function allowedRequest<P, B extends ContentBlock>(
   return { unprepared: { kind: 'invalid', field: 'toolRequests', reason, disclosed: reason } }
 }
 
-type Decided = Exclude<AdmissionDecision, { kind: 'need-decision' | 'unavailable' | 'undecidable' }>
+export type Decided = Exclude<
+  AdmissionDecision,
+  { kind: 'need-decision' | 'unavailable' | 'undecidable' }
+>
 
 export const verdictOf = (decision: Decided, concurrent: boolean): LoopVerdict => {
   const admission = {

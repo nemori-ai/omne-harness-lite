@@ -59,6 +59,7 @@ it('mounts one real producer per tenant through the production authority and wit
       apply(ctx: Context) {
         installation = new SessionModesInstallation(ctx, {
           recoverSession: async () => ({ kind: 'unavailable' }),
+          blocks: { standing: () => [], taken: () => false, withdrawn: () => true },
           principals,
           verifier: verifierOf(fixture.env),
           coordinator: async () => ({

@@ -32,6 +32,7 @@ it('root entry exports the loop engine, the official loop definition and the two
     'createAgentModelReceiver',
     'createAgentTelemetry',
     'createAgentToolReceiver',
+    'createDetachedNestedAdmission',
     'createLoopRuntime',
     'createModelReceiverState',
     'createToolReceiverState',

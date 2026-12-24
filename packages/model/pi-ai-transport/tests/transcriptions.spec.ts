@@ -23,7 +23,13 @@ const RECORD: PiModelRecordHead & GenerationRecordData = {
       {
         name: 'audios',
         required: true,
-        value: { kind: 'media', modality: 'voice', max: '1', maxBytes: '1024' },
+        value: {
+          kind: 'media',
+          modality: 'voice',
+          max: '1',
+          maxBytes: '1024',
+          mediaTypes: ['audio/wav', 'audio/mpeg'],
+        },
       },
       { name: 'language', required: false, value: { kind: 'text', maxLength: '16' } },
     ],
@@ -31,7 +37,6 @@ const RECORD: PiModelRecordHead & GenerationRecordData = {
       audios: {
         field: 'input_audio',
         media: {
-          mediaTypes: ['audio/wav', 'audio/mpeg'],
           entry: 'sound',
           single: true,
           formats: { 'audio/wav': 'wav', 'audio/mpeg': 'mp3' },

@@ -155,9 +155,7 @@ describe('the receiver of the results of Models calls', () => {
   it('tells at the deadline that the upstream may still finish, and says it of no other failure', () => {
     const fault = { cause: 'upstream-unavailable', diagnostic: 'job-deadline' }
     expect(failureText(fault)).toContain('comes into this session by itself')
-    expect(failureText({ ...fault, diagnostic: 'status-500' })).toBe(
-      'upstream-unavailable: status-500.',
-    )
+    expect(failureText({ ...fault, diagnostic: 'http-500' })).not.toContain('by itself')
   })
 
   it('refuses a reference that names no Model call and a live delivery', async () => {

@@ -11,7 +11,7 @@ import {
   recentToolCallsModelBinding,
   recentToolCallsOf,
   recentToolCallsSchema,
-  recentToolCallsScopeBlock,
+  recentToolCallsSessionBlock,
 } from '../../../src/rows/session-ad03/recent-tool-calls-block.ts'
 
 const access = memoryAccess('recent-calls')
@@ -272,10 +272,8 @@ describe('recentToolCallsIn and recentToolCallsOf', () => {
     } as never
     expect(await recentToolCallsOf(failSecondCtx, access)).toBeUndefined()
 
-    const scopeBlock = recentToolCallsScopeBlock(emptyCtx, async () => ({
-      failure: { kind: 'unavailable', owner: 'test', diagnostic: 'none' },
-    }))
-    const plugin = scopeBlock.plugin(access.tenant, access.principal)
-    expect(plugin.name).toBe('session-recent-tool-calls-block')
+    const block = recentToolCallsSessionBlock(emptyCtx)
+    expect(block.born.key).toBe('session.recent-tool-calls')
+    expect(await block.read(access)).toBeUndefined()
   })
 })

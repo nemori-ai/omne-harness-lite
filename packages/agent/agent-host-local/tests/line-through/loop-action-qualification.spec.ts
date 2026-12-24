@@ -56,7 +56,9 @@ async function askedAndHeld() {
   await w.createSession('loop-qualification')
   await w.accept('in-1', 'read the readme')
   await w.until(() => asked.length === 1, 15_000)
-  const input = asked[0]!
+  const [first] = asked
+  if (first === undefined || first.advance === null) throw new Error('no drive asked admission')
+  const input = { ...first, advance: first.advance }
   const sources: Sources = {
     entries: present(w.ctx.get(agentJournalEntriesKey)),
     materials: present(w.ctx.get(agentMaterialsKey)),

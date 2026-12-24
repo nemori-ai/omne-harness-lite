@@ -12,6 +12,7 @@ it('the root entry exports the families, the profiles, the resources, the record
     'OPENAI_DIRECT_DECISIONS_RECORDS',
     'OPENAI_IMAGES_OWNER',
     'OPENAI_IMAGES_RECORDS',
+    'OPENAI_IMAGE_GUIDES',
     'OPENAI_LIVE_OWNER',
     'OPENAI_LIVE_RECORDS',
     'OPENAI_OWNER',

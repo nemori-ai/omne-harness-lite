@@ -16,8 +16,13 @@ import {
   type LiveRequest,
   type DecisionsProfile,
   type DecisionsRequest,
+  type GenerationExample,
+  type GenerationGuide,
   type GenerationModelRequest,
+  type GenerationNote,
+  type GenerationProblem,
   type GenerationProfile,
+  type GenerationProfileTerms,
   type GenerationRequest,
   type GenerationMediaOutput,
   type GenerationOutput,
@@ -26,7 +31,12 @@ import {
   type GenerationParameter,
   type GenerationParameterDeclaration,
   type GenerationParameterName,
+  type GenerationParameterNames,
+  type GenerationParameterNotes,
   type GenerationRequestHead,
+  type GenerationRule,
+  type GenerationTask,
+  type GenerationTaskName,
   type GenerationValueRule,
   type FixedModelRequest,
   type LlmRequest,
@@ -52,6 +62,25 @@ describe('a generation call', () => {
       'text' | 'image' | 'voice' | 'video'
     >()
     expectTypeOf<GenerationRequestHead>().not.toHaveProperty('parameters')
+  })
+
+  it('binds its parameters by rules, and judges a call by what the profile declares of them', () => {
+    expectTypeOf<GenerationRule['kind']>().toEqualTypeOf<'apart' | 'needs' | 'some' | 'when'>()
+    expectTypeOf<GenerationProfile>().toExtend<GenerationProfileTerms>()
+    type Some = Extract<GenerationRule, { kind: 'some' }>
+    expectTypeOf<Some['of']>().toEqualTypeOf<GenerationParameterNames>()
+    expectTypeOf<GenerationParameterNames[0]>().toEqualTypeOf<GenerationParameterName>()
+    expectTypeOf<GenerationProblem['parameter']>().toEqualTypeOf<string>()
+  })
+
+  it('says how a model is used beside its profile: at least one task, each with parameters to copy, and a basis for every note', () => {
+    expectTypeOf<GenerationGuide['tasks'][0]>().toEqualTypeOf<GenerationTask>()
+    expectTypeOf<GenerationTask['task']>().toEqualTypeOf<GenerationTaskName>()
+    expectTypeOf<GenerationTask['parameters']>().toEqualTypeOf<GenerationExample>()
+    expectTypeOf<keyof GenerationExample>().toEqualTypeOf<GenerationParameterName>()
+    expectTypeOf<GenerationNote['basis']['kind']>().toEqualTypeOf<'measured' | 'documented'>()
+    expectTypeOf<GenerationProfile>().not.toHaveProperty('guide')
+    expectTypeOf<GenerationGuide['media']>().toEqualTypeOf<GenerationParameterNotes>()
   })
 
   it('gives a media parameter at least one content reference, never bytes', () => {

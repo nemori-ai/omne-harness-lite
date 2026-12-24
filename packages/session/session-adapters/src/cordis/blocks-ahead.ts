@@ -70,7 +70,7 @@ function split(blobs: readonly ExecutionBlobRecord[], budget: number): Split {
   return out
 }
 
-function batches(
+export function blobBatches(
   ahead: readonly ExecutionBlobRecord[],
   budget: number,
 ): readonly (readonly ExecutionBlobRecord[])[] {
@@ -125,7 +125,7 @@ export function createBlocksAhead(using: Using) {
   ): Promise<Outcome<Ahead, Failure>> {
     const { withBatch, ahead, claims } = split(blobs, budget)
     const sent: string[] = []
-    for (const batch of batches(ahead, budget)) {
+    for (const batch of blobBatches(ahead, budget)) {
       const digests = batch.map(blob => blob.digest)
       const operation = storageOperation(execution, `blobs\0${named(digests)}`)
       const outcome = await commit(

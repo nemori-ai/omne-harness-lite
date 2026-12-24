@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { prebuiltModule } from './prebuilt.ts'
 
 export class MaterialMismatch extends Error {}
 
@@ -19,6 +20,8 @@ export class ModuleCache {
   }
 
   private async read(moduleUrl: string, digest: string): Promise<unknown> {
+    const prebuilt = prebuiltModule(digest)
+    if (prebuilt !== undefined) return ((await prebuilt()) as { default: unknown }).default
     const url = new URL(moduleUrl)
     if (url.protocol !== 'file:') throw new MaterialMismatch('module url is not a file url')
     const bytes = await readFile(fileURLToPath(url))

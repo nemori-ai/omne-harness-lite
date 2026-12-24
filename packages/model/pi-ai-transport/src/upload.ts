@@ -6,14 +6,14 @@ import type { ExchangeResources } from './http.ts'
 import { uploadToken } from './images/binding.ts'
 import { fetchBytes, hostAllowed, type Fetched } from './job-follow.ts'
 import { referenceKey } from './media-fit.ts'
-import type { PiUploads } from './send.ts'
+import type { PiMadeFile, PiUploads } from './send.ts'
 import type { SendEnd, StatusCause } from './termination.ts'
 
 export type UploadAsk = Readonly<{
   uploads: CheckedUploads
   /** The header the credential makes, for the request that asks for an address only; null when the route takes none. */
   authorization: string | null
-  medium: PiMaterializedMedia
+  medium: PiMadeFile
   lifetimeSeconds: number
   timeoutMs: number
 }>
@@ -126,11 +126,13 @@ export async function uploadAll(
   // The uploads begin at the send: the deadline of the upstream runs from here.
   const due = ask.now() + ask.uploads.deadlineMs
   let text = new TextDecoder().decode(ask.body)
-  for (const reference of ask.uploads.media) {
+  const { media, made } = ask.uploads
+  const files: readonly PiMadeFile[] = [...ask.media, ...made]
+  for (const reference of [...media, ...made.map(each => each.reference)]) {
     const left = due - ask.now()
     if (!(left > 0)) return { failure: DEADLINE_PASSED }
     const key = referenceKey(reference)
-    const medium = ask.media.find(read => referenceKey(read.reference) === key)
+    const medium = files.find(read => referenceKey(read.reference) === key)
     if (medium === undefined) throw new Error('a medium to upload was not read')
     const put = await uploadMedium(
       resources,

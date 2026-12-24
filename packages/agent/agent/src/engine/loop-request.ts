@@ -241,8 +241,10 @@ const running = (name: string, input: string): LoopData => ({
   params: { name, input },
 })
 
-const executing = (code: string, input: LoopData | undefined): LoopData =>
-  input === undefined ? { command: 'execute', code } : { command: 'execute', code, input }
+const executing = (code: string, input: LoopData | undefined): LoopData => {
+  const call = { command: 'execute', intent: 'run the program of a code node', code }
+  return input === undefined ? call : { ...call, input }
+}
 
 /** The request a node of this kind makes with these fields, as their expressions came out; or which field is none it can make. */
 export function requestOf(entry: string, fields: LoopFields): LoopRequest | string {
