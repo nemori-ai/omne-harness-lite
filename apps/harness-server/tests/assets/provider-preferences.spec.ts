@@ -8,8 +8,8 @@ import {
 } from '@omne-harness/legal-identity'
 import { decodeProviderName } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
+import { releaseProvider } from '../../src/assets/model-providers.ts'
 import { createProviderPreferences } from '../../src/assets/provider-preferences.ts'
-import { RELEASE_ENABLED_MODELS } from '../../src/assets/release-models.ts'
 import { tenantAssetSettingsKey } from '../../src/rows/governance/tenant-settings-service.ts'
 
 const openrouter = (() => {
@@ -17,6 +17,11 @@ const openrouter = (() => {
   if (!('ok' in decoded)) throw new Error('provider name')
   return decoded.ok
 })()
+const ON_AT_FIRST = new Set(
+  releaseProvider('openrouter')
+    ?.body.models.filter(entry => entry.enabled)
+    .map(entry => entry.model),
+)
 // Account identities of the 26 letters the codec takes; a new object for every reading of the same one.
 const LETTERS = 'abcdefghjkmnpqrstvwxyz2345'
 function tenantNumbered(n: number): TenantId {
@@ -93,9 +98,9 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
       ctxWith(async () => [view('model-switches'), view('model-reasoning-efforts')]),
     )
     if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
-    expect(enabledOf(answer.ok)).toEqual(RELEASE_ENABLED_MODELS)
+    expect(enabledOf(answer.ok)).toEqual(ON_AT_FIRST)
     expect(answer.ok.enabled.decisions.size).toBe(3)
-    expect(answer.ok.enabled.generation.size).toBe(9)
+    expect(answer.ok.enabled.generation.size).toBe(12)
     expect(answer.ok.enabled.llm.has('openai/gpt-6.2-sol')).toBe(true)
     expect(answer.ok.efforts.size).toBe(0)
   })
@@ -126,7 +131,7 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
     for (const views of [[], [{ ...view('model-switches'), kind: 'secret' as const }]]) {
       const answer = await read(ctxWith(async () => views))
       if (!('ok' in answer)) throw new Error(JSON.stringify(answer))
-      expect(enabledOf(answer.ok)).toEqual(RELEASE_ENABLED_MODELS)
+      expect(enabledOf(answer.ok)).toEqual(ON_AT_FIRST)
     }
   })
 
