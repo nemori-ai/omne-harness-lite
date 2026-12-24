@@ -67,7 +67,8 @@ export const ADVANCE_KINDS: ReadonlySet<string> = new Set([
   'session.initialization-item',
 ])
 
-const ROUND_PAGE_BYTES = 1_048_576
+/** A page holds one entry at least, and a commit ends one run as a rule. */
+const ENDING_PAGE_BYTES = 4_096
 
 export type CommandAnswer = Outcome<unknown, SessionFailure>
 
@@ -249,31 +250,32 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     }
   }
 
-  const entriesOf = async (
+  /** The run endings this commit wrote, oldest first. Newer commits may have ended runs since: those are passed over. */
+  const endingsOf = async (
     view: SessionTransactionPort<P>,
     access: SessionAccess<P>,
-    receipt: CommitReceipt,
+    { revision }: CommitReceipt,
   ): Promise<readonly HistoryEntry[]> => {
     let page = await guarded(OWNERS.delegated, 'history.begin', () =>
       view.history.begin({
         ...access,
-        kinds: [],
+        kinds: ['run.terminal'],
         from: null,
         direction: 'backward',
-        pageBytes: ROUND_PAGE_BYTES,
+        pageBytes: ENDING_PAGE_BYTES,
       }),
     )
-    const entries: HistoryEntry[] = []
+    const endings: HistoryEntry[] = []
     while ('ok' in page) {
-      entries.push(...page.ok.entries.filter(entry => entry.revision === receipt.revision))
-      if (page.ok.entries.some(entry => entry.id === receipt.first)) return entries.reverse()
-      const cursor = page.ok.next
-      if (cursor === null) break
+      const { entries, next: cursor } = page.ok
+      endings.push(...entries.filter(entry => entry.revision === revision))
+      const older = entries.some(entry => BigInt(entry.revision) < BigInt(revision))
+      if (cursor === null || older) break
       page = await guarded(OWNERS.delegated, 'history.next', () =>
         view.history.next({ ...access, cursor }),
       )
     }
-    return []
+    return endings.reverse()
   }
 
   const afterCommit = async (
@@ -283,8 +285,7 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     receipt: CommitReceipt,
   ): Promise<void> => {
     if (!measurer.active) return
-    const entries = await entriesOf(view, access, receipt)
-    for (const entry of entries.filter(candidate => candidate.kind === 'run.terminal'))
+    for (const entry of await endingsOf(view, access, receipt))
       measurer.roundComplete({
         session: access.session,
         tenant: access.tenant,

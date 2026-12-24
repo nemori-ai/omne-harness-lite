@@ -25,11 +25,11 @@ async function service(
 
 const candidate = creation().definition.candidate
 
-async function startRun(h: Harness): Promise<StartedRun> {
+async function startRun(h: Harness, name = 'start'): Promise<StartedRun> {
   return succeeded(
     await h.faces('coordinator').work.startRun({
       ...h.access(),
-      operation: operationId('start'),
+      operation: operationId(name),
       entry: 'interactive',
       candidate,
       instance: { owner: 'agent', id: 'instance-1' },
@@ -171,6 +171,40 @@ describe('the round-complete event', () => {
     expect(events.filter(event => event.kind === 'round-complete')).toHaveLength(1)
     succeeded(await finishRun(h, started), 'recall')
     expect(events.filter(event => event.kind === 'round-complete')).toHaveLength(1)
+  })
+
+  it('a commit is followed by one page of run endings, however long the history is', async () => {
+    const { h } = await service()
+    await h.create()
+    for (let at = 0; at < 12; at += 1) {
+      h.view.reset()
+      await h.accept(`input-${String(at)}`)
+      expect(h.view.calls().filter(call => call.method.startsWith('history.'))).toEqual([
+        { method: 'history.begin', bound: 'accept', kinds: ['run.terminal'] },
+      ])
+    }
+  })
+
+  it('a Run that ended after the commit and before the read is not taken for the one it ended', async () => {
+    const { h, events } = await service()
+    await h.create()
+    await h.accept('input-1')
+    const first = await startRun(h)
+    h.view.onCommit(async (_input, next) => {
+      h.view.onCommit(null)
+      const answer = await next()
+      for (let at = 2; at < 12; at += 1) await h.accept(`input-${String(at)}`)
+      succeeded(await finishRun(h, await startRun(h, 'start-2'), 'finish-2'), 'finishRun')
+      return answer
+    })
+    const { receipt } = succeeded(await finishRun(h, first), 'finishRun')
+    const rounds = events.filter(event => event.kind === 'round-complete')
+    expect(rounds.map(round => round.operation)).toEqual([
+      operationId('finish-2'),
+      operationId('finish'),
+    ])
+    expect(rounds[1]).toMatchObject({ run: first.advance.run, revision: receipt.revision })
+    expect(rounds[0]?.revision.length).toBeGreaterThan(receipt.revision.length)
   })
 
   it('an instance with an observer reads the committed entries for it', async () => {
