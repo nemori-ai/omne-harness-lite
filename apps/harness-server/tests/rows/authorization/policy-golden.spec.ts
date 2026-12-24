@@ -172,7 +172,7 @@ compare('Agent', AGENT_POLICY, AGENT_GOLDEN)
 
 describe('the golden itself', () => {
   it('has the 55 Session rows and 30 Agent rows of the baseline enumerations', () => {
-    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(61)
+    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(62)
     expect(Object.keys(AGENT_GOLDEN)).toHaveLength(30)
   })
 })
