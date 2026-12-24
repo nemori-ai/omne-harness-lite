@@ -544,10 +544,10 @@ describe('the Agents tool on the release tree', () => {
         )
         // A dispatch starts in the background before its parameters are read: their failure comes back as its outcome.
         const failed = await settledWhen(tree, parent, 'the outcome of the bad dispatch', seen =>
-          seen.outcomes.includes('agent: only a spawn'),
+          seen.outcomes.includes('only a spawn may leave it out'),
         )
         expect(failed.outcomes).toContain(
-          'Agents dispatch did not run: one thing to correct. agent: only a spawn may leave it out; Agents targets lists them',
+          'Agents dispatch did not run: one thing to correct. agent: it is missing; only a spawn may leave it out; Agents targets lists them',
         )
         expect(failed.outcomes).toMatch(
           /Usage: Agents \{"command": "dispatch", [^\n]*"params": \{mode=spawn\|delegate\|handoff, agent\?, instruction, expectation\?, shape\?, loop\?, model\?, effort\?=low\|medium\|high\|xhigh\|max\}\}/u,
