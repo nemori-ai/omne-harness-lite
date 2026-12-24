@@ -35,7 +35,8 @@
     "@omne-harness/computer-contract": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",
     "@omne-harness/execution-environment-cordis-contract": "workspace:*",
-    "@omne-harness/legal-identity": "workspace:*"
+    "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/screen": "workspace:*"
   },
   "devDependencies": {
     "@omne-harness/computer-testbed": "workspace:*",

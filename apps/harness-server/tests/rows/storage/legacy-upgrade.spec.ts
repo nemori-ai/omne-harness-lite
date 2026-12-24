@@ -178,8 +178,10 @@ describe('a state directory of the layout before', () => {
     const rows = tenant
       .get('sl_session_list')!
       .map(row => JSON.parse(row) as SessionDirectoryExpected['directory'])
-    // The list is the one from before, with the commit of the session it shows.
-    expect(rows.map(({ seq: _seq, ...row }) => JSON.stringify(row))).toEqual(listed)
+    // The list is the one from before, with the commit of the session it shows; nothing is pinned or in the background.
+    expect(rows.map(({ seq: _seq, ...row }) => row)).toEqual(
+      listed.map(row => ({ ...JSON.parse(row), pinned_at: null, background_calls: 0 })),
+    )
     expect(rows.map(row => [row.session, row.seq])).toEqual([
       ['s1', 1],
       ['s2', 1],

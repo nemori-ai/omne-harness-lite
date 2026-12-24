@@ -1,9 +1,10 @@
-import type {
-  AppClass,
-  AppDirectory,
-  AppIdentity,
-  AppPlace,
-  Answer,
+import {
+  releaseKeyOf,
+  type AppClass,
+  type AppDirectory,
+  type AppIdentity,
+  type AppPlace,
+  type Answer,
 } from '@omne-harness/computer-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ToolReleaseDescriber, ToolReleaseTargeter } from '@omne-harness/tool-contract'
@@ -30,17 +31,6 @@ export async function answerBefore(
   return refusalText({ why: 'other-class', app }, subject)
 }
 
-/** The application, and for one that opens web addresses the site it shows: what a lasting answer of the person covers. */
-export const targetKey = ({ key, site }: Pick<Identified, 'key' | 'site'>): string =>
-  JSON.stringify({ app: key, site })
-
-export type Released = Readonly<{ app: string; site: string | null }>
-export function releasedOf(key: string | undefined): Released | undefined {
-  if (key === undefined) return undefined
-  const { app, site } = JSON.parse(key) as Released
-  return { app, site }
-}
-
 type Reading = Readonly<{ tenant: TenantId; arguments: Arguments; signal: AbortSignal }>
 async function identify(input: Reading): Promise<Answer<Identified> | undefined> {
   return appDirectoryOf(input.signal)?.identify(
@@ -59,7 +49,7 @@ export const appTarget: ToolReleaseTargeter<Arguments> = async input => {
   const site = app.site === null ? [] : [{ label: '网站', value: app.site }]
   return {
     kind: 'target',
-    key: targetKey(app),
+    key: releaseKeyOf({ app: app.key, site: app.site }),
     rows: [{ label: '应用', value: app.name }, ...site],
   }
 }

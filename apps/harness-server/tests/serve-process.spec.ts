@@ -137,7 +137,7 @@ describe('serve process', () => {
       const key = String(row['implementation']) as keyof typeof counts
       counts[key] = (counts[key] ?? 0) + 1
     }
-    expect(counts).toEqual({ real: 151, 'contract-double': 0, 's0-double': 1 })
+    expect(counts).toEqual({ real: 152, 'contract-double': 0, 's0-double': 1 })
     expect(of('startup-result')[0]).toMatchObject({
       profile: 'daemon',
       scope: 'serving',

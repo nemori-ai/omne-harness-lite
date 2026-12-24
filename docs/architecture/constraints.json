@@ -1828,6 +1828,30 @@
       "source": "packages/computer/SPEC.md"
     },
     {
+      "id": "packages/computer/computer-access",
+      "paths": ["packages/computer/computer-access/src/**"],
+      "layer": "unknown",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
+    },
+    {
+      "id": "packages/computer/computer-protocol",
+      "paths": ["packages/computer/computer-protocol/src/**"],
+      "layer": "unknown",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
+    },
+    {
+      "id": "packages/computer/computer-ui",
+      "paths": ["packages/computer/computer-ui/src/**"],
+      "layer": "unknown",
+      "domains": ["computer"],
+      "status": "candidate",
+      "source": "packages/computer/SPEC.md"
+    },
+    {
       "id": "packages/computer/computer-testbed",
       "paths": ["packages/computer/computer-testbed/src/**"],
       "layer": "unknown",
@@ -3056,6 +3080,30 @@
         "packages/canvas/canvas-tools"
       ],
       "source": "packages/canvas/SPEC.md"
+    },
+    {
+      "id": "DIR-COMPUTER-PROTOCOL",
+      "from": ["packages/computer/computer-protocol"],
+      "to": ["packages/computer/computer-contract", "packages/computer/computer", "packages/computer/computer-host-local", "packages/computer/computer-tools", "packages/computer/computer-access", "packages/computer/computer-ui"],
+      "source": "packages/computer/SPEC.md"
+    },
+    {
+      "id": "DIR-COMPUTER-ACCESS",
+      "from": ["packages/computer/computer-access"],
+      "to": ["packages/computer/computer", "packages/computer/computer-host-local", "packages/computer/computer-tools", "packages/computer/computer-ui"],
+      "source": "packages/computer/SPEC.md"
+    },
+    {
+      "id": "DIR-COMPUTER-UI",
+      "from": ["packages/computer/computer-ui"],
+      "to": ["packages/computer/computer-contract", "packages/computer/computer", "packages/computer/computer-host-local", "packages/computer/computer-tools", "packages/computer/computer-access"],
+      "source": "packages/computer/SPEC.md"
+    },
+    {
+      "id": "DIR-COMPUTER-INWARD",
+      "from": ["packages/computer/computer-contract", "packages/computer/computer", "packages/computer/computer-host-local", "packages/computer/computer-tools"],
+      "to": ["packages/computer/computer-protocol", "packages/computer/computer-access", "packages/computer/computer-ui"],
+      "source": "packages/computer/SPEC.md"
     }
   ]
 }

@@ -233,6 +233,7 @@ export {
   type HeldOperation,
   type IngressLookup,
 } from './decide-withdrawal.ts'
+export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts'
 export {
   RELATIONS_TO_REFERENCE,
   relationToReference,

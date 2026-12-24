@@ -515,6 +515,8 @@ export type ProviderAcquisitionStatus = Readonly<{
 }> | Readonly<{
     kind: 'settled';
 }> | Readonly<{
+    kind: 'unrecorded';
+}> | Readonly<{
     kind: 'conflict';
 }> | Readonly<{
     kind: 'unavailable';
@@ -1214,6 +1216,7 @@ export type ScreenFrame = {
         readonly bytes: Uint8Array;
     };
     readonly takenAt: string;
+    readonly leftOut?: number;
 };
 export interface ScreenFacility<P> {
     list(request: FacilityRequest<P>): Promise<FacilityResult<readonly ScreenInfo[]>>;
@@ -1654,7 +1657,7 @@ export type OriginalInspection = Readonly<{
     resources: readonly ManagedResource[];
 }> | Readonly<{
     kind: 'original';
-    status: 'notAllocated' | 'settled' | 'conflict';
+    status: 'notAllocated' | 'settled' | 'unrecorded' | 'conflict';
     original: OriginalAcquisition;
 }> | Readonly<{
     kind: 'original';

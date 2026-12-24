@@ -3,7 +3,7 @@ import {
   createHostFilesPlugin,
   hostScreen,
 } from '@omne-harness/execution-environment-host-local/cordis'
-import { screenDevice } from '@omne-harness/execution-environment-host-local'
+import { screenDevice, tenantScreenDevice } from '@omne-harness/execution-environment-host-local'
 import type { HostDevice } from '@omne-harness/execution-environment-contract'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import { ConfigError } from '../../config-schema.ts'
@@ -12,7 +12,7 @@ import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { hostDeviceSources } from '../host-devices.ts'
 import { parseExecutionHostRowConfig } from './config.ts'
-import type { HostDeviceSource } from './device-source.ts'
+import type { HostDeviceSource, OfferedDevice } from './device-source.ts'
 import { recordHostOffers } from './offers.ts'
 
 export const hostFactoryBindings: Readonly<Record<string, string>> = {
@@ -46,6 +46,22 @@ function countedAcrossWorkers(ctx: Context, runtime: HostFilesRuntime): void {
   })
 }
 
+/** What a device pictures itself goes before the system's own: that one would show what the device leaves out. */
+async function screenOf(
+  ctx: Context,
+  sources: HostSources,
+  offered: readonly OfferedDevice[],
+): Promise<HostDevice | undefined> {
+  const [screens, ...others] = offered.flatMap(each => each.screens ?? [])
+  if (others.length > 0)
+    throw new ConfigError('invalid-config', 'more than one device of the host pictures the screens')
+  if (screens !== undefined) return tenantScreenDevice(screens)
+  const system = await sources.screen()
+  if (system.kind === 'offered') return screenDevice(system.backend)
+  ctx.logger('execution-host').info('the screen facility is not offered: %s', system.reason)
+  return undefined
+}
+
 export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: HostSources) {
   const factory = createHostFilesPlugin(runtime.domain)
   function parseConfig(value: unknown) {
@@ -69,17 +85,14 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
     }
   }
   async function devicesOf(ctx: Context, config: ReturnType<typeof parseConfig>) {
-    const offered = config.screen ? await sources.screen() : null
-    if (offered?.kind === 'absent')
-      ctx.logger('execution-host').info('the screen facility is not offered: %s', offered.reason)
-    const devices: HostDevice[] = []
-    if (offered?.kind === 'offered') devices.push(screenDevice(offered.backend))
+    const offered: OfferedDevice[] = []
     for (const source of sources.devices) {
       const settings = config.devices[source.name]
-      const device = await source.open(ctx, { settings, stateDirectory: config.stateDirectory })
-      if (device !== undefined) devices.push(device)
+      const each = await source.open(ctx, { settings, stateDirectory: config.stateDirectory })
+      if (each !== undefined) offered.push(each)
     }
-    return devices
+    const screen = config.screen ? await screenOf(ctx, sources, offered) : undefined
+    return [...(screen === undefined ? [] : [screen]), ...offered.map(({ device }) => device)]
   }
   const plugin = defineRow({
     row: 'execution-host',

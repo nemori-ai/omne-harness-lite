@@ -144,6 +144,7 @@
     "usage-access",
     "canvas-access",
     "browser-access",
+    "computer-access",
     "agent-access",
     "interface-access",
     "plugin-access",
@@ -850,6 +851,13 @@
         "principalIssuer",
         "tenantStanding",
         "settingsSecretCustody"
+      ]
+    },
+    {
+      "row": "computer-access",
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
       ]
     },
     {
@@ -3854,6 +3862,10 @@
     },
     {
       "row": "browser-access",
+      "states": []
+    },
+    {
+      "row": "computer-access",
       "states": []
     },
     {

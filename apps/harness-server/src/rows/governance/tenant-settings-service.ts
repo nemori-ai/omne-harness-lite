@@ -5,7 +5,6 @@ import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/iden
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   createTenantSettings,
-  evaluateSettings,
   type AssetTarget,
   type SettingsChange,
   type WriteOutcome,
@@ -15,13 +14,14 @@ import {
 } from '@omne-harness/settings'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import type { CategoryGateTemplate } from '../../entry/category-gates.ts'
-import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
+import { type PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { searchConfigurationSelectionSchema } from '../web-search/category.ts'
 import type { DeclaredAsset } from '../settings/tenant-secrets.ts'
 import { createSettingsGuard, type CardsReader } from '../authorization/settings-access.ts'
 import { actingAdmit, createActingSettings, type ActingSettings } from './acting-settings.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
+import type { SetValues } from './tenant-settings-write.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
 import { createSettingsRevisions, type SettingsRevisions } from './settings-revisions.ts'
 
@@ -268,45 +268,20 @@ export abstract class TenantAssetSettingsService extends Service {
   abstract readonly valuesOf: HoldingValues
 }
 
-/** What the organization and the tenant set for one holding, read for it alone: a call asks for it, so it costs no walk over the rest the tenant holds. Empty when it is not held. */
-export type HoldingValues = (
-  tenant: TenantId,
-  holdingRef: string,
-) => Promise<Readonly<Record<string, unknown>> | 'unknown'>
+/** What the organization and the tenant set for one holding, by a read of it alone that commits nothing: every call of a tool asks. Empty when it is not held. */
+export type HoldingValues = (tenant: TenantId, holdingRef: string) => Promise<SetValues>
 
-export function holdingValuesOf(
-  options: Readonly<{
-    host: Pick<TenantGovernanceHost, 'settings'>
-    scope: Pick<GovernanceScope, 'deploymentId'>
-  }>,
-): HoldingValues {
+export function holdingValuesOf({
+  host,
+}: Readonly<{ host: Pick<TenantGovernanceHost, 'assets' | 'settings'> }>): HoldingValues {
+  const holdingOf = settingsHoldingOf(host)
   return async (tenant, holdingRef) => {
     const scopeRef = tenantRefOf(tenant)
     if (scopeRef === undefined) return 'unknown'
+    const target = { kind: 'asset', holdingRef, scopeRef } as const
     try {
-      const settings = await options.host.settings(scopeRef)
-      const basis = await settings?.read({
-        deploymentRef: options.scope.deploymentId,
-        mode: 'management',
-        targets: [{ kind: 'asset', holdingRef, scopeRef }],
-        selectionRef: null,
-      })
-      if (basis === undefined || 'kind' in basis || basis.completeness !== 'complete')
-        return 'unknown'
-      const view = basis.views.find(
-        ({ target }) => target.kind === 'asset' && target.holdingRef === holdingRef,
-      )
-      if (view === undefined) return {}
-      const evaluated = evaluateSettings({
-        definition: view.definition,
-        sources: view.state.sources,
-      })
-      if (evaluated.kind !== 'complete') return 'unknown'
-      return Object.fromEntries(
-        evaluated.entries.flatMap(({ itemId, source, value }) =>
-          source !== 'default' && value.kind === 'value' ? [[itemId, value.value]] : [],
-        ),
-      )
+      if ((await holdingOf(tenant, target)) === undefined) return {}
+      return (await (await host.settings(scopeRef))?.valuesOf(target)) ?? 'unknown'
     } catch {
       return 'unknown'
     }

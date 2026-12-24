@@ -3,7 +3,7 @@ export { createHostFileLookup } from './host-file-lookup.ts'
 export { ignoredPaths, type IgnoreFile } from './file-search/ignore-rules.ts'
 export { hostSegmentsBelowRoot } from './root-segments.ts'
 export { createHostFilesProvider } from './host-provider.ts'
-export { screenDevice, settlementOf } from './device.ts'
+export { screenDevice, settlementOf, tenantScreenDevice, type TenantScreens } from './device.ts'
 export { createHostFilesDomain } from './host-domain.ts'
 export type {
   HostFilesDomain,

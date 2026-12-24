@@ -6,7 +6,12 @@ import {
   seen,
   type ScriptedApp,
 } from '@omne-harness/computer/testing'
-import type { Answer, AppDirectory, DesktopFacility } from '@omne-harness/computer-contract'
+import {
+  releaseKeyOf,
+  type Answer,
+  type AppDirectory,
+  type DesktopFacility,
+} from '@omne-harness/computer-contract'
 import type { FacilityResult } from '@omne-harness/execution-environment-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
@@ -17,7 +22,6 @@ import { succeed } from '@omne-harness/operation-result'
 import {
   attachComputerCall,
   computerToolModule,
-  targetKey,
   type ComputerAuthorEnvironment,
 } from '../src/index.ts'
 
@@ -62,8 +66,10 @@ export function world(apps: ScriptedApp[] = [notes()]) {
   const desktop = new Desktop({
     eyes: scriptedEyes(paper),
     owner: async () => 'mine',
-    listed: () => listed,
+    given: listed,
+    tenant: { changes: async () => [], denied: async () => [] },
     now: () => '2026-01-01T00:00:00Z',
+    mark: 'm',
   })
   const stored: Uint8Array[] = []
   const given = async <T>(
@@ -138,7 +144,11 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     if (typeof params['app'] === 'string') {
       const window = typeof params['window'] === 'string' ? params['window'] : null
       const app = await directory.identify(TENANT, params['app'], window)
-      if (app.kind === 'given') scope = attachReleaseTarget(scope, targetKey(app.value))
+      if (app.kind === 'given')
+        scope = attachReleaseTarget(
+          scope,
+          releaseKeyOf({ app: app.value.key, site: app.value.site }),
+        )
     }
     if (operation.segments === null) {
       const answer = await executeTool(args.ok, operation.author.executor, environment, scope)

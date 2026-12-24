@@ -517,14 +517,6 @@ export function createReleaseEnvironment(
   const input: EnvironmentInput = {
     adoption: RELEASE_ENVIRONMENT_ADOPTION,
     naming,
-    cleanup: {
-      settle: async () =>
-        succeed({
-          kind: 'pending',
-          diagnostic:
-            'Cold Tool acquisition cleanup is not part of wave 2; the original stays owned.',
-        }),
-    },
     plan,
   }
   return Object.freeze({ input, origins: fences.origins })

@@ -330,6 +330,50 @@ describe('a unit a worker saw pending work of and does not hold', () => {
   })
 })
 
+describe('a unit that needs a slot whose start is refused', () => {
+  const ENOUGH = 1_000
+
+  /** Slot 2 is cold and refuses to start, as a daemon that is stopping does. */
+  const frontOf = (answers: (asked: number) => Promise<boolean>) => {
+    const status = { of: 'cold' as 'cold' | 'up', asked: 0 }
+    const adopted: string[] = []
+    const front = new Front({
+      stateRoot: sharedRoot(),
+      slots: [{ role: 'worker', slot: 2 }],
+      live: () => status.of === 'up',
+      write: () => undefined,
+      stderr: () => undefined,
+      status: () => status.of,
+      start: () => {
+        status.asked += 1
+        return status.asked > ENOUGH ? new Promise(() => undefined) : answers(status.asked)
+      },
+      adopt: (_slot, unit) => void adopted.push(unit),
+    })
+    return { front, status, adopted }
+  }
+  const turn = () => new Promise(resolve => setImmediate(resolve))
+  const units = ['/ses_a', '/ses_b', '/ses_c']
+
+  it('asks once for each unit and then waits: a refusal is not asked again', async () => {
+    const { front, status, adopted } = frontOf(() => Promise.resolve(false))
+    front.announced({ role: 'worker', slot: 1 }, { announce: 'unheld', units })
+    await turn()
+    expect(status.asked).toBe(units.length)
+    expect(adopted).toEqual([])
+  })
+
+  it('gives the units to the slot once it did start', async () => {
+    const { front, status, adopted } = frontOf(async () => {
+      status.of = 'up'
+      return true
+    })
+    front.announced({ role: 'worker', slot: 1 }, { announce: 'unheld', units })
+    await turn()
+    expect([...adopted].sort()).toEqual(units)
+  })
+})
+
 describe('the front door, case by case', () => {
   const both = [
     { role: 'worker', slot: 1 },

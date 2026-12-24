@@ -19,6 +19,7 @@ import {
   assetGovernanceKey,
   ASSETS_PAGE,
   assetsCategoryPage,
+  assetsControl,
   assetsCreateForm,
   createAssetReferenceUiModule,
   assetsHolding,
@@ -36,6 +37,8 @@ import {
   canvasPicker,
   createCanvasUiModule,
 } from '@omne-harness/canvas-ui/cordis'
+import '@omne-harness/computer-ui/computer-ui.css'
+import { createComputerUiModule } from '@omne-harness/computer-ui/cordis'
 import { createDrbUiModule, drbChoicesKey, drbTarget } from '@omne-harness/drb-ui/cordis'
 import '@omne-harness/drb-ui/drb-ui.css'
 import '@omne-harness/file-view-ui/file-view-ui.css'
@@ -354,6 +357,7 @@ function pageModules(
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
     createBrowserUiModule({ releaseDetail, sessionSide }),
+    createComputerUiModule({ settingControl: assetsControl }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
     createNotificationUiModule({
       sessions: sessionPickerKey,

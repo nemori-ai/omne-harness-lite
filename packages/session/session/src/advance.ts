@@ -64,10 +64,14 @@ type HandoverFact = Extract<ProducerFact, { kind: 'input-handover' }>
 
 type Holding = boolean | Readonly<{ failure: SessionFailure }>
 
-function grantedNotInvoked(snapshot: WorkSnapshot, known: ReadonlySet<InputId>): ActiveRun | null {
+const FIRST_ATTEMPT = '1'
+
+type GrantedRun = ActiveRun & Readonly<{ advance: AdvanceRef }>
+
+function grantedNotInvoked(snapshot: WorkSnapshot, known: ReadonlySet<InputId>): GrantedRun | null {
   const { run } = snapshot
   if (run.kind !== 'active' || run.advance === null) return null
-  return handedRun(snapshot, known) === null ? run : null
+  return handedRun(snapshot, known) === null ? { ...run, advance: run.advance } : null
 }
 
 function waitingInputs(
@@ -179,6 +183,23 @@ function predecessorOf(snapshot: WorkSnapshot, run: RunId): RunId | null {
   const at = executions.findIndex(item => item.run === run)
   return at > 0 ? (executions[at - 1]?.run ?? null) : null
 }
+
+/** The start that began this Run: the log says how it began, so it is read back, never committed again. */
+const startOf = (snapshot: WorkSnapshot, run: ActiveRun): SessionOperationId =>
+  deriveSessionOperation({
+    kind: 'startRun',
+    session: snapshot.session,
+    first: run.initial[0],
+    predecessor: predecessorOf(snapshot, run.run),
+  })
+
+const startedAs = (run: GrantedRun, receipt: StartedRun['receipt']): StartedRun => ({
+  receipt,
+  advance: run.advance,
+  adopted: run.adoption,
+  initial: run.initial,
+  execution: run.execution.execution,
+})
 
 async function invokeOnce(
   port: AgentDrivePort,
@@ -311,7 +332,7 @@ function runStarts<P>(
     first: InputId,
     failure: SessionFailure,
   ) => refused(ref, await wait(ref, work, first, waitingFor(failure)))
-  return { start, begin, noteWait }
+  return { begin, noteWait }
 }
 
 const NOT_STARTED: SessionFailure = Object.freeze({
@@ -688,7 +709,7 @@ export function createAdvance<P>(
     unknownTo(ref, answer, () => freeze(ref, verdict))
   }
 
-  const { start, begin, noteWait } = runStarts(dependencies, coordinator, as, (ref, answer) =>
+  const { begin, noteWait } = runStarts(dependencies, coordinator, as, (ref, answer) =>
     reportFailure(ref, 'startRun', null, answer),
   )
 
@@ -734,19 +755,19 @@ export function createAdvance<P>(
     if ('failure' in snapshot) return reportFailure(ref, 'replay', null, snapshot)
     const run = grantedNotInvoked(snapshot.ok, known.of(ref, snapshot.ok))
     if (run === null || scheduling.paused(ref)) return
-    const started = await start(ref, run.initial[0], predecessorOf(snapshot.ok, run.run), {
-      candidate: run.adoption,
-    })
-    if ('failure' in started) {
-      reportFailure(ref, 'replay', run.run, started)
-      return unknownTo(ref, started, () => replay(ref))
-    }
-    if (run.advance?.attempt !== started.ok.advance.attempt) {
+    const operation = startOf(snapshot.ok, run)
+    const began = await as('coordinator', ref, principal =>
+      coordinator.queryOperation({ principal, ...ref, operation }),
+    )
+    if ('failure' in began) return reportFailure(ref, 'replay', run.run, began)
+    if (began.ok.kind !== 'committed')
+      return report(ref, 'C2', 'replay', run.run, 'start-unread', began.ok)
+    if (run.ordinal !== FIRST_ATTEMPT) {
       known.note(ref, run.run, run.initial)
       recover(ref)
       return report(ref, 'C2', 'replay', run.run, 'attempt-replaced', 'held by a later attempt')
     }
-    return invoke(ref, started.ok, true)
+    return invoke(ref, startedAs(run, began.ok.receipt), true)
   }
 
   const check = async (ref: SessionRef): Promise<void> => {

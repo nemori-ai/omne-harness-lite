@@ -23,7 +23,9 @@ import { toolDeclarationOf, type ToolResult } from '@omne-harness/tool-contract'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
   commandAddedModalities,
+  DEFAULT_RELEASE_DETAIL_POLICY,
   deriveDefinition,
+  judgeReleaseDescription,
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
 import { attachReleaseTarget } from '@omne-harness/tool-definitions'
@@ -489,6 +491,21 @@ describe('the release detail', () => {
       label: '步骤',
       value: 'steps is a list of one to twenty steps',
     })
+  })
+
+  it('writes the most steps an act may have, each with the longest text, as a card takes them, the last one too', async () => {
+    const steps = Array.from({ length: 20 }, (_, at) => ({
+      do: 'fill',
+      on: { role: 'textbox', name: `Name ${String(at + 1)}` },
+      text: 'x'.repeat(5000),
+    }))
+    const detail = await describeOf('act')({ tab: '1.1', steps })
+    expect(judgeReleaseDescription(detail, undefined, DEFAULT_RELEASE_DETAIL_POLICY)).toEqual({
+      ok: detail,
+    })
+    expect(detail.rows.map(({ label }) => label)).toEqual(['网站', '步骤 1 到 12', '步骤 13 到 20'])
+    expect(detail.rows[2]!.value).toHaveLength(8)
+    expect(detail.rows[2]!.value[7]).toMatch(/^在 textbox "Name 20" 里填 "x+…（共 50\d\d 字）$/u)
   })
 
   it('writes where a tab goes back from, says it does not know the site of a text that is no address, and forgets a detached source', async () => {

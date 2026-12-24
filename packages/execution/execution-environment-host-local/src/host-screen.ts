@@ -10,6 +10,7 @@ import type {
 import {
   monitorsProblem,
   regionWithin,
+  ScreenRefused,
   selfCheck,
   type Monitor,
   type ScreenBackend,
@@ -50,19 +51,23 @@ const REFUSED: Readonly<Record<'unsatisfied' | 'unknown', FacilityReason>> = {
 }
 
 function frameOf(screen: ScreenInfo, region: ScreenRegion, shot: Shot): ScreenFrame {
-  const { png, width, height } = shot
+  const { png, width, height, leftOut } = shot
   return {
     screen,
     region,
     image: { mediaType: 'image/png', bytes: png, width, height },
+    ...(leftOut === undefined ? {} : { leftOut }),
     takenAt:
       /* wall-clock: observation-time -- The instant a frame was taken, as the contract reports it. */ new Date().toISOString(),
   }
 }
 
-/** The backend of this system as the `screen` facility: it reads the screen and changes nothing. */
-export function createScreenFacility(backend: ScreenBackend): ScreenFacility<unknown> {
-  let sound: boolean | undefined
+/** A backend as the `screen` facility: it reads the screen and changes nothing. `trusted`: it takes no picture to check itself. */
+export function createScreenFacility(
+  backend: ScreenBackend,
+  trusted = false,
+): ScreenFacility<unknown> {
+  let sound: boolean | undefined = trusted || undefined
   /** One frame is taken once the permission is there: a backend that lies hands out nothing. */
   async function checked(): Promise<boolean> {
     if (sound !== undefined) return sound
@@ -86,8 +91,10 @@ export function createScreenFacility(backend: ScreenBackend): ScreenFacility<unk
       return typeof value === 'string'
         ? { kind: 'rejected', requestId, reason: value as FacilityReason }
         : { kind: 'done', requestId, value: value as T }
-    } catch {
-      return { kind: 'unknown', requestId }
+    } catch (error) {
+      return error instanceof ScreenRefused
+        ? { kind: 'rejected', requestId, reason: 'unavailable' }
+        : { kind: 'unknown', requestId }
     }
   }
   return {

@@ -346,7 +346,9 @@
 - `StartedRun` · `faces.d.ts`
 - `StopInitiator` · `background-calls.d.ts`
 - `StopView` · `background-calls.d.ts`
+- `TAKE_BACK_KINDS` · `take-back.d.ts`
 - `TITLE_CHARACTERS` · `title.d.ts`
+- `TakeBackFacts` · `take-back.d.ts`
 - `TodoItem` · `todos.d.ts`
 - `TodoItemId` · `identity.d.ts`
 - `TodoMutationReceipt` · `todos.d.ts`
@@ -514,6 +516,8 @@
 - `standingOf` · `standing.d.ts`
 - `startAnswerOf` · `start-answer.d.ts`
 - `summarizeModelProvenance` · `model-provenance.d.ts`
+- `takeBackFacts` · `take-back.d.ts`
+- `takeBackOf` · `take-back.d.ts`
 - `uninterpretedCalls` · `uninterpreted-calls.d.ts`
 - `waitingCalls` · `intake-reads.d.ts`
 - `wakingInputs` · `intake.d.ts`
@@ -1629,7 +1633,7 @@ export declare function decideTodos(snapshot: WorkSnapshot, command: Extract<Ses
 
 ```ts
 import type { SessionOperationId } from './identity.ts';
-import type { CommitReceipt, InputWithdrawal } from './faces.ts';
+import type { CommitReceipt, HistoryEntry, InputWithdrawal } from './faces.ts';
 import type { Decision, DecideReads, IngressFacts } from './judgments.ts';
 import type { SessionCommand } from './ports.ts';
 export type IngressLookup = Readonly<{
@@ -1651,7 +1655,7 @@ type KeptOperation = Readonly<{
         receipt: CommitReceipt;
     }>;
 }>;
-export declare function ingressReads(command: SessionCommand, operations: ReadonlyMap<SessionOperationId, KeptOperation> | undefined): Pick<DecideReads, 'ingress'>;
+export declare function ingressReads(command: SessionCommand, operations: ReadonlyMap<SessionOperationId, KeptOperation> | undefined, log: readonly HistoryEntry[] | undefined): Pick<DecideReads, 'ingress' | 'takeBack'>;
 export declare function ingressGate(command: SessionCommand, reads: DecideReads): Decision | null;
 export declare function withdrawalAnswer(found: Pick<IngressFacts, 'admitted'>, receipt: CommitReceipt): InputWithdrawal;
 export declare function decideWithdrawal(command: Withdrawal, reads: DecideReads): Decision;
@@ -1684,6 +1688,7 @@ export declare function decide(previous: WorkSnapshot | null, command: SessionCo
 ## 声明文件 `decision-support.d.ts`
 
 ```ts
+import { type TenantId } from '@omne-harness/legal-identity';
 import type { Adoption, DurableEvidence, RunId, SessionOperationId } from './identity.ts';
 import type { AdoptionNote, WorkSnapshot, ResidentAdoption, RunEnd, RunTerminal } from './values.ts';
 import type { HistoryEntry, SessionFailure, StartAdoption } from './faces.ts';
@@ -1697,6 +1702,7 @@ export declare const sourceOf: (operation: SessionOperationId, what: string) => 
 export declare const controlSource: (operation: SessionOperationId) => DurableEvidence;
 export declare function cancellationDriveOf(terminal: RunTerminal, execution: string): string | null;
 export declare function runCancelledBy(snapshot: WorkSnapshot, operation: SessionOperationId): RunId | null;
+export declare function tenantTextOf(tenant: TenantId): string;
 export declare const originOf: (source: DurableEvidence) => HistoryEntry['origin'];
 export declare const completeEvidence: (source: DurableEvidence) => boolean;
 export declare function residentEntries(snapshot: Pick<WorkSnapshot, 'residents' | 'segments'> | null, material: ResidentAdoption | undefined, source: DurableEvidence): Decision;
@@ -1957,6 +1963,9 @@ export type SessionEntry = Readonly<{
 }> | Readonly<{
     kind: 'intake.withdrawn';
     original: SessionOperationId;
+}> | Readonly<{
+    kind: 'intake.taken-back';
+    input: InputId;
 }> | Readonly<{
     kind: 'intake.acceptance-confirmed';
     original: SessionOperationId;
@@ -2330,6 +2339,9 @@ export interface SessionWork<P> {
     withdrawInput(input: Mutation<P> & Readonly<{
         acceptId: string;
     }>): Reply<InputWithdrawal>;
+    takeBackInput(input: Mutation<P> & Readonly<{
+        input: InputId;
+    }>): Reply<CommitReceipt>;
     readWork(input: SessionAccess<P>): Reply<WorkSnapshot>;
     readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>;
     readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>;
@@ -2743,6 +2755,8 @@ export type SessionListItem = Readonly<{
     lastActivityAt: string | null;
     lifecycle: WorkSnapshot['lifecycle'];
     title: string | null;
+    pinned?: true;
+    backgroundCalls?: number;
     archivedAt: string | null;
     archivedBy: ArchivedBy | null;
     relation: SessionListRelation;
@@ -2779,6 +2793,7 @@ export interface SessionDirectory<P> {
     list(input: DirectoryAccess<P> & Readonly<{
         lifecycle?: UnarchivedLifecycle;
         titleContains?: string;
+        pinnedFirst?: true;
     }>): Reply<SessionListPage>;
     listArchived(input: DirectoryAccess<P> & Readonly<{
         from: string | null;
@@ -3073,6 +3088,7 @@ export { sessionModesBlock } from './block.ts';
 export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, runStartBar, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type IngressFacts, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
 export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
+export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { continuesFrom } from './continuity.ts';
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts';
@@ -3612,6 +3628,7 @@ export {};
 import type { SessionPermissionChangeBasis } from './permission-values.ts';
 import { type SessionIntakeLimits } from './intake.ts';
 import type { IntakeTerms } from './input-sources.ts';
+import type { TakeBackFacts } from './take-back.ts';
 import type { CompactionContext, Message } from '@omne-harness/message';
 import type { AdvanceRef, InitialBatch, InputId, RunId, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
 import type { AutoArchivePolicy, BoundedClose, ControlIntent, IdleCoverage, IdleObservation, Participation, ProducerRef, RecoveryTask, RoutedInput, RunTerminal, SessionWaiting, Waiting, WorkSnapshot } from './values.ts';
@@ -3779,6 +3796,7 @@ export type IngressFacts = Readonly<{
 }>;
 export type DecideReads = Readonly<{
     ingress?: IngressFacts;
+    takeBack?: TakeBackFacts | null;
     permissionChange?: SessionPermissionChangeBasis;
     intakeLimits?: SessionIntakeLimits;
     history?: SessionHistoryReads;
@@ -4201,6 +4219,7 @@ export declare const INGRESS_FAMILIES: Readonly<{
     readonly create: 'session-public/1-create';
     readonly mode: 'session-public/1-mode';
     readonly withdraw: 'session-public/1-withdraw';
+    readonly takeBack: 'session-public/1-take-back';
 }>;
 export type IngressFamily = (typeof INGRESS_FAMILIES)[keyof typeof INGRESS_FAMILIES];
 export declare function deriveIngressOperation(family: IngressFamily, fields: readonly string[]): SessionOperationId;
@@ -4459,7 +4478,7 @@ export type SessionBlockDeclaration = Readonly<{
     consumers: readonly ('model' | 'coordinator')[];
     schema: Adoption;
 }>;
-export type MutationName = 'addTodo' | 'removeTodo' | 'markTodoComplete' | 'accept' | 'withdrawInput' | 'startRun' | 'claim' | 'reload' | 'recordMessage' | 'preserveResult' | 'completeConsumption' | 'completeExternalConsumption' | 'bindExternalCall' | 'commitDerived' | 'release' | 'control' | 'finishRun' | 'create' | 'completeInitialization' | 'change' | 'setResident' | 'recordCommand' | 'requestCompaction' | 'startCompaction' | 'endCompaction' | 'configureAutoArchive' | 'considerAutoArchive' | 'recordIdle' | 'interrupt' | 'cancelRun' | 'stopCall' | 'retryRun' | 'freeze' | 'receive';
+export type MutationName = 'addTodo' | 'removeTodo' | 'markTodoComplete' | 'accept' | 'withdrawInput' | 'takeBackInput' | 'startRun' | 'claim' | 'reload' | 'recordMessage' | 'preserveResult' | 'completeConsumption' | 'completeExternalConsumption' | 'bindExternalCall' | 'commitDerived' | 'release' | 'control' | 'finishRun' | 'create' | 'completeInitialization' | 'change' | 'setResident' | 'recordCommand' | 'requestCompaction' | 'startCompaction' | 'endCompaction' | 'configureAutoArchive' | 'considerAutoArchive' | 'recordIdle' | 'interrupt' | 'cancelRun' | 'stopCall' | 'retryRun' | 'freeze' | 'receive';
 export type Mutations = Pick<SessionWork<never> & SessionManagement<never> & SessionReconciliation<never>, MutationName>;
 export type SessionCommand = {
     readonly [K in MutationName]: Readonly<{
@@ -4821,8 +4840,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:0f9c4b88dc01f8a7f98bafa70b7cfda3ce5f1d93a13d8872f37854d165452a05";
-export declare const SESSION_RELEASE_DIGEST = "sha256:0f9c4b88dc01f8a7f98bafa70b7cfda3ce5f1d93a13d8872f37854d165452a05";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:e5d52f38105a2cabb3791e3a34163ac96fd06e5ee0e2e428d87769403a8c2989";
+export declare const SESSION_RELEASE_DIGEST = "sha256:e5d52f38105a2cabb3791e3a34163ac96fd06e5ee0e2e428d87769403a8c2989";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5041,6 +5060,35 @@ export declare function stoppedText(message: string, stop: BackgroundCallStop): 
 export declare function stopInputId(record: BackgroundCallRecord, operation: SessionOperationId): InputId;
 export declare function namedText(message: string, record: BackgroundCallRecord): Block;
 export declare function stopReminderInput(record: BackgroundCallRecord, stop: BackgroundCallStop, source: InputSourceName): Ordinary;
+export {};
+```
+
+## 声明文件 `take-back.d.ts`
+
+```ts
+import type { TenantId } from '@omne-harness/legal-identity';
+import type { HistoryEntry } from './faces.ts';
+import type { InputId, SessionId, SessionOperationId } from './identity.ts';
+import type { AdmittedSource } from './input-sources.ts';
+import type { DecideReads, Decision } from './judgments.ts';
+import type { SessionCommand } from './ports.ts';
+import type { WorkSnapshot } from './values.ts';
+type TakeBack = Extract<SessionCommand, {
+    kind: 'takeBackInput';
+}>;
+export type TakeBackFacts = Readonly<{
+    role: AdmittedSource['role'];
+    read: boolean;
+}>;
+export declare const TAKE_BACK_KINDS: readonly [
+    "intake.routed",
+    "message.delivered"
+];
+export declare const takeBackOf: (tenant: TenantId, session: SessionId, input: InputId) => SessionOperationId;
+type Row = Pick<HistoryEntry, 'kind' | 'payload'>;
+export declare function takeBackFacts(input: InputId, newestFirst: Iterable<Row>): TakeBackFacts | null | 'unreadable';
+export declare function takeBackReads(command: SessionCommand, log: readonly HistoryEntry[] | undefined): Pick<DecideReads, 'takeBack'>;
+export declare function decideTakeBack(snapshot: WorkSnapshot, command: TakeBack, { takeBack }: Pick<DecideReads, 'takeBack'>): Decision;
 export {};
 ```
 
@@ -5795,6 +5843,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
             run: RunId | null;
         }>[];
         deliveredTail?: readonly InputId[];
+        takenBack?: readonly InputId[];
         liveFrames?: readonly Readonly<{
             input: InputId;
             frame: import("./live-fold.ts").LiveFrameFact;
@@ -6506,6 +6555,10 @@ export type DeclarationChange = Readonly<{
     value: string | null;
     authorization: DurableEvidence;
 }> | Readonly<{
+    kind: 'pinned';
+    value: boolean;
+    authorization: DurableEvidence;
+}> | Readonly<{
     kind: 'declaration';
     item: string;
     value: JsonValue | null;
@@ -6654,6 +6707,7 @@ export type WorkSnapshot = Readonly<{
         run: RunId | null;
     }>[];
     deliveredTail?: readonly InputId[];
+    takenBack?: readonly InputId[];
     liveFrames?: readonly Readonly<{
         input: InputId;
         frame: LiveFrameFact;

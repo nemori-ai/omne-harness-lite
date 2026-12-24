@@ -152,6 +152,32 @@
   .omne-session-item-tail:empty {
     display: none;
   }
+  .omne-session-item-pin {
+    flex: none;
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+    color: var(--omne-ink-faint);
+  }
+  /* The row whose menu is open keeps the ground of the pointer, which has moved on to the menu. */
+  .omne-session-item[data-asked] {
+    background: var(--omne-hover);
+  }
+  /* The side bar draws no lines: a gap sets the pinned rows apart. */
+  .omne-session-items li[data-pinned] + li:not([data-pinned]) {
+    margin-block-start: var(--omne-space-block);
+  }
+  /* The field stands in the room of the row it renames, so no row below moves. */
+  .omne-session-item-naming {
+    display: grid;
+    grid-template-areas: 'row';
+    align-items: center;
+  }
+  .omne-session-item-naming > * {
+    grid-area: row;
+  }
+  .omne-session-item-naming > .omne-session-item {
+    visibility: hidden;
+  }
   .omne-session-item-meta,
   .omne-archived-meta {
     display: flex;
@@ -881,8 +907,8 @@
    rows fade out over its end padding, fast at first: no edge cuts a row above the sheet, and the fade asks nothing
    of the sheet's corners. The bar keeps its ink. */
   .omne-conversation:has(
-      + .omne-conversation-end + .omne-call-deck > :is(.omne-composer, .omne-call-bar):first-child
-    ) {
+    + .omne-conversation-end + .omne-call-deck > :is(.omne-composer, .omne-call-bar):first-child
+  ) {
     margin-bottom: calc(var(--spacing) * -3);
     mask:
       linear-gradient(black, black) right / var(--omne-scrollbar-size) 100% no-repeat,
@@ -953,6 +979,26 @@
   .omne-session-work-list {
     margin: 0;
     padding-left: 1.25em;
+  }
+  /* The two ways out of the line stand right after the words they are about, and never on a line of their own words. */
+  .omne-waiting-words {
+    margin-right: var(--spacing);
+    overflow-wrap: anywhere;
+  }
+  .omne-waiting-actions {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+  .omne-taken-back,
+  .omne-given-back {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing);
+  }
+  .omne-given-back {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    white-space: nowrap;
   }
   /* A failed run's notice stands under its line and is never squeezed by the transcript's scrolling column. */
   .omne-waiting {

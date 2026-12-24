@@ -30,6 +30,7 @@ export const EVAL_DROPPED_ROWS: readonly string[] = Object.freeze([
   'live-access',
   'canvas-access',
   'browser-access',
+  'computer-access',
   'plugin-access',
   'plugin-host',
   'plugin-notification',

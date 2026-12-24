@@ -4,21 +4,29 @@ import {
   type AppIdentity,
   type AppInfo,
   type AppPlace,
+  type Denied,
+  type DesktopScreen,
   type ElementInfo,
   type ElementRef,
   type Found,
+  type KeepOutView,
   type Launch,
+  type ListChange,
   type Permission,
   type ReadPart,
   type Reading,
   type Refusal,
+  type ScreenPart,
+  type ScreenPicture,
   type WindowBrief,
   type WindowFrame,
   type WindowInfo,
   type WindowRef,
 } from '@omne-harness/computer-contract'
-import type { AppRun, DesktopEyes, Look, SeenElement, SeenWindow } from './eyes.ts'
+import type { AppRun, DesktopEyes, Look, PictureKept, SeenElement, SeenWindow } from './eyes.ts'
+import { keepOutView, listFor } from './list.ts'
 import { judgeApp, type Exclusion, type Judged } from './rules.ts'
+import { pictureOfScreen } from './whole-screen.ts'
 
 export type DesktopPolicy = Readonly<{
   startWaitMs: number
@@ -38,12 +46,19 @@ export const DEFAULT_DESKTOP_POLICY: DesktopPolicy = {
   windows: 16,
 }
 
+export type TenantSays = Readonly<{
+  changes(tenant: string): Promise<readonly ListChange[] | undefined>
+  denied(tenant: string): Promise<readonly Denied[] | undefined>
+}>
+
 export type DesktopOptions = Readonly<{
   eyes: DesktopEyes
-  /** The one tenant this desktop belongs to; undefined while there is none. */
   owner: () => Promise<string | undefined>
-  listed: () => readonly Exclusion[]
+  given: readonly Exclusion[]
+  /** What the tenant says of it, read anew each time; undefined: it cannot be read, and then nothing is looked at. */
+  tenant: TenantSays
   now: () => string
+  mark: string
   policy?: Partial<DesktopPolicy>
 }>
 
@@ -56,9 +71,10 @@ type Held = {
 type Seen = Extract<Look, { kind: 'seen' }>
 type Known = Readonly<{ run: AppRun; judged: Judged }>
 type Place = Readonly<{ known: Known; held: Held }>
+type Refused = Extract<Answer<never>, { kind: 'refused' }>
 
 const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
-const refused = (refusal: Refusal): Extract<Answer<never>, { kind: 'refused' }> => ({
+const refused = (refusal: Refusal): Refused => ({
   kind: 'refused',
   refusal,
 })
@@ -87,7 +103,7 @@ export class Desktop {
   ): Promise<Answer<AppIdentity & AppPlace>> {
     const away = await this.away(tenant, [])
     if (away !== undefined) return away
-    const known = await this.named(app)
+    const known = await this.named(tenant, app)
     if ('kind' in known) return known
     const { run } = known
     return given({
@@ -100,7 +116,8 @@ export class Desktop {
   async apps(tenant: string): Promise<Answer<readonly AppInfo[]>> {
     const away = await this.away(tenant, [])
     if (away !== undefined) return away
-    const all = await this.known()
+    const all = await this.known(tenant)
+    if ('kind' in all) return all
     return given(
       all
         .filter(({ run }) => !run.app.ours && run.app.part !== 'authorization')
@@ -119,7 +136,7 @@ export class Desktop {
   ): Promise<Answer<WindowBrief>> {
     const away = await this.away(tenant, ['accessibility'])
     if (away !== undefined) return away
-    const allowed = await this.allowed(input.allowed)
+    const allowed = await this.allowed(tenant, input.allowed)
     if ('kind' in allowed) return allowed
     const started = await this.running(allowed)
     if ('kind' in started) return started
@@ -202,6 +219,35 @@ export class Desktop {
     return away ?? given({ missing: await this.eyes.guide(permissions) })
   }
 
+  async screens(tenant: string): Promise<Answer<readonly DesktopScreen[]>> {
+    return (await this.away(tenant, ['screen-recording'])) ?? given(await this.eyes.screens())
+  }
+
+  async screenPicture(
+    tenant: string,
+    input: Readonly<{ screen: string; part: ScreenPart | null }>,
+  ): Promise<Answer<ScreenPicture>> {
+    const away = await this.away(tenant, ['screen-recording'])
+    if (away !== undefined) return away
+    const listed = await this.listFor(tenant)
+    if ('kind' in listed) return listed
+    const denied = await this.options.tenant.denied(tenant)
+    if (denied === undefined) return refused({ why: 'away', because: 'list-unread' })
+    const screen = (await this.eyes.screens()).find(({ id }) => id === input.screen)
+    if (screen === undefined) return refused({ why: 'closed' })
+    const part = input.part ?? { x: 0, y: 0, ...screen.pixels }
+    const taken = await pictureOfScreen(this.eyes, { screen, part }, { listed, denied })
+    return taken === 'gone' ? refused({ why: 'closed' }) : given(taken)
+  }
+
+  async keepOut(tenant: string): Promise<Answer<KeepOutView>> {
+    const away = await this.away(tenant, [])
+    if (away !== undefined) return away
+    const denied = await this.options.tenant.denied(tenant)
+    if (denied === undefined) return refused({ why: 'away', because: 'list-unread' })
+    return given(keepOutView(await this.eyes.apps(), this.options.given, denied))
+  }
+
   /** Lets go of one window, or of all this scope has. The windows themselves stay as they are. */
   async done(
     tenant: string,
@@ -244,14 +290,23 @@ export class Desktop {
       : refused({ why: 'needs-permission', missing: [first, ...rest] })
   }
 
-  private async known(): Promise<readonly Known[]> {
-    const listed = this.options.listed()
+  private async listFor(tenant: string) {
+    const changes = await this.options.tenant.changes(tenant)
+    return changes === undefined
+      ? refused({ why: 'away', because: 'list-unread' })
+      : listFor(this.options.given, changes)
+  }
+
+  private async known(tenant: string): Promise<readonly Known[] | Refused> {
+    const listed = await this.listFor(tenant)
+    if ('kind' in listed) return listed
     return (await this.eyes.apps()).map(run => ({ run, judged: judgeApp(run.app, listed) }))
   }
 
   /** By its key, else by its name; a name two applications have is nobody's. */
-  private async named(app: string) {
-    const all = await this.known()
+  private async named(tenant: string, app: string) {
+    const all = await this.known(tenant)
+    if ('kind' in all) return all
     const exact = all.find(({ run }) => run.app.key === app)
     const wanted = plain(app)
     const same = all.filter(({ run }) => plain(run.app.name) === wanted)
@@ -266,8 +321,8 @@ export class Desktop {
     return standing === 'off-limits' ? refused({ why: 'off-limits', by, words }) : known
   }
 
-  private async allowed({ app, class: asked }: Allowed) {
-    const known = await this.named(app)
+  private async allowed(tenant: string, { app, class: asked }: Allowed) {
+    const known = await this.named(tenant, app)
     if ('kind' in known) return known
     return known.judged.class === asked
       ? known
@@ -287,6 +342,7 @@ export class Desktop {
   private async chosen(scope: string, run: string, wanted: WindowRef | null) {
     const windows = await this.eyes.windows(run)
     if (windows === 'withheld') return refused({ why: 'app-withheld' })
+    if (windows === 'no-answer') return refused({ why: 'not-answering' })
     if (windows === 'gone' || windows.length === 0) return refused({ why: 'no-window' })
     if (wanted !== null) {
       const held = this.scopes.get(scope)?.get(wanted)
@@ -305,7 +361,7 @@ export class Desktop {
     const [oldest] = mine.keys()
     if (oldest !== undefined && mine.size >= this.policy.windows) this.drop(scope, oldest)
     this.scopes.set(scope, mine)
-    const held: Held = { ref: `w${(this.minted += 1)}`, run, id, look: 0 }
+    const held: Held = { ref: `w${this.options.mark}-${(this.minted += 1)}`, run, id, look: 0 }
     mine.set(held.ref, held)
     return held
   }
@@ -319,8 +375,11 @@ export class Desktop {
     const away = await this.away(tenant, needs)
     if (away !== undefined) return away
     const held = this.scopes.get(scope)?.get(input.window)
-    const known = await this.allowed(input.allowed)
-    if ('kind' in known) return known
+    const known = await this.allowed(tenant, input.allowed)
+    if ('kind' in known) {
+      if (known.refusal.why === 'off-limits') this.drop(scope, input.window)
+      return known
+    }
     if (held === undefined || held.run !== known.run.run) return refused({ why: 'closed' })
     return { known, held }
   }
@@ -403,9 +462,8 @@ export class Desktop {
     longSide: number,
   ): Promise<Answer<WindowFrame>> {
     const image = await this.eyes.picture(held.id, under, longSide)
-    if (image === 'gone') return refused({ why: under === null ? 'closed' : 'stale' })
-    if (image === 'withheld') return refused({ why: 'app-withheld' })
-    if (image === 'not-on-screen') return refused({ why: 'not-on-screen' })
+    if (typeof image === 'string')
+      return refused({ why: WHY[image] ?? (under === null ? 'closed' : 'stale') })
     return given({ window: held.ref, image, takenAt: this.options.now() })
   }
 
@@ -455,9 +513,16 @@ const infoOf = (ref: WindowRef, { title, width, height }: SeenWindow): WindowInf
   height,
 })
 
+const WHY = {
+  gone: undefined,
+  withheld: 'app-withheld',
+  'not-on-screen': 'not-on-screen',
+  'passwords-unsure': 'passwords-unsure',
+  'no-answer': 'not-answering',
+} as const satisfies Record<PictureKept, Refusal['why'] | undefined>
+
 function lookLost(seen: Look, gone: 'closed' | 'stale' = 'closed') {
-  if (seen.kind === 'gone') return refused({ why: gone })
-  return seen.kind === 'withheld' ? refused({ why: 'app-withheld' }) : undefined
+  return seen.kind === 'seen' ? undefined : refused({ why: WHY[seen.kind] ?? gone })
 }
 
 function readingOf(seen: Seen): Reading {

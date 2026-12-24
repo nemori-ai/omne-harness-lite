@@ -15,7 +15,7 @@ import { plainOf } from '../../support/protocol-clients.ts'
 import { textsOf } from '../../support/texts.ts'
 
 const computer = join(import.meta.dirname, '../../../../../packages/computer')
-const HELPER = join(computer, 'computer-helper/out/trial/OMNE Trial Helper.app')
+const HELPER = join(computer, 'computer-helper/dist/trial/OMNE Trial Helper.app')
 type Question = Readonly<{ id: string; ask: string; answer: string | readonly string[] | null }>
 
 const [directory, dollars, model, ...only] = process.argv.slice(2)

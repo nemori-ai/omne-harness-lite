@@ -487,7 +487,7 @@
       "id": "session-handoff",
       "plugin": "sessionHandoffRow",
       "config": {
-        "combinationVersion": "session-composite/51"
+        "combinationVersion": "session-composite/52"
       }
     },
     {
@@ -499,7 +499,7 @@
       "id": "agent-journal",
       "plugin": "agentJournalRow",
       "config": {
-        "combinationVersion": "session-composite/51"
+        "combinationVersion": "session-composite/52"
       }
     },
     {
@@ -1521,6 +1521,11 @@
     {
       "id": "browser-access",
       "plugin": "browserAccessRow",
+      "config": {}
+    },
+    {
+      "id": "computer-access",
+      "plugin": "computerAccessRow",
       "config": {}
     },
     {
