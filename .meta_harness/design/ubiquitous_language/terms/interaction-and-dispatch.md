@@ -30,7 +30,7 @@
 
 - **控制边界**：派发者可显式撤回 spawn／delegate 的工作；父 Run 停止不自动停止子会话执行，报告结束派发而不决定子 Run 终态。只有[承载会话](#ul-carrier-session--承载会话--carrier-session)例外：它那一轮被取消时，它派出去的、还在跑的节点一并停下。
 - **形态**：过程
-- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 34）
+- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 35）
 - **注意 ①**：**两处分水岭，各自只有一条。**`spawn` 与 `delegate` 只差
   「**它带着什么开始干活**」——**一个带副本加交代，一个只带交代**；
   `spawn`/`delegate` 与 `handoff` 只差
@@ -65,7 +65,7 @@
 
 - **形态**：属性
 - **出处**：[元能力：三种派发模式](../../product/meta-capabilities/design.md#三种派发模式) ·
-  [元能力：一次报告与后续消息](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 34）
+  [元能力：一次报告与后续消息](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 35）
 - **别混 ①**：与「**派发出去的 agent**」不是一回事——**后者含 `handoff`，它不含**。
   [agent 间通信](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)对两者一视同仁
 - **别混 ②**：**与 [agent 类型](capabilities-and-composition.md#ul-agent-type--agent-类型--agent-type)不是一回事**——
@@ -96,7 +96,7 @@
 
 - **归档边界**：接收会话归档期间拒绝新的消息，告知发送方；既有执行的迟到结果和账不丢失，也不作为新任务入队。
 - **形态**：规则
-- **出处**：[元能力：双向通信与消息失败](../../product/meta-capabilities/design.md#双向通信与消息失败)（rev 34）
+- **出处**：[元能力：双向通信与消息失败](../../product/meta-capabilities/design.md#双向通信与消息失败)（rev 35）
 - **注意 ①**：**「没有归档」就是通路存在的条件**——一个会话已被归档的 agent，不是「暂时联系不上」，是这条通路不存在了。
   **没有删除会话的概念，也就没有「会话结束」这回事**
 - **注意 ②**：**发不出去时要说清是哪一条不满足**：对方不存在或不在本租户（两者答同一句）、对方已归档、发给了自己、此刻不许。
@@ -124,7 +124,7 @@
 > **a report comes once**, messages any number of times.
 
 - **形态**：对象
-- **出处**：[元能力：报告与消息是两样东西](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 34）
+- **出处**：[元能力：报告与消息是两样东西](../../product/meta-capabilities/design.md#一次报告与后续消息)（rev 35）
 - **⚠️ 它终结的是这次派发，不是那个会话。**[子 agent](#ul-subagent--子-agent--subagent) 交回报告之后，
   它的会话不会因此归档，也不据此认定子 Run 终态；后续消息仍须满足[当前通信准入](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)。
   **不点破这一条，就会被做成「报告一到就把那个会话收掉」——而且不报错**
@@ -149,7 +149,7 @@
 > dispatching tool call.**
 
 - **形态**：对象
-- **出处**：[元能力：Agents 派发与通信](../../product/meta-capabilities/design.md#agents-派发与通信)（rev 34）
+- **出处**：[元能力：Agents 派发与通信](../../product/meta-capabilities/design.md#agents-派发与通信)（rev 35）
 - **身份靠什么**：受理时定下的派发标识；建出的会话的身份由它派生，所以重做认回同一个会话
 - **怎么生怎么灭**：受理即生；`spawn`、`delegate` 以报告成立、失败或撤回了结，`handoff` 以会话建成或建不成了结。了结之后仍读得到
 - **别混 ①**：**不是[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)**。派发了结了，那个会话照旧在
@@ -166,7 +166,7 @@
 > person; both a person and the launching agent can interrupt it.
 
 - **形态**：过程
-- **出处**：[元能力：DynamicWorkflow 动态工作流](../../product/meta-capabilities/design.md#dynamicworkflow-动态工作流)（rev 34）；负责人 2026-12-02
+- **出处**：[元能力：DynamicWorkflow 动态工作流](../../product/meta-capabilities/design.md#dynamicworkflow-动态工作流)（rev 35）；负责人 2026-12-02
 - **别混 ①**：**不是这个会话换上的环**——发起它的会话照旧用自己的环
 - **别混 ②**：**不是 Code 的程序**——程序只编排工具调用，在前台或后台跑，进程丢了不续跑；动态工作流还能派 agent，进程丢了接着走
 - **注意 ①**：每一次留下一个[承载会话](#ul-carrier-session--承载会话--carrier-session)与一条[派发记录](#ul-dispatch-record--派发记录--dispatch-record)，那两样才是有身份的东西
@@ -185,7 +185,7 @@
 > told and returned.
 
 - **形态**：变体（父：[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)）
-- **出处**：[元能力：谁在跑它，人怎样看](../../product/meta-capabilities/design.md#谁在跑它人怎样看)（rev 34）；负责人 2026-12-02
+- **出处**：[元能力：谁在跑它，人怎样看](../../product/meta-capabilities/design.md#谁在跑它人怎样看)（rev 35）；负责人 2026-12-02
 - **别混**：**不是 agent 节点的子会话**——图里一个派 agent 的节点另有它自己的子会话，在承载会话的下一层
 - **注意 ①**：它在会话树里占一层
 - **注意 ②**：它的那一轮被取消时，它派出去的、还在跑的节点一并停下。别的会话被取消时不替子会话取消
@@ -294,7 +294,7 @@
 > is guessed.
 
 - **形态**：属性
-- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 34） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 8）
+- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 35） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 8）
 - **别混**：不是[放行详情](#ul-release-detail--放行详情--release-detail)——详情讲这一次要做什么，只给人看；放行目标参加判断与核对。也不是[秘密去处](#ul-secret-destination--秘密去处--secret-destination)——去处管一个秘密值可以填进哪里，由消费它的设施另核
 - **注意 ①**：**有放行目标不等于持续授权按目标给**：一项权限声明了自己带目标，卡片上的持续三档才只管这个目标
 - **注意 ②**：**目标变了，动作不执行**：人作答之后变了，这次不执行；执行到一半变了，后面的步骤不做。这不是再判一次许不许
@@ -395,7 +395,7 @@
 > own**. **Several questions may be asked at once.**
 
 - **形态**：过程
-- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 34）
+- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 35）
 - **别混**：与系统发起的放行卡片**问的不是一类事**——
   **问询要的是信息或选择，答复交回 agent 接着想；放行卡片问的是许不许，答复交授权的拥有者，不经 agent**。
   agent 不拿问询向人要授权：人在问询里答的话不产生任何许可
@@ -418,7 +418,7 @@
 > is needed the system raises the release card.
 
 - **形态**：过程
-- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 34）
+- **出处**：[元能力：`Ask()`](../../product/meta-capabilities/design.md#meta-ask)（rev 35）
 - **别混**：agent 主动问人的有[问询](#ul-inquiry--问询--inquiry)与[表单卡](#ul-form-card--表单卡--form-card)，都不产生许可
 
 ### UL-session-authorization-context · 会话授权上下文 · Session Authorization Context
@@ -436,7 +436,7 @@
 > the session's run mode.
 
 - **形态**：对象
-- **出处**：[元能力：会话授权上下文](../../product/meta-capabilities/design.md#会话授权上下文)（rev 34）
+- **出处**：[元能力：会话授权上下文](../../product/meta-capabilities/design.md#会话授权上下文)（rev 35）
 - **注意 ①**：**流水里的每一笔是一次[授权表达](#ul-authorization-expression--授权表达--authorization-expression)**，
   **三个维度**——**来源**（结构化：界面上对着条目操作 / **语义化：用嘴说**）、
   **方向**（给出 / 撤回）、**作用域**（这一次 / 本会话 / **全局，即本租户下未来所有会话**）。
@@ -477,7 +477,7 @@
 > that the setting is effective.
 
 - **形态**：对象
-- **出处**：[元能力：一笔授权表达有三个维度](../../product/meta-capabilities/design.md#会话授权上下文)（rev 34）
+- **出处**：[元能力：一笔授权表达有三个维度](../../product/meta-capabilities/design.md#会话授权上下文)（rev 35）
 - **别混**：**不是[会话授权上下文](#ul-session-authorization-context--会话授权上下文--session-authorization-context)**——
   那是流水**整份**，这是流水里的**一笔**
 - **注意 ①**：**撤回也是一笔**——**不是把先前那笔擦掉**，是往后再记一笔
@@ -494,7 +494,7 @@
 > **EN**: One reference that a dispatch gives to the child session, named by the dispatcher or added because the dispatch comes with an isolated copy. It names the dispatching session, one permission and one release target of it. At each action of the child, it counts only if the dispatcher could be released on that permission and target at that moment. It can be used many times. It is fixed when the child session is created and none is added later.
 
 - **形态**：属性
-- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 34）
+- **出处**：[元能力：派发有三种模式](../../product/meta-capabilities/design.md#三种派发模式)（rev 35）
 - **别混**：不是本次放行，那绑定一个动作、只用一次；也不是[授权引用](#ul-grant-reference--授权引用--grant-reference)，那是放行之后记下凭的是哪一份
 
 
@@ -516,7 +516,7 @@
 > and no other domain copies it.
 
 - **形态**：属性
-- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 34）
+- **出处**：[元能力：动作放行与环境准入](../../product/meta-capabilities/design.md#动作放行与环境准入)（rev 35）
 - **别混**：**不是[放行详情](#ul-release-detail--放行详情--release-detail)**——
   放行详情讲这次调用要做什么，写给人看；授权引用讲这次放行凭什么，记在放行判断的记录里
 - **别混**：**不是一次工具调用的引用**——调用引用点名一次调用，授权引用点名一份授权；
@@ -1921,7 +1921,7 @@
 > **EN**: Giving one browser tab to the person to operate, and getting it back when the person is done. It is two flips of the tab holder: to the person when it is given, back to the agent after the person answers the card. The agent starts it with the `handoff` command, which raises a decision card. When the tab comes back, the facility reads the page again and the original call continues with the page's new state.
 
 - **形态**：过程
-- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 34）
+- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 35）
 - **别混**：不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `handoff` 方式，那是把工作交给另一个主会话。也不是会话单元在工作进程之间的单元交接，或研发流程里的交接信息包。**正文裸写「交接」不指它**
 - **注意 ①**：人答「交回」只表示人认为做完了。页面实际是什么状态，以设施重读的为准
 - **注意 ②**：人自己[接管](#ul-take-over--接管--take-over)一个标签再还回来，不出卡片，不是页面交接，只是标签归属的翻转
@@ -1934,17 +1934,17 @@
 > **EN**: The person presses a dedicated button to take one browser tab into their own hands. If the agent is operating the tab, it stops after the input already on its way and is told. If the agent has already given the tab to the person, the person still presses take over before they can operate it. Clicking or scrolling on the picture is not a take over.
 
 - **形态**：过程
-- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 34）
+- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 35）
 - **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那由 agent 发起并出卡片；也不是工作进程之间接管一个会话单元
 
 ### UL-breaker · 熔断 · Breaker
 
-> **中**：人发现 agent 在一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)里失控时按下的按钮。这个标签当场上[锁](grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock)，agent 正在等的那一步被打断，并收到系统的说明。这一轮工作不取消，别的标签不受影响。
+> **中**：人发现 agent 在一处失控时按下的按钮。这一处是一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)、一个应用窗口、一个应用，或这台机器上的全部应用。它当场上锁（[标签锁](grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock)或[桌面锁](grounding-and-isolation.md#ul-desktop-lock--桌面锁--desktop-lock)），agent 正在等的那一步被打断，并收到系统的说明。这一轮工作不取消，别处不受影响。
 >
-> **EN**: The button the person presses when the agent is out of control in one browser tab. The tab is locked at once. The step the agent is waiting on is interrupted, and the system tells the agent what happened. The run is not cancelled, and other tabs are not affected.
+> **EN**: The button the person presses when the agent is out of control in one place: one browser tab, one application window, one application, or every application on this machine. That place is locked at once, by a tab lock or a desktop lock. The step the agent is waiting on is interrupted, and the system tells the agent what happened. The run is not cancelled, and other places are not affected.
 
 - **形态**：过程
-- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 34）
+- **出处**：[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 35）；[元能力：Computer() 图形界面操作](../../product/meta-capabilities/design.md#meta-computer)（rev 35）
 - **别混**：不是取消一轮工作，也不是调用外部服务时按失败率断开的那种熔断
 
 ### UL-window-handoff · 窗口交接 · Window Handoff
@@ -1954,7 +1954,7 @@
 > **EN**: Giving one thing to the person to operate: one application window, all windows of one application, or one dialog of the system, and getting it back when the person is done. The agent starts it with the `handoff` command, which raises a decision card. For application windows it is two flips of the window holder: to the person when they are given, back to the session after the person answers the card. A dialog of the system is held by no session, so nothing flips. After it comes back, everything the agent saw before and every reference from then is void, and the agent looks again first.
 
 - **形态**：过程
-- **出处**：[元能力：Computer() 图形界面操作](../../product/meta-capabilities/design.md#meta-computer)（rev 34）
+- **出处**：[元能力：Computer() 图形界面操作](../../product/meta-capabilities/design.md#meta-computer)（rev 35）
 - **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那交的是 agent 自己浏览器里的一个标签；也不是[座位借用](grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan)：交接是请人来做，借用是请人让 agent 来做。**正文裸写「交接」不指它**
 - **注意 ①**：人不等卡片、自己接手一个窗口再还回来，只是窗口归属的翻转，不是窗口交接
 - **注意 ②**：卡片因工作结束而作废时没有第二次翻转：窗口留在人手里，到 agent 下一次用到它时收回，人也可以自己还

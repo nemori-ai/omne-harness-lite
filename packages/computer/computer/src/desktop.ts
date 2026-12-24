@@ -190,7 +190,7 @@ export class Desktop {
   /** Also those it was kept from: a lock is seen, and taken off, where it is in somebody's way. */
   private seenOf(mine: ReadonlyMap<WindowRef, Held>): readonly string[] {
     return [...mine.values()]
-      .filter(({ look, run, key }) => look > 0 || this.keeper.keptBy({ run, window: key }))
+      .filter(({ look, run, key }) => look > 0 || this.keeper.stands({ run, window: key }))
       .map(({ key }) => key)
   }
   private viewerOf(window: string): string | undefined {
@@ -319,7 +319,7 @@ export class Desktop {
     const isFile = taken.file !== undefined && window.document === taken.file
     const at = { run: taken.run, id: window.id, key: keyOf(taken.run, window) }
     const other = isFile ? undefined : await this.keptBack(known, at, input.allowed)
-    if (this.keeper.keptBy({ run: at.run, window: at.key })) this.hold(scope, of, window)
+    if (this.keeper.stands({ run: at.run, window: at.key })) this.hold(scope, of, window)
     const stopped = this.stopped(call, at) ?? lookLost(seen) ?? other
     if (stopped !== undefined) return stopped
     const held = this.hold(scope, of, window)
@@ -485,7 +485,8 @@ export class Desktop {
       {
         listed,
         denied,
-        theirs: ({ run, number }) => this.keeper.hides(run, keyOf(run, { number })),
+        theirs: ({ run, number }) =>
+          this.keeper.keptBy({ run, window: keyOf(run, { number }) }) !== undefined,
       },
     )
     return this.stopped() ?? (taken === 'gone' ? refused({ why: 'closed' }) : given(taken))

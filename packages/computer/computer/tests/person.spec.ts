@@ -235,6 +235,30 @@ describe('a window the person takes over', () => {
     expect([account.windows, account.sides]).toEqual([{}, {}])
   })
 
+  it('has what came up in its application since with it, until it is given back', async () => {
+    const { desktop, paper, begun, open } = world()
+    const { key } = await begun()
+    const other = sheet('Sheet', 'sheet#1', '6').windows[0]!
+    paper.apps[0]!.windows.push(other)
+    const wanted = { allowed: { app: 'Sheet', class: 'ordinary', site: null } as const }
+    const many = (await desktop.open('mine', 't', { ...wanted, window: null })) as any
+    const [, mine] = many.refusal.windows
+    const opened = () => desktop.open('mine', 't', { ...wanted, window: mine.window })
+    expect(await opened()).toMatchObject({ kind: 'given' })
+    await desktop.person.take('mine', key, null)
+    expect(await opened()).toMatchObject({ kind: 'given' })
+
+    paper.apps[0]!.windows = [{ ...other, id: '8', title: 'Sign in' }]
+    expect(await open('Sheet', 'u')).toEqual(WITH_PERSON)
+    expect((await desktop.person.windows('mine')) as any).toMatchObject({
+      value: {
+        windows: expect.not.arrayContaining([expect.objectContaining({ title: 'Sign in' })]),
+      },
+    })
+    await desktop.person.giveBack('mine', key, 'done')
+    expect(await open('Sheet', 'u')).toMatch(/^wm-/u)
+  })
+
   it('is not in a picture of the screen, nor is what came up in its application since, nor one that is locked', async () => {
     const { desktop, paper, eyes, begun, open } = world()
     const { key } = await begun()

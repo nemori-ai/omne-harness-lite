@@ -200,7 +200,7 @@
 > environment**, so when it goes, **all of them go with it**.
 
 - **形态**：对象
-- **出处**：[元能力：`Shell()`](../../product/meta-capabilities/design.md#meta-shell)（rev 34） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
+- **出处**：[元能力：`Shell()`](../../product/meta-capabilities/design.md#meta-shell)（rev 35） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
 - **⚠️ 别混**：**不是[会话](agent-runtime-loop.md#ul-session--会话--session)。**
   两者**毫无关系**——一个是协作的归属边界，一个是执行环境里的一条命令行。
   **`Shell()` 的命令名 `create_session` / `close_session` 不改**（那是接口），
@@ -780,5 +780,15 @@
 - **形态**：属性
 - **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 10）
 - **别混**：不是[标签归属](#ul-tab-holder--标签归属--tab-holder)：归属说归谁，锁说此刻谁都不能动。也不是并发控制里的锁
+
+### UL-desktop-lock · 桌面锁 · Desktop Lock
+
+> **中**：人加在这台机器的应用上的一把锁，有三档：一个应用窗口，一个应用这一次运行的全部窗口，或全部应用。锁着时 agent 在锁住的范围里看与动都被拒绝；人照常用自己的应用。只有人能上锁、能解锁。窗口归 agent 时上锁就是[熔断](interaction-and-dispatch.md#ul-breaker--熔断--breaker)；归人时锁住那个窗口，是人离开之前让它留在自己手里，不会到时自动归还。
+>
+> **EN**: A lock the person puts on the applications of this machine, at one of three widths: one application window, all windows of one run of an application, or every application. Within the locked range the agent can neither look nor act, and the person uses their applications as usual. Only the person puts it on and takes it off. Locking while the agent holds the window is the breaker. Locking a window the person holds keeps it with them while they are away, so that it does not go back by itself.
+
+- **形态**：属性
+- **出处**：[元能力：Computer() 图形界面操作](../../product/meta-capabilities/design.md#meta-computer)（rev 35）
+- **别混**：不是[窗口归属](#ul-window-holder--窗口归属--window-holder)：归属说归谁，锁说 agent 此刻不能碰；也不是[标签锁](#ul-tab-lock--标签锁--tab-lock)，标签锁上之后人也不能操作它；也不是操作系统的锁屏
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

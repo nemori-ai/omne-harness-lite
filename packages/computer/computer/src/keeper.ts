@@ -129,19 +129,22 @@ export class Keeper {
     return this.acting.cut(which, why)
   }
 
-  keptBy({ run, window }: Somewhere): KeptBy | undefined {
+  /** What came up in an application since the person has a window there counts as theirs: a sign-in often has one of its own. */
+  keptBy(at: Somewhere): KeptBy | undefined {
+    const { run, window } = at
+    const why = this.stands(at)
+    if (why !== undefined || run === undefined || window === undefined) return why
+    const isThere = this.sides.windows.some(
+      ([one, { hold }]) => hold.holder === 'person' && runOf(one) === run,
+    )
+    return isThere && this.ownerOf(window) === undefined ? 'with-person' : undefined
+  }
+  /** A lock, or the person, at this window itself. */
+  stands({ run, window }: Somewhere): KeptBy | undefined {
     if (this.locks.may === 'locked') return 'all'
     if (run !== undefined && this.apps.has(run)) return 'app'
     const why = window === undefined ? undefined : this.sides.why(window)
     return why === 'locked' ? 'window' : why
-  }
-  /** From a picture of the screen. What came up in an application since the person has a window there is taken for theirs. */
-  hides(run: string, window: string): boolean {
-    if (this.keptBy({ run, window }) !== undefined) return true
-    const theirs = this.sides.windows.some(
-      ([one, { hold }]) => hold.holder === 'person' && runOf(one) === run,
-    )
-    return theirs && this.ownerOf(window) === undefined
   }
   turnOf(window: string): number {
     return this.sides.of(window)?.turn ?? 0
