@@ -315,6 +315,20 @@ describe('finding', () => {
     ])
   })
 
+  it('by a name as a person types it, whatever signs it has', async () => {
+    const it = shop()
+    for (const path of ['app/[slug].tsx', 'app/blog/[id]/page.tsx', 'a{b.txt', 'what?.md'])
+      it.put(path, '')
+    const typed = async (name: string) =>
+      paths(await found(it, '.', { pattern: { by: 'name', name }, ignoreCase: true }))
+    expect(await typed('[SLUG')).toEqual(['app/[slug].tsx'])
+    expect(await typed('[slug].tsx')).toEqual(['app/[slug].tsx'])
+    expect(await typed('[id]')).toEqual(['app/blog/[id]'])
+    expect(await typed('a{b')).toEqual(['a{b.txt'])
+    expect(await typed('what?')).toEqual(['what?.md'])
+    expect(await typed('*.tsx')).toEqual(['app/[slug].tsx', 'app/blog/[id]/page.tsx'])
+  })
+
   it('lines by a text or an expression, with their numbers, and says what was left out', async () => {
     const it = shop()
     const text = { by: 'text', text: 'discount' } as const

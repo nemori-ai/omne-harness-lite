@@ -869,7 +869,7 @@ export type FileBatchRecognition = {
     readonly matchingPrepared: readonly string[];
     readonly conflicting: readonly string[];
 };
-export type FileSkipReason = 'binary' | 'excluded' | 'ignored' | 'link' | 'nameNotUtf8' | 'otherVolume' | 'outsideScope' | 'rulesUnread' | 'shared' | 'tooLarge' | 'unreadable';
+export type FileSkipReason = 'binary' | 'excluded' | 'ignored' | 'link' | 'longLine' | 'nameNotUtf8' | 'otherVolume' | 'outsideScope' | 'rulesUnread' | 'shared' | 'tooLarge' | 'unreadable';
 export type FileSkips = {
     readonly why: FileSkipReason;
     readonly count: number;
@@ -878,6 +878,9 @@ export type FileSkips = {
 export type FileSearchPattern = {
     readonly by: 'name';
     readonly glob: string;
+} | {
+    readonly by: 'part';
+    readonly part: string;
 } | {
     readonly by: 'text';
     readonly text: string;

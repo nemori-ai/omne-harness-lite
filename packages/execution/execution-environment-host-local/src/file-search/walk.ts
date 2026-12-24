@@ -248,15 +248,23 @@ class Walk {
     }
     const text = new TextDecoder().decode(bytes)
     if (!pattern.mayHold(text)) return undefined
-    let number = 0
+    let [number, lines, characters] = [0, 0, 0]
     for (const line of linesOf(text)) {
-      const stopped = number > done ? await this.stopBeforeLine(number - done) : undefined
+      const due = lines >= LINES_PER_TURN || characters >= pattern.longest
+      if (due) [lines, characters] = [0, 0]
+      const stopped = number > done ? await this.stopBeforeLine(due) : undefined
       if (stopped !== undefined) {
         this.position = { path, line: number }
         return stopped
       }
       number++
       if (number <= done) continue
+      lines++
+      if (line.length > pattern.longest) {
+        this.skip('longLine', path)
+        continue
+      }
+      characters += line.length
       const at = pattern.find(line)
       if (at >= 0) this.hit(path, found, { number, excerpt: excerptOf(line, at) })
     }
@@ -264,9 +272,9 @@ class Walk {
     return undefined
   }
 
-  private async stopBeforeLine(read: number): Promise<Stopped | undefined> {
+  private async stopBeforeLine(due: boolean): Promise<Stopped | undefined> {
     if (this.isFull()) return 'hits'
-    if (read % LINES_PER_TURN !== 0) return undefined
+    if (!due) return undefined
     await turn()
     return this.isLate() ? 'time' : undefined
   }

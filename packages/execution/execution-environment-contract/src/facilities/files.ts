@@ -59,12 +59,13 @@ export type FileBatchRecognition = {
   readonly conflicting: readonly string[]
 }
 
-/** Why one entry was left out, or one directory not entered, of a list or a search that went on without it. */
+/** Why one entry or line was left out, or one directory not entered, of a list or a search that went on without it. */
 export type FileSkipReason =
   | 'binary'
   | 'excluded'
   | 'ignored'
   | 'link'
+  | 'longLine'
   | 'nameNotUtf8'
   | 'otherVolume'
   | 'outsideScope'
@@ -79,9 +80,10 @@ export type FileSkips = {
   readonly first: readonly string[]
 }
 
-/** A glob with a slash is about the path below the start, one without about the name. An expression is RE2. */
+/** With a slash, a glob or a part is about the path below the start. A part is as written, or a glob when it has a star. */
 export type FileSearchPattern =
   | { readonly by: 'name'; readonly glob: string }
+  | { readonly by: 'part'; readonly part: string }
   | { readonly by: 'text'; readonly text: string }
   | { readonly by: 'regex'; readonly regex: string }
 

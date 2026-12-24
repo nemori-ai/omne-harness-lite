@@ -76,6 +76,33 @@ it('stops inside a file when its time ends there, and goes on at the next line',
   expect(rest.end).toEqual({ kind: 'complete' })
 })
 
+it('its time ends between long lines too, and a line too long for the expression is told of once', async () => {
+  const long = 'x'.repeat(30_000)
+  const text = [long, 'y'.repeat(300_000), long, long, 'needle', 'y'.repeat(300_000)].join('\n')
+  const pattern = compilePattern({ by: 'regex', regex: '[mn]eedle' }, false)!
+  let after: SearchAsked['after']
+  const lines: (number | undefined)[] = []
+  let told = 0
+  for (let calls = 1; ; calls++) {
+    let clock = 0
+    const limits = { hits: 100, entries: 100, timeMs: 10, fileBytes: 1e6 }
+    const once = asked({ pattern, limits, after, now: () => (clock += 10) })
+    const found = await walkSearch(memory({ a: text }), once)
+    lines.push(...found.hits.map(hit => hit.line?.number))
+    for (const { why, count, first } of found.skipped) {
+      expect([why, first]).toEqual(['longLine', ['/w/a']])
+      told += count
+    }
+    if (found.end.kind === 'complete') {
+      expect(calls).toBeGreaterThan(1)
+      break
+    }
+    expect(found.end.stopped).toBe('time')
+    after = found.end.after
+  }
+  expect([lines, told]).toEqual([[5], 2])
+})
+
 it('neither finds nor enters what is outside the scope, by going on inside it too, and tells once', async () => {
   const outside = (path: string) => path === '/w/b' || path === '/w/a'
   const found = await walkSearch(memory(TREE), asked({ outside }))

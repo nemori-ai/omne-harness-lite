@@ -241,11 +241,49 @@ describe.each(Object.entries(TREES))('a directory %s', (way, tree) => {
     expect(await numbers({ by: 'regex', regex: '^a.c$' }, true)).toEqual([1, 2, 3])
   })
 
+  it('finds a text in a line of any length, and by an expression leaves such a line out and tells', async () => {
+    const root = await directory()
+    await put(root, { 'a.min.js': `${'xy '.repeat(100_000)}Needle\nneedle`, 'b.js': 'needle' })
+    const numbers = async (pattern: FileSearchPattern, ignoreCase: boolean) => {
+      const found = await searched(tree(), root, { pattern, ignoreCase })
+      expect(found.end).toEqual({ kind: 'complete' })
+      const lines = found.hits.map(hit => hit.line?.number)
+      return { lines, skipped: reasons(found.skipped, root) }
+    }
+    expect(await numbers(WORD, true)).toEqual({ lines: [1, 2, 1], skipped: {} })
+    expect(await numbers({ by: 'regex', regex: 'need+le' }, true)).toEqual({
+      lines: [2, 1],
+      skipped: { longLine: ['a.min.js'] },
+    })
+  })
+
+  it('finds by what a person typed: as it stands in a name, and as a glob too when it has a star', async () => {
+    const root = await directory()
+    const names = ['[slug].tsx', '[id]/page.tsx', 'a{b.txt', 'what?.md', 'a*b', 'sub/Slug.ts']
+    await put(root, Object.fromEntries(names.map(name => [name, ''])))
+    const typed = async (part: string) =>
+      (await searched(tree(), root, { pattern: { by: 'part', part }, ignoreCase: true })).hits.map(
+        hit => hit.path.slice(root.length + 1),
+      )
+    expect(await typed('slug')).toEqual(['[slug].tsx', 'sub/Slug.ts'])
+    expect(await typed('[slug')).toEqual(['[slug].tsx'])
+    expect(await typed('[id]')).toEqual(['[id]'])
+    expect(await typed('a{b')).toEqual(['a{b.txt'])
+    expect(await typed('what?')).toEqual(['what?.md'])
+    expect(await typed('a*b')).toEqual(['a*b'])
+    expect(await typed('*.ts*')).toEqual(['[id]/page.tsx', '[slug].tsx', 'sub/Slug.ts'])
+    expect(await typed('[s*')).toEqual([])
+    expect(await typed('sub/s')).toEqual(['sub/Slug.ts'])
+  })
+
   it('answers an expression that would run for ever elsewhere', async () => {
     const root = await directory()
-    await put(root, { 'a.txt': 'a'.repeat(100_000) })
+    await put(root, { 'a.txt': 'a'.repeat(30_000) })
     const pattern = { by: 'regex', regex: '(a+)+$ ' } as const
-    expect((await searched(tree(), root, { pattern })).end).toEqual({ kind: 'complete' })
+    expect(await searched(tree(), root, { pattern })).toMatchObject({
+      skipped: [],
+      end: { kind: 'complete' },
+    })
   })
 
   it('refuses a request that means nothing, and a start that is no directory', async () => {
@@ -256,6 +294,7 @@ describe.each(Object.entries(TREES))('a directory %s', (way, tree) => {
     const invalid = { kind: 'rejected', reason: 'invalidInput' }
     for (const pattern of [
       { by: 'name', glob: '' },
+      { by: 'part', part: '' },
       { by: 'name', glob: '[a' },
       { by: 'name', glob: '{a,b' },
       { by: 'text', text: '' },

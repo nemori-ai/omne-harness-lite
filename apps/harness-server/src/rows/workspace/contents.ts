@@ -1,6 +1,5 @@
 import type { BigIntStats } from 'node:fs'
 import {
-  nameGlob,
   originRef,
   type FacilityResult,
   type FileInformation,
@@ -164,7 +163,7 @@ const skippedOf = (
   skipped.map(({ why, count, first }) => ({ why, count, first: first.map(place) }))
 
 const patternOf = (pattern: FilesPattern): FileSearchPattern =>
-  pattern.by === 'name' ? { by: 'name', glob: nameGlob(pattern.name) } : pattern
+  pattern.by === 'name' ? { by: 'part', part: pattern.name } : pattern
 
 function positionBelow(start: RelativePath, after: FilesPosition): FilesPosition | null {
   if (start === ROOT_PATH) return after
