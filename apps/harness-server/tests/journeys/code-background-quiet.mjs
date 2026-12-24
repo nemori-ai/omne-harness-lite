@@ -1,6 +1,6 @@
 // CODE-A14 with the real model and the processes of a daemon: a program in the background makes a call long after
 // the Run that started it ended, while nobody touches the session. The worker must still hold the session.
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { journey, sleep } from './lib.mjs'
 
@@ -21,6 +21,14 @@ const outcomeReminders = history =>
   entries(history).filter(entry =>
     /^#\d+ message\.system_reminder: This is background call b\d+ /u.test(entry),
   )
+// The worker records each read of the work of a session: one that failed is a session it no longer held.
+const failedSessionReads = dir =>
+  readFileSync(join(dir, 'serve.out'), 'utf8')
+    .split('\n')
+    .filter(
+      line =>
+        line.includes('"name":"omne.session.readWork"') && line.includes('"outcome":"failure"'),
+    ).length
 
 await journey(
   'code-background-quiet',
@@ -41,15 +49,17 @@ await journey(
     const history = d.history('quiet')
     const reminders = outcomeReminders(history)
     const withNote = reminders.filter(entry => entry.includes(NOTE)).length
-    const unread = reminders.filter(entry => /unavailable|failed/iu.test(entry)).length
+    const refused = reminders.filter(entry => /unavailable/iu.test(entry)).length
+    const failedReads = failedSessionReads(d.dir)
     d.step(
-      `结局：等到 ${JSON.stringify(told)}；结局提醒 ${String(reminders.length)} 条，带文件内容 ${String(withNote)} 条，说失败或不可用 ${String(unread)} 条`,
+      `结局：等到 ${JSON.stringify(told)}；结局提醒 ${String(reminders.length)} 条，带文件内容 ${String(withNote)} 条，说调用不可用 ${String(refused)} 条；服务端读会话失败 ${String(failedReads)} 次`,
     )
+    // The model may write a program that fails by itself and write it again: that is not what this journey judges.
     const missed = [
       [placeholder, '发起的那一轮没有后台占位'],
-      [reminders.length === 1, '结局提醒应当恰好一条'],
-      [withNote === 1, '结局提醒没有带回文件内容'],
-      [unread === 0, '结局提醒里有失败或不可用'],
+      [withNote >= 1, '没有结局提醒带回文件内容'],
+      [refused === 0, '有结局提醒说程序的调用不可用'],
+      [failedReads === 0, '程序在跑的时候服务端有读会话失败的记录'],
     ]
       .filter(([ok]) => !ok)
       .map(([, why]) => why)
