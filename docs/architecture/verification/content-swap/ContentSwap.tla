@@ -10,6 +10,7 @@ CONSTANTS
   Protocol,     \* "check-rename" | "link-check-rename" | "exchange" | "move-away"
   ByVersion,    \* TRUE: compare the time and size of the file. FALSE: compare its content
   Serial,       \* TRUE: omne's own writers of one path take turns
+  LookAgain,    \* TRUE: after setting the held file aside, look at it again before letting it go
   Replacing,    \* how many times outside programs may replace the file
   InPlace,      \* how many times outside programs may write into the file that is there
   Crashes       \* how many times omne may stop at any point
@@ -26,13 +27,14 @@ VARIABLES
   next,         \* the next content name: every write has a content of its own
   look,         \* the inodes whose time and size look like the ones the writer was based on
   pc, seen, basis, mine, side,    \* of each omne writer
+  last,         \* what each omne writer last saw in the file it holds
   answer,       \* what each omne writer told its caller
   kept,         \* contents omne set aside for a person
   outside,      \* contents written by outside programs
   covered,      \* contents a later writer knew of when it wrote over them
   rep, inp, crash
 
-vars == <<tgt, data, used, next, look, pc, seen, basis, mine, side, answer, kept, outside,
+vars == <<tgt, data, used, next, look, pc, seen, basis, mine, side, last, answer, kept, outside,
           covered, rep, inp, crash>>
 
 Init ==
@@ -40,7 +42,7 @@ Init ==
   /\ next = 1 /\ look = {1}
   /\ pc = [w \in Writers |-> "idle"] /\ seen = [w \in Writers |-> None]
   /\ basis = [w \in Writers |-> Base] /\ mine = [w \in Writers |-> None]
-  /\ side = [w \in Writers |-> None]
+  /\ side = [w \in Writers |-> None] /\ last = [w \in Writers |-> Base]
   /\ answer = [w \in Writers |-> "none"] /\ kept = {} /\ outside = {} /\ covered = {}
   /\ rep = 0 /\ inp = 0 /\ crash = 0
 
@@ -55,7 +57,7 @@ Replace ==
   /\ tgt' = Free /\ next' = next + 1 /\ outside' = outside \cup {next}
   /\ covered' = covered \cup (IF tgt = None THEN {} ELSE {data[tgt]})
   /\ look' \in {look, look \cup {Free}}
-  /\ UNCHANGED <<pc, seen, basis, mine, side, answer, kept, inp, crash>>
+  /\ UNCHANGED <<pc, seen, basis, mine, side, last, answer, kept, inp, crash>>
 
 WriteInto ==
   /\ inp < InPlace /\ tgt # None
@@ -64,7 +66,18 @@ WriteInto ==
   /\ next' = next + 1 /\ outside' = outside \cup {next}
   /\ covered' = covered \cup {data[tgt]}
   /\ look' \in {look, look \ {tgt}}
-  /\ UNCHANGED <<tgt, used, pc, seen, basis, mine, side, answer, kept, rep, crash>>
+  /\ UNCHANGED <<tgt, used, pc, seen, basis, mine, side, last, answer, kept, rep, crash>>
+
+(* A program that opened the old file before it was replaced writes into it, while omne still holds it. *)
+WriteHeld ==
+  /\ inp < InPlace
+  /\ \E w \in Writers :
+       /\ pc[w] \in {"recheck", "aside"} /\ side[w] # tgt
+       /\ data' = [data EXCEPT ![side[w]] = next]
+       /\ covered' = covered \cup {data[side[w]]}
+       /\ look' \in {look, look \ {side[w]}}
+  /\ inp' = inp + 1 /\ next' = next + 1 /\ outside' = outside \cup {next}
+  /\ UNCHANGED <<tgt, used, pc, seen, basis, mine, side, last, answer, kept, rep, crash>>
 
 (* ---- one omne writer ---- *)
 Turn(w) == Serial => \A v \in Writers \ {w} : ~Busy(v)
@@ -74,7 +87,7 @@ Start(w) ==
   /\ mine' = [mine EXCEPT ![w] = Free] /\ used' = used \cup {Free}
   /\ data' = [data EXCEPT ![Free] = next] /\ next' = next + 1
   /\ pc' = [pc EXCEPT ![w] = IF Protocol = "link-check-rename" THEN "link" ELSE "check"]
-  /\ UNCHANGED <<tgt, look, seen, basis, side, answer, kept, outside, covered, rep, inp, crash>>
+  /\ UNCHANGED <<tgt, look, seen, basis, side, last, answer, kept, outside, covered, rep, inp, crash>>
 
 Same(w, i) == IF ByVersion THEN i \in look ELSE data[i] = basis[w]
 
@@ -82,7 +95,7 @@ Finish(w, a) == pc' = [pc EXCEPT ![w] = "end"] /\ answer' = [answer EXCEPT ![w] 
 
 Link(w) ==
   /\ pc[w] = "link" /\ side' = [side EXCEPT ![w] = tgt] /\ pc' = [pc EXCEPT ![w] = "check"]
-  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, answer, kept, outside, covered,
+  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, last, answer, kept, outside, covered,
                  rep, inp, crash>>
 
 Check(w) ==
@@ -94,14 +107,14 @@ Check(w) ==
                                           [] OTHER -> "rename"]
           /\ UNCHANGED answer
      ELSE Finish(w, "conflict")
-  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, kept, outside, covered,
+  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, last, kept, outside, covered,
                  rep, inp, crash>>
 
 (* The old file is moved out of the way first: for a moment the path holds nothing. *)
 Away(w) ==
   /\ pc[w] = "away" /\ tgt # None /\ side' = [side EXCEPT ![w] = tgt] /\ tgt' = None
   /\ pc' = [pc EXCEPT ![w] = "rename"]
-  /\ UNCHANGED <<data, used, next, look, seen, basis, mine, answer, kept, outside, covered,
+  /\ UNCHANGED <<data, used, next, look, seen, basis, mine, last, answer, kept, outside, covered,
                  rep, inp, crash>>
 
 Rename(w) ==
@@ -110,38 +123,45 @@ Rename(w) ==
   /\ IF Protocol = "link-check-rename"
      THEN pc' = [pc EXCEPT ![w] = "recheck"] /\ UNCHANGED answer
      ELSE Finish(w, "saved")
-  /\ UNCHANGED <<data, used, next, look, seen, basis, mine, side, kept, outside, rep, inp, crash>>
+  /\ UNCHANGED <<data, used, next, look, seen, basis, mine, side, last, kept, outside, rep, inp, crash>>
 
-(* The file that was there is still held: what was written into it meanwhile is found and kept. *)
+(* The file that was there is still held. The last look and letting go of it are one step: what   *)
+(* is written into it after that look is outside the promise.                                     *)
+Still(w) == IF ByVersion THEN side[w] \in look ELSE data[side[w]] = last[w]
+
 Recheck(w) ==
   /\ pc[w] = "recheck"
-  /\ IF data[side[w]] = basis[w] THEN Finish(w, "saved") /\ UNCHANGED kept
-     ELSE Finish(w, "saved-kept") /\ kept' = kept \cup {data[side[w]]}
-  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, outside, covered,
+  /\ IF Still(w)
+     THEN /\ Finish(w, IF last[w] = basis[w] THEN "saved" ELSE "saved-kept")
+          /\ covered' = covered \cup (IF last[w] = basis[w] THEN {basis[w]} ELSE {})
+          /\ UNCHANGED last
+     ELSE /\ pc' = [pc EXCEPT ![w] = "aside"] /\ last' = [last EXCEPT ![w] = data[side[w]]]
+          /\ UNCHANGED <<answer, covered>>
+  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, kept, outside, rep, inp, crash>>
+
+(* What was read is copied aside. The copy takes time, so the held file is looked at once more. *)
+Aside(w) ==
+  /\ pc[w] = "aside" /\ kept' = kept \cup {last[w]}
+  /\ IF LookAgain THEN pc' = [pc EXCEPT ![w] = "recheck"] /\ UNCHANGED answer
+     ELSE Finish(w, "saved-kept")
+  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, last, outside, covered,
                  rep, inp, crash>>
 
 Swap(w) ==
   /\ pc[w] = "swap" /\ side' = [side EXCEPT ![w] = tgt] /\ tgt' = mine[w]
-  /\ pc' = [pc EXCEPT ![w] = "judge"]
-  /\ UNCHANGED <<data, used, next, look, seen, basis, mine, answer, kept, outside, covered,
+  /\ pc' = [pc EXCEPT ![w] = "recheck"]
+  /\ UNCHANGED <<data, used, next, look, seen, basis, mine, last, answer, kept, outside, covered,
                  rep, inp, crash>>
-
-Judge(w) ==
-  /\ pc[w] = "judge"
-  /\ IF Same(w, side[w])
-     THEN /\ Finish(w, "saved") /\ covered' = covered \cup {basis[w]} /\ UNCHANGED kept
-     ELSE /\ Finish(w, "saved-kept") /\ kept' = kept \cup {data[side[w]]} /\ UNCHANGED covered
-  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, outside, rep, inp, crash>>
 
 (* A stop leaves the files as they are. The held file is found again by its name and kept. *)
 Crash(w) ==
   /\ crash < Crashes /\ Busy(w) /\ crash' = crash + 1
   /\ Finish(w, "unknown")
   /\ kept' = IF side[w] # None THEN kept \cup {data[side[w]]} ELSE kept
-  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, outside, covered, rep, inp>>
+  /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, last, outside, covered, rep, inp>>
 
-Next == Replace \/ WriteInto \/ \E w \in Writers :
-          Start(w) \/ Link(w) \/ Check(w) \/ Away(w) \/ Rename(w) \/ Recheck(w) \/ Swap(w) \/ Judge(w) \/ Crash(w)
+Next == Replace \/ WriteInto \/ WriteHeld \/ \E w \in Writers :
+          Start(w) \/ Link(w) \/ Check(w) \/ Away(w) \/ Rename(w) \/ Recheck(w) \/ Aside(w) \/ Swap(w) \/ Crash(w)
 Spec == Init /\ [][Next]_vars
 
 (* ---- properties ---- *)
