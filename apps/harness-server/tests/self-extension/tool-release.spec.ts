@@ -1,8 +1,13 @@
 // @module-tag slow
 // Starts the release tree: an agent writes a tool in its workspace and publishes it.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { extensions } from '../support/planned-model.ts'
 import { COUNT_PY, inWorkspace, points, WORDCOUNT, write } from './support.ts'
+
+const RELEASE = JSON.parse(
+  readFileSync(new URL('../../config/tool-release.json', import.meta.url), 'utf8'),
+) as { entries: readonly unknown[] }
 
 const publish = (id: string, name: string, dir: string) =>
   extensions('publish', { id, category: 'tool', name, dir })
@@ -23,11 +28,15 @@ describe('a tool an agent wrote, on the release tree', () => {
         )
         expect(said).toContain('done OmneExtensions publish')
         expect(said).toMatch(/tool wordcount\s+sha256:[0-9a-f]{64}\s+enabled/u)
-        const placed = await ask([points('show', { name: 'tool.tools' })])
-        expect(placed).toMatch(/wordcount\s+tenant-assets#1 this tenant/u)
+        const placed = await ask([points('tree', { under: 'tool.tools' })])
+        expect(placed).toMatch(/^\s+wordcount\n\s+tenant-assets#1\s+\[[^\]\n]*this tenant\]$/mu)
         // The tools of the release are held as before, each by the deployment and by this tenant.
-        expect(placed).toMatch(/Files\s+governance#1 deployment\s+\[in effect\]/u)
-        expect(placed.match(/governance#1 deployment/gu)).toHaveLength(22)
+        expect(placed.match(/governance#1\s+\[[^\]\n]*deployment\]/gu)).toHaveLength(
+          RELEASE.entries.length,
+        )
+        expect(placed.match(/tenant-assets#1\s+\[[^\]\n]*this tenant\]/gu)).toHaveLength(
+          RELEASE.entries.length + 1,
+        )
 
         // What help gives to copy is published as it stands.
         const helped = await ask([extensions('help', { name: 'publish', category: 'tool' })])

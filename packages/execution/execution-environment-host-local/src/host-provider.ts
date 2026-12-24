@@ -136,8 +136,11 @@ function packageVersion(): string {
 
 const version = packageVersion()
 
-function isDrainBound(value: number): boolean {
-  return Number.isFinite(value) && value >= 0
+function drainBoundOf(given: number | undefined): number {
+  const value = given ?? defaultDrainBoundMs
+  if (!Number.isFinite(value) || value < 0)
+    throw new RangeError('drainBoundMs must be a finite number of milliseconds, zero or more')
+  return value
 }
 
 type Prerequisite = ProviderFacts['prerequisites']
@@ -256,9 +259,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
   const internals: DomainInternals | undefined = domain ? domainInternals(domain) : undefined
   if (internals === undefined)
     throw new TypeError('createHostFilesProvider needs a domain from createHostFilesDomain')
-  const drainBoundMs = options.drainBoundMs ?? defaultDrainBoundMs
-  if (!isDrainBound(drainBoundMs))
-    throw new RangeError('drainBoundMs must be a finite number of milliseconds, zero or more')
+  const drainBoundMs = drainBoundOf(options.drainBoundMs)
   const settings = commandSettings(options.command)
   const terminal = terminalSettings(options.terminal)
   const name = 'host-files'
@@ -291,13 +292,13 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
             provider: name,
             capacityPerScope: settings.retainedPerScope,
             pollMs: settings.retainedPollMs,
-            supervision: () => execution.retainedSupervision(),
+            supervision: async () => undefined,
             diagnose: fact =>
               report({ kind: 'retainedMarker', provider: name, generation, ...fact }),
           }),
         )
       : undefined
-  retained?.join(generation)
+  retained?.join(generation, () => execution.retainedSupervision())
   const bindingKinds: readonly BindingKind[] = Object.freeze(['host_machine'])
   const continuity: EnvironmentContinuity = Object.freeze({ kind: 'not_guaranteed' })
   const evidence: Extract<ProviderAcquisitionStatus, { kind: 'acquired' }>['evidence'] = {
@@ -641,6 +642,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     async retire(): Promise<Retirement> {
       retired = true
       retained?.retire(generation)
+      const probes = execution.retire()
       const retainedDrain = internals.retainedTerminals.retire(generation)
       const own = [...internals.records()].filter(
         record => record.generation === generation && record.state !== 'settled',
@@ -653,6 +655,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
       }
       const results = await Promise.all(own.map(record => internals.drain(record, drainBoundMs)))
       const retainedResources = await retainedDrain
+      await probes
       if (results.every(result => result.kind === 'settled') && retainedResources.length === 0) {
         engines.leave()
         return { kind: 'drained' }

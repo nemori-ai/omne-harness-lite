@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 
-it('the public entry exports the values, the decisions and the book of legs', async () => {
-  const root = (await import('@omne-harness/live-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/live-contract')
+const testingEntry = await import('@omne-harness/live-contract/testing')
+
+it('the public entry exports the values, the decisions and the book of legs', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'EMPTY_BOOK',
     'INTAKE_CARRY',
@@ -25,7 +28,7 @@ it('the public entry exports the values, the decisions and the book of legs', as
   ])
 })
 
-it('the testing entry exports the memory registry and the conformance cases', async () => {
-  const testing = (await import('@omne-harness/live-contract/testing')) as Record<string, unknown>
+it('the testing entry exports the memory registry and the conformance cases', () => {
+  const testing = testingEntry as Record<string, unknown>
   expect(Object.keys(testing).sort()).toEqual(['createMemoryLegs', 'legsConformance'])
 })

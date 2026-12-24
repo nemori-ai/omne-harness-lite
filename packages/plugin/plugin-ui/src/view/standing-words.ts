@@ -20,6 +20,10 @@ const SAID: ReadonlyMap<string, string> = new Map([
 const BEGUN: readonly (readonly [string, string])[] = [
   ['the client could not load it', '客户端没能装上它：改好文件再发布一次，或禁用它。'],
   ['the server could not load it', '服务端没能装上它：改好文件再发布一次，或禁用它。'],
+  [
+    'the server could not put this one',
+    '服务端没能放上这一项，这个插件别的部分照常生效：改好这一项再发布一次，或去掉它。',
+  ],
   ['the server waits for ', '服务端在等它缺的东西，有了会自己装上。'],
   [
     'the server stopped loading it',
@@ -27,7 +31,10 @@ const BEGUN: readonly (readonly [string, string])[] = [
   ],
 ]
 
-const CAUSE = /^the (?:client|server) could not load it: (.+)$/su
+const CAUSE =
+  /^the (?:client|server) could not (?:load it|put this one, and the rest of this plugin is in effect): (.+)$/su
+
+const WAITS_FOR = /^waits for point (\S+), which another plugin declares/u
 
 const WRITTEN_FOR_PEOPLE = /\p{Script=Han}/u
 
@@ -36,6 +43,9 @@ export function standingWords(says: string): string | null {
   const rival = rivalIn(says)
   if (rival !== undefined)
     return `和插件「${rival}」放在了同一处，两份都不生效；禁用或移除其中一份，另一份就生效。`
+  const point = WAITS_FOR.exec(says)?.[1]
+  if (point !== undefined)
+    return `在等拓展点 ${point}：它由别的插件声明，那个插件装上后这一项自己放上；这个插件别的部分照常生效。`
   const known = SAID.get(says) ?? BEGUN.find(([start]) => says.startsWith(start))?.[1]
   return known ?? (WRITTEN_FOR_PEOPLE.test(says) ? says : null)
 }

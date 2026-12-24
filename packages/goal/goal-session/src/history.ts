@@ -27,6 +27,7 @@ type Block = Readonly<{
   callId?: unknown
   name?: unknown
   arguments?: unknown
+  raw?: unknown
   text?: unknown
 }>
 type Entry = Readonly<{
@@ -56,9 +57,11 @@ const blocksOf = (entry: unknown): readonly Block[] =>
   (entry as Entry | null)?.payload?.message?.blocks ?? []
 
 function askedIn(blocks: readonly Block[]): readonly Asked[] {
-  return blocks.flatMap(block =>
-    block.kind === 'tool_call' && typeof block.callId === 'string' && typeof block.name === 'string'
-      ? [{ ref: block.callId, tool: block.name, arguments: plainOf(block.arguments) }]
+  return blocks.flatMap(({ kind, callId: ref, name: tool, arguments: given, raw }) =>
+    (kind === 'tool_call' || kind === 'tool_call_unparsed') &&
+    typeof ref === 'string' &&
+    typeof tool === 'string'
+      ? [{ ref, tool, arguments: kind === 'tool_call' ? plainOf(given) : raw }]
       : [],
   )
 }

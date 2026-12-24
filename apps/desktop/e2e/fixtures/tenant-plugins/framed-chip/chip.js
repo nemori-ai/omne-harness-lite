@@ -1,7 +1,7 @@
 const HEAD = `<style>button{height:120px;background:var(--omne-accent)}</style>
 <button id="press">点我</button>`
 
-const REST = `<lent-link></lent-link><a href="mailto:someone@example.com">写信</a><script type="module">globalThis.ofTheHtml = 'ran'</script><script>
+const REST = `<lent-link></lent-link><a href="mailto:someone@example.com">写信</a><label>月份 <input id="months" type="range" min="1" max="36" value="12"></label><output id="due">每月 1000</output><p id="said"></p><script type="module">globalThis.ofTheHtml = 'ran'</script><script>
 const tried = { lent: globalThis.lent, ofTheHtml: globalThis.ofTheHtml }
 const attempt = (name, act) => {
   try {
@@ -22,7 +22,13 @@ document.addEventListener('DOMContentLoaded', () => {
     document.fonts.load('16px Inter', 'a').then(faces => faces.length, error => error.name),
   ]).then(([loopback, own, faces]) => omne.send({ ...tried, loopback, own, faces }))
 })
-document.getElementById('press').addEventListener('click', () => omne.send('pressed'))
+document.getElementById('months').addEventListener('input', ({ target }) => {
+  document.getElementById('due').textContent = '每月 ' + 12000 / target.value
+})
+document.getElementById('press').addEventListener('click', () => {
+  document.getElementById('said').textContent = '按过了'
+  omne.send('pressed')
+})
 </script>`
 
 const LINK = `globalThis.lent = 'ran'

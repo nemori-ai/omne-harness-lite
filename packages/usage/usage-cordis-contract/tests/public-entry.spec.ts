@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 
-it('has types only at its root: the sources there now', async () => {
-  const root = (await import('@omne-harness/usage-cordis-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/usage-cordis-contract')
+
+it('has types only at its root: the sources there now', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual([])
 })

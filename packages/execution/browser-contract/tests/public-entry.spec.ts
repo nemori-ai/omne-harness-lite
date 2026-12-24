@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports the browser facility, its sign-in rules and the password mask', async () => {
-  const root = (await import('@omne-harness/browser-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/browser-contract')
+const testingEntry = await import('@omne-harness/browser-contract/testing')
+
+it('the root entry exports the browser facility, its sign-in rules and the password mask', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
       'BROWSER_BLOCK_KEY',
@@ -21,11 +24,8 @@ it('the root entry exports the browser facility, its sign-in rules and the passw
   )
 })
 
-it('the testing entry exports the scripted browser, its site and the conformance suite', async () => {
-  const testing = (await import('@omne-harness/browser-contract/testing')) as Record<
-    string,
-    unknown
-  >
+it('the testing entry exports the scripted browser, its site and the conformance suite', () => {
+  const testing = testingEntry as Record<string, unknown>
   expect(Object.keys(testing).sort()).toEqual(
     [
       'BROWSER_TEST_SITE',

@@ -11,27 +11,12 @@ import {
   placesServerMember,
 } from '@omne-harness/plugin-host-local'
 import type { SecretBindingKey } from '@omne-harness/settings'
-import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
-import { holdingKey } from '../../assets/official-holdings.ts'
-import { categoryCapabilityId } from '../../entry/category-gates.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { endpointItemKey } from './credential.ts'
-import { placedOf, placedSecretKey } from './placed-governed.ts'
+import { placedOf, placedSecretKey, pluginItemKey } from './placed-governed.ts'
 
 type Read = Outcome<string | 'absent', 'unavailable'>
-
-/** Where a plugin-level settings item of a plugin the tenant holds is kept. */
-function pluginItemKey(tenant: TenantId, plugin: string, item: string): SecretBindingKey {
-  return holdingKey(
-    { layer: 'tenant', tenant },
-    {
-      providerId: GUEST_TOOL_GATES.ownerId,
-      definitionId: categoryCapabilityId(PLUGIN_CATEGORY, plugin),
-    },
-    item,
-  )
-}
 
 function secretAt(ctx: Context, key: SecretBindingKey): Read {
   const custody = ctx.get(settingsSecretCustodyKey, false)

@@ -26,7 +26,7 @@ import {
   Switch,
   ResourceIcon,
 } from '@omne-harness/ui-kit'
-import { BACK_IN_EFFECT, memberName, rivalIn } from '@omne-harness/plugin-protocol'
+import { BACK_IN_EFFECT, ITEM_WAITS, memberName, rivalIn } from '@omne-harness/plugin-protocol'
 import {
   useCallback,
   useEffect,
@@ -217,12 +217,19 @@ function Notice({
   )
 }
 
+/** The first sentence of what a tool says of itself: the row names it, the tool's own page says the rest. */
+const firstSentence = (says: string): string =>
+  /^.*?(?:[.!?](?=\s)|[。！？]|$)/su.exec(says)?.[0] ?? says
+
+const forAgent = (member: PlacedMember): boolean =>
+  member.category !== null || (member.gives?.length ?? 0) > 0
+
 const GROUPS = [
   { title: '在界面上', holds: (member: PlacedMember) => member.side === 'client' },
-  { title: '给 agent 用的', holds: (member: PlacedMember) => member.category !== null },
+  { title: '给 agent 用的', holds: forAgent },
   {
     title: '在服务端',
-    holds: (member: PlacedMember) => member.side !== 'client' && member.category === null,
+    holds: (member: PlacedMember) => member.side !== 'client' && !forAgent(member),
   },
 ] as const
 
@@ -231,6 +238,7 @@ const STANDING: Readonly<Record<string, string>> = {
   'not in effect': '没有生效',
   'not known': '还不知道',
   conflict: '撞键',
+  waiting: '在等',
 }
 
 const standingOf = (standing: string): string => STANDING[standing] ?? '还不知道'
@@ -283,12 +291,12 @@ function disableSays(
   worn: boolean | undefined,
   ownsSettings: boolean,
 ): DisableSays {
-  const forAgent = effect?.places.some(place => place.category !== null) === true
+  const agentUses = effect?.places.some(forAgent) === true
   const others = effect?.disable?.some(line => line.of !== null) === true
   return {
-    quiet: worn === false && effect !== undefined && !forAgent && !others,
+    quiet: worn === false && effect !== undefined && !agentUses && !others,
     lead: worn === true ? '正穿着这一套：关掉后界面回到自带的样子。' : null,
-    kept: `${ownsSettings ? '它的设置与权限。' : ''}再启用时原样回来。${forAgent ? '正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。' : ''}`,
+    kept: `${ownsSettings ? '它的设置与权限。' : ''}再启用时原样回来。${agentUses ? '正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。' : ''}`,
   }
 }
 
@@ -397,7 +405,7 @@ export function PluginReading({
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled =
     row.enabled &&
-    effect?.places.some(place => place.standing !== 'in effect' && place.standing !== 'not known')
+    effect?.places.some(place => !['in effect', 'not known', 'waiting'].includes(place.standing))
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
   const heading = useRef<HTMLHeadingElement>(null)
@@ -479,8 +487,8 @@ export function PluginReading({
         </h3>
         {kind === PLUGIN_KIND && (
           <p className="plugin-view-hint">
-            一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份{PLUGIN_TITLE}
-            的权限设成「不允许」。
+            一起生效，一起收回，不能单独启用或禁用；标成可选的一项例外：它等的拓展点不在或放不上时，只有它不生效。要停一个工具，把这份
+            {PLUGIN_TITLE}的权限设成「不允许」。
           </p>
         )}
         <Brought told={told} enabled={row.enabled} go={go} />
@@ -654,7 +662,9 @@ function Member({
         <div className="plugin-view-member-trouble" title={unshownWords(member)}>
           {member.standing === 'not known' ? null : (
             <>
-              <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill>{' '}
+              <StatusPill tone={member.standing === 'waiting' ? 'neutral' : 'caution'}>
+                {standingOf(member.standing)}
+              </StatusPill>{' '}
             </>
           )}
           {standingWords(member.says)}
@@ -674,6 +684,26 @@ function Member({
         <Button variant="link" onClick={() => go(category, member.key)}>
           在「{member.categoryTitle ?? category}」里看
         </Button>
+      )}
+      {member.gives !== undefined && member.gives.length > 0 && (
+        <ul className="plugin-view-gives" aria-label={`${memberName(member)}给出的`}>
+          {member.gives.map(given => (
+            <li key={`${given.category}\n${given.name}`} className="plugin-view-given">
+              <Button
+                variant="link"
+                onClick={() => go(given.category, given.name)}
+                title={`在「${given.categoryTitle}」里看`}
+              >
+                {given.name}
+              </Button>
+              {given.says !== '' && (
+                <span className="plugin-view-given-says" title={given.says}>
+                  {firstSentence(given.says)}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </li>
   )
@@ -832,7 +862,9 @@ function TakenBackList({ lines }: Readonly<{ lines: readonly TakenBack[] | null 
               插件「{line.of}」的{memberName(line)}
               {line.says === BACK_IN_EFFECT
                 ? '重新生效'
-                : '等着：它的点随这一份一起走，回来后再放上'}
+                : line.says === ITEM_WAITS
+                  ? `等着：它的点随这一份一起走，只有这一项等着，插件「${line.of}」别的部分照常生效；点回来后再放上`
+                  : `等着：它的点随这一份一起走，插件「${line.of}」整份都等着；点回来后再放上`}
             </li>
           ))}
         </ul>

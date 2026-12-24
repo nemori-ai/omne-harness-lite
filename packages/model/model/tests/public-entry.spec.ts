@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { expect, it } from 'vitest'
 
-it('the public entry exports standalone execution and runtime construction', async () => {
-  const root = await import('@omne-harness/model')
+const rootEntry = await import('@omne-harness/model')
+
+it('the public entry exports standalone execution and runtime construction', () => {
+  const root = rootEntry
   expect(Object.keys(root).sort()).toEqual(
     [
       'NO_RESEND_RETRY_POLICY',

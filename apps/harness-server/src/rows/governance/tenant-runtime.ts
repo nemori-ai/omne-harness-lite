@@ -326,7 +326,7 @@ export type TenantSettingsAccess = Readonly<{
   secretWritten(): Promise<void>
 }>
 
-export type TenantAssetsAccess = Pick<AssetsLocal, 'readHolding'>
+export type TenantAssetsAccess = Pick<AssetsLocal, 'readHolding' | 'readHeldCapability'>
 
 /** Publish the durable settlement routes before open() can begin historical recovery. */
 export type TenantGovernanceAssembly = Readonly<{

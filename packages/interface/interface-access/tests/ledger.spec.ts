@@ -408,6 +408,26 @@ describe('a question of now, and what a client of each revision is sent (IV-6)',
     const settledAnswer = (plainCannot.effects[1] as { answer: Record<string, unknown> }).answer
     expect(Object.keys(settledAnswer).sort()).toEqual(['kind', 'reason'])
 
+    const pages = [{ id: 'conversation', title: '对话' }]
+    const named = run(
+      [
+        ask('t-3', ACME),
+        {
+          kind: 'deliver',
+          tenant: ACME,
+          client: 'c-3',
+          request: 't-3',
+          result: { kind: 'cannot', reason: 'no-page', pages },
+        },
+      ],
+      rev3,
+    )
+    expect(named.effects[1]).toEqual({
+      kind: 'settle',
+      request: 't-3',
+      answer: { kind: 'cannot', reason: 'no-page', pages },
+    })
+
     const untilLook: LedgerEvent = {
       kind: 'ask',
       tenant: ACME,

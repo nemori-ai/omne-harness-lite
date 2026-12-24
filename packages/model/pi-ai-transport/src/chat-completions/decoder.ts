@@ -579,7 +579,7 @@ function sealAll(
 function wholeCall(input: DecoderInput, call: ToolCall, block: OpenBlock): ModelBlock | null {
   if (block.value.length === 0) return null
   const sealed = toolCall(input, call, block)
-  return 'fault' in sealed ? null : sealed
+  return 'fault' in sealed || sealed.kind !== 'tool_call' ? null : sealed
 }
 
 function written(kind: 'text' | 'thinking', block: OpenBlock): ModelBlock {
@@ -590,15 +590,15 @@ function toolCall(input: DecoderInput, call: ToolCall, block: OpenBlock): ModelB
   if (call.id === null) return protocol('tool-call-without-id')
   if (call.name === null) return protocol('tool-call-without-name')
   const decoded = decodeArguments(input, block.value)
-  if (decoded === null) return protocol('tool-arguments-invalid')
-  return {
-    kind: 'tool_call',
+  const head = {
     id: blockId(block.index),
     visibility: SHOWN,
     callId: call.id,
     name: input.names.canonical(call.name),
-    arguments: decoded,
   }
+  return decoded === null
+    ? { kind: 'tool_call_unparsed', ...head, raw: block.value }
+    : { kind: 'tool_call', ...head, arguments: decoded }
 }
 
 function decodeArguments(input: DecoderInput, text: string): JsonValue | null {

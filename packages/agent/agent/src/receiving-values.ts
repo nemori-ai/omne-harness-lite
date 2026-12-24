@@ -166,23 +166,19 @@ function block(value: unknown): ModelBlock | null {
   }
   if (
     !object(value) ||
-    value.kind !== 'tool_call' ||
     typeof value.callId !== 'string' ||
     !value.callId ||
     typeof value.name !== 'string' ||
-    !value.name ||
-    !jsonTree(value.arguments)
+    !value.name
   )
     return null
   const id = judgeBlockIdentity(value)
-  return 'ok' in id
-    ? {
-        kind: 'tool_call',
-        ...id.ok,
-        callId: value.callId,
-        name: value.name,
-        arguments: value.arguments,
-      }
+  if ('rejected' in id) return null
+  const call = { ...id.ok, callId: value.callId, name: value.name }
+  if (value.kind === 'tool_call' && jsonTree(value.arguments))
+    return { kind: 'tool_call', ...call, arguments: value.arguments }
+  return value.kind === 'tool_call_unparsed' && typeof value.raw === 'string'
+    ? { kind: 'tool_call_unparsed', ...call, raw: value.raw }
     : null
 }
 export function parts(value: unknown): readonly ResultPart[] | null {

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 
-it('the public entry exports the MCP page only', async () => {
-  const root = (await import('@omne-harness/mcp-ui')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/mcp-ui')
+
+it('the public entry exports the MCP page only', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual(['McpPage'])
 })

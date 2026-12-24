@@ -3,7 +3,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { ToolDelivery } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { evidence } from '../coordinator-values.ts'
-import { accepted, fixture, unbox } from './fixture.ts'
+import { CONVERGES_MS, accepted, fixture, unbox } from './fixture.ts'
 
 it(
   'delivers an offloaded result with its committed body identity and retention',
@@ -13,7 +13,7 @@ it(
     try {
       const reference = accepted(await world.api.invoke(world.invocation('offloaded-delivery')))
       await world.settled(reference)
-      await expect.poll(() => world.deliveries.length, { timeout: 1000 }).toBe(1)
+      await expect.poll(() => world.deliveries.length, { timeout: CONVERGES_MS }).toBe(1)
       expect(world.deliveries[0]).toMatchObject({
         kind: 'result',
         value: {
@@ -108,7 +108,7 @@ it('pushes a preserved result to its consumer while the call still gives its env
     const other = accepted(await world.api.invoke(world.invocation('ahead-too')))
     await world.settled(reference)
     await world.settled(other)
-    await expect.poll(() => world.deliveries.length, { timeout: 2000 }).toBe(2)
+    await expect.poll(() => world.deliveries.length, { timeout: CONVERGES_MS }).toBe(2)
     expect(asked).toBe(2)
     const pending = unbox(await world.api.queries.lookup(world.query(reference)))
     expect(pending).toMatchObject({ kind: 'found', state: { delivery: { kind: 'pending' } } })

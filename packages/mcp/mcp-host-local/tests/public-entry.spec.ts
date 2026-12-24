@@ -7,6 +7,10 @@ import {
   type LocalTransportOptions,
 } from '@omne-harness/mcp-host-local'
 
+const rootEntry = await import('@omne-harness/mcp-host-local')
+const rootEntry2 = await import('@modelcontextprotocol/client')
+const rootEntry3 = await import('@omne-harness/mcp-contract')
+
 const OPTIONS: LocalTransportOptions = {
   clientInfo: { name: 'host', version: '1' },
   maxLongRequests: 2,
@@ -18,8 +22,8 @@ const target = (() => {
   return text
 })()
 
-it('the root entry exports the factory only', async () => {
-  const root = (await import('@omne-harness/mcp-host-local')) as Record<string, unknown>
+it('the root entry exports the factory only', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(['createLocalTransportFactory', 'createOAuthFetch'])
 })
 
@@ -66,9 +70,9 @@ describe('open sends nothing and calls no credential handle (T9)', () => {
 })
 
 describe('the legacy baseline against SDK 2.4.0', () => {
-  it('names the same legacy revisions as the SDK, so the legacy leg talks to its servers', async () => {
-    const { SUPPORTED_PROTOCOL_VERSIONS } = await import('@modelcontextprotocol/client')
-    const { LEGACY_PROTOCOL_VERSIONS } = await import('@omne-harness/mcp-contract')
+  it('names the same legacy revisions as the SDK, so the legacy leg talks to its servers', () => {
+    const { SUPPORTED_PROTOCOL_VERSIONS } = rootEntry2
+    const { LEGACY_PROTOCOL_VERSIONS } = rootEntry3
     expect([...LEGACY_PROTOCOL_VERSIONS]).toEqual([...SUPPORTED_PROTOCOL_VERSIONS])
   })
 })

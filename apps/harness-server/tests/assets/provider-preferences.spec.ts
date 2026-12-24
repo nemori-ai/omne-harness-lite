@@ -49,30 +49,40 @@ type View = Readonly<{
   effective?: Readonly<{ value: Readonly<{ kind: 'set'; value: unknown } | { kind: 'unset' }> }>
 }>
 
-type Query = Readonly<{ tenant: TenantId; category: string }>
-type Settings = Readonly<{ reads: () => number; write: () => void }>
+type Query = Readonly<{ tenant: TenantId; asset?: Readonly<{ category: string; name: string }> }>
+type Settings = Readonly<{
+  reads: () => number
+  write: () => void
+  asked: () => readonly unknown[]
+}>
 
-// The settings answer only the query the adapter must make: this tenant, the provider category.
+// The settings answer only the query the adapter must make: this tenant, one provider's holding.
 function ctxWith(
   items: (() => Promise<readonly View[] | 'unknown'>) | undefined,
 ): Context & { settings: Settings } {
   let reads = 0
   let writes = 0
+  const asked: unknown[] = []
   const service =
     items === undefined
       ? undefined
       : {
           items: async (query: Query) => {
             reads += 1
-            return textOf(query.tenant) === TENANT && query.category === 'model-provider'
-              ? items()
-              : []
+            const { tenant: _tenant, ...rest } = query
+            asked.push(rest)
+            const { asset } = query
+            if (textOf(query.tenant) !== TENANT || asset?.category !== 'model-provider') return []
+            const answer = await items()
+            return answer === 'unknown'
+              ? answer
+              : answer.filter(view => view.owner.name === asset.name)
           },
           revision: () => String(writes),
         }
   return {
     get: (key: string) => (key === tenantAssetSettingsKey ? service : undefined),
-    settings: { reads: () => reads, write: () => (writes += 1) },
+    settings: { reads: () => reads, write: () => (writes += 1), asked: () => asked },
   } as never
 }
 
@@ -120,6 +130,14 @@ describe('the preferences a tenant holds on a release provider (C4, C6)', () => 
     expect(answer.ok.enabled.llm.has('openai/gpt-6.1-sol')).toBe(true)
     expect(answer.ok.enabled.llm.has('anthropic/claude-opus-5.6')).toBe(true)
     expect([...answer.ok.efforts]).toEqual([['anthropic/claude-opus-5.6', 'high']])
+  })
+
+  it('reads the holding of the provider asked for, not every provider the tenant holds', async () => {
+    const ctx = ctxWith(async () => [view('model-switches')])
+    await read(ctx)
+    expect(ctx.settings.asked()).toEqual([
+      { asset: { category: 'model-provider', name: 'openrouter' } },
+    ])
   })
 
   it('is unavailable when the settings cannot be read (C6)', async () => {

@@ -307,6 +307,24 @@ it('an identity no plugin of the tenant puts now is not adopted and not eligible
   })
 })
 
+it("one plugin's endpoint is judged and adopted from that endpoint alone, not from every endpoint the plugins put", async () => {
+  const asked: unknown[] = []
+  const base = placedFacts()
+  const facts: EndpointFacts = {
+    ...base,
+    placed: async (tenant, one) => {
+      asked.push(one)
+      return base.placed(tenant, one)
+    },
+  }
+  const adapter = { principal: mcpNotificationPrincipalOf(fixtureEnv([]).env), tenant: home }
+  expect(
+    await createEndpointEligibility(facts, isNotificationAdapter).check(adapter, placedRef),
+  ).toEqual({ kind: 'granted' })
+  await createEndpointAdoption(facts).endpoint({ principal: null, tenant: home }, placedRef)
+  expect(asked).toEqual([placedRef, placedRef])
+})
+
 // The notification adapter uses an endpoint as the tenant it is asked for does: held by that tenant and enabled.
 it('who may use a held endpoint: each principal against each fact of the endpoint, the tenant always the asked one', async () => {
   const other = tenantOf('t')
