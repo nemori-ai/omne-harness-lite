@@ -317,7 +317,8 @@ type FoldRoom = Readonly<{
   room: number
 }>
 
-/** Writes the fold into its room. The budget of the writer is an estimate, so what the model counts corrects it. */
+type Written = Readonly<{ message: CompactionMessage; messages: readonly Message[] }>
+
 async function foldWithin<P>(
   context: ExecutionContext<P>,
   { plan, summarized }: Readonly<{ plan: FoldedPlan; summarized: readonly FoldEntry[] }>,
@@ -334,8 +335,28 @@ async function foldWithin<P>(
       meta: progress,
     }),
   )
+  const written = await writtenWithin(context, plan, material, { limit, room })
+  if (written === null) return { kind: 'no-room' }
+  if ('kind' in written) return written
+  const fit = await requestFits(context, written.messages)
+  if ('failure' in fit) return { kind: 'done', reply: settledOr(fit) }
+  return fit.ok
+    ? {
+        kind: 'done',
+        reply: succeed(terminal({ kind: 'completed', message: written.message })),
+      }
+    : { kind: 'over-limit' }
+}
+
+/** Writes the fold into its room. The budget of the writer is an estimate, so what the model counts corrects it. */
+async function writtenWithin<P>(
+  context: ExecutionContext<P>,
+  plan: FoldedPlan,
+  material: Parameters<typeof writeFold>[0],
+  { limit, room }: FoldRoom,
+): Promise<Written | Attempt | null> {
   const retained = plan.retained.flatMap(ref => context.byRef.get(ref)?.represented ?? [])
-  let written: Readonly<{ message: CompactionMessage; messages: readonly Message[] }> | null = null
+  let written: Written | null = null
   let budget = room
   for (let attempt = 0; attempt < 3 && budget >= LEAST_ROOM; attempt += 1) {
     const { text, whole } = writeFold(material, Math.floor(budget))
@@ -354,15 +375,7 @@ async function foldWithin<P>(
     }
     budget *= (room / taken) * 0.96
   }
-  if (written === null) return { kind: 'no-room' }
-  const fit = await requestFits(context, written.messages)
-  if ('failure' in fit) return { kind: 'done', reply: settledOr(fit) }
-  return fit.ok
-    ? {
-        kind: 'done',
-        reply: succeed(terminal({ kind: 'completed', message: written.message })),
-      }
-    : { kind: 'over-limit' }
+  return written
 }
 
 function coveredEntries<P>(

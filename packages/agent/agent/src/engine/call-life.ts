@@ -248,17 +248,24 @@ export class CallLife<P, B extends ContentBlock> {
         continue
       }
       if (pending.association !== 'associated' || !this.asked.has(action)) continue
-      const answer = await askTool(host.deps, host.access, pending)
+      if (!(await this.toolHolds(action, pending))) return false
       asked += 1
-      if ('failure' in answer) {
-        if (answer.failure.kind === 'unavailable') host.waits(answer.failure)
-        return false
-      }
-      if (answer.ok === 'holding' || answer.ok === 'unknown') continue
-      if (answer.ok === 'not-accepted') this.asked.delete(action)
-      return false
     }
     return asked > 0
+  }
+
+  private async toolHolds(
+    action: ActionId,
+    pending: Extract<ToolPending, { association: 'associated' }>,
+  ): Promise<boolean> {
+    const { host } = this
+    const answer = await askTool(host.deps, host.access, pending)
+    if ('failure' in answer) {
+      if (answer.failure.kind === 'unavailable') host.waits(answer.failure)
+      return false
+    }
+    if (answer.ok === 'not-accepted') this.asked.delete(action)
+    return answer.ok === 'holding' || answer.ok === 'unknown'
   }
 
   // Advancing and withdrawing ask once per drive (Tool takes a lost call back only when asked); closing asks until it says.
