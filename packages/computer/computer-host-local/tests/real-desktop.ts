@@ -5,7 +5,7 @@ import { memoryAccount, scriptedGuard } from '@omne-harness/computer/testing'
 import { SUBJECT } from '@omne-harness/computer-testbed/apps'
 import { Helper, helperEyes, helperHands, launchBySystem } from '../src/index.ts'
 
-const TRIAL = join(import.meta.dirname, '../../computer-helper/dist/trial/OMNE Trial Helper.app')
+const TRIAL = join(import.meta.dirname, '../../computer-helper/out/trial/OMNE Trial Helper.app')
 export const APP: Allowed = { app: SUBJECT.name, class: 'ordinary', site: null }
 
 /** The desktop of this machine by the native helper, for the windows of the testbed. */

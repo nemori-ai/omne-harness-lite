@@ -11,7 +11,7 @@ import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { describe, expect, it } from 'vitest'
 import { Helper, helperEyes, helperGuard, helperHands, launchBySystem } from '../src/index.ts'
 
-const TRIAL = join(import.meta.dirname, '../../computer-helper/dist/trial/OMNE Trial Helper.app')
+const TRIAL = join(import.meta.dirname, '../../computer-helper/out/trial/OMNE Trial Helper.app')
 const APP: Allowed = { app: SUBJECT.name, class: 'ordinary', site: null }
 const LONG = 'abcdefghijklmnopqrstuvwxyz'.repeat(20)
 
