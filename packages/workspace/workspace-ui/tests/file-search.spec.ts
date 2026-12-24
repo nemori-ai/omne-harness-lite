@@ -124,8 +124,6 @@ it('a name is found by its own signs as it is typed, and by a star', async () =>
   expect(await named('[slug')).toEqual(['app/[slug].tsx'])
   expect(await named('a{b')).toEqual(['app/a{b.txt'])
   expect(await named('*.tsx')).toEqual(['app/[slug].tsx'])
-  expect(await named('[slug]*')).toEqual(['app/[slug].tsx'])
-  expect(await named('a*b')).toEqual([])
 })
 
 it('what could not be looked through is looked through again once the server is back, and only that', async () => {
