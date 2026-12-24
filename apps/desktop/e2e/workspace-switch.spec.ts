@@ -32,6 +32,7 @@ const composer = (page: Page) => page.getByRole('textbox', { name: '输入消息
 const line = (page: Page) => page.locator('.omne-attached')
 const words = (page: Page) => page.getByRole('combobox', { name: '换工作区' })
 const marked = (page: Page): Locator => page.locator('.omne-place-list [data-selected=true]')
+const waiting = (page: Page) => page.locator('.omne-session-work-line')
 const mark = (page: Page, text: string) => page.locator('.omne-marker', { hasText: text })
 
 /** Mod+O, the words, Enter once the row the person means is the marked one. */
@@ -87,7 +88,7 @@ test('只用键盘换工作区：打两个字母回车就换过去，对话里�
     await expect(page.getByRole('button', { name: '停止' })).toBeVisible({ timeout: 30_000 })
     await page.keyboard.type('这句排着')
     await page.keyboard.press('Enter')
-    await expect(page.getByText('还有 1 句话排着没处理')).toBeVisible({ timeout: 30_000 })
+    await expect(waiting(page)).toHaveText('还有 1 句话排着没处理', { timeout: 30_000 })
     await page.keyboard.type('写到一半')
     await page.keyboard.press(`${MOD}+o`)
     await expect(words(page)).toBeFocused()
@@ -103,7 +104,12 @@ test('只用键盘换工作区：打两个字母回车就换过去，对话里�
     await settled(page, 'returns-admin')
     await expect(page.locator('.omne-session-item').first()).toContainText('returns-admin')
     await expect(mark(page, '从这里起在 returns-admin 里干，从下一步起')).toBeVisible()
+    await expect(waiting(page)).toHaveText('还有 1 句话排着没处理，会在新的工作区里做')
     await shot('4-moved')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await shot('4-moved-dark')
+    await page.emulateMedia({ colorScheme: 'light' })
   })
 
   await test.step('a new session starts where the last one was put', async () => {

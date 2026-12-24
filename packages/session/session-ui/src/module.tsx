@@ -99,7 +99,7 @@ import type { ToolCallPart } from './view/block-slot.ts'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
 import { PermissionModeAction } from './view/permission-mode.tsx'
-import { QueuedInputs, SessionWork } from './view/session-work.tsx'
+import { QueuedInputs, SessionWork, type QueueReads } from './view/session-work.tsx'
 import { sessionPaperItem, sessionPaperPick, sessionParts } from './parts.ts'
 import { sessionSayItem } from './say-item.ts'
 import { sessionKeys } from './session-keys.tsx'
@@ -329,19 +329,9 @@ function mainDrawer(
 
 function workOf(held: SessionWorkStore, scope: string | undefined) {
   return {
-    work: (
-      session: string,
-      revision: string | null,
-      inLine: (position: string) => boolean,
-    ): ReactNode =>
+    work: (session: string, revision: string | null, reads: QueueReads): ReactNode =>
       scope === undefined ? null : (
-        <SessionWork
-          store={held}
-          tenant={scope}
-          session={session}
-          revision={revision}
-          inLine={inLine}
-        />
+        <SessionWork store={held} tenant={scope} session={session} revision={revision} {...reads} />
       ),
     queue: (session: string, revision: string | null): ReactNode =>
       scope === undefined ? null : (

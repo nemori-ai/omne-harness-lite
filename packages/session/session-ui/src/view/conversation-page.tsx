@@ -51,6 +51,7 @@ import {
   conversationItems,
   firstFrom,
   inLine,
+  movedSince,
   joinCalls,
   joinFailures,
   sentKey,
@@ -84,6 +85,7 @@ import {
 import { Composer } from './composer.tsx'
 import { HeadingFoldContext, HeadingRevisionContext, useHeadingFold } from './heading-fold.tsx'
 import { SessionMore } from './session-more.tsx'
+import type { QueueReads } from './session-work.tsx'
 import { NativeCall, useCallFace } from './call-places.tsx'
 import { CallFolds, CallFoldsContext } from './call-transcript.tsx'
 import type { SessionCallFace } from '../model/call-face.ts'
@@ -128,12 +130,8 @@ export type ConversationPageProps = Readonly<{
   heading?: (session: string) => ReactNode
   /** Verbs on the open session in its `⋯`, such as archiving it; each tells what came of it through `say`. */
   more?: (session: string, say: (text: string) => void) => ReactNode
-  /** What the open session still holds, read again at each log position; `inLine` tells whether the input accepted at a position waits in line. */
-  work?: (
-    session: string,
-    revision: string | null,
-    inLine: (position: string) => boolean,
-  ) => ReactNode
+  /** What the open session still holds, read again at each log position. */
+  work?: (session: string, revision: string | null, reads: QueueReads) => ReactNode
   queue?: (session: string, revision: string | null) => ReactNode
   waitingCalls?: WaitingCalls
   attached?: Parts['attached']
@@ -243,11 +241,7 @@ type Parts = Readonly<{
   fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, point: ReadsPoint) => ReactNode
-  work: (
-    session: string,
-    revision: string | null,
-    inLine: (position: string) => boolean,
-  ) => ReactNode
+  work: (session: string, revision: string | null, reads: QueueReads) => ReactNode
   queue: (session: string, revision: string | null) => ReactNode
   waitingCalls: WaitingCalls | undefined
   attached: (session: string, now: AttachedNow) => ReactNode
@@ -540,7 +534,11 @@ function OpenSession({
   const shut = useArchived(archived, scope, state.session, driver)
   const [restored, setRestored] = useState(false)
   const preview = useContext(PreviewContext)
-  const lined = useMemo(() => inLine(state.content.entries), [state.content.entries])
+  const { entries } = state.content
+  const reads = useMemo(
+    () => ({ inLine: inLine(entries), movedSince: movedSince(entries) }),
+    [entries],
+  )
   const { session } = state
   const point = useReadsPoint(state)
   const frozen = useFrozen(state, driver)
@@ -548,7 +546,7 @@ function OpenSession({
     revision: state.revision,
     shut: shut ? '会话已归档' : frozen ? '会话已冻结' : null,
     running: underWay(state.run),
-    inLine: lined,
+    inLine: reads.inLine,
   })
   const drawn = useMemo(
     () => (kind: string, source: BlockSource, fallback: ReactNode) =>
@@ -605,7 +603,7 @@ function OpenSession({
                 />
                 {state.waiting.fact.kind === 'waiting'
                   ? null
-                  : work(state.session, state.revision, lined)}
+                  : work(state.session, state.revision, reads)}
                 <div className="omne-call-deck">
                   {bar}
                   {shut && archived !== undefined && scope !== undefined ? (

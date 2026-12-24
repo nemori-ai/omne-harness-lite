@@ -22,6 +22,17 @@ function changed(payload: Readonly<Record<string, Plain>>): string {
     : '从这里起不选工作区，不限目录'
 }
 
+function mainOf(payload: Plain, side: 'attached' | 'attachedBefore'): string | null {
+  const [main] = isRecord(payload) ? listOf(payload[side] ?? null) : []
+  return isRecord(main) ? JSON.stringify([main['workspace'], main['instance']]) : null
+}
+
+/** Whether changes, from the first to the last, put the session in another workspace than it had before them. */
+export function movedBy(first: Plain, last: Plain): boolean {
+  const now = mainOf(last, 'attached')
+  return now !== null && now !== mainOf(first, 'attachedBefore')
+}
+
 /** What the transcript says where a session's workspaces changed; null for an entry from before it was written which. */
 export function workspaceChangeWords(payload: Plain): string | null {
   if (!isRecord(payload) || !Array.isArray(payload['attached'])) return null

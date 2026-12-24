@@ -8,7 +8,7 @@ import {
 import { deliveredFiles } from './file-preview.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
-import { workspaceChangeWords } from './workspace-change.ts'
+import { movedBy, workspaceChangeWords } from './workspace-change.ts'
 
 export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'ended' | 'cancelled'
 
@@ -647,6 +647,15 @@ export function inLine(entries: readonly HistoryEntry[]): (position: string) => 
   return position => {
     const message = users.findLast(entry => compareDecimal(entry.entryId, position) < 0)
     return message !== undefined && lined.has(message.entryId)
+  }
+}
+
+export function movedSince(entries: readonly HistoryEntry[]): (position: string) => boolean {
+  const changes = entries.filter(entry => entry.kind === 'session.workspace-changed')
+  return position => {
+    const since = changes.filter(entry => compareDecimal(position, entry.entryId) < 0)
+    const [first, last] = [since[0], since.at(-1)]
+    return first !== undefined && last !== undefined && movedBy(first.payload, last.payload)
   }
 }
 

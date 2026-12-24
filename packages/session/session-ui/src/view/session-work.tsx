@@ -21,8 +21,8 @@ function useSessionWork(store: SessionWorkStore, tenant: string, session: string
   return work
 }
 
-const heading = (count: number, more: boolean): string =>
-  more ? `至少还有 ${count} 句话排着没处理` : `还有 ${count} 句话排着没处理`
+const heading = (count: number, more: boolean, moved: boolean): string =>
+  `${more ? '至少' : ''}还有 ${count} 句话排着没处理${moved ? '，会在新的工作区里做' : ''}`
 
 const SHOWN = 2
 
@@ -32,6 +32,12 @@ type WorkProps = Readonly<{
   session: string
   /** The log position last seen; each new one reads again. */
   revision: string | null
+}>
+
+/** What the log says of the input accepted at a position: that it waits in line, and that the session was put in another workspace since. */
+export type QueueReads = Readonly<{
+  inLine: (position: string) => boolean
+  movedSince: (position: string) => boolean
 }>
 
 function Inputs({ items }: { readonly items: readonly QueuedInput[] }) {
@@ -51,7 +57,8 @@ export function SessionWork({
   session,
   revision,
   inLine,
-}: WorkProps & { readonly inLine: (position: string) => boolean }) {
+  movedSince,
+}: WorkProps & QueueReads) {
   const pending = useSessionWork(store, tenant, session, revision).pending
   const items =
     pending.kind === 'read'
@@ -64,7 +71,13 @@ export function SessionWork({
         <p className="omne-session-work-line">还排着哪些话现在读不到：{because(pending.outcome)}</p>
       ) : (
         <>
-          <p className="omne-session-work-line">{heading(items.length, pending.more)}</p>
+          <p className="omne-session-work-line">
+            {heading(
+              items.length,
+              pending.more,
+              items.some(input => movedSince(input.position)),
+            )}
+          </p>
           <Inputs items={items.slice(0, SHOWN)} />
           {items.length <= SHOWN ? null : (
             <Disclosure label={`另外 ${items.length - SHOWN} 句`} triggerClassName="text-xs">
