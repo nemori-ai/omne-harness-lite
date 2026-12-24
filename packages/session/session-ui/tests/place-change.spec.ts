@@ -185,6 +185,28 @@ describe('a directory that may be no workspace yet', () => {
     await vi.waitFor(() => expect(last()).toBe('shop'))
     expect(claim.mock.calls.map(([, , request]) => request)).toEqual(['request-1', 'request-1'])
   })
+
+  it('registered while the answer was lost and then refused: says it is registered and not worked in yet, and the second half can be done again', async () => {
+    const { changes, claim, select, last } = await world(
+      [{ outcome: 'invalid', body: { reason: 'instance-unavailable' } }],
+      [{ kind: 'unknown' }, claimed(false)],
+    )
+    await changes.pick(HERE, toDirectory)
+    const again = () => {
+      const told = changes.read(HERE)
+      if (told.kind === 'told') told.again?.run()
+    }
+    again()
+    await vi.waitFor(() =>
+      expect(changes.read(HERE)).toMatchObject({
+        text: '已登记「shop」，还没挂上：这个实例现在用不了',
+        again: { label: '再挂一次' },
+      }),
+    )
+    again()
+    await vi.waitFor(() => expect(last()).toBe('shop'))
+    expect([claim.mock.calls.length, select.mock.calls.length]).toEqual([2, 2])
+  })
 })
 
 it('for new sessions a pick is only remembered: no session is asked', async () => {

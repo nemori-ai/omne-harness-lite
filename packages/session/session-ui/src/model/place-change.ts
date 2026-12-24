@@ -99,7 +99,7 @@ export class PlaceChanges {
     this.show(where, { kind: 'going', id: targetId(target), name: goingName(target) })
     const next =
       target.kind === 'directory'
-        ? await this.claimed(where, target, request)
+        ? await this.claimed(where, target, request, registered)
         : await this.change(where, target, request, registered)
     this.show(where, next)
     return next.kind === 'idle'
@@ -109,6 +109,7 @@ export class PlaceChanges {
     where: Where,
     target: Extract<PlaceTarget, { kind: 'directory' }>,
     request: string,
+    asked: boolean,
   ): Promise<PlaceAttempt> {
     const claim = this.store.claimer()
     if (claim === null) return told('现在选不了目录')
@@ -117,12 +118,13 @@ export class PlaceChanges {
     if (claimed.kind === 'unknown')
       return told('不知道这个目录登记成没有', 'unknown', {
         label: '再查一次',
-        run: () => void this.run(where, target, request, false),
+        run: () => void this.run(where, target, request, true),
       })
     const { workspace, instance, label } = claimed
     const resource = { kind: 'workspace', workspace, instance } as const
     const place = { kind: 'place', resource, name: label } as const
-    return this.change(where, place, request, claimed.registered)
+    // One known only when asked again is registered, by the lost request or before it.
+    return this.change(where, place, request, asked || claimed.registered)
   }
 
   private async change(
