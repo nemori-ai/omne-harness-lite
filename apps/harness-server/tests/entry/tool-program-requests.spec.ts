@@ -113,6 +113,32 @@ describe('the trusted source of the request of a program call', () => {
       expect(await nobody(codeParent(world), search)).toHaveProperty('failure')
     }))
 
+  it('waits a little for a target that cannot be told yet, and asks no person what the domain answers itself', () =>
+    onWorld(async world => {
+      const answers = [
+        { kind: 'unavailable', reason: 'timeout' },
+        { kind: 'unavailable', reason: 'timeout' },
+        { kind: 'target', key: 'k', rows: [] },
+      ]
+      const details = () => ({
+        describe: async () => ({ kind: 'none' }) as const,
+        target: async () => answers.shift() as never,
+      })
+      const search = { name: 'Web', command: 'search', arguments: tree({ query: 'a' }) }
+      const waits = createProgramTargetRequests(portsOf(world, { details }))
+      expect(await waits(codeParent(world), search)).toMatchObject({ ok: { releaseTarget: 'k' } })
+      const asked: unknown[] = []
+      const answeredByDomain: ProgramRequestPorts['answeredByDomain'] = async input => {
+        asked.push([input.tool, input.command, input.params])
+        return 'rejected reason=locked'
+      }
+      const kept = createProgramTargetRequests(portsOf(world, { details, answeredByDomain }))
+      expect(await kept(codeParent(world), search)).toEqual({
+        failure: { kind: 'unavailable', dependency: 'Web', diagnostic: 'rejected reason=locked' },
+      })
+      expect(asked).toEqual([['Web', 'search', search.arguments]])
+    }))
+
   it('TL-51 writes the intent itself where the command needs one, and none where it does not', () =>
     onWorld(async world => {
       const prepare = createProgramTargetRequests(portsOf(world))

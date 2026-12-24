@@ -25,11 +25,13 @@ import type { SourcedEntries } from './tool-entry-sources.ts'
 import { landsOnTarget } from './tool-action-resolution.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import type { CallCourses } from '../rows/model-tools/course.ts'
+import type { DomainAnswers } from '../rows/tool-companions.ts'
 
 export type ProgramRequestPorts = ForwardRequestPorts &
   ToolSettingReads &
   Readonly<{
     details?: () => ToolReleaseDetails<unknown> | undefined
+    answeredByDomain?: DomainAnswers
     /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
     courseOf?: CallCourses
   }>
@@ -48,15 +50,20 @@ export const PROGRAM_PARENTS = ['Code', 'DRB'] as const
 const isCode = (ports: ProgramRequestPorts, parent: Parent): boolean =>
   PROGRAM_PARENTS.some(name => isReleaseToolRequest(ports.release(), parent.request, name))
 
+const LANDING_READS_WHILE_IT_STARTS = 5
 type Asked = Parameters<ToolReleaseDetails<unknown>['describe']>[0]
 /** Read before the person is asked: an answer about another target than this one is not for this call. */
 async function landingOf(ports: ProgramRequestPorts, asked: Asked): Promise<ReleaseTargetReading> {
   const { definition } = asked.availability
   if (!landsOnTarget(definition, asked.command)) return { kind: 'none' }
   const read = ports.details?.()?.target
-  return read === undefined
-    ? { kind: 'unavailable', reason: 'Nobody can read what this call lands on.' }
-    : read(asked)
+  if (read === undefined)
+    return { kind: 'unavailable', reason: 'Nobody can read what this call lands on.' }
+  for (let again = LANDING_READS_WHILE_IT_STARTS - 1; ; again -= 1) {
+    const reading = await read(asked)
+    if (reading.kind !== 'unavailable' || reading.reason !== 'timeout' || again === 0)
+      return reading
+  }
 }
 
 /** The trusted source of a program call's request: a listed target, the parent's pins, the target's own limits. */
@@ -89,6 +96,11 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
       intent: said ? PROGRAM_INTENT : null,
       params: intent.arguments.kind === 'object' ? intent.arguments : EMPTY_PARAMS,
     })
+    const params = intent.arguments.kind === 'object' ? intent.arguments : EMPTY_PARAMS
+    const { name } = availability.definition
+    const answer = await ports.answeredByDomain?.({ tenant, tool: name, command, params })
+    if (answer != null)
+      return fail({ kind: 'unavailable' as const, dependency: name, diagnostic: answer })
     const { context, workspace, resources, scope, requesterScope, consumer, directory } =
       parent.request
     const landing = await landingOf(ports, {
