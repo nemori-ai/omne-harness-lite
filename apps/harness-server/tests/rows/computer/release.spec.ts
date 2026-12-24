@@ -11,7 +11,8 @@ import { A, B, desktop, doing, open, round, WEB } from './support.ts'
 const stranger = tenantCodec.encode(fixtureTenant('b'))
 if (!stranger.ok) throw new Error('the tenant has no text')
 const STRANGER = stranger.value
-const REFUSED = 'The tool call did not run: the person did not allow it this time.'
+const REFUSED =
+  'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.'
 const setList = (tree: ReleaseTree, changes: readonly object[]) =>
   tree.cli([
     'setting',

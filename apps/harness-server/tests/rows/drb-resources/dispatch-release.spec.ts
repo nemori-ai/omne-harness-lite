@@ -287,7 +287,7 @@ describe('an agent definition as a member of a DRB, on the release tree', () => 
         const shownAfter = await registry.shown(other.id)
         // The stopped call ends not known; stopping it withdraws nothing: the dispatch goes on.
         expect({ cut, state: shownAfter.state, delivery: shownAfter.delivery }).toEqual({
-          cut: `${NOT_KNOWN}\nThe call was stopped before it finished; the text above is what it left.`,
+          cut: `${NOT_KNOWN}\nThe call was stopped before it finished, so the text above is not a whole result.`,
           state: 'started',
           delivery: null,
         })

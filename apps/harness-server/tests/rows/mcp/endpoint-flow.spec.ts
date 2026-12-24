@@ -53,7 +53,8 @@ import {
 type Assets = ProtocolClients['assets']
 
 const LIMIT_MS = 420_000
-const NOT_RELEASED = 'The tool call did not run: the person did not allow it this time.'
+const NOT_RELEASED =
+  'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.'
 const ECHO: PeerAction = {
   name: 'echo',
   description: 'Echoes the text. Use it to test.',

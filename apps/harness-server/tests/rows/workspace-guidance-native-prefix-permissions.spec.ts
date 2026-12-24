@@ -199,7 +199,7 @@ it(
             JSON.stringify(entries.filter(entry => entry.kind === 'message.system_reminder')),
           ).toContain(marker)
           expect(outcomes).toEqual([
-            'The tool call was denied by a rule or a prohibition and did not run.',
+            'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.',
           ])
           expect(toolCalls(tree.storageRoot).filter(call => call.tool === 'Shell')).toEqual([])
           expect(existsSync(join(root, 'forbidden.txt'))).toBe(false)

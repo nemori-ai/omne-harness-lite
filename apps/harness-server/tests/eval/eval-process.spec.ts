@@ -273,7 +273,7 @@ describe('the eval entry beside the release entry', () => {
 
       expect(asks[0]?.tools.map(tool => tool.name).toSorted()).toEqual(['Files', 'Tools'])
       expect(asks[0]?.system).toContain(AGENT_WORDS)
-      expect(asks[1]?.transcript).toContain('The tool call was denied by a rule or a prohibition')
+      expect(asks[1]?.transcript).toContain('a rule or a prohibition does not allow it')
       expect(await world.stop()).toBe(0)
     },
   )

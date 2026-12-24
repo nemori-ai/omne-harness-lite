@@ -22,7 +22,8 @@ const BROWSER = { kind: 'asset', category: 'tool', name: 'Browser' } as const
 const GO = /act on (http:\/\/127[.]0[.]0[.]1:[0-9]+) as ([a-z]+)/u
 const tabIn = (asked: Asked) =>
   /tab=([0-9a-z]+[.][0-9]+[.][0-9]+)/u.exec(asked.transcript)?.[1] ?? ''
-const REFUSED = 'The tool call did not run: the person did not allow it this time.'
+const REFUSED =
+  'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.'
 
 /** The agent opens the form of the site the message names and fills in the name it gives. */
 const acting = toolCallsByRequest(asked => {

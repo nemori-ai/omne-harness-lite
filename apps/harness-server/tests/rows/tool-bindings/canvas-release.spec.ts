@@ -129,7 +129,8 @@ describe('the Canvas tool on the release tree', () => {
         const other = await tree.startSession('canvas: locked')
         const results = await settled(tree, other, 'locked')
         expect(results).not.toContain('done Canvas')
-        const prohibited = 'The tool call was denied by a rule or a prohibition and did not run.'
+        const prohibited =
+          'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.'
         expect(results.split(prohibited)).toHaveLength(3)
         const refusal = `did not run: item ${locked} is locked. A person locks and unlocks: ask them to unlock it.`
         expect(results.split(refusal)).toHaveLength(4)
