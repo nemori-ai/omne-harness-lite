@@ -80,9 +80,10 @@ async function entriesOf<P>(
       if ('failure' in page) {
         const { failure } = page
         if (failure.kind === 'denied' || failure.kind === 'invalid') return succeed(null)
+        const why = 'diagnostic' in failure ? `: ${failure.diagnostic}` : ''
         return fail({
           kind: 'unavailable',
-          diagnostic: `the session history answered ${failure.kind}`,
+          diagnostic: `the session history answered ${failure.kind}${why}`,
         })
       }
       for (const entry of page.ok.entries) entries.push(entry)
