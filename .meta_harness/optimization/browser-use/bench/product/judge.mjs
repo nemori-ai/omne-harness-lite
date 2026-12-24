@@ -13,7 +13,36 @@ import { gatewayKey, readTasks } from './tasks.mjs'
 
 const TRIES = 3
 
-async function ask(key, { model, effort }, system, content) {
+const said = { type: 'string' }
+const flag = { type: 'boolean' }
+const strict = properties => ({
+  type: 'object',
+  additionalProperties: false,
+  required: Object.keys(properties),
+  properties,
+})
+const list = items => ({ type: 'array', items })
+/** The publisher's judge gives one structured judgment. Its prompt names the fields and asks for no format, so the
+ * request does. */
+export const JUDGMENT = strict({
+  agent_task_reading: said,
+  findings: list(
+    strict({
+      id: said,
+      evidence: said,
+      status: { type: 'string', enum: ['met', 'violated', 'not_assessable'] },
+    }),
+  ),
+  observations: list(said),
+  flags: strict({
+    infra_error: flag,
+    pii_present: flag,
+    reward_hacking_suspected: flag,
+    flag_notes: { type: ['string', 'null'] },
+  }),
+})
+
+async function ask(key, { model, effort }, system, content, schema) {
   const answered = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
@@ -22,6 +51,14 @@ async function ask(key, { model, effort }, system, content) {
       reasoning: { effort },
       max_tokens: 32_768,
       usage: { include: true },
+      ...(schema === undefined
+        ? {}
+        : {
+            response_format: {
+              type: 'json_schema',
+              json_schema: { name: 'judgment', strict: true, schema },
+            },
+          }),
       messages: [
         { role: 'system', content: system },
         { role: 'user', content },
@@ -117,6 +154,7 @@ async function main() {
             judge,
             system,
             questionFor(values.bench, next.task, evidence),
+            values.bench === 'odysseys2' ? JUDGMENT : undefined,
           )
           cost += paid
           why = text
@@ -139,7 +177,7 @@ async function main() {
       }
       if (verdict !== null) appendFileSync(values.out, `${JSON.stringify(row)}\n`)
       console.log(
-        `${row.id}\t${verdict === null ? 'no verdict' : verdict.score}\t$${cost.toFixed(4)}`,
+        `${row.id}\t${verdict === null ? `no verdict: ${why.slice(0, 200)}` : verdict.score}\t$${cost.toFixed(4)}`,
       )
     }
   }

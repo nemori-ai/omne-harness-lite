@@ -241,7 +241,8 @@ export function deployment(dir) {
           file('person.credential'),
         )
         writeFileSync(file(`${verb}.log`), `exit ${String(done.status)}\n${done.stderr}`)
-        if (done.status !== 0) throw new Error(`${verb} failed: see ${verb}.log`)
+        if (done.status !== 0)
+          throw new Error(`${verb} failed: ${String(done.stderr).trim().slice(0, 300)}`)
       }
       step(`部署起来了：头 ${head.slice(0, 9)}，端口 ${port()}，进程 ${String(started.pid)}`)
       return started

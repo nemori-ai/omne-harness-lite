@@ -15,7 +15,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  rmSync,
+  renameSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -168,7 +168,8 @@ async function all() {
       while (mayRun(ledger[task.id] ?? NOT_RUN) && spent < most) {
         put(task.id, begins(ledger[task.id] ?? NOT_RUN))
         const dir = join(OUT, task.id)
-        rmSync(dir, { recursive: true, force: true })
+        // What an attempt that broke left is why it broke: it is kept beside the one that takes its place.
+        if (existsSync(dir)) renameSync(dir, `${dir}.broke-${String(Date.now())}`)
         mkdirSync(dir, { recursive: true })
         await new Promise(done => {
           const child = spawn(
