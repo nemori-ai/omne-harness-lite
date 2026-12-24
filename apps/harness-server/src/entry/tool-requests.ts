@@ -199,6 +199,19 @@ function callable(
     : sourced
 }
 
+/** A name that differs from a tool of the release only in case, or carries its command, is told as that tool. */
+function noSuchTool(name: string, release: Trusted): string {
+  const [head = ''] = name.split(/[^A-Za-z0-9]/u)
+  const near = release.manifest.entries.find(
+    entry => entry.asset.name.toLowerCase() === head.toLowerCase(),
+  )?.asset.name
+  const meant =
+    near === undefined
+      ? ''
+      : ` If you meant the tool ${near}, call ${near} and name the command in its arguments.`
+  return `There is no tool named "${name}". Nothing ran.${meant} Tools search finds the tools there are.`
+}
+
 async function availabilityOf(
   ports: ToolRequestPorts,
   release: Trusted,
@@ -234,10 +247,14 @@ async function availabilityOf(
   } catch {
     return unavailable('tool catalog threw')
   }
-  if ('failure' in answer)
-    return answer.failure.kind === 'denied'
+  if ('failure' in answer) {
+    const { failure } = answer
+    if (failure.kind === 'invalid' && failure.field === 'name')
+      return succeed({ kind: 'answered', text: noSuchTool(name, release) })
+    return failure.kind === 'denied'
       ? denied('tool-request')
-      : unavailable(`tool catalog answered ${answer.failure.kind}`)
+      : unavailable(`tool catalog answered ${failure.kind}`)
+  }
   const availability = answer.ok
   if (availability.kind === 'known-unavailable')
     return succeed({
