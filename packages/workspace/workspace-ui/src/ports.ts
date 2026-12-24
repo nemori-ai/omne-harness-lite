@@ -31,8 +31,7 @@ export interface AttachedReader {
   choose(tenant: string, session: string): boolean
 }
 
-/** Shows a file beside the session that is open now, null while none is; not once a person has left that session.
- *  `ask` is drawn with the file: what its workspace asks the person about it. */
+/** Shows a file, and with it what its workspace asks about it, beside the session open now; null while none is. */
 export interface FilePlace {
   here(): ((file: Readonly<{ source: FileSource; ask: ReactNode }>) => 'opened' | 'left') | null
 }

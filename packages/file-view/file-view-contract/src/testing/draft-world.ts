@@ -23,15 +23,13 @@ import { endOf, linesOf } from '../lines.ts'
 export type WorldRules = Readonly<{
   merge: (request: MergeRequest) => MergeAnswer | Promise<MergeAnswer>
   isConditional: boolean
-  /** The person writes above the line that divides the text, everyone else below it. */
   isApart?: boolean
 }>
 
 const versionOf = (text: string) => `v:${text}`
 
 type Wire = Readonly<{ request: SaveRequest }>
-/** What the source goes by when it is asked about a save: all it saw, after a new start only the record of what was
- * written, or nothing, when it stopped before that was recorded. */
+/** What the source tells of a save by. `nothing`: it stopped after the write and before the record of it. */
 export type SourceMemory = 'all' | 'record' | 'nothing'
 type Asked = Exclude<DraftTodo, { kind: 'show' | 'point-to' | 'save' }>
 

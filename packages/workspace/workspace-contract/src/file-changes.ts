@@ -22,7 +22,6 @@ export type MadeChange = Readonly<{
   id: string
   by: ChangeAuthor
   files: readonly ChangedFile[]
-  /** The name of what was put aside for it, as `WriteEnd` has it. */
   overwritten?: string
 }>
 
@@ -63,7 +62,6 @@ export type ChangeFound =
 export interface WorkspaceFileChanges<P> {
   /** For whoever made the change, once it is made. It asks for no permission: the files are changed already. */
   record(access: Access<P>, at: InstanceAt, change: MadeChange): Promise<ChangeRecorded>
-  /** One that this tenant made, by its id. */
   madeAs(access: Access<P>, at: InstanceAt, id: string): Promise<ChangeFound>
   /** Without `after` it tells of none, only where to ask from. */
   since(

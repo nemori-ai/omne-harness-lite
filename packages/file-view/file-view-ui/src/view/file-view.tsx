@@ -36,14 +36,13 @@ import { previewerOf, type Chosen, type PreviewerProps } from './previewers.ts'
 export const VIEW_MAX_BYTES = 64 * 1024 * 1024
 const UNKNOWN_TYPE = 'application/octet-stream'
 
-/** A file to show, with what its owner offers for it whatever its kind. */
 export type ShownFile = Readonly<{
   source: FileSource
   openWeb?: ((url: string) => void) | undefined
   /** Told that the file is at another source from now on; it stays open as it was. */
   moved?: ((to: FileSource) => void) | undefined
   actions?: ReactNode
-  /** What its owner asks the person about it, such as where else to put it. It stands under the head. */
+  /** What its owner asks the person about it, under the head. */
   ask?: ReactNode
 }>
 
@@ -104,7 +103,6 @@ function useOpenFile(source: FileSource, desk: FileDesk, moved: ShownFile['moved
   return now
 }
 
-/** Whether nothing but the source keeps the person from typing here, and why the source does. */
 function accessOf(state: FileDraft, facts: SourceFacts) {
   const isText = typeof shownContent(state) === 'string'
   const reason = !isText ? NOT_UTF8 : facts.access.kind === 'read-only' ? facts.access.reason : null

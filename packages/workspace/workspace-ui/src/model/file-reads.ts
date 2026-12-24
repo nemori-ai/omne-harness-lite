@@ -1,3 +1,4 @@
+import type { SourceRead } from '@omne-harness/file-view-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type {
   WorkspaceFileEntryBody,
@@ -59,6 +60,11 @@ export interface FileReads {
   ): Promise<Answered<ReadPart>>
   find(file: FileAt, asked: FindInFiles, signal: AbortSignal): Promise<Answered<FoundPage>>
 }
+
+/** The same said to whoever shows files. */
+export const unreadable = (
+  read: Extract<SourceRead, { kind: 'read' }> | Exclude<Answered<never>, { kind: 'read' }>,
+): SourceRead => (read.kind === 'not-read' ? { kind: 'unreadable', reason: read.reason } : read)
 
 function refused(
   answer: Exclude<Answer, { outcome: 'succeeded' }>,

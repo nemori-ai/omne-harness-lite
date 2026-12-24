@@ -6,7 +6,8 @@ import { ElsewhereAsk, type PlaceChoice } from './elsewhere-ask.ts'
 import { PART_BYTES } from './file-parts.ts'
 import { identityOf } from './file-identity.ts'
 import type { FileReads } from './file-reads.ts'
-import { lookAt, workspaceFileSource, type FirstLook } from './file-source.ts'
+import { workspaceFileSource } from './file-source.ts'
+import { lookAt, type FirstSeen } from './file-standing.ts'
 import { nameOf, type FileRoot } from './file-tree.ts'
 import type { WatchedInstance } from './file-watch.ts'
 import type { FileWrites } from './file-writes.ts'
@@ -63,12 +64,7 @@ export function createFileOpener(
   const { reads, writes, watch, place, after, choices, drawAsk, hasDraft } = given
   let latest = 0
 
-  function sourceOf(
-    within: Within,
-    path: string,
-    first: FirstLook | 'gone',
-    ask: ElsewhereAsk,
-  ): FileSource {
+  function sourceOf(within: Within, path: string, first: FirstSeen, ask: ElsewhereAsk): FileSource {
     const file = { at: within.at, path }
     const openBeside = async (href: string): Promise<BesideAnswer> => {
       const beside = linkedPath(path, href)

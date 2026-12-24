@@ -319,6 +319,13 @@ export function pageAssembly(options: PageOptions): Assembly {
   }
 }
 
+const BESIDE_SESSION = {
+  side: sessionSide,
+  attached: sessionResourcesKey,
+  place: sessionPreviewKey,
+  viewer: fileViewerKey,
+}
+
 function pageModules(
   { store, looks, viewing }: PageOptions,
   floor: Assembly['floor'],
@@ -401,12 +408,7 @@ function pageModules(
       modelChoice: sessionModelChoiceKey,
     }),
     createWorkspaceUiModule({
-      files: {
-        side: sessionSide,
-        attached: sessionResourcesKey,
-        place: sessionPreviewKey,
-        viewer: fileViewerKey,
-      },
+      files: BESIDE_SESSION,
       store,
     }),
     createDrbUiModule({

@@ -8,7 +8,6 @@ import type { WatchInstance } from './shared-watch.ts'
 import { Listeners } from './listeners.ts'
 import type { TreeMemory } from './tree-memory.ts'
 
-/** The files of one attached workspace, from the directory of it that is attached. */
 export type FileRoot = Readonly<{
   key: string
   at: WatchedInstance
@@ -134,7 +133,6 @@ export class FileTree {
     }
   }
 
-  /** Why what is seen may be old, or null. */
   get behind(): string | null {
     return this.behindOf.size === 0 ? null : [...new Set(this.behindOf.values())].join('')
   }
@@ -191,7 +189,6 @@ export class FileTree {
     this.told.tell()
   }
 
-  /** A directory that stood open stands open where it went. */
   private follow(root: FileRoot, move: Move): void {
     const start = idOf(root, '')
     this.stand(

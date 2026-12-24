@@ -51,7 +51,6 @@ export type FileOnShow = Readonly<{
 export type OpenFileGiven = Readonly<{
   source: FileSource
   shelf: DraftShelf
-  /** How often one press may write, as it is at that press. */
   mostWrites: () => number
   moved: (to: FileSource) => void
 }>

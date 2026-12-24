@@ -9,7 +9,6 @@ import {
   useEffect,
   useRef,
   useId,
-  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from 'react'
@@ -40,9 +39,10 @@ import {
   type PreviewTab,
   type PreviewTarget,
 } from '../model/preview-tabs.ts'
-import type { DraftMarks, FileSources, FileViewer, PreviewDoor } from '../model/preview-files.ts'
+import type { FileSources, FileViewer, PreviewDoor } from '../model/preview-files.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
 import { FileTitle } from './file-title.tsx'
+import { CloseQuestion, useTabDrafts, type AskedToClose } from './tab-drafts.tsx'
 import { SideFrameContext, type SideFrame } from './side-frame.tsx'
 
 export const PREVIEW_TAB = 'session.preview'
@@ -117,51 +117,6 @@ function PreviewPanes({
           {tab.target.kind !== 'web' || tab.key === state.active ? render(tab) : null}
         </div>
       ))}
-    </div>
-  )
-}
-
-const NO_MARKS: ReturnType<DraftMarks['read']> = new Map()
-const noMarks: DraftMarks = { read: () => NO_MARKS, watch: () => () => undefined }
-
-/** Which tabs have changes that are not saved, and the one that is not closed before the person said so. */
-function useDraftsOf(viewer: FileViewer | undefined, tabs: readonly PreviewTab[]) {
-  const { read, watch } = viewer?.drafts ?? noMarks
-  const marks = useSyncExternalStore(watch, read)
-  const [asking, ask] = useState<string | null>(null)
-  const markOf = ({ target }: PreviewTab) =>
-    target.kind === 'file' ? marks.get(target.file.source.identity) : undefined
-  const tabAsked = tabs.find(tab => tab.key === asking && markOf(tab) === 'only-here')
-  return {
-    drafts: new Set(tabs.filter(tab => markOf(tab) !== undefined).map(({ key }) => key)),
-    asked: tabAsked === undefined ? null : { key: tabAsked.key, name: previewTitle(tabAsked) },
-    ask,
-    /** Whether the person is asked first. */
-    close(key: string): boolean {
-      const tab = tabs.find(each => each.key === key)
-      const isAsked = tab !== undefined && tabAsked !== tab && markOf(tab) === 'only-here'
-      if (isAsked) ask(key)
-      return isAsked
-    },
-  }
-}
-
-type AskedToClose = Readonly<{ name: string; close: () => void; stay: () => void }>
-
-function CloseQuestion({ name, close, stay }: AskedToClose) {
-  const staying = useRef<HTMLButtonElement>(null)
-  useEffect(() => staying.current?.focus({ preventScroll: true }), [])
-  return (
-    <div className="omne-preview-asked" role="alertdialog" aria-label={`关掉 ${name}`}>
-      <p>{name} 里没存的改动只在这个窗口里，这台设备没有收下。窗口一关就没了。</p>
-      <div>
-        <Button ref={staying} variant="outline" size="compact" onClick={stay}>
-          先不关
-        </Button>
-        <Button variant="outline" size="compact" onClick={close}>
-          关掉标签
-        </Button>
-      </div>
     </div>
   )
 }
@@ -265,6 +220,15 @@ function fileTarget(
   return target
 }
 
+function BackTo({ go, children }: Readonly<{ go: () => void; children: ReactNode }>) {
+  return (
+    <Button variant="ghost" className="omne-preview-back" onClick={go}>
+      <BackIcon aria-hidden="true" />
+      回到 {children}
+    </Button>
+  )
+}
+
 function NotFound({ target }: Readonly<{ target: MissingTarget }>) {
   return target.why === 'reading' ? (
     <LoadingState label={`正在找「${target.label}」…`} />
@@ -313,7 +277,7 @@ export function PreviewBoundary({
   const opener = useRef<HTMLButtonElement>(null)
   const web = webPane(webPreview, scope, session)
   const { show, giveBack } = useSidePane(frame)
-  const { drafts, asked, close, ask } = useDraftsOf(viewer, previews.tabs)
+  const { drafts, asked, close, ask } = useTabDrafts(viewer, previews.tabs, key => shut(key))
   const shut = (key: string): void => {
     ask(null)
     const next = closePreview(previews, key)
@@ -399,18 +363,13 @@ export function PreviewBoundary({
           moved: to => setPreviews(state => movePreview(state, tab.key, to)),
         })
       )
-    const lastFile = previews.tabs.find(item => item.key === tab.from)
+    const from = previews.tabs.find(item => item.key === tab.from)
     return (
       <>
-        {lastFile === undefined ? null : (
-          <Button
-            variant="ghost"
-            className="omne-preview-back"
-            onClick={() => setPreviews(state => ({ ...state, active: lastFile.key }))}
-          >
-            <BackIcon aria-hidden="true" />
-            回到 {titleOf(lastFile)}
-          </Button>
+        {from === undefined ? null : (
+          <BackTo go={() => setPreviews(state => ({ ...state, active: from.key }))}>
+            {titleOf(from)}
+          </BackTo>
         )}
         {web(target.url, url => setPreviews(state => navigatePreview(state, tab.key, url)))}
       </>
@@ -425,15 +384,9 @@ export function PreviewBoundary({
             state={previews}
             title={titleOf}
             choose={key => setPreviews(state => ({ ...state, active: key }))}
-            close={key => {
-              if (!close(key)) shut(key)
-            }}
+            close={close}
             drafts={drafts}
-            asked={
-              asked === null
-                ? null
-                : { ...asked, close: () => shut(asked.key), stay: () => ask(null) }
-            }
+            asked={asked}
             opener={opener}
             render={render}
           />,

@@ -8,8 +8,7 @@ export type DraftMarks = Readonly<{
   /** The same map until something in it changes. */
   read: () => ReadonlyMap<string, DraftPlace>
   watch: (listener: () => void) => () => void
-  /** The file is at another source now. The draft stays where it is while the file is open, which sees to it itself, or
-   * while there is another one there. */
+  /** Not while the file is open, which sees to it itself, nor to where another draft is. */
   relocate: (from: string, to: string) => Promise<void>
 }>
 
@@ -20,7 +19,6 @@ export class DraftShelf implements DraftMarks {
   /** Not on the device, or not yet; null is one to be taken away. */
   readonly #here = new Map<string, StoredDraft | null>()
   readonly #writing = new Set<string>()
-  /** What the device has for these is not to be written over. */
   readonly #sealed = new Set<string>()
   /** Another draft of the same file, left where the file was before: said in words. */
   readonly #left = new Map<string, string>()
@@ -71,7 +69,6 @@ export class DraftShelf implements DraftMarks {
     void this.#write(identity, this.#device)
   }
 
-  /** A file is open: its draft is not taken elsewhere behind its back. */
   hold(identity: string): () => void {
     this.#held.set(identity, (this.#held.get(identity) ?? 0) + 1)
     return () => {

@@ -52,7 +52,6 @@ export type FileSource = Readonly<{
   identity: string
   /** The same object until something in it changes. */
   facts: () => SourceFacts
-  /** Reads the version the facts name: a range of it, or all of it. */
   read: (range?: FileRange) => Promise<SourceRead>
   watch: (listener: (news: SourceNews) => void) => () => void
   openBeside?: (href: string) => Promise<BesideAnswer>

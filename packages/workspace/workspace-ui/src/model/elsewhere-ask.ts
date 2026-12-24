@@ -1,9 +1,10 @@
 import type { ElsewhereAnswer, FileContent, FileSource } from '@omne-harness/file-view-contract'
 import type { FileAt } from './file-reads.ts'
-import type { FileWrites, WriteFate } from './file-writes.ts'
+import type { FileWrites } from './file-writes.ts'
 import type { WatchedInstance } from './file-watch.ts'
 import { Listeners } from './listeners.ts'
 import { NO_WRITING } from './words.ts'
+import type { WriteFate } from './write-ends.ts'
 
 /** An instance a file can be put in, as a person knows it. */
 export type PlaceChoice = Readonly<{ at: WatchedInstance; label: string }>

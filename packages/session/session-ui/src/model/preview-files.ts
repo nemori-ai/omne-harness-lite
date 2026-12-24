@@ -10,7 +10,6 @@ export type FileSources = Readonly<{
     asked: Readonly<{
       tenant: string
       content: unknown
-      /** Whether the agent delivered it in this session; otherwise a person attached it. */
       delivered: boolean
       openBeside: NonNullable<FileSource['openBeside']>
     }>,

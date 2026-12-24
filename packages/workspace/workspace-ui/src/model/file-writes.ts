@@ -2,7 +2,6 @@ import {
   bytesOf,
   digestOf,
   type FileContent,
-  type LineSpan,
   type MergeAnswer,
   type MergeRequest,
 } from '@omne-harness/file-view-contract'
@@ -11,29 +10,23 @@ import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import type { FileAt } from './file-reads.ts'
 import type { WatchedInstance } from './file-watch.ts'
 import { writeNameOf, type SaveNames } from './save-names.ts'
-import { readRefusal, unusable, writeRefusal } from './words.ts'
+import { assembled, changeOf, placeOf } from './merged-lines.ts'
+import { givenAs, wantedOf, withParts } from './sent-parts.ts'
+import {
+  endOf,
+  FULL,
+  notDone,
+  unavailable,
+  UNKNOWN,
+  type WriteFate,
+  type Written,
+} from './write-ends.ts'
 
 type Client = Pick<
   ClientOf<WorkspaceProtocol>,
   'write-file' | 'query-write-file' | 'send-file-part' | 'merge-files'
 >
-type Body<K extends keyof Client> = Parameters<Client[K]>[0]
 type Answer<K extends keyof Client> = Awaited<ReturnType<Client[K]>>
-type Given = Body<'merge-files'>['base']
-type Role = Body<'send-file-part'>['of']
-type Fate = Extract<Answer<'query-write-file'>, { outcome: 'succeeded' }>['body']
-
-/** What became of a write. Only `written` and `unknown` may have changed the file; a reason is words for a person. */
-export type Written =
-  | Readonly<{ kind: 'written'; version: string; overwritten: string | null }>
-  | Readonly<{ kind: 'conflict' | 'absent' | 'denied' }>
-  | Readonly<{ kind: 'unknown' }>
-  | Readonly<{ kind: 'refused' | 'unavailable'; reason: string }>
-
-export type WriteFate =
-  | Written
-  | Readonly<{ kind: 'never-seen' }>
-  | Readonly<{ kind: 'forgotten' | 'no-word' }>
 
 export interface FileWrites {
   readonly names: SaveNames
@@ -44,194 +37,18 @@ export interface FileWrites {
   merge(at: WatchedInstance, asked: MergeRequest): Promise<MergeAnswer>
 }
 
-/** What fits in one request, as text, with room for what goes with it. */
-export const WHOLE_BYTES = 700 * 1024
-export const PART_BYTES = 512 * 1024
-const DELIVERIES = 3
-const UNKNOWN = { kind: 'unknown' } as const
-
-const refused = (reason: string) => ({ kind: 'refused', reason }) as const
-const unavailable = (reason: string) => ({ kind: 'unavailable', reason }) as const
-
-type NotDone = Exclude<
-  Answer<keyof Client>,
-  { outcome: 'succeeded' | 'conflict' | 'limited' | 'not-committed' | 'unsupported' }
->
-
-/** An answer by which nothing was done, or by which nobody knows. */
-function notDone(answer: NotDone): Exclude<Written, { kind: 'written' }> {
-  switch (answer.outcome) {
-    case 'denied':
-      return { kind: 'denied' }
-    case 'invalid':
-      return refused(writeRefusal(answer.body.reason))
-    case 'not-found':
-      return answer.body.what === 'path'
-        ? { kind: 'absent' }
-        : unavailable(unusable(answer.body.reason))
-    case 'protocol-rejected':
-      return refused(readRefusal(answer.outcome))
-    case 'basis-unavailable':
-    case 'unavailable':
-      return unavailable(readRefusal(answer.outcome))
-    default:
-      return UNKNOWN
-  }
-}
-
-const FULL = {
-  disk: refused('磁盘满了'),
-  overwritten: refused('服务用来留住被盖掉内容的地方满了，留不住就不写'),
-} as const
-
-function endOf(end: Extract<Fate, { kind: 'ended' }>['end']): WriteFate {
-  switch (end.kind) {
-    case 'written':
-      return end.version === null ? { kind: 'forgotten' } : { ...end, version: end.version }
-    case 'refused':
-      return refused(writeRefusal(end.reason))
-    case 'full':
-      return FULL[end.what]
-    case 'unavailable':
-      return unavailable(readRefusal('basis-unavailable'))
-    case 'instance-unavailable':
-      return unavailable(unusable(end.reason))
-    // Whoever made it does not know what became of it, so the file has to tell.
-    case 'unknown':
-      return { kind: 'forgotten' }
-    case 'conflict':
-    case 'absent':
-      return { kind: end.kind }
-  }
-}
-
-type Parts = Readonly<{ of: Role; bytes: Uint8Array }>
-
-const partsOf = (bytes: Uint8Array): readonly Uint8Array[] =>
-  Array.from({ length: Math.ceil(bytes.byteLength / PART_BYTES) }, (_, index) =>
-    bytes.slice(index * PART_BYTES, (index + 1) * PART_BYTES),
-  )
-
-const BY = { left: 'draft', right: 'now', both: 'both' } as const
-const linesOf = (text: string): readonly string[] => (text === '' ? [] : text.split(/(?<=\n)/u))
-
-type Changed = Readonly<{
-  base: LineSpan
-  left: LineSpan
-  right: LineSpan
-  by: keyof typeof BY
-}>
-const placeOf = ({ base, left, right }: Omit<Changed, 'by'>) => ({ base, draft: left, now: right })
-const changeOf = (change: Changed) => ({ ...placeOf(change), by: BY[change.by] })
-
-/** The contents put together: the service tells which side each place is from, not the whole text again. */
-function assembled(
-  { base, draft, now }: Readonly<Record<keyof MergeRequest, string>>,
-  changes: readonly Changed[],
-): string {
-  const [known, mine, theirs] = [linesOf(base), linesOf(draft), linesOf(now)]
-  const parts: (readonly string[])[] = []
-  let at = 0
-  for (const { base: place, left, right, by } of changes) {
-    const [side, from] = by === 'right' ? [theirs, right] : [mine, left]
-    parts.push(known.slice(at, place.start), side.slice(from.start, from.start + from.count))
-    at = place.start + place.count
-  }
-  return [...parts, known.slice(at)].flat().join('')
-}
-
 export function fileWrites(client: Client, names: SaveNames): FileWrites {
-  async function sendPart(
-    at: WatchedInstance,
-    id: string,
-    { of, bytes, index }: Parts & Readonly<{ index: number }>,
-  ): Promise<Exclude<Written, { kind: 'written' }> | null> {
-    const version = await digestOf(bytes)
-    const body = { ...at, operation: writeNameOf(id), of, index, version, bytes }
-    for (let delivery = 1; ; delivery += 1) {
-      const answer = await client['send-file-part'](body)
-      switch (answer.outcome) {
-        case 'succeeded':
-          return null
-        case 'limited':
-          return unavailable('服务正在收别的大文件，稍后再存')
-        case 'conflict':
-          return UNKNOWN
-        default: {
-          const failed = notDone(answer)
-          if (failed.kind !== 'unknown') return failed
-          if (delivery === DELIVERIES) return unavailable(readRefusal('unavailable'))
-        }
-      }
-    }
-  }
-
-  /** The contents as a request carries them: the long ones by their parts, which are sent before it. */
-  async function given<const R extends Role>(
-    contents: Readonly<Record<R, Uint8Array>>,
-  ): Promise<Readonly<{ bodies: Record<R, Given>; parts: readonly Parts[] }>> {
-    const all = Object.entries(contents) as [R, Uint8Array][]
-    const isLong = all.reduce((sum, [, { byteLength }]) => sum + byteLength, 0) > WHOLE_BYTES
-    const parts: Parts[] = []
-    const bodies: [R, Given][] = []
-    for (const [of, bytes] of all)
-      if (!isLong || bytes.byteLength <= WHOLE_BYTES / 3)
-        bodies.push([of, { kind: 'whole', bytes }])
-      else {
-        const count = partsOf(bytes).length
-        parts.push({ of, bytes })
-        bodies.push([of, { kind: 'parts', count, version: await digestOf(bytes) }])
-      }
-    return { bodies: Object.fromEntries(bodies) as Record<R, Given>, parts }
-  }
-
-  type Wanted = Readonly<{ of: Role; missing: readonly number[] | 'all' }>
-  async function send(at: WatchedInstance, id: string, all: readonly Parts[], wanted?: Wanted) {
-    for (const { of, bytes } of all) {
-      if (wanted !== undefined && wanted.of !== of) continue
-      for (const [index, part] of partsOf(bytes).entries()) {
-        if (Array.isArray(wanted?.missing) && !wanted.missing.includes(index)) continue
-        const failed = await sendPart(at, id, { of, bytes: part, index })
-        if (failed !== null) return failed
-      }
-    }
-    return null
-  }
-
-  const wantedOf = (
-    body:
-      | Readonly<{ why: 'parts-missing'; of: Role; missing: readonly number[] }>
-      | Readonly<{ why: 'parts-unseen'; of: Role }>,
-  ): Wanted => ({ of: body.of, missing: body.why === 'parts-missing' ? body.missing : 'all' })
-
-  /** Asks with the parts sent before, and sends again those that did not come through. */
-  async function withParts<A, B>(
-    { at, id, parts }: Readonly<{ at: WatchedInstance; id: string; parts: readonly Parts[] }>,
-    ask: () => Promise<A>,
-    read: (
-      answer: A,
-    ) => Readonly<{ kind: 'answer'; answer: B }> | (Readonly<{ kind: 'wanted' }> & Wanted),
-  ): Promise<B | Exclude<Written, { kind: 'written' }>> {
-    let failed = await send(at, id, parts)
-    for (let delivery = 1; failed === null; delivery += 1) {
-      const answer = read(await ask())
-      if (answer.kind === 'answer') return answer.answer
-      if (delivery === DELIVERIES) return unavailable('没有交全，再存一次')
-      failed = await send(at, id, parts, answer)
-    }
-    return failed
-  }
-
   async function put(
     { at, path }: FileAt,
     id: string,
     content: FileContent,
     over: string | null,
   ): Promise<Written> {
-    const { bodies, parts } = await given({ content: bytesOf(content) })
+    const { bodies, parts } = await givenAs({ content: bytesOf(content) })
     const write = { kind: 'put', content: bodies.content, over } as const
     const body = { ...at, path, operation: writeNameOf(id), write }
     return withParts<Answer<'write-file'>, Written>(
+      client,
       { at, id, parts },
       () => client['write-file'](body),
       answer => {
@@ -272,13 +89,14 @@ export function fileWrites(client: Client, names: SaveNames): FileWrites {
     if (typeof base !== 'string' || typeof draft !== 'string' || typeof now !== 'string')
       return { kind: 'unmerged', reason: '不是文字' }
     const id = names.next()
-    const { bodies, parts } = await given({
+    const { bodies, parts } = await givenAs({
       base: bytesOf(base),
       left: bytesOf(draft),
       right: bytesOf(now),
     })
     const body = { ...at, operation: writeNameOf(id), ...bodies }
     const answer = await withParts<Answer<'merge-files'>, Answer<'merge-files'>>(
+      client,
       { at, id, parts },
       () => client['merge-files'](body),
       each =>

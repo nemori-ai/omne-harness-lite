@@ -39,13 +39,11 @@ export type SessionFiles = Readonly<{
   side: PointSink<Readonly<{ session: string }>>
   attached: ServiceKey<AttachedReader>
   place: ServiceKey<FilePlace>
-  /** Tells which files have a draft here. */
   viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
 }>
 
 export type WorkspaceUiOptions = Readonly<{
   files?: SessionFiles
-  /** Where the page keeps what it remembers on this device. */
   store?: () => TextStore
 }>
 

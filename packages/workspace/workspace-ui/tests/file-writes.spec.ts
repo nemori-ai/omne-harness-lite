@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
-import { fileWrites, PART_BYTES, WHOLE_BYTES } from '../src/model/file-writes.ts'
+import { PART_BYTES } from '../src/model/file-parts.ts'
+import { fileWrites } from '../src/model/file-writes.ts'
 import { SaveNames } from '../src/model/save-names.ts'
+import { WHOLE_BYTES } from '../src/model/sent-parts.ts'
 import { fakeFiles, tenant, versionOf } from './fixtures/fake-files.ts'
 
 const at = { tenant, workspace: 'wsp_1', instance: 'wsi_1' }

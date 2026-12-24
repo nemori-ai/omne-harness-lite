@@ -44,7 +44,7 @@ export function openerOf(
     clock,
     /** The wait for a name of whoever made a change is over. */
     pass: () => {
-      for (const run of [...waiting]) {
+      for (const run of waiting) {
         waiting.delete(run)
         run()
       }
