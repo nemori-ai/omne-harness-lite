@@ -25,6 +25,8 @@ export type NoGit = Readonly<{ kind: 'unsupported'; reason: string }>
 export type GitRun = Readonly<{ code: number; stdout: Buffer; stderr: string }>
 
 export type GitRequest = Readonly<{
+  /** What goes before the command. */
+  settings?: readonly string[]
   args: readonly string[]
   input?: Buffer
   /** Where the command runs and what it takes for the home of the user: a directory with nothing else in it. */
@@ -49,11 +51,11 @@ function environmentOf(directory: string): NodeJS.ProcessEnv {
 }
 
 export function runGit(git: Git, request: GitRequest): Promise<GitRun> {
-  const { args, input, directory, timeoutMs } = request
+  const { settings = [], args, input, directory, timeoutMs } = request
   return new Promise((resolve, reject) => {
     const child = execFile(
       git.path,
-      args,
+      [...settings, ...args],
       {
         cwd: directory,
         env: environmentOf(directory),

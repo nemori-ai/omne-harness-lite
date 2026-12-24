@@ -19,6 +19,8 @@ export type GitCopiesOptions = Readonly<{
 }>
 
 const TIMEOUT_MS = 10_000
+/** Of one content. All three are held whole while they are merged. */
+const MOST_BYTES = 32 * 1024 * 1024
 const FILE = 'f'
 const SIDES = ['base', 'left', 'right'] as const
 const MERGED = 0
@@ -131,6 +133,12 @@ export function createGitCopies(options: GitCopiesOptions): CopyStore {
 
   return {
     async mergeFile(versions) {
+      const longest = Math.max(...SIDES.map(side => versions[side].byteLength))
+      if (longest > MOST_BYTES)
+        return {
+          kind: 'unsupported',
+          reason: `Merging takes files of ${MOST_BYTES} bytes at most; this one has ${longest}.`,
+        }
       try {
         return await inScratch(async directory => {
           const within = { directory, timeoutMs }
@@ -140,7 +148,8 @@ export function createGitCopies(options: GitCopiesOptions): CopyStore {
           return merge(
             (args, input) =>
               runGit(git, {
-                args: [...SETTINGS, ...args],
+                settings: SETTINGS,
+                args,
                 ...within,
                 ...(input !== undefined && { input }),
               }),

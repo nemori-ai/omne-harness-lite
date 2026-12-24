@@ -98,6 +98,27 @@ it('is not misled by a content that looks like a conflict or like a stream of co
   )
 })
 
+it('takes a carriage return within a line for a part of it, whatever follows', async () => {
+  const line = 'x\r@@ -4 +4 @@'
+  expect(mergedText(await merge('1\n2\n3\n', `${line}\n2\n3\n`, '1\n2\nthree\n'))).toBe(
+    `${line}\n2\nthree\n`,
+  )
+  expect(await merge('1\n2\n', `${line}\n2\n`, 'r\n2\n')).toMatchObject({
+    kind: 'overlapping',
+    overlaps: [{ base: span(0, 1) }],
+    changes: [],
+  })
+})
+
+it('says that a content too large for it cannot be merged, and does not hold it up', async () => {
+  const large = new Uint8Array(32 * 1024 * 1024 + 1)
+  const { base, right } = versions('1\n', '', '2\n')
+  expect(await copies.mergeFile({ base, left: large, right })).toEqual({
+    kind: 'unsupported',
+    reason: 'Merging takes files of 33554432 bytes at most; this one has 33554433.',
+  })
+})
+
 it('leaves nothing behind of what it merged', async () => {
   await merge('1\n', '2\n', '3\n')
   expect(await readdir(join(place.base, 'merging'))).toEqual([])

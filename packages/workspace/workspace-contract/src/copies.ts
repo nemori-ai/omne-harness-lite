@@ -21,7 +21,7 @@ export type FileMerge =
       changes: readonly (ChangedLines & Readonly<{ by: ChangeSide }>)[]
     }>
   | Readonly<{ kind: 'not-lines' }>
-  /** There is no engine here, and will be none until someone installs one. */
+  /** No engine here merges it, and asking again does not change that. */
   | Readonly<{ kind: 'unsupported'; reason: string }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 

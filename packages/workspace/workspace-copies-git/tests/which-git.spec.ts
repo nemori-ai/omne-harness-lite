@@ -94,6 +94,11 @@ it.skipIf(process.platform === 'win32')(
       'case "$1" in version) echo git version 9.9;; *) echo broken >&2; exit 3;; esac',
     )
     expect(await copies.mergeFile(simple)).toEqual({ kind: 'unavailable', reason: 'broken' })
+    await program(git, 'case "$1" in version) echo git version 9.9;; *) exec sleep 30;; esac')
+    expect(await copies.mergeFile(simple)).toEqual({
+      kind: 'unavailable',
+      reason: 'git init took more than 1000 ms',
+    })
     await program(git, 'exec /usr/bin/git "$@"')
     expect(await copies.mergeFile(simple)).toMatchObject({ kind: 'merged' })
     expect(await readdir(join(base, 'merging'))).toEqual([])
