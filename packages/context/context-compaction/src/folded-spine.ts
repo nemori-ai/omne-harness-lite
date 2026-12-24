@@ -24,6 +24,25 @@ export type SpineItem = {
 export const SPINE_HEADER =
   '## Folded Chronological Milestone Reasoning & Action-Outcome Spine (cold details via Sessions)'
 
+export const CHANGES_HEADER =
+  '## What Was Done: Actions That Changed Something or Failed (findings and reads via Sessions)'
+
+const OUTCOME = ' | outcome: '
+const CALLED_RE = /^\[e\d+ ASST \[->/u
+const READS_RE = /^\[e\d+ ACT\]: Read\/Search x/u
+
+/** The actions of a spine without what was found, replaced, or done to read alone. */
+export function changesOf(items: readonly SpineItem[]): SpineItem[] {
+  return items.flatMap(item => {
+    if (item.kind === 'receipt')
+      return READS_RE.test(item.line) || item.line.includes(' superseded-by=') ? [] : [item]
+    const at = CALLED_RE.test(item.line) ? item.line.lastIndexOf(OUTCOME) : -1
+    if (at < 0) return []
+    const line = `[e${item.ordinal} ACT]: ${item.line.slice(at + OUTCOME.length)}`
+    return [{ ...item, kind: 'receipt' as const, tokens: estimateTokens(line) + 1, line }]
+  })
+}
+
 type SpineBudget = Readonly<{ avail: number; receiptCap: number }>
 type SpineTake = { kept: Set<number>; used: number; usedReceipts: number }
 
@@ -225,9 +244,10 @@ export function buildSpine(
   items: readonly SpineItem[],
   budgetTokens: number,
   receiptMaxShare: number,
+  header = SPINE_HEADER,
 ): string {
   if (items.length === 0) return ''
-  const headerTokens = estimateTokens(SPINE_HEADER) + 24
+  const headerTokens = estimateTokens(header) + 24
   const avail = Math.max(160, budgetTokens - headerTokens)
   // Receipts keep to their share while there are findings to tell; what findings leave is theirs.
   const findings = items.reduce((sum, item) => sum + (item.kind === 'receipt' ? 0 : item.tokens), 0)
@@ -240,9 +260,9 @@ export function buildSpine(
   )
   if (ordered.length === 0) return ''
   const total = ordered.reduce((sum, item) => sum + item.tokens, 0)
-  if (total <= avail) return [SPINE_HEADER, ...ordered.map(item => item.line)].join('\n')
+  if (total <= avail) return [header, ...ordered.map(item => item.line)].join('\n')
   const lines = chooseSpineLines(ordered, avail, receiptMaxShare, receiptCap)
-  return [SPINE_HEADER, ...lines].join('\n')
+  return [header, ...lines].join('\n')
 }
 
 type SpineCollect = {
@@ -371,7 +391,7 @@ function appendAssistantSpine(
     })
     return
   }
-  const rcSuffix = receipts.length > 0 ? ` | outcome: ${receipts.join('; ')}` : ''
+  const rcSuffix = receipts.length > 0 ? `${OUTCOME}${receipts.join('; ')}` : ''
   const line = assistantSpineLine(ordinal, rawTxt, entry.calls, rcSuffix, epoch)
   state.spine.set(ordinal, {
     ordinal,

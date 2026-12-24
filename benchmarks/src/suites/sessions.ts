@@ -431,7 +431,7 @@ export const COMPACTION = suiteOf({
   id: 'compaction',
   title: 'a session that compacts again and again: what a compaction costs as more came before it',
   limits: [
-    'A compaction is due at a fifth of the window of the model, not at the four fifths of the release, so that a run of minutes reaches several.',
+    'A compaction is due at a fifth of the window of the model, not at the two fifths of the release, so that a run of minutes reaches several.',
     'The summary is generated text of a fixed size: what a model would write is not measured.',
     SMALL_TOOL,
   ],

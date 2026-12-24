@@ -261,8 +261,8 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.permission-mode',
     file: 'read-permission-mode',
-    tables: ['sl_permission_head', 'sl_journal', 'sl_entry'],
-    migrations: [PERMISSION_CURRENT_MIGRATION],
+    tables: ['sl_permission_head', 'sl_journal', 'sl_entry', 'sl_blob'],
+    migrations: [PERMISSION_CURRENT_MIGRATION, factBlobMigrationRef, pendingContentMigrationRef],
     maxRowsRead: MAX_ROWS_READ + 1,
   },
   {

@@ -457,6 +457,7 @@
 - `ingressLookup` · 包 `@omne-harness/session-contract`
 - `ingressOperations` · 包 `@omne-harness/session-contract`
 - `ingressReads` · 包 `@omne-harness/session-contract`
+- `initializationCommandInput` · 包 `@omne-harness/session-contract`
 - `initializationRegistrationCommit` · 包 `@omne-harness/session-contract`
 - `inputFateOfRows` · 包 `@omne-harness/session-contract`
 - `inputSourceName` · 包 `@omne-harness/session-contract`

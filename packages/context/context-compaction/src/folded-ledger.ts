@@ -4,29 +4,6 @@ import { estimateTokens, flattenText } from './folded-text.ts'
 
 export type LedgerItem = { ordinal: number; archive: string | null; text: string }
 
-const LEDGER_KEYWORDS = [
-  'never',
-  'prefer',
-  'goal',
-  'decid',
-  'chose',
-  'choose',
-  'start with',
-  'go with',
-  'reschedul',
-  'chang',
-  'updat',
-  'cancel',
-  'instead',
-  'must',
-  'always',
-  'only',
-  'reject',
-  'bought',
-  'paid',
-  'spent',
-]
-
 const SKIP_LEDGER_PREFIXES = [
   '<task-notification>',
   '<command-message>',
@@ -34,11 +11,9 @@ const SKIP_LEDGER_PREFIXES = [
   'This session is being continued',
   'A session-scoped Stop hook',
 ]
-export const OMIT_LINE = '  ...[user turns omitted; call Sessions read/search if needed]...'
-
 export const LEDGER_LINE_RE = /^e(\d+): (.*)$/u
 
-function isSkipUserText(text: string): boolean {
+export function isSkipUserText(text: string): boolean {
   if (text.length === 0 || text === '[Request interrupted by user]') return true
   return SKIP_LEDGER_PREFIXES.some(prefix => text.startsWith(prefix))
 }
@@ -49,7 +24,7 @@ export const SENT_MARK = '[sent by the system]'
 const isSent = (item: LedgerItem | undefined): boolean => item?.text.startsWith(SENT_MARK) === true
 
 export const LEDGER_HEADER =
-  '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)'
+  '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")'
 
 function clipUserText(raw: string, genre: 'dialogue' | 'trajectory'): string {
   if (genre === 'dialogue')
@@ -57,96 +32,46 @@ function clipUserText(raw: string, genre: 'dialogue' | 'trajectory'): string {
   return raw.length <= 1200 ? raw : `${raw.slice(0, 860)} ... ${raw.slice(-300)}`
 }
 
-function highSignalIndexes(lines: readonly string[]): number[] {
-  const result: number[] = []
-  lines.forEach((line, index) => {
-    const low = line.toLowerCase()
-    if (/\d/u.test(line) || LEDGER_KEYWORDS.some(keyword => low.includes(keyword)))
-      result.push(index)
-  })
-  return result
+/** What every fold until now left out of the ledger: how much of each kind, and the stretch the user's statements among it lie in. */
+export type LeftOut = Readonly<{ said: number; first: number; last: number; sent: number }>
+export const NOTHING_LEFT_OUT: LeftOut = { said: 0, first: 0, last: 0, sent: 0 }
+
+export const LEFT_OUT_RE =
+  /^\[Left out until now: (?:(\d+) user statements, e(\d+) to e(\d+); )?(\d+) inputs sent by the system\./u
+
+function leftOutLine({ said, first, last, sent }: LeftOut): string {
+  const statements = said === 0 ? '' : `${said} user statements, e${first} to e${last}; `
+  return `[Left out until now: ${statements}${sent} inputs sent by the system. What is left out was still said: search the log for it before answering that it was not.]`
 }
 
-type LedgerFill = { kept: Set<number>; used: number }
-
-function fillHighSignal(
-  highSignal: readonly number[],
-  tokens: readonly number[],
-  avail: number,
-  initialUsed: number,
-): LedgerFill {
-  const fill: LedgerFill = { kept: new Set<number>(), used: initialUsed }
-  for (const index of [...highSignal].reverse()) {
-    const size = tokens[index] ?? 0
-    if (fill.used + size > Math.floor(avail * 0.78)) continue
-    fill.kept.add(index)
-    fill.used += size
-  }
-  return fill
-}
-
-function strideIndexes(count: number, stride: number): number[] {
-  const result: number[] = []
-  for (let index = 0; index < count; index += stride) result.push(index)
-  return result
-}
-
-function fillLedgerStride(
-  fill: LedgerFill,
-  lines: readonly string[],
-  tokens: readonly number[],
-  avail: number,
-): void {
-  const remaining = lines.map((_, index) => index).filter(index => !fill.kept.has(index))
-  if (remaining.length === 0 || fill.used >= avail) return
-  const total = remaining.reduce((sum, index) => sum + (tokens[index] ?? 0), 0)
-  const average = Math.max(14, Math.floor(total / remaining.length))
-  const slots = Math.max(1, Math.floor((avail - fill.used) / average))
-  const stride = Math.max(1, Math.floor(remaining.length / slots))
-  for (const index of strideIndexes(remaining.length, stride)) {
-    const at = remaining[index]
-    if (at !== undefined) takeStrideLedger(fill, at, tokens, avail)
-  }
-}
-
-function takeStrideLedger(
-  fill: LedgerFill,
-  at: number,
-  tokens: readonly number[],
-  avail: number,
-): void {
-  const size = tokens[at] ?? 0
-  if (fill.used + size > avail) return
-  fill.kept.add(at)
-  fill.used += size
-}
-
-function selectLedgerIndexes(
+/** The opening in at most half of the room, the newest in the rest: one hole, and it only grows. */
+function choose(
   items: readonly LedgerItem[],
-  lines: readonly string[],
-  tokens: readonly number[],
-  groups: number,
-  avail: number,
-): Set<number> {
-  const total = tokens.reduce((sum, value) => sum + value, 0) + groups * 10
-  if (total <= avail) return new Set(lines.map((_, index) => index))
-  const kept = new Set<number>()
-  let used = groups * 9
-  // What a person said goes first; what was sent to the agent has what that leaves.
-  for (const sent of [false, true]) {
-    const own = lines.map((_, index) => index).filter(index => isSent(items[index]) === sent)
-    const [ownLines, ownTokens] = [own.map(at => lines[at] ?? ''), own.map(at => tokens[at] ?? 0)]
-    if (ownTokens.reduce((sum, size) => sum + size, used) <= avail) {
-      for (const at of own) kept.add(at)
-      used = ownTokens.reduce((sum, size) => sum + size, used)
-      continue
-    }
-    const fill = fillHighSignal(highSignalIndexes(ownLines), ownTokens, avail, used)
-    fillLedgerStride(fill, ownLines, ownTokens, avail)
-    for (const index of fill.kept) kept.add(own[index] ?? 0)
-    used = fill.used
-  }
-  return kept
+  sizes: ReadonlyMap<LedgerItem, number>,
+  room: number,
+  hole: Pick<LeftOut, 'first' | 'last'> = NOTHING_LEFT_OUT,
+) {
+  const sizeOf = (item: LedgerItem) => sizes.get(item) ?? 0
+  const total = items.reduce((sum, item) => sum + sizeOf(item), 0)
+  if (total <= room) return items
+  const opening = fitting(
+    items.filter(item => hole.last === 0 || item.ordinal < hole.first),
+    sizeOf,
+    room / 2,
+  )
+  const taken = opening.reduce((sum, item) => sum + sizeOf(item), 0)
+  const after = items.slice(opening.length).filter(item => item.ordinal > hole.last)
+  return [...opening, ...fitting(after.reverse(), sizeOf, room - taken)]
+}
+
+function fitting(
+  items: readonly LedgerItem[],
+  sizeOf: (item: LedgerItem) => number,
+  room: number,
+): LedgerItem[] {
+  let used = 0
+  const end = items.findIndex(item => (used += sizeOf(item)) > room)
+  return end < 0 ? [...items] : items.slice(0, end)
 }
 
 function ledgerUsesHeaders(items: readonly LedgerItem[]): boolean {
@@ -154,61 +79,53 @@ function ledgerUsesHeaders(items: readonly LedgerItem[]): boolean {
   return items.some((item, index) => index > 0 && item.archive !== items[index - 1]?.archive)
 }
 
-type LedgerRender = {
-  out: string[]
-  currentArchive: string | null | undefined
-  skipped: number
-}
-
-function flushLedgerSkipped(state: LedgerRender): void {
-  if (state.skipped === 0) return
-  state.out.push(OMIT_LINE)
-  state.skipped = 0
-}
-
-function ledgerItemHeader(state: LedgerRender, item: LedgerItem, useHeaders: boolean): void {
-  if (!useHeaders || item.archive === state.currentArchive) {
-    flushLedgerSkipped(state)
-    return
-  }
-  if (state.currentArchive !== undefined) flushLedgerSkipped(state)
-  state.out.push(`### session="${item.archive ?? ''}"`)
-  state.currentArchive = item.archive
-}
-
-function renderLedger(
+export function buildUserLedger(
   items: readonly LedgerItem[],
-  lines: readonly string[],
-  kept: ReadonlySet<number>,
-  useHeaders: boolean,
-): string[] {
-  const state: LedgerRender = {
-    out: [LEDGER_HEADER],
-    currentArchive: undefined,
-    skipped: 0,
-  }
-  for (const [index, item] of items.entries()) {
-    if (!kept.has(index)) {
-      state.skipped += 1
-      continue
-    }
-    ledgerItemHeader(state, item, useHeaders)
-    state.out.push(lines[index] ?? '')
-  }
-  if (state.skipped > 0) state.out.push(OMIT_LINE)
-  return state.out
+  before: LeftOut,
+  budgetTokens: number,
+): string {
+  if (items.length === 0 && before.said + before.sent === 0) return ''
+  const lineOf = (item: LedgerItem) => `e${item.ordinal}: ${item.text}`
+  const sizes = new Map(items.map(item => [item, estimateTokens(lineOf(item)) + 1] as const))
+  const groups = new Set(items.map(item => item.archive ?? '')).size
+  const room = Math.max(120, budgetTokens - estimateTokens(LEDGER_HEADER) - 90 - groups * 10)
+  // What a person said goes first; what was sent to the agent has what that leaves.
+  const said = items.filter(item => !isSent(item))
+  const sent = items.filter(isSent)
+  const kept = new Set(choose(said, sizes, room, before))
+  const taken = [...kept].reduce((sum, item) => sum + (sizes.get(item) ?? 0), 0)
+  const keptSent = choose(sent, sizes, room - taken)
+  const dropped = said.filter(item => !kept.has(item))
+  const leftOut = leftOutAfter(before, dropped, sent.length - keptSent.length)
+  for (const item of keptSent) kept.add(item)
+  const shown = items.filter(item => kept.has(item))
+  return [
+    LEDGER_HEADER,
+    ...(leftOut.said + leftOut.sent === 0 ? [] : [leftOutLine(leftOut)]),
+    ...(ledgerUsesHeaders(items) ? groupedLines(shown, lineOf) : shown.map(lineOf)),
+  ].join('\n')
 }
 
-export function buildUserLedger(items: readonly LedgerItem[], budgetTokens: number): string {
-  if (items.length === 0) return ''
-  const headerTokens = estimateTokens(LEDGER_HEADER) + 24
-  const avail = Math.max(120, budgetTokens - headerTokens)
-  const lines = items.map(item => `e${item.ordinal}: ${item.text}`)
-  const tokens = lines.map(line => estimateTokens(line) + 1)
-  const groups = new Set(items.map(item => item.archive ?? '')).size
-  const kept = selectLedgerIndexes(items, lines, tokens, groups, avail)
-  return renderLedger(items, lines, kept, ledgerUsesHeaders(items)).join('\n')
+function leftOutAfter(before: LeftOut, dropped: readonly LedgerItem[], sent: number): LeftOut {
+  const [first] = dropped
+  const last = dropped.at(-1)
+  if (first === undefined || last === undefined) return { ...before, sent: before.sent + sent }
+  return {
+    said: before.said + dropped.length,
+    first: before.said === 0 ? first.ordinal : Math.min(before.first, first.ordinal),
+    last: Math.max(before.last, last.ordinal),
+    sent: before.sent + sent,
+  }
 }
+
+const groupedLines = (
+  items: readonly LedgerItem[],
+  lineOf: (item: LedgerItem) => string,
+): string[] =>
+  items.flatMap((item, index) => {
+    const opens = index === 0 || item.archive !== items[index - 1]?.archive
+    return [...(opens ? [`### session="${item.archive ?? ''}"`] : []), lineOf(item)]
+  })
 
 export function collectLedger(
   priorLedger: ReadonlyMap<number, LedgerItem>,
