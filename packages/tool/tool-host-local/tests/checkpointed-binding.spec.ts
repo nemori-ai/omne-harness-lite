@@ -23,7 +23,7 @@ import {
 } from '@omne-harness/tool-contract/testing'
 import { createLocalToolBindings, type LocalToolBindingsInput } from '@omne-harness/tool-host-local'
 import { localAuthorEvidence } from '../src/live-author-execution.ts'
-import { NOBODY_ANSWERS, programConsumer } from '../src/program-source.ts'
+import { programConsumer } from '../src/program-source.ts'
 import { authorAccess, authorAuthority, loadAuthor, settings, unbox } from './author-values.ts'
 import { accessOf, fiberedRegistry, scriptedVerifier, tenantB } from './binding-values.ts'
 import {
@@ -462,7 +462,9 @@ describe('the local binding of a checkpointed author', () => {
       const { live } = await start()
       const batches = await drain(live)
       expect(batches.flatMap(batch => batch.events).some(e => e.fact.kind === 'wait')).toBe(false)
-      expect(settlements).toMatchObject([{ outcome: { kind: 'failed', reason } }])
+      expect(settlements).toMatchObject([
+        { outcome: { kind: 'failed', reason: expect.stringContaining(`broke inside: ${reason}`) } },
+      ])
     }
   })
 
@@ -579,7 +581,9 @@ describe('the local binding of a checkpointed author: where a segment ends badly
       {
         outcome: {
           kind: 'failed',
-          reason: 'the segment state exceeds the declared checkpoint size',
+          reason: expect.stringContaining(
+            'broke inside: the segment state exceeds the declared checkpoint size',
+          ),
         },
       },
     ])
@@ -780,7 +784,14 @@ describe('the local binding of a checkpointed author: the reason a segment fails
     const declared = await suspendsOn([otherAsk, resourceWait])
     expect(waitFacts(await drain((await declared.start()).live))).toEqual([])
     expect(declared.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'the segment waits for an Ask it did not declare' } },
+      {
+        outcome: {
+          kind: 'failed',
+          reason: expect.stringContaining(
+            'broke inside: the segment waits for an Ask it did not declare',
+          ),
+        },
+      },
     ])
   })
 
@@ -788,7 +799,9 @@ describe('the local binding of a checkpointed author: the reason a segment fails
     const { start, closes, settlements } = await harness(() => Promise.reject('plain text'))
     await drain((await start()).live)
     expect(closes).toEqual(['failed'])
-    expect(settlements).toMatchObject([{ outcome: { kind: 'failed', reason: 'author failed' } }])
+    expect(settlements).toMatchObject([
+      { outcome: { kind: 'failed', reason: expect.stringContaining('broke inside: plain text') } },
+    ])
   })
 
   it('fails a segment whose start identity is too long to name the wait of its segment', async () => {
@@ -796,7 +809,14 @@ describe('the local binding of a checkpointed author: the reason a segment fails
     const { live } = await start('c1', 'x'.repeat(252))
     expect(waitFacts(await drain(live))).toEqual([])
     expect(settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'the start cannot name the wait of its segment' } },
+      {
+        outcome: {
+          kind: 'failed',
+          reason: expect.stringContaining(
+            'broke inside: the start cannot name the wait of its segment',
+          ),
+        },
+      },
     ])
   })
 })
@@ -1058,8 +1078,14 @@ describe('TL-87 the wait on a person of a call a program made', () => {
 
   it('does not wait under a parent in the background, nor when its position cannot be marked: the author fails with the reason', async () => {
     for (const [answer, reason] of [
-      ['in-background', NOBODY_ANSWERS],
-      ['unreadable', 'the wait of the position could not be recorded: unavailable'],
+      [
+        'in-background',
+        'nobody can answer. Make this call yourself, outside a program in the background.',
+      ],
+      [
+        'unreadable',
+        'the wait of the position could not be recorded: unavailable. This is a fault',
+      ],
     ] as const) {
       const { children } = table(answer)
       const { start, settlements } = await harness(() => Promise.resolve(suspended()), {
@@ -1068,12 +1094,21 @@ describe('TL-87 the wait on a person of a call a program made', () => {
       })
       const { live } = await start()
       expect(waited(await drain(live))).toBe(false)
-      expect(settlements).toMatchObject([{ outcome: { kind: 'failed', reason } }])
+      expect(settlements).toMatchObject([
+        { outcome: { kind: 'failed', reason: expect.stringContaining(reason) } },
+      ])
     }
     const { start, settlements } = await harness(() => Promise.resolve(suspended()), { position })
     expect(waited(await drain((await start()).live))).toBe(false)
     expect(settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'the position table of the program is absent' } },
+      {
+        outcome: {
+          kind: 'failed',
+          reason: expect.stringContaining(
+            'broke inside: the position table of the program is absent',
+          ),
+        },
+      },
     ])
   })
 

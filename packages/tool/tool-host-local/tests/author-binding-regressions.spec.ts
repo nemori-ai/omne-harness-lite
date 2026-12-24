@@ -611,7 +611,9 @@ describe('author binding of a live author', () => {
     await settled(throwing)
     expect(throwing.closes).toEqual(['failed'])
     expect(throwing.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'author threw' } },
+      {
+        outcome: { kind: 'failed', reason: expect.stringContaining('broke inside: author threw.') },
+      },
     ])
   })
 
@@ -1097,7 +1099,7 @@ describe('author binding of a live author that ends badly', () => {
     await tick()
     expect(fixture.closes).toEqual(['failed'])
     expect(fixture.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'author failed' } },
+      { outcome: { kind: 'failed', reason: expect.stringContaining('broke inside: plain text.') } },
     ])
   })
 

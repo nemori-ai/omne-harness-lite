@@ -23,6 +23,7 @@ import {
   judgeFixedToolRequest,
   judgeToolInvokeRequest,
   type CallAccess,
+  type CallFailure,
   type PositionTarget,
   type ProgramParent,
   type ProgramPosition,
@@ -65,16 +66,21 @@ export function programPositionOf(
     : null
 }
 
-export const NOBODY_ANSWERS =
-  'background-cannot-wait: the program that made this call runs in the background, and nobody can answer for it'
+const NOBODY_ANSWERS: CallFailure = {
+  kind: 'denied',
+  why: 'it asks a person, and the program that made this call runs in the background, where nobody can answer',
+  change: 'Make this call yourself, outside a program in the background',
+}
+
+const unrecorded = (what: string): CallFailure => ({ kind: 'fault', what, effect: 'none' })
 
 export async function personWaitOf<P>(
   children: Pick<ToolChildren<P>, 'asking'> | undefined,
   input: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
-): Promise<string | null> {
+): Promise<CallFailure | null> {
   const place = programPositionOf(input.request.consumer)
   if (place === null) return null
-  if (children === undefined) return 'the position table of the program is absent'
+  if (children === undefined) return unrecorded('the position table of the program is absent')
   const { principal, tenant } = input
   const marked = await children.asking({
     principal,
@@ -83,7 +89,7 @@ export async function personWaitOf<P>(
     ordinal: place.ordinal,
   })
   if ('failure' in marked)
-    return `the wait of the position could not be recorded: ${marked.failure.kind}`
+    return unrecorded(`the wait of the position could not be recorded: ${marked.failure.kind}`)
   return 'kind' in marked.ok ? NOBODY_ANSWERS : null
 }
 

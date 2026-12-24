@@ -240,13 +240,15 @@ async function suspendOnce<P, E, B extends ContentBlock>(
     attempt: Parameters<typeof suspendSegment>[3]
   }>,
   suspended: Suspended,
-): Promise<string | null> {
+): Promise<CallFailure | null> {
   const closed = await closing
-  if ('failure' in closed) return closed.failure.reason
+  if ('failure' in closed) return faultOf(new Error(closed.failure.reason))
   const { input, operation, execution, attempt } = at
   const held = suspended.wait.contract.background === 'waits'
   const barred = held ? null : await personWaitOf(children?.(), input)
-  return barred ?? suspendSegment(input, operation, execution, attempt, suspended)
+  if (barred !== null) return barred
+  const broken = suspendSegment(input, operation, execution, attempt, suspended)
+  return broken === null ? null : faultOf(new Error(broken))
 }
 
 function suspendSegment<P>(
@@ -455,7 +457,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
         const at = { input, operation, execution, attempt }
         const refused = await suspendOnce(dependencies.children, closing, at, segment.ok)
         if (refused === null) return
-        throw new Error(refused)
+        throw new ToolCallError(refused)
       }
       outcome = { kind: 'returned', value: segment.ok.value }
     } catch (error) {
