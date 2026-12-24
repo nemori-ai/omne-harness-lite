@@ -1,3 +1,4 @@
+import { once } from 'node:events'
 import {
   mkdirSync,
   mkdtempSync,
@@ -7,6 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
@@ -72,16 +74,55 @@ function scripted(asked: Asked) {
   ])
 }
 
-const test = base.extend<{ shop: string }, { server: string }>({
-  server: [
+type Wire = Readonly<{ origin: string; cut(): Promise<void>; join(): Promise<void> }>
+
+/** The way from the app to a server, that can be cut and joined again while both go on. */
+async function wireTo(server: string): Promise<Wire> {
+  const ends = new Set<Socket>()
+  const { hostname, port } = new URL(server)
+  const listener = createServer(near => {
+    const far = connect(Number(port), hostname)
+    for (const [end, other] of [
+      [near, far],
+      [far, near],
+    ] as const) {
+      ends.add(end)
+      end.on('error', () => other.destroy())
+      end.on('close', () => ends.delete(end))
+      end.pipe(other)
+    }
+  })
+  const listen = async (at: number): Promise<void> => {
+    listener.listen(at, hostname)
+    await once(listener, 'listening')
+  }
+  await listen(0)
+  const at = (listener.address() as AddressInfo).port
+  return {
+    origin: `http://${hostname}:${String(at)}`,
+    async cut() {
+      const closed = once(listener, 'close')
+      listener.close()
+      for (const end of ends) end.destroy()
+      await closed
+    },
+    join: () => listen(at),
+  }
+}
+
+const test = base.extend<{ shop: string }, { server: string; wire: Wire }>({
+  wire: [
     // oxlint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies
     async ({}, provide) => {
       const stack = await startLiveStack(scripted, offer => offer)
-      await provide(stack.origin)
+      const wire = await wireTo(stack.origin)
+      await provide(wire)
+      await wire.cut()
       await stack.stop()
     },
     { scope: 'worker' },
   ],
+  server: [async ({ wire }, provide) => provide(wire.origin), { scope: 'worker' }],
   // oxlint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies
   shop: async ({}, provide) => {
     const above = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-files-')))
@@ -147,9 +188,10 @@ async function say(page: Page, words: string): Promise<void> {
 test('不离开对话看工作区里的文件：树、搜索、单击打开，agent 改了就在原处跟着变，交付的文件也在同一处', async ({
   launchApp,
   server,
+  wire,
   shop,
 }, testInfo) => {
-  test.setTimeout(300_000)
+  test.setTimeout(420_000)
   const { app, page } = await launchApp()
   let taken = 0
   const shot = async (name: string): Promise<void> => {
@@ -306,6 +348,27 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     })
     await expect(code(page)).toContainText('expired', { timeout: 15_000 })
     await shot('changed')
+  })
+
+  await test.step('断线时文件变了：写明可能是旧的，自己连上后开着的文件与树都换成新的', async () => {
+    const old = side(page)
+      .locator('.omne-preview-pane:not([hidden])')
+      .getByText(/^连接断了/u)
+    await wire.cut()
+    await expect(old).toBeVisible({ timeout: 30_000 })
+    writeFileSync(join(shop, 'src/cart.ts'), `// 断线时写的\n${EXPIRES}${CART}`)
+    writeFileSync(join(shop, 'src/offline.ts'), 'export {}\n')
+    await expect(code(page)).toContainText('expired')
+    await expect(code(page)).not.toContainText('断线时写的')
+    await shot('cut-off')
+    await wire.join()
+    await expect(code(page)).toContainText('断线时写的', { timeout: 60_000 })
+    await expect(old).toHaveCount(0)
+    await shot('back-again')
+    await tab(page, '文件').click()
+    await expect(rowOf(page, 'offline.ts')).toBeVisible({ timeout: 15_000 })
+    await expect(side(page).getByText(/^连接断了/u)).toHaveCount(0)
+    await tab(page, '预览').click()
   })
 
   await test.step('别处改了、删了：回到窗口就看得见', async () => {

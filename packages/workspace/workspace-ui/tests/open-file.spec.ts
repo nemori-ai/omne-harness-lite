@@ -13,20 +13,24 @@ const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 function setup(files: Parameters<typeof fakeFiles>[0]) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
-  let session = true
+  let session = 1
   const open = createFileOpener({
     reads: fileReads(fake.client),
     watch: sharedFileWatch(fake.client),
     place: () => ({
-      open: ({ source }) => {
-        if (!session) return 'no-session'
-        shown.push(source)
-        return 'opened'
+      here: () => {
+        const mine = session
+        if (mine === 0) return null
+        return ({ source }) => {
+          if (mine !== session) return 'left'
+          shown.push(source)
+          return 'opened'
+        }
       },
     }),
   })
   const [root] = rootsOf(tenant, [place()])
-  return { fake, shown, open, root: root!, leave: () => (session = false) }
+  return { fake, shown, open, root: root!, goTo: (next: number) => (session = next) }
 }
 
 async function whole(source: FileSource): Promise<string> {
@@ -118,7 +122,7 @@ it('a file that is gone, cannot be read, or cannot be followed says so and keeps
 })
 
 it('what cannot be opened says why; of two asked for at once only the later is opened', async () => {
-  const { fake, shown, open, root, leave } = setup({
+  const { fake, shown, open, root, goTo } = setup({
     'a.txt': 'a',
     'b.txt': 'b',
     link: { kind: 'link' },
@@ -133,10 +137,39 @@ it('what cannot be opened says why; of two asked for at once only the later is o
   const both = await Promise.all([open(root, 'a.txt', false), open(root, 'b.txt', false)])
   expect(both.map(each => each.kind)).toEqual(['overtaken', 'opened'])
   expect(shown.map(each => each.facts().name)).toEqual(['b.txt'])
-  leave()
+  goTo(0)
   expect(await open(root, 'a.txt', false)).toMatchObject({ reason: '现在没有打开的会话' })
+  goTo(1)
   fake.offline(true)
   expect(await open(root, 'a.txt', false)).toMatchObject({ reason: '连不上服务' })
+})
+
+it('a file asked for in one session is not opened in the one a person went to meanwhile', async () => {
+  const { shown, open, root, goTo } = setup({ 'a.txt': 'a' })
+  const opening = open(root, 'a.txt', false)
+  goTo(2)
+  expect(await opening).toEqual({ kind: 'overtaken' })
+  expect(shown).toEqual([])
+})
+
+it('what could not be read is told as changed once it can be, though the version is the same', async () => {
+  const { fake, shown, open, root } = setup({ 'a.txt': 'x'.repeat(PART_BYTES + 1) })
+  await open(root, 'a.txt', false)
+  const news: SourceNews[] = []
+  const stop = shown[0]!.watch(each => news.push(each))
+  await settle()
+  fake.refuse('read-file', () => true)
+  expect(await shown[0]!.read()).toEqual({ kind: 'unreadable', reason: '工作区暂时读不到' })
+  fake.refuse('read-file', () => false)
+  expect(news).toEqual([])
+  fake.tell()
+  await settle()
+  expect(news).toEqual([{ kind: 'changed' }])
+  expect((await shown[0]!.read()).kind).toBe('read')
+  fake.tell()
+  await settle()
+  expect(news).toHaveLength(1)
+  stop()
 })
 
 it('a link of a file opens the file it leads to in the same workspace', async () => {

@@ -26,6 +26,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
   const asked: Asked[] = []
   const heard = new Set<(end?: unknown) => void>()
   let offline = false
+  const refusals = new Map<string, (body: Record<string, unknown>) => boolean>()
   let opened = 0
 
   const inside = (path: string) => (path === '.' ? '' : `${path}/`)
@@ -48,7 +49,8 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     const path = String(body['path'])
     asked.push({ operation, path, body })
     await Promise.resolve()
-    return offline ? { outcome: 'unavailable' } : make(path)
+    if (offline) return { outcome: 'unavailable' }
+    return refusals.get(operation)?.(body) === true ? { outcome: 'basis-unavailable' } : make(path)
   }
   const absent = { outcome: 'not-found', body: { what: 'path' } }
 
@@ -102,6 +104,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
       answer('find-files', body, path => {
         const { pattern, after, limit } = body
         const wanted = (pattern.name ?? pattern.text ?? '').toLowerCase()
+        const isNamed = namedBy(wanted)
         const above = new Set(
           [...held.keys()].flatMap(at =>
             at
@@ -115,7 +118,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
           .sort(([a], [b]) => (a < b ? -1 : 1))
           .flatMap(([at, content]): Hit[] => {
             if (pattern.by === 'name')
-              return (at.split('/').at(-1) ?? '').toLowerCase().includes(wanted)
+              return isNamed(at.toLowerCase())
                 ? [{ path: at, kind: content === DIRECTORY ? 'directory' : 'file', line: null }]
                 : []
             return typeof content === 'string'
@@ -153,6 +156,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     observe: {
       'observe-files': (_at: unknown, { signal }: { signal: AbortSignal }) => {
         opened += 1
+        if (offline) return ended({ kind: 'unavailable' })
         const waiting: unknown[] = [{ kind: 'changed' }]
         let wake: () => void = () => undefined
         let end: unknown
@@ -193,10 +197,35 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
       offline = now
       if (now) for (const each of heard) each({ kind: 'uncertain' })
     },
+    /** What the server will not answer now, though it is there. */
+    refuse: (operation: string, when: (body: Record<string, unknown>) => boolean) =>
+      void refusals.set(operation, when),
+    /** Ends what observes, for good or not. */
+    end: (end: unknown) => {
+      for (const each of heard) each(end)
+    },
     observers: () => heard.size,
     observations: () => opened,
     paths: (operation: string) =>
       asked.filter(each => each.operation === operation).map(each => each.path),
+  }
+}
+
+// oxlint-disable-next-line require-yield -- an observation that was never opened gives no frame
+async function* ended(end: unknown) {
+  return end
+}
+
+/** As the server judges what a person typed: as it stands in the name, and as a glob too when it has a star. */
+function namedBy(wanted: string): (path: string) => boolean {
+  const star = wanted
+    .split('*')
+    .map(part => part.replaceAll(/[\\^$.|?+()[\]{}]/gu, '\\$&'))
+    .join('[^/]*')
+  const glob = wanted.includes('*') ? new RegExp(`^${star}$`, 'u') : null
+  return path => {
+    const name = wanted.includes('/') ? path : (path.split('/').at(-1) ?? '')
+    return name.includes(wanted) || (glob?.test(name) ?? false)
   }
 }
 

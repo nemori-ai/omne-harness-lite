@@ -21,10 +21,12 @@ export type FileViewer = Readonly<{
   draw: (file: PreviewFile & Readonly<{ openWeb: (url: string) => void }>) => ReactNode
 }>
 
-/** Opens a file in the preview of the open session, whoever the file is from. */
-export type SessionPreview = Readonly<{ open: (file: PreviewFile) => 'opened' | 'no-session' }>
+/** Shows a file in the preview of one session, whoever the file is from; not once a person has left that session. */
+export type ShowInSession = (file: PreviewFile) => 'opened' | 'left'
 
-/** The way in from other modules: it leads to the session that is open, or nowhere. */
+/** The way into the session that is open now; null while none is. */
+export type SessionPreview = Readonly<{ here: () => ShowInSession | null }>
+
 export class PreviewDoor implements SessionPreview {
   #open: ((file: PreviewFile) => void) | null = null
 
@@ -35,9 +37,13 @@ export class PreviewDoor implements SessionPreview {
     }
   }
 
-  readonly open: SessionPreview['open'] = file => {
-    if (this.#open === null) return 'no-session'
-    this.#open(file)
-    return 'opened'
+  readonly here: SessionPreview['here'] = () => {
+    const open = this.#open
+    if (open === null) return null
+    return file => {
+      if (this.#open !== open) return 'left'
+      open(file)
+      return 'opened'
+    }
   }
 }

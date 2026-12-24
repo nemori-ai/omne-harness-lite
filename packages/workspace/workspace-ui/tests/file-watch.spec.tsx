@@ -16,6 +16,7 @@ const tenant = readTenantText(
   }),
 )!
 const AT = { tenant, workspace: 'wsp_1', instance: 'wsi_1' }
+const STALE = '连接断了，看到的可能是旧的。连上后会自己更新。'
 const FRAME = { kind: 'changed' as const }
 const CHANGE = {
   files: ['src/cart.ts'],
@@ -52,7 +53,7 @@ function setup(ports?: FileWatchPorts) {
     AT,
     {
       heard: change => said.push(change ?? 'read again'),
-      behind: now => said.push({ behind: now }),
+      behind: why => said.push({ behind: why }),
     },
     ports ?? {
       after(delayMs, run) {
@@ -96,17 +97,18 @@ describe('watching the files of an instance', () => {
     ['breaks', { broken: true }],
     ['ends', { end: { kind: 'ended', reason: 'unavailable' } }],
     ['is not known to have ended', { end: { kind: 'uncertain' } }],
+    ['is not ready yet', { end: { kind: 'refused', outcome: 'basis-unavailable' } }],
   ] as const)(
     'that %s says what is shown may be old, opens again, and says to read again once connected',
     async (_name, step) => {
       const w = setup()
       await w.push({ frame: FRAME })
       await w.push(step)
-      expect(w.said).toEqual(['read again', { behind: true }])
+      expect(w.said).toEqual(['read again', { behind: STALE }])
       expect(await w.elapse()).toBe(200)
       expect(w.openings).toHaveLength(2)
       await w.push({ frame: FRAME })
-      expect(w.said.slice(2)).toEqual([{ behind: false }, 'read again'])
+      expect(w.said.slice(2)).toEqual([{ behind: null }, 'read again'])
     },
   )
 
@@ -118,20 +120,29 @@ describe('watching the files of an instance', () => {
       waits.push(await w.elapse())
     }
     expect(waits).toEqual([400, 800, 1600, 3200, 6400, 10_000, 10_000])
-    expect(w.said).toEqual([{ behind: true }])
+    expect(w.said).toEqual([{ behind: STALE }])
   })
 
-  it.each([[{ kind: 'refused', outcome: 'denied' }], [{ kind: 'ended', reason: 'denied' }]])(
-    'is not opened again by itself after %j, and the read that is asked for says why',
-    async end => {
+  it.each([
+    [{ kind: 'refused', outcome: 'denied' }, '没有权限看工作区，看到的可能是旧的。'],
+    [{ kind: 'ended', reason: 'denied' }, '没有权限看工作区，看到的可能是旧的。'],
+    [
+      { kind: 'refused', outcome: 'protocol-rejected' },
+      '这一页与服务的版本对不上，更新之后再试，看到的可能是旧的。',
+    ],
+  ])(
+    'is not opened again by itself after %j: it says why, and the read that is asked for too',
+    async (end, why) => {
       const w = setup()
       await w.push({ frame: FRAME })
       await w.push({ end })
-      expect(w.said).toEqual(['read again', { behind: true }, 'read again'])
+      expect(w.said).toEqual(['read again', { behind: why }, 'read again'])
       expect(w.timers).toEqual([])
       w.comeBack()
       await w.elapse()
       expect(w.openings).toHaveLength(2)
+      await w.push({ frame: FRAME })
+      expect(w.said.slice(3)).toEqual(['read again', { behind: null }, 'read again'])
     },
   )
 
@@ -183,10 +194,10 @@ describe('watching the files of an instance', () => {
 describe('the notice above what may be old', () => {
   afterEach(cleanup)
 
-  it('is there only while nothing can be heard', () => {
-    const { rerender } = render(<StaleNotice behind />)
-    expect(screen.getByRole('status').textContent).toContain('看到的可能是旧的')
-    rerender(<StaleNotice behind={false} />)
+  it('is there only while nothing can be heard, and says why', () => {
+    const { rerender } = render(<StaleNotice why={STALE} />)
+    expect(screen.getByRole('status').textContent).toBe(STALE)
+    rerender(<StaleNotice why={null} />)
     expect(screen.queryByRole('status')).toBeNull()
   })
 })

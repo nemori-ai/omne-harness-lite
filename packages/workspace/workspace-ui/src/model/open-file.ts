@@ -7,7 +7,7 @@ import type { WatchInstance } from './shared-watch.ts'
 
 export type OpenedFile =
   | Readonly<{ kind: 'opened' }>
-  /** Another was asked for meanwhile. */
+  /** Another was asked for meanwhile, or the session was left. */
   | Readonly<{ kind: 'overtaken' }>
   | Readonly<{ kind: 'not-opened'; reason: string }>
 
@@ -41,6 +41,8 @@ export function createFileOpener(
   const open: FileOpener = async (root, path, several) => {
     latest += 1
     const mine = latest
+    const show = place()?.here() ?? null
+    if (show === null) return notOpened('现在没有打开的会话')
     const file = { at: root.at, path }
     const answer = await reads.read(file, 0, PART_BYTES)
     if (mine !== latest) return { kind: 'overtaken' }
@@ -64,9 +66,7 @@ export function createFileOpener(
       first: answer.value,
       openBeside,
     })
-    return place()?.open({ source }) === 'opened'
-      ? { kind: 'opened' }
-      : notOpened('现在没有打开的会话')
+    return { kind: show({ source }) === 'opened' ? 'opened' : 'overtaken' }
   }
   return open
 }

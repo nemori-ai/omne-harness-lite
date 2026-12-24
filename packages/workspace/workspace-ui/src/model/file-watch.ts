@@ -2,6 +2,7 @@ import { defaultBackoff } from '@omne-harness/client-assembly'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { WorkspaceFileChangeBody, WorkspaceProtocol } from '@omne-harness/workspace-protocol'
+import { STALE, staleSince } from './words.ts'
 
 export type FileWatchClient = Pick<ClientOf<WorkspaceProtocol>, 'observe'>
 export type WatchedInstance = Readonly<{ tenant: TenantId; workspace: string; instance: string }>
@@ -9,8 +10,8 @@ export type WatchedInstance = Readonly<{ tenant: TenantId; workspace: string; in
 export type FileWatchListener = Readonly<{
   /** Files may have changed: read again. What is known of the change comes with it, or null. */
   heard(change: WorkspaceFileChangeBody | null): void
-  /** Whether nothing can be heard now, so what is shown may be old. */
-  behind(behind: boolean): void
+  /** Why what is shown may be old, while nothing can be heard; null once it can. */
+  behind(why: string | null): void
 }>
 
 export type FileWatchPorts = Readonly<{
@@ -40,10 +41,12 @@ const browserPorts: FileWatchPorts = {
   },
 }
 
-type End = Readonly<{ kind: string; reason?: string }>
+type End = Readonly<{ kind: string; reason?: string; outcome?: string }>
 
-const isRefused = (end: End): boolean =>
-  end.kind === 'refused' || (end.kind === 'ended' && end.reason === 'denied')
+function lastingRefusal({ kind, reason, outcome = '' }: End): string | null {
+  if (kind === 'refused') return outcome === 'basis-unavailable' ? null : outcome
+  return kind === 'ended' && reason === 'denied' ? reason : null
+}
 
 /** Says that the files of one instance may have changed: at each opening of the observation, at each frame, and
  *  when the person comes back. A broken observation is opened again; a refused one when the person comes back. */
@@ -55,11 +58,11 @@ export function watchFiles(
 ): () => void {
   const stop = new AbortController()
   let open = false
-  let behind = false
+  let behind: string | null = null
   let cancelReopen: (() => void) | undefined
   let cancelReturn: (() => void) | undefined
 
-  const say = (next: boolean): void => {
+  const say = (next: string | null): void => {
     if (behind === next) return
     behind = next
     listener.behind(next)
@@ -73,7 +76,7 @@ export function watchFiles(
         if (next.done === true) return next.value
         if (stop.signal.aborted) return { kind: 'aborted' }
         onFrame()
-        say(false)
+        say(null)
         listener.heard(next.value.change ?? null)
       }
     } catch {
@@ -87,8 +90,9 @@ export function watchFiles(
     const end = await frames(() => (next = 0))
     open = false
     if (stop.signal.aborted) return
-    say(true)
-    if (isRefused(end)) return listener.heard(null)
+    const refusal = lastingRefusal(end)
+    say(refusal === null ? STALE : staleSince(refusal))
+    if (refusal !== null) return listener.heard(null)
     cancelReopen = ports.after(defaultBackoff.delayMs(next), () => void observe(next))
   }
 

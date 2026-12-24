@@ -4,6 +4,7 @@ import { fileReads } from '../src/model/file-reads.ts'
 import { FileTree, rootsOf, type TreeRow } from '../src/model/file-tree.ts'
 import { sharedFileWatch } from '../src/model/shared-watch.ts'
 import { treeMemory } from '../src/model/tree-memory.ts'
+import { STALE } from '../src/model/words.ts'
 import { fakeFiles, place, settle, tenant } from './fixtures/fake-files.ts'
 
 const idle = async () => {
@@ -107,7 +108,7 @@ it('a directory that cannot be read says why under it, and is read again on requ
   expect(seen()).toEqual(['src', 'src/a.ts', 'shut'])
   fake.offline(true)
   await idle()
-  expect(tree.behind).toBe(true)
+  expect(tree.behind).toBe(STALE)
   tree.retry(tree.top)
   await idle()
   expect(seen()).toEqual(['src', 'src/a.ts', 'shut', '(连不上服务)'])
@@ -171,7 +172,7 @@ it('however many look at the files of an instance, it is observed once, and as l
   const look = (who: string) =>
     watch(
       { tenant, workspace: 'wsp_1', instance: 'wsi_1' },
-      { heard: () => said.push(who), behind: now => said.push(`${who} ${String(now)}`) },
+      { heard: () => said.push(who), behind: why => said.push(`${who} ${String(why)}`) },
     )
   const [first, second] = [look('a'), look('b')]
   await idle()
@@ -184,7 +185,7 @@ it('however many look at the files of an instance, it is observed once, and as l
   fake.offline(true)
   await idle()
   const late = look('c')
-  expect(said.slice(3)).toEqual(['b true', 'c true'])
+  expect(said.slice(3)).toEqual([`b ${STALE}`, `c ${STALE}`])
   second()
   late()
   await idle()

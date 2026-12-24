@@ -10,6 +10,9 @@ export type FoundFile = Readonly<{
   lines: readonly FoundLine[]
 }>
 
+/** `by`: whose names could not be looked through, or whose content, or neither could. */
+export type NotFound = Readonly<{ name: string; by: By | 'both'; reason: string }>
+
 export type Found = Readonly<{
   query: string
   everything: boolean
@@ -18,7 +21,7 @@ export type Found = Readonly<{
   contents: readonly FoundFile[]
   looking: boolean
   more: boolean
-  failures: readonly Readonly<{ name: string; reason: string }>[]
+  failures: readonly NotFound[]
   skipped: readonly Skipped[]
 }>
 
@@ -69,6 +72,14 @@ function skippedIn(veins: readonly Vein[]): readonly Skipped[] {
     if (by === 'text')
       for (const { why, count } of skipped) counts.set(why, (counts.get(why) ?? 0) + count)
   return [...counts].map(([why, count]) => ({ why, count }))
+}
+
+function failuresIn(veinsOfOne: readonly Vein[]): readonly NotFound[] {
+  const failures = veinsOfOne.flatMap(({ root: { name }, by, standing }) =>
+    typeof standing === 'object' ? [{ name, by, reason: standing.reason }] : [],
+  )
+  const [one, other] = failures
+  return one !== undefined && one.reason === other?.reason ? [{ ...one, by: 'both' }] : failures
 }
 
 /** Looks for names and for content in every root at once, a page at a time. A new question ends the one before. */
@@ -152,11 +163,7 @@ export class FileSearch {
       contents: of('text'),
       looking: veins.some(vein => vein.standing === 'looking'),
       more: veins.some(vein => vein.standing === 'waiting'),
-      failures: veins.flatMap(({ by, root, standing }) =>
-        by === 'text' && typeof standing === 'object'
-          ? [{ name: root.name, reason: standing.reason }]
-          : [],
-      ),
+      failures: this.roots.flatMap(root => failuresIn(veins.filter(vein => vein.root === root))),
       skipped: skippedIn(veins),
     }
     this.told.tell()

@@ -1,12 +1,11 @@
 import { InlineNotice } from '@omne-harness/ui-kit'
 import type { JSX } from 'react'
-import { STALE } from '../model/words.ts'
 
 /** Above the tree and above an open file while nothing can be heard of their changes. */
-export function StaleNotice({ behind }: Readonly<{ behind: boolean }>): JSX.Element | null {
-  return behind ? (
+export function StaleNotice({ why }: Readonly<{ why: string | null }>): JSX.Element | null {
+  return why === null ? null : (
     <InlineNotice tone="neutral" role="status">
-      <p>{STALE}</p>
+      <p>{why}</p>
     </InlineNotice>
-  ) : null
+  )
 }

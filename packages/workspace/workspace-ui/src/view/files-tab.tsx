@@ -181,7 +181,7 @@ function Files({
       <WorkspaceLine roots={roots} through={through} />
       {shut === null ? (
         <>
-          <StaleNotice behind={behind} />
+          <StaleNotice why={behind} />
           {said === null ? null : (
             <InlineNotice tone="caution">
               <p>{said}</p>

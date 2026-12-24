@@ -9,7 +9,6 @@ import type {
 import type { FileAt, FileReads, ReadPart } from './file-reads.ts'
 import { oneAtATime } from './one-at-a-time.ts'
 import type { WatchInstance } from './shared-watch.ts'
-import { STALE } from './words.ts'
 
 export const PART_BYTES = 512 * 1024
 
@@ -36,12 +35,13 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
   const listeners = new Set<(news: SourceNews) => void>()
   let first: ReadPart | null = given.first
   let seen: Seen = given.first
-  let behind = false
+  let behind: string | null = null
   let lost: string | null = null
+  let unread = false
   let stop: (() => void) | undefined
 
   const factsNow = (): SourceFacts => {
-    const doubt = lost ?? (behind ? STALE : null)
+    const doubt = lost ?? behind
     return {
       name,
       origin,
@@ -55,17 +55,20 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
   }
   let facts = factsNow()
 
-  const tell = (): void => {
+  const tell = (again = false): void => {
     const now = factsNow()
-    if (now.version === facts.version && now.doubt === facts.doubt) return
-    facts = now
+    const same = now.version === facts.version && now.doubt === facts.doubt
+    if (same && !again) return
+    if (!same) facts = now
     for (const listener of listeners) listener({ kind: 'changed' })
   }
   const adopt = ({ version, bytes }: Seen): void => {
     if (version !== seen.version) first = null
     seen = { version, bytes }
     lost = null
-    tell()
+    const again = unread
+    unread = false
+    tell(again)
   }
   const lookAgain = oneAtATime(async () => {
     const answer = await reads.read(file, 0, 1)
@@ -83,8 +86,10 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
         at === 0 && first !== null && first.part.byteLength >= limit
           ? ({ kind: 'read', value: { ...first, part: first.part.subarray(0, limit) } } as const)
           : await reads.read(file, at, limit)
-      if (answer.kind === 'gone') return answer
-      if (answer.kind !== 'read') return { kind: 'unreadable', reason: answer.reason }
+      if (answer.kind !== 'read') {
+        unread = true
+        return answer.kind === 'gone' ? answer : { kind: 'unreadable', reason: answer.reason }
+      }
       if (answer.value.version !== version || answer.value.part.byteLength === 0) {
         adopt(answer.value)
         return { kind: 'changed' }
@@ -105,8 +110,8 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
       if (stop === undefined) {
         stop = watch(file.at, {
           heard: lookAgain,
-          behind: now => {
-            behind = now
+          behind: why => {
+            behind = why
             tell()
           },
         })

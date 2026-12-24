@@ -42,7 +42,11 @@ function setup(
   const open = createFileOpener({
     reads,
     watch,
-    place: () => ({ open: ({ source }) => (shown.push(source), 'opened') }),
+    place: () => ({
+      here:
+        () =>
+        ({ source }) => (shown.push(source), 'opened'),
+    }),
   })
   const listeners = new Set<() => void>()
   let current = now
@@ -261,6 +265,19 @@ it('nothing found says so; what is ignored can be looked through as well', async
   expect(screen.queryByRole('button', { name: '也找被忽略的' })).toBeNull()
 })
 
+it('what could not be looked for is not told as nothing: it says which could not, by name or by content', async () => {
+  const { fake } = setup({ 'a.md': 'x' })
+  await idle()
+  fake.refuse('find-files', body => (body['pattern'] as { by: string }).by === 'name')
+  await type('nowhere')
+  expect(screen.getByText('shop 里按名字没有找成：工作区暂时读不到。')).toBeTruthy()
+  expect(screen.queryByText(/^没有名字或内容里有/)).toBeNull()
+  fake.refuse('find-files', () => true)
+  await type('elsewhere')
+  expect(screen.getByText('shop 没有找成：工作区暂时读不到。')).toBeTruthy()
+  expect(screen.queryByText(/^没有名字或内容里有/)).toBeNull()
+})
+
 it('a file that cannot be opened says why above the tree, until another is opened', async () => {
   const { fake } = setup({ 'a.md': 'x', 'b.md': 'y' })
   await idle()
@@ -282,6 +299,42 @@ it('while the connection is lost the tree stays and says it may be old', async (
     '连接断了，看到的可能是旧的。连上后会自己更新。',
   )
   expect(rows()[0]).toBe('a.md')
+})
+
+it('files that change while the connection is lost are seen once it is back by itself, in the tree and in the open file', async () => {
+  const { fake, shown } = setup({ 'src/cart.ts': 'old', 'a.md': 'x' })
+  await idle()
+  fireEvent.click(row('src'))
+  await idle()
+  fireEvent.click(row('cart.ts'))
+  await idle()
+  const [source] = shown
+  const news: unknown[] = []
+  const stop = source!.watch(each => news.push(each))
+  await idle()
+  act(() => fake.offline(true))
+  await idle()
+  fake.write('src/cart.ts', 'new words')
+  fake.write('src/tax.ts', '')
+  fake.remove('a.md')
+  expect(await source!.read()).toEqual({ kind: 'read', bytes: new TextEncoder().encode('old') })
+  news.length = 0
+  fake.offline(false)
+  await vi.waitFor(() => expect(rows()).toEqual(['src', 'cart.ts', 'tax.ts']), 5_000)
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(news).toContainEqual({ kind: 'changed' })
+  expect(source!.facts()).not.toHaveProperty('doubt')
+  const read = await source!.read()
+  expect(read.kind === 'read' && new TextDecoder().decode(read.bytes)).toBe('new words')
+  stop()
+})
+
+it('when a person may no longer see the workspace, it says so and does not promise to go on by itself', async () => {
+  const { fake } = setup({ 'a.md': 'x' })
+  await idle()
+  act(() => fake.end({ kind: 'ended', reason: 'denied' }))
+  await idle()
+  expect(screen.getByRole('status').textContent).toBe('没有权限看工作区，看到的可能是旧的。')
 })
 
 it('a tab that is put away hears of no files; brought back, it reads again', async () => {

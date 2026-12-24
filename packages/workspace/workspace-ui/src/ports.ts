@@ -30,7 +30,7 @@ export interface AttachedReader {
   choose(tenant: string, session: string): boolean
 }
 
-/** Where a file is shown beside the open session. */
+/** Shows a file beside the session that is open now, null while none is; not once a person has left that session. */
 export interface FilePlace {
-  open(file: Readonly<{ source: FileSource }>): 'opened' | 'no-session'
+  here(): ((file: Readonly<{ source: FileSource }>) => 'opened' | 'left') | null
 }

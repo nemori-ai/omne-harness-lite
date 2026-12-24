@@ -79,7 +79,7 @@ export class FileTree {
   private readonly children = new Map<string, readonly string[]>()
   private open: ReadonlySet<string> = new Set()
   expanded: string[] = []
-  private behindOf: ReadonlySet<string> = new Set()
+  private readonly behindOf = new Map<string, string>()
   private readonly reads: FileReads
   private readonly memory: TreeMemory
 
@@ -107,7 +107,7 @@ export class FileTree {
     const stops = usable.map(root =>
       watch(root.at, {
         heard: () => this.readAgain(root),
-        behind: behind => this.fellBehind(root, behind),
+        behind: why => this.fellBehind(root, why),
       }),
     )
     for (const root of usable) this.readAgain(root)
@@ -116,8 +116,9 @@ export class FileTree {
     }
   }
 
-  get behind(): boolean {
-    return this.behindOf.size > 0
+  /** Why what is seen may be old, or null. */
+  get behind(): string | null {
+    return this.behindOf.size === 0 ? null : [...new Set(this.behindOf.values())].join('')
   }
 
   expand(ids: readonly string[]): void {
@@ -166,11 +167,9 @@ export class FileTree {
     this.opened.get(directory)?.directory.retry()
   }
 
-  private fellBehind(root: FileRoot, behind: boolean): void {
-    const now = new Set(this.behindOf)
-    if (behind) now.add(root.key)
-    else now.delete(root.key)
-    this.behindOf = now
+  private fellBehind(root: FileRoot, why: string | null): void {
+    if (why === null) this.behindOf.delete(root.key)
+    else this.behindOf.set(root.key, why)
     this.told.tell()
   }
 

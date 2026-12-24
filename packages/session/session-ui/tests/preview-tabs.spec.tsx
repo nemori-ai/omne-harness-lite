@@ -299,7 +299,7 @@ it('a file the person attached is titled by the name its source knows, as it lea
 
 it('takes in a file from any other module while a session is open: one tab for one identity, named with where it is from while another has its name', () => {
   const door = new PreviewDoor()
-  expect(door.open({ source: testSource('early', 'index.ts') })).toBe('no-session')
+  expect(door.here()).toBeNull()
   const drawn = vi.fn()
   const Page = ({ session }: { session: string | null }) => (
     <PreviewBoundary
@@ -317,7 +317,7 @@ it('takes in a file from any other module while a session is open: one tab for o
   const view = render(<Page session="one" />)
   const open = (...of: Parameters<typeof testSource>) => {
     const source = testSource(...of)
-    act(() => expect(door.open({ source, actions: '取回' })).toBe('opened'))
+    act(() => expect(door.here()?.({ source, actions: '取回' })).toBe('opened'))
     return source
   }
   const titles = () => screen.getAllByRole('tab').map(tab => tab.textContent)
@@ -333,10 +333,14 @@ it('takes in a file from any other module while a session is open: one tab for o
   expect(screen.getAllByRole('tab')[0]?.getAttribute('aria-selected')).toBe('true')
   act(() => second.rename('main.ts'))
   expect(titles()).toEqual(['index.ts', 'main.ts'])
-  view.rerender(<Page session={null} />)
-  expect(door.open({ source: first })).toBe('no-session')
+  const asked = door.here()
+  view.rerender(<Page key="two" session="two" />)
+  expect(asked?.({ source: first })).toBe('left')
+  expect(screen.queryByRole('tab')).toBeNull()
+  view.rerender(<Page key="two" session={null} />)
+  expect(door.here()).toBeNull()
   view.unmount()
-  expect(door.open({ source: first })).toBe('no-session')
+  expect(door.here()).toBeNull()
 })
 
 it('a link in a file goes on from its tab: another file beside it, or the web with a way back', async () => {

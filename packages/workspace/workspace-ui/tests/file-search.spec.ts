@@ -86,5 +86,31 @@ it('every workspace is looked through from what of it is attached; one that cann
   fake.offline(true)
   search.ask('two')
   await idle()
-  expect(search.found.failures).toEqual([{ name: 'shop', reason: '连不上服务' }])
+  expect(search.found.failures).toEqual([{ name: 'shop', by: 'both', reason: '连不上服务' }])
+})
+
+it('says which of the two could not look, and what the other found stays', async () => {
+  for (const by of ['name', 'text'] as const) {
+    const { fake, search } = setup({ 'one.md': 'one' })
+    fake.refuse('find-files', body => (body['pattern'] as { by: string }).by === by)
+    search.ask('one')
+    await idle()
+    const { names, contents, failures } = search.found
+    expect(failures).toEqual([{ name: 'shop', by, reason: '工作区暂时读不到' }])
+    expect([paths(names), paths(contents)]).toEqual(
+      by === 'name' ? [[], ['one.md']] : [['one.md'], []],
+    )
+  }
+})
+
+it('a name is found by its own signs as it is typed, and by a star', async () => {
+  const { search } = setup({ 'app/[slug].tsx': '', 'app/a{b.txt': '' })
+  const named = async (query: string) => {
+    search.ask(query)
+    await idle()
+    return paths(search.found.names)
+  }
+  expect(await named('[slug')).toEqual(['app/[slug].tsx'])
+  expect(await named('a{b')).toEqual(['app/a{b.txt'])
+  expect(await named('*.tsx')).toEqual(['app/[slug].tsx'])
 })

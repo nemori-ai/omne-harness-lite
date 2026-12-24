@@ -10,7 +10,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import type { Skipped } from '../model/file-reads.ts'
-import type { Found, FoundFile, FoundLine } from '../model/file-search.ts'
+import type { Found, FoundFile, FoundLine, NotFound } from '../model/file-search.ts'
 import { nameOf } from '../model/file-tree.ts'
 import { useRowHeight } from './row-height.ts'
 
@@ -89,6 +89,7 @@ const WHY: Readonly<Record<string, string>> = {
   binary: '不是文字',
   ignored: '被忽略',
   link: '是链接',
+  longLine: '一行太长',
   nameNotUtf8: '名字读不出',
   otherVolume: '在另一个磁盘上',
   outsideScope: '在范围之外',
@@ -105,16 +106,22 @@ const skippedWords = (skipped: readonly Skipped[]): string =>
     .map(({ why, count }) => `${WHY[why] ?? '读不了'} ${String(count)} 处`)
     .join('，')
 
+const BY: Readonly<Record<NotFound['by'], string>> = {
+  both: '',
+  name: '里按名字',
+  text: '里按内容',
+}
+
 /** What was not looked through and why, and what else can be done about it. */
 function Rest({ found, onEverything }: { found: Found; onEverything: () => void }): ReactNode {
   const words = skippedWords(found.skipped)
   const ignored = found.skipped.some(({ why }) => why === 'ignored')
   return (
     <>
-      {found.failures.map(({ name, reason }) => (
-        <InlineNotice key={name} tone="caution">
+      {found.failures.map(({ name, by, reason }, index) => (
+        <InlineNotice key={index} tone="caution">
           <p>
-            {name} 没有找成：{reason}。
+            {name} {BY[by]}没有找成：{reason}。
           </p>
         </InlineNotice>
       ))}
@@ -167,7 +174,7 @@ export function FileFoundView({
   useEffect(() => {
     if (wants) onMore()
   }, [wants, onMore, rows.length])
-  const nothing = rows.length === 0 && !found.looking && !found.more
+  const nothing = rows.length === 0 && !found.looking && !found.more && found.failures.length === 0
   const selected = useMemo(() => rows[active], [rows, active])
   return (
     <>
