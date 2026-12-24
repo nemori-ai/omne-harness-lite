@@ -105,13 +105,20 @@ export function changeBetween(was: string, now: string): Splice {
   return { from, to: was.length - end, insert: now.slice(from, now.length - end) }
 }
 
-export function splicesAfter(change: Splice, splices: readonly Splice[]): readonly Splice[] {
-  const grown = change.insert.length - (change.to - change.from)
-  const isClear = splices.every(({ from, to }) => to <= change.from || from >= change.to)
-  if (!isClear) return []
-  return splices.map(({ from, to, insert }) =>
-    to <= change.from ? { from, to, insert } : { from: from + grown, to: to + grown, insert },
-  )
+/** The splices, by the text before the changes, as they are by the text after them. One where a change is goes. */
+export function splicesAfter(
+  changes: readonly Splice[],
+  splices: readonly Splice[],
+): readonly Splice[] {
+  return splices.flatMap(({ from, to, insert }) => {
+    let grown = 0
+    for (const change of changes) {
+      if (to <= change.from) break
+      if (from < change.to) return []
+      grown += change.insert.length - (change.to - change.from)
+    }
+    return [{ from: from + grown, to: to + grown, insert }]
+  })
 }
 
 export function indentOf(text: string): string {

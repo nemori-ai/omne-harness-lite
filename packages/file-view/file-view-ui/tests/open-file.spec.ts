@@ -46,8 +46,7 @@ async function opened(living: LivingFile, desk = deskOf()) {
   await vi.waitFor(open)
   let shown: FileContent = shownContent(open().state)
   file.attach({
-    show: (from, to) => {
-      expect(from).toBe(shown)
+    show: to => {
       shown = to
     },
     pointTo: () => undefined,

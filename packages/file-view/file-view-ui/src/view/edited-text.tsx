@@ -3,10 +3,10 @@ import { shownContent, type FileDraft } from '@omne-harness/file-view-contract'
 import { CopyButton, DeleteIcon, IconButton, WrapIcon } from '@omne-harness/ui-kit'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { changeBetween, drawnText, splicesAfter, typedInto } from '../model/file-text.ts'
+import { drawnEdits, drawnText, splicesAfter, typedInto } from '../model/file-text.ts'
 import type { OpenFile } from '../model/open-file.ts'
 import type { CodeEditor, EditorHands, TextPlace } from './code-editor.ts'
-import { linesIn, marksOf, readable, redraw } from './draft-marks.ts'
+import { drawnOf, linesIn, marksOf, readable, redraw } from './draft-marks.ts'
 import { usePlainField, type Code, type PlainField } from './plain-field.tsx'
 import { PreviewTools } from './preview-tools.tsx'
 import { TwoVersions } from './two-versions.tsx'
@@ -23,7 +23,7 @@ const isJson = (text: string): boolean => {
 
 const drawnNow = (file: OpenFile): string => {
   const { content } = file.read()
-  return content.kind === 'open' ? drawnText(readable(shownContent(content.state))).text : ''
+  return content.kind === 'open' ? drawnOf(shownContent(content.state)) : ''
 }
 
 /** What is typed goes into the draft, and only by what the draft says: a place that shows something else is set right. */
@@ -41,14 +41,13 @@ function handsOn(
       const isSame = was === text
       const typed = typedInto(
         before,
-        isSame ? splices : splicesAfter(changeBetween(was, text), splices),
+        isSame ? splices : splicesAfter(drawnEdits(was, text), splices),
       )
       file.type(typed)
       const { content: after } = file.read()
       const isTaken = after.kind === 'open' && shownContent(after.state) === typed
       if (isSame && isTaken) return
-      const [shown, drawn] = [place().text(), drawnNow(file)]
-      if (shown !== drawn) place().apply([changeBetween(shown, drawn)], { isOwn: false })
+      if (after.kind === 'open') redraw(place(), shownContent(after.state), false)
     },
     composing: file.compose,
     openOverlap,
@@ -165,7 +164,7 @@ function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraf
   useLayoutEffect(
     () =>
       file.attach({
-        show: (from, to, isOwn) => redraw(editor ?? plain, { from, to }, isOwn),
+        show: (to, isOwn) => redraw(editor ?? plain, to, isOwn),
         pointTo: overlap => {
           setOpen(overlap)
           seek({ overlap })

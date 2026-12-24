@@ -44,7 +44,7 @@ import type { SaveAnswer, SaveOutcome, SettledSave } from './saving.ts'
 export const openedFile = (read: FileVersion, mergesByLines: boolean): FileDraft => ({
   kind: 'clean',
   read,
-  notes: { others: [], said: null, lost: [] },
+  notes: { others: [], justSaved: null, said: null, lost: [] },
   isGone: false,
   isComposing: false,
   mergesByLines,
@@ -117,7 +117,8 @@ function typed(state: FileDraft, draft: FileContent, todo: readonly DraftTodo[] 
   const before = workOf(state)
   if (sameContent(before.draft, draft)) return unchanged(state)
   const moved = movedNotes(before.notes, before.draft, draft)
-  const notes = { ...moved, said: moved.said?.kind === 'saved' ? null : moved.said }
+  const said = moved.said?.kind === 'saved' ? null : moved.said
+  const notes = { ...moved, justSaved: null, said }
   if (state.kind !== 'clean' && isUnderWay(state))
     return { state: { ...state, draft, notes }, todo }
   const texts = { read: before.read.content, from: before.draft, to: draft }
@@ -349,19 +350,22 @@ function saved(
   const changes = changesBetween(before.content, sent.put)
   const read = { content: sent.put, version }
   const isAll = aside === undefined && sameContent(draft, sent.put)
+  // The second write for what was set aside brings in lines of others, not the person's.
+  const savedLines =
+    run.aside === null
+      ? changes.map(({ to }) => to).filter(({ count }) => count > 0)
+      : untouched(state.savedLines, changes)
+  const others = [...(state.notes.justSaved?.others ?? []), ...state.notes.others]
   const work: Work = {
     ...workOf(state),
     read,
     isGone: false,
     run: next,
     hasOthersChanges: false,
-    // The second write for what was set aside brings in lines of others, not the person's.
-    savedLines:
-      run.aside === null
-        ? changes.map(({ to }) => to).filter(({ count }) => count > 0)
-        : untouched(state.savedLines, changes),
+    savedLines,
     notes: {
       others: [],
+      justSaved: sameContent(draft, sent.put) ? { mine: savedLines, others } : null,
       said: isAll ? { kind: 'saved', withOthers: state.hasOthersChanges } : null,
       lost: [],
     },

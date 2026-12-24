@@ -69,7 +69,7 @@ function follow(first: DraftStep) {
   state = {
     ...state,
     savedLines: [],
-    notes: { others: [], said: null, lost: [] },
+    notes: { others: [], justSaved: null, said: null, lost: [] },
     lastTicket: state.kind === 'overlapping' ? state.lastTicket : 0,
   }
 }

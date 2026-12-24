@@ -1,6 +1,6 @@
 import { CopyButton, IconButton, WrapIcon } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState } from 'react'
-import { changeBetween } from '../model/file-text.ts'
+import { drawnEdits, drawnText } from '../model/file-text.ts'
 import type { CodeEditor } from './code-editor.ts'
 import { PreviewTools } from './preview-tools.tsx'
 
@@ -16,7 +16,7 @@ function Reader({
   const latest = useRef(text)
   useEffect(() => {
     latest.current = text
-    editor?.apply([changeBetween(editor.text(), text)], { isOwn: true })
+    editor?.apply(drawnEdits(editor.text(), drawnText(text).text), { isOwn: true })
   }, [editor, text])
   useEffect(() => {
     let live = true

@@ -6,6 +6,7 @@ export type {
   DraftNotes,
   FileDraft,
   FileVersion,
+  JustSaved,
   LineOverlap,
   LostLines,
   OthersChange,

@@ -126,6 +126,32 @@ it('tells who changed which lines, without a word about a draft where there is n
   expect(await screen.findByText('这个文件刚被改了')).not.toBeNull()
 })
 
+it('still shows after a save which lines are whose, until the person types on', async () => {
+  const living = await LivingFile.of('a.ts', 'one\ntwo\nthree\nfour\nfive\n')
+  await shown(living)
+  await editor()
+  type('mine\ntwo\nthree\nfour\nfive\n')
+  await act(() => living.write('one\ntwo\nfour\nfive!\n', 'agent'))
+  await screen.findByText('agent 刚改了第 4 行，删了第 2 行后面的 1 行，不碰你这一处')
+  const marks = () => [
+    ...[...document.querySelectorAll<HTMLElement>('.cm-line[data-by]')].map(
+      each => `${each.dataset['by']}: ${each.textContent}`,
+    ),
+    ...[...document.querySelectorAll<HTMLElement>('.omne-code-sign')].map(
+      each => each.dataset['side'],
+    ),
+  ]
+  const before = marks()
+  fireEvent.click(keep())
+  await screen.findByText('存上了，两边的改动都在')
+  expect(living.disk).toBe('mine\ntwo\nfour\nfive!\n')
+  expect(marks()).toEqual(before)
+  expect(before.slice(0, 2)).toEqual(['你: mine', 'agent: five!'])
+  expect(screen.queryByText(/agent 刚改了/u)).toBeNull()
+  type('mine\ntwo?\nfour\nfive!\n')
+  expect(marks()).toEqual(['你: two?', 'mine'])
+})
+
 it('a version of the whole file is chosen where it cannot be told line by line what others did', async () => {
   const living = await LivingFile.of('a.ts', 'one\n')
   await shown(living)

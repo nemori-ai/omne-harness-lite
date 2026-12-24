@@ -153,7 +153,8 @@ export type CodeEditor = TextPlace &
     allow: (isEditable: boolean) => void
     mark: (marks: CodeMarks) => void
     settle: (person: PersonAt) => void
-    /** The editor came to stand lower by this much: its lines stay where they were, and the caret in sight. */
+    /** The editor came to stand lower by this much, or higher where that is below nothing. Its lines stay where they
+     * were on the screen, and the caret in sight. */
     lowered: (by: number) => void
     bringIntoSight: (at: number) => void
     focus: () => void
@@ -252,6 +253,12 @@ function loadLanguage(
   }
 }
 
+const PADDING_PX = 4
+
+/** Room over the first line, for the lines to stay where they are when what stood over the editor is taken away. */
+const roomOver = (height: number): Extension =>
+  EditorView.contentAttributes.of({ style: `padding-top: ${String(PADDING_PX + height)}px` })
+
 const labelled = (name: string): Extension =>
   EditorView.contentAttributes.of({ 'aria-label': name })
 
@@ -277,6 +284,8 @@ export function openCode(
   const [wrapping, access] = [new Compartment(), new Compartment()]
   const { text, name, wrapped, isEditable = false } = code
   const wrap = (on: boolean) => (on ? EditorView.lineWrapping : [])
+  const overFirst = new Compartment()
+  let room = 0
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -302,6 +311,7 @@ export function openCode(
         language.of([]),
         wrapping.of(wrap(wrapped)),
         access.of(editing(isEditable)),
+        overFirst.of(roomOver(room)),
       ],
     }),
   })
@@ -331,10 +341,15 @@ export function openCode(
       if (eye !== null) hold(view, eye)
     },
     lowered: by => {
+      const held = view.scrollDOM.scrollTop - room
       // Whoever reads from the very top has it pushed down, rather than its first lines covered.
-      if (!view.hasFocus && view.scrollDOM.scrollTop === 0) return
+      const isPushed = by > 0 && held <= 0 && !view.hasFocus
+      const scrolled = isPushed ? Math.min(0, held + by) : held + by
+      const over = Math.max(0, -scrolled)
+      if (over !== room) view.dispatch({ effects: overFirst.reconfigure(roomOver(over)) })
+      room = over
       drawNow(view)
-      view.scrollDOM.scrollTop += by
+      view.scrollDOM.scrollTop = Math.max(0, scrolled)
       if (!view.hasFocus) return
       const { head } = view.state.selection.main
       view.dispatch({ effects: EditorView.scrollIntoView(head) })

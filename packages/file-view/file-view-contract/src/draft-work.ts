@@ -232,6 +232,7 @@ function arrive(before: Work, merged: Merged, todo: Todos = []): DraftStep {
     hasOthersChanges: before.hasOthersChanges || (isOwn && !sameContent(before.draft, draft)),
     notes: {
       ...notes,
+      justSaved: isOwn || others.length === 0 ? notes.justSaved : null,
       others: isOwn || others.length === 0 ? [...notes.others, ...others] : others,
     },
   }

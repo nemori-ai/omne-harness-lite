@@ -83,8 +83,15 @@ export type LostLines = Readonly<{
   by: string | null
 }>
 
+/** Whose lines the last save put into the file. They are told of until the person types on. */
+export type JustSaved = Readonly<{
+  mine: readonly LineSpan[]
+  others: readonly OthersChange[]
+}>
+
 export type DraftNotes = Readonly<{
   others: readonly OthersChange[]
+  justSaved: JustSaved | null
   said: Said | null
   lost: readonly LostLines[]
 }>

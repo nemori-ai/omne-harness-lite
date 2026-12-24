@@ -361,14 +361,34 @@ describe('a save', () => {
     expect(window.type('a\nB\nc\nd\nE\n').said).toBeNull()
   })
 
-  it('says both are in the file when changes of others came in, and takes the marks away', () => {
+  it('says both are in the file when changes of others came in', () => {
     const window = apart().press().saves()
     expect(window.said).toEqual({ kind: 'saved', withOthers: true })
-    expect(window.state.notes.others).toEqual([])
     expect(window.type('a\nBB\nc\nX\ne\n').press().saves().said).toEqual({
       kind: 'saved',
       withOthers: false,
     })
+  })
+
+  it('leaves the marks of whose lines it put into the file, until the person types on', () => {
+    const window = apart().press().saves()
+    expect(window.state.notes).toMatchObject({
+      others: [],
+      justSaved: { mine: [line(1)], others: [others('agent', [line(3)])] },
+    })
+    window.type('a\nB\nc\nX\nE\n')
+    expect(window.state.notes.justSaved).toBeNull()
+    expect(ownLines(window.state)).toEqual([line(4)])
+  })
+
+  it('leaves no marks of itself once others change the file, or when the person typed meanwhile', () => {
+    const window = apart().press().saves().becomes('0\na\nB\nc\nX\ne\n', 'ann')
+    expect(window.state.notes).toMatchObject({
+      others: [others('ann', [line(0)])],
+      justSaved: null,
+    })
+    const ahead = apart().press().type('a\nB\nc\nX\nE\n').saves()
+    expect(ahead.state.notes).toMatchObject({ others: [], justSaved: null })
   })
 
   it('leaves a draft of what was typed meanwhile', () => {
@@ -550,6 +570,10 @@ describe('a save that set aside what someone wrote at that moment', () => {
       { id: 'p/2', content: 'a\nB\nc\nX\ne\n', expected: 'v:a\nB\nc\nd\ne\n' },
     ])
     expect(window.saves().said).toEqual({ kind: 'saved', withOthers: true })
+    expect(window.state.notes.justSaved).toEqual({
+      mine: [line(1)],
+      others: [others(null, [line(3)])],
+    })
   })
 
   it('says which lines and where it is kept, when both changed the same ones', () => {

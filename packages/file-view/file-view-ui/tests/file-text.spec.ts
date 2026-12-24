@@ -5,6 +5,7 @@ import {
   drawnEdits,
   drawnText,
   indentOf,
+  splicesAfter,
   typedInto,
   type Splice,
 } from '../src/model/file-text.ts'
@@ -57,6 +58,19 @@ describe('the text of a file and the one an editor holds', () => {
       }),
       { numRuns: 2000 },
     )
+  })
+
+  it('what was typed where nothing changed stays, by where it stands after the changes', () => {
+    const changes = drawnEdits('a\nb\nc\nd\ne\n', 'new\na\nb\nc\nD\ne\nend\n')
+    const typed = [
+      { from: 3, to: 3, insert: '!' },
+      { from: 6, to: 7, insert: '?' },
+      { from: 9, to: 9, insert: '.' },
+    ]
+    expect(splicesAfter(changes, typed)).toEqual([
+      { from: 7, to: 7, insert: '!' },
+      { from: 13, to: 13, insert: '.' },
+    ])
   })
 
   it('every place in the editor has one in the file, and leads back', () => {

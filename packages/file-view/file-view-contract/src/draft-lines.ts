@@ -98,23 +98,34 @@ const movedGaps = (
     untouched([{ start: after, count: 0 }], changes).map(({ start }) => ({ after: start, count })),
   )
 
+const movedOthers = (
+  others: readonly OthersChange[],
+  changes: readonly LineChange[],
+): readonly OthersChange[] =>
+  others.flatMap(({ by, lines, takenOut }) => {
+    const left = { lines: untouched(lines, changes), takenOut: movedGaps(takenOut, changes) }
+    return left.lines.length + left.takenOut.length === 0 ? [] : [{ by, ...left }]
+  })
+
 /** The notes on the lines of the draft, after the draft became another. */
 export function movedNotes(notes: DraftNotes, from: FileContent, to: FileContent): DraftNotes {
-  const { others, said, lost } = notes
+  const { others, justSaved, said, lost } = notes
   const aside = said?.kind === 'set-aside' ? said : null
-  const hasLines = others.length > 0 || lost.length > 0 || aside !== null
+  const hasLines = others.length > 0 || lost.length > 0 || aside !== null || justSaved !== null
   if (!hasLines || sameContent(from, to)) return notes
-  if (typeof from !== 'string' || typeof to !== 'string') return { others: [], said, lost: [] }
+  if (typeof from !== 'string' || typeof to !== 'string')
+    return { others: [], justSaved: null, said, lost: [] }
   const changes = changesBetween(from, to)
   const spans = carried(
     lost.map(({ draft }) => draft),
     changes,
   )
   return {
-    others: others.flatMap(({ by, lines, takenOut }) => {
-      const left = { lines: untouched(lines, changes), takenOut: movedGaps(takenOut, changes) }
-      return left.lines.length + left.takenOut.length === 0 ? [] : [{ by, ...left }]
-    }),
+    others: movedOthers(others, changes),
+    justSaved: justSaved && {
+      mine: untouched(justSaved.mine, changes),
+      others: movedOthers(justSaved.others, changes),
+    },
     said: aside === null ? said : { ...aside, lines: untouched(aside.lines, changes) },
     lost: lost.flatMap((each, at) => {
       const draft = spans[at]

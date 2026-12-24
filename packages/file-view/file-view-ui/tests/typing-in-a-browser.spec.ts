@@ -265,6 +265,35 @@ describe('typing in a file while others change it', () => {
     expect(await tops()).toHaveLength(1)
   })
 
+  it.each(['typing', 'reading'])(
+    'keeps every line where it is when what stands under the head goes and comes back, %s at the beginning',
+    async how => {
+      const page = await opened()
+      const topNow = async () => {
+        await page.waitForTimeout(200)
+        return (await lineAt(page, 'return sum').boundingBox())!.y
+      }
+      const doubt = async (words: string | undefined) => {
+        await page.evaluate(now => window.lab.file().become({ doubt: now as string }), words)
+        const state = words === undefined ? 'detached' : 'attached'
+        await page.getByText('现在读不到').waitFor({ state })
+      }
+      const before = await topNow()
+      await doubt('现在读不到')
+      const top = await topNow()
+      expect(top).toBeGreaterThan(before)
+      if (how === 'typing') {
+        await clickEnd(page, 'return sum')
+        await page.keyboard.type(' //')
+      }
+      await doubt(undefined)
+      expect(await topNow()).toBe(top)
+      await doubt('现在读不到')
+      expect(await topNow()).toBe(top)
+      expect(await page.locator('.cm-scroller').evaluate(box => box.scrollTop)).toBe(0)
+    },
+  )
+
   it('is where it was when the tab it is in was put away and comes back', async () => {
     const page = await opened()
     await clickEnd(page, 'export function')
@@ -353,6 +382,26 @@ describe('typing in a file while others change it', () => {
       await expect.poll(() => page.getByRole('button', { name: '保存' }).isDisabled()).toBe(true)
       await page.close()
     }
+  })
+
+  it('keeps the lines read where they are when a file only looked at grows at both ends', async () => {
+    const page = await stand.page()
+    const lines = Array.from({ length: 400 }, (_, at) => `  "${String(at)} of them": ${String(at)}`)
+    const json = (...all: readonly string[]) => `{\n${all.join(',\n')}\n}\n`
+    await page.evaluate(
+      ([given, mediaType]) => window.lab.open('data.json', given, { mediaType }),
+      [json(...lines), 'application/json'] as const,
+    )
+    await page.locator('.cm-content').waitFor()
+    await page.locator('.cm-scroller').evaluate(box => box.scrollTo(0, 3000))
+    await lineAt(page, '"170 of them"').waitFor()
+    const tops = await watchTop(page, '"170 of them"')
+    await write(page, json('  "first": 0', ...lines, '  "last": 1'))
+    await expect
+      .poll(() => page.evaluate(() => document.querySelector('.cm-lineNumbers')!.textContent))
+      .toContain('173')
+    await page.waitForTimeout(300)
+    expect(await tops()).toHaveLength(1)
   })
 
   it('copies the text and not who changed it', async () => {

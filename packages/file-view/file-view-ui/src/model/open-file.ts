@@ -23,7 +23,7 @@ import { readVersion, type WholeFile } from './whole-file.ts'
 
 export type Surface = Readonly<{
   /** `isOwn`: the person asked for it. */
-  show: (from: FileContent, to: FileContent, isOwn: boolean) => void
+  show: (to: FileContent, isOwn: boolean) => void
   pointTo: (overlap: number) => void
 }>
 
@@ -238,7 +238,7 @@ export class OpenFile {
     const step = this.#reopened(source, kept, content.state.mergesByLines)
     if (step === null) return
     this.#begin(source, step, content)
-    this.#surface?.show(shownContent(content.state), shownContent(step.state), false)
+    this.#surface?.show(shownContent(step.state), false)
   }
 
   #reopened({ identity }: FileSource, kept: unknown, mergesByLines: boolean): DraftStep | null {
@@ -323,9 +323,8 @@ export class OpenFile {
     const step = left === undefined ? null : this.#reopened(to, left, state.mergesByLines)
     this.#replace(to)
     this.#putAway(source)
-    const from = shownContent(state)
     this.#begin(to, step ?? { state, todo: [] }, { other: { kind: 'none' } })
-    if (step !== null) this.#surface?.show(from, shownContent(step.state), false)
+    if (step !== null) this.#surface?.show(shownContent(step.state), false)
   }
 
   #settleAt(to: FileSource, put: FileContent): void {
@@ -373,7 +372,7 @@ export class OpenFile {
     const { source } = this.#shown
     switch (todo.kind) {
       case 'show':
-        return this.#surface?.show(todo.from, todo.to, isOwn)
+        return this.#surface?.show(todo.to, isOwn)
       case 'point-to':
         return this.#surface?.pointTo(todo.overlap)
       case 'look':

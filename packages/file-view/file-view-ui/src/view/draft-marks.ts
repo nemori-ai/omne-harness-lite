@@ -5,13 +5,7 @@ import {
   type FileDraft,
   type LineSpan,
 } from '@omne-harness/file-view-contract'
-import {
-  changeBetween,
-  drawnEdits,
-  drawnText,
-  lineOffsets,
-  type Splice,
-} from '../model/file-text.ts'
+import { drawnEdits, drawnText, lineOffsets } from '../model/file-text.ts'
 import type { CodeMarks, MarkedLines } from './code-marks.ts'
 import type { TextPlace } from './code-editor.ts'
 
@@ -19,24 +13,11 @@ import type { TextPlace } from './code-editor.ts'
 export const readable = (content: FileContent): string =>
   typeof content === 'string' ? content : new TextDecoder().decode(content)
 
-const editsBetween = (from: FileContent, to: FileContent): readonly Splice[] =>
-  typeof from === 'string' && typeof to === 'string'
-    ? drawnEdits(from, to)
-    : [changeBetween(drawnText(readable(from)).text, drawnText(readable(to)).text)]
+export const drawnOf = (content: FileContent): string => drawnText(readable(content)).text
 
-const drawnOf = (content: FileContent): string => drawnText(readable(content)).text
-
-/** Draws the draft as it became. A place that did not show it as it was is set right as a whole. */
-export function redraw(
-  place: TextPlace,
-  { from, to }: Readonly<{ from: FileContent; to: FileContent }>,
-  isOwn: boolean,
-): void {
-  const text = place.text()
-  const splices =
-    text === drawnOf(from) ? editsBetween(from, to) : [changeBetween(text, drawnOf(to))]
-  place.apply(splices, { isOwn })
-}
+/** Has a place show a content, whatever it showed before: no line that stays is touched. */
+export const redraw = (place: TextPlace, to: FileContent, isOwn: boolean): void =>
+  place.apply(drawnEdits(place.text(), drawnOf(to)), { isOwn })
 
 export const linesIn = (text: string, { start, count }: LineSpan): string => {
   const lines = text.split('\n')
@@ -64,12 +45,15 @@ export function marksOf(state: FileDraft, open: number | null, card: HTMLElement
     )
   const isBeside = (after: number): boolean =>
     overlaps.every(({ draft }) => after < draft.start || after > draft.start + draft.count)
+  const { justSaved } = state.notes
+  const mine = [...ownLines(state), ...(justSaved?.mine ?? [])]
+  const others = [...state.notes.others, ...(justSaved?.others ?? [])]
   return {
-    mine: ownLines(state).filter(isApart).map(placed),
-    others: state.notes.others.flatMap(({ by, lines }) =>
+    mine: mine.filter(isApart).map(placed),
+    others: others.flatMap(({ by, lines }) =>
       lines.filter(isApart).map(span => ({ ...placed(span), by })),
     ),
-    takenOut: state.notes.others.flatMap(({ takenOut }) =>
+    takenOut: others.flatMap(({ takenOut }) =>
       takenOut
         .filter(({ after }) => isBeside(after))
         .map(({ after }) => starts[Math.min(after, starts.length - 1)] ?? 0),
