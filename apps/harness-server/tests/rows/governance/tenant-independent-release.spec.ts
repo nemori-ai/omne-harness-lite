@@ -67,6 +67,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 55 }, source: 'default' },
         ],
         [
+          'file-view/saving/most-writes',
+          '保存打开的文件',
+          { value: { kind: 'set', value: 3 }, source: 'default' },
+        ],
+        [
           'goal/judge/examination-minutes',
           '目标的查验',
           { value: { kind: 'set', value: '10' }, source: 'default' },
@@ -88,11 +93,6 @@ it('a login principal lists the independent settings with their defaults apart f
           'goal/judge/max-examinations',
           '目标的查验',
           { value: { kind: 'set', value: '3' }, source: 'default' },
-        ],
-        [
-          'file-view/saving/most-writes',
-          '保存打开的文件',
-          { value: { kind: 'set', value: 3 }, source: 'default' },
         ],
         [
           'goal/judge/model',
