@@ -13,6 +13,7 @@ import { hasPendingWork } from '../src/ledger-pending.ts'
 import { decideStop, runningCallSnapshot } from './control-decider-values.ts'
 import type { CallSnapshot } from './resumption-decider-values.ts'
 import { createToolPositions } from '../src/ledger-positions.ts'
+import { positionsClock } from './positions-clock.ts'
 import {
   admission,
   callId,
@@ -56,6 +57,7 @@ async function world(
     store: assembly.store,
     access: guards().access,
     commitAttempts: 8,
+    clock: positionsClock(),
     lookup: assembly.ledger.reads.lookup,
     bar: async input => {
       barred.push({ ordinal: input.ordinal, call: input.call })

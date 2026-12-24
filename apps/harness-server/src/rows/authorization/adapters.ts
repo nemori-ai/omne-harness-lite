@@ -43,7 +43,7 @@ import {
 import type { AskedGate } from './current-tool-permission.ts'
 import { gateOfAnswer } from './release-asking.ts'
 
-import { classOf } from '../../model/principals.ts'
+import { classOf, COMPACTION_WORK_OWNER } from '../../model/principals.ts'
 import { classify, SESSION_WORK_OWNER } from './principals.ts'
 export { LOGIN_WORK_OWNER, SESSION_WORK_OWNER } from './principals.ts'
 export { createActionAdmission } from './action-admission.ts'
@@ -387,9 +387,18 @@ function reachesTarget(
   operation: keyof typeof SESSION_POLICY,
 ): boolean {
   if (who.column !== 'work' || target.kind !== 'session') return true
+  if (who.principal.work.owner === COMPACTION_WORK_OWNER) return true
   return (
     who.principal.work.work === target.session || readsAcrossTenant(SESSION_POLICY[operation].work)
   )
+}
+
+function sessionPrincipalOf(operation: string, principal: unknown): ReturnType<typeof classify> {
+  const who = classify(principal)
+  if (who !== null || operation !== 'history.readCompactionInput') return who
+  const provider = classOf(principal)
+  if (provider === null || provider.principal.work.owner !== COMPACTION_WORK_OWNER) return null
+  return { column: 'work', principal: provider.principal }
 }
 
 function planSession(input: SessionAccessRequest<unknown>): Plan {
@@ -403,7 +412,7 @@ function planSession(input: SessionAccessRequest<unknown>): Plan {
   if (target.kind === 'tenant' && (tenant === null || !tenantEquals(target.tenant, tenant)))
     return DENIED
 
-  const who = classify(access.principal)
+  const who = sessionPrincipalOf(operation, access.principal)
   if (who === null || !actsFor(who, tenant) || !reachesTarget(who, target, operation)) return DENIED
 
   const cell = resolveCell(SESSION_POLICY[operation][who.column], facts.branch)
@@ -444,6 +453,7 @@ function sessionResource(
 const SESSION_PART_OPERATIONS = {
   'session-create': 'create',
   'session-input': 'accept',
+  'session-interrupt': 'interrupt',
   'input-fate': 'readInputFate',
 } as const
 

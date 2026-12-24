@@ -25,7 +25,7 @@ export {
   type ToolDecisionRoutesInput,
 } from './decision-routes.ts'
 export { executeTool, type ExecuteToolFailure } from './execute-tool.ts'
-export { backgroundAllowed, closedToPrograms } from './ledger-background.ts'
+export { acceptedRelation, backgroundAllowed, closedToPrograms } from './ledger-background.ts'
 export { createToolPositions, type ToolPositionsInput } from './ledger-positions.ts'
 export { createToolLedger, toolLedgerAdoption, type ToolLedger } from './ledger.ts'
 export { createToolSweep, type CallRemoval, type ToolLedgerSweep } from './ledger-sweep.ts'

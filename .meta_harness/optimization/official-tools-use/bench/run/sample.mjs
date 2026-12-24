@@ -8,7 +8,7 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { deploy, exclusiveWorld, reportsOf, scriptFor, stopped } from './deploy.mjs'
+import { deploy, exclusiveWorld, playable, reportsOf, scriptFor, stopped } from './deploy.mjs'
 import { exclusive } from './world-lock.mjs'
 import {
   freePort,
@@ -70,7 +70,7 @@ if (listed === undefined) throw new Error(`no sample ${opt.id}`)
 // web_docs 的变体：先定下这次站点的端口，交代与金标准里的 {WEB} 换成它，再把金标准变成模型脚本（覆盖规格 6a）。
 const webPort = listed.web_docs || listed.web_pages ? await freePort() : null
 let sample = webPort === null ? listed : withWeb(listed, `http://127.0.0.1:${webPort}`)
-let steps = sample.gold?.paths?.[0]?.steps ?? []
+let steps = playable(sample.gold?.paths?.[0]?.steps ?? [])
 const k = opt.mode === 'replay' ? steps.length : opt.mode === 'live' ? 0 : Number(opt.k)
 const n = opt.mode === 'replay' ? 0 : Number(opt.n)
 if (opt.mode !== 'live' && !(k >= 1 && k <= steps.length))
@@ -212,7 +212,7 @@ try {
     })
     writeFileSync(join(OUT, 'seed.json'), JSON.stringify(seeded, null, 1))
     sample = withSeed(sample, seeded.values)
-    steps = sample.gold?.paths?.[0]?.steps ?? []
+    steps = playable(sample.gold?.paths?.[0]?.steps ?? [])
     planned = scriptFor(steps, k, reports)
     writeFileSync(dep.scriptFile, JSON.stringify(guarded(planned)))
   }

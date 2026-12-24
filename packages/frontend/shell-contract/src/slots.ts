@@ -45,7 +45,6 @@ export type SidebarItem = Readonly<{
   id: string
   order: number
   group?: SidebarGroup
-  /** What the item draws when the sidebar folds to a rail; without it the rail leaves it out. */
   rail?: (props: ScopedProps) => ReactNode
   render: (props: ScopedProps) => ReactNode
 }>
@@ -127,6 +126,7 @@ export type AttachedItem = Readonly<{
   order: number
   anchor: string
   label?: string
+  /** It fills the room it is given and scrolls by itself; the host lays it out in all of that room. */
   fills?: true
   render: (props: AttachedProps) => ReactNode
 }>
@@ -138,12 +138,10 @@ export type AttachedEntry = Readonly<{
   node: ReactNode
 }>
 
-export const attachedEntry = (item: AttachedItem, node: ReactNode): AttachedEntry => ({
-  id: item.id,
-  label: item.label,
-  ...(item.fills && { fills: item.fills }),
-  node,
-})
+export const attachedEntry = (
+  { id, label, fills }: AttachedItem,
+  node: ReactNode,
+): AttachedEntry => ({ id, label, node, ...(fills === undefined ? {} : { fills }) })
 
 export type ActionLayer = 'overlay' | 'composer' | 'page' | 'global' | 'system'
 export type ActionKey = Readonly<{ chord: string; layer: ActionLayer }>

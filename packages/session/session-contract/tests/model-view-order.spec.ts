@@ -3,7 +3,8 @@ import { judgeMessage, type Message } from '@omne-harness/message'
 import { encodeEntry } from '../src/entries.ts'
 import { materializeModelView } from '../src/model-view.ts'
 import { evidence } from '../src/testing.ts'
-import type { EntryId, SessionRevision } from '../src/identity.ts'
+import { DELIVERED_PROVENANCE } from '../src/model-provenance.ts'
+import type { EntryId, InputId, SessionRevision } from '../src/identity.ts'
 import type { HistoryEntry } from '../src/faces.ts'
 
 const message = (value: unknown): Message => {
@@ -67,4 +68,42 @@ it('retains legal log order when the prior summary precedes an older tail in mod
     }),
   )
   expect(materializeModelView(view, [second]).rows.map(row => row.entry)).toEqual(['2', '3', '4'])
+})
+
+it('tells a reminder that was delivered as an input from one that tells the state of things', () => {
+  const reminder = message({
+    id: 'msg_abcdefghijklmnopqrstuv',
+    role: 'system_reminder',
+    blocks: blocks('work handed over'),
+  })
+  const delivered: HistoryEntry = {
+    ...encodeEntry(
+      {
+        kind: 'message.delivered',
+        input: 'input-1' as InputId,
+        message: reminder,
+        source: evidence('1'),
+        admission: evidence('1'),
+        consumption: null,
+        participation: {
+          execution: 'execution-1',
+          operation: 'delivery-1',
+          joint: 'delivered',
+          written: '1',
+          handover: evidence('1'),
+        },
+      },
+      { owner: 'agent', via: 'agent-participant', source: evidence('1') },
+    ),
+    id: '1' as EntryId,
+    revision: '1' as SessionRevision,
+  }
+  const view = materializeModelView({ epoch: 'initial', rows: [] }, [
+    delivered,
+    entry('2', reminder),
+  ])
+  expect(view.rows.map(row => row.provenance)).toEqual([
+    [{ owner: DELIVERED_PROVENANCE, key: 'input', blocks: ['text'] }],
+    undefined,
+  ])
 })

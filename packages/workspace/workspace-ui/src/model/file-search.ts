@@ -138,11 +138,11 @@ export class FileSearch {
   }
 
   private tryAgain(root: FileRoot): void {
-    for (const vein of this.veins) {
-      if (vein.root !== root) continue
-      if (vein.standing === 'looking') vein.heard = true
-      else if (typeof vein.standing === 'object') void this.dig(vein)
-    }
+    const veins = this.veins.filter(vein => vein.root === root)
+    for (const vein of veins) if (vein.standing === 'looking') vein.heard = true
+    const failed = veins.filter(vein => typeof vein.standing === 'object')
+    if (failed.length === 0) return
+    for (const vein of failed) void this.dig(vein)
     this.show()
   }
 

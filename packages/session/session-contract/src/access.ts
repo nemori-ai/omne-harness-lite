@@ -25,6 +25,7 @@ export type SessionReadAccessOperation =
   | 'history.since'
   | 'history.readEntry'
   | 'history.readModelView'
+  | 'history.readCompactionInput'
   | 'history.readCompactionContext'
   | 'history.readAdoptedRequest'
 

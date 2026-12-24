@@ -58,7 +58,7 @@ const SESSION_GOLDEN = {
   markTodoComplete: WORK_ONLY,
   removeTodo: WORK_ONLY,
   listTodos: WORK_ONLY,
-  interrupt: [M, D, D],
+  interrupt: [M, D, 'matrix session-interrupt'],
   withdrawInput: [M, D, D],
   takeBackInput: [M, D, D],
   cancelRun: BOTH,
@@ -85,6 +85,7 @@ const SESSION_GOLDEN = {
   'history.since': BOTH,
   'history.readEntry': BOTH,
   'history.readModelView': WORK_ONLY,
+  'history.readCompactionInput': WORK_ONLY,
   'history.readCompactionContext': WORK_ONLY,
   'history.readAdoptedRequest': BOTH,
   pending: [D, M, 'matrix pending-sessions'],
@@ -171,7 +172,7 @@ compare('Agent', AGENT_POLICY, AGENT_GOLDEN)
 
 describe('the golden itself', () => {
   it('has the 55 Session rows and 30 Agent rows of the baseline enumerations', () => {
-    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(61)
+    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(62)
     expect(Object.keys(AGENT_GOLDEN)).toHaveLength(30)
   })
 })

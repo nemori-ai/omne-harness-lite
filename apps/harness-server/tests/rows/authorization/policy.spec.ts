@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SYSTEM_ACTION_MATRIX } from '@omne-harness/authorization'
+import { MAINTENANCE_GRANTS } from '../../../src/rows/authorization/grants.ts'
 import {
   AGENT_POLICY,
   SESSION_POLICY,
@@ -22,7 +23,7 @@ const allows = (cell: PolicyCell) => cell.verdict === 'member' || cell.verdict =
 
 describe('row coverage', () => {
   it('has the 55 Session rows and the 30 Agent rows of the baseline enumerations', () => {
-    expect(Object.keys(SESSION_POLICY)).toHaveLength(61)
+    expect(Object.keys(SESSION_POLICY)).toHaveLength(62)
     expect(Object.keys(AGENT_POLICY)).toHaveLength(30)
   })
 
@@ -36,7 +37,7 @@ describe('row coverage', () => {
   it('passes the audit with no findings', () => {
     const audit = auditPolicy()
     expect(audit.findings).toEqual([])
-    expect(audit.session.rows).toBe(61)
+    expect(audit.session.rows).toBe(62)
     expect(audit.agent.rows).toBe(30)
   })
 })
@@ -53,8 +54,8 @@ describe('sources', () => {
     }
   })
 
-  it('counts 78 allowing cells in the Session table and 21 in the Agent table', () => {
-    expect(auditPolicy().session.allowedCells).toBe(86)
+  it('counts 88 allowing cells in the Session table and 21 in the Agent table', () => {
+    expect(auditPolicy().session.allowedCells).toBe(88)
     expect(auditPolicy().agent.allowedCells).toBe(21)
   })
 
@@ -190,6 +191,15 @@ describe('accept is judged by the RoutedInput branch', () => {
     })
     expect(resolveCell(cell, { routed: 'business' }).verdict).toBe('deny')
     expect(resolveCell(cell, { routed: 'card-decision' }).verdict).toBe('deny')
+  })
+
+  it('opens the interrupt of a Run to one part alone, the browser', () => {
+    const cell = SESSION_POLICY.interrupt.system
+    expect(cell).toMatchObject({ verdict: 'matrix', purpose: 'session-interrupt' })
+    const holders = Object.entries(MAINTENANCE_GRANTS).filter(([, { purposes }]) =>
+      purposes.includes('session-interrupt'),
+    )
+    expect(holders.map(([holder]) => holder)).toEqual(['browser'])
   })
 
   it('opens exactly three Session operations to the parts of other domains (ID-56)', () => {

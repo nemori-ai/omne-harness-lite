@@ -40,6 +40,7 @@ import type {
 } from '@omne-harness/request-context-cordis-contract'
 import { ContextHolderSourcesService } from '@omne-harness/request-context-cordis-contract/cordis'
 import { decodeScopeRef, type ScopeRef } from '@omne-harness/runtime-context-contract'
+import { wasDelivered } from '@omne-harness/session-contract'
 import type {
   ModelViewBasis,
   ModelViewRead,
@@ -182,6 +183,7 @@ function rowOf(row: ModelViewRow): HistoryRow | undefined {
     bytes: String(row.bytes),
     prefixDigest: row.prefixDigest,
     message: row.message,
+    ...(wasDelivered(row) ? { delivered: true } : {}),
   } as HistoryRow
 }
 

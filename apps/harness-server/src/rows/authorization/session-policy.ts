@@ -186,7 +186,14 @@ export const SESSION_POLICY = Object.freeze({
     member('SS:606，SCC maintainer「空闲取证」，DA4 §4.1'),
     deny(NOT_IN_MATRIX_A2),
   ),
-  interrupt: row(member('SW:263 J-SW06 插队，SS:613'), deny(NO_SOURCE), deny(OUTSIDE_MATRIX)),
+  interrupt: row(
+    member('SW:263 J-SW06 插队，SS:613'),
+    deny(NO_SOURCE),
+    matrix(
+      'session-interrupt',
+      '产品正文「交给人操作」：人接管、锁住或关掉 agent 正在用的一页时，浏览器立刻告诉开这一页的会话',
+    ),
+  ),
   cancelRun: row(
     member('SW:265 J-SW06，PC:453 `cancel-run`，SS:588'),
     member('SS:588，DA4 §4.1'),
@@ -319,6 +326,13 @@ export const SESSION_POLICY = Object.freeze({
   'history.readModelView': row(
     deny(`模型视图不是用户的阅读面，${NO_SOURCE}`),
     member('SS:654，SCC reader「含 epoch 视图读取 readModelView」，DA4 §4.1'),
+    deny(NO_SYSTEM_READ),
+  ),
+  'history.readCompactionInput': row(
+    deny(`冻结的压缩输入不是用户的阅读面，${NO_SOURCE}`),
+    member(
+      'Agent 规格「上下文压缩服务」：任务只带冻结输入的引用，提供者按引用读；输入由来源里的租户、会话与摘要绑定，读的一方核对',
+    ),
     deny(NO_SYSTEM_READ),
   ),
   'history.readAdoptedRequest': row(

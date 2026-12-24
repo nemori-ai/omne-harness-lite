@@ -93,7 +93,7 @@ import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
 import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
 import { WaitingNotice, waitingAnchor } from './waiting-notice.tsx'
-import { useShownEntry } from './shown-entry.ts'
+import { useShownEntry, useShownSide } from './shown-entry.ts'
 import { sessionBackdrop, sessionHeader, sessionHeaderTitle, sessionTranscript } from '../parts.ts'
 
 type WaitingCalls = Readonly<{
@@ -270,6 +270,7 @@ function Page({
   const listed = shownBy(list)?.sessions.find(item => item.session === known)
   const place = usePlace(parts.belonging, parts.scope, known, list.issued)
   const frame = useSideFrame(page, JSON.stringify([parts.scope, open]))
+  useShownSide(open, frame.present, frame.reveal)
   const title = useTitle(state, listed, place?.title)
   const rename = useRenaming(parts.names, { tenant: parts.scope, session: open, title }, () =>
     driver.loadList(),

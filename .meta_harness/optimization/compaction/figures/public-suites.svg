@@ -1,0 +1,110 @@
+<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="ps-title ps-desc">
+  <title id="ps-title">四种压缩在公开评测集上的答对率</title>
+  <desc id="ps-desc">左图是 3.2 万窗口上的四套题与合计，右图是 12.8 万窗口上的两套题与合计；每行四个点依次是改之前、改之后、加新索引和研究实现。</desc>
+  <style>
+    .viz { --surface: #fcfcfb; --card: #f5f4ef; --ink1: #0b0b0b; --ink2: #52514e; --muted: #898781; --grid: #e6e4df; --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) .viz, .viz:root { --surface: #1a1a19; --card: #232321; --ink1: #f0efec; --ink2: #c3c2b7; --muted: #898781; --grid: #333330; --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; }
+    }
+    :root[data-theme="dark"] .viz { --surface: #1a1a19; --card: #232321; --ink1: #f0efec; --ink2: #c3c2b7; --muted: #898781; --grid: #333330; --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; }
+    .bg { fill: var(--surface); }
+    .title { font: 600 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink1); }
+    .sub { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink2); }
+    .axis { font: 400 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink2); }
+    .lbl { font: 600 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink1); }
+    .note { font: 400 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--muted); }
+    .grid { stroke: var(--grid); stroke-width: 1; }
+  </style>
+  <rect class="bg" x="0" y="0" width="960" height="420" rx="8" />
+  <text class="title" x="24" y="30">公开评测集上的答对率：现行版本对照改之前、新索引与研究实现</text>
+  <text class="sub" x="24" y="50">DeepSeek V4.1 Flash、Claude Haiku 5.5、GPT-6 Luna 三个型号合计，high 档推理；越靠右越好</text>
+  <circle cx="29" cy="70" r="5" fill="var(--s2)" />
+  <text class="axis" x="40" y="74">改之前</text>
+  <circle cx="105" cy="70" r="5" fill="var(--s1)" />
+  <text class="axis" x="116" y="74">改之后（现行）</text>
+  <circle cx="229" cy="70" r="5" fill="var(--s4)" />
+  <text class="axis" x="240" y="74">加新索引（没采用）</text>
+  <circle cx="377" cy="70" r="5" fill="var(--s3)" />
+  <text class="axis" x="388" y="74">研究实现</text>
+  <text class="lbl" x="24" y="106">A · 窗口 3.2 万，每段会话约压 14 次</text>
+  <line class="grid" x1="136.0" y1="128" x2="136.0" y2="358" />
+  <text class="axis" x="136.0" y="374" text-anchor="middle">40%</text>
+  <line class="grid" x1="238.7" y1="128" x2="238.7" y2="358" />
+  <text class="axis" x="238.7" y="374" text-anchor="middle">60%</text>
+  <line class="grid" x1="341.3" y1="128" x2="341.3" y2="358" />
+  <text class="axis" x="341.3" y="374" text-anchor="middle">80%</text>
+  <line class="grid" x1="444.0" y1="128" x2="444.0" y2="358" />
+  <text class="axis" x="444.0" y="374" text-anchor="middle">100%</text>
+  <text class="axis" x="24" y="155">自建真实长会话</text>
+  <circle cx="383.9" cy="136" r="4" fill="var(--s2)" />
+  <circle cx="377.8" cy="146" r="4" fill="var(--s1)" />
+  <circle cx="380.3" cy="156" r="4" fill="var(--s4)" />
+  <circle cx="387.5" cy="166" r="4" fill="var(--s3)" />
+  <text class="note" x="396.5" y="150">87.1</text>
+  <text class="note" x="396.5" y="170">89.0</text>
+  <line class="grid" x1="24" y1="174" x2="444" y2="174" />
+  <text class="axis" x="24" y="201">BEAM</text>
+  <circle cx="216.1" cy="182" r="4" fill="var(--s2)" />
+  <circle cx="235.6" cy="192" r="4" fill="var(--s1)" />
+  <circle cx="221.7" cy="202" r="4" fill="var(--s4)" />
+  <circle cx="221.7" cy="212" r="4" fill="var(--s3)" />
+  <text class="note" x="244.6" y="196">59.4</text>
+  <text class="note" x="244.6" y="216">56.7</text>
+  <line class="grid" x1="24" y1="220" x2="444" y2="220" />
+  <text class="axis" x="24" y="247">LongMemEval-S</text>
+  <circle cx="347.0" cy="228" r="4" fill="var(--s2)" />
+  <circle cx="330.0" cy="238" r="4" fill="var(--s1)" />
+  <circle cx="335.7" cy="248" r="4" fill="var(--s4)" />
+  <circle cx="355.7" cy="258" r="4" fill="var(--s3)" />
+  <text class="note" x="364.7" y="242">77.8</text>
+  <text class="note" x="364.7" y="262">82.8</text>
+  <line class="grid" x1="24" y1="266" x2="444" y2="266" />
+  <text class="axis" x="24" y="293">BrowseComp-Plus</text>
+  <circle cx="370.6" cy="274" r="4" fill="var(--s2)" />
+  <circle cx="370.6" cy="284" r="4" fill="var(--s1)" />
+  <circle cx="380.3" cy="294" r="4" fill="var(--s4)" />
+  <circle cx="414.7" cy="304" r="4" fill="var(--s3)" />
+  <text class="note" x="423.7" y="288">85.7</text>
+  <text class="note" x="423.7" y="308">94.3</text>
+  <line class="grid" x1="24" y1="312" x2="444" y2="312" />
+  <text class="lbl" x="24" y="339">合计</text>
+  <circle cx="340.8" cy="320" r="4" fill="var(--s2)" />
+  <circle cx="338.8" cy="330" r="4" fill="var(--s1)" />
+  <circle cx="339.3" cy="340" r="4" fill="var(--s4)" />
+  <circle cx="350.6" cy="350" r="4" fill="var(--s3)" />
+  <text class="note" x="359.6" y="334">79.5</text>
+  <text class="note" x="359.6" y="354">81.8</text>
+  <text class="lbl" x="492" y="106">B · 窗口 12.8 万（发行型号里最小的）</text>
+  <line class="grid" x1="604.0" y1="128" x2="604.0" y2="266" />
+  <text class="axis" x="604.0" y="282" text-anchor="middle">40%</text>
+  <line class="grid" x1="706.7" y1="128" x2="706.7" y2="266" />
+  <text class="axis" x="706.7" y="282" text-anchor="middle">60%</text>
+  <line class="grid" x1="809.3" y1="128" x2="809.3" y2="266" />
+  <text class="axis" x="809.3" y="282" text-anchor="middle">80%</text>
+  <line class="grid" x1="912.0" y1="128" x2="912.0" y2="266" />
+  <text class="axis" x="912.0" y="282" text-anchor="middle">100%</text>
+  <text class="axis" x="492" y="155">BEAM</text>
+  <circle cx="656.9" cy="136" r="4" fill="var(--s2)" />
+  <circle cx="649.7" cy="146" r="4" fill="var(--s1)" />
+  <circle cx="648.1" cy="156" r="4" fill="var(--s4)" />
+  <circle cx="656.9" cy="166" r="4" fill="var(--s3)" />
+  <text class="note" x="665.9" y="150">48.9</text>
+  <text class="note" x="665.9" y="170">50.3</text>
+  <line class="grid" x1="492" y1="174" x2="912" y2="174" />
+  <text class="axis" x="492" y="201">LongMemEval-S</text>
+  <circle cx="803.7" cy="182" r="4" fill="var(--s2)" />
+  <circle cx="823.7" cy="192" r="4" fill="var(--s1)" />
+  <circle cx="812.4" cy="202" r="4" fill="var(--s4)" />
+  <circle cx="806.3" cy="212" r="4" fill="var(--s3)" />
+  <text class="note" x="832.7" y="196">82.8</text>
+  <text class="note" x="832.7" y="216">79.4</text>
+  <line class="grid" x1="492" y1="220" x2="912" y2="220" />
+  <text class="lbl" x="492" y="247">合计</text>
+  <circle cx="705.6" cy="228" r="4" fill="var(--s2)" />
+  <circle cx="707.7" cy="238" r="4" fill="var(--s1)" />
+  <circle cx="703.1" cy="248" r="4" fill="var(--s4)" />
+  <circle cx="706.7" cy="258" r="4" fill="var(--s3)" />
+  <text class="note" x="716.7" y="242">60.2</text>
+  <text class="note" x="716.7" y="262">60.0</text>
+  <text class="note" x="24" y="404">每行右侧的两个数是改之后与研究实现。横轴从 40% 起。A 图给三个版本与研究实现同样多的压后空间，B 图各按自己的规则。</text>
+</svg>

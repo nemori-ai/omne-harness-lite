@@ -61,6 +61,7 @@ type KeptPart<V> = Readonly<{
   put: (name: string, value: V) => Promise<void>
   remove: (name: string) => Promise<void>
   current: () => boolean
+  attended: (site: string) => boolean
 }>
 const UNWATCHED: IdentityWatch = { attended: async () => [], kept: () => undefined }
 
@@ -134,6 +135,7 @@ export class TenantIdentity {
 
   async #load(epoch: number, driver: BrowserDriver): Promise<boolean> {
     if (!this.#current(epoch, driver)) return false
+    if (this.#state.inPlace) return true
     const kept = await this.#keep.load().catch(() => 'unavailable' as const)
     const stored = await this.#keep.loadStorage().catch(() => 'unavailable' as const)
     if (kept === 'unavailable' || stored === 'unavailable' || !this.#current(epoch, driver))
@@ -163,6 +165,10 @@ export class TenantIdentity {
       for (const page of pages) this.#attendedSinceExport.add(siteOf(page))
     })
     this.#noting = quietly(Promise.all([this.#noting, quietly(seen)]))
+    this.#keepSoon()
+  }
+
+  #keepSoon(): void {
     this.#quiet?.()
     this.#quiet = this.#timers.after(QUIET_MS, () => {
       this.#quiet = undefined
@@ -179,7 +185,7 @@ export class TenantIdentity {
       const key = part.keyOf(value)
       if (part.kept.get(name) === key) continue
       await part.put(name, value)
-      if (this.#attendedSinceExport.has(siteOf(name))) await this.#keep.markUsed(siteOf(name))
+      if (part.attended(siteOf(name))) await this.#keep.markUsed(siteOf(name))
       if (part.current()) part.kept.set(name, key)
       put += 1
     }
@@ -198,37 +204,54 @@ export class TenantIdentity {
       const effect = this.#apply({ kind: 'keep' })
       if (effect.do !== 'export') return
       const { epoch, driver } = effect
-      const current = () => this.#current(epoch, driver)
-      const keep = this.#keep
+      await this.#noting
+      const covered = this.#attendedSinceExport
+      this.#attendedSinceExport = new Set()
+      const notKept = () => {
+        if (this.#state.driver !== driver) return
+        for (const site of covered) this.#attendedSinceExport.add(site)
+        this.#apply({ kind: 'not-kept', driver })
+      }
       try {
-        await this.#noting
-        const cookies = await this.#sync(byDomain(await driver.export(TENANT_IDENTITY)), {
-          kept: this.#kept,
-          keyOf,
-          put: (domain, now) => keep.put(domain, now),
-          remove: domain => keep.remove(domain),
-          current,
-        })
-        if (!current()) return
-        const exported = await driver.exportStorage(TENANT_IDENTITY)
-        const stored = await this.#sync(new Map(exported.map(each => [each.origin, each.items])), {
-          kept: this.#keptStorage,
-          keyOf: storageKeyOf,
-          put: (origin, now) => keep.putStorage(origin, now),
-          remove: origin => keep.removeStorage(origin),
-          current,
-        })
-        if (!current()) return
-        const still = new Set([...this.#kept.keys(), ...this.#keptStorage.keys()].map(siteOf))
-        for (const site of new Set([...cookies.gone, ...stored.gone].map(siteOf)))
-          if (!still.has(site)) await keep.unmarkUsed(site)
-        this.#attendedSinceExport.clear()
-        if ([cookies, stored].some(each => each.put + each.gone.length > 0)) this.#watch.kept()
+        if (!(await this.#export(epoch, driver, covered))) notKept()
       } catch (error) {
-        this.#apply({ kind: 'keep-failed', epoch, driver })
+        notKept()
         this.#keep.lost(error instanceof Error ? error.message : String(error))
       }
     })
+  }
+
+  async #export(epoch: number, driver: BrowserDriver, covered: ReadonlySet<string>) {
+    const keep = this.#keep
+    const current = () => this.#current(epoch, driver)
+    const attended = (site: string) => covered.has(site) || this.#attendedSinceExport.has(site)
+    const live = byDomain(await driver.export(TENANT_IDENTITY))
+    await this.#noting
+    const cookies = await this.#sync(live, {
+      attended,
+      kept: this.#kept,
+      keyOf,
+      put: (domain, now) => keep.put(domain, now),
+      remove: domain => keep.remove(domain),
+      current,
+    })
+    if (!current()) return false
+    const exported = await driver.exportStorage(TENANT_IDENTITY)
+    await this.#noting
+    const stored = await this.#sync(new Map(exported.map(each => [each.origin, each.items])), {
+      attended,
+      kept: this.#keptStorage,
+      keyOf: storageKeyOf,
+      put: (origin, now) => keep.putStorage(origin, now),
+      remove: origin => keep.removeStorage(origin),
+      current,
+    })
+    if (!current()) return false
+    const still = new Set([...this.#kept.keys(), ...this.#keptStorage.keys()].map(siteOf))
+    for (const site of new Set([...cookies.gone, ...stored.gone].map(siteOf)))
+      if (!still.has(site)) await keep.unmarkUsed(site)
+    if ([cookies, stored].some(each => each.put + each.gone.length > 0)) this.#watch.kept()
+    return true
   }
 
   ended(): void {
@@ -237,17 +260,21 @@ export class TenantIdentity {
     this.#apply({ kind: 'ended' })
   }
 
-  /** Every kept entry of the tenant goes, and so does the identity in a running browser. */
+  /** Every kept entry goes, and the identity in a running browser; or neither, and what waits is still written. */
   clear(): Promise<'cleared' | 'unavailable'> {
     this.#hush()
-    this.#attendedSinceExport.clear()
     this.#apply({ kind: 'clear' })
-    const epoch = this.#state.epoch
+    const { epoch } = this.#state
     return this.#next(async () => {
       const cleared = await this.#keep.clear().catch(() => 'unavailable' as const)
-      if (cleared === 'unavailable') return cleared
+      if (cleared === 'unavailable') {
+        if (this.#state.dirty) this.#keepSoon()
+        return cleared
+      }
+      this.#attendedSinceExport.clear()
       const driver = this.#state.driver
       if (driver !== null) await quietly(driver.forget(TENANT_IDENTITY))
+      this.#apply({ kind: 'cleared' })
       if (this.#state.epoch === epoch) {
         this.#kept = new Map()
         this.#keptStorage = new Map()

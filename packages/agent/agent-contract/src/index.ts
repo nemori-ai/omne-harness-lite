@@ -143,15 +143,15 @@ export {
   COMPACTION_FAILURES,
   compactionGeneration,
   compactionRequestText,
-  compactionInputText,
   coverablePrefix,
 } from './compaction.ts'
 export { acceptanceIn } from './snapshot.ts'
 export {
   encodeCompactionRequest,
   decodeCompactionRequest,
-  encodeCompactionInput,
-  decodeCompactionInput,
+  compactionHeadValue,
+  decodeCompactionEntry,
+  decodeCompactionHead,
   encodeCompactionTaskState,
   decodeCompactionTaskState,
   encodeCompactionTaskRef,

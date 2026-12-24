@@ -1,5 +1,13 @@
 {
- "repo": "nemori-ai/omne-harness-benchmarks",
- "path": "compaction",
- "commit": "f2fbdd3899c7a639a54f20c5a59a1973d0aa8c44"
+  "repo": "nemori-ai/omne-context-engineering-research",
+  "path": "datasets/long-horizon-sessions",
+  "follow": "main",
+  "private": {
+    "repo": "nemori-ai/omne-harness-benchmarks",
+    "path": "compaction",
+    "commit": "f2fbdd3899c7a639a54f20c5a59a1973d0aa8c44",
+    "sources": [
+      "claude-code-multiepoch"
+    ]
+  }
 }

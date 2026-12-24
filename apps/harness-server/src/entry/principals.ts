@@ -21,6 +21,7 @@ import {
   sessionPrincipalsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
+  BROWSER_COMPONENT,
   DISPATCH_COMPONENT,
   DRB_COMPONENT,
   GOAL_COMPONENT,
@@ -59,6 +60,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   drb: DRB_COMPONENT,
   modelTools: MODEL_TOOLS_COMPONENT,
   live: LIVE_COMPONENT,
+  browser: BROWSER_COMPONENT,
   mcpNotification: MCP_NOTIFICATION_COMPONENT,
   personCalls: PERSON_CALLS_COMPONENT,
 })
@@ -82,6 +84,7 @@ type EntryPrincipals = Readonly<{
   drbActor: SystemPrincipal
   modelToolsActor: SystemPrincipal
   liveActor: SystemPrincipal
+  browserActor: SystemPrincipal
   mcpNotificationActor: SystemPrincipal
   personCallsActor: SystemPrincipal
 }>
@@ -116,6 +119,7 @@ function createEntryPrincipals(): EntryPrincipals {
     drbActor: issueSystem(issuer, ENTRY_COMPONENTS.drb),
     modelToolsActor: issueSystem(issuer, ENTRY_COMPONENTS.modelTools),
     liveActor: issueSystem(issuer, ENTRY_COMPONENTS.live),
+    browserActor: issueSystem(issuer, ENTRY_COMPONENTS.browser),
     mcpNotificationActor: issueSystem(issuer, ENTRY_COMPONENTS.mcpNotification),
     personCallsActor: issueSystem(issuer, ENTRY_COMPONENTS.personCalls),
   })
@@ -330,4 +334,8 @@ export function modelToolsPrincipalOf(env: EntryEnv): SystemPrincipal {
 
 export function livePrincipalOf(env: EntryEnv): SystemPrincipal {
   return principalsOf(env).liveActor
+}
+
+export function browserPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).browserActor
 }

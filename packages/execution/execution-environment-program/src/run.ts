@@ -3,6 +3,7 @@ import {
   CodemodeSandbox,
   type CodemodeHostCall,
   type CodemodeOutcome,
+  type CodemodeOutputItem,
   type CodemodeResult,
   type CodemodeWasmModule,
 } from '@earendil-works/pi-codemode'
@@ -155,6 +156,21 @@ export function outcomeOf(
   return result.ok ? returned(result.value, full, limits) : failed(result.error, head, console)
 }
 
+/** Hands out the console as the program writes it, cut at the byte where the outcome cuts it. */
+function lineFeed(limit: number, hand: (line: string) => void) {
+  let handed: string | null = null
+  let full = false
+  return (text: string): void => {
+    if (full) return
+    const joined = handed === null ? text : `${handed}\n${text}`
+    const kept = cut(joined, limit)
+    const from = handed === null ? 0 : handed.length + 1
+    full = kept !== joined
+    handed = kept
+    if (kept.length >= from) hand(kept.slice(from))
+  }
+}
+
 function answerOf(answer: ProgramAnswer, failures: readonly string[]): CodemodeOutcome {
   if (answer.kind === 'value') return { ok: true, value: plain(answer.value) }
   const properties: Record<string, unknown> = {}
@@ -236,6 +252,11 @@ function openDomain(request: Request, ready: Ready, engine: ProgramEngine): Doma
     waiting.set(ordinal, call.id)
     tell(() => request.onCall({ ordinal, entry, argument: read.value }))
   }
+  const feed = lineFeed(limits.outputBytes, line => tell(() => request.onLine?.(line)))
+  const logged =
+    request.onLine === undefined
+      ? {}
+      : { onOutput: (item: CodemodeOutputItem) => void (item.type === 'text' && feed(item.text)) }
   let started: (value: boolean) => void = () => undefined
   const booted = new Promise<boolean>(resolve => void (started = resolve))
   const handle = sandbox.start(ready.code, {
@@ -249,6 +270,7 @@ function openDomain(request: Request, ready: Ready, engine: ProgramEngine): Doma
       started(true)
     },
     onCall,
+    ...logged,
     onIdle(seq) {
       if (seq !== delivered || cause !== null) return
       clock.pause()

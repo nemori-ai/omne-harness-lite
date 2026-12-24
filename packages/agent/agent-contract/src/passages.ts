@@ -303,7 +303,7 @@ export interface ActionAdmission<P> {
   admit(
     input: Access<P> &
       Readonly<{
-        advance: Authority
+        advance: Authority | null
         execution: AgentExecutionId
         passage: PassageId
         action: ActionId
@@ -332,6 +332,8 @@ export type NestedActionVerdict =
   | Readonly<{ kind: 'allowed'; releaseTarget?: string }>
   | Readonly<{ kind: 'denied'; reason: string }>
   | Readonly<{ kind: 'unanswerable'; diagnostic: string }>
+  | Readonly<{ kind: 'moved' }>
+  | Readonly<{ kind: 'asks' }>
 export interface NestedActionAdmission<P> {
   admit(
     input: Access<P> &
@@ -340,6 +342,8 @@ export interface NestedActionAdmission<P> {
         parent: ActionId
         ordinal: number
         target: NestedActionTarget
+        relation: 'foreground' | 'background'
+        asking: boolean
         signal: AbortSignal
       }>,
   ): Promise<NestedActionVerdict>

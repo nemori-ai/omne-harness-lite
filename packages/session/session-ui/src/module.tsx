@@ -172,6 +172,8 @@ export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
 export const sessionPreviewKey = serviceKey<SessionPreview>('session.preview')
+export type SessionSideOpener = Readonly<{ open: (session: string, side: string) => void }>
+export const sessionSideOpenerKey = serviceKey<SessionSideOpener>('session.side-opener')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 export const sessionResourcesKey = serviceKey<SessionResources>('session.resources')
 
@@ -623,6 +625,18 @@ const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions
   }
 }
 
+const enterOf = (shell: Given[0]) => (session: string) => {
+  const target = conversationTarget(session)
+  shell.navigate(target.page, target.subject)
+}
+
+const sideOpenerOf = (shell: Given[0], focus: EntryFocus): SessionSideOpener => ({
+  open(session, side) {
+    enterOf(shell)(session)
+    focus.set({ session, side })
+  },
+})
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -665,10 +679,7 @@ const apply = (
   const loopTab: LoopTab = {
     source: loop,
     children: new ChildSessionsStore(client),
-    enter: session => {
-      const target = conversationTarget(session)
-      shell.navigate(target.page, target.subject)
-    },
+    enter: enterOf(shell),
     kinds: new LoopKindsStore(client),
     records: new CallRecordsStore(client),
   }
@@ -676,6 +687,7 @@ const apply = (
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
   const focus = new EntryFocus()
+  provide(sessionSideOpenerKey, sideOpenerOf(shell, focus))
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)

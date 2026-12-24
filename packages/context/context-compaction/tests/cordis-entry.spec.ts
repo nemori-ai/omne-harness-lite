@@ -12,6 +12,7 @@ import type {
 } from '@omne-harness/context-compaction'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { access, adoption, ok, request } from './request-fixture.ts'
+import { inputOf, readFrozen } from './frozen-inputs.ts'
 
 function memory(): CompactionStore {
   const records = new Map<string, CompactionRecord>()
@@ -45,11 +46,11 @@ function memory(): CompactionStore {
 /** An executor that completes every task with a rule summary in one advance. */
 function completing(advanced: () => void): CompactionProviderOptions<unknown>['executor'] {
   return {
-    async advance(request, generation) {
+    async advance(request, _input, generation) {
       advanced()
       const message = judgeMessage({
         role: 'compaction',
-        id: request.input.outputMessageId,
+        id: inputOf(request).outputMessageId,
         blocks: [
           {
             kind: 'text',
@@ -59,8 +60,8 @@ function completing(advanced: () => void): CompactionProviderOptions<unknown>['e
           },
         ],
         covers: {
-          from: request.input.history.origin,
-          to: coverablePrefix(request.input.history).at(-1),
+          from: inputOf(request).history.origin,
+          to: coverablePrefix(inputOf(request).history).at(-1),
         },
         retained: [],
         derivation: generation,
@@ -88,6 +89,7 @@ it('injects the independent provider and returns its complete rule result throug
       authority: input.ref.authority,
       adoption,
       store,
+      input: readFrozen,
       authorize: async () => succeed(undefined),
       custody: async () => succeed(undefined),
       executor: completing(() => calls++),
@@ -113,7 +115,7 @@ it('injects the independent provider and returns its complete rule result throug
         phase: 'terminal',
         outcome: {
           kind: 'completed',
-          message: { id: input.input.outputMessageId, role: 'compaction' },
+          message: { id: inputOf(input).outputMessageId, role: 'compaction' },
         },
       },
     })
@@ -143,6 +145,7 @@ it('reads the pending tasks once while there are none, and again from an admissi
       authority: input.ref.authority,
       adoption,
       store: counted,
+      input: readFrozen,
       authorize: async () => succeed(undefined),
       custody: async () => succeed(undefined),
       executor: completing(() => undefined),
@@ -194,6 +197,7 @@ it('takes up a task admitted while a pass over no tasks is still reading', async
       authority: input.ref.authority,
       adoption,
       store: slowFirst,
+      input: readFrozen,
       authorize: async () => succeed(undefined),
       custody: async () => succeed(undefined),
       executor: completing(() => undefined),
@@ -233,6 +237,7 @@ it('logs a failed reconciliation with its task and cause once, and again when th
         authority: input.ref.authority,
         adoption,
         store,
+        input: readFrozen,
         authorize: async () => succeed(undefined),
         custody: async () => succeed(undefined),
         executor: {
@@ -292,6 +297,7 @@ it('recovers previously admitted work from the durable store when a new plugin i
         authority: input.ref.authority,
         adoption,
         store,
+        input: readFrozen,
         authorize: async () => succeed(undefined),
         custody: async () => succeed(undefined),
         executor: {

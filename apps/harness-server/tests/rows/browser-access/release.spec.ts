@@ -9,57 +9,59 @@ import {
   serveTestSite,
 } from '../../support/lab-browser.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
-import { onReleaseTree, toolCallsThenText, toolResults } from '../../support/release-tree.ts'
+import {
+  onReleaseTree,
+  pollUntil,
+  toolCallsByRequest,
+  toolCallsThenText,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
+import { call, DISPATCHED } from '../dispatch/release-support.ts'
 
-/** What observe-browser answers with when it is opened: an event stream once admitted; the stream is closed at once. */
-async function opens(port: number, home: string): Promise<string | null> {
+/** One observation of the browser, opened as the login of the tree: its type, and its frames until `enough` of them. */
+async function observed(
+  { port, home }: Pick<ReleaseTree, 'port' | 'home'>,
+  observation: 'observe-browser' | 'observe-tab',
+  open: Record<string, unknown>,
+  enough: (frames: readonly Frame[]) => boolean,
+): Promise<Readonly<{ type: string | null; frames: readonly Frame[] }>> {
   const controller = new AbortController()
-  const response = await fetch(`http://127.0.0.1:${String(port)}/api/browser/v1/observe-browser`, {
+  const response = await fetch(`http://127.0.0.1:${String(port)}/api/browser/v2/${observation}`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
       authorization: `Bearer ${savedLoginProof(home)}`,
-      'omne-message-id': 'm-opens',
+      'omne-message-id': `m-${observation}`,
     },
-    body: JSON.stringify({ tenant: savedTenant(home) }),
+    body: JSON.stringify({ tenant: savedTenant(home), ...open }),
     signal: controller.signal,
   })
-  controller.abort()
-  return response.headers.get('content-type')
-}
-
-/** The first frame of observe-browser, read off the event stream, then the stream is closed. */
-async function firstFrame(port: number, home: string): Promise<unknown> {
-  const controller = new AbortController()
-  const response = await fetch(`http://127.0.0.1:${String(port)}/api/browser/v1/observe-browser`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${savedLoginProof(home)}`,
-      'omne-message-id': 'm-observe',
-    },
-    body: JSON.stringify({ tenant: savedTenant(home) }),
-    signal: controller.signal,
-  })
-  const reader = response.body?.getReader()
-  let buffered = ''
+  const frames: Frame[] = []
+  const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
+  let text = ''
   try {
-    for (;;) {
+    while (!enough(frames)) {
       const chunk = await reader?.read()
-      if (chunk === undefined || chunk.done) return undefined
-      buffered += new TextDecoder().decode(chunk.value)
-      for (const block of buffered.split('\n\n')) {
+      if (chunk === undefined || chunk.done) break
+      const blocks = (text + chunk.value).split('\n\n')
+      text = blocks.pop() ?? ''
+      for (const block of blocks) {
         if (!block.startsWith('data: ')) continue
-        const event = JSON.parse(block.slice('data: '.length)) as { kind: string; frame?: unknown }
-        if (event.kind === 'frame') return event.frame
+        const event = JSON.parse(block.slice('data: '.length)) as { kind: string; frame?: Frame }
+        if (event.kind === 'frame' && event.frame !== undefined) frames.push(event.frame)
       }
     }
+    return { type: response.headers.get('content-type'), frames }
   } finally {
     controller.abort()
   }
 }
+type Frame = Readonly<Record<string, any> & { kind: string }>
+const SEND = { mode: 'delegate', agent: 'coding', instruction: 'Look at the check.' }
+const ROOM = { width: 480, height: 640, pixels: 480 }
+const HELD = { holder: 'agent', locked: false }
 
-describe('browser/v1 on the release tree', () => {
+describe('browser/v2 on the release tree', () => {
   it(
     'has no tab and finds none where the host offers no browser, its watch opens without a change, and what the browser keeps is there to list, delete and clear',
     { tags: ['slow'], timeout: 480_000 },
@@ -73,11 +75,12 @@ describe('browser/v1 on the release tree', () => {
           outcome: 'succeeded',
           body: { tabs: [] },
         })
-        for (const operation of ['show-tab', 'hide-tab', 'return-tab', 'read-tab-picture'])
+        for (const operation of ['read-tab', 'take-tab', 'lock-tab', 'unlock-tab', 'close-tab'])
           expect(await ask(operation, { tab: 'nonsense.1.1' }), operation).toMatchObject({
             outcome: 'not-found',
           })
-        expect(await opens(tree.port, tree.home)).toBe('text/event-stream; charset=utf-8')
+        const watch = await observed(tree, 'observe-browser', {}, () => true)
+        expect(watch.type).toBe('text/event-stream; charset=utf-8')
         expect(await ask('list-remembered', {})).toMatchObject({
           outcome: 'succeeded',
           body: { entries: [] },
@@ -106,45 +109,68 @@ describe('browser/v1 on the release tree', () => {
   )
 
   it(
-    'lists the tab the agent opened, gives its picture, and leaves a tab the agent holds as it is',
+    'shows a session its own tabs and those of an agent it sent out, gives the live picture of one, and takes no input for a tab the agent has',
     { tags: ['slow'], timeout: 480_000 },
     async ({ skip }) => {
       skip(!browsable, 'the browser host is packaged on macOS only')
       const site = await serveTestSite()
+      const opening = (id: string, path: string) => ({
+        id,
+        tool: 'Browser',
+        arguments: JSON.stringify({ command: 'open', params: { url: `${site.origin}${path}` } }),
+      })
+      const script = toolCallsByRequest(asked => {
+        if (asked.mentions(DISPATCHED))
+          return asked.mentions('call_child') ? [] : [opening('call_child', '/check')]
+        if (asked.mentions('another matter') && !asked.mentions('call_other'))
+          return [opening('call_other', '/form')]
+        if (asked.mentions('another matter') || asked.answered) return []
+        return [opening('call_open', '/form'), call('call_send', 'dispatch', SEND)]
+      })
       try {
-        const open = JSON.stringify({ command: 'open', params: { url: `${site.origin}/form` } })
-        const options = {
-          script: toolCallsThenText(() => [{ id: 'call-open', tool: 'Browser', arguments: open }]),
-          permission: 'bypass-permissions',
-          hostBrowser: BROWSER_HOST,
-        }
+        const options = { script, permission: 'bypass-permissions', hostBrowser: BROWSER_HOST }
         const exitCode = await onReleaseTree(options, async tree => {
-          const { session, entries } = await inOneRound(tree, 'open the form')
-          const tab = /tab=(\S+)/u.exec(toolResults(entries)[0] ?? '')?.[1] ?? ''
-          expect(tab).not.toBe('')
           const ask = (operation: string, body: Record<string, unknown>) =>
             browserApi(tree, operation, body)
+          const session = await tree.startSession('open the form and send somebody to the check')
+          const other = await tree.startSession('another matter')
+          const tabsOf = (of: string, count: number) =>
+            pollUntil(
+              `${String(count)} tabs of ${of}`,
+              () => ask('list-tabs', { session: of }),
+              ({ body }) =>
+                body['tabs']?.filter((each: Frame) => each['title'] !== '').length === count,
+            )
+          const mine = (await tabsOf(session, 2)).body['tabs'] as Frame[]
+          const own = mine.find(each => each['session'] === session)
+          const sent = mine.find(each => each['session'] !== session)
+          expect(own).toMatchObject({ url: `${site.origin}/form`, hold: HELD })
+          expect(sent).toMatchObject({ url: `${site.origin}/check`, hold: HELD })
+          const theirs = (await tabsOf(other, 1)).body['tabs'] as Frame[]
+          expect(theirs[0]).toMatchObject({ session: other, url: `${site.origin}/form` })
+          const childs = (await tabsOf(sent!['session'], 1)).body['tabs'] as Frame[]
+          expect(childs[0]!['tab']).toBe(sent!['tab'])
+          expect((await ask('read-tab', { tab: sent!['tab'] })).body).toMatchObject({
+            session: sent!['session'],
+          })
 
-          expect(await ask('list-tabs', { session })).toMatchObject({
-            outcome: 'succeeded',
-            body: { tabs: [{ tab, holder: 'agent', url: `${site.origin}/form` }] },
+          const { tab } = own as Frame
+          const { frames } = await observed(tree, 'observe-tab', { tab, ...ROOM }, seen =>
+            seen.some(({ kind }) => kind === 'picture'),
+          )
+          expect(frames.find(({ kind }) => kind === 'held')).toMatchObject({ hold: HELD })
+          expect(frames.find(({ kind }) => kind === 'picture')).toMatchObject({
+            codec: expect.stringMatching(/^avc1/u),
+            width: ROOM.pixels,
           })
-          const picture = await ask('read-tab-picture', { tab })
-          expect(picture).toMatchObject({
-            outcome: 'succeeded',
-            body: { tab: { tab, holder: 'agent', url: `${site.origin}/form` } },
+          const input = { tab, by: 'e2e', number: 1, inputs: [{ act: 'back' }] }
+          expect(await ask('use-tab', input)).toMatchObject({
+            outcome: 'conflict',
+            body: { reason: 'not-operating' },
           })
-          expect(picture.body['picture']['width']).toBeGreaterThan(0)
-          expect(String(picture.body['picture']['bytes']).length).toBeGreaterThan(100)
-          expect(await firstFrame(tree.port, tree.home)).toEqual({ kind: 'changed' })
-          for (const operation of ['hide-tab', 'return-tab'])
-            expect(await ask(operation, { tab })).toMatchObject({ outcome: 'succeeded' })
-          expect(await ask('list-tabs', { session })).toMatchObject({
-            body: { tabs: [{ tab, holder: 'agent' }] },
-          })
-          expect(await ask('return-tab', { tab: 'nonsense.1.1' })).toMatchObject({
-            outcome: 'not-found',
-          })
+          expect(
+            (await observed(tree, 'observe-browser', {}, seen => seen.length > 0)).frames[0],
+          ).toEqual({ kind: 'changed' })
           expect(await ask('list-tabs', { session: 'f'.repeat(64) })).toMatchObject({
             outcome: 'denied',
           })

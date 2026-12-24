@@ -65,7 +65,9 @@ export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
 export const SESSION_EXECUTION_SESSION_HANDLER = 'session.execution-session'
 export const SESSION_EXECUTION_RUN_END_HANDLER = 'session.execution-run-end'
-export const SESSION_ENTRY_MESSAGE_HANDLER = 'session.entry-message'
+export const SESSION_FROZEN_MESSAGES_HANDLER = 'session.frozen-messages'
+/** The most entries or digests one read of a page names. */
+export const READ_PAGE_ROWS = 200
 export const SESSION_COMPACTION_INPUT_CHECK_HANDLER = 'session.compaction-input-check'
 export const SESSION_INPUT_SOURCES_HANDLER = 'session.input-sources'
 export { sessionAtRest } from './at-rest.ts'
@@ -164,6 +166,7 @@ export {
 } from './session-reply.ts'
 
 export { blobDigest, EXECUTION_BATCH_MAX_FACTS, EXECUTION_FACT_MAX_BYTES } from './codec.ts'
+export { frozenHistoryClaim } from './frozen-history.ts'
 
 export type ExecutionBoundaryRecord = Readonly<{
   execution: string

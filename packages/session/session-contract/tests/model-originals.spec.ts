@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
 import type { HistoryEntry } from '../src/faces.ts'
 import { originalModelRows } from '../src/model-originals.ts'
+import { wasDelivered } from '../src/model-provenance.ts'
 import { evidence } from '../src/testing.ts'
 
 function entry(id: number, kind: string, fields: object): HistoryEntry {
@@ -58,5 +59,20 @@ it('recovers model-visible originals in log order across summaries and withdrawa
     '9',
     '12',
     '13',
+  ])
+})
+
+it('still tells work that was handed over from the state of things once the view is rebuilt', () => {
+  const { payload } = message(4, 'system_reminder', 'handed over')
+  const log = [
+    message(2, 'system_reminder', 'state of things'),
+    { ...message(4, 'system_reminder', 'handed over'), kind: 'message.delivered', payload },
+    message(9, 'user', 'go on'),
+  ]
+  const rows = originalModelRows([], log, new Set())
+  expect(rows.map(row => [row.entry, wasDelivered(row)])).toEqual([
+    ['2', false],
+    ['4', true],
+    ['9', false],
   ])
 })

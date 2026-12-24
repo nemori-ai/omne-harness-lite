@@ -2,19 +2,18 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import type {
-  BrowserChanges,
   BrowserPeople,
   BrowserPrincipals,
   BrowserRemembered,
-  BrowserSurroundings,
-  SessionScopes,
+  BrowserSettings,
+  BrowserSights,
 } from '@omne-harness/browser-access'
 import { createBrowserAccessPlugin } from '@omne-harness/browser-access/cordis'
 import { personBrowser } from '@omne-harness/browser-host-local'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { SessionId } from '@omne-harness/session-contract'
-import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { sessionInputSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
+import { BROWSER_PRINCIPAL_KEY } from '../../entry/browser-principal.ts'
 import { defineRow } from '../../row.ts'
 import { OFFICIAL_SKILLS as BROWSER_SKILLS } from '@omne-harness/browser-tools'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
@@ -23,7 +22,13 @@ import { rememberedAtOf, rememberedSecrets, type RememberedSecrets } from './rem
 import { keptTenantIdentity, type KeptSites } from './tenant-identity.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
-import { cardWaitsOf } from './tool-bindings.ts'
+import { BROWSER_COMPONENT } from '../authorization/grants.ts'
+import { installRowGrant } from '../authorization/row-grants.ts'
+import { agentNoticesOf, browserInputSource, callClosingOf } from './agent-notices.ts'
+import { handoffCardsOf } from './handoff-cards.ts'
+import { offerLapseSide } from './lapse.ts'
+import { tabScopesOf } from './tab-scopes.ts'
+import { browserChoicesOf } from './tool-bindings.ts'
 
 /** A login that acts for a tenant is the person the tenant is. */
 export function principalsFrom(
@@ -43,36 +48,6 @@ export type ActedFor =
   | Readonly<{ outcome: 'issued'; principal: Principal }>
   | Readonly<{ outcome: 'denied' | 'basis-unavailable' }>
 
-type ReadWork = (
-  access: Readonly<{ principal: unknown; tenant: TenantId; session: SessionId }>,
-) => Promise<
-  | Readonly<{
-      ok: Readonly<{ contextScopes?: readonly Readonly<{ scope: string; ended: string | null }>[] }>
-    }>
-  | Readonly<{ failure: Readonly<{ kind: string }> }>
-  | undefined
->
-
-/** The tabs of a session are in its latest scope; a session that never had one, or whose last one ended, has none. */
-export function scopesFrom(readWork: ReadWork): SessionScopes {
-  return {
-    async scopeOf(principal, tenant, session) {
-      const read = await readWork({ principal, tenant, session: session as SessionId })
-      if (read === undefined) return { kind: 'unavailable' }
-      if ('failure' in read)
-        return { kind: read.failure.kind === 'denied' ? 'denied' : 'unavailable' }
-      const binding = read.ok.contextScopes?.at(-1)
-      if (binding === undefined || binding.ended !== null) return { kind: 'ended' }
-      return { kind: 'scope', scope: binding.scope }
-    },
-  }
-}
-
-/** The front door takes calls only on the loopback address, so whoever asks is at this machine. */
-export function surroundingsFrom(cardWaits: BrowserSurroundings['cardWaits']): BrowserSurroundings {
-  return { present: () => 'yes', cardWaits }
-}
-
 const absent = () => Promise.resolve({ kind: 'absent' } as const)
 
 /** A tree whose host offers no browser has no tab and its tabs never change; a login state it once kept can still go. */
@@ -80,18 +55,27 @@ export function noBrowserFrom(
   keptOf: (tenant: TenantId) => { clear(): Promise<'cleared' | 'unavailable'> },
 ): BrowserPeople {
   return {
-    tabs: absent,
-    show: absent,
-    hide: absent,
+    list: absent,
+    open: absent,
+    take: absent,
+    lock: absent,
+    close: absent,
+    unlock: absent,
     giveBack: absent,
-    picture: absent,
+    heard: absent,
+    use: absent,
+    handFile: absent,
+    answer: absent,
     async clearIdentity(tenant) {
       return { kind: 'answered', value: await keptOf(tenant).clear() }
     },
   }
 }
 
-const NO_CHANGES: BrowserChanges = { subscribe: () => () => undefined }
+const NO_SIGHTS: BrowserSights = {
+  watch: () => undefined,
+  subscribe: () => () => undefined,
+}
 
 export function peopleFrom(
   offer: HostedBrowser | undefined,
@@ -114,10 +98,14 @@ export function rememberedFrom(
   }
 }
 
-export function changesFrom(offer: HostedBrowser | undefined): BrowserChanges | undefined {
+export function sightsFrom(offer: HostedBrowser | undefined): BrowserSights | undefined {
   if (offer === undefined) return undefined
-  if (offer === 'none') return NO_CHANGES
+  if (offer === 'none') return NO_SIGHTS
   return {
+    watch(tenant, ...input) {
+      const text = tenantCodec.encode(tenant)
+      return text.ok ? offer.watch(text.value, ...input) : undefined
+    },
     subscribe(tenant, listener) {
       const text = tenantCodec.encode(tenant)
       return text.ok
@@ -131,14 +119,6 @@ const custodyOf = (ctx: Context) => () => ctx.get(settingsSecretCustodyKey, fals
 
 function principalsOf(ctx: Context): BrowserPrincipals {
   return principalsFrom(memberActingOfCall(ctx))
-}
-
-function scopesOf(ctx: Context): SessionScopes {
-  return scopesFrom(sessionWorkReaderOf(ctx) as never)
-}
-
-function surroundingsOf(ctx: Context): BrowserSurroundings {
-  return surroundingsFrom(cardWaitsOf(ctx) as never)
 }
 
 function identityOf(ctx: Context) {
@@ -162,17 +142,27 @@ function rememberedOf(ctx: Context): BrowserRemembered {
   )
 }
 
-function changesOf(ctx: Context): BrowserChanges | undefined {
-  return changesFrom(hostBrowserOffer(ctx))
+function settingsOf(ctx: Context): BrowserSettings {
+  return {
+    async of(tenant) {
+      const chosen = await browserChoicesOf(ctx, tenant)
+      if (chosen === undefined) throw new Error('the settings of the browser cannot be read')
+      return chosen
+    },
+  }
 }
+
+const systemOf = (ctx: Context) => ctx.get(BROWSER_PRINCIPAL_KEY) as unknown
 
 const plugin = createBrowserAccessPlugin({
   principals: principalsOf,
-  scopes: scopesOf,
+  scopes: tabScopesOf,
   people: peopleOf,
+  settings: settingsOf,
+  notices: ctx => agentNoticesOf(ctx, systemOf(ctx)),
+  cards: handoffCardsOf,
   remembered: rememberedOf,
-  surroundings: surroundingsOf,
-  changes: changesOf,
+  sights: ctx => sightsFrom(hostBrowserOffer(ctx)),
 })
 
 export const browserAccessRow = defineRow({
@@ -181,15 +171,23 @@ export const browserAccessRow = defineRow({
   swap: 'implementation',
   manifest: {
     provides: [],
-    injects: [accessRegistryKey, principalIssuerKey],
+    injects: [accessRegistryKey, principalIssuerKey, BROWSER_PRINCIPAL_KEY],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
   plugin: {
     ...plugin,
-    inject: [accessRegistryKey, principalIssuerKey],
+    inject: [accessRegistryKey, principalIssuerKey, BROWSER_PRINCIPAL_KEY],
     async apply(ctx: Context, config: unknown) {
       await bringOfficialSkills(ctx, 'browser-official-skills', BROWSER_SKILLS)
+      installRowGrant(ctx, BROWSER_COMPONENT)
+      ctx.inject([sessionInputSourcesKey], child => {
+        child[sessionInputSourcesKey].register(browserInputSource(BROWSER_COMPONENT))
+      })
+      offerLapseSide(ctx, {
+        notices: agentNoticesOf(ctx, systemOf(ctx)),
+        close: callClosingOf(ctx),
+      })
       return plugin.apply(ctx, config)
     },
   },

@@ -37,8 +37,8 @@ function showing(backend: BrowserBackend, tree: readonly TreeNode[]): BrowserBac
             const value = Reflect.get(target, prop, target)
             return typeof value === 'function' ? value.bind(target) : value
           }
-          return async (identity: string) => {
-            const page = await target.open(identity)
+          return async (identity: string, gate: () => boolean) => {
+            const page = await target.open(identity, gate)
             return new Proxy(page, {
               get(pageTarget, pageProp) {
                 if (pageProp === 'tree') return async () => tree

@@ -1172,6 +1172,7 @@ export type ProgramRunRequest<P> = FacilityRequest<P> & Readonly<{
     deterministic?: ProgramDeterminism;
     onCall(call: ProgramCall): void;
     onIdle(issued: number): void;
+    onLine?(line: string): void;
 }>;
 export interface ProgramFacility<P> {
     run(request: ProgramRunRequest<P>): Promise<FacilityResult<ProgramRun>>;
@@ -2165,7 +2166,8 @@ export declare const programConformanceNames: readonly [
     'program.abort',
     'program.answers',
     'program.refusals',
-    'program.deterministic'
+    'program.deterministic',
+    'program.lines'
 ];
 export declare function programFacilityConformance(options: ProgramConformanceOptions): readonly ConformanceCase[];
 ```

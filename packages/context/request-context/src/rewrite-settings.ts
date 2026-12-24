@@ -12,7 +12,7 @@ export const DEFAULT_REWRITE_LINE: RewriteLine = Object.freeze({
   sharePercent: 20,
 })
 
-/** Above the most a compaction leaves: one that is adopted leaves a smaller request. */
+/** Above the most of the window a compaction leaves the history: one that is adopted leaves a smaller request. */
 export const LEAST_SHARE_PERCENT = 15
 
 export const rewriteSettings: SettingDefinitions = SettingDefinitionsSchema.parse({
@@ -52,8 +52,9 @@ export const rewriteSettings: SettingDefinitions = SettingDefinitionsSchema.pars
       groupId: 'compact-before-rewrite',
       category: 'preference',
       presentation: {
-        title: '占窗口多少才压缩',
-        description: '这次请求占型号上下文窗口的比例不低于它时才先压缩。',
+        title: '历史占窗口多少才压缩',
+        description:
+          '这段对话的历史占型号上下文窗口的比例不低于它时才先压缩；系统提示词与工具说明不算在内。',
         impact: '下一次请求按新值判断；调低省得多一点，压缩也更频繁，早先的细节更常要回头查。',
         clear: `回到声明的默认：${String(DEFAULT_REWRITE_LINE.sharePercent)}%。`,
         adoption: 'next-read',

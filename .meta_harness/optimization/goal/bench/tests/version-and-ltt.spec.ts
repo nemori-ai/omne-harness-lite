@@ -12,9 +12,16 @@ import { loadParents } from '../src/data.ts'
 import { binomialLowerTail, selectLineLtt, type LttObservation } from '../src/ltt.ts'
 import { casesOf } from '../src/mutate.ts'
 import { buildAnchorVersion, buildCurrentReleaseVersion, loadVersion } from '../src/version.ts'
-import { buildStageDistribution } from '../src/world/version-build.ts'
+import { buildStageDistribution, strangersIn } from '../src/world/version-build.ts'
 
 describe('version v0 and statistical threshold calibration', () => {
+  it('does not take changes of somebody else in the goal packages for its own', () => {
+    const status = ' M packages/goal/goal-contract/src/usage.ts\n'
+    expect(strangersIn(status, false)).toEqual([' M packages/goal/goal-contract/src/usage.ts'])
+    expect(strangersIn(status, true)).toEqual([])
+    expect(strangersIn('', false)).toEqual([])
+  })
+
   it('mounts drivingSkill as a resident Skill on coding when present in a candidate version', () => {
     const v2 = loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', 'v2.json'))
     const dist = buildStageDistribution(v2, 'openai/gpt-6.2-sol') as {
