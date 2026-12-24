@@ -46,6 +46,8 @@ function isSkipUserText(text: string): boolean {
 /** Opens what reached the agent as an input without a person saying it: work handed to it, a report, how a background call ended. */
 export const SENT_MARK = '[sent by the system]'
 
+const isSent = (item: LedgerItem | undefined): boolean => item?.text.startsWith(SENT_MARK) === true
+
 export const LEDGER_HEADER =
   '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)'
 
@@ -120,6 +122,7 @@ function takeStrideLedger(
 }
 
 function selectLedgerIndexes(
+  items: readonly LedgerItem[],
   lines: readonly string[],
   tokens: readonly number[],
   groups: number,
@@ -127,9 +130,23 @@ function selectLedgerIndexes(
 ): Set<number> {
   const total = tokens.reduce((sum, value) => sum + value, 0) + groups * 10
   if (total <= avail) return new Set(lines.map((_, index) => index))
-  const fill = fillHighSignal(highSignalIndexes(lines), tokens, avail, groups * 9)
-  fillLedgerStride(fill, lines, tokens, avail)
-  return fill.kept
+  const kept = new Set<number>()
+  let used = groups * 9
+  // What a person said goes first; what was sent to the agent has what that leaves.
+  for (const sent of [false, true]) {
+    const own = lines.map((_, index) => index).filter(index => isSent(items[index]) === sent)
+    const [ownLines, ownTokens] = [own.map(at => lines[at] ?? ''), own.map(at => tokens[at] ?? 0)]
+    if (ownTokens.reduce((sum, size) => sum + size, used) <= avail) {
+      for (const at of own) kept.add(at)
+      used = ownTokens.reduce((sum, size) => sum + size, used)
+      continue
+    }
+    const fill = fillHighSignal(highSignalIndexes(ownLines), ownTokens, avail, used)
+    fillLedgerStride(fill, ownLines, ownTokens, avail)
+    for (const index of fill.kept) kept.add(own[index] ?? 0)
+    used = fill.used
+  }
+  return kept
 }
 
 function ledgerUsesHeaders(items: readonly LedgerItem[]): boolean {
@@ -189,7 +206,7 @@ export function buildUserLedger(items: readonly LedgerItem[], budgetTokens: numb
   const lines = items.map(item => `e${item.ordinal}: ${item.text}`)
   const tokens = lines.map(line => estimateTokens(line) + 1)
   const groups = new Set(items.map(item => item.archive ?? '')).size
-  const kept = selectLedgerIndexes(lines, tokens, groups, avail)
+  const kept = selectLedgerIndexes(items, lines, tokens, groups, avail)
   return renderLedger(items, lines, kept, ledgerUsesHeaders(items)).join('\n')
 }
 
@@ -203,6 +220,7 @@ export function collectLedger(
   const ledger = new Map<number, LedgerItem>(priorLedger)
   // An input that comes again word for word, as a standing reminder does, is told where it came last.
   const sent = new Map<string, number>()
+  for (const item of priorLedger.values()) if (isSent(item)) sent.set(item.text, item.ordinal)
   for (const entry of summarized) {
     if (isPriorFolded(entry) || (entry.role !== 'user' && entry.delivered !== true)) continue
     const raw = flattenText(entry.text)
@@ -213,10 +231,11 @@ export function collectLedger(
       ledger.set(ordinal, { ordinal, archive, text: said })
       continue
     }
-    const before = sent.get(raw)
+    const text = `${SENT_MARK} ${said}`
+    const before = sent.get(text)
     if (before !== undefined) ledger.delete(before)
-    sent.set(raw, ordinal)
-    ledger.set(ordinal, { ordinal, archive, text: `${SENT_MARK} ${said}` })
+    sent.set(text, ordinal)
+    ledger.set(ordinal, { ordinal, archive, text })
   }
   return [...ledger.values()].sort((left, right) => left.ordinal - right.ordinal)
 }

@@ -5,17 +5,20 @@ export const UNKNOWN_MODEL_PROVENANCE = '@omne-harness/session-contract/unknown-
 /** A reminder that came as an input: someone sent it to this session, unlike what the harness tells of the state of things. */
 export const DELIVERED_PROVENANCE = '@omne-harness/session-contract/delivered-input'
 
+export function deliveredProvenance(message: Pick<Message, 'blocks'>): readonly ModelProvenance[] {
+  const blocks = (message.blocks as readonly Readonly<{ id: unknown }>[]).map(({ id }) =>
+    String(id),
+  )
+  return [{ owner: DELIVERED_PROVENANCE, key: 'input', blocks }]
+}
+
 /** What a message placed by an entry of this kind is known to come from; undefined where nothing tells. */
 export function placedProvenance(
   kind: string,
   message: Pick<Message, 'role' | 'blocks'>,
 ): readonly ModelProvenance[] | undefined {
   if (message.role !== 'system_reminder') return []
-  if (kind !== 'message.delivered') return undefined
-  const blocks = (message.blocks as readonly Readonly<{ id: unknown }>[]).map(({ id }) =>
-    String(id),
-  )
-  return [{ owner: DELIVERED_PROVENANCE, key: 'input', blocks }]
+  return kind === 'message.delivered' ? deliveredProvenance(message) : undefined
 }
 
 /** Whether the message itself came as an input; a summary inherits the source of one, and is not one. */

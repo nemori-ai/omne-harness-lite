@@ -3,12 +3,14 @@ import type { RecordEntryRef } from '@omne-harness/message'
 import { foldEntriesOf, isPriorFolded, supersededOf, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens, flattenText } from './folded-text.ts'
 import {
-  READ_ONLY_TOOLS,
+  ANSWERED_TOOLS,
   callText,
   extractToolOutcomeMicro,
   quotaAmount,
+  READ_ONLY_TOOLS,
   scoreAssistantSignal,
   type FoldCall,
+  wentWell,
 } from './folded-receipts.ts'
 
 export type SpineItem = {
@@ -251,7 +253,9 @@ type SpineCollect = {
 
 /** Whether a call only read: as its result was written down, else by the names other harnesses give such tools. */
 function isReadOnly(call: FoldCall, results: ReadonlyMap<string, FoldResult>): boolean {
-  return results.get(call.callId)?.readOnly === true || READ_ONLY_TOOLS.has(call.name.toLowerCase())
+  const name = call.name.toLowerCase()
+  if (ANSWERED_TOOLS.has(name)) return false
+  return results.get(call.callId)?.readOnly === true || READ_ONLY_TOOLS.has(name)
 }
 
 function flushReadOnlyRun(
@@ -261,7 +265,7 @@ function flushReadOnlyRun(
   const { roStart, roNames } = state
   state.roNames = []
   state.roStart = null
-  if (roNames.length < 3 || roStart === null) return
+  if (roStart === null) return
   const ordinal = ordinals.get(roStart.ref) ?? roStart.index
   const uniq = [...new Set(roNames)].slice(0, 4)
   const line = `[e${ordinal} ACT]: Read/Search x${roNames.length} (${uniq.join(', ')})`
@@ -275,7 +279,7 @@ function flushReadOnlyRun(
 }
 
 function pushReadOnlyNames(state: SpineCollect, calls: readonly FoldCall[]): void {
-  for (const call of calls.slice(0, 2)) state.roNames.push(callText(call))
+  for (const call of calls) state.roNames.push(callText(call))
 }
 
 type FoldResult = Readonly<{
@@ -291,22 +295,31 @@ function receiptEntries(
   rawTxt: string,
   resultByCallId: ReadonlyMap<string, FoldResult>,
 ): string[] {
-  const receipts: string[] = []
-  for (const call of calls.slice(0, 4)) {
+  const receipts: { line: string; well: boolean }[] = []
+  for (const call of calls) {
     const result = resultByCallId.get(call.callId)
+    const well = result === undefined || wentWell(result)
     // Beside words a read is left out unless it came to nothing.
-    if (isReadOnly(call, resultByCallId) && rawTxt.length > 0 && result?.outcome === undefined)
-      continue
+    if (isReadOnly(call, resultByCallId) && rawTxt.length > 0 && well) continue
     const target = callText(call)
-    if (result === undefined) receipts.push(target)
+    if (result === undefined) receipts.push({ line: target, well })
     else if (result.supersededBy !== null)
-      receipts.push(`${target}->superseded-by=e${result.supersededBy}`)
-    else
-      receipts.push(
-        `${target}->${extractToolOutcomeMicro(result.text, { urlAnchors: result.grouped, outcome: result.outcome })}`,
-      )
+      receipts.push({ line: `${target}->superseded-by=e${result.supersededBy}`, well })
+    else {
+      const told = { urlAnchors: result.grouped, outcome: result.outcome }
+      receipts.push({ line: `${target}->${extractToolOutcomeMicro(result.text, told)}`, well })
+    }
   }
-  return receipts
+  return told(receipts, rawTxt.length > 0 ? 2 : 4)
+}
+
+/** As many as there is room for, in their order; what went wrong is told before what went well. */
+function told(receipts: readonly { line: string; well: boolean }[], most: number): string[] {
+  const rest = Math.max(0, most - receipts.filter(({ well }) => !well).length)
+  const well = new Set(receipts.filter(receipt => receipt.well).slice(0, rest))
+  const chosen = receipts.filter(receipt => !receipt.well || well.has(receipt)).slice(0, most)
+  const left = receipts.length - chosen.length
+  return [...chosen.map(({ line }) => line), ...(left > 0 ? [`+${left} more`] : [])]
 }
 
 function mutatingCallTag(calls: readonly FoldCall[]): string {
@@ -358,7 +371,7 @@ function appendAssistantSpine(
     })
     return
   }
-  const rcSuffix = receipts.length > 0 ? ` | outcome: ${receipts.slice(0, 2).join('; ')}` : ''
+  const rcSuffix = receipts.length > 0 ? ` | outcome: ${receipts.join('; ')}` : ''
   const line = assistantSpineLine(ordinal, rawTxt, entry.calls, rcSuffix, epoch)
   state.spine.set(ordinal, {
     ordinal,
@@ -440,7 +453,10 @@ export function* collectSpine(
     const rawTxt = entry.text.trim()
     const reads =
       entry.calls.length > 0 && entry.calls.every(call => isReadOnly(call, resultByCallId))
-    const missed = entry.calls.some(call => resultByCallId.get(call.callId)?.outcome !== undefined)
+    const missed = entry.calls.some(call => {
+      const result = resultByCallId.get(call.callId)
+      return result !== undefined && !wentWell(result)
+    })
     if (rawTxt.length === 0 && reads && !missed) {
       if (state.roStart === null) state.roStart = entry
       pushReadOnlyNames(state, entry.calls)

@@ -4,10 +4,11 @@ export type FoldCall = FoldEntry['calls'][number]
 
 /** A line that opens by telling how a process ended; the same words further in a line are what it printed. */
 const RECEIPT_EXIT_RE =
-  /^(?:\w+ )?(?:exit\s+code[:\s]+|exited\s+with\s+code\s+|completed exit=\{"kind":"code","code":)(-?\d+)/im
+  /^(?:\w+ )?(?:exit\s+code[:\s]+|exited\s+with\s+code\s+|failed\s+exit=|completed exit=\{"kind":"code","code":)(-?\d+)/im
 const RECEIPT_SIGNAL_RE = /^completed exit=\{"kind":"signal","signal":"(\w+)"/m
 /** How a tool that keeps no fact of it opens the text of a call it did not do. */
-const REFUSED_RE = /^(?:\[error\]|error\b|rejected\b|unknown\b|unavailable\b)/iu
+const REFUSED_RE =
+  /^(?:\[error\]|error\b|rejected\b|unknown\b|unavailable\b|(?:not )?[a-z-]+ reason=|\w+ \w+: (?:no call\b|denied\b|unavailable\b))/iu
 const OUTCOMES: Readonly<Record<NonNullable<FoldEntry['outcome']>, string>> = {
   failed: 'err',
   stopped: 'stopped',
@@ -31,6 +32,8 @@ export const READ_ONLY_TOOLS = new Set([
   'sessions',
   'toolsearch',
 ])
+/** What these bring back is what a person answered: no later call brings it back. */
+export const ANSWERED_TOOLS = new Set(['ask'])
 const MILESTONE_SIGNAL_WORDS = [
   'root cause',
   'decided',
@@ -98,10 +101,17 @@ function exitOf(toolText: string): string | null {
 }
 
 function outcomeStatus(toolText: string, outcome: FoldEntry['outcome']): string {
-  const exit = exitOf(toolText)
   if (outcome !== undefined && outcome !== 'failed') return OUTCOMES[outcome]
-  if (exit !== null) return exit
-  return outcome === 'failed' || REFUSED_RE.test(toolText) ? 'err' : 'ok'
+  const failed = outcome === 'failed'
+  const exit = exitOf(toolText)
+  if (exit !== null && !(failed && exit === 'exit=0')) return exit
+  return failed || REFUSED_RE.test(toolText) ? 'err' : 'ok'
+}
+
+export function wentWell(
+  result: Readonly<{ text: string; outcome?: FoldEntry['outcome'] }>,
+): boolean {
+  return /^(?:ok|exit=0)$/u.test(outcomeStatus(result.text, result.outcome))
 }
 
 function quantSegmentsOf(lines: readonly string[]): string[] {

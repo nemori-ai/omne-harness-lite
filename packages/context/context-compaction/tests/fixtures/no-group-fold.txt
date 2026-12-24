@@ -17,6 +17,7 @@ e6: Now check the second item too.
 ## Folded Chronological Milestone Reasoning & Action-Outcome Spine (cold details via Sessions)
 [e2 ACT]: Browser open(https://shop.test/list)->ok (https://shop.test/list)
 [e4 ASST [->Browser read]]: I see the list; reading the first item. | outcome: Browser read(1.1)->ok (https://shop.test/item/1)
+[e7 ACT]: Read/Search x1 (Read(src/app.ts))
 
 ## Whole-Timeline Stratified BM25 Episode Map & Versioned Cold-Log Coordinates
 - e1..e1: [] e1 U:Find the price on the shop page and tell me the total.

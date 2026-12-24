@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto'
-import type { Action, AgentExecutionId, DenialCategory } from '@omne-harness/agent-contract'
+import type {
+  Action,
+  AgentExecutionId,
+  DenialCategory,
+  LoopVerdict,
+} from '@omne-harness/agent-contract'
 import type { BlockId, ContentBlock } from '@omne-harness/content-block'
 import type {
   BackgroundSource,
@@ -77,20 +82,15 @@ function toolMessage(
   execution: AgentExecutionId,
   action: Action,
   body: readonly MessageBlock[],
-  facts: Readonly<{ outcome?: ToolResultOutcome; group?: string }> = {},
+  facts: Readonly<{ outcome?: ToolResultOutcome; group?: string; readOnly?: true }> = {},
   ending: readonly MessageBlock[] = [],
 ): Message {
-  const { judgment } = action
   const marker = {
     kind: 'tool_result' as const,
     id: `${action.id}/result` as BlockId,
     visibility: VISIBLE,
     callId: action.original.callId,
     ...facts,
-    // A release marks the calls that only read, and those alone, as free to run beside others.
-    ...(judgment.kind === 'allowed' && judgment.concurrent === true
-      ? { readOnly: true as const }
-      : {}),
   }
   return {
     id: toolMessageId(execution, action),
@@ -124,10 +124,15 @@ function endingOf(action: Action, terminal: ToolTerminal): readonly MessageBlock
 /** What the message of a result keeps of the result besides its text. */
 export function factsOf(
   value: Pick<ToolRenderedResult<ContentBlock>, 'data' | 'ephemeralGroup'>,
-): Readonly<{ group?: string; refused?: boolean }> {
+  verdict: LoopVerdict | null = null,
+): Readonly<{ group?: string; refused?: true; readOnly?: true }> {
+  const failure = value.data.kind === 'none' ? value.data.failure : undefined
   return {
     ...(value.ephemeralGroup === undefined ? {} : { group: value.ephemeralGroup }),
-    ...(value.data.kind === 'none' && value.data.failure !== undefined ? { refused: true } : {}),
+    // Past a limit the call was done, and only its value is too large for a program.
+    ...(failure === undefined || failure.kind === 'limit' ? {} : { refused: true as const }),
+    // A release marks the calls that only read, and those alone, as free to run beside others.
+    ...(verdict?.kind === 'allowed' && verdict.concurrent ? { readOnly: true as const } : {}),
   }
 }
 
@@ -140,10 +145,11 @@ export function toolResultCandidate(
     group?: string
     /** The tool completed the call by answering that it could not do it. */
     refused?: boolean
+    readOnly?: true
   }>,
 ): Message {
   const body = delivery.content.filter((block): block is MessageBlock => block.kind !== 'thinking')
-  const { terminal, group, refused } = delivery
+  const { terminal, group, refused, readOnly } = delivery
   const outcome: ToolResultOutcome | undefined =
     terminal.kind === 'interrupted'
       ? 'stopped'
@@ -153,6 +159,7 @@ export function toolResultCandidate(
   const facts = {
     ...(outcome === undefined ? {} : { outcome }),
     ...(group === undefined ? {} : { group }),
+    ...(readOnly === undefined ? {} : { readOnly }),
   } as const
   return toolMessage(execution, action, body, facts, endingOf(action, terminal))
 }

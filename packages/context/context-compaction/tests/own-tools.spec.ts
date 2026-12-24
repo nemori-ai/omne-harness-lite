@@ -6,6 +6,7 @@ import { foldEntriesOf, isPriorFolded } from '../src/folded-entries.ts'
 import { encodeFoldedState } from '../src/folded-encoder.ts'
 import {
   assistantMessage,
+  compactionEntryMessage,
   makeInput,
   nextMessageId,
   refOf,
@@ -110,6 +111,57 @@ describe('what the fold keeps of the calls of our own tools', () => {
       /->err/u,
     ],
     [
+      'a script tool that ended with a failure',
+      acted(
+        'build_site',
+        { target: 'docs' },
+        'failed exit=3\nstderr (its end):\nno such page\nstdout:\nbuilt 2 pages',
+      ),
+      /->exit=3/u,
+    ],
+    [
+      'an answer that opens with why it was refused',
+      acted(
+        'SwitchWorkspace',
+        { directory: '/repo' },
+        'refused reason=not-permitted\nNothing changed.',
+      ),
+      /->err \(refused reason=not-permitted\)$/u,
+    ],
+    [
+      'a read that found nothing',
+      acted('Sessions', wrapped('read', { session: 'abc' }), 'not-found reason=no such session', {
+        readOnly: true,
+      }),
+      /^Sessions read\(abc\)->err/u,
+    ],
+    [
+      'a background call that is not there',
+      acted(
+        'BkgToolCalls',
+        wrapped('terminate', { id: 'b7' }),
+        'BkgToolCalls terminate: no call b7 in this Session. Use list for the short ids.',
+      ),
+      /->err/u,
+    ],
+    [
+      'a failure whose own output says exit code 0',
+      acted('Code', wrapped('execute', { code: 'run()' }), 'failed\nconsole:\nexit code: 0', {
+        outcome: 'failed',
+      }),
+      /->err/u,
+    ],
+    [
+      'what a person answered, though asking changes nothing',
+      acted(
+        'Ask',
+        wrapped('ask', { questions: [{ title: 'Which database?' }] }),
+        'Q1 Database: selected "Postgres"',
+        { readOnly: true },
+      ),
+      /^Ask ask\(Which database\?\)->ok \(Q1 Database: selected "Postgres"\)$/u,
+    ],
+    [
       'why a tool refused, not how it is used',
       acted('Ask', wrapped('poll', {}), 'unknown command "poll"\nUse form for several values.'),
       /->err \(unknown command "poll"\)$/u,
@@ -171,7 +223,64 @@ describe('what the fold keeps of the calls of our own tools', () => {
   })
 })
 
+describe('a message with several calls', () => {
+  const calls = (names: readonly string[], text: string, facts: (at: number) => Facts) => {
+    const made = names.map((path, at) => ({
+      callId: `many-${path}-${at}`,
+      name: 'Files',
+      arguments: wrapped(facts(at).readOnly ? 'read' : 'edit', { path }),
+    }))
+    return [
+      { message: assistantMessage(text, made) },
+      ...made.map(({ callId }, at) => ({ message: result(callId, 'done', facts(at)) })),
+    ]
+  }
+  const six = ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts', 'f.ts']
+
+  it('tells the one that failed before those that went well, and how many are left out', () => {
+    const last = (at: number): Facts => (at === 5 ? { outcome: 'denied' } : {})
+    expect(receipts(fold(calls(six, '', last)))[0]).toMatch(
+      /^Files edit\(a\.ts\)->ok.*; Files edit\(f\.ts\)->denied.*; \+2 more$/u,
+    )
+    const spoken = fold(calls(six, 'Updating the configs.', last))
+    expect(spoken).toMatch(
+      /outcome: Files edit\(a\.ts\)->ok[^;]*; Files edit\(f\.ts\)->denied[^;]*; \+4 more/u,
+    )
+  })
+
+  it('counts every read of a message, and tells of a read that stands alone', () => {
+    const reads = (): Facts => ({ readOnly: true })
+    expect(receipts(fold(calls(six, '', reads)))[0]).toMatch(/^Read\/Search x6 \(/u)
+    expect(receipts(fold(calls(['a.ts'], '', reads)))[0]).toBe('Read/Search x1 (Files read(a.ts))')
+  })
+})
+
 describe('what the fold keeps of what was asked', () => {
+  it('keeps what a person said when many reports would take its place', () => {
+    const rule = 'You must never edit src/api.ts.'
+    const reports = Array.from({ length: 40 }, (_, at) => ({
+      message: reminderMessage(
+        `The background call b${at} ended: ${'progress of the build '.repeat(40)}`,
+      ),
+      delivered: true as const,
+    }))
+    const text = fold([{ message: userMessage(rule) }, ...reports], 4_000)
+    expect(text).toContain(`e1: ${rule}`)
+    expect(text).toContain('[sent by the system] The background call b39')
+  })
+
+  it('tells a standing reminder once over several compactions', () => {
+    const again = {
+      message: reminderMessage('Keep going until the goal is met.'),
+      delivered: true,
+    } as const
+    const before = fold([again, { message: userMessage('Go on.') }])
+    const covers = { from: refOf('own_1'), to: refOf('own_2') }
+    const text = fold([{ message: compactionEntryMessage(before, covers) }, again])
+    expect(text).toContain('Go on.')
+    expect(text.match(/Keep going until the goal is met\./gu)).toHaveLength(1)
+  })
+
   const brief = 'Dispatched work: port the parser. Never touch the public API of src/api.ts.'
 
   it('keeps work handed to the session, marked as nothing a person typed', () => {

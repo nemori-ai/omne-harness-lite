@@ -112,6 +112,20 @@ it('hands what one read built to the next read alone, which is asked for its sta
   expect(await store.read({ ...access, reference })).toHaveProperty('failure.kind', 'denied')
 })
 
+it('keeps what it built for each task when the reads of several compactions cross', async () => {
+  const f = fixture()
+  const store = createSessionCompactionInputs(f.bytes)
+  const references = []
+  for (const name of ['one', 'two', 'three'])
+    references.push(ok(await store.freeze({ ...f.input, preparation: ok(decodeActionId(name)) })))
+  const built = []
+  for (const reference of references) built.push(ok(await store.read({ ...access, reference })))
+  const before = f.reads.length
+  for (const [at, reference] of references.entries())
+    expect(ok(await store.read({ ...access, reference }))).toBe(built[at])
+  expect(f.reads.slice(before)).toEqual([null, null, null])
+})
+
 it('refuses a manifest that is not the one the reference names', async () => {
   const f = fixture()
   const store = createSessionCompactionInputs(f.bytes)

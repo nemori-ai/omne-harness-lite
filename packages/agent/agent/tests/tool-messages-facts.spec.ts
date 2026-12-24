@@ -48,10 +48,16 @@ describe('what the message of a call keeps of how it ended', () => {
   })
 
   it('tells that a call only read where the release marked it so', () => {
-    const reads = actionWith({ kind: 'allowed', concurrent: true })
-    const given = { content: [], terminal: { kind: 'completed' } } as const
-    expect(marker(toolResultCandidate(execution, reads, given)).readOnly).toBe(true)
-    expect(marker(toolResultCandidate(execution, action, given)).readOnly).toBeUndefined()
+    const value = { data: { kind: 'none' } } as unknown as Parameters<typeof factsOf>[0]
+    const readOnly = (verdict: object | null) => {
+      const facts = factsOf(value, verdict as Parameters<typeof factsOf>[1])
+      const given = { content: [], terminal: { kind: 'completed' }, ...facts } as const
+      return marker(toolResultCandidate(execution, action, given)).readOnly
+    }
+    expect(readOnly({ kind: 'allowed', concurrent: true })).toBe(true)
+    expect(readOnly({ kind: 'allowed', concurrent: false })).toBeUndefined()
+    expect(readOnly({ kind: 'denied' })).toBeUndefined()
+    expect(readOnly(null)).toBeUndefined()
   })
 
   it('takes from a result its group and that the tool could not do what it was asked', () => {
@@ -61,5 +67,7 @@ describe('what the message of a call keeps of how it ended', () => {
     expect(factsOf(value({ kind: 'json', value: null }, 'g'))).toEqual({ group: 'g' })
     const failure = { kind: 'invalid', effect: 'none', message: 'conflict' }
     expect(factsOf(value({ kind: 'none', failure }))).toEqual({ refused: true })
+    const tooLarge = { kind: 'limit', effect: 'unknown', message: 'done exit=0' }
+    expect(factsOf(value({ kind: 'none', failure: tooLarge }))).toEqual({})
   })
 })

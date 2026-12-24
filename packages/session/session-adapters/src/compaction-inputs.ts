@@ -122,12 +122,15 @@ async function manifestOf(value: CompactionInput) {
   return succeed({ manifest, blobs: [...blobs.values()] })
 }
 
+/** How many tasks may stand between their two reads before the earliest is read again. */
+const HANDED = 4
+
 export function createSessionCompactionInputs<P>(
   bytes: CompactionInputBytes<P>,
 ): CompactionInputStore<P> {
   // A task is read twice, by the provider that works on it and by the agent that judges its result: the second read
   // takes what the first one built, and is asked for its standing all the same.
-  let handed: Readonly<{ digest: string; value: CompactionInput }> | null = null
+  const handed = new Map<string, CompactionInput>()
   return {
     async freeze(input) {
       const tenant = tenantCodec.encode(input.tenant)
@@ -153,10 +156,10 @@ export function createSessionCompactionInputs<P>(
       if ('failure' in opened) return opened
       if (hash(opened.ok.manifest) !== reference.digest)
         return fail(invalid('input', 'frozen input digest mismatch'))
-      if (handed?.digest === reference.digest) {
-        const { value } = handed
-        handed = null
-        return succeed(value)
+      const built = handed.get(reference.digest)
+      if (built !== undefined) {
+        handed.delete(reference.digest)
+        return succeed(built)
       }
       const manifest = manifestSchema.safeParse(parsed(opened.ok.manifest))
       if (!manifest.success) return fail(invalid('manifest', 'invalid reference manifest'))
@@ -165,7 +168,10 @@ export function createSessionCompactionInputs<P>(
       const bodies = await opened.ok.bodies([...new Set([frame, ...named])])
       if ('failure' in bodies) return bodies
       const read = await inputOf(head, frame, entries, bodies.ok)
-      if ('ok' in read) handed = { digest: reference.digest, value: read.ok }
+      if ('failure' in read) return read
+      const [oldest] = handed.keys()
+      if (handed.size >= HANDED && oldest !== undefined) handed.delete(oldest)
+      handed.set(reference.digest, read.ok)
       return read
     },
   }
