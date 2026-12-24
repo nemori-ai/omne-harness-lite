@@ -8,6 +8,7 @@ import {
   type AdmissionDecision,
   type DurableEvidence,
   type LoopCard,
+  type LoopDenial,
   type LoopRecordEntry,
   type LoopRecordRead,
   type LoopRecordView,
@@ -21,6 +22,7 @@ import {
   ASKED_AGAIN,
   CLOSED_UNANSWERED,
   deniedBy,
+  undecided,
   type AdmissionAsk,
   type Asked,
   sourceHalt,
@@ -37,6 +39,7 @@ import { keptRequestIdentity, loopConsumer, minted } from './requests.ts'
 // A batch is judged in passes, each one commit once every chain ended: allowing is saved only by a pass that leaves no
 // action undecided, so a later refusal of the batch never meets one; a pass admission cannot decide refuses the rest.
 
+type Undecided = ReadonlyMap<ActionId, Readonly<{ reason: string; category: LoopDenial }>>
 type Asking = Readonly<{ ask: AdmissionAsk; concurrent: boolean; last: LoopCard | undefined }>
 type Waiting = Asking & Readonly<{ last: LoopCard }>
 type Sorted = Readonly<{
@@ -44,14 +47,14 @@ type Sorted = Readonly<{
   entries: LoopRecordEntry[]
   asks: Asking[]
   waiting: Waiting[]
-  refusal: string | null
+  refusal: Undecided | null
 }>
 type Answers = Readonly<{
   kind: 'asked'
   decisions: (Decided | null)[]
   settled: string[]
   passages: Asked['passage'][]
-  refusal: string | null
+  refusal: Undecided | null
 }>
 type Moved = Readonly<{ kind: 'step'; step: Step }>
 type Chained =
@@ -61,6 +64,16 @@ type Chained =
   | Halt
 type Halt = Readonly<{ kind: 'wait' }> | Readonly<{ kind: 'undecidable'; reason: string }>
 type Decided = Exclude<AdmissionDecision, { kind: 'unavailable' | 'undecidable' }>
+
+const refusing = (undecidedOnes: Undecided) => (undecidedOnes.size === 0 ? null : undecidedOnes)
+
+function refusedAs(why: string | Undecided, action: ActionId): LoopVerdict {
+  if (typeof why === 'string') return deniedBy('admission', why, null)
+  const own = why.get(action)
+  return own === undefined
+    ? deniedBy('admission', 'an action of the same batch could not be decided', 'beside')
+    : deniedBy('admission', own.reason, own.category)
+}
 
 export class BatchJudging<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
@@ -109,18 +122,21 @@ export class BatchJudging<P, B extends ContentBlock> {
   ): Promise<Sorted | Halt | Moved> {
     const sorted = { kind: 'sorted', entries: [], asks: [], waiting: [] } as Omit<Sorted, 'refusal'>
     let chaining = false
-    let refusal: string | null = null
+    const undecidedOnes: Map<ActionId, { reason: string; category: LoopDenial }> = new Map()
     for (const [index, act] of view.acts.filter(each => each.call === batch.call).entries()) {
       if (act.verdict !== null) continue
       const chained = await this.chained(read, batch, index)
       if (chained.kind === 'step' && chained.step === 'idle') chaining = true
-      else if (chained.kind === 'undecidable') refusal ??= chained.reason
+      else if (chained.kind === 'undecidable')
+        undecidedOnes.set(act.action, { reason: chained.reason, category: null })
       else if (chained.kind !== 'verdict' && chained.kind !== 'ask') return chained
       else if (chained.kind === 'verdict')
         sorted.entries.push(judged(batch.call, chained.action, chained.verdict))
       else this.place(view, batch.call, chained, sorted)
     }
-    return chaining ? { kind: 'step', step: 'idle' } : { ...sorted, refusal }
+    return chaining
+      ? { kind: 'step', step: 'idle' }
+      : { ...sorted, refusal: refusing(undecidedOnes) }
   }
 
   private place(
@@ -166,7 +182,7 @@ export class BatchJudging<P, B extends ContentBlock> {
       if (decision.kind !== 'need-decision')
         entries.push(judged(call, ask.action, verdictOf(decision, concurrent)))
       else if (cards.repeats(read, view, place, decision.card))
-        entries.push(judged(call, ask.action, deniedBy('admission', ASKED_AGAIN, 'rule')))
+        entries.push(judged(call, ask.action, deniedBy('admission', ASKED_AGAIN, 'asked-again')))
       else {
         const asked = plainData(decision)
         const { entry, round } = cards.opening(
@@ -191,7 +207,8 @@ export class BatchJudging<P, B extends ContentBlock> {
     decided: readonly LoopRecordEntry[],
   ) {
     if (halt.kind === 'step') return halt.step
-    return halt.kind === 'wait' ? 'idle' : this.refuse(read, view, batch, halt.reason, decided)
+    const { reason } = halt.kind === 'wait' ? { reason: null } : halt
+    return reason === null ? 'idle' : this.refuse(read, view, batch, reason, decided)
   }
 
   private async chained(read: LoopRecordRead, batch: BatchCall, index: number): Promise<Chained> {
@@ -247,7 +264,7 @@ export class BatchJudging<P, B extends ContentBlock> {
       return {
         kind: 'verdict',
         action,
-        verdict: deniedBy('extension', vetoReason(before.effect), 'rule'),
+        verdict: deniedBy('extension', vetoReason(before.effect), 'extension'),
       }
     const left = rewrittenArguments(before.effect) ?? effectiveArguments
     return {
@@ -267,7 +284,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     const decisions: (Decided | null)[] = []
     const settled: string[] = []
     const passages: Asked['passage'][] = []
-    let refusal: string | null = null
+    const undecidedOnes: Map<ActionId, { reason: string; category: LoopDenial }> = new Map()
     for (const { ask, last } of asks) {
       const asked = await askAdmission(this.host, read, last, ask, mark)
       if ('failure' in asked) {
@@ -282,12 +299,16 @@ export class BatchJudging<P, B extends ContentBlock> {
         this.host.waits(admissionDown(decision.diagnostic))
         return { kind: 'wait' }
       }
-      if (decision.kind === 'undecidable') refusal ??= decision.diagnostic
+      if (decision.kind === 'undecidable')
+        undecidedOnes.set(ask.action, {
+          reason: decision.diagnostic,
+          category: undecided(decision),
+        })
       decisions.push(decision.kind === 'undecidable' ? null : decision)
       settled.push(asked.ok.effectiveArguments)
       passages.push(asked.ok.passage)
     }
-    return { kind: 'asked', decisions, settled, passages, refusal }
+    return { kind: 'asked', decisions, settled, passages, refusal: refusing(undecidedOnes) }
   }
 
   // Asked again without its card, a waiting action that no longer needs the person is withdrawn, unless they answered.
@@ -298,7 +319,9 @@ export class BatchJudging<P, B extends ContentBlock> {
     waiting: readonly Waiting[],
     kept: Map<ActionId, AdmissionAsk>,
   ): Promise<
-    Halt | Moved | Readonly<{ kind: 'asked'; entries: LoopRecordEntry[]; refusal: string | null }>
+    | Halt
+    | Moved
+    | Readonly<{ kind: 'asked'; entries: LoopRecordEntry[]; refusal: Undecided | null }>
   > {
     const asked = await this.ask(
       read,
@@ -332,7 +355,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     read: LoopRecordRead,
     view: LoopRecordView,
     batch: BatchCall,
-    reason: string,
+    why: string | Undecided,
     decided: readonly LoopRecordEntry[],
   ): Promise<Step> {
     const denied = decided.filter(
@@ -353,7 +376,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     entries.push(...denied)
     for (const act of view.acts)
       if (act.call === batch.call && act.verdict === null && !named.has(act.action))
-        entries.push(judged(batch.call, act.action, deniedBy('admission', reason, null)))
+        entries.push(judged(batch.call, act.action, refusedAs(why, act.action)))
     return this.save(read, view, batch.call, entries)
   }
 

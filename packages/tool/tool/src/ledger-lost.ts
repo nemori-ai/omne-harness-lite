@@ -47,7 +47,8 @@ const SUPERSEDED: ReadonlySet<ToolTask['kind']> = new Set([
 const LOST_TERMINAL = {
   kind: 'failed',
   cause: 'runtime-lost',
-  diagnostic: 'the execution continuity is lost; the call was not run again',
+  diagnostic:
+    'omne stopped while it was running. It was not run again: check its effect first, and make it again only if nothing was done',
 } as const
 
 const LOST_EFFECT = {

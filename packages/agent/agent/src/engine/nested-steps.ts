@@ -15,7 +15,14 @@ import {
 } from '@omne-harness/agent-contract'
 import type { NestedRequest } from '../nested.ts'
 import { json } from '../receiving-values.ts'
-import { admissionPlace, admitAsking, deniedBy, sourceHalt, verdictOf } from './admission-steps.ts'
+import {
+  admissionPlace,
+  admitAsking,
+  deniedBy,
+  sourceHalt,
+  undecided,
+  verdictOf,
+} from './admission-steps.ts'
 import { asking, plainData } from './card-steps.ts'
 import type { Closing, LoopDrive, Step } from './drive.ts'
 import { rewrittenArguments, vetoReason } from './passes.ts'
@@ -164,10 +171,14 @@ export class NestedSteps<P, B extends ContentBlock> {
     )
     if (typeof before !== 'object' || !('effect' in before)) return before
     if (before.effect.route === 'vetoed')
-      return this.conclude(read, position, denial('extension', vetoReason(before.effect)))
+      return this.conclude(
+        read,
+        position,
+        deniedBy('extension', vetoReason(before.effect), 'extension'),
+      )
     const rewritten = rewrittenArguments(before.effect)
     if (rewritten !== null && rewritten !== effectiveArguments)
-      return this.conclude(read, position, denial('extension', REWRITTEN))
+      return this.conclude(read, position, deniedBy('extension', REWRITTEN, 'extension'))
     const nested = { parent: request.parent, ordinal: request.ordinal }
     const ask = { action, original, effectiveArguments, definition: target.definition, nested }
     const admitted = await admitAsking(host, read, view, admissionPlace(call, action), ask)
@@ -183,7 +194,11 @@ export class NestedSteps<P, B extends ContentBlock> {
       case 'unavailable':
         return 'unanswerable'
       case 'undecidable':
-        return this.conclude(read, position, deniedBy('admission', decision.diagnostic, null))
+        return this.conclude(
+          read,
+          position,
+          deniedBy('admission', decision.diagnostic, undecided(decision)),
+        )
       case 'deny':
       case 'allow':
         return this.conclude(read, position, verdictOf(decision, false))

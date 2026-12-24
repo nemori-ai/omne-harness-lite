@@ -99,7 +99,7 @@ it.each([5, 6])('only emits a continuation accepted by its %i-item budget', asyn
   if (maxItems === 5) {
     expect(page.content.some(block => block.id === 'Tools.body')).toBe(false)
     expect(page.content.map(block => (block.kind === 'text' ? block.text : '')).join('')).toContain(
-      'unsupported',
+      'too large for one answer here',
     )
   } else {
     const next = token(page, 'next')

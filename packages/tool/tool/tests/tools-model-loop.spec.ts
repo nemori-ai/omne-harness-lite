@@ -13,7 +13,8 @@ import { ok, principalB, tenantB } from './runtime-values.ts'
 
 function expectFailure(view: readonly ToolMessageContentBlock[], code: string) {
   const text = modelText(view)
-  expect(text).toBe(`ERROR: ${code}`)
+  expect(text).toMatch(/^Tools read_result /u)
+  expect(text).toContain(code)
   expect(text).not.toContain('next:')
   expect(text).not.toContain('base64:')
   expect(text).not.toContain('HIDDEN-SOURCE')
@@ -150,9 +151,9 @@ describe('model-visible Tools result loop through the real runtime and the resul
     expect((await host.release()).kind).toBe('released')
     host.rebuild()
     const rebuilt = await host.present()
-    expectFailure(rebuilt, 'not-found (result: released)')
+    expectFailure(rebuilt, 'is not kept any more')
     const reply = await host.call('read_result', next)
-    expectFailure(reply.view, 'not-found (result: released)')
+    expectFailure(reply.view, 'is not kept any more')
     expect(host.sourceExecutions()).toBe(1)
   })
 
@@ -163,12 +164,12 @@ describe('model-visible Tools result loop through the real runtime and the resul
     const next = model.continue(initial)
     if (next === null) throw new Error('No continuation')
     const foreign = await host.call('read_result', next, { principal: principalB, tenant: tenantB })
-    expectFailure(foreign.view, 'not-found (result: missing)')
+    expectFailure(foreign.view, 'is not kept any more')
     expect(foreign.full.attachments).toEqual([])
     expect(foreign.call.state.terminal.kind).toBe('completed')
     host.denied.push('read-result')
     const revoked = await host.call('read_result', next)
-    expectFailure(revoked.view, 'denied (read-result)')
+    expectFailure(revoked.view, 'this session may not read it')
     expect(revoked.full.attachments).toEqual([])
     expect(model.continue(revoked.view)).toBeNull()
     expect(host.sourceExecutions()).toBe(1)
@@ -181,7 +182,7 @@ describe('model-visible Tools result loop through the real runtime and the resul
     if (next === null) throw new Error('No continuation')
     host.failSourceRead()
     const reply = await host.call('read_result', next)
-    expectFailure(reply.view, 'unavailable')
+    expectFailure(reply.view, 'broke inside')
     expect(reply.full.attachments).toEqual([])
     expect(reply.call.state.terminal.kind).toBe('completed')
     expect(host.sourceExecutions()).toBe(1)
@@ -220,7 +221,10 @@ describe('model-visible Tools result loop through the real runtime and the resul
     ]
     for (const [index, bad] of cases.entries()) {
       const reply = await host.call('read_result', bad)
-      expectFailure(reply.view, index === 2 ? 'not-found (result: missing)' : 'invalid-cursor')
+      expectFailure(
+        reply.view,
+        index === 2 ? 'is not kept any more' : 'a place that reading this gave',
+      )
       expect(reply.full.attachments).toEqual([])
       expect(reply.call.state.terminal.kind).toBe('completed')
     }

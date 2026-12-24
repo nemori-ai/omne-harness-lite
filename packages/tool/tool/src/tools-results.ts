@@ -3,11 +3,13 @@ import { readJsonText } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { type Attachment, type ToolFailure, type ToolResult } from '@omne-harness/tool-contract'
 import {
+  callFailureText,
   defaultResultPolicy,
+  type CallFailure,
   type OutputCodec,
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
-import { formatError, formatSection } from '@omne-harness/unix-format'
+import { formatSection } from '@omne-harness/unix-format'
 import { toolsAdoption } from './tools-protocol.ts'
 
 export type MessageResult = ToolResult<ToolMessageContentBlock>
@@ -37,20 +39,47 @@ export function message(
     attachments,
   }
 }
-export function failureResult(failure: ToolFailure): MessageResult {
-  const detail =
-    failure.kind === 'denied' && ['read-result', 'read-content'].includes(failure.action)
-      ? ` (${failure.action})`
-      : ''
-  const command =
-    failure.kind === 'invalid' &&
-    failure.field === 'command' &&
-    failure.reason === 'unknown-command'
-      ? ' (unknown-command)'
-      : ''
-  const missing = failure.kind === 'not-found' ? ` (${failure.target}: ${failure.reason})` : ''
-  return message(formatError(`${failure.kind}${detail}${command}${missing}`))
+const GONE = 'this result, or this part of it, is not kept any more'
+function toldOf(failure: ToolFailure): CallFailure {
+  switch (failure.kind) {
+    case 'not-found':
+      return {
+        kind: 'closed',
+        why: GONE,
+        instead: 'make the call again if its work may be repeated',
+      }
+    case 'denied':
+      return { kind: 'denied', why: 'this session may not read it', change: null }
+    case 'invalid':
+      return {
+        kind: 'invalid',
+        problems: [{ at: failure.field, got: null, takes: failure.reason }],
+      }
+    case 'invalid-cursor':
+      return {
+        kind: 'invalid',
+        problems: [
+          {
+            at: 'after',
+            got: null,
+            takes: 'a place that reading this gave; leave it out to begin anew',
+          },
+        ],
+      }
+    case 'unsupported':
+      return {
+        kind: 'closed',
+        why: 'it is too large for one answer here, or of a kind this model does not take',
+        instead: 'have the call write its output to a file, and read that in parts',
+      }
+    case 'unavailable':
+      return { kind: 'fault', what: 'what keeps the results gave no answer', effect: 'none' }
+    default:
+      return { kind: 'fault', what: `it answered only ${failure.kind}`, effect: 'none' }
+  }
 }
+export const failureResult = (failure: ToolFailure): MessageResult =>
+  message(callFailureText('Tools read_result', toldOf(failure)))
 export const budgetFailure = (): ToolFailure => ({
   kind: 'unsupported',
   adoption: toolsAdoption,

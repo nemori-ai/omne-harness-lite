@@ -56,9 +56,12 @@ function unavailable(diagnostic: string): AdmissionDecision {
   return { kind: 'unavailable', diagnostic }
 }
 
-function undecidable(diagnostic: string): AdmissionDecision {
-  return { kind: 'undecidable', diagnostic }
-}
+const undecidable = (diagnostic: string): AdmissionDecision => ({ kind: 'undecidable', diagnostic })
+const undecidedNow = (diagnostic: string): AdmissionDecision => ({
+  kind: 'undecidable',
+  diagnostic,
+  passing: true,
+})
 
 type Judged = Readonly<{
   capability: ToolPermissionAction['capability']
@@ -252,7 +255,7 @@ async function landingOf(
     definition: performed.definition,
     effectiveArguments: performed.effectiveArguments,
   })
-  if (reading.kind === 'unavailable') return undecidable(reading.reason)
+  if (reading.kind === 'unavailable') return undecidedNow(reading.reason)
   return reading.kind === 'target' ? { key: reading.key, rows: reading.rows } : undefined
 }
 
@@ -286,7 +289,7 @@ async function judgeAdmitted(
   const landing = await landingOf(input, performed, who.principal, readers)
   if (landing !== undefined && 'kind' in landing) return landing
   if (effect !== null && boundTargetOf(input) !== landing?.key)
-    return undecidable('The release target changed after the release question was opened.')
+    return undecidedNow('The release target changed after the release question was opened.')
   const judging = {
     ...(landing === undefined ? {} : { releaseTarget: landing }),
     input,
@@ -436,7 +439,7 @@ export function createActionAdmission(
       try {
         decision = await decide(input, rules, options)
       } catch {
-        decision = undecidable(
+        decision = undecidedNow(
           'the action admission request or dependency failed; exception text is not reported',
         )
       }

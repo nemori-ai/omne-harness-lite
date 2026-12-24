@@ -11,33 +11,31 @@ function digest(parts: unknown): string {
   return createHash('sha256').update(JSON.stringify(parts)).digest('base64url')
 }
 
-function terminalText(terminal: ToolTerminal): string {
-  switch (terminal.kind) {
-    case 'completed':
-      return 'completed'
-    case 'failed':
-      return `failed (${terminal.cause}): ${terminal.diagnostic}`
-    case 'unavailable':
-      return `was unavailable: ${terminal.reason}`
-    case 'interrupted':
-      return `was interrupted (${terminal.cause.kind})`
-    case 'no-response':
-      return `ended without a response: ${terminal.reason}`
-  }
+const HOW: Readonly<Record<ToolTerminal['kind'], string>> = {
+  completed: 'completed. This is its outcome.',
+  failed: 'failed. What went wrong follows.',
+  unavailable: 'did not start.',
+  interrupted: 'was stopped before it finished.',
+  'no-response': 'ended without a response.',
 }
 
 function effectText(effect: Effect): string {
   switch (effect.kind) {
     case 'not-started':
-      return 'it did not start'
     case 'not-occurred':
-      return 'no effect occurred'
+      return 'Nothing was done.'
     case 'occurred':
-      return 'its effect occurred'
+      return 'What it did stands.'
     case 'unknown':
-      return `whether it had an effect is unknown (${effect.diagnostic})`
+      return 'Whether it did part of its work is not known: check before you make it again.'
   }
 }
+
+/** A failure tells its own effect; a call that completed did its work. */
+const endedText = ({ terminal, effect }: ResultDelivery): string =>
+  terminal.kind === 'completed' || terminal.kind === 'failed'
+    ? HOW[terminal.kind]
+    : `${HOW[terminal.kind]} ${effectText(effect)}`
 
 // What the person sees stays with what the model sees: the projections for the model drop the rest.
 const shown = (blocks: readonly ContentBlock[]): MessageContentBlock[] =>
@@ -72,7 +70,10 @@ export function backgroundReminder(
     id: `blk_${id}/${ENDED[delivery.terminal.kind]}` as BlockId,
     visibility: VISIBLE,
     text: [
-      `The background call ${call} ${terminalText(delivery.terminal)}; ${effectText(delivery.effect)}. This is its outcome.`,
+      `The background call ${call} ${endedText(delivery)}`,
+      ...(delivery.terminal.kind === 'failed' && value.content.length === 0
+        ? [delivery.terminal.diagnostic]
+        : []),
       ...notes,
     ].join(' '),
   }
