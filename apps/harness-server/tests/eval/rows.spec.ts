@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import {
-  EVAL_DROPPED_ROWS,
-  evalServeInputs,
-} from '../../src/eval/rows.ts'
+import { EVAL_DROPPED_ROWS, evalServeInputs } from '../../src/eval/rows.ts'
 import type { ServeInputs } from '../../src/local/serve-command.ts'
 import { loadTree } from '../../src/plugin-tree.ts'
 import { RELEASE_ALLOWLIST } from '../../src/release-plugins.ts'
