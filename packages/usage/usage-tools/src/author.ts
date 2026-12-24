@@ -2,17 +2,26 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable } from '@omne-harness/tool-contract'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
+  given,
+  type CallFailure,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
   type ToolOperation,
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
-import { usageOf, type BoundUsage, type UsageToolFailure, type UsageToolRead } from './port.ts'
+import {
+  usageOf,
+  type BoundUsage,
+  type UsageToolFailure,
+  type UsageToolRead,
+  type UsageToolSpan,
+} from './port.ts'
 import {
   tree,
   usageAdoption,
@@ -63,7 +72,7 @@ const returns = {
 } as const
 
 const guide =
-  'Usage reads what a session used and what it cost: its model requests and tool calls, summed (query) or one by one (records). It changes nothing. Without session it reads the session this call runs in. The usage of a session covers the sessions it dispatched (Agents, DynamicWorkflow), at any depth: group_by session splits it by session. The session it was handed from is another session; find it with Sessions (show gives handed_from) and read it. A sum holds the known amounts only: unknown counts the units whose amount is not known, and cost is kept apart by unit and never converted. Where a producer estimated a cost it does not know, from published prices and without discounts, cost.estimated counts those units and each cost sum gives their estimate as estimated, apart from known; a record carries its estimate as estimate. coverage names the sources that answered and counts the units with no known cost. Results are numbers and ids: no request, reply or argument is in them. Failures are one line, <kind> reason=<why>: not-found (no such session for this user), invalid, too-large (give a shorter range or a coarser bucket), unavailable (a source of usage cannot answer now; it does not mean nothing was used).'
+  'Usage reads what a session used and what it cost: its model requests and tool calls, summed (query) or one by one (records). It changes nothing. Without session it reads the session this call runs in. The usage of a session covers the sessions it dispatched (Agents, DynamicWorkflow), at any depth: group_by session splits it by session. The session it was handed from is another session; find it with Sessions (show gives handed_from) and read it. A sum holds the known amounts only: unknown counts the units whose amount is not known, and cost is kept apart by unit and never converted. Where a producer estimated a cost it does not know, from published prices and without discounts, cost.estimated counts those units and each cost sum gives their estimate as estimated, apart from known; a record carries its estimate as estimate. coverage names the sources that answered and counts the units with no known cost. Results are numbers and ids: no request, reply or argument is in them. A source that cannot be read does not mean that nothing was used.'
 const menu: CommandTable = {
   name: 'Usage',
   encoding: ENCODING,
@@ -76,20 +85,37 @@ const menu: CommandTable = {
   })),
 }
 
-function failureText(failure: UsageToolFailure, session: string | null): string {
+const NARROW = 'give a shorter range or a coarser bucket'
+
+function failureOf(failure: UsageToolFailure, input: UsageToolSpan): CallFailure {
   switch (failure.kind) {
     case 'not-found':
-      return `not-found reason=no session ${session ?? 'of this call'} for this user`
+      return input.session === null
+        ? { kind: 'fault', what: 'this session itself is not found', effect: 'none' }
+        : wrong('session', input.session, 'there is no such session; Sessions list gives them')
     case 'denied':
-      return 'denied reason=reading usage is not allowed for this call'
+      return { kind: 'denied', why: 'this session may not read usage', change: null }
     case 'invalid':
-      return `invalid reason=${failure.field}: ${failure.reason}`
+      return wrong(failure.field, Reflect.get(input, failure.field), failure.reason)
     case 'too-large':
-      return `too-large reason=the read passes the limit of ${failure.limit}; give a shorter range or a coarser bucket`
+      return {
+        kind: 'closed',
+        why: `the read passes the limit of ${failure.limit}`,
+        instead: NARROW,
+      }
     case 'unavailable':
-      return `unavailable reason=${failure.diagnostic}`
+      return {
+        kind: 'fault',
+        what: `the usage cannot be read now (${failure.diagnostic}), which does not mean nothing was used`,
+        effect: 'none',
+      }
   }
 }
+
+const wrong = (at: string, value: unknown, takes: string): CallFailure => ({
+  kind: 'invalid',
+  problems: [{ at, got: value === undefined || value === null ? null : given(value), takes }],
+})
 
 const readOf = ({ session, from, to }: UsageToolRead) => `session=${session} from=${from} to=${to}`
 
@@ -98,16 +124,16 @@ type Read<K extends UsageArguments['kind']> = (
   usage: BoundUsage,
 ) => Promise<string>
 
-/** One reader per command; each says its failure in one line and its answer in a head line and JSON. */
+/** One reader per command; its answer is a head line and JSON. */
 const READS: { readonly [K in Exclude<UsageArguments['kind'], 'help'>]: Read<K> } = {
   async query(args, usage) {
     const answer = await usage.query(args.input)
-    if ('failure' in answer) return failureText(answer.failure, args.input.session)
+    if ('failure' in answer) throw new ToolCallError(failureOf(answer.failure, args.input))
     return `done Usage query ${readOf(answer.ok)}\n${JSON.stringify(answer.ok.result)}`
   },
   async records(args, usage) {
     const answer = await usage.records(args.input)
-    if ('failure' in answer) return failureText(answer.failure, args.input.session)
+    if ('failure' in answer) throw new ToolCallError(failureOf(answer.failure, args.input))
     const { entries, next } = answer.ok.page
     return `done Usage records ${readOf(answer.ok)} entries=${String(entries.length)} next=${next ?? 'none'}\n${JSON.stringify(entries)}`
   },
@@ -117,18 +143,26 @@ async function execute(args: UsageArguments, execution: ToolExecutionContext): P
   if (args.kind === 'help')
     return `done Usage help${args.name === undefined ? '' : ` ${args.name}`}\n${commandGuide(menu, args.name)}`
   const usage = usageOf(execution)
-  if (usage === undefined) return 'unavailable reason=the usage reads are not attached to this call'
+  if (usage === undefined)
+    throw new ToolCallError({
+      kind: 'closed',
+      why: 'usage is not set up for this session',
+      instead: 'go on without it, and tell the person',
+    })
   const read = READS[args.kind] as Read<typeof args.kind>
   return read(args as never, usage)
 }
 
 const utf8 = (text: string) => new TextEncoder().encode(text)
 
-/** A result past the bound is a failure that says so; it is never cut and passed off as whole. */
 function bounded(text: string, maximum: number): string {
-  if (utf8(text).byteLength <= maximum) return text
-  const failure = `too-large reason=the result has ${String(utf8(text).byteLength)} bytes, more than ${String(maximum)}; ask for a shorter range, a coarser bucket or fewer records`
-  return utf8(failure).byteLength <= maximum ? failure : 'too-large'
+  const { byteLength } = utf8(text)
+  if (byteLength <= maximum) return text
+  throw new ToolCallError({
+    kind: 'closed',
+    why: `the answer has ${String(byteLength)} bytes, and one result holds ${String(maximum)}`,
+    instead: `${NARROW}, or ask for fewer records`,
+  })
 }
 
 function resultMaxBytesOf(construction: JsonValue): number | undefined {

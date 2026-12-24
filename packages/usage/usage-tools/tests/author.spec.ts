@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
+  ToolCallError,
+  callFailureText,
   commandArguments,
   commandGuide,
   deriveDefinition,
@@ -77,9 +79,14 @@ function fixture(maximum = 65536) {
     const { operation, parsed } = decode(command, params)
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = usage === undefined ? scope() : attachUsage(scope(), usage)
-    const result = await executeTool(parsed.ok, operation.executor, null, execution)
-    if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    const checked = operation.output.check({ arguments: parsed.ok, value: result.ok })
+    let value: unknown
+    try {
+      value = await operation.executor.execute(parsed.ok, null, execution.context)
+    } catch (error) {
+      if (error instanceof ToolCallError) return callFailureText('it', error.failure)
+      throw error
+    }
+    const checked = operation.output.check({ arguments: parsed.ok, value: value as never })
     if ('failure' in checked) throw new Error(JSON.stringify(checked.failure))
     return String(checked.ok)
   }
@@ -168,7 +175,6 @@ describe('the Usage declaration', () => {
       'query {session?, from?, to?, zone?, bucket?=none|hour|day|week|month, group_by?}',
     )
     expect(help).toContain('records {session?, from?, to?, cursor?, limit?}')
-    expect(help).toContain('it does not mean nothing was used')
     expect(await test.run('help', { name: 'query' })).toContain(
       'session: A session id, as Sessions gives it. The session this call runs in when omitted.',
     )
@@ -274,33 +280,42 @@ describe('the Usage reads', () => {
   })
 
   it.each([
-    [{ kind: 'not-found' }, 'not-found reason=no session ses_x for this user'],
-    [{ kind: 'denied' }, 'denied reason=reading usage is not allowed for this call'],
-    [{ kind: 'invalid', field: 'zone', reason: 'iana-name' }, 'invalid reason=zone: iana-name'],
+    [
+      { kind: 'not-found' },
+      'it did not run: one thing to correct. session: there is no such session; Sessions list gives them; you gave "ses_x".',
+    ],
+    [
+      { kind: 'denied' },
+      'it did not run: this session may not read usage. Nothing in this call changes that: take another way, or tell the person.',
+    ],
+    [
+      { kind: 'invalid', field: 'from', reason: 'instant' },
+      'it did not run: one thing to correct. from: instant.',
+    ],
     [
       { kind: 'too-large', limit: 'buckets' },
-      'too-large reason=the read passes the limit of buckets; give a shorter range or a coarser bucket',
+      'it did not run: the read passes the limit of buckets. Sending it again will not help. Instead: give a shorter range or a coarser bucket.',
     ],
     [
       { kind: 'unavailable', diagnostic: 'source model: the producer answered unavailable' },
-      'unavailable reason=source model: the producer answered unavailable',
+      'it broke inside: the usage cannot be read now (source model: the producer answered unavailable), which does not mean nothing was used. This is a fault of the tool, not of your call. Nothing was done.',
     ],
-  ] as const)('says the failure %j in one line and gives no numbers', async (failure, line) => {
+  ] as const)('says the failure %j and gives no numbers', async (failure, line) => {
     const { usage } = reads({ query: failing(failure), records: failing(failure) })
     expect(await fixture().run('query', { session: 'ses_x' }, usage)).toBe(line)
     expect(await fixture().run('records', { session: 'ses_x' }, usage)).toBe(line)
   })
 
-  it('names the calling session when it is the one that is not found', async () => {
+  it('says it is no fault of the call when the calling session is not found', async () => {
     const { usage } = reads({ query: failing({ kind: 'not-found' }) })
     expect(await fixture().run('query', {}, usage)).toBe(
-      'not-found reason=no session of this call for this user',
+      'it broke inside: this session itself is not found. This is a fault of the tool, not of your call. Nothing was done.',
     )
   })
 
-  it('answers unavailable when no reads are attached, and detaches them when the call finishes', async () => {
+  it('says so when no reads are attached, and detaches them when the call finishes', async () => {
     expect(await fixture().run('query', {})).toBe(
-      'unavailable reason=the usage reads are not attached to this call',
+      'it did not run: usage is not set up for this session. Sending it again will not help. Instead: go on without it, and tell the person.',
     )
     const { usage } = reads()
     const attached = attachUsage(scope(), usage)
@@ -309,10 +324,12 @@ describe('the Usage reads', () => {
     expect(usageOf(attached.context)).toBeUndefined()
   })
 
-  it('answers too-large, never a cut result, when the answer passes the bound', async () => {
+  it('fails, never gives a cut result, when the answer passes the bound', async () => {
     const { usage } = reads()
     const text = await fixture(1024).run('records', {}, usage)
-    expect(text).toMatch(/^too-large reason=the result has \d+ bytes, more than 1024; /)
+    expect(text).toMatch(
+      /^it did not run: the answer has \d+ bytes, and one result holds 1024\. .* or ask for fewer records\.$/u,
+    )
     expect(text).not.toContain('dispatch-1')
   })
 })

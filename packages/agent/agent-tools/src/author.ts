@@ -2,10 +2,14 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable } from '@omne-harness/tool-contract'
 import {
+  ToolCallError,
+  callFailureText,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
+  given,
+  type CallFailure,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
@@ -64,7 +68,7 @@ const returns = {
   offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
 } as const
 
-const guide = `Loops shows the loop definitions this user can select and the one this session runs on, and changes it. A loop decides how a run goes on: what it asks the model and the tools, and when it ends. ${BUILT_IN} is the built-in loop. use takes effect from the next run of this session; the run under way keeps the loop it started with. clear drops the selection the same way: the next runs take the loop of the Agent definition. A loop definition is published with OmneExtensions first. Failures are one line, <kind> reason=<why>: refused (no such loop, or it is disabled), not-permitted, unavailable (nothing changed; try later), unknown (a change was sent and whether it landed is not known; current tells).`
+const guide = `Loops shows the loop definitions this user can select and the one this session runs on, and changes it. A loop decides how a run goes on: what it asks the model and the tools, and when it ends. ${BUILT_IN} is the built-in loop. use takes effect from the next run of this session; the run under way keeps the loop it started with. clear drops the selection the same way: the next runs take the loop of the Agent definition. A loop definition is published with OmneExtensions first.`
 const menu: CommandTable = {
   name: 'Loops',
   encoding: ENCODING,
@@ -78,21 +82,49 @@ const menu: CommandTable = {
   })),
 }
 
-function failureText(failure: LoopsFailure, name?: string): string {
+function refusalOf(failure: LoopsFailure, name = ''): CallFailure {
   switch (failure.kind) {
     case 'refused':
       return failure.reason === 'disabled'
-        ? `refused reason=the loop definition ${name ?? ''} is disabled`
-        : `refused reason=no loop definition named ${name ?? ''} for this user; list gives the ones there are`
+        ? {
+            kind: 'needs',
+            why: `the loop ${name} is disabled`,
+            first: 'enable it with OmneExtensions enable, if the person wants it',
+          }
+        : {
+            kind: 'invalid',
+            problems: [
+              {
+                at: 'name',
+                got: given(name),
+                takes: 'there is no such loop for this user; Loops list gives them',
+              },
+            ],
+          }
     case 'unfit':
-      return `refused reason=the loop ${name ?? ''} does not fit the Agent definition of this session: ${failure.missing}`
+      return {
+        kind: 'closed',
+        why: `the loop ${name} does not fit the Agent definition of this session: ${failure.missing}`,
+        instead: 'select another; Loops list gives them',
+      }
     case 'not-permitted':
-      return 'not-permitted reason=this call cannot read or change the loop of its session'
+      return {
+        kind: 'denied',
+        why: 'this session may not read or change its loop',
+        change: null,
+      }
     case 'unavailable':
-      return `unavailable reason=${failure.diagnostic}`
+      return {
+        kind: 'fault',
+        what: `the loops cannot be read now (${failure.diagnostic})`,
+        effect: 'none',
+      }
     case 'unknown':
-      return 'unknown reason=the change was sent and whether it landed is not known; current tells'
+      return { kind: 'unknown', what: 'the selection was changed', look: 'Loops current' }
   }
+}
+const refuse = (failure: LoopsFailure, name?: string): never => {
+  throw new ToolCallError(refusalOf(failure, name))
 }
 
 type Run<K extends LoopsArguments['kind']> = (
@@ -109,23 +141,29 @@ type Change<K extends Changes> = (
 const RUNS: { readonly [K in Reads]: Run<K> } = {
   async list(_args, loops) {
     const listed = await loops.list()
-    if ('failure' in listed) return failureText(listed.failure)
+    if ('failure' in listed) return refuse(listed.failure)
     return `done Loops list loops=${String(listed.ok.length)}\n${JSON.stringify(listed.ok)}`
   },
   async show(args, loops) {
     const shown = await loops.show(args.name)
-    if ('failure' in shown) return failureText(shown.failure, args.name)
+    if ('failure' in shown) return refuse(shown.failure, args.name)
     return `done Loops show name=${args.name}\n${JSON.stringify(shown.ok)}`
   },
   async current(_args, loops) {
     const now = await loops.current()
-    if ('failure' in now) return failureText(now.failure)
+    if ('failure' in now) return refuse(now.failure)
     return `done Loops current loop=${now.ok ?? BUILT_IN}`
   },
 }
 
-const failedSaid = (failure: LoopsFailure, loop: string | null): LoopsSaid => ({
-  text: failureText(failure, loop ?? undefined),
+/** A change that did not land still returns: a select_loop node tells its outcomes apart by the data, which a failed call has none of. */
+const failedSaid = (
+  command: Changes,
+  failure: LoopsFailure,
+  loop: string | null,
+  told = refusalOf(failure, loop ?? undefined),
+): LoopsSaid => ({
+  text: callFailureText(`Loops ${command}`, told),
   data: failedChange(failure, loop),
 })
 
@@ -133,7 +171,7 @@ const CHANGES: { readonly [K in Changes]: Change<K> } = {
   async use(args, loops) {
     const loop = args.name
     const used = await loops.use(loop)
-    if ('failure' in used) return failedSaid(used.failure, loop)
+    if ('failure' in used) return failedSaid('use', used.failure, loop)
     return used.ok === 'unchanged'
       ? {
           text: `done Loops use loop=${loop} changed=false\nThis session already runs on it.`,
@@ -146,7 +184,7 @@ const CHANGES: { readonly [K in Changes]: Change<K> } = {
   },
   async clear(_args, loops) {
     const cleared = await loops.clear()
-    if ('failure' in cleared) return failedSaid(cleared.failure, null)
+    if ('failure' in cleared) return failedSaid('clear', cleared.failure, null)
     return cleared.ok === 'unchanged'
       ? {
           text: 'done Loops clear changed=false\nThis session has no selection.',
@@ -160,12 +198,17 @@ const CHANGES: { readonly [K in Changes]: Change<K> } = {
 }
 
 const DETACHED = 'the loops are not attached to this call'
+const NOT_SET_UP: CallFailure = {
+  kind: 'closed',
+  why: 'loops are not set up for this session',
+  instead: 'go on without them, and tell the person',
+}
 
 async function execute(args: LoopsArguments, execution: ToolExecutionContext): Promise<string> {
   if (args.kind === 'help')
     return `done Loops help${args.name === undefined ? '' : ` ${args.name}`}\n${commandGuide(menu, args.name)}`
   const loops = loopsOf(execution)
-  if (loops === undefined) return `unavailable reason=${DETACHED}`
+  if (loops === undefined) throw new ToolCallError(NOT_SET_UP)
   if (args.kind === 'use' || args.kind === 'clear') throw new TypeError(`${args.kind} changes`)
   const run = RUNS[args.kind] as Run<typeof args.kind>
   return run(args as never, loops)
@@ -175,19 +218,12 @@ async function change(args: LoopsArguments, execution: ToolExecutionContext): Pr
   if (args.kind !== 'use' && args.kind !== 'clear') throw new TypeError(`${args.kind} reads`)
   const loop = args.kind === 'use' ? args.name : null
   const loops = loopsOf(execution)
-  if (loops === undefined) return failedSaid({ kind: 'unavailable', diagnostic: DETACHED }, loop)
+  if (loops === undefined)
+    return failedSaid(args.kind, { kind: 'unavailable', diagnostic: DETACHED }, loop, NOT_SET_UP)
   return (CHANGES[args.kind] as Change<typeof args.kind>)(args as never, loops)
 }
 
 const utf8 = (text: string) => new TextEncoder().encode(text)
-
-/** A result past the bound is a failure that says so; it is never cut and passed off as whole. */
-function bounded(text: string, maximum: number): string {
-  const size = utf8(text).byteLength
-  return size <= maximum
-    ? text
-    : `too-large reason=the result has ${String(size)} bytes, more than ${String(maximum)}`
-}
 
 function resultMaxBytesOf(construction: JsonValue): number | undefined {
   if (construction.kind !== 'object' || construction.entries.length !== 1) return undefined
@@ -209,8 +245,7 @@ function changingOf(command: Changes, maximum: number) {
       waits: [],
       executor: {
         async execute(args, _environment, execution) {
-          const said = await change(args, execution)
-          return { ...said, text: bounded(said.text, maximum) }
+          return change(args, execution)
         },
       },
       ...changeParts(maximum),
@@ -235,7 +270,7 @@ function operationOf(command: LoopsCommandName, maximum: number) {
       waits: [],
       executor: {
         async execute(args, _environment, execution) {
-          return bounded(await execute(args, execution), maximum)
+          return execute(args, execution)
         },
       },
       codec: {

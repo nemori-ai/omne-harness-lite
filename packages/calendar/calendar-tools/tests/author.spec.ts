@@ -5,10 +5,12 @@ import type {
   CalendarCallContext,
   CalendarQuestion,
 } from '@omne-harness/calendar-contract'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
+  ToolCallError,
+  callFailureText,
   commandArguments,
   commandGuide,
   deriveDefinition,
@@ -105,9 +107,14 @@ function fixture(maximum = 65536) {
     const { operation, parsed } = decode(command, params)
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = calendar === undefined ? scope() : attachCalendar(scope(), calendar)
-    const result = await executeTool(parsed.ok, operation.executor, null, execution)
-    if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    const checked = operation.output.check({ arguments: parsed.ok, value: result.ok })
+    let value: unknown
+    try {
+      value = await operation.executor.execute(parsed.ok, null, execution.context)
+    } catch (error) {
+      if (error instanceof ToolCallError) return callFailureText('it', error.failure)
+      throw error
+    }
+    const checked = operation.output.check({ arguments: parsed.ok, value: value as never })
     if ('failure' in checked) throw new Error(JSON.stringify(checked.failure))
     return String(checked.ok)
   }
@@ -152,8 +159,15 @@ describe('the Calendar declaration', () => {
     ['help', { name: 'resolve' }],
   ])('refuses %s %j before any calendar is asked', (command, params) => {
     expect(fixture().decode(command, params).parsed).toMatchObject({
-      failure: { kind: 'invalid', reason: expect.any(String) },
+      failure: { kind: 'invalid', problems: expect.any(Array) },
     })
+  })
+
+  it('names every fault of a call at once, under the names the call uses', () => {
+    const asked = { period_start: '2026-10-01', ordinal: 0, until: 'x' }
+    const { parsed } = fixture().decode('nth', asked)
+    if (!('failure' in parsed) || !('problems' in parsed.failure)) throw new Error('parsed')
+    expect(parsed.failure.problems?.map(({ at }) => at)).toEqual(['period_end', 'ordinal', 'until'])
   })
 
   it('publishes each command contract the parser enforces', () => {
@@ -229,35 +243,65 @@ describe('the Calendar answers', () => {
   )
 
   it.each([
-    ['coverage_insufficient', 'coverage_insufficient'],
-    ['unknown_calendar_version', 'coverage_insufficient'],
-    ['missing_environment', 'not_configured'],
-    ['forbidden', 'forbidden'],
-    ['invalid_timezone', 'invalid'],
-    ['provider_failure', 'unavailable'],
-    ['capacity_exceeded', 'unavailable'],
-  ])('says %s as %s, one line, never as an answer', async (code, kind) => {
+    [
+      'coverage_insufficient',
+      'it did not run: the calendar covers 2025-01-01 to 2027-12-31, and this needs 2028-01-03. Sending it again will not help. Instead: say that the calendar does not reach so far; do not guess.',
+    ],
+    [
+      'unknown_calendar_version',
+      'it did not run: the calendar the person set has no dates yet. Sending it again will not help. Instead: tell the person.',
+    ],
+    [
+      'missing_environment',
+      'it did not run: the person has set no calendar. First ask the person to set a calendar in the settings. Then send the same call again.',
+    ],
+    [
+      'environment_incoherent',
+      'it did not run: the calendar the person set does not fit their time zone. First ask the person to set a calendar in the settings. Then send the same call again.',
+    ],
+    [
+      'forbidden',
+      'it did not run: this session may not read the calendar of this user. Nothing in this call changes that: take another way, or tell the person.',
+    ],
+    [
+      'search_limit',
+      'it did not run: this spans more days than one answer looks through. Sending it again will not help. Instead: ask for a shorter span.',
+    ],
+    [
+      'invalid_timezone',
+      'it broke inside: the calendar does not take what this command let through (invalid_timezone). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'provider_failure',
+      'it broke inside: the calendar cannot be read now (provider_failure). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'capacity_exceeded',
+      'it broke inside: the calendar cannot be read now (capacity_exceeded). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+  ])('says %s, never as an answer', async (code, text) => {
     const { calendar } = answering(
-      refused(code, code === 'coverage_insufficient' ? { date: '2028-01-03' } : {}),
+      refused(code, {
+        date: '2028-01-03',
+        coverageStart: '2025-01-01',
+        coverageEnd: '2027-12-31',
+      }),
     )
-    const text = await fixture().run('day', { date: '2028-01-03' }, calendar)
-    expect(text.startsWith(`${kind} reason=`)).toBe(true)
-    expect(text).toContain(`code=${code}`)
-    expect(text).not.toContain('\n')
+    expect(await fixture().run('day', { date: '2028-01-03' }, calendar)).toBe(text)
   })
 
-  it('answers unavailable when no calendar is attached to the call', async () => {
+  it('says so when no calendar is attached to the call', async () => {
     expect(await fixture().run('day', { date: '2026-10-10' })).toBe(
-      'unavailable reason=the calendar is not attached to this call',
+      'it did not run: the calendar is not set up for this session. Sending it again will not help. Instead: go on without it, and tell the person.',
     )
   })
 
   it('fails a result past its bound instead of cutting it', async () => {
     const { calendar } = answering(workday)
     const text = await fixture(120).run('day', { date: '2026-10-10' }, calendar)
-    expect(text.startsWith('too-large reason=')).toBe(true)
-    expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(120)
-    expect(await fixture(16).run('day', { date: '2026-10-10' }, calendar)).toBe('too-large')
+    expect(text).toMatch(
+      /^it did not run: the answer has \d+ bytes, and one result holds 120\. .* ask for fewer days\.$/u,
+    )
   })
 })
 

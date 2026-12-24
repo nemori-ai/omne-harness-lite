@@ -29,7 +29,7 @@ Workspace 包组回答一个问题：加在一份物理资源上的这层逻辑�
 | `workspace-protocol` | 协议：人能做的操作与观察。纯数据 |
 | `workspace-access` | 协议的接入插件 |
 | `workspace-ui` | 界面模块：「工作区」一页，登记、列出、查看、授予参与与移除，和有哪些副本；会话侧边区的「文件」页签：目录树、搜索与改动，和把一个对象指给 agent 的几处入口；把一个文件做成文件画法的来源；声明拓展点 `workspace.convention-view`；在客户端树上给出这个租户能在哪些实例里工作（`workspaceChoicesKey`），别的界面模块经装配拿去选（见[挂到会话上](#挂到会话上)）；每一项的名字与「工作区」一页相同，是目录的最后一段，两项会同名时写整个目录 |
-| `workspace-tools` | 给 agent 的工具：把当前会话的主工作区换成另一个；声明一种约定（`convention set`，给子目录与约定名；`convention clear` 去掉；和人用同一个写，没装认得它的 Plugin 时只写声明，答复写明能装的是哪一份）；建一份隔离副本，看它的状态与改动，说这一轮先不合，退回，丢弃。没有合入这个操作：做完由系统合 |
+| `workspace-tools` | 给 agent 的工具：把当前会话的主工作区换成另一个（换没换成不知道时照实答，叫 agent 先看自己在哪个目录；一个工作区在这里有几个目录时，把它们列出来让它选）；声明一种约定（`convention set`，给子目录与约定名；`convention clear` 去掉；和人用同一个写，没装认得它的 Plugin 时只写声明，答复写明能装的是哪一份）；建一份隔离副本，看它的状态与改动，说这一轮先不合，退回，丢弃。没有合入这个操作：做完由系统合 |
 | `workspace-drb` | DRB 的资源种类 `workspace`（见[作为 DRB 的资源](#作为-drb-的资源)）：只依赖 `drb-contract` 与 `workspace-contract`，附着核验与文件范围经它声明的端口来问 |
 | `workspace-mention-source` | 薄适配：把工作区、它的文件与目录，和一次合入（只能指过来，搜不到）放到会话的拓展点 `session.mention-sources` 上（见[作为点名的来源](docs/specs/contents-and-conventions.md#作为点名的来源)）。只依赖声明这个点的契约与 `workspace-contract` |
 
