@@ -128,6 +128,10 @@ catalog:
   '@lezer/highlight': 1.2.5
   # ui-kit：可拖动的横条（`SlideStrip`）的横向拖动。
   swiper: 14.5.0
+  # workspace-ui：「文件」页签的目录树（展开、键盘、读屏的属性）与只画看得见的行。
+  '@headless-tree/core': 1.8.1
+  '@headless-tree/react': 1.8.1
+  '@tanstack/react-virtual': 3.15.4
   mermaid: 11.17.2
   '@testing-library/react': 16.3.3
   '@testing-library/dom': 10.4.2

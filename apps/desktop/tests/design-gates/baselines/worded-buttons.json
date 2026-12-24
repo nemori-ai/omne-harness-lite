@@ -43,6 +43,9 @@
     "packages/execution/browser-ui/src/view/tab-card.tsx | 收起": {
       "choice": 1
     },
+    "packages/file-view/file-view-ui/src/view/worksheet-reader.tsx | {item.name}": {
+      "name": 1
+    },
     "packages/goal/goal-ui/src/view/goal-panel.tsx | 改成这样": {
       "commit": 1
     },
@@ -84,9 +87,6 @@
     },
     "packages/media/media-ui/src/view/attachment-tray.tsx | 打开系统设置": {
       "primary": 1
-    },
-    "packages/file-view/file-view-ui/src/view/worksheet-reader.tsx | {item.name}": {
-      "name": 1
     },
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {
       "primary": 1
@@ -156,6 +156,12 @@
     },
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {
       "name": 1
+    },
+    "packages/workspace/workspace-ui/src/view/file-found-view.tsx | 也找被忽略的": {
+      "choice": 1
+    },
+    "packages/workspace/workspace-ui/src/view/files-tab.tsx | 选工作区": {
+      "primary": 1
     },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 授予参与": {
       "commit": 1

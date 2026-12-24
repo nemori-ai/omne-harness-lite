@@ -338,6 +338,7 @@ system
       session.runs-ended  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.side  [list, v1.2]
+        workspace.files  [effective, workspace-ui#1]
         goal  [effective, goal-ui#1]
         browser  [effective, browser-ui#1]
         usage  [effective, usage-ui#1]
@@ -839,6 +840,10 @@ system
         usage.panel.menu
           usage-ui#1  [effective]
         workspace.detail
+          workspace-ui#1  [effective]
+        workspace.file
+          workspace-ui#1  [effective]
+        workspace.files
           workspace-ui#1  [effective]
         workspace.instance
           workspace-ui#1  [effective]

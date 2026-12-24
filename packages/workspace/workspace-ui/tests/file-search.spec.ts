@@ -1,0 +1,90 @@
+import { expect, it } from 'vitest'
+import { fileReads } from '../src/model/file-reads.ts'
+import { FileSearch, type FoundFile } from '../src/model/file-search.ts'
+import { rootsOf } from '../src/model/file-tree.ts'
+import { fakeFiles, place, settle, tenant } from './fixtures/fake-files.ts'
+
+const idle = async () => {
+  for (let round = 0; round < 6; round += 1) await settle()
+}
+const paths = (files: readonly FoundFile[]) => files.map(file => file.path)
+
+function setup(files: Parameters<typeof fakeFiles>[0], places: readonly object[] = [place()]) {
+  const fake = fakeFiles(files)
+  const search = new FileSearch(fileReads(fake.client), rootsOf(tenant, places as never))
+  return { fake, search }
+}
+
+it('looks for names and for content: names that begin with it first, lines under their file', async () => {
+  const { search } = setup({
+    'docs/my-cart.md': 'nothing',
+    'src/cart.ts': 'let cart\nlet x\nthe CART again',
+    'src/page.ts': 'open cart',
+  })
+  search.ask(' cart ')
+  expect(search.found.looking).toBe(true)
+  await idle()
+  const { names, contents, looking, more, skipped } = search.found
+  expect(paths(names)).toEqual(['src/cart.ts', 'docs/my-cart.md'])
+  expect(contents.map(file => [file.path, file.lines.map(line => line.number)])).toEqual([
+    ['src/cart.ts', [1, 3]],
+    ['src/page.ts', [1]],
+  ])
+  expect([looking, more]).toEqual([false, false])
+  expect(skipped).toEqual([{ why: 'ignored', count: 2 }])
+})
+
+it('a page at a time, going on where it stopped and never twice over', async () => {
+  const many = Array.from({ length: 250 }, (_, at) => `note${String(at).padStart(3, '0')}.md`)
+  const { fake, search } = setup(Object.fromEntries(many.map(name => [name, ''])))
+  search.ask('note')
+  await idle()
+  expect(paths(search.found.names)).toEqual(many.slice(0, 100))
+  expect(search.found.more).toBe(true)
+  search.readMore()
+  search.readMore()
+  await idle()
+  expect(paths(search.found.names)).toEqual(many.slice(0, 200))
+  search.readMore()
+  await idle()
+  expect(paths(search.found.names)).toEqual(many)
+  expect(search.found.more).toBe(false)
+  expect(
+    fake.asked.filter(each => (each.body['pattern'] as { by: string }).by === 'name'),
+  ).toHaveLength(3)
+})
+
+it('a new question ends the one before; an empty one clears what was found', async () => {
+  const { search } = setup({ 'a.md': 'one', 'b.md': 'two' })
+  search.ask('one')
+  search.ask('two')
+  await idle()
+  expect(paths(search.found.contents)).toEqual(['b.md'])
+  search.ask('')
+  await idle()
+  expect(search.found).toMatchObject({ query: '', names: [], contents: [], looking: false })
+})
+
+it('what is ignored is looked through when asked to', async () => {
+  const { fake, search } = setup({ 'a.md': 'one' })
+  search.ask('one')
+  await idle()
+  search.ask('one', true)
+  await idle()
+  expect(fake.asked.map(each => each.body['everything'])).toEqual([false, false, true, true])
+  expect(search.found).toMatchObject({ everything: true, skipped: [] })
+})
+
+it('every workspace is looked through from what of it is attached; one that cannot be says why, once', async () => {
+  const { fake, search } = setup({ 'docs/x.md': 'one' }, [
+    place({ subdirectory: 'docs' }),
+    place({ instance: 'wsi_2', name: 'old', standing: { kind: 'unusable', reason: '不在了' } }),
+  ])
+  search.ask('one')
+  await idle()
+  expect(new Set(fake.paths('find-files'))).toEqual(new Set(['docs']))
+  fake.offline(true)
+  search.ask('two')
+  await idle()
+  expect(search.found.failures).toEqual([{ name: 'shop', reason: '连不上服务' }])
+})

@@ -203,6 +203,12 @@ catalogs:
     '@ffprobe-installer/ffprobe':
       specifier: 2.1.2
       version: 2.1.2
+    '@headless-tree/core':
+      specifier: 1.8.1
+      version: 1.8.1
+    '@headless-tree/react':
+      specifier: 1.8.1
+      version: 1.8.1
     '@jscpd/core':
       specifier: 4.0.1
       version: 4.0.1
@@ -260,6 +266,9 @@ catalogs:
     '@tailwindcss/vite':
       specifier: 4.3.3
       version: 4.3.3
+    '@tanstack/react-virtual':
+      specifier: 3.15.4
+      version: 3.15.4
     '@testing-library/dom':
       specifier: 10.4.2
       version: 10.4.2
@@ -11457,9 +11466,21 @@ importers:
 
   packages/workspace/workspace-ui:
     dependencies:
+      '@headless-tree/core':
+        specifier: 'catalog:'
+        version: 1.8.1
+      '@headless-tree/react':
+        specifier: 'catalog:'
+        version: 1.8.1(@headless-tree/core@1.8.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@omne-harness/client-assembly':
         specifier: workspace:*
         version: link:../../access/client-assembly
+      '@omne-harness/file-kind':
+        specifier: workspace:*
+        version: link:../../common/file-kind
+      '@omne-harness/file-view-contract':
+        specifier: workspace:*
+        version: link:../../file-view/file-view-contract
       '@omne-harness/public-contract':
         specifier: workspace:*
         version: link:../../access/public-contract
@@ -11475,6 +11496,9 @@ importers:
       '@omne-harness/workspace-protocol':
         specifier: workspace:*
         version: link:../workspace-protocol
+      '@tanstack/react-virtual':
+        specifier: 'catalog:'
+        version: 3.15.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react:
         specifier: 'catalog:'
         version: 19.3.0
@@ -12419,6 +12443,16 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@headless-tree/core@1.8.1':
+    resolution: {integrity: sha512-SdHt9wuKpdenb4HT3d07alT3lor/8qStUNnCx1uw9z4ATghfnpC6JkpBeziWWtB7r/d0DC04oVcrVS/aq17h2Q==}
+
+  '@headless-tree/react@1.8.1':
+    resolution: {integrity: sha512-ascPdEgb/oDpbPJond1ptBkXQw3BlYtlOR3v+VO2J+YiR+Iqq3evaKJoea7+hFebfjBCoUaCYuKF8z4iA1ONjg==}
+    peerDependencies:
+      '@headless-tree/core': '*'
+      react: '*'
+      react-dom: '*'
 
   '@hono/node-server@2.1.6':
     resolution: {integrity: sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ==}
@@ -14925,6 +14959,15 @@ packages:
     resolution: {integrity: sha512-yYU8cogLeSh/ms2jh8Fj7jaba/EWa7Ja6GoUqYZaraEuCI5YS6ms6ObZgjjedm+jm6XZjdNRWBpPP6Z86oOxcw==}
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
+
+  '@tanstack/react-virtual@3.15.4':
+    resolution: {integrity: sha512-8rUSxvSzWmIAHYgPx+7aQ1TKOSdHw3WfqU71Z385vBo+z8doMopmnTSqIvLw4oHIJ5Cb1R5U82f7Q1TqoikXjQ==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  '@tanstack/virtual-core@3.22.2':
+    resolution: {integrity: sha512-z/4l0ofpCPSTQPOlKp7BEzCr0ojvKwjJ1RYadtgILUqhTM15hsRPJ5nCKCWRiphZzqT9tBJjBD+Ol81FgK+PCg==}
 
   '@testing-library/dom@10.4.2':
     resolution: {integrity: sha512-yzr2S9HyAIdhz2/6qHgbs665Q7PKVcDF05vsOlHPxG1mo36gKVesdYVeDLnXgfjJ03CrKRk08knc6+E/9m8v2Q==}
@@ -19845,6 +19888,14 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
+  '@headless-tree/core@1.8.1': {}
+
+  '@headless-tree/react@1.8.1(@headless-tree/core@1.8.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@headless-tree/core': 1.8.1
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+
   '@hono/node-server@2.1.6(hono@4.13.19)':
     dependencies:
       hono: 4.13.19
@@ -22101,6 +22152,14 @@ snapshots:
       '@tailwindcss/oxide': 4.3.3
       tailwindcss: 4.3.3
       vite: 8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  '@tanstack/react-virtual@3.15.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      '@tanstack/virtual-core': 3.22.2
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+
+  '@tanstack/virtual-core@3.22.2': {}
 
   '@testing-library/dom@10.4.2':
     dependencies:

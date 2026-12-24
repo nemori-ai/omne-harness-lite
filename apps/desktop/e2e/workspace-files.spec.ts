@@ -1,0 +1,371 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Page } from '@playwright/test'
+import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
+import { signUp } from './desk.ts'
+import { expect, REPLY, test as base } from './desktop.ts'
+import { clientsOf, startLiveStack, streamed } from './live-stack.ts'
+
+/** Where the shots go when a run names a directory; otherwise into the test's own output. */
+const SHOTS = process.env['OMNE_E2E_WORKSPACE_SHOTS']
+
+const LINES = Array.from(
+  { length: 120 },
+  (_, at) => `export const price${String(at)} = ${String(at)}`,
+)
+const CART = [
+  "import { priceOf } from './price.ts'",
+  '',
+  'export function total(lines, coupon) {',
+  '  const sum = lines.reduce((all, l) => all + priceOf(l) * l.count, 0)',
+  '  const off = coupon ? coupon.off : 0',
+  '  return sum - off',
+  '}',
+  '',
+  ...LINES,
+  '',
+].join('\n')
+const EXPIRES = "import { expired } from './coupon.ts'\n"
+
+/** What the agent does when a person says one of these: calls Files once, then says it is done. */
+const DOES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  过期的优惠券不要算: {
+    command: 'write',
+    intent: '改 src/cart.ts，过期的优惠券不算',
+    params: { path: 'src/cart.ts', text: EXPIRES + CART, mode: 'replace' },
+  },
+  把周报交给我: {
+    command: 'publish',
+    intent: '交付 docs/周报.md',
+    params: { path: 'docs/周报.md' },
+  },
+}
+
+function scripted(asked: Asked) {
+  const { model } = asked
+  const at = asked.said.findLastIndex(said => said.from === 'person')
+  const does = Object.entries(DOES).find(([words]) => asked.said[at]?.text.includes(words))
+  const done = asked.said.slice(at + 1).some(said => said.from === 'tool')
+  if (does === undefined || done)
+    return streamed([
+      { model, choices: [{ delta: { content: done ? '好了。' : REPLY } }] },
+      { choices: [{ delta: {}, finish_reason: 'stop' }] },
+    ])
+  const call = {
+    index: 0,
+    id: `call_files_${String(at)}`,
+    type: 'function',
+    function: { name: 'Files', arguments: JSON.stringify(does[1]) },
+  }
+  return streamed([
+    { model, choices: [{ delta: { tool_calls: [call] } }] },
+    { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+  ])
+}
+
+const test = base.extend<{ shop: string }, { server: string }>({
+  server: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies
+    async ({}, provide) => {
+      const stack = await startLiveStack(scripted, offer => offer)
+      await provide(stack.origin)
+      await stack.stop()
+    },
+    { scope: 'worker' },
+  ],
+  // oxlint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies
+  shop: async ({}, provide) => {
+    const above = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-files-')))
+    const root = join(above, 'shop')
+    for (const directory of ['src', 'docs', 'assets', 'node_modules/left-pad'])
+      mkdirSync(join(root, directory), { recursive: true })
+    writeFileSync(join(root, '.gitignore'), 'node_modules/\n')
+    writeFileSync(join(root, 'README.md'), '# 小店\n')
+    writeFileSync(
+      join(root, 'node_modules/left-pad/index.js'),
+      'module.exports = coupon => coupon\n',
+    )
+    writeFileSync(join(root, 'src/cart.ts'), CART)
+    writeFileSync(
+      join(root, 'src/coupon.ts'),
+      'export const expired = coupon => coupon.until < now()\n',
+    )
+    writeFileSync(join(root, 'src/index.ts'), "export * from './cart.ts'\n")
+    writeFileSync(join(root, 'docs/index.ts'), 'export {}\n')
+    writeFileSync(
+      join(root, 'docs/周报.md'),
+      '# 周报\n\n结算页加了优惠券，见[购物车](../src/cart.ts)。\n',
+    )
+    for (let at = 0; at < 10_000; at += 1)
+      writeFileSync(join(root, 'assets', `icon-${String(at).padStart(5, '0')}.svg`), '<svg/>')
+    await provide(root)
+    rmSync(above, { recursive: true, force: true })
+  },
+})
+
+/** The part of an element the journey reads; the e2e program has no DOM library to take it from. */
+type Drawn = {
+  textContent: string | null
+  getBoundingClientRect(): { top: number }
+  querySelectorAll(query: string): Iterable<Drawn>
+}
+
+const side = (page: Page) => page.locator('.omne-session-side')
+const rowOf = (page: Page, name: string) => side(page).getByRole('treeitem', { name, exact: true })
+const field = (page: Page) => side(page).getByRole('combobox', { name: '按名字或内容找' })
+const tab = (page: Page, name: string) =>
+  side(page).getByRole('button', { name, exact: true }).and(page.locator('[data-segment]'))
+const code = (page: Page) => side(page).locator('.omne-preview-pane:not([hidden]) .cm-content')
+
+/** Whether one element of the side area stands whole within the strip that slides it. */
+async function inSight(page: Page, element: string, strip: string): Promise<boolean> {
+  const [item, room] = await Promise.all(
+    [element, strip].map(each => side(page).locator(each).boundingBox()),
+  )
+  return (
+    item != null &&
+    room != null &&
+    item.x >= room.x - 1 &&
+    item.x + item.width <= room.x + room.width + 1
+  )
+}
+
+async function say(page: Page, words: string): Promise<void> {
+  await page.getByRole('textbox', { name: '输入消息' }).fill(words)
+  await page.getByRole('button', { name: '发送' }).click()
+}
+
+test('不离开对话看工作区里的文件：树、搜索、单击打开，agent 改了就在原处跟着变，交付的文件也在同一处', async ({
+  launchApp,
+  server,
+  shop,
+}, testInfo) => {
+  test.setTimeout(300_000)
+  const { app, page } = await launchApp()
+  let taken = 0
+  const shot = async (name: string): Promise<void> => {
+    taken += 1
+    const file = `${String(taken).padStart(2, '0')}-${name}.png`
+    await page.screenshot({
+      path: SHOTS === undefined ? testInfo.outputPath(file) : join(SHOTS, file),
+    })
+  }
+  await app.evaluate(({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows().find(
+      each => !/\/(desk|shot|widget)\.html|^about:blank$/u.test(each.webContents.getURL()),
+    )
+    main?.setContentSize(1440, 900)
+  })
+  await signUp(page)
+  const { clients, tenant } = await clientsOf(app, server)
+  const registered = await clients.workspace.register({
+    tenant,
+    operation: 'shop-of-the-journey',
+    address: shop,
+  })
+  expect(registered.outcome).toBe('succeeded')
+  await page.getByRole('button', { name: '新建会话' }).click()
+  await expect(page.getByRole('textbox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
+  await say(page, '你好')
+  await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
+    timeout: 60_000,
+  })
+
+  await test.step('没有挂工作区：页签照实说', async () => {
+    await page.getByRole('button', { name: 'Agent', exact: true }).click()
+    await tab(page, '文件').click()
+    await expect(side(page).getByText('这个会话没有挂工作区。')).toBeVisible()
+    await shot('no-workspace')
+  })
+
+  await test.step('选上工作区开一个会话', async () => {
+    await page.getByRole('button', { name: '新会话的工作区' }).click()
+    await page.getByRole('menuitemradio', { name: 'shop' }).click()
+    await page.getByRole('button', { name: /新建会话/u }).click()
+    await expect(page.getByRole('heading', { name: '正在建会话' })).toHaveCount(0, {
+      timeout: 90_000,
+    })
+    await say(page, '看看购物车')
+    await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
+      timeout: 60_000,
+    })
+    await page.getByRole('button', { name: 'Agent', exact: true }).click()
+  })
+
+  await test.step('侧边区停在「文件」，直接是它的文件：目录在前，被忽略的标淡', async () => {
+    await expect(rowOf(page, 'README.md')).toBeVisible({ timeout: 30_000 })
+    await expect(side(page).locator('.workspace-files-of')).toContainText('shop')
+    await expect(rowOf(page, 'node_modules')).toHaveAttribute('data-ignored', 'true')
+    await shot('tree')
+  })
+
+  await test.step('重新打开这个会话，侧边区缺省停在「文件」，页签排第一', async () => {
+    await page.reload()
+    await page.locator('.omne-session-item').first().click({ timeout: 30_000 })
+    await page.getByRole('button', { name: 'Agent', exact: true }).click()
+    await expect(rowOf(page, 'src')).toBeVisible({ timeout: 30_000 })
+    await expect(side(page).locator('[data-segment]').first()).toHaveText('文件')
+  })
+
+  await test.step('一万个文件的目录：滚得动，只画看得见的行', async () => {
+    await rowOf(page, 'assets').click()
+    await expect(rowOf(page, 'icon-00000.svg')).toBeVisible({ timeout: 30_000 })
+    const list = side(page).locator('.workspace-files-rows')
+    await list.hover()
+    for (let turn = 0; turn < 12; turn += 1) await page.mouse.wheel(0, 4000)
+    await expect(rowOf(page, 'icon-00000.svg')).toHaveCount(0)
+    await expect.poll(() => side(page).getByRole('treeitem').count()).toBeGreaterThan(10)
+    expect(await side(page).getByRole('treeitem').count()).toBeLessThan(70)
+    await shot('ten-thousand')
+    await list.evaluate((element: { scrollTop: number }) => {
+      element.scrollTop = 0
+    })
+    await rowOf(page, 'assets').click()
+    await expect(rowOf(page, 'README.md')).toBeVisible()
+  })
+
+  await test.step('按内容找到一个文件，结果在原处；点一下在「预览」里打开', async () => {
+    await field(page).fill('coupon.off')
+    const line = side(page).getByRole('option').filter({ hasText: 'coupon.off' })
+    await expect(line).toHaveCount(1, { timeout: 30_000 })
+    await shot('found')
+    await line.click()
+    await expect(code(page)).toContainText('priceOf', { timeout: 30_000 })
+    await expect(side(page).locator('.omne-preview-name')).toHaveText('cart.tssrc/cart.ts')
+    await shot('opened')
+  })
+
+  await test.step('同一个文件只开一个标签；两个同名的分得清', async () => {
+    await tab(page, '文件').click()
+    await field(page).press('Escape')
+    await rowOf(page, 'src').click()
+    await rowOf(page, 'cart.ts').click()
+    await expect(side(page).getByRole('tab')).toHaveCount(1)
+    await tab(page, '文件').click()
+    await rowOf(page, 'index.ts').click()
+    await expect(side(page).getByRole('tab')).toHaveCount(2)
+    await tab(page, '文件').click()
+    await rowOf(page, 'docs').click()
+    await expect(rowOf(page, 'index.ts')).toHaveCount(2)
+    await rowOf(page, 'index.ts').first().click()
+    await expect(side(page).getByRole('tab')).toHaveCount(3)
+    await expect(side(page).getByRole('tab').nth(1)).toHaveText('index.ts src/index.ts')
+    await expect(side(page).getByRole('tab').nth(2)).toHaveText('index.ts docs/index.ts')
+    await shot('same-name')
+  })
+
+  await test.step('agent 改了正开着的文件：字当场跟着变，人停在哪仍在哪', async () => {
+    await tab(page, '文件').click()
+    await rowOf(page, 'cart.ts').click()
+    await expect(side(page).getByRole('tab')).toHaveCount(3)
+    await expect
+      .poll(() => inSight(page, '.omne-preview-tab[data-active=true]', '.omne-preview-tab-strip'))
+      .toBe(true)
+    const scroller = side(page).locator('.omne-preview-pane:not([hidden]) .cm-scroller')
+    await scroller.evaluate((element: { scrollTop: number }) => {
+      element.scrollTop = 900
+    })
+    const firstLine = () =>
+      scroller.evaluate((element: Drawn) => {
+        const topOf = (each: Drawn): number => Math.round(each.getBoundingClientRect().top)
+        const top = topOf(element)
+        const line = [...element.querySelectorAll('.cm-line')].find(each => topOf(each) >= top)
+        const number = [...element.querySelectorAll('.cm-lineNumbers .cm-gutterElement')].find(
+          each => line !== undefined && topOf(each) === topOf(line),
+        )
+        return {
+          text: line?.textContent,
+          at: line === undefined ? null : topOf(line) - top,
+          number: Number(number?.textContent),
+        }
+      })
+    await expect.poll(async () => (await firstLine()).text, { timeout: 5_000 }).toContain('price')
+    const before = await firstLine()
+    await say(page, '过期的优惠券不要算')
+    await expect
+      .poll(() => readFileSync(join(shop, 'src/cart.ts'), 'utf8').startsWith(EXPIRES), {
+        timeout: 60_000,
+      })
+      .toBe(true)
+    // The line that came in at the top moves nothing in sight: the same line is one further down the file.
+    await expect
+      .poll(firstLine, { timeout: 15_000 })
+      .toEqual({ ...before, number: before.number + 1 })
+    await shot('changed-in-place')
+    await scroller.evaluate((element: { scrollTop: number }) => {
+      element.scrollTop = 0
+    })
+    await expect(code(page)).toContainText('expired', { timeout: 15_000 })
+    await shot('changed')
+  })
+
+  await test.step('别处改了、删了：回到窗口就看得见', async () => {
+    writeFileSync(join(shop, 'src/tax.ts'), 'export const tax = 0.13\n')
+    renameSync(join(shop, 'src/cart.ts'), join(shop, 'src/basket.ts'))
+    await page.evaluate("window.dispatchEvent(new Event('focus'))")
+    await expect(side(page).getByText('这个文件已经不在了，看到的是它最后的样子。')).toBeVisible({
+      timeout: 15_000,
+    })
+    await shot('gone')
+    await tab(page, '文件').click()
+    await expect(rowOf(page, 'tax.ts')).toBeVisible({ timeout: 15_000 })
+    await expect(rowOf(page, 'cart.ts')).toHaveCount(0)
+  })
+
+  await test.step('agent 交付的文件点开在同一处，写明是这次对话交付的', async () => {
+    await say(page, '把周报交给我')
+    await page.getByRole('button', { name: '预览文件' }).click({ timeout: 60_000 })
+    await expect(side(page).getByRole('heading', { name: '周报' })).toBeVisible({ timeout: 30_000 })
+    await expect(side(page).locator('.omne-preview-name:visible')).toHaveText(
+      '周报.md这次对话交付的',
+    )
+    await shot('delivered')
+  })
+
+  await test.step('窄时页签左右拖，「收起侧边区」留在行尾', async () => {
+    const strip = side(page).locator('.omne-session-side-tabs')
+    const fold = side(page).getByRole('button', { name: '收起侧边区' })
+    const divider = side(page).getByRole('separator')
+    await divider.focus()
+    await divider.press('Home')
+    const inside = async (): Promise<boolean> => {
+      const [room, button, panel] = await Promise.all(
+        [strip, fold, side(page)].map(each => each.boundingBox()),
+      )
+      const kept =
+        room != null &&
+        button != null &&
+        panel != null &&
+        button.x >= room.x + room.width &&
+        button.x + button.width <= panel.x + panel.width + 1
+      return (
+        kept &&
+        (await inSight(page, '[data-segment][aria-pressed=true]', '.omne-session-side-tabs'))
+      )
+    }
+    await expect.poll(inside, { timeout: 5_000 }).toBe(true)
+    await shot('narrow')
+    const room = await strip.boundingBox()
+    if (room === null) throw new Error('no strip of tabs')
+    const y = room.y + room.height / 2
+    await page.mouse.move(room.x + 40, y)
+    await page.mouse.down()
+    await page.mouse.move(room.x + room.width - 10, y, { steps: 12 })
+    await page.mouse.up()
+    await expect(tab(page, '预览')).toHaveAttribute('aria-pressed', 'true')
+    await tab(page, '文件').click({ timeout: 5_000 })
+    await expect.poll(inside, { timeout: 5_000 }).toBe(true)
+    await shot('narrow-first')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await shot('narrow-dark')
+  })
+})

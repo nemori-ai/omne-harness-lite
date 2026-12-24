@@ -110,6 +110,8 @@ import {
   sessionReadsUiModule,
   sessionModelChoiceKey,
   sessionPickerKey,
+  sessionPreviewKey,
+  sessionResourcesKey,
   sessionRunsEndedKey,
   sessionRunFailure,
   sessionSide,
@@ -131,9 +133,10 @@ import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
 import {
+  createWorkspaceUiModule,
+  WORKSPACE_FILES_ID,
   WORKSPACES_PAGE_ID,
   workspaceChoicesKey,
-  workspaceUiModule,
 } from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
 import { PDF_DATA } from '../shared/pdf-data.ts'
@@ -319,6 +322,7 @@ function pageModules(
       fileViewer: fileViewerKey,
       modelChoices: modelChoicesKey,
       workspaceChoices: workspaceChoicesKey,
+      placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
       drbChoices: drbChoicesKey,
@@ -385,7 +389,10 @@ function pageModules(
       assets: assetGovernanceKey,
       modelChoice: sessionModelChoiceKey,
     }),
-    workspaceUiModule,
+    createWorkspaceUiModule({
+      files: { side: sessionSide, attached: sessionResourcesKey, place: sessionPreviewKey },
+      store,
+    }),
     createDrbUiModule({
       sessions: sessionPickerKey,
       objectPickers: notificationObjectPicker,

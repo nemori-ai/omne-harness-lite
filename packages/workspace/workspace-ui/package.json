@@ -22,7 +22,8 @@
   },
   "files": [
     "dist",
-    "src/view/workspace-ui.css"
+    "src/view/workspace-ui.css",
+    "src/view/files.css"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -32,12 +33,17 @@
     "test:slow": "vitest run --mode slow --typecheck.enabled=false"
   },
   "dependencies": {
+    "@headless-tree/core": "catalog:",
+    "@headless-tree/react": "catalog:",
     "@omne-harness/client-assembly": "workspace:*",
+    "@omne-harness/file-kind": "workspace:*",
+    "@omne-harness/file-view-contract": "workspace:*",
     "@omne-harness/public-contract": "workspace:*",
     "@omne-harness/sdk": "workspace:*",
     "@omne-harness/shell-contract": "workspace:*",
     "@omne-harness/ui-kit": "workspace:*",
     "@omne-harness/workspace-protocol": "workspace:*",
+    "@tanstack/react-virtual": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },
