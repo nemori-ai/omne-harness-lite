@@ -73,8 +73,7 @@
   }
   .browser-top,
   .browser-strip,
-  .browser-bar,
-  .browser-hold {
+  .browser-bar {
     display: flex;
     align-items: center;
     gap: var(--omne-space-inline);
@@ -115,62 +114,6 @@
   .browser-address {
     flex: 1;
   }
-  .browser-hold {
-    flex-wrap: wrap;
-    padding: var(--omne-space-inline);
-    border-radius: var(--omne-radius-control);
-    background: var(--omne-surface-panel-soft);
-  }
-  .browser-hold[data-tone='asked'] {
-    background: var(--omne-caution-fill);
-    color: var(--omne-caution-ink);
-  }
-  .browser-hold-says {
-    flex: 1 1 calc(var(--spacing) * 40);
-    margin: 0;
-    font-size: var(--omne-text-ui);
-  }
-  .browser-hold > [data-nudged] {
-    outline: var(--omne-ring-width) solid var(--omne-line-focus);
-    outline-offset: var(--omne-ring-offset);
-  }
-  .browser-stage {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    overflow: clip;
-    overflow-clip-margin: var(--omne-ring-room);
-    border-radius: var(--omne-radius-control);
-    background: var(--omne-surface-field);
-    box-shadow: var(--omne-elevation-hairline);
-  }
-  .browser-stage[data-tone='mine']::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border: var(--omne-ring-width) solid var(--omne-accent);
-    border-radius: inherit;
-    pointer-events: none;
-  }
-  .browser-page {
-    position: relative;
-    width: 100%;
-  }
-  .browser-picture {
-    display: block;
-    width: 100%;
-    height: 100%;
-    touch-action: none;
-  }
-  .browser-stage:is(
-      [data-tone='locked'],
-      [data-link='away'],
-      [data-link='closed'],
-      [data-link='refused']
-    )
-    .browser-picture {
-    filter: grayscale(0.7) opacity(0.6);
-  }
   .browser-keys {
     position: absolute;
     width: 1px;
@@ -179,19 +122,6 @@
     opacity: 0;
     resize: none;
     pointer-events: none;
-  }
-  .browser-agent {
-    position: absolute;
-    padding: 0 var(--omne-space-inline);
-    border-radius: 0 var(--omne-radius-pill) var(--omne-radius-pill) var(--omne-radius-pill);
-    background: var(--omne-accent);
-    color: var(--omne-accent-ink);
-    font-size: var(--omne-text-caption);
-    pointer-events: none;
-    transition: transform var(--omne-motion-feedback) var(--omne-motion-ease);
-  }
-  .browser-agent[data-pressed='true'] {
-    transform: scale(0.9);
   }
   .browser-anchor {
     position: absolute;
@@ -242,15 +172,6 @@
   .browser-told {
     position: absolute;
     inset: auto var(--omne-space-inline) var(--omne-space-inline);
-    pointer-events: none;
-  }
-  .browser-veil {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    margin: 0;
-    color: var(--omne-ink-primary);
     pointer-events: none;
   }
 }

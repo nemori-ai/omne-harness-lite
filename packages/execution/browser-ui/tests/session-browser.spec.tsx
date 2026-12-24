@@ -2,7 +2,7 @@
 import type { BrowserSight, BrowserTabView } from '@omne-harness/browser-protocol'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
-import { BrowserWatch, Looks, SessionBrowser } from '../src/index.ts'
+import { Looks, SessionBrowser, tabsHeard } from '../src/index.ts'
 import { agentTab, cardTab, fakeClient, held, SESSION, TENANT } from './fixtures/client.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { face, picture, stubDecoder } from './fixtures/pictures.ts'
@@ -36,7 +36,7 @@ afterEach(() => {
 async function shown(tabs?: readonly BrowserTabView[]) {
   const fake = fakeClient(tabs)
   const looks = new Looks()
-  const watch = new BrowserWatch({ client: fake.client, tenant: TENANT })
+  const watch = tabsHeard(fake.client, TENANT)
   render(
     <SessionBrowser
       client={fake.client}
@@ -241,7 +241,7 @@ it('does not show an old picture as the page of now: says when it is cut off, cl
   sights.at(-1)?.end({ kind: 'uncertain' })
   await settle()
   expect(document.body.textContent).toContain('正在重新连上')
-  expect(document.querySelector('.browser-stage')?.getAttribute('data-link')).toBe('away')
+  expect(document.querySelector('.omne-live-stage')?.getAttribute('data-link')).toBe('away')
   expect(words()).toEqual(['接管', '熔断'])
 })
 

@@ -1,78 +1,32 @@
 import type { BrowserInput } from '@omne-harness/browser-protocol'
-import { LoadingState, Textarea, useSettleCue } from '@omne-harness/ui-kit'
 import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type RefObject,
-  type KeyboardEvent,
-  type PointerEvent,
-} from 'react'
+  AgentMark,
+  LiveStage,
+  operates,
+  Textarea,
+  useLiveRoom,
+  type LiveRoom,
+  type StageWords,
+} from '@omne-harness/ui-kit'
+import { useEffect, useRef, type RefObject, type KeyboardEvent, type PointerEvent } from 'react'
 import { siteOf } from '../model/answers.ts'
-import { operates, type Link, type TabSightState } from '../model/tab-sight.ts'
+import type { TabSightState } from '../model/tab-sight.ts'
 import { keyed, pointed, wheeled } from '../model/typing.ts'
-import type { Room } from '../model/watched-tab.ts'
 import { browserStage } from '../parts.ts'
 import { PageQuestion, type Replies } from './page-question.tsx'
 
 const SHARE = 10_000
-const SETTLED_MS = 80
 /** Presses this close in time and place are one press more than the last. */
 const AGAIN_MS = 450
 const AGAIN_PX = 5
 const CARET_LEAST = 16
 const CARET_MOST = 40
 
-const VEILS: Readonly<Partial<Record<Link, string>>> = {
+const WORDS: StageWords = {
+  reading: '正在打开画面',
   away: '和浏览器断开了，正在重新连上',
   closed: '这一页已经关了',
   refused: '你现在看不了这一页',
-}
-
-function useRoom(stage: RefObject<HTMLElement | null>, onRoom: (room?: Room) => void): number {
-  const [width, setWidth] = useState(0)
-  const told = useRef(onRoom)
-  told.current = onRoom
-  useLayoutEffect(() => {
-    const element = stage.current
-    if (element === null) return undefined
-    let later: ReturnType<typeof setTimeout> | undefined
-    const tell = () => {
-      const { clientWidth: width, clientHeight: height } = element
-      const seen = width * height > 0 && document.visibilityState === 'visible'
-      const pixels = Math.round(width * window.devicePixelRatio)
-      told.current(seen ? { width, height, pixels } : undefined)
-    }
-    const changed = () => {
-      setWidth(element.clientWidth)
-      clearTimeout(later)
-      later = setTimeout(tell, SETTLED_MS)
-    }
-    setWidth(element.clientWidth)
-    tell()
-    const observer = new ResizeObserver(changed)
-    observer.observe(element)
-    document.addEventListener('visibilitychange', tell)
-    return () => {
-      clearTimeout(later)
-      observer.disconnect()
-      document.removeEventListener('visibilitychange', tell)
-    }
-  }, [stage])
-  return width
-}
-
-function AgentHand({ at, pressed }: NonNullable<TabSightState['agent']>) {
-  const where = {
-    left: `${String((at.x / SHARE) * 100)}%`,
-    top: `${String((at.y / SHARE) * 100)}%`,
-  }
-  return (
-    <span className="browser-agent" data-pressed={pressed} style={where}>
-      agent
-    </span>
-  )
 }
 
 type Hands = Readonly<{
@@ -188,55 +142,57 @@ export function PageStage({
   canvas: RefObject<HTMLCanvasElement | null>
   keys: RefObject<HTMLTextAreaElement | null>
   busy: boolean
-  onRoom: (room?: Room) => void
+  onRoom: (room?: LiveRoom) => void
   onBarred: () => void
   replies: Replies
 }>) {
   const stage = useRef<HTMLDivElement>(null)
-  const width = useRoom(stage, onRoom)
+  const width = useLiveRoom(stage, onRoom)
   const { hold, face, link, agent, asked } = state
   const mine = operates(hold) && link === 'live'
   const scale = face === null || width === 0 ? 1 : width / face.width
   const hands = { mine, scale, onDo: replies.act, onBarred }
   const pointer = usePointer(canvas, keys, hands)
   const typing = useTyping(hands)
-  const veil = VEILS[link]
-  const shape =
-    face === null ? {} : { aspectRatio: `${String(face.width)} / ${String(face.height)}` }
   const watched = hold?.holder === 'agent' && !hold.locked && busy && link === 'live'
-  const tone = hold?.locked === true ? 'locked' : mine ? 'mine' : 'watching'
-  useSettleCue(stage, tone)
   return (
-    <div
-      ref={stage}
-      className="browser-stage"
-      data-tone={tone}
-      data-link={link}
+    <LiveStage
+      stage={stage}
+      canvas={canvas}
+      size={face}
+      tone={hold?.locked === true ? 'locked' : mine ? 'mine' : 'watching'}
+      link={link}
+      label={face === null ? '网页的画面' : `网页的画面：${face.title || face.url}`}
+      words={WORDS}
+      picture={{
+        style: { cursor: mine ? state.cursor : 'default' },
+        onContextMenu: event => event.preventDefault(),
+        ...pointer,
+      }}
+      over={
+        <>
+          <Textarea
+            ref={keys}
+            className="browser-keys"
+            aria-label="往网页里打字"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            disabled={!mine}
+            style={caretStyle(state, scale)}
+            {...typing}
+          />
+          {watched && agent !== null ? (
+            <AgentMark
+              left={agent.at.x / SHARE}
+              top={agent.at.y / SHARE}
+              data-pressed={String(agent.pressed)}
+            />
+          ) : null}
+        </>
+      }
       {...browserStage.props}
     >
-      <div className="browser-page" style={shape}>
-        <canvas
-          ref={canvas}
-          className="browser-picture"
-          role="img"
-          aria-label={face === null ? '网页的画面' : `网页的画面：${face.title || face.url}`}
-          style={{ cursor: mine ? state.cursor : 'default' }}
-          onContextMenu={event => event.preventDefault()}
-          {...pointer}
-        />
-        <Textarea
-          ref={keys}
-          className="browser-keys"
-          aria-label="往网页里打字"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          disabled={!mine}
-          style={caretStyle(state, scale)}
-          {...typing}
-        />
-        {watched && agent !== null ? <AgentHand {...agent} /> : null}
-      </div>
       {asked === null || !mine ? null : (
         <PageQuestion
           key={asked.ask}
@@ -246,12 +202,6 @@ export function PageStage({
           {...replies}
         />
       )}
-      {link === 'reading' ? <LoadingState label="正在打开画面" /> : null}
-      {veil === undefined ? null : (
-        <p className="browser-veil" role="status">
-          {veil}
-        </p>
-      )}
-    </div>
+    </LiveStage>
   )
 }

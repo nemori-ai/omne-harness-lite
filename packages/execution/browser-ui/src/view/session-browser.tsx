@@ -8,17 +8,18 @@ import {
   ReadingIcon,
   ViewIcon,
   type NoticeFact,
+  useReadAgain,
+  type Heard,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { sent, tabsRead, turnNotice, type Answer, type SessionTabs } from '../model/answers.ts'
 import { calling, openedByPerson, shownOf, type Looks } from '../model/looks.ts'
-import type { BrowserClient, BrowserWatch } from '../model/watch.ts'
+import type { BrowserClient } from '../model/client.ts'
 import { browserSession } from '../parts.ts'
 import { LiveTab } from './live-tab.tsx'
 import { TabStrip } from './tab-strip.tsx'
-import { useRead } from './use-read.ts'
 
-type Reach = Readonly<{ client: BrowserClient; tenant: TenantId; watch: BrowserWatch }>
+type Reach = Readonly<{ client: BrowserClient; tenant: TenantId; watch: Heard }>
 
 /** The browser of a session: the tabs it and those it sent out have open, and the one being looked at as it is now. It
  *  goes where the agent goes until the person picks a tab. */
@@ -28,7 +29,7 @@ export function SessionBrowser({
   ...reach
 }: Reach & Readonly<{ session: string; looks: Looks }>) {
   const { client, tenant, watch } = reach
-  const [read, again] = useRead(watch, async () =>
+  const [read, again] = useReadAgain(watch, async () =>
     tabsRead(await sent(() => client['list-tabs']({ tenant, session }))),
   )
   const [notice, setNotice] = useState<NoticeFact | null>(null)

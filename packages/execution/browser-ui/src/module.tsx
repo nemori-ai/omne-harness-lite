@@ -8,8 +8,9 @@ import {
   type ServiceKey,
 } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
+import type { Heard } from '@omne-harness/ui-kit'
 import { Looks } from './model/looks.ts'
-import { BrowserWatch, type BrowserClient } from './model/watch.ts'
+import { tabsHeard, type BrowserClient } from './model/client.ts'
 import { browserParts } from './parts.ts'
 import { BrowserPage } from './view/browser-page.tsx'
 import { SessionBrowser } from './view/session-browser.tsx'
@@ -54,11 +55,11 @@ export function createBrowserUiModule(options: BrowserUiOptions = {}): UiModule 
     apply(shell, { browser: client, side }) {
       const looks = new Looks()
       for (const part of browserParts) part.declare(shell)
-      const watches = new Map<string, BrowserWatch>()
+      const watches = new Map<string, Heard>()
       const reachOf = (scope: string | undefined) => {
         const tenant = scope === undefined ? undefined : readTenantText(scope)
         if (scope === undefined || tenant === undefined) return undefined
-        const watch = watches.get(scope) ?? new BrowserWatch({ client, tenant })
+        const watch = watches.get(scope) ?? tabsHeard(client, tenant)
         watches.set(scope, watch)
         return { client, tenant, watch }
       }

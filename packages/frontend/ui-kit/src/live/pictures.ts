@@ -1,11 +1,14 @@
-import type { Picture } from './tab-sight.ts'
-
+export type LivePicture = Readonly<{
+  number: number
+  codec?: string | undefined
+  width: number
+  height: number
+  bytes: Uint8Array
+}>
 export type Drawn = Readonly<{ width: number; height: number }>
 export type Draw = (image: CanvasImageSource, size: Drawn) => void
 
-/** The pictures of one tab, decoded in the order they came. A picture without a codec needs the one before it, so after
- *  one that would not decode nothing is drawn until `again` brings a picture that stands on its own. */
-export class Pictures {
+export class LivePictures {
   #decoder: VideoDecoder | undefined
   #shape = ''
   #lost = true
@@ -17,7 +20,7 @@ export class Pictures {
     this.#again = again
   }
 
-  take({ number, codec, width, height, bytes }: Picture): void {
+  take({ number, codec, width, height, bytes }: LivePicture): void {
     if (codec !== undefined) this.#ready(codec, width, height)
     if (this.#lost || this.#decoder?.state !== 'configured') return
     const type = codec === undefined ? 'delta' : 'key'
@@ -68,3 +71,15 @@ export class Pictures {
     this.#again()
   }
 }
+
+export const drawnOn =
+  (canvas: Readonly<{ current: HTMLCanvasElement | null }>): Draw =>
+  (image, { width, height }) => {
+    const { current } = canvas
+    if (current === null) return
+    if (current.width !== width || current.height !== height)
+      Object.assign(current, { width, height })
+    current
+      .getContext('2d', { alpha: false, desynchronized: true })
+      ?.drawImage(image, 0, 0, width, height)
+  }

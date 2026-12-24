@@ -1,0 +1,72 @@
+import type { HTMLAttributes, ReactNode, RefObject } from 'react'
+import { useSettleCue } from '../motion/motion.ts'
+import type { DataAttributes } from '../patterns/ai/data-attributes.ts'
+import { LoadingState } from '../patterns/loading-state.tsx'
+import type { Link } from './follow.ts'
+
+export type StageWords = Readonly<Record<'reading' | 'away' | 'closed' | 'refused', string>>
+
+export function LiveStage({
+  stage,
+  canvas,
+  size,
+  tone,
+  link,
+  label,
+  words,
+  picture,
+  over,
+  children,
+  ...part
+}: Readonly<{
+  stage: RefObject<HTMLDivElement | null>
+  canvas: RefObject<HTMLCanvasElement | null>
+  size: Readonly<{ width: number; height: number }> | null
+  tone: 'watching' | 'mine' | 'locked'
+  link: Link
+  label: string
+  words: StageWords
+  picture?: HTMLAttributes<HTMLCanvasElement>
+  over?: ReactNode
+  children?: ReactNode
+}> &
+  DataAttributes) {
+  useSettleCue(stage, tone)
+  const shape =
+    size === null ? {} : { aspectRatio: `${String(size.width)} / ${String(size.height)}` }
+  return (
+    <div ref={stage} className="omne-live-stage" data-tone={tone} data-link={link} {...part}>
+      <div className="omne-live-whole" style={shape}>
+        <canvas
+          ref={canvas}
+          className="omne-live-picture"
+          role="img"
+          aria-label={label}
+          {...picture}
+        />
+        {over}
+      </div>
+      {children}
+      {link === 'reading' ? <LoadingState label={words.reading} /> : null}
+      {link === 'reading' || link === 'live' ? null : (
+        <p className="omne-live-veil" role="status">
+          {words[link]}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function AgentMark({
+  left,
+  top,
+  children = 'agent',
+  ...facts
+}: Readonly<{ left: number; top: number; children?: ReactNode }> & DataAttributes) {
+  const where = { left: `${String(left * 100)}%`, top: `${String(top * 100)}%` }
+  return (
+    <span className="omne-live-agent" style={where} {...facts}>
+      {children}
+    </span>
+  )
+}
