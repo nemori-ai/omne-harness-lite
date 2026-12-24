@@ -1,0 +1,2017 @@
+{
+ "read": "2026-12-24",
+ "interfaces": {
+  "videos": {
+   "source": "https://openrouter.ai/openapi.json",
+   "inputs": [
+    "callback_url",
+    "creativity",
+    "model",
+    "previous_job_id",
+    "prompt",
+    "provider",
+    "session_id",
+    "trace",
+    "upscale_factor",
+    "user"
+   ],
+   "outputs": [
+    "error",
+    "expires_at",
+    "generation_id",
+    "id",
+    "polling_url",
+    "progress",
+    "status",
+    "status_detail",
+    "unsigned_urls",
+    "urls",
+    "usage"
+   ]
+  },
+  "images": {
+   "source": "https://openrouter.ai/openapi.json",
+   "inputs": [
+    "frame_count",
+    "frame_duration_ms",
+    "image_edit_details",
+    "markup",
+    "model",
+    "prompt",
+    "provider",
+    "response_format",
+    "seed",
+    "session_id",
+    "size",
+    "stream",
+    "trace",
+    "user"
+   ],
+   "outputs": [
+    "created",
+    "expires_at",
+    "usage",
+    "data.b64_json",
+    "data.image_edit_details",
+    "data.layer",
+    "data.media_type",
+    "data.url"
+   ]
+  },
+  "speech": {
+   "source": "https://openrouter.ai/openapi.json",
+   "inputs": [
+    "input",
+    "model",
+    "output_delivery",
+    "provider",
+    "session_id",
+    "trace",
+    "user"
+   ],
+   "outputs": [
+    "audio",
+    "X-Generation-Id"
+   ]
+  },
+  "transcriptions": {
+   "source": "https://openrouter.ai/openapi.json",
+   "inputs": [
+    "diarize",
+    "input_audio",
+    "keyterms",
+    "language",
+    "model",
+    "prompt",
+    "provider",
+    "response_format",
+    "session_id",
+    "temperature",
+    "timestamp_granularities",
+    "trace",
+    "user"
+   ],
+   "outputs": [
+    "confidence",
+    "duration",
+    "entities",
+    "language",
+    "language_confidence",
+    "segments",
+    "task",
+    "text",
+    "usage",
+    "words"
+   ]
+  },
+  "completions-media": {
+   "source": "https://openrouter.ai/openapi.json",
+   "inputs": [
+    "model",
+    "messages.text",
+    "modalities",
+    "stream"
+   ],
+   "outputs": [
+    "delta.audio",
+    "delta.content",
+    "usage"
+   ]
+  },
+  "queue": {
+   "source": null,
+   "inputs": [],
+   "outputs": []
+  }
+ },
+ "models": {
+  "black-forest-labs/flux-3-1-video": {
+   "interface": "videos",
+   "source": "https://openrouter.ai/api/v1/videos/models",
+   "inputs": [
+    "aspect_ratio",
+    "duration",
+    "resolution",
+    "quality",
+    "generate_audio",
+    "frame_images.first_frame",
+    "input_references.image",
+    "input_references.video",
+    "input_references.audio"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "21:9",
+     "16:9",
+     "4:3",
+     "1:1",
+     "3:4",
+     "9:16",
+     "2:1",
+     "9:21"
+    ],
+    "duration": [
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20"
+    ],
+    "resolution": [
+     "720p",
+     "1080p",
+     "2K",
+     "4K"
+    ],
+    "quality": [
+     "low",
+     "high"
+    ]
+   },
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
+  },
+  "alibaba/happywan-prime": {
+   "interface": "videos",
+   "source": "https://openrouter.ai/api/v1/videos/models",
+   "inputs": [
+    "aspect_ratio",
+    "duration",
+    "resolution",
+    "task",
+    "generate_audio",
+    "seed",
+    "frame_images.first_frame",
+    "frame_images.last_frame",
+    "input_references.image",
+    "input_references.video",
+    "input_references.audio",
+    "provider.options.alibaba.reference_task_type",
+    "provider.options.alibaba.dynamic_range"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "16:9",
+     "4:3",
+     "1:1",
+     "3:4",
+     "9:16",
+     "21:9"
+    ],
+    "duration": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20",
+     "21",
+     "22",
+     "23",
+     "24",
+     "25",
+     "26",
+     "27",
+     "28",
+     "29",
+     "30",
+     "31",
+     "32",
+     "33",
+     "34",
+     "35",
+     "36",
+     "37",
+     "38",
+     "39",
+     "40",
+     "41",
+     "42",
+     "43",
+     "44",
+     "45"
+    ],
+    "resolution": [
+     "480p",
+     "720p",
+     "1080p",
+     "4K"
+    ],
+    "task": [
+     "generate",
+     "edit",
+     "extend"
+    ]
+   },
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
+  },
+  "alibaba/happywan": {
+   "interface": "videos",
+   "source": "https://openrouter.ai/api/v1/videos/models",
+   "inputs": [
+    "aspect_ratio",
+    "duration",
+    "resolution",
+    "task",
+    "generate_audio",
+    "seed",
+    "frame_images.first_frame",
+    "frame_images.last_frame",
+    "input_references.image",
+    "input_references.video",
+    "input_references.audio",
+    "provider.options.alibaba.reference_task_type"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "16:9",
+     "4:3",
+     "1:1",
+     "3:4",
+     "9:16",
+     "21:9"
+    ],
+    "duration": [
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20",
+     "21",
+     "22",
+     "23",
+     "24",
+     "25",
+     "26",
+     "27",
+     "28",
+     "29",
+     "30",
+     "31",
+     "32",
+     "33",
+     "34",
+     "35",
+     "36",
+     "37",
+     "38",
+     "39",
+     "40",
+     "41",
+     "42",
+     "43",
+     "44",
+     "45"
+    ],
+    "resolution": [
+     "480p",
+     "720p",
+     "1080p"
+    ],
+    "task": [
+     "generate",
+     "edit",
+     "extend"
+    ]
+   },
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
+  },
+  "heygen/heygen-avatar-6-turbo": {
+   "interface": "videos",
+   "source": "https://openrouter.ai/api/v1/videos/models",
+   "inputs": [
+    "resolution",
+    "generate_audio",
+    "input_references.image",
+    "input_references.video",
+    "input_references.audio",
+    "provider.options.heygen.motion_expressiveness"
+   ],
+   "values": {
+    "resolution": [
+     "1080p",
+     "2K"
+    ]
+   },
+   "outputs": [],
+   "required": [
+    "input_references.audio"
+   ]
+  },
+  "heygen/heygen-avatar-6": {
+   "interface": "videos",
+   "source": "https://openrouter.ai/api/v1/videos/models",
+   "inputs": [
+    "resolution",
+    "generate_audio",
+    "input_references.image",
+    "input_references.video",
+    "input_references.audio",
+    "provider.options.heygen.motion_expressiveness"
+   ],
+   "values": {
+    "resolution": [
+     "1080p",
+     "2K"
+    ]
+   },
+   "outputs": [],
+   "required": [
+    "input_references.audio"
+   ]
+  },
+  "bytedance/seedance-2.5-flash": {
+   "interface": "videos",
+   "source": "https://openrouter.ai/api/v1/videos/models",
+   "inputs": [
+    "aspect_ratio",
+    "size",
+    "duration",
+    "resolution",
+    "generate_audio",
+    "seed",
+    "frame_images.first_frame",
+    "frame_images.last_frame",
+    "input_references.image",
+    "input_references.video",
+    "input_references.audio",
+    "provider.options.seed.watermark",
+    "provider.options.byteplus.watermark",
+    "provider.options.seed.req_key",
+    "provider.options.byteplus.req_key",
+    "provider.options.seed.output_format",
+    "provider.options.byteplus.output_format"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "16:9",
+     "4:3",
+     "1:1",
+     "3:4",
+     "9:16",
+     "21:9"
+    ],
+    "size": [
+     "854x480",
+     "752x560",
+     "640x640",
+     "560x752",
+     "480x854",
+     "992x432",
+     "1280x720",
+     "1112x834",
+     "960x960",
+     "834x1112",
+     "720x1280",
+     "1470x630"
+    ],
+    "duration": [
+     "-1",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20",
+     "21",
+     "22",
+     "23",
+     "24",
+     "25",
+     "26",
+     "27",
+     "28",
+     "29",
+     "30"
+    ],
+    "resolution": [
+     "480p",
+     "720p"
+    ]
+   },
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
+  },
+  "bytedance/seedance-2.5": {
+   "interface": "videos",
+   "source": "https://openrouter.ai/api/v1/videos/models",
+   "inputs": [
+    "aspect_ratio",
+    "size",
+    "duration",
+    "resolution",
+    "generate_audio",
+    "seed",
+    "frame_images.first_frame",
+    "frame_images.last_frame",
+    "input_references.image",
+    "input_references.video",
+    "input_references.audio",
+    "provider.options.seed.watermark",
+    "provider.options.byteplus.watermark",
+    "provider.options.seed.req_key",
+    "provider.options.byteplus.req_key",
+    "provider.options.seed.output_format",
+    "provider.options.byteplus.output_format"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "16:9",
+     "4:3",
+     "1:1",
+     "3:4",
+     "9:16",
+     "21:9"
+    ],
+    "size": [
+     "854x480",
+     "752x560",
+     "640x640",
+     "560x752",
+     "480x854",
+     "992x432",
+     "1280x720",
+     "1112x834",
+     "960x960",
+     "834x1112",
+     "720x1280",
+     "1470x630",
+     "1920x1080",
+     "1440x1080",
+     "1080x1080",
+     "1080x1440",
+     "1080x1920",
+     "2520x1080"
+    ],
+    "duration": [
+     "-1",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10",
+     "11",
+     "12",
+     "13",
+     "14",
+     "15",
+     "16",
+     "17",
+     "18",
+     "19",
+     "20",
+     "21",
+     "22",
+     "23",
+     "24",
+     "25",
+     "26",
+     "27",
+     "28",
+     "29",
+     "30"
+    ],
+    "resolution": [
+     "480p",
+     "720p",
+     "1080p"
+    ]
+   },
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
+  },
+  "google/veo-3.1-lite": {
+   "interface": "videos",
+   "source": "https://openrouter.ai/api/v1/videos/models",
+   "inputs": [
+    "aspect_ratio",
+    "size",
+    "duration",
+    "resolution",
+    "generate_audio",
+    "seed",
+    "frame_images.first_frame",
+    "frame_images.last_frame",
+    "provider.options.google-vertex.parameters.personGeneration",
+    "provider.options.google-vertex.parameters.aspectRatio",
+    "provider.options.google-vertex.parameters.negativePrompt",
+    "provider.options.google-vertex.parameters.conditioningScale",
+    "provider.options.google-vertex.parameters.enhancePrompt"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "16:9",
+     "9:16"
+    ],
+    "size": [
+     "1280x720",
+     "720x1280",
+     "1920x1080",
+     "1080x1920"
+    ],
+    "duration": [
+     "8",
+     "4",
+     "6"
+    ],
+    "resolution": [
+     "720p",
+     "1080p"
+    ]
+   },
+   "outputs": [],
+   "required": [
+    "prompt"
+   ]
+  },
+  "bytedance-seed/seedream-5-5": {
+   "interface": "images",
+   "source": "https://openrouter.ai/api/v1/images/models",
+   "inputs": [
+    "resolution",
+    "aspect_ratio",
+    "output_format",
+    "background",
+    "n",
+    "input_references.image"
+   ],
+   "values": {
+    "resolution": [
+     "1K",
+     "1.5K",
+     "2K"
+    ],
+    "aspect_ratio": [
+     "1:1",
+     "1:2",
+     "2:1",
+     "2:3",
+     "3:2",
+     "3:4",
+     "4:3",
+     "4:5",
+     "5:4",
+     "9:16",
+     "16:9",
+     "9:19.5",
+     "19.5:9",
+     "9:20",
+     "20:9",
+     "9:21",
+     "21:9",
+     "auto"
+    ],
+    "output_format": [
+     "png",
+     "jpeg"
+    ],
+    "background": [
+     "auto",
+     "transparent",
+     "opaque"
+    ]
+   },
+   "outputs": [],
+   "ranges": {
+    "n": {
+     "min": 1,
+     "max": 1
+    }
+   },
+   "items": {
+    "input_references.image": {
+     "max": 10
+    }
+   },
+   "required": [
+    "prompt"
+   ]
+  },
+  "openai/gpt-image-2.6-flare": {
+   "interface": "images",
+   "source": "https://openrouter.ai/api/v1/images/models",
+   "inputs": [
+    "aspect_ratio",
+    "output_format",
+    "quality",
+    "background",
+    "n",
+    "input_references.image",
+    "output_compression"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "1:1",
+     "3:2",
+     "2:3",
+     "4:3",
+     "3:4",
+     "16:9",
+     "9:16",
+     "21:9",
+     "auto",
+     "4:5",
+     "5:4",
+     "2:1",
+     "1:2",
+     "3:1",
+     "1:3"
+    ],
+    "output_format": [
+     "png",
+     "jpeg",
+     "webp",
+     "gif"
+    ],
+    "quality": [
+     "auto",
+     "low",
+     "medium",
+     "high",
+     "xhigh",
+     "max"
+    ],
+    "background": [
+     "auto",
+     "transparent",
+     "opaque"
+    ]
+   },
+   "outputs": [],
+   "ranges": {
+    "n": {
+     "min": 1,
+     "max": 10
+    },
+    "output_compression": {
+     "min": 0,
+     "max": 100
+    }
+   },
+   "items": {
+    "input_references.image": {
+     "max": 16
+    }
+   },
+   "required": [
+    "prompt"
+   ]
+  },
+  "stepfun/stepaudio-3-tts": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "speed",
+    "stream_format"
+   ],
+   "values": {
+    "response_format": [
+     "mp3",
+     "pcm"
+    ],
+    "stream_format": [
+     "audio"
+    ]
+   },
+   "outputs": [],
+   "counts": {
+    "voice": 7
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "lengths": {
+    "input": {
+     "max": 1000
+    }
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "qwen/qwen-audio-3.1-tts-next": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "speed",
+    "stream_format",
+    "input_references.audio",
+    "input_references.text"
+   ],
+   "values": {
+    "response_format": [
+     "mp3",
+     "pcm",
+     "wav"
+    ],
+    "stream_format": [
+     "audio"
+    ]
+   },
+   "outputs": [],
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "lengths": {
+    "input": {
+     "max": 3000
+    }
+   },
+   "items": {
+    "input_references.audio": {
+     "max": 3
+    }
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "assemblyai/assemblyai-tts-1-1": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "timestamp_granularities",
+    "stream_format"
+   ],
+   "values": {
+    "response_format": [
+     "mp3",
+     "pcm"
+    ],
+    "timestamp_granularities": [
+     "word"
+    ],
+    "stream_format": [
+     "audio",
+     "sse"
+    ]
+   },
+   "outputs": [
+    "words"
+   ],
+   "counts": {
+    "voice": 41
+   },
+   "lengths": {
+    "input": {
+     "max": 5000
+    }
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "bytedance-seed/seed-audio-1-5": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "speed",
+    "separate_tracks",
+    "stream_format",
+    "input_references.audio",
+    "input_references.text",
+    "input_references.image",
+    "input_references.video"
+   ],
+   "values": {
+    "response_format": [
+     "mp3",
+     "pcm"
+    ],
+    "stream_format": [
+     "audio"
+    ]
+   },
+   "outputs": [
+    "tracks"
+   ],
+   "counts": {
+    "voice": 181
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "lengths": {
+    "input": {
+     "max": 10000
+    }
+   },
+   "items": {
+    "input_references.audio": {
+     "max": 3
+    },
+    "input_references.image": {
+     "max": 1
+    },
+    "input_references.video": {
+     "max": 1
+    }
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "qwen/qwen-audio-3.1-tts-plus": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "speed",
+    "instructions",
+    "stream_format"
+   ],
+   "values": {
+    "response_format": [
+     "mp3",
+     "pcm"
+    ],
+    "stream_format": [
+     "audio"
+    ]
+   },
+   "outputs": [],
+   "counts": {
+    "voice": 4
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "qwen/qwen-audio-3.1-tts-flash": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "speed",
+    "instructions",
+    "stream_format"
+   ],
+   "values": {
+    "response_format": [
+     "mp3",
+     "pcm"
+    ],
+    "stream_format": [
+     "audio"
+    ]
+   },
+   "outputs": [],
+   "counts": {
+    "voice": 153
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "fish-audio/s3-pro": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "speed",
+    "instructions",
+    "timestamp_granularities",
+    "stream_format",
+    "input.turns",
+    "input_references.audio",
+    "input_references.text"
+   ],
+   "values": {
+    "response_format": [
+     "mp3",
+     "pcm"
+    ],
+    "timestamp_granularities": [
+     "word"
+    ],
+    "stream_format": [
+     "audio"
+    ]
+   },
+   "outputs": [
+    "words"
+   ],
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "items": {
+    "input_references.audio": {
+     "max": 1
+    }
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "bytedance-seed/seed-tts-3-0": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "speed",
+    "instructions",
+    "timestamp_granularities",
+    "stream_format"
+   ],
+   "values": {
+    "response_format": [
+     "mp3",
+     "pcm",
+     "wav"
+    ],
+    "timestamp_granularities": [
+     "word"
+    ],
+    "stream_format": [
+     "audio",
+     "sse"
+    ]
+   },
+   "outputs": [
+    "words"
+   ],
+   "counts": {
+    "voice": 502
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "lengths": {
+    "input": {
+     "max": 10000
+    }
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "qwen/qwen3-tts-1.7b": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "speed",
+    "stream_format"
+   ],
+   "values": {
+    "response_format": [
+     "mp3",
+     "pcm"
+    ],
+    "stream_format": [
+     "audio"
+    ]
+   },
+   "outputs": [],
+   "counts": {
+    "voice": 9
+   },
+   "ranges": {
+    "speed": {
+     "min": 0.25,
+     "max": 4
+    }
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "google/gemini-3.8-flash-tts": {
+   "interface": "speech",
+   "source": "https://openrouter.ai/api/v1/audio/speech/models",
+   "inputs": [
+    "voice",
+    "response_format",
+    "instructions",
+    "stream_format",
+    "input.turns"
+   ],
+   "values": {
+    "response_format": [
+     "pcm",
+     "wav"
+    ],
+    "stream_format": [
+     "audio",
+     "sse"
+    ]
+   },
+   "outputs": [],
+   "counts": {
+    "voice": 30
+   },
+   "required": [
+    "input"
+   ]
+  },
+  "qwen/qwen3-asr-0.6b": {
+   "interface": "transcriptions",
+   "source": "https://openrouter.ai/api/v1/models?output_modalities=transcription",
+   "inputs": [],
+   "values": {},
+   "outputs": [],
+   "required": [
+    "input_audio"
+   ]
+  },
+  "google/lyria-4": {
+   "interface": "completions-media",
+   "source": "https://openrouter.ai/api/v1/models?output_modalities=audio",
+   "inputs": [
+    "max_tokens",
+    "response_format",
+    "seed",
+    "temperature",
+    "top_p",
+    "messages.input_audio"
+   ],
+   "values": {},
+   "outputs": [],
+   "required": [
+    "messages.text"
+   ]
+  },
+  "fal-ai/flux/schnell": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=fal-ai%2Fflux%2Fschnell",
+   "inputs": [
+    "sync_mode",
+    "guidance_scale",
+    "num_inference_steps",
+    "output_format",
+    "image_size",
+    "seed",
+    "enable_safety_checker",
+    "acceleration",
+    "prompt",
+    "num_images"
+   ],
+   "values": {
+    "output_format": [
+     "jpeg",
+     "png"
+    ],
+    "image_size": [
+     "square_hd",
+     "square",
+     "portrait_4_3",
+     "portrait_16_9",
+     "landscape_4_3",
+     "landscape_16_9"
+    ],
+    "acceleration": [
+     "none",
+     "regular",
+     "high"
+    ]
+   },
+   "outputs": [
+    "timings",
+    "seed",
+    "has_nsfw_concepts",
+    "images",
+    "prompt"
+   ],
+   "required": [
+    "prompt"
+   ],
+   "ranges": {
+    "guidance_scale": {
+     "min": 1,
+     "max": 20
+    },
+    "num_inference_steps": {
+     "min": 1,
+     "max": 12
+    },
+    "num_images": {
+     "min": 1,
+     "max": 4
+    }
+   }
+  },
+  "fal-ai/ltx-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=fal-ai%2Fltx-video",
+   "inputs": [
+    "num_inference_steps",
+    "seed",
+    "guidance_scale",
+    "prompt",
+    "negative_prompt",
+    "enable_safety_checker"
+   ],
+   "values": {},
+   "outputs": [
+    "video",
+    "seed"
+   ],
+   "required": [
+    "prompt"
+   ],
+   "ranges": {
+    "num_inference_steps": {
+     "min": 1,
+     "max": 50
+    },
+    "guidance_scale": {
+     "max": 10
+    }
+   }
+  },
+  "fal-ai/kokoro/american-english": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=fal-ai%2Fkokoro%2Famerican-english",
+   "inputs": [
+    "voice",
+    "enable_safety_checker",
+    "speed",
+    "prompt"
+   ],
+   "values": {},
+   "outputs": [
+    "audio"
+   ],
+   "counts": {
+    "voice": 20
+   },
+   "required": [],
+   "ranges": {
+    "speed": {
+     "min": 0.1,
+     "max": 5
+    }
+   }
+  },
+  "fal-ai/minimax-music/v2.6": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=fal-ai%2Fminimax-music%2Fv2.6",
+   "inputs": [
+    "lyrics_optimizer",
+    "enable_safety_checker",
+    "lyrics",
+    "is_instrumental",
+    "audio_setting.format",
+    "audio_setting.sample_rate",
+    "audio_setting.bitrate",
+    "prompt"
+   ],
+   "values": {
+    "audio_setting.format": [
+     "mp3",
+     "wav",
+     "pcm"
+    ],
+    "audio_setting.sample_rate": [
+     "16000",
+     "24000",
+     "32000",
+     "44100"
+    ],
+    "audio_setting.bitrate": [
+     "32000",
+     "64000",
+     "128000",
+     "256000"
+    ]
+   },
+   "outputs": [
+    "audio"
+   ],
+   "required": [
+    "prompt"
+   ],
+   "lengths": {
+    "lyrics": {
+     "max": 3500
+    },
+    "prompt": {
+     "min": 10,
+     "max": 2000
+    }
+   }
+  },
+  "kling/v4.5-preview/text-to-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=kling%2Fv4.5-preview%2Ftext-to-video",
+   "inputs": [
+    "duration",
+    "aspect_ratio",
+    "enable_safety_checker",
+    "prompt",
+    "resolution"
+   ],
+   "values": {
+    "duration": [
+     "null"
+    ],
+    "aspect_ratio": [
+     "auto",
+     "16:9",
+     "9:16",
+     "1:1",
+     "4:3",
+     "3:4",
+     "21:9"
+    ],
+    "resolution": [
+     "480p",
+     "1080p"
+    ]
+   },
+   "outputs": [
+    "draft_expires_at",
+    "draft_id",
+    "video"
+   ],
+   "required": [
+    "prompt"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 3,
+     "max": 45
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 52000
+    }
+   }
+  },
+  "kling/v4.5-preview/image-to-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=kling%2Fv4.5-preview%2Fimage-to-video",
+   "inputs": [
+    "end_image_url",
+    "duration",
+    "start_image_url",
+    "enable_safety_checker",
+    "prompt",
+    "resolution"
+   ],
+   "values": {
+    "duration": [
+     "null"
+    ],
+    "resolution": [
+     "480p",
+     "1080p"
+    ]
+   },
+   "outputs": [
+    "draft_expires_at",
+    "draft_id",
+    "video"
+   ],
+   "required": [],
+   "ranges": {
+    "duration": {
+     "min": 3,
+     "max": 45
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 52000
+    }
+   }
+  },
+  "pixverse/v7/text-to-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=pixverse%2Fv7%2Ftext-to-video",
+   "inputs": [
+    "resolution",
+    "generate_audio_switch",
+    "prompt",
+    "seed",
+    "duration",
+    "enable_safety_checker",
+    "aspect_ratio"
+   ],
+   "values": {
+    "resolution": [
+     "480p",
+     "720p",
+     "1080p",
+     "2k"
+    ],
+    "aspect_ratio": [
+     "16:9",
+     "4:3",
+     "3:2",
+     "21:9",
+     "1:1",
+     "9:16",
+     "3:4",
+     "2:3"
+    ]
+   },
+   "outputs": [
+    "video"
+   ],
+   "required": [
+    "prompt"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 3,
+     "max": 60
+    }
+   }
+  },
+  "pixverse/v7/image-to-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=pixverse%2Fv7%2Fimage-to-video",
+   "inputs": [
+    "image_url",
+    "generate_audio_switch",
+    "prompt",
+    "seed",
+    "duration",
+    "enable_safety_checker",
+    "resolution"
+   ],
+   "values": {
+    "resolution": [
+     "480p",
+     "720p",
+     "1080p",
+     "2k"
+    ]
+   },
+   "outputs": [
+    "video"
+   ],
+   "required": [
+    "image_url"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 3,
+     "max": 60
+    }
+   }
+  },
+  "sand-ai/magi-2/text-to-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=sand-ai%2Fmagi-2%2Ftext-to-video",
+   "inputs": [
+    "prompt",
+    "generate_audio",
+    "seed",
+    "aspect_ratio",
+    "duration",
+    "enable_safety_checker",
+    "enable_prompt_expansion"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "21:9",
+     "16:9",
+     "4:3",
+     "1:1",
+     "3:4",
+     "9:16"
+    ]
+   },
+   "outputs": [
+    "video",
+    "seed"
+   ],
+   "required": [
+    "prompt"
+   ],
+   "lengths": {
+    "prompt": {
+     "min": 1,
+     "max": 15000
+    }
+   },
+   "ranges": {
+    "seed": {
+     "min": 0,
+     "max": 4294967295
+    },
+    "duration": {
+     "min": 4,
+     "max": 30
+    }
+   }
+  },
+  "sand-ai/magi-2/image-to-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=sand-ai%2Fmagi-2%2Fimage-to-video",
+   "inputs": [
+    "end_image_url",
+    "aspect_ratio",
+    "duration",
+    "image_url",
+    "enable_prompt_expansion",
+    "prompt",
+    "generate_audio",
+    "seed",
+    "enable_safety_checker"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "21:9",
+     "16:9",
+     "4:3",
+     "1:1",
+     "3:4",
+     "9:16"
+    ]
+   },
+   "outputs": [
+    "video",
+    "seed"
+   ],
+   "required": [
+    "image_url"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 4,
+     "max": 30
+    },
+    "seed": {
+     "min": 0,
+     "max": 4294967295
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 15000
+    }
+   }
+  },
+  "sand-ai/magi-2/reference-to-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=sand-ai%2Fmagi-2%2Freference-to-video",
+   "inputs": [
+    "reference_audio_urls",
+    "aspect_ratio",
+    "duration",
+    "generate_audio",
+    "enable_prompt_expansion",
+    "prompt",
+    "seed",
+    "enable_safety_checker",
+    "reference_image_urls",
+    "reference_video_urls"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "21:9",
+     "16:9",
+     "4:3",
+     "1:1",
+     "3:4",
+     "9:16"
+    ]
+   },
+   "outputs": [
+    "video",
+    "seed"
+   ],
+   "required": [],
+   "items": {
+    "reference_audio_urls": {
+     "max": 5
+    },
+    "reference_image_urls": {
+     "max": 10
+    },
+    "reference_video_urls": {
+     "max": 5
+    }
+   },
+   "ranges": {
+    "duration": {
+     "min": 4,
+     "max": 30
+    },
+    "seed": {
+     "min": 0,
+     "max": 4294967295
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 15000
+    }
+   }
+  },
+  "alibaba/happy-wan/edit-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=alibaba%2Fhappy-wan%2Fedit-video",
+   "inputs": [
+    "prompt",
+    "audio",
+    "enable_safety_checker",
+    "resolution",
+    "reference_audio_urls",
+    "reference_image_urls",
+    "reference_video_urls",
+    "video_url"
+   ],
+   "values": {
+    "resolution": [
+     "480p",
+     "720p",
+     "1080p"
+    ]
+   },
+   "outputs": [
+    "duration",
+    "video"
+   ],
+   "required": [
+    "prompt",
+    "video_url"
+   ],
+   "lengths": {
+    "prompt": {
+     "min": 1,
+     "max": 25000
+    }
+   },
+   "items": {
+    "reference_audio_urls": {
+     "max": 10
+    },
+    "reference_image_urls": {
+     "max": 50
+    },
+    "reference_video_urls": {
+     "max": 9
+    }
+   }
+  },
+  "alibaba/happy-wan/extend-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=alibaba%2Fhappy-wan%2Fextend-video",
+   "inputs": [
+    "duration",
+    "audio",
+    "reference_video_urls",
+    "prompt",
+    "video_url",
+    "enable_safety_checker",
+    "resolution"
+   ],
+   "values": {
+    "duration": [
+     "null"
+    ],
+    "resolution": [
+     "480p",
+     "720p",
+     "1080p"
+    ]
+   },
+   "outputs": [
+    "duration",
+    "video"
+   ],
+   "required": [
+    "prompt",
+    "video_url"
+   ],
+   "ranges": {
+    "duration": {
+     "min": 2,
+     "max": 45
+    }
+   },
+   "items": {
+    "reference_video_urls": {
+     "max": 9
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "min": 1,
+     "max": 25000
+    }
+   }
+  },
+  "alibaba/happy-wan/reference-to-video": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=alibaba%2Fhappy-wan%2Freference-to-video",
+   "inputs": [
+    "prompt",
+    "audio",
+    "enable_safety_checker",
+    "aspect_ratio",
+    "resolution",
+    "reference_image_urls",
+    "reference_video_urls",
+    "reference_audio_urls",
+    "duration"
+   ],
+   "values": {
+    "aspect_ratio": [
+     "adaptive",
+     "21:9",
+     "16:9",
+     "4:3",
+     "1:1",
+     "3:4",
+     "9:16"
+    ],
+    "resolution": [
+     "480p",
+     "720p",
+     "1080p"
+    ],
+    "duration": [
+     "null"
+    ]
+   },
+   "outputs": [
+    "duration",
+    "video"
+   ],
+   "required": [
+    "prompt"
+   ],
+   "lengths": {
+    "prompt": {
+     "min": 1,
+     "max": 25000
+    }
+   },
+   "items": {
+    "reference_image_urls": {
+     "max": 50
+    },
+    "reference_video_urls": {
+     "max": 10
+    },
+    "reference_audio_urls": {
+     "max": 10
+    }
+   },
+   "ranges": {
+    "duration": {
+     "min": 2,
+     "max": 45
+    }
+   }
+  },
+  "descript/lipsync/v2.5": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=descript%2Flipsync%2Fv2.5",
+   "inputs": [
+    "audio_url",
+    "sync_mode",
+    "video_url"
+   ],
+   "values": {
+    "sync_mode": [
+     "cut_off",
+     "loop",
+     "bounce",
+     "silence",
+     "remap"
+    ]
+   },
+   "outputs": [
+    "video",
+    "duration_seconds"
+   ],
+   "required": [
+    "video_url",
+    "audio_url"
+   ]
+  },
+  "bytedance/seed-audio-1.5/video-translation": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=bytedance%2Fseed-audio-1.5%2Fvideo-translation",
+   "inputs": [
+    "output_format",
+    "subtitle_url",
+    "sample_rate",
+    "enable_safety_checker",
+    "dialogue_enhancement",
+    "video_url",
+    "glossaries",
+    "target_language"
+   ],
+   "values": {
+    "output_format": [
+     "wav",
+     "mp3",
+     "pcm",
+     "ogg_opus"
+    ],
+    "sample_rate": [
+     "8000",
+     "16000",
+     "24000",
+     "32000",
+     "44100",
+     "48000"
+    ],
+    "dialogue_enhancement": [
+     "off",
+     "low",
+     "medium",
+     "high"
+    ],
+    "target_language": [
+     "zh",
+     "en",
+     "ja",
+     "ko",
+     "de",
+     "fr",
+     "pt-BR",
+     "th",
+     "id",
+     "vi",
+     "ms",
+     "fil",
+     "it",
+     "ru",
+     "nl",
+     "pl",
+     "tr",
+     "sv",
+     "es-ES",
+     "es-MX",
+     "ar",
+     "pt-PT",
+     "fi",
+     "da",
+     "no",
+     "cs",
+     "hu",
+     "el",
+     "ro",
+     "hi"
+    ]
+   },
+   "outputs": [
+    "audio",
+    "video",
+    "subtitles",
+    "source_subtitles"
+   ],
+   "required": [
+    "video_url",
+    "target_language"
+   ],
+   "lengths": {
+    "glossaries": {
+     "max": 256
+    }
+   }
+  },
+  "bytedance/seed-audio-1.5/video-dubbing": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=bytedance%2Fseed-audio-1.5%2Fvideo-dubbing",
+   "inputs": [
+    "volume",
+    "output_format",
+    "pitch",
+    "speed",
+    "audio_urls",
+    "sample_rate",
+    "enable_safety_checker",
+    "prompt",
+    "video_url"
+   ],
+   "values": {
+    "output_format": [
+     "wav",
+     "mp3",
+     "pcm",
+     "ogg_opus"
+    ],
+    "sample_rate": [
+     "8000",
+     "16000",
+     "24000",
+     "32000",
+     "44100",
+     "48000"
+    ]
+   },
+   "outputs": [
+    "audio"
+   ],
+   "required": [
+    "prompt",
+    "video_url"
+   ],
+   "ranges": {
+    "volume": {
+     "min": 0.5,
+     "max": 2
+    },
+    "pitch": {
+     "min": -12,
+     "max": 12
+    },
+    "speed": {
+     "min": 0.5,
+     "max": 2
+    }
+   },
+   "items": {
+    "audio_urls": {
+     "max": 6
+    }
+   },
+   "lengths": {
+    "prompt": {
+     "max": 10000
+    }
+   }
+  },
+  "bytedance/seed-audio-1.5/stem-separation": {
+   "interface": "queue",
+   "source": "https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=bytedance%2Fseed-audio-1.5%2Fstem-separation",
+   "inputs": [
+    "enable_safety_checker",
+    "sample_rate",
+    "audio_url",
+    "prompt",
+    "output_format"
+   ],
+   "values": {
+    "sample_rate": [
+     "8000",
+     "16000",
+     "24000",
+     "32000",
+     "44100",
+     "48000"
+    ],
+    "output_format": [
+     "wav",
+     "mp3",
+     "pcm",
+     "ogg_opus"
+    ]
+   },
+   "outputs": [
+    "stems"
+   ],
+   "required": [
+    "audio_url"
+   ],
+   "lengths": {
+    "prompt": {
+     "max": 10000
+    }
+   }
+  }
+ }
+}

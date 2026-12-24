@@ -11,7 +11,6 @@ it('the root entry exports the credential port over the secret custody, the send
     'createLivePreparation',
     'createPiSendResources',
     'createSecretCredentialPort',
-    'judgeGenerationParameters',
     'officialCatalog',
     'officialProfileAdoption',
     'officialProfiles',

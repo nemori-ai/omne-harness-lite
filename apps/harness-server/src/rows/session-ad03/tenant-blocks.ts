@@ -55,7 +55,6 @@ const readOf = (
     .then(() => block.read(access, work))
     .catch(() => undefined)
 
-/** The producers of the blocks one tenant sees on `session.context-blocks`, mounted and taken down as the point changes. */
 export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
   const { tenant } = input
   const mounted = new Map<ContextBlockKey, Mounted>()
@@ -79,7 +78,6 @@ export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
     return now && new Map(now.map(({ key, block }) => [key, block]))
   }
 
-  /** Asks whoever holds the key at that moment, so a new version of a contributor needs no new producer. */
   async function told(
     key: ContextBlockKey,
     access: SessionAccess<unknown>,
@@ -126,14 +124,15 @@ export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
       now !== undefined &&
       !now.has(key) &&
       (input.taken(tenant, key) || input.withdrawn(tenant, key))
-    const gone = new Set([...mounted.keys(), ...held].filter(isGone))
-    for (const key of gone) {
+    const leavers = [...mounted.keys(), ...held].filter(isGone)
+    for (const key of leavers) {
       const leaving = mounted.get(key)
       mounted.delete(key)
       await leaving?.fiber.dispose()
     }
     const wanted = new Map(now)
-    for (const key of held) if (!gone.has(key) && !wanted.has(key)) wanted.set(key, undefined)
+    for (const key of held)
+      if (!leavers.includes(key) && !wanted.has(key)) wanted.set(key, undefined)
     for (const [key, block] of wanted) if (!mounted.has(key)) await mount(key, block)
     const born = [...(now ?? [])].filter(([, block]) => block !== undefined && isBorn(block))
     return {
@@ -142,8 +141,8 @@ export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
           ? [...mounted.values()].some(each => each.born)
           : born.every(([key]) => mounted.has(key)),
       on: new Set(now?.keys()),
-      gone,
-      unserved: new Set([...held].filter(key => !gone.has(key) && !mounted.has(key))),
+      gone: new Set(leavers),
+      unserved: new Set([...held].filter(key => !leavers.includes(key) && !mounted.has(key))),
     }
   }
 
@@ -168,7 +167,6 @@ export function createTenantBlocks(ctx: Context, input: TenantBlocksInput) {
   }
 
   return {
-    /** Whether every block of the release stands. */
     ensure: async (): Promise<boolean> => (await inTurn(new Set())).stands,
     settle,
     async dispose() {

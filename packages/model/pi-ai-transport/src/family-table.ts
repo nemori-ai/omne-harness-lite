@@ -137,18 +137,35 @@ export function composeFamilies<B extends Binding>(
     }
   }
   return Object.freeze({
-    acquire: (supplier: Supplier, signal: AbortSignal) => acquireFrom(table, supplier, signal),
+    acquire: (supplier: Supplier, signal: AbortSignal, by: 'adoption' | 'name' = 'adoption') =>
+      acquireFrom(table, supplier, signal, by),
   })
+}
+
+function currentOf<B extends Binding>(
+  table: ReadonlyMap<string, FamilyEntry<B>>,
+  { adoption }: Supplier,
+): FamilyEntry<B> | undefined {
+  return [...table.values()].find(
+    entry =>
+      entry.record.status === 'current' &&
+      entry.adoption.owner === adoption.owner &&
+      entry.adoption.name === adoption.name,
+  )
 }
 
 async function acquireFrom<B extends Binding>(
   table: ReadonlyMap<string, FamilyEntry<B>>,
   supplier: Supplier,
   signal: AbortSignal,
+  by: 'adoption' | 'name',
 ): Promise<Outcome<B, TransportFailure>> {
   const { owner } = supplier.adoption
-  const entry = table.get(adoptionKey(supplier.adoption))
-  if (entry === undefined) return { failure: unavailable(owner, 'adoption-not-installed') }
+  const entry =
+    table.get(adoptionKey(supplier.adoption)) ??
+    (by === 'name' ? currentOf(table, supplier) : undefined)
+  if (entry === undefined)
+    return { failure: { kind: 'invalid', field: 'supplier.adoption', reason: 'not-installed' } }
   if (supplier.provider !== entry.record.route.provider)
     return { failure: { kind: 'invalid', field: 'supplier.provider', reason: 'route-mismatch' } }
   if (supplier.model !== entry.record.route.model)

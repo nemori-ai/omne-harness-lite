@@ -25,12 +25,33 @@ function dispatch(from: number, to: number, over: object = {}): DispatchRecord {
 const batch = (from: number, to: number, over: object = {}) =>
   dispatch(from, to, { batch: true, job: JOB, account: known('0.0006'), ...over })
 
+const ofDecide = (records: readonly DispatchRecord[]) => wentOf(records, 'decide')
+
 describe('what a finished question says of the way it went', () => {
+  it('a chat says what it read of a kept opening and what it left, and what is not reported as that', () => {
+    const counted = (name: string, lexeme: string | null) =>
+      lexeme === null
+        ? { name, state: 'unknown', unit: 'token' }
+        : { name, state: 'known', lexeme, unit: 'token' }
+    const said = (...usage: readonly object[]) =>
+      wentOf([dispatch(0, 5, { account: { ...known('0.0012'), usage } })], 'chat')
+    expect(said(counted('cache-read', '1536'), counted('cache-write', '0'))).toBe(
+      'It went as a normal request and took 5 s; cost: 0.0012 openrouter-credit; cache read: 1536 tokens, written: 0 tokens.',
+    )
+    expect(said(counted('cache-read', '0'), counted('cache-write', null))).toContain(
+      'cache read: 0 tokens, written: not reported.',
+    )
+    expect(said()).toContain('cache read: not reported, written: not reported.')
+    expect(wentOf([dispatch(0, 5, { account: null })], 'chat')).toContain(
+      'cache read: not reported',
+    )
+  })
+
   it('one way: which it was, how long it took and what it cost', () => {
-    expect(wentOf([dispatch(0, 38)])).toBe(
+    expect(ofDecide([dispatch(0, 38)])).toBe(
       'It went as a normal request and took 38 s; cost: 0.0012 openrouter-credit.',
     )
-    expect(wentOf([batch(0, 252)])).toBe(
+    expect(ofDecide([batch(0, 252)])).toBe(
       'It went through the batch interface and took 4 min 12 s; cost: 0.0006 openrouter-credit.',
     )
   })
@@ -66,28 +87,34 @@ describe('what a finished question says of the way it went', () => {
       'batch-expired. It cost 0.0006 openrouter-credit.',
     ],
   ])('both ways, when %s', (_when, over, said) => {
-    expect(wentOf([batch(0, 600, over), dispatch(600, 640)])).toBe(
+    expect(ofDecide([batch(0, 600, over), dispatch(600, 640)])).toBe(
       `The batch interface gave no answer: ${said} The question then went as a normal request and took 40 s; cost: 0.0012 openrouter-credit.`,
     )
   })
 
   it('counts normal requests sent more than once, from the first to the last', () => {
     const lost = dispatch(0, 10, { terminal: failed('upstream-unavailable', 'http-503') })
-    expect(wentOf([lost, dispatch(12, 30)])).toBe(
+    expect(ofDecide([lost, dispatch(12, 30)])).toBe(
       'It went as a normal request, sent 2 times, and took 30 s; cost: 0.0012 openrouter-credit.',
     )
   })
 
   it('says a cost that is not known, or known only by list price, as that; and no time it cannot tell', () => {
-    expect(wentOf([dispatch(0, 5, { account: unknown })])).toContain('cost: not known yet.')
+    expect(ofDecide([dispatch(0, 5, { account: unknown })])).toContain('cost: not known yet.')
     const listed = { cost: [{ state: 'provisional', lexeme: '0.01', unit: 'usd' }] }
-    expect(wentOf([dispatch(0, 5, { account: listed })])).toContain('cost: 0.01 usd by list price.')
+    expect(ofDecide([dispatch(0, 5, { account: listed })])).toContain(
+      'cost: 0.01 usd by list price.',
+    )
     for (const untimed of [dispatch(0, 5, { instants: undefined }), dispatch(5, 0)])
-      expect(wentOf([untimed])).toBe('It went as a normal request; cost: 0.0012 openrouter-credit.')
+      expect(ofDecide([untimed])).toBe(
+        'It went as a normal request; cost: 0.0012 openrouter-credit.',
+      )
   })
 
   it('leaves out what Model sent to keep a cache warm, and says nothing of a call never sent', () => {
-    expect(wentOf([dispatch(0, 38), dispatch(90, 95, { keepAlive: true })])).toContain('took 38 s')
-    expect(wentOf([])).toBeNull()
+    expect(ofDecide([dispatch(0, 38), dispatch(90, 95, { keepAlive: true })])).toContain(
+      'took 38 s',
+    )
+    expect(ofDecide([])).toBeNull()
   })
 })

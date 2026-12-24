@@ -1,0 +1,2094 @@
+{
+ "words": {
+  "account": "the account or the job of the call: the host reads it itself",
+  "address": "the interface takes a film or a recording here only at a public address, and this host gives out none; a model of fal takes one instead",
+  "alpha": "a picture without a background is of the next batch, with masks",
+  "animation": "an animated picture is of the next batch: the product would be another kind",
+  "as-made": "the picture is kept as it is made, and converted where it is used",
+  "carriage": "how the answer is carried; the host reads the bytes and stores the product itself",
+  "default": "the length is asked for instead: the price follows it, and a length the model picks could not be told before the call",
+  "draft": "turning a draft into the full film is of the next batch: it is a call on another entry, with a time limit",
+  "edit-state": "going on with an edit of the maker is of the next batch: the state would have to be kept beside the picture",
+  "enlarge": "for models that enlarge a film; none is here",
+  "given": "the product says it: its length, size and type are read from its bytes",
+  "go-on": "the gateway takes it only for models that can go on from a job; the list says so of none of these",
+  "internal": "a name for the bookkeeping of the upstream; nothing of the product changes",
+  "knob": "how hard the model works at one thing; the maker sets it for this model, and a better picture comes from a better model",
+  "marks": "showing by marks where to change a picture is of the next batch, with masks",
+  "mp3-asked": "mp3 is asked for: bare samples carry no header, so what they are cannot be told from the bytes",
+  "not-listed": "the interface has it for other models; the list of this one does not name it",
+  "not-said": "no source says what it does or which values it takes",
+  "only-film": "only the film of the answer is taken, so how the recording beside it is written changes nothing",
+  "own-choice": "a voice of the library of the maker, by an id that no list here gives; a recording in audios does what it is for",
+  "pixels": "a size in pixels needs a value of its own shape: of the next batch",
+  "proved-wrong": "measured 2026-12-16: with a reference recording the model spoke other words than the text",
+  "rate": "the default, 44.1 kHz, is what a film is mixed at",
+  "route": "the host chooses the supplier and the terms",
+  "safety": "a safety switch: it is not for a caller to loosen, and the upstream takes it from authorized accounts only",
+  "same": "it says again what other parameters already say",
+  "seed-back": "the seed that was used comes back only for a call that gave none; give one to repeat a film",
+  "smaller": "a smaller file of the same sound; mp3 and wav are offered",
+  "several": "several products of different kinds from one call are of the next batch",
+  "silent-refused": "measured 2026-12-16: the upstream refuses a film without sound",
+  "sound-only": "the sound is the recording that is given",
+  "transcript": "measured 2026-12-16: the words come out right without the transcript of the recording",
+  "turns": "lines of several speakers need a value of their own shape: of the next batch; until then make each line apart",
+  "voice-in-text": "the interface refuses a voice for this model: the speaker is described in the text",
+  "watermark": "the product has no mark when nothing is asked, which is what a film wants",
+  "wav-broken": "measured 2026-12-05 on this interface: the wav is streamed and its sizes read 0xFFFFFFFF, which editors refuse; mp3 is asked for",
+  "wav-comes": "the answer is a wav without asking",
+  "words-back": "only the song is taken; the title and the plan beside it are of the next batch"
+ },
+ "interfaces": {
+  "videos": {
+   "inputs": {
+    "callback_url": {
+     "no": "carriage"
+    },
+    "creativity": {
+     "no": "enlarge"
+    },
+    "upscale_factor": {
+     "no": "enlarge"
+    },
+    "model": {
+     "open": [
+      "model"
+     ]
+    },
+    "previous_job_id": {
+     "no": "go-on"
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "provider": {
+     "no": "route"
+    },
+    "session_id": {
+     "no": "internal"
+    },
+    "trace": {
+     "no": "internal"
+    },
+    "user": {
+     "no": "internal"
+    }
+   },
+   "outputs": {
+    "error": {
+     "open": [
+      "account"
+     ]
+    },
+    "generation_id": {
+     "open": [
+      "account"
+     ]
+    },
+    "id": {
+     "open": [
+      "account"
+     ]
+    },
+    "polling_url": {
+     "open": [
+      "account"
+     ]
+    },
+    "status": {
+     "open": [
+      "account"
+     ]
+    },
+    "usage": {
+     "open": [
+      "account"
+     ]
+    },
+    "unsigned_urls": {
+     "open": [
+      "product"
+     ]
+    },
+    "expires_at": {
+     "no": "carriage"
+    },
+    "urls": {
+     "no": "carriage"
+    },
+    "progress": {
+     "no": "account"
+    },
+    "status_detail": {
+     "no": "account"
+    }
+   }
+  },
+  "images": {
+   "inputs": {
+    "frame_count": {
+     "next": "animation"
+    },
+    "frame_duration_ms": {
+     "next": "animation"
+    },
+    "image_edit_details": {
+     "next": "edit-state"
+    },
+    "markup": {
+     "next": "marks"
+    },
+    "model": {
+     "open": [
+      "model"
+     ]
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "provider": {
+     "no": "route"
+    },
+    "response_format": {
+     "no": "carriage"
+    },
+    "seed": {
+     "no": "not-listed"
+    },
+    "session_id": {
+     "no": "internal"
+    },
+    "size": {
+     "next": "pixels"
+    },
+    "stream": {
+     "no": "carriage"
+    },
+    "trace": {
+     "no": "internal"
+    },
+    "user": {
+     "no": "internal"
+    }
+   },
+   "outputs": {
+    "created": {
+     "no": "account"
+    },
+    "expires_at": {
+     "no": "carriage"
+    },
+    "usage": {
+     "open": [
+      "account"
+     ]
+    },
+    "data.b64_json": {
+     "open": [
+      "product"
+     ]
+    },
+    "data.media_type": {
+     "open": [
+      "product"
+     ]
+    },
+    "data.url": {
+     "no": "carriage"
+    },
+    "data.image_edit_details": {
+     "next": "edit-state"
+    },
+    "data.layer": {
+     "no": "not-listed"
+    }
+   }
+  },
+  "speech": {
+   "inputs": {
+    "input": {
+     "open": [
+      "text",
+      "prompt"
+     ]
+    },
+    "model": {
+     "open": [
+      "model"
+     ]
+    },
+    "output_delivery": {
+     "no": "carriage"
+    },
+    "provider": {
+     "no": "route"
+    },
+    "session_id": {
+     "no": "internal"
+    },
+    "trace": {
+     "no": "internal"
+    },
+    "user": {
+     "no": "internal"
+    }
+   },
+   "outputs": {
+    "audio": {
+     "open": [
+      "product"
+     ]
+    },
+    "X-Generation-Id": {
+     "open": [
+      "account"
+     ]
+    }
+   }
+  },
+  "transcriptions": {
+   "inputs": {
+    "diarize": {
+     "no": "not-listed"
+    },
+    "input_audio": {
+     "open": [
+      "sourceAudio"
+     ]
+    },
+    "keyterms": {
+     "no": "not-listed"
+    },
+    "language": {
+     "open": [
+      "language"
+     ]
+    },
+    "model": {
+     "open": [
+      "model"
+     ]
+    },
+    "prompt": {
+     "no": "not-listed"
+    },
+    "provider": {
+     "no": "route"
+    },
+    "response_format": {
+     "no": "not-listed"
+    },
+    "session_id": {
+     "no": "internal"
+    },
+    "temperature": {
+     "no": "knob"
+    },
+    "timestamp_granularities": {
+     "no": "not-listed"
+    },
+    "trace": {
+     "no": "internal"
+    },
+    "user": {
+     "no": "internal"
+    }
+   },
+   "outputs": {
+    "text": {
+     "open": [
+      "product"
+     ]
+    },
+    "usage": {
+     "open": [
+      "account"
+     ]
+    },
+    "confidence": {
+     "no": "not-listed"
+    },
+    "duration": {
+     "no": "not-listed"
+    },
+    "entities": {
+     "no": "not-listed"
+    },
+    "language": {
+     "no": "not-listed"
+    },
+    "language_confidence": {
+     "no": "not-listed"
+    },
+    "segments": {
+     "no": "not-listed"
+    },
+    "task": {
+     "no": "not-listed"
+    },
+    "words": {
+     "no": "not-listed"
+    }
+   }
+  },
+  "completions-media": {
+   "inputs": {
+    "model": {
+     "open": [
+      "model"
+     ]
+    },
+    "messages.text": {
+     "open": [
+      "prompt",
+      "lyrics"
+     ]
+    },
+    "modalities": {
+     "no": "carriage"
+    },
+    "stream": {
+     "no": "carriage"
+    }
+   },
+   "outputs": {
+    "delta.audio": {
+     "open": [
+      "product"
+     ]
+    },
+    "delta.content": {
+     "next": "words-back"
+    },
+    "usage": {
+     "open": [
+      "account"
+     ]
+    }
+   }
+  },
+  "queue": {
+   "inputs": {},
+   "outputs": {}
+  }
+ },
+ "models": {
+  "black-forest-labs/flux-3-1-video": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "quality": {
+     "open": [
+      "quality"
+     ]
+    },
+    "generate_audio": {
+     "no": "silent-refused"
+    },
+    "frame_images.first_frame": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    },
+    "input_references.audio": {
+     "no": "address"
+    }
+   },
+   "outputs": {}
+  },
+  "alibaba/happywan-prime": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "task": {
+     "no": "address"
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "frame_images.first_frame": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "frame_images.last_frame": {
+     "open": [
+      "lastFrame"
+     ]
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    },
+    "input_references.audio": {
+     "no": "address"
+    },
+    "provider.options.alibaba.reference_task_type": {
+     "no": "same"
+    },
+    "provider.options.alibaba.dynamic_range": {
+     "open": [
+      "x-dynamicRange"
+     ]
+    }
+   },
+   "outputs": {}
+  },
+  "alibaba/happywan": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "task": {
+     "no": "address"
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "frame_images.first_frame": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "frame_images.last_frame": {
+     "open": [
+      "lastFrame"
+     ]
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    },
+    "input_references.audio": {
+     "no": "address"
+    },
+    "provider.options.alibaba.reference_task_type": {
+     "no": "same"
+    }
+   },
+   "outputs": {}
+  },
+  "heygen/heygen-avatar-6-turbo": {
+   "inputs": {
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "generate_audio": {
+     "no": "sound-only"
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    },
+    "input_references.audio": {
+     "open": [
+      "audios"
+     ]
+    },
+    "provider.options.heygen.motion_expressiveness": {
+     "open": [
+      "x-motionExpressiveness"
+     ]
+    }
+   },
+   "outputs": {}
+  },
+  "heygen/heygen-avatar-6": {
+   "inputs": {
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "generate_audio": {
+     "no": "sound-only"
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    },
+    "input_references.audio": {
+     "open": [
+      "audios"
+     ]
+    },
+    "provider.options.heygen.motion_expressiveness": {
+     "open": [
+      "x-motionExpressiveness"
+     ]
+    }
+   },
+   "outputs": {}
+  },
+  "bytedance/seedance-2.5-flash": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "size": {
+     "no": "same"
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "frame_images.first_frame": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "frame_images.last_frame": {
+     "open": [
+      "lastFrame"
+     ]
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    },
+    "input_references.audio": {
+     "no": "address"
+    },
+    "provider.options.seed.watermark": {
+     "no": "watermark"
+    },
+    "provider.options.byteplus.watermark": {
+     "no": "watermark"
+    },
+    "provider.options.seed.req_key": {
+     "no": "internal"
+    },
+    "provider.options.byteplus.req_key": {
+     "no": "internal"
+    },
+    "provider.options.seed.output_format": {
+     "open": [
+      "x-format"
+     ]
+    },
+    "provider.options.byteplus.output_format": {
+     "open": [
+      "x-format"
+     ]
+    }
+   },
+   "outputs": {},
+   "values": {
+    "duration=-1": {
+     "no": "default"
+    }
+   }
+  },
+  "bytedance/seedance-2.5": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "size": {
+     "no": "same"
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "frame_images.first_frame": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "frame_images.last_frame": {
+     "open": [
+      "lastFrame"
+     ]
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    },
+    "input_references.audio": {
+     "no": "address"
+    },
+    "provider.options.seed.watermark": {
+     "no": "watermark"
+    },
+    "provider.options.byteplus.watermark": {
+     "no": "watermark"
+    },
+    "provider.options.seed.req_key": {
+     "no": "internal"
+    },
+    "provider.options.byteplus.req_key": {
+     "no": "internal"
+    },
+    "provider.options.seed.output_format": {
+     "open": [
+      "x-format"
+     ]
+    },
+    "provider.options.byteplus.output_format": {
+     "open": [
+      "x-format"
+     ]
+    }
+   },
+   "outputs": {},
+   "values": {
+    "duration=-1": {
+     "no": "default"
+    }
+   }
+  },
+  "google/veo-3.1-lite": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "size": {
+     "no": "same"
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "frame_images.first_frame": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "frame_images.last_frame": {
+     "open": [
+      "lastFrame"
+     ]
+    },
+    "provider.options.google-vertex.parameters.personGeneration": {
+     "no": "safety"
+    },
+    "provider.options.google-vertex.parameters.aspectRatio": {
+     "no": "same"
+    },
+    "provider.options.google-vertex.parameters.negativePrompt": {
+     "open": [
+      "negativePrompt"
+     ]
+    },
+    "provider.options.google-vertex.parameters.conditioningScale": {
+     "no": "not-said"
+    },
+    "provider.options.google-vertex.parameters.enhancePrompt": {
+     "open": [
+      "x-rewritePrompt"
+     ]
+    }
+   },
+   "outputs": {}
+  },
+  "bytedance-seed/seedream-5-5": {
+   "inputs": {
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "output_format": {
+     "no": "as-made"
+    },
+    "background": {
+     "next": "alpha"
+    },
+    "n": {
+     "no": "same"
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    }
+   },
+   "outputs": {}
+  },
+  "openai/gpt-image-2.6-flare": {
+   "inputs": {
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "output_format": {
+     "no": "as-made"
+    },
+    "quality": {
+     "open": [
+      "quality"
+     ]
+    },
+    "background": {
+     "next": "alpha"
+    },
+    "n": {
+     "open": [
+      "count"
+     ]
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "output_compression": {
+     "no": "as-made"
+    }
+   },
+   "outputs": {}
+  },
+  "stepfun/stepaudio-3-tts": {
+   "inputs": {
+    "voice": {
+     "open": [
+      "voice"
+     ]
+    },
+    "response_format": {
+     "no": "mp3-asked"
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "stream_format": {
+     "no": "carriage"
+    }
+   },
+   "outputs": {}
+  },
+  "qwen/qwen-audio-3.1-tts-next": {
+   "inputs": {
+    "voice": {
+     "no": "voice-in-text"
+    },
+    "response_format": {
+     "no": "wav-broken"
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "stream_format": {
+     "no": "carriage"
+    },
+    "input_references.audio": {
+     "no": "proved-wrong"
+    },
+    "input_references.text": {
+     "no": "proved-wrong"
+    }
+   },
+   "outputs": {}
+  },
+  "assemblyai/assemblyai-tts-1-1": {
+   "inputs": {
+    "voice": {
+     "open": [
+      "voice"
+     ]
+    },
+    "response_format": {
+     "no": "mp3-asked"
+    },
+    "timestamp_granularities": {
+     "next": "several"
+    },
+    "stream_format": {
+     "no": "carriage"
+    }
+   },
+   "outputs": {
+    "words": {
+     "next": "several"
+    }
+   }
+  },
+  "bytedance-seed/seed-audio-1-5": {
+   "inputs": {
+    "voice": {
+     "open": [
+      "voice"
+     ]
+    },
+    "response_format": {
+     "no": "mp3-asked"
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "separate_tracks": {
+     "next": "several"
+    },
+    "stream_format": {
+     "no": "carriage"
+    },
+    "input_references.audio": {
+     "open": [
+      "audios"
+     ]
+    },
+    "input_references.text": {
+     "no": "transcript"
+    },
+    "input_references.image": {
+     "open": [
+      "images"
+     ]
+    },
+    "input_references.video": {
+     "no": "address"
+    }
+   },
+   "outputs": {
+    "tracks": {
+     "next": "several"
+    }
+   }
+  },
+  "qwen/qwen-audio-3.1-tts-plus": {
+   "inputs": {
+    "voice": {
+     "open": [
+      "voice"
+     ]
+    },
+    "response_format": {
+     "no": "mp3-asked"
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "instructions": {
+     "open": [
+      "x-instructions"
+     ]
+    },
+    "stream_format": {
+     "no": "carriage"
+    }
+   },
+   "outputs": {}
+  },
+  "qwen/qwen-audio-3.1-tts-flash": {
+   "inputs": {
+    "voice": {
+     "open": [
+      "voice"
+     ]
+    },
+    "response_format": {
+     "no": "mp3-asked"
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "instructions": {
+     "open": [
+      "x-instructions"
+     ]
+    },
+    "stream_format": {
+     "no": "carriage"
+    }
+   },
+   "outputs": {}
+  },
+  "fish-audio/s3-pro": {
+   "inputs": {
+    "voice": {
+     "no": "own-choice"
+    },
+    "response_format": {
+     "no": "mp3-asked"
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "instructions": {
+     "open": [
+      "x-instructions"
+     ]
+    },
+    "timestamp_granularities": {
+     "next": "several"
+    },
+    "stream_format": {
+     "no": "carriage"
+    },
+    "input.turns": {
+     "next": "turns"
+    },
+    "input_references.audio": {
+     "open": [
+      "audios"
+     ]
+    },
+    "input_references.text": {
+     "no": "transcript"
+    }
+   },
+   "outputs": {
+    "words": {
+     "next": "several"
+    }
+   }
+  },
+  "bytedance-seed/seed-tts-3-0": {
+   "inputs": {
+    "voice": {
+     "open": [
+      "voice"
+     ]
+    },
+    "response_format": {
+     "no": "wav-broken"
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "instructions": {
+     "open": [
+      "x-instructions"
+     ]
+    },
+    "timestamp_granularities": {
+     "next": "several"
+    },
+    "stream_format": {
+     "no": "carriage"
+    }
+   },
+   "outputs": {
+    "words": {
+     "next": "several"
+    }
+   }
+  },
+  "qwen/qwen3-tts-1.7b": {
+   "inputs": {
+    "voice": {
+     "open": [
+      "voice"
+     ]
+    },
+    "response_format": {
+     "no": "mp3-asked"
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "stream_format": {
+     "no": "carriage"
+    }
+   },
+   "outputs": {}
+  },
+  "google/gemini-3.8-flash-tts": {
+   "inputs": {
+    "voice": {
+     "open": [
+      "voice"
+     ]
+    },
+    "response_format": {
+     "no": "wav-comes"
+    },
+    "instructions": {
+     "open": [
+      "x-instructions"
+     ]
+    },
+    "stream_format": {
+     "no": "carriage"
+    },
+    "input.turns": {
+     "next": "turns"
+    }
+   },
+   "outputs": {}
+  },
+  "qwen/qwen3-asr-0.6b": {
+   "inputs": {},
+   "outputs": {}
+  },
+  "google/lyria-4": {
+   "inputs": {
+    "max_tokens": {
+     "no": "knob"
+    },
+    "response_format": {
+     "next": "words-back"
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "temperature": {
+     "no": "knob"
+    },
+    "top_p": {
+     "no": "knob"
+    },
+    "messages.input_audio": {
+     "open": [
+      "audios"
+     ]
+    }
+   },
+   "outputs": {}
+  },
+  "fal-ai/flux/schnell": {
+   "inputs": {
+    "sync_mode": {
+     "no": "carriage"
+    },
+    "guidance_scale": {
+     "no": "knob"
+    },
+    "num_inference_steps": {
+     "no": "knob"
+    },
+    "output_format": {
+     "no": "as-made"
+    },
+    "image_size": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "acceleration": {
+     "no": "knob"
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "num_images": {
+     "open": [
+      "count"
+     ]
+    }
+   },
+   "outputs": {
+    "timings": {
+     "no": "account"
+    },
+    "seed": {
+     "no": "seed-back"
+    },
+    "has_nsfw_concepts": {
+     "no": "account"
+    },
+    "images": {
+     "open": [
+      "product"
+     ]
+    },
+    "prompt": {
+     "no": "account"
+    }
+   },
+   "values": {
+    "image_size=square_hd": {
+     "next": "pixels"
+    }
+   }
+  },
+  "fal-ai/ltx-video": {
+   "inputs": {
+    "num_inference_steps": {
+     "no": "knob"
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "guidance_scale": {
+     "no": "knob"
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "negative_prompt": {
+     "open": [
+      "negativePrompt"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    }
+   },
+   "outputs": {
+    "video": {
+     "open": [
+      "product"
+     ]
+    },
+    "seed": {
+     "no": "seed-back"
+    }
+   }
+  },
+  "fal-ai/kokoro/american-english": {
+   "inputs": {
+    "voice": {
+     "open": [
+      "voice"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    }
+   },
+   "outputs": {
+    "audio": {
+     "open": [
+      "product"
+     ]
+    }
+   }
+  },
+  "fal-ai/minimax-music/v2.6": {
+   "inputs": {
+    "lyrics_optimizer": {
+     "open": [
+      "x-writeLyrics"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "lyrics": {
+     "open": [
+      "lyrics"
+     ]
+    },
+    "is_instrumental": {
+     "open": [
+      "lyrics",
+      "x-writeLyrics"
+     ]
+    },
+    "audio_setting.format": {
+     "open": [
+      "x-format"
+     ]
+    },
+    "audio_setting.sample_rate": {
+     "no": "rate"
+    },
+    "audio_setting.bitrate": {
+     "no": "knob"
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    }
+   },
+   "outputs": {
+    "audio": {
+     "open": [
+      "product"
+     ]
+    }
+   },
+   "values": {
+    "audio_setting.format=pcm": {
+     "no": "mp3-asked"
+    }
+   }
+  },
+  "kling/v4.5-preview/text-to-video": {
+   "inputs": {
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    }
+   },
+   "outputs": {
+    "draft_expires_at": {
+     "next": "draft"
+    },
+    "draft_id": {
+     "next": "draft"
+    },
+    "video": {
+     "open": [
+      "product"
+     ]
+    }
+   },
+   "values": {
+    "duration=null": {
+     "no": "default"
+    }
+   }
+  },
+  "kling/v4.5-preview/image-to-video": {
+   "inputs": {
+    "end_image_url": {
+     "open": [
+      "lastFrame"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "start_image_url": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    }
+   },
+   "outputs": {
+    "draft_expires_at": {
+     "next": "draft"
+    },
+    "draft_id": {
+     "next": "draft"
+    },
+    "video": {
+     "open": [
+      "product"
+     ]
+    }
+   },
+   "values": {
+    "duration=null": {
+     "no": "default"
+    }
+   }
+  },
+  "pixverse/v7/text-to-video": {
+   "inputs": {
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "generate_audio_switch": {
+     "open": [
+      "audio"
+     ]
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    }
+   },
+   "outputs": {
+    "video": {
+     "open": [
+      "product"
+     ]
+    }
+   }
+  },
+  "pixverse/v7/image-to-video": {
+   "inputs": {
+    "image_url": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "generate_audio_switch": {
+     "open": [
+      "audio"
+     ]
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    }
+   },
+   "outputs": {
+    "video": {
+     "open": [
+      "product"
+     ]
+    }
+   }
+  },
+  "sand-ai/magi-2/text-to-video": {
+   "inputs": {
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "enable_prompt_expansion": {
+     "open": [
+      "x-rewritePrompt"
+     ]
+    }
+   },
+   "outputs": {
+    "video": {
+     "open": [
+      "product"
+     ]
+    },
+    "seed": {
+     "no": "seed-back"
+    }
+   }
+  },
+  "sand-ai/magi-2/image-to-video": {
+   "inputs": {
+    "end_image_url": {
+     "open": [
+      "lastFrame"
+     ]
+    },
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "image_url": {
+     "open": [
+      "firstFrame"
+     ]
+    },
+    "enable_prompt_expansion": {
+     "open": [
+      "x-rewritePrompt"
+     ]
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    }
+   },
+   "outputs": {
+    "video": {
+     "open": [
+      "product"
+     ]
+    },
+    "seed": {
+     "no": "seed-back"
+    }
+   }
+  },
+  "sand-ai/magi-2/reference-to-video": {
+   "inputs": {
+    "reference_audio_urls": {
+     "open": [
+      "audios"
+     ]
+    },
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "generate_audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "enable_prompt_expansion": {
+     "open": [
+      "x-rewritePrompt"
+     ]
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "seed": {
+     "open": [
+      "seed"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "reference_image_urls": {
+     "open": [
+      "images"
+     ]
+    },
+    "reference_video_urls": {
+     "open": [
+      "videos"
+     ]
+    }
+   },
+   "outputs": {
+    "video": {
+     "open": [
+      "product"
+     ]
+    },
+    "seed": {
+     "no": "seed-back"
+    }
+   }
+  },
+  "alibaba/happy-wan/edit-video": {
+   "inputs": {
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "reference_audio_urls": {
+     "open": [
+      "audios"
+     ]
+    },
+    "reference_image_urls": {
+     "open": [
+      "images"
+     ]
+    },
+    "reference_video_urls": {
+     "open": [
+      "videos"
+     ]
+    },
+    "video_url": {
+     "open": [
+      "sourceVideo"
+     ]
+    }
+   },
+   "outputs": {
+    "duration": {
+     "no": "given"
+    },
+    "video": {
+     "open": [
+      "product"
+     ]
+    }
+   }
+  },
+  "alibaba/happy-wan/extend-video": {
+   "inputs": {
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    },
+    "audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "reference_video_urls": {
+     "open": [
+      "videos"
+     ]
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "video_url": {
+     "open": [
+      "sourceVideo"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    }
+   },
+   "outputs": {
+    "duration": {
+     "no": "given"
+    },
+    "video": {
+     "open": [
+      "product"
+     ]
+    }
+   },
+   "values": {
+    "duration=null": {
+     "no": "default"
+    }
+   }
+  },
+  "alibaba/happy-wan/reference-to-video": {
+   "inputs": {
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "audio": {
+     "open": [
+      "audio"
+     ]
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "aspect_ratio": {
+     "open": [
+      "aspectRatio"
+     ]
+    },
+    "resolution": {
+     "open": [
+      "resolution"
+     ]
+    },
+    "reference_image_urls": {
+     "open": [
+      "images"
+     ]
+    },
+    "reference_video_urls": {
+     "open": [
+      "videos"
+     ]
+    },
+    "reference_audio_urls": {
+     "open": [
+      "audios"
+     ]
+    },
+    "duration": {
+     "open": [
+      "durationSeconds"
+     ]
+    }
+   },
+   "outputs": {
+    "duration": {
+     "no": "given"
+    },
+    "video": {
+     "open": [
+      "product"
+     ]
+    }
+   },
+   "values": {
+    "duration=null": {
+     "no": "default"
+    }
+   }
+  },
+  "descript/lipsync/v2.5": {
+   "inputs": {
+    "audio_url": {
+     "open": [
+      "audios"
+     ]
+    },
+    "sync_mode": {
+     "open": [
+      "x-syncMode"
+     ]
+    },
+    "video_url": {
+     "open": [
+      "sourceVideo"
+     ]
+    }
+   },
+   "outputs": {
+    "video": {
+     "open": [
+      "product"
+     ]
+    },
+    "duration_seconds": {
+     "open": [
+      "account"
+     ]
+    }
+   }
+  },
+  "bytedance/seed-audio-1.5/video-translation": {
+   "inputs": {
+    "output_format": {
+     "no": "only-film"
+    },
+    "subtitle_url": {
+     "open": [
+      "x-subtitles"
+     ]
+    },
+    "sample_rate": {
+     "no": "only-film"
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "dialogue_enhancement": {
+     "open": [
+      "x-dialogueEnhancement"
+     ]
+    },
+    "video_url": {
+     "open": [
+      "sourceVideo"
+     ]
+    },
+    "glossaries": {
+     "open": [
+      "x-glossary"
+     ]
+    },
+    "target_language": {
+     "open": [
+      "language"
+     ]
+    }
+   },
+   "outputs": {
+    "audio": {
+     "next": "several"
+    },
+    "video": {
+     "open": [
+      "product"
+     ]
+    },
+    "subtitles": {
+     "next": "several"
+    },
+    "source_subtitles": {
+     "next": "several"
+    }
+   }
+  },
+  "bytedance/seed-audio-1.5/video-dubbing": {
+   "inputs": {
+    "volume": {
+     "open": [
+      "x-volume"
+     ]
+    },
+    "output_format": {
+     "open": [
+      "x-format"
+     ]
+    },
+    "pitch": {
+     "open": [
+      "x-pitch"
+     ]
+    },
+    "speed": {
+     "open": [
+      "x-speed"
+     ]
+    },
+    "audio_urls": {
+     "open": [
+      "audios"
+     ]
+    },
+    "sample_rate": {
+     "no": "rate"
+    },
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "video_url": {
+     "open": [
+      "sourceVideo"
+     ]
+    }
+   },
+   "outputs": {
+    "audio": {
+     "open": [
+      "product"
+     ]
+    }
+   },
+   "values": {
+    "output_format=pcm": {
+     "no": "mp3-asked"
+    },
+    "output_format=ogg_opus": {
+     "no": "smaller"
+    }
+   }
+  },
+  "bytedance/seed-audio-1.5/stem-separation": {
+   "inputs": {
+    "enable_safety_checker": {
+     "no": "safety"
+    },
+    "sample_rate": {
+     "no": "rate"
+    },
+    "audio_url": {
+     "open": [
+      "sourceAudio"
+     ]
+    },
+    "prompt": {
+     "open": [
+      "prompt"
+     ]
+    },
+    "output_format": {
+     "open": [
+      "x-format"
+     ]
+    }
+   },
+   "outputs": {
+    "stems": {
+     "open": [
+      "product"
+     ]
+    }
+   },
+   "values": {
+    "output_format=pcm": {
+     "no": "mp3-asked"
+    },
+    "output_format=ogg_opus": {
+     "no": "smaller"
+    }
+   }
+  }
+ }
+}

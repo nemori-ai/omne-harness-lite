@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { WireRecord } from '@omne-harness/model-contract'
 import { createWarmFirstGate } from '@omne-harness/model'
 import { collect, sendFixture, signal } from './send-fixture.ts'
@@ -57,6 +57,117 @@ it('holds a second first request of the same beginning until the response of the
   expect(f.counts().starts).toBe(2)
   await facts.return?.()
   if (started.kind === 'started') await collect(started.facts)
+})
+
+const at = (blocks: number, mark: string) => ({ blocks, digest: mark.repeat(64) })
+/** The receipt of a question on an opening: explicit upstreams have a mark at its end, automatic ones a lifetime of their own. */
+const opened = (material: string, way: 'explicit' | 'automatic'): WireRecord => ({
+  ...FIRST,
+  prefix: {
+    ...FIRST.prefix,
+    marks: way === 'explicit' ? [{ at: 3, digest: material.repeat(64), lifetime: '3600' }] : [],
+  },
+  opening: at(3, material),
+  ...(way === 'automatic' ? { kept: '1200' } : {}),
+})
+
+describe.each(['explicit', 'automatic'] as const)('several questions on one opening, %s', way => {
+  /** Sends four questions on one material at once; answers how many left before any was answered. */
+  async function together(made: ReturnType<typeof gate>['made'], material: string) {
+    const f = await sendFixture({ wire: opened(material, way) })
+    const sender = f.makeSender({ warmFirst: made })
+    const demands = [f.demand]
+    for (let index = 1; index < 4; index += 1)
+      demands.push(await f.additionalDemand(`other-${String(index)}`))
+    const sent = demands.map(demand => sender.send(demand, signal()))
+    for (let turn = 0; turn < 40; turn += 1) await tick()
+    const before = f.counts().starts
+    const finish = async () => {
+      for (const each of sent) {
+        const went = await each
+        if (went.kind === 'started') await collect(went.facts)
+      }
+    }
+    return { before, finish, starts: () => f.counts().starts }
+  }
+
+  it('lets one of a cold batch write it, though the same system was warm with another material', async () => {
+    const { made } = gate()
+    const first = await together(made, 'c')
+    expect(first.before).toBe(1)
+    await first.finish()
+    const other = await together(made, 'd')
+    expect(other.before).toBe(1)
+    await other.finish()
+    expect(other.starts()).toBe(4)
+  })
+
+  it('holds nobody once the material is written and lives', async () => {
+    const { made } = gate()
+    await (await together(made, 'c')).finish()
+    const again = await together(made, 'c')
+    expect(again.before).toBe(4)
+    await again.finish()
+  })
+
+  it('lets one more go for each wait that ran out, never all of them', async () => {
+    const { made, limit } = gate()
+    const batch = await together(made, 'c')
+    const left: number[] = [batch.before]
+    for (let round = 0; round < 2; round += 1) {
+      limit()
+      for (let turn = 0; turn < 40; turn += 1) await tick()
+      left.push(batch.starts())
+    }
+    expect(left).toEqual([1, 2, 3])
+    await batch.finish()
+    expect(batch.starts()).toBe(4)
+  })
+})
+
+it('lets one of a batch on new material write it, though the system alone was kept before it', async () => {
+  const { made } = gate()
+  const kept: WireRecord = {
+    ...FIRST,
+    prefix: { ...FIRST.prefix, marks: [{ at: 2, digest: LAYERS.digest, lifetime: '3600' }] },
+    opening: LAYERS,
+  }
+  for (const [wired, others] of [
+    [kept, 0],
+    [opened('c', 'explicit'), 1],
+  ] as const) {
+    const f = await sendFixture({ wire: wired })
+    const sender = f.makeSender({ warmFirst: made })
+    const first = await sender.send(f.demand, signal())
+    const second = others === 0 ? null : sender.send(await f.additionalDemand(), signal())
+    if (second !== null) expect(await settled(second)).toBe(false)
+    if (first.kind === 'started') await collect(first.facts)
+    const went = await second
+    if (went?.kind === 'started') await collect(went.facts)
+  }
+})
+
+it('does not hold a request with nothing at its beginning that could come again', async () => {
+  const empty = at(0, 'e')
+  const bare = { ...FIRST, prefix: { ...FIRST.prefix, tools: empty, system: empty } }
+  const f = await sendFixture({ wire: bare })
+  const sender = f.makeSender({ warmFirst: gate().made })
+  const first = await sender.send(f.demand, signal())
+  const second = await sender.send(await f.additionalDemand(), signal())
+  expect([first.kind, second.kind]).toEqual(['started', 'started'])
+  if (first.kind === 'started') await collect(first.facts)
+  if (second.kind === 'started') await collect(second.facts)
+})
+
+it('neither holds a batch nor takes its submission for an answer', async () => {
+  const f = await sendFixture({ wire: FIRST })
+  const told = { enter: vi.fn(() => Promise.resolve()), started: vi.fn(), ended: vi.fn() }
+  const sender = f.makeSender({ warmFirst: told })
+  const sent = await sender.send({ ...f.demand, batch: true }, signal())
+  if (sent.kind === 'started') await collect(sent.facts)
+  expect([told.enter, told.started, told.ended].map(each => each.mock.calls.length)).toEqual([
+    0, 0, 0,
+  ])
 })
 
 it('lets the held request go when the first one ended with no response, and when its wait ran out', async () => {

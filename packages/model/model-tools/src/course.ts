@@ -38,9 +38,11 @@ export async function settleCourse(
   if (question.command !== 'chat' || !wanted) return { kind: 'normal', why: 'plain' }
   const through = await offered(question.params.model)
   if (through !== true) return { kind: 'normal', why: through === null ? 'plain' : 'model' }
-  return 'media' in question.params && question.params.media !== undefined
-    ? { kind: 'normal', why: 'media' }
-    : { kind: 'batch', waitMs }
+  const { params } = question
+  const pictured =
+    ('media' in params && params.media !== undefined) ||
+    ('opening' in params && params.opening?.media !== undefined)
+  return pictured ? { kind: 'normal', why: 'media' } : { kind: 'batch', waitMs }
 }
 
 /** The course as the request of the call keeps it; a normal one needs no keeping. */

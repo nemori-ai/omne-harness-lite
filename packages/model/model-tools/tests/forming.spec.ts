@@ -53,6 +53,21 @@ describe('the request of a chat or a decide', () => {
     expect(asked).toEqual({ ok: { kind: 'decisions' } })
   })
 
+  it('asks for no entry of an opening when it goes through the batch interface, and for one when it does not', async () => {
+    const opening = { text: 'the script', again: true }
+    const asking = { command: 'chat', params: { ...chat.params, opening } } as const
+    const followed = async (course: string | undefined) => {
+      const seen: Seen = { resolve: [], prepare: [] }
+      await requestOf(sourceOf(course === undefined ? {} : { course }, seen), asking)
+      const [{ assembled }] = seen.prepare as [
+        { assembled: { followUp: string; messages: unknown[] } },
+      ]
+      return [assembled.followUp, assembled.messages.length]
+    }
+    expect(await followed(undefined)).toEqual(['opening', 2])
+    expect(await followed('{"batchWaitMs":300000}')).toEqual(['none', 2])
+  })
+
   it('is formed for this tool call: the evidence and the id of the message come from the call, the source is the one of Models', async () => {
     const seen: Seen = { resolve: [], prepare: [] }
     expect(await requestOf(sourceOf({}, seen), chat)).toEqual({ ok: { kind: 'llm' } })

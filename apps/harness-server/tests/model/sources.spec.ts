@@ -53,6 +53,7 @@ const GENERATION_ROUTES = [
   'sand-ai/magi-2/text-to-video',
   'sand-ai/magi-2/image-to-video',
   'sand-ai/magi-2/reference-to-video',
+  'alibaba/happy-wan/reference-to-video',
   'alibaba/happy-wan/edit-video',
   'alibaba/happy-wan/extend-video',
   'descript/lipsync/v2.5',
