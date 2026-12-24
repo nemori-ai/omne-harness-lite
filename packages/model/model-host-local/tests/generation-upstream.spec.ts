@@ -15,7 +15,11 @@ import {
   QWEN_TRANSCRIPTIONS_RECORDS,
   QWEN_VIDEOS_RECORDS,
 } from '@omne-harness/pi-ai-qwen'
-import { STUDIOS_SPEECH_RECORDS, STUDIOS_VIDEOS_RECORDS } from '@omne-harness/pi-ai-studios'
+import {
+  STUDIOS_IMAGES_RECORDS,
+  STUDIOS_SPEECH_RECORDS,
+  STUDIOS_VIDEOS_RECORDS,
+} from '@omne-harness/pi-ai-studios'
 import type { GenerationRecord } from '@omne-harness/pi-ai-transport/family-kit'
 import type { GenerationValueRule } from '@omne-harness/model-contract'
 import { readFileSync } from 'node:fs'
@@ -63,6 +67,7 @@ const RECORDS: readonly GenerationRecord[] = [
   ...QWEN_SPEECH_RECORDS,
   ...QWEN_TRANSCRIPTIONS_RECORDS,
   ...QWEN_VIDEOS_RECORDS,
+  ...STUDIOS_IMAGES_RECORDS,
   ...STUDIOS_SPEECH_RECORDS,
   ...STUDIOS_VIDEOS_RECORDS,
 ]
