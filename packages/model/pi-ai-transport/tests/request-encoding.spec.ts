@@ -15,7 +15,7 @@ afterAll(() => certificate.dispose())
 const STOP = JSON.stringify({ kind: 'stop' })
 
 /** What the endpoint received for one request, with the limits and the encoding it was sent under. */
-async function received(requestEncoding: 'gzip' | undefined, limits = LIMITS) {
+async function received(requestEncoding: 'gzip' | undefined, limits = LIMITS, padding = 0) {
   const server = await startHttpsServer(certificate, res => {
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     res.end(sseBody(STOP))
@@ -26,6 +26,7 @@ async function received(requestEncoding: 'gzip' | undefined, limits = LIMITS) {
     limits,
     ...(requestEncoding === undefined ? {} : { requestEncoding }),
   })
+  transport.probe.padding = padding
   try {
     await collect((await transport.materialize()).start(new AbortController().signal))
     const [request] = server.requests
@@ -45,6 +46,18 @@ describe('a request body on its way to an endpoint', () => {
     expect(plain.headers['content-encoding']).toBeUndefined()
     expect(packed.headers['content-encoding']).toBe('gzip')
     expect(Buffer.from(gunzipSync(packed.body)).equals(Buffer.from(plain.body))).toBe(true)
+  })
+
+  // The gateway refuses a compressed body over 8 MiB as written with 413, and takes the plain one.
+  it('goes compressed up to 8 MiB as written, and plain above it', async () => {
+    const MIB_8 = 8 * 1024 * 1024
+    const frame = (await received(undefined, LIMITS, 1)).body.byteLength - 1
+    const last = await received('gzip', LIMITS, MIB_8 - frame)
+    expect(last.headers['content-encoding']).toBe('gzip')
+    expect(gunzipSync(last.body).byteLength).toBe(MIB_8)
+    const over = await received('gzip', LIMITS, MIB_8 - frame + 1)
+    expect(over.headers['content-encoding']).toBeUndefined()
+    expect(over.body.byteLength).toBe(MIB_8 + 1)
   })
 
   it('is judged against the request limit as written, not as compressed', async () => {

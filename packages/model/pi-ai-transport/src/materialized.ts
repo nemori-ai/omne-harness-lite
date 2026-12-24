@@ -97,7 +97,7 @@ type MaterializedPhase =
       kind: 'held'
       reservation: ConnectionReservation
       body: Uint8Array
-      transmitted: Uint8Array | null
+      transmitted: Transmitted | null
     }>
   | Readonly<{
       kind: 'uploading'
@@ -191,12 +191,18 @@ export async function materialize(
 const gzipped = promisify(gzip)
 const PUT_TIMEOUT_MS = 30_000
 
+// OpenRouter, 2026-12-24: a compressed body is refused with 413 over 8388608 bytes as written, a plain one is not.
+const COMPRESSED_AT_MOST = 8_388_608
+
+type Transmitted = Readonly<{ body: Uint8Array; encoding: 'gzip' | null }>
+
 async function transmittedOf(
   route: Pick<CheckedRoute, 'requestEncoding'>,
   body: Uint8Array,
-): Promise<Uint8Array> {
-  if (route.requestEncoding !== 'gzip') return body
-  return new Uint8Array(await gzipped(body, { level: 1 }))
+): Promise<Transmitted> {
+  if (route.requestEncoding !== 'gzip' || body.byteLength > COMPRESSED_AT_MOST)
+    return { body, encoding: null }
+  return { body: new Uint8Array(await gzipped(body, { level: 1 })), encoding: 'gzip' }
 }
 
 type Fitted = Readonly<{
@@ -390,7 +396,7 @@ type Sending = MaterializeInput &
 function exchangeOf(
   input: Sending,
   held: Held,
-  transmitted: Uint8Array,
+  transmitted: Transmitted,
   header: string | null,
   signal: AbortSignal,
 ):
@@ -403,7 +409,7 @@ function exchangeOf(
     headers: {
       ...(header !== null && { authorization: header }),
       'content-type': 'application/json',
-      ...(route.requestEncoding === 'gzip' && { 'content-encoding': 'gzip' }),
+      ...(transmitted.encoding !== null && { 'content-encoding': transmitted.encoding }),
       accept:
         route.framing === 'whole' || route.framing === 'job'
           ? 'application/json'
@@ -411,7 +417,7 @@ function exchangeOf(
             ? '*/*'
             : 'text/event-stream',
     },
-    body: transmitted,
+    body: transmitted.body,
     connectTimeoutMs: config.limits.connectTimeoutMs,
     streamStallTimeoutMs: config.limits.streamStallTimeoutMs,
     maxErrorBodyBytes: config.limits.maxErrorBodyBytes,
@@ -511,7 +517,7 @@ function createMaterialized(
     Readonly<{
       reservation: ConnectionReservation
       body: Uint8Array
-      transmitted: Uint8Array | null
+      transmitted: Transmitted | null
       receipt: MaterializationReceipt
       diagnostics: readonly ProviderDiagnostic[]
       carried: readonly CarriedState[]
@@ -527,7 +533,7 @@ function createMaterialized(
 
   function send(
     held: Held,
-    transmitted: Uint8Array,
+    transmitted: Transmitted,
     header: string | null,
     signal: AbortSignal,
   ): AsyncIterable<SentFact> {
@@ -567,7 +573,7 @@ function createMaterialized(
   async function* afterUploads(
     held: Held,
     header: string | null,
-    body: Promise<Outcome<Readonly<{ body: Uint8Array; transmitted: Uint8Array }>, SendEnd>>,
+    body: Promise<Outcome<Readonly<{ body: Uint8Array; transmitted: Transmitted }>, SendEnd>>,
     signal: AbortSignal,
   ): AsyncGenerator<SentFact, void, undefined> {
     const got = await body.catch((error: unknown) => {
