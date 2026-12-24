@@ -93,14 +93,17 @@ export class PageWatch {
       void this.#page.resize(room).catch(() => undefined)
       this.#look()
     }
-    const stop = () => viewer.end()
-    signal.addEventListener('abort', stop, { once: true })
     const leave = () => {
-      signal.removeEventListener('abort', stop)
+      signal.removeEventListener('abort', leftUnread)
       if (!this.#viewers.delete(viewer) || this.#over || this.watched) return
       void this.#page.unwatch().catch(() => undefined)
       this.#left()
     }
+    const leftUnread = () => {
+      viewer.end()
+      leave()
+    }
+    signal.addEventListener('abort', leftUnread, { once: true })
     return this.#sights(viewer, leave)
   }
 
