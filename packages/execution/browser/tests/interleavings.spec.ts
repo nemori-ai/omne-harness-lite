@@ -68,6 +68,10 @@ function browser() {
       jar = [...jar.filter(old => !cookies.some(each => each.domain === old.domain)), ...cookies]
       told(TENANT_IDENTITY)
     },
+    signsOut(domain: string) {
+      jar = jar.filter(each => each.domain !== domain)
+      told(TENANT_IDENTITY)
+    },
     holdExports(until: Promise<void>) {
       exporting = until
     },
@@ -154,6 +158,75 @@ describe('the kept login state while something else happens', () => {
     expect(kept.size).toBe(0)
     await identity.keep()
     expect(kept.get('site.test')?.map(({ value }) => value)).toEqual(['new'])
+  })
+})
+
+describe('what is kept of the login state', () => {
+  it('is told once when something was kept or removed, and not when nothing changed', async () => {
+    const { keep } = keeping()
+    const { driver, signsIn, signsOut } = browser()
+    const told = vi.fn()
+    const identity = new TenantIdentity(keep, never, { attended: async () => [], kept: told })
+    await identity.ready(driver)
+    signsIn(cookie('site.test', 'a'))
+    await identity.keep()
+    expect(told).toHaveBeenCalledTimes(1)
+    signsIn(cookie('site.test', 'a'))
+    await identity.keep()
+    expect(told).toHaveBeenCalledTimes(1)
+    signsOut('site.test')
+    await identity.keep()
+    expect(told).toHaveBeenCalledTimes(2)
+  })
+
+  it('leaves the mark of a site while another entry of that site is still kept', async () => {
+    const { keep, used } = keeping()
+    const { driver, signsIn, signsOut } = browser()
+    const at = async () => ['https://a.site.test/']
+    const identity = new TenantIdentity(keep, never, { attended: at, kept: () => {} })
+    await identity.ready(driver)
+    signsIn(cookie('a.site.test', 'a'), cookie('b.site.test', 'b'))
+    await identity.keep()
+    expect([...used]).toEqual(['site.test'])
+    signsOut('b.site.test')
+    await identity.keep()
+    expect([...used]).toEqual(['site.test'])
+    signsOut('a.site.test')
+    await identity.keep()
+    expect([...used]).toEqual([])
+  })
+
+  it('is written by itself after a clear that failed, only when something waits', async () => {
+    const { keep, state } = keeping()
+    const { driver, signsIn } = browser()
+    const after = vi.fn(() => () => {})
+    const identity = new TenantIdentity(keep, { after })
+    await identity.ready(driver)
+    state.clears = false
+    await identity.clear()
+    expect(after).not.toHaveBeenCalled()
+    signsIn(cookie('site.test', 'a'))
+    await tick()
+    after.mockClear()
+    await identity.clear()
+    expect(after).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not mark after a clear a site used only before it', async () => {
+    const { keep, used } = keeping()
+    const { driver, signsIn } = browser()
+    let at: readonly string[] = ['https://site.test/']
+    const identity = new TenantIdentity(keep, never, { attended: async () => at, kept: () => {} })
+    await identity.ready(driver)
+    signsIn(cookie('site.test', 'a'))
+    await tick()
+    await identity.clear()
+    at = []
+    signsIn(cookie('site.test', 'b'))
+    await identity.ready(driver)
+    signsIn(cookie('site.test', 'c'))
+    await identity.keep()
+    expect([...used]).toEqual([])
   })
 })
 
