@@ -49,11 +49,17 @@ export type HandRefusal =
   | 'out-of-view'
   | 'opens-menu'
   | 'no-such-choice'
+/** Where in the window it landed, in ten thousandths of its sides; told only where `marks` asks for it. */
+export type StepPlace = readonly [number, number]
 export type HandAnswer =
-  | Readonly<{ kind: 'sent'; kept: boolean }>
+  | Readonly<{ kind: 'sent'; kept: boolean; at?: StepPlace }>
   | Readonly<{ kind: 'already' }>
   | Readonly<{ kind: 'refused'; why: HandRefusal; has?: readonly string[]; more?: number }>
-  | Readonly<{ kind: 'broken-off'; why: 'person-using' | 'halted' | 'locked' | null }>
+  | Readonly<{
+      kind: 'broken-off'
+      why: 'person-using' | 'halted' | 'locked' | null
+      at?: StepPlace
+    }>
 
 export class HandsLost extends Error {
   readonly gone: boolean
@@ -67,7 +73,13 @@ export type Touch = Readonly<{ batch: string; number: number; what: string }>
 /** The one program that acts. Nothing here may be asked again: a step whose answer is lost was perhaps carried out. */
 export interface DesktopHands {
   act(
-    order: Readonly<{ window: string; batch: string; number: number; step: HandStep }>,
+    order: Readonly<{
+      window: string
+      batch: string
+      number: number
+      step: HandStep
+      marks?: true
+    }>,
   ): Promise<HandAnswer>
   /** Answers once no key of this batch can come any more, whether it was under way or still waited. An application that is
    * started or handed a file under this name is not, unless the system was asked already. */

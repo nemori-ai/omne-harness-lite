@@ -4,7 +4,7 @@ import { AppLocks, isAppLock } from './app-locks.ts'
 import type { DesktopGuard } from './guard.ts'
 import type { DesktopHands } from './hands.ts'
 import { Holds } from './holds.ts'
-import type { ActingPolicy } from './run.ts'
+import type { ActingPolicy, StepMarks } from './run.ts'
 import { WaysOff } from './seat.ts'
 import { Sides, type Heard, type KeptSide } from './sides.ts'
 import { runOf } from './seen-window.ts'
@@ -54,6 +54,7 @@ export class Keeper {
   private over = false
   onChange: () => void = () => {}
   onClosed: (window: string) => void = () => {}
+  marks: StepMarks = { wanted: () => false, tell: () => {} }
   /** How often the person stopped everything: what was seen before the last time is not known to be so still. */
   stops = 0
 
@@ -67,7 +68,15 @@ export class Keeper {
       return by === undefined ? undefined : by === 'with-person' ? by : ('locked' as const)
     }
     this.off = new WaysOff(account, timers)
-    this.acting = new Acting({ hands, holds, timers, policy, barred, off: this.off })
+    this.acting = new Acting({
+      hands,
+      holds,
+      timers,
+      policy,
+      barred,
+      off: this.off,
+      marks: { wanted: at => this.marks.wanted(at), tell: (at, step) => this.marks.tell(at, step) },
+    })
     const changed = () => this.changed()
     this.sides = new Sides({
       account,

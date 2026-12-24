@@ -2,6 +2,7 @@ import type { ComputerWindowView } from '@omne-harness/computer-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import { FOR_PERSON } from '@omne-harness/shell-contract'
 import {
+  AgentMark,
   drawnOn,
   DropdownMenu,
   DropdownMenuContent,
@@ -24,10 +25,11 @@ import {
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ComputerClient } from '../model/client.ts'
-import { WatchedWindow } from '../model/watched-window.ts'
+import { WatchedWindow, type AgentStep } from '../model/watched-window.ts'
 import { nameOf, sent, turnNotice, type Answer } from '../model/windows.ts'
 import { computerHold, computerStage } from '../parts.ts'
 
+const SHARE = 10_000
 const LOCK = '锁住之后 agent 碰不了这扇窗，也不会自动交回，只有你能解开'
 const WORDS: HoldWords = {
   busy: 'agent 正在用这扇窗，你在旁观',
@@ -90,6 +92,26 @@ function useLooking(): boolean {
     return () => window.removeEventListener('focus', come)
   }, [looking])
   return looking
+}
+
+const DOES: Readonly<Record<string, string>> = {
+  fill: '填写',
+  set: '设值',
+  select: '选中',
+  pick: '选一项',
+  click: '点按',
+  scroll: '滚动',
+  drag: '拖动',
+  window: '摆放',
+}
+const CAME = { going: '', done: '', sent: '，没看到效果', unknown: '，不知道成没成' } as const
+/** Where the agent is at work, in this picture alone: no pointer of the person's screen moves for it. */
+function StepMark({ step, at, end }: AgentStep) {
+  return (
+    <AgentMark left={at.x / SHARE} top={at.y / SHARE} data-end={end}>
+      {`agent ${DOES[step] ?? '操作'}${CAME[end]}`}
+    </AgentMark>
+  )
 }
 
 /** One window as it is now, and what the person may do with it. The picture itself takes nothing: they work in the window. */
@@ -189,6 +211,7 @@ export function LiveWindow({
         label={`窗口的画面：${name}`}
         words={STAGE}
         picture={{ ...FOR_PERSON, onPointerDown: nudge }}
+        over={state.agent === null ? null : <StepMark {...state.agent} />}
         {...computerStage.props}
       >
         {veil === null || over ? null : (

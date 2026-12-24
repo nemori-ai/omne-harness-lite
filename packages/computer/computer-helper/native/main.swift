@@ -188,7 +188,7 @@ private struct Unknown: Error {}
   private func act(_ ask: [String: Any]) async throws -> [String: Any] {
     guard AXIsProcessTrusted(), Aim.works, let batch = ask["batch"] as? String, let step = ask["step"] as? [String: Any]
     else { throw Refused.withheld }
-    let (told, number) = (Sent([step]), ask["number"] as? Int ?? 0)
+    let (told, number, marks) = (Sent([step]), ask["number"] as? Int ?? 0, ask["marks"] as? Bool ?? false)
     do {
       return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, downs, apps] window in
         if apps.facts(of: window.run)?.part == "settings", try !maySet(window, told.told[0]) { throw Unable.forThePerson }
@@ -197,8 +197,17 @@ private struct Unknown: Error {}
         seat.begins(batch, number, on: window.run.pid)
         defer { seat.ends(on: window.run.pid) }
         var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs)
-        let came = try hand.take(told.told[0])
-        return came == .already ? ["kind": "already"] : ["kind": "sent", "kept": came == .kept]
+        let before = marks ? hand.landed(told.told[0]) : nil
+        func at() -> [String: Any] {
+          guard marks, let place = hand.landed(told.told[0]) ?? before else { return [:] }
+          return ["at": place]
+        }
+        do {
+          let came = try hand.take(told.told[0])
+          return came == .already ? ["kind": "already"] : at().merging(["kind": "sent", "kept": came == .kept]) { $1 }
+        } catch let broken as BrokenOff {
+          return at().merging(["kind": "broken-off", "why": broken.why as Any? ?? NSNull()]) { $1 }
+        }
       }
     } catch let none as NoSuchChoice {
       return ["kind": "refused", "why": "no-such-choice", "has": none.has, "more": none.more]

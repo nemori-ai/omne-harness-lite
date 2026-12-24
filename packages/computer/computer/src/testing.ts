@@ -297,15 +297,16 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
     hears: touch => hear(touch),
     touch: what => hear({ ...last, what }),
     touched: heard => void (hear = heard),
-    async act({ window, step, batch, number }) {
+    async act({ window, step, batch, number, marks }) {
       last = { batch, number }
       hands.did.push(step)
+      const place = marks && { at: [2500, 5000] as const }
       const answer = await hands.next?.(step)
       if (answer === 'lost' || answer === 'late') throw new HandsLost(answer === 'lost')
       if (answer !== undefined) return answer
-      if (step.do !== 'type') return { kind: 'sent', kept: false }
+      if (step.do !== 'type') return { kind: 'sent', kept: false, ...place }
       write(step, window)
-      return { kind: 'sent', kept: step.finish !== 'stay' }
+      return { kind: 'sent', kept: step.finish !== 'stay', ...place }
     },
     async halt(batch) {
       hands.halted.push(batch)

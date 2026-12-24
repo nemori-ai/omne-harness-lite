@@ -39,8 +39,9 @@ async function world() {
   const window = { id: '7', title: 'Plan', elements: [seen('a', 'text field', 'City', 'Lisbon')] }
   const paper = scriptedDesktop([{ facts: appFacts('Notes'), run: 'notes#1', windows: [window] }])
   const [live, time] = [scriptedLive(), clock()]
+  const acting = scriptedActing(paper)
   const desktop = new Desktop({
-    ...scriptedActing(paper),
+    ...acting,
     eyes: scriptedEyes(paper, live),
     timers: time.timers,
     owner: async () => 'mine',
@@ -50,7 +51,8 @@ async function world() {
     mark: 'm',
   })
   const allowed = { app: 'Notes', class: 'ordinary', site: null } as const
-  await desktop.open('mine', 's', { allowed, window: null })
+  const opened = await desktop.open('mine', 's', { allowed, window: null })
+  const ref = opened.kind === 'given' ? opened.value.window.window : ''
   const all = await desktop.person.windows('mine')
   const key = all.kind === 'given' ? all.value.windows[0]!.window : ''
   const watch = async (pixels = 800) => {
@@ -65,10 +67,58 @@ async function world() {
   }
   const told = ({ sights }: Readonly<{ sights: readonly WindowSight[] }>) =>
     sights.map(sight => (sight.kind === 'picture' ? sight.picture.number : sight.kind))
-  return { desktop, paper, window, live, time, key, watch, next, told }
+  const act = async () => {
+    const fill = {
+      do: 'fill',
+      on: `${ref}:a`,
+      where: 'all',
+      text: 'Porto',
+      finish: 'leave',
+    } as const
+    let over = false
+    const acted = desktop
+      .act('mine', 's', { allowed, window: ref, steps: [fill], look: false })
+      .finally(() => (over = true))
+    for (let turn = 0; turn < 60 && !over; turn += 1) await time.pass(100)
+    return acted
+  }
+  return { desktop, paper, window, live, time, key, watch, next, told, act, hands: acting.hands }
 }
 
 describe('a window somebody watches', () => {
+  it('is told where each step lands and what came of it, in one line with the pictures; nobody asks while none watches', async () => {
+    const { live, watch, next, act, hands } = await world()
+    const marked: unknown[] = []
+    const { act: does } = hands
+    hands.act = order => (marked.push(order.marks), does(order))
+    await act()
+    const who = await watch()
+    await next(who)
+    live.shows('7', { number: 1, alone: true })
+    await act()
+    live.shows('7', { number: 2 })
+    expect(marked).toEqual([undefined, true])
+    const at = { x: 2500, y: 5000 }
+    expect((await next(who)).sights).toMatchObject([
+      { kind: 'picture', picture: { number: 1 } },
+      { kind: 'agent', step: 'fill', at, end: 'done' },
+      { kind: 'picture', picture: { number: 2 } },
+    ])
+    const late = await watch()
+    expect((await next(late)).sights.map(({ kind }) => kind)).toEqual(['held', 'face'])
+
+    hands.next = () => ({ kind: 'broken-off', why: null, at: [1, 2] })
+    await act()
+    expect((await next(who)).sights).toMatchObject([
+      { kind: 'agent', at: { x: 1, y: 2 }, end: 'unknown' },
+    ])
+    hands.next = () => ({ kind: 'refused', why: 'disabled' })
+    await act()
+    const nothing = next(who)
+    live.shows('7', { number: 3, alone: true })
+    expect((await nothing).sights).toMatchObject([{ kind: 'picture' }])
+  })
+
   it('is told as it is now, then by its pictures, which are taken once however many watch', async () => {
     const { live, watch, next, told } = await world()
     expect(live.asked).toEqual([])

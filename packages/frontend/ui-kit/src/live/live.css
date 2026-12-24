@@ -86,6 +86,10 @@
   pointer-events: none;
   transition: transform var(--omne-motion-feedback) var(--omne-motion-ease);
 }
+.omne-live-agent:is([data-end='sent'], [data-end='unknown']) {
+  background: var(--omne-caution-fill);
+  color: var(--omne-caution-ink);
+}
 .omne-live-agent[data-pressed='true'] {
   transform: scale(0.9);
 }

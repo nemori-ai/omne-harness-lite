@@ -7,7 +7,12 @@ import {
   type Audience,
   type Weight,
 } from '@omne-harness/audience'
-import type { PersonHoldView, WindowSight, WindowSights } from '@omne-harness/computer-contract'
+import type {
+  AgentStep,
+  PersonHoldView,
+  WindowSight,
+  WindowSights,
+} from '@omne-harness/computer-contract'
 import type { DesktopEyes } from './eyes.ts'
 import { seenNow } from './seen-window.ts'
 import type { LiveNews } from './live.ts'
@@ -20,7 +25,7 @@ const WAIT_MS = 4_000
 const weigh = (sight: WindowSight): Weight =>
   sight.kind === 'picture'
     ? { as: 'picture', number: sight.picture.number, alone: sight.picture.codec !== null }
-    : { as: 'now', name: sight.kind, lasts: true }
+    : { as: 'now', name: sight.kind, lasts: sight.kind !== 'agent' }
 
 type Watched = {
   readonly id: string
@@ -115,6 +120,11 @@ export class Watching {
     this.windows.delete(viewer.window)
     watched.look?.()
     void this.parts.eyes.live.unwatch(watched.id).catch(() => undefined)
+  }
+  readonly wanted = (window: string): boolean => this.windows.has(window)
+  readonly step = (window: string, step: AgentStep): void => {
+    const watched = this.windows.get(window)
+    if (watched !== undefined) this.tell(window, watched, { kind: 'agent', ...step })
   }
   /** Whose a window is may be another now. */
   changed(): void {

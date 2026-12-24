@@ -94,6 +94,7 @@ describe('computer/v1', () => {
     expect(readSample(open, { tenant, window: 'w', pixels: 0 }).ok).toBe(false)
     expectRoundTrip(frame, { kind: 'held', hold: { holder: 'agent', locked: true } })
     expectRoundTrip(frame, { kind: 'face', title: '', onScreen: false })
+    expectRoundTrip(frame, { kind: 'agent', step: 'click', at: { x: 0, y: 10_000 }, end: 'sent' })
     const picture = { kind: 'picture', number: 1, width: 8, height: 6, bytes: 'AQ==' }
     expectRoundTrip(frame, picture)
     expectRoundTrip(frame, { ...picture, codec: 'avc1.42e01f' })

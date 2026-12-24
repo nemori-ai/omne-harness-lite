@@ -2,7 +2,7 @@ import { stepTurn, TURN_START, type NoTurn, type TurnEvent, type TurnState } fro
 import type { Cut } from './batch.ts'
 import type { DesktopHands } from './hands.ts'
 import type { Holds } from './holds.ts'
-import { Run, type Acted, type ActingPolicy, type Order } from './run.ts'
+import { Run, type Acted, type ActingPolicy, type Order, type StepMarks } from './run.ts'
 import type { WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
 
@@ -64,6 +64,7 @@ export class Acting {
   private readonly barred: (at: Somewhere) => Barred | undefined
   private readonly asking = new Map<string, Order['look']>()
   private readonly off: WaysOff
+  private readonly marks: StepMarks
   private readonly recent = new Map<string, Run>()
   private batches = 0
 
@@ -75,8 +76,10 @@ export class Acting {
       policy: ActingPolicy
       barred: (at: Somewhere) => Barred | undefined
       off: WaysOff
+      marks: StepMarks
     }>,
   ) {
+    this.marks = deps.marks
     this.off = deps.off
     deps.hands.touched(({ batch, number, what }) => this.recent.get(batch)?.touched(number, what))
     this.barred = deps.barred
@@ -121,6 +124,7 @@ export class Acting {
     const hadDialog = this.turns.get(order.run)?.dialog === order.scope
     const run = new Run(order, `b${String(batch)}`, {
       off: this.off,
+      marks: this.marks,
       hadDialog,
       hands: this.hands,
       timers: this.timers,

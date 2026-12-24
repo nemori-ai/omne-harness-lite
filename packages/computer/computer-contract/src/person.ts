@@ -1,3 +1,5 @@
+import type { ActStep } from './acting.ts'
+
 /** A window an agent has or looks at, as the person sees it in omne. `window` and `app` are names of the holder, to act by. */
 export type PersonWindow = Readonly<{
   window: string
@@ -25,6 +27,13 @@ export type WindowSight =
   /** The system has not let omne see the screen, so no picture comes. */
   | Readonly<{ kind: 'dark' }>
   | Readonly<{ kind: 'picture'; picture: WindowPicture }>
+  | (Readonly<{ kind: 'agent' }> & AgentStep)
+/** A step the agent takes and where in the window it lands, in ten thousandths of its sides. `sent`: nothing was seen of it. */
+export type AgentStep = Readonly<{
+  step: ActStep['do']
+  at: Readonly<{ x: number; y: number }>
+  end: 'going' | 'done' | 'sent' | 'unknown'
+}>
 export type WindowPicture = Readonly<{
   number: number
   codec: string | null

@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:4e00ad8020270d2a57d06467edf281c9e4b12a28a0426506b9a0ac97f65e5bd6",
     "2": "sha256:4b66ee0c6383760d9f8a2b40f2435a0b8353b7f78b581ecbca2ebd32e8bb3f9b",
-    "3": "sha256:dede5ee13e8ba1d1c7cff3e808b748fdb7fa4756e268a1406ac4a9f302b16fe3"
+    "3": "sha256:1801da48440f70816d484a6c74ca1b56932a8dca00c8eb2d06216c7d6d13915e"
   },
   "major": 1,
   "name": "computer",
@@ -118,6 +118,52 @@
                     "values": [
                       "dark"
                     ]
+                  }
+                }
+              },
+              "kind": "object"
+            },
+            {
+              "fields": {
+                "at": {
+                  "rule": {
+                    "fields": {
+                      "x": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      },
+                      "y": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  }
+                },
+                "end": {
+                  "rule": {
+                    "kind": "literal",
+                    "values": [
+                      "going",
+                      "done",
+                      "sent",
+                      "unknown"
+                    ]
+                  }
+                },
+                "kind": {
+                  "rule": {
+                    "kind": "literal",
+                    "values": [
+                      "agent"
+                    ]
+                  }
+                },
+                "step": {
+                  "rule": {
+                    "kind": "text"
                   }
                 }
               },

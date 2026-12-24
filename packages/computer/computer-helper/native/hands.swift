@@ -203,6 +203,19 @@ struct Hand {
     }) { here = next }
     return here
   }
+  /// Where in the window a step goes, in ten thousandths of its sides; nil for one that names no place, or whose place is gone.
+  func landed(_ step: [String: Any]) -> [Int]? {
+    let spots = [step["at"], step["to"], step].compactMap { $0 as? [String: Any] }
+    guard let spot = spots.first(where: { $0["element"] is String || $0["point"] != nil }), let bounds = try? aim().bounds,
+      bounds.width > 0, bounds.height > 0
+    else { return nil }
+    var place = (spot["point"] as? [Double]).flatMap { $0.count == 2 ? CGPoint(x: $0[0], y: $0[1]) : nil }
+    if place == nil, let box = try? frame(of: element(spot)) {
+      place = CGPoint(x: box.midX - bounds.minX, y: box.midY - bounds.minY)
+    }
+    guard let place, CGRect(origin: .zero, size: bounds.size).contains(place) else { return nil }
+    return [Int(place.x / bounds.width * 10_000), Int(place.y / bounds.height * 10_000)]
+  }
   func opensMenu(_ one: AXUIElement) throws -> Bool {
     let role = try text(one, kAXRoleAttribute)
     return [kAXPopUpButtonRole, kAXMenuButtonRole, kAXMenuBarItemRole].contains(role)

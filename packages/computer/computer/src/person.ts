@@ -70,6 +70,7 @@ export class PersonSide {
       touched: window => keeper.sides.touched(window),
       closed: window => keeper.closed(window),
     })
+    keeper.marks = { wanted: this.watching.wanted, tell: this.watching.step }
     keeper.onClosed = window => this.watching.closed(window)
     keeper.onChange = () => {
       this.watching.changed()

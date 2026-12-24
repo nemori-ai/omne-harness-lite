@@ -19,7 +19,12 @@ export type WindowState = Readonly<{
   onScreen: boolean
   dark: boolean
   size: Readonly<{ width: number; height: number }> | null
+  /** Where the last step of the agent landed, while it is worth showing. */
+  agent: AgentStep | null
 }>
+export type AgentStep = Omit<Extract<ComputerSight, { kind: 'agent' }>, 'kind'>
+const SHOWN_MS = 4_000
+
 const NOTHING_SEEN: WindowState = {
   link: 'reading',
   hold: null,
@@ -27,6 +32,7 @@ const NOTHING_SEEN: WindowState = {
   onScreen: true,
   dark: false,
   size: null,
+  agent: null,
 }
 
 /** One window a person looks at: what is known of it, and its pictures as they come. It takes no input at all. */
@@ -36,6 +42,7 @@ export class WatchedWindow {
   readonly #listeners = new Set<() => void>()
   readonly #pictures: LivePictures
   readonly #sights: Follow<number, ComputerSight>
+  #fading: ReturnType<typeof setTimeout> | undefined
 
   constructor(
     deps: Readonly<{
@@ -82,8 +89,14 @@ export class WatchedWindow {
   leave(): void {
     this.#pixels = undefined
     this.#sights.leave()
+    this.#shows(null)
   }
 
+  #shows(agent: AgentStep | null): void {
+    clearTimeout(this.#fading)
+    if (agent !== null) this.#fading = setTimeout(() => this.#shows(null), SHOWN_MS)
+    if (agent !== this.#state.agent) this.#set({ agent })
+  }
   #set(more: Partial<WindowState>): void {
     this.#state = { ...this.#state, ...more }
     for (const listener of this.#listeners) listener()
@@ -91,7 +104,12 @@ export class WatchedWindow {
   #see(sight: ComputerSight): void {
     switch (sight.kind) {
       case 'held':
+        if (sight.hold.holder === 'person' || sight.hold.locked) this.#shows(null)
         return this.#set({ hold: sight.hold })
+      case 'agent': {
+        const { step, at, end } = sight
+        return this.#shows({ step, at, end })
+      }
       case 'face':
         return this.#set({ title: sight.title, onScreen: sight.onScreen })
       case 'dark':

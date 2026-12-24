@@ -16,6 +16,7 @@ const session = { rule: { kind: 'session' } } as const
 const string = { kind: 'string' } as const
 const positive = { kind: 'positive-integer' } as const
 const bytes = { kind: 'bytes' } as const
+const count = { kind: 'count' } as const
 
 const named = { key: { rule: text }, name: { rule: text } } as const
 const keepOut = object({
@@ -62,11 +63,18 @@ const windows = object({
   locked: { rule: boolean },
   windows: { rule: array(windowView) },
   /** So many could not be told apart: whose they are was not known. */
-  unplaced: { rule: { kind: 'count' } },
+  unplaced: { rule: count },
 })
 const sight = oneOf(
   object({ kind: { rule: literal('held') }, hold: { rule: hold } }),
   object({ kind: { rule: literal('dark') } }),
+  object({
+    kind: { rule: literal('agent') },
+    step: { rule: text },
+    /** In ten thousandths of the sides of the window. */
+    at: { rule: object({ x: { rule: count }, y: { rule: count } }) },
+    end: { rule: literal('going', 'done', 'sent', 'unknown') },
+  }),
   object({ kind: { rule: literal('face') }, title: { rule: string }, onScreen: { rule: boolean } }),
   object({
     kind: { rule: literal('picture') },

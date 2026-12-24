@@ -99,6 +99,24 @@ it('shows the window as it comes, in its own proportions, and leaves it when it 
   expect(sights[0]!.signal.aborted).toBe(true)
 })
 
+it('shows where the agent is at work on the picture, tells what was not seen to work, and forgets it when it is not the agent any more', async () => {
+  const { see } = await shown([view('w1')])
+  const step = { kind: 'agent', step: 'click', at: { x: 2500, y: 5000 }, end: 'done' } as const
+  await see(picture(1, 'avc1'), step)
+  const mark = () => document.querySelector<HTMLElement>('.omne-live-agent')
+  expect([mark()?.textContent, mark()?.style.left, mark()?.style.top]).toEqual([
+    'agent 点按',
+    '25%',
+    '50%',
+  ])
+  await see({ ...step, step: 'fill', end: 'sent' })
+  expect([mark()?.textContent, mark()?.dataset['end']]).toEqual(['agent 填写，没看到效果', 'sent'])
+  await see({ ...step, step: 'action', end: 'unknown' })
+  expect(mark()?.textContent).toBe('agent 操作，不知道成没成')
+  await see({ kind: 'held', hold: mine() })
+  expect(mark()).toBeNull()
+})
+
 it('takes nothing on the picture but points out the button that lets the person in', async () => {
   const { see, asked } = await shown([view('w1')])
   await see(picture(1, 'avc1'))
