@@ -43,7 +43,7 @@ class ProductBridge:
     def __init__(
         self,
         repo_root: Path = REPO,
-        trigger_percent: str = "95",
+        trigger_percent: str = "40",
         headroom_tokens: int = 0,
         result_max_bytes: int = 131_072,
     ) -> None:
