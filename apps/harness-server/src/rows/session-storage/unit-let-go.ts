@@ -87,3 +87,12 @@ export function letGoOnceUnwatched(
     )
   })
 }
+
+export function letUnitsGo(
+  ctx: Context,
+  storage: SqlStorage,
+  sessionOf: OwnerDomains['sessionOf'],
+): void {
+  bindUnitLetGo(ctx, storage, sessionOf)
+  letGoOnceUnwatched(ctx, storage)
+}

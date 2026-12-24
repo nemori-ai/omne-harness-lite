@@ -22,8 +22,7 @@ export type ReleaseDetail = Readonly<{
 
 export type ReleaseTarget = Readonly<{ key: string; rows: readonly [ReleaseRow, ...ReleaseRow[]] }>
 
-/** `none`: the call lands on no target, and is judged as any other. `unavailable` with `later`: the same call may be
- *  read when it is asked again; without it, asking again gives the same. */
+/** `none`: judged as a call without a target. `later`: the same call may be read when it is asked again. */
 export type ReleaseTargetReading =
   | (Readonly<{ kind: 'target' }> & ReleaseTarget)
   | Readonly<{ kind: 'none' }>
