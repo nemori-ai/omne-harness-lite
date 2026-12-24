@@ -1075,6 +1075,41 @@ describe('the workspace a session stands at', () => {
     })
   })
 
+  it('is refused as changed when the session stands elsewhere than the one who asks saw, and nothing is written', () => {
+    const never = commit(null, createCommand())
+    const atShop = commit(never, inShop())
+    const atDrb = commit(atShop, inDrb([docs]))
+    const emptied = commit(atShop, changeWorkspace(null, null, undefined, EMPTIED))
+    const optedOut = commit(atShop, changeWorkspace(null, null))
+    const shopSeen = {
+      kind: 'workspace',
+      workspace: WORKSPACE_TEXT,
+      instance: workspaceAttachment.instance,
+    } as const
+    const views = [
+      [never, { kind: 'none', emptied: false }],
+      [atShop, shopSeen],
+      [atDrb, { kind: 'drb', drb: 'drb_1' }],
+      [emptied, { kind: 'none', emptied: true }],
+    ] as const
+    for (const [at, snapshot] of [never, atShop, atDrb, emptied].entries())
+      for (const [seenAt, [, seen]] of views.entries()) {
+        const asked = decisionOf(
+          changeWorkspace(other(), workspaceAttachment, undefined, { seen }),
+          snapshot,
+        )
+        expect(asked.kind === 'rejected' ? asked.failure : 'taken').toEqual(
+          at === seenAt ? 'taken' : { kind: 'changed', revision: snapshot.revision },
+        )
+      }
+    expect(
+      decisionOf(
+        changeWorkspace(other(), workspaceAttachment, undefined, { seen: views[0][1] }),
+        optedOut,
+      ),
+    ).toMatchObject({ kind: 'entries' })
+  })
+
   it('is refused when an agent would work without a workspace, when what is selected contradicts what is attached, and in an archived session', () => {
     const start = commit(commit(null, createCommand()), inShop())
     const invalid = (field: string, reason: string) => ({

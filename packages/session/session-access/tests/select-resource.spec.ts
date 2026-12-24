@@ -189,6 +189,34 @@ describe('select-resource of a workspace, row by row', () => {
     expect(await select(world, session)).toEqual({ outcome, body: {} })
   })
 
+  it('what the person saw selected goes with the change; a session that stands elsewhere by now is a conflict', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const asked = { tenant: ALICE.tenant, session, resource: TARGET }
+    const seen = [
+      [
+        { resource: null, emptied: true },
+        { kind: 'none', emptied: true },
+      ],
+      [{ resource: TARGET, emptied: false }, TARGET],
+      [
+        { resource: { kind: 'drb', drb: 'drb_1' }, emptied: false },
+        { kind: 'drb', drb: 'drb_1' },
+      ],
+    ] as const
+    for (const [index, [given]] of seen.entries())
+      await ops(world)['select-resource'](as(loginIdentity(ALICE)), {
+        ...asked,
+        controlId: `control-${String(index)}`,
+        seen: given,
+      })
+    expect(calls(world, 'change').map(call => (call.input as { seen?: unknown }).seen)).toEqual(
+      seen.map(([, told]) => told),
+    )
+    world.session.controls.failNext({ kind: 'changed', revision: '9' } as never)
+    expect(await select(world, session)).toEqual({ outcome: 'conflict', body: {} })
+  })
+
   it('an unconfirmed commit answers unknown; the same control identity is the same operation', async () => {
     const world = createWorld()
     const session = await created(world)
@@ -247,10 +275,13 @@ describe('create-session with a workspace', () => {
     ['instance-unavailable', { kind: 'refused', reason: 'instance-unavailable' }],
   ] as const)(
     'a refused target (%s) fails the creation: no session without the workspace',
-    async (_n, answer) => {
+    async (reason, answer) => {
       const world = createWorld()
       world.workspaces.answer(answer)
-      expect(await create(world, { resource: TARGET })).toEqual({ outcome: 'invalid', body: {} })
+      expect(await create(world, { resource: TARGET })).toEqual({
+        outcome: 'invalid',
+        body: { resource: { reason } },
+      })
       expect(calls(world, 'create')).toEqual([])
     },
   )
@@ -259,7 +290,7 @@ describe('create-session with a workspace', () => {
     const world = createWorld()
     expect(await create(world, { resource: { ...TARGET, workspace: 'nope' } })).toEqual({
       outcome: 'invalid',
-      body: {},
+      body: { resource: { reason: 'not-permitted' } },
     })
     expect(calls(world, 'create')).toEqual([])
   })

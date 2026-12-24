@@ -77,7 +77,7 @@ import {
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { judgeSelected } from './judge-selected.ts'
 import { standsAlready } from './session-place.ts'
-import { attachedWorkspaces } from './workspace-selection.ts'
+import { attachedWorkspaces, selectionIs } from './workspace-selection.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { isTitle } from './title.ts'
 import { closingEntries } from './run-closure.ts'
@@ -502,6 +502,8 @@ function decideWorkspaceChange(
   declaration: Extract<DeclarationChange, { kind: 'workspace' }>,
 ): Decision {
   if (snapshot.lifecycle === 'archived') return rejected({ kind: 'archived' })
+  if (declaration.seen !== undefined && !selectionIs(snapshot, declaration.seen))
+    return rejected({ kind: 'changed', revision: snapshot.revision })
   const loading = snapshot.creation.initialization?.sources.find(
     source => source.kind === 'workspace-load',
   )

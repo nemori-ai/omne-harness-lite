@@ -9,6 +9,7 @@ import type { SessionWorkEntryIndex } from './work-entry-values.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { CompactionMessage, Message } from '@omne-harness/message'
 import type { TenantId, WorkspaceId } from '@omne-harness/legal-identity'
+import type { SeenSelection } from './workspace-selection.ts'
 import type { SessionHistoryIndex } from './history-values.ts'
 import type { SessionCallRecord, SessionCallWait } from './call-values.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
@@ -451,6 +452,7 @@ export type DeclarationChange =
       attached: readonly AttachedWorkspace[]
       by: WorkspaceChanger
       basis: DurableEvidence
+      seen?: SeenSelection
     }>
   | (Readonly<{ kind: 'model' }> & SavedModelSelection)
   | Readonly<{ kind: 'loop'; name: string | null; authorization: DurableEvidence }>

@@ -221,6 +221,7 @@
 - `ScopeReleasePort` · 包 `@omne-harness/session-contract`
 - `ScopeReleaseReadback` · 包 `@omne-harness/session-contract`
 - `Screened` · 包 `@omne-harness/session-contract`
+- `SeenSelection` · 包 `@omne-harness/session-contract`
 - `SelectedDrb` · 包 `@omne-harness/session-contract`
 - `SelectedResource` · 包 `@omne-harness/session-contract`
 - `SenderView` · 包 `@omne-harness/session-contract`

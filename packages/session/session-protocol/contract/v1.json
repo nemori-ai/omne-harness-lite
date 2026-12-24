@@ -22,7 +22,7 @@
     "20": "sha256:b89ab6a3f7eb53c9699eca9668fd53379ee658de878409cd589033f01f366777",
     "21": "sha256:b1d04aaca58d0a956a0567c87597cd9b79203fcc5dd235ed9d13d02d4fd0fb76",
     "22": "sha256:6e9af4aaf83b2c5859d3c653b67d41bb0d885b921277fb0a7ba0887701a74310",
-    "23": "sha256:068c5aa2fb76787163965f75bf4ef0e5b36ab68d27e32a59d6adeb0565788e71"
+    "23": "sha256:9261989625739ecac60be794d495526ff914be60f5949a032c7519979f6cca02"
   },
   "major": 1,
   "name": "session",
@@ -1014,6 +1014,25 @@
                   "kind": "string"
                 },
                 "since": 15
+              },
+              "resource": {
+                "optional": true,
+                "rule": {
+                  "fields": {
+                    "reason": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "not-permitted",
+                          "instance-unavailable",
+                          "not-in-use"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "since": 23
               }
             },
             "kind": "object"
@@ -4665,6 +4684,76 @@
                   }
                 ]
               }
+            },
+            "seen": {
+              "optional": true,
+              "rule": {
+                "fields": {
+                  "emptied": {
+                    "rule": {
+                      "kind": "boolean"
+                    }
+                  },
+                  "resource": {
+                    "rule": {
+                      "kind": "one-of",
+                      "rules": [
+                        {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "instance": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "workspace"
+                                    ]
+                                  }
+                                },
+                                "workspace": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "drb": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "drb"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              "since": 23
             },
             "session": {
               "rule": {

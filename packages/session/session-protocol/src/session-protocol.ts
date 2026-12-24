@@ -1,6 +1,12 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
-import { listedWorkspaces, resource, resourceSelection } from './resource-rules.ts'
+import {
+  listedWorkspaces,
+  refusedResource,
+  resource,
+  resourceSelection,
+  seenSelection,
+} from './resource-rules.ts'
 import {
   anyText,
   boolean,
@@ -459,6 +465,11 @@ export const sessionProtocol = defineProtocol({
             },
             field: { rule: text, optional: true, since: 15 },
             reason: { rule: anyText, optional: true, since: 15 },
+            resource: {
+              rule: object({ reason: { rule: refusedResource } }),
+              optional: true,
+              since: 23,
+            },
           }),
         ),
         conflict: empty,
@@ -790,17 +801,14 @@ export const sessionProtocol = defineProtocol({
           ...target,
           controlId: { rule: text },
           resource: { rule: nullable(resource) },
+          seen: { rule: seenSelection, optional: true, since: 23 },
         }),
       ),
       outcomes: {
         succeeded: ruleCodec(
           object({ controlId: { rule: text }, directory: { rule: nullable(text) } }),
         ),
-        invalid: ruleCodec(
-          object({
-            reason: { rule: literal('not-permitted', 'instance-unavailable', 'not-in-use') },
-          }),
-        ),
+        invalid: ruleCodec(object({ reason: { rule: refusedResource } })),
         archived: empty,
         frozen: empty,
         'not-found': empty,

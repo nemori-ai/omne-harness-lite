@@ -10,6 +10,12 @@ export const resource = {
   kind: 'one-of',
   rules: [workspaceTarget, object({ kind: { rule: literal('drb') }, drb: { rule: text } })],
 } as const
+/** What a caller saw selected before it asked for a change: a session that stands elsewhere by now answers `conflict`. */
+export const seenSelection = object({
+  resource: { rule: nullable(resource) },
+  emptied: { rule: boolean },
+})
+export const refusedResource = literal('not-permitted', 'instance-unavailable', 'not-in-use')
 const drbRoot = object({ member: { rule: text }, directory: { rule: text } })
 /** `subdirectory`: only that directory of the instance is attached. `directory`: where it is now, or null with the reason. */
 const attachedWorkspace = object({

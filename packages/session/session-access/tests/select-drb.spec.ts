@@ -262,7 +262,10 @@ describe('create-session with a DRB', () => {
     async reason => {
       const world = createWorld()
       world.drbs.answer({ kind: 'refused', reason })
-      expect(await create(world, { resource: TO_DRB })).toEqual({ outcome: 'invalid', body: {} })
+      expect(await create(world, { resource: TO_DRB })).toEqual({
+        outcome: 'invalid',
+        body: { resource: { reason } },
+      })
       expect(calls(world, 'create')).toEqual([])
     },
   )

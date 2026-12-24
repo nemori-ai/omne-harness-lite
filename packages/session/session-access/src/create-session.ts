@@ -20,6 +20,7 @@ import {
 import { createOperation, sessionIdentity, tenantTextOf } from './derivation.ts'
 import type {
   DefinitionResolver,
+  DrbTargetCheck,
   DrbTargets,
   LoopTargets,
   ModelTargets,
@@ -29,7 +30,7 @@ import type {
   SessionAccessSettings,
   WorkspaceTargets,
 } from './ports.ts'
-import { checkedDrb, checkedWorkspace } from './select-resource.ts'
+import { checkedDrb, checkedWorkspace, type CheckedWorkspace } from './select-resource.ts'
 
 export type CreateSessionPorts = Readonly<{
   admit(login: LoginIdentity, tenant: TenantId, session: string): Promise<Admitted | Refusal>
@@ -48,6 +49,10 @@ const INVALID = Object.freeze({ outcome: 'invalid' as const, body: Object.freeze
 type ModelRefusal = 'unsupported-effort' | 'effort-without-model'
 const modelInvalid = (reason: ModelRefusal) =>
   ({ outcome: 'invalid', body: { model: { reason } } }) as const
+const resourceInvalid = ({
+  reason,
+}: Extract<CheckedWorkspace | DrbTargetCheck, { kind: 'refused' }>) =>
+  ({ outcome: 'invalid', body: { resource: { reason } } }) as const
 const NO_MODEL = Object.freeze({
   outcome: 'invalid' as const,
   body: Object.freeze({
@@ -111,18 +116,18 @@ async function initialResource(
   ports: CreateSessionPorts,
   caller: Readonly<{ principal: Principal; tenant: TenantId }>,
   asked: Body<'create-session'>['resource'],
-): Promise<SessionPlace | typeof INVALID | typeof UNAVAILABLE> {
+): Promise<SessionPlace | ReturnType<typeof resourceInvalid> | typeof UNAVAILABLE> {
   if (asked === undefined) return { workspace: null, workspaceAttachment: null }
   if (asked.kind === 'drb') {
     const target = await checkedDrb(ports.drbs, caller, asked.drb)
     if (target.kind === 'unavailable') return UNAVAILABLE
-    if (target.kind === 'refused') return INVALID
+    if (target.kind === 'refused') return resourceInvalid(target)
     const { selected, attached } = target
     return { workspace: null, workspaceAttachment: null, drb: selected, attached }
   }
   const target = await checkedWorkspace(ports.workspaces, caller, asked)
   if (target.kind === 'unavailable') return UNAVAILABLE
-  if (target.kind === 'refused') return INVALID
+  if (target.kind === 'refused') return resourceInvalid(target)
   const { workspace, attachment, attached } = target
   return { workspace, workspaceAttachment: attachment, attached: [attached] }
 }

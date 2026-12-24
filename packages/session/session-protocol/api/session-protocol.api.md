@@ -286,6 +286,80 @@ export declare const resource: {
         }
     ];
 };
+export declare const seenSelection: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly resource: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "workspace"
+                                            ];
+                                        };
+                                    };
+                                    readonly workspace: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly instance: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "drb"
+                                            ];
+                                        };
+                                    };
+                                    readonly drb: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                };
+                            }
+                        ];
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly emptied: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+    };
+};
+export declare const refusedResource: {
+    readonly kind: 'literal';
+    readonly values: readonly [
+        "not-permitted",
+        "instance-unavailable",
+        "not-in-use"
+    ];
+};
 export declare const resourceSelection: {
     readonly kind: 'object';
     readonly fields: {
@@ -879,6 +953,9 @@ export declare const sessionProtocol: {
                         readonly reason: "effort-without-model" | "unsupported-effort";
                     };
                     readonly reason?: string;
+                    readonly resource?: {
+                        readonly reason: "instance-unavailable" | "not-in-use" | "not-permitted";
+                    };
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
@@ -1772,6 +1849,17 @@ export declare const sessionProtocol: {
                     readonly drb: string;
                     readonly kind: "drb";
                 } | null;
+                readonly seen?: {
+                    readonly emptied: boolean;
+                    readonly resource: {
+                        readonly instance: string;
+                        readonly kind: "workspace";
+                        readonly workspace: string;
+                    } | {
+                        readonly drb: string;
+                        readonly kind: "drb";
+                    } | null;
+                };
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;

@@ -221,6 +221,7 @@
 - `ScopeReleasePort` · `ports.d.ts`
 - `ScopeReleaseReadback` · `ports.d.ts`
 - `Screened` · `before-intake.d.ts`
+- `SeenSelection` · `workspace-selection.d.ts`
 - `SelectedDrb` · `values.d.ts`
 - `SelectedResource` · `workspace-selection.d.ts`
 - `SenderView` · `utterance-resolver.d.ts`
@@ -3098,7 +3099,7 @@ export type { SessionContinuity, SessionContinuitySource } from './continuity.ts
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { DEFAULT_TITLE_CHARACTERS, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts';
-export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, selectedResource, workspaceGeneration, type NothingSelected, type SelectedResource, } from './workspace-selection.ts';
+export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, selectedResource, workspaceGeneration, type NothingSelected, type SeenSelection, type SelectedResource, } from './workspace-selection.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
@@ -4845,8 +4846,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d18876d187306dcb7986c825c9ff46c31244471092e7b35b7589b2345e678bff";
-export declare const SESSION_RELEASE_DIGEST = "sha256:d18876d187306dcb7986c825c9ff46c31244471092e7b35b7589b2345e678bff";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:a60a613164f09ac2d1d99bcf8433c5886f2ca648878ad0157da75bd2e73f678d";
+export declare const SESSION_RELEASE_DIGEST = "sha256:a60a613164f09ac2d1d99bcf8433c5886f2ca648878ad0157da75bd2e73f678d";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6067,6 +6068,7 @@ import type { SessionWorkEntryIndex } from './work-entry-values.ts';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { CompactionMessage, Message } from '@omne-harness/message';
 import type { TenantId, WorkspaceId } from '@omne-harness/legal-identity';
+import type { SeenSelection } from './workspace-selection.ts';
 import type { SessionHistoryIndex } from './history-values.ts';
 import type { SessionCallRecord, SessionCallWait } from './call-values.ts';
 import type { SessionEntriesProgress } from './interpretation-values.ts';
@@ -6560,6 +6562,7 @@ export type DeclarationChange = Readonly<{
     attached: readonly AttachedWorkspace[];
     by: WorkspaceChanger;
     basis: DurableEvidence;
+    seen?: SeenSelection;
 }> | (Readonly<{
     kind: 'model';
 }> & SavedModelSelection) | Readonly<{
@@ -6970,8 +6973,20 @@ export type NothingSelected = Readonly<{
     kind: 'none';
     why: 'never' | 'opted-out' | 'emptied';
 }>;
+export type SeenSelection = Readonly<{
+    kind: 'none';
+    emptied: boolean;
+}> | Readonly<{
+    kind: 'workspace';
+    workspace: string;
+    instance: string;
+}> | Readonly<{
+    kind: 'drb';
+    drb: string;
+}>;
 type Standing = Pick<WorkSnapshot, 'creation' | 'changes'>;
 export declare function selectedResource(snapshot: Standing): SelectedResource | NothingSelected;
+export declare function selectionIs(snapshot: Standing, seen: SeenSelection): boolean;
 export declare const attachedWorkspaces: (snapshot: Standing) => readonly AttachedWorkspace[];
 export type ListedWorkspace = Pick<AttachedWorkspace, 'workspace' | 'name'>;
 export declare function listedWorkspaces(snapshot: Standing): readonly ListedWorkspace[];

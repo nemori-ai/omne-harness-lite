@@ -270,6 +270,7 @@ export {
   selectedResource,
   workspaceGeneration,
   type NothingSelected,
+  type SeenSelection,
   type SelectedResource,
 } from './workspace-selection.ts'
 export {

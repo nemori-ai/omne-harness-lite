@@ -25,6 +25,11 @@ export type NothingSelected = Readonly<{
   why: 'never' | 'opted-out' | 'emptied'
 }>
 
+export type SeenSelection =
+  | Readonly<{ kind: 'none'; emptied: boolean }>
+  | Readonly<{ kind: 'workspace'; workspace: string; instance: string }>
+  | Readonly<{ kind: 'drb'; drb: string }>
+
 type Standing = Pick<WorkSnapshot, 'creation' | 'changes'>
 
 const lastChange = (snapshot: Standing): WorkspaceChange | undefined =>
@@ -44,6 +49,22 @@ export function selectedResource(snapshot: Standing): SelectedResource | Nothing
     return { kind: 'workspace', workspace, attachment: attachment as WorkspaceAttachment }
   if (stands.emptied === true) return { kind: 'none', why: 'emptied' }
   return { kind: 'none', why: changed === undefined ? 'never' : 'opted-out' }
+}
+
+export function selectionIs(snapshot: Standing, seen: SeenSelection): boolean {
+  const now = selectedResource(snapshot)
+  switch (now.kind) {
+    case 'none':
+      return seen.kind === 'none' && seen.emptied === (now.why === 'emptied')
+    case 'drb':
+      return seen.kind === 'drb' && seen.drb === now.drb
+    case 'workspace':
+      return (
+        seen.kind === 'workspace' &&
+        seen.workspace === now.workspace.text &&
+        seen.instance === now.attachment.instance
+      )
+  }
 }
 
 /** The workspaces attached to a session as they were last written down, the main one first. */

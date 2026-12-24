@@ -1,6 +1,10 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import { workspaceCodec, type TenantId, type WorkspaceId } from '@omne-harness/legal-identity'
-import type { AttachedWorkspace, DurableEvidence } from '@omne-harness/session-contract'
+import type {
+  AttachedWorkspace,
+  DurableEvidence,
+  SeenSelection,
+} from '@omne-harness/session-contract'
 import { commitCall, readCall, refused, UNAVAILABLE, type Answer, type Body } from './answers.ts'
 import type { BackgroundCallPorts } from './background-calls.ts'
 import { controlOperation } from './derivation.ts'
@@ -109,6 +113,11 @@ async function declared(
   }
 }
 
+type Seen = NonNullable<Body<'select-resource'>['seen']>
+
+const seenOf = ({ resource, emptied }: Seen): SeenSelection =>
+  resource === null ? { kind: 'none', emptied } : resource
+
 // The target is verified before anything is committed; the control identity derives the operation.
 export async function selectResource(
   ports: SelectResourcePorts,
@@ -126,16 +135,21 @@ export async function selectResource(
     return target.kind === 'unavailable'
       ? UNAVAILABLE
       : { outcome: 'invalid', body: { reason: target.reason } }
-  const { directory, ...declaration } = target
+  const { directory, ...rest } = target
+  const seen = body.seen === undefined ? {} : { seen: seenOf(body.seen) }
+  const declaration = { kind: 'workspace', ...rest, by: PERSON, ...seen } as const
   const result = await commitCall(() =>
     faces.management.change({
       ...access,
       operation: controlOperation(caller.login, tenantText, access.session, controlId),
-      declaration: { kind: 'workspace', ...declaration, by: PERSON },
+      declaration,
     }),
   )
   if (result === 'unknown') return { outcome: 'unknown' }
-  if ('failure' in result) return refused('select-resource', result.failure)
+  if ('failure' in result)
+    return result.failure.kind === 'changed'
+      ? { outcome: 'conflict', body: {} }
+      : refused('select-resource', result.failure)
   return { outcome: 'succeeded', body: { controlId, directory } }
 }
 
