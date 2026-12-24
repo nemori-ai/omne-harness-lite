@@ -302,7 +302,12 @@ describe('the request a call of the engine is to the driver', () => {
         kind: 'tool',
         tool: 'Code',
         detach: false,
-        arguments: { command: 'execute', code: 'return input.n * 2', input: { n: 21 } },
+        arguments: {
+          command: 'execute',
+          intent: 'run the program of a code node',
+          code: 'return input.n * 2',
+          input: { n: 21 },
+        },
       },
     ],
     [
@@ -311,7 +316,11 @@ describe('the request a call of the engine is to the driver', () => {
         kind: 'tool',
         tool: 'Code',
         detach: false,
-        arguments: { command: 'execute', code: 'return 1' },
+        arguments: {
+          command: 'execute',
+          intent: 'run the program of a code node',
+          code: 'return 1',
+        },
       },
     ],
     [
@@ -320,7 +329,12 @@ describe('the request a call of the engine is to the driver', () => {
         kind: 'tool',
         tool: 'Code',
         detach: false,
-        arguments: { command: 'execute', code: 'return input', input: null },
+        arguments: {
+          command: 'execute',
+          intent: 'run the program of a code node',
+          code: 'return input',
+          input: null,
+        },
       },
     ],
     [node(6, 'extend', { point: 'ready' }), { kind: 'extend', point: 'ready', object: null }],

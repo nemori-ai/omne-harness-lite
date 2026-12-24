@@ -46,7 +46,12 @@ const elapsed = () =>
 const plain = (value: JsonValue | undefined): unknown =>
   value === undefined ? undefined : JSON.parse(writeJsonText(value))
 
-type Started = Readonly<{ run: ProgramRun; calls: ProgramCall[]; idles: number[] }>
+type Started = Readonly<{
+  run: ProgramRun
+  calls: ProgramCall[]
+  idles: number[]
+  lines: string[]
+}>
 type Script = Readonly<{
   input?: unknown
   limits?: Partial<ProgramLimits>
@@ -57,6 +62,7 @@ type Script = Readonly<{
   answer?(call: ProgramCall, run: ProgramRun): ProgramAnswer | undefined
   at?(call: ProgramCall): number | undefined
   idle?(issued: number, started: Started): void
+  lines?: true
 }>
 const echo = (call: ProgramCall): ProgramAnswer => ({ kind: 'value', value: call.argument })
 const denied = {
@@ -67,7 +73,7 @@ const denied = {
 } as const satisfies ProgramAnswer
 
 async function start(s: ProgramConformanceSubject, source: string, script: Script = {}) {
-  const started: Started = { run: undefined as never, calls: [], idles: [] }
+  const started: Started = { run: undefined as never, calls: [], idles: [], lines: [] }
   const answer = script.answer ?? echo
   const result = await s.facility.run({
     ...s.request(),
@@ -86,6 +92,7 @@ async function start(s: ProgramConformanceSubject, source: string, script: Scrip
       started.idles.push(issued)
       script.idle?.(issued, started)
     },
+    ...(script.lines === true ? { onLine: (line: string) => void started.lines.push(line) } : {}),
   })
   if (result.kind === 'done') Object.assign(started, { run: result.value })
   return { result, started }
@@ -519,6 +526,40 @@ async function checkRefusals(s: ProgramConformanceSubject): Promise<void> {
     assert.equal(await reason({ deterministic }), 'invalidInput')
 }
 
+const LOGGING = [
+  'console.log("first", { n: 1 })',
+  'console.log("")',
+  'const a = await Twice("a")',
+  'console.warn("after", a)',
+  'return a',
+].join('\n')
+
+async function checkLines(s: ProgramConformanceSubject): Promise<void> {
+  const before: string[][] = []
+  const read = await execute(s, LOGGING, {
+    lines: true,
+    answer: () => undefined,
+    idle(_issued, started) {
+      const [call] = started.calls
+      if (call === undefined || before.length > 0) return
+      before.push([...started.lines])
+      started.run.answer(call.ordinal, echo(call))
+    },
+  })
+  assert.equal(returned(read.outcome), 'a')
+  assert.deepEqual(read.lines, ['first {"n":1}', '', 'after a'])
+  assert.deepEqual(before, [['first {"n":1}', '']])
+  assert.equal('console' in read.outcome && read.outcome.console, read.lines.join('\n'))
+  const unread = await execute(s, LOGGING)
+  assert.deepEqual(unread.outcome, read.outcome)
+  assert.deepEqual(unread.lines, [])
+  const flood = 'for (let i = 0; i < 40; i++) console.log("0123456789".repeat(10) + "é")\nreturn 1'
+  const cut = await execute(s, flood, { lines: true, limits: { outputBytes: 1001 } })
+  assert.equal(exceeded(cut.outcome), 'output')
+  assert.equal('console' in cut.outcome && cut.outcome.console, cut.lines.join('\n'))
+  assert.equal(cut.lines.length, 10)
+}
+
 export const programConformanceNames = [
   'program.returns',
   'program.calls-in-order',
@@ -537,6 +578,7 @@ export const programConformanceNames = [
   'program.answers',
   'program.refusals',
   'program.deterministic',
+  'program.lines',
 ] as const
 
 export function programFacilityConformance(
@@ -561,6 +603,7 @@ export function programFacilityConformance(
     checkAnswers,
     checkRefusals,
     checkDeterministic,
+    checkLines,
   ]
   return checks.map((check, index) => ({
     name: programConformanceNames[index] ?? 'program',

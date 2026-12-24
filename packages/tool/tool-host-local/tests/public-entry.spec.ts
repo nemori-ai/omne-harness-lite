@@ -54,6 +54,7 @@ it('root entry exports the local start coordinator, the host clock, the registry
     'guestToolExecutor',
     'invocationSourceIdentities',
     'localArgumentLimits',
+    'positionDigestOf',
     'retentionHostDomain',
     'startCoordinatorAdoption',
     'tenantHostDomain',

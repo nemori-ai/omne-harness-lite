@@ -85,6 +85,7 @@ export function createRuntimeRecords(
     store: input.store,
     access: input.access.guard,
     commitAttempts: input.configuration.ledgerCommitAttempts,
+    clock: input.clock,
     lookup: ledger.reads.lookup,
     ...createProgramDisposal({ moveGuard: authority.moveOwn, commands: ledger.commands, schedule }),
   })
