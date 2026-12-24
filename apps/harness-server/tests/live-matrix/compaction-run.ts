@@ -18,6 +18,14 @@ const ANCHOR = 'ORIGINAL-ANCHOR-zebraquill'
 // taken or pending: a compaction then has nothing protected, which a handoff needs.
 const PADDING = 'memo '.repeat(6_000)
 const PADDING_FILE = 'memo.txt'
+// Answers of a busy server that a repeated read, or a repeated setting of the same value, gets past.
+const PASSING: ReadonlySet<string> = new Set(['unknown', 'uncertain', 'basis-unavailable'])
+const PASSING_BOUND_MS = 120_000
+
+const passed = <T extends Readonly<{ outcome: string }>>(
+  label: string,
+  ask: () => Promise<T>,
+): Promise<T> => until(label, ask, answer => !PASSING.has(answer.outcome), PASSING_BOUND_MS)
 
 export const COMPACTION_USAGE =
   'usage: OPENROUTER_API_KEY=<key> pnpm run live-compaction --budget-usd <dollars> --out <directory> [--model <route>] [--trigger-percent <1-100>] [--compactions <count>] [--turns <count>]'
@@ -113,11 +121,14 @@ async function main(): Promise<number> {
       outcome => outcome === 'succeeded',
     )
     const root = await driver.createSession()
-    if ((await driver.selectModel(root, options.model)) !== 'succeeded')
-      throw new Error(`select-model ${options.model} failed`)
+    const selected = await passed('the model of the session', async () => ({
+      outcome: await driver.selectModel(root, options.model),
+    }))
+    if (selected.outcome !== 'succeeded')
+      throw new Error(`select-model ${options.model} answered ${selected.outcome}`)
     writeFileSync(join(server.workspace, PADDING_FILE), PADDING)
     const historyOf = async (id: string) => {
-      const read = await driver.readHistory(id)
+      const read = await passed('the history', () => driver.readHistory(id))
       if (read.outcome !== 'succeeded') throw new Error(`read-history answered ${read.outcome}`)
       return read.entries
     }
@@ -138,7 +149,7 @@ async function main(): Promise<number> {
       const range = { from, to: instant(Date.now() + 1_000) }
       const read: UsageRecord[] = []
       for (const id of await chainOf()) {
-        const answer = await driver.usageRecords(id, range)
+        const answer = await passed('the usage records', () => driver.usageRecords(id, range))
         if (answer.outcome !== 'succeeded')
           throw new Error(`list-usage-records answered ${answer.outcome}`)
         if (process.env['LIVE_COMPACTION_DEBUG'] !== undefined)
@@ -181,7 +192,8 @@ async function main(): Promise<number> {
           ? `${ANCHOR}: 请记住这条红线要求：所有回答只用中文，并且每次都提到「${ANCHOR}」。只回复「好」。`
           : `第 ${String(turns + 1)} 步：先调用 Files 工具读取工作区里的 ${PADDING_FILE}（command 用 read，path 用 ${PADDING_FILE}），拿到结果后只回复「好」。`
       const sent = await driver.send(current, sentence)
-      if (sent !== 'succeeded') throw new Error(`send-input answered ${sent}`)
+      // Unknown is not sent again: the end of its Run in the history tells that the input was taken.
+      if (sent !== 'succeeded' && sent !== 'unknown') throw new Error(`send-input answered ${sent}`)
       await settled(endedBefore)
       turns += 1
       // The account of a turn comes after its Run ends: wait for more model calls than before, each with a cost.
