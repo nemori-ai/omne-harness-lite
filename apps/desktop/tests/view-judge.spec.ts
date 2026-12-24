@@ -122,4 +122,23 @@ describe('what the drawing page keeps', () => {
     `
     expect(shownPageReady(document, 'notes')).toBe(true)
   })
+
+  it('a reading mark nobody can see, in a hidden tab or an inert part, does not hold the page back', () => {
+    document.body.innerHTML = `
+      <section class="shell-page" data-page="assets">
+        <section role="tabpanel"><div>MCP 的接入点</div></section>
+        <section role="tabpanel" hidden><span class="omne-loading-state">正在读取插件……</span></section>
+        <div inert><div aria-busy="true">保存中</div></div>
+      </section>
+    `
+    expect(shownPageReady(document, 'assets')).toBe(true)
+
+    document.body.innerHTML = `
+      <section class="shell-page" data-page="assets">
+        <section role="tabpanel"><span class="omne-loading-state">正在读取 MCP 的接入点……</span></section>
+        <section role="tabpanel" hidden><div>插件</div></section>
+      </section>
+    `
+    expect(shownPageReady(document, 'assets')).toBe(false)
+  })
 })

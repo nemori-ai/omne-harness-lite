@@ -74,10 +74,12 @@ const STEP_SETTLE_MS = 5_000
 const clock = (): number =>
   /* wall-clock: operation-timing -- how long the drawing page has been still or busy; compared only with itself */ performance.now()
 const LOADING = '.omne-loading-state, [aria-busy="true"]'
+const UNSEEN = '[hidden], [inert]'
 
 export function shownPageReady(doc: Document, pageId: string): boolean {
   const page = doc.querySelector(`section[data-page="${CSS.escape(pageId)}"]:not([hidden])`)
-  return page !== null && page.childElementCount > 0 && page.querySelector(LOADING) === null
+  if (page === null || page.childElementCount === 0) return false
+  return [...page.querySelectorAll(LOADING)].every(mark => mark.closest(UNSEEN) !== null)
 }
 
 export type ViewTryoutOutcome =
