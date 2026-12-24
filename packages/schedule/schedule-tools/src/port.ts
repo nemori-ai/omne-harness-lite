@@ -87,7 +87,7 @@ export function bindScheduleReads(source: ScheduleReadSource): ScheduleReads {
         const forNew = await Promise.resolve()
           .then(() => source.newSessionDefaults())
           .catch(() => undefined)
-        return { by: 'agent' as const, current, forNew: forNew ?? null }
+        return { current, forNew: forNew ?? null }
       }
       return { queries, context, defaults }
     },

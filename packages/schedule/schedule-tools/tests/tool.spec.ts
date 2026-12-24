@@ -122,26 +122,6 @@ describe('one call is one write the domain answers', () => {
     }
   })
 
-  it('writes nothing for a new session without a workspace while the session of the call is limited to what it has attached', async () => {
-    const service = services([committed(view('active'))])
-    const limited = {
-      ...FOR_NEW,
-      workspace: { workspaceRef: 'w', instanceRef: 'i', basisRef: 'b' },
-    }
-    const calling = bound(service, { newSessionDefaults: async () => limited })
-    for (const [command, more] of [
-      ['create', {}],
-      ['draft', { reason: '先放着' }],
-      ['replace', { schedule: ID, revision: 3, reason: '换' }],
-      ['revise', { schedule: ID, revision: 3, reason: '换' }],
-    ] as const) {
-      const definition = agentWork({ ...FOR_NEW, mode: 'new', workspace: null })
-      const text = await run(parse(command, { definition, ...more }), scope(calling))
-      expect(text).toMatch(/^invalid reason=.*name the workspace or the DRB/u)
-    }
-    expect(service.asked).toEqual([])
-  })
-
   it('writes nothing when the session of the call cannot be read and the definition leaves something of a new session out', async () => {
     const service = services([committed(view('active'))])
     const blind = bound(service, { newSessionDefaults: async () => undefined })

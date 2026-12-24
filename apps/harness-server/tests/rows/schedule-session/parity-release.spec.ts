@@ -116,6 +116,42 @@ function roundOf(asked: Asked, job: string | undefined): readonly ScriptedToolCa
   return [show, call('call-read-round', 'Sessions', 'read', { session: where.sessionRef, ...from })]
 }
 
+/** The schedule a call of this chain saved, and the revision a change of it takes. */
+function savedBy(asked: Asked, id: string): Readonly<{ schedule?: string; revision?: number }> {
+  const said = asked.answerTo(id)?.split('\n') ?? []
+  if (!said[0]?.startsWith('done Schedules ')) return {}
+  const { schedule, revision } = JSON.parse(said[1] ?? '{}') as {
+    schedule: string
+    revision: number
+  }
+  return { schedule, revision }
+}
+
+const KEPT = byTool('kept-active', { mode: 'new' })
+/** Schedules an agent makes while its session has no workspace, so the session each opens has none either. */
+const keeping = (asked: Asked): readonly ScriptedToolCall[] => [
+  call('call-active', 'Schedules', 'create', { definition: KEPT }),
+  call('call-draft', 'Schedules', 'draft', {
+    definition: { ...KEPT, label: 'kept-draft' },
+    reason: 'later',
+  }),
+  call('call-paused', 'Schedules', 'create', { definition: { ...KEPT, label: 'kept-paused' } }),
+  call('call-pause', 'Schedules', 'pause', savedBy(asked, 'call-paused')),
+]
+/** Every way to have one of them go on, start or take new words, and to hand work to a session that has no workspace. */
+const widening = (asked: Asked, free: string): readonly ScriptedToolCall[] => {
+  const there = { mode: 'existing', sessionRef: free }
+  const active = savedBy(asked, 'call-active')
+  return [
+    call('wide-words', 'Schedules', 'update', { ...active, instruction: DRAFT }),
+    call('wide-name', 'Schedules', 'update', { ...active, label: 'renamed' }),
+    call('wide-promote', 'Schedules', 'promote', savedBy(asked, 'call-draft')),
+    call('wide-resume', 'Schedules', 'resume', savedBy(asked, 'call-pause')),
+    call('wide-there', 'Schedules', 'create', { definition: byTool('wide-there', there) }),
+    call('wide-job', 'Jobs', 'start', { work: agent(there) }),
+  ]
+}
+
 /** What the person's session asks its agent to do, by the words of the person; a session of a Job works by its goal. */
 function calls(asked: Asked): readonly ScriptedToolCall[] {
   const wanted = /parity: ([a-z]+)(?: ([0-9a-f-]{36}))?/u.exec(asked.transcript)
@@ -127,6 +163,8 @@ function calls(asked: Asked): readonly ScriptedToolCall[] {
     return []
   }
   if (wanted === null) return chain([SHOW_MINE, WRITE])
+  const free = /parity: widens ([0-9a-z_-]+)/u.exec(asked.transcript)?.[1]
+  if (free !== undefined) return chain(widening(asked, free))
   const [, what, job] = wanted
   if (what === 'schedules')
     return chain([
@@ -135,6 +173,7 @@ function calls(asked: Asked): readonly ScriptedToolCall[] {
       }),
       call('call-new', 'Schedules', 'create', { definition: byTool('tool-new', { mode: 'new' }) }),
     ])
+  if (what === 'keeps') return chain(keeping(asked))
   if (what === 'nowhere')
     return chain([
       call('call-wider', 'Schedules', 'create', {
@@ -320,7 +359,7 @@ describe('a person and an agent do the same things with schedules and Jobs', () 
           )
           const said = toolResults(entries).filter(text => /Schedules|Jobs|invalid/u.test(text))
           const refusals = said.filter(text =>
-            text.includes('name the workspace or the DRB the new session is to work in'),
+            text.includes('have the work name the workspace or the DRB'),
           )
           expect(refusals).toHaveLength(2)
           const listed = succeeded(await tree.cli(['schedule', 'list']))
@@ -340,6 +379,61 @@ describe('a person and an agent do the same things with schedules and Jobs', () 
           expect((await workOfSchedule(tree, 'person-free'))['session']).toMatchObject({
             workspace: null,
           })
+        },
+      ])
+      rmSync(base, { recursive: true, force: true })
+    },
+  )
+
+  it(
+    'what an agent saved while its session had no workspace is not started, changed or handed on by it once it has one: each is refused, and nothing changes',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const script = answeringDecisions(toolCallsByRequest(calls), () => ({ criterion: 'holds' }))
+      const base = realpathSync(mkdtempSync(join(tmpdir(), 'omne-schedule-later-')))
+      await onReleaseTreeRuns({ ...TREE, script }, [
+        async tree => {
+          const shop = await registeredProject(tree, base, 'shop')
+          const ended = async (session: string, runs: number) =>
+            pollUntil(
+              `run ${String(runs)} to end`,
+              () => historyOf(tree, session),
+              found => found.filter(entry => entry.kind === 'run.terminal').length >= runs,
+            )
+          const controls = async () => {
+            const listed = succeeded(await tree.cli(['schedule', 'list']))
+            const items = listed['items'] as { label: string; control: string; revision: number }[]
+            return Object.fromEntries(
+              items.map(({ label, control, revision }) => [label, [control, revision]]),
+            )
+          }
+          const free = await tree.startSession('parity: idle')
+          const session = await tree.startSession('parity: keeps')
+          await ended(free, 1)
+          await ended(session, 1)
+          const kept = {
+            'kept-active': ['active', 1],
+            'kept-draft': ['draft', 1],
+            'kept-paused': ['paused', 2],
+          }
+          expect(await controls()).toEqual(kept)
+
+          succeeded(await tree.cli(['select-resource', '--session', session, ...shop.at]))
+          succeeded(
+            await tree.cli([
+              'send-input',
+              '--session',
+              session,
+              '--text',
+              `parity: widens ${free}`,
+            ]),
+          )
+          const said = toolResults(await ended(session, 2)).filter(text =>
+            text.includes('have the work name the workspace or the DRB'),
+          )
+          expect(said).toHaveLength(6)
+          expect(await controls()).toEqual(kept)
+          expect(succeeded(await tree.cli(['schedule', 'jobs']))['items']).toEqual([])
         },
       ])
       rmSync(base, { recursive: true, force: true })

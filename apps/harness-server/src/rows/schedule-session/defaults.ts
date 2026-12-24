@@ -1,9 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { ScheduleSessionReach } from '@omne-harness/schedule'
 import type { ScheduleSessionDefaults } from '@omne-harness/schedule-contract'
 import {
   selectedResource,
   type Modes,
+  type SessionAccess,
   type SessionId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -44,6 +46,42 @@ export function savedResourceOf(
   }
 }
 
+type Work = Readonly<{ access: SessionAccess<unknown>; work: WorkSnapshot }>
+/** The work of a session read as its maintainer: null when the tenant has no such session, undefined when it cannot be read now. */
+async function readAsMaintainer(
+  ctx: Context,
+  tenant: TenantId,
+  session: SessionId,
+): Promise<Work | null | undefined> {
+  const issued = await toolRuntimeHolder(ctx)
+    .workPrincipals()
+    ?.forSession({ actor: 'maintainer', tenant, session })
+  const scope = ctx.intercept(sessionKey, { caller: 'maintainer' })
+  const service = scope.get(sessionKey, false) as SessionService | undefined
+  if (service === undefined || issued === undefined) return undefined
+  if ('failure' in issued) return issued.failure.kind === 'denied' ? null : undefined
+  const access = { principal: issued.ok, tenant, session }
+  const read = await service.work.readWork(access)
+  return 'ok' in read ? { access, work: read.ok } : undefined
+}
+
+export function reachOf(work: Pick<WorkSnapshot, 'creation' | 'changes'>): ScheduleSessionReach {
+  const selected = selectedResource(work)
+  return selected.kind === 'none' && selected.why !== 'emptied' ? 'every-file' : 'attached'
+}
+
+export async function sessionReachOf(
+  ctx: Context,
+  tenantText: string,
+  session: string,
+): Promise<ScheduleSessionReach> {
+  const tenant = tenantCodec.parse(tenantText)
+  if (!tenant.ok) return 'unknown'
+  const read = await readAsMaintainer(ctx, tenant.value, session as SessionId)
+  if (read === undefined) return 'unknown'
+  return read === null ? 'absent' : reachOf(read.work)
+}
+
 /** What a new session takes from the session a tool call is in: its definition, its modes now and the resource it selects. Undefined: one of them cannot be read now. */
 export async function sessionDefaultsOf(
   ctx: Context,
@@ -51,25 +89,16 @@ export async function sessionDefaultsOf(
   session: string | null,
 ): Promise<ForNew | undefined> {
   if (session === null) return undefined
-  const id = session as SessionId
-  const issued = await toolRuntimeHolder(ctx)
-    .workPrincipals()
-    ?.forSession({ actor: 'maintainer', tenant, session: id })
-  const scope = ctx.intercept(sessionKey, { caller: 'maintainer' })
-  const service = scope.get(sessionKey, false) as SessionService | undefined
   const installation = ctx.get(sessionModesInstallationKey)
-  if (issued === undefined || !('ok' in issued)) return undefined
-  if (service === undefined || installation === undefined) return undefined
-  const access = { principal: issued.ok, tenant, session: id }
-  const [work, modes] = await Promise.all([
-    service.work.readWork(access),
-    installation.readModes(access),
-  ])
-  if (!('ok' in work) || modes.kind !== 'read') return undefined
-  const resource = savedResourceOf(work.ok)
+  const read = await readAsMaintainer(ctx, tenant, session as SessionId)
+  if (installation === undefined || read === undefined || read === null) return undefined
+  const { access, work } = read
+  const modes = await installation.readModes(access)
+  if (modes.kind !== 'read') return undefined
+  const resource = savedResourceOf(work)
   if (resource === undefined) return undefined
   return {
-    agentDefinitionRef: work.ok.definition.name,
+    agentDefinitionRef: work.definition.name,
     modes: savedModesOf(modes.modes),
     ...resource,
   }

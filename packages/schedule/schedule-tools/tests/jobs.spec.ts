@@ -205,17 +205,14 @@ describe('the Jobs tool', () => {
       },
     ],
   ])(
-    'starts nothing when the session of the call %s and the work leaves something out, or asks for no workspace; whole work in a workspace needs no reading',
+    'starts nothing when the session of the call %s and the work leaves something out; whole work needs no reading',
     async (_, newSessionDefaults) => {
       const w = world(started, { newSessionDefaults })
       expect(await w.run(parse('start', { work: agent({ mode: 'new' }) }))).toMatch(
         /^unavailable reason=the session of this call cannot be read now/,
       )
-      const none = agent({ mode: 'new', ...FOR_NEW, workspace: null })
-      expect(await w.run(parse('start', { work: none }))).toMatch(/^unavailable reason=/)
       expect(w.asked).toEqual([])
-      const workspace = { workspaceRef: 'w', instanceRef: 'i', basisRef: 'b' }
-      const whole = agent({ mode: 'new', ...FOR_NEW, workspace })
+      const whole = agent({ mode: 'new', ...FOR_NEW })
       expect(await w.run(parse('start', { work: whole }))).toMatch(/^done Jobs start\n/)
     },
   )
