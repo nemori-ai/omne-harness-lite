@@ -257,7 +257,7 @@ describe(
           await acting
           await expect
             .poll(async () => JSON.stringify(await historyOf(tree, session)), { timeout: 60_000 })
-            .toMatch(/step 1 done.*step 2 not done/u)
+            .toMatch(/step 1 done.*step 2 not done.*it was cancelled/u)
           expect(played.asked().filter(ask => ask.startsWith('act'))).toHaveLength(1)
         })
         expect(exitCode).toBe(0)
@@ -329,7 +329,12 @@ describe(
           'const { items } = await Computer.find({ ...at, window, query: "City" })',
           'return [did.steps[0].end, did.image.reference.mediaType, items[0].value].join(" ")',
         ].join('\n')
-        const execute = { tool: 'Code', command: 'execute', code: program }
+        const execute = {
+          tool: 'Code',
+          command: 'execute',
+          intent: 'write the city',
+          code: program,
+        }
         const exitCode = await onReleaseTree(options, async tree => {
           const { card, results } = await round(tree, [execute], 'allow-always')
           expect(JSON.stringify(card!.question)).toContain('Notes')
