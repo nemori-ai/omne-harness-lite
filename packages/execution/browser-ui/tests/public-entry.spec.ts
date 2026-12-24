@@ -5,7 +5,7 @@ const cordisEntry = await import('@omne-harness/browser-ui/cordis')
 
 it('the root entry exports the watch, what a session shows and the two views, and the Cordis entry the module', () => {
   const root = rootEntry as Record<string, unknown>
-  expect(Object.keys(root).sort()).toEqual(['Looks', 'SessionBrowser', 'TabCard', 'tabsHeard'])
+  expect(Object.keys(root).sort()).toEqual(['SessionBrowser', 'TabCard', 'tabsHeard'])
   const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'BROWSER_IN_SESSION',

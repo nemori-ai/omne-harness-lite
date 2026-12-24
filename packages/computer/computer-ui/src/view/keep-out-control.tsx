@@ -1,11 +1,6 @@
-import {
-  KEEP_OUT_SETTING,
-  type ComputerProtocol,
-  type KeepOutAnswer,
-} from '@omne-harness/computer-protocol'
+import { KEEP_OUT_SETTING, type KeepOutAnswer } from '@omne-harness/computer-protocol'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/public-contract'
-import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   AddIcon,
   ChoiceList,
@@ -24,6 +19,7 @@ import {
 } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useState } from 'react'
 import { keepOutRead } from '../model/answers.ts'
+import type { ComputerClient } from '../model/client.ts'
 import {
   addable,
   changesIn,
@@ -35,8 +31,6 @@ import {
   type Entry,
 } from '../model/keep-out.ts'
 import { computerDenied, computerKeepOut, computerKeepOutRow } from '../parts.ts'
-
-export type ComputerClient = ClientOf<ComputerProtocol>
 
 /** What the settings page hands the control of one setting. */
 export type KeepOutSubject = Readonly<{

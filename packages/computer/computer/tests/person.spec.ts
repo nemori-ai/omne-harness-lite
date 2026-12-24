@@ -349,6 +349,7 @@ describe('what the person sees of the desktop', () => {
           scope: 's',
           app: { run: 'sheet#1', name: 'Sheet', locked: false },
           title: 'Sheet 7',
+          busy: false,
           hold: { holder: 'agent', locked: false },
         },
         expect.objectContaining({ scope: 't', title: 'Mail 9' }),

@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { HoldRow, standing, type HoldFact, type HoldWords } from '../src/index.ts'
+import { HoldRow, type HoldFact, type HoldWords } from '../src/index.ts'
+import { standing } from '../src/live/hold-row.tsx'
 
 afterEach(cleanup)
 const NAMES = [

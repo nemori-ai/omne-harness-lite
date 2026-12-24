@@ -241,6 +241,8 @@ system
       human-intervention.release-detail  [keyed-one, closed: speaks-as-system]
         browser-tab
           browser-ui#1  [effective]
+        computer-window
+          computer-ui#1  [effective]
         schedule.activation@1
           schedule-ui#1  [effective]
       human-intervention.sessions-waiting  [one, closed: grants-itself]
@@ -335,6 +337,7 @@ system
         goal  [effective, goal-ui#1]
         browser  [effective, browser-ui#1]
         usage  [effective, usage-ui#1]
+        computer  [effective, computer-ui#1]
       session.side-opener  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.status  [list, v1.2]
@@ -509,6 +512,16 @@ system
         computer.keep-out.denied
           computer-ui#1  [effective]
         computer.keep-out.row
+          computer-ui#1  [effective]
+        computer.session
+          computer-ui#1  [effective]
+        computer.session.hold
+          computer-ui#1  [effective]
+        computer.session.stage
+          computer-ui#1  [effective]
+        computer.session.window
+          computer-ui#1  [effective]
+        computer.window-card
           computer-ui#1  [effective]
         drb.hand
           drb-ui#1  [effective]

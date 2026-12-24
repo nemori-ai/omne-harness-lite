@@ -16,7 +16,7 @@ import {
   type Arguments,
   type BoundFacility,
 } from '@omne-harness/tool-definitions/authoring'
-import type { DesktopFacility } from '@omne-harness/computer-contract'
+import type { DesktopFacility, GivenWindow } from '@omne-harness/computer-contract'
 import { computerCallOf, type ComputerAuthorEnvironment } from './ports.ts'
 import { COMPUTER_RETURN_AFTER_DEFAULT, windowReturnAfterMs } from './keeping.ts'
 import { undone } from './refusals.ts'
@@ -60,7 +60,7 @@ function readWaiting(bytes: Uint8Array): Waiting | undefined {
 }
 
 const THING = '这扇窗口'
-function card(reason: string, at: { app: string; title: string }, returnAfterMs: number | null) {
+function card(reason: string, at: GivenWindow, returnAfterMs: number | null) {
   return {
     cardId: 'h1',
     kind: 'question',
@@ -73,6 +73,7 @@ function card(reason: string, at: { app: string; title: string }, returnAfterMs:
         { label: '应用', value: at.app },
         { label: '窗口', value: at.title === '' ? '没有标题' : at.title },
       ],
+      typed: { kind: 'computer-window', value: JSON.stringify({ window: at.name }) },
     },
     options: handOverOptions(THING),
   }

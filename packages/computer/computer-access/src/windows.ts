@@ -84,6 +84,22 @@ export function windowOperations(input: WindowsInput): Pick<Operations, OfWindow
       const unplaced = all.filter(({ scope }) => (places.of.get(scope) ?? 'unknown') === 'unknown')
       return { outcome: 'succeeded', body: { locked, windows, unplaced: unplaced.length } }
     },
+    async 'read-window'(call, { tenant, window }) {
+      const ready = await input.prepare(call.principal, tenant)
+      if ('outcome' in ready) return ready
+      const reach = await reached(() => ready.people.windows(tenant))
+      if (reach.kind !== 'answered' || reach.answer.kind !== 'given') return UNAVAILABLE
+      const seen = reach.answer.value.windows.find(one => one.window === window)
+      if (seen === undefined) return NOT_FOUND
+      const { scope, ...view } = seen
+      const session = await input
+        .sessions()
+        ?.openerOf(tenant, scope)
+        .catch(() => undefined)
+      return session === undefined
+        ? UNAVAILABLE
+        : { outcome: 'succeeded', body: { ...view, session } }
+    },
     'take-window': (call, { tenant, window }) =>
       changing(call.principal, tenant, async people =>
         people.take(tenant, window, await people.returnAfterMs(tenant)),

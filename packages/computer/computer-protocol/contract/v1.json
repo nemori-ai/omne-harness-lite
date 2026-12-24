@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:4e00ad8020270d2a57d06467edf281c9e4b12a28a0426506b9a0ac97f65e5bd6",
     "2": "sha256:4b66ee0c6383760d9f8a2b40f2435a0b8353b7f78b581ecbca2ebd32e8bb3f9b",
-    "3": "sha256:126e0538520e55a244aa0bca519646de7b7cef4fdb01b5b2f03d31a2d81dd694"
+    "3": "sha256:7e509377b7c68bd98385488b486e5fc99284677734eb92623c5ed9b6cef1e84c"
   },
   "major": 1,
   "name": "computer",
@@ -16,7 +16,9 @@
             "kind": {
               "rule": {
                 "kind": "literal",
-                "values": ["changed"]
+                "values": [
+                  "changed"
+                ]
               }
             }
           },
@@ -36,7 +38,9 @@
         "since": 3
       },
       "observe-window": {
-        "ends": ["closed"],
+        "ends": [
+          "closed"
+        ],
         "frame": {
           "kind": "one-of",
           "rules": [
@@ -51,7 +55,9 @@
                           "holder": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["agent"]
+                              "values": [
+                                "agent"
+                              ]
                             }
                           },
                           "locked": {
@@ -72,7 +78,9 @@
                           "holder": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["person"]
+                              "values": [
+                                "person"
+                              ]
                             }
                           },
                           "locked": {
@@ -94,7 +102,9 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": ["held"]
+                    "values": [
+                      "held"
+                    ]
                   }
                 }
               },
@@ -105,7 +115,9 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": ["dark"]
+                    "values": [
+                      "dark"
+                    ]
                   }
                 }
               },
@@ -116,7 +128,9 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": ["face"]
+                    "values": [
+                      "face"
+                    ]
                   }
                 },
                 "onScreen": {
@@ -153,7 +167,9 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": ["picture"]
+                    "values": [
+                      "picture"
+                    ]
                   }
                 },
                 "number": {
@@ -258,6 +274,11 @@
                           "kind": "object"
                         }
                       },
+                      "busy": {
+                        "rule": {
+                          "kind": "boolean"
+                        }
+                      },
                       "hold": {
                         "rule": {
                           "kind": "one-of",
@@ -267,7 +288,9 @@
                                 "holder": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["agent"]
+                                    "values": [
+                                      "agent"
+                                    ]
                                   }
                                 },
                                 "locked": {
@@ -288,7 +311,9 @@
                                 "holder": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["person"]
+                                    "values": [
+                                      "person"
+                                    ]
                                   }
                                 },
                                 "locked": {
@@ -361,7 +386,9 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["another-tenant"]
+                  "values": [
+                    "another-tenant"
+                  ]
                 }
               }
             },
@@ -408,7 +435,9 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["another-tenant"]
+                  "values": [
+                    "another-tenant"
+                  ]
                 }
               }
             },
@@ -531,7 +560,10 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["app", "web-addresses"]
+                          "values": [
+                            "app",
+                            "web-addresses"
+                          ]
                         }
                       },
                       "name": {
@@ -573,13 +605,147 @@
           }
         }
       },
+      "read-window": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "window": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "app": {
+                "rule": {
+                  "fields": {
+                    "locked": {
+                      "rule": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "name": {
+                      "rule": {
+                        "kind": "string"
+                      }
+                    },
+                    "run": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                }
+              },
+              "busy": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              },
+              "hold": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "holder": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "agent"
+                            ]
+                          }
+                        },
+                        "locked": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "asked": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "holder": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "person"
+                            ]
+                          }
+                        },
+                        "locked": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "operating": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  ]
+                }
+              },
+              "session": {
+                "rule": {
+                  "kind": "session"
+                }
+              },
+              "title": {
+                "rule": {
+                  "kind": "string"
+                }
+              },
+              "window": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 3
+      },
       "return-window": {
         "body": {
           "fields": {
             "did": {
               "rule": {
                 "kind": "literal",
-                "values": ["done", "cannot"]
+                "values": [
+                  "done",
+                  "cannot"
+                ]
               }
             },
             "tenant": {
@@ -606,7 +772,10 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["another-tenant", "card-waits"]
+                  "values": [
+                    "another-tenant",
+                    "card-waits"
+                  ]
                 }
               }
             },
@@ -653,7 +822,9 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["another-tenant"]
+                  "values": [
+                    "another-tenant"
+                  ]
                 }
               }
             },
@@ -700,7 +871,9 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["another-tenant"]
+                  "values": [
+                    "another-tenant"
+                  ]
                 }
               }
             },
@@ -747,7 +920,9 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["another-tenant"]
+                  "values": [
+                    "another-tenant"
+                  ]
                 }
               }
             },

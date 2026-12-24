@@ -65,6 +65,7 @@ it(
           app: { run: 'notes#1', name: 'Notes', locked: false },
           title: 'Notes',
           session,
+          busy: expect.any(Boolean),
           hold: { holder: 'agent', locked: false },
         },
       ])

@@ -3,6 +3,9 @@ import {
   EmptyState,
   IconButton,
   AddIcon,
+  calling,
+  shownOf,
+  type Looks,
   NoticeLine,
   ReadBlock,
   ReadingIcon,
@@ -13,7 +16,7 @@ import {
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { sent, tabsRead, turnNotice, type Answer, type SessionTabs } from '../model/answers.ts'
-import { calling, openedByPerson, shownOf, type Looks } from '../model/looks.ts'
+import { openedByPerson, TABS } from '../model/looks.ts'
 import type { BrowserClient } from '../model/client.ts'
 import { browserSession } from '../parts.ts'
 import { LiveTab } from './live-tab.tsx'
@@ -81,7 +84,7 @@ function Tabs({
   }>) {
   const picked = useSyncExternalStore(looks.subscribe, () => looks.of(session))
   const before = useRef({ tabs, shown: null as string | null })
-  const shown = shownOf(tabs, picked, before.current.shown)
+  const shown = shownOf(tabs, picked, before.current.shown, TABS)
   const opened = openedByPerson(tabs, before.current.tabs)
   useEffect(() => {
     before.current = { tabs, shown: shown?.tab ?? null }
@@ -106,7 +109,7 @@ function Tabs({
         {missing}
       </>
     )
-  const call = calling(tabs, shown.tab)
+  const call = calling(tabs, shown.tab, TABS)
   const elsewhere = picked !== null && call !== undefined && call.tab !== shown.tab
   return (
     <>

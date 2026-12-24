@@ -60,9 +60,9 @@ describe('computer/v1', () => {
   })
 
   it('has everything of the windows since revision 3, and each thing done to one is a commit', () => {
-    const { 'list-windows': list, 'read-keep-out': _, ...changes } = operations
+    const { 'list-windows': list, 'read-window': one, 'read-keep-out': _, ...changes } = operations
     expect(Object.keys(changes).sort()).toEqual(Object.keys(CHANGES).sort())
-    expect([list.since, list.effect]).toEqual([3, 'read'])
+    for (const each of [list, one]) expect([each.since, each.effect]).toEqual([3, 'read'])
     for (const each of Object.values(changes))
       expect([each.since, each.effect, each.identity]).toEqual([3, 'commit', 'login'])
     const watch = observations['observe-desktop']
@@ -102,6 +102,7 @@ describe('computer/v1', () => {
       app: { run: 'notes#1', name: 'Notes', locked: false },
       title: '',
       session: '0123456789abcdef'.repeat(4),
+      busy: true,
       hold: { holder: 'person', locked: true, operating: true, asked: false },
     }
     const agent = { ...window, hold: { holder: 'agent', locked: false } }

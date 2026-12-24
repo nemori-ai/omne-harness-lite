@@ -44,6 +44,14 @@
   position: relative;
   width: 100%;
 }
+.omne-live-stage[data-fits='true'] {
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.omne-live-stage[data-fits='true'] .omne-live-whole {
+  width: min(100cqw, calc(100cqh * var(--omne-live-ratio, 1)));
+}
 .omne-live-picture {
   display: block;
   width: 100%;

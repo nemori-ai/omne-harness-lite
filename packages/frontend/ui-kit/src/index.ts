@@ -59,24 +59,18 @@ export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 export { Textarea } from './controls/textarea.tsx'
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './controls/tooltip.tsx'
 
-export {
-  Follow,
-  timeout,
-  type FollowParts,
-  type Link as LiveLink,
-  type Schedule,
-} from './live/follow.ts'
+export { Follow, type FollowParts, type Link as LiveLink, type Schedule } from './live/follow.ts'
 export { Heard, useReadAgain } from './live/heard.ts'
 export {
   HoldRow,
   operates,
-  standing,
   useNudge,
   type HoldFact,
   type HoldTurn,
   type HoldWords,
 } from './live/hold-row.tsx'
 export { AgentMark, LiveStage, type StageWords } from './live/live-stage.tsx'
+export { calling, Looks, shownOf, type LookAt } from './live/looks.ts'
 export { drawnOn, LivePictures, type Draw, type LivePicture } from './live/pictures.ts'
 export { useLiveRoom, type LiveRoom } from './live/use-room.ts'
 

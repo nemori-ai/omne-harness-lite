@@ -13,6 +13,8 @@ import type { Timers } from './timers.ts'
 import type { Handover, WordKind } from '@omne-harness/handover'
 
 const REST_LOOK_MS = 60_000
+/** Between two steps an agent thinks: it is not said each time that it stopped. */
+const USED_MS = 3_000
 
 export type KeeperPolicy = ActingPolicy &
   Readonly<{
@@ -53,6 +55,7 @@ export class Keeper {
   private reading: Promise<boolean> | undefined
   private readonly leaving = new Set<() => void>()
   private resting = false
+  private readonly using = new Map<string, () => void>()
   private over = false
   onChange: () => void = () => {}
   onClosed: (window: string) => void = () => {}
@@ -137,7 +140,6 @@ export class Keeper {
     const why = window === undefined ? undefined : this.sides.why(window)
     return why === 'locked' ? 'window' : why
   }
-  /** How often the agent was cut off from this window, or lost it: what it saw before the last time is old. */
   turnOf(window: string): number {
     return this.sides.of(window)?.turn ?? 0
   }
@@ -175,6 +177,7 @@ export class Keeper {
     this.over = this.holds.over = this.locks.over = this.off.over = this.apps.over = true
     this.sides.end()
     this.acting.cut(() => true, 'helper')
+    for (const stop of this.using.values()) stop()
   }
 
   private ownerOf(window: string): string | undefined {
@@ -202,6 +205,19 @@ export class Keeper {
     const has = ({ hold, reply }: Handover) =>
       reply?.token === token || (hold.holder === 'person' && hold.token === token)
     return this.sides.windows.find(([one, side]) => has(side) && this.ownerOf(one) === scope)?.[0]
+  }
+  used(window: string): void {
+    const before = this.using.get(window)
+    before?.()
+    const over = () => {
+      this.using.delete(window)
+      this.onChange()
+    }
+    this.using.set(window, this.parts.timers.after(USED_MS, over))
+    if (before === undefined) this.onChange()
+  }
+  busy(window: string): boolean {
+    return this.using.has(window)
   }
   named(run: string, app: string): void {
     this.names.set(run, app)

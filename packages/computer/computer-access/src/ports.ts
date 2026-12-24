@@ -57,6 +57,7 @@ export type WindowPlaces =
       of: ReadonlyMap<string, Readonly<{ session: string }> | 'elsewhere' | 'unknown'>
     }>
 export interface WindowSessions {
+  openerOf(tenant: TenantId, scope: string): Promise<string | undefined>
   placesOf(
     principal: Principal,
     tenant: TenantId,

@@ -4,6 +4,8 @@ export type PersonWindow = Readonly<{
   scope: string
   app: Readonly<{ run: string; name: string; locked: boolean }>
   title: string
+  /** The agent is at it, or was a moment ago. */
+  busy: boolean
   hold: PersonHoldView
 }>
 /** `asked`: the agent asked for it on a card, that waits still. */
@@ -12,6 +14,7 @@ export type PersonHoldView =
   | Readonly<{ holder: 'person'; locked: boolean; operating: boolean; asked: boolean }>
 export type PersonDesktop = Readonly<{ locked: boolean; windows: readonly PersonWindow[] }>
 
+export type GivenWindow = Readonly<{ app: string; title: string; name: string }>
 export type LockAt = Readonly<{ window: string }> | Readonly<{ app: string }>
 export type HandedBack = Readonly<{ token: string; did: 'done' | 'cannot' }>
 
@@ -22,7 +25,6 @@ export type WindowSight =
   /** The system has not let omne see the screen, so no picture comes. */
   | Readonly<{ kind: 'dark' }>
   | Readonly<{ kind: 'picture'; picture: WindowPicture }>
-/** `codec`: null for one that needs the picture before it. */
 export type WindowPicture = Readonly<{
   number: number
   codec: string | null

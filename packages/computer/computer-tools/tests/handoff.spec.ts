@@ -27,6 +27,7 @@ describe('handoff', () => {
               { label: '应用', value: 'Notes' },
               { label: '窗口', value: 'Plan' },
             ],
+            typed: { kind: 'computer-window', value: JSON.stringify({ window: key() }) },
           },
           options: [
             expect.objectContaining({ id: 'o1', label: '交回' }),

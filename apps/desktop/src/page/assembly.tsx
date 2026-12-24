@@ -306,6 +306,8 @@ export function pageAssembly(options: PageOptions): Assembly {
   }
 }
 
+const BESIDE = { releaseDetail, sessionSide, sideOpener: sessionSideOpenerKey }
+
 function pageModules(
   { store, looks, viewing }: PageOptions,
   floor: Assembly['floor'],
@@ -347,8 +349,8 @@ function pageModules(
       inboxSections,
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-    createBrowserUiModule({ releaseDetail, sessionSide, sideOpener: sessionSideOpenerKey }),
-    createComputerUiModule({ settingControl: assetsControl }),
+    createBrowserUiModule(BESIDE),
+    createComputerUiModule({ settingControl: assetsControl, ...BESIDE }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
     createNotificationUiModule({
       sessions: sessionPickerKey,

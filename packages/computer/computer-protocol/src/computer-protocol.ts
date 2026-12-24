@@ -48,6 +48,7 @@ const windowView = object({
   app: { rule: object({ run: { rule: text }, name: { rule: string }, locked: { rule: boolean } }) },
   title: { rule: string },
   session,
+  busy: { rule: boolean },
   hold: { rule: hold },
 })
 const windows = object({
@@ -118,6 +119,12 @@ export const computerProtocol = defineProtocol({
       since: 3,
       body: ruleCodec(object({ tenant, session })),
       outcomes: { succeeded: ruleCodec(windows) },
+    },
+    'read-window': {
+      ...read,
+      since: 3,
+      body: ofWindow,
+      outcomes: { succeeded: ruleCodec(windowView), 'not-found': none },
     },
     'take-window': { ...commit, body: ofWindow, outcomes: turned },
     /** Giving a window back is the answer to the card it was given with, while that card waits. */

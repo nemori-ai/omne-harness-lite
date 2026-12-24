@@ -8,8 +8,7 @@ import {
   type ServiceKey,
 } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
-import type { Heard } from '@omne-harness/ui-kit'
-import { Looks } from './model/looks.ts'
+import { Looks, type Heard } from '@omne-harness/ui-kit'
 import { tabsHeard, type BrowserClient } from './model/client.ts'
 import { browserParts } from './parts.ts'
 import { BrowserPage } from './view/browser-page.tsx'

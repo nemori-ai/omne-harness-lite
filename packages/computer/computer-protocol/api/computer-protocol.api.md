@@ -6,7 +6,11 @@
 
 ## 入口 `.` · `index.d.ts`
 
+- `ComputerHoldView` · `computer-protocol.d.ts`
 - `ComputerProtocol` · `computer-protocol.d.ts`
+- `ComputerSight` · `computer-protocol.d.ts`
+- `ComputerWindowView` · `computer-protocol.d.ts`
+- `ComputerWindows` · `computer-protocol.d.ts`
 - `KEEP_OUT_SETTING` · `computer-protocol.d.ts`
 - `KeepOutAnswer` · `computer-protocol.d.ts`
 - `computerProtocol` · `computer-protocol.d.ts`
@@ -214,6 +218,11 @@ declare const windowView: {
                 readonly kind: 'session';
             };
         };
+        readonly busy: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
         readonly hold: {
             rule: {
                 readonly kind: 'one-of';
@@ -318,6 +327,11 @@ declare const windows: {
                         readonly session: {
                             readonly rule: {
                                 readonly kind: 'session';
+                            };
+                        };
+                        readonly busy: {
+                            rule: {
+                                readonly kind: 'boolean';
                             };
                         };
                         readonly hold: {
@@ -581,6 +595,7 @@ export declare const computerProtocol: {
                             readonly name: string;
                             readonly run: string;
                         };
+                        readonly busy: boolean;
                         readonly hold: {
                             readonly holder: "agent";
                             readonly locked: boolean;
@@ -607,6 +622,43 @@ export declare const computerProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'read-window': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly app: {
+                        readonly locked: boolean;
+                        readonly name: string;
+                        readonly run: string;
+                    };
+                    readonly busy: boolean;
+                    readonly hold: {
+                        readonly holder: "agent";
+                        readonly locked: boolean;
+                    } | {
+                        readonly asked: boolean;
+                        readonly holder: "person";
+                        readonly locked: boolean;
+                        readonly operating: boolean;
+                    };
+                    readonly session: string;
+                    readonly title: string;
+                    readonly window: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly window: string;
             }>;
         };
         readonly 'take-window': {
@@ -813,5 +865,5 @@ export {};
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { computerProtocol, KEEP_OUT_SETTING, type ComputerProtocol, type KeepOutAnswer, } from './computer-protocol.ts';
+export { computerProtocol, KEEP_OUT_SETTING, type ComputerHoldView, type ComputerProtocol, type ComputerSight, type ComputerWindows, type ComputerWindowView, type KeepOutAnswer, } from './computer-protocol.ts';
 ```

@@ -1,0 +1,190 @@
+import type { ComputerWindowView } from '@omne-harness/computer-protocol'
+import type { TenantId } from '@omne-harness/public-contract'
+import {
+  drawnOn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  HoldRow,
+  IconButton,
+  LiveStage,
+  MoreIcon,
+  NoticeLine,
+  operates,
+  useLiveRoom,
+  useNudge,
+  type HoldTurn,
+  type HoldWords,
+  type LiveRoom,
+  type NoticeFact,
+  type StageWords,
+} from '@omne-harness/ui-kit'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { ComputerClient } from '../model/client.ts'
+import { WatchedWindow } from '../model/watched-window.ts'
+import { nameOf, sent, turnNotice, type Answer } from '../model/windows.ts'
+import { computerHold, computerStage } from '../parts.ts'
+
+const LOCK = '锁住之后 agent 碰不了这扇窗，也不会自动交回，只有你能解开'
+const WORDS: HoldWords = {
+  busy: 'agent 正在用这扇窗，你在旁观',
+  idle: '你在旁观，agent 随时可以用这扇窗',
+  asked: 'agent 请你帮忙。按「接管」，窗口就到你面前；直接去窗口里做也行',
+  mine: '这扇窗在你手里，去窗口里动手，做完按「交还」',
+  lockedAgent: '锁着，agent 碰不了这扇窗',
+  lockedMine: '锁着，agent 碰不了，也不会自动交回',
+  take: 'agent 立刻停手，这扇窗到你面前',
+  lock: LOCK,
+  halt: `马上停住 agent。${LOCK}`,
+}
+const STAGE: StageWords = {
+  reading: '正在打开画面',
+  away: '画面断了，正在重新连上',
+  closed: '这扇窗已经关了',
+  refused: '你现在看不了这扇窗',
+}
+
+export type WindowTurn = HoldTurn | 'lock-app' | 'unlock-app'
+function turnOver(
+  client: ComputerClient,
+  turn: WindowTurn,
+  tenant: TenantId,
+  { window, app }: ComputerWindowView,
+): Promise<Answer> {
+  return sent(() => {
+    switch (turn) {
+      case 'take':
+        return client['take-window']({ tenant, window })
+      case 'lock':
+        return client['lock-window']({ tenant, window })
+      case 'unlock':
+        return client['unlock-window']({ tenant, window })
+      case 'lock-app':
+        return client['lock-app']({ tenant, app: app.run })
+      case 'unlock-app':
+        return client['unlock-app']({ tenant, app: app.run })
+      default:
+        return client['return-window']({ tenant, window, did: turn })
+    }
+  })
+}
+
+/** The system may ask the person before the first picture, over whatever they are at: so it comes only once they look here. */
+let shownBefore = false
+function useLooking(): boolean {
+  const [looking, setLooking] = useState(() => shownBefore || document.hasFocus())
+  useEffect(() => {
+    if (looking) return undefined
+    const come = () => setLooking(true)
+    window.addEventListener('focus', come)
+    return () => window.removeEventListener('focus', come)
+  }, [looking])
+  return looking
+}
+
+/** One window as it is now, and what the person may do with it. The picture itself takes nothing: they work in the window. */
+export function LiveWindow({
+  client,
+  tenant,
+  view,
+  onTurned,
+}: Readonly<{
+  client: ComputerClient
+  tenant: TenantId
+  view: ComputerWindowView
+  onTurned: (turn: WindowTurn, answer: Answer) => void
+}>) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const [told, setTold] = useState<NoticeFact | null>(null)
+  const [waiting, setWaiting] = useState<WindowTurn | null>(null)
+  const { button, nudge } = useNudge()
+  const looking = useLooking()
+  const [watched] = useState(
+    () => new WatchedWindow({ client, tenant, window: view.window, draw: drawnOn(canvas) }),
+  )
+  useEffect(() => () => watched.leave(), [watched])
+  const state = useSyncExternalStore(watched.subscribe, watched.getState)
+  const room = useRef<LiveRoom>(undefined)
+  const look = () => {
+    if (room.current === undefined) watched.leave()
+    else if (looking) watched.look(room.current)
+  }
+  useLiveRoom(stage, seen => {
+    room.current = seen
+    look()
+  })
+  useEffect(look, [looking])
+  if (state.size !== null) shownBefore = true
+  const hold = state.hold ?? view.hold
+  const { link } = state
+  const turn = async (which: WindowTurn) => {
+    setWaiting(which)
+    setTold(null)
+    const answer = await turnOver(client, which, tenant, view)
+    setWaiting(null)
+    setTold(turnNotice(answer))
+    onTurned(which, answer)
+  }
+  const over = link === 'closed' || link === 'refused'
+  const name = nameOf({ title: state.title ?? view.title, app: view.app })
+  const veil = !looking
+    ? '点一下 omne 的窗口，就看得到 agent 正在用的这扇窗'
+    : state.dark
+      ? '系统还没许 omne 录屏，所以没有画面；到「系统设置 › 隐私与安全性 › 录屏与系统录音」里打开。接管与锁照样管用'
+      : !state.onScreen && link === 'live'
+        ? '这扇窗收起来了，看到的是收起之前的样子'
+        : null
+  return (
+    <>
+      {over ? null : (
+        <HoldRow
+          hold={hold}
+          busy={view.busy}
+          words={WORDS}
+          waiting={waiting === 'lock-app' || waiting === 'unlock-app' ? 'lock' : waiting}
+          way={button}
+          onTurn={which => void turn(which)}
+          {...computerHold.props}
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton label="整个应用" size="icon-compact" disabled={waiting !== null}>
+                <MoreIcon aria-hidden="true" />
+              </IconButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onSelect={() => void turn(view.app.locked ? 'unlock-app' : 'lock-app')}
+              >
+                {view.app.locked
+                  ? `解锁「${view.app.name}」`
+                  : `熔断「${view.app.name}」的全部窗口`}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </HoldRow>
+      )}
+      <LiveStage
+        stage={stage}
+        canvas={canvas}
+        fits
+        size={state.size}
+        tone={hold.locked || view.app.locked ? 'locked' : operates(hold) ? 'mine' : 'watching'}
+        link={looking ? link : 'live'}
+        label={`窗口的画面：${name}`}
+        words={STAGE}
+        picture={{ onPointerDown: nudge }}
+        {...computerStage.props}
+      >
+        {veil === null || over ? null : (
+          <p className="omne-live-veil" role="status">
+            {veil}
+          </p>
+        )}
+      </LiveStage>
+      {told === null ? null : <NoticeLine notice={told} />}
+    </>
+  )
+}

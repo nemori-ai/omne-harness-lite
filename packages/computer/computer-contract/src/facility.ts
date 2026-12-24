@@ -7,6 +7,7 @@ import {
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ActReport, ActStep } from './acting.ts'
 import type { AppClass, AppIdentity, AppInfo } from './apps.ts'
+import type { GivenWindow } from './person.ts'
 import type { Answer, Permission } from './refusal.ts'
 import type {
   ElementInfo,
@@ -58,7 +59,7 @@ export interface DesktopFacility<P> {
   /** With a card that asks them; `token` is that of its call. Taken back not `answered`: nobody waits for it any more. */
   give(
     request: Asked<P, { window: WindowRef; token: string; returnAfterMs: number | null }>,
-  ): Told<Readonly<{ app: string; title: string }>>
+  ): Told<GivenWindow>
   takeBack(request: Asked<P, { token: string; answered: boolean }>): Told<null>
   /** Stops what this scope has under way, between two keys, and answers once no more of it comes. */
   stop(request: Asked<P>): Told<Readonly<{ stopped: number }>>

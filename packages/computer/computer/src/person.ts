@@ -44,6 +44,7 @@ export class PersonSide {
   private readonly kept: Parts['kept']
   private readonly watching: Watching
   private hears: () => void = () => {}
+  private told = ''
 
   constructor({ eyes, guard, timers, keeper, kept }: Parts) {
     this.eyes = eyes
@@ -59,6 +60,9 @@ export class PersonSide {
     keeper.onClosed = window => this.watching.closed(window)
     keeper.onChange = () => {
       this.watching.changed()
+      const standing = this.standing()
+      if (standing === this.told) return
+      this.told = standing
       this.hears()
     }
   }
@@ -126,9 +130,23 @@ export class PersonSide {
         return []
       }
       const app = { run, name: names.get(run) ?? '', locked: this.keeper.apps.has(run) }
-      return [{ window, scope, app, title: title ?? '', hold: holdView(this.keeper, window) }]
+      const [hold, busy] = [holdView(this.keeper, window), this.keeper.busy(window)]
+      return [{ window, scope, app, title: title ?? '', busy, hold }]
     })
     return given({ locked: this.keeper.keptBy({}) === 'all', windows })
+  }
+  private standing(): string {
+    const { keeper } = this
+    const windows = keeper
+      .windows()
+      .map(([window, scope]) => [
+        window,
+        scope,
+        keeper.busy(window),
+        keeper.apps.has(runOf(window)),
+        holdView(keeper, window),
+      ])
+    return JSON.stringify([keeper.keptBy({}), windows])
   }
   /** Hears whenever what `windows` answers may be another; the listener is the one who holds this desktop. */
   onChange(changed: () => void): void {

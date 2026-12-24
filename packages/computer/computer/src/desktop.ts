@@ -12,6 +12,7 @@ import {
   type ElementInfo,
   type ElementRef,
   type Found,
+  type GivenWindow,
   type KeepOutView,
   type Launch,
   type ListChange,
@@ -506,7 +507,7 @@ export class Desktop {
     tenant: string,
     scope: string,
     input: Readonly<{ window: WindowRef; token: string; returnAfterMs: number | null }>,
-  ): Promise<Answer<Readonly<{ app: string; title: string }>>> {
+  ): Promise<Answer<GivenWindow>> {
     const away = await this.away(tenant, [], 'locked-or-not')
     if (away !== undefined) return away
     const held = this.scopes.get(scope)?.get(input.window)
@@ -519,7 +520,7 @@ export class Desktop {
     const well = await this.keeper.sides.ask(held.key, input.token, input.returnAfterMs)
     if (!well) return refused({ why: 'with-person', token: this.cardAt(held.key) })
     const app = (await this.eyes.apps()).find(({ run }) => run === held.run)?.app.name ?? ''
-    return given({ app, title: window.title })
+    return given({ app, title: window.title, name: held.key })
   }
   async takeBack(
     tenant: string,
@@ -722,7 +723,9 @@ export class Desktop {
       return known
     }
     if (held === undefined || held.run !== known.run.run) return refused({ why: 'closed' })
-    return this.stopped(undefined, held) ?? { known, held }
+    const stopped = this.stopped(undefined, held)
+    if (stopped === undefined) this.keeper.used(held.key)
+    return stopped ?? { known, held }
   }
 
   private async looked(

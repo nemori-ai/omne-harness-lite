@@ -1,0 +1,221 @@
+// @vitest-environment happy-dom
+import type { ComputerSight, ComputerWindowView } from '@omne-harness/computer-protocol'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { Looks } from '@omne-harness/ui-kit'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { SessionDesktop, windowsHeard } from '../src/index.ts'
+import {
+  fakeClient,
+  mine,
+  picture,
+  SESSION,
+  stubDecoder,
+  TENANT,
+  view,
+  type Answer,
+} from './fixtures/client.ts'
+import { stubAnimation } from './fixtures/dom-stubs.ts'
+
+const settle = () =>
+  act(async () => {
+    for (let quiet = 0; quiet < 12; quiet += 1) await new Promise(resolve => setTimeout(resolve, 0))
+  })
+let focused = true
+beforeAll(stubAnimation)
+beforeEach(() => {
+  focused = true
+  stubDecoder()
+  vi.spyOn(document, 'hasFocus').mockImplementation(() => focused)
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
+  Object.assign(HTMLElement.prototype, { scrollIntoView: () => undefined })
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+async function shown(windows: readonly ComputerWindowView[], more: object = {}) {
+  const fake = fakeClient(windows)
+  const listed = (next: readonly ComputerWindowView[], also: object = {}): Answer => ({
+    outcome: 'succeeded',
+    body: { locked: false, windows: next, unplaced: 0, ...also },
+  })
+  fake.script['list-windows'] = listed(windows, more)
+  const looks = new Looks()
+  const heard = windowsHeard(fake.client, TENANT)
+  render(
+    <SessionDesktop {...{ client: fake.client, tenant: TENANT, heard, session: SESSION, looks }} />,
+  )
+  await settle()
+  const list = async (next: readonly ComputerWindowView[], also: object = {}) => {
+    fake.script['list-windows'] = listed(next, also)
+    fake.changes[0]?.push({ kind: 'changed' })
+    await settle()
+  }
+  const see = async (...sights: ComputerSight[]) => {
+    fake.sights.at(-1)?.push(...sights)
+    await settle()
+  }
+  return { ...fake, looks, list, see }
+}
+const text = () => document.body.textContent
+const words = () =>
+  [...document.querySelectorAll('[data-omne-part="computer.session.hold"] > button')]
+    .map(each => each.textContent)
+    .filter(word => word !== '')
+const press = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }))
+  await settle()
+}
+const selected = () => screen.getByRole('tab', { selected: true }).textContent
+const stage = () => document.querySelector('.omne-live-stage')
+const at = (window: string) => ({ tenant: TENANT, window })
+
+it('says that the agent is at nothing here, and asks for no picture', async () => {
+  const { sights, list } = await shown([], { unplaced: 2 })
+  expect(text()).toContain('agent 还没有用这台机器上的应用')
+  expect(text()).toContain('另有 2 扇窗')
+  expect(sights).toEqual([])
+  await list([view('w1')])
+  expect(selected()).toContain('Plan w1')
+  expect(sights.map(({ open }) => open)).toEqual([{ ...at('w1'), pixels: 400 }])
+})
+
+it('shows the window as it comes, in its own proportions, and leaves it when it is out of sight', async () => {
+  const { sights, see } = await shown([view('w1')])
+  await see(
+    { kind: 'held', hold: { holder: 'agent', locked: false } },
+    { kind: 'face', title: 'Plan 2', onScreen: true },
+    picture(1, 'avc1'),
+  )
+  expect(stage()?.getAttribute('data-link')).toBe('live')
+  const canvas = screen.getByRole('img', { name: '窗口的画面：Plan 2' }) as HTMLCanvasElement
+  expect([canvas.width, canvas.height]).toEqual([800, 400])
+  await see({ kind: 'face', title: 'Plan 2', onScreen: false })
+  expect(text()).toContain('这扇窗收起来了')
+  cleanup()
+  expect(sights[0]!.signal.aborted).toBe(true)
+})
+
+it('takes nothing on the picture but points out the button that lets the person in', async () => {
+  const { see, asked } = await shown([view('w1')])
+  await see(picture(1, 'avc1'))
+  const canvas = screen.getByRole('img')
+  fireEvent.pointerDown(canvas, { button: 0 })
+  fireEvent.click(canvas)
+  fireEvent.keyDown(canvas, { key: 'a' })
+  await settle()
+  expect(document.querySelector('[data-nudged]')?.textContent).toBe('接管')
+  expect(asked('take-window')).toEqual([])
+})
+
+it.each([
+  [{ holder: 'agent' as const, locked: false }, ['接管', '熔断']],
+  [{ holder: 'agent' as const, locked: true }, ['接管', '解锁']],
+  [mine(), ['锁住', '交还']],
+  [mine({ asked: true }), ['锁住', '做不了', '交还']],
+  [mine({ asked: true, operating: false }), ['做不了', '做好了', '接管']],
+  [mine({ locked: true }), ['交还', '解锁']],
+])('offers what may be done with a window held as %o', async (hold, choices) => {
+  const { see } = await shown([view('w1')])
+  await see({ kind: 'held', hold })
+  expect(words()).toEqual(choices)
+})
+
+it('takes, stops, unlocks and gives back by a button each', async () => {
+  const { asked, see } = await shown([view('w1')])
+  await press('接管')
+  await press('熔断')
+  await see({ kind: 'held', hold: mine({ asked: true }) })
+  await press('做不了')
+  await press('交还')
+  await see({ kind: 'held', hold: mine({ locked: true }) })
+  await press('解锁')
+  expect([asked('take-window'), asked('lock-window'), asked('unlock-window')]).toEqual([
+    [at('w1')],
+    [at('w1')],
+    [at('w1')],
+  ])
+  expect(asked('return-window')).toEqual([
+    { ...at('w1'), did: 'cannot' },
+    { ...at('w1'), did: 'done' },
+  ])
+})
+
+it('stops a whole application from the menu beside the buttons, and lets it go there', async () => {
+  const { asked, list } = await shown([view('w1')])
+  const open = async () => {
+    fireEvent.pointerDown(screen.getByRole('button', { name: '整个应用' }), { button: 0 })
+    await settle()
+  }
+  await open()
+  fireEvent.click(screen.getByText('熔断「Notes」的全部窗口'))
+  await settle()
+  await list([view('w1', { app: { run: 'notes#1', name: 'Notes', locked: true } })])
+  expect(selected()).toContain('已锁住')
+  await open()
+  fireEvent.click(screen.getByText('解锁「Notes」'))
+  await settle()
+  const app = { tenant: TENANT, app: 'notes#1' }
+  expect([asked('lock-app'), asked('unlock-app')]).toEqual([[app], [app]])
+})
+
+it('says where the stop on everything is taken off, for it is not here', async () => {
+  await shown([view('w1')], { locked: true })
+  expect(text()).toContain('到屏幕顶上的菜单栏里按「全部解锁」')
+})
+
+it('goes where the agent goes until the person picks a window, and stays with one they took', async () => {
+  const [one, two] = [view('w1', { busy: true }), view('w2')]
+  const { list, looks } = await shown([one, two])
+  expect(selected()).toContain('Plan w1')
+  await list([view('w1'), view('w2', { busy: true })])
+  expect(selected()).toContain('Plan w2')
+  fireEvent.click(screen.getByRole('tab', { name: /Plan w1/u }))
+  await settle()
+  expect(selected()).toContain('Plan w1')
+  await press('去 agent 正在用的那扇窗')
+  expect(selected()).toContain('Plan w2')
+  await press('接管')
+  await list([view('w1', { busy: true }), view('w2', { hold: mine() })])
+  expect([selected(), looks.of(SESSION)]).toEqual([expect.stringContaining('Plan w2'), 'w2'])
+  await press('交还')
+  expect(looks.of(SESSION)).toBeNull()
+})
+
+it('shows one that waits for the person first, and marks those of an agent that was sent out', async () => {
+  const child = view('w3', { session: 'f'.repeat(64), busy: true })
+  const { list } = await shown([child, view('w1')])
+  expect(screen.getByRole('tab', { name: /w3/u }).textContent).toContain('派出的 agent')
+  await list([child, view('w1', { hold: mine({ asked: true, operating: false }) })])
+  expect(selected()).toContain('Plan w1')
+  expect(selected()).toContain('待回复')
+})
+
+it('says so when the pictures broke, the window closed, or the system lets nobody see', async () => {
+  const { sights, see } = await shown([view('w1')])
+  await see({ kind: 'dark' })
+  expect(text()).toContain('系统还没许 omne 录屏')
+  expect(words()).toEqual(['接管', '熔断'])
+  sights[0]!.end({ kind: 'uncertain' })
+  await settle()
+  expect(text()).toContain('画面断了，正在重新连上')
+  cleanup()
+  const other = await shown([view('w1')])
+  other.sights[0]!.end({ kind: 'ended', reason: 'closed' })
+  await settle()
+  expect(text()).toContain('这扇窗已经关了')
+  expect(words()).toEqual([])
+})
+
+it('says when nobody knows whether a button did anything, or why it did not', async () => {
+  const { script } = await shown([view('w1')])
+  script['take-window'] = new Error('dropped')
+  await press('接管')
+  expect(text()).toContain('不知道成没成')
+  script['lock-window'] = { outcome: 'conflict', body: { reason: 'another-tenant' } }
+  await press('熔断')
+  expect(text()).toContain('归另一个账户')
+})

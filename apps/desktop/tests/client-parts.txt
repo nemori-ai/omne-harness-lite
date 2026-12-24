@@ -51,6 +51,11 @@ canvas.view | 画布 | 反面上的画布：纸面、它上面的提示，与下
 computer.keep-out | 不许碰的应用 | 设置里那张名单：哪些应用 agent 不看也不用，加一个，放开装配给的 | assets.setting.control | tokens style | 这台机器上装了看桌面的助手时 | computer-ui
 computer.keep-out.denied | 始终禁止过的 | 人在放行卡上选了「始终禁止」的应用与网站，去哪里撤回 | computer.keep-out | tokens style | 有选过「始终禁止」的应用时 | computer-ui
 computer.keep-out.row | 名单上的一个应用 | 一个应用：名字、谁加的，移出或放开 | computer.keep-out | tokens style | 一直在 | computer-ui
+computer.session | 会话里的电脑 | 这个会话正在用的窗口，和 agent 手上那一扇的活画面 | session.side | tokens style | 打开一段会话时 | computer-ui
+computer.session.hold | 在谁手里 | 这扇窗现在归谁，接管、交还、做不了、熔断、锁住与解锁 | computer.session | tokens style | agent 用着这台机器上的应用时 | computer-ui
+computer.session.stage | 窗口的画面 | 窗口现在的样子，只能看；动手要去那扇窗里 | computer.session | tokens style | agent 用着这台机器上的应用时 | computer-ui
+computer.session.window | 一扇窗 | 窗口的名字，在谁手里，是不是派出的 agent 在用 | computer.session | tokens style | agent 用着这台机器上的应用时 | computer-ui
+computer.window-card | 交给你的那扇窗 | 卡片上那扇窗的标题与应用，去看这扇窗 | human-intervention.paper.card.detail | tokens style | agent 把一扇窗交给人时，那张卡打开着 | computer-ui
 drb.hand | 交给会话 | 选一个会话，让它用这份 DRB | drb.reading | tokens style | 打开一份在用的之后 | drb-ui
 drb.list | DRB 列表 | 在用的或已释放的 DRB，按词找 | drb.page | tokens style | 一直在 | drb-ui
 drb.list.row | 一份 DRB | 列表里的一行 | drb.list | tokens style | 有 DRB 时 | drb-ui

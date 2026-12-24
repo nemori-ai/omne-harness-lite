@@ -127,6 +127,33 @@ describe('a window somebody watches', () => {
     expect((await next(who)).sights).toEqual([{ kind: 'face', title: 'Plan 2', onScreen: true }])
   })
 
+  it('is said to be in use from the first thing the agent does there until a while after the last', async () => {
+    const { desktop, time } = await world()
+    const said: boolean[] = []
+    const busy = async () => {
+      const all = await desktop.person.windows('mine')
+      return all.kind === 'given' && all.value.windows[0]!.busy
+    }
+    desktop.person.onChange(() => void busy().then(is => said.push(is)))
+    const allowed = { app: 'Notes', class: 'ordinary', site: null } as const
+    const read = () =>
+      desktop.read('mine', 's', {
+        allowed,
+        window: 'wm-1',
+        what: 'text',
+        scope: null,
+        cursor: null,
+      })
+    expect(await busy()).toBe(false)
+    await read()
+    await time.pass(2_000)
+    await read()
+    await time.pass(2_000)
+    expect([await busy(), said]).toEqual([true, [true]])
+    await time.pass(3_000)
+    expect([await busy(), said]).toEqual([false, [true, false]])
+  })
+
   it('is over when it closes, and to be watched again when only its pictures broke', async () => {
     const { desktop, paper, live, watch, next, time, key } = await world()
     const who = await watch()

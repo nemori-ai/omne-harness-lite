@@ -14,6 +14,7 @@ export function LiveStage({
   link,
   label,
   words,
+  fits = false,
   picture,
   over,
   children,
@@ -26,16 +27,24 @@ export function LiveStage({
   link: Link
   label: string
   words: StageWords
+  fits?: boolean
   picture?: HTMLAttributes<HTMLCanvasElement>
   over?: ReactNode
   children?: ReactNode
 }> &
   DataAttributes) {
   useSettleCue(stage, tone)
-  const shape =
-    size === null ? {} : { aspectRatio: `${String(size.width)} / ${String(size.height)}` }
+  const ratio = size === null ? null : size.width / size.height
+  const shape = ratio === null ? {} : { aspectRatio: ratio, '--omne-live-ratio': ratio }
   return (
-    <div ref={stage} className="omne-live-stage" data-tone={tone} data-link={link} {...part}>
+    <div
+      ref={stage}
+      className="omne-live-stage"
+      data-tone={tone}
+      data-link={link}
+      data-fits={fits}
+      {...part}
+    >
       <div className="omne-live-whole" style={shape}>
         <canvas
           ref={canvas}

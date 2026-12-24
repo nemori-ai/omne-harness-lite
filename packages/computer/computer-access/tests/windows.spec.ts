@@ -6,6 +6,7 @@ import {
   type HandoffCards,
   type Reach,
   type WindowPlaces,
+  type WindowSessions,
 } from '@omne-harness/computer-access'
 import { describe, expect, it } from 'vitest'
 
@@ -15,6 +16,7 @@ const window = (key: string, scope: string): PersonWindow => ({
   scope,
   app: { run: 'notes#1', name: 'Notes', locked: false },
   title: key,
+  busy: false,
   hold: { holder: 'agent', locked: false },
 })
 const given = <T>(value: T): Reach<T> => ({ kind: 'answered', answer: { kind: 'given', value } })
@@ -28,9 +30,10 @@ type World = Readonly<{
   login?: 'denied' | 'basis-unavailable' | 'throws'
   people?: Partial<DesktopPeople> | null
   places?: () => Promise<WindowPlaces>
+  opener?: WindowSessions['openerOf']
   card?: () => ReturnType<HandoffCards['answer']>
 }>
-function world({ login, people = {}, places, card }: World = {}) {
+function world({ login, people = {}, places, opener, card }: World = {}) {
   const asked: unknown[][] = []
   const noted =
     <T>(name: string, value: Reach<T>) =>
@@ -56,7 +59,10 @@ function world({ login, people = {}, places, card }: World = {}) {
       },
     },
     people: () => (people === null ? undefined : (desktop as DesktopPeople)),
-    sessions: () => (places === undefined ? undefined : { placesOf: places }),
+    sessions: () =>
+      places === undefined && opener === undefined
+        ? undefined
+        : { placesOf: places ?? throws, openerOf: opener ?? throws },
     cards: () =>
       card && {
         async answer(...input) {
@@ -214,6 +220,30 @@ describe('list-windows', () => {
   ] as const)('is not told where %s', async (_case, more, outcome) => {
     const { ask } = world({ people, ...more } as World)
     expect(await ask('list-windows', { session: 'S' })).toMatchObject({ outcome })
+  })
+})
+
+describe('read-window', () => {
+  const people = { windows: async () => given({ locked: false, windows: [window('a', 's1')] }) }
+  const opener = async (_tenant: unknown, scope: string) => (scope === 's1' ? 'S' : undefined)
+
+  it('tells one window and the session that is at it, whichever that is', async () => {
+    const { ask } = world({ people, opener })
+    const { scope: _, ...a } = window('a', 's1')
+    expect(await ask('read-window', { window: 'a' })).toEqual({
+      outcome: 'succeeded',
+      body: { ...a, session: 'S' },
+    })
+  })
+
+  it.each([
+    ['it is gone', { people, opener, window: 'b' }, 'not-found'],
+    ['nobody knows whose it is', { people, opener: async () => undefined }, 'basis-unavailable'],
+    ['the owners cannot be read', { people, opener: throws }, 'basis-unavailable'],
+    ['the desktop does not answer', { people: { windows: throws }, opener }, 'basis-unavailable'],
+    ['the login may not', { people, opener, login: 'denied' as const }, 'denied'],
+  ])('is not told where %s', async (_case, { window: which = 'a', ...more }: any, outcome) => {
+    expect(await world(more).ask('read-window', { window: which })).toMatchObject({ outcome })
   })
 })
 
