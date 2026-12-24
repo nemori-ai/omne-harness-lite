@@ -250,12 +250,13 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     await shot('tree')
   })
 
-  await test.step('重新打开这个会话，侧边区缺省停在「文件」，页签排第一', async () => {
+  await test.step('重新打开这个会话，按对话头右端的钮展开，侧边区缺省停在「文件」，页签排第一', async () => {
     await page.reload()
     await page.locator('.omne-session-item').first().click({ timeout: 30_000 })
-    await page.getByRole('button', { name: 'Agent', exact: true }).click()
+    await page.locator('.omne-session-bar').getByRole('button', { name: '展开侧边区' }).click()
     await expect(rowOf(page, 'src')).toBeVisible({ timeout: 30_000 })
     await expect(side(page).locator('[data-segment]').first()).toHaveText('文件')
+    await shot('header-toggle')
   })
 
   await test.step('一万个文件的目录：滚得动，只画看得见的行', async () => {
