@@ -10,7 +10,7 @@ import {
   type ListedPlugin,
   type PluginEffectPorts,
 } from '@omne-harness/plugin-host-local'
-import { readManifest } from '@omne-harness/plugin-protocol'
+import { readManifest, type Kept } from '@omne-harness/plugin-protocol'
 import { describe, expect, it } from 'vitest'
 
 const manifestText = (name: string, members: readonly unknown[], kind?: 'skin'): string =>
@@ -619,6 +619,78 @@ describe('where a held plugin is placed now', () => {
     expect(stale.kind === 'placed' && stale.clients).toEqual([
       { label: 'desktop-1, connected', says: 'not loaded yet' },
     ])
+  })
+
+  it('tells an optional member waiting while the server loaded the rest, from the points the server put', async () => {
+    const read = readManifest(
+      JSON.stringify({
+        schema: 1,
+        name: 'tidy',
+        summary: 'The tidy plugin.',
+        server: {
+          members: [
+            { point: 'notes.labels', key: 'urgent', data: 1 },
+            { point: 'board.cards', key: 'tidy', data: 1, optional: true },
+          ],
+        },
+      }),
+    )
+    if (read.kind !== 'read') throw new Error(read.reason)
+    const serverSide = { ...listed('tidy', []), manifest: read.manifest }
+    const V = 'a'.repeat(64)
+    const placesOf = async (kept: Kept) => {
+      const answer = await world({
+        listed: async () => ({ kind: 'read', plugins: [serverSide] }),
+        clients: () => [],
+        server: () => new Map([['tidy', kept]]),
+      }).effect.placement.of({ tenant: 'alice', capability: plugin('tidy') })
+      return answer.kind === 'placed' ? answer.places : answer
+    }
+    const standings = async (present?: readonly string[]) => {
+      const places = await placesOf({
+        kind: 'loaded',
+        version: V,
+        ...(present !== undefined && { present }),
+      })
+      return Array.isArray(places) ? places.map(place => place.standing) : places
+    }
+    expect(await standings([])).toEqual(['in effect', 'waiting'])
+    expect(await standings()).toEqual(['in effect', 'waiting'])
+    expect(await standings(['board.cards'])).toEqual(['in effect', 'in effect'])
+
+    const aside = await placesOf({
+      kind: 'loaded',
+      version: V,
+      present: ['board.cards'],
+      aside: [{ point: 'board.cards', key: 'tidy', id: '', reason: 'the point refused the data' }],
+    })
+    expect(Array.isArray(aside) && aside.map(({ standing, says }) => [standing, says])).toEqual([
+      ['in effect', ''],
+      [
+        'not in effect',
+        'the server could not put this one, and the rest of this plugin is in effect: the point refused the data',
+      ],
+    ])
+
+    const regenerating = async (overPresent: readonly string[], present: readonly string[]) => {
+      const places = await placesOf({
+        kind: 'loading',
+        version: V,
+        next: 'keep',
+        present,
+        over: V,
+        overPresent,
+      })
+      return Array.isArray(places) ? places.map(place => place.standing) : places
+    }
+    expect(await regenerating([], ['board.cards'])).toEqual(['in effect', 'not known'])
+    expect(await regenerating(['board.cards'], [])).toEqual(['in effect', 'not known'])
+    expect(await regenerating(['board.cards'], ['board.cards'])).toEqual(['in effect', 'in effect'])
+    expect(
+      await placesOf({ kind: 'loading', version: V, next: 'keep', over: 'b'.repeat(64) }).then(
+        places => (Array.isArray(places) ? places.map(place => place.standing) : places),
+      ),
+    ).toEqual(['not known', 'not known'])
   })
 
   it('tells a place on the server from what the server says of the version the tenant holds', async () => {

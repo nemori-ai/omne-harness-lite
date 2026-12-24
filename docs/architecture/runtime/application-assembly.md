@@ -861,7 +861,7 @@ flowchart LR
 | `plugin-host` | `counts`（进程自己的／进程／—）；`declared`（进程自己的／进程／—）；`kept`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`latest`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`tenants`（进程自己的／进程／—） |
 | `plugin-notification` | `named`（进程自己的／进程／—）；`next`（进程自己的／进程／—）；`none`（进程自己的／进程／—）；`seen`（活体／租户／—）；`seenOf`（进程自己的／进程／—） |
 | `plugin-outbound` | `FORBIDDEN`（固定的／进程／—）；`PLAIN_HOSTS`（固定的／进程／—） |
-| `plugin-server` | `followed`（视图／租户／plugin-client-members）；`membersOf`（进程自己的／进程／—）；`refs`（视图／租户／plugin-client-members）；`risen`（进程自己的／进程／—）；`serving`（活体／租户／c-gaps）；`units`（活体／租户／—）；`wanted`（视图／租户／plugin-client-members） |
+| `plugin-server` | `followed`（视图／租户／plugin-client-members）；`holds`（活体／租户／—）；`membersOf`（进程自己的／进程／—）；`refs`（视图／租户／plugin-client-members）；`risen`（进程自己的／进程／—）；`serving`（活体／租户／c-gaps）；`units`（活体／租户／—）；`wanted`（视图／租户／plugin-client-members） |
 | `plugin-storage` | `held`（进程自己的／进程／—）；`queues`（进程自己的／进程／—）；`turns`（进程自己的／进程／—） |
 | `page-bundle-access` | `judged`（进程自己的／进程／—） |
 

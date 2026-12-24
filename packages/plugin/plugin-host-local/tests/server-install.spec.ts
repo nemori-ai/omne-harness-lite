@@ -808,3 +808,201 @@ describe('客人的函数抛出来时，装载方留下一条原因', () => {
     })
   })
 })
+
+describe('a member that is optional, on a point another plugin declares', () => {
+  const PIECES = 'drawing.pieces'
+  const MORE = 'drawing.more'
+  const PIECE: Member = { point: PIECES, key: 'weather', data: { colour: 'blue' }, optional: true }
+  const EXTRA: Member = { point: MORE, key: 'map', data: { colour: 'green' }, optional: true }
+  const MISSING: Member = { point: 'notes.absent', key: 'x', data: { colour: 'grey' } }
+  const withPoints = (...there: string[]) =>
+    world({ point: name => (there.includes(name) ? DATA : POINTS[name]) })
+  const keysOf = (w: ReturnType<typeof world>) =>
+    w.placed.flatMap(batch => batch.map(entry => `${entry.point} ${entry.key}`))
+
+  it('its point not there: the plugin is installed with the rest, and lacks nothing', async () => {
+    const w = withPoints()
+    expect((await w.install(wanted(LABEL, PIECE), [])).kind).toBe('installed')
+    expect(keysOf(w)).toEqual(['notes.labels urgent'])
+    const judged = withPoints()
+    expect((await judged.install(wanted(LABEL, PIECE))).kind).toBe('installed')
+    expect(keysOf(judged)).toEqual(['notes.labels urgent'])
+  })
+
+  it('its point there and named there for this generation: it is put with the rest', async () => {
+    const w = withPoints(PIECES)
+    expect((await w.install(wanted(LABEL, PIECE), [PIECES])).kind).toBe('installed')
+    expect(keysOf(w)).toEqual(['notes.labels urgent', `${PIECES} weather`])
+    const judged = withPoints(PIECES)
+    await judged.install(wanted(LABEL, PIECE))
+    expect(keysOf(judged)).toEqual(['notes.labels urgent', `${PIECES} weather`])
+  })
+
+  it('its point there but not named for this generation: it is put aside, and its lock is not asked', async () => {
+    const asked: string[] = []
+    const w = world({
+      point: name => (name === PIECES ? DATA : POINTS[name]),
+      lockedBy: point => {
+        asked.push(point)
+        return undefined
+      },
+    })
+    expect((await w.install(wanted(LABEL, PIECE), [])).kind).toBe('installed')
+    expect(keysOf(w)).toEqual(['notes.labels urgent'])
+    expect(asked).toEqual(['notes.labels'])
+  })
+
+  it('named for this generation but gone by the time it is put: put aside, still installed', async () => {
+    const w = withPoints()
+    expect((await w.install(wanted(LABEL, PIECE), [PIECES])).kind).toBe('installed')
+    expect(keysOf(w)).toEqual(['notes.labels urgent'])
+  })
+
+  it('a required point and an optional one both absent: it waits for the required one alone', async () => {
+    const w = withPoints()
+    expect(await w.install(wanted(LABEL, MISSING, PIECE), [])).toEqual({
+      kind: 'waiting',
+      lacks: [{ kind: 'point', name: 'notes.absent' }],
+    })
+  })
+
+  it('there but written wrong: only it is set aside, with why, and the rest is installed', async () => {
+    const w = withPoints(PIECES)
+    const wrong: Member = { ...PIECE, data: { colour: 1 } }
+    const outcome = await w.install(wanted(LABEL, wrong), [PIECES])
+    expect(outcome).toMatchObject({
+      kind: 'installed',
+      aside: [{ point: PIECES, key: 'weather', id: '', reason: expect.stringMatching(/colour/u) }],
+    })
+    expect(keysOf(w)).toEqual(['notes.labels urgent'])
+  })
+
+  it('there but locked: only it is set aside, naming the lock', async () => {
+    const w = world({
+      point: name => (name === PIECES ? DATA : POINTS[name]),
+      lockedBy: point => (point === PIECES ? 'the deployment' : undefined),
+    })
+    const outcome = await w.install(wanted(LABEL, PIECE), [PIECES])
+    expect(outcome).toMatchObject({
+      kind: 'installed',
+      aside: [
+        {
+          point: PIECES,
+          key: 'weather',
+          reason: expect.stringMatching(/locked by the deployment/u),
+        },
+      ],
+    })
+    expect(keysOf(w)).toEqual(['notes.labels urgent'])
+  })
+
+  it('there, as code that throws: only it is set aside, and the rest is installed', async () => {
+    const w = world({
+      point: name => (name === PIECES ? CODE : POINTS[name]),
+      load: async () => ({
+        make: () => {
+          throw new Error('no pieces')
+        },
+      }),
+    })
+    const code: Member = {
+      point: PIECES,
+      key: 'weather',
+      module: 'greet.js',
+      export: 'make',
+      optional: true,
+    }
+    const outcome = await w.install(wanted(LABEL, code), [PIECES])
+    expect(outcome).toMatchObject({
+      kind: 'installed',
+      aside: [{ point: PIECES, key: 'weather', reason: expect.stringMatching(/no pieces/u) }],
+    })
+    expect(keysOf(w)).toEqual(['notes.labels urgent'])
+  })
+
+  it('every member put or set aside: nothing is set aside when all fit', async () => {
+    const outcome = await withPoints(PIECES).install(wanted(LABEL, PIECE), [PIECES])
+    expect(outcome.kind === 'installed' && outcome.aside).toBe(undefined)
+  })
+
+  it('a required member written wrong still fails the plugin, whatever the optional ones do', async () => {
+    const w = withPoints(PIECES)
+    const outcome = await w.install(
+      wanted({ ...LABEL, data: { colour: 1 } }, { ...PIECE, data: { colour: 1 } }),
+      [PIECES],
+    )
+    expect(outcome.kind).toBe('failed')
+    expect(w.placed).toEqual([])
+  })
+
+  it('on a point of the application, there or not: the plugin fails, naming the member', async () => {
+    const onApp: Member = { ...LABEL, optional: true }
+    for (const present of [[], ['notes.labels'], undefined]) {
+      const w = world({ official: host => host === 'notes' })
+      expect(await w.install(wanted(onApp), present)).toEqual({
+        kind: 'failed',
+        reason:
+          'server.members[0] (notes.labels, urgent): optional is for a point another plugin declares; notes.labels is a point of the application',
+      })
+      expect(w.placed).toEqual([])
+    }
+  })
+
+  it('a declaration of a point cannot be optional', async () => {
+    const declaring: Member = {
+      point: 'dynamis.points',
+      key: 'tidy.board',
+      data: {},
+      optional: true,
+    }
+    expect(await reasonOf(world(), declaring)).toBe(
+      'server.members[0] (dynamis.points, tidy.board): optional is for a point another plugin declares; this member declares a point',
+    )
+  })
+
+  it("on the plugin's own point: the plugin fails", async () => {
+    const own: Member = { point: 'tidy.board', key: 'a', data: {}, optional: true }
+    expect(await reasonOf(world(), own)).toMatch(/tidy\.board is this plugin's own$/u)
+  })
+
+  it('whatever optional points are there, what is required is put the same, and the optional ones put are those there and named', async () => {
+    const OPTIONAL = [PIECES, MORE]
+    const subsets = (all: readonly string[]): string[][] =>
+      all.reduce<string[][]>((sets, one) => [...sets, ...sets.map(set => [...set, one])], [[]])
+    for (const required of [true, false]) {
+      const members = [required ? LABEL : MISSING, PIECE, EXTRA]
+      const base = await withPoints().install(wanted(...members), [])
+      for (const there of subsets(OPTIONAL))
+        for (const present of [...subsets(OPTIONAL), undefined]) {
+          const w = withPoints(...there)
+          const outcome = await w.install(wanted(...members), present)
+          if (!required) {
+            expect(outcome).toEqual({
+              kind: 'waiting',
+              lacks: [{ kind: 'point', name: 'notes.absent' }],
+            })
+            continue
+          }
+          expect(outcome.kind).toBe(base.kind)
+          const entries = w.placed.flat()
+          const kept = entries.filter(entry => !OPTIONAL.includes(entry.point))
+          expect(kept).toEqual([
+            {
+              point: 'notes.labels',
+              key: 'urgent',
+              id: '',
+              scope: SCOPE,
+              rank: 0,
+              digest: memberDigest(LABEL, FILES),
+              item: { colour: 'red' },
+            },
+          ])
+          const put = entries.filter(entry => OPTIONAL.includes(entry.point)).map(e => e.point)
+          const expected = OPTIONAL.filter(
+            point => there.includes(point) && (present === undefined || present.includes(point)),
+          )
+          expect(put).toEqual(expected)
+        }
+    }
+  })
+})
