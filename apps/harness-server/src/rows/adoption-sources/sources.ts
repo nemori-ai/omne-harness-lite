@@ -18,6 +18,7 @@ import {
 } from '../agent-adoptions/definition-mappings.ts'
 import {
   INITIALIZATION_PROTOCOL,
+  boundCreation,
   recordedInput,
   type Adoption,
   type AdoptionEvidenceCommand,
@@ -261,7 +262,7 @@ function commandInputOf(command: CreateCommand, tenant: string, workspace: strin
   return jsonOf({
     ...recordedInput(command.input),
     tenant,
-    creation: { ...command.input.creation, workspace },
+    creation: boundCreation({ ...command.input.creation, workspace }),
   })
 }
 

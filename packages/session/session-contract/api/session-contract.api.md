@@ -380,6 +380,7 @@
 - `bindingOf` · `call-settlement.d.ts`
 - `boundCall` · `call-settlement.d.ts`
 - `boundConsumptions` · `committed-bindings.d.ts`
+- `boundCreation` · `initialization-schema.d.ts`
 - `bringsOrigin` · `before-intake.d.ts`
 - `budgetTermsOf` · `input-sources.d.ts`
 - `callKeysIn` · `call-settlement.d.ts`
@@ -3115,7 +3116,7 @@ export { digestSessionLog, executionReadThrough } from './log-interpretation.ts'
 export { decideControlConsequences, type SessionControlDecisionInput, type SessionControlEvidence, type SessionControlOrigin, type SessionControlRecordEvidence, type SessionControlSettlement, type SessionControlStage, } from './control-normalization.ts';
 export { isDeferredFact, type SessionFactKind } from './history-values.ts';
 export type { ResidentAdoption, ResidentSegment, ResidentSegmentSource, RunExecution, ContextScopeBinding, } from './values.ts';
-export { INITIALIZATION_PROTOCOL, recordedInput } from './initialization-schema.ts';
+export { INITIALIZATION_PROTOCOL, boundCreation, recordedInput } from './initialization-schema.ts';
 export type { InitialAdoption, InitializationAdoption, InitializationGuardFacts, InitializationGuardResult, InitializationConsequence, InitializationState, InitializationFactReference, } from './initialization-schema.ts';
 export { initializationRegistrationCommit } from './initialization-plan.ts';
 export type { InitializationPlanItem } from './initialization-plan.ts';
@@ -3193,7 +3194,7 @@ export declare const initializationKey: (item: Readonly<{
 }>) => string;
 export declare function planItem(value: unknown): InitializationPlanItem;
 export declare function tenantText(tenant: TenantId): string;
-export declare function creationInput(creation: SessionCreation): JsonValue;
+export declare function creationInput(creation: Pick<SessionCreation, 'workspace'>): JsonValue;
 export declare function initializationRegistrationCommit(input: Readonly<{
     tenant: TenantId;
     session: SessionId;
@@ -3236,7 +3237,7 @@ export declare function validateRequirementPlan(values: readonly InitializationR
 
 ```ts
 import type { JsonValue } from '@omne-harness/json-text';
-import type { InitializationAdoption, InitialAdoption, InitializationConsequence, InitializationGuardResult, InitializationGuardFacts } from './values.ts';
+import type { InitializationAdoption, InitialAdoption, InitializationConsequence, InitializationGuardResult, InitializationGuardFacts, SessionCreation } from './values.ts';
 import type { Adoption } from './identity.ts';
 import type { GuardCommand, SessionCommand } from './ports.ts';
 export declare const INITIALIZATION_PROTOCOL: Adoption;
@@ -3247,6 +3248,7 @@ export declare function consequence(value: unknown): InitializationConsequence |
 export declare function guardResult(value: unknown): InitializationGuardResult;
 export declare function parseInitializationFacts(guard: GuardCommand): InitializationGuardFacts;
 export declare function recordedInput<I extends object>(input: I): Omit<I, 'loopGraph'>;
+export declare function boundCreation<C extends Pick<SessionCreation, 'initial'>>(creation: C): C;
 export declare function initializationCommandInput(command: Extract<SessionCommand, {
     kind: 'create' | 'completeInitialization';
 }>): JsonValue;
@@ -4851,8 +4853,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:32dbcdfc1b64e5c9e9f7eb8dd64ddb8ac66dd6f6b0f58c215074e26e99986272";
-export declare const SESSION_RELEASE_DIGEST = "sha256:32dbcdfc1b64e5c9e9f7eb8dd64ddb8ac66dd6f6b0f58c215074e26e99986272";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8e11db557b28765ab1c39e8423ffc40ab1b9d61278e38c9a7e75d70efa511381";
+export declare const SESSION_RELEASE_DIGEST = "sha256:8e11db557b28765ab1c39e8423ffc40ab1b9d61278e38c9a7e75d70efa511381";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

@@ -398,6 +398,7 @@
 - `bindingOf` · 包 `@omne-harness/session-contract`
 - `boundCall` · 包 `@omne-harness/session-contract`
 - `boundConsumptions` · 包 `@omne-harness/session-contract`
+- `boundCreation` · 包 `@omne-harness/session-contract`
 - `bringsOrigin` · 包 `@omne-harness/session-contract`
 - `budgetTermsOf` · 包 `@omne-harness/session-contract`
 - `callKeysIn` · 包 `@omne-harness/session-contract`

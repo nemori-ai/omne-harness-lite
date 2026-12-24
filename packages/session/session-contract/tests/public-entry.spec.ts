@@ -40,6 +40,7 @@ it('exports exactly the declared root runtime surface', () => {
     'bindingOf',
     'boundCall',
     'boundConsumptions',
+    'boundCreation',
     'bringsOrigin',
     'budgetTermsOf',
     'callKeysIn',

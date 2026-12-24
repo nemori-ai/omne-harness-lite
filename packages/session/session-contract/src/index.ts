@@ -338,7 +338,7 @@ export type {
   RunExecution,
   ContextScopeBinding,
 } from './values.ts'
-export { INITIALIZATION_PROTOCOL, recordedInput } from './initialization-schema.ts'
+export { INITIALIZATION_PROTOCOL, boundCreation, recordedInput } from './initialization-schema.ts'
 export type {
   InitialAdoption,
   InitializationAdoption,
