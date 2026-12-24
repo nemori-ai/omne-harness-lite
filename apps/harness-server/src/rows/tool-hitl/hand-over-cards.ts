@@ -15,7 +15,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { HANDED_BACK, type CardWaits } from '@omne-harness/tool-definitions/authoring'
-import { principalFacts } from '../session-access/index.ts'
+import { principalFacts } from '../session-access/principal-facts.ts'
 
 /** Whether the call that handed something to a person still waits for them, told by the token the thing has of it. */
 export function cardWaitsOf(ctx: Context) {
