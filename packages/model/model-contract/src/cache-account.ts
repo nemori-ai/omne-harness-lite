@@ -1,7 +1,7 @@
 import type { MessageId } from '@omne-harness/message'
 import type { Adoption, ModelCallId } from './root.ts'
 
-export type FollowUp = 'expected' | 'none'
+export type FollowUp = 'expected' | 'opening' | 'none'
 export const DECLARED_CHANGES = [
   'none',
   'system-prompt',

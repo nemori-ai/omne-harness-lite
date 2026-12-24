@@ -156,6 +156,17 @@ const shapes = {
     prompt: text,
     system: text.optional(),
     media: z.array(reference).min(1).max(8).optional(),
+    opening: z
+      .strictObject({
+        text: text.optional(),
+        media: z.array(reference).min(1).max(8).optional(),
+        again: z
+          .boolean()
+          .optional()
+          .describe('true when more calls with this same opening come in the next minutes.'),
+      })
+      .optional()
+      .describe('What this call shares, word for word, with others; it goes before prompt.'),
     maxOutputTokens: z.int().min(1).max(1_000_000).optional(),
     reasoningEffort: z
       .enum(REASONING_EFFORTS)

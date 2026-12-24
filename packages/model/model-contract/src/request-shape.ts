@@ -662,7 +662,8 @@ function chainOf(
   const record = closed(input.chain, ['followUp', 'change'], at, ['continues', 'basis'])
   if ('failure' in record) return record
   const { followUp, change } = record.ok
-  if (followUp !== 'expected' && followUp !== 'none') return rejected(`${at}/followUp`, 'value')
+  if (followUp !== 'expected' && followUp !== 'opening' && followUp !== 'none')
+    return rejected(`${at}/followUp`, 'value')
   const declared = DECLARED_CHANGES.find(known => known === change)
   if (declared === undefined) return rejected(`${at}/change`, 'value')
   const stated = Object.hasOwn(record.ok, 'continues')

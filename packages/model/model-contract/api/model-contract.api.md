@@ -599,7 +599,7 @@
 ```ts
 import type { MessageId } from '@omne-harness/message';
 import type { Adoption, ModelCallId } from './root.ts';
-export type FollowUp = 'expected' | 'none';
+export type FollowUp = 'expected' | 'opening' | 'none';
 export declare const DECLARED_CHANGES: readonly [
     'none',
     'system-prompt',
@@ -2553,11 +2553,17 @@ export type NamedCallRefusal = Readonly<{
     code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'invalid-output' | 'no-such-effort' | 'not-a-decision' | 'cannot-generate' | 'cannot-talk' | 'prepare';
     text: string;
 }>;
+type NamedOpening = Readonly<{
+    text?: string | undefined;
+    media?: readonly ContentReference[] | undefined;
+    again?: boolean | undefined;
+}>;
 export type NamedChat = Readonly<{
     model: string;
     prompt: string;
     system?: string | undefined;
     media?: readonly ContentReference[] | undefined;
+    opening?: NamedOpening | undefined;
     maxOutputTokens?: number | undefined;
     reasoningEffort?: ReasoningEffort | undefined;
     output?: unknown;

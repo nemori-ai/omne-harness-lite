@@ -122,6 +122,55 @@ describe('the request of a chat with a named model', () => {
     expect(assembled['parameters']).toEqual([{ kind: 'max-output-tokens', value: '64' }])
   })
 
+  it('sends what several calls share as a message before its own, and says when more of them come', async () => {
+    const { seen, ports: given } = ports()
+    const assembled = async (chat: object) => {
+      const formed = await formNamedChat(given, access, origin, {
+        model: 'm-1',
+        prompt: 'shot 3?',
+        media: [reference('image/png')],
+        ...chat,
+      })
+      return 'failure' in formed ? formed : (seen.prepare.at(-1)?.['assembled'] as Input)
+    }
+    const text = (id: string, said: string) => ({ id, kind: 'text', text: said })
+    const own = {
+      id: MESSAGE,
+      role: 'user',
+      blocks: [text('models-prompt', 'shot 3?'), { id: 'models-medium-0', kind: 'image' }],
+    }
+    const opening = { text: 'the script', media: [reference('image/png')] }
+    const shared = {
+      id: `${MESSAGE}-o`,
+      role: 'user',
+      blocks: [text('models-prompt', 'the script'), { id: 'models-medium-0', kind: 'image' }],
+    }
+    const alone = await assembled({})
+    expect(alone).toMatchObject({ followUp: 'none', messages: [own] })
+    expect(alone).toEqual(await assembled({ opening: undefined }))
+    expect(await assembled({ opening })).toMatchObject({
+      followUp: 'none',
+      messages: [shared, own],
+    })
+    expect(await assembled({ opening: { ...opening, again: true } })).toMatchObject({
+      followUp: 'opening',
+      messages: [shared, own],
+    })
+    expect(await assembled({ system: 'be brief', opening: { again: true } })).toMatchObject({
+      followUp: 'opening',
+      messages: [own],
+    })
+    const before = seen.prepare.length
+    expect(await assembled({ opening: { again: true } })).toEqual(
+      refusal(
+        'refused',
+        'invalid-content',
+        'the prompt, the opening or a named medium is not valid; an opening has text or media, or a system beside it.',
+      ),
+    )
+    expect(seen.prepare).toHaveLength(before)
+  })
+
   const reasoning = (efforts: readonly string[], over: Input = {}) => {
     const definition = { ...profile.definition, reasoningEfforts: efforts }
     const { seen, ports: given } = ports()
