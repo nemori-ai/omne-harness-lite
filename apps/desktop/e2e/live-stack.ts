@@ -61,7 +61,7 @@ export type Stack = Readonly<{
 
 /** A real server whose openai live calls go to the upstream double, the gateway for everything else. */
 export async function startLiveStack(
-  scripted: (asked: Asked) => GatewayAnswer,
+  scripted: (asked: Asked) => GatewayAnswer | Promise<GatewayAnswer>,
   answerOf: (offer: string) => string | Promise<string>,
 ): Promise<Stack> {
   const scratch = newScratch('desktop-live-')

@@ -309,6 +309,8 @@ export function openCode(
       view.requestMeasure()
     },
     lowered: by => {
+      // Whoever reads from the very top has it pushed down, rather than its first lines covered.
+      if (!view.hasFocus && view.scrollDOM.scrollTop === 0) return
       drawNow(view)
       view.scrollDOM.scrollTop += by
       if (!view.hasFocus) return

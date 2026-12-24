@@ -140,6 +140,27 @@ describe('typing in a file while others change it', () => {
     expect(await tops()).toHaveLength(1)
   })
 
+  it('is where it was when the tab it is in was put away and comes back', async () => {
+    const page = await opened()
+    await clickEnd(page, 'export function')
+    await page.keyboard.type(' ')
+    const topOf = () => lineAt(page, 'return sum').boundingBox()
+    const before = await topOf()
+    const put = (display: string) =>
+      page.evaluate(now => {
+        document.querySelector<HTMLElement>('.pane')!.style.display = now
+      }, display)
+    await put('none')
+    await page.evaluate(() => window.lab.file().tell())
+    await page.waitForTimeout(300)
+    await put('')
+    await page.evaluate(() => window.lab.file().tell())
+    await page.waitForTimeout(300)
+    expect(await topOf()).toEqual(before)
+    await clickEnd(page, 'return sum')
+    expect(await caretLine(page)).toBe('  return sum - off')
+  })
+
   it('moves nothing under a character that is being composed, and takes the others in once it is there', async () => {
     const page = await opened()
     await clickEnd(page, 'return sum')

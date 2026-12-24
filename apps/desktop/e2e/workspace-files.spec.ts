@@ -16,6 +16,7 @@ import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
 import { signUp } from './desk.ts'
 import { expect, REPLY, test as base } from './desktop.ts'
 import { clientsOf, startLiveStack, streamed } from './live-stack.ts'
+import { code, rowOf, say, sessionIn, side, sizeWindow, tab } from './workspace-side.ts'
 
 /** Where the shots go when a run names a directory; otherwise into the test's own output. */
 const SHOTS = process.env['OMNE_E2E_WORKSPACE_SHOTS']
@@ -160,12 +161,7 @@ type Drawn = {
   querySelectorAll(query: string): Iterable<Drawn>
 }
 
-const side = (page: Page) => page.locator('.omne-session-side')
-const rowOf = (page: Page, name: string) => side(page).getByRole('treeitem', { name, exact: true })
 const field = (page: Page) => side(page).getByRole('combobox', { name: '按名字或内容找' })
-const tab = (page: Page, name: string) =>
-  side(page).getByRole('button', { name, exact: true }).and(page.locator('[data-segment]'))
-const code = (page: Page) => side(page).locator('.omne-preview-pane:not([hidden]) .cm-content')
 
 /** Whether one element of the side area stands whole within the strip that slides it. */
 async function inSight(page: Page, element: string, strip: string): Promise<boolean> {
@@ -178,11 +174,6 @@ async function inSight(page: Page, element: string, strip: string): Promise<bool
     item.x >= room.x - 1 &&
     item.x + item.width <= room.x + room.width + 1
   )
-}
-
-async function say(page: Page, words: string): Promise<void> {
-  await page.getByRole('textbox', { name: '输入消息' }).fill(words)
-  await page.getByRole('button', { name: '发送' }).click()
 }
 
 test('不离开对话看工作区里的文件：树、搜索、单击打开，agent 改了就在原处跟着变，交付的文件也在同一处', async ({
@@ -201,12 +192,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
       path: SHOTS === undefined ? testInfo.outputPath(file) : join(SHOTS, file),
     })
   }
-  await app.evaluate(({ BrowserWindow }) => {
-    const main = BrowserWindow.getAllWindows().find(
-      each => !/\/(desk|shot|widget)\.html|^about:blank$/u.test(each.webContents.getURL()),
-    )
-    main?.setContentSize(1440, 900)
-  })
+  await sizeWindow(app)
   await signUp(page)
   const { clients, tenant } = await clientsOf(app, server)
   const registered = await clients.workspace.register({
@@ -230,16 +216,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
   })
 
   await test.step('选上工作区开一个会话', async () => {
-    await page.getByRole('button', { name: '新会话的工作区' }).click()
-    await page.getByRole('menuitemradio', { name: 'shop' }).click()
-    await page.getByRole('button', { name: /新建会话/u }).click()
-    await expect(page.getByRole('heading', { name: '正在建会话' })).toHaveCount(0, {
-      timeout: 90_000,
-    })
-    await say(page, '看看购物车')
-    await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
-      timeout: 60_000,
-    })
+    await sessionIn(page, 'shop', '看看购物车')
     await page.getByRole('button', { name: 'Agent', exact: true }).click()
   })
 
@@ -316,22 +293,24 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     await scroller.evaluate((element: { scrollTop: number }) => {
       element.scrollTop = 900
     })
-    const firstLine = () =>
-      scroller.evaluate((element: Drawn) => {
-        const topOf = (each: Drawn): number => Math.round(each.getBoundingClientRect().top)
-        const top = topOf(element)
-        const line = [...element.querySelectorAll('.cm-line')].find(each => topOf(each) >= top)
+    const middle = `price${String(Math.floor(LINES.length / 2) - 5)} `
+    /** Where one line in the middle of what is in sight stands on the screen, and its number. */
+    const seenLine = () =>
+      scroller.evaluate((element: Drawn, words: string) => {
+        const topOf = (each: Drawn): number => each.getBoundingClientRect().top
+        const line = [...element.querySelectorAll('.cm-line')].find(each =>
+          each.textContent?.includes(words),
+        )
         const number = [...element.querySelectorAll('.cm-lineNumbers .cm-gutterElement')].find(
-          each => line !== undefined && topOf(each) === topOf(line),
+          each => line !== undefined && Math.abs(topOf(each) - topOf(line)) < 4,
         )
         return {
-          text: line?.textContent,
-          at: line === undefined ? null : topOf(line) - top,
+          at: line === undefined ? null : Math.round(topOf(line)),
           number: Number(number?.textContent),
         }
-      })
-    await expect.poll(async () => (await firstLine()).text, { timeout: 5_000 }).toContain('price')
-    const before = await firstLine()
+      }, middle)
+    await expect.poll(async () => (await seenLine()).at, { timeout: 5_000 }).not.toBeNull()
+    const before = await seenLine()
     await say(page, '过期的优惠券不要算')
     await expect
       .poll(() => readFileSync(join(shop, 'src/cart.ts'), 'utf8').startsWith(EXPIRES), {
@@ -340,8 +319,8 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
       .toBe(true)
     // The line that came in at the top moves nothing in sight: the same line is one further down the file.
     await expect
-      .poll(firstLine, { timeout: 15_000 })
-      .toEqual({ ...before, number: before.number + 1 })
+      .poll(seenLine, { timeout: 15_000 })
+      .toEqual({ at: before.at, number: before.number + 1 })
     await shot('changed-in-place')
     await scroller.evaluate((element: { scrollTop: number }) => {
       element.scrollTop = 0
@@ -375,7 +354,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     writeFileSync(join(shop, 'src/tax.ts'), 'export const tax = 0.13\n')
     renameSync(join(shop, 'src/cart.ts'), join(shop, 'src/basket.ts'))
     await page.evaluate("window.dispatchEvent(new Event('focus'))")
-    await expect(side(page).getByText('这个文件已经不在了，看到的是它最后的样子。')).toBeVisible({
+    await expect(side(page).getByText('这个文件不在了，可能改了名')).toBeVisible({
       timeout: 15_000,
     })
     await shot('gone')
