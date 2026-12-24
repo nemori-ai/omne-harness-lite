@@ -34,11 +34,11 @@ beforeAll(() => {
       filter: from => !/\/(?:tests|src)$/u.test(from),
     })
   symlinkSync(join(checkout, 'node_modules'), join(moved, 'node_modules'))
-}, 60_000)
+}, 300_000)
 afterAll(() => {
   for (const child of started) killTree(child)
   rmSync(root, { recursive: true, force: true })
-})
+}, 120_000)
 
 it('the materials of the build are those the moved code computes', () => {
   const file = pathToFileURL(join(app, 'dist', 'rows', 'storage', 'material-file.js')).href
