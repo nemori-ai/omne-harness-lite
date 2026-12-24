@@ -1,7 +1,7 @@
 ---
 topic: browser-use
 piece: 工具（Browser、Files.open 原生多模态）、执行环境浏览器核心与本地宿主驱动、隐身 Electron 席位、配套官方 Skill
-status: 正式生产集成版已清理并落地（待最终完整方案在 REAL v2 120 / WebVoyager 643 / Odysseys2 100 全集上以 Claude Sonnet 5.5 high & GPT-6 Luna high 完成终验回填）
+status: 全量终验还没有跑。2026-12-24 审计换掉了量具、撤掉了不成立的对照（r16）；之前的外部榜成绩不代表产品
 anchor: integration/mainline c0463a1f1d（M1.5）→ 正式生产集成版
 ---
 
@@ -19,9 +19,10 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ 正式生产集成版
 
 | 你要做什么 | 读什么 |
 | --- | --- |
-| 看最终生产架构与完整榜单实测报告 | [技术报告](report/README.md) |
+| 看最终生产架构 | [技术报告](report/README.md) |
 | 看完整历史迭代台账与各波次诊断记录 | [rounds/README.md](rounds/README.md) |
 | 看问题定义与评测策略 | [problem.md](problem.md) · [strategy.md](strategy.md) |
+| 看全量榜怎样跑、怎样判（跑前写定） | [r16 预先登记](prereg/r16-final.md) |
 | 查外部学术与工业界调研出处 | [sources.md](sources.md) |
 | 改产品契约或规格 | [Tool 规格](../../../packages/tool/SPEC.md) · [Execution 规格](../../../packages/execution/SPEC.md) · [Agent Browser 规格](../../../apps/agent-browser/SPEC.md) |
 
@@ -44,15 +45,20 @@ anchor: integration/mainline c0463a1f1d（M1.5）→ 正式生产集成版
 
 ---
 
-## 最终生产版完整榜单评测（严格全分母 · 公平可比较）
+## 完整榜单上的成绩
 
-> 面向成本与代表性，最终全量终验统一在最新一代 **`Claude Sonnet 5.5 (high)`** 与 **`GPT-6 Luna (high)`** 上直接跑真实生产能力全集（`Browser + Web + Code + Files + Shell`，无评测专用伪工具，裸机无住宅代理），完成后由机读脚本自动生成唯一首页全量对比图并回填下表。
+**还没有。** 之前几轮的外部榜成绩出自一个仿的 agent 循环，不代表产品，见 [r16](rounds/r16-instrument-audit/README.md)。下表只写同一版本、同一批题的公开参照。
 
-| 完整榜单 | 完整规模（严格全分母） | 公开头部参照 | 最终生产版 · `Claude Sonnet 5.5 (high)` | 最终生产版 · `GPT-6 Luna (high)` | 当前状态 |
-| :--- | :---: | :--- | :---: | :---: | :---: |
-| **内轨 Stage 0 延迟与契约** | 全套 13 延迟 + 3 召回 + 7 语登录 + 53 真宿主单测 | — | `readText 0.57ms` · `act10 637ms` · 召回 `100%` · 7 语登录 `100%` · `real-host 53/53` | 同左（模型无关） | **已实测通过** |
-| **REAL v2 官方全集** | **120 / 120 题**（11 React 站，确定性 Python 判分） | `Amazon Nova Act 52.7%` · `Claude Opus 4 41.1%` · `OpenAI o3 34.8%` | *待本轮全集实测回填* | *待本轮全集实测回填* | **准备开跑** |
-| **WebVoyager 官方全集** | **643 / 643 题**（15 活站，官方 WebJudge 协议） | `Browser Use 89.1%` · `Operator 87.0%` · `Agent-E 73.2%` | *待本轮全集实测回填* | *待本轮全集实测回填* | **准备开跑** |
-| **Odysseys2 官方全集** | **100 / 100 题**（982 细则，官方反造假裁判） | `BrowserCode Astra 84.6%` · `Pi Luna5.6 max 71.9%` · `Python xhigh 33.5%` | *待本轮全集实测回填* | *待本轮全集实测回填* | **准备开跑** |
+| 榜 | 题数（严格分母） | 可以比的公开参照 | 不能直接比的地方 |
+| --- | ---: | --- | --- |
+| REAL v2 | 121 | Nova Act v1.0 72.9%、Sonnet 4.5 71.1%、Haiku 4.5 67.4%（Amazon，每题 5 遍平均，70 步） | `zilloft` 站点已下线，10 题做不成，我们的上限是 91.7%；我们每题 1 遍 |
+| Odysseys2 | 100 | BrowserCode（60 分钟，high）：Opus 5.5 71.2、Grok 4.7 68.2、GPT-5.6 Luna 59.7；GPT-6 Astra 缺省档 84.6 | 证据怎样打包没有完整公开；活网站会变；公布方没有拿人工标注验过判官 |
+| WebVoyager | 643 | 没有同一批题、同一种判法的。Browser Use 的 89.1% 是 586 题，由人改判过失败项 | 64 题的日期往后挪过 |
+
+怎样读：分数越高越好。每个成绩都要和区间一起报，121 题上一个成绩的 95% 区间约正负 9 个百分点。
+
+跑法在 [`bench/product/run.mjs`](bench/product/run.mjs) 的文件头，协议在 [`protocols.mjs`](bench/product/protocols.mjs)。
+
+---
 
 返回 [优化区](../README.md)。

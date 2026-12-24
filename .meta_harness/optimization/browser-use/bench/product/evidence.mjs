@@ -92,7 +92,7 @@ export function picturesIn(forwarded) {
 }
 
 export function filesIn(workspace) {
-  const helper = join(import.meta.dirname, '../external/media_workspace_helper.py')
+  const helper = join(import.meta.dirname, 'workspace_files.py')
   const done = spawnSync(
     'uv',
     [

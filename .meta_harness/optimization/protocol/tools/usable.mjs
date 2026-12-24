@@ -64,7 +64,10 @@ const TOPICS = {
     ['gold steps', '', node('bench/run/gold-check.mjs', join(data, 'official-tools-use'))],
     ['papers', '', python('bench/papers.py', '--check')],
   ],
-  'browser-use': () => [['bench', '', ['pnpm', 'exec', 'node', '--test', 'bench/product/']]],
+  'browser-use': () => [
+    ['scoring and accounting', '', node('--test', 'bench/product/product.test.mjs')],
+    ['the browser on the sandbox', '', node('bench/stage0/run_stage0.mjs', '--tree', TREE, '--out', join(work, 'stage0.json'))],
+  ],
   'computer-use': data => [
     ['bench', 'bench', ['pnpm', 'run', 'test:fast']],
     ['data', 'bench', bench('verify', '--checkout', data)],
