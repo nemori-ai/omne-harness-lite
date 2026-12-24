@@ -66,12 +66,12 @@ describe('what a kind gives a session', () => {
     const w = world([], { kinds: { odd: kind } })
     const id = await w.make('Odd', [['odd', { kind: 'odd', identity: 'o' }]])
     const selection = valueOf(await w.services.selection.of(ASKER, id))
-    return selection.state === 'usable' ? selection.members[0]?.gave : selection.reason
+    return selection.state === 'usable' ? selection.members[0]?.gave.state : selection.reason
   }
 
   it('is taken when its kind says it gives directories and each has a name and says whether it can be written', async () => {
-    expect(await gaveOf({ directory: true }, [root])).toBe('something')
-    expect(await gaveOf({ directory: true }, [{ ...root, writable: false }])).toBe('something')
+    expect(await gaveOf({ directory: true }, [root])).toBe('given')
+    expect(await gaveOf({ directory: true }, [{ ...root, writable: false }])).toBe('given')
     expect(await gaveOf({}, [])).toBe('nothing')
   })
 
@@ -82,6 +82,6 @@ describe('what a kind gives a session', () => {
     ['no directory', { directory: true }, [{ name: 'x', writable: true, scope: {} }]],
     ['no object', { directory: true }, [null]],
   ] as const)('counts as no answer with %s', async (_what, over, roots) => {
-    expect(await gaveOf(over, roots)).toBe('no-answer')
+    expect(await gaveOf(over, roots)).toBe('unread')
   })
 })

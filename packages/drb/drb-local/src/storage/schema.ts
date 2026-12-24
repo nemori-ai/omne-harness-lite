@@ -170,6 +170,7 @@ export const adoptedSelectionSchema = z.strictObject({
     }),
   ),
   layer: z.array(z.strictObject({ key: text, source: jsonSchema, from })),
+  lacking: z.array(z.strictObject({ from, name: text, reason: text })),
 }) as unknown as z.ZodType<AdoptedSelection>
 
 const recipientSchema = z.discriminatedUnion('kind', [

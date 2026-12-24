@@ -39,6 +39,7 @@ const ADOPTION = {
   revision: 1,
   roots: [{ directory: '/w', name: 'w', writable: true, scope: { read: ['/w'] }, from: ['m1'] }],
   layer: [{ key: 'workspace:w', source: { kind: 'workspace' }, from: ['m1'] }],
+  lacking: [{ from: ['m2'], name: 'docs', reason: 'its disk is away' }],
 }
 
 it('keeps the DRBs, their records, the request keys, what keys adopted and what the outbox owes when the storage is opened again', async () => {

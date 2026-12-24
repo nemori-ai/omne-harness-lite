@@ -341,7 +341,11 @@ function runSourcesOf(
     sources: () => ctx.get(workspaceSourcesKey),
     categories: () => ctx.get(assetCategoriesKey)?.view,
     drb: () => ctx.get(drbKey) as DrbService | undefined,
-    report: reason => logger.warn('the run starts without a workspace layer: %s', reason),
+    report: reason =>
+      logger.warn(
+        'the run starts without its selected-resource layer, or a part of it: %s',
+        reason,
+      ),
     leftOut:
       leftOut ?? (reason => logger.warn('a resident is left out of the session: %s', reason)),
     notCreated: failure =>

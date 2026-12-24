@@ -2,22 +2,45 @@ import { describe, expect, it } from 'vitest'
 import { pinnedDirectory, unusableDirectory } from '../../src/entry/tool-requests.ts'
 
 describe('the directory a tool call is pinned to, from the working directory of its step', () => {
-  it('pins a call of a session that selected a DRB to the first root, fenced into what the roots reach together', () => {
-    const files = { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes'] }
-    const root = (member: string, directory: string) => ({
-      member,
-      directory,
-      files: { read: directory, write: directory },
-    })
+  const files = { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes'] }
+  const place = (name: string, main: boolean) => ({
+    member: `m-${name}`,
+    name,
+    purpose: '',
+    main,
+    writable: true,
+  })
+  const usable = (name: string, main: boolean) => {
+    const directory = `/srv/${name}`
+    const reach = { read: directory, write: directory }
+    return { ...place(name, main), state: 'usable', directory, files: reach } as const
+  }
+
+  it('pins a call of a session that selected a DRB to its main workspace, fenced into what the places reach together', () => {
     const value = {
       state: 'drb',
       drb: 'drb_1',
-      roots: [root('m1', '/srv/notes'), root('m2', '/srv/blog')],
+      places: [usable('notes', true), usable('blog', false)],
       directory: '/srv/notes',
       files,
     } as const
     expect(pinnedDirectory(value)).toEqual({
       ok: { kind: 'pinned', directory: { path: '/srv/notes', workspace: null, files } },
+    })
+  })
+
+  it('pins the call to no directory while the main workspace cannot be used, says which it is and why, and keeps the files of the others', () => {
+    const lost = { ...place('notes', true), state: 'missing', reason: 'not checked out' } as const
+    const value = {
+      state: 'drb',
+      drb: 'drb_1',
+      places: [lost, usable('blog', false)],
+      files,
+    } as const
+    const why =
+      'the main workspace notes cannot be used now (not checked out), and no other one takes its place'
+    expect(pinnedDirectory(value)).toEqual({
+      ok: { kind: 'pinned', directory: { path: null, why, workspace: null, files } },
     })
   })
 

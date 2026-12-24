@@ -12,6 +12,7 @@ import {
   holdersOf,
   innerAvailability,
   leavesOf,
+  membersReached,
   memberAt,
   outersOf,
   pathBetween,
@@ -237,6 +238,34 @@ describe('members and what they answer', () => {
       layer: [],
     })
     expect(deriveSelection(leavesOf(twice, null), contributionOf)).toEqual({ roots: [], layer: [] })
+  })
+
+  it('keeps in the walk what is written in a released DRB, and the place of one that is gone, and gives nothing from either', () => {
+    const [w1, w2] = [workspace('w1'), workspace('w2')]
+    const holding = tenantOf(
+      drb('a', [inner('shut'), inner('gone'), inner('never'), inner('deep'), w1]),
+      drb('shut', [w2, inner('deep')], RELEASED),
+      drb('gone', [], DELETED),
+      drb('deep', [workspace('w3')]),
+    )
+    const reached = membersReached(holding, id('a'))
+    expect(
+      reached.map(({ path, member, within, state }) => [
+        path.join('/'),
+        member.ref.identity,
+        within,
+        state,
+      ]),
+    ).toEqual([
+      ['m1/m1', 'w2', id('shut'), 'closed'],
+      ['m1/m2/m1', 'w3', id('deep'), 'closed'],
+      ['m2', id('gone'), id('a'), 'gone'],
+      ['m3', id('never'), id('a'), 'gone'],
+      ['m4/m1', 'w3', id('deep'), 'open'],
+      ['m5', 'w1', id('a'), 'open'],
+    ])
+    expect(leavesOf(holding, inner('a')).map(each => each.path)).toEqual([[m(4), m(1)], [m(5)]])
+    expect(membersReached(holding, id('shut'))).toEqual([])
   })
 
   it('names the DRBs in use that hold one as a direct member', () => {

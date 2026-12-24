@@ -16,7 +16,12 @@ export {
   filesReachSchema,
   workingDirectorySchema,
 } from './working-directory-schema.ts'
-export type { DrbRoot, FilesReach, WorkingDirectory } from './working-directory-schema.ts'
+export type {
+  DrbPlace,
+  FilesReach,
+  Unanswered,
+  WorkingDirectory,
+} from './working-directory-schema.ts'
 export type {
   ClosedCommand,
   SessionModesPublication,

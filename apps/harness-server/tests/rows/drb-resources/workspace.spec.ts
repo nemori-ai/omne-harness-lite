@@ -2,7 +2,14 @@ import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { markReadonly, type Asker, type ResourceRef } from '@omne-harness/drb-contract'
+import {
+  markReadonly,
+  type Asker,
+  type DrbId,
+  type MemberId,
+  type ResourceRef,
+  type SelectedMember,
+} from '@omne-harness/drb-contract'
 import { withinScope } from '@omne-harness/execution-environment-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
@@ -10,7 +17,8 @@ import type { Verification } from '@omne-harness/workspace-contract'
 import { createWorkspaceKind } from '@omne-harness/workspace-drb'
 import type { OutsideFiles } from '@omne-harness/workspace-local'
 import { workspaceMemberPorts } from '../../../src/rows/drb-resources/workspace.ts'
-import { drbTenantOf, joinedReach, reachOf } from '../../../src/rows/drb-session/targets.ts'
+import { directoriesOf } from '../../../src/rows/drb-session/places.ts'
+import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const INSTANCE = 'wsi_abcdefghjkmnpqrstvwxyz2345'
@@ -66,15 +74,27 @@ describe('the workspace kind of DRB over the workspace row', () => {
     'marked for reading only, is read and not written whatever else is attached, with files outside set to %s',
     async setting => {
       const w = world(setting)
-      const reachAt = async (ref: ResourceRef) =>
-        reachOf((await w.kind.contributes(ref, ASKER)).roots[0]?.scope)!
-      const parts = [
-        await reachAt(markReadonly(w.member(), true)),
-        { read: join(w.instance, '..'), write: join(w.instance, '..') },
-        await reachAt(w.member('docs')),
-      ]
-      for (const reaches of [parts, parts.toReversed()]) {
-        const files = joinedReach(reaches)
+      const above = join(w.instance, '..')
+      const held = async (ref: ResourceRef, id: string): Promise<SelectedMember> => ({
+        from: [id as MemberId],
+        within: 'drb_00000001' as DrbId,
+        ref,
+        role: { name: id, purpose: '' },
+        directory: true,
+        gave: { state: 'given', roots: (await w.kind.contributes(ref, ASKER)).roots },
+      })
+      const wide: SelectedMember = {
+        ...(await held(w.member('docs'), 'm2')),
+        gave: {
+          state: 'given',
+          roots: [
+            { directory: above, name: 'm2', writable: true, scope: { read: above, write: above } },
+          ],
+        },
+      }
+      const members = [await held(markReadonly(w.member(), true), 'm1'), wide]
+      for (const each of [members, members.toReversed()]) {
+        const { files } = directoriesOf({ members: each }, [])
         const writes = (path: string) => withinScope(files, 'write', join(w.instance, path))
         expect([writes('a.md'), writes('src/a.md')]).toEqual([false, false])
         expect(withinScope(files, 'read', join(w.instance, 'src/a.md'))).toBe(true)

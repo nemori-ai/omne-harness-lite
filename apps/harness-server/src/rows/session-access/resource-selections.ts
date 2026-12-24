@@ -25,8 +25,12 @@ import { nameOfDirectory } from './workspace-targets.ts'
 export function heldOf(value: WorkingDirectory): HeldWorkingDirectory {
   if (value.state === 'unusable') return { state: 'unusable', reason: value.reason }
   if (value.state !== 'drb') return { state: value.state, directory: value.directory }
-  const roots = value.roots.map(({ member, directory }) => ({ member, directory }))
-  return { state: 'drb', directory: value.directory, roots }
+  const roots = value.places.flatMap(place =>
+    place.state === 'usable' ? [{ member: place.member, directory: place.directory }] : [],
+  )
+  const main = value.places.find(place => place.main)
+  const reason = main !== undefined && 'reason' in main ? main.reason : null
+  return { state: 'drb', directory: value.directory ?? null, roots, reason }
 }
 
 export type SelectionPorts = Readonly<{
@@ -41,7 +45,7 @@ const UNREAD = Object.freeze({ state: 'unread', reason: 'no-answer' } as const)
 
 function attachedDirectly(
   { workspace, attachment }: Extract<SelectedResource, { kind: 'workspace' }>,
-  held: HeldWorkingDirectory,
+  held: Exclude<HeldWorkingDirectory, { state: 'drb' }>,
   work: WorkSnapshot,
 ): AttachedNow {
   const text = workspaceCodec.encode(workspace)
@@ -68,7 +72,8 @@ async function attachedNow(
   held: HeldWorkingDirectory,
 ): Promise<readonly AttachedNow[] | undefined> {
   if (selection.kind === 'none') return []
-  if (selection.kind === 'workspace') return [attachedDirectly(selection, held, work)]
+  if (selection.kind === 'workspace')
+    return held.state === 'drb' ? undefined : [attachedDirectly(selection, held, work)]
   if (held.state !== 'unusable') return ports.drbWorkspaces(access, selection.drb)
   const { reason } = held
   return attachedWorkspaces(work).map(workspace => ({

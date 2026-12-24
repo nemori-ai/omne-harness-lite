@@ -25,12 +25,21 @@ import {
 } from './world.ts'
 
 const m = (n: number) => `m${String(n)}` as MemberId
-const reached = (
+const at = (path: string) => ({
+  directory: path,
+  name: path.slice(1),
+  writable: true,
+  scope: { read: [path], write: [path] },
+})
+const placed = (
   from: readonly MemberId[],
+  within: DrbId,
   name: string,
-  ref: ResourceRef,
-  gave: SelectedMember['gave'],
-): SelectedMember => ({ from, ref, role: role(name), gave })
+  path: string,
+): SelectedMember => {
+  const gave = { state: 'given', roots: [at(path)] } as const
+  return { from, within, ref: dir(path), role: role(name), directory: true, gave }
+}
 
 describe('building and reading a DRB', () => {
   it('makes a DRB once per request key, and says of each member whether it can be used', async () => {
@@ -826,30 +835,24 @@ describe('what a session that selected a DRB gets', () => {
       state: 'usable',
       revision: 1,
       roots: [
-        {
-          directory: '/materials',
-          name: 'materials',
-          writable: true,
-          scope: { read: ['/materials'], write: ['/materials'] },
-          from: [m(1)],
-        },
-        {
-          directory: '/notes',
-          name: 'notes',
-          writable: true,
-          scope: { read: ['/notes'], write: ['/notes'] },
-          from: [m(2), m(1)],
-        },
+        { ...at('/materials'), from: [m(1)] },
+        { ...at('/notes'), from: [m(2), m(1)] },
       ],
       layer: [
         { key: 'guidance:/materials', source: '/materials', from: [m(1)] },
         { key: 'guidance:/notes', source: '/notes', from: [m(2), m(1)] },
       ],
       members: [
-        reached([m(1)], 'materials', dir('/materials'), 'something'),
-        reached([m(2), m(1)], 'notes', dir('/notes'), 'something'),
-        reached([m(2), m(2)], 'again', dir('/materials'), 'something'),
-        reached([m(3)], 'odd', { kind: 'broken', identity: 'b' }, 'no-answer'),
+        placed([m(1)], id, 'materials', '/materials'),
+        placed([m(2), m(1)], inside, 'notes', '/notes'),
+        placed([m(2), m(2)], inside, 'again', '/materials'),
+        {
+          from: [m(3)],
+          within: id,
+          ref: { kind: 'broken', identity: 'b' },
+          role: role('odd'),
+          gave: { state: 'unread', reason: 'the resource kind "broken" did not answer: boom' },
+        },
       ],
     })
     const basis = valueOf(await w.services.close.impact(ASKER, id, 'release')).basis
@@ -889,8 +892,8 @@ describe('what a turn adopts from a DRB under a key', () => {
       Selection,
       { state: 'usable' }
     >
-    expect(first).toEqual(given)
-    expect(members.map(member => member.gave)).toEqual(['something'])
+    expect(first).toEqual({ ...given, lacking: [] })
+    expect(members.map(member => member.gave.state)).toEqual(['given'])
     expect(first).toMatchObject({ state: 'usable', revision: 1, layer: [{ from: [m(1)] }] })
     const asked = c.state.asked
     expect(valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))).toEqual(first)
@@ -911,7 +914,7 @@ describe('what a turn adopts from a DRB under a key', () => {
     expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).toEqual(recorded)
   })
 
-  it('records nothing while a member does not answer, and says which; once it answers, it is recorded', async () => {
+  it('records what the others gave while one does not answer, and which it was; the same key keeps that, and the next key asks it again', async () => {
     const c = counted()
     const w = world([], { kinds: { counted: c.kind } })
     const id = await w.make('Spring', [
@@ -919,17 +922,19 @@ describe('what a turn adopts from a DRB under a key', () => {
       ['slow', { kind: 'counted', identity: '/slow' }],
     ])
     c.state.failing = true
-    expect(await w.services.selection.adopt(ASKER, id, 'run-1')).toEqual({
-      kind: 'basis-unavailable',
-      reason: 'these members did not answer: m2',
-    })
-    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).toBeNull()
-    c.state.failing = false
-    expect(valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))).toMatchObject({
+    const without = valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))
+    expect(without).toMatchObject({
       state: 'usable',
-      layer: [{ from: [m(1)] }, { from: [m(2)] }],
+      layer: [{ from: [m(1)] }],
+      lacking: [{ from: [m(2)], name: 'slow', reason: expect.stringContaining('away') }],
     })
-    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).not.toBeNull()
+    c.state.failing = false
+    expect(valueOf(await w.services.selection.adopt(ASKER, id, 'run-1'))).toEqual(without)
+    expect(valueOf(await w.services.selection.adopt(ASKER, id, 'run-2'))).toMatchObject({
+      layer: [{ from: [m(1)] }, { from: [m(2)] }],
+      lacking: [],
+    })
+    expect(valueOf(await w.services.selection.adopted(ASKER, 'run-1'))).toEqual(without)
   })
 
   it('records nothing for a DRB not in use, and drops what keys recorded once the DRB is deleted', async () => {

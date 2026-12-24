@@ -1,37 +1,65 @@
 import type { Tenant } from './adjust.ts'
 import type { Contribution, DirectoryRoot, LayerSource } from './resource.ts'
-import { DRB_KIND, type DrbId, type Member, type MemberPath, type ResourceRef } from './values.ts'
+import {
+  DRB_KIND,
+  type Drb,
+  type DrbId,
+  type Member,
+  type MemberPath,
+  type ResourceRef,
+} from './values.ts'
 
 /** A member that is no DRB, with the path to it from the selected DRB. */
 export type Leaf = Readonly<{ path: MemberPath; member: Member; within: DrbId }>
+
+/** Where the walk stands on a member: `open`, it takes part; `closed`, it is written in a released DRB and gives nothing now; `gone`, it is a DRB whose definition is no longer there, so nothing can be told of what was in it. */
+export type Reached = Leaf & Readonly<{ state: 'open' | 'closed' | 'gone' }>
 
 const open = (tenant: Tenant, id: DrbId) => {
   const drb = tenant.get(id)
   return drb !== undefined && drb.life.state === 'open' ? drb : undefined
 }
 
-/** The members a selection reaches, pre-order by member order. A DRB not in use is not expanded; each DRB is expanded at most once, where the walk first reaches it. `onExpand` is told each expansion. / */
+/** Every member written under a DRB in use, pre-order by member order, those of a released one too: a place is by the definition, not by what answers now. Each DRB is expanded at most once in use, where the walk first reaches it; `onExpand` is told each expansion. */
+export function membersReached(
+  tenant: Tenant,
+  selection: DrbId,
+  onExpand: (drb: DrbId) => void = () => undefined,
+): readonly Reached[] {
+  const reached: Reached[] = []
+  const seen = { open: new Set<DrbId>(), closed: new Set<DrbId>() }
+  const visit = (drb: Drb, path: MemberPath, state: 'open' | 'closed'): void => {
+    const { id } = drb
+    if (seen.open.has(id) || seen[state].has(id)) return
+    seen[state].add(id)
+    if (state === 'open') onExpand(id)
+    for (const member of drb.definition.members) {
+      const leaf = { path: [...path, member.id], member, within: id }
+      if (member.ref.kind !== DRB_KIND) {
+        reached.push({ ...leaf, state })
+        continue
+      }
+      const inner = tenant.get(member.ref.identity as DrbId)
+      if (inner === undefined || inner.life.state === 'deleted')
+        reached.push({ ...leaf, state: 'gone' })
+      else visit(inner, leaf.path, inner.life.state === 'open' ? state : 'closed')
+    }
+  }
+  const from = open(tenant, selection)
+  if (from !== undefined) visit(from, [], 'open')
+  return reached
+}
+
+/** The members a selection reaches that take part now, in the order of the walk. */
 export function leavesOf(
   tenant: Tenant,
   selection: ResourceRef | null,
-  onExpand: (drb: DrbId) => void = () => undefined,
+  onExpand?: (drb: DrbId) => void,
 ): readonly Leaf[] {
-  const leaves: Leaf[] = []
-  const expanded = new Set<DrbId>()
-  const visit = (id: DrbId, path: MemberPath): void => {
-    if (expanded.has(id)) return
-    expanded.add(id)
-    const drb = open(tenant, id)
-    if (drb === undefined) return
-    onExpand(id)
-    for (const member of drb.definition.members) {
-      const at = [...path, member.id]
-      if (member.ref.kind === DRB_KIND) visit(member.ref.identity as DrbId, at)
-      else leaves.push({ path: at, member, within: id })
-    }
-  }
-  if (selection?.kind === DRB_KIND) visit(selection.identity as DrbId, [])
-  return leaves
+  if (selection?.kind !== DRB_KIND) return []
+  return membersReached(tenant, selection.identity as DrbId, onExpand)
+    .filter(each => each.state === 'open')
+    .map(({ path, member, within }) => ({ path, member, within }))
 }
 
 /** The DRBs in use a selection reaches, the selected one first. Nothing is reached through one that is not in use. */
@@ -54,9 +82,9 @@ export type Derived = Readonly<{
 }>
 
 /** What a session that selected a DRB gets, from what each leaf gives, in the order of `leaves`: a directory and a source appear once, where they first come. A directory two of them give is read only when either gives it so. */
-export function deriveSelection(
-  leaves: readonly Leaf[],
-  contributionOf: (leaf: Leaf) => Contribution,
+export function deriveSelection<L extends Leaf>(
+  leaves: readonly L[],
+  contributionOf: (leaf: L) => Contribution,
 ): Derived {
   const roots = new Map<string, Derived['roots'][number]>()
   const layer = new Map<string, Derived['layer'][number]>()

@@ -8,7 +8,13 @@ import {
   type SessionRevision,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import type { DrbRoot, FilesReach, WorkingDirectory } from '../working-directory-schema.ts'
+import type {
+  DrbPlace,
+  FilesReach,
+  Unanswered,
+  WorkingDirectory,
+} from '../working-directory-schema.ts'
+import { workingDirectorySchema } from '../working-directory-schema.ts'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   workspaceGuidanceDescriptor,
@@ -29,11 +35,19 @@ export type WorkingDirectoryTargets<P> = Readonly<{
   >
 }>
 
+/** The directory members of a DRB now, in their order, and how far file requests reach over them together; `unwritable` says why nothing may be written. */
+export type DrbDirectories = Readonly<{
+  places: readonly DrbPlace[]
+  unanswered: readonly Unanswered[]
+  files: FilesReach
+  unwritable?: string
+}>
+
 export type DrbDirectoryTargets<P> = Readonly<{
-  roots(
-    input: Readonly<{ principal: P; tenant: TenantId; drb: string }>,
+  places(
+    input: Readonly<{ principal: P; tenant: TenantId; drb: string; before: readonly DrbPlace[] }>,
   ): Promise<
-    | Readonly<{ kind: 'usable'; roots: readonly DrbRoot[]; files: FilesReach }>
+    | (Readonly<{ kind: 'usable' }> & DrbDirectories)
     | Readonly<{ kind: 'refused'; reason: string }>
     | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   >
@@ -96,6 +110,9 @@ export type StepDirectoryPorts<P> = Readonly<{
   ): Promise<Readonly<{ kind: 'ready' | 'absent' | 'unavailable' }>>
 }>
 
+const directoryOf = (place: DrbPlace): string | undefined =>
+  place.state === 'usable' ? place.directory : undefined
+
 type InForce = WorkingDirectory | Readonly<{ unavailable: string }>
 
 const REFRESHED = Object.freeze({ kind: 'refreshed' })
@@ -104,7 +121,6 @@ const UNLIMITED: FilesReach = Object.freeze({})
 const NOTHING: FilesReach = Object.freeze({ read: [], write: [] })
 const down = (diagnostic: string): StepDirectoryResult => ({ kind: 'unavailable', diagnostic })
 
-/** The directory of the step that begins on this snapshot: the selection, verified now. */
 export async function directoryInForce<P>(
   ports: Verifying<P>,
   input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant' | 'snapshot'>,
@@ -114,20 +130,37 @@ export async function directoryInForce<P>(
 
 type Verifying<P> = Pick<StepDirectoryPorts<P>, 'defaultDirectory' | 'targets' | 'drbTargets'>
 
+function placesBefore(held: unknown, drb: string): readonly DrbPlace[] {
+  const before = workingDirectorySchema.safeParse(held)
+  if (!before.success || before.data.state !== 'drb' || before.data.drb !== drb) return []
+  return before.data.places
+}
+
 async function drbDirectory<P>(
   ports: Verifying<P>,
   input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant'>,
   drb: string,
+  held: unknown,
 ): Promise<InForce> {
   const targets = ports.drbTargets?.()
   if (targets === undefined) return { unavailable: 'the DRB owner is not installed' }
   const { principal, tenant } = input
-  const answered = await targets.roots({ principal, tenant, drb })
+  const before = placesBefore(held, drb)
+  const answered = await targets.places({ principal, tenant, drb, before })
   switch (answered.kind) {
     case 'usable': {
-      const { roots, files } = answered
-      const directory = roots[0]?.directory ?? ports.defaultDirectory
-      return { state: 'drb', drb, roots, directory, files }
+      const { places, unanswered, files, unwritable } = answered
+      const main = places.find(place => place.main)
+      const directory = main === undefined ? ports.defaultDirectory : directoryOf(main)
+      return {
+        state: 'drb',
+        drb,
+        places,
+        ...(unanswered.length === 0 ? {} : { unanswered }),
+        ...(directory === undefined ? {} : { directory }),
+        files,
+        ...(unwritable === undefined ? {} : { unwritable }),
+      }
     }
     case 'refused':
       return { state: 'unusable', drb, reason: answered.reason }
@@ -139,13 +172,15 @@ async function drbDirectory<P>(
 async function verifiedDirectory<P>(
   ports: Verifying<P>,
   input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant' | 'snapshot'>,
+  held?: unknown,
 ): Promise<{ value: InForce; rootIdentity?: string | undefined }> {
   const selection = selectedResource(input.snapshot)
   if (selection.kind === 'none') {
     const files = selection.why === 'emptied' ? NOTHING : UNLIMITED
     return { value: { state: 'default', directory: ports.defaultDirectory, files } }
   }
-  if (selection.kind === 'drb') return { value: await drbDirectory(ports, input, selection.drb) }
+  if (selection.kind === 'drb')
+    return { value: await drbDirectory(ports, input, selection.drb, held) }
   const workspace = workspaceCodec.encode(selection.workspace)
   if (!workspace.ok)
     return { value: { unavailable: 'the selected workspace is not minted by its codec' } }
@@ -254,7 +289,7 @@ export function createStepDirectory<P>(
           workingDirectoryDescriptor.key,
         )
         if (held.kind === 'not-held') return REFRESHED
-        const { value, rootIdentity } = await verifiedDirectory(ports, input)
+        const { value, rootIdentity } = await verifiedDirectory(ports, input, held.committed?.value)
         if ('unavailable' in value) return down(value.unavailable)
         if (held.committed === null || !isDeepStrictEqual(held.committed.value, value))
           return { kind: 'commit', value }

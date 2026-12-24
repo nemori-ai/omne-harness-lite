@@ -29,7 +29,7 @@ export type Asking = Readonly<{
   changes(ref: ResourceRef): Promise<ChangesAnswer>
   /** The same answer, or null when the kind is not there, threw or ran out of time: not answering is not saying no. */
   changesTold(ref: ResourceRef): Promise<ChangesAnswer | null>
-  contributes(ref: ResourceRef): Promise<Contribution | null>
+  contributes(ref: ResourceRef): Promise<Contribution | Readonly<{ unread: string }>>
   kind(ref: ResourceRef): ResourceKind | null
   /** The kinds a member can be now, DRB itself first. Undefined: the point cannot be read. */
   kinds(): readonly KindView[] | undefined
@@ -64,11 +64,11 @@ const FITS = {
     stated(value, ['unsupported']) || (stated(value, ['supported']) && listed(value, 'value')),
   changes: (value: unknown) => stated(value, ['observable', 'query-only', 'unsupported']),
   contributes: (value: unknown, directory: boolean) =>
-    value === null ||
-    (typeof value === 'object' &&
-      listed(value, 'roots') &&
-      listed(value, 'layer') &&
-      (value as Contribution).roots.every(root => directory && isRoot(root))),
+    typeof value === 'object' &&
+    value !== null &&
+    listed(value, 'roots') &&
+    listed(value, 'layer') &&
+    (value as Contribution).roots.every(root => directory && isRoot(root)),
 } as const
 
 const slow = (name: string, ms: number) =>
@@ -195,10 +195,10 @@ export function askingOf(
     contributes: ref =>
       ref.kind === DRB_KIND
         ? Promise.resolve(NO_CONTRIBUTION)
-        : ask<Contribution | null>(
+        : ask<Contribution | Readonly<{ unread: string }>>(
             ref,
             each => each.contributes(ref, asker),
-            () => null,
+            reason => ({ unread: reason }),
             undefined,
             value => FITS.contributes(value, kind(ref)?.directory === true),
           ),

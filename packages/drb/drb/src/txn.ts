@@ -1,4 +1,11 @@
-import type { Feed, Intent, OutboxItem, PendingSettle, Written } from '@omne-harness/drb-contract'
+import type {
+  Feed,
+  Intent,
+  Lacking,
+  OutboxItem,
+  PendingSettle,
+  Written,
+} from '@omne-harness/drb-contract'
 import type {
   Actor,
   Derived,
@@ -14,7 +21,8 @@ import type {
 
 export type RequestRecord = Readonly<{ intent: string; result: Json }>
 /** What one DRB gave a consumer under one key: kept until the DRB is deleted. */
-export type AdoptedSelection = Derived & Readonly<{ drb: DrbId; revision: number }>
+export type AdoptedSelection = Derived &
+  Readonly<{ drb: DrbId; revision: number; lacking: readonly Lacking[] }>
 /** An operation of the record with what became of its call: the call, `none` when none was made, null while not known. */
 export type OperationEntry = Readonly<{ seq: number; call: string | 'none' | null }>
 

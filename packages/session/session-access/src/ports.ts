@@ -153,8 +153,9 @@ export type HeldWorkingDirectory =
   | Readonly<{ state: 'default' | 'attached'; directory: string }>
   | Readonly<{
       state: 'drb'
-      directory: string
+      directory: string | null
       roots: readonly Readonly<{ member: string; directory: string }>[]
+      reason: string | null
     }>
   | Readonly<{ state: 'unusable'; reason: string }>
   | Readonly<{ state: 'unread'; reason: string }>

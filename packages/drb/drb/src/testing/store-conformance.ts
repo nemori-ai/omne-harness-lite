@@ -92,6 +92,7 @@ const adoption = (name: string, revision: number, source: string): AdoptedSelect
   revision,
   roots: [{ directory: `/${source}`, name: source, writable: true, scope: null, from: [m(1)] }],
   layer: [{ key: `workspace:${source}`, source: { kind: 'workspace', at: source }, from: [m(1)] }],
+  lacking: [{ from: [m(2), m(1)], name: 'docs', reason: 'its disk is away' }],
 })
 
 export const storeConformance: readonly StoreCase[] = [

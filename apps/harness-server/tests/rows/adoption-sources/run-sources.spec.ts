@@ -178,6 +178,8 @@ describe('adopting the sources of the workspace when a run starts', () => {
   })
 })
 
+const GAVE_NOTHING = 'these gave nothing: m0 (the resource kind "test.source" did not answer: away)'
+
 describe('adopting the sources a DRB gives when a run starts', () => {
   const OTHER = testingWorkspace('wsp_bcdefghjkmnpqrstvwxyz23456')
   const source = (workspace: typeof WORKSPACE, instance: string): Given => ({
@@ -219,18 +221,18 @@ describe('adopting the sources a DRB gives when a run starts', () => {
     expect(w.drb.state.asked).toBe(asked + 3)
   })
 
-  it('reports what keeps a run from its sources, and records nothing then', async () => {
+  it('reports what a run is without: all of its sources, or the part of a member that gave nothing; the next run asks that one again', async () => {
     const unread = await drbWorld([source(WORKSPACE, 'wsi_1')])
     unread.drb.state.failing = true
-    expect(await adoptWorkspace(unread.ports, WHO, unread.atDrb, 'run-1')).toBe(
-      'the DRB cannot give its sources: these members did not answer: m1',
-    )
-    expect([unread.adopted.length, await unread.recorded('run-1')]).toEqual([
+    expect(await adoptWorkspace(unread.ports, WHO, unread.atDrb, 'run-1')).toBe(GAVE_NOTHING)
+    expect([unread.adopted.length, await unread.recorded('run-1')]).toMatchObject([
       0,
-      { kind: 'done', value: null },
+      { value: { layer: [], lacking: [{ from: ['m1'] }] } },
     ])
     unread.drb.state.failing = false
-    expect(await adoptWorkspace(unread.ports, WHO, unread.atDrb, 'run-1')).toBeNull()
+    expect(await adoptWorkspace(unread.ports, WHO, unread.atDrb, 'run-1')).toBe(GAVE_NOTHING)
+    expect(await adoptWorkspace(unread.ports, WHO, unread.atDrb, 'run-2')).toBeNull()
+    expect(unread.adopted.length).toBe(1)
     const odd = await drbWorld([{ key: 'k', source: { kind: 'printer' } }])
     expect(await adoptWorkspace(odd.ports, WHO, odd.atDrb, 'run-1')).toBe(
       'the source k is of no kind this layer knows',
@@ -245,7 +247,7 @@ describe('adopting the sources a DRB gives when a run starts', () => {
     )
     expect(
       await adoptWorkspace({ ...failing.ports, drb: down.ports.drb }, WHO, down.atDrb, 'run-1'),
-    ).toBe('the workspace sources of workspace:wsi_1 answered unavailable')
+    ).toBe('these gave nothing: workspace:wsi_1 (its sources could not be read)')
     const taken = await drbWorld([])
     const other = await taken.drb.make(WHO, [asset])
     await taken.drb.services().selection.adopt(taken.drb.asker(WHO), other, 'run-1')

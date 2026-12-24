@@ -91,7 +91,7 @@ export const drbSessionRow = defineRow({
     const personPorts: PersonCallPorts = {
       verifier: () => holder.verifier(),
       issue: tenant => holder.personCalls(tenant),
-      roots: input => drbDirectoryTargets(ctx).roots(input),
+      places: input => drbDirectoryTargets(ctx).places(input),
       catalog: () => ctx.get(toolCatalogKey),
       runtime,
       release: () => releaseOf(ctx),

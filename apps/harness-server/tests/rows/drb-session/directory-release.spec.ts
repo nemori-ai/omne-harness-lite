@@ -4,7 +4,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync } from '
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { DrbServices, ResourceKind, ResourceRef } from '@omne-harness/drb-contract'
+import {
+  markReadonly,
+  type DrbServices,
+  type ResourceKind,
+  type ResourceRef,
+} from '@omne-harness/drb-contract'
 import { drbKey, putResourceKind } from '@omne-harness/drb-cordis-contract/cordis'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import {
@@ -14,35 +19,40 @@ import {
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { files, plan, plannedModel, type PlannedCall } from '../../support/planned-model.ts'
+import { command, files, plan, plannedModel, type PlannedCall } from '../../support/planned-model.ts'
 
 type Reply = { outcome: string; body: Record<string, unknown> }
 
 const write = (path: string, text = 'written') => files('write', { path, text, mode: 'create' })
 const readFile = (path: string) => files('read', { path })
 
-/** A kind for this test only: a member is a directory on this machine, and gives it as its root. */
-const directoryKind: ResourceKind = {
+/** A kind for this test only: a member is a directory on this machine, and gives it as its root, but while it is away. */
+const directoryKind = (away: ReadonlySet<string>): ResourceKind => ({
   title: 'Test directory',
   directory: true,
   reference: 'a test resource by its identity',
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
-  availability: async () => ({ state: 'ready' }),
+  availability: async ref =>
+    away.has(ref.identity)
+      ? { state: 'missing', condition: 'the disk is away', next: 'plug it in' }
+      : { state: 'ready' },
   operations: async () => ({ state: 'unsupported', reason: 'files are worked with Files' }),
   changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
   contributes: async ref => ({
-    roots: [
-      {
-        directory: ref.identity,
-        name: ref.identity,
-        writable: true,
-        scope: { read: [ref.identity], write: [ref.identity] },
-      },
-    ],
+    roots: away.has(ref.identity)
+      ? []
+      : [
+          {
+            directory: ref.identity,
+            name: ref.identity,
+            writable: true,
+            scope: { read: [ref.identity], write: [ref.identity] },
+          },
+        ],
     layer: [],
   }),
   settle: async () => ({ state: 'done' }),
-}
+})
 const KIND = 'test.directory'
 
 async function ok(tree: ReleaseTree, args: readonly string[]): Promise<Reply> {
@@ -64,8 +74,9 @@ function drbOf(tree: ReleaseTree) {
     return answer.value
   }
   return {
-    async create(directories: readonly string[]) {
-      const ref = (identity: string): ResourceRef => ({ kind: KIND, identity })
+    async create(directories: readonly string[], readonly: readonly string[]) {
+      const ref = (identity: string): ResourceRef =>
+        markReadonly({ kind: KIND, identity }, readonly.includes(identity))
       const made = await services.manage.create(asker, person, {
         title: 'two directories',
         purpose: 'a test',
@@ -122,11 +133,16 @@ function directories() {
   }) as [string, string, string]
 }
 
-/** A session of the coding definition that selected a new DRB of the two directories, and its steps. */
-async function inDrb(tree: ReleaseTree, first: string, second: string) {
-  putResourceKind(tree.scope, KIND, directoryKind)
+/** A session of the coding definition that selected a new DRB of these directories, and its steps. */
+async function inDrb(
+  tree: ReleaseTree,
+  directories: readonly string[],
+  readonly: readonly string[] = [],
+) {
+  const away = new Set<string>()
+  putResourceKind(tree.scope, KIND, directoryKind(away))
   const drb = drbOf(tree)
-  const id = await drb.create([first, second])
+  const id = await drb.create(directories, readonly)
   const created = await ok(tree, ['create-session', '--definition', 'coding'])
   const session = String(created.body['session'])
   await ok(tree, ['select-resource', '--session', session, '--drb', id])
@@ -141,7 +157,7 @@ async function inDrb(tree: ReleaseTree, first: string, second: string) {
     )
     return { entries, answers: toolResults(entries).join('\n') }
   }
-  return { drb, id, session, step }
+  return { drb, id, session, step, away }
 }
 
 const fresh = (seen: readonly string[], now: readonly string[]) =>
@@ -154,7 +170,7 @@ describe('a session that selected a DRB works in the roots its members give', ()
     async () => {
       const [first, second] = directories()
       const exitCode = await onReleaseTree(options, async tree => {
-        const { drb, id, session, step } = await inDrb(tree, first, second)
+        const { drb, id, session, step } = await inDrb(tree, [first, second])
         const selection = await ok(tree, ['read-resource-selection', '--session', session])
         expect(selection.body).toEqual({
           resource: { kind: 'drb', drb: id },
@@ -204,12 +220,57 @@ describe('a session that selected a DRB works in the roots its members give', ()
   )
 
   it(
+    'works nowhere by default while the main one is away, runs what names an absolute path in another, and keeps one for reading only from being written, away or not',
+    { tags: ['slow'], timeout: 480_000 },
+    async () => {
+      const [first, second, third] = directories()
+      const shell = (script: string, at: Readonly<{ cwd?: string }> = {}) =>
+        command('Shell', 'execute', { script, ...at }, 'test call')
+      const strayed = () =>
+        [first, second, third].filter(directory => existsSync(join(directory, 'stray.txt')))
+      const exitCode = await onReleaseTree(options, async tree => {
+        const { step, session, away } = await inDrb(tree, [first, second, third], [third])
+        const here = await step(
+          write(join(third, 'no.txt')),
+          shell('touch stray.txt', { cwd: third }),
+          shell('touch made.txt', { cwd: second }),
+        )
+        expect(here.answers).toContain(
+          `reason=readOnlyRoot path=${JSON.stringify(join(third, 'no.txt'))}`,
+        )
+        expect(strayed()).toEqual([])
+        expect(existsSync(join(second, 'made.txt'))).toBe(true)
+
+        away.add(first)
+        away.add(third)
+        const { answers } = await step(
+          write('stray.txt'),
+          shell('touch stray.txt'),
+          write(join(second, 'kept.txt'), 'elsewhere'),
+          write(join(third, 'no.txt')),
+        )
+        expect(strayed()).toEqual([])
+        expect(existsSync(join(third, 'no.txt'))).toBe(false)
+        const why = 'the main workspace dir0 cannot be used now (the disk is away; plug it in)'
+        expect(answers.split(why).length - 1).toBeGreaterThanOrEqual(2)
+        expect(read(join(second, 'kept.txt'))).toBe('elsewhere')
+        const now = await ok(tree, ['read-resource-selection', '--session', session])
+        expect(now.body).toMatchObject({
+          directory: null,
+          roots: [{ member: 'm2', directory: second }],
+        })
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
     'reads and writes with Files in each root and is refused outside them',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       const [first, second, outside] = directories()
       const exitCode = await onReleaseTree(options, async tree => {
-        const { step } = await inDrb(tree, first, second)
+        const { step } = await inDrb(tree, [first, second])
         const one = await step(
           write(join(first, 'a.txt'), 'in the first'),
           write(join(second, 'b.txt'), 'in the second'),

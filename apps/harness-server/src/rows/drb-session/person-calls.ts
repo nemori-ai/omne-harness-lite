@@ -16,7 +16,7 @@ import {
 import { toolAvailabilityReference } from '@omne-harness/tool-contract/provider'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
-import { callOf, consumerOf, modeOf } from '../../entry/tool-requests.ts'
+import { callOf, consumerOf, directoryInDrb, modeOf } from '../../entry/tool-requests.ts'
 import { toolLimitsOf, type ToolSettingReads } from '../../entry/tool-limits.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { classify } from '../authorization/principals.ts'
@@ -46,7 +46,7 @@ export type PersonCallPorts = ToolSettingReads &
   Readonly<{
     verifier(): PrincipalVerifier | undefined
     issue(tenant: TenantId): unknown
-    roots: DrbDirectoryTargets<unknown>['roots']
+    places: DrbDirectoryTargets<unknown>['places']
     catalog(): ToolCatalog<unknown> | undefined
     runtime(): Runtime | undefined
     release(): ToolRelease
@@ -120,7 +120,7 @@ const refused = (reason: string): CallOutcome => ({ kind: 'refused', reason })
 
 type Found = Awaited<ReturnType<ChildReads['lookup']>>
 type Available = Extract<ToolAvailability, Readonly<{ kind: 'available' }>>
-type Usable = Extract<Awaited<ReturnType<PersonCallPorts['roots']>>, Readonly<{ kind: 'usable' }>>
+type Usable = Extract<Awaited<ReturnType<PersonCallPorts['places']>>, Readonly<{ kind: 'usable' }>>
 type Trusted = Extract<ToolRelease, Readonly<{ kind: 'trusted' }>>
 
 /** The call as it stands, read as the person: its end when it has one, else null. */
@@ -224,12 +224,12 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       account: string
       target: Target
       args: Json
-      roots: Usable
+      given: Usable
       release: Trusted
       availability: Available
     }>,
   ): Promise<ToolInvokeRequest | CallOutcome> {
-    const { tenant, account, target, args, roots, release, availability } = parts
+    const { tenant, account, target, args, given, release, availability } = parts
     const { definition } = availability
     const effective = JSON.stringify(
       definition.kind === 'function'
@@ -238,9 +238,10 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
     )
     const called = callOf(definition, effective)
     if ('answer' in called) return refused(called.answer)
-    const directory = roots.roots[0]?.directory
-    if (directory === undefined && definition.declarations.environment !== null)
+    const main = given.places.find(place => place.main)
+    if (main === undefined && definition.declarations.environment !== null)
       return refused('this DRB gives no directory for the target to work in')
+    const at = main?.state === 'usable' ? { directory: main.directory } : {}
     const scope = decodeScopeRef({ ref: personScopeRefOf(tenant) })
     if ('failure' in scope) return unavailable('the person has no scope of its own')
     const fixedArguments = { original: effective, effective, complete: true } as const
@@ -264,9 +265,7 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       settings: entry?.settings ?? HELD_TOOL_SETTINGS,
       context: RELEASE_REQUEST_CONTEXT,
       workspace: null,
-      ...(directory === undefined
-        ? {}
-        : { directory: { path: directory, workspace: null, files: roots.files } }),
+      ...(main === undefined ? {} : { directory: directoryInDrb({ ...given, ...at }) }),
       requesterScope: scope.ok,
       resources: [],
       scope: runToolScope(tenant, consumer),
@@ -287,16 +286,16 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
     drb: DrbId,
     asker: unknown,
   ) {
-    const roots = await ports.roots({ principal: asker, tenant, drb })
-    if (roots.kind === 'refused') return refused(roots.reason)
-    if (roots.kind === 'unavailable') return unavailable(roots.diagnostic)
+    const given = await ports.places({ principal: asker, tenant, drb, before: [] })
+    if (given.kind === 'refused') return refused(given.reason)
+    if (given.kind === 'unavailable') return unavailable(given.diagnostic)
     const release = ports.release()
     const catalog = ports.catalog()
     if (release.kind !== 'trusted' || catalog === undefined)
       return unavailable('the release or the tool catalog is not there')
     const availability = await availableTarget(catalog, { principal, tenant, target, release })
     if (availability.kind !== 'available') return availability
-    return requestOf({ tenant, account, target, args, roots, release, availability })
+    return requestOf({ tenant, account, target, args, given, release, availability })
   }
 
   return {

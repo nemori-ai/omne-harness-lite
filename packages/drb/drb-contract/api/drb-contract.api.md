@@ -55,6 +55,7 @@
 - `Follow` · `subscriptions.d.ts`
 - `FollowInput` · `services.d.ts`
 - `Followed` · `subscriptions.d.ts`
+- `Given` · `services.d.ts`
 - `HandoffFate` · `values.d.ts`
 - `HandoffStanding` · `values.d.ts`
 - `Handoffs` · `ports.d.ts`
@@ -68,6 +69,7 @@
 - `Json` · `values.d.ts`
 - `KindLookup` · `ports.d.ts`
 - `KindView` · `resource.d.ts`
+- `Lacking` · `services.d.ts`
 - `LastKnown` · `resource-answers.d.ts`
 - `LayerSource` · `resource.d.ts`
 - `Leaf` · `derive.d.ts`
@@ -100,6 +102,7 @@
 - `PortAnswer` · `ports.d.ts`
 - `PortRead` · `ports.d.ts`
 - `ProgramCalls` · `ports.d.ts`
+- `Reached` · `derive.d.ts`
 - `Recipient` · `subscriptions.d.ts`
 - `RecordEntry` · `values.d.ts`
 - `RecordKind` · `values.d.ts`
@@ -165,6 +168,7 @@
 - `memberAt` · `derive.d.ts`
 - `memberIdSchema` · `values.d.ts`
 - `memberSchema` · `values.d.ts`
+- `membersReached` · `derive.d.ts`
 - `namingOf` · `naming.d.ts`
 - `outersOf` · `adjust.d.ts`
 - `pageOf` · `limits.d.ts`
@@ -295,6 +299,10 @@ export type Leaf = Readonly<{
     member: Member;
     within: DrbId;
 }>;
+export type Reached = Leaf & Readonly<{
+    state: 'open' | 'closed' | 'gone';
+}>;
+export declare function membersReached(tenant: Tenant, selection: DrbId, onExpand?: (drb: DrbId) => void): readonly Reached[];
 export declare function leavesOf(tenant: Tenant, selection: ResourceRef | null, onExpand?: (drb: DrbId) => void): readonly Leaf[];
 export declare function reach(tenant: Tenant, selection: ResourceRef | null): readonly DrbId[];
 export declare function reachedFrom(tenant: Tenant, id: DrbId): readonly DrbId[];
@@ -306,7 +314,7 @@ export type Derived = Readonly<{
         from: MemberPath;
     }>)[];
 }>;
-export declare function deriveSelection(leaves: readonly Leaf[], contributionOf: (leaf: Leaf) => Contribution): Derived;
+export declare function deriveSelection<L extends Leaf>(leaves: readonly L[], contributionOf: (leaf: L) => Contribution): Derived;
 export declare function memberAt(tenant: Tenant, from: DrbId, path: MemberPath): Readonly<{
     member: Member;
     within: DrbId;
@@ -762,7 +770,7 @@ import type { Standing } from './lifecycle.ts';
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
 import type { Impact } from './release.ts';
 import type { Follow, Followed, Level, Recipient } from './subscriptions.ts';
-import type { Asker, Availability, ChangesAnswer, KindView, Resolved, SettleEvent } from './resource.ts';
+import type { Asker, Availability, ChangesAnswer, DirectoryRoot, KindView, Resolved, SettleEvent } from './resource.ts';
 import type { Actor, Drb, DrbId, Instant, Json, Member, MemberCheck, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
 export type Outcome<T> = Readonly<{
     kind: 'done';
@@ -929,11 +937,27 @@ export type Closed = Readonly<{
     drb: Drb;
     pending: readonly string[];
 }>;
+export type Given = Readonly<{
+    state: 'given';
+    roots: readonly DirectoryRoot[];
+}> | Readonly<{
+    state: 'nothing';
+}> | Readonly<{
+    state: 'missing' | 'unavailable' | 'unread';
+    reason: string;
+}>;
 export type SelectedMember = Readonly<{
     from: MemberPath;
+    within: DrbId | null;
     ref: ResourceRef;
     role: Role;
-    gave: 'something' | 'nothing' | 'no-answer';
+    directory?: true;
+    gave: Given;
+}>;
+export type Lacking = Readonly<{
+    from: MemberPath;
+    name: string;
+    reason: string;
 }>;
 type Unusable = Readonly<{
     state: 'unusable';
@@ -942,6 +966,7 @@ type Unusable = Readonly<{
 export type Adopted = (Derived & Readonly<{
     state: 'usable';
     revision: number;
+    lacking: readonly Lacking[];
 }>) | Unusable;
 export type Selection = (Derived & Readonly<{
     state: 'usable';

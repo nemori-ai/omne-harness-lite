@@ -165,7 +165,7 @@ export function sessionCallsOf(
       const selected = selectedResource(work.ok)
       const nowhere =
         held.state === 'unusable' || (selected.kind === 'none' && selected.why === 'emptied')
-      return { kind: 'read', value: nowhere ? null : held.directory }
+      return { kind: 'read', value: nowhere ? null : (held.directory ?? null) }
     },
     opened: at => backward(at, ROUND_KINDS, openedIn),
     reminderWith: ({ line, ...at }) => backward(at, REMINDER_KINDS, reminderIn(line)),

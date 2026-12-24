@@ -61,7 +61,7 @@ function memberInput(
   return { sources, access, contractOf, key: memberKey(input.key, member.key), member: member.key }
 }
 
-/** A tenant no longer let into a workspace reads nothing from it; one the DRB gave but no reading was kept for is not known. */
+/** A tenant no longer let into a workspace reads nothing from it, nor from one whose sources could not be read when the turn adopted. */
 async function standingOf(
   input: WorkspaceLayerInput<unknown>,
 ): Promise<'shut' | 'missing' | 'there'> {
@@ -81,7 +81,7 @@ async function workspacePart(
 ): Promise<Part> {
   const at = memberInput(input, member)
   const standing = await standingOf(at)
-  if (standing !== 'there') return standing === 'shut' ? NOTHING : UNAVAILABLE
+  if (standing !== 'there') return NOTHING
   return workspaceLayerSource(at).candidates(capability)
 }
 
@@ -110,7 +110,7 @@ async function candidatesOf(
   )
   if (parts.some(part => part.state === 'unavailable')) return UNAVAILABLE
   const read = parts.flatMap(part => (part.state === 'read' ? [part.candidates] : []))
-  return read.length === 0
+  return read.length === 0 && !turn.lacking
     ? NOT_APPLICABLE
     : { layer: LAYER, state: 'read', candidates: read.flat() }
 }
@@ -125,8 +125,11 @@ async function gatherMember(
 ): Promise<'unavailable' | 'invalid' | undefined> {
   const at = memberInput(input, member)
   const standing = await standingOf(at)
-  if (standing === 'missing') return 'unavailable'
-  if (standing === 'shut') return void (gathered.applicable = true)
+  if (standing !== 'there') {
+    gathered.applicable = true
+    gathered.partial ||= standing === 'missing'
+    return undefined
+  }
   const source = workspaceLayerSource(at)
   let after: string | null = null
   do {
@@ -144,8 +147,8 @@ async function gatherMember(
 async function listOf(input: SelectedLayerInput, turn: Adopted, request: AssetListRequest) {
   const gathered: Gathered = {
     items: [],
-    partial: false,
-    applicable: turn.members.some(member => member.kind === 'asset'),
+    partial: turn.lacking,
+    applicable: turn.lacking || turn.members.some(member => member.kind === 'asset'),
   }
   for (const member of turn.members) {
     if (member.kind !== 'workspace') continue

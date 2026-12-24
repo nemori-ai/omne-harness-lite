@@ -11,7 +11,7 @@ import {
 import { heldBlock } from '../src/cordis/context-records.ts'
 import { memoryAccess } from '@omne-harness/session-contract/testing'
 import { SESSION_WORKING_DIRECTORY } from '../src/working-directory-schema.ts'
-import type { WorkingDirectory } from '../src/working-directory-schema.ts'
+import type { DrbPlace, WorkingDirectory } from '../src/working-directory-schema.ts'
 import {
   contextStepCommit,
   decodeStep,
@@ -170,21 +170,21 @@ function boundary(
   return { at, asked }
 }
 
-type Roots = Awaited<ReturnType<DrbDirectoryTargets<string>['roots']>>
+type Places = Awaited<ReturnType<DrbDirectoryTargets<string>['places']>>
 
-/** A session that stands at a DRB, and a boundary whose DRB owner answers `roots`. */
-function drbBoundary(roots: (() => Roots | Promise<Roots>) | undefined) {
+/** A session that stands at a DRB, and a boundary whose DRB owner answers `places`. */
+function drbBoundary(places: (() => Places | Promise<Places>) | undefined) {
   const asked: unknown[] = []
   const step = createStepDirectory<string>({
     defaultDirectory: DEFAULT,
     targets: () => undefined,
-    ...(roots === undefined
+    ...(places === undefined
       ? {}
       : {
           drbTargets: () => ({
-            roots: async input => {
+            places: async input => {
               asked.push(input)
-              return roots()
+              return places()
             },
           }),
         }),
@@ -205,47 +205,90 @@ function drbBoundary(roots: (() => Roots | Promise<Roots>) | undefined) {
 
 describe('the working directory of a session that selected a DRB', () => {
   const HELD = [registration(true)]
-  const notes = { member: 'm1', directory: '/srv/notes', files: inside('/srv/notes') }
-  const blogRoot = { member: 'm2', directory: '/srv/blog', files: inside('/srv/blog') }
+  const place = (member: string, name: string, main: boolean): DrbPlace => ({
+    member,
+    name,
+    purpose: '',
+    main,
+    writable: true,
+    state: 'usable',
+    directory: `/srv/${name}`,
+    files: inside(`/srv/${name}`),
+  })
   const both: Reach = { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes', '/srv/blog'] }
-  const usable: Roots = { kind: 'usable', roots: [notes, blogRoot], files: both }
+  const places = [place('m1', 'notes', true), place('m2', 'blog', false)]
+  const usable: Places = { kind: 'usable', places, unanswered: [], files: both }
   const value: WorkingDirectory = {
     state: 'drb',
     drb: 'drb_1',
-    roots: [notes, blogRoot],
+    places,
     directory: '/srv/notes',
     files: both,
   }
 
-  it('commits the roots in their order with what they reach together, the first root the directory', async () => {
+  it('commits the places in their order with what they reach together, the main one the directory', async () => {
     const b = drbBoundary(() => usable)
     expect(await b.at('drb_1', HELD)).toEqual({ kind: 'commit', value })
     const { principal, tenant } = access
-    expect(b.asked).toEqual([{ principal, tenant, drb: 'drb_1' }])
+    expect(b.asked).toEqual([{ principal, tenant, drb: 'drb_1', before: [] }])
     expect(await b.at('drb_1', [...HELD, committed('step-1', value)])).toEqual({
       kind: 'refreshed',
     })
   })
 
-  it('commits the new value when the order of the roots changed', async () => {
-    const swapped: Roots = { kind: 'usable', roots: [blogRoot, notes], files: both }
-    const b = drbBoundary(() => swapped)
+  it('commits the new value when the order of the places changed', async () => {
+    const swapped = [place('m2', 'blog', true), place('m1', 'notes', false)]
+    const b = drbBoundary(() => ({ ...usable, places: swapped }))
     expect(await b.at('drb_1', [...HELD, committed('step-1', value)])).toEqual({
       kind: 'commit',
-      value: { ...value, roots: [blogRoot, notes], directory: '/srv/blog' },
+      value: { ...value, places: swapped, directory: '/srv/blog' },
     })
   })
 
+  it('has no directory while the main place cannot be used, tells who did not answer and why nothing may be written', async () => {
+    const lost: DrbPlace = {
+      member: 'm1',
+      name: 'notes',
+      purpose: '',
+      main: true,
+      writable: false,
+      state: 'missing',
+      reason: 'it is not checked out',
+    }
+    const answered = {
+      places: [lost, place('m2', 'blog', false)],
+      unanswered: [{ member: 'm3', name: 'style', reason: 'its owner is away' }],
+      files: { read: ['/srv/blog'], write: [] },
+      unwritable: 'where notes is cannot be told',
+    }
+    const b = drbBoundary(() => ({ kind: 'usable', ...answered }))
+    const told = { kind: 'commit', value: { state: 'drb', drb: 'drb_1', ...answered } }
+    expect(await b.at('drb_1', HELD)).toEqual(told)
+    expect(workingDirectoryDescriptor.schema.parse(told.value)).toEqual(told.value)
+  })
+
+  it('gives the owner the places the step before had, of the same DRB only', async () => {
+    const b = drbBoundary(() => usable)
+    const before = async (held: WorkingDirectory) => {
+      await b.at('drb_1', [...HELD, committed('step-1', held)])
+      return (b.asked.at(-1) as { before: unknown }).before
+    }
+    expect(await before(value)).toEqual(places)
+    expect(await before({ ...value, drb: 'drb_2' })).toEqual([])
+    expect(await before(attached(blog, '/srv/blog'))).toEqual([])
+  })
+
   it('starts commands at the server default when no member gives a directory, with the reach the owner answered', async () => {
-    const b = drbBoundary(() => ({ kind: 'usable', roots: [], files: { read: [], write: [] } }))
+    const files = { read: [], write: [] }
+    const b = drbBoundary(() => ({ kind: 'usable', places: [], unanswered: [], files }))
     expect(await b.at('drb_1', HELD)).toEqual({
       kind: 'commit',
       value: {
         state: 'drb',
         drb: 'drb_1',
-        roots: [],
+        places: [],
         directory: DEFAULT,
-        files: { read: [], write: [] },
+        files,
       },
     })
   })
@@ -283,11 +326,11 @@ describe('the working directory of a session that selected a DRB', () => {
       {
         state: 'drb',
         drb: 'drb_1',
-        roots: [{ member: 'm1', directory: '/a' }],
+        places: [{ member: 'm1', directory: '/a' }],
         directory: '/a',
         files: {},
       },
-      { state: 'drb', drb: 'drb_1', roots: [], files: {} },
+      { state: 'drb', drb: 'drb_1', roots: [], directory: '/a', files: {} },
     ])
       expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
     expect(SESSION_WORKING_DIRECTORY.revision).toBe('4')

@@ -437,6 +437,26 @@ const pinned = (directory: ToolCallDirectory | undefined): Pinned =>
 type Placed = Readonly<{ kind: 'pinned' }> & Pinned
 const pinnedTo = (directory: ToolCallDirectory): Placed => ({ kind: 'pinned', directory })
 
+export function directoryInDrb({
+  places,
+  directory,
+  files,
+}: Pick<
+  Extract<WorkingDirectory, { state: 'drb' }>,
+  'places' | 'directory' | 'files'
+>): ToolCallDirectory {
+  if (directory !== undefined) return { path: directory, workspace: null, files }
+  const main = places.find(place => place.main)
+  const why = main !== undefined && 'reason' in main ? main.reason : 'it gives no directory'
+  const which = main === undefined ? '' : ` ${main.name}`
+  return {
+    path: null,
+    why: `the main workspace${which} cannot be used now (${why}), and no other one takes its place`,
+    workspace: null,
+    files,
+  }
+}
+
 export function pinnedDirectory(
   value: WorkingDirectory | null,
 ): Outcome<Placed | ToolCallAnswer, Failure> {
@@ -445,7 +465,8 @@ export function pinnedDirectory(
     const selected = 'drb' in value ? 'DRB' : 'workspace'
     return succeed({ kind: 'answered', text: unusableDirectory(value.reason, selected) })
   }
-  if (value.state === 'default' || value.state === 'drb')
+  if (value.state === 'drb') return succeed(pinnedTo(directoryInDrb(value)))
+  if (value.state === 'default')
     return succeed(pinnedTo({ path: value.directory, workspace: null, files: value.files }))
   const id = workspaceCodec.parse(value.workspace)
   if (!id.ok) return unavailable('the working directory names a workspace that is not one')

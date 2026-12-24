@@ -70,16 +70,22 @@ describe('the selection of a session that stands at a DRB', () => {
     ok: { creation: { workspace: null, workspaceAttachment: null, drb }, changes: [], revision: 3 },
   }
 
-  it('is the DRB, with its roots in their order and the first one as the directory', async () => {
+  it('is the DRB, with the directories it gives in their order and the main one as the directory', async () => {
     const files = { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes', '/srv/blog'] }
-    const roots = [
-      { member: 'm1', directory: '/srv/notes', files: { read: '/srv/notes', write: '/srv/notes' } },
-      { member: 'm2', directory: '/srv/blog', files: { read: '/srv/blog', write: '/srv/blog' } },
-    ]
+    const places = ['notes', 'blog'].map((name, index) => ({
+      member: `m${String(index + 1)}`,
+      name,
+      purpose: '',
+      main: index === 0,
+      writable: true,
+      state: 'usable',
+      directory: `/srv/${name}`,
+      files: { read: `/srv/${name}`, write: `/srv/${name}` },
+    }))
     const held = {
       state: 'drb',
       drb: 'drb_00000001',
-      roots,
+      places,
       directory: '/srv/notes',
       files,
     } as const
@@ -99,15 +105,16 @@ describe('the selection of a session that stands at a DRB', () => {
           { member: 'm1', directory: '/srv/notes' },
           { member: 'm2', directory: '/srv/blog' },
         ],
+        reason: null,
       },
       revision: '3',
     })
     expect(now.asked.at(-1)).toBe('drb_00000001')
   })
 
-  it('lists every workspace DRB has attached while one of them does not answer, and gives no directory for the whole', async () => {
+  it('lists every workspace DRB has attached while one of them does not answer, and gives no directory only when that is the main one', async () => {
     const id = (n: number) => String(n).repeat(26)
-    const member = (n: number, gave: string) => ({
+    const member = (n: number, answers: boolean) => ({
       from: [`m${String(n)}`],
       ref: {
         kind: 'workspace',
@@ -115,18 +122,20 @@ describe('the selection of a session that stands at a DRB', () => {
         scope: { instance: `wsi_${id(n)}` },
       },
       role: { name: `role ${String(n)}`, purpose: '' },
-      gave,
+      directory: true,
+      gave: answers
+        ? { state: 'given', roots: [rootAt(`m${String(n)}`)] }
+        : { state: 'unread', reason: 'its owner is away' },
     })
-    const answers = async (...gave: readonly string[]) => {
-      const members = gave.map((each, index) => member(index + 1, each))
-      const roots = members
-        .filter(each => each.gave === 'something')
-        .map(({ from }) => ({
-          from,
-          directory: `/srv/${from[0]!}`,
-          scope: { read: `/srv/${from[0]!}`, write: `/srv/${from[0]!}` },
-        }))
-      const value = { state: 'usable', revision: 2, members, roots }
+    const rootAt = (name: string) => ({
+      directory: `/srv/${name}`,
+      name,
+      writable: true,
+      scope: { read: `/srv/${name}`, write: `/srv/${name}` },
+    })
+    const answers = async (...answering: readonly boolean[]) => {
+      const members = answering.map((each, index) => member(index + 1, each))
+      const value = { state: 'usable', revision: 2, members }
       const services = { selection: { of: async () => ({ kind: 'done', value }) } } as never
       return selectionsOf({
         readWork: async () => work as never,
@@ -149,23 +158,25 @@ describe('the selection of a session that stands at a DRB', () => {
       workspace: { workspace: `wsp_${id(n)}`, name: `m${String(n)}`, writable: true },
       standing: { state: 'usable', directory: `/srv/m${String(n)}` },
     })
-    expect(await answers('something', 'no-answer', 'something')).toMatchObject({
+    const unread = (n: number) => ({
+      workspace: { workspace: `wsp_${id(n)}`, name: `role ${String(n)}`, unread: true },
+      standing: { state: 'unread', reason: 'no-answer' },
+    })
+    expect(await answers(true, false, true)).toMatchObject({
       kind: 'read',
       selection: { kind: 'drb', ...drb },
-      directory: { state: 'unread', reason: 'no-answer' },
-      attached: [
-        usable(1),
-        {
-          workspace: { workspace: `wsp_${id(2)}`, name: 'role 2', unread: true },
-          standing: { state: 'unread', reason: 'no-answer' },
-        },
-        usable(3),
-      ],
+      directory: { state: 'drb', directory: '/srv/m1', reason: null },
+      attached: [usable(1), unread(2), usable(3)],
       revision: '3',
     })
-    expect(await answers('something', 'something')).toMatchObject({
-      directory: { state: 'drb', directory: '/srv/m1' },
-      attached: [usable(1), usable(2)],
+    expect(await answers(false, true)).toMatchObject({
+      directory: {
+        state: 'drb',
+        directory: null,
+        roots: [{ member: 'm2', directory: '/srv/m2' }],
+        reason: 'its owner is away',
+      },
+      attached: [unread(1), usable(2)],
     })
   })
 
@@ -173,7 +184,7 @@ describe('the selection of a session that stands at a DRB', () => {
     const held = {
       state: 'drb',
       drb: 'drb_00000001',
-      roots: [],
+      places: [],
       directory: '/srv/notes',
       files: {},
     }

@@ -123,7 +123,7 @@ describe('the call of a person is made only for a person', () => {
       asked.push('issue')
       return undefined
     },
-    roots: async () => ({ kind: 'unavailable', diagnostic: 'not asked' }),
+    places: async () => ({ kind: 'unavailable', diagnostic: 'not asked' }),
     catalog: () => undefined,
     runtime: () => undefined,
     release: () => ({ kind: 'unavailable' }) as never,
