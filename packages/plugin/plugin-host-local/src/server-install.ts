@@ -26,6 +26,7 @@ import {
   type Target,
   type Wanted,
 } from '@omne-harness/plugin-protocol'
+import { CATALOG } from '@omne-harness/dynamis'
 import { declaredPoints } from './declared-points.ts'
 import { placedAt, type PlacedData } from './placed.ts'
 
