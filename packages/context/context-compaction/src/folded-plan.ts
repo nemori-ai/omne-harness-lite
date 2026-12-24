@@ -297,7 +297,11 @@ export function retainedRefsOf(
   units: readonly Unit[],
   kept: ReadonlySet<number>,
 ): RecordEntryRef[] {
-  return units.filter((_, at) => kept.has(at)).flatMap(unit => unit.refs)
+  return units
+    .filter((_, at) => kept.has(at))
+    .flatMap(({ indexes, refs }) => refs.map((ref, at) => ({ ref, at: indexes[at] ?? 0 })))
+    .sort((left, right) => left.at - right.at)
+    .map(({ ref }) => ref)
 }
 
 export function droppableOrder(units: readonly Unit[], kept: ReadonlySet<number>): number[] {

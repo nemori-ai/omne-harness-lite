@@ -1,9 +1,9 @@
-import { currentSearchDestination } from '../web-search/target.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   toolBindingsKey,
   toolCatalogKey,
   toolProgramAdmissionKey,
+  toolReleaseDetailsKey,
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { createLocalProgramCalls, type LocalProgramCalls } from '@omne-harness/tool-host-local'
 import type { LocalToolBindingsService } from '@omne-harness/tool-host-local/cordis'
@@ -29,8 +29,7 @@ type Bindings = LocalToolBindingsService<unknown, unknown, never>
 export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unknown> {
   const bundle = () => toolRuntimeHolder(ctx).bundle?.value
   const ports: ProgramRequestPorts = {
-    searchTarget: async (tenant, requested) =>
-      (await currentSearchDestination(ctx, tenant, requested))?.fingerprint,
+    details: () => ctx.get(toolReleaseDetailsKey, false),
     release: () => releaseOf(ctx),
     catalog: () => ctx.get(toolCatalogKey, false),
     view: () => releaseCatalogViewOf(ctx),

@@ -1,0 +1,103 @@
+<svg class="viz" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="pp-title pp-desc">
+  <title id="pp-title">按生产配置的答对率，与压缩次数增多之后的变化</title>
+  <desc id="pp-desc">左图每行两个点是改之前与现行版本在一套题上的答对率；右图是现行版本在 BEAM 三档上，答案说出来之后又压了不同次数时的答对率。</desc>
+  <style>
+    .viz { --surface: #fcfcfb; --card: #f5f4ef; --ink1: #0b0b0b; --ink2: #52514e; --muted: #898781; --grid: #e6e4df; --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; }
+    @media (prefers-color-scheme: dark) {
+      :root:where(:not([data-theme="light"])) .viz, .viz:root { --surface: #1a1a19; --card: #232321; --ink1: #f0efec; --ink2: #c3c2b7; --muted: #898781; --grid: #333330; --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; }
+    }
+    :root[data-theme="dark"] .viz { --surface: #1a1a19; --card: #232321; --ink1: #f0efec; --ink2: #c3c2b7; --muted: #898781; --grid: #333330; --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; }
+    .bg { fill: var(--surface); }
+    .title { font: 600 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink1); }
+    .sub { font: 400 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink2); }
+    .axis { font: 400 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink2); }
+    .lbl { font: 600 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--ink1); }
+    .note { font: 400 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Noto Sans CJK SC', sans-serif; fill: var(--muted); }
+    .grid { stroke: var(--grid); stroke-width: 1; }
+  </style>
+  <rect class="bg" x="0" y="0" width="960" height="400" rx="8" />
+  <text class="title" x="24" y="30">生产配置下的答对率：窗口 100 万，涨到 20 万就压</text>
+  <text class="sub" x="24" y="50">DeepSeek V4.1 Flash 与 GPT-6 Luna 合计，能用 Sessions 查原文；越高越好</text>
+  <text class="lbl" x="24" y="84">A · 逐套，对照改之前</text>
+  <circle cx="29" cy="102" r="5" fill="var(--s2)" />
+  <text class="axis" x="40" y="106">改之前</text>
+  <circle cx="99" cy="102" r="5" fill="var(--s1)" />
+  <text class="axis" x="110" y="106">现行版本</text>
+  <text class="lbl" x="520" y="84">B · 现行版本，按答案说出来之后又压了几次</text>
+  <line class="grid" x1="140.0" y1="128" x2="140.0" y2="338" />
+  <text class="axis" x="140.0" y="356" text-anchor="middle">0%</text>
+  <line class="grid" x1="215.0" y1="128" x2="215.0" y2="338" />
+  <text class="axis" x="215.0" y="356" text-anchor="middle">25%</text>
+  <line class="grid" x1="290.0" y1="128" x2="290.0" y2="338" />
+  <text class="axis" x="290.0" y="356" text-anchor="middle">50%</text>
+  <line class="grid" x1="365.0" y1="128" x2="365.0" y2="338" />
+  <text class="axis" x="365.0" y="356" text-anchor="middle">75%</text>
+  <line class="grid" x1="440.0" y1="128" x2="440.0" y2="338" />
+  <text class="axis" x="440.0" y="356" text-anchor="middle">100%</text>
+  <text class="axis" x="24" y="153.0">自建真实长会话</text>
+  <circle cx="422.6" cy="142.0" r="4.5" fill="var(--s2)" />
+  <text class="note" x="431.6" y="146.0">94.2</text>
+  <circle cx="427.4" cy="156.0" r="4.5" fill="var(--s1)" />
+  <text class="note" x="436.4" y="160.0">95.8</text>
+  <text class="axis" x="24" y="195.0">BEAM 50 万档</text>
+  <circle cx="317.9" cy="184.0" r="4.5" fill="var(--s2)" />
+  <text class="note" x="326.9" y="188.0">59.3</text>
+  <circle cx="319.7" cy="198.0" r="4.5" fill="var(--s1)" />
+  <text class="note" x="328.7" y="202.0">59.9</text>
+  <text class="axis" x="24" y="237.0">BEAM 百万档</text>
+  <circle cx="297.8" cy="226.0" r="4.5" fill="var(--s2)" />
+  <text class="note" x="306.8" y="230.0">52.6</text>
+  <circle cx="307.1" cy="240.0" r="4.5" fill="var(--s1)" />
+  <text class="note" x="316.1" y="244.0">55.7</text>
+  <text class="axis" x="24" y="279.0">BEAM 千万档</text>
+  <circle cx="245.0" cy="268.0" r="4.5" fill="var(--s2)" />
+  <text class="note" x="254.0" y="272.0">35.0</text>
+  <circle cx="234.5" cy="282.0" r="4.5" fill="var(--s1)" />
+  <text class="note" x="243.5" y="286.0">31.5</text>
+  <text class="axis" x="24" y="321.0">LongBench v2</text>
+  <circle cx="334.1" cy="310.0" r="4.5" fill="var(--s2)" />
+  <text class="note" x="343.1" y="314.0">64.7</text>
+  <circle cx="323.9" cy="324.0" r="4.5" fill="var(--s1)" />
+  <text class="note" x="332.9" y="328.0">61.3</text>
+  <line class="grid" x1="550" y1="338.0" x2="930" y2="338.0" />
+  <text class="axis" x="544" y="342.0" text-anchor="end">0%</text>
+  <line class="grid" x1="550" y1="285.5" x2="930" y2="285.5" />
+  <text class="axis" x="544" y="289.5" text-anchor="end">25%</text>
+  <line class="grid" x1="550" y1="233.0" x2="930" y2="233.0" />
+  <text class="axis" x="544" y="237.0" text-anchor="end">50%</text>
+  <line class="grid" x1="550" y1="180.5" x2="930" y2="180.5" />
+  <text class="axis" x="544" y="184.5" text-anchor="end">75%</text>
+  <line class="grid" x1="550" y1="128.0" x2="930" y2="128.0" />
+  <text class="axis" x="544" y="132.0" text-anchor="end">100%</text>
+  <text class="axis" x="560.0" y="356" text-anchor="middle">0–5</text>
+  <text class="axis" x="650.0" y="356" text-anchor="middle">6–15</text>
+  <text class="axis" x="740.0" y="356" text-anchor="middle">16–50</text>
+  <text class="axis" x="830.0" y="356" text-anchor="middle">51–100</text>
+  <text class="axis" x="920.0" y="356" text-anchor="middle">101+</text>
+  <circle cx="525" cy="102" r="5" fill="var(--s3)" />
+  <text class="axis" x="536" y="106">50 万档</text>
+  <polyline points="560.0,200.7 650.0,200.7" fill="none" stroke="var(--s3)" stroke-width="2" />
+  <circle cx="560.0" cy="200.7" r="4.5" fill="var(--s3)" />
+  <text class="note" x="560.0" y="190.7" text-anchor="middle">65</text>
+  <circle cx="650.0" cy="200.7" r="4.5" fill="var(--s3)" />
+  <text class="note" x="650.0" y="190.7" text-anchor="middle">65</text>
+  <circle cx="605" cy="102" r="5" fill="var(--s4)" />
+  <text class="axis" x="616" y="106">百万档</text>
+  <polyline points="560.0,228.0 650.0,205.3 740.0,208.0" fill="none" stroke="var(--s4)" stroke-width="2" />
+  <circle cx="560.0" cy="228.0" r="4.5" fill="var(--s4)" />
+  <text class="note" x="560.0" y="246.0" text-anchor="middle">52</text>
+  <circle cx="650.0" cy="205.3" r="4.5" fill="var(--s4)" />
+  <text class="note" x="650.0" y="223.3" text-anchor="middle">63</text>
+  <circle cx="740.0" cy="208.0" r="4.5" fill="var(--s4)" />
+  <text class="note" x="740.0" y="226.0" text-anchor="middle">62</text>
+  <circle cx="685" cy="102" r="5" fill="var(--s5)" />
+  <text class="axis" x="696" y="106">千万档</text>
+  <polyline points="740.0,201.5 830.0,280.2 920.0,286.6" fill="none" stroke="var(--s5)" stroke-width="2" />
+  <circle cx="740.0" cy="201.5" r="4.5" fill="var(--s5)" />
+  <text class="note" x="740.0" y="191.5" text-anchor="middle">65</text>
+  <circle cx="830.0" cy="280.2" r="4.5" fill="var(--s5)" />
+  <text class="note" x="830.0" y="270.2" text-anchor="middle">28</text>
+  <circle cx="920.0" cy="286.6" r="4.5" fill="var(--s5)" />
+  <text class="note" x="920.0" y="276.6" text-anchor="middle">24</text>
+  <text class="note" x="24" y="386">B 图不含排次序的题，也不画不到 10 次答题的点；千万档的对话本身也长十倍，掉的分里有多少来自压缩，这里分不清。</text>
+</svg>

@@ -21,7 +21,7 @@ const movedFor = (
   wait: string,
 ) => `This call moved to the background: it had waited 1 second in the foreground, the limit set for Models. It is the same call, still running; nothing was sent again, and this message is not its result.
 ${noteFor(wait)}
-Its outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again.`
+Its outcome will arrive as a system reminder that names this background call, and wakes you if your turn has ended. Go on with other work, or end your turn when there is none: you need not check on it. Do not make the same call again.`
 const BY_BATCH =
   /^It went through the batch interface and took [\d a-z]+; cost: 0\.0006 openrouter-credit\.$/u
 const AFTER_BATCH =

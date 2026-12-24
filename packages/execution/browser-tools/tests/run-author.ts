@@ -20,6 +20,14 @@ export async function run<E>(
   return text
 }
 
+/** What the author returned for a call of the model: its text and, were it there, a value. */
+export const runAnswer = async <E>(
+  implementation: ToolImplementation<E, ToolMessageContentBlock>,
+  command: string,
+  args: unknown,
+  environment: E,
+) => (await runRaw(implementation, command, args, environment)) as { text: string; data?: unknown }
+
 /** What the author returned for a call a program made: its text and, when it has one, its value. */
 export async function runForProgram<E>(
   implementation: ToolImplementation<E, ToolMessageContentBlock>,

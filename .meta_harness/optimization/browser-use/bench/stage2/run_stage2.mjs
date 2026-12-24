@@ -449,7 +449,7 @@ const hostLocalMod = await import(
   pathToFileURL(join(TREE, 'packages/execution/browser-host-local/dist/index.js')).href
 )
 const toolDefsMod = await import(
-  pathToFileURL(join(TREE, 'packages/tool/tool-definitions/dist/browser.js')).href
+  pathToFileURL(join(TREE, 'packages/execution/browser-tools/dist/browser.js')).href
 )
 const { createBrowserInstance, DEFAULT_BROWSER_POLICY } = browserMod
 const { browserBackendFor, serverRun } = hostLocalMod
