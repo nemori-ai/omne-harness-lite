@@ -18,13 +18,13 @@ import { sideNames, sidesFrom, type SideNames } from './side-names.ts'
 /** One name in one open directory: the same place whichever path led to it. */
 export type Place = Readonly<{ parent: FileHandle; name: string }>
 
-/** Why something a stopped change left beside a name is still there: it could not be set aside. */
 export type Uncleared = 'setAsideFull' | 'unavailable'
 
 export type SetAside = Readonly<{ path: string; kept: FileKeptRef }>
 
 export type LeftoverSetAside = Readonly<{ kind: 'leftoverSetAside'; path: string; kept: string }>
 
+/** `kept` is of what was at the names; what never got there is set aside too, and is no news to who writes. */
 export type Leftover = Readonly<{ uncleared: Uncleared | undefined; kept: readonly SetAside[] }>
 
 export type NameGuard = Readonly<{
@@ -120,11 +120,10 @@ export function createNameGuard(
     const place = { parent, name: sides.name }
     const kept: SetAside[] = []
     for (const side of [sides.held, sides.staged]) {
-      const cleared = await clear(place, side, side === sides.held).catch(
-        () => 'unavailable' as const,
-      )
+      const isHeld = side === sides.held
+      const cleared = await clear(place, side, isHeld).catch(() => 'unavailable' as const)
       if (typeof cleared === 'string') return { uncleared: cleared, kept }
-      if (cleared !== undefined) kept.push(cleared)
+      if (cleared !== undefined && isHeld) kept.push(cleared)
     }
     return { uncleared: undefined, kept }
   }

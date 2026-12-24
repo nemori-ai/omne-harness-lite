@@ -604,6 +604,12 @@ it('tells of what it set aside for a change that stopped, in its answer and to t
   const ids = await readdir(join(b.state, 'overwritten'))
   expect(told).toEqual(ids.sort().map(kept => ({ kind: 'leftoverSetAside', path, kept })))
   expect(ids).toHaveLength(2)
+
+  await writeFile(sides(path).staged, 'never in place')
+  const next = await replaceOn(files, path, 'after', 'more')
+  expect(next).toMatchObject({ kind: 'done' })
+  expect(next).not.toHaveProperty('value.kept')
+  expect(told).toHaveLength(3)
 })
 
 it('goes on writing a file beside which a change was stopped, with no place to set things aside', async () => {
