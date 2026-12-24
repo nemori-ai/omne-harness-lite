@@ -8,8 +8,7 @@ import type { OwnerDomains } from './owner-domains.ts'
 import { sessionUnitHeld } from './unit-holds.ts'
 
 /** In a worker: a session unit whose work ended and whose writer idled out is let go. What this process kept
- *  for it is dropped first; the daemon is told after. A session this process never looked up is not let go,
- *  and neither is one that work of this process still holds. */
+ *  for it is dropped first; the daemon is told after. A session this process never looked up is not let go. */
 export function bindUnitLetGo(
   ctx: Context,
   storage: SqlStorage,
