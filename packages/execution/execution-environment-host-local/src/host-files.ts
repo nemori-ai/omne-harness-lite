@@ -1,10 +1,16 @@
 import { observeLinuxBasicFiles } from './open-file-directory.ts'
 import { createHostFileFacade } from './host-file-visits.ts'
+import { createFileChanges, type FileChanges } from './content-swap/file-changes.ts'
+import type { SwapStep } from './content-swap/file-swap.ts'
+import { createKeptFiles } from './content-swap/kept-files.ts'
+import { createNameGuard } from './content-swap/name-guard.ts'
+import { refuseContentChecks } from './content-swap/refusals.ts'
+import { isByteCount, readRange } from './file-range.ts'
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, open } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
-import { dirname, isAbsolute } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { scopeRoots } from '@omne-harness/execution-environment-contract'
 import type {
   EnvironmentBinding,
@@ -106,6 +112,10 @@ async function refusalAfterOpen(
   return final === 'unresolved' ? { kind: 'unresolved', requestId } : reject(requestId, final)
 }
 
+type FileUse = 'look' | 'read' | 'replace' | 'enter'
+
+const effectOf = (use: FileUse): FileEffect => (use === 'look' || use === 'read' ? 'read' : 'write')
+
 type OpenedNamed = Readonly<{
   kind: 'handle'
   handle: FileHandle
@@ -117,10 +127,6 @@ type Refusal = { readonly kind: 'unresolved'; readonly requestId: string } | Fac
 
 function openFailure(requestId: string, error: unknown): FacilityResult<never> {
   return failed(requestId, mapped(openCodes, error) ?? 'unknown', 'unresolved')
-}
-
-function isByteCount(value: number | undefined): boolean {
-  return value === undefined || (Number.isSafeInteger(value) && value >= 0)
 }
 
 function issuedKey(handle: HandleGeneration): string {
@@ -152,7 +158,11 @@ export type HostFilesEngineOptions = Readonly<{
   expectedReadRoot?: string | undefined
   stateDirectory?: string
   diagnose?: ((diagnostic: HostFileDiagnostic) => void) | undefined
+  onStep?: (step: SwapStep) => Promise<void>
+  now?: () => number
 }>
+
+const onLinux = process.platform === 'linux'
 
 export function createHostFiles(
   scope: FilesScope = {},
@@ -317,6 +327,28 @@ function scopedRoots(options: HostFilesEngineOptions) {
   return { scope, fences, unrooted, macosRoots: pickFences(fences, found => found.macos) }
 }
 
+function conditionsFit({
+  mode,
+  expected,
+  expectedVersion,
+}: Parameters<FileSystemFacility<unknown>['write']>[0]): boolean {
+  if (expected !== undefined && expectedVersion !== undefined) return false
+  return mode === 'create'
+    ? expectedVersion === undefined && (expected === undefined || expected === 'absent')
+    : expected !== 'absent'
+}
+
+function namedRefusal(
+  requestId: string,
+  path: string,
+  namedToken: string,
+  bindingKind: EnvironmentBinding['kind'],
+): FacilityResult<never> | undefined {
+  if (bindingKind !== 'host_machine') return reject(requestId, 'unsupported')
+  if (!isHostPath(path)) return reject(requestId, 'invalidInput')
+  return namedToken === '' ? reject(requestId, 'notAuthorized') : undefined
+}
+
 async function writeAll(handle: FileHandle, bytes: Uint8Array): Promise<boolean> {
   let offset = 0
   while (offset < bytes.byteLength) {
@@ -335,6 +367,10 @@ export function createHostFilesEngine(
   const bounds = { limits: hostFilesLimits(limits), scope }
   const macosPrerequisite = macosFilesPrerequisite(options.stateDirectory)
   const { diagnose } = options
+  const kept =
+    options.stateDirectory === undefined
+      ? undefined
+      : createKeptFiles(join(options.stateDirectory, 'overwritten'), bounds.limits, options.now)
   const generation = randomUUID()
   const running = new Set<string>()
   const sealed = new Set<string>()
@@ -406,15 +442,33 @@ export function createHostFilesEngine(
 
     const paths = bindScoped(fences, unrooted, closeOrTrack)
     const closeCheck = createCloseCheck({ paths, fences, macosRoots, macosPrerequisite, diagnose })
+    const guard = createNameGuard({ kept, waitMs: bounds.limits.writeWaitMs, close: closeOrTrack })
+    const changes: FileChanges = createFileChanges({
+      paths,
+      scope,
+      guard,
+      onStep: options.onStep,
+      kept,
+      close: closeOrTrack,
+      openTarget: ({ requestId, path, named, binding }) =>
+        openNamed(requestId, path, named?.token ?? '', binding.kind, constants.O_RDWR, 'replace'),
+      identityOf: stat => {
+        const object = tokenOf(stat)
+        return { object, handle: issue(object), version: versionOf(stat) }
+      },
+    })
     const tree = createHostFileTree({
       paths,
       ...bounds,
+      guard,
+      changes,
       close: closeOrTrack,
       issue,
       drain: drainPendingClose,
     })
     const batch = createHostFileBatch({
       paths,
+      guard,
       stateDirectory: options.stateDirectory,
       generation,
       running,
@@ -462,17 +516,6 @@ export function createHostFilesEngine(
       }
     }
 
-    function namedRefusal(
-      requestId: string,
-      path: string,
-      namedToken: string,
-      bindingKind: EnvironmentBinding['kind'],
-    ): FacilityResult<never> | undefined {
-      if (bindingKind !== 'host_machine') return reject(requestId, 'unsupported')
-      if (!isHostPath(path)) return reject(requestId, 'invalidInput')
-      return namedToken === '' ? reject(requestId, 'notAuthorized') : undefined
-    }
-
     async function openPath(
       requestId: string,
       path: string,
@@ -498,8 +541,15 @@ export function createHostFilesEngine(
 
     /** A file with a second name may be one outside the root. The count is read from the open
      *  descriptor, so the check cannot race with the open. */
-    function sharedBelowRoot(content: boolean, stat: FileStats, effect: FileEffect): boolean {
-      return paths(effect).rooted && content && stat.isFile() && stat.nlink > 1n
+    async function sharedBelowRoot(
+      use: FileUse,
+      path: string,
+      handle: FileHandle,
+      stat: FileStats,
+    ): Promise<boolean> {
+      if (use === 'look' || !paths(effectOf(use)).rooted) return false
+      if (!stat.isFile() || stat.nlink <= 1n) return false
+      return use === 'replace' || !onLinux || changes.isShared(path, handle)
     }
 
     async function checkOpened(
@@ -507,8 +557,7 @@ export function createHostFilesEngine(
       handle: FileHandle,
       path: string,
       namedToken: string,
-      content: boolean,
-      effect: FileEffect,
+      use: FileUse,
     ): Promise<OpenedNamed | Refusal> {
       const stat = await handle.stat({ bigint: true })
       const object = tokenOf(stat)
@@ -516,7 +565,7 @@ export function createHostFilesEngine(
       if (refused !== undefined) return refused
       if (slashOnNonDirectory(path, stat)) return { kind: 'unresolved', requestId }
       if (object.token !== namedToken) return reject(requestId, 'conflict')
-      if (sharedBelowRoot(content, stat, effect)) return reject(requestId, 'notAuthorized')
+      if (await sharedBelowRoot(use, path, handle, stat)) return reject(requestId, 'notAuthorized')
       return { kind: 'handle', handle, object, stat }
     }
 
@@ -526,52 +575,20 @@ export function createHostFilesEngine(
       namedToken: string,
       bindingKind: EnvironmentBinding['kind'],
       flags: number,
-      effect: FileEffect,
-      content = false,
+      use: FileUse,
     ): Promise<OpenedNamed | FacilityResult<never>> {
       const early = namedRefusal(requestId, path, namedToken, bindingKind)
       if (early !== undefined) return early
-      const handle = await openPath(requestId, path, flags, effect)
+      const handle = await openPath(requestId, path, flags, effectOf(use))
       if ('kind' in handle) return handle
       let checked: OpenedNamed | Refusal
       try {
-        checked = await checkOpened(requestId, handle, path, namedToken, content, effect)
+        checked = await checkOpened(requestId, handle, path, namedToken, use)
       } catch {
         checked = unknown(requestId)
       }
       if (checked.kind !== 'handle') await closeOrTrack(handle)
       return checked
-    }
-
-    async function readRange(
-      handle: FileHandle,
-      offsetBytes: number,
-      limitBytes: number | undefined,
-    ): Promise<{ readonly bytes: Uint8Array; readonly eof: boolean }> {
-      const chunks: Uint8Array[] = []
-      let total = 0
-      let position = offsetBytes
-      let eof = false
-      while (limitBytes === undefined || total < limitBytes) {
-        const want = limitBytes === undefined ? 64 * 1024 : Math.min(64 * 1024, limitBytes - total)
-        const buffer = new Uint8Array(want)
-        const { bytesRead } = await handle.read(buffer, 0, want, position)
-        if (bytesRead === 0) {
-          eof = true
-          break
-        }
-        chunks.push(buffer.subarray(0, bytesRead))
-        total += bytesRead
-        position += bytesRead
-      }
-      if (!eof) eof = position >= Number((await handle.stat({ bigint: true })).size)
-      const bytes = new Uint8Array(total)
-      let at = 0
-      for (const chunk of chunks) {
-        bytes.set(chunk, at)
-        at += chunk.byteLength
-      }
-      return { bytes, eof }
     }
 
     async function replace(
@@ -588,8 +605,7 @@ export function createHostFilesEngine(
         namedToken,
         bindingKind,
         constants.O_RDWR,
-        'write',
-        true,
+        'replace',
       )
       if (opened.kind !== 'handle') return opened
 
@@ -690,7 +706,7 @@ export function createHostFilesEngine(
         namedToken,
         bindingKind,
         constants.O_RDONLY | constants.O_DIRECTORY,
-        'write',
+        'enter',
       )
       if (parent.kind === 'unresolved') return reject(requestId, 'notFound')
       if (parent.kind !== 'handle') return parent
@@ -725,6 +741,8 @@ export function createHostFilesEngine(
         await drainPendingClose()
         if (!isByteCount(offsetBytes) || !isByteCount(limitBytes))
           return reject(requestId, 'invalidInput')
+        if (onLinux && namedRefusal(requestId, path, namedToken, bindingKind) === undefined)
+          await changes.settle(path)
         const opened = await openNamed(
           requestId,
           path,
@@ -732,7 +750,6 @@ export function createHostFilesEngine(
           bindingKind,
           constants.O_RDONLY,
           'read',
-          true,
         )
         if (opened.kind !== 'handle') return opened
 
@@ -776,10 +793,14 @@ export function createHostFilesEngine(
           namedToken,
           bindingKind,
           constants.O_RDONLY,
-          'read',
+          'look',
         )
         if (opened.kind !== 'handle') return opened
 
+        const contentChecked =
+          request.contentChecked && onLinux
+            ? { contentChecked: await changes.offered(opened.handle) }
+            : {}
         const handle = issue(opened.object)
         await closeIssued(opened.handle, handle)
         return {
@@ -792,6 +813,7 @@ export function createHostFilesEngine(
             type: opened.stat.isDirectory() ? 'directory' : 'file',
             sizeBytes: Number(opened.stat.size),
             modifiedMs: Number(opened.stat.mtimeMs),
+            ...contentChecked,
           },
         }
       },
@@ -802,14 +824,19 @@ export function createHostFilesEngine(
         const namedToken = request.named === null ? '' : request.named.token
         const bindingKind = request.binding.kind
         const bytes = Uint8Array.from(request.bytes)
-        const mode = request.mode
-        const expectedVersion = request.expectedVersion
+        const { mode, expectedVersion } = request
+        const taken = { ...request, named: { token: namedToken }, bytes }
         await drainPendingClose()
-        if (mode === 'create') {
-          if (expectedVersion !== undefined) return reject(requestId, 'invalidInput')
-          return create(requestId, path, namedToken, bindingKind, bytes)
-        }
-        return replace(requestId, path, namedToken, bindingKind, bytes, expectedVersion)
+        if (!conditionsFit(taken)) return reject(requestId, 'invalidInput')
+        const plainCreate = () => create(requestId, path, namedToken, bindingKind, bytes)
+        if (!onLinux)
+          return mode === 'create'
+            ? plainCreate()
+            : replace(requestId, path, namedToken, bindingKind, bytes, expectedVersion)
+        return (
+          namedRefusal(requestId, path, namedToken, bindingKind) ??
+          changes.write(taken, plainCreate)
+        )
       },
 
       async close(request) {
@@ -858,9 +885,10 @@ export function createHostFilesEngine(
       copy: tree.copy,
       commitBatch: batch.commitBatch,
       recoverBatch: batch.recoverBatch,
+      readKept: changes.readKept,
     }
 
-    if (process.platform === 'linux') observeLinuxBasicFiles(operations, scope, closeOrTrack)
+    if (onLinux) observeLinuxBasicFiles(operations, scope, closeOrTrack)
 
     if (process.platform === 'win32') {
       const windows = createWindowsFiles({
@@ -920,6 +948,8 @@ export function createHostFilesEngine(
       operations.stat = macos.stat
       operations.write = macos.write
     }
+
+    if (!onLinux) refuseContentChecks(operations)
 
     const facility = createHostFileFacade(operations, scope, () => sealed.has(owner))
 

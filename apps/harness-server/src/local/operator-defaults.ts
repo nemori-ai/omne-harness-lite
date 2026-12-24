@@ -705,6 +705,8 @@ const WEB_ELSEWHERE = {
   words: 'Web pages are read with the Browser tool here.',
 } as const
 
+const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
+
 const executionHost = (
   stateDirectory: string,
   {
@@ -715,6 +717,7 @@ const executionHost = (
   }: Pick<ServerSettings, 'browserHost' | 'browserProxy' | 'computerHelper' | 'computerTenant'>,
 ) => ({
   stateDirectory,
+  overwritten: LOCAL_OVERWRITTEN,
   ...(browserHost === undefined
     ? {}
     : {

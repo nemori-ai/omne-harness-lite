@@ -65,11 +65,15 @@ const emptyConfig: EmptyConfig = {
   },
 }
 
+/** What is kept of the files that others wrote to while they were changed. */
+type Overwritten = Readonly<{ retainedBytes?: number; keepMs?: number }>
+
 export type HostFilesConfig = Readonly<
   {
     drainBoundMs?: number
     stateDirectory?: string
     terminal?: HostTerminalOptions
+    overwritten?: Overwritten
   } & HostCommandOptions
 >
 
@@ -100,7 +104,14 @@ const commandFields = [
 const residueNumberFields = ['retainedPerScope', 'retainedPollMs', 'retainedOutputBytes'] as const
 const pathFields = ['stateDirectory'] as const
 const numberFields = ['drainBoundMs', ...commandFields, ...residueNumberFields] as const
-const hostFields: readonly string[] = [...numberFields, ...pathFields, 'terminal', 'residuePolicy']
+const hostFields: readonly string[] = [
+  ...numberFields,
+  ...pathFields,
+  'terminal',
+  'residuePolicy',
+  'overwritten',
+]
+const overwrittenFields = ['retainedBytes', 'keepMs'] as const
 const terminalFields = [
   ...commandFields,
   'maxControlBytes',
@@ -131,6 +142,22 @@ function terminalConfig(value: unknown): ConfigResult<HostTerminalOptions> {
         { message: error instanceof Error ? error.message : 'invalid terminal configuration' },
       ],
     }
+  }
+  return { value: options }
+}
+
+function overwrittenConfig(value: unknown): ConfigResult<Overwritten> {
+  if (!isPlainRecord(value))
+    return { issues: [{ message: 'overwritten configuration must be an object' }] }
+  if (Object.keys(value).some(key => !overwrittenFields.some(field => field === key)))
+    return { issues: [{ message: 'overwritten configuration has an unknown field' }] }
+  const options: { -readonly [K in keyof Overwritten]: Overwritten[K] } = {}
+  for (const name of overwrittenFields) {
+    const field = value[name]
+    if (field === undefined) continue
+    if (typeof field !== 'number' || !Number.isSafeInteger(field) || field < 1)
+      return { issues: [{ message: `overwritten ${name} must be a positive safe integer` }] }
+    options[name] = field
   }
   return { value: options }
 }
@@ -173,6 +200,11 @@ const hostFilesConfig: HostFilesConfigSchema = {
         const terminal = terminalConfig(value['terminal'])
         if ('issues' in terminal) return terminal
         config.terminal = terminal.value
+      }
+      if (value['overwritten'] !== undefined) {
+        const overwritten = overwrittenConfig(value['overwritten'])
+        if ('issues' in overwritten) return overwritten
+        config.overwritten = overwritten.value
       }
       return { value: config }
     },
@@ -403,8 +435,13 @@ export function createHostFilesPlugin(domain: HostFilesDomain) {
     inject: { [executionEnvironmentKey]: { caller: 'provider' } },
     apply(ctx: Context, config: HostFilesConfig = {}, extras: HostFilesExtras = {}) {
       const logger = ctx.logger('executionEnvironment.hostFiles')
+      const { retainedBytes, keepMs } = config.overwritten ?? {}
       const options: HostFilesProviderOptions = {
         domain,
+        limits: {
+          ...(retainedBytes === undefined ? {} : { overwrittenRetainedBytes: retainedBytes }),
+          ...(keepMs === undefined ? {} : { overwrittenKeepMs: keepMs }),
+        },
         diagnose: diagnostic => logger.error(diagnostic),
         command: commandOptionsOf(config),
         ...(config.terminal === undefined ? {} : { terminal: config.terminal }),

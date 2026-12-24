@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type {
   FileBatchOutcome,
   FileIdentity,
@@ -165,6 +166,17 @@ async function probeUnknownEdit(
   }
 }
 
+/** On the condition of the content read; where that cannot be checked, of the version it was read at. */
+async function replaceRead(files: Files, item: Prepared) {
+  const bytes = new TextEncoder().encode(item.after)
+  const write = { path: item.path, bytes, mode: 'replace' } as const
+  const digest = `sha256:${createHash('sha256').update(item.before).digest('hex')}` as const
+  const result = await files.write({ ...write, expected: { digest } })
+  return result.kind === 'rejected' && result.reason === 'unsupported'
+    ? files.write({ ...write, expectedVersion: item.identity.version })
+    : result
+}
+
 export async function editFiles(
   files: Files,
   edits: readonly ExactEdit[],
@@ -178,15 +190,17 @@ export async function editFiles(
     .join('\n')
   if (batch) return editBatch(files, plan.prepared, plannedDiff)
   const item = plan.prepared[0]!
-  const result = await files.write({
-    path: item.path,
-    bytes: new TextEncoder().encode(item.after),
-    mode: 'replace',
-    expectedVersion: item.identity.version,
-  })
+  const result = await replaceRead(files, item)
   if (result.kind === 'done') {
-    const text = `${confirmation(result, value => `path=${JSON.stringify(item.path)} ${identityText(value)} write_effect=${writeEffectOf(value)}`)}\napplied diff\n${plannedDiff}`
-    return { text, data: { version: result.value.version, effect: writeEffectOf(result.value) } }
+    const { kept } = result.value
+    const aside =
+      kept === undefined
+        ? ''
+        : `\nset_aside=${JSON.stringify(kept.id)} another program wrote to this file during the edit; what it wrote is not in the file but was set aside. Tell the person, and read the file again before the next edit.`
+    const text = `${confirmation(result, value => `path=${JSON.stringify(item.path)} ${identityText(value)} write_effect=${writeEffectOf(value)}`)}${aside}\napplied diff\n${plannedDiff}`
+    const { version } = result.value
+    const effect = writeEffectOf(result.value)
+    return { text, data: { version, effect, ...(kept && { set_aside: kept.id }) } }
   }
   if (result.kind === 'unknown') return probeUnknownEdit(files, item, result, plannedDiff)
   const text = `${confirmation(result, () => '')}\nplanned diff (not confirmed)\n${plannedDiff}`

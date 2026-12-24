@@ -20,7 +20,7 @@ const skipped = {
     properties: { why: text, count: integer, first: { type: 'array', items: text } },
   },
 }
-const WRITTEN = value(['version', 'effect'], { version: text, effect: text })
+const EDITED = value(['version', 'effect'], { version: text, effect: text, set_aside: text })
 const WROTE = value(['version', 'effect'], { version: text, effect: text, bytes: integer })
 const SAVED = value(['version', 'effect', 'media_type', 'bytes'], {
   version: text,
@@ -236,7 +236,7 @@ export const filesCommands: readonly Command[] = withHelp([
   {
     name: 'edit',
     summary: 'Replace exactly one original match and return a diff.',
-    program: WRITTEN,
+    program: EDITED,
     fields: [path, old, replacement],
   },
   {

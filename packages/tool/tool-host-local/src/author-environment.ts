@@ -52,7 +52,7 @@ export type EnvironmentFacts = Readonly<{
   facilities: readonly FacilityKey[]
 }>
 export type ToolEnvironmentValue = Readonly<{
-  files: AuthorFacility<FileSystemFacility<unknown>>
+  files: Omit<AuthorFacility<FileSystemFacility<unknown>>, 'readKept'>
   command: Omit<AuthorFacility<CommandFacility<unknown>>, 'retention' | 'containment'> & {
     readonly retention?: AuthorFacility<CommandRetention<unknown>>
     readonly containment?: Containment

@@ -157,6 +157,7 @@ it('limits reads by the read root and writes by the write root; a move writes it
     list: { path: 'read' },
     search: { path: 'read' },
     recoverBatch: { path: 'read' },
+    readKept: { path: 'read' },
     write: { path: 'write' },
     mkdir: { path: 'write' },
     remove: { path: 'write' },

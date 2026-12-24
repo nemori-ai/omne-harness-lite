@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
-import { filesConstruction, filesFixture } from './fixtures/files.ts'
+import { digestOf, filesConstruction, filesFixture } from './fixtures/files.ts'
 import { run, runForProgram, value } from './run-author.ts'
 
 it('fails the entire list when an older provider omits one entry name', async () => {
@@ -155,6 +155,71 @@ it('reports the original unknown batch with confirmed scope and planned diff wit
   expect(result).toContain('planned diff')
   expect(result).toContain('Do not resubmit')
   expect(fixture.batches).toHaveLength(1)
+})
+
+it('edits on the condition of the content it read, and of the version where content cannot be checked', async () => {
+  const editing = { path: '/a', old_text: 'before', new_text: 'after' }
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const done = await runForProgram(author, 'edit', editing, fixture.environment)
+  expect(done.text).not.toContain('set_aside')
+  expect(fixture.writes).toEqual([{ path: '/a', digest: digestOf('before') }])
+
+  const plain = filesFixture({ '/a': 'before' })
+  plain.withoutContentChecks()
+  await runForProgram(author, 'edit', editing, plain.environment)
+  expect(plain.writes).toEqual([{ path: '/a', expectedVersion: '1' }])
+  expect(plain.text('/a')).toBe('after')
+})
+
+it('does not write over a file that changed after an edit read it', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const { files } = fixture.environment
+  const answer = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'before', new_text: 'after' },
+    {
+      ...fixture.environment,
+      files: {
+        ...files,
+        read: async request => {
+          const read = await files.read(request)
+          fixture.set('/a', 'theirs')
+          return read
+        },
+      },
+    },
+  )
+  expect(answer).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
+  expect(answer.text).toContain('reason=conflict')
+  expect(fixture.text('/a')).toBe('theirs')
+})
+
+it('says so when what another program wrote during an edit was set aside', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const { files } = fixture.environment
+  const answer = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'before', new_text: 'after' },
+    {
+      ...fixture.environment,
+      files: {
+        ...files,
+        write: async request => {
+          const written = await files.write(request)
+          return written.kind === 'done'
+            ? { ...written, value: { ...written.value, kept: { id: 'aside-1' } } }
+            : written
+        },
+      },
+    },
+  )
+  expect(answer.text).toContain('set_aside="aside-1"')
+  expect(answer).toMatchObject({ data: { set_aside: 'aside-1' } })
 })
 
 it('probes version after an unknown single-file edit and distinguishes unchanged vs unverified across all stat outcomes', async () => {

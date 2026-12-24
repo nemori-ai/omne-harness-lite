@@ -86,8 +86,7 @@ const VERIFIED_BEFORE = Object.freeze({
   tenant: null,
 }) as unknown as Access<unknown>
 
-/** A facility for one operation, fenced into the root by its identity. Each request opens and closes what it
- *  reads, so there is nothing to give back. */
+/** A facility for one operation, fenced into the root by its identity, that leaves nothing to give back. */
 async function reach({ root, rootIdentity }: ContentsAt, path: string) {
   return {
     files: createHostFiles({ read: root, write: root }, rootIdentity),
@@ -179,11 +178,18 @@ const directoryRefusal = ({ stat }: Met) =>
 function fileRefusal({ stat }: Met) {
   if (stat.isSymbolicLink()) return refused('is-link')
   if (!stat.isFile()) return refused('not-a-file')
-  if (stat.nlink > 1n) return refused('shared')
   return stat.size > BigInt(READ_MOST_BYTES) ? refused('too-large') : null
 }
 
 type Reached = Awaited<ReturnType<typeof reach>>
+
+async function refusalWhenStillShared(at: ContentsAt, { path, stat }: Met) {
+  if (stat.nlink <= 1n) return null
+  const { files, request } = await reach(at, path)
+  // The facility waits for a change that holds a second name and clears one that a change left.
+  const read = await files.read({ ...request, limitBytes: 0 })
+  return read.kind === 'rejected' && read.reason === 'notAuthorized' ? refused('shared') : CHANGING
+}
 
 async function readWhole({ files, request }: Reached, range: FileRange, size: number) {
   const digest = versionDigest()
@@ -328,7 +334,13 @@ export function createHostContents(now: () => number): WorkspaceContents {
         return { kind: 'read', value: { ...thingAt(stat), ignored: isIgnored } }
       }),
     read: (at, range) =>
-      steady(at, async met => fileRefusal(met) ?? readFile(known, at, met, range)),
+      steady(
+        at,
+        async met =>
+          fileRefusal(met) ??
+          (await refusalWhenStillShared(at, met)) ??
+          readFile(known, at, met, range),
+      ),
     find: (at, asked) =>
       steady(at, async met => directoryRefusal(met) ?? searchBelow(at, met, asked)),
   }

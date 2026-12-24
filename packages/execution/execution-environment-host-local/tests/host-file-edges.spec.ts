@@ -202,8 +202,8 @@ it('gives one version for one state of the file across write, read, stat and a m
     mode: 'replace',
   })
   if (written.kind !== 'done') throw new Error('expected a write')
-  const current = process.platform === 'win32' ? written.value.object : named
-  if (process.platform === 'win32') expect(current).not.toEqual(named)
+  const current = written.value.object
+  if (process.platform !== 'darwin') expect(current).not.toEqual(named)
   const read = await files.read(request(path, current, 'r'))
   const stat = await files.stat(request(path, current, 's'))
   expect(read).toMatchObject({ kind: 'done', value: { version: written.value.version } })

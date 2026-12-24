@@ -200,6 +200,41 @@
               "pending": false
             },
             {
+              "name": "ContentCheckedChanges",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ExpectedContent",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileContent",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileContentConflict",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileDigest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileKeptRef",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "KeptFile",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "FileInformation",
               "kind": "type",
               "pending": false

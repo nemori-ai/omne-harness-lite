@@ -454,6 +454,24 @@ it('accepts only drainBoundMs, a finite number zero or more, on the host files p
   await expect(Promise.resolve(loading)).rejects.toBeDefined()
 })
 
+it('takes how much and how long it keeps of what others wrote over, each a positive safe integer', () => {
+  const validate = hostPlugin().Config['~standard'].validate
+  const overwritten = { retainedBytes: 1, keepMs: 2 }
+  expect(validate({ overwritten })).toEqual({ value: { overwritten } })
+  expect(validate({ overwritten: {} })).toEqual({ value: { overwritten: {} } })
+  for (const refused of [
+    null,
+    5,
+    { keepMs: 0 },
+    { keepMs: '1' },
+    { retainedBytes: 1.5 },
+    { days: 1 },
+  ])
+    expect(validate({ overwritten: refused })).toMatchObject({
+      issues: [{ message: expect.stringContaining('overwritten') }],
+    })
+})
+
 it('accepts only an absent, null or empty configuration on the Service and the declaration plugin', async () => {
   for (const unit of [ExecutionEnvironmentRegistry, filesFacilityPlugin]) {
     const validate = unit.Config['~standard'].validate

@@ -445,7 +445,7 @@ it('keeps unrooted writes through an ancestor link and parent segments', async (
   await symlink(w.root, join(w.base, 'via'))
   for (const path of [join(w.base, 'via', 'ok.txt'), `${w.root}/dir/../ok.txt`]) {
     const result = await w.facility.write({
-      ...request(path, w.okToken, 'unrooted'),
+      ...request(path, await hostObjectToken(join(w.root, 'ok.txt')), 'unrooted'),
       mode: 'replace',
       bytes: text('updated'),
     })

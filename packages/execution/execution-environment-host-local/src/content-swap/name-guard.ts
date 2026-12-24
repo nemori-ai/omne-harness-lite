@@ -1,0 +1,141 @@
+import { constants } from 'node:fs'
+import { open, readlink, unlink, type FileHandle } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  errorCode,
+  fdDir,
+  fdPath,
+  tokenOf,
+  type CloseHandle,
+  type FileStats,
+} from '../host-paths.ts'
+import { contentOf } from './file-content.ts'
+import type { KeptFiles } from './kept-files.ts'
+import { holdAll } from './name-lock.ts'
+import { sideNames, sidesFrom, type SideNames } from './side-names.ts'
+
+/** One name in one open directory: the same place whichever path led to it. */
+export type Place = Readonly<{ parent: FileHandle; name: string }>
+
+/** Why something a stopped change left beside a name is still there: it could not be set aside. */
+export type Uncleared = 'capacity' | 'unavailable'
+
+export type NameGuard = Readonly<{
+  /** Runs `work` while no other change of these names is made on this machine, in any process, and what a
+   *  stopped change left beside them has been cleared. Undefined: they were not free in time. */
+  alone<T>(
+    places: readonly Place[],
+    work: (uncleared: Uncleared | undefined) => Promise<T>,
+  ): Promise<T | undefined>
+  /** Clears what is left beside a name, when there is anything. What cannot be cleared stays. */
+  settle(place: Place): Promise<void>
+  /** The same for every name of a directory; false when there was nothing to clear. */
+  settleAll(directory: FileHandle, names: readonly string[]): Promise<boolean>
+}>
+
+const readFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+
+export async function openedAt(parent: FileHandle, name: string): Promise<FileHandle | undefined> {
+  try {
+    return await open(fdPath(parent, name), readFlags)
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return undefined
+    throw error
+  }
+}
+
+export const pathAt = async ({ parent, name }: Place) => join(await readlink(fdDir(parent)), name)
+
+const isSame = (left: FileStats, right: FileStats) => tokenOf(left).token === tokenOf(right).token
+
+export function createNameGuard(
+  options: Readonly<{ kept: KeptFiles | undefined; waitMs: number; close: CloseHandle }>,
+): NameGuard {
+  const { kept, waitMs, close } = options
+
+  async function isStillThere(side: FileHandle, place: Place): Promise<boolean> {
+    const target = await openedAt(place.parent, place.name)
+    if (target === undefined) return false
+    try {
+      const [left, now] = [await side.stat({ bigint: true }), await target.stat({ bigint: true })]
+      if (isSame(left, now)) return true
+      if (!now.isFile() || left.size !== now.size) return false
+      return (await contentOf(side)).digest === (await contentOf(target)).digest
+    } finally {
+      await close(target)
+    }
+  }
+
+  async function clear(place: Place, sideName: string): Promise<Uncleared | undefined> {
+    const side = await openedAt(place.parent, sideName)
+    if (side === undefined) return undefined
+    try {
+      if (!(await side.stat({ bigint: true })).isFile()) return 'unavailable'
+      if (!(await isStillThere(side, place))) {
+        if (kept === undefined) return 'unavailable'
+        if (!(await kept.hasRoom())) return 'capacity'
+        await kept.keep(side, await pathAt(place))
+      }
+      await unlink(fdPath(place.parent, sideName))
+      return undefined
+    } finally {
+      await close(side)
+    }
+  }
+
+  async function clearBoth(parent: FileHandle, sides: SideNames): Promise<Uncleared | undefined> {
+    const place = { parent, name: sides.name }
+    let uncleared: Uncleared | undefined
+    for (const side of [sides.held, sides.staged])
+      uncleared ??= await clear(place, side).catch(() => 'unavailable' as const)
+    return uncleared
+  }
+
+  async function held<T>(
+    places: readonly Readonly<{ parent: FileHandle; sides: SideNames }>[],
+    work: (uncleared: Uncleared | undefined) => Promise<T>,
+  ): Promise<T | undefined> {
+    const keys: string[] = []
+    for (const { parent, sides } of places)
+      keys.push(`${tokenOf(await parent.stat({ bigint: true })).token}/${sides.tag}`)
+    const hold = await holdAll(keys, waitMs)
+    if (hold === undefined) return undefined
+    try {
+      let uncleared: Uncleared | undefined
+      for (const { parent, sides } of places) uncleared ??= await clearBoth(parent, sides)
+      return await work(uncleared)
+    } finally {
+      hold.release()
+    }
+  }
+
+  const nothing = async () => true
+
+  return {
+    alone: (places, work) =>
+      held(
+        places.map(({ parent, name }) => ({ parent, sides: sideNames(name) })),
+        work,
+      ),
+    async settle({ parent, name }) {
+      const sides = sideNames(name)
+      for (const side of [sides.held, sides.staged]) {
+        const left = await openedAt(parent, side).catch(() => undefined)
+        if (left === undefined) continue
+        await close(left)
+        await held([{ parent, sides }], nothing).catch(() => undefined)
+        return
+      }
+    },
+    async settleAll(directory, names) {
+      const left = new Map<string, SideNames>()
+      for (const name of names) {
+        const sides = sidesFrom(name, names)
+        if (sides !== undefined) left.set(sides.tag, sides)
+      }
+      for (const sides of left.values())
+        await held([{ parent: directory, sides }], nothing).catch(() => undefined)
+      return left.size > 0
+    },
+  }
+}

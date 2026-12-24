@@ -170,6 +170,7 @@ function trackedFacade(files: FileSystemFacility<unknown>, sealEngine: () => voi
     copy: track(request => files.copy(request)),
     commitBatch: track(request => files.commitBatch(request)),
     recoverBatch: track(request => files.recoverBatch(request)),
+    readKept: track(request => files.readKept(request)),
   }
   return Object.freeze({
     facility,

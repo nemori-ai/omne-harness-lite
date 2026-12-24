@@ -108,6 +108,17 @@ describe('a place that has no answer of its own', () => {
     expect((await every(it, 'pipe'))[2]).toEqual({ kind: 'refused', reason: 'not-a-file' })
   })
 
+  it('is not refused for the second name a stopped change of the file left beside it', async () => {
+    const it = shop()
+    const tag = createHash('sha256').update('README.md').digest('hex').slice(0, 16)
+    const left = join(it.root, `.omne-held-${tag}-README.md`)
+    linkSync(join(it.root, 'README.md'), left)
+    expect(await read(it.contents.read(it.at('README.md'), ALL))).toMatchObject({
+      version: sha('# shop\n'),
+    })
+    expect(readdirSync(it.root).filter(name => name.startsWith('.omne-'))).toEqual([])
+  })
+
   it('is refused for a file with a second name, and one that may not be opened', async () => {
     const it = shop()
     linkSync(join(it.root, 'README.md'), join(it.base, 'other-name.md'))

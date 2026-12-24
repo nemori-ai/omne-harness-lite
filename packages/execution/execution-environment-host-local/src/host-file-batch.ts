@@ -1,4 +1,5 @@
 import { openFileDirectory } from './open-file-directory.ts'
+import type { NameGuard } from './content-swap/name-guard.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { link, lstat, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
@@ -32,6 +33,7 @@ import {
 
 export type FileBatchEnvironment = Readonly<{
   paths: ScopedPaths
+  guard: NameGuard
   stateDirectory: string | undefined
   generation: string
   running: Set<string>
@@ -156,7 +158,7 @@ type CommitRequest = Parameters<FileSystemFacility<unknown>['commitBatch']>[0]
 type RecoverRequest = Parameters<FileSystemFacility<unknown>['recoverBatch']>[0]
 type Entries = CommitRequest['entries']
 
-type Stop = 'conflict' | 'closed' | 'effectUnknown'
+type Stop = 'conflict' | 'closed' | 'effectUnknown' | 'unavailable'
 
 type Publication = Readonly<{ receipts: readonly string[]; stop: Stop | undefined; at: number }>
 
@@ -258,6 +260,18 @@ async function publishReplacement(item: Staged): Promise<Stop | undefined> {
   }
   return undefined
 }
+
+const aloneOn = (
+  guard: NameGuard,
+  item: Staged,
+  publish: () => Promise<Stop | undefined>,
+): Promise<Stop | undefined> =>
+  guard
+    .alone([item], async () => ({ stop: await publish() }))
+    .then(
+      alone => (alone === undefined ? 'unavailable' : alone.stop),
+      () => 'effectUnknown',
+    )
 
 export function isBatchOf(manifest: Manifest, tenant: string, batch: FileBatchRef): boolean {
   return (
@@ -463,10 +477,10 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     file: string,
     receipts: string[],
   ): Promise<Stop | undefined> {
-    const stop =
-      item.entry.expectedVersion === null
-        ? await publishNew(item, manifest.id)
-        : await publishReplacement(item)
+    const isNew = item.entry.expectedVersion === null
+    const stop = await aloneOn(env.guard, item, () =>
+      isNew ? publishNew(item, manifest.id) : publishReplacement(item),
+    )
     if (stop !== undefined) return stop
     try {
       await writeManifest(file, {

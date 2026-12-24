@@ -24,6 +24,7 @@
 - `CommandRetention` · `facilities/command.d.ts`
 - `CommandRetentionOperation` · `facilities/command.d.ts`
 - `Containment` · `facilities/command.d.ts`
+- `ContentCheckedChanges` · `facilities/files.d.ts`
 - `DecodeIssue` = `Issue` · `decode.d.ts`
 - `EnvironmentAction` · `environment.d.ts`
 - `EnvironmentAdoption` · `lease.d.ts`
@@ -41,6 +42,7 @@
 - `ExecutionHostFactsValue` · `blocks.d.ts`
 - `ExecutionPlacementEntry` · `blocks.d.ts`
 - `ExecutionPlacementValue` · `blocks.d.ts`
+- `ExpectedContent` · `facilities/files.d.ts`
 - `FacilityDescriptor` · `facility.d.ts`
 - `FacilityGuard` · `ports.d.ts`
 - `FacilityKey` · `facility.d.ts`
@@ -52,10 +54,14 @@
 - `FileBatchOutcome` · `facilities/files.d.ts`
 - `FileBatchRecognition` · `facilities/files.d.ts`
 - `FileBatchRef` · `facilities/files.d.ts`
+- `FileContent` · `facilities/files.d.ts`
+- `FileContentConflict` · `facilities/files.d.ts`
+- `FileDigest` · `facilities/files.d.ts`
 - `FileEffect` · `files-scope.d.ts`
 - `FileEntry` · `facilities/files.d.ts`
 - `FileIdentity` · `facilities/files.d.ts`
 - `FileInformation` · `facilities/files.d.ts`
+- `FileKeptRef` · `facilities/files.d.ts`
 - `FileRequest` · `facilities/files.d.ts`
 - `FileRoots` · `files-scope.d.ts`
 - `FileSearchEnd` · `facilities/files.d.ts`
@@ -90,6 +96,7 @@
 - `InstanceIdentity` · `lease.d.ts`
 - `IsolationClaim` · `requirement.d.ts`
 - `IsolationClaims` · `requirement.d.ts`
+- `KeptFile` · `facilities/files.d.ts`
 - `LeaseInvalidation` · `lease.d.ts`
 - `LeaseRelease` · `lease.d.ts`
 - `LookupUnknown` · `lease.d.ts`
@@ -834,8 +841,37 @@ export type FileIdentity = {
     readonly handle: HandleGeneration;
     readonly version: FileVersion;
 };
+export type FileDigest = `sha256:${string}`;
+export type FileContent = {
+    readonly digest: FileDigest;
+    readonly executable: boolean;
+};
+export type ExpectedContent = Pick<FileContent, 'digest'> & Partial<Pick<FileContent, 'executable'>>;
+export type FileContentConflict = {
+    readonly kind: 'rejected';
+    readonly requestId: string;
+    readonly reason: 'conflict';
+    readonly present: FileContent | null;
+};
+export type FileKeptRef = {
+    readonly id: string;
+};
+export type KeptFile = {
+    readonly path: string;
+    readonly keptAtMs: number;
+    readonly digest: FileDigest;
+    readonly sizeBytes: number;
+};
+export type ContentCheckedChanges = {
+    readonly kind: 'offered';
+    readonly by: 'exchange' | 'link';
+} | {
+    readonly kind: 'absent';
+    readonly why: 'fileSystem' | 'nowhereToKeep' | 'platform';
+};
 export type FileWriteResult = FileIdentity & {
     readonly writeEffect?: 'created' | 'in-place' | 'replaced';
+    readonly kept?: FileKeptRef;
 };
 export type FileInformation = FileIdentity & {
     readonly type: 'file' | 'directory' | 'symlink';
@@ -931,12 +967,18 @@ export interface FileSystemFacility<P> {
         readonly nextOffsetBytes: number;
         readonly eof: boolean;
     }>>;
-    stat(request: FileRequest<P>): Promise<FacilityResult<FileInformation>>;
+    stat(request: FileRequest<P> & {
+        readonly contentChecked?: true;
+    }): Promise<FacilityResult<FileInformation & {
+        readonly contentChecked?: ContentCheckedChanges;
+    }>>;
     write(request: FileRequest<P> & {
         readonly bytes: Uint8Array;
         readonly mode: 'create' | 'replace';
         readonly expectedVersion?: FileVersion;
-    }): Promise<FacilityResult<FileWriteResult>>;
+        readonly expected?: ExpectedContent | 'absent';
+        readonly executable?: boolean;
+    }): Promise<FacilityResult<FileWriteResult> | FileContentConflict>;
     close(request: FileRequest<P> & {
         readonly handle: HandleGeneration;
     }): Promise<FacilityResult<{
@@ -963,8 +1005,19 @@ export interface FileSystemFacility<P> {
     remove(request: FileRequest<P> & {
         readonly recursive: boolean;
         readonly expectedVersion?: FileVersion;
+        readonly expected?: ExpectedContent;
     }): Promise<FacilityResult<{
         readonly removed: ObjectToken;
+        readonly kept?: FileKeptRef;
+    }> | FileContentConflict>;
+    readKept(request: FacilityRequest<P> & {
+        readonly kept: FileKeptRef;
+        readonly offsetBytes?: number;
+        readonly limitBytes?: number;
+    }): Promise<FacilityResult<KeptFile & {
+        readonly bytes: Uint8Array;
+        readonly nextOffsetBytes: number;
+        readonly eof: boolean;
     }>>;
     move(request: FileRequest<P> & {
         readonly target: FileTarget;
@@ -1361,6 +1414,9 @@ export declare const fileEffects: Readonly<{
     recoverBatch: Readonly<{
         path: 'read';
     }>;
+    readKept: Readonly<{
+        path: 'read';
+    }>;
     write: Readonly<{
         path: 'write';
     }>;
@@ -1431,7 +1487,7 @@ export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOp
 export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';
 export type { FileEffect, FileRoots, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
 export { filesFacility, nameGlob } from './facilities/files.ts';
-export type { FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileEntry, FileIdentity, FileInformation, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, ObjectToken, } from './facilities/files.ts';
+export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
 export type { BetweenSegments, CommandFacility, CommandOutcome, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
 export { terminalFacility } from './facilities/terminal.ts';

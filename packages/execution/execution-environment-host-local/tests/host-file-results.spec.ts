@@ -273,14 +273,14 @@ it('confirms identity on write and a later read returns the written bytes', asyn
     bytes: written,
     mode: 'replace',
   })
-  const current = process.platform === 'win32' ? await hostObjectToken(path) : named
-  if (process.platform === 'win32') expect(current).not.toEqual(named)
+  const current = await hostObjectToken(path)
+  if (process.platform !== 'darwin') expect(current).not.toEqual(named)
   expect(result).toEqual({
     kind: 'done',
     requestId: 'write',
     value: {
       ...writeValue(current, '1'),
-      ...(process.platform === 'win32' ? { writeEffect: 'replaced' } : {}),
+      ...(process.platform === 'darwin' ? {} : { writeEffect: 'replaced' }),
     },
   })
   const again = await files.read(request(path, current, 'reread'))
@@ -567,6 +567,20 @@ it('keeps a write or close unconfirmed when completion cannot be confirmed, but 
       }),
     ).toMatchObject({ kind: 'done' })
     expect(result).toEqual({ kind: 'unknown', requestId: 'write-reply-lost' })
+    return
+  }
+
+  if (process.platform === 'linux') {
+    // The new file is written, closed and only then put in place: a close that failed is owed, not the write.
+    const owing = createHostFilesSource()
+    await withCloseFailure(async () => {
+      const write = { ...request(path, named, 'write-close-fail'), bytes: text('new') }
+      expect(await owing.write({ ...write, mode: 'replace' })).toMatchObject({ kind: 'done' })
+    })
+    expect(await readFile(path, 'utf8')).toBe('new')
+    expect(__unsafeHostFilesState(owing).pendingCloseCount).toBeGreaterThan(0)
+    await owing.stat(request(path, await hostObjectToken(path), 'drains'))
+    expect(__unsafeHostFilesState(owing).pendingCloseCount).toBe(0)
     return
   }
 

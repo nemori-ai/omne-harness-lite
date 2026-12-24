@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import type {
+  FileDigest,
   FileIdentity,
   FileInformation,
   FacilityResult,
@@ -78,6 +80,9 @@ export function readerDouble() {
   return { reader, asked, answers }
 }
 
+export const digestOf = (bytes: string | Uint8Array): FileDigest =>
+  `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+
 export function filesFixture(initial: Record<string, string | Uint8Array> = {}) {
   const encoder = new TextEncoder()
   const files = new Map(
@@ -92,7 +97,8 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
   }
   const originals = new Map<string, Outcome<ToolMediaOriginal, ToolPrimitiveFailure>>()
   const held = new Map<string, Outcome<ToolMediaProduct, ToolPrimitiveFailure>>()
-  const writes: { path: string; expectedVersion?: string }[] = []
+  const writes: { path: string; expectedVersion?: string; digest?: string }[] = []
+  let checksContent = true
   const mkdirs: { path: string; parents: boolean }[] = []
   const batches: unknown[] = []
   const searches: Parameters<FilesAuthorEnvironment['files']['search']>[0][] = []
@@ -152,9 +158,19 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
         })
       },
       stat: async ({ path }) => (files.has(path) ? done(information(path)) : rejected('notFound')),
-      write: async ({ path, bytes, expectedVersion, mode }) => {
-        writes.push({ path, ...(expectedVersion === undefined ? {} : { expectedVersion }) })
+      write: async ({ path, bytes, expectedVersion, expected, mode }) => {
+        if (expected !== undefined && !checksContent) return rejected('unsupported')
+        writes.push({
+          path,
+          ...(expectedVersion === undefined ? {} : { expectedVersion }),
+          ...(expected === undefined || expected === 'absent' ? {} : { digest: expected.digest }),
+        })
         const previous = files.get(path)
+        if (previous && expected !== undefined && expected !== 'absent') {
+          const digest = digestOf(previous.bytes)
+          if (digest !== expected.digest)
+            return { ...rejected('conflict'), present: { digest, executable: false } }
+        }
         if (mode !== 'create' && mode !== 'replace') return rejected('unsupported')
         if (mode !== 'create' && !previous) return rejected('unavailable')
         if (
@@ -244,6 +260,10 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
       new TextDecoder('utf-8', { ignoreBOM: true }).decode(files.get(path)?.bytes),
     set: (path: string, text: string) =>
       files.set(path, { bytes: encoder.encode(text), version: '1' }),
+    /** As a file system or a platform where a change cannot depend on the content. */
+    withoutContentChecks: () => {
+      checksContent = false
+    },
     unknownBatch: () => {
       batchUnknown = true
     },

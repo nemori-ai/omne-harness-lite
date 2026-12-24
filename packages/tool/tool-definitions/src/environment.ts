@@ -29,7 +29,7 @@ type BoundCommand = Omit<BoundFacility<CommandFacility<unknown>>, 'retention' | 
 }
 type FileOperations = Omit<
   BoundFacility<FileSystemFacility<unknown>>,
-  'move' | 'copy' | 'commitBatch'
+  'move' | 'copy' | 'commitBatch' | 'readKept'
 >
 type Transfer = BoundRequest<Parameters<FileSystemFacility<unknown>['move']>[0]>
 type Batch = BoundRequest<Parameters<FileSystemFacility<unknown>['commitBatch']>[0]>

@@ -1,0 +1,529 @@
+import {
+  chmod,
+  link,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  symlink,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
+import type { StatFsOptions } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { SwapStep } from '../../src/content-swap/file-swap.ts'
+import { sideNames } from '../../src/content-swap/side-names.ts'
+import {
+  at,
+  bench,
+  clear,
+  common,
+  digestOf,
+  filesOf,
+  keptText,
+  removeOn,
+  replaceOn,
+  sideNamesIn,
+  text,
+  type Bench,
+  type Files,
+} from './changing.ts'
+
+const native = vi.hoisted(() => ({
+  fileSystem: undefined as bigint | undefined,
+  writes: undefined as string | undefined,
+}))
+
+vi.mock('node:fs/promises', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return {
+    ...actual,
+    statfs: async (path: string, options: StatFsOptions & { bigint: true }) => {
+      const found = await actual.statfs(path, options)
+      return native.fileSystem === undefined ? found : { ...found, type: native.fileSystem }
+    },
+    open: async (...args: Parameters<typeof actual.open>) => {
+      const file = await actual.open(...args)
+      if (native.writes !== undefined && String(args[0]).includes(native.writes))
+        file.write = (async () => {
+          throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' })
+        }) as typeof file.write
+      return file
+    },
+  }
+})
+
+let b: Bench
+let path: string
+
+beforeEach(async ({ skip }) => {
+  skip(process.platform !== 'linux')
+  b = await bench()
+  path = join(b.dir, 'note.md')
+  await writeFile(path, 'before')
+})
+
+afterEach(async () => {
+  native.fileSystem = undefined
+  native.writes = undefined
+  await clear(b)
+})
+
+const content = (file = path) => readFile(file, 'utf8')
+const conflict = (present: unknown) => ({
+  kind: 'rejected',
+  requestId: 'r',
+  reason: 'conflict',
+  present,
+})
+const refused = (reason: string) => ({ kind: 'rejected', requestId: 'r', reason })
+
+/** Runs `act` once, when a change has got as far as `step`. */
+function once(step: SwapStep, act: () => Promise<unknown>) {
+  let isDue = true
+  return async (done: SwapStep) => {
+    if (done !== step || !isDue) return
+    isDue = false
+    await act()
+  }
+}
+
+it('replaces a file whose content is the expected one, and leaves no name of its own', async () => {
+  await chmod(path, 0o640)
+  const answer = await replaceOn(filesOf(b), path, 'before', 'after')
+  expect(answer).toMatchObject({ kind: 'done', value: { writeEffect: 'replaced' } })
+  expect(answer).not.toHaveProperty('value.kept')
+  expect(await content()).toBe('after')
+  expect((await stat(path)).mode & 0o777).toBe(0o640)
+  expect(await sideNamesIn(b.dir)).toEqual([])
+})
+
+it('answers a conflict with what is there now and changes nothing', async () => {
+  await chmod(path, 0o755)
+  const before = await stat(path)
+  expect(await replaceOn(filesOf(b), path, 'something else', 'after')).toEqual(
+    conflict({ digest: digestOf('before'), executable: true }),
+  )
+  expect(await removeOn(filesOf(b), path, 'something else')).toEqual(
+    conflict({ digest: digestOf('before'), executable: true }),
+  )
+  expect(await stat(path)).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs })
+  expect(await content()).toBe('before')
+  expect(await sideNamesIn(b.dir)).toEqual([])
+})
+
+it('answers a conflict with the content when another file has taken the name since it was named', async () => {
+  const request = await at(path)
+  await writeFile(join(b.dir, 'other'), 'theirs')
+  await rename(join(b.dir, 'other'), path)
+  const answer = await filesOf(b).write({
+    ...request,
+    mode: 'replace',
+    bytes: text('after'),
+    expected: { digest: digestOf('before') },
+  })
+  expect(answer).toEqual(conflict({ digest: digestOf('theirs'), executable: false }))
+  expect(await content()).toBe('theirs')
+})
+
+it('checks the executable bit when it is asked to, and sets it when it is told to', async () => {
+  const files = filesOf(b)
+  const change = async (expected: object, executable?: boolean) =>
+    files.write({
+      ...(await at(path)),
+      mode: 'replace',
+      bytes: text('before'),
+      expected: { digest: digestOf('before'), ...expected },
+      ...(executable === undefined ? {} : { executable }),
+    })
+  await chmod(path, 0o644)
+  expect(await change({ executable: true })).toEqual(
+    conflict({ digest: digestOf('before'), executable: false }),
+  )
+  expect(await change({ executable: false }, true)).toMatchObject({ kind: 'done' })
+  expect((await stat(path)).mode & 0o777).toBe(0o755)
+  expect(await change({}, false)).toMatchObject({ kind: 'done' })
+  expect((await stat(path)).mode & 0o777).toBe(0o644)
+})
+
+it('creates a file where none is expected, whole, and answers a conflict where one is', async () => {
+  const files = filesOf(b)
+  const create = async (name: string, executable?: boolean) =>
+    files.write({
+      ...(await at(join(b.dir, name), b.dir)),
+      mode: 'create',
+      bytes: text('new'),
+      expected: 'absent',
+      ...(executable === undefined ? {} : { executable }),
+    })
+  expect(await create('note.md')).toEqual(
+    conflict({ digest: digestOf('before'), executable: false }),
+  )
+  expect(await create('run.sh', true)).toMatchObject({
+    kind: 'done',
+    value: { writeEffect: 'created' },
+  })
+  expect(await content(join(b.dir, 'run.sh'))).toBe('new')
+  expect((await stat(join(b.dir, 'run.sh'))).mode & 0o100).toBe(0o100)
+  expect((await stat(join(b.dir, 'run.sh'))).nlink).toBe(1)
+  expect(await readdir(b.dir)).toEqual(['note.md', 'run.sh'])
+})
+
+it('refuses conditions that do not go together before anything is touched', async () => {
+  const files = filesOf(b)
+  const digest = digestOf('before')
+  const bytes = text('after')
+  const own = await at(path)
+  const parent = await at(join(b.dir, 'new'), b.dir)
+  for (const answer of [
+    files.write({ ...own, mode: 'replace', bytes, expected: 'absent' }),
+    files.write({ ...own, mode: 'replace', bytes, expected: { digest }, expectedVersion: 'v' }),
+    files.write({ ...parent, mode: 'create', bytes, expected: { digest } }),
+    files.remove({ ...own, recursive: true, expected: { digest } }),
+    files.remove({ ...own, recursive: false, expected: { digest }, expectedVersion: 'v' }),
+  ])
+    expect(await answer).toEqual(refused('invalidInput'))
+  expect(await readdir(b.dir)).toEqual(['note.md'])
+  expect(await content()).toBe('before')
+})
+
+it('never turns a link into a file nor parts a file from its second name', async () => {
+  const files = filesOf(b)
+  const soft = join(b.dir, 'soft')
+  await symlink(path, soft)
+  expect(await replaceOn(files, soft, 'before', 'after')).toEqual(refused('unsupported'))
+  await link(path, join(b.dir, 'twin'))
+  const plain = async () =>
+    files.write({ ...(await at(path)), mode: 'replace', bytes: text('after') })
+  expect(await replaceOn(files, path, 'before', 'after')).toEqual(refused('unsupported'))
+  expect(await plain()).toEqual(refused('unsupported'))
+  expect(await removeOn(files, path, 'before')).toEqual(refused('unsupported'))
+  expect(await replaceOn(filesOf(b, { rooted: true }), path, 'before', 'after')).toEqual(
+    refused('notAuthorized'),
+  )
+  expect(await content(join(b.dir, 'twin'))).toBe('before')
+  expect((await stat(path)).nlink).toBe(2)
+})
+
+it('removes a file whose content is the expected one', async () => {
+  const answer = await removeOn(filesOf(b), path, 'before')
+  expect(answer).toMatchObject({ kind: 'done' })
+  expect(answer).not.toHaveProperty('value.kept')
+  expect(await readdir(b.dir)).toEqual([])
+})
+
+/** Writes into the file without a sign of it: the same length, the same times. */
+async function unseenWrite(to: string) {
+  const { atime, mtime } = await stat(path)
+  await writeFile(path, to)
+  await utimes(path, atime, mtime)
+}
+
+it('sets aside what another program wrote after the check, and says where', async () => {
+  const files = filesOf(b, { onStep: once('checked', () => unseenWrite('theirs')) })
+  const answer = await replaceOn(files, path, 'before', 'after')
+  expect(answer.kind).toBe('done')
+  expect(await content()).toBe('after')
+  expect(await keptText(files, answer)).toBe('theirs')
+  expect(await sideNamesIn(b.dir)).toEqual([])
+
+  const removing = filesOf(b, { onStep: once('checked', () => writeFile(path, 'late')) })
+  const removed = await removeOn(removing, path, 'after')
+  expect(await keptText(files, removed)).toBe('late')
+  expect(await readdir(b.dir)).toEqual([])
+})
+
+it('sets aside the whole of a write that was under way when the file was replaced', async () => {
+  const files = filesOf(b, {
+    onStep: once('checked', async () => {
+      const { open } = await import('node:fs/promises')
+      const file = await open(path, 'w')
+      setTimeout(() => void file.writeFile('their whole text').then(() => file.close()), 10)
+    }),
+  })
+  const answer = await replaceOn(files, path, 'before', 'after')
+  expect(await keptText(files, answer)).toBe('their whole text')
+})
+
+it('would lose it and say nothing if it went by the time and size of the file', async () => {
+  const files = filesOf(b)
+  const request = await at(path)
+  const versionNow = async () => {
+    const looked = await files.stat(request)
+    return looked.kind === 'done' ? looked.value.version : undefined
+  }
+  const { mtime } = await stat(path)
+  await utimes(path, mtime, mtime)
+  const expectedVersion = (await versionNow()) ?? ''
+  await unseenWrite('theirs')
+  expect(await versionNow()).toBe(expectedVersion)
+  const write = { ...request, mode: 'replace' as const, bytes: text('after') }
+  expect(await files.write({ ...write, expected: { digest: digestOf('before') } })).toEqual(
+    conflict({ digest: digestOf('theirs'), executable: false }),
+  )
+  expect(await files.write({ ...write, expectedVersion })).toMatchObject({ kind: 'done' })
+  expect(await content()).toBe('after')
+})
+
+it('sees another file take the name before the swap', async () => {
+  const other = join(b.dir, 'other')
+  await writeFile(other, 'theirs')
+  const files = filesOf(b, { onStep: once('linked', () => rename(other, path)) })
+  expect(await replaceOn(files, path, 'before', 'after')).toEqual(
+    conflict({ digest: digestOf('theirs'), executable: false }),
+  )
+  expect(await content()).toBe('theirs')
+  expect(await sideNamesIn(b.dir)).toEqual([])
+})
+
+it('answers a conflict with nothing there when the file went away', async () => {
+  const files = filesOf(b, { onStep: once('linked', () => rm(path)) })
+  expect(await replaceOn(files, path, 'before', 'after')).toEqual(conflict(null))
+  expect(await readdir(b.dir)).toEqual([])
+})
+
+it('keeps the file whole when the disk is full, with and without a condition', async () => {
+  native.writes = '.omne-new-'
+  const files = filesOf(b)
+  expect(await replaceOn(files, path, 'before', 'after')).toEqual(refused('capacity'))
+  expect(await files.write({ ...(await at(path)), mode: 'replace', bytes: text('after') })).toEqual(
+    refused('capacity'),
+  )
+  expect(await content()).toBe('before')
+  expect(await readdir(b.dir)).toEqual(['note.md'])
+})
+
+it('answers unknown, and loses nothing, when what was found cannot be set aside', async () => {
+  const files = filesOf(b, {
+    onStep: once('checked', async () => {
+      await writeFile(path, 'theirs')
+      native.writes = '.part-'
+    }),
+  })
+  expect(await replaceOn(files, path, 'before', 'after')).toEqual({
+    kind: 'unknown',
+    requestId: 'r',
+  })
+  expect(await content()).toBe('after')
+  native.writes = undefined
+  const listed = await filesOf(b).list(await at(b.dir))
+  expect(listed.kind === 'done' && listed.value.entries.map(entry => entry.name)).toEqual([
+    'note.md',
+  ])
+  const [id] = await readdir(join(b.state, 'overwritten'))
+  expect(await keptText(files, { value: { kept: { id } } })).toBe('theirs')
+})
+
+it('stops new changes at the bound of what is set aside, and goes on when it has been cleared', async () => {
+  let time = 1_000
+  const options = {
+    now: () => time,
+    limits: { overwrittenRetainedBytes: 6, overwrittenKeepMs: 100 },
+  }
+  const crossed = filesOf(b, {
+    ...options,
+    onStep: once('checked', () => writeFile(path, 'theirs')),
+  })
+  const answer = await replaceOn(crossed, path, 'before', 'after')
+  expect(answer.kind).toBe('done')
+  const files = filesOf(b, options)
+  expect(await replaceOn(files, path, 'after', 'more')).toEqual(refused('capacity'))
+  expect(await content()).toBe('after')
+  expect(await keptText(files, answer)).toBe('theirs')
+  time += 100
+  expect(await replaceOn(files, path, 'after', 'more')).toMatchObject({ kind: 'done' })
+  expect(await readdir(join(b.state, 'overwritten'))).toEqual([])
+})
+
+it('reads what was set aside by its id, a part at a time, only where the scope may read', async () => {
+  const files = filesOf(b, {
+    rooted: true,
+    onStep: once('checked', () => writeFile(path, 'theirs')),
+  })
+  const answer = await replaceOn(files, path, 'before', 'after')
+  if (answer.kind !== 'done' || answer.value.kept === undefined) throw new Error('nothing kept')
+  const { kept } = answer.value
+  expect(await files.readKept({ ...common, kept, offsetBytes: 1, limitBytes: 3 })).toMatchObject({
+    kind: 'done',
+    value: { path, digest: digestOf('theirs'), sizeBytes: 6, bytes: text('hei'), eof: false },
+  })
+  expect(await files.readKept({ ...common, kept: { id: '../work' } })).toEqual(refused('notFound'))
+  const elsewhere = await bench()
+  try {
+    const other = filesOf({ ...elsewhere, state: b.state }, { rooted: true })
+    expect(await other.readKept({ ...common, kept })).toEqual(refused('notAuthorized'))
+  } finally {
+    await clear(elsewhere)
+  }
+})
+
+it('says what it can do here, and refuses where it cannot instead of going by time and size', async () => {
+  const told = async (files: ReturnType<typeof filesOf>) => {
+    const answer = await files.stat({ ...(await at(path)), contentChecked: true })
+    return answer.kind === 'done' ? answer.value.contentChecked : undefined
+  }
+  expect(await told(filesOf(b))).toEqual({ kind: 'offered', by: 'link' })
+  const { createHostFiles } = await import('../../src/host-files.ts')
+  expect(await told(createHostFiles())).toEqual({ kind: 'absent', why: 'nowhereToKeep' })
+  expect(await replaceOn(createHostFiles(), path, 'before', 'after')).toEqual(
+    refused('unsupported'),
+  )
+  native.fileSystem = 0x4d44n
+  expect(await told(filesOf(b))).toEqual({ kind: 'absent', why: 'fileSystem' })
+  expect(await replaceOn(filesOf(b), path, 'before', 'after')).toEqual(refused('unsupported'))
+  expect(await removeOn(filesOf(b), path, 'before')).toEqual(refused('unsupported'))
+  expect(await content()).toBe('before')
+  expect(
+    await filesOf(b).write({ ...(await at(path)), mode: 'replace', bytes: text('plain') }),
+  ).toMatchObject({ kind: 'done' })
+})
+
+it('lets a file be read below a root while it is being changed', async () => {
+  const reader = filesOf(b, { rooted: true })
+  const request = await at(path)
+  let reading: ReturnType<typeof reader.read> | undefined
+  const writer = filesOf(b, {
+    rooted: true,
+    onStep: once('linked', async () => {
+      reading = reader.read(request)
+      await new Promise(resolve => setTimeout(resolve, 30))
+    }),
+  })
+  expect(await replaceOn(writer, path, 'before', 'after')).toMatchObject({ kind: 'done' })
+  const read = await reading
+  // The file it was named by has been replaced, or was opened before: never a refusal for a second name.
+  expect(read).toMatchObject(
+    read?.kind === 'done' ? { value: { bytes: text('before') } } : { reason: 'conflict' },
+  )
+})
+
+it('takes the changes of one name in turn, and gives up on a turn that does not come', async () => {
+  const order: string[] = []
+  const first = filesOf(b, {
+    onStep: once('linked', async () => {
+      order.push('first in')
+      await new Promise(resolve => setTimeout(resolve, 100))
+      order.push('first out')
+    }),
+  })
+  const request = {
+    ...(await at(path)),
+    mode: 'replace' as const,
+    bytes: text('second'),
+    expected: { digest: digestOf('before') },
+  }
+  const changing = replaceOn(first, path, 'before', 'first')
+  while (order.length === 0) await new Promise(resolve => setTimeout(resolve, 1))
+  expect(await filesOf(b, { limits: { writeWaitMs: 20 } }).write(request)).toEqual(
+    refused('unavailable'),
+  )
+  const waited = filesOf(b).write(request)
+  expect(await changing).toMatchObject({ kind: 'done' })
+  expect(await waited).toEqual(conflict({ digest: digestOf('first'), executable: false }))
+  expect(order).toEqual(['first in', 'first out'])
+})
+
+type Change = (files: Files, other: string) => Promise<unknown>
+const everyOtherChange: readonly (readonly [string, Change])[] = [
+  [
+    'replace',
+    async files => files.write({ ...(await at(path)), mode: 'replace', bytes: text('x') }),
+  ],
+  [
+    'create',
+    async files => files.write({ ...(await at(path, b.dir)), mode: 'create', bytes: text('x') }),
+  ],
+  ['remove', async files => files.remove({ ...(await at(path)), recursive: false })],
+  [
+    'move',
+    async (files, other) =>
+      files.move({
+        ...(await at(path)),
+        target: { path: other, named: (await at(other, b.dir)).named },
+        replace: false,
+      }),
+  ],
+  [
+    'copy over it',
+    async (files, other) => {
+      await writeFile(other, 'other')
+      const target = { path, named: (await at(path)).named }
+      return files.copy({ ...(await at(other)), target, replace: true })
+    },
+  ],
+  [
+    'batch',
+    async files => {
+      const { named } = await at(path)
+      const looked = await files.stat(await at(path))
+      const expectedVersion = looked.kind === 'done' ? looked.value.version : ''
+      return files.commitBatch({
+        ...common,
+        entries: [{ path, named, bytes: text('x'), expectedVersion }],
+      })
+    },
+  ],
+]
+
+it.each(everyOtherChange)(
+  'lets no %s of its own in between the check and the swap',
+  async (_, change) => {
+    let isDone = false
+    let other: Promise<unknown> | undefined
+    const files = filesOf(b, {
+      onStep: once('checked', async () => {
+        other = change(filesOf(b), join(b.dir, 'other')).finally(() => (isDone = true))
+        await new Promise(resolve => setTimeout(resolve, 60))
+        expect(isDone).toBe(false)
+        expect(await content()).toBe('before')
+      }),
+    })
+    const answer = await replaceOn(files, path, 'before', 'after')
+    expect(answer).toMatchObject({ kind: 'done' })
+    expect(answer).not.toHaveProperty('value.kept')
+    await other
+    expect(isDone).toBe(true)
+    expect(await sideNamesIn(b.dir)).toEqual([])
+  },
+)
+
+it.each([
+  ['a short name', 'note.md'],
+  ['a name as long as a name may be', `${'文'.repeat(84)}.md`],
+])('clears what a stopped change left beside %s before it reads or lists', async (_, name) => {
+  const file = join(b.dir, name)
+  await writeFile(file, 'now')
+  const sides = sideNames(name)
+  const files = filesOf(b, { rooted: true })
+
+  await link(file, join(b.dir, sides.held))
+  expect(await files.read(await at(file))).toMatchObject({ kind: 'done' })
+  expect(await sideNamesIn(b.dir)).toEqual([])
+
+  await writeFile(join(b.dir, sides.held), 'what was there')
+  await writeFile(join(b.dir, sides.staged), 'now')
+  const listed = await files.list(await at(b.dir))
+  expect(JSON.stringify(listed)).not.toContain('.omne-')
+  const kept = await readdir(join(b.state, 'overwritten'))
+  expect(kept).toHaveLength(1)
+  const read = await files.readKept({ ...common, kept: { id: kept[0] ?? '' } })
+  expect(read).toMatchObject({ value: { path: file, bytes: text('what was there') } })
+})
+
+it('keeps what a stopped removal left, though its name is gone and too long to be told', async () => {
+  const name = `${'文'.repeat(84)}.md`
+  const side = sideNames(name).held
+  await writeFile(join(b.dir, side), 'removed')
+  await filesOf(b).list(await at(b.dir))
+  expect(await readdir(b.dir)).toEqual(['note.md'])
+  expect(await readdir(join(b.state, 'overwritten'))).toHaveLength(1)
+})
+
+it('leaves alone what only looks like a name of its own', async () => {
+  const strange = '.omne-held-0123456789abcdef-note.md'
+  await writeFile(join(b.dir, strange), 'mine')
+  await filesOf(b).list(await at(b.dir))
+  expect(await content(join(b.dir, strange))).toBe('mine')
+})

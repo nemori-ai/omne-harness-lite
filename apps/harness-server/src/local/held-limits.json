@@ -590,6 +590,15 @@
       "returned": "关闭标签 `packages/execution/browser/src/instance.ts#this.open_.delete(tab.id)`；闲置超过 `tabIdleMs` 的 agent 标签由 `reclaimIdle` 关闭并归还；作用域释放时 `release` 关闭本作用域的标签；浏览器进程结束或实例停止时 `packages/execution/browser/src/instance.ts#this.open_.clear()`；进程退出时随进程清空",
       "whenFull": "答 capacity（`packages/execution/browser/src/instance.ts#return rejected('capacity')`），工具回执提示先关一个标签",
       "guard": "`apps/harness-server/tests/rows/execution-host/browser-seat.spec.ts#applies the configured tab limit and read maximum to every tenant browser`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_OVERWRITTEN.retainedBytes",
+      "holds": "按内容改文件的当口别的程序写进去的那一份，和停在半路的一次改动留下的那一份：存下的字节",
+      "taken": "存下时 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#await rename(partial, join(directory, id))`",
+      "returned": "留满 LOCAL_OVERWRITTEN.keepMs 之后，下一次要存或要改时清掉 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#if (expired(Number(keptAtMs)))`；没写完就停下的那一份照同样的期限清，所以进程中途退出也归还",
+      "whenFull": "不开始新的按内容改与删，答 capacity（`packages/execution/execution-environment-host-local/src/content-swap/file-changes.ts#(await kept.hasRoom()) ? { expected, kept } : 'capacity'`），文件不变；不先清没到期的。已经换上之后才发现的那一份照样存",
+      "guard": "`packages/execution/execution-environment-host-local/tests/content-swap/changes.spec.ts#stops new changes at the bound of what is set aside, and goes on when it has been cleared`"
     }
   ]
 }

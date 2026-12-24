@@ -38,12 +38,18 @@ export type {
 
 export { filesFacility, nameGlob } from './facilities/files.ts'
 export type {
+  ContentCheckedChanges,
+  ExpectedContent,
   FileBatchOutcome,
   FileBatchRecognition,
   FileBatchRef,
+  FileContent,
+  FileContentConflict,
+  FileDigest,
   FileEntry,
   FileIdentity,
   FileInformation,
+  FileKeptRef,
   FileRequest,
   FileSearchEnd,
   FileSearchHit,
@@ -57,6 +63,7 @@ export type {
   FileVersion,
   FileWriteResult,
   HandleGeneration,
+  KeptFile,
   ObjectToken,
 } from './facilities/files.ts'
 

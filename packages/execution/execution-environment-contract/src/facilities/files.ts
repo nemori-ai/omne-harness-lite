@@ -21,8 +21,38 @@ export type FileIdentity = {
   readonly version: FileVersion
 }
 
+export type FileDigest = `sha256:${string}`
+
+export type FileContent = { readonly digest: FileDigest; readonly executable: boolean }
+
+export type ExpectedContent = Pick<FileContent, 'digest'> & Partial<Pick<FileContent, 'executable'>>
+
+export type FileContentConflict = {
+  readonly kind: 'rejected'
+  readonly requestId: string
+  readonly reason: 'conflict'
+  readonly present: FileContent | null
+}
+
+export type FileKeptRef = { readonly id: string }
+
+export type KeptFile = {
+  readonly path: string
+  readonly keptAtMs: number
+  readonly digest: FileDigest
+  readonly sizeBytes: number
+}
+
+export type ContentCheckedChanges =
+  | { readonly kind: 'offered'; readonly by: 'exchange' | 'link' }
+  | {
+      readonly kind: 'absent'
+      readonly why: 'fileSystem' | 'nowhereToKeep' | 'platform'
+    }
+
 export type FileWriteResult = FileIdentity & {
   readonly writeEffect?: 'created' | 'in-place' | 'replaced'
+  readonly kept?: FileKeptRef
 }
 
 export type FileInformation = FileIdentity & {
@@ -133,14 +163,18 @@ export interface FileSystemFacility<P> {
       }
     >
   >
-  stat(request: FileRequest<P>): Promise<FacilityResult<FileInformation>>
+  stat(
+    request: FileRequest<P> & { readonly contentChecked?: true },
+  ): Promise<FacilityResult<FileInformation & { readonly contentChecked?: ContentCheckedChanges }>>
   write(
     request: FileRequest<P> & {
       readonly bytes: Uint8Array
       readonly mode: 'create' | 'replace'
       readonly expectedVersion?: FileVersion
+      readonly expected?: ExpectedContent | 'absent'
+      readonly executable?: boolean
     },
-  ): Promise<FacilityResult<FileWriteResult>>
+  ): Promise<FacilityResult<FileWriteResult> | FileContentConflict>
   close(
     request: FileRequest<P> & { readonly handle: HandleGeneration },
   ): Promise<FacilityResult<{ readonly handle: HandleGeneration }>>
@@ -169,8 +203,27 @@ export interface FileSystemFacility<P> {
     request: FileRequest<P> & {
       readonly recursive: boolean
       readonly expectedVersion?: FileVersion
+      readonly expected?: ExpectedContent
     },
-  ): Promise<FacilityResult<{ readonly removed: ObjectToken }>>
+  ): Promise<
+    | FacilityResult<{ readonly removed: ObjectToken; readonly kept?: FileKeptRef }>
+    | FileContentConflict
+  >
+  readKept(
+    request: FacilityRequest<P> & {
+      readonly kept: FileKeptRef
+      readonly offsetBytes?: number
+      readonly limitBytes?: number
+    },
+  ): Promise<
+    FacilityResult<
+      KeptFile & {
+        readonly bytes: Uint8Array
+        readonly nextOffsetBytes: number
+        readonly eof: boolean
+      }
+    >
+  >
   move(
     request: FileRequest<P> & {
       readonly target: FileTarget
@@ -217,6 +270,7 @@ export const filesFacility: FacilityDescriptor<'files'> = describeFacility('file
   search: 'guarded',
   mkdir: 'guarded',
   remove: 'guarded',
+  readKept: 'guarded',
   move: 'guarded',
   copy: 'guarded',
   commitBatch: 'guarded',

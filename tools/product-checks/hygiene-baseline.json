@@ -222,7 +222,7 @@
       },
       "packages/execution/execution-environment-contract/src/testing/memory-files.ts": {
         "count": 1,
-        "longest": 262
+        "longest": 258
       },
       "packages/execution/execution-environment-contract/src/testing/scripted-terminal.ts": {
         "count": 1,
@@ -242,7 +242,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-files.ts": {
         "count": 2,
-        "longest": 612
+        "longest": 610
       },
       "packages/execution/execution-environment-host-local/src/host-paths.ts": {
         "count": 2,
