@@ -91,10 +91,13 @@ describe('messages between agents on the release tree', () => {
         expect(got[0]).toContain('What that session is to yours: unrelated')
         expect(woken.entries.filter(entry => entry.kind === 'message.user')).toHaveLength(1)
 
+        // What a message brings names the session it came from; the calls a session made itself are told to it too.
         for (const session of [ids.a, ids.archived])
-          expect(reminders(await historyOf(tree, session)).some(text => text.includes('to '))).toBe(
-            false,
-          )
+          expect(
+            reminders(await historyOf(tree, session)).filter(text =>
+              text.includes('From session: '),
+            ),
+          ).toEqual([])
         expect(await (await registryAs(tree, ids.a)).made()).toEqual([])
       })
       expect(exitCode).toBe(0)
