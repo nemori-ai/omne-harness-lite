@@ -107,17 +107,14 @@ describe('the adoption kept for each tenant', () => {
 const item = (revision: string): EndpointSettingRead => ({ kind: 'unset', revision })
 
 function settingsWorld() {
-  const reads: TenantId[] = []
+  const reads: string[] = []
   let answer: 'unknown' | undefined
   let stamp: string | undefined = 's1'
   const settings = keptSettings(
-    async who => {
-      reads.push(who)
+    async (who, endpoint) => {
+      reads.push(`${who === home ? 'home' : 'away'} ${endpoint}`)
       if (answer !== undefined) return answer
-      return new Map([
-        ['docs', new Map([['target', item(String(reads.length))]])],
-        ['wiki', new Map([['target', item('w')]])],
-      ])
+      return new Map([['target', item(String(reads.length))]])
     },
     () => stamp,
   )
@@ -133,21 +130,21 @@ function settingsWorld() {
   }
 }
 
-describe('the settings kept for each tenant', () => {
-  it('reads a tenant once for all its endpoints asked at the same time', async () => {
+describe('the settings kept for each endpoint', () => {
+  it('reads each endpoint alone, once for the same endpoint asked at the same time', async () => {
     const w = settingsWorld()
-    const [docs, wiki, none] = await Promise.all([
+    const [docs, again, wiki] = await Promise.all([
+      w.settings(home, 'docs'),
       w.settings(home, 'docs'),
       w.settings(home, 'wiki'),
-      w.settings(home, 'none'),
     ])
-    expect(w.reads).toEqual([home])
+    expect(w.reads).toEqual(['home docs', 'home wiki'])
     expect(docs).toEqual(new Map([['target', item('1')]]))
-    expect(wiki).toEqual(new Map([['target', item('w')]]))
-    expect(none).toEqual(new Map())
+    expect(again).toBe(docs)
+    expect(wiki).toEqual(new Map([['target', item('2')]]))
   })
 
-  it('reads the tenant again when the stamp moves, and each time while it cannot be told', async () => {
+  it('reads the endpoint again when the stamp moves, and each time while it cannot be told', async () => {
     const w = settingsWorld()
     await w.settings(home, 'docs')
     await w.settings(home, 'docs')
@@ -172,6 +169,6 @@ describe('the settings kept for each tenant', () => {
     const w = settingsWorld()
     await w.settings(home, 'docs')
     await w.settings(away, 'docs')
-    expect(w.reads).toEqual([home, away])
+    expect(w.reads).toEqual(['home docs', 'away docs'])
   })
 })

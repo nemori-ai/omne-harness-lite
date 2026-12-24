@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import * as agent from '@omne-harness/agent'
 import { describeImport, memberPath, walkModules, type ModuleKind } from './module-graph.ts'
 
+const testingEntry = await import('@omne-harness/agent/testing')
+
 function forbidden(specifier: string): boolean {
   return (
     specifier === '@deepseek-ai/cordis' ||
@@ -44,8 +46,8 @@ it('root entry exports the loop engine, the official loop definition and the two
   ])
 })
 
-it('testing entry exports the memory Journal, the scripted doubles, the clock, the assembly and a Model call waiting with no loop', async () => {
-  const testing = await import('@omne-harness/agent/testing')
+it('testing entry exports the memory Journal, the scripted doubles, the clock, the assembly and a Model call waiting with no loop', () => {
+  const testing = testingEntry
   expect(Object.keys(testing).sort()).toEqual([
     'TEST_OWNER',
     'createManualAgentClock',

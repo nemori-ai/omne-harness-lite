@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('publishes the authorization shapes: the decision, the system action decision with its matrix, the evidence, the permits and the reference pieces', async () => {
-  const root = (await import('@omne-harness/authorization')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/authorization')
+
+it('publishes the authorization shapes: the decision, the system action decision with its matrix, the evidence, the permits and the reference pieces', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
       'noArguments',

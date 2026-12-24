@@ -3,6 +3,7 @@ import type {
   InspectionNow,
   InspectionReason,
   InspectionResult,
+  PageThere,
   SeenResult,
   TryoutReason,
 } from '@omne-harness/interface-protocol'
@@ -30,6 +31,7 @@ export type Answer =
       reason: InspectionReason
       tryout?: TryoutReason
       parts?: readonly string[]
+      pages?: readonly PageThere[]
     }>
   | Readonly<{ kind: 'client-absent' }>
   | Readonly<{
@@ -79,6 +81,14 @@ export type LedgerEffect =
 
 export type LedgerPolicy = Readonly<{ dueMs: number; perTenant: number }>
 
+const STEP_MS = 1_500
+
+/** How long one request may take: the policy's time to draw, and what the request itself asked to wait and do. */
+export const allowedMs = (asked: InspectionFrame, { dueMs }: LedgerPolicy): number =>
+  dueMs +
+  (asked.until?.seconds ?? 0) * 1_000 +
+  ('steps' in asked ? (asked.steps?.length ?? 0) * STEP_MS : 0)
+
 export const EMPTY_LEDGER: Ledger = Object.freeze({ pending: new Map(), clients: new Map() })
 
 const without = <V>(map: ReadonlyMap<string, V>, key: string): ReadonlyMap<string, V> => {
@@ -121,7 +131,7 @@ function ask(ledger: Ledger, event: Extract<LedgerEvent, { kind: 'ask' }>, polic
   const pending = withEntry(ledger.pending, asked.request, {
     tenant,
     client,
-    due: now + policy.dueMs,
+    due: now + allowedMs(asked, policy),
     want,
   })
   return {
@@ -154,6 +164,7 @@ function deliver(
           reason: result.reason,
           ...(result.tryout !== undefined && { tryout: result.tryout }),
           ...(result.parts !== undefined && { parts: result.parts }),
+          ...(result.pages !== undefined && { pages: result.pages }),
         }
       : event.kind === 'deliver-seen'
         ? { kind: 'seen', seen: result, met: event.met }

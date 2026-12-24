@@ -28,7 +28,10 @@ function seals(before: Growing, block: ModelBlock): boolean {
     case 'voice':
       return block.kind === 'voice' && ('ref' in block || extendsValue(before, block.inline))
     case 'tool-arguments':
-      return block.kind === 'tool_call'
+      return (
+        block.kind === 'tool_call' ||
+        (block.kind === 'tool_call_unparsed' && extendsValue(before, block.raw))
+      )
   }
 }
 

@@ -36,10 +36,7 @@ const json = z.unknown().refine(value => 'ok' in judgeJsonValue(value), 'invalid
 const block = z.unknown().refine(value => 'ok' in judgeContentBlock(value), 'invalid ContentBlock')
 const modelBlock = z.unknown().refine(value => {
   const judged = judgePart(value)
-  return (
-    'ok' in judged &&
-    !['tool_call_incomplete', 'tool_call_unparsed', 'tool_result'].includes(judged.ok.kind)
-  )
+  return 'ok' in judged && !['tool_call_incomplete', 'tool_result'].includes(judged.ok.kind)
 }, 'invalid ModelBlock')
 const reference = z
   .object({

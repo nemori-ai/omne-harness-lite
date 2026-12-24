@@ -24,7 +24,7 @@ import {
   type Target,
   type Wanted,
 } from '@omne-harness/plugin-protocol'
-import { CATALOG } from '@omne-harness/dynamis'
+import { declaredPoints } from './declared-points.ts'
 import { placedAt, type PlacedData } from './placed.ts'
 
 export type ServerEntry = Readonly<{
@@ -300,16 +300,7 @@ const uniqueOf = (lacks: readonly Absent[]): readonly Absent[] =>
   )
 
 function withOwnPoints(ports: ServerInstallPorts, members: readonly Member[]): ServerInstallPorts {
-  const declared = new Map(
-    members.flatMap(member =>
-      member.point === CATALOG &&
-      'data' in member &&
-      typeof member.data === 'object' &&
-      member.data !== null
-        ? [[member.key, member.data as PointRules] as const]
-        : [],
-    ),
-  )
+  const declared = declaredPoints(members)
   if (declared.size === 0) return ports
   return {
     ...ports,

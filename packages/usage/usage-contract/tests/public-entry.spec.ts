@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { addLexemes } from '@omne-harness/usage-contract'
 
+const rootEntry = await import('@omne-harness/usage-contract')
+
 describe('the usage contract entry', () => {
-  it('exports the folding functions and the value lists, nothing that needs Cordis or storage', async () => {
-    const root = (await import('@omne-harness/usage-contract')) as Record<string, unknown>
+  it('exports the folding functions and the value lists, nothing that needs Cordis or storage', () => {
+    const root = rootEntry as Record<string, unknown>
     expect(Object.keys(root).sort()).toEqual([
       'CACHE_LOSS_KINDS',
       'TOKEN_KINDS',

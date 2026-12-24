@@ -46,14 +46,10 @@ const plugin = createAssetsAccessPlugin({
       return releaseSearchConfigurations().find(item => item.name === row.capability.name)?.holding
         .ref.holding
     }
-    const declared = await ctx.get(tenantAssetSettingsKey)?.declared(tenant.value)
-    return declared === undefined || declared === 'unknown'
-      ? undefined
-      : declared.find(
-          item =>
-            item.ref.asset.category === row.capability.category &&
-            item.ref.asset.name === row.capability.name,
-        )?.ref.holding
+    const declared = await ctx
+      .get(tenantAssetSettingsKey)
+      ?.declaredHolding(tenant.value, row.capability)
+    return declared === undefined || declared === 'unknown' ? undefined : declared.ref.holding
   },
   settings: settingsOf,
   categories: ctx => ctx.get(assetCategoriesKey)?.view,

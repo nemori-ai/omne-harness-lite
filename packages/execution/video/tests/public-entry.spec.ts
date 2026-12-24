@@ -2,6 +2,8 @@ import fc from 'fast-check'
 import { expect, it } from 'vitest'
 import { frameTimes, videoReader } from '@omne-harness/video'
 
+const rootEntry = await import('@omne-harness/video')
+
 const TOOLS = { ffmpeg: '/bin/false', ffprobe: '/bin/false' }
 const BUDGET = {
   maxConcurrent: 1,
@@ -12,8 +14,8 @@ const BUDGET = {
   timeoutMs: 1,
 }
 
-it('the root entry exports the reader, the frame times and the shortest sound', async () => {
-  const root = (await import('@omne-harness/video')) as Record<string, unknown>
+it('the root entry exports the reader, the frame times and the shortest sound', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).toSorted()).toEqual([
     'SHORTEST_AUDIO_SECONDS',
     'frameTimes',

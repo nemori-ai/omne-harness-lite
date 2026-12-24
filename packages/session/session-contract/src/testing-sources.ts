@@ -94,7 +94,10 @@ export function testingIntakeGuards(
   const sources = testingInputSources()
   const derived = testingDerivedInputs(sources)
   const subject = given ?? undefined
-  return withIntakeTerms([], prepareIntakeTerms(command, { subject, sources, derived }))
+  return withIntakeTerms(
+    [],
+    prepareIntakeTerms(command, { subject, sources, derived, access: 'allowed' }),
+  )
 }
 
 export type TestingWriterOptions = Readonly<{
@@ -121,7 +124,7 @@ export function testingWriter<P>(options: TestingWriterOptions) {
       const budget = await budgetTermsOf(options.budget, command)
       return withIntakeTerms(
         guards,
-        prepareIntakeTerms(command, { subject, sources, derived, budget }),
+        prepareIntakeTerms(command, { subject, sources, derived, budget, access: 'allowed' }),
       )
     },
     entries: (): IntakeTerms['derived'] => prepareEntriesTerms(derived),

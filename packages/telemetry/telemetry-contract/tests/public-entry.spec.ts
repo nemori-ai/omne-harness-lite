@@ -3,6 +3,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+const rootEntry = await import('@omne-harness/telemetry-contract')
+const testingEntry = await import('@omne-harness/telemetry-contract/testing')
+
 const member = fileURLToPath(new URL('../', import.meta.url))
 const dist = join(member, 'dist/')
 const IMPORT_SPECIFIER =
@@ -47,8 +50,8 @@ function routesToCordis(directory: string, route: readonly string[]): string[][]
 }
 
 describe('public entries', () => {
-  it('the root entry exports the pure contract values', async () => {
-    const root = await import('@omne-harness/telemetry-contract')
+  it('the root entry exports the pure contract values', () => {
+    const root = rootEntry
 
     expect(Object.keys(root).sort()).toEqual([
       'DISCARD_REASONS',
@@ -64,8 +67,8 @@ describe('public entries', () => {
     ])
   })
 
-  it('the testing entry exports the capturing double', async () => {
-    const testing = await import('@omne-harness/telemetry-contract/testing')
+  it('the testing entry exports the capturing double', () => {
+    const testing = testingEntry
 
     expect(Object.keys(testing)).toEqual(['createCapturingTelemetry'])
   })

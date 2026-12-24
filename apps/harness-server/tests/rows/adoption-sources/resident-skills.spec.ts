@@ -5,6 +5,7 @@ import { capabilityId } from '@omne-harness/assets'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { decide, type ResidentSegment } from '@omne-harness/session-contract'
+import { testingIntakeGuards } from '@omne-harness/session-contract/testing'
 import type { CatalogEntry } from '@omne-harness/skill-contract'
 import { AdoptionSourcesImpl } from '../../../src/rows/adoption-sources/sources.ts'
 import { plannedResidents } from '../../../src/rows/adoption-sources/residents.ts'
@@ -128,7 +129,9 @@ describe('a definition that keeps Skills resident: what the creation adopts', ()
     expect(asked).toEqual([{ tenant: access.tenant, names: ['tidy-notes', 'off'] }])
 
     // The session writes the segment once, in the same commit as the adoption.
-    const decision = decide(null, command, guards, null, { compaction: null })
+    const decision = decide(null, command, [...guards, ...testingIntakeGuards(command)], null, {
+      compaction: null,
+    })
     if (decision.kind !== 'entries') throw new Error(JSON.stringify(decision))
     const written = decision.entries.filter(
       entry => entry.kind === 'session.prompt-segment-admitted',

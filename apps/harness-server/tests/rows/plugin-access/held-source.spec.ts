@@ -187,6 +187,7 @@ describe('the plugins a tenant holds, as a source', () => {
       const source = createHeldSource({
         ...ports,
         io: {
+          stamp: async () => ({ size: 0n, mtimeNs: 0n, ctimeNs: 0n, ino: 0n }),
           digest: async () => ({ digest: '', text: null }),
           async range(path, offset, length) {
             ranges.push(length)

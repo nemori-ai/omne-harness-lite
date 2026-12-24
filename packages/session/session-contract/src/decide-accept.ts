@@ -1,6 +1,6 @@
 import { acceptedOrdinary } from './accepted-ordinary.ts'
 import { declaredEntries } from './declared-entries.ts'
-import { admitInput } from './decide-intake.ts'
+import { admitInput, intakeAccessVerdictOf } from './decide-intake.ts'
 import { completeEvidence, entries, invalid, rejected, sessionOrigin } from './decision-support.ts'
 import { encodeEntry } from './entries.ts'
 import { pendingIntakeCount, type SessionIntakeLimits } from './intake.ts'
@@ -26,7 +26,7 @@ export function decideAccept(
       return rejectedInput(route.reason)
     case 'card':
     case 'business':
-      return acceptRouted(command)
+      return acceptRouted(command, reads)
     case 'queue':
       return acceptQueued(snapshot, command, route.destination, { limits, reads })
   }
@@ -38,13 +38,15 @@ function rejectedInput(reason: Extract<AcceptRoute, { kind: 'rejected' }>['reaso
   return invalid('value', 'the input has no identity or no content')
 }
 
-function acceptRouted(command: AcceptCommand): Decision {
+function acceptRouted(command: AcceptCommand, reads: DecideReads): Decision {
   const { value } = command.input
   if (value.kind === 'ordinary') return invalid('value', 'not a routed input')
   if (command.input.reselect !== undefined) return invalid('reselect', MEMBER_ONLY)
   const source = value.kind === 'card-decision' ? value.decision : value.input
   if (!completeEvidence(source) || !completeEvidence(value.destination))
     return invalid('value', 'incomplete route evidence')
+  const verdict = intakeAccessVerdictOf(reads)
+  if ('kind' in verdict) return verdict
   const routed = encodeEntry(
     {
       kind: 'intake.routed',
@@ -54,6 +56,7 @@ function acceptRouted(command: AcceptCommand): Decision {
         value,
         state: 'pending',
       },
+      verdict,
     },
     sessionOrigin(source),
   )
@@ -77,15 +80,18 @@ function acceptQueued(
     return invalid('value.input', 'an input of that identity was already accepted')
   const admitted = admitInput(value, pendingIntakeCount(snapshot), { reads, limits }, 'value')
   if ('kind' in admitted) return admitted
+  const verdict = intakeAccessVerdictOf(reads)
+  if ('kind' in verdict) return verdict
   const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
   if (reselect === undefined)
-    return entries(acceptedOrdinary(value, destination, run, admitted.source))
+    return entries(acceptedOrdinary(value, destination, run, admitted.source, verdict))
   if (admitted.source.entry !== 'login') return invalid('reselect', MEMBER_ONLY)
   return acceptReselecting(snapshot, command.input.operation, reselect, [
     value,
     destination,
     run,
     admitted.source,
+    verdict,
   ])
 }
 
@@ -93,7 +99,7 @@ function acceptReselecting(
   snapshot: WorkSnapshot,
   operation: AcceptCommand['input']['operation'],
   reselect: NonNullable<AcceptCommand['input']['reselect']>,
-  [value, destination, run, source]: Parameters<typeof acceptedOrdinary>,
+  [value, destination, run, source, verdict]: Parameters<typeof acceptedOrdinary>,
 ): Decision {
   const choice = { name: reselect.loop, authorization: reselect.authorization }
   const wrong = loopChoiceProblem(snapshot, choice, { choice: 'reselect', name: 'reselect.loop' })
@@ -107,5 +113,5 @@ function acceptReselecting(
   const started = snapshot.run.kind === 'active' ? snapshot.run.loop : undefined
   const held = run !== null && !(started?.kind === 'named' && started.name === reselect.loop)
   const taken = held ? { ...value, afterRun: true as const } : value
-  return entries([...reselected, ...acceptedOrdinary(taken, destination, run, source)])
+  return entries([...reselected, ...acceptedOrdinary(taken, destination, run, source, verdict)])
 }

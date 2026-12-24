@@ -23,6 +23,7 @@ import {
   succeeded,
   evidence,
   adoption,
+  testingIntakeGuards,
 } from '@omne-harness/session-contract/testing'
 import { tenantCodec } from '@omne-harness/legal-identity'
 
@@ -62,9 +63,8 @@ export function rows(
   facts: InitializationGuardFacts,
   previous: WorkSnapshot | null = null,
 ): CommittedBatch {
-  const decision = decide(previous, command, [initializationFixtureGuard(facts)], null, {
-    compaction: null,
-  })
+  const guards = [initializationFixtureGuard(facts), ...testingIntakeGuards(command)]
+  const decision = decide(previous, command, guards, null, { compaction: null })
   if (decision.kind !== 'entries') throw new Error(JSON.stringify(decision))
   const revision = String(Number(previous?.revision ?? '0') + 1) as CommittedBatch['revision']
   return {

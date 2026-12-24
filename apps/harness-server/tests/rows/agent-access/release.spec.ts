@@ -392,10 +392,7 @@ describe('the loop of a session over agent/v1 on the release tree (C401, C402, C
 
         const other = await stranger(tree)
         const theirs = { tenant: other.tenant, session }
-        expect(await other.agent['read-session-loop'](theirs)).toEqual({
-          outcome: 'not-found',
-          body: {},
-        })
+        expect(await other.agent['read-session-loop'](theirs)).toEqual({ outcome: 'denied' })
         expect(await other.agent['read-session-loop'](at)).toEqual({ outcome: 'denied' })
         for (const where of [theirs, at]) {
           const refused = other.agent.observe['observe-session-loop'](where, {

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
-it('publishes exactly the inventoried runtime values', async () => {
-  const root = await import('@omne-harness/request-context-contract')
+
+const rootEntry = await import('@omne-harness/request-context-contract')
+it('publishes exactly the inventoried runtime values', () => {
+  const root = rootEntry
   expect(Object.keys(root).sort()).toEqual([
     'LAYER_ORDER',
     'OPENING_PLACEHOLDERS',

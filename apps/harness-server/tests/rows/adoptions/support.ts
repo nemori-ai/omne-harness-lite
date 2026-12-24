@@ -138,6 +138,8 @@ export async function withLiveTree<T>(
     ...(options.entryObjects === undefined ? {} : { entryObjects: options.entryObjects }),
     stopAfterStartup: false,
     stop: stop.signal,
+    // Every row of this tree starts; how long that takes on a busy machine is not what these tests check.
+    readinessTimeoutMs: 60_000,
   })
   try {
     const services = await Promise.race([

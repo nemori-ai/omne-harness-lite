@@ -301,13 +301,16 @@ describe('what the decoder refuses', () => {
       [created, ...messageItem(0, 'm1', 'x'), stream.completed(), created],
       'content-after-finish',
     ],
-    [
-      'tool arguments that are not JSON',
-      [created, ...callItem(0, 'fc_1', 'c1', '{'), stream.completed()],
-      'tool-arguments-invalid',
-    ],
   ] as const)('refuses %s', (_case, frames, diagnostic) => {
     expect(run(frames as readonly PiProtocolFrame[]).fault).toEqual(protocol(diagnostic))
+  })
+
+  it('gives a call whose arguments are not JSON as the text it came with', () => {
+    const { facts, fault } = run([created, ...callItem(0, 'fc_1', 'c1', '{'), stream.completed()])
+    expect(fault).toBeNull()
+    expect(facts.filter(fact => fact.kind === 'block-seal')).toMatchObject([
+      { block: { kind: 'tool_call_unparsed', callId: 'c1', raw: '{' } },
+    ])
   })
 
   it('refuses a frame after the decoder ended, and a second end', () => {

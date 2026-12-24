@@ -1,3 +1,5 @@
+// @module-tag slow
+// Slow: it reads and parses every source and style file of the application.
 // @module-tag source-text
 import { describe, expect, it } from 'vitest'
 

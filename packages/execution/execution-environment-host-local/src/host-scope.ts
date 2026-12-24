@@ -238,10 +238,13 @@ export async function forceStopScope(input: {
   if (stopped.kind !== 'exited' || (stopped.code !== 0 && stopped.code !== 5))
     return { status: 'unconfirmed' }
   if (input.launcherExited !== undefined) {
+    let timer: ReturnType<typeof setTimeout> | undefined
     const exited = await Promise.race([
       input.launcherExited.then(() => true),
-      delay(Math.max(0, left())).then(() => false),
-    ])
+      new Promise<false>(resolve => {
+        timer = setTimeout(resolve, Math.max(0, left()), false)
+      }),
+    ]).finally(() => clearTimeout(timer))
     if (!exited) return { status: 'unconfirmed' }
   }
   let show: ScopeShow | undefined
