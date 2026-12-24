@@ -9,6 +9,7 @@ import type { SqlMaterialCatalog, WorkerCode } from '@omne-harness/sql-contract'
 import { runSqlStorageConformance } from '@omne-harness/sql-contract/testing'
 import { createSqliteStorage } from '../src/index.ts'
 import { workerEntrySource, workerModules } from '../src/worker-code.ts'
+import { buildReadMaterials, readRequest } from './read-support.ts'
 import {
   BOTH,
   buildMaterials,
@@ -103,6 +104,22 @@ describe('storage threads that run one built file', () => {
       await control.close({ initiator: 'disposal' })
     },
   )
+
+  it('read on a thread of their own: a read of a committed domain is answered with the handler file gone', async () => {
+    const workspace = await makeWorkspace()
+    roots.push(workspace.root)
+    const built = await buildReadMaterials(workspace)
+    const workerCode = await builtOf(built.catalog)
+    const { storage, control } = await opened(workspace, { ...built.catalog, workerCode })
+    await storage.registerCombination(registration(built))
+    expect((await storage.commit(commitRequest(built))).kind).toBe('committed')
+    for (const { moduleUrl } of built.catalog.readHandlers) await rm(fileURLToPath(moduleUrl))
+    expect(await storage.read(readRequest('rows', { limit: 5 }))).toMatchObject({
+      kind: 'read',
+      output: { count: 1 },
+    })
+    await control.close({ initiator: 'disposal' })
+  })
 
   it('load from its file a module that was not built in', async () => {
     const { workspace, built } = await materialsIn()
