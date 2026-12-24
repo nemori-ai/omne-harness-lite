@@ -1,0 +1,728 @@
+{
+  "batches": {
+    "small-high": {
+      "suites": {
+        "s1_mrcb_real_high": {
+          "answers": 426,
+          "score": {
+            "before": 88.3,
+            "after": 87.1,
+            "index": 87.6,
+            "research": 89.0
+          },
+          "difference": {
+            "after-before": {
+              "points": -1.2,
+              "sessions": 48,
+              "low": -3.2,
+              "high": 0.9
+            },
+            "index-after": {
+              "points": 0.5,
+              "sessions": 48,
+              "low": -1.9,
+              "high": 2.8
+            },
+            "after-research": {
+              "points": -1.9,
+              "sessions": 48,
+              "low": -4.2,
+              "high": 0.2
+            }
+          }
+        },
+        "s2_beam_high": {
+          "answers": 180,
+          "score": {
+            "before": 55.6,
+            "after": 59.4,
+            "index": 56.7,
+            "research": 56.7
+          },
+          "difference": {
+            "after-before": {
+              "points": 3.9,
+              "sessions": 6
+            },
+            "index-after": {
+              "points": -2.8,
+              "sessions": 6
+            },
+            "after-research": {
+              "points": 2.8,
+              "sessions": 6
+            }
+          }
+        },
+        "s3_longmemeval_high": {
+          "answers": 180,
+          "score": {
+            "before": 81.1,
+            "after": 77.8,
+            "index": 78.9,
+            "research": 82.8
+          },
+          "difference": {
+            "after-before": {
+              "points": -3.3,
+              "sessions": 60,
+              "low": -7.8,
+              "high": 1.1
+            },
+            "index-after": {
+              "points": 1.1,
+              "sessions": 60,
+              "low": -3.3,
+              "high": 5.6
+            },
+            "after-research": {
+              "points": -5.0,
+              "sessions": 60,
+              "low": -10.0,
+              "high": -0.6
+            }
+          }
+        },
+        "s4_browsecomp_plus_high": {
+          "answers": 105,
+          "score": {
+            "before": 85.7,
+            "after": 85.7,
+            "index": 87.6,
+            "research": 94.3
+          },
+          "difference": {
+            "after-before": {
+              "points": 0.0,
+              "sessions": 35,
+              "low": -6.7,
+              "high": 6.7
+            },
+            "index-after": {
+              "points": 1.9,
+              "sessions": 35,
+              "low": -3.8,
+              "high": 8.6
+            },
+            "after-research": {
+              "points": -8.6,
+              "sessions": 35,
+              "low": -16.2,
+              "high": -1.9
+            }
+          }
+        }
+      },
+      "models": {
+        "deepseek-v4.1-flash": {
+          "answers": 297,
+          "score": {
+            "before": 84.2,
+            "after": 82.8,
+            "index": 82.5,
+            "research": 85.5
+          },
+          "difference": {
+            "after-before": {
+              "points": -1.3,
+              "sessions": 149,
+              "low": -4.9,
+              "high": 2.0
+            },
+            "index-after": {
+              "points": -0.3,
+              "sessions": 149,
+              "low": -3.3,
+              "high": 2.8
+            },
+            "after-research": {
+              "points": -2.7,
+              "sessions": 149,
+              "low": -6.3,
+              "high": 0.9
+            }
+          }
+        },
+        "claude-haiku-5.5": {
+          "answers": 297,
+          "score": {
+            "before": 74.1,
+            "after": 73.7,
+            "index": 72.7,
+            "research": 74.7
+          },
+          "difference": {
+            "after-before": {
+              "points": -0.3,
+              "sessions": 149,
+              "low": -4.3,
+              "high": 3.4
+            },
+            "index-after": {
+              "points": -1.0,
+              "sessions": 149,
+              "low": -5.1,
+              "high": 3.1
+            },
+            "after-research": {
+              "points": -1.0,
+              "sessions": 149,
+              "low": -5.2,
+              "high": 2.8
+            }
+          }
+        },
+        "gpt-6-luna": {
+          "answers": 297,
+          "score": {
+            "before": 81.5,
+            "after": 81.8,
+            "index": 83.5,
+            "research": 85.2
+          },
+          "difference": {
+            "after-before": {
+              "points": 0.3,
+              "sessions": 149,
+              "low": -3.1,
+              "high": 3.7
+            },
+            "index-after": {
+              "points": 1.7,
+              "sessions": 149,
+              "low": -1.5,
+              "high": 5.1
+            },
+            "after-research": {
+              "points": -3.4,
+              "sessions": 149,
+              "low": -7.2,
+              "high": 0.0
+            }
+          }
+        }
+      },
+      "all": {
+        "answers": 891,
+        "score": {
+          "before": 79.9,
+          "after": 79.5,
+          "index": 79.6,
+          "research": 81.8
+        },
+        "difference": {
+          "after-before": {
+            "points": -0.4,
+            "sessions": 149,
+            "low": -2.3,
+            "high": 1.2
+          },
+          "index-after": {
+            "points": 0.1,
+            "sessions": 149,
+            "low": -1.9,
+            "high": 2.1
+          },
+          "after-research": {
+            "points": -2.4,
+            "sessions": 149,
+            "low": -4.6,
+            "high": -0.4
+          }
+        }
+      },
+      "answerUsd": {
+        "before": 1.81,
+        "after": 1.83,
+        "index": 1.89,
+        "research": 1.68
+      },
+      "meanCompactions": {
+        "before": 14.0,
+        "after": 13.6,
+        "index": 13.6,
+        "research": 14.3
+      }
+    },
+    "small-plain": {
+      "suites": {
+        "m1": {
+          "answers": 146,
+          "score": {
+            "before": 24.8,
+            "after": 25.1,
+            "index": 24.9,
+            "research": 17.5
+          },
+          "difference": {
+            "after-before": {
+              "points": 0.2,
+              "sessions": 146,
+              "low": 0.0,
+              "high": 0.7
+            },
+            "index-after": {
+              "points": -0.1,
+              "sessions": 146,
+              "low": -0.2,
+              "high": -0.0
+            },
+            "after-research": {
+              "points": 7.5,
+              "sessions": 146,
+              "low": 5.3,
+              "high": 9.8
+            }
+          }
+        },
+        "m6": {
+          "answers": 40,
+          "score": {
+            "before": 62.5,
+            "after": 62.5,
+            "index": 60.0,
+            "research": 67.5
+          },
+          "difference": {
+            "after-before": {
+              "points": 0.0,
+              "sessions": 20,
+              "low": -12.5,
+              "high": 12.5
+            },
+            "index-after": {
+              "points": -2.5,
+              "sessions": 20,
+              "low": -12.5,
+              "high": 7.5
+            },
+            "after-research": {
+              "points": -5.0,
+              "sessions": 20,
+              "low": -15.0,
+              "high": 5.0
+            }
+          }
+        },
+        "m2": {
+          "answers": 192,
+          "score": {
+            "before": 100.0,
+            "after": 100.0,
+            "index": 100.0,
+            "research": 100.0
+          },
+          "difference": {
+            "after-before": {
+              "points": 0.0,
+              "sessions": 12,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "index-after": {
+              "points": 0.0,
+              "sessions": 12,
+              "low": 0.0,
+              "high": 0.0
+            },
+            "after-research": {
+              "points": 0.0,
+              "sessions": 12,
+              "low": 0.0,
+              "high": 0.0
+            }
+          }
+        },
+        "m3": {
+          "answers": 80,
+          "score": {
+            "before": 16.2,
+            "after": 21.2,
+            "index": 17.5,
+            "research": 20.0
+          },
+          "difference": {
+            "after-before": {
+              "points": 5.0,
+              "sessions": 40,
+              "low": -1.2,
+              "high": 11.2
+            },
+            "index-after": {
+              "points": -3.8,
+              "sessions": 40,
+              "low": -11.2,
+              "high": 3.8
+            },
+            "after-research": {
+              "points": 1.2,
+              "sessions": 40,
+              "low": -5.0,
+              "high": 7.5
+            }
+          }
+        },
+        "m4a": {
+          "answers": 120,
+          "score": {
+            "before": 43.3,
+            "after": 44.2,
+            "index": 44.2,
+            "research": 45.8
+          },
+          "difference": {
+            "after-before": {
+              "points": 0.8,
+              "sessions": 6
+            },
+            "index-after": {
+              "points": 0.0,
+              "sessions": 6
+            },
+            "after-research": {
+              "points": -1.7,
+              "sessions": 6
+            }
+          }
+        },
+        "m4b": {
+          "answers": 120,
+          "score": {
+            "before": 79.2,
+            "after": 71.7,
+            "index": 73.3,
+            "research": 79.2
+          },
+          "difference": {
+            "after-before": {
+              "points": -7.5,
+              "sessions": 60,
+              "low": -15.8,
+              "high": 0.0
+            },
+            "index-after": {
+              "points": 1.7,
+              "sessions": 60,
+              "low": -4.2,
+              "high": 8.3
+            },
+            "after-research": {
+              "points": -7.5,
+              "sessions": 60,
+              "low": -14.2,
+              "high": -1.7
+            }
+          }
+        },
+        "m5": {
+          "answers": 70,
+          "score": {
+            "before": 57.1,
+            "after": 58.6,
+            "index": 51.4,
+            "research": 55.7
+          },
+          "difference": {
+            "after-before": {
+              "points": 1.4,
+              "sessions": 35,
+              "low": -11.4,
+              "high": 12.9
+            },
+            "index-after": {
+              "points": -7.1,
+              "sessions": 35,
+              "low": -18.6,
+              "high": 4.3
+            },
+            "after-research": {
+              "points": 2.9,
+              "sessions": 35,
+              "low": -8.6,
+              "high": 12.9
+            }
+          }
+        },
+        "m8a": {
+          "answers": 144,
+          "score": {
+            "before": 89.6,
+            "after": 88.2,
+            "index": 86.8,
+            "research": 87.5
+          },
+          "difference": {
+            "after-before": {
+              "points": -1.4,
+              "sessions": 12,
+              "low": -4.2,
+              "high": 0.0
+            },
+            "index-after": {
+              "points": -1.4,
+              "sessions": 12,
+              "low": -3.5,
+              "high": 0.0
+            },
+            "after-research": {
+              "points": 0.7,
+              "sessions": 12,
+              "low": -4.2,
+              "high": 5.6
+            }
+          }
+        },
+        "m8b": {
+          "answers": 284,
+          "score": {
+            "before": 79.9,
+            "after": 82.0,
+            "index": 75.4,
+            "research": 79.6
+          },
+          "difference": {
+            "after-before": {
+              "points": 2.1,
+              "sessions": 48,
+              "low": -2.1,
+              "high": 6.6
+            },
+            "index-after": {
+              "points": -6.7,
+              "sessions": 48,
+              "low": -10.9,
+              "high": -2.8
+            },
+            "after-research": {
+              "points": 2.5,
+              "sessions": 48,
+              "low": -1.4,
+              "high": 6.6
+            }
+          }
+        }
+      },
+      "answerUsd": {
+        "before": 1.14,
+        "after": 1.13,
+        "index": 1.11,
+        "research": 0.95
+      },
+      "meanCompactions": {
+        "before": 10.5,
+        "after": 10.3,
+        "index": 10.3,
+        "research": 10.7
+      }
+    },
+    "large-high": {
+      "suites": {
+        "s2_beam_high": {
+          "answers": 360,
+          "score": {
+            "before": 50.3,
+            "after": 48.9,
+            "index": 48.6,
+            "research": 50.3
+          },
+          "difference": {
+            "after-before": {
+              "points": -1.4,
+              "sessions": 12,
+              "low": -4.4,
+              "high": 1.7
+            },
+            "index-after": {
+              "points": -0.3,
+              "sessions": 12,
+              "low": -4.2,
+              "high": 3.3
+            },
+            "after-research": {
+              "points": -1.4,
+              "sessions": 12,
+              "low": -6.1,
+              "high": 3.3
+            }
+          }
+        },
+        "s3_longmemeval_high": {
+          "answers": 180,
+          "score": {
+            "before": 78.9,
+            "after": 82.8,
+            "index": 80.6,
+            "research": 79.4
+          },
+          "difference": {
+            "after-before": {
+              "points": 3.9,
+              "sessions": 60,
+              "low": -1.7,
+              "high": 9.4
+            },
+            "index-after": {
+              "points": -2.2,
+              "sessions": 60,
+              "low": -6.7,
+              "high": 2.2
+            },
+            "after-research": {
+              "points": 3.3,
+              "sessions": 60,
+              "low": -1.1,
+              "high": 8.3
+            }
+          }
+        }
+      },
+      "models": {
+        "deepseek-v4.1-flash": {
+          "answers": 180,
+          "score": {
+            "before": 63.9,
+            "after": 62.2,
+            "index": 62.2,
+            "research": 61.7
+          },
+          "difference": {
+            "after-before": {
+              "points": -1.7,
+              "sessions": 72,
+              "low": -6.3,
+              "high": 3.7
+            },
+            "index-after": {
+              "points": 0.0,
+              "sessions": 72,
+              "low": -5.3,
+              "high": 4.9
+            },
+            "after-research": {
+              "points": 0.6,
+              "sessions": 72,
+              "low": -4.4,
+              "high": 5.8
+            }
+          }
+        },
+        "claude-haiku-5.5": {
+          "answers": 180,
+          "score": {
+            "before": 55.0,
+            "after": 57.8,
+            "index": 58.9,
+            "research": 59.4
+          },
+          "difference": {
+            "after-before": {
+              "points": 2.8,
+              "sessions": 72,
+              "low": -2.8,
+              "high": 7.9
+            },
+            "index-after": {
+              "points": 1.1,
+              "sessions": 72,
+              "low": -5.6,
+              "high": 7.4
+            },
+            "after-research": {
+              "points": -1.7,
+              "sessions": 72,
+              "low": -8.6,
+              "high": 4.7
+            }
+          }
+        },
+        "gpt-6-luna": {
+          "answers": 180,
+          "score": {
+            "before": 60.6,
+            "after": 60.6,
+            "index": 56.7,
+            "research": 58.9
+          },
+          "difference": {
+            "after-before": {
+              "points": 0.0,
+              "sessions": 72,
+              "low": -6.3,
+              "high": 6.8
+            },
+            "index-after": {
+              "points": -3.9,
+              "sessions": 72,
+              "low": -9.6,
+              "high": 1.2
+            },
+            "after-research": {
+              "points": 1.7,
+              "sessions": 72,
+              "low": -4.6,
+              "high": 8.6
+            }
+          }
+        }
+      },
+      "all": {
+        "answers": 540,
+        "score": {
+          "before": 59.8,
+          "after": 60.2,
+          "index": 59.3,
+          "research": 60.0
+        },
+        "difference": {
+          "after-before": {
+            "points": 0.4,
+            "sessions": 72,
+            "low": -2.3,
+            "high": 3.5
+          },
+          "index-after": {
+            "points": -0.9,
+            "sessions": 72,
+            "low": -4.0,
+            "high": 1.9
+          },
+          "after-research": {
+            "points": 0.2,
+            "sessions": 72,
+            "low": -3.4,
+            "high": 3.9
+          }
+        }
+      },
+      "answerUsd": {
+        "before": 2.46,
+        "after": 2.49,
+        "index": 2.58,
+        "research": 2.5
+      },
+      "meanCompactions": {
+        "before": 12.7,
+        "after": 12.8,
+        "index": 12.7,
+        "research": 12.9
+      }
+    }
+  },
+  "sources": {
+    "small-high/s1_mrcb_real_high.jsonl": "3afba89db8952b177b8c91485636cc7369d7466088cb41401945329c68eb8526",
+    "small-high/s2_beam_high.jsonl": "1b062c2e4f608622affc2ef474e36c4ba54cb1a98ef01791adaceb7b1810e176",
+    "small-high/s3_longmemeval_high.jsonl": "3d87e74dc168fafa3d0e7c7f00f1343e37709ae7ac6d364c12fe0355a16c5c6f",
+    "small-high/s4_browsecomp_plus_high.jsonl": "96ee175223d57d59506eff5e0459a655424067f5c9ddde742c4e29be954ec732",
+    "small-plain/m1.jsonl": "4a71c4304bc8ae6daec53f4059d592483902b9bf40722cce43dd78bd66a45d98",
+    "small-plain/m6.jsonl": "fb1d6cf95ed5a6c578810e568c67b0de832d1228ee6fe528cd90b4ee26932e6c",
+    "small-plain/m2.jsonl": "10255192c5cdb4cc27b0a1984b784201806f7c392beb98aef0b6363504372139",
+    "small-plain/m3.jsonl": "ef524949be3fe821592537b2277af089b5a33b1680bf1f64591ea63f4b4a1167",
+    "small-plain/m4a.jsonl": "c9e16b5dd407580fbd32941c65dce0a97e9051b900f6c838827dbe33cb653261",
+    "small-plain/m4b.jsonl": "c4357ef8a10155c767468fc0dc3d5884e9c6ab6fc643832c35befd3d948404fc",
+    "small-plain/m5.jsonl": "592a4453d86bf9edf66e9c0597ad0bbab02ec940d42cedce50be891ee2c3a768",
+    "small-plain/m8a.jsonl": "d08b11680d9b807303211616ccf14dfa243c6654165c94111596b7fdd9b24468",
+    "small-plain/m8b.jsonl": "b5cce67ce3fe731d937a2718723dee98f39ceffef72d89ee15fd82278d78c406",
+    "large-high/s2_beam_high.jsonl": "bc1461d8620e73323fe0378fd0914d5f31227b9aba3a6e8bf7077f9c48f58d81",
+    "large-high/s3_longmemeval_high.jsonl": "79f357cb09da8bae1495c2f4f1b58dfa196b2e8138da19f4a0bfd298090b964d"
+  }
+}

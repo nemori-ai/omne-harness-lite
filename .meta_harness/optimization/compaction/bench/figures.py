@@ -3,8 +3,9 @@
     python3 -I bench/figures.py          # write figures/*.svg
     python3 -I bench/figures.py --check  # exit 1 when a committed figure differs from what the results give
 
-Inputs: rounds/r03/paper-metrics.json (r03 research readings) and rounds/r03/production-run.json (the real-model run
-on the compiled release). Every number drawn is read from them; the mechanism animation takes its lines from the run.
+Inputs: rounds/r03/paper-metrics.json (r03 research readings), rounds/r03/production-run.json (the lines the
+mechanism animation is held to), and the summaries of the readings that are not a round, the latest real-model run on
+the compiled release among them. Every number drawn is read from them.
 """
 
 from __future__ import annotations
@@ -85,12 +86,12 @@ def header(width: int, height: int, ident: str, title: str, desc: str) -> str:
 def production_run(run: dict) -> str:
     """The share of the window each turn's request took, with the lines it is held to and where it compacted."""
     width, height = 960, 430
-    left, top, plot_w, plot_h = 64, 96, 800, 260
+    left, top, plot_w, plot_h = 64, 104, 778, 252
     turns = run["turns"]
-    top_share = 0.22
+    top_share = 0.32
     trigger = run["triggerPercent"] / 100
-    cap = run["postCompactionMaxPercent"] / 100
-    research = run["researchLinePercent"] / 100
+    prefix = run["prefixShare"]
+    cap = run["postCompactionMaxPercent"] / 100 + prefix  # the cap counts the history that stands after the prefix
 
     def x_of(turn: int) -> float:
         return round(left + (turn - 1) / (len(turns) - 1) * plot_w, 1)
@@ -104,10 +105,10 @@ def production_run(run: dict) -> str:
             width,
             height,
             "prod",
-            "编译发行树上真实模型逐轮的上下文占比：12 次零模型压缩与 1 次自适应交接",
+            f"编译发行树上真实模型逐轮的上下文占比：{totals['compactions']} 次零模型压缩与 {totals['handoffs']} 次自适应交接",
             f"型号 {run['model']}，窗口 {run['windowTokens']} token，触发线 {run['triggerPercent']:g}%。"
             f"{totals['turns']} 轮里压缩 {totals['compactions']} 次、交接 {totals['handoffs']} 次、摘要模型调用 "
-            f"{totals['summaryCalls']} 次；每次压缩后占比回到 {pct(cap)} 上限以内。",
+            f"{totals['summaryCalls']} 次；每次压缩后占比都低于静态前缀加压后上限的 {pct(cap)}。",
         ),
         style(),
         f'  <rect class="bg" x="0" y="0" width="{width}" height="{height}" rx="8" />\n',
@@ -115,24 +116,28 @@ def production_run(run: dict) -> str:
         f'  <text class="sub" x="24" y="50">{run["model"]} · 窗口 {run["windowTokens"]:,} token · '
         f'{totals["turns"]} 轮、{totals["compactions"]} 次压缩、{totals["handoffs"]} 次交接、摘要模型调用 '
         f'{totals["summaryCalls"]} 次 · 花费 ${totals["spentUsd"]:.2f}</text>\n',
-        '  <text class="note" x="24" y="68">纵轴：每轮最后一次模型请求的输入占窗口的比例。竖线标出压缩发生的轮次，色带是交接之后的后继会话。</text>\n',
+        '  <text class="note" x="24" y="68">纵轴：每轮最后一次请求的输入占窗口的比例。底部灰带是压缩动不了的静态前缀，短竖线是压缩的轮次，蓝带是交接之后的后继会话。</text>\n',
     ]
     handoff_turn = next(t["turn"] for t in turns if t["handoffs"] > 0)
     out.append(
         f'  <rect x="{x_of(handoff_turn)}" y="{top}" width="{round(left + plot_w - x_of(handoff_turn), 1)}" '
         f'height="{plot_h}" fill="var(--s1)" opacity="0.07" />\n'
     )
-    for tick in (0, 0.05, 0.10, 0.15, 0.20):
+    out.append(
+        f'  <rect x="{left}" y="{y_of(prefix)}" width="{plot_w}" height="{round(y_of(0) - y_of(prefix), 1)}" '
+        'fill="var(--card)" />\n'
+    )
+    for tick in (0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30):
         y = y_of(tick)
         out.append(f'  <line class="grid" x1="{left}" y1="{y}" x2="{left + plot_w}" y2="{y}" />\n')
-        out.append(f'  <text class="axis" x="{left - 8}" y="{y + 4}" text-anchor="end">{int(tick * 100)}%</text>\n')
-    for turn in (1, 10, 20, 30, 40, 51):
+        out.append(f'  <text class="axis" x="{left - 8}" y="{y + 4}" text-anchor="end">{round(tick * 100)}%</text>\n')
+    for turn in (1, *range(10, len(turns) + 1, 10)):
         out.append(f'  <text class="axis" x="{x_of(turn)}" y="{top + plot_h + 18}" text-anchor="middle">{turn}</text>\n')
     out.append(f'  <text class="axis" x="{left + plot_w / 2}" y="{top + plot_h + 36}" text-anchor="middle">轮次</text>\n')
     lines = [
         (trigger, "var(--s2)", "6,4", f"触发线 {run['triggerPercent']:g}%"),
-        (research, "var(--muted)", "2,3", f"研究守线 {research * 100:g}%"),
-        (cap, "var(--s3)", "4,3", f"压后上限 {cap * 100:g}%"),
+        (cap, "var(--s3)", "4,3", f"前缀 + 上限 {pct(cap)}"),
+        (prefix, "var(--muted)", "2,3", f"静态前缀 {pct(prefix)}"),
     ]
     for value, color, dash, label in lines:
         y = y_of(value)
@@ -172,11 +177,11 @@ def production_run(run: dict) -> str:
     after = [t for t, p in zip(turns[1:], turns) if t["compactions"] > p["compactions"]]
     worst_after = max(t["share"] for t in after)
     out.append(
-        f'  <text class="lbl" x="{x_of(handoff_turn) - 8}" y="{top + 16}" text-anchor="end">第 {handoff_turn} 轮交接到「交接而来」的后继会话 →</text>\n'
+        f'  <text class="lbl" x="{x_of(handoff_turn) - 8}" y="{top - 8}" text-anchor="end">第 {handoff_turn} 轮交接到「交接而来」的后继会话 →</text>\n'
     )
     out.append(
         f'  <text class="note" x="{left}" y="{height - 16}">压前最高 {pct(peak)} · 压后最高 {pct(worst_after)} · '
-        f'{totals["anchorInFold"]}/{totals["anchorInFoldOf"]} 次折叠保留了首轮红线原话 · 数据：rounds/r03/production-run.json</text>\n'
+        f'{totals["anchorInFold"]}/{totals["anchorInFoldOf"]} 次折叠保留了首轮红线原话 · {totals["keptRule"]}/{totals["turns"]} 轮回答带上第一轮指定的那句话</text>\n'
     )
     out.append("</svg>\n")
     return "".join(out)
@@ -500,17 +505,88 @@ def gemini_helium_comparison(me4_helium: dict, me4_r03: dict, u12: dict) -> str:
     return "".join(out)
 
 
+def public_suites(readings: dict) -> str:
+    """Pass rates of four compactions on outside question suites: left the small window, right the smallest shipped one."""
+    arms = [
+        ("before", "改之前", "var(--s2)"),
+        ("after", "改之后（现行）", "var(--s1)"),
+        ("index", "加新索引（没采用）", "var(--s4)"),
+        ("research", "研究实现", "var(--s3)"),
+    ]
+    names = {
+        "s1_mrcb_real_high": "自建真实长会话",
+        "s2_beam_high": "BEAM",
+        "s3_longmemeval_high": "LongMemEval-S",
+        "s4_browsecomp_plus_high": "BrowseComp-Plus",
+    }
+    panels = [
+        (24, "A · 窗口 3.2 万，每段会话约压 14 次", readings["batches"]["small-high"]),
+        (492, "B · 窗口 12.8 万（发行型号里最小的）", readings["batches"]["large-high"]),
+    ]
+    width, height, top, row_h = 960, 420, 128, 46
+    low, high = 40, 100
+    out = [
+        header(
+            width,
+            height,
+            "ps",
+            "四种压缩在公开评测集上的答对率",
+            "左图是 3.2 万窗口上的四套题与合计，右图是 12.8 万窗口上的两套题与合计；每行四个点依次是改之前、改之后、加新索引和研究实现。",
+        ),
+        style(),
+        f'  <rect class="bg" x="0" y="0" width="{width}" height="{height}" rx="8" />\n',
+        '  <text class="title" x="24" y="30">公开评测集上的答对率：现行版本对照改之前、新索引与研究实现</text>\n',
+        '  <text class="sub" x="24" y="50">DeepSeek V4.1 Flash、Claude Haiku 5.5、GPT-6 Luna 三个型号合计，high 档推理；越靠右越好</text>\n',
+    ]
+    x = 24
+    for _, label, colour in arms:
+        out.append(f'  <circle cx="{x + 5}" cy="70" r="5" fill="{colour}" />\n')
+        out.append(f'  <text class="axis" x="{x + 16}" y="74">{label}</text>\n')
+        x += 40 + 12 * len(label)
+    for left, title, batch in panels:
+        rows = [(names[key], cell) for key, cell in batch["suites"].items()] + [("合计", batch["all"])]
+        x0, x1 = left + 112, left + 420
+        bottom = top + row_h * len(rows)
+
+        def x_of(score: float, x0: int = x0, x1: int = x1) -> float:
+            return round(x0 + (score - low) / (high - low) * (x1 - x0), 1)
+
+        out.append(f'  <text class="lbl" x="{left}" y="106">{title}</text>\n')
+        for tick in range(low, high + 1, 20):
+            out.append(f'  <line class="grid" x1="{x_of(tick)}" y1="{top}" x2="{x_of(tick)}" y2="{bottom}" />\n')
+            out.append(f'  <text class="axis" x="{x_of(tick)}" y="{bottom + 16}" text-anchor="middle">{tick}%</text>\n')
+        for index, (label, cell) in enumerate(rows):
+            y = top + index * row_h
+            if index:
+                out.append(f'  <line class="grid" x1="{left}" y1="{y}" x2="{x1}" y2="{y}" />\n')
+            out.append(f'  <text class="{"lbl" if label == "合计" else "axis"}" x="{left}" y="{y + 27}">{label}</text>\n')
+            for lane, (arm, _, colour) in enumerate(arms):
+                out.append(f'  <circle cx="{x_of(cell["score"][arm])}" cy="{y + 8 + lane * 10}" r="4" fill="{colour}" />\n')
+            for arm, lane in (("after", 1), ("research", 3)):
+                at = max(cell["score"][name] for name, _, _ in arms)
+                out.append(f'  <text class="note" x="{x_of(at) + 9}" y="{y + 12 + lane * 10}">{cell["score"][arm]:.1f}</text>\n')
+    out.append(
+        f'  <text class="note" x="24" y="{height - 16}">每行右侧的两个数是改之后与研究实现。横轴从 {low}% 起。A 图给三个版本与研究实现同样多的压后空间，B 图各按自己的规则。</text>\n'
+    )
+    out.append("</svg>\n")
+    return "".join(out)
+
+
 def build() -> dict[str, str]:
     metrics = json.loads((TOPIC / "rounds" / "r03" / "paper-metrics.json").read_text(encoding="utf-8"))
     run = json.loads((TOPIC / "rounds" / "r03" / "production-run.json").read_text(encoding="utf-8"))
     me4_helium = json.loads((TOPIC / "rounds" / "model-gemini-helium" / "mguard-me4-helium-summary.json").read_text(encoding="utf-8"))
     me4_r03 = json.loads((TOPIC / "rounds" / "r03" / "mguard-me4-4families-summary.json").read_text(encoding="utf-8"))
     u12 = json.loads((TOPIC / "rounds" / "model-gemini-helium" / "mguard-universal12-by-family.json").read_text(encoding="utf-8"))
+    readings = TOPIC / "rounds" / "readings-20261224"
+    latest = json.loads((readings / "production-run.json").read_text(encoding="utf-8"))
+    suites = json.loads((readings / "readings.json").read_text(encoding="utf-8"))
     return {
-        "production-run.svg": production_run(run),
+        "production-run.svg": production_run(latest),
         "quality-cost.svg": quality_cost(metrics),
         "mechanism.svg": mechanism(run),
         "gemini-helium-comparison.svg": gemini_helium_comparison(me4_helium, me4_r03, u12),
+        "public-suites.svg": public_suites(suites),
     }
 
 
