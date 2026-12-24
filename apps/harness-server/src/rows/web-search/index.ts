@@ -54,6 +54,7 @@ async function readSearchConfiguration(
     kind: 'unavailable',
     reason,
   })
+  const notNow = (reason: string) => ({ ...unavailable(reason), later: true }) as const
   const official = releaseSearchConfigurations().find(item => item.name === 'Exa')
   if (!official) return unavailable('official search configuration absent')
   const encoded = tenantCodec.encode(tenant)
@@ -62,7 +63,7 @@ async function readSearchConfiguration(
   if (selected === undefined) {
     const settings = await ctx.get(tenantAssetSettingsKey)?.items({ tenant, category: 'tool' })
     if (settings === undefined || settings === 'unknown')
-      return unavailable('Web selection settings unavailable')
+      return notNow('Web selection settings unavailable')
     const preference = settings.find(
       item =>
         item.owner.kind === 'asset' &&
@@ -91,8 +92,9 @@ async function readSearchConfiguration(
   if (!layers || !id.ok) return unavailable('configuration sources unavailable')
   const assets = await ctx.get(tenantAssetsKey)?.open(encoded.value)
   const held = await assets?.readHeldCapability({ capability: id.id })
+  if (held === undefined || held.kind === 'rejected')
+    return notNow('selected configuration holding unreadable')
   if (
-    held === undefined ||
     held.kind !== 'holding' ||
     held.holding.state !== 'held' ||
     held.holding.holdingRef !== selected.holdingRef
@@ -107,6 +109,7 @@ async function readSearchConfiguration(
   )
     return unavailable('configuration name conflict')
   const picked = evaluate({ layers: candidates, eligible: () => 'yes' })
+  if (picked.kind === 'unavailable') return notNow('configuration sources unreadable')
   if (picked.kind !== 'winner') return unavailable('selected configuration unavailable or disabled')
   const body = await layers.body(picked.candidate)
   const parsed = parseWebSearchConfiguration(body)
@@ -118,7 +121,7 @@ async function readSearchConfiguration(
       picked.candidate.asset === `official/${WEB_SEARCH_CATEGORY}/${selected.asset.name}`)
   const declared = await ctx.get(tenantAssetSettingsKey)?.declared(tenant)
   if (declared === undefined || declared === 'unknown')
-    return unavailable('configuration settings unavailable')
+    return notNow('configuration settings unavailable')
   const declaration = isOfficial
     ? release.holding.ref
     : declared.find(
@@ -137,8 +140,7 @@ async function readSearchConfiguration(
   const items = await ctx
     .get(tenantAssetSettingsKey)
     ?.items({ tenant, category: WEB_SEARCH_CATEGORY })
-  if (items === undefined || items === 'unknown')
-    return unavailable('configuration settings unreadable')
+  if (items === undefined || items === 'unknown') return notNow('configuration settings unreadable')
   const own = items.filter(
     item =>
       item.owner.kind === 'asset' &&

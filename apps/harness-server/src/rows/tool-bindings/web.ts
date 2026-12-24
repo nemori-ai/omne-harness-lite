@@ -29,9 +29,9 @@ export function attachReleaseWeb(
   if (input.name !== 'Web') return () => undefined
   return attachWebReleaseSource(input.signal, async ({ tenant, requested }) => {
     const destination = await currentSearchDestination(ctx, tenant, requested)
-    return destination === undefined
-      ? undefined
-      : { key: destination.fingerprint, rows: destination.rows }
+    return destination.kind === 'unavailable'
+      ? destination
+      : { kind: 'target', key: destination.fingerprint, rows: destination.rows }
   })
 }
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)

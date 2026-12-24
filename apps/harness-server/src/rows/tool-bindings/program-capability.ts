@@ -29,8 +29,10 @@ type Bindings = LocalToolBindingsService<unknown, unknown, never>
 export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unknown> {
   const bundle = () => toolRuntimeHolder(ctx).bundle?.value
   const ports: ProgramRequestPorts = {
-    searchTarget: async (tenant, requested) =>
-      (await currentSearchDestination(ctx, tenant, requested))?.fingerprint,
+    searchTarget: async (tenant, requested) => {
+      const destination = await currentSearchDestination(ctx, tenant, requested)
+      return destination.kind === 'destination' ? destination.fingerprint : undefined
+    },
     release: () => releaseOf(ctx),
     catalog: () => ctx.get(toolCatalogKey, false),
     view: () => releaseCatalogViewOf(ctx),

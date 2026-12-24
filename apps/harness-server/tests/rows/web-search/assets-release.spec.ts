@@ -1,4 +1,4 @@
-import { destinationOf } from '../../../src/rows/web-search/target.ts'
+import { currentSearchDestination, destinationOf } from '../../../src/rows/web-search/target.ts'
 import { expect, it } from 'vitest'
 import { UNPROTECTED, openSecretVault } from '@omne-harness/settings-local/secrets'
 import { runOmne, savedTenant, testVaultPath } from '../../r9/support.ts'
@@ -129,13 +129,43 @@ it(
         resumed.abort()
         await again.return({ kind: 'aborted' })
       }
+      const settings = tree.scope.get('tenantAssetSettings')
+      if (settings === undefined) throw new Error('no settings of assets')
+      const real = { items: settings.items, declared: settings.declared }
+      const query = { query: 'omne', limit: 1 }
+      const reads = [
+        [{ items: async () => 'unknown' }, 'Web selection settings unavailable'],
+        [{ declared: async () => 'unknown' }, 'configuration settings unavailable'],
+        [
+          {
+            items: async (input: Parameters<typeof real.items>[0]) =>
+              'category' in input && input.category === 'tool' ? real.items(input) : 'unknown',
+          },
+          'configuration settings unreadable',
+        ],
+      ] as const
+      for (const [unreadable, reason] of reads) {
+        Object.assign(settings, unreadable)
+        expect(await currentSearchDestination(tree.scope, tenant, query)).toEqual({
+          kind: 'unavailable',
+          reason,
+          later: true,
+        })
+        Object.assign(settings, real)
+      }
+      expect(await currentSearchDestination(tree.scope, tenant, query)).toMatchObject({
+        kind: 'destination',
+      })
       await assets['set-asset-enabled']({
         tenant,
         holding: created.body.holding,
         operation: 'disable-search-a',
         enabled: false,
       })
-      expect(await service.resolve({ tenant, selection })).toMatchObject({ kind: 'unavailable' })
+      expect(await service.resolve({ tenant, selection })).toEqual({
+        kind: 'unavailable',
+        reason: expect.any(String),
+      })
       expect(
         (
           await assets['remove-asset']({

@@ -2,7 +2,7 @@ import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail } from '@omne-harness/operation-result'
 import type {
   CommandTable,
-  ReleaseTarget,
+  ReleaseTargetReading,
   ToolCommandRelease,
   ToolGate,
   ToolProgramAccess,
@@ -54,7 +54,7 @@ type Tenant = Parameters<ToolReleaseTargeter<unknown>>[0]['tenant']
 export type WebDestinationRead = (input: {
   readonly tenant: Tenant
   readonly requested: Readonly<{ query: string; limit: number }>
-}) => Promise<ReleaseTarget | undefined>
+}) => Promise<ReleaseTargetReading>
 const destinations = new WeakMap<AbortSignal, WebDestinationRead>()
 export function attachWebReleaseSource(signal: AbortSignal, read: WebDestinationRead): () => void {
   destinations.set(signal, read)
@@ -72,8 +72,7 @@ const searchTarget: ToolReleaseTargeter<WebArguments> = async ({
   if (args.kind !== 'search') return { kind: 'none' }
   const read = destinations.get(signal)
   const requested = { query: args.query, limit: args.limit ?? DEFAULT_WEB_SEARCH_RESULTS }
-  const destination = read === undefined ? undefined : await read({ tenant, requested })
-  return destination === undefined ? UNREAD : { kind: 'target', ...destination }
+  return read === undefined ? UNREAD : read({ tenant, requested })
 }
 
 /** What a Web call searches for, read the way the tool reads it; null for every other call. */

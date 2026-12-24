@@ -3,8 +3,15 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { canonicalDigest } from '@omne-harness/tool'
 import { searchTargetFingerprint, type WebSearchInput } from '@omne-harness/tool-host-local/web'
 import type { ReleaseRow } from '@omne-harness/tool-contract'
-import type { SearchConfigurationBinding } from './contracts.ts'
+import type { SearchConfigurationBinding, SearchConfigurationResolution } from './contracts.ts'
 import { webSearchConfigurationsKey } from './index.ts'
+
+type Unread = Extract<SearchConfigurationResolution, { kind: 'unavailable' }>
+const NO_PROVIDER: Unread = {
+  kind: 'unavailable',
+  reason: 'search configuration provider unavailable',
+  later: true,
+}
 
 export type SearchDestination = Readonly<{
   basis: string
@@ -50,7 +57,9 @@ export async function currentSearchDestination(
   ctx: Context,
   tenant: TenantId,
   requested: WebSearchInput,
-) {
+): Promise<(Readonly<{ kind: 'destination' }> & SearchDestination) | Unread> {
   const resolution = await ctx.get(webSearchConfigurationsKey, false)?.resolve({ tenant })
-  return resolution?.kind === 'resolved' ? destinationOf(resolution.binding, requested) : undefined
+  if (resolution === undefined) return NO_PROVIDER
+  if (resolution.kind === 'unavailable') return resolution
+  return { kind: 'destination', ...destinationOf(resolution.binding, requested) }
 }
