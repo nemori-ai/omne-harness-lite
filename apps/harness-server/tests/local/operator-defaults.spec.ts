@@ -625,6 +625,17 @@ describe('localOperatorLayer over the bundled distribution', () => {
       stateDirectory: '/h/state/host-files',
       overwritten: { retainedBytes: 268_435_456, keepMs: 1_209_600_000 },
     })
+    // One place on the machine: what a worker puts aside there is read by any other.
+    expect(configOf(layer, 'workspace')).toEqual({
+      node: 'local',
+      setAside: {
+        stateDirectory: '/h/state/host-files',
+        retainedBytes: 268_435_456,
+        keepMs: 1_209_600_000,
+      },
+      mergeDirectory: expect.stringMatching(/workspace-merges$/) as string,
+      sentParts: { heldBytes: 67_108_864, keepMs: 600_000 },
+    })
   })
 
   it('gives the telemetry row its seven budgets and leaves the implementation and the outlet to the release', () => {

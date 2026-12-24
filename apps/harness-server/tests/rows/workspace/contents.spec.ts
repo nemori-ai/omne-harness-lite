@@ -48,7 +48,7 @@ function shop() {
     rootIdentity: `${dev}:${ino}`,
     path: path as RelativePath,
   })
-  return { base, root, put, at, contents: createHostContents(() => Date.now() + LATER) }
+  return { base, root, put, at, contents: createHostContents({ now: () => Date.now() + LATER }) }
 }
 
 const read = async <T>(answer: Promise<ContentsAnswer<T>>): Promise<T> => {
@@ -93,7 +93,7 @@ describe('a place that has no answer of its own', () => {
     const refused = { kind: 'refused', reason: 'is-link' }
     expect(await every(it, 'link.md')).toEqual([
       refused,
-      { kind: 'read', value: { kind: 'link', ignored: false } },
+      { kind: 'read', value: { kind: 'link', ignored: false, saving: null } },
       refused,
       refused,
     ])
@@ -273,7 +273,7 @@ describe('reading a file', () => {
 
   it('does not take a file that is still being written for one it knows', async () => {
     const it = shop()
-    const contents = createHostContents(() => Date.now())
+    const contents = createHostContents({ now: () => Date.now() })
     for (let round = 0; round < 50; round++) {
       it.put('live.txt', `round ${String(round).padStart(3, '0')}`)
       expect((await read(contents.read(it.at('live.txt'), ALL))).version).toBe(

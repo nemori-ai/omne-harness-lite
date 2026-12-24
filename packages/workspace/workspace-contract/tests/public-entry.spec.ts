@@ -5,6 +5,7 @@ it('the public entry exports the value parsers, the paths of files, the standing
   expect(Object.keys(root).sort()).toEqual([
     'FILE_PAGES',
     'ROOT_PATH',
+    'WRITE_BOUNDS',
     'decide',
     'govern',
     'instanceId',

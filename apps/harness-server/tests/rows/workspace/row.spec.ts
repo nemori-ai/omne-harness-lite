@@ -61,9 +61,23 @@ describe('the workspace row', () => {
     })
   })
 
-  it('takes the name of the node and nothing else', () => {
-    expect(workspaceConfig.parse({ node: 'local' })).toEqual({ node: 'local' })
-    for (const config of [{}, { node: '' }, { node: 'local', more: 1 }])
+  it('takes the name of the node, where writes put things aside, where it merges, and how much it holds', () => {
+    const whole = {
+      node: 'local',
+      setAside: { stateDirectory: '/state/host-files', retainedBytes: 1, keepMs: 1 },
+      mergeDirectory: '/state/merges',
+      sentParts: { heldBytes: 1, keepMs: 1 },
+    }
+    expect(workspaceConfig.parse(whole)).toEqual(whole)
+    for (const config of [
+      {},
+      { node: 'local' },
+      { ...whole, node: '' },
+      { ...whole, more: 1 },
+      { ...whole, mergeDirectory: 'merges' },
+      { ...whole, setAside: { ...whole.setAside, stateDirectory: 'host-files' } },
+      { ...whole, sentParts: { heldBytes: 0, keepMs: 1 } },
+    ])
       expect(workspaceConfig.safeParse(config).success).toBe(false)
   })
 

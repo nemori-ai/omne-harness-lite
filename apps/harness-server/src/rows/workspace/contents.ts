@@ -1,27 +1,24 @@
-import type { BigIntStats } from 'node:fs'
-import {
-  originRef,
-  type FacilityResult,
-  type FileInformation,
-  type FileSearchPattern,
-  type FileSkips,
+import { constants, type BigIntStats } from 'node:fs'
+import { access } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import type {
+  FileInformation,
+  FileSearchPattern,
+  FileSkips,
 } from '@omne-harness/execution-environment-contract'
 import {
-  createHostFiles,
-  hostObjectToken,
   ignoredPaths,
+  type HostSetAside,
   type IgnoreFile,
 } from '@omne-harness/execution-environment-host-local'
-import type { Access } from '@omne-harness/legal-identity'
 import {
   pathBelow,
   pathSegments,
   relativePath,
   ROOT_PATH,
-  type ContentsAnswer,
+  WRITE_BOUNDS,
   type ContentsAt,
-  type FilePart,
-  type FileRange,
+  type FileLooked,
   type FilesFound,
   type FilesPage,
   type FilesPattern,
@@ -29,78 +26,27 @@ import {
   type FilesSkipped,
   type FileThing,
   type RelativePath,
+  type Saving,
   type WorkspaceContents,
 } from '@omne-harness/workspace-contract'
+import { createKnownVersions } from './content-version.ts'
+import { meet, refused, type Met } from './contents-place.ts'
 import {
-  createKnownVersions,
-  stampOf,
-  versionDigest,
-  type KnownVersions,
-} from './content-version.ts'
-import { meet, refused, unavailable, unreadOf, type Met, type Unread } from './contents-place.ts'
+  createHostWays,
+  failureOf,
+  fileRefusal,
+  reach,
+  readFile,
+  refusalWhenStillShared,
+  steady,
+  type Attempt,
+  type HostWays,
+} from './contents-reach.ts'
+import { readSetAside, writeContents } from './contents-writing.ts'
 
 const RULES = '.gitignore'
 const RULES_MOST_BYTES = 256 * 1024
 const GIT = '.git'
-const SEGMENT_BYTES = 1024 * 1024
-/** The version is a digest of the whole: above this it would take many seconds. */
-const READ_MOST_BYTES = 2 * 1024 * 1024 * 1024
-const ATTEMPTS = 3
-
-const CHANGING = Object.freeze({ kind: 'changing' as const })
-type Attempt<T> = ContentsAnswer<T> | typeof CHANGING
-type Failed = Exclude<FacilityResult<never>, { kind: 'done' }>
-
-function failureOf(result: Failed): Unread | typeof CHANGING {
-  if (result.kind === 'unresolved') return CHANGING
-  if (result.kind !== 'rejected') return unavailable(result.kind)
-  switch (result.reason) {
-    case 'notFound':
-    case 'conflict':
-    case 'unsupported':
-      return CHANGING
-    case 'notAuthorized':
-      return refused('no-access')
-    default:
-      return unavailable(result.reason)
-  }
-}
-
-async function steady<T>(
-  at: ContentsAt,
-  run: (met: Met) => Promise<Attempt<T>>,
-): Promise<ContentsAnswer<T>> {
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const met = await meet(at)
-    if (met.kind !== 'met') return met
-    const answer = await run(met).catch(unreadOf)
-    // It was there a moment ago: looked at again, it is gone for good or was only replaced.
-    if (answer.kind !== 'changing' && answer.kind !== 'absent') return answer
-  }
-  return unavailable('changing')
-}
-
-/** The attachment was verified by the domain: the facility has no guard here that would ask who. */
-const VERIFIED_BEFORE = Object.freeze({
-  principal: null,
-  tenant: null,
-}) as unknown as Access<unknown>
-
-/** A facility for one operation, fenced into the root by its identity, that leaves nothing to give back. */
-async function reach({ root, rootIdentity }: ContentsAt, path: string) {
-  return {
-    files: createHostFiles({ read: root, write: root }, rootIdentity),
-    request: {
-      path,
-      named: await hostObjectToken(path),
-      access: VERIFIED_BEFORE,
-      binding: { kind: 'host_machine' as const },
-      origin: originRef('workspace-contents'),
-      requestId: 'workspace-contents',
-    },
-  }
-}
-
 const thingOf = (type: FileInformation['type'], bytes: number, modifiedMs: number): FileThing => {
   switch (type) {
     case 'file':
@@ -117,12 +63,16 @@ function thingAt(stat: BigIntStats): FileThing {
   return thingOf(type, Number(stat.size), Number(stat.mtimeMs))
 }
 
-async function rulesIn(at: ContentsAt, directory: RelativePath): Promise<IgnoreFile | null> {
+async function rulesIn(
+  ways: HostWays,
+  at: ContentsAt,
+  directory: RelativePath,
+): Promise<IgnoreFile | null> {
   const place = { ...at, path: pathBelow(directory, RULES) }
   const met = await meet(place)
   if (met.kind !== 'met' || !met.stat.isFile()) return null
   try {
-    const { files, request } = await reach(place, met.path)
+    const { files, request } = await reach(ways, place, met.path)
     const read = await files.read({ ...request, limitBytes: RULES_MOST_BYTES })
     return read.kind !== 'done' || !read.value.eof
       ? null
@@ -137,13 +87,14 @@ async function rulesIn(at: ContentsAt, directory: RelativePath): Promise<IgnoreF
 
 /** The ignore files from the root down to a directory. One that cannot be read leaves nothing out. */
 async function rulesDownTo(
+  ways: HostWays,
   at: ContentsAt,
   directory: RelativePath,
 ): Promise<readonly IgnoreFile[]> {
   const above = pathSegments(directory).map(
     (_, index, all) => all.slice(0, index).join('/') || ROOT_PATH,
   ) as RelativePath[]
-  const found = await Promise.all([...above, directory].map(each => rulesIn(at, each)))
+  const found = await Promise.all([...above, directory].map(each => rulesIn(ways, at, each)))
   return found.filter(rules => rules !== null)
 }
 
@@ -175,83 +126,16 @@ function positionBelow(start: RelativePath, after: FilesPosition): FilesPosition
 const directoryRefusal = ({ stat }: Met) =>
   stat.isDirectory() ? null : refused(stat.isSymbolicLink() ? 'is-link' : 'not-a-directory')
 
-function fileRefusal({ stat }: Met) {
-  if (stat.isSymbolicLink()) return refused('is-link')
-  if (!stat.isFile()) return refused('not-a-file')
-  return stat.size > BigInt(READ_MOST_BYTES) ? refused('too-large') : null
-}
-
-type Reached = Awaited<ReturnType<typeof reach>>
-
-async function refusalWhenStillShared(at: ContentsAt, { path, stat }: Met) {
-  if (stat.nlink <= 1n) return null
-  const { files, request } = await reach(at, path)
-  // The facility waits for a change that holds a second name and clears one that a change left.
-  const read = await files.read({ ...request, limitBytes: 0 })
-  return read.kind === 'rejected' && read.reason === 'notAuthorized' ? refused('shared') : CHANGING
-}
-
-async function readWhole({ files, request }: Reached, range: FileRange, size: number) {
-  const digest = versionDigest()
-  const kept: Uint8Array[] = []
-  for (let offset = 0; ;) {
-    const read = await files.read({ ...request, offsetBytes: offset, limitBytes: SEGMENT_BYTES })
-    if (read.kind !== 'done') return failureOf(read)
-    const { bytes, nextOffsetBytes, eof } = read.value
-    digest.add(bytes)
-    const part = bytes.subarray(
-      Math.max(0, range.from - offset),
-      Math.max(0, range.from + range.bytes - offset),
-    )
-    if (part.byteLength > 0) kept.push(part)
-    if (eof) break
-    if (nextOffsetBytes >= size) return CHANGING
-    offset = nextOffsetBytes
-  }
-  return { kind: 'whole' as const, version: digest.version(), part: Buffer.concat(kept) }
-}
-
-async function readPart({ files, request }: Reached, { from, bytes }: FileRange) {
-  const read = await files.read({ ...request, offsetBytes: from, limitBytes: bytes })
-  return read.kind === 'done' ? read.value.bytes : failureOf(read)
-}
-
-async function readFile(
-  known: KnownVersions,
-  at: ContentsAt,
-  met: Met,
-  range: FileRange,
-): Promise<Attempt<FilePart>> {
-  const reached = await reach(at, met.path)
-  const version = known.of(met.stat)
-  const read =
-    version === undefined
-      ? await readWhole(reached, range, Number(met.stat.size))
-      : await readPart(reached, range).then(part =>
-          part instanceof Uint8Array ? { kind: 'whole' as const, version, part } : part,
-        )
-  if (read.kind !== 'whole') return read
-  const after = await meet(at)
-  if (after.kind !== 'met' || stampOf(after.stat) !== stampOf(met.stat)) return CHANGING
-  known.keep(met.stat, read.version)
-  const value = {
-    version: read.version,
-    bytes: Number(met.stat.size),
-    from: range.from,
-    part: Uint8Array.from(read.part),
-  }
-  return { kind: 'read', value }
-}
-
 async function listDirectory(
+  ways: HostWays,
   at: ContentsAt,
   met: Met,
   asked: Parameters<WorkspaceContents['list']>[1],
 ): Promise<Attempt<FilesPage>> {
-  const { files, request } = await reach(at, met.path)
+  const { files, request } = await reach(ways, at, met.path)
   const [listed, rules] = await Promise.all([
     files.list({ ...request, ...asked }),
-    rulesDownTo(at, at.path),
+    rulesDownTo(ways, at, at.path),
   ])
   if (listed.kind !== 'done') {
     const wrongAfter = listed.kind === 'rejected' && listed.reason === 'invalidInput'
@@ -276,6 +160,7 @@ async function listDirectory(
 }
 
 async function searchBelow(
+  ways: HostWays,
   at: ContentsAt,
   met: Met,
   asked: Parameters<WorkspaceContents['find']>[1],
@@ -283,8 +168,9 @@ async function searchBelow(
   const after = asked.after === undefined ? undefined : positionBelow(at.path, asked.after)
   if (after === null) return refused('bad-request')
   const everything = asked.everything ?? false
-  const rules = everything || at.path === ROOT_PATH ? [] : await rulesDownTo(at, parentOf(at.path))
-  const { files, request } = await reach(at, met.path)
+  const rules =
+    everything || at.path === ROOT_PATH ? [] : await rulesDownTo(ways, at, parentOf(at.path))
+  const { files, request } = await reach(ways, at, met.path)
   const found = await files.search({
     ...request,
     pattern: patternOf(asked.pattern),
@@ -322,26 +208,72 @@ async function searchBelow(
   return { kind: 'read', value }
 }
 
-export function createHostContents(now: () => number): WorkspaceContents {
-  const known = createKnownVersions(now)
+const WHY = {
+  fileSystem: 'file-system',
+  nowhereToKeep: 'nowhere-to-keep',
+  platform: 'platform',
+} as const
+
+const isWritable = (path: string) =>
+  access(path, constants.W_OK).then(
+    () => true,
+    () => false,
+  )
+
+/** A change puts another file in the place of the first, so the directory has to let it too. */
+async function savingAt(
+  ways: HostWays,
+  at: ContentsAt,
+  { path, stat }: Met,
+): Promise<Attempt<Saving | null>> {
+  const isDirectory = stat.isDirectory()
+  if (!isDirectory && !stat.isFile()) return { kind: 'read', value: null }
+  const { files, request } = await reach(ways, at, path)
+  const looked = await files.stat({ ...request, contentChecked: true })
+  if (looked.kind !== 'done') return failureOf(looked)
+  const { contentChecked } = looked.value
+  const absent = (why: Extract<Saving, { kind: 'absent' }>['why']) =>
+    ({ kind: 'read', value: { kind: 'absent', why } }) as const
+  if (contentChecked?.kind !== 'offered') return absent(WHY[contentChecked?.why ?? 'platform'])
+  if (!isDirectory && stat.size > BigInt(WRITE_BOUNDS.contentBytes)) return absent('too-large')
+  if (
+    !isDirectory &&
+    (await refusalWhenStillShared(ways, at, { kind: 'met', path, stat })) !== null
+  )
+    return absent('shared')
+  const isAllowed = (await isWritable(path)) && (isDirectory || (await isWritable(dirname(path))))
+  return isAllowed ? { kind: 'read', value: { kind: 'offered' } } : absent('no-access')
+}
+
+async function lookAt(ways: HostWays, at: ContentsAt, met: Met): Promise<Attempt<FileLooked>> {
+  const [rules, saving] = await Promise.all([
+    rulesDownTo(ways, at, parentOf(at.path)),
+    savingAt(ways, at, met),
+  ])
+  if (saving.kind !== 'read') return saving
+  const isIgnored = at.path !== ROOT_PATH && ignoredPaths(rules)(at.path, met.stat.isDirectory())
+  return { kind: 'read', value: { ...thingAt(met.stat), ignored: isIgnored, saving: saving.value } }
+}
+
+export function createHostContents(
+  options: Readonly<{ now: () => number; setAside?: HostSetAside }>,
+): WorkspaceContents {
+  const ways = createHostWays(createKnownVersions(options.now), options.setAside)
   return {
     list: (at, asked) =>
-      steady(at, async met => directoryRefusal(met) ?? listDirectory(at, met, asked)),
-    look: at =>
-      steady(at, async ({ stat }) => {
-        const ignored = ignoredPaths(await rulesDownTo(at, parentOf(at.path)))
-        const isIgnored = at.path !== ROOT_PATH && ignored(at.path, stat.isDirectory())
-        return { kind: 'read', value: { ...thingAt(stat), ignored: isIgnored } }
-      }),
+      steady(at, async met => directoryRefusal(met) ?? listDirectory(ways, at, met, asked)),
+    look: at => steady(at, met => lookAt(ways, at, met)),
     read: (at, range) =>
       steady(
         at,
         async met =>
           fileRefusal(met) ??
-          (await refusalWhenStillShared(at, met)) ??
-          readFile(known, at, met, range),
+          (await refusalWhenStillShared(ways, at, met)) ??
+          readFile(ways, at, met, range),
       ),
     find: (at, asked) =>
-      steady(at, async met => directoryRefusal(met) ?? searchBelow(at, met, asked)),
+      steady(at, async met => directoryRefusal(met) ?? searchBelow(ways, at, met, asked)),
+    write: (at, asked) => writeContents(ways, at, asked),
+    readOverwritten: (at, id, range) => readSetAside(ways, at, id, range),
   }
 }

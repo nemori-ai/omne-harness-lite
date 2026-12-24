@@ -74,7 +74,7 @@ describe('reading the files of an instance', () => {
         skipped,
         next: 'out',
       }),
-      look: read(file),
+      look: read({ ...file, saving: { kind: 'absent', why: 'shared' } }),
       read: read({ version: 'sha256:0', bytes: 3, from: 0, part: Uint8Array.of(0, 1, 2) }),
       find: read({
         hits: [{ path: 'src/a.ts', kind: 'file', line: { number: 1, excerpt: 'a' } }],
@@ -91,7 +91,7 @@ describe('reading the files of an instance', () => {
         skipped,
         next: 'out',
       },
-      { ...file, modifiedMs: 0 },
+      { ...file, modifiedMs: 0, saving: { kind: 'absent', why: 'shared' } },
       { version: 'sha256:0', bytes: 3, from: 0, part: 'AAEC' },
       {
         hits: [{ path: 'src/a.ts', kind: 'file', line: { number: 1, excerpt: 'a' } }],

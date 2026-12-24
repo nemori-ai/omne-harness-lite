@@ -8,23 +8,26 @@ const ON_SELF = ['leave', 'destroy'] as const
 const CHANGES = [...ON_TARGET, ...ON_SELF]
 const COMMITS: readonly string[] = ['register', 'associate', 'dissociate', ...CHANGES]
 const FILES = ['list-files', 'look-at-file', 'read-file', 'find-files']
-const READS = ['list', 'describe', ...FILES, ...COMMITS.map(name => `query-${name}`)]
+const LONG = ['write-file', 'send-file-part', 'merge-files']
+const WRITES = ['write-file', 'send-file-part']
+const AROUND = ['query-write-file', 'merge-files', 'read-overwritten']
+const READS = ['list', 'describe', ...FILES, ...AROUND, ...COMMITS.map(name => `query-${name}`)]
 const workspace = 'wsp_00000000000000000000000001'
 const instance = 'wsi_00000000000000000000000001'
 const registered = { workspace, instance, type: 'directory' }
 const registration = { tenant, operation: 'op-1', address: '/Users/me/projects/blog' }
 
 describe('workspace/v1', () => {
-  it('is workspace major 1: six reads, nine commits, a query for each commit, and one observation', () => {
+  it('is workspace major 1: reads, commits, a query for each commit but a part, and one observation', () => {
     expect([workspaceProtocol.name, workspaceProtocol.major]).toEqual(['workspace', 1])
-    expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
+    expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS, ...WRITES].sort())
     expect(Object.keys(observations)).toEqual(['observe-files'])
     for (const [name, operation] of Object.entries(operations)) {
       expect([name, operation.effect]).toEqual([name, READS.includes(name) ? 'read' : 'commit'])
       expect([name, operation.identity, operation.limit, operation.countsAsAccess]).toEqual([
         name,
         'login',
-        'small',
+        LONG.includes(name) ? 'input' : 'small',
         true,
       ])
     }
@@ -33,7 +36,10 @@ describe('workspace/v1', () => {
   it('gives the commit an answer for nothing changed and for an unknown result, and no read either', () => {
     for (const [name, operation] of Object.entries(operations)) {
       const outcomes = Object.keys(operation.outcomes)
-      expect([name, outcomes.includes('unknown')]).toEqual([name, COMMITS.includes(name)])
+      expect([name, outcomes.includes('unknown')]).toEqual([
+        name,
+        [...COMMITS, ...WRITES].includes(name),
+      ])
       expect([name, outcomes.includes('no-change')]).toEqual([name, COMMITS.includes(name)])
       for (const fixed of ['denied', 'basis-unavailable', 'protocol-rejected'])
         expect([name, fixed, outcomes.includes(fixed)]).toEqual([name, fixed, true])
@@ -240,6 +246,15 @@ describe('the files of an instance', () => {
     )
   })
 
+  it('says of a file whether it can be written here, and why not; a client of an older revision reads the rest', () => {
+    const { succeeded } = operations['look-at-file'].outcomes
+    const file = { ignored: false, kind: 'file', bytes: 0, modifiedMs: 1 }
+    expectRoundTrip(succeeded, { ...file, saving: { kind: 'offered' } })
+    for (const why of ['platform', 'file-system', 'nowhere-to-keep', 'no-access', 'too-large'])
+      expectRoundTrip(succeeded, { ...file, saving: { kind: 'absent', why } })
+    expect(readSample(succeeded, { ...file, saving: { kind: 'absent' } }).ok).toBe(false)
+  })
+
   it('reads a part, with the version and the size of the whole', () => {
     const { body, outcomes } = operations['read-file']
     expectRoundTrip(body, { ...at, from: 0, limit: 512 })
@@ -293,5 +308,107 @@ describe('the files of an instance', () => {
         kind: 'changed',
         change: { files: ['a'], moved: [{ from: 'a', to: 'b' }], by },
       })
+  })
+})
+
+describe('writing a file', () => {
+  const operation = { id: 'w-1', atMs: 1_766_000_000_000 }
+  const on = { tenant, workspace, instance, operation }
+  const version = `sha256:${'0'.repeat(64)}`
+  const whole = { kind: 'whole', bytes: 'AAEC' }
+  const parts = { kind: 'parts', count: 3, version }
+
+  it('takes a content whole or in parts, over a version or where nothing is, and what was seen of what goes away', () => {
+    const { body, since } = operations['write-file']
+    expect(since).toBe(3)
+    const at = { ...on, path: 'src/a.ts' }
+    const seen = { kind: 'file', version }
+    for (const write of [
+      { kind: 'put', content: whole, over: version },
+      { kind: 'put', content: parts, over: null },
+      { kind: 'make-directory' },
+      { kind: 'move', to: 'src/b.ts', seen },
+      { kind: 'remove', seen },
+      { kind: 'remove', seen: { kind: 'directory', modifiedMs: 7 } },
+    ])
+      expectRoundTrip(body, { ...at, write })
+    for (const bad of [
+      { ...at, write: { kind: 'put', content: whole } },
+      { ...at, write: { kind: 'remove' } },
+      { ...at, operation: 'w-1', write: { kind: 'make-directory' } },
+      { ...on, write: { kind: 'make-directory' } },
+    ])
+      expect([bad, readSample(body, bad).ok]).toEqual([bad, false])
+  })
+
+  it('answers what is there now, what is full, and why this delivery did nothing', () => {
+    const { outcomes } = operations['write-file']
+    expectRoundTrip(outcomes.succeeded, { version, overwritten: null })
+    expectRoundTrip(outcomes.succeeded, { version: null, overwritten: 'aside' })
+    expectRoundTrip(outcomes.conflict, { path: 'src/a.ts', present: version })
+    expectRoundTrip(outcomes.conflict, { path: 'src/a.ts', present: null })
+    for (const what of ['disk', 'overwritten']) expectRoundTrip(outcomes.limited, { what })
+    for (const why of [
+      { why: 'asked-before' },
+      { why: 'forgotten', afterMs: 7 },
+      { why: 'parts-missing', of: 'content', missing: [0, 2] },
+      { why: 'parts-unseen', of: 'content' },
+    ])
+      expectRoundTrip(outcomes['not-committed'], why)
+  })
+
+  it('is asked about by its name, and answers how it ended', () => {
+    const { body, outcomes } = operations['query-write-file']
+    expectRoundTrip(body, on)
+    for (const end of [
+      { kind: 'written', version, overwritten: 'aside' },
+      { kind: 'conflict', path: 'a', present: null },
+      { kind: 'refused', reason: 'shared' },
+      { kind: 'full', what: 'disk' },
+      { kind: 'absent' },
+      { kind: 'unavailable' },
+      { kind: 'unknown' },
+      { kind: 'instance-unavailable', reason: 'replaced' },
+    ])
+      expectRoundTrip(outcomes.succeeded, { kind: 'ended', end })
+    expectRoundTrip(outcomes.succeeded, { kind: 'never-seen' })
+    expectRoundTrip(outcomes.succeeded, { kind: 'forgotten', afterMs: 7 })
+  })
+
+  it('sends a long content in parts, each with its digest', () => {
+    const { body, outcomes } = operations['send-file-part']
+    for (const of of ['content', 'base', 'left', 'right'])
+      expectRoundTrip(body, { ...on, of, index: 0, version, bytes: 'AAEC' })
+    for (const why of ['other-bytes', 'too-late']) expectRoundTrip(outcomes.conflict, { why })
+    expectRoundTrip(outcomes.limited, {})
+  })
+
+  it('merges three contents and says which side every change came from', () => {
+    const { body, outcomes } = operations['merge-files']
+    expectRoundTrip(body, { ...on, base: whole, left: parts, right: whole })
+    const span = { start: 0, count: 1 }
+    const spans = { base: span, left: span, right: span }
+    const merged = { ...spans, by: 'right', merged: span }
+    expectRoundTrip(outcomes.succeeded, { kind: 'merged', version, bytes: 3, changes: [merged] })
+    expectRoundTrip(outcomes.succeeded, {
+      kind: 'overlapping',
+      overlaps: [spans],
+      changes: [{ ...spans, by: 'both' }],
+    })
+    expectRoundTrip(outcomes.succeeded, { kind: 'not-lines' })
+    expectRoundTrip(outcomes.unsupported, { reason: 'no git' })
+    expectRoundTrip(outcomes['not-committed'], {
+      why: 'parts-missing',
+      of: 'left',
+      missing: [1],
+    })
+  })
+
+  it('reads what was put aside by the name the write gave, with the path it was written to', () => {
+    const { body, outcomes } = operations['read-overwritten']
+    const { operation: _, ...at } = on
+    expectRoundTrip(body, { ...at, overwritten: 'aside', from: 3, limit: 5 })
+    const part = { version, bytes: 9, from: 3, part: 'AAEC', path: 'src/a.ts', atMs: 7 }
+    expectRoundTrip(outcomes.succeeded, part)
   })
 })

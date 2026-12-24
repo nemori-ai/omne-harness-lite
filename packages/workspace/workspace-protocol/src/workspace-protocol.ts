@@ -16,7 +16,6 @@ const kind = <const K extends string>(value: K) => ({ rule: literal(value) })
 
 const ofTenant = { tenant: { rule: tenant } } as const
 const none = ruleCodec(object({}))
-/** The reason is a code of the workspace domain or of the management type that refused. */
 const refused = ruleCodec(object({ reason: { rule: text } }))
 
 const registration = {
@@ -113,6 +112,27 @@ const noFile = ruleCodec(
     object({ what: { rule: literal('instance') }, reason: { rule: text } }),
   ),
 )
+const saving = {
+  rule: oneOf(
+    object({ kind: kind('offered') }),
+    object({
+      kind: kind('absent'),
+      why: {
+        rule: literal(
+          'platform',
+          'file-system',
+          'nowhere-to-keep',
+          'no-access',
+          'too-large',
+          'shared',
+        ),
+      },
+    }),
+  ),
+  optional: true,
+  since: 3,
+} as const
+
 const ofFiles = <const F extends Fields, const R extends Rule>(asked: F, answered: R) => ({
   ...read,
   since: 2,
@@ -132,6 +152,50 @@ const change = object({
     ),
   },
 })
+
+const ofInstance = { ...ofTenant, workspace: { rule: text }, instance: { rule: text } } as const
+const bytes = { kind: 'bytes' } as const
+const writeName = {
+  operation: { rule: object({ id: { rule: text }, atMs: { rule: count } }) },
+} as const
+const given = oneOf(
+  object({ kind: kind('whole'), bytes: { rule: bytes } }),
+  object({ kind: kind('parts'), count: { rule: count }, version: { rule: text } }),
+)
+const seen = oneOf(
+  object({ kind: kind('file'), version: { rule: text } }),
+  object({ kind: kind('directory'), modifiedMs }),
+)
+const fileWrite = oneOf(
+  object({
+    kind: kind('put'),
+    content: { rule: given },
+    over: { rule: nullable(text) },
+  }),
+  object({ kind: kind('make-directory') }),
+  object({ kind: kind('move'), to: { rule: string }, seen: { rule: seen } }),
+  object({ kind: kind('remove'), seen: { rule: seen } }),
+)
+const wrote = { version: { rule: nullable(text) }, overwritten: { rule: nullable(text) } } as const
+const inTheWay = { path: { rule: string }, present: { rule: nullable(text) } } as const
+const full = { what: { rule: literal('disk', 'overwritten') } } as const
+const forgotten = { afterMs: { rule: count } } as const
+const role = { rule: literal('content', 'base', 'left', 'right') } as const
+const partsWanted = [
+  object({ why: kind('parts-missing'), of: role, missing: { rule: array(count) } }),
+  object({ why: kind('parts-unseen'), of: role }),
+] as const
+const end = oneOf(
+  object({ kind: kind('written'), ...wrote }),
+  object({ kind: kind('conflict'), ...inTheWay }),
+  object({ kind: kind('refused'), reason: { rule: text } }),
+  object({ kind: kind('full'), ...full }),
+  object({ kind: { rule: literal('absent', 'unavailable', 'unknown') } }),
+  object({ kind: kind('instance-unavailable'), reason: { rule: text } }),
+)
+const span = object({ start: { rule: count }, count: { rule: count } })
+const spans = { base: { rule: span }, left: { rule: span }, right: { rule: span } } as const
+const by = { rule: literal('left', 'right', 'both') } as const
 
 /** A commit names itself with `operation`: after `unknown`, the query with the same body says what was done. */
 export const workspaceProtocol = defineProtocol({
@@ -206,8 +270,8 @@ export const workspaceProtocol = defineProtocol({
     'look-at-file': ofFiles(
       {},
       oneOf(
-        object({ ignored, ...fileLook }),
-        object({ ignored, ...directoryLook }),
+        object({ ignored, saving, ...fileLook }),
+        object({ ignored, saving, ...directoryLook }),
         object({ ignored, ...linkLook }),
       ),
     ),
@@ -243,6 +307,127 @@ export const workspaceProtocol = defineProtocol({
         },
       }),
     ),
+    'write-file': {
+      ...commit,
+      since: 3,
+      limit: 'input',
+      body: ruleCodec(object({ ...ofFile, ...writeName, write: { rule: fileWrite } })),
+      outcomes: {
+        succeeded: ruleCodec(object(wrote)),
+        conflict: ruleCodec(object(inTheWay)),
+        limited: ruleCodec(object(full)),
+        'not-found': noFile,
+        invalid: refused,
+        /** This delivery did nothing. After `forgotten`, whether one before it did cannot be told here. */
+        'not-committed': ruleCodec(
+          oneOf(
+            object({ why: kind('asked-before') }),
+            object({ why: kind('forgotten'), ...forgotten }),
+            ...partsWanted,
+          ),
+        ),
+      },
+    },
+    'query-write-file': {
+      ...read,
+      since: 3,
+      body: ruleCodec(object({ ...ofInstance, ...writeName })),
+      outcomes: {
+        succeeded: ruleCodec(
+          oneOf(
+            object({ kind: kind('ended'), end: { rule: end } }),
+            object({ kind: kind('never-seen') }),
+            object({ kind: kind('forgotten'), ...forgotten }),
+          ),
+        ),
+        'not-found': noFile,
+        invalid: refused,
+      },
+    },
+    'send-file-part': {
+      ...commit,
+      since: 3,
+      limit: 'input',
+      body: ruleCodec(
+        object({
+          ...ofInstance,
+          ...writeName,
+          of: role,
+          index: { rule: count },
+          version: { rule: text },
+          bytes: { rule: bytes },
+        }),
+      ),
+      outcomes: {
+        succeeded: none,
+        conflict: ruleCodec(object({ why: { rule: literal('other-bytes', 'too-late') } })),
+        limited: none,
+        'not-found': noFile,
+        invalid: refused,
+      },
+    },
+    'merge-files': {
+      ...read,
+      since: 3,
+      limit: 'input',
+      body: ruleCodec(
+        object({
+          ...ofInstance,
+          ...writeName,
+          base: { rule: given },
+          left: { rule: given },
+          right: { rule: given },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(
+          oneOf(
+            object({
+              kind: kind('merged'),
+              version: { rule: text },
+              bytes: { rule: count },
+              changes: { rule: array(object({ ...spans, by, merged: { rule: span } })) },
+            }),
+            object({
+              kind: kind('overlapping'),
+              overlaps: { rule: array(object(spans)) },
+              changes: { rule: array(object({ ...spans, by })) },
+            }),
+            object({ kind: kind('not-lines') }),
+          ),
+        ),
+        unsupported: refused,
+        'not-committed': ruleCodec(oneOf(...partsWanted)),
+        'not-found': noFile,
+        invalid: refused,
+      },
+    },
+    'read-overwritten': {
+      ...read,
+      since: 3,
+      body: ruleCodec(
+        object({
+          ...ofInstance,
+          overwritten: { rule: text },
+          from: { rule: count, optional: true },
+          limit: { rule: count, optional: true },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            version: { rule: text },
+            bytes: { rule: count },
+            from: { rule: count },
+            part: { rule: bytes },
+            path: { rule: string },
+            atMs: { rule: count },
+          }),
+        ),
+        'not-found': noFile,
+        invalid: refused,
+      },
+    },
   },
   observations: {
     /** A frame says files of the instance may have changed, and which when that is known. The observer reads again. */

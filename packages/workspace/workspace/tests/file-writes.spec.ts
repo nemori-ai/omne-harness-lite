@@ -1,0 +1,441 @@
+import { createHash } from 'node:crypto'
+import {
+  loadBasis,
+  WRITE_BOUNDS,
+  type ContentsWrite,
+  type ContentsWritten,
+  type ContentPart,
+  type ContentVersion,
+  type FileMerge,
+  type FileNews,
+  type FileWrite,
+  type InstanceId,
+  type Verification,
+  type WriteName,
+} from '@omne-harness/workspace-contract'
+import { createFileWrites } from '@omne-harness/workspace'
+import { fakeAccess, fakeWorkspaceId } from '@omne-harness/workspace/testing'
+import { describe, expect, it } from 'vitest'
+
+const ALICE = fakeAccess(1)
+const BOB = fakeAccess(2)
+const STRANGER = fakeAccess(3)
+const INSTANCE = 'wsi_00000000000000000000000001' as InstanceId
+const at = { workspace: fakeWorkspaceId(1), instance: INSTANCE }
+const cart = { ...at, path: 'src/cart.ts' }
+const text = (value: string) => new TextEncoder().encode(value)
+const sha = (value: string | Uint8Array): ContentVersion =>
+  `sha256:${createHash('sha256').update(value).digest('hex')}`
+const START = 1_000
+const ATTACHABLE: Verification = {
+  kind: 'attachable',
+  directory: '/shop',
+  rootIdentity: '1:2',
+  attachment: { instance: INSTANCE, basis: loadBasis('unpinned') },
+  evidence: { owner: 'workspace', record: 'r', revision: '1', digest: 'd' },
+}
+const WRITTEN: ContentsWritten = { kind: 'written', version: sha('new'), overwritten: null }
+
+function setup(options: { heldBytes?: number; written?: () => Promise<ContentsWritten> } = {}) {
+  const clock = { now: START }
+  const due: { atMs: number; run: () => void }[] = []
+  const done: unknown[] = []
+  const told: FileNews[] = []
+  const merged: { answer: FileMerge; asked: unknown[] } = {
+    answer: { kind: 'not-lines' },
+    asked: [],
+  }
+  const make = () =>
+    createFileWrites<string>({
+      instances: {
+        verify: async access =>
+          access.principal === STRANGER.principal ? { kind: 'not-permitted' } : ATTACHABLE,
+      },
+      contents: {
+        async write(place, asked: ContentsWrite) {
+          done.push([place, asked])
+          return options.written === undefined ? WRITTEN : options.written()
+        },
+      },
+      copies: {
+        async mergeFile(versions) {
+          merged.asked.push(versions)
+          return merged.answer
+        },
+      },
+      news: { tell: news => void told.push(news) },
+      now: () => clock.now,
+      parts: {
+        heldBytes: options.heldBytes ?? 1_000,
+        keepMs: 600,
+        after(ms, run) {
+          const timer = { atMs: clock.now + ms, run }
+          due.push(timer)
+          return () => void due.splice(0, due.length, ...due.filter(each => each !== timer))
+        },
+      },
+    })
+  const pass = (ms: number) => {
+    clock.now += ms
+    for (const timer of due.slice()) if (timer.atMs <= clock.now) timer.run()
+  }
+  return { writes: make(), make, clock, pass, done, told, merged, due }
+}
+
+let names = 0
+const name = (atMs = START + 1): WriteName => ({ id: `w-${++names}`, atMs })
+const put = (bytes = 'new', over: ContentVersion | 'absent' = sha('old')): FileWrite => ({
+  kind: 'put',
+  content: { kind: 'whole', bytes: text(bytes) },
+  over,
+})
+const part = (index: number, value: string, of: ContentPart['of'] = 'content'): ContentPart => ({
+  of,
+  index,
+  version: sha(value),
+  bytes: text(value),
+})
+const inParts = (whole: string, count: number): FileWrite => ({
+  kind: 'put',
+  content: { kind: 'parts', count, version: sha(whole) },
+  over: 'absent',
+})
+const FORGOTTEN = { kind: 'forgotten', afterMs: START }
+
+describe('a write', () => {
+  it('goes to the place the instance was verified to be at, and is told of with who made it', async () => {
+    const { writes, done, told } = setup()
+    expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual(WRITTEN)
+    const place = { root: '/shop', rootIdentity: '1:2', path: 'src/cart.ts' }
+    expect(done).toEqual([[place, { kind: 'put', bytes: text('new'), over: sha('old') }]])
+    const by = { tenant: ALICE.tenant, name: '你' }
+    expect(told).toEqual([
+      { instance: INSTANCE, change: { files: ['src/cart.ts'], moved: [], by } },
+    ])
+  })
+
+  it('tells of both places of a move, and which became which', async () => {
+    const { writes, done, told } = setup()
+    const seen = { kind: 'file', version: sha('old') } as const
+    await writes.write(ALICE, cart, name(), { kind: 'move', to: 'src/basket.ts', seen }, '你')
+    expect(done).toMatchObject([[{}, { kind: 'move', to: 'src/basket.ts', seen }]])
+    expect(told[0]?.change).toMatchObject({
+      files: ['src/cart.ts', 'src/basket.ts'],
+      moved: [{ from: 'src/cart.ts', to: 'src/basket.ts' }],
+    })
+  })
+
+  it('that changed nothing is not told of, and one nobody knows of is told as that much', async () => {
+    const conflict = { kind: 'conflict', path: 'src/cart.ts', present: null } as never
+    const refused = setup({ written: async () => conflict })
+    expect(await refused.writes.write(ALICE, cart, name(), put(), '你')).toEqual(conflict)
+    expect(refused.told).toEqual([])
+    const broken = setup({ written: () => Promise.reject(new Error('gone')) })
+    expect(await broken.writes.write(ALICE, cart, name(), put(), '你')).toEqual({ kind: 'unknown' })
+    expect(broken.told).toEqual([{ instance: INSTANCE, change: null }])
+  })
+
+  it('is refused for a path or a name that is none, and nowhere touches the root', async () => {
+    const { writes, done } = setup()
+    const seen = { kind: 'directory', modifiedMs: 1 } as const
+    const bad = { kind: 'refused', reason: 'bad-path' }
+    for (const path of ['../out', '/etc', '.', ''])
+      expect(await writes.write(ALICE, { ...at, path }, name(), put(), '你')).toEqual(bad)
+    for (const to of ['.', '../out'])
+      expect(await writes.write(ALICE, cart, name(), { kind: 'move', to, seen }, '你')).toEqual(bad)
+    for (const unnamed of [
+      { id: '', atMs: 1 },
+      { id: 'a', atMs: -1 },
+      { id: 'a', atMs: 1.5 },
+      { id: 'a'.repeat(129), atMs: 1 },
+    ])
+      expect(await writes.write(ALICE, cart, unnamed, put(), '你')).toEqual({
+        kind: 'refused',
+        reason: 'bad-request',
+      })
+    expect(done).toEqual([])
+  })
+
+  it('says the instance was replaced when another directory took its place meanwhile', async () => {
+    const { writes } = setup({ written: async () => ({ kind: 'replaced' }) })
+    expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual({
+      kind: 'instance-unavailable',
+      reason: 'replaced',
+    })
+  })
+})
+
+describe('asking what became of a write', () => {
+  it('after its answer was lost gives that answer, and sent again it is not made again', async () => {
+    const { writes, done } = setup()
+    const lost = name()
+    await writes.write(ALICE, cart, lost, put(), '你')
+    expect(await writes.fate(ALICE, at, lost)).toEqual({ kind: 'ended', end: WRITTEN })
+    expect(await writes.write(ALICE, cart, lost, put(), '你')).toEqual(WRITTEN)
+    expect(done).toHaveLength(1)
+  })
+
+  it('waits for one that is under way, as does the same one delivered again', async () => {
+    const written = Promise.withResolvers<ContentsWritten>()
+    const { writes, done } = setup({ written: () => written.promise })
+    const slow = name()
+    const first = writes.write(ALICE, cart, slow, put(), '你')
+    const answers = Promise.all([
+      first,
+      writes.write(ALICE, cart, slow, put(), '你'),
+      writes.fate(ALICE, at, slow),
+    ])
+    written.resolve(WRITTEN)
+    expect(await answers).toEqual([WRITTEN, WRITTEN, { kind: 'ended', end: WRITTEN }])
+    expect(done).toHaveLength(1)
+  })
+
+  it('of one that was never seen says so, and it is not made when it comes late', async () => {
+    const { writes, done, told } = setup()
+    const late = name()
+    expect(await writes.fate(ALICE, at, late)).toEqual({ kind: 'never-seen' })
+    expect(await writes.write(ALICE, cart, late, put(), '你')).toEqual({ kind: 'asked-before' })
+    expect(await writes.fate(ALICE, at, late)).toEqual({ kind: 'never-seen' })
+    expect([done, told]).toEqual([[], []])
+  })
+
+  it('refuses another write under a name that was used', async () => {
+    const { writes, done } = setup()
+    const used = name()
+    const taken = { kind: 'refused', reason: 'name-taken' }
+    await writes.write(ALICE, cart, used, put(), '你')
+    expect(await writes.write(ALICE, cart, used, put('other'), '你')).toEqual(taken)
+    expect(await writes.write(ALICE, { ...at, path: 'b' }, used, put(), '你')).toEqual(taken)
+    expect(done).toHaveLength(1)
+  })
+
+  it('says of what is older than it knows that it cannot tell, and does not make it', async () => {
+    const { writes, make, done, clock } = setup()
+    const before = name(START)
+    expect(await writes.fate(ALICE, at, before)).toEqual(FORGOTTEN)
+    expect(await writes.write(ALICE, cart, before, put(), '你')).toEqual(FORGOTTEN)
+    clock.now += 100
+    const made = name(START + 50)
+    await writes.write(ALICE, cart, made, put(), '你')
+    // Another process answers from now on: it has seen nothing of it.
+    const after = make()
+    expect(await after.fate(ALICE, at, made)).toEqual({ kind: 'forgotten', afterMs: START + 100 })
+    expect(done).toHaveLength(1)
+  })
+
+  it('of a tenant taken over from another process says so for all that was asked before', async () => {
+    const { writes } = setup()
+    const own = name(START + 10)
+    await writes.write(ALICE, cart, own, put(), '你')
+    writes.heldSince(ALICE.tenant, START + 100)
+    writes.heldSince(ALICE.tenant, START + 50)
+    const forgotten = { kind: 'forgotten', afterMs: START + 100 }
+    expect(await writes.fate(ALICE, at, name(START + 99))).toEqual(forgotten)
+    expect(await writes.fate(ALICE, at, own)).toEqual({ kind: 'ended', end: WRITTEN })
+    expect(await writes.fate(BOB, at, name(START + 99))).toEqual({ kind: 'never-seen' })
+  })
+
+  it('forgets the oldest first, never one under way, and then cannot tell of it', async () => {
+    const slow = Promise.withResolvers<ContentsWritten>()
+    const answers = [() => slow.promise]
+    const { writes, done } = setup({
+      written: () => answers.pop()?.() ?? Promise.resolve(WRITTEN),
+    })
+    const first = name(START + 1)
+    const running = writes.write(ALICE, cart, first, put(), '你')
+    const second = name(START + 2)
+    await writes.write(ALICE, cart, second, put(), '你')
+    for (let index = 0; index < 999; index++) await writes.fate(ALICE, at, name(START + 3 + index))
+    expect(await writes.fate(ALICE, at, second)).toEqual({ kind: 'forgotten', afterMs: START + 2 })
+    expect(await writes.write(ALICE, cart, second, put(), '你')).toMatchObject({
+      kind: 'forgotten',
+    })
+    slow.resolve(WRITTEN)
+    expect(await running).toEqual(WRITTEN)
+    expect(await writes.fate(ALICE, at, first)).toEqual({ kind: 'ended', end: WRITTEN })
+    expect(done).toHaveLength(2)
+  })
+})
+
+describe('someone else', () => {
+  it('without a part in the workspace learns nothing of a name, and does not spoil it', async () => {
+    const { writes, done } = setup()
+    const named = name()
+    const denied = { kind: 'not-permitted' }
+    expect(await writes.fate(STRANGER, at, named)).toEqual(denied)
+    expect(await writes.sendPart(STRANGER, at, named, part(0, 'a'))).toEqual(denied)
+    expect(await writes.write(STRANGER, cart, named, put(), '你')).toEqual(denied)
+    expect(await writes.write(ALICE, cart, named, put(), '你')).toEqual(WRITTEN)
+    expect(await writes.fate(STRANGER, at, named)).toEqual(denied)
+    expect(done).toHaveLength(1)
+  })
+
+  it('taking part too is told of their own writes only', async () => {
+    const { writes, done } = setup()
+    const named = name()
+    await writes.write(ALICE, cart, named, put(), '你')
+    expect(await writes.fate(BOB, at, named)).toEqual({ kind: 'never-seen' })
+    expect(await writes.fate(ALICE, at, named)).toEqual({ kind: 'ended', end: WRITTEN })
+    expect(done).toHaveLength(1)
+  })
+})
+
+describe('a content sent in parts', () => {
+  it('is written whole once every part is here, in whatever order they came', async () => {
+    const { writes, done } = setup()
+    const long = name()
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual({
+      kind: 'parts-unseen',
+      of: 'content',
+    })
+    expect(await writes.sendPart(ALICE, at, long, part(2, 'c'))).toEqual({ kind: 'held' })
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual({
+      kind: 'parts-missing',
+      of: 'content',
+      missing: [0, 1],
+    })
+    await writes.sendPart(ALICE, at, long, part(0, 'a'))
+    await writes.sendPart(ALICE, at, long, part(1, 'b'))
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual(WRITTEN)
+    expect(done).toMatchObject([[{}, { kind: 'put', bytes: Buffer.from('abc'), over: 'absent' }]])
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual(WRITTEN)
+    expect(done).toHaveLength(1)
+  })
+
+  it('knows a part sent again, and refuses another in its place or one that does not match its digest', async () => {
+    const { writes } = setup()
+    const long = name()
+    await writes.sendPart(ALICE, at, long, part(0, 'a'))
+    expect(await writes.sendPart(ALICE, at, long, part(0, 'a'))).toEqual({ kind: 'held' })
+    expect(await writes.sendPart(ALICE, at, long, part(0, 'b'))).toEqual({ kind: 'other-bytes' })
+    const wrong = { ...part(1, 'b'), version: sha('c') }
+    const refused = { kind: 'refused', reason: 'wrong-digest' }
+    expect(await writes.sendPart(ALICE, at, long, wrong)).toEqual(refused)
+    expect(await writes.write(ALICE, cart, long, inParts('ab', 1), '你')).toEqual(refused)
+    for (const bad of [part(-1, 'a'), part(WRITE_BOUNDS.parts, 'a'), part(1, '')])
+      expect(await writes.sendPart(ALICE, at, long, bad)).toEqual({
+        kind: 'refused',
+        reason: 'bad-request',
+      })
+  })
+
+  it('is let go when no part came for a while, and each part gives it that while again', async () => {
+    const { writes, pass, due } = setup()
+    const long = name(START + 5_000)
+    await writes.sendPart(ALICE, at, long, part(0, 'a'))
+    pass(599)
+    await writes.sendPart(ALICE, at, long, part(1, 'b'))
+    pass(599)
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toMatchObject({
+      missing: [2],
+    })
+    pass(1)
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual({
+      kind: 'parts-unseen',
+      of: 'content',
+    })
+    expect(due).toEqual([])
+  })
+
+  it('answers busy when the parts held take up all the room, and has room again once a content is used or let go', async () => {
+    const { writes } = setup({ heldBytes: 2 })
+    const [one, two] = [name(), name()]
+    await writes.sendPart(ALICE, at, one, part(0, 'a'))
+    await writes.sendPart(ALICE, at, one, part(1, 'b'))
+    expect(await writes.sendPart(BOB, at, two, part(0, 'c'))).toEqual({ kind: 'busy' })
+    expect(await writes.sendPart(ALICE, at, one, part(1, 'b'))).toEqual({ kind: 'held' })
+    await writes.write(ALICE, cart, one, inParts('ab', 2), '你')
+    expect(await writes.sendPart(BOB, at, two, part(0, 'cc'))).toEqual({ kind: 'held' })
+    await writes.fate(BOB, at, two)
+    expect(await writes.sendPart(ALICE, at, name(), part(0, 'dd'))).toEqual({ kind: 'held' })
+  })
+
+  it('takes no part for a write that was made or asked about', async () => {
+    const { writes } = setup()
+    const [made, asked] = [name(), name()]
+    await writes.write(ALICE, cart, made, put(), '你')
+    await writes.fate(ALICE, at, asked)
+    for (const over of [made, asked])
+      expect(await writes.sendPart(ALICE, at, over, part(0, 'a'))).toEqual({ kind: 'too-late' })
+  })
+
+  it('is refused above what can be edited in place, whole or in parts', async () => {
+    const { writes, done } = setup({ heldBytes: 2 * WRITE_BOUNDS.contentBytes })
+    const refused = { kind: 'refused', reason: 'too-large' }
+    const bytes = new Uint8Array(WRITE_BOUNDS.contentBytes + 1)
+    const whole = { kind: 'put', content: { kind: 'whole', bytes }, over: 'absent' } as const
+    expect(await writes.write(ALICE, cart, name(), whole, '你')).toEqual(refused)
+    const long = name()
+    const block = 'x'.repeat(WRITE_BOUNDS.partBytes)
+    for (let index = 0; index < 9; index++)
+      await writes.sendPart(ALICE, at, long, part(index, block))
+    expect(await writes.write(ALICE, cart, long, inParts(block.repeat(9), 9), '你')).toEqual(
+      refused,
+    )
+    expect(done).toEqual([])
+  })
+})
+
+describe('merging', () => {
+  const whole = (value: string) => ({ kind: 'whole', bytes: text(value) }) as const
+
+  it('asks the one engine, answers what it answered with the version of the outcome, and touches no file', async () => {
+    const { writes, merged, done, told } = setup()
+    const span = { start: 0, count: 1 }
+    const changes = [{ base: span, left: span, right: span, merged: span, by: 'left' }] as const
+    merged.answer = { kind: 'merged', content: text('both'), changes }
+    const named = name()
+    await writes.sendPart(ALICE, at, named, part(0, 'le', 'left'))
+    await writes.sendPart(ALICE, at, named, part(1, 'ft', 'left'))
+    const left = { kind: 'parts', count: 2, version: sha('left') } as const
+    const contents = { base: whole('base'), left, right: whole('right') }
+    expect(await writes.merge(ALICE, at, named, contents)).toEqual({
+      kind: 'merged',
+      version: sha('both'),
+      bytes: 4,
+      changes,
+    })
+    const [asked] = merged.asked as { left: Uint8Array }[]
+    expect(new TextDecoder().decode(asked?.left)).toBe('left')
+    expect(await writes.merge(ALICE, at, named, contents)).toEqual({
+      kind: 'parts-unseen',
+      of: 'left',
+    })
+    await writes.sendPart(ALICE, at, named, part(1, 'ft', 'left'))
+    expect(await writes.merge(ALICE, at, named, contents)).toEqual({
+      kind: 'parts-missing',
+      of: 'left',
+      missing: [0],
+    })
+    expect([done, told]).toEqual([[], []])
+  })
+
+  it('says that there is no engine, and does not confuse it with one that failed', async () => {
+    const { writes, merged } = setup()
+    const contents = { base: whole('a'), left: whole('b'), right: whole('c') }
+    merged.answer = { kind: 'unsupported', reason: 'no git' }
+    expect(await writes.merge(ALICE, at, name(), contents)).toEqual(merged.answer)
+    merged.answer = { kind: 'unavailable', reason: 'git ended with 128' }
+    expect(await writes.merge(ALICE, at, name(), contents)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'merge',
+    })
+    expect(await writes.merge(STRANGER, at, name(), contents)).toEqual({ kind: 'not-permitted' })
+  })
+})
+
+it('ends only when every write under way has, and takes nothing up meanwhile', async () => {
+  const written = Promise.withResolvers<ContentsWritten>()
+  const { writes, due } = setup({ written: () => written.promise })
+  const slow = writes.write(ALICE, cart, name(), put(), '你')
+  await writes.sendPart(ALICE, at, name(), part(0, 'a'))
+  let isClosed = false
+  const closed = writes.close().then(() => (isClosed = true))
+  const closing = { kind: 'unavailable', diagnostic: 'closing' }
+  expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual(closing)
+  expect(await writes.fate(ALICE, at, name())).toEqual(closing)
+  expect([isClosed, due]).toEqual([false, []])
+  written.resolve(WRITTEN)
+  expect(await slow).toEqual(WRITTEN)
+  await closed
+})

@@ -969,10 +969,22 @@ export declare const workspaceProtocol: {
                     readonly ignored: boolean;
                     readonly kind: "file";
                     readonly modifiedMs: number;
+                    readonly saving?: {
+                        readonly kind: "offered";
+                    } | {
+                        readonly kind: "absent";
+                        readonly why: "file-system" | "no-access" | "nowhere-to-keep" | "platform" | "shared" | "too-large";
+                    };
                 } | {
                     readonly ignored: boolean;
                     readonly kind: "directory";
                     readonly modifiedMs: number;
+                    readonly saving?: {
+                        readonly kind: "offered";
+                    } | {
+                        readonly kind: "absent";
+                        readonly why: "file-system" | "no-access" | "nowhere-to-keep" | "platform" | "shared" | "too-large";
+                    };
                 } | {
                     readonly ignored: boolean;
                     readonly kind: "link";
@@ -1102,6 +1114,352 @@ export declare const workspaceProtocol: {
                     readonly by: "regex";
                     readonly regex: string;
                 };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly workspace: string;
+            }>;
+        };
+        readonly 'write-file': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly overwritten: string | null;
+                    readonly version: string | null;
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly path: string;
+                    readonly present: string | null;
+                }>;
+                readonly limited: import("@omne-harness/public-contract").Codec<{
+                    readonly what: "disk" | "overwritten";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly what: "path";
+                } | {
+                    readonly reason: string;
+                    readonly what: "instance";
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
+                }>;
+                readonly 'not-committed': import("@omne-harness/public-contract").Codec<{
+                    readonly missing: readonly number[];
+                    readonly of: "base" | "content" | "left" | "right";
+                    readonly why: "parts-missing";
+                } | {
+                    readonly of: "base" | "content" | "left" | "right";
+                    readonly why: "parts-unseen";
+                } | {
+                    readonly why: "asked-before";
+                } | {
+                    readonly afterMs: number;
+                    readonly why: "forgotten";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly countsAsAccess: true;
+            readonly since: 3;
+            readonly limit: "input";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly instance: string;
+                readonly operation: {
+                    readonly atMs: number;
+                    readonly id: string;
+                };
+                readonly path: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly workspace: string;
+                readonly write: {
+                    readonly content: {
+                        readonly bytes: Uint8Array<ArrayBufferLike>;
+                        readonly kind: "whole";
+                    } | {
+                        readonly count: number;
+                        readonly kind: "parts";
+                        readonly version: string;
+                    };
+                    readonly kind: "put";
+                    readonly over: string | null;
+                } | {
+                    readonly kind: "make-directory";
+                } | {
+                    readonly kind: "move";
+                    readonly seen: {
+                        readonly kind: "file";
+                        readonly version: string;
+                    } | {
+                        readonly kind: "directory";
+                        readonly modifiedMs: number;
+                    };
+                    readonly to: string;
+                } | {
+                    readonly kind: "remove";
+                    readonly seen: {
+                        readonly kind: "file";
+                        readonly version: string;
+                    } | {
+                        readonly kind: "directory";
+                        readonly modifiedMs: number;
+                    };
+                };
+            }>;
+        };
+        readonly 'query-write-file': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly end: {
+                        readonly kind: "written";
+                        readonly overwritten: string | null;
+                        readonly version: string | null;
+                    } | {
+                        readonly kind: "conflict";
+                        readonly path: string;
+                        readonly present: string | null;
+                    } | {
+                        readonly kind: "refused";
+                        readonly reason: string;
+                    } | {
+                        readonly kind: "full";
+                        readonly what: "disk" | "overwritten";
+                    } | {
+                        readonly kind: "absent" | "unavailable" | "unknown";
+                    } | {
+                        readonly kind: "instance-unavailable";
+                        readonly reason: string;
+                    };
+                    readonly kind: "ended";
+                } | {
+                    readonly kind: "never-seen";
+                } | {
+                    readonly afterMs: number;
+                    readonly kind: "forgotten";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly what: "path";
+                } | {
+                    readonly reason: string;
+                    readonly what: "instance";
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly instance: string;
+                readonly operation: {
+                    readonly atMs: number;
+                    readonly id: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly workspace: string;
+            }>;
+        };
+        readonly 'send-file-part': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly why: "other-bytes" | "too-late";
+                }>;
+                readonly limited: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly what: "path";
+                } | {
+                    readonly reason: string;
+                    readonly what: "instance";
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly countsAsAccess: true;
+            readonly since: 3;
+            readonly limit: "input";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly bytes: Uint8Array<ArrayBufferLike>;
+                readonly index: number;
+                readonly instance: string;
+                readonly of: "base" | "content" | "left" | "right";
+                readonly operation: {
+                    readonly atMs: number;
+                    readonly id: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly version: string;
+                readonly workspace: string;
+            }>;
+        };
+        readonly 'merge-files': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly bytes: number;
+                    readonly changes: readonly {
+                        readonly base: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                        readonly by: "both" | "left" | "right";
+                        readonly left: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                        readonly merged: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                        readonly right: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                    }[];
+                    readonly kind: "merged";
+                    readonly version: string;
+                } | {
+                    readonly changes: readonly {
+                        readonly base: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                        readonly by: "both" | "left" | "right";
+                        readonly left: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                        readonly right: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                    }[];
+                    readonly kind: "overlapping";
+                    readonly overlaps: readonly {
+                        readonly base: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                        readonly left: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                        readonly right: {
+                            readonly count: number;
+                            readonly start: number;
+                        };
+                    }[];
+                } | {
+                    readonly kind: "not-lines";
+                }>;
+                readonly unsupported: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
+                }>;
+                readonly 'not-committed': import("@omne-harness/public-contract").Codec<{
+                    readonly missing: readonly number[];
+                    readonly of: "base" | "content" | "left" | "right";
+                    readonly why: "parts-missing";
+                } | {
+                    readonly of: "base" | "content" | "left" | "right";
+                    readonly why: "parts-unseen";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly what: "path";
+                } | {
+                    readonly reason: string;
+                    readonly what: "instance";
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly countsAsAccess: true;
+            readonly since: 3;
+            readonly limit: "input";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly base: {
+                    readonly bytes: Uint8Array<ArrayBufferLike>;
+                    readonly kind: "whole";
+                } | {
+                    readonly count: number;
+                    readonly kind: "parts";
+                    readonly version: string;
+                };
+                readonly instance: string;
+                readonly left: {
+                    readonly bytes: Uint8Array<ArrayBufferLike>;
+                    readonly kind: "whole";
+                } | {
+                    readonly count: number;
+                    readonly kind: "parts";
+                    readonly version: string;
+                };
+                readonly operation: {
+                    readonly atMs: number;
+                    readonly id: string;
+                };
+                readonly right: {
+                    readonly bytes: Uint8Array<ArrayBufferLike>;
+                    readonly kind: "whole";
+                } | {
+                    readonly count: number;
+                    readonly kind: "parts";
+                    readonly version: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly workspace: string;
+            }>;
+        };
+        readonly 'read-overwritten': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly atMs: number;
+                    readonly bytes: number;
+                    readonly from: number;
+                    readonly part: Uint8Array<ArrayBufferLike>;
+                    readonly path: string;
+                    readonly version: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly what: "path";
+                } | {
+                    readonly reason: string;
+                    readonly what: "instance";
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly from?: number;
+                readonly instance: string;
+                readonly limit?: number;
+                readonly overwritten: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly workspace: string;
             }>;

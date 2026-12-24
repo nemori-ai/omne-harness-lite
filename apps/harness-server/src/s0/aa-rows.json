@@ -251,6 +251,7 @@
       "row": "workspace",
       "names": [
         "storage",
+        "principalIssuer",
         "principalVerifier",
         "tenantStanding"
       ]

@@ -8,6 +8,7 @@ it('the public entry exports the service factories, the type registry and the sc
     'changeRelation',
     'createCatalog',
     'createFileNews',
+    'createFileWrites',
     'createFiles',
     'createGovernance',
     'createInstances',

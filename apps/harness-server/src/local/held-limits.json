@@ -593,6 +593,15 @@
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_SENT_PARTS.heldBytes",
+      "holds": "分段交上来、还没用上的文件正文：一段的字节，全部租户合计",
+      "taken": "一段核过摘要收下时 `packages/workspace/workspace/src/content-parts.ts#held += size`",
+      "returned": "那次写或合拿齐开做、或那次写被问过之后不再收时 `packages/workspace/workspace/src/content-parts.ts#held -= gone.bytes`；满 LOCAL_SENT_PARTS.keepMs 没有新的一段，定时器同样扔掉；进程退出时随进程清空",
+      "whenFull": "答忙（`packages/workspace/workspace/src/content-parts.ts#if (known === undefined && held + size > heldBytes) return 'busy'`），客户端稍后再交这一段；已经收下的不动",
+      "guard": "`packages/workspace/workspace/tests/file-writes.spec.ts#answers busy when the parts held take up all the room, and has room again once a content is used or let go`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "LOCAL_OVERWRITTEN.retainedBytes",
       "holds": "按内容改文件的当口别的程序写进去的那一份，和停在半路的一次改动留下的那一份：存下的字节",
       "taken": "存下时 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#await rename(partial, join(directory, id))`",

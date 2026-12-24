@@ -602,7 +602,7 @@ flowchart LR
 | `notification` | `notificationPrincipal`、`storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`tenantDomainScannerPrincipal`、`tenantScopePrincipals` |
 | `media-storage-sql` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration` |
 | `work-unit` | `tenantDomainScannerPrincipal`、`storage` |
-| `workspace` | `storage`、`principalVerifier`、`tenantStanding` |
+| `workspace` | `storage`、`principalIssuer`、`principalVerifier`、`tenantStanding` |
 | `workspace-outside-files` | `tenantScopePrincipals` |
 | `authorization`         | `principalVerifier`、`tenantStanding`、`identityGovernance`、`systemActionAuthorization`、`currentToolPermission`、`sessionModesInstallation` |
 | `session-storage`       | `storage`、`tenantDomainLookup`、`sessionPrincipalBindings`、`sessionScopeOwners`、`sessionDelegatedTransactions`、`systemActionAuthorization`、`sessionPermissionBackend`、`tenantDomainRegistration`、`tenantRegistrations`、`tenantScopePrincipals` |

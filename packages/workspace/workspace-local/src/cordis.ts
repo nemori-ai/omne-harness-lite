@@ -92,6 +92,11 @@ class LocalContents extends WorkspaceContentsService {
   readonly look: WorkspaceFiles<unknown>['look']
   readonly read: WorkspaceFiles<unknown>['read']
   readonly find: WorkspaceFiles<unknown>['find']
+  readonly readOverwritten: WorkspaceFiles<unknown>['readOverwritten']
+  readonly write: WorkspaceFiles<unknown>['write']
+  readonly fate: WorkspaceFiles<unknown>['fate']
+  readonly sendPart: WorkspaceFiles<unknown>['sendPart']
+  readonly merge: WorkspaceFiles<unknown>['merge']
   readonly news: WorkspaceFileNews
   constructor(ctx: Context, { files, fileNews }: Contents) {
     super(ctx)
@@ -99,6 +104,11 @@ class LocalContents extends WorkspaceContentsService {
     this.look = files.look
     this.read = files.read
     this.find = files.find
+    this.readOverwritten = files.readOverwritten
+    this.write = files.write
+    this.fate = files.fate
+    this.sendPart = files.sendPart
+    this.merge = files.merge
     this.news = fileNews
   }
 }
@@ -113,7 +123,7 @@ export function createWorkspaceLocalPlugin() {
         sql: { ...config.sql, storage: ctx.storage },
         types: typeLookup(() => ctx.get(workspaceTypesKey)?.current() ?? []),
       })
-      ctx.effect(() => () => application.fileNews.close(), 'workspace-local.file-news')
+      ctx.effect(() => () => application.close(), 'workspace-local.drain')
       const bound = [
         ctx.plugin(LocalGovernance, application.governance),
         ctx.plugin(LocalInstances, application.instances),

@@ -705,7 +705,19 @@ const WEB_ELSEWHERE = {
   words: 'Web pages are read with the Browser tool here.',
 } as const
 
+const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
+
 const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
+
+const workspaceRow = (
+  { hostFilesDir, storageRoot }: Pick<ServerLocations, 'hostFilesDir' | 'storageRoot'>,
+  path: ReturnType<typeof pathsOf>,
+) => ({
+  node: LOCAL_NODE,
+  setAside: { stateDirectory: hostFilesDir, ...LOCAL_OVERWRITTEN },
+  mergeDirectory: path.join(storageRoot, 'workspace-merges'),
+  sentParts: LOCAL_SENT_PARTS,
+})
 
 const executionHost = (
   stateDirectory: string,
@@ -868,7 +880,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('goal-decisions') ? ([['goal-decisions', GOAL_DECISIONS_POLICY]] as const) : []),
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
-    ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
+    ...(rows.has('workspace') ? ([['workspace', workspaceRow(locations, path)]] as const) : []),
     ['execution-host', executionHost(locations.hostFilesDir, settings)],
     [
       'loop-extension',

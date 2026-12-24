@@ -9,12 +9,18 @@ import {
   createCatalog,
   createFileNews,
   createFiles,
+  createFileWrites,
   createGovernance,
   createInstances,
   createManagementTypes,
 } from '@omne-harness/workspace'
 import { createWorkspaceContribution, type WorkspaceFaces } from '@omne-harness/workspace-access'
-import type { ContentsAnswer, WorkspaceContents } from '@omne-harness/workspace-contract'
+import type {
+  ContentsAnswer,
+  ContentsWritten,
+  FileMerge,
+  WorkspaceContents,
+} from '@omne-harness/workspace-contract'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import {
   createMemoryStore,
@@ -68,7 +74,7 @@ function wire<K extends Name>(name: K, answer: AnswerOf<Operations[K]>) {
 
 type LoginAnswer = 'acting' | 'denied' | 'basis-unavailable' | 'throws'
 
-type Reads = Readonly<Record<keyof WorkspaceContents, ContentsAnswer<never>>>
+type Reads = Readonly<Record<Exclude<keyof WorkspaceContents, 'write'>, ContentsAnswer<never>>>
 
 /** The handlers over the real domain on a memory store, with a fake world of addresses behind it. */
 export function world() {
@@ -82,7 +88,7 @@ export function world() {
   const news = createFileNews()
   const read: { answers: Partial<Reads>; asked: unknown[][] } = { answers: {}, asked: [] }
   const reading =
-    (name: keyof WorkspaceContents) =>
+    (name: keyof Reads) =>
     async (...asked: unknown[]) => {
       read.asked.push([name, ...asked])
       return read.answers[name] ?? ({ kind: 'absent' } as const)
@@ -92,12 +98,29 @@ export function world() {
     look: reading('look'),
     read: reading('read'),
     find: reading('find'),
+    readOverwritten: reading('readOverwritten'),
+    async write(...asked) {
+      read.asked.push(['write', ...asked])
+      return edits.written
+    },
   }
+  const edits: { written: ContentsWritten; merged: FileMerge } = {
+    written: { kind: 'written', version: null, overwritten: null },
+    merged: { kind: 'not-lines' },
+  }
+  const writes = createFileWrites({
+    instances,
+    contents,
+    copies: { mergeFile: async () => edits.merged },
+    news,
+    now: () => 0,
+    parts: { heldBytes: 4, keepMs: 1_000, after: () => () => undefined },
+  })
   const real: WorkspaceFaces = {
     governance: createGovernance(deps),
     instances,
     catalog: createCatalog(deps),
-    files: createFiles({ instances, contents }),
+    files: createFiles({ instances, contents, writes }),
   }
   const state = {
     login: 'acting' as LoginAnswer,
@@ -144,6 +167,7 @@ export function world() {
     contribution,
     news,
     read,
+    edits,
     call,
   }
 }

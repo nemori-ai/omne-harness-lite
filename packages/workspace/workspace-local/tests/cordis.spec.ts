@@ -52,6 +52,8 @@ const sources = {
 }
 const absent = async () => ({ kind: 'absent' }) as const
 const looked: string[] = []
+const started = Promise.withResolvers<void>()
+const slow = Promise.withResolvers<void>()
 const contents = {
   list: absent,
   look: async ({ root, path }: { root: string; path: string }) => {
@@ -60,6 +62,18 @@ const contents = {
   },
   read: absent,
   find: absent,
+  readOverwritten: absent,
+  write: async () => {
+    started.resolve()
+    await slow.promise
+    return { kind: 'written', version: null, overwritten: null } as const
+  },
+}
+const writing = {
+  contents,
+  copies: { mergeFile: async () => ({ kind: 'not-lines' as const }) },
+  clock: { now: () => 0, after: () => () => undefined },
+  parts: { heldBytes: 1, keepMs: 1 },
 }
 const ALICE = fakeAccess(1)
 
@@ -81,7 +95,7 @@ it('starts when the storage is there, binds every face, and reads the types on t
       authority: fakeAuthority(),
       node: 'node-1',
       sources,
-      contents,
+      ...writing,
     })
     for (const key of KEYS) expect(ctx.get(key)).toBeUndefined()
     await ctx.plugin(FixtureStorage, world.storage).await()
@@ -116,6 +130,11 @@ it('starts when the storage is there, binds every face, and reads the types on t
     })
     expect(looked).toEqual([`${address}:README.md`])
 
+    const name = { id: 'w-1', atMs: 1 }
+    const making = { kind: 'make-directory' } as const
+    const writtenLast = files.write(ALICE, { ...made.value, path: 'docs' }, name, making, '你')
+    await started.promise
+
     await contributor.dispose()
     expect(await ctx.get(workspaceInstancesKey)!.verify(ALICE, made.value)).toEqual({
       kind: 'unavailable',
@@ -136,7 +155,13 @@ it('starts when the storage is there, binds every face, and reads the types on t
       diagnostic: 'type-not-contributed',
     })
 
-    await local.dispose()
+    let isGone = false
+    const gone = local.dispose().then(() => (isGone = true))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(isGone).toBe(false)
+    slow.resolve()
+    expect(await writtenLast).toMatchObject({ kind: 'written' })
+    await gone
     for (const key of KEYS) expect(ctx.get(key)).toBeUndefined()
   } finally {
     await world.close()
@@ -153,7 +178,7 @@ it('refuses an empty node name', async () => {
       authority: fakeAuthority(),
       node: '',
       sources,
-      contents,
+      ...writing,
     })
     await expect(local.await()).rejects.toThrow(/node name/)
   } finally {

@@ -90,6 +90,11 @@ export abstract class WorkspaceContentsService extends Service implements Worksp
   abstract readonly look: WorkspaceFiles<unknown>['look']
   abstract readonly read: WorkspaceFiles<unknown>['read']
   abstract readonly find: WorkspaceFiles<unknown>['find']
+  abstract readonly readOverwritten: WorkspaceFiles<unknown>['readOverwritten']
+  abstract readonly write: WorkspaceFiles<unknown>['write']
+  abstract readonly fate: WorkspaceFiles<unknown>['fate']
+  abstract readonly sendPart: WorkspaceFiles<unknown>['sendPart']
+  abstract readonly merge: WorkspaceFiles<unknown>['merge']
   /** What is told here is heard in this process only; the assembly carries it to the others. */
   abstract readonly news: WorkspaceFileNews
 }

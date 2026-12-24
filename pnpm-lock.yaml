@@ -1689,6 +1689,9 @@ importers:
       '@omne-harness/workspace-contract':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-contract
+      '@omne-harness/workspace-copies-git':
+        specifier: workspace:*
+        version: link:../../packages/workspace/workspace-copies-git
       '@omne-harness/workspace-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-cordis-contract
