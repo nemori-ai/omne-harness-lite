@@ -62,7 +62,7 @@ describe('Models.generate from a Code program, on the release tree (C4, C7)', ()
     async () => {
       const agent = toolCallsByRequest(({ last }) => {
         if (last?.from !== 'person' || !last.text.includes('start: draw')) return []
-        const call = { command: 'execute', code: PROGRAM }
+        const call = { command: 'execute', intent: 'test call', code: PROGRAM }
         return [{ id: 'call_draw', tool: 'Code', arguments: JSON.stringify(call) }]
       })
       const script: GatewayScript = request => {

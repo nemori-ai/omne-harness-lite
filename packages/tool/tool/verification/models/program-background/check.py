@@ -10,7 +10,7 @@ import argparse, hashlib, json, os, pathlib, re, subprocess, time
 ROOT = pathlib.Path(__file__).resolve().parent
 MODULE = 'ProgramBackground'
 JAR_SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
-CASES = [('positive', None), ('progress', None), ('foreground-waits', '@ForegroundJudges'), ('transfer-while-asking', 'BackgroundAsksNoOne'), ('ask-in-background', 'BackgroundAsksNoOne'), ('child-asks-in-background', 'BackgroundAsksNoOne'), ('step-judges-background', 'HostFollowsRelation'), ('rejudge', 'OneConclusion'), ('withdraw-reaches-background', 'WithdrawOnlyForeground'), ('register-after-close', 'NoLateRegistration'), ('start-after-close', 'NoStartBehindFence'), ('finish-early', 'CompletedMeansSettled'), ('withdraw-stops-background', 'WithdrawSparesBackground'), ('redeliver', 'StartAtMostOnce')]
+CASES = [('positive', None), ('progress', None), ('foreground-waits', '@ForegroundJudges'), ('no-answer-after-run', '@BackgroundJudges'), ('transfer-while-asking', 'BackgroundAsksNoOne'), ('ask-in-background', 'BackgroundAsksNoOne'), ('child-asks-in-background', 'BackgroundAsksNoOne'), ('step-judges-background', 'HostFollowsRelation'), ('rejudge', 'OneConclusion'), ('withdraw-reaches-background', 'WithdrawOnlyForeground'), ('register-after-close', 'NoLateRegistration'), ('start-after-close', 'NoStartBehindFence'), ('finish-early', 'CompletedMeansSettled'), ('withdraw-stops-background', 'WithdrawSparesBackground'), ('redeliver', 'StartAtMostOnce')]
 parser = argparse.ArgumentParser()
 parser.add_argument('--case')
 parser.add_argument('--jar', default=os.environ.get('TLA2TOOLS_JAR'))

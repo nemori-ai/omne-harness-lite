@@ -3588,10 +3588,12 @@ export type ProgramPosition = Readonly<{
     target: PositionTarget;
 }> & (Readonly<{
     state: 'registered';
+    asking?: true;
 }> | Readonly<{
     state: 'handed';
     background: boolean;
     stop?: PositionStop;
+    asking?: true;
 }> | Readonly<{
     state: 'excluded';
     exclusion: PositionExclusion;
@@ -3630,6 +3632,10 @@ export interface ToolChildren<P> {
         exclusion: PositionExclusion;
     }>): Reply<ProgramPosition>;
     handOff(input: CallAccess<P> & At): Reply<ProgramPosition>;
+    asking(input: CallAccess<P> & At): Reply<ProgramPosition | Readonly<{
+        kind: 'in-background';
+    }>>;
+    answered(input: CallAccess<P> & At): Reply<ProgramPosition>;
     background(input: CallAccess<P> & At): Reply<ProgramPosition>;
     retain(input: CallAccess<P> & At & Readonly<{
         result: ToolResultVersion;
@@ -3659,6 +3665,8 @@ export type NestedAdmissionInput<P> = ProgramParent<P> & At & Readonly<{
         command: string | null;
         arguments: string;
     }>;
+    relation: 'foreground' | 'background';
+    asking: boolean;
 }>;
 export type NestedAdmission = Readonly<{
     kind: 'allowed';
@@ -3669,6 +3677,10 @@ export type NestedAdmission = Readonly<{
 }> | Readonly<{
     kind: 'unanswerable';
     diagnostic: string;
+}> | Readonly<{
+    kind: 'moved';
+}> | Readonly<{
+    kind: 'asks';
 }>;
 export interface ProgramActionAdmission<P> {
     admit(input: NestedAdmissionInput<P>, signal: AbortSignal): Promise<NestedAdmission>;

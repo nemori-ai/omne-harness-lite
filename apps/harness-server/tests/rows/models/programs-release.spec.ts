@@ -60,7 +60,7 @@ describe('Models from a program, on the release tree (C8)', () => {
       let favoured = ''
       const agent = toolCallsByRequest(({ last }) => {
         if (last?.from !== 'person' || !last.text.includes('start: c8')) return []
-        const call = { command: 'execute', code: program.code }
+        const call = { command: 'execute', intent: 'test call', code: program.code }
         return [{ id: 'call_c8', tool: 'Code', arguments: JSON.stringify(call) }]
       })
       const models: GatewayScript = request => {

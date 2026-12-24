@@ -194,7 +194,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly lives = new LiveSteps<P, B>(this)
   readonly messages = new MessageSteps<P, B>(this)
   readonly compacts = new CompactSteps<P, B>(this)
-  private readonly nested: NestedSteps<P, B>
+  readonly nested: NestedSteps<P, B>
   signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
   readonly access: Access<P>

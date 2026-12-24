@@ -136,7 +136,7 @@ export {
   type LocalProgramCalls,
   type LocalProgramCallsInput,
 } from './program-calls.ts'
-export { TOOL_PROGRAM_OWNER } from './program-source.ts'
+export { positionDigestOf, TOOL_PROGRAM_OWNER } from './program-source.ts'
 export {
   GUEST_TOOL_CATEGORY,
   GUEST_TOOL_GATE,
