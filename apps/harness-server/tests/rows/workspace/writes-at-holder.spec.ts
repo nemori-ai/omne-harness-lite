@@ -123,7 +123,10 @@ function workersOf(names: readonly string[], holder: string | null) {
       },
       copies: { mergeFile: async ({ left }) => ({ kind: 'merged', content: left, changes: [] }) },
       news: { tell: () => undefined },
-      changes: { record: async () => ({ kind: 'recorded', position: 1 }) },
+      changes: {
+        record: async () => ({ kind: 'recorded', position: 1 }),
+        madeAs: async () => ({ kind: 'not-recorded' }),
+      },
       now: () => world.now,
       parts: { heldBytes: 1_000, keepMs: 1_000, after: () => () => undefined },
     })

@@ -6,7 +6,7 @@ import { count, select, text, type SqlPort } from './sql-port.ts'
 
 type Row = QueryRows['rows'][number]
 
-const CHANGE = `SELECT instance, position, tenant, id, at_ms, expires_ms, reference, name, files FROM ${CHANGES_TABLE}`
+const CHANGE = `SELECT instance, position, tenant, id, at_ms, expires_ms, reference, name, files, overwritten FROM ${CHANGES_TABLE}`
 const changeOf = (row: Row): ChangeRecord => ({
   instance: text(row[0]),
   position: count(row[1]),
@@ -16,6 +16,7 @@ const changeOf = (row: Row): ChangeRecord => ({
   expiresAtMs: count(row[5]),
   by: { reference: text(row[6]), name: text(row[7]) },
   files: JSON.parse(text(row[8])) as readonly ChangedFile[],
+  overwritten: row[9] === null ? null : text(row[9]),
 })
 
 function headOf(port: SqlPort, instance: string): ChangeHead {
@@ -37,9 +38,9 @@ export const changeFacts = (
     const [row] = select(port, `${CHANGE} WHERE tenant = ? AND id = ?`, [tenant, id])
     return row === undefined ? null : changeOf(row)
   },
-  insertChange({ instance, position, tenant, id, atMs, expiresAtMs, by, files }) {
+  insertChange({ instance, position, tenant, id, atMs, expiresAtMs, by, files, overwritten }) {
     port.execute(
-      `INSERT INTO ${CHANGES_TABLE} (instance, position, tenant, id, at_ms, expires_ms, reference, name, files) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO ${CHANGES_TABLE} (instance, position, tenant, id, at_ms, expires_ms, reference, name, files, overwritten) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         instance,
         position,
@@ -50,6 +51,7 @@ export const changeFacts = (
         by.reference,
         by.name,
         JSON.stringify(files),
+        overwritten,
       ],
     )
     port.execute(
@@ -75,6 +77,16 @@ export const changeFacts = (
     }
   },
 })
+
+export function storedChange(
+  port: SqlPort,
+  tenant: string,
+  id: string,
+  atMs: string,
+): ChangeRecord | null {
+  const found = changeFacts(port).change(tenant, id)
+  return found === null || found.expiresAtMs <= Number(atMs) ? null : found
+}
 
 export function storedChanges(
   port: SqlPort,

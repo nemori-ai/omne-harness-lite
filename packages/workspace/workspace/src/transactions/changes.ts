@@ -10,6 +10,7 @@ export type RecordChangeCommand = Readonly<{
   expiresAtMs: number
   by: ChangeAuthor
   files: readonly ChangedFile[]
+  overwritten: string | null
 }>
 
 export type RecordChangeResult =

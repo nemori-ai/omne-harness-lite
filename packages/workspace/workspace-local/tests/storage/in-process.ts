@@ -77,6 +77,7 @@ export function createInProcessStore(): InProcessStore {
     operation: (tenant, operation) => read('operation', tenant, operation),
     sourceRevision: (tenant, workspace) => read('source-revision', tenant, workspace),
     adoption: (tenant, key) => read('adoption', tenant, key),
+    change: (tenant, id, atMs) => read('change', tenant, id, String(atMs)),
     changes: ({ instance, after, limit, atMs }) =>
       read('changes', instance, String(after), String(limit), String(atMs)),
   }

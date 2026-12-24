@@ -464,6 +464,24 @@ describe('a save that set aside what someone wrote at that moment', () => {
     expect(window.said).toEqual({ kind: 'set-aside', aside, lines: [line(3)] })
   })
 
+  it('is told of the same when only the record of the source knows of the save, after a new start', () => {
+    const window = opened().type('a\nB\nc\nd\ne\n').press().answer({ kind: 'unknown' })
+    window.file = 'a\nB\nc\nd\ne\n'
+    window
+      .outcome({ kind: 'saved', version: version(window.file).version, aside })
+      .readAside('a\nX\nc\nd\ne\n')
+    expect(window.shown).toBe('a\nB\nc\nd\ne\n')
+    expect(window.said).toEqual({ kind: 'set-aside', aside, lines: [line(1)] })
+  })
+
+  it('is not told of when the source stopped before it was recorded: the file has only what was saved', () => {
+    const window = opened().type('a\nB\nc\nd\ne\n').press().answer({ kind: 'unknown' })
+    window.file = 'a\nB\nc\nd\ne\n'
+    window.outcome({ kind: 'forgotten' })
+    expect(window.state.kind).toBe('clean')
+    expect(window.said).toEqual({ kind: 'saved', withOthers: false })
+  })
+
   it('is asked about again when the window was closed before it was read', () => {
     const stored = storedDraft(saved().state)
     expect(stored).toMatchObject({ read: { content: FILE }, sent: { id: 'p/1' } })

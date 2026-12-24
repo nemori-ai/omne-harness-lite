@@ -64,6 +64,7 @@ export type ChangeRecord = Readonly<{
   expiresAtMs: number
   by: ChangeAuthor
   files: readonly ChangedFile[]
+  overwritten: string | null
 }>
 
 export type ChangeHead = Readonly<{ latest: number; forgotten: number }>

@@ -104,6 +104,7 @@ const changed = (id: string, over: Partial<RecordChangeCommand> = {}): RecordCha
       lines: { places: [], more: 2 },
     },
   ],
+  overwritten: null,
   ...over,
 })
 const changesOf = async (store: WorkspaceStore, over: Partial<ChangesQuery> = {}) => {
@@ -568,6 +569,22 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       )
       assert.deepEqual(committed(await store.recordChange(changed('a', { tenant: 'bob' }))), at(2))
       assert.deepEqual((await changesOf(store)).ids, ['a@1', 'a@2'])
+    },
+  },
+  {
+    name: 'a change is found by its id, with what was put aside for it, by the tenant it was made for and while it is kept',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      const put = changed('a', { overwritten: 'kept-1' })
+      committed(await store.recordChange(put))
+      committed(await store.recordChange(changed('b')))
+      const { workspace: _, ...kept } = put
+      assert.deepEqual(read(await store.change('alice', 'a', 1_099)), { ...kept, position: 1 })
+      assert.equal(read(await store.change('alice', 'b', 1_000))?.overwritten, null)
+      assert.equal(read(await store.change('alice', 'a', 1_100)), null)
+      assert.equal(read(await store.change('bob', 'a', 1_000)), null)
+      assert.equal(read(await store.change('alice', 'c', 1_000)), null)
     },
   },
   {

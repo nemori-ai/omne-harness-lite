@@ -199,6 +199,11 @@ export function createMemoryStore(): MemoryStore {
     destroy: command => commit(destroyWorkspace, command),
     adopt: command => commit(adoptSources, command),
     recordChange: command => commit(recordChange, command),
+    change: async (tenant, id, atMs) =>
+      read(() => {
+        const found = memoryTxn(facts).change(tenant, id)
+        return found === null || found.expiresAtMs <= atMs ? null : found
+      }),
     changes: async ({ instance, after, limit, atMs }) =>
       read(() => {
         const all = changesOf(facts, instance)

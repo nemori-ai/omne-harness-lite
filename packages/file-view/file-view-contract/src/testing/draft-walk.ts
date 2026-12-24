@@ -1,11 +1,13 @@
-import { DraftWorld, type WorldRules } from './draft-world.ts'
+import { DraftWorld, type SourceMemory, type WorldRules } from './draft-world.ts'
 
 type Choices = Readonly<{ at: number; how: number; more: number }>
+
+const MEMORIES: readonly SourceMemory[] = ['record', 'nothing']
 
 const ACTS = {
   type: (world, { at, how, more }) => world.type(at, how % 3, more),
   write: (world, { at, how, more }) => world.write(at, how % 3, more),
-  go: (world, { at, how }) => world.go(at, how === 0),
+  go: (world, { at, how }) => world.go(at, MEMORIES[how] ?? 'all'),
   press: (world, { how }) => world.press(1 + (how % 3)),
   news: (world, { how }) =>
     world.step(how === 0 ? { kind: 'heard' } : { kind: 'heard', by: 'agent' }),

@@ -184,7 +184,7 @@ it(
 )
 
 it(
-  'after the server was started again it cannot tell of an earlier write, and does not make it once more',
+  'after the server was started again an earlier write is told of from its record, and is not made once more',
   { tags: ['slow'], timeout: 600_000 },
   async () => {
     const root = shop()
@@ -205,12 +205,17 @@ it(
         await client['read-file']({ ...at, path })
         const named = { ...at, operation: before.operation }
         const fate = await client['query-write-file'](named)
-        expect(fate).toMatchObject({ outcome: 'succeeded', body: { kind: 'forgotten' } })
+        const end = { kind: 'written', version: sha('one\n'), overwritten: null }
+        expect(fate).toEqual({ outcome: 'succeeded', body: { kind: 'ended', end } })
+        const { id, atMs } = before.operation
+        const unmade = { ...at, operation: { id: `${id}-not`, atMs } }
+        expect(await client['query-write-file'](unmade)).toMatchObject({
+          body: { kind: 'forgotten' },
+        })
         expect(await client['write-file']({ ...named, path, write })).toMatchObject({
           outcome: 'not-committed',
           body: { why: 'forgotten' },
         })
-        // The file is read instead: what was to be written is there. The next write has a name of its own.
         const next: Write['write'] = { kind: 'put', content: whole('two\n'), over: sha('one\n') }
         const asked = { ...at, path, operation: operation(), write: next }
         expect(await client['write-file'](asked)).toMatchObject({ outcome: 'succeeded' })

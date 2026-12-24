@@ -75,7 +75,7 @@ const requestDigest = ({ path, to }: AskedWrite, write: FileWrite): string =>
 
 export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites<P> {
   const { instances, copies } = deps
-  const run = createWriteTelling(deps)
+  const { run, recorded } = createWriteTelling(deps)
   const register = createWriteRegister({ now: deps.now, remembered: REMEMBERED })
   const parts = createContentParts(deps.parts)
   let isClosing = false
@@ -156,7 +156,11 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
       const place = await reached(access, at, name)
       if (place.kind !== 'reached') return place
       parts.drop(partsKey(place))
-      return register.fate(place.tenant, { key: place.key, atMs: name.atMs })
+      const fate = await register.fate(place.tenant, { key: place.key, atMs: name.atMs })
+      if (fate.kind !== 'forgotten') return fate
+      const found = await recorded(access, at, name).catch(() => unavailable('store'))
+      if (found === null) return fate
+      return found.kind === 'written' ? { kind: 'ended', end: found } : found
     },
 
     async sendPart(access, at, name, part) {

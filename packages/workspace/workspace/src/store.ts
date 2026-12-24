@@ -60,5 +60,7 @@ export interface WorkspaceStore {
   operation(tenant: string, operation: string): Promise<StoreRead<OperationRecord | null>>
   sourceRevision(tenant: string, workspace: string): Promise<StoreRead<number>>
   adoption(tenant: string, key: string): Promise<StoreRead<StoredAdoption | null>>
+  /** Null too once its time is over. */
+  change(tenant: string, id: string, atMs: number): Promise<StoreRead<ChangeRecord | null>>
   changes(query: ChangesQuery): Promise<StoreRead<StoredChanges>>
 }

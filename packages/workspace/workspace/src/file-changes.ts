@@ -16,7 +16,7 @@ import type { ChangeRecord } from './txn.ts'
 
 export type FileChangesDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
-  store: Pick<WorkspaceStore, 'recordChange' | 'changes'>
+  store: Pick<WorkspaceStore, 'recordChange' | 'change' | 'changes'>
   news: Pick<FileNewsFeed, 'recorded'>
   now: () => number
   /** How long the changes made for this tenant are kept. */
@@ -78,6 +78,7 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): Workspac
         id: change.id,
         by: change.by,
         files: fitting(change.files),
+        overwritten: change.overwritten ?? null,
         atMs,
         expiresAtMs: atMs + (await deps.keepMs(access.tenant)),
       })
@@ -85,6 +86,18 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): Workspac
       if (answer.value.kind === 'no-instance') return { kind: 'refused', reason: 'no-instance' }
       news.recorded(instance)
       return answer.value
+    },
+
+    async madeAs(access, at, id) {
+      const verified = await instances.verify(access, at)
+      if (verified.kind !== 'attachable') return verified
+      const tenant = tenantText(access)
+      if (tenant === null) return { kind: 'not-permitted' }
+      const read = await store.change(tenant, id, now())
+      if (read.kind !== 'read') return unavailable('store')
+      if (read.value?.instance !== at.instance) return { kind: 'not-recorded' }
+      const { files, overwritten } = read.value
+      return { kind: 'found', files, overwritten }
     },
 
     async since(access, at, after, limit = CHANGE_BOUNDS.page): Promise<ChangesSince> {

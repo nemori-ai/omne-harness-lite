@@ -8,6 +8,7 @@ import {
   type ContentsWritten,
   type FileChange,
   type InstanceAt,
+  type NotReached,
   type RelativePath,
   type WorkspaceContents,
   type WorkspaceFileChanges,
@@ -22,7 +23,7 @@ import { INSTANCE_REPLACED, type Root } from './instance-place.ts'
 export type WriteTellingDependencies<P> = Readonly<{
   contents: Pick<WorkspaceContents, 'read' | 'write'>
   news: Pick<WorkspaceFileNews, 'tell'>
-  changes: Pick<WorkspaceFileChanges<P>, 'record'>
+  changes: Pick<WorkspaceFileChanges<P>, 'record' | 'madeAs'>
 }>
 
 export type AskedWrite = Readonly<{ path: RelativePath; to: RelativePath | null }>
@@ -86,6 +87,9 @@ const changeOf = ({ path, to }: AskedWrite, by: FileChange['by']): FileChange =>
 const endOf = (written: ContentsWritten): WriteEnd =>
   written.kind === 'replaced' ? INSTANCE_REPLACED : written
 
+const recordOf = ({ instance }: InstanceAt, { id, atMs }: WriteName) =>
+  `write:${digestOf([instance, id, atMs])}`
+
 /** Makes a write, and what it changed is recorded and told of before it is answered. */
 export function createWriteTelling<P>({ contents, news, changes }: WriteTellingDependencies<P>) {
   /** The text a write is about to take the place of; null when there is none to compare with. */
@@ -104,23 +108,44 @@ export function createWriteTelling<P>({ contents, news, changes }: WriteTellingD
     { access, at, name, by }: Told<P>,
     asked: AskedWrite,
     file: ChangedFile | null,
+    overwritten: string | null,
   ): Promise<void> {
-    const id = `write:${digestOf([at.instance, name.id, name.atMs])}`
-    const author = { reference: PERSON, name: by }
+    const made = {
+      id: recordOf(at, name),
+      by: { reference: PERSON, name: by },
+      ...(overwritten !== null && { overwritten }),
+    }
     const recorded =
       file !== null &&
-      (await changes.record(access, at, { id, by: author, files: [file] }).catch(() => null))
+      (await changes.record(access, at, { ...made, files: [file] }).catch(() => null))
     if (recorded && recorded.kind === 'recorded') return
     const change = changeOf(asked, { tenant: access.tenant, name: by })
     news.tell({ instance: at.instance, change })
   }
 
-  return async (write: ContentsWrite, asked: AskedWrite, told: Told<P>): Promise<WriteEnd> => {
+  async function run(write: ContentsWrite, asked: AskedWrite, told: Told<P>): Promise<WriteEnd> {
     const at = { ...told.root, path: asked.path }
     const before = await textBefore(at, write)
     const end = await contents.write(at, write).then(endOf, (): WriteEnd => ({ kind: 'unknown' }))
-    if (end.kind === 'written') await tell(told, asked, changedFile(asked, write, before))
+    if (end.kind === 'written')
+      await tell(told, asked, changedFile(asked, write, before), end.overwritten)
     if (end.kind === 'unknown') news.tell({ instance: told.at.instance, change: null })
     return end
   }
+
+  /** The end of a write that was made, from its record. Null when there is none: whether it was made nothing tells. */
+  async function recorded(
+    access: Access<P>,
+    at: InstanceAt,
+    name: WriteName,
+  ): Promise<Extract<WriteEnd, { kind: 'written' }> | NotReached | null> {
+    const found = await changes.madeAs(access, at, recordOf(at, name))
+    if (found.kind === 'not-recorded') return null
+    if (found.kind !== 'found') return found
+    const [file] = found.files
+    const version = file?.kind === 'written' ? file.after : null
+    return { kind: 'written', version, overwritten: found.overwritten }
+  }
+
+  return { run, recorded }
 }

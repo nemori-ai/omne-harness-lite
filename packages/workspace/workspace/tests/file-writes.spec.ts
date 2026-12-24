@@ -9,13 +9,15 @@ import {
   type FileMerge,
   type FileNews,
   type FileWrite,
+  type InstanceAt,
   type InstanceId,
+  type MadeChange,
   type Verification,
   type WriteName,
 } from '@omne-harness/workspace-contract'
 import { createFileWrites } from '@omne-harness/workspace'
 import { fakeAccess, fakeWorkspaceId } from '@omne-harness/workspace/testing'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const ALICE = fakeAccess(1)
 const BOB = fakeAccess(2)
@@ -42,6 +44,9 @@ type Options = {
   /** What is at every path before it is written. */
   there?: string | Uint8Array
   isRecording?: boolean
+  /** The process stops once the file is written: whatever is recorded after that never comes to be. */
+  stopsBeforeRecording?: boolean
+  isUnreadable?: () => boolean
 }
 
 function setup(options: Options = {}) {
@@ -49,7 +54,7 @@ function setup(options: Options = {}) {
   const due: { atMs: number; run: () => void }[] = []
   const done: unknown[] = []
   const told: FileNews[] = []
-  const recorded: unknown[] = []
+  const recorded: { place: InstanceAt; change: MadeChange; tenant: unknown }[] = []
   const merged: { answer: FileMerge; asked: unknown[] } = {
     answer: { kind: 'not-lines' },
     asked: [],
@@ -81,9 +86,17 @@ function setup(options: Options = {}) {
       news: { tell: news => void told.push(news) },
       changes: {
         async record({ tenant }, place, change) {
+          if (options.stopsBeforeRecording) return new Promise<never>(() => undefined)
           if (!options.isRecording) return { kind: 'unavailable', diagnostic: 'store' }
           recorded.push({ tenant, place, change })
           return { kind: 'recorded', position: recorded.length }
+        },
+        async madeAs({ tenant }, _, id) {
+          if (options.isUnreadable?.()) return { kind: 'unavailable', diagnostic: 'store' }
+          const made = recorded.find(each => each.tenant === tenant && each.change.id === id)
+          if (made === undefined) return { kind: 'not-recorded' }
+          const { files, overwritten = null } = made.change
+          return { kind: 'found', files, overwritten }
         },
       },
       now: () => clock.now,
@@ -315,6 +328,55 @@ describe('asking what became of a write', () => {
     const after = make()
     expect(await after.fate(ALICE, at, made)).toEqual({ kind: 'forgotten', afterMs: START + 100 })
     expect(done).toHaveLength(1)
+  })
+
+  describe('from a process that knows no more of it', () => {
+    const setAside: ContentsWritten = { ...WRITTEN, overwritten: 'kept-1' } as ContentsWritten
+
+    it('is answered from the record, with what was put aside for it', async () => {
+      const { writes, make, clock, done } = setup({
+        isRecording: true,
+        written: async () => setAside,
+      })
+      const [made, moved] = [name(START + 5), name(START + 6)]
+      await writes.write(ALICE, cart, made, put(), '你')
+      const seen = { kind: 'file', version: sha('new') } as const
+      await writes.write(ALICE, cart, moved, { kind: 'move', to: 'b.ts', seen }, '你')
+      clock.now += 100
+      const after = make()
+      expect(await after.fate(ALICE, at, made)).toEqual({ kind: 'ended', end: setAside })
+      expect(await after.fate(ALICE, at, moved)).toMatchObject({ end: { version: null } })
+      const forgotten = { kind: 'forgotten', afterMs: START + 100 }
+      expect(await after.fate(BOB, at, made)).toEqual(forgotten)
+      expect(await after.write(ALICE, cart, made, put(), '你')).toEqual(forgotten)
+      expect(done).toHaveLength(2)
+    })
+
+    it('is not known when it stopped between the file and its record, and is not made again', async () => {
+      const stopped = setup({ stopsBeforeRecording: true, written: async () => setAside })
+      const made = name(START + 5)
+      void stopped.writes.write(ALICE, cart, made, put(), '你')
+      await vi.waitFor(() => expect(stopped.done).toHaveLength(1))
+      stopped.clock.now += 100
+      const after = stopped.make()
+      const forgotten = { kind: 'forgotten', afterMs: START + 100 }
+      expect(await after.fate(ALICE, at, made)).toEqual(forgotten)
+      expect(await after.write(ALICE, cart, made, put(), '你')).toEqual(forgotten)
+      expect(stopped.done).toHaveLength(1)
+    })
+
+    it('is not called unknown while the record cannot be read', async () => {
+      let isUnreadable = true
+      const options = { isRecording: true, isUnreadable: () => isUnreadable }
+      const { writes, make, clock } = setup(options)
+      const made = name(START + 5)
+      await writes.write(ALICE, cart, made, put(), '你')
+      clock.now += 100
+      const after = make()
+      expect(await after.fate(ALICE, at, made)).toMatchObject({ kind: 'unavailable' })
+      isUnreadable = false
+      expect(await after.fate(ALICE, at, made)).toMatchObject({ kind: 'ended' })
+    })
   })
 
   it('of a tenant taken over from another process says so for all that was asked before', async () => {

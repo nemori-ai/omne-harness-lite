@@ -22,6 +22,8 @@ export type MadeChange = Readonly<{
   id: string
   by: ChangeAuthor
   files: readonly ChangedFile[]
+  /** The name of what was put aside for it, as `WriteEnd` has it. */
+  overwritten?: string
 }>
 
 export const CHANGE_BOUNDS = Object.freeze({ files: 1_000, idLength: 200, page: 30 })
@@ -53,9 +55,16 @@ export type ChangesSince =
     }>
   | NotReached
 
+export type ChangeFound =
+  | Readonly<{ kind: 'found'; files: readonly ChangedFile[]; overwritten: string | null }>
+  | Readonly<{ kind: 'not-recorded' }>
+  | NotReached
+
 export interface WorkspaceFileChanges<P> {
   /** For whoever made the change, once it is made. It asks for no permission: the files are changed already. */
   record(access: Access<P>, at: InstanceAt, change: MadeChange): Promise<ChangeRecorded>
+  /** One that this tenant made, by its id. */
+  madeAs(access: Access<P>, at: InstanceAt, id: string): Promise<ChangeFound>
   /** Without `after` it tells of none, only where to ask from. */
   since(
     access: Access<P>,

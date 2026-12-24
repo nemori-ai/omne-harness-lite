@@ -13,6 +13,7 @@ import {
   type MergeAnswer,
   type MergeRequest,
   type SaveAnswer,
+  type SaveOutcome,
   type SaveRequest,
   type SetAside,
   type TextEdit,
@@ -29,6 +30,9 @@ export type WorldRules = Readonly<{
 const versionOf = (text: string) => `v:${text}`
 
 type Wire = Readonly<{ request: SaveRequest }>
+/** What the source goes by when it is asked about a save: all it saw, after a new start only the record of what was
+ * written, or nothing, when it stopped before that was recorded. */
+export type SourceMemory = 'all' | 'record' | 'nothing'
 type Asked = Exclude<DraftTodo, { kind: 'show' | 'point-to' | 'save' }>
 
 /** One file in one window, others that write it, and a wire where things get lost. Every line anyone writes is written
@@ -119,11 +123,12 @@ export class DraftWorld {
     this.step({ kind: 'put-back', id: picked.id })
   }
 
-  async go(at: number, isOdd: boolean): Promise<void> {
+  async go(at: number, memory: SourceMemory): Promise<void> {
     const { todo, wire, replies } = this
     const under = at % Math.max(1, todo.length + wire.length + replies.length)
-    if (under < todo.length) return this.work(under, isOdd)
-    if (under < todo.length + wire.length) return this.serve(under - todo.length, isOdd)
+    if (under < todo.length) return this.work(under, memory)
+    if (under < todo.length + wire.length)
+      return this.serve(under - todo.length, memory === 'record')
     return this.hear(under - todo.length - wire.length)
   }
 
@@ -208,9 +213,17 @@ export class DraftWorld {
     this.step({ kind: 'answered', id, answer: { kind: 'unknown' } })
   }
 
-  /** Does one of the things to do. `isForgetful`: the server was started anew and knows of no save. One that set
-   * something aside is always known: nothing would tell of it otherwise. */
-  async work(at: number, isForgetful: boolean): Promise<void> {
+  private outcomeOf(id: string, memory: SourceMemory): SaveOutcome {
+    const known = this.outcomes.get(id)
+    if (memory === 'all')
+      return known === undefined || known.kind === 'unknown' ? { kind: 'never-arrived' } : known
+    // Nothing at all tells of what was put aside once its record is missing: that is not asked of the draft here.
+    return known?.kind === 'saved' && (memory === 'record' || known.aside !== undefined)
+      ? known
+      : { kind: 'forgotten' }
+  }
+
+  async work(at: number, memory: SourceMemory): Promise<void> {
     const [todo] = this.todo.splice(at % Math.max(1, this.todo.length), 1)
     switch (todo?.kind) {
       case undefined:
@@ -238,17 +251,7 @@ export class DraftWorld {
         const isOnItsWay = this.wire.some(({ request }) => request.id === id)
         this.wire = this.wire.filter(({ request }) => request.id !== id)
         if (isOnItsWay) this.refused.add(id)
-        const known = this.outcomes.get(id)
-        return this.step({
-          kind: 'outcome',
-          id,
-          outcome:
-            isForgetful && !(known?.kind === 'saved' && known.aside)
-              ? { kind: 'forgotten' }
-              : known === undefined || known.kind === 'unknown'
-                ? { kind: 'never-arrived' }
-                : known,
-        })
+        return this.step({ kind: 'outcome', id, outcome: this.outcomeOf(id, memory) })
       }
     }
   }
@@ -272,7 +275,7 @@ export class DraftWorld {
     for (let round = 0; round < 200; round += 1) {
       const found = this.broken()
       if (found.length > 0) return found
-      if (this.todo.length > 0) await this.work(0, false)
+      if (this.todo.length > 0) await this.work(0, 'all')
       else if (this.wire.length > 0) this.serve(0, false)
       else if (this.replies.length > 0) this.hear(0)
       else if (this.state.kind === 'overlapping' && this.state.catching === null)
