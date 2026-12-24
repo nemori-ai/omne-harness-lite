@@ -16,7 +16,7 @@ import { APP_SCHEME, APP_URL } from './app-url.ts'
 import type { DeviceScreenDeps } from './device-screen.ts'
 import { externalTarget } from './external-links.ts'
 import { MAIN_WINDOW_READY_MESSAGE } from '../startup-signals.ts'
-import { askBeforeLeaving, ONLY_HERE, type AskToLeave } from './leaving.ts'
+import { askBeforeLeaving, ONLY_HERE } from './leaving.ts'
 import type { Logger } from './log.ts'
 import { createReadiness } from './readiness.ts'
 import { createRecovery, type UtilityState } from './recovery.ts'
@@ -226,7 +226,7 @@ function recover(
   })
 }
 
-const askInDialog: AskToLeave = window =>
+const askToLeave = (window: BrowserWindow): boolean =>
   dialog.showMessageBoxSync(window, {
     type: 'warning',
     ...ONLY_HERE,
@@ -262,7 +262,7 @@ export function openAppWindow(
   const afterShown = reportReady(window, log)
   if (state?.maximized === true) window.maximize()
   harden(window.webContents)
-  askBeforeLeaving(window, askInDialog)
+  askBeforeLeaving(window.webContents, () => askToLeave(window))
   recover(window, utility, log, taken)
 
   // macOS sends no `show` while the screen is locked: a window just shown counts if it says visible.

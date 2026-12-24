@@ -1,7 +1,11 @@
 import { EventEmitter } from 'node:events'
-import type { BrowserWindow } from 'electron'
 import { expect, it, vi } from 'vitest'
-import { askBeforeLeaving, closeWindow, quitInOrder } from '../src/main/leaving.ts'
+import {
+  askBeforeLeaving,
+  closeWindow,
+  quitInOrder,
+  type ClosingWindow,
+} from '../src/main/leaving.ts'
 
 const settle = () => new Promise<void>(resolve => setTimeout(resolve))
 
@@ -24,14 +28,14 @@ function windowOf(page: { holdsBack: boolean }) {
       isDestroyed = true
       window.emit('closed')
     },
-  }) as unknown as BrowserWindow
+  }) as unknown as ClosingWindow
 }
 
 it('a window whose page holds it back is closed only when the person says so, and is not asked for otherwise', async () => {
   const page = { holdsBack: true }
   const window = windowOf(page)
   const ask = vi.fn(() => false)
-  askBeforeLeaving(window, ask)
+  askBeforeLeaving(window.webContents, ask)
   expect(await closeWindow(window)).toBe(false)
   expect([window.isDestroyed(), ask.mock.calls.length]).toEqual([false, 1])
   ask.mockReturnValue(true)
@@ -40,7 +44,7 @@ it('a window whose page holds it back is closed only when the person says so, an
   expect([await closeWindow(window), await closeWindow(undefined)]).toEqual([true, true])
   page.holdsBack = false
   const other = windowOf(page)
-  askBeforeLeaving(other, ask)
+  askBeforeLeaving(other.webContents, ask)
   expect(await closeWindow(other)).toBe(true)
   expect(ask).toHaveBeenCalledTimes(2)
 })
