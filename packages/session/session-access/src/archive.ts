@@ -135,12 +135,8 @@ function answerOf<K extends ListName>(
     return (
       page.refused === 'invalid' ? { outcome: 'invalid', body: {} } : { outcome: page.refused }
     ) as Answer<K>
-  const { items, next, completeness, workspaces } = page.ok
-  const used = workspaces === undefined ? {} : { workspaces }
-  return {
-    outcome: 'succeeded',
-    body: { sessions: items.map(item), next, completeness, ...used },
-  } as Answer<K>
+  const { items, ...rest } = page.ok
+  return { outcome: 'succeeded', body: { sessions: items.map(item), ...rest } } as Answer<K>
 }
 
 export async function listSessions(

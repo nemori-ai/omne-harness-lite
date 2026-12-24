@@ -1,6 +1,15 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@omne-harness/ui-kit'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@omne-harness/ui-kit'
 import { useMemo, useRef } from 'react'
 import type { ListedWorkspace } from '../model/session-list.ts'
+import type { WorkspacesInUse } from '../model/workspace.ts'
 import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
 import { useOffered } from './use-offered.ts'
 
@@ -10,7 +19,7 @@ const ALL = '::all'
 function useNamed(
   store: WorkspaceSelectionStore,
   tenant: string,
-  inUse: readonly ListedWorkspace[],
+  inUse: WorkspacesInUse['workspaces'],
 ): readonly ListedWorkspace[] {
   const offered = useOffered(store, tenant)
   return useMemo(() => {
@@ -35,11 +44,11 @@ export function ListWorkspace({
 }: {
   readonly store: WorkspaceSelectionStore
   readonly tenant: string
-  readonly inUse: readonly ListedWorkspace[]
+  readonly inUse: WorkspacesInUse
   readonly narrowed: string | null
   readonly onNarrow: (workspace: string | null) => void
 }) {
-  const named = useNamed(store, tenant, inUse)
+  const named = useNamed(store, tenant, inUse.workspaces)
   const kept = useRef<ListedWorkspace | null>(null)
   const found = named.find(each => each.workspace === narrowed)
   if (found !== undefined) kept.current = found
@@ -61,6 +70,11 @@ export function ListWorkspace({
               {each.name}
             </SelectItem>
           ))}
+          {inUse.more ? (
+            <SelectGroup>
+              <SelectLabel>没有列全，只有最近用过的 {named.length} 个</SelectLabel>
+            </SelectGroup>
+          ) : null}
         </SelectContent>
       </Select>
     </div>

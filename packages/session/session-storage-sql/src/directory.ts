@@ -126,11 +126,11 @@ async function page<P>(
     ...item,
     session: item.session as SessionId,
   }))
-  const { completeness, workspaces } = out.ok as unknown as Pick<
+  const { completeness, workspaces, moreWorkspaces } = out.ok as unknown as Pick<
     SessionListPage,
-    'completeness' | 'workspaces'
+    'completeness' | 'workspaces' | 'moreWorkspaces'
   >
-  const used = workspaces === undefined ? {} : { workspaces }
+  const used = defined({ workspaces, moreWorkspaces })
   return succeed({ items, next: token === null ? null : token.ok, completeness, ...used })
 }
 

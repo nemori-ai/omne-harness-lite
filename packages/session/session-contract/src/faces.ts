@@ -573,6 +573,7 @@ export type SessionListPage = Readonly<{
   next: string | null
   completeness: 'complete' | 'partial'
   workspaces?: readonly ListedWorkspace[]
+  moreWorkspaces?: true
 }>
 type DirectoryAccess<P> = Readonly<{
   principal: P

@@ -100,12 +100,10 @@ export function listFilters(
   return [...own(input), ...standingClauses(input.filter ?? {}, reference)]
 }
 
-/** The workspaces the sessions of one listing have attached, each by the name its latest session gives it. */
-function workspacesOf(
-  port: Executor,
-  input: Input,
-  reference: Reference,
-): readonly ListedWorkspace[] {
+type Used = Readonly<{ workspaces: readonly ListedWorkspace[]; moreWorkspaces?: true }>
+
+/** The workspaces the sessions of one listing have attached, the last used first, each by the name its latest session gives it. */
+function workspacesOf(port: Executor, input: Input, reference: Reference): Used {
   const { workspace: _any, ...filter } = input.filter ?? {}
   const filters = listFilters({ ...input, filter }, reference)
   const rows = rowsOf(
@@ -113,12 +111,13 @@ function workspacesOf(
     `SELECT attached FROM sl_session_list
       WHERE tenant = ? AND attached <> '[]' AND ${filters.map(([clause]) => clause).join(' AND ')}
       GROUP BY attached ORDER BY MAX(COALESCE(last_activity_at, '')) DESC, attached LIMIT ?`,
-    [input.tenant, ...filters.flatMap(([, values]) => values), BigInt(LISTED_WORKSPACE_ROWS)],
+    [input.tenant, ...filters.flatMap(([, values]) => values), BigInt(LISTED_WORKSPACE_ROWS + 1)],
   )
-  const listed = rows.flatMap(listedOf)
-  return listed.filter(
+  const listed = rows.slice(0, LISTED_WORKSPACE_ROWS).flatMap(listedOf)
+  const workspaces = listed.filter(
     (each, at) => listed.findIndex(one => one.workspace === each.workspace) === at,
   )
+  return { workspaces, ...(rows.length > LISTED_WORKSPACE_ROWS ? { moreWorkspaces: true } : {}) }
 }
 
 export default handler('session.list', (raw, port) => {
@@ -144,7 +143,6 @@ export default handler('session.list', (raw, port) => {
     rows.length > input.limit && last !== undefined
       ? { at: nullable(last['last_activity_at']), session: text(last['session']) }
       : null
-  const used =
-    input.withWorkspaces === true ? { workspaces: workspacesOf(port, input, reference) } : {}
+  const used = input.withWorkspaces === true ? workspacesOf(port, input, reference) : {}
   return { items, next, completeness: 'complete', ...used }
 })

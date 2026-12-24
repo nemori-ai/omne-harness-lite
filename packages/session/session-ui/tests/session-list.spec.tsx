@@ -673,9 +673,13 @@ describe('the session list as a person sees it', () => {
 describe('会话列表按一个工作区筛', () => {
   const SHOP = { workspace: 'wsp_shop', name: 'shop' }
   const DOCS = { workspace: 'wsp_docs', name: 'docs' }
-  const answered = (rows: Parameters<typeof listPage>[0], workspaces?: readonly object[]) => {
+  const answered = (
+    rows: Parameters<typeof listPage>[0],
+    workspaces?: readonly object[],
+    more = {},
+  ) => {
     const { outcome, body } = listPage(rows)
-    return { outcome, body: workspaces === undefined ? body : { ...body, workspaces } }
+    return { outcome, body: workspaces === undefined ? body : { ...body, workspaces, ...more } }
   }
   const filter = () => screen.queryByRole('combobox', { name: '列出哪个工作区的会话' })
   const titles = () =>
@@ -685,13 +689,13 @@ describe('会话列表按一个工作区筛', () => {
     fireEvent.click(await screen.findByRole('option', { name }))
     await settle()
   }
-  async function mounted(workspaces?: readonly object[]) {
+  async function mounted(workspaces?: readonly object[], more = {}) {
     const fake = createFakeClient()
     const { root } = await mountModule(fake.client, TENANT)
     const read = await fake.next('list-sessions')
     expect(read.body).toMatchObject({ cursor: null, conversations: true, withWorkspaces: true })
     expect(read.body).not.toHaveProperty('workspace')
-    read.answer(answered([listed('ses_a', '甲'), listed('ses_b', '乙')], workspaces))
+    read.answer(answered([listed('ses_a', '甲'), listed('ses_b', '乙')], workspaces, more))
     await settle()
     return { fake, root }
   }
@@ -744,6 +748,16 @@ describe('会话列表按一个工作区筛', () => {
     await pick('全部工作区')
     expect(filter()).toBeNull()
     expect(titles()).toEqual(['甲'])
+  })
+
+  it('服务端没列全时，列表末尾写明只有最近用过的；列全了不写', async () => {
+    for (const more of [true, false]) {
+      await mounted([SHOP, DOCS], more ? { moreWorkspaces: true } : {})
+      fireEvent.keyDown(filter()!, { key: 'Enter' })
+      expect(await screen.findAllByRole('option')).toHaveLength(3)
+      expect(screen.queryByText('没有列全，只有最近用过的 2 个') !== null).toBe(more)
+      cleanup()
+    }
   })
 
   it('两个同名的工作区照工作区列表里的目录分开', async () => {

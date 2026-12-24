@@ -177,8 +177,7 @@ async function pageOf(
     if (entry === undefined) return { refused: 'basis-unavailable' }
     items.push(entry)
   }
-  const { next, completeness, workspaces } = result.ok
-  return { ok: { items, next, completeness, ...(workspaces === undefined ? {} : { workspaces }) } }
+  return { ok: { ...result.ok, items } }
 }
 
 /** The place of one session, read off its own row of the directory. A session the list does not hold is its own. */

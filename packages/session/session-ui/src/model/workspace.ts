@@ -10,13 +10,14 @@ import { INITIAL, step, underWay, type Effect, type Event, type State } from './
 
 /** The sessions of one workspace, as a person narrowed the list to them. */
 export type Narrowed = Readonly<{ workspace: string; list: SessionList }>
+/** The workspaces the listed sessions work in, none until the server said; with `more`, only the ones used last. */
+export type WorkspacesInUse = Readonly<{ workspaces: readonly ListedWorkspace[]; more: boolean }>
 /** `list` holds every session whatever the person narrowed to: the rest of the page finds sessions in it. */
 export type Workspace = Readonly<{
   session: State
   list: SessionList
   narrowed: Narrowed | null
-  /** The workspaces the listed sessions work in; empty until the server said. */
-  inUse: readonly ListedWorkspace[]
+  inUse: WorkspacesInUse
 }>
 type NarrowEvent = Readonly<{ kind: 'list-narrow'; workspace: string | null }>
 export type WorkspaceEvent = Event | ListEvent | NarrowEvent
@@ -30,7 +31,7 @@ export const INITIAL_WORKSPACE: Workspace = {
   session: INITIAL,
   list: UNREAD,
   narrowed: null,
-  inUse: [],
+  inUse: { workspaces: [], more: false },
 }
 
 function isListEvent(event: WorkspaceEvent): event is ListEvent {
@@ -53,8 +54,9 @@ function stepNarrowed(workspace: Workspace, narrowed: Narrowed, event: ListEvent
 }
 
 function inUseAfter(workspace: Workspace, event: ListEvent): Workspace['inUse'] {
-  const read = event.kind === 'list-read' && event.answer.outcome === 'succeeded'
-  return (read ? event.answer.body.workspaces : undefined) ?? workspace.inUse
+  if (event.kind !== 'list-read' || event.answer.outcome !== 'succeeded') return workspace.inUse
+  const { workspaces, moreWorkspaces: more = false } = event.answer.body
+  return workspaces === undefined ? workspace.inUse : { workspaces, more }
 }
 
 function stepMain(workspace: Workspace, event: ListEvent): WorkspaceStep {

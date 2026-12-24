@@ -457,6 +457,7 @@ describe('list-sessions', () => {
         next: null,
         completeness: 'complete',
         workspaces: [{ workspace: 'wsp_shop', name: 'shop' }],
+        moreWorkspaces: true,
       },
     ],
     [

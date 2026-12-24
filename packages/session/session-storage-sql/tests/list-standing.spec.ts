@@ -13,6 +13,7 @@ import {
 import { evidence, operationId, sessionId } from '@omne-harness/session-contract/testing'
 import { referenceOf } from '../src/worker/list-standing.ts'
 import { listFilters, listStatements } from '../src/worker/read-session-list.ts'
+import { LISTED_WORKSPACE_ROWS } from '../src/worker/schema.ts'
 import { app, TENANT_A, TENANT_B, textOf, type App } from './fixtures/app.ts'
 import { clockOf, T } from './fixtures/clock.ts'
 
@@ -224,6 +225,34 @@ describe('the workspaces each session works in', () => {
     expect(await told({ filter: { kind: 'child' } })).toEqual([])
     const plain = await list(a)
     expect('ok' in plain && 'workspaces' in plain.ok).toBe(false)
+  })
+
+  it('that are more than one answer tells are said to be more, the ones used last first', async () => {
+    const a = await app()
+    await a.create(TENANT_A, 's0', inDrb(at('wsp_0', 'w0')))
+    const { columns } = port(a).execute('SELECT * FROM sl_session_list', [])
+    const written: Record<string, string> = {
+      session: "'s' || n",
+      attached: `REPLACE(attached, 'wsp_0', 'wsp_' || n)`,
+    }
+    port(a).execute(
+      `WITH RECURSIVE copies(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM copies WHERE n < ?)
+        INSERT INTO sl_session_list (${columns.join(', ')})
+        SELECT ${columns.map(column => written[column] ?? column).join(', ')}
+        FROM sl_session_list, copies`,
+      [BigInt(LISTED_WORKSPACE_ROWS)],
+    )
+    const told = async () => {
+      const page = await list(a, { limit: 1, withWorkspaces: true })
+      return 'ok' in page ? page.ok : page
+    }
+    const cut = await told()
+    expect(cut).toMatchObject({ moreWorkspaces: true })
+    expect('workspaces' in cut && cut.workspaces).toHaveLength(LISTED_WORKSPACE_ROWS)
+    port(a).execute("DELETE FROM sl_session_list WHERE session = 's0'", [])
+    const whole = await told()
+    expect(whole).not.toHaveProperty('moreWorkspaces')
+    expect('workspaces' in whole && whole.workspaces).toHaveLength(LISTED_WORKSPACE_ROWS)
   })
 })
 

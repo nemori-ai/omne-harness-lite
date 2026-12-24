@@ -2784,6 +2784,7 @@ export type SessionListPage = Readonly<{
     next: string | null;
     completeness: 'complete' | 'partial';
     workspaces?: readonly ListedWorkspace[];
+    moreWorkspaces?: true;
 }>;
 type DirectoryAccess<P> = Readonly<{
     principal: P;
@@ -4846,8 +4847,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:032a48f33bdb0e74b9b1b558ddd0074c889eecd955f9a959a2da8a14dafb89bf";
-export declare const SESSION_RELEASE_DIGEST = "sha256:032a48f33bdb0e74b9b1b558ddd0074c889eecd955f9a959a2da8a14dafb89bf";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:6c683ad2ac9b1c72b8ae72b1e23a926a4784e9eb356c2b0ab78c4c546953effd";
+export declare const SESSION_RELEASE_DIGEST = "sha256:6c683ad2ac9b1c72b8ae72b1e23a926a4784e9eb356c2b0ab78c4c546953effd";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

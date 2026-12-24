@@ -171,6 +171,7 @@ const listOf = <const F extends Fields, const G extends Fields>(item: F, more: G
 // Beside the page: every workspace the listed sessions work in, when it is asked for.
 const sessionList = listOf(sessionItem, {
   workspaces: { rule: listedWorkspaces, optional: true, since: 23 },
+  moreWorkspaces: { rule: boolean, optional: true, since: 23 },
 })
 const archivedList = listOf(
   {

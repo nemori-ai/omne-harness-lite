@@ -237,11 +237,17 @@ describe('list-archived-sessions', () => {
       workspace: 'wsp_shop',
     })
     expect('body' in plain && 'workspaces' in plain.body).toBe(false)
-    world.listing.answer({ ok: { ...page, workspaces: [shop] } })
+    world.listing.answer({ ok: { ...page, workspaces: [shop], moreWorkspaces: true } })
     const asked = { ...body, withWorkspaces: true }
     expect(await ops(world)['list-sessions'](as(loginIdentity(ALICE)), asked)).toEqual({
       outcome: 'succeeded',
-      body: { sessions: [], next: null, completeness: 'complete', workspaces: [shop] },
+      body: {
+        sessions: [],
+        next: null,
+        completeness: 'complete',
+        workspaces: [shop],
+        moreWorkspaces: true,
+      },
     })
     await ops(world)['list-archived-sessions'](as(loginIdentity(ALICE)), {
       ...body,

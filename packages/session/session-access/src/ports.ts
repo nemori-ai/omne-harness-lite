@@ -70,6 +70,7 @@ export type SessionListPage = Readonly<{
   next: string | null
   completeness: 'complete' | 'partial'
   workspaces?: readonly ListedWorkspace[]
+  moreWorkspaces?: true
 }>
 
 type ArchivedBody = BodyOf<SessionProtocol['operations']['list-archived-sessions']>

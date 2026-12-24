@@ -458,7 +458,7 @@ export const HANDLERS: readonly Handler[] = [
     file: 'read-session-list',
     tables: ['sl_session_list'],
     migrations: [attachedMigrationRef],
-    maxRowsRead: SESSION_LIST_SCAN_ROWS + 2 + LISTED_WORKSPACE_ROWS,
+    maxRowsRead: SESSION_LIST_SCAN_ROWS + 3 + LISTED_WORKSPACE_ROWS,
   },
   {
     handler: 'session.list-archived',

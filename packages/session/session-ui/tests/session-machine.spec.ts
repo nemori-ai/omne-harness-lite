@@ -1574,13 +1574,13 @@ describe('按一个工作区列会话：全部会话那一份照旧在', () => {
   )
 
   it('记下服务端说的在用的工作区；答复里没说时照旧', () => {
-    expect(all.inUse).toEqual([SHOP])
+    expect(all.inUse).toEqual({ workspaces: [SHOP], more: false })
     const again = run(
       all,
       { kind: 'list-load' },
       { kind: 'list-read', token: 2, answer: page([A]) },
     )
-    expect(again.inUse).toEqual([SHOP])
+    expect(again.inUse).toBe(all.inUse)
   })
 
   it('选一个：另读那个工作区的，全部那一份不动；再读时两份都读，答复各归各的', () => {
