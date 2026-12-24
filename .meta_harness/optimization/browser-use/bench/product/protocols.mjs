@@ -14,8 +14,10 @@ export const PROTOCOLS = {
     words: task => `${task.goal}\n\nThe web app is at ${task.start_url} . ${REAL_APPENDIX}`,
     needs: task => task.start_url,
     finalState: task => `${task.start_url.replace(/\/$/u, '')}/finish`,
-    // Its deployment answers 404: those 10 tasks break for everyone, and stay in the denominator.
-    gone: task => task.website === 'zilloft',
+    // The deployment of zilloft answers 404, and the published checker of gocalendar-11 is an empty file: these 11 break
+    // for everyone, and stay in the denominator.
+    gone: task =>
+      task.website === 'zilloft' || task.evals.some(({ script_source: at }) => !at.trim()),
     judge: null,
   },
   // ljang0/odysseys2-benchmark: 100 tasks, 982 requirements. BrowserCode: 60 minutes, high effort.
