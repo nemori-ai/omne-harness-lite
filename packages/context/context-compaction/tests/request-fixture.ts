@@ -8,6 +8,7 @@ import {
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { sampleCompactionInput } from '@omne-harness/agent-contract/testing'
 import { compactionRequestDigest } from '@omne-harness/context-compaction'
+import { frozen } from './frozen-inputs.ts'
 export function ok<T>(value: { ok: T } | { failure: unknown }): T {
   if ('failure' in value) throw new Error(JSON.stringify(value.failure))
   return value.ok
@@ -43,7 +44,7 @@ export function request(): CompactionRequest {
       purpose: 'compaction',
     },
     preparation: ok(decodeActionId('preparation-1')),
-    input: sampleCompactionInput(),
+    input: frozen(sampleCompactionInput()),
   }
   return { ...candidate, ref: { ...ref, requestDigest: compactionRequestDigest(candidate) } }
 }

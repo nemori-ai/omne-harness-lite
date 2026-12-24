@@ -1,7 +1,7 @@
 import { decodeEntry } from './entries.ts'
 import type { HistoryEntry, ModelViewRow } from './faces.ts'
 import { projectModelMessage } from './model-projection.ts'
-import { projectModelProvenance } from './model-provenance.ts'
+import { placedProvenance, projectModelProvenance } from './model-provenance.ts'
 
 /** Rebuild the uncompacted view only when a summary's sources cease to qualify. */
 export function originalModelRows(
@@ -29,11 +29,7 @@ export function originalModelRows(
     if (message.role === 'tool_internal' || !message.blocks.some(block => block.visibility.toModel))
       continue
     const provenance =
-      'provenance' in event.ok
-        ? event.ok.provenance
-        : message.role === 'system_reminder'
-          ? undefined
-          : []
+      'provenance' in event.ok ? event.ok.provenance : placedProvenance(entry.kind, message)
     rows.push({
       entry: entry.id,
       message,

@@ -13,6 +13,7 @@ export const COMPACTION_SQL_DOMAIN = {
 } as const
 const participant = 'context.compaction.tasks'
 const migration = { owner: participant, id: '001-tasks' }
+const dropCopies = { owner: participant, id: '002-drop-copies' }
 
 function module(file: string) {
   const extension = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
@@ -26,6 +27,7 @@ function module(file: string) {
 export function compactionSqlCatalog(): SqlMaterialCatalog {
   const write = module('tasks')
   const up = module('migration')
+  const drop = module('migration-drop-copies')
   const read = module('read-tasks')
   return {
     catalogProtocol: 'sql-catalog/1',
@@ -43,7 +45,10 @@ export function compactionSqlCatalog(): SqlMaterialCatalog {
         grouping: 'singleton',
       },
     ],
-    migrations: [{ ...migration, moduleUrl: up.moduleUrl, checksum: up.digest, requires: [] }],
+    migrations: [
+      { ...migration, moduleUrl: up.moduleUrl, checksum: up.digest, requires: [] },
+      { ...dropCopies, moduleUrl: drop.moduleUrl, checksum: drop.digest, requires: [migration] },
+    ],
     readHandlers: [
       {
         handler: 'context.compaction.tasks.read',
@@ -52,7 +57,7 @@ export function compactionSqlCatalog(): SqlMaterialCatalog {
         codeDigest: read.digest,
         ordering: 'domain-serial',
         readTables: ['cc_task', 'cc_content'],
-        requiresMigrations: [migration],
+        requiresMigrations: [migration, dropCopies],
         maxOutputBytes: 4 * 1024 * 1024,
         maxRowsRead: 101,
       },

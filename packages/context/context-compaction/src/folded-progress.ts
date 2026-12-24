@@ -1,17 +1,22 @@
 import { flattenText } from './folded-text.ts'
 import type { StateFoldedWzConfiguration } from './default-configuration.ts'
-import type { FoldEntry } from './folded-entries.ts'
+import { isPriorFolded, type FoldEntry, type FoldGenre } from './folded-entries.ts'
 import { evaluateOnlineHandoffSensor, type OnlineHandoffSensorReading } from './handoff-sensor.ts'
 
 export type FoldMeta = Readonly<{ epoch: number; inv: number; mut: number; dup: number }>
 
 export function sensorReadingOf(args: {
+  genre: FoldGenre
   progress: FoldMeta
   windowTokens: number
   configuration: StateFoldedWzConfiguration
 }): OnlineHandoffSensorReading {
-  const { progress, windowTokens, configuration } = args
-  const estimatedRetain = Math.floor((windowTokens * configuration.trajectoryRetainPercent) / 100)
+  const { genre, progress, windowTokens, configuration } = args
+  const retainPercent =
+    genre === 'dialogue'
+      ? configuration.dialogueRetainPercent
+      : configuration.trajectoryRetainPercent
+  const estimatedRetain = Math.floor((windowTokens * retainPercent) / 100)
   const hotCapacity = Math.max(
     1,
     Math.floor((windowTokens * configuration.postCompactionMaxPercent) / 100) - estimatedRetain,
@@ -24,8 +29,6 @@ export function sensorReadingOf(args: {
     evictedHighPriorityTokens: Math.max(0, invariantTokens - hotCapacity),
     totalHighPriorityTokens: Math.max(1, invariantTokens),
     duplicateSymbolVersionsMax: Math.max(1, Math.round(progress.dup * 0.25)),
-    recentFailedOrEmptyLookups: 0,
-    recentTotalLookups: 0,
     epsilon: configuration.handoffDistortionThreshold,
   })
 }
@@ -68,7 +71,7 @@ export function readPriorFoldState(entries: readonly FoldEntry[]): {
   let meta: FoldMeta | null = null
   let blocks = 0
   for (const entry of entries) {
-    if (!isPriorFoldEntry(entry)) continue
+    if (!isPriorFolded(entry)) continue
     blocks += 1
     for (const line of entry.text.split(/\r?\n/u)) {
       const matched = META_RE.exec(line.trim())
@@ -84,14 +87,6 @@ export function readPriorFoldState(entries: readonly FoldEntry[]): {
   return { meta, blocks }
 }
 
-export function isPriorFoldEntry(entry: FoldEntry): boolean {
-  return (
-    entry.role === 'compaction' ||
-    entry.text.includes('[OMNE_CONTINUITY_BATON_V1]') ||
-    entry.text.includes('[OMNE_WZ_SPINE_V3]')
-  )
-}
-
 /** Whether a user entry is the person speaking, not a notification the harness put in the user's place. */
 function isSpoken(raw: string): boolean {
   return (
@@ -104,10 +99,9 @@ function isSpoken(raw: string): boolean {
 
 /** The hot tokens one entry adds: what a person said, and an assistant's milestone. */
 function hotTokensOf(entry: FoldEntry): Readonly<{ user: number; mut: number }> {
-  const raw = flattenText(entry.text)
   if (entry.role === 'user')
-    return { user: isSpoken(raw) ? Math.min(450, entry.tokens) : 0, mut: 0 }
-  if (entry.role === 'assistant' && raw.length > 0 && isMilestone(entry))
+    return { user: isSpoken(flattenText(entry.text)) ? Math.min(450, entry.tokens) : 0, mut: 0 }
+  if (entry.role === 'assistant' && entry.text.trim().length > 0 && isMilestone(entry))
     return { user: 0, mut: Math.min(180, entry.tokens) }
   return { user: 0, mut: 0 }
 }
@@ -136,7 +130,7 @@ export function advanceFoldProgress(
   const symbols = new Set<string>()
   const priorTexts: string[] = []
   for (const entry of summarized) {
-    if (isPriorFoldEntry(entry)) {
+    if (isPriorFolded(entry)) {
       priorTexts.push(entry.text)
       continue
     }

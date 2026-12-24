@@ -1,6 +1,6 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
-import { supersededOf, type FoldEntry, type FoldRole } from './folded-entries.ts'
+import { isPriorFolded, supersededOf, type FoldEntry, type FoldRole } from './folded-entries.ts'
 import {
   CJK_SEG_RE,
   UNICODE_SCRIPT_RE,
@@ -11,7 +11,6 @@ import {
   normalizeTerm,
   upperCount,
 } from './folded-text.ts'
-import { isPriorFoldEntry } from './folded-progress.ts'
 import { hasNonAscii, matches, type FoldCall } from './folded-receipts.ts'
 import { decileIndexOf } from './folded-spine.ts'
 
@@ -88,17 +87,34 @@ function hasCjkRole(role: FoldRole): boolean {
   return role === 'user' || role === 'assistant'
 }
 
-function addEntryTerms(tf: Map<string, TermEntry>, entry: FoldEntry): void {
+const termsOfEntries = new WeakMap<FoldEntry, ReadonlyMap<string, TermEntry>>()
+
+/** The terms of one entry with their weights: the costly part of the map, gathered once for each entry. */
+export function entryTerms(entry: FoldEntry): ReadonlyMap<string, TermEntry> {
+  const known = termsOfEntries.get(entry)
+  if (known !== undefined) return known
+  const tf = new Map<string, TermEntry>()
   const weight = roleTermWeight(entry.role)
   const scan = scanTextOf(entry)
   addWordTerms(tf, scan, weight)
   addUnicodeTerms(tf, scan, weight)
   if (hasCjkRole(entry.role)) addCjkTerms(tf, scan, weight)
+  termsOfEntries.set(entry, tf)
+  return tf
 }
 
 function episodeTerms(chunk: EpisodeChunk): EpisodeTerms {
   const tf = new Map<string, TermEntry>()
-  for (const { entry } of chunk) addEntryTerms(tf, entry)
+  for (const { entry } of chunk)
+    for (const [term, { value, surface }] of entryTerms(entry)) {
+      const existing = tf.get(term)
+      if (existing === undefined) {
+        tf.set(term, { value, surface })
+        continue
+      }
+      existing.value += value
+      if (upperCount(surface) > upperCount(existing.surface)) existing.surface = surface
+    }
   return { tf }
 }
 
@@ -107,11 +123,15 @@ function freshMapEntries(
   ordinals: ReadonlyMap<RecordEntryRef, number>,
   superseded: ReadonlyMap<RecordEntryRef, number>,
 ): { entry: FoldEntry; ordinal: number }[] {
-  return summarized
-    .filter(entry => !isPriorFoldEntry(entry))
-    .filter(entry => !superseded.has(entry.ref))
-    .filter(entry => entry.text.trim().length > 0 || entry.calls.length > 0)
-    .map(entry => ({ entry, ordinal: ordinals.get(entry.ref) ?? entry.index }))
+  return (
+    summarized
+      .filter(entry => !isPriorFolded(entry))
+      .filter(entry => !superseded.has(entry.ref))
+      // What tells the agent of the state of things is told whole again after a compaction.
+      .filter(entry => entry.role !== 'system_reminder' || entry.delivered === true)
+      .filter(entry => entry.text.trim().length > 0 || entry.calls.length > 0)
+      .map(entry => ({ entry, ordinal: ordinals.get(entry.ref) ?? entry.index }))
+  )
 }
 
 function chunkEntries(
@@ -216,7 +236,7 @@ function episodeItem(
   terms: EpisodeTerms | undefined,
   df: ReadonlyMap<string, number>,
   nEps: number,
-  input: CompactionInput,
+  before: (entry: FoldEntry) => RecordEntryRef | undefined,
   archive: string | null,
 ): MapItem | null {
   const first = chunk[0]
@@ -224,8 +244,7 @@ function episodeItem(
   if (first === undefined || last === undefined) return null
   const anchors = anchorTermsOf(terms?.tf ?? new Map(), df, nEps)
   const notes = episodeNotes(chunk)
-  const prevRef = first.entry.index > 0 ? input.history.logOrder[first.entry.index - 1] : undefined
-  const loc = mapLocation(archive, prevRef)
+  const loc = mapLocation(archive, before(first.entry))
   const line = formatMapLine(first, last, anchors, notes, loc)
   return {
     start: first.ordinal,
@@ -235,12 +254,21 @@ function episodeItem(
   }
 }
 
-function addMapEpisodes(
+/** The position in the log to read an entry from: the one before it in the view, or where the compaction before it ends. */
+function readsFrom(input: CompactionInput, summarized: readonly FoldEntry[]) {
+  const ends = new Map(summarized.map(entry => [entry.ref, entry.coveredTo] as const))
+  return (entry: FoldEntry): RecordEntryRef | undefined => {
+    const previous = entry.index > 0 ? input.history.logOrder[entry.index - 1] : undefined
+    return previous === undefined ? undefined : (ends.get(previous) ?? previous)
+  }
+}
+
+function* addMapEpisodes(
   map: Map<number, MapItem>,
   fresh: readonly { entry: FoldEntry; ordinal: number }[],
-  input: CompactionInput,
+  before: (entry: FoldEntry) => RecordEntryRef | undefined,
   archive: string | null,
-): void {
+): Generator<void, void> {
   if (fresh.length === 0) return
   const targetEpisodes = Math.min(90, Math.max(16, Math.floor(fresh.length / 20)))
   const step = Math.max(1, Math.ceil(fresh.length / Math.max(1, targetEpisodes)))
@@ -249,8 +277,9 @@ function addMapEpisodes(
   const df = documentFrequencies(terms)
   const nEps = Math.max(1, chunks.length)
   for (const [index, chunk] of chunks.entries()) {
-    const item = episodeItem(chunk, terms[index], df, nEps, input, archive)
+    const item = episodeItem(chunk, terms[index], df, nEps, before, archive)
     if (item !== null) map.set(item.start, item)
+    yield
   }
 }
 
@@ -314,21 +343,23 @@ function selectMapLines(lines: readonly MapItem[], avail: number): string[] {
   return lines.filter(item => state.kept.has(item.start)).map(item => item.line)
 }
 
-export function buildMap(
+export function* collectMap(
   input: CompactionInput,
   summarized: readonly FoldEntry[],
-  priorMap: Map<number, MapItem>,
+  priorMap: ReadonlyMap<number, MapItem>,
   archive: string | null,
-  ordinals: Map<RecordEntryRef, number>,
-  budgetTokens: number,
-): string {
+  ordinals: ReadonlyMap<RecordEntryRef, number>,
+): Generator<void, MapItem[]> {
   const fresh = freshMapEntries(summarized, ordinals, supersededOf(summarized, ordinals))
   const map = new Map<number, MapItem>(priorMap)
-  addMapEpisodes(map, fresh, input, archive)
-  if (map.size === 0) return ''
+  yield* addMapEpisodes(map, fresh, readsFrom(input, summarized), archive)
+  return [...map.values()].sort((left, right) => left.start - right.start)
+}
+
+export function buildMap(lines: readonly MapItem[], budgetTokens: number): string {
+  if (lines.length === 0) return ''
   const headerTokens = estimateTokens(MAP_HEADER) + 24
   const avail = Math.max(120, budgetTokens - headerTokens)
-  const lines = [...map.values()].sort((left, right) => left.start - right.start)
   const total = lines.reduce((sum, item) => sum + item.tokens, 0)
   if (total <= avail) return [MAP_HEADER, ...lines.map(item => item.line)].join('\n')
   const chosen = selectMapLines(lines, avail)
