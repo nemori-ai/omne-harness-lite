@@ -355,7 +355,6 @@ async function fitPlaces(
   }
 }
 
-/** The queue names the model in the path of its address; every other interface is addressed as routed. */
 function headerOf(input: MaterializeInput): Outcome<string | null, SendEnd> {
   const { config, route } = input
   const secrets = config.credential.read()

@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -21,7 +29,7 @@ const LATER = new Date('2026-12-02T00:00:00Z')
 
 /** A dist beside one package, as a checkout has them, with every file as old as the build. */
 function checkout(): Readonly<{ dist: URL; input: string }> {
-  const root = mkdtempSync(join(tmpdir(), 'worker-code-'))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'worker-code-')))
   roots.push(root)
   mkdirSync(join(root, 'dist'))
   mkdirSync(join(root, 'package'))
@@ -89,7 +97,7 @@ describe('the built file of this release', () => {
     if (code.kind !== 'built') throw new Error(code.kind)
     const { moduleUrl } = code.workerCode
     const built = new Set<string>(RECORD.modules)
-    const root = mkdtempSync(join(tmpdir(), 'worker-code-'))
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'worker-code-')))
     roots.push(root)
     const out = join(root, 'opened.json')
     const worker = new Worker(COUNTING, {
