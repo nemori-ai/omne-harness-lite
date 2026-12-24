@@ -26,7 +26,7 @@ function said(source: BackgroundSource, label: ToolCallLabel = LABEL): string {
 const STILL =
   'It is the same call, still running; nothing was sent again, and this message is not its result.'
 const NEXT =
-  'Its outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again.'
+  'Its outcome will arrive as a system reminder that names this background call, and wakes you if your turn has ended. Go on with other work, or end your turn when there is none: you need not check on it. Do not make the same call again.'
 
 const REASONS: readonly (readonly [BackgroundSource, string])[] = [
   [

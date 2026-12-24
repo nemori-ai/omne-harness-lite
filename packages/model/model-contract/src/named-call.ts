@@ -411,8 +411,11 @@ export function namedCallReply(parts: readonly ResultPart[]): string {
 
 export type NamedCallProduct =
   | Readonly<{ kind: 'text'; text: string }>
-  | Readonly<{ kind: Referring['kind']; ref: ContentReference; facts: Referring['facts'] }>
-type Referring = Extract<ContentBlock, { ref: ContentReference }>
+  | Readonly<{
+      kind: Extract<ContentBlock, { ref: ContentReference }>['kind']
+      ref: ContentReference
+      facts: Extract<ContentBlock, { ref: ContentReference }>['facts']
+    }>
 
 export function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[] {
   return parts.flatMap((part): NamedCallProduct[] => {
